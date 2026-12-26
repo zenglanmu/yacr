@@ -472,6 +472,8 @@ mod draft_check;
 mod thicken;
 // The simple vertical HOLE feature (fake-modeler contract).
 mod hole;
+// `HOLE POINT`: the hole centre comes from one selected sketch point.
+mod hole_point;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 // `SWEEP`: single and multi-segment straight paths.

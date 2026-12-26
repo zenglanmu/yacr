@@ -1,12 +1,21 @@
 //! `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-//! CSINK <diameter> <angle>]`: one vertical hole cut with an optional
+//! CSINK <diameter> <angle>]` and `HOLE POINT <diameter> <depth|THROUGH>
+//! [CBORE ... | CSINK ...]`: one vertical hole cut with an optional
 //! cylindrical counterbore or tapered countersink.
 //!
 //! The first slice of a hole feature, kept deliberately narrow:
 //!
-//! * the selection is **exactly one** top-level exact `Body3d` solid in model
-//!   space (no face/edge sub-element ref, no block-instance member, no other
-//!   body);
+//! * the explicit-centre selection is **exactly one** top-level exact
+//!   `Body3d` solid in model space (no face/edge sub-element ref, no
+//!   block-instance member, no other body);
+//! * the `POINT` form takes **exactly two** top-level model-space refs: one
+//!   such exact body and one `SemanticGeometry::Point` sketch point, in either
+//!   order. The hole centre is the point's `(x, y)` (its `z` is ignored); the
+//!   payload's `x`/`y` placeholders are not read. Anything else — a wrong
+//!   count, a missing point, two points, two bodies, a sub-element, a
+//!   block-instance member, a foreign-document or paper-space ref, or a
+//!   non-body/non-point entity — refuses as `hole.point_selection` before any
+//!   kernel work;
 //! * `(x, y)` is the world-space centre on the body's **top** display-bounding
 //!   `z` (`max.z`), and the cutter is a cylinder of `diameter` extruded along
 //!   world **-Z** into the body;
@@ -27,11 +36,15 @@
 //!   main cylinder is cut as usual. A blind main hole requires `h < depth`;
 //!   a through main hole does not bound `h` by the body height. `CBORE` and
 //!   `CSINK` are mutually exclusive;
-//! * the exact boolean `Subtract` replaces the target row in place (same
+//! * after the centre is resolved (explicit or from the selected point), the
+//!   diameter/depth/counterbore/countersink validation, the XY display-bounds
+//!   check, the cut sequence and the commit are the same code path; the exact
+//!   boolean `Subtract` replaces the target row in place (same
 //!   id/layer/space/draw order), in one transaction and one undo step.
 //!
-//! This is **not** a Hole Wizard: sketch points, face normals, tapped sizes
-//! and standard fastener tables are not modelled.
+//! This is **not** a full Hole Wizard: selected sketch points locate the
+//! centre, but face normals, tapped sizes and standard fastener tables are
+//! not modelled.
 //! The command records no applied feature-history row, because this slice has
 //! no rebuild evaluator for a hole (its `x`/`y`/diameter are not part of the
 //! history row's single value).
@@ -203,11 +216,84 @@ fn subtract_cone(
     Ok((result, diagnostics))
 }
 
+/// Resolve the `HOLE POINT` selection: exactly one top-level model-space
+/// exact solid body and one top-level model-space `SemanticGeometry::Point`,
+/// in either order.
+///
+/// Anything that is not that pair — wrong ref count, sub-element, block
+/// instance member, foreign document, paper-space row, a missing point, two
+/// points, two bodies, a component or any other entity — is the stable
+/// `hole.point_selection` refusal. A body that `hole_target` would reject is
+/// reported under the same code: the point form requires an exact body.
+fn point_selection_refusal() -> CadError {
+    invalid(
+        "hole.point_selection",
+        "HOLE POINT needs exactly two selected refs in model space of this document: \
+         one exact solid body and one sketch point",
+    )
+}
+
+fn hole_point_selection(
+    app: &Application,
+    document: DocumentId,
+    refs: &[SelectionRef],
+) -> CadResult<(crate::app_chamfer_edge::SolidEditTarget, Point3)> {
+    if refs.len() != 2 {
+        return Err(point_selection_refusal());
+    }
+    let drawing = app
+        .workspace
+        .documents
+        .get(&document)
+        .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+        .drawing
+        .as_ref();
+    let mut point: Option<Point3> = None;
+    let mut body: Option<SelectionRef> = None;
+    for reference in refs {
+        if reference.document != document
+            || !reference.instance.0.is_empty()
+            || reference.sub_element.is_some()
+        {
+            return Err(point_selection_refusal());
+        }
+        let entity = drawing
+            .entity(reference.entity)
+            .ok_or_else(point_selection_refusal)?;
+        if entity.space != SpaceId::Model {
+            return Err(point_selection_refusal());
+        }
+        match &entity.geometry {
+            SemanticGeometry::Point(position) => {
+                if point.is_some() {
+                    return Err(point_selection_refusal());
+                }
+                point = Some(*position);
+            }
+            SemanticGeometry::Body3d(_) => {
+                if body.is_some() {
+                    return Err(point_selection_refusal());
+                }
+                body = Some(reference.clone());
+            }
+            _ => return Err(point_selection_refusal()),
+        }
+    }
+    let (Some(position), Some(body)) = (point, body) else {
+        return Err(point_selection_refusal());
+    };
+    let target = crate::app_chamfer_edge::hole_target(app, document, &[body])
+        .map_err(|_| point_selection_refusal())?;
+    Ok((target, position))
+}
+
 impl Application {
     /// `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-    /// CSINK <diameter> <angle>]`: cut one vertical cylinder from the selected
-    /// body's top display bound along world -Z, preceded by the optional
-    /// counterbore cylinder or countersink cone.
+    /// CSINK <diameter> <angle>]` or `HOLE POINT <diameter> <depth|THROUGH>
+    /// [...]`: cut one vertical cylinder from the selected body's top display
+    /// bound along world -Z, preceded by the optional counterbore cylinder or
+    /// countersink cone. The `POINT` form resolves the centre from the
+    /// selected sketch point.
     pub(crate) fn hole_selected_body(
         &mut self,
         session: &mut SessionState,
@@ -219,11 +305,12 @@ impl Application {
                 return Err(invalid(
                     "hole.invalid_payload",
                     "HOLE takes <x> <y> <diameter> <depth|THROUGH> \
-                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>]",
+                     [CBORE <diameter> <depth> | CSINK <diameter> <angle>] or \
+                     HOLE POINT <diameter> <depth|THROUGH> [...]",
                 ))
             }
         };
-        if !(input.x.is_finite() && input.y.is_finite()) {
+        if !input.center_from_point && !(input.x.is_finite() && input.y.is_finite()) {
             return Err(invalid(
                 "hole.coordinate",
                 format!(
@@ -341,7 +428,31 @@ impl Application {
         };
 
         let refs = session.selection.refs().to_vec();
-        let target = crate::app_chamfer_edge::hole_target(self, command.document, &refs)?;
+        let (target, input) = if input.center_from_point {
+            let (target, point) = hole_point_selection(self, command.document, &refs)?;
+            if !(point.x.is_finite() && point.y.is_finite()) {
+                return Err(invalid(
+                    "hole.coordinate",
+                    format!(
+                        "the selected sketch point ({}, {}) must have a finite world XY",
+                        point.x, point.y
+                    ),
+                ));
+            }
+            (
+                target,
+                HoleInput {
+                    x: point.x,
+                    y: point.y,
+                    ..input
+                },
+            )
+        } else {
+            (
+                crate::app_chamfer_edge::hole_target(self, command.document, &refs)?,
+                input,
+            )
+        };
         let (min, max) =
             crate::app_extrude::body_display_bounds(&target.entity).ok_or_else(|| {
                 invalid(

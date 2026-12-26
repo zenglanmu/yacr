@@ -20,13 +20,13 @@ use std::sync::{Arc, Mutex};
 use super::extrude_profile::{exact_target, line, refusal_text};
 use super::solids::{p, unit_box};
 
-const BODY: u128 = 1301;
+pub(crate) const BODY: u128 = 1301;
 const BODY_OTHER: u128 = 1302;
 const LINE_OTHER: u128 = 1303;
 const SHIFTED_SHELL: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq)]
-enum HoleCall {
+pub(crate) enum HoleCall {
     Extrude {
         profile: Vec<BrepCurve>,
         direction: Point3,
@@ -120,7 +120,7 @@ fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
     (app, session)
 }
 
-fn hole_fixture() -> (Application, SessionState, Arc<Mutex<Vec<HoleCall>>>) {
+pub(crate) fn hole_fixture() -> (Application, SessionState, Arc<Mutex<Vec<HoleCall>>>) {
     let (mut app, session) = app_with(vec![exact_target(BODY)]);
     let calls = Arc::new(Mutex::new(Vec::new()));
     app.set_solid_modeler(Some(Arc::new(FakeHoleModeler {
@@ -129,11 +129,11 @@ fn hole_fixture() -> (Application, SessionState, Arc<Mutex<Vec<HoleCall>>>) {
     (app, session, calls)
 }
 
-fn select(session: &mut SessionState, refs: Vec<SelectionRef>) {
+pub(crate) fn select(session: &mut SessionState, refs: Vec<SelectionRef>) {
     session.selection = SelectionSet::from_refs(refs);
 }
 
-fn run_hole(
+pub(crate) fn run_hole(
     app: &mut Application,
     session: &mut SessionState,
     input: HoleInput,
@@ -154,10 +154,11 @@ fn blind() -> HoleInput {
         depth: Some(0.5),
         counterbore: None,
         countersink: None,
+        center_from_point: false,
     }
 }
 
-fn stored_shell_id(app: &Application) -> u32 {
+pub(crate) fn stored_shell_id(app: &Application) -> u32 {
     let entity = app.workspace.documents[&DocumentId(1)]
         .drawing
         .entity(EntityId(BODY))
@@ -170,7 +171,6 @@ fn stored_shell_id(app: &Application) -> u32 {
     };
     brep.shells[0].id
 }
-
 #[test]
 fn hole_cuts_a_blind_vertical_cylinder_and_replaces_the_body_in_place() {
     let (mut app, mut session, calls) = hole_fixture();
@@ -273,7 +273,6 @@ fn hole_cuts_a_blind_vertical_cylinder_and_replaces_the_body_in_place() {
         "one undo restores the exact pre-hole body"
     );
 }
-
 #[test]
 fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
     let (mut app, mut session, calls) = hole_fixture();
@@ -288,6 +287,7 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
             depth: None,
             counterbore: None,
             countersink: None,
+            center_from_point: false,
         },
     )
     .expect("THROUGH");
@@ -307,7 +307,6 @@ fn hole_through_cuts_the_full_height_plus_the_through_all_margin() {
     );
     assert!(matches!(recorded[1], HoleCall::Subtract { .. }));
 }
-
 #[test]
 fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
     let (mut app, mut session, calls) = hole_fixture();
@@ -330,6 +329,7 @@ fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
                 depth: 0.2,
             }),
             countersink: None,
+            center_from_point: false,
         },
     )
     .expect("HOLE CBORE");
@@ -439,7 +439,6 @@ fn hole_cbore_cuts_the_counterbore_first_then_the_main_hole_in_one_undo_step() {
         "one undo restores the exact pre-hole body"
     );
 }
-
 #[test]
 fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
     let (mut app, mut session, calls) = hole_fixture();
@@ -457,6 +456,7 @@ fn hole_cbore_with_a_through_hole_takes_any_positive_counterbore_depth() {
                 depth: 1.5,
             }),
             countersink: None,
+            center_from_point: false,
         },
     )
     .expect("THROUGH CBORE");
@@ -536,7 +536,7 @@ fn hole_refuses_wrong_selections_before_the_kernel_or_any_write() {
     assert!(refusal_text(error).starts_with("hole.selection_changed"));
 }
 
-fn hole_fixture_with(
+pub(crate) fn hole_fixture_with(
     entities: Vec<DbEntity>,
 ) -> (Application, SessionState, Arc<Mutex<Vec<HoleCall>>>) {
     let (mut app, session) = app_with(entities);
@@ -650,6 +650,7 @@ fn hole_cbore_refuses_bad_values_before_the_kernel_or_any_write() {
         depth: main_depth,
         counterbore: Some(HoleCounterbore { diameter, depth }),
         countersink: None,
+        center_from_point: false,
     };
 
     for (input, code) in [
@@ -785,6 +786,7 @@ fn hole_csink_cuts_the_cone_frustum_first_then_the_main_hole_in_one_undo_step() 
                 diameter: 0.8,
                 angle: 90.0,
             }),
+            center_from_point: false,
         },
     )
     .expect("HOLE CSINK");
@@ -883,7 +885,6 @@ fn hole_csink_cuts_the_cone_frustum_first_then_the_main_hole_in_one_undo_step() 
         "one undo restores the exact pre-hole body"
     );
 }
-
 #[test]
 fn hole_csink_with_a_through_hole_does_not_bound_the_cone_by_body_height() {
     let (mut app, mut session, calls) = hole_fixture();
@@ -901,6 +902,7 @@ fn hole_csink_with_a_through_hole_does_not_bound_the_cone_by_body_height() {
                 diameter: 0.8,
                 angle: 20.0,
             }),
+            center_from_point: false,
         },
     )
     .expect("THROUGH CSINK");
@@ -937,6 +939,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
         depth: main_depth,
         counterbore: None,
         countersink: Some(HoleCountersink { diameter, angle }),
+        center_from_point: false,
     };
 
     for (diameter, angle, main_depth, code) in [
@@ -984,6 +987,7 @@ fn hole_csink_refuses_bad_values_before_the_kernel_or_any_write() {
             diameter: 0.8,
             angle: 90.0,
         }),
+        center_from_point: false,
     };
     let error = run_hole(&mut app, &mut session, both).expect_err("CBORE and CSINK together");
     assert!(

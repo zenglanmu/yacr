@@ -901,18 +901,36 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   }),
   /**
    * `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-   * CSINK <diameter> <angle>]`: the mechanical simple vertical hole with an
+   * CSINK <diameter> <angle>]` or `HOLE POINT <diameter> <depth|THROUGH>
+   * [CBORE ... | CSINK ...]`: the mechanical simple vertical hole with an
    * optional counterbore or countersink. Four tokens or seven tokens with the
    * `CBORE` or `CSINK` keyword (case-insensitive) in the fifth position: finite
    * signed decimals for x/y, a positive diameter, either a positive blind depth
    * or the THROUGH word (case-insensitive), and positive numbers for the
-   * trailing pair (the host owns the `(0, 180)` countersink angle range). The
-   * host owns the selection, body-bounds and cross-value counterbore/countersink
-   * refusals. Appended last so no shipped row moves.
+   * trailing pair. The `POINT` form (case-insensitive first token) is three
+   * tokens or six tokens: no x/y, a positive diameter, depth/THROUGH, and the
+   * optional trailing pair after the keyword in the fourth position. The host
+   * owns the `(0, 180)` countersink angle range, the selection, body-bounds and
+   * cross-value counterbore/countersink refusals. Appended last so no shipped
+   * row moves.
    */
   HOLE: Object.freeze({
     parse: (argument: string) => {
       const parts = tokens(argument);
+      if (parts[0]?.toUpperCase() === 'POINT') {
+        if (parts.length !== 3 && parts.length !== 6) return false;
+        if (
+          parts.length === 6
+          && parts[3].toUpperCase() !== 'CBORE'
+          && parts[3].toUpperCase() !== 'CSINK'
+        ) return false;
+        if (!isPositiveDecimal(parts[1])) return false;
+        if (!(parts[2].toUpperCase() === 'THROUGH' || isPositiveDecimal(parts[2]))) return false;
+        if (parts.length === 6) {
+          return isPositiveDecimal(parts[4]) && isPositiveDecimal(parts[5]);
+        }
+        return true;
+      }
       if (parts.length !== 4 && parts.length !== 7) return false;
       if (
         parts.length === 7

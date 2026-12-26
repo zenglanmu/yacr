@@ -4,15 +4,19 @@
 // CSINK <diameter> <angle>]` is the already-typed host command: it cuts one
 // vertical cylinder from the selected body's top display bound along world -Z,
 // preceded by an optional wider, shallower counterbore cylinder or a tapered
-// countersink cone. This module only builds that line and refuses what the
-// host grammar cannot carry: a finite centre, a positive diameter, either a
-// positive blind depth or the THROUGH word, positive finite counterbore values
-// when one is requested, and a positive finite countersink diameter with an
-// angle strictly between 0 and 180 degrees. Whether a document is open, whether
-// a body is selected, whether the centre is inside the body and the cross-value
-// counterbore/countersink rules (wider than the main hole, shallower than a
-// blind hole) stay host decisions. CBORE and CSINK are mutually exclusive. This
-// is the simple vertical hole feature, not a Hole Wizard.
+// countersink cone. The `POINT` form (`HOLE POINT <diameter> <depth|THROUGH>
+// [...]`) takes the centre from the one selected sketch point and always
+// carries `HOLE POINT` instead of an explicit `(x, y)`. This module only
+// builds that line and refuses what the host grammar cannot carry: a finite
+// centre when one is used, a positive diameter, either a positive blind depth
+// or the THROUGH word, positive finite counterbore values when one is
+// requested, and a positive finite countersink diameter with an angle strictly
+// between 0 and 180 degrees. Whether a document is open, whether a body (and
+// for the point form, a sketch point) is selected, whether the centre is
+// inside the body and the cross-value counterbore/countersink rules (wider than
+// the main hole, shallower than a blind hole) stay host decisions. CBORE and
+// CSINK are mutually exclusive. This is the simple vertical hole feature, not
+// a full Hole Wizard.
 
 function finite(value: string | number): number | null {
   if (typeof value === 'string' && value.trim() === '') return null;
@@ -23,7 +27,10 @@ function finite(value: string | number): number | null {
 /**
  * Build the typed `HOLE <x> <y> <diameter> <depth|THROUGH>` line, or `null`
  * when the centre is not finite, the diameter is not finite/positive, or a
- * blind depth is missing/not finite/not positive. A non-null `counterbore`
+ * blind depth is missing/not finite/not positive. With
+ * `useSelectedPoint = true` the line is `HOLE POINT <diameter>
+ * <depth|THROUGH>`: `x` and `y` are ignored (not even parsed), so invalid
+ * centre fields cannot block a point-mode command. A non-null `counterbore`
  * appends ` CBORE <diameter> <depth>` after the base line and requires both
  * values to be finite and positive; a non-null `countersink` appends
  * ` CSINK <diameter> <angle>` and requires a finite positive diameter and an
@@ -38,19 +45,26 @@ export function holeCommand(
   through: boolean,
   counterbore?: { diameter: string | number; depth: string | number } | null,
   countersink?: { diameter: string | number; angle: string | number } | null,
+  useSelectedPoint = false,
 ): string | null {
-  const cx = finite(x);
-  const cy = finite(y);
   const d = finite(diameter);
-  if (cx === null || cy === null) return null;
   if (d === null || d <= 0) return null;
+  let prefix: string;
+  if (useSelectedPoint) {
+    prefix = 'HOLE POINT';
+  } else {
+    const cx = finite(x);
+    const cy = finite(y);
+    if (cx === null || cy === null) return null;
+    prefix = `HOLE ${cx} ${cy}`;
+  }
   let line: string;
   if (through) {
-    line = `HOLE ${cx} ${cy} ${d} THROUGH`;
+    line = `${prefix} ${d} THROUGH`;
   } else {
     const z = finite(depth);
     if (z === null || z <= 0) return null;
-    line = `HOLE ${cx} ${cy} ${d} ${z}`;
+    line = `${prefix} ${d} ${z}`;
   }
   if (
     counterbore !== undefined && counterbore !== null

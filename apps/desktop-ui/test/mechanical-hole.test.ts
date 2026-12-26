@@ -1,14 +1,15 @@
 // The mechanical simple vertical Hole surface contract.
 //
 // `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-// CSINK <diameter> <angle>]` is the already-typed host command. The builder
-// only refuses inputs the grammar cannot carry (non-finite centre,
-// non-positive diameter/depth, non-positive counterbore values, a non-positive
-// countersink diameter or an angle outside (0, 180), and CBORE + CSINK
-// together); the tray row and ribbon entry are chrome-local and open the
-// panel, which owns the typed values and sends the line through the one
-// `cad_command` funnel. This is the simple vertical hole slice, not a Hole
-// Wizard.
+// CSINK <diameter> <angle>]` (or `HOLE POINT ...` when the centre comes from
+// the selected sketch point) is the already-typed host command. The builder
+// only refuses inputs the grammar cannot carry (non-finite centre in the
+// explicit form, non-positive diameter/depth, non-positive counterbore values,
+// a non-positive countersink diameter or an angle outside (0, 180), and CBORE
+// + CSINK together); the tray row and ribbon entry are chrome-local and open
+// the panel, which owns the typed values and sends the line through the one
+// `cad_command` funnel. This is the simple vertical hole slice, not a full
+// Hole Wizard.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -136,6 +137,47 @@ test('the hole builder refuses non-positive countersink values and angles outsid
   }
 });
 
+test('the hole builder uses the selected sketch point form without reading x/y', () => {
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, null, true),
+    'HOLE POINT 10 5',
+  );
+  assert.equal(
+    holeCommand('x', 'y', 8, '6', false, null, null, true),
+    'HOLE POINT 8 6',
+    'invalid X/Y must not block a point-mode command',
+  );
+  assert.equal(
+    holeCommand(NaN, Infinity, 8, '', true, null, null, true),
+    'HOLE POINT 8 THROUGH',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, null, true),
+    'HOLE POINT 10 5 CBORE 16 2',
+  );
+  assert.equal(
+    holeCommand('bad', 'bad', 10, '', true, null, { diameter: 14, angle: 90 }, true),
+    'HOLE POINT 10 THROUGH CSINK 14 90',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 16, depth: 2 }, { diameter: 20, angle: 90 }, true),
+    null,
+    'CBORE and CSINK stay mutually exclusive in point mode',
+  );
+  assert.equal(holeCommand(0, 0, 0, 5, false, null, null, true), null, 'diameter is still checked');
+  assert.equal(holeCommand(0, 0, 10, 0, false, null, null, true), null, 'depth is still checked');
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, { diameter: 0, depth: 2 }, null, true),
+    null,
+    'counterbore values are still checked',
+  );
+  assert.equal(
+    holeCommand(0, 0, 10, 5, false, null, { diameter: 14, angle: 180 }, true),
+    null,
+    'countersink values are still checked',
+  );
+});
+
 test('the command line admits HOLE with four or seven tokens and the CBORE or CSINK keyword', () => {
   const parse = ARGUMENT_COMMANDS.HOLE.parse;
   for (const admitted of [
@@ -150,6 +192,11 @@ test('the command line admits HOLE with four or seven tokens and the CBORE or CS
     '0 0 4 through csink 8 90',
     '-1.5 2.25 0.5 THROUGH CsInK 2 120',
     '1 2 10 5 CSINK 16 200',
+    'POINT 8 6',
+    'point 8 through',
+    'POINT 8 6 CBORE 14 2',
+    'POINT 8 THROUGH CSINK 14 90',
+    'pOiNt 8 THROUGH cbore 14 2',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -182,6 +229,20 @@ test('the command line admits HOLE with four or seven tokens and the CBORE or CS
     '1 2 10 5 CSINK 0 60',
     '1 2 10 5 CSINK 16 0',
     '1 2 10 5 CSINK 16 -5',
+    'POINT',
+    'POINT 8',
+    'POINT 8 6 7',
+    'POINT x 6',
+    'POINT 8 y',
+    'POINT 0 6',
+    'POINT 8 0',
+    'POINT 8 6 CBORE',
+    'POINT 8 6 CBORE 14',
+    'POINT 8 6 CBORE 14 2 3',
+    'POINT 8 6 CSINK',
+    'POINT 8 6 CSINK 14',
+    'POINT 8 6 CSINK 14 90 1',
+    'POINT 8 6 CBORE 14 2 CSINK 16 90',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -219,10 +280,21 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   const source = await readModule('domains/mechanical/HolePanel.tsx');
   assert.match(
     source,
-    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore \? \{ diameter: counterboreDiameter, depth: counterboreDepth \} : null,\s*countersink \? \{ diameter: countersinkDiameter, angle: countersinkAngle \} : null,\s*\);/,
+    /const command = holeCommand\(\s*x, y, diameter, depth, through,\s*counterbore \? \{ diameter: counterboreDiameter, depth: counterboreDepth \} : null,\s*countersink \? \{ diameter: countersinkDiameter, angle: countersinkAngle \} : null,\s*useSelectedPoint,\s*\);/,
     'the panel passes each optional feature pair only when ticked',
   );
-  assert.match(source, /const baseCommand = holeCommand\(x, y, diameter, depth, through\);/);
+  assert.match(
+    source,
+    /const baseCommand = holeCommand\(x, y, diameter, depth, through, null, null, useSelectedPoint\);/,
+  );
+  assert.match(source, /const \[useSelectedPoint, setUseSelectedPoint\] = useState\(false\);/, 'point mode is off by default');
+  assert.match(source, /t\('hole\.use_point'\)/, 'the point-mode checkbox label is translated');
+  assert.match(source, /t\('hole\.point_hint'\)/, 'the point-mode selection hint is translated');
+  assert.match(
+    source,
+    /disabled=\{useSelectedPoint \? key === 'x' \|\| key === 'y' : false\}/,
+    'X/Y are disabled while the selected sketch point supplies the centre',
+  );
   assert.match(source, /const \[counterbore, setCounterbore\] = useState\(false\);/, 'counterbore is off by default');
   assert.match(source, /const \[counterboreDiameter, setCounterboreDiameter\] = useState\(''\);/, 'no fabricated counterbore diameter');
   assert.match(source, /const \[counterboreDepth, setCounterboreDepth\] = useState\(''\);/, 'no fabricated counterbore depth');
@@ -277,6 +349,8 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
     'hole.hint',
     'hole.x',
     'hole.y',
+    'hole.use_point',
+    'hole.point_hint',
     'hole.diameter',
     'hole.depth',
     'hole.through',

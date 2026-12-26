@@ -1,13 +1,14 @@
 // The mechanical simple vertical Hole tray panel.
 //
 // `HOLE <x> <y> <diameter> <depth|THROUGH> [CBORE <diameter> <depth> |
-// CSINK <diameter> <angle>]` is an already-typed host command: it cuts one
+// CSINK <diameter> <angle>]` (or `HOLE POINT ...` when the selected sketch
+// point supplies the centre) is an already-typed host command: it cuts one
 // vertical cylinder from the selected body's top bound along -Z, preceded by
 // an optional counterbore cylinder or countersink cone. This panel only builds
 // the line through `holeCommand` and dispatches it on the one `cad_command`
 // funnel. A host refusal is shown verbatim; an unusable input is named locally
 // before IPC. CBORE and CSINK are mutually exclusive. This slice is a simple
-// vertical hole, not a Hole Wizard.
+// vertical hole, not a full Hole Wizard.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -29,6 +30,7 @@ export function HolePanel() {
   const { t } = useI18n();
   const [x, setX] = useState('0');
   const [y, setY] = useState('0');
+  const [useSelectedPoint, setUseSelectedPoint] = useState(false);
   const [diameter, setDiameter] = useState('10');
   const [depth, setDepth] = useState('10');
   const [through, setThrough] = useState(false);
@@ -40,11 +42,12 @@ export function HolePanel() {
   const [countersinkAngle, setCountersinkAngle] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const baseCommand = holeCommand(x, y, diameter, depth, through);
+  const baseCommand = holeCommand(x, y, diameter, depth, through, null, null, useSelectedPoint);
   const command = holeCommand(
     x, y, diameter, depth, through,
     counterbore ? { diameter: counterboreDiameter, depth: counterboreDepth } : null,
     countersink ? { diameter: countersinkDiameter, angle: countersinkAngle } : null,
+    useSelectedPoint,
   );
   const blank = command === null;
   const invalidKey = baseCommand === null
@@ -78,6 +81,18 @@ export function HolePanel() {
     <div className="drawing-fields">
       <p className="concept-panel__hint">{t('hole.hint')}</p>
 
+      <label className="drawing-fields__field">
+        <input
+          type="checkbox"
+          checked={useSelectedPoint}
+          onChange={event => setUseSelectedPoint(event.currentTarget.checked)}
+        />
+        <span>{t('hole.use_point')}</span>
+      </label>
+      {useSelectedPoint
+        ? <p className="concept-panel__hint">{t('hole.point_hint')}</p>
+        : null}
+
       <div className="drawing-fields__coords">
         {([
           ['x', x, setX],
@@ -86,7 +101,13 @@ export function HolePanel() {
         ] as const).map(([key, value, setter]) => (
           <label key={key} className="drawing-fields__coord">
             <span>{t(`hole.${key}`)}</span>
-            <input type="number" step="any" value={value} onChange={event => setter(event.currentTarget.value)} />
+            <input
+              type="number"
+              step="any"
+              value={value}
+              disabled={useSelectedPoint ? key === 'x' || key === 'y' : false}
+              onChange={event => setter(event.currentTarget.value)}
+            />
           </label>
         ))}
       </div>

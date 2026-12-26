@@ -34,6 +34,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             depth: Some(5.0),
             counterbore: None,
             countersink: None,
+            center_from_point: false,
         })
     );
     assert_eq!(
@@ -45,6 +46,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             depth: None,
             counterbore: None,
             countersink: None,
+            center_from_point: false,
         })
     );
     assert_eq!(
@@ -56,6 +58,7 @@ fn hole_argument_is_centre_diameter_and_depth_or_through() {
             depth: None,
             counterbore: None,
             countersink: None,
+            center_from_point: false,
         })
     );
 }
@@ -74,6 +77,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
                 depth: 2.0,
             }),
             countersink: None,
+            center_from_point: false,
         })
     );
     assert_eq!(
@@ -88,6 +92,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
                 depth: 1.5,
             }),
             countersink: None,
+            center_from_point: false,
         })
     );
     assert_eq!(
@@ -102,6 +107,7 @@ fn hole_argument_takes_an_optional_trailing_counterbore() {
                 depth: 2.0,
             }),
             countersink: None,
+            center_from_point: false,
         })
     );
 }
@@ -157,6 +163,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
                 diameter: 16.0,
                 angle: 60.0,
             }),
+            center_from_point: false,
         })
     );
     assert_eq!(
@@ -171,6 +178,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
                 diameter: 8.0,
                 angle: 90.0,
             }),
+            center_from_point: false,
         })
     );
     assert_eq!(
@@ -185,6 +193,7 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
                 diameter: 16.0,
                 angle: 2.0,
             }),
+            center_from_point: false,
         })
     );
     // The grammar only requires a finite positive angle; the (0, 180) range is
@@ -206,4 +215,103 @@ fn hole_argument_takes_an_optional_trailing_countersink_but_not_both() {
         let error = parse_hole_argument(argument).expect_err(argument);
         assert!(error.starts_with(code), "{argument}: {error}");
     }
+}
+
+#[test]
+fn hole_point_form_takes_the_centre_from_the_selected_sketch_point() {
+    assert_eq!(
+        parse_hole_argument("POINT 8 6"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: Some(6.0),
+            counterbore: None,
+            countersink: None,
+            center_from_point: true,
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("point 8 through"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: None,
+            counterbore: None,
+            countersink: None,
+            center_from_point: true,
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("PoInT 8 6 CBORE 14 2"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: Some(6.0),
+            counterbore: Some(HoleCounterbore {
+                diameter: 14.0,
+                depth: 2.0,
+            }),
+            countersink: None,
+            center_from_point: true,
+        })
+    );
+    assert_eq!(
+        parse_hole_argument("POINT 8 THROUGH CSINK 14 90"),
+        Ok(HoleInput {
+            x: 0.0,
+            y: 0.0,
+            diameter: 8.0,
+            depth: None,
+            counterbore: None,
+            countersink: Some(HoleCountersink {
+                diameter: 14.0,
+                angle: 90.0,
+            }),
+            center_from_point: true,
+        })
+    );
+    // The grammar only requires a finite positive angle; the (0, 180) range is
+    // enforced by the host as `hole.countersink_angle`.
+    assert!(parse_hole_argument("POINT 8 6 CSINK 14 200").is_ok());
+}
+
+#[test]
+fn hole_point_form_refuses_bad_token_shapes_and_values_by_name() {
+    for (argument, code) in [
+        ("POINT", "hole.invalid_payload"),
+        ("POINT 8", "hole.invalid_payload"),
+        ("POINT 8 6 7", "hole.invalid_payload"),
+        ("POINT x 6", "hole.invalid_payload"),
+        ("POINT 8 y", "hole.invalid_payload"),
+        ("POINT 8 6 CBORE", "hole.invalid_payload"),
+        ("POINT 8 6 CBORE 14", "hole.invalid_payload"),
+        ("POINT 8 6 CBORE 14 2 3", "hole.invalid_payload"),
+        ("POINT 8 6 CSINK", "hole.invalid_payload"),
+        ("POINT 8 6 CSINK 14", "hole.invalid_payload"),
+        ("POINT 8 6 CSINK 14 90 1", "hole.invalid_payload"),
+        ("POINT 8 6 CBORE 14 2 CSINK 16 90", "hole.invalid_payload"),
+        ("POINT 0 6", "hole.diameter"),
+        ("POINT -2 6", "hole.diameter"),
+        ("POINT 8 0", "hole.depth"),
+        ("POINT 8 -2", "hole.depth"),
+        ("POINT 8 1000001", "hole.depth"),
+        ("POINT 8 6 CBORE x 2", "hole.counterbore_diameter"),
+        ("POINT 8 6 CBORE 0 2", "hole.counterbore_diameter"),
+        ("POINT 8 6 CBORE 14 0", "hole.counterbore_depth"),
+        ("POINT 8 6 CSINK x 90", "hole.countersink_diameter"),
+        ("POINT 8 6 CSINK 0 90", "hole.countersink_diameter"),
+        ("POINT 8 6 CSINK 14 x", "hole.countersink_angle"),
+        ("POINT 8 6 CSINK 14 0", "hole.countersink_angle"),
+    ] {
+        let error = parse_hole_argument(argument).expect_err(argument);
+        assert!(error.starts_with(code), "{argument}: {error}");
+    }
+    let shape = parse_hole_argument("POINT 8").expect_err("missing depth");
+    assert!(
+        shape.contains("HOLE POINT"),
+        "the point-form payload refusal names the POINT form: {shape}"
+    );
 }
