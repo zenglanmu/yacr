@@ -1,12 +1,12 @@
-// ConfigurationManager Design Table contracts (rounds 110-111).
+// ConfigurationManager Design Table contracts (rounds 110-112).
 //
 // The pure pieces are imported and executed: `parseParamListAnswer` normalises
 // the host's `rows[].configs` cells, the `-PARAMETERS CONFIGSET/CONFIGUNSET/
 // CONFIGSUPPRESS/CONFIGUNSUPPRESS` builders, and the DOM-free cell/format
 // helpers. The component, its manager host, its stylesheet and the two catalogs
-// are read as text (the Node runner has no JSX loader). The matrix is read-only
-// apart from the inline clear/unsuppress action on an overridden or suppressed
-// cell; every write goes through the one `cad_command` funnel.
+// are read as text (the Node runner has no JSX loader). Cell values are edited
+// inline (or cleared/unsuppressed) only through the one `cad_command` funnel;
+// the matrix itself still comes from the parent's host read.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -23,6 +23,8 @@ import {
 } from '../src/params/params.ts';
 import {
   designTableCell,
+  designTableCellEditSeed,
+  designTableCellEditable,
   designTableCellStatusKey,
   formatDesignTableCell,
 } from '../src/domains/mechanical/design-table.ts';
@@ -183,6 +185,30 @@ test('the Design Table helpers pick the cell by configuration name and format it
   assert.equal(paramKindKey('length'), 'parameters.kind.length');
 });
 
+test('the inline edit helpers hide suppressed/null cells and seed from the bare number', () => {
+  const inherited = { name: 'Thin', value: 2.5, status: 'inherited' };
+  const overridden = { name: 'Thin', value: 6, status: 'overridden' };
+  const suppressed = { name: 'Thin', value: 7, status: 'suppressed' };
+  const unknown = { name: 'Thin', value: 8, status: 'mystery' };
+
+  // Only a suppressed cell is left out of inline editing; a cell the host did
+  // not send has no value to seed an edit with either.
+  assert.equal(designTableCellEditable(overridden), true);
+  assert.equal(designTableCellEditable(inherited), true);
+  assert.equal(designTableCellEditable(unknown), true);
+  assert.equal(designTableCellEditable(suppressed), false);
+  assert.equal(designTableCellEditable(null), false);
+
+  // The seed is the effective number without the row's unit, through the same
+  // formatParamNumber rule the matrix uses; a missing cell seeds an empty text.
+  assert.equal(designTableCellEditSeed(overridden), formatParamNumber(6));
+  assert.equal(designTableCellEditSeed(overridden), '6');
+  assert.equal(designTableCellEditSeed(inherited), '2.5');
+  assert.equal(designTableCellEditSeed(suppressed), '7');
+  assert.equal(designTableCellEditSeed({ name: 'Thin', value: 0, status: 'inherited' }), '0');
+  assert.equal(designTableCellEditSeed(null), '');
+});
+
 // ---------------------------------------------------------------------------
 // The `-PARAMETERS CONFIGSET/CONFIGUNSET` builders.
 // ---------------------------------------------------------------------------
@@ -282,7 +308,7 @@ test('configSuppressCommand and configUnsuppressCommand reuse CONFIGSET name/tar
 // The Design Table component.
 // ---------------------------------------------------------------------------
 
-test('DesignTable renders the host matrix read-only and writes only through the form', async () => {
+test('DesignTable renders the host matrix and writes only through the one command funnel', async () => {
   const component = stripComments(await readModule(COMPONENT_PATH));
   assert.ok(component.includes("import { invoke } from '../../host/invoke.ts';"));
   assert.ok(component.includes("invoke('cad_command', { command })"));
@@ -327,12 +353,12 @@ test('DesignTable renders the host matrix read-only and writes only through the 
   // The override form: two selects, one expression input, set/unset/suppress/
   // unsuppress buttons; no document disables the fieldset and nothing is sent;
   // local invalid and host refusals are shown (the latter verbatim) in a live
-  // alert.
+  // alert. The second `<input` is the inline cell edit input.
   assert.equal(component.includes('<fieldset className="design-table__form" disabled={formDisabled}>'), true);
   assert.ok(component.includes('const formDisabled = disabled || busy || configName === \'\' || paramName === \'\';'));
-  assert.ok(component.includes('if (disabled) return;'));
+  assert.ok(component.includes('if (disabled) return false;'));
   assert.equal((component.match(/<select/g) ?? []).length, 2);
-  assert.equal((component.match(/<input/g) ?? []).length, 1);
+  assert.equal((component.match(/<input/g) ?? []).length, 2, 'the form input and the inline edit input');
   assert.ok(component.includes("t('configurations.design_table.expr')"));
   assert.ok(component.includes("placeholder={t('configurations.design_table.expr_placeholder')}"));
   assert.ok(component.includes("t('configurations.design_table.set')"));
@@ -376,10 +402,105 @@ test('DesignTable renders the host matrix read-only and writes only through the 
   assert.ok(component.includes("t('configurations.design_table.cell_unsuppress_label', {"));
   assert.ok(component.includes('param: row.name,'));
   assert.ok(component.includes('config: config.name,'));
-  assert.equal(component.match(/disabled=\{disabled \|\| busy\}/g)?.length, 2, 'both cell actions disable while busy');
+  assert.equal(
+    component.match(/disabled=\{disabled \|\| busy\}/g)?.length,
+    6,
+    'the edit trigger, edit input, apply, cancel and both cell actions disable while busy',
+  );
   assert.equal(component.match(/setSelectedConfig\(/g)?.length, 1, 'config selection only changes in the select');
   assert.equal(component.match(/setSelectedParam\(/g)?.length, 1, 'row selection only changes in the select');
   assert.equal(component.match(/invoke\(/g)?.length, 1, 'cell actions reuse the one command funnel');
+});
+
+test('DesignTable edits one non-suppressed cell inline through the same CONFIGSET funnel', async () => {
+  const component = stripComments(await readModule(COMPONENT_PATH));
+
+  // `run` reports whether the write was accepted (boolean), so inline editing
+  // closes only on a real accepted command and keeps the input on refusal.
+  assert.ok(component.includes('const run = async (command: string | null): Promise<boolean> => {'));
+  assert.ok(component.includes('if (disabled) return false;'));
+  assert.ok(component.includes("setError(t('configurations.design_table.invalid'));"));
+  assert.equal(component.match(/return true;/g)?.length, 1, 'only the accepted branch returns true');
+  assert.ok(component.includes('return false;'));
+  assert.ok(component.includes('setExpression(\'\');'), 'success still clears the form expression');
+  assert.ok(component.includes('onRefresh();'), 'success still asks the parent to re-read');
+
+  // Inline editing owns its own state and never changes the form's selection.
+  assert.ok(component.includes(
+    'const [editing, setEditing] = useState<{ config: string; param: string } | null>(null);',
+  ));
+  assert.ok(component.includes("const [editText, setEditText] = useState('');"));
+  assert.equal(component.match(/setSelectedConfig\(/g)?.length, 1, 'config selection only changes in the select');
+  assert.equal(component.match(/setSelectedParam\(/g)?.length, 1, 'row selection only changes in the select');
+
+  // The edit trigger is offered on a cell that exists and is not suppressed
+  // (inherited/overridden), uses the {param}/{config} label, and switches the
+  // single editing target while re-seeding the text.
+  assert.ok(component.includes('const editable = designTableCellEditable(cell);'));
+  assert.ok(component.includes('const editingThis = editing !== null'));
+  assert.ok(component.includes('&& editing.config === config.name'));
+  assert.ok(component.includes('&& editing.param === row.name;'));
+  assert.ok(component.includes('{editable && !editingThis ? ('));
+  assert.ok(component.includes('className="design-table__cell-edit"'));
+  assert.ok(component.includes("{t('configurations.design_table.edit')}"));
+  assert.ok(component.includes('setEditing({ config: config.name, param: row.name });'));
+  assert.ok(component.includes('setEditText(designTableCellEditSeed(cell));'));
+
+  // The editing cell renders one input plus Apply/Cancel; both the label on the
+  // trigger and the input carry the same translated placeholder.
+  assert.ok(component.includes('{editingThis ? ('));
+  assert.ok(component.includes('className="design-table__edit-actions"'));
+  assert.ok(component.includes('className="design-table__edit-input"'));
+  assert.ok(component.includes('value={editText}'));
+  assert.ok(component.includes('onChange={event => setEditText(event.currentTarget.value)}'));
+  assert.ok(component.includes("{t('configurations.design_table.edit_apply')}"));
+  assert.ok(component.includes("{t('configurations.design_table.edit_cancel')}"));
+  assert.equal(
+    component.match(/t\('configurations\.design_table\.cell_edit_label', \{/g)?.length,
+    2,
+    'edit trigger and edit input both name the cell',
+  );
+  assert.ok(component.includes('param: row.name,'));
+  assert.ok(component.includes('config: config.name,'));
+
+  // Enter applies, Escape cancels without bubbling; both prevent the default.
+  assert.equal(component.match(/if \(event\.key === 'Enter'\)/g)?.length, 2, 'form input and edit input apply on Enter');
+  assert.ok(component.includes("} else if (event.key === 'Escape') {"));
+  assert.ok(component.includes('event.stopPropagation();'));
+  assert.equal(component.match(/event\.preventDefault\(\);/g)?.length, 3, 'Enter twice and Escape once');
+  assert.ok(component.includes('void applyEdit();'));
+  assert.ok(component.includes('cancelEdit();'));
+
+  // Apply builds CONFIGSET for the editing cell (not the form selection), goes
+  // through `run`, and clears editing only when accepted. Cancel never runs.
+  assert.ok(component.includes('const applyEdit = async (): Promise<void> => {'));
+  assert.ok(component.includes('const command = configSetCommand(editing.config, editing.param, editText);'));
+  assert.ok(component.includes('const accepted = await run(command);'));
+  assert.ok(component.includes('if (accepted) setEditing(null);'));
+  assert.ok(component.includes('const cancelEdit = (): void => {'));
+  const cancelMatch = component.match(/const cancelEdit = \(\): void => \{[\s\S]*?\n  \};/);
+  assert.ok(cancelMatch, 'the cancel handler is present');
+  assert.ok(cancelMatch[0].includes('setEditing(null);'));
+  assert.equal(cancelMatch[0].includes('run('), false, 'cancel never dispatches');
+  assert.equal(cancelMatch[0].includes('configSetCommand'), false, 'cancel never builds a command');
+
+  // Disabled/busy guard: trigger, input, apply and cancel all disable, and the
+  // suppressed cell keeps only its unsuppress action (no edit trigger).
+  assert.equal(
+    component.match(/disabled=\{disabled \|\| busy\}/g)?.length,
+    6,
+    'edit trigger, edit input, apply, cancel and both cell actions disable while busy',
+  );
+  assert.ok(component.includes("cell !== null && cell.status === 'suppressed'"));
+  assert.ok(component.includes("t('configurations.design_table.unsuppress')"));
+
+  // One funnel, no storage, no network, no hard-coded copy.
+  assert.equal(component.match(/invoke\(/g)?.length, 1, 'inline editing reuses the one command funnel');
+  assert.equal(component.includes('localStorage'), false);
+  assert.equal(component.includes('sessionStorage'), false);
+  assert.equal(component.includes('fetch('), false);
+  assert.equal(component.includes('XMLHttpRequest'), false);
+  assert.doesNotMatch(component, noCjk);
 });
 
 test('the Design Table model is DOM-free, translation-free and formats with formatParamNumber', async () => {
@@ -387,6 +508,8 @@ test('the Design Table model is DOM-free, translation-free and formats with form
   assert.ok(model.includes('export function designTableCell('));
   assert.ok(model.includes('export function formatDesignTableCell('));
   assert.ok(model.includes('export function designTableCellStatusKey('));
+  assert.ok(model.includes('export function designTableCellEditable('));
+  assert.ok(model.includes('export function designTableCellEditSeed('));
   assert.ok(model.includes('formatParamNumber(cell.value)'));
   assert.ok(model.includes('paramStatusKey(cell.status)'));
   for (const banned of [
@@ -450,6 +573,9 @@ test('the Design Table stylesheet is mechanical-scoped and bounded', async () =>
     '.design-table__cell.is-overridden',
     '.design-table__cell.is-suppressed',
     '.design-table__cell-action',
+    '.design-table__cell-edit',
+    '.design-table__edit-actions',
+    '.design-table__edit-input',
     '.design-table__form:disabled',
     '.design-table__field select',
     '.design-table__field input',
@@ -474,8 +600,8 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
   const expected = {
     'configurations.design_table.heading': ['设计表', 'Design Table'],
     'configurations.design_table.hint': [
-      '行为参数，列为命名配置；单元格是该配置下的有效值。已覆盖或已抑制的单元格带有标记，并可直接在单元格内清除覆盖或取消抑制。在下方表单中写入或清除覆盖、抑制或取消抑制（经 -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS）。',
-      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. Overridden or suppressed cells carry a marker and an inline action to clear the override or unsuppress. Use the form below to write or clear an override, or to suppress or unsuppress (through -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS).',
+      '行为参数，列为命名配置；单元格是该配置下的有效值。未抑制的单元格可点击“编辑”就地修改并写回该配置的覆盖；已覆盖或已抑制的单元格带有标记，并可直接在单元格内清除覆盖或取消抑制。在下方表单中写入或清除覆盖、抑制或取消抑制（经 -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS）。',
+      'Rows are parameters and columns are named configurations; a cell is the effective value under that configuration. A non-suppressed cell can be edited inline with the Edit button, which writes an override for that configuration; overridden or suppressed cells carry a marker and an inline action to clear the override or unsuppress. Use the form below to write or clear an override, or to suppress or unsuppress (through -PARAMETERS CONFIGSET / CONFIGUNSET / CONFIGSUPPRESS / CONFIGUNSUPPRESS).',
     ],
     'configurations.design_table.empty': [
       '还没有配置；先创建配置后再编辑覆盖。',
@@ -514,6 +640,13 @@ test('both catalogs carry the same Design Table keys with the requested copy', (
     'configurations.design_table.cell_unsuppress_label': [
       '取消抑制 {param} 在 {config}',
       'Unsuppress {param} in {config}',
+    ],
+    'configurations.design_table.edit': ['编辑', 'Edit'],
+    'configurations.design_table.edit_apply': ['应用', 'Apply'],
+    'configurations.design_table.edit_cancel': ['取消', 'Cancel'],
+    'configurations.design_table.cell_edit_label': [
+      '编辑 {param} 在 {config} 的值',
+      'Edit {param} in {config}',
     ],
   };
   for (const [key, [zhCopy, enCopy]] of Object.entries(expected)) {

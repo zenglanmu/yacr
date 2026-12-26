@@ -16,6 +16,13 @@
 // overridden or suppressed cell (clear the override / unsuppress) that sends the
 // same command for that cell's configuration and parameter without touching the
 // form's selected configuration or parameter.
+//
+// Any non-suppressed cell that has a value can also be edited inline: a small
+// Edit button opens one compact input seeded with the cell's effective number,
+// and Apply sends the same `CONFIGSET` line for that cell's configuration and
+// parameter through the one `cad_command` funnel. A suppressed cell is not
+// editable until it is unsuppressed. Inline editing keeps its own `editing`
+// state and never changes the form's selected configuration or parameter.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -29,6 +36,8 @@ import {
 import type { ParamConfigRow, ParamRow } from '../../params/params.ts';
 import {
   designTableCell,
+  designTableCellEditSeed,
+  designTableCellEditable,
   designTableCellStatusKey,
   formatDesignTableCell,
 } from './design-table.ts';
@@ -68,6 +77,8 @@ export function DesignTable(props: DesignTableProps) {
   const [expression, setExpression] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ config: string; param: string } | null>(null);
+  const [editText, setEditText] = useState('');
 
   const activeName = configurations.find(config => config.active)?.name ?? active;
   const defaultConfig = configurations.find(config => config.name === activeName)?.name
@@ -81,11 +92,11 @@ export function DesignTable(props: DesignTableProps) {
     : (rows[0]?.name ?? '');
   const formDisabled = disabled || busy || configName === '' || paramName === '';
 
-  const run = async (command: string | null): Promise<void> => {
-    if (disabled) return;
+  const run = async (command: string | null): Promise<boolean> => {
+    if (disabled) return false;
     if (command === null) {
       setError(t('configurations.design_table.invalid'));
-      return;
+      return false;
     }
     setError('');
     setBusy(true);
@@ -96,8 +107,10 @@ export function DesignTable(props: DesignTableProps) {
       }
       setExpression('');
       onRefresh();
+      return true;
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : String(reason));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -117,6 +130,18 @@ export function DesignTable(props: DesignTableProps) {
 
   const unsuppressOverride = async (): Promise<void> => {
     await run(configUnsuppressCommand(configName, paramName));
+  };
+
+  const applyEdit = async (): Promise<void> => {
+    if (editing === null) return;
+    const command = configSetCommand(editing.config, editing.param, editText);
+    const accepted = await run(command);
+    if (accepted) setEditing(null);
+  };
+
+  const cancelEdit = (): void => {
+    setEditing(null);
+    setEditText('');
   };
 
   return (
@@ -165,6 +190,10 @@ export function DesignTable(props: DesignTableProps) {
                     {configurations.map(config => {
                       const cell = designTableCell(row, config);
                       const statusKey = designTableCellStatusKey(cell);
+                      const editable = designTableCellEditable(cell);
+                      const editingThis = editing !== null
+                        && editing.config === config.name
+                        && editing.param === row.name;
                       const className = cell === null || statusKey === null
                         ? 'design-table__cell'
                         : `design-table__cell is-${cell.status}`;
@@ -181,6 +210,64 @@ export function DesignTable(props: DesignTableProps) {
                           {statusKey === null ? null : (
                             <span className="design-table__status">{t(statusKey)}</span>
                           )}
+                          {editable && !editingThis ? (
+                            <button
+                              type="button"
+                              className="design-table__cell-edit"
+                              disabled={disabled || busy}
+                              aria-label={t('configurations.design_table.cell_edit_label', {
+                                param: row.name,
+                                config: config.name,
+                              })}
+                              onClick={() => {
+                                setEditing({ config: config.name, param: row.name });
+                                setEditText(designTableCellEditSeed(cell));
+                              }}
+                            >
+                              {t('configurations.design_table.edit')}
+                            </button>
+                          ) : null}
+                          {editingThis ? (
+                            <span className="design-table__edit-actions">
+                              <input
+                                type="text"
+                                className="design-table__edit-input"
+                                aria-label={t('configurations.design_table.cell_edit_label', {
+                                  param: row.name,
+                                  config: config.name,
+                                })}
+                                value={editText}
+                                disabled={disabled || busy}
+                                onChange={event => setEditText(event.currentTarget.value)}
+                                onKeyDown={event => {
+                                  if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    void applyEdit();
+                                  } else if (event.key === 'Escape') {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    cancelEdit();
+                                  }
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="design-table__edit-button"
+                                disabled={disabled || busy}
+                                onClick={() => void applyEdit()}
+                              >
+                                {t('configurations.design_table.edit_apply')}
+                              </button>
+                              <button
+                                type="button"
+                                className="design-table__edit-button"
+                                disabled={disabled || busy}
+                                onClick={cancelEdit}
+                              >
+                                {t('configurations.design_table.edit_cancel')}
+                              </button>
+                            </span>
+                          ) : null}
                           {cell !== null && cell.status === 'overridden' ? (
                             <button
                               type="button"

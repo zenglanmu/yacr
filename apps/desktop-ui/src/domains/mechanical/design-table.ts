@@ -45,3 +45,24 @@ export function designTableCellStatusKey(cell: ParamConfigCell | null): string |
   if (cell === null || cell.status === 'inherited') return null;
   return paramStatusKey(cell.status);
 }
+
+/**
+ * Whether the matrix offers inline editing for `cell`.
+ *
+ * A suppressed cell is not editable (the user unsuppresses it first); a
+ * missing cell has no value to seed an edit with. Both inherited and
+ * overridden cells can be edited, which writes an override through CONFIGSET.
+ */
+export function designTableCellEditable(cell: ParamConfigCell | null): boolean {
+  return cell !== null && cell.status !== 'suppressed';
+}
+
+/**
+ * The initial text of the inline edit input for `cell`: the effective number
+ * without the row's unit (so the expression can be edited as-is), or the empty
+ * string when the host sent no cell.
+ */
+export function designTableCellEditSeed(cell: ParamConfigCell | null): string {
+  if (cell === null) return '';
+  return formatParamNumber(cell.value);
+}
