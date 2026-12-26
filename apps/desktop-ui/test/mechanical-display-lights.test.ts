@@ -43,7 +43,7 @@ test('Lights is a DisplayManager tab between Appearances and Cameras', () => {
   assert.equal(DISPLAY_MANAGER_DEFAULT_TAB, 'appearance');
   assert.deepEqual(
     DISPLAY_MANAGER_TABS.map(tab => tab.id),
-    ['appearance', 'lights', 'cameras', 'scenes', 'shadows', 'fog'],
+    ['appearance', 'decals', 'lights', 'cameras', 'scenes', 'shadows', 'fog'],
   );
   const lightsIndex = DISPLAY_MANAGER_TABS.findIndex(tab => tab.id === 'lights');
   const camerasIndex = DISPLAY_MANAGER_TABS.findIndex(tab => tab.id === 'cameras');
@@ -56,9 +56,11 @@ test('Lights is a DisplayManager tab between Appearances and Cameras', () => {
 });
 
 test('the keyboard model includes Lights in the wrap and Home/End cycle', () => {
-  assert.equal(nextDisplayManagerTab('appearance', 'ArrowRight'), 'lights');
+  assert.equal(nextDisplayManagerTab('appearance', 'ArrowRight'), 'decals');
+  assert.equal(nextDisplayManagerTab('decals', 'ArrowRight'), 'lights');
   assert.equal(nextDisplayManagerTab('lights', 'ArrowRight'), 'cameras');
-  assert.equal(nextDisplayManagerTab('lights', 'ArrowLeft'), 'appearance');
+  assert.equal(nextDisplayManagerTab('lights', 'ArrowLeft'), 'decals');
+  assert.equal(nextDisplayManagerTab('decals', 'ArrowLeft'), 'appearance');
   assert.equal(nextDisplayManagerTab('cameras', 'ArrowLeft'), 'lights');
   assert.equal(nextDisplayManagerTab('fog', 'ArrowRight'), 'appearance');
   assert.equal(nextDisplayManagerTab('appearance', 'ArrowLeft'), 'fog');

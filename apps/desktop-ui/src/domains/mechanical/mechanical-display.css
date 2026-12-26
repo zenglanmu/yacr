@@ -1,7 +1,8 @@
 /* The mechanical DisplayManager (left manager strip).
  *
- * One manager, six pages: the reused Appearances, Scenes, Shadows and Fog
- * bodies plus the real Lights page and the real saved-view Cameras page. Every
+ * One manager, seven pages: the reused Appearances, Scenes, Shadows and Fog
+ * bodies plus the explicit empty Decals page, the real Lights page and the
+ * real saved-view Cameras page. Every
  * rule is scoped to the mechanical application domain, so shared tray, palette
  * and concept classes keep their existing behaviour elsewhere.
  * The strip stays readable in the narrow tray: the six tab labels share the
@@ -246,4 +247,19 @@
   border: 1px solid var(--danger);
   border-radius: 2px;
   color: var(--danger);
+}
+
+/* The Decals page has no decal data model yet: it renders one neutral empty
+ * sentence and no rows or controls. */
+:root[data-domain="mechanical"] .display-decals {
+  min-width: 0;
+  min-height: 0;
+  font-size: 11px;
+}
+
+:root[data-domain="mechanical"] .display-decals__empty {
+  margin: 0;
+  padding: 8px 4px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
 }

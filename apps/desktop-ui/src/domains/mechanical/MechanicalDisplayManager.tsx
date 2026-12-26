@@ -1,10 +1,11 @@
 // The mechanical DisplayManager.
 //
-// One left-strip manager with six real pages: Appearances renders the shipped
-// Materials body, Lights renders the document's real directional light and
-// camera headlight, Cameras renders the document's saved named views, Scenes
-// renders the shipped Scenes body and Shadows/Fog render the shipped concept
-// display bodies. This component only binds the tablist
+// One left-strip manager with seven pages: Appearances renders the shipped
+// Materials body, Decals renders the explicit not-yet-available empty state,
+// Lights renders the document's real directional light and camera headlight,
+// Cameras renders the document's saved named views, Scenes renders the shipped
+// Scenes body and Shadows/Fog render the shipped concept display bodies. This
+// component only binds the tablist
 // semantics to the page store; the store owns the single versioned browser
 // storage entry (`yacr.mechanical.displayPage`) and hydrates it at module load,
 // so hiding the manager, switching the domain or having no document never
@@ -17,6 +18,7 @@ import { MaterialsBody } from '../concept/MaterialsPanel.tsx';
 import { ScenesBody } from '../concept/ConceptScenesPanel.tsx';
 import { DisplayBody } from '../ui/tray-display-bodies.tsx';
 import { DisplayCamerasBody } from './DisplayCamerasBody.tsx';
+import { DisplayDecalsBody } from './DisplayDecalsBody.tsx';
 import { DisplayLightsBody } from './DisplayLightsBody.tsx';
 import {
   DISPLAY_MANAGER_TABS,
@@ -95,6 +97,8 @@ export function MechanicalDisplayManager() {
               <DisplayLightsBody />
             </div>
           </div>
+        ) : tab === 'decals' ? (
+          <DisplayDecalsBody />
         ) : tab === 'cameras' ? (
           <DisplayCamerasBody />
         ) : tab === 'scenes' ? (

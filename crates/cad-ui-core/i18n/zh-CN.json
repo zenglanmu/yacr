@@ -5444,6 +5444,8 @@
   "mechanical.manager.property": "PropertyManager",
   "mechanical.manager.configuration": "ConfigurationManager",
   "mechanical.manager.appearance": "外观",
+  "mechanical.manager.decals": "贴花",
+  "mechanical.manager.decals.empty": "尚未提供贴花列表。",
   "mechanical.manager.cameras": "相机",
   "mechanical.manager.lights": "灯光",
   "mechanical.manager.display": "显示管理器",

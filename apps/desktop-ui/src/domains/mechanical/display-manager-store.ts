@@ -1,8 +1,8 @@
 // The mechanical DisplayManager's selected page: chrome-local persisted UI state.
 //
-// Which page (Appearances, Lights, Cameras, Scenes, Shadows or Fog) the left
-// DisplayManager shows is presentation state only: never sent over IPC and
-// never written to the document. It is remembered in one versioned
+// Which page (Appearances, Decals, Lights, Cameras, Scenes, Shadows or Fog) the
+// left DisplayManager shows is presentation state only: never sent over IPC
+// and never written to the document. It is remembered in one versioned
 // `localStorage` entry
 // (`yacr.mechanical.displayPage`, JSON `{version:1,tab:'...'}`) so a restart
 // reopens the same DisplayManager page, mirroring the other mechanical manager
@@ -162,7 +162,7 @@ export function subscribeDisplayManagerTab(listener: () => void): () => void {
 /**
  * Select one DisplayManager page.
  *
- * An unknown page id is ignored: the strip always shows one of the six
+ * An unknown page id is ignored: the strip always shows one of the seven
  * declared pages. Selecting the already-active page is a no-op so subscribers
  * are not woken needlessly and storage is not written again. A real change
  * writes the single versioned entry and then notifies subscribers; a blocked

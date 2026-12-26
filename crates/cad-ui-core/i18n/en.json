@@ -5444,6 +5444,8 @@
   "mechanical.manager.property": "PropertyManager",
   "mechanical.manager.configuration": "ConfigurationManager",
   "mechanical.manager.appearance": "Appearances",
+  "mechanical.manager.decals": "Decals",
+  "mechanical.manager.decals.empty": "The decal list is not available yet.",
   "mechanical.manager.cameras": "Cameras",
   "mechanical.manager.lights": "Lights",
   "mechanical.manager.display": "DisplayManager",
