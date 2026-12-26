@@ -104,6 +104,7 @@ const INSERT_FEATURE = panel('mechanical.menu.insert_feature', 'mechanical.panel
   { id: 'mechanical.menu.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE', hintKey: 'draw.kind.revolve.hint' },
   { id: 'mechanical.menu.sweep', labelKey: 'mechanical.item.sweep', icon: 'spline', command: 'SWEEP', hintKey: 'mechanical.item.sweep.hint' },
   { id: 'mechanical.menu.loft', labelKey: 'mechanical.item.loft', icon: 'polyline', command: 'LOFT', hintKey: 'mechanical.item.loft.hint' },
+  { id: 'mechanical.menu.loft_closed', labelKey: 'mechanical.item.loft_closed', icon: 'polyline', command: 'LOFT CLOSED', hintKey: 'draw.kind.loft.hint' },
 ]);
 
 const INSERT_REFERENCE = panel('mechanical.menu.insert_reference', 'mechanical.panel.feature_reference', [

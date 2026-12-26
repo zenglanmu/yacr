@@ -5691,6 +5691,7 @@
   "mechanical.item.sweep.hint": "Sweep one closed profile along a straight or sampled curved open path; `sweepTwist` twists the section, and a second coplanar open chain acts as a per-vertex guide with one point per profile vertex (linear morph, labelled approximate).",
   "mechanical.item.loft.hint": "Select two or more closed planar profiles with matching vertex counts; planes may be skewed, curved sections are sampled and non-planar side quads are split into triangles, all labelled approximate.",
   "mechanical.item.loft": "Loft",
+  "mechanical.item.loft_closed": "Closed Loft",
   "mechanical.item.section_props": "Section Properties",
   "mechanical.item.section_props.hint": "Read the section properties of the selected closed planar profiles (circle/ellipse/closed polyline/closed spline/hatch): area, centroid, centroidal second moments Ix/Iy/Ixy/J, principal axes and moments, radii of gyration kx/ky/kz, section moduli Sx/Sy/S1/S2 and plastic moduli Zx/Zy/Z1/Z2. Read-only; the model is not changed.",
   "mechanical.item.draft_check": "Draft Analysis",

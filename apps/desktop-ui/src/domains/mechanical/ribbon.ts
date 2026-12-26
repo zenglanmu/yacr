@@ -128,6 +128,9 @@ const FEATURE_BASE = panel('mechanical.feature.base', 'mechanical.panel.feature_
   { id: 'mechanical.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE', hintKey: 'draw.kind.revolve.hint', large: true },
   { id: 'mechanical.sweep', labelKey: 'mechanical.item.sweep', icon: 'spline', command: 'SWEEP', hintKey: 'mechanical.item.sweep.hint' },
   { id: 'mechanical.loft', labelKey: 'mechanical.item.loft', icon: 'polyline', command: 'LOFT', hintKey: 'mechanical.item.loft.hint' },
+  // The closed loft is the `LOFT CLOSED` argument form of the same shared-base
+  // command (three or more sections, no end caps); no new command id.
+  { id: 'mechanical.loft_closed', labelKey: 'mechanical.item.loft_closed', icon: 'polyline', command: 'LOFT CLOSED', hintKey: 'draw.kind.loft.hint' },
   { id: 'mechanical.thicken', labelKey: 'mechanical.item.thicken', icon: 'offset', command: 'THICKEN', hintKey: 'mechanical.item.thicken.hint' },
 ]);
 

@@ -5691,6 +5691,7 @@
   "mechanical.item.sweep.hint": "把所选闭合轮廓沿一条直线或采样曲线开放路径扫掠成实体；`sweepTwist` 让截面扭转，第二条共面开放链作为逐顶点引导线（顶点数须等于轮廓，线性映射，标注近似）。",
   "mechanical.item.loft.hint": "选中两条或更多闭合平面轮廓（顶点数相同）；平面可倾斜，曲线截面采样、非平面侧面拆三角，均标注近似。",
   "mechanical.item.loft": "放样",
+  "mechanical.item.loft_closed": "闭合放样",
   "mechanical.item.section_props": "截面属性",
   "mechanical.item.section_props.hint": "读取当前选中的闭合平面轮廓（圆/椭圆/闭合多段线/闭合样条/HATCH）的截面属性：面积、形心、质心二阶矩 Ix/Iy/Ixy/J、主轴与主轴矩、回转半径 kx/ky/kz、截面模量 Sx/Sy/S1/S2 与塑性模量 Zx/Zy/Z1/Z2；只读，不修改模型。",
   "mechanical.item.draft_check": "拔模分析",

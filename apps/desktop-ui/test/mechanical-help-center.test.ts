@@ -135,8 +135,8 @@ function expectedEntries() {
 test('help entries are exactly the real deduplicated command and action rows', () => {
   const expected = expectedEntries();
   assert.ok(expected.length >= 80, `expected the real mechanical catalog, got ${expected.length}`);
-  assert.equal(expected.length, 164, 'the real catalog stays at 164 rows');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 164, 'the exported catalog keeps all 164 rows');
+  assert.equal(expected.length, 165, 'the real catalog stays at 165 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 165, 'the exported catalog keeps all 165 rows');
   const projected = MECHANICAL_HELP_ENTRIES.map(entry => ({
     id: entry.id,
     labelKey: entry.labelKey,
@@ -372,13 +372,13 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const explicit = source.filter(entry => entry.explicitHint);
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
-  assert.equal(explicit.length, 34, '34 first rows carry their own hintKey');
+  assert.equal(explicit.length, 35, '35 first rows carry their own hintKey');
   assert.equal(candidates.length, 130, '130 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 9, 'the catalog actually carries nine of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
-    43,
-    'the visible hint rows grow from 34 explicit hints to 43 (34 + 9 fallback)',
+    44,
+    'the visible hint rows grow from 35 explicit hints to 44 (35 + 9 fallback)',
   );
   assert.equal(
     source.filter(entry => entry.labelKey.endsWith('.hint')).length,
@@ -393,7 +393,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     .map(entry => `${entry.kind}:${entry.kind === 'command' ? entry.command : entry.action}`);
   assert.deepEqual(visibleZh, visibleEn, 'both locales hide the same missing candidates');
   assert.deepEqual(visibleEn, [
-    'command:EXTRUDE', 'command:REVOLVE', 'command:SWEEP', 'command:LOFT', 'command:THICKEN',
+    'command:EXTRUDE', 'command:REVOLVE', 'command:SWEEP', 'command:LOFT', 'command:LOFT CLOSED', 'command:THICKEN',
     'command:BOX', 'command:CONE', 'command:CYLINDER', 'command:SPHERE', 'command:TORUS',
     'command:WEDGE', 'command:PYRAMID', 'command:SUBTRACT', 'command:UNION',
     'command:INTERSECT', 'command:PRESSPULL', 'command:EXTRUDECUT', 'action:hole',
@@ -435,7 +435,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     121,
     '121 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 164, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 165, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);
