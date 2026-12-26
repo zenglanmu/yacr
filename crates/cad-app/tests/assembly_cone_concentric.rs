@@ -675,8 +675,8 @@ fn concentric_refuses_non_axis_references_and_cone_faces_need_concentric_or_tang
         &mut controller,
         &[(100, Some("brep:face:0/0")), (101, Some("brep:face:0/0"))],
     );
-    let error = mate(&mut controller, MateKind::Coincident)
-        .expect_err("cone axis with axis-less mate");
+    let error =
+        mate(&mut controller, MateKind::Coincident).expect_err("cone axis with axis-less mate");
     assert!(
         matches!(error, CadError::InvalidInput(ref message) if message.contains("assembly.mate.concentric_reference")),
         "{error}"
