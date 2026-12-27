@@ -88,7 +88,15 @@ fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
 #[test]
 fn datumfeature_argument_parses_a_short_uppercase_letter_and_two_coordinates() {
     let session = session_under_test();
-    for argument in ["A 10 20", "12 0 0", "Z -5 3.5"] {
+    for argument in [
+        "A 10 20",
+        "12 0 0",
+        "Z -5 3.5",
+        "A 10 20 LEADER 80 220",
+        "A 10 20 leader 80 220",
+        "A 10 20 Leader 80.5 -220",
+        "12 0 0 LEADER -5 3.25",
+    ] {
         let error = session
             .datumfeature_argument(argument, &format!("DATUMFEATURE {argument}"))
             .expect_err("a blank session stops at the sheet gate");
@@ -106,15 +114,45 @@ fn datumfeature_argument_parses_a_short_uppercase_letter_and_two_coordinates() {
     for (argument, code) in [
         ("A 10", "drawing.datumfeature_argument"),
         ("A 10 20 30", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER 80", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER 80 220 3", "drawing.datumfeature_argument"),
+        (
+            "A 10 20 LEADER 80 220 LEADER 1 2",
+            "drawing.datumfeature_argument",
+        ),
+        ("A 10 20 TRAILER 80 220", "drawing.datumfeature_argument"),
+        ("A 10 20 30 40 50", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER x 220", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER 80 y", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER 80 NaN", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER 80 inf", "drawing.datumfeature_argument"),
+        ("A 10 20 LEADER -inf 220", "drawing.datumfeature_argument"),
         ("a 10 20", "drawing.datum_letter"),
+        ("a 10 20 leader 80 220", "drawing.datum_letter"),
         ("ABC 10 20", "drawing.datum_letter"),
         ("A1B 10 20", "drawing.datum_letter"),
         ("A 10 x", "drawing.symbol_position"),
+        ("A 10 inf", "drawing.symbol_position"),
     ] {
         let error = session
             .datumfeature_argument(argument, &format!("DATUMFEATURE {argument}"))
             .expect_err("refused");
         assert!(error.contains(code), "{argument}: {error}");
+    }
+    for argument in [
+        "A 10 20 30",
+        "A 10 20 LEADER",
+        "A 10 20 TRAILER 80 220",
+        "A 10 20 LEADER 80 NaN",
+    ] {
+        let error = session
+            .datumfeature_argument(argument, &format!("DATUMFEATURE {argument}"))
+            .expect_err("refused");
+        assert!(
+            error.contains("DATUMFEATURE takes <letter> <x> <y> [LEADER <tx> <ty>]"),
+            "the datumfeature_argument refusal names the new syntax: {error}"
+        );
     }
 }
 

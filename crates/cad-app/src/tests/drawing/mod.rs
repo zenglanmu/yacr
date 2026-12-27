@@ -360,6 +360,7 @@ mod sheet_list_format;
 mod sheet_numbers;
 // `sheet_size`: paper size from any available sheet-border edge.
 mod balloon_leader;
+mod datum_leader;
 mod sheet_size_borders;
 mod symbols;
 mod weldcutlist;

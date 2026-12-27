@@ -327,14 +327,20 @@ export function isBalloonArgument(argument: string): boolean {
 }
 
 /**
- * `DATUMFEATURE <letter> <x> <y>`: one or two ASCII uppercase letters/digits
- * and two finite paper coordinates.
+ * `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one or two ASCII
+ * uppercase letters/digits, two finite paper coordinates and an optional
+ * case-insensitive `LEADER` keyword with two more finite paper coordinates.
+ * Mirrors `drawing_arguments/symbols_argument.rs`; the host owns the
+ * no-sheet/layer/no-write refusals.
  */
 export function isDatumFeatureArgument(argument: string): boolean {
   const parts = tokens(argument);
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3 && parts.length !== 6) return false;
   if (!/^[A-Z0-9]{1,2}$/.test(parts[0])) return false;
-  return parts.slice(1).every(isFiniteDecimal);
+  if (!parts.slice(1, 3).every(isFiniteDecimal)) return false;
+  if (parts.length === 3) return true;
+  if (parts[3].toUpperCase() !== 'LEADER') return false;
+  return parts.slice(4, 6).every(isFiniteDecimal);
 }
 
 /**

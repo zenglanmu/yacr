@@ -91,6 +91,35 @@ test('a datum label rejects lowercase, overlong, non-ASCII and empty letters', (
   }
 });
 
+test('a datum-feature line carries an optional leader target only when both are finite', () => {
+  assert.equal(datumFeatureCommand('A', 35, 200), 'DATUMFEATURE A 35 200');
+  assert.equal(datumFeatureCommand('A', 35, 200, '', ''), 'DATUMFEATURE A 35 200');
+  assert.equal(datumFeatureCommand('A', 35, 200, '   ', '  '), 'DATUMFEATURE A 35 200');
+  assert.equal(datumFeatureCommand('A', 35, 200, 80, 220), 'DATUMFEATURE A 35 200 LEADER 80 220');
+  assert.equal(
+    datumFeatureCommand(' Z9 ', '35', '200', ' 80.5 ', '-12.25'),
+    'DATUMFEATURE Z9 35 200 LEADER 80.5 -12.25',
+  );
+  assert.equal(datumFeatureCommand('12', 0, 0, 0, 0), 'DATUMFEATURE 12 0 0 LEADER 0 0');
+  for (const [leaderX, leaderY] of [
+    ['80', ''],
+    ['', '220'],
+    ['80', '   '],
+    ['x', '220'],
+    ['80', 'y'],
+    [Infinity, 220],
+    [80, -Infinity],
+    [NaN, 220],
+    [80, NaN],
+  ] as const) {
+    assert.equal(
+      datumFeatureCommand('A', 35, 200, leaderX, leaderY),
+      null,
+      `leader ${String(leaderX)}/${String(leaderY)}`,
+    );
+  }
+});
+
 test('a tolerance line carries trimmed free text after finite coordinates', () => {
   assert.equal(geomTolCommand(35, 200, 'Flatness 0.05'), 'GEOMTOL 35 200 Flatness 0.05');
   assert.equal(geomTolCommand('35', '200', '  Profile 0.1  '), 'GEOMTOL 35 200 Profile 0.1');
@@ -274,6 +303,8 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
     'drawing.symbols.datum',
+    'drawing.symbols.datum_leader_x',
+    'drawing.symbols.datum_leader_y',
     'drawing.symbols.geomtol',
     'drawing.symbols.surface',
     'drawing.symbols.hole',
@@ -317,6 +348,15 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     source,
     /balloonCommand\(item, x, y, balloonLeaderX, balloonLeaderY\)/,
     'the balloon section forwards both optional leader targets',
+  );
+  assert.match(source, /const \[datumLeaderX, setDatumLeaderX\] = useState\(''\);/);
+  assert.match(source, /const \[datumLeaderY, setDatumLeaderY\] = useState\(''\);/);
+  assert.match(source, /type="number" step="any" value=\{datumLeaderX\}/);
+  assert.match(source, /type="number" step="any" value=\{datumLeaderY\}/);
+  assert.match(
+    source,
+    /datumFeatureCommand\(letter, x, y, datumLeaderX, datumLeaderY\)/,
+    'the datum section forwards both optional leader targets',
   );
   assert.match(
     source,
@@ -371,6 +411,8 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.invalid',
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
+    'drawing.symbols.datum_leader_x',
+    'drawing.symbols.datum_leader_y',
     'drawing.symbols.weld_title',
     'drawing.symbols.weld_hint',
     'drawing.symbols.weld_kind',
@@ -422,6 +464,8 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
     'drawing.symbols.datum',
+    'drawing.symbols.datum_leader_x',
+    'drawing.symbols.datum_leader_y',
     'drawing.symbols.geomtol',
     'drawing.symbols.hint',
     'drawing.symbols.hole',

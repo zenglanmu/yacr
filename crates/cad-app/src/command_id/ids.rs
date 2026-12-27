@@ -657,7 +657,7 @@ pub enum CommandId {
     /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` (Work-only): one paper item-number circle,
     /// its decimal text and optional leader on layer 0. No associative BOM link.
     Balloon,
-    /// `DATUMFEATURE <letter> <x> <y>` (Work-only): one paper square
+    /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` (Work-only): one paper square
     /// datum-feature frame and its 1..=2 character designation on layer 0.
     DatumFeature,
     /// `GEOMTOL <x> <y> <text>` (Work-only): one paper feature-control frame

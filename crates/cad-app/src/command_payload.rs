@@ -777,7 +777,7 @@ pub enum CommandPayload {
     DrawNote(crate::DrawNoteInput),
     /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: one paper circle + item-number text and optional leader.
     Balloon(BalloonInput),
-    /// `DATUMFEATURE <letter> <x> <y>`: one paper square datum frame + letter.
+    /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one paper square datum frame + letter and optional leader.
     DatumFeature(DatumFeatureInput),
     /// `GEOMTOL <x> <y> <text>`: one paper feature-control frame + text.
     GeomTol(GeomTolInput),

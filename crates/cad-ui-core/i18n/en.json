@@ -3974,6 +3974,8 @@
   "drawing.symbols.balloon": "Insert balloon",
   "drawing.symbols.balloon_leader_x": "Balloon leader target X (optional)",
   "drawing.symbols.balloon_leader_y": "Balloon leader target Y (optional)",
+  "drawing.symbols.datum_leader_x": "Datum leader target X (optional)",
+  "drawing.symbols.datum_leader_y": "Datum leader target Y (optional)",
   "drawing.symbols.datum": "Insert datum",
   "drawing.symbols.geomtol": "Insert tolerance frame",
   "drawing.symbols.surface": "Insert surface finish",

@@ -85,17 +85,32 @@ export function balloonCommand(
   return `${base} LEADER ${targetX} ${targetY}`;
 }
 
-/** `DATUMFEATURE <letter> <x> <y>`: one 1–2 character ASCII datum label. */
+/**
+ * `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one 1–2 character ASCII
+ * datum label at paper x/y, plus an optional paper leader target. Both leader
+ * targets empty leaves the old three-token form; filling only one or a
+ * non-finite target returns `null`.
+ */
 export function datumFeatureCommand(
   letter: string,
   x: string | number,
   y: string | number,
+  leaderX: string | number = '',
+  leaderY: string | number = '',
 ): string | null {
   const label = letter.trim();
   if (!/^[A-Z0-9]{1,2}$/.test(label)) return null;
   const at = position(x, y);
   if (at === null) return null;
-  return `DATUMFEATURE ${label} ${at[0]} ${at[1]}`;
+  const base = `DATUMFEATURE ${label} ${at[0]} ${at[1]}`;
+  const hasLeaderX = !(typeof leaderX === 'string' && leaderX.trim() === '');
+  const hasLeaderY = !(typeof leaderY === 'string' && leaderY.trim() === '');
+  if (!hasLeaderX && !hasLeaderY) return base;
+  if (!hasLeaderX || !hasLeaderY) return null;
+  const targetX = coordinate(leaderX);
+  const targetY = coordinate(leaderY);
+  if (targetX === null || targetY === null) return null;
+  return `${base} LEADER ${targetX} ${targetY}`;
 }
 
 /** `GEOMTOL <x> <y> <text>`: one non-empty, control-free text of ≤128 bytes. */

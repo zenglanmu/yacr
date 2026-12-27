@@ -269,6 +269,17 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   assert.equal(datum('ABC 10 20'), false);
   assert.equal(datum('A 10'), false);
   assert.equal(datum('A x 20'), false);
+  assert.equal(datum('A 10 20 LEADER 80 220'), true);
+  assert.equal(datum('A 10 20 leader 80 220'), true);
+  assert.equal(datum('A 10 20 Leader 80.5 -220'), true);
+  assert.equal(datum('A 10 20 LEADER'), false);
+  assert.equal(datum('A 10 20 LEADER 80'), false);
+  assert.equal(datum('A 10 20 LEADER 80 220 1'), false);
+  assert.equal(datum('A 10 20 TRAILER 80 220'), false);
+  assert.equal(datum('A 10 20 LEADER x 220'), false);
+  assert.equal(datum('A 10 20 LEADER 80 y'), false);
+  assert.equal(datum('A 10 20 LEADER 80 NaN'), false);
+  assert.equal(datum('A 10 20 LEADER 80 inf'), false);
 
   const geomtol = (text: string) => ARGUMENT_COMMANDS.GEOMTOL.parse(text);
   assert.equal(geomtol('10 20 0.05'), true);

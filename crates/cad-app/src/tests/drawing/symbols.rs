@@ -118,6 +118,7 @@ fn datum(letter: &str, x: f64, y: f64) -> CommandPayload {
         letter: letter.into(),
         x,
         y,
+        leader: None,
     })
 }
 

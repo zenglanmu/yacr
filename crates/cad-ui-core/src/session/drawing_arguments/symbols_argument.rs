@@ -3,11 +3,12 @@
 //! `HOLECALLOUT` command lines.
 //!
 //! All five are paper-space annotation placements; the session only parses the
-//! documented shape and dispatches the typed payload. `BALLOON` also accepts an
-//! optional `LEADER <tx> <ty>` tail for a static paper leader. Every semantic refusal
-//! (no sheet, missing layer 0, non-finite paper coordinates, a non-positive
-//! BOM item, a bad datum letter, an empty/bounded/control-free text) belongs to
-//! `cad-app` and keeps its stable `drawing.*` marker.
+//! documented shape and dispatches the typed payload. `BALLOON` and
+//! `DATUMFEATURE` also accept an optional `LEADER <tx> <ty>` tail for a static
+//! paper leader. Every semantic refusal (no sheet, missing layer 0, non-finite
+//! paper coordinates, a non-positive BOM item, a bad datum letter, an
+//! empty/bounded/control-free text) belongs to `cad-app` and keeps its stable
+//! `drawing.*` marker.
 use super::*;
 
 impl super::super::CadSession {
@@ -54,13 +55,21 @@ impl super::super::CadSession {
         )
     }
 
-    /// `DATUMFEATURE <letter> <x> <y>`: a 1..=2 ASCII uppercase/digit letter and
-    /// two finite paper coordinates.
+    /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: a 1..=2 ASCII
+    /// uppercase/digit letter, two finite paper coordinates and, optionally,
+    /// two finite leader-target coordinates after a case-insensitive `LEADER`
+    /// keyword.
     pub(crate) fn datumfeature_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
-        if parts.len() != 3 {
+        let has_leader = parts.len() == 6;
+        if parts.len() != 3 && !has_leader {
             return self.refuse_argument(format!(
-                "drawing.datumfeature_argument: DATUMFEATURE takes <letter> <x> <y>; got {text}"
+                "drawing.datumfeature_argument: DATUMFEATURE takes <letter> <x> <y> [LEADER <tx> <ty>]; got {text}"
+            ));
+        }
+        if has_leader && !parts[3].eq_ignore_ascii_case("LEADER") {
+            return self.refuse_argument(format!(
+                "drawing.datumfeature_argument: DATUMFEATURE takes <letter> <x> <y> [LEADER <tx> <ty>]; got {text}"
             ));
         }
         let letter = parts[0];
@@ -80,6 +89,16 @@ impl super::super::CadSession {
                     .to_string(),
             );
         };
+        let leader = if has_leader {
+            let (Some(tx), Some(ty)) = (finite(parts[4]), finite(parts[5])) else {
+                return self.refuse_argument(format!(
+                    "drawing.datumfeature_argument: DATUMFEATURE takes <letter> <x> <y> [LEADER <tx> <ty>]; got {text}"
+                ));
+            };
+            Some([tx, ty])
+        } else {
+            None
+        };
         self.dispatch_typed_argument(
             "DATUMFEATURE",
             CommandId::DatumFeature,
@@ -87,6 +106,7 @@ impl super::super::CadSession {
                 letter: letter.to_string(),
                 x,
                 y,
+                leader,
             }),
         )
     }

@@ -4,7 +4,9 @@
 //! Each command writes ordinary paper entities on layer 0 (paper millimetres)
 //! with `draw_order = 810`: notes are 800 and the BOM table owns `>= 1000`, so
 //! these markers sit between them. An optional `BALLOON` leader adds a paper
-//! LINE and two V arrowhead legs in the adjacent 811..=813 band. Because they
+//! LINE and two V arrowhead legs in the adjacent 811..=813 band, and an
+//! optional `DATUMFEATURE` leader adds the same three rows in the 821..=823
+//! band. Because they
 //! are ordinary `SemanticGeometry` rows they persist in the `.ymodel`, render,
 //! select and undo exactly like any other drawing entity — no second model, no
 //! associative link, no compound frame and no symbol library. Those are
@@ -13,7 +15,9 @@
 //! * `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` — one CIRCLE around the
 //!   decimal item number plus, with `LEADER`, a paper LINE from the circle rim
 //!   to the target and a two-leg V arrowhead.
-//! * `DATUMFEATURE <letter> <x> <y>` — one 6 mm square frame with the letter.
+//! * `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` — one 6 mm square
+//!   frame with the letter plus, with `LEADER`, a paper LINE from the frame
+//!   edge to the target and a two-leg V arrowhead.
 //! * `GEOMTOL <x> <y> <text>` — one feature-control frame with the text; the
 //!   width follows the text length (2.4 mm/char, 4 mm minimum) and is 5 mm tall.
 //! * `SURFACEFINISH <x> <y> <text>` — one text plus an 8 mm underline tick.
@@ -40,15 +44,22 @@ const BALLOON_RADIUS: f64 = 5.0;
 const BALLOON_LEADER_ORDER: i64 = 811;
 /// First paper `draw_order` of the two V arrowhead legs (812 then 813).
 const BALLOON_ARROW_ORDER: i64 = 812;
-/// Length of each balloon arrowhead leg on paper (millimetres).
-const BALLOON_ARROW_LENGTH: f64 = 3.0;
+/// Length of each leader arrowhead leg on paper (millimetres).
+const SYMBOL_ARROW_LENGTH: f64 = 3.0;
 /// Half of the V arrowhead opening (15°, so the two legs span 30°).
-const BALLOON_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
-/// Smallest balloon-centre-to-target distance (paper millimetres) that counts
-/// as distinct; a nearer target is refused instead of dividing by zero.
-const BALLOON_LEADER_MIN_DISTANCE: f64 = 1e-9;
+const SYMBOL_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
+/// Smallest centre-to-target distance (paper millimetres) that counts as
+/// distinct; a nearer target is refused instead of dividing by zero.
+const SYMBOL_LEADER_MIN_DISTANCE: f64 = 1e-9;
 /// The datum-feature square side (paper millimetres).
 const DATUM_FRAME: f64 = 6.0;
+/// Paper `draw_order` of the optional datum-feature leader line: directly
+/// above the balloon leader band (`811..=813`) and below the weld-symbol
+/// leader band (`890`).
+const DATUM_LEADER_ORDER: i64 = 821;
+/// First paper `draw_order` of the datum feature's two V arrowhead legs (822
+/// then 823).
+const DATUM_ARROW_ORDER: i64 = 822;
 /// The feature-control frame height (paper millimetres).
 const GEOMTOL_HEIGHT: f64 = 5.0;
 /// The minimum feature-control frame width (paper millimetres).
@@ -139,6 +150,48 @@ fn centered_text(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String) -
     text_at(id, layout, x, y, text, SYMBOL_TEXT_HEIGHT)
 }
 
+/// Append one paper leader LINE from `rim` to `target` and its two V arrowhead
+/// legs, consuming fresh entity ids from `candidate`. `anchor` points from the
+/// target back toward the rim where the leader starts. Both legs leave the
+/// target at ±15° around it, so the V tip sits on the target and opens toward
+/// the symbol (the same arrowhead rule as DRAWNOTE). Callers guarantee finite,
+/// distinct points so the arm length is non-zero.
+fn push_leader(
+    candidate: &mut cad_db::DrawingDatabase,
+    layout: LayoutId,
+    entities: &mut Vec<DbEntity>,
+    rim: (f64, f64),
+    target: (f64, f64),
+    leader_order: i64,
+    arrow_order: i64,
+) {
+    entities.push(paper_line_at(
+        candidate.allocate_entity_id(),
+        layout,
+        rim,
+        target,
+        leader_order,
+    ));
+    let arm = (rim.0 - target.0).hypot(rim.1 - target.1);
+    let anchor = ((rim.0 - target.0) / arm, (rim.1 - target.1) / arm);
+    let (sin, cos) = SYMBOL_ARROW_HALF_ANGLE.sin_cos();
+    for (index, sign) in [1.0_f64, -1.0_f64].into_iter().enumerate() {
+        let s = sign * sin;
+        let vx = anchor.0 * cos - anchor.1 * s;
+        let vy = anchor.0 * s + anchor.1 * cos;
+        entities.push(paper_line_at(
+            candidate.allocate_entity_id(),
+            layout,
+            target,
+            (
+                target.0 + SYMBOL_ARROW_LENGTH * vx,
+                target.1 + SYMBOL_ARROW_LENGTH * vy,
+            ),
+            arrow_order + index as i64,
+        ));
+    }
+}
+
 fn text_at(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String, height: f64) -> DbEntity {
     DbEntity {
         object: cad_db::DbObject {
@@ -207,7 +260,7 @@ impl Application {
                     ));
                 }
                 let distance = (tx - input.x).hypot(ty - input.y);
-                if distance <= BALLOON_LEADER_MIN_DISTANCE {
+                if distance <= SYMBOL_LEADER_MIN_DISTANCE {
                     return Err(invalid(
                         "drawing.symbol_position",
                         "BALLOON leader target must differ from the balloon centre",
@@ -217,7 +270,7 @@ impl Application {
                 let uy = (ty - input.y) / distance;
                 let rim = (input.x + BALLOON_RADIUS * ux, input.y + BALLOON_RADIUS * uy);
                 let arm = (rim.0 - tx).hypot(rim.1 - ty);
-                if arm <= BALLOON_LEADER_MIN_DISTANCE {
+                if arm <= SYMBOL_LEADER_MIN_DISTANCE {
                     return Err(invalid(
                         "drawing.symbol_position",
                         "BALLOON leader target must differ from the balloon rim",
@@ -256,35 +309,15 @@ impl Application {
             centered_text(text_id, layout, input.x, input.y, input.item.to_string()),
         ];
         if let (Some([tx, ty]), Some(rim)) = (input.leader, leader_rim) {
-            entities.push(paper_line_at(
-                candidate.allocate_entity_id(),
+            push_leader(
+                &mut candidate,
                 layout,
+                &mut entities,
                 rim,
                 (tx, ty),
                 BALLOON_LEADER_ORDER,
-            ));
-            // `anchor` points from the target back toward the rim where the
-            // leader starts. Both legs leave the target at ±15° around it, so
-            // the V tip sits on the target and opens toward the balloon (the
-            // same arrowhead rule as DRAWNOTE).
-            let arm = (rim.0 - tx).hypot(rim.1 - ty);
-            let anchor = ((rim.0 - tx) / arm, (rim.1 - ty) / arm);
-            let (sin, cos) = BALLOON_ARROW_HALF_ANGLE.sin_cos();
-            for (index, sign) in [1.0_f64, -1.0_f64].into_iter().enumerate() {
-                let s = sign * sin;
-                let vx = anchor.0 * cos - anchor.1 * s;
-                let vy = anchor.0 * s + anchor.1 * cos;
-                entities.push(paper_line_at(
-                    candidate.allocate_entity_id(),
-                    layout,
-                    (tx, ty),
-                    (
-                        tx + BALLOON_ARROW_LENGTH * vx,
-                        ty + BALLOON_ARROW_LENGTH * vy,
-                    ),
-                    BALLOON_ARROW_ORDER + index as i64,
-                ));
-            }
+                BALLOON_ARROW_ORDER,
+            );
         }
         let (change_set, objects) =
             self.commit_symbol_entities(document_id, candidate, transaction, "balloon", &entities)?;
@@ -318,7 +351,9 @@ impl Application {
         })
     }
 
-    /// `DATUMFEATURE <letter> <x> <y>`: one square frame plus its letter.
+    /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one square frame
+    /// plus its letter and, with a leader target, a paper LINE from the frame
+    /// edge to that target plus a two-leg V arrowhead.
     pub(crate) fn draw_datum_feature(
         &mut self,
         session: &SessionState,
@@ -329,7 +364,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.datumfeature_payload",
-                    "DATUMFEATURE takes a DatumFeature { letter, x, y } payload",
+                    "DATUMFEATURE takes a DatumFeature { letter, x, y, leader } payload",
                 ))
             }
         };
@@ -345,6 +380,39 @@ impl Application {
                 "DATUMFEATURE needs finite paper coordinates",
             ));
         }
+        let leader_rim = match input.leader {
+            Some([tx, ty]) => {
+                if !(tx.is_finite() && ty.is_finite()) {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "DATUMFEATURE leader coordinates must be finite",
+                    ));
+                }
+                let half = DATUM_FRAME / 2.0;
+                let distance = (tx - input.x).hypot(ty - input.y);
+                if distance <= SYMBOL_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "DATUMFEATURE leader target must differ from the datum feature centre",
+                    ));
+                }
+                let ux = (tx - input.x) / distance;
+                let uy = (ty - input.y) / distance;
+                // The frame is a square centred on `(x, y)`, so the ray toward
+                // the target meets its boundary at `half / max(|ux|, |uy|)`.
+                let reach = half / ux.abs().max(uy.abs());
+                let rim = (input.x + reach * ux, input.y + reach * uy);
+                let arm = (rim.0 - tx).hypot(rim.1 - ty);
+                if arm <= SYMBOL_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "DATUMFEATURE leader target must differ from the datum frame edge",
+                    ));
+                }
+                Some(rim)
+            }
+            None => None,
+        };
         if !is_datum_letter(&input.letter) {
             return Err(invalid(
                 "drawing.datum_letter",
@@ -370,7 +438,7 @@ impl Application {
         let half = DATUM_FRAME / 2.0;
         let (left, right) = (input.x - half, input.x + half);
         let (bottom, top) = (input.y - half, input.y + half);
-        let entities = vec![
+        let mut entities = vec![
             line(
                 candidate.allocate_entity_id(),
                 layout,
@@ -403,6 +471,17 @@ impl Application {
                 input.letter.clone(),
             ),
         ];
+        if let (Some([tx, ty]), Some(rim)) = (input.leader, leader_rim) {
+            push_leader(
+                &mut candidate,
+                layout,
+                &mut entities,
+                rim,
+                (tx, ty),
+                DATUM_LEADER_ORDER,
+                DATUM_ARROW_ORDER,
+            );
+        }
         let (change_set, objects) = self.commit_symbol_entities(
             document_id,
             candidate,
@@ -413,14 +492,26 @@ impl Application {
         Ok(CommandOutcome {
             objects,
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.datumfeature_created".into(),
-                message: format!(
-                    "DATUMFEATURE: wrote a {DATUM_FRAME} mm square frame for {:?} at ({} , {}); \
-                     associative datum targets and a symbol library are NOT IMPLEMENTED",
-                    input.letter, input.x, input.y
-                ),
+            diagnostics: vec![match input.leader {
+                Some([tx, ty]) => Diagnostic {
+                    object: None,
+                    code: "drawing.datumfeature_created".into(),
+                    message: format!(
+                        "DATUMFEATURE: wrote a {DATUM_FRAME} mm square frame for {:?} at ({} , {}) \
+                         with a leader line and V arrow to ({tx} , {ty}); associative datum targets \
+                         and a symbol library are NOT IMPLEMENTED",
+                        input.letter, input.x, input.y
+                    ),
+                },
+                None => Diagnostic {
+                    object: None,
+                    code: "drawing.datumfeature_created".into(),
+                    message: format!(
+                        "DATUMFEATURE: wrote a {DATUM_FRAME} mm square frame for {:?} at ({} , {}); \
+                         associative datum targets and a symbol library are NOT IMPLEMENTED",
+                        input.letter, input.x, input.y
+                    ),
+                },
             }],
             measurement: None,
             point_report: None,
