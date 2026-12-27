@@ -361,7 +361,13 @@ fn revision(controller: &HostController) -> Revision {
 }
 
 fn undo_depth(controller: &HostController) -> usize {
-    controller.application.history[&controller.document_id].undo_depth()
+    let document = controller.document_id;
+    controller
+        .application
+        .history
+        .get(&document)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0)
 }
 
 fn stored_entity(controller: &HostController) -> DbEntity {
