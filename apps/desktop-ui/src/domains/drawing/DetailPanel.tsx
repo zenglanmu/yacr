@@ -1,11 +1,11 @@
-// The detail-view panel: a circular, axis-aligned rectangular or polygonal
-// boundary in model coordinates, applied as a real `DETAILVIEW` command. The
-// host clips the top-model geometry to the boundary, adds a `DETAIL_` layer, a
-// viewport and a `DETAIL A` label.
+// The detail-view panel: a circular, axis-aligned rectangular, polygonal or
+// (optionally rotated) elliptical boundary in model coordinates, applied as a
+// real `DETAILVIEW` command. The host clips the top-model geometry to the
+// boundary, adds a `DETAIL_` layer, a viewport and a `DETAIL A` label.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';
+import { detailEllipseCommand, detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';
 
 export function DrawingDetailBody() {
   const { t } = useI18n();
@@ -17,6 +17,11 @@ export function DrawingDetailBody() {
   const [rectX2, setRectX2] = useState('');
   const [rectY2, setRectY2] = useState('');
   const [polyText, setPolyText] = useState('');
+  const [ellipseCx, setEllipseCx] = useState('');
+  const [ellipseCy, setEllipseCy] = useState('');
+  const [ellipseRx, setEllipseRx] = useState('');
+  const [ellipseRy, setEllipseRy] = useState('');
+  const [ellipseAngle, setEllipseAngle] = useState('');
   const [scale, setScale] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -64,6 +69,17 @@ export function DrawingDetailBody() {
       return;
     }
     await run(detailPolyCommand(polyText, scale), t('drawing.detail_panel.poly_invalid'));
+  };
+
+  const applyEllipse = async () => {
+    if (detailScale(scale) === null) {
+      await run(null, t('drawing.detail_panel.scale_invalid'));
+      return;
+    }
+    await run(
+      detailEllipseCommand(ellipseCx, ellipseCy, ellipseRx, ellipseRy, ellipseAngle, scale),
+      t('drawing.detail_panel.ellipse_invalid'),
+    );
   };
 
   return (
@@ -153,6 +169,59 @@ export function DrawingDetailBody() {
         </label>
         <button type="button" className="assembly-mates__apply-button" onClick={() => void applyPoly()}>
           {t('drawing.detail_panel.poly_button')}
+        </button>
+      </fieldset>
+      <fieldset className="drawing-detail__ellipse">
+        <legend>{t('drawing.detail_panel.ellipse_title')}</legend>
+        <div className="drawing-fields__coords">
+          <label className="drawing-fields__coord">
+            <span>{t('drawing.detail_panel.ellipse_cx')}</span>
+            <input
+              type="number"
+              step="any"
+              value={ellipseCx}
+              onChange={event => setEllipseCx(event.currentTarget.value)}
+            />
+          </label>
+          <label className="drawing-fields__coord">
+            <span>{t('drawing.detail_panel.ellipse_cy')}</span>
+            <input
+              type="number"
+              step="any"
+              value={ellipseCy}
+              onChange={event => setEllipseCy(event.currentTarget.value)}
+            />
+          </label>
+          <label className="drawing-fields__coord">
+            <span>{t('drawing.detail_panel.ellipse_rx')}</span>
+            <input
+              type="number"
+              step="any"
+              value={ellipseRx}
+              onChange={event => setEllipseRx(event.currentTarget.value)}
+            />
+          </label>
+          <label className="drawing-fields__coord">
+            <span>{t('drawing.detail_panel.ellipse_ry')}</span>
+            <input
+              type="number"
+              step="any"
+              value={ellipseRy}
+              onChange={event => setEllipseRy(event.currentTarget.value)}
+            />
+          </label>
+        </div>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.detail_panel.ellipse_angle')}</span>
+          <input
+            type="number"
+            step="any"
+            value={ellipseAngle}
+            onChange={event => setEllipseAngle(event.currentTarget.value)}
+          />
+        </label>
+        <button type="button" className="assembly-mates__apply-button" onClick={() => void applyEllipse()}>
+          {t('drawing.detail_panel.ellipse_button')}
         </button>
       </fieldset>
     </div>

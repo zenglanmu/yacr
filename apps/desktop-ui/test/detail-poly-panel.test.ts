@@ -95,7 +95,11 @@ test('the detail panel adds a polygonal section with one empty text input and it
   for (const key of POLY_KEYS) {
     assert.ok(source.includes(`t('${key}')`), `the panel reads ${key}`);
   }
-  assert.equal((source.match(/<button\b/g) ?? []).length, 3, 'circle, rectangle and polygon buttons');
+  assert.equal(
+    (source.match(/<button\b/g) ?? []).length,
+    4,
+    'circle, rectangle, polygon and ellipse buttons',
+  );
   assert.ok(source.includes('onClick={() => void applyPoly()}'), 'the polygon button uses its own apply');
   assert.ok(source.includes('detailPolyCommand(polyText, scale)'), 'the polygon builder receives the typed text');
   assert.ok(source.includes('role="alert"'), 'invalid input and host refusals share the alert line');
@@ -157,7 +161,7 @@ test('the polygon section adds no IPC channel, storage or hard-coded CJK', async
   assert.ok(source.includes("import { invoke } from '../../host/invoke.ts';"));
   assert.ok(
     source.includes(
-      "import { detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';",
+      "import { detailEllipseCommand, detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';",
     ),
     'the pure helpers come from the drawing detail module',
   );

@@ -110,7 +110,7 @@ test('the detail panel adds a blank-by-default scale input wired into all three 
   assert.ok(source.includes('step="any"'), 'fractional factors are accepted');
   assert.ok(
     source.includes(
-      "import { detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';",
+      "import { detailEllipseCommand, detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';",
     ),
     'the helpers and the scale validator come from the drawing detail module',
   );
@@ -128,18 +128,22 @@ test('the detail panel adds a blank-by-default scale input wired into all three 
   );
   assert.equal(
     (source.match(/detailScale\(scale\) === null/g) ?? []).length,
-    3,
-    'all three applies validate the scale locally',
+    4,
+    'all four applies validate the scale locally',
   );
   assert.equal(
     (source.match(/t\('drawing\.detail_panel\.scale_invalid'\)/g) ?? []).length,
-    3,
-    'all three applies share the scale-invalid alert',
+    4,
+    'all four applies share the scale-invalid alert',
   );
   assert.ok(source.includes('setError(invalid);'), 'invalid scale uses the existing alert line');
   assert.ok(source.includes("invoke('cad_command'"), 'the one cad_command funnel is kept');
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'no second IPC channel');
-  assert.equal((source.match(/<button\b/g) ?? []).length, 3, 'circle, rectangle and polygon buttons');
+  assert.equal(
+    (source.match(/<button\b/g) ?? []).length,
+    4,
+    'circle, rectangle, polygon and ellipse buttons',
+  );
   assert.equal(
     /[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(source),
     false,
@@ -147,10 +151,10 @@ test('the detail panel adds a blank-by-default scale input wired into all three 
   );
 });
 
-test('both catalogs carry the scale keys with exact copy and the 11016-key set', () => {
+test('both catalogs carry the scale keys with exact copy and the 11024-key set', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11016);
-  assert.equal(Object.keys(en).length, 11016);
+  assert.equal(Object.keys(zh).length, 11024);
+  assert.equal(Object.keys(en).length, 11024);
   assert.equal(zh['drawing.detail_panel.scale'], '比例（SCALE，留空自动适配）');
   assert.equal(en['drawing.detail_panel.scale'], 'Scale (SCALE, blank = automatic fit)');
   assert.equal(

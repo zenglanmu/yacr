@@ -82,3 +82,37 @@ export function detailPolyCommand(text: string, scale?: string | number): string
   if (suffix === null) return null;
   return `DETAILVIEW POLY ${numbers.join(' ')}${suffix === '' ? '' : ` SCALE ${suffix}`}`;
 }
+
+// The elliptical `DETAILVIEW ELLIPSE cx cy rx ry [angle-deg]` write line: a
+// finite center and positive semi-axes, an optional finite rotation angle in
+// degrees (undefined or blank prints no angle, the host's default 0) and the
+// shared SCALE suffix. Numbers print like the other boundary lines (plain JS
+// number formatting).
+export function detailEllipseCommand(
+  cx: string | number,
+  cy: string | number,
+  rx: string | number,
+  ry: string | number,
+  angle?: string | number,
+  scale?: string | number,
+): string | null {
+  const centerX = modelNumber(cx);
+  const centerY = modelNumber(cy);
+  const radiusX = modelNumber(rx);
+  const radiusY = modelNumber(ry);
+  if (centerX === null || centerY === null || radiusX === null || radiusY === null) return null;
+  if (!(radiusX > 0) || !(radiusY > 0)) return null;
+  let rotation = '';
+  if (angle !== undefined) {
+    if (typeof angle === 'string' && angle.trim() === '') {
+      rotation = '';
+    } else {
+      const parsed = modelNumber(angle);
+      if (parsed === null) return null;
+      rotation = ` ${parsed}`;
+    }
+  }
+  const suffix = detailScale(scale);
+  if (suffix === null) return null;
+  return `DETAILVIEW ELLIPSE ${centerX} ${centerY} ${radiusX} ${radiusY}${rotation}${suffix === '' ? '' : ` SCALE ${suffix}`}`;
+}
