@@ -11,8 +11,12 @@
 //!
 //! The copies are ordinary model entities on a `VIEW_FRONT`/`VIEW_RIGHT` layer
 //! and persist in the `.ymodel`; they do **not** update when the source model
-//! changes (no associative drawing views). The source scan only takes top-model
-//! entities: model-space rows on the application-owned drawing-copy layers
+//! changes (no associative drawing views). An exact `Body3d` is not copied as a
+//! 3D body: `app_drawing_view_body` expands the deduplicated exact B-rep edges
+//! (`Line`/`Circle`/`Arc`) into temporary model rows, which are then projected
+//! like any other source curve (no hidden-line removal, no `Unsupported` edges,
+//! no display-edge fallback for `Unavailable` bodies). The source scan only
+//! takes top-model entities: model-space rows on the application-owned drawing-copy layers
 //! (`VIEW_*`, `SECTION_*`, `DETAIL_*`, `DETAILMARK_*`, `CUTMARK_*`, ASCII
 //! case-insensitive prefix) are excluded, so an earlier `DRAWVIEW`,
 //! `SECTIONVIEW` or `DETAILVIEW` copy is never projected again into a new
@@ -20,8 +24,8 @@
 //! rows.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
-use crate::app_drawing_detail_curves::is_model_source_layer;
 use crate::app_drawing_sheet::{layout_view_region, standard_view_clips, two_band_split};
+use crate::app_drawing_view_body::view_source_entities;
 use crate::app_drawing_view_curves::{copy_type_key, project_geometry};
 use crate::*;
 
@@ -216,25 +220,6 @@ fn projection_rotation(direction: &str) -> Option<Transform3> {
         _ => return None,
     }
     Some(Transform3 { matrix: m })
-}
-
-fn copyable(geometry: &SemanticGeometry) -> bool {
-    // LINE/POLYLINE/POINT project directly; CIRCLE/ARC/ELLIPSE/SPLINE are
-    // projected exactly by `app_drawing_view_curves` (circle/arc/ellipse,
-    // edge-on line or tilt ellipse; SPLINE via NURBS affine invariance: rotated
-    // and z-flattened control points with degree/knots/weights/closed kept).
-    // Bodies and the remaining curve kinds stay explicit boundaries
-    // (`drawing.view_empty`/pending) rather than being drawn as their 3D depth.
-    matches!(
-        geometry,
-        SemanticGeometry::Line { .. }
-            | SemanticGeometry::Polyline { .. }
-            | SemanticGeometry::Circle { .. }
-            | SemanticGeometry::Arc { .. }
-            | SemanticGeometry::Ellipse { .. }
-            | SemanticGeometry::Spline { .. }
-            | SemanticGeometry::Point(_)
-    )
 }
 
 /// Drop the model depth so the copy is a true paper-plane projection.
@@ -444,15 +429,7 @@ impl Application {
             },
             attributes: LayerAttributes::default(),
         };
-        let source: Vec<DbEntity> = candidate
-            .entities()
-            .filter(|entity| {
-                entity.space == SpaceId::Model
-                    && is_model_source_layer(&candidate, entity.layer)
-                    && copyable(&entity.geometry)
-            })
-            .cloned()
-            .collect();
+        let source: Vec<DbEntity> = view_source_entities(&candidate);
         let mut copies: Vec<DbEntity> = Vec::new();
         for (layer, rotation) in [(top_layer, Transform3::identity()), (front_layer, rotation)] {
             for entity in &source {
@@ -711,15 +688,7 @@ impl Application {
             },
             attributes: LayerAttributes::default(),
         };
-        let source: Vec<DbEntity> = candidate
-            .entities()
-            .filter(|entity| {
-                entity.space == SpaceId::Model
-                    && is_model_source_layer(&candidate, entity.layer)
-                    && copyable(&entity.geometry)
-            })
-            .cloned()
-            .collect();
+        let source: Vec<DbEntity> = view_source_entities(&candidate);
         let mut copies: Vec<DbEntity> = Vec::new();
         for (layer, direction) in [
             (top_layer, "TOP"),

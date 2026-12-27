@@ -426,6 +426,12 @@ mod view_spline_source;
 // DRAWVIEW source filter: earlier VIEW_/SECTION_/DETAIL_/DETAILMARK_/CUTMARK_
 // copies are never projected again into a new view.
 mod view_source_filter;
+// DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
+// Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported
+// edges are skipped (no display-edge fallback, no hidden-line removal).
+mod view_body_curves;
+mod view_body_edges;
+mod view_body_edges_helpers;
 // The imported-content (picture-branch DIMENSION / spline-path MULTILEADER)
 // decomposition tests, split out of `explode` so both files stay inside the
 // code-size limit.

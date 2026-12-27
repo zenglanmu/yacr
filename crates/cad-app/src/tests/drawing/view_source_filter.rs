@@ -33,6 +33,8 @@ fn model_circle(id: u128, cx: f64, cy: f64, radius: f64) -> DbEntity {
     )
 }
 
+/// A display-only body (no exact B-rep, display edges empty): `DRAWVIEW` has
+/// no exact edge to project, so it still contributes no source row.
 fn box_body(id: u128) -> DbEntity {
     let mut mesh = Mesh::default();
     for x in [0.0, 100.0] {
@@ -130,7 +132,8 @@ fn view_rows(drawing: &DrawingDatabase, layer_name: &str) -> Vec<(String, i64, S
     rows
 }
 
-/// A model line, circle and solid body on layer 0, with a sheet already made.
+/// A model line, circle and display-only body on layer 0, with a sheet already
+/// made.
 fn line_circle_body_doc() -> (Application, SessionState) {
     let (mut app, mut session) = sheet_app(vec![
         model_line(1, (-10.0, 0.0), (10.0, 0.0)),
@@ -154,7 +157,8 @@ fn line_and_circle_doc() -> (Application, SessionState) {
 #[test]
 fn drawview_after_sectionview_matches_the_control_without_section_copies() {
     // Control: no section, a new sheet, DRAWVIEW FRONT over the model
-    // LINE+CIRCLE (the body is not a copyable source).
+    // LINE+CIRCLE (the display-only body has no exact B-rep edges to project;
+    // an exact body's B-rep edges are covered by `view_body_edges`).
     let (mut control, mut control_session) = line_circle_body_doc();
     new_sheet(&mut control, &mut control_session);
     run(
@@ -468,7 +472,7 @@ fn drawview_projects_user_layers_and_excludes_case_variant_copy_layers() {
 }
 
 #[test]
-fn drawview_with_only_a_body_and_section_copies_refuses_as_empty_without_writing() {
+fn drawview_with_only_a_display_body_and_section_copies_refuses_as_empty_without_writing() {
     let (mut app, mut session) = sheet_app(vec![box_body(10)]);
     make_sheet(&mut app, &mut session);
     section_view(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0]).expect("SECTIONVIEW");
@@ -516,7 +520,7 @@ fn drawview_with_only_a_body_and_section_copies_refuses_as_empty_without_writing
         CommandId::DrawView,
         drawview("FRONT"),
     )
-    .expect_err("a body plus section copies has no top-model source");
+    .expect_err("a display-only body (no exact B-rep) plus section copies has no top-model source");
     let text = format!("{error}");
     assert!(
         text.contains("drawing.view_empty"),

@@ -646,7 +646,7 @@ pub enum CommandId {
     FeatureDelete,
     /// `FEATUREREORDER <order> <new_order>` (Work-only): swap two same-target non-base rows and rebuild the chain.
     FeatureReorder,
-    /// `DRAWVIEW` (Work-only): add one FRONT/RIGHT projected drawing view.
+    /// `DRAWVIEW` (Work-only): add a projected view (exact body B-rep edges included).
     DrawView,
     /// `SECTIONVIEW` (Work-only): add one planar section view from a cut line.
     SectionView,
