@@ -219,11 +219,12 @@ fn projection_rotation(direction: &str) -> Option<Transform3> {
 }
 
 fn copyable(geometry: &SemanticGeometry) -> bool {
-    // LINE/POLYLINE/POINT project directly; CIRCLE/ARC/ELLIPSE are projected
-    // exactly by `app_drawing_view_curves` (circle/arc/ellipse, edge-on line or
-    // tilt ellipse). Bodies and the remaining curve kinds stay explicit
-    // boundaries (`drawing.view_empty`/pending) rather than being drawn as
-    // their 3D depth.
+    // LINE/POLYLINE/POINT project directly; CIRCLE/ARC/ELLIPSE/SPLINE are
+    // projected exactly by `app_drawing_view_curves` (circle/arc/ellipse,
+    // edge-on line or tilt ellipse; SPLINE via NURBS affine invariance: rotated
+    // and z-flattened control points with degree/knots/weights/closed kept).
+    // Bodies and the remaining curve kinds stay explicit boundaries
+    // (`drawing.view_empty`/pending) rather than being drawn as their 3D depth.
     matches!(
         geometry,
         SemanticGeometry::Line { .. }
@@ -231,6 +232,7 @@ fn copyable(geometry: &SemanticGeometry) -> bool {
             | SemanticGeometry::Circle { .. }
             | SemanticGeometry::Arc { .. }
             | SemanticGeometry::Ellipse { .. }
+            | SemanticGeometry::Spline { .. }
             | SemanticGeometry::Point(_)
     )
 }
@@ -253,12 +255,20 @@ pub(crate) fn flatten(mut geometry: SemanticGeometry) -> SemanticGeometry {
             center.z = 0.0;
             major_axis.z = 0.0;
         }
+        SemanticGeometry::Spline { control_points, .. } => {
+            for point in control_points {
+                point.z = 0.0;
+            }
+        }
         SemanticGeometry::Point(point) => point.z = 0.0,
         _ => {}
     }
     geometry
 }
 
+/// The paper-plane bounds of `entities` (called on the projected copies).
+/// A SPLINE uses its flattened control polygon as a conservative axis-aligned
+/// box (the control hull contains the curve; this is not the exact curve AABB).
 fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
     let mut min = Point3 {
         x: f64::INFINITY,
@@ -310,6 +320,13 @@ fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
                 let half_y = major_axis.y.hypot(major_axis.x * ratio);
                 include(center.x - half_x, center.y - half_y);
                 include(center.x + half_x, center.y + half_y);
+            }
+            SemanticGeometry::Spline { control_points, .. } => {
+                // Conservative control-hull box (the flattened control points
+                // are the projected copy's polygon).
+                for point in control_points {
+                    include(point.x, point.y);
+                }
             }
             SemanticGeometry::Point(point) => include(point.x, point.y),
             SemanticGeometry::Body3d(body) => {

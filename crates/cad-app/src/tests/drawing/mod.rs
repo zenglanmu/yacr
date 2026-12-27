@@ -412,6 +412,9 @@ mod view_curves_helpers;
 // DRAWVIEW exact ELLIPSE source projection (ellipses, circular images,
 // edge-on lines and partial elliptical arcs) plus mixed source order/keys.
 mod view_ellipse_source;
+// DRAWVIEW exact SPLINE source projection via NURBS affine invariance
+// (rotated and z-flattened control points, degree/knots/weights/closed kept).
+mod view_spline_source;
 // DRAWVIEW source filter: earlier VIEW_/SECTION_/DETAIL_/DETAILMARK_/CUTMARK_
 // copies are never projected again into a new view.
 mod view_source_filter;

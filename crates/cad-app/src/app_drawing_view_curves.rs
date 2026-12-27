@@ -1,5 +1,5 @@
-//! Exact orthographic projection of model `CIRCLE`/`ARC`/`ELLIPSE` geometry for
-//! `DRAWVIEW`.
+//! Exact orthographic projection of model `CIRCLE`/`ARC`/`ELLIPSE`/`SPLINE`
+//! geometry for `DRAWVIEW`.
 //!
 //! A `DRAWVIEW` direction maps model space through a rotation so the requested
 //! plane becomes paper XY; the projected copy is the orthogonal image onto
@@ -30,6 +30,17 @@
 //! midpoint images exact. A full ellipse (`|sweep|` covers one turn) has no
 //! distinct start, so its copy is the canonical full conic (`start = 0`,
 //! `sweep = 2π`, or a `CIRCLE`/diameter `LINE`).
+//!
+//! A `SPLINE` is a NURBS curve, which is **affinely invariant**: the view
+//! rotation is affine and dropping z is linear, so mapping every control point
+//! through the rotation and flattening its z to `0` yields the exact projected
+//! NURBS curve with the same degree, knot vector, weights and `closed` flag —
+//! no sampling, no refitting and no reparameterisation. A curve seen edge-on
+//! may flatten into a straight/coincident control polygon, which is still a
+//! valid `SPLINE` entity and the correct geometric image. The copy is made
+//! verbatim: `DRAWVIEW` does not validate the NURBS data (control-point and
+//! weight counts, knots, finite values) and passes malformed definitions
+//! through as they are (only the control points are rotated and flattened).
 
 use cad_domain::{CadResult, Point3, SemanticGeometry, Transform3};
 
@@ -119,6 +130,36 @@ pub(crate) fn project_geometry(
                 rotation,
             ))
         }
+        SemanticGeometry::Spline {
+            degree,
+            knots,
+            control_points,
+            weights,
+            closed,
+        } => {
+            // NURBS affine invariance: the rotation maps control points and
+            // the paper plane drops z, so the projected NURBS keeps
+            // `degree`/`knots`/`weights`/`closed` and uses the flattened
+            // control polygon. No NURBS validation or refit.
+            let projected = control_points
+                .iter()
+                .map(|point| {
+                    let mapped = rotation.apply_point(*point);
+                    Point3 {
+                        x: mapped.x,
+                        y: mapped.y,
+                        z: 0.0,
+                    }
+                })
+                .collect();
+            Ok(Some(SemanticGeometry::Spline {
+                degree: *degree,
+                knots: knots.clone(),
+                control_points: projected,
+                weights: weights.clone(),
+                closed: *closed,
+            }))
+        }
         _ => Ok(None),
     }
 }
@@ -126,7 +167,8 @@ pub(crate) fn project_geometry(
 /// The `type_key` for a projected copy. A projected conic can change entity
 /// class (edge-on `LINE`, circular image, tilted `ELLIPSE`); each projected
 /// kind gets its own DXF class key, while a copy that keeps its source class
-/// (`CIRCLE`→`CIRCLE`, `ARC`→`ARC`, `ELLIPSE`→`ELLIPSE`) keeps the source key.
+/// (`CIRCLE`→`CIRCLE`, `ARC`→`ARC`, `ELLIPSE`→`ELLIPSE`, `SPLINE`→`SPLINE`)
+/// keeps the source key.
 pub(crate) fn copy_type_key(
     source_key: &str,
     source: &SemanticGeometry,
@@ -140,6 +182,7 @@ pub(crate) fn copy_type_key(
         SemanticGeometry::Circle { .. } => "AcDbCircle".to_owned(),
         SemanticGeometry::Arc { .. } => "AcDbArc".to_owned(),
         SemanticGeometry::Ellipse { .. } => "AcDbEllipse".to_owned(),
+        SemanticGeometry::Spline { .. } => "AcDbSpline".to_owned(),
         _ => source_key.to_owned(),
     }
 }
