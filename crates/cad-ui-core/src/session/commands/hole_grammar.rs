@@ -8,13 +8,14 @@
 //! `M5x0.5`, `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`, `M10x1.25`, `M12`,
 //! `M12x1.25`, `M14x1.5`, `M16`, `M16x1.5`, `M18x1.5`, `M20`, `M20x1.5`,
 //! `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`) or one unified inch
-//! UNC/UNF thread name (`1/4-20`, `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`,
-//! `3/8-24`, `7/16-14`, `1/2-13`, `1/2-20`, `5/8-11`, `3/4-10`, `3/4-16`,
-//! `7/8-9`, `7/8-14`, `1-8`, `1-12`, `1-1/4-7`, `1-1/4-12`).
+//! UNC/UNF thread name (`#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32`,
+//! `1/4-20`, `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`, `3/8-24`, `7/16-14`,
+//! `1/2-13`, `1/2-20`, `5/8-11`, `3/4-10`, `3/4-16`, `7/8-9`, `7/8-14`, `1-8`,
+//! `1-12`, `1-1/4-7`, `1-1/4-12`).
 //! Standard names are matched case-insensitively; the canonical metric name
-//! (uppercase `M`, lowercase `x`) or the canonical inch name (slash and hyphen
-//! kept) is stored in `thread_standard` and its nominal diameter in
-//! `thread_nominal`.
+//! (uppercase `M`, lowercase `x`) or the canonical inch name (number sign,
+//! slash and hyphen kept) is stored in `thread_standard` and its nominal
+//! diameter in `thread_nominal`.
 //!
 //! This module only checks the token shape and the numeric bounds the seam can
 //! carry. The selection, the body's display bounds, whether the centre is
@@ -90,10 +91,16 @@ const METRIC_THREAD_NAMES: [(&str, f64); 26] = [
 ];
 
 /// Unified inch UNC/UNF thread names and nominal (major) diameters in
-/// millimetres (18). The host's authoritative table (with pitch and tap-drill
-/// diameter) is `INCH_THREADS` in `crates/cad-app/src/app_hole/thread.rs`;
-/// the front-end `INCH_THREADS` mirrors both tables for the panel.
-const INCH_THREAD_NAMES: [(&str, f64); 18] = [
+/// millimetres (23, including the numbered `#4`..`#10` sizes). The host's
+/// authoritative table (with pitch and tap-drill diameter) is `INCH_THREADS`
+/// in `crates/cad-app/src/app_hole/thread.rs`; the front-end `INCH_THREADS`
+/// mirrors both tables for the panel.
+const INCH_THREAD_NAMES: [(&str, f64); 23] = [
+    ("#4-40", 2.8448),
+    ("#6-32", 3.5052),
+    ("#8-32", 4.1656),
+    ("#10-24", 4.826),
+    ("#10-32", 4.826),
     ("1/4-20", 6.35),
     ("1/4-28", 6.35),
     ("5/16-18", 7.9375),
@@ -212,9 +219,9 @@ fn parse_thread(nominal: &str) -> Result<(f64, Option<String>), String> {
              coarse or fine thread M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, \
              M8x1, M10, M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, \
              M20x1.5, M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF \
-             thread 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, \
-             1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12; \
-             got {nominal}"
+             thread #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
+             5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, \
+             7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12; got {nominal}"
         )
     })?;
     if !(value.is_finite() && value > 0.0) {
@@ -329,7 +336,7 @@ fn parse_values(
 /// (the `(0, 180)` range is enforced by the host). `THREAD` takes either a
 /// finite positive numeric length at most `HOLE_MAX_DEPTH` or a standard
 /// thread name: an ISO metric coarse or fine name (`M3`..`M36x3`) or a
-/// unified inch UNC/UNF name (`1/4-20`..`1-1/4-12`), case-insensitive; stored in
+/// unified inch UNC/UNF name (`#4-40`..`1-1/4-12`), case-insensitive; stored in
 /// its canonical form in `thread_standard` with its nominal in
 /// `thread_nominal`. Whether the nominal exceeds the main diameter and whether
 /// the main diameter is the standard tap drill are enforced by the host.

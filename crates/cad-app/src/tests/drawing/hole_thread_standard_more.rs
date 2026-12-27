@@ -1,11 +1,13 @@
-//! `HOLE ... THREAD <standard>` extended standard-thread table contracts (r184):
-//! all 44 standard designations (26 ISO metric coarse/fine plus 18 unified inch
-//! UNC/UNF) resolve case-insensitively, require the main hole diameter to equal
-//! their tap-drill diameter within `1e-6` (`hole.thread_standard` otherwise,
-//! zero writes, no kernel call), and append the cosmetic construction circle of
-//! radius `nominal / 2`. The r184 additions are `M24`, `M24x2`, `M30`, `M30x2`,
-//! `M36`, `M36x3`, `3/4-10`, `3/4-16`, `7/8-9`, `7/8-14`, `1-8`, `1-12`,
-//! `1-1/4-7` and `1-1/4-12`. The real kernel is not linked here (fake modeler).
+//! `HOLE ... THREAD <standard>` extended standard-thread table contracts (r184,
+//! extended by r201): all 49 standard designations (26 ISO metric coarse/fine
+//! plus 23 unified inch UNC/UNF) resolve case-insensitively, require the main
+//! hole diameter to equal their tap-drill diameter within `1e-6`
+//! (`hole.thread_standard` otherwise, zero writes, no kernel call), and append
+//! the cosmetic construction circle of radius `nominal / 2`. The r184 additions
+//! are `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`, `3/4-10`, `3/4-16`,
+//! `7/8-9`, `7/8-14`, `1-8`, `1-12`, `1-1/4-7` and `1-1/4-12`; the r201
+//! additions are the numbered `#4-40`, `#6-32`, `#8-32`, `#10-24` and `#10-32`.
+//! The real kernel is not linked here (fake modeler).
 
 use super::*;
 use cad_domain::SemanticGeometry;
@@ -44,8 +46,13 @@ const METRIC: [(&str, f64, f64); 26] = [
     ("M36x3", 36.0, 33.0),
 ];
 
-/// The 18 unified inch UNC/UNF designations in table order.
-const INCH: [(&str, f64, f64); 18] = [
+/// The 23 unified inch UNC/UNF designations in table order.
+const INCH: [(&str, f64, f64); 23] = [
+    ("#4-40", 2.8448, 2.2606),
+    ("#6-32", 3.5052, 2.7051),
+    ("#8-32", 4.1656, 3.4544),
+    ("#10-24", 4.826, 3.7973),
+    ("#10-32", 4.826, 4.0386),
     ("1/4-20", 6.35, 5.1054),
     ("1/4-28", 6.35, 5.4102),
     ("5/16-18", 7.9375, 6.5278),
@@ -155,7 +162,7 @@ fn expect_thread_circle(app: &Application, radius: f64) -> EntityId {
 }
 
 #[test]
-fn all_forty_four_standard_threads_accept_their_tap_drill_and_append_the_nominal_circle() {
+fn all_forty_nine_standard_threads_accept_their_tap_drill_and_append_the_nominal_circle() {
     for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH) {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -194,7 +201,7 @@ fn all_forty_four_standard_threads_accept_their_tap_drill_and_append_the_nominal
 }
 
 #[test]
-fn all_forty_four_standard_threads_refuse_a_wrong_tap_drill_outside_the_tolerance() {
+fn all_forty_nine_standard_threads_refuse_a_wrong_tap_drill_outside_the_tolerance() {
     for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH) {
         let wrong = tap_drill + 1e-5;
         let (mut app, mut session, calls) = hole_fixture();
@@ -292,8 +299,8 @@ fn the_new_tables_cover_every_r184_addition_with_its_exact_tap_drill() {
         assert_eq!((entry.1, entry.2), (nominal, tap_drill), "{name}");
     }
     assert_eq!(METRIC.len(), 26);
-    assert_eq!(INCH.len(), 18);
-    assert_eq!(METRIC.len() + INCH.len(), 44);
+    assert_eq!(INCH.len(), 23);
+    assert_eq!(METRIC.len() + INCH.len(), 49);
 }
 
 #[test]

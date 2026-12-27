@@ -3,8 +3,9 @@
 //! `M5x0.5`, `M14x1.5`, `M18x1.5`; all three forms, case-insensitive
 //! canonicalisation) and the r163 unified inch UNC/UNF names
 //! (`1/4-20`..`5/8-11`, extended by r184 to `1-1/4-12`; the name carries the
-//! nominal diameter, the host owns the tap-drill check) plus the r184 metric
-//! names `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`.
+//! nominal diameter, the host owns the tap-drill check), the r184 metric
+//! names `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`, and the r201 numbered
+//! unified inch sizes `#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32`.
 
 use super::super::super::*;
 use cad_app::{HoleCounterbore, HoleCountersink, HoleInput};
@@ -130,9 +131,9 @@ fn hole_thread_fine_refuses_unknown_designations_as_hole_thread() {
             "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
              M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, \
              M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF thread \
-             1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, \
-             1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, \
-             1-1/4-12"
+             #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
+             5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, \
+             3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12"
         ),
         "{error}"
     );
@@ -297,7 +298,8 @@ fn hole_thread_inch_refuses_unknown_designations_as_hole_thread() {
     for argument in [
         "1 2 5 12 THREAD 1/4-32",
         "1 2 5 12 THREAD 1/4-20UNC",
-        "1 2 5 12 THREAD #10-24",
+        "1 2 5 12 THREAD #12-24",
+        "1 2 5 12 THREAD #4-40x",
         "1 2 5 12 THREAD 1/4",
         "1 2 5 12 THREAD 1/4x20",
         "1 2 5 12 THREAD 1/2-12",
@@ -316,9 +318,9 @@ fn hole_thread_inch_refuses_unknown_designations_as_hole_thread() {
             "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
              M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, \
              M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF thread \
-             1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, \
-             1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, \
-             1-1/4-12"
+             #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
+             5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, \
+             3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12"
         ),
         "{error}"
     );
@@ -367,7 +369,7 @@ fn hole_thread_metric_extended_parses_all_six_designations_on_all_three_forms() 
 }
 
 #[test]
-fn hole_thread_accepts_all_forty_four_standard_names_with_their_nominal() {
+fn hole_thread_accepts_all_forty_nine_standard_names_with_their_nominal() {
     let metric: [(&str, f64); 26] = [
         ("M3", 3.0),
         ("M3x0.35", 3.0),
@@ -396,7 +398,12 @@ fn hole_thread_accepts_all_forty_four_standard_names_with_their_nominal() {
         ("M36", 36.0),
         ("M36x3", 36.0),
     ];
-    let inch: [(&str, f64); 18] = [
+    let inch: [(&str, f64); 23] = [
+        ("#4-40", 2.8448),
+        ("#6-32", 3.5052),
+        ("#8-32", 4.1656),
+        ("#10-24", 4.826),
+        ("#10-32", 4.826),
         ("1/4-20", 6.35),
         ("1/4-28", 6.35),
         ("5/16-18", 7.9375),
@@ -416,7 +423,7 @@ fn hole_thread_accepts_all_forty_four_standard_names_with_their_nominal() {
         ("1-1/4-7", 31.75),
         ("1-1/4-12", 31.75),
     ];
-    assert_eq!(metric.len() + inch.len(), 44);
+    assert_eq!(metric.len() + inch.len(), 49);
     for (name, nominal) in metric.into_iter().chain(inch) {
         let parsed = parse_hole_argument(&format!("1 2 20 12 THREAD {name}"))
             .unwrap_or_else(|error| panic!("{name}: {error}"));
@@ -431,4 +438,56 @@ fn hole_thread_accepts_all_forty_four_standard_names_with_their_nominal() {
         parse_hole_argument("1 2 29.765625 12 THREAD 1-1/4-12").expect("THREAD 1-1/4-12");
     assert_eq!(largest_inch.thread_standard.as_deref(), Some("1-1/4-12"));
     assert_eq!(largest_inch.thread_nominal, Some(31.75));
+}
+
+#[test]
+fn hole_thread_sharp_parses_all_five_numbered_sizes_on_all_three_forms() {
+    for (name, nominal) in [
+        ("#4-40", 2.8448),
+        ("#6-32", 3.5052),
+        ("#8-32", 4.1656),
+        ("#10-24", 4.826),
+        ("#10-32", 4.826),
+    ] {
+        let explicit = parse_hole_argument(&format!("1 2 2.2606 12 THREAD {name}"))
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(explicit.thread_standard.as_deref(), Some(name), "{name}");
+        assert_eq!(explicit.thread_nominal, Some(nominal), "{name}");
+        assert_eq!(
+            explicit.counterbore, None,
+            "{name}: explicit keeps no counterbore"
+        );
+        assert!(
+            !explicit.center_from_point && !explicit.center_from_face,
+            "{name}: explicit form"
+        );
+
+        let point = parse_hole_argument(&format!("POINT 2.2606 12 THREAD {name}"))
+            .unwrap_or_else(|error| panic!("POINT {name}: {error}"));
+        assert_eq!(point.thread_standard.as_deref(), Some(name), "{name}");
+        assert_eq!(point.thread_nominal, Some(nominal), "{name}");
+        assert!(point.center_from_point, "{name}: point form");
+        assert!(!point.center_from_face, "{name}: point form");
+
+        let face = parse_hole_argument(&format!("FACE 2.2606 THROUGH THREAD {name}"))
+            .unwrap_or_else(|error| panic!("FACE {name}: {error}"));
+        assert_eq!(face.thread_standard.as_deref(), Some(name), "{name}");
+        assert_eq!(face.thread_nominal, Some(nominal), "{name}");
+        assert!(face.center_from_face, "{name}: face form");
+        assert!(!face.center_from_point, "{name}: face form");
+        assert_eq!(face.depth, None, "{name}: THROUGH stays through");
+    }
+
+    // A sharp tuple works with a CBORE pair and keeps the canonical name.
+    let with_cbore = parse_hole_argument("1 2 3.7973 12 CBORE 8 2 THREAD #10-24")
+        .expect("sharp name with CBORE");
+    assert_eq!(with_cbore.thread_standard.as_deref(), Some("#10-24"));
+    assert_eq!(with_cbore.thread_nominal, Some(4.826));
+    assert_eq!(
+        with_cbore.counterbore,
+        Some(HoleCounterbore {
+            diameter: 8.0,
+            depth: 2.0,
+        })
+    );
 }

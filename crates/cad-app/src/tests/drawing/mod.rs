@@ -580,8 +580,10 @@ mod hole_thread;
 mod hole_thread_standard;
 // `HOLE ... THREAD M6x0.75|...|M20x1.5`: standard metric fine thread table and tap-drill check.
 mod hole_thread_fine;
-// `HOLE ... THREAD <standard>`: the r184 extended standard table (26 metric + 18 inch).
+// `HOLE ... THREAD <standard>`: the r184/r201 extended standard table (26 metric + 23 inch).
 mod hole_thread_standard_more;
+// `HOLE ... THREAD #4-40|#6-32|#8-32|#10-24|#10-32`: numbered unified inch sizes.
+mod hole_thread_sharp;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 mod loft_closed;
