@@ -135,6 +135,7 @@ A new command counts only when all of these are true:
 | 99 (2026-12-27) | `SECTIONVIEW ... [VIEWSCALE <factor>]`: optional section-view scale separate from hatch `SCALE` (finite 0<factor≤1000; default fit bit-identical; paper→model transform divided by factor anchored at the section viewport centre); panel optional input + 2 i18n keys (11026); grammar/host/save-reopen tests | 0 | 0 | `crates/cad-app/src/tests/drawing/section_view_scale.rs`, `crates/cad-app/src/app_drawing_section.rs`, `docs/validation-mechanical-ui-r188-sectionviewscale.md` |
 | 100 (2026-12-27) | DETAILVIEW model source supports SPLINE (XY plane): sampled via NurbsCurve::discretize, wholly inside → exact `AcDbSpline` copy, crossing → clipped chords + `drawing.detail_approx`, closed spline closing segment, outside/non-XY/invalid skipped; model_bounds includes SPLINE; empty/approx messages include SPLINE | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_spline_source.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r189-detailsplinesource.md` |
 | 101 (2026-12-27) | DRAWVIEW projects source SPLINE exactly via NURBS affine invariance (rotate control points, flatten z, keep degree/knots/weights/closed; `AcDbSpline`); control-hull AABB fit; malformed projected copies refused by geometry validation; tests incl. save/reopen | 0 | 0 | `crates/cad-app/src/tests/drawing/view_spline_source.rs`, `crates/cad-app/src/app_drawing_view_curves.rs`, `docs/validation-mechanical-ui-r190-drawviewspline.md` |
+| 102 (2026-12-27) | `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: optional balloon leader (rim→target paper LINE + V arrow, same transaction; coincident/rim target refused zero write; panel optional leader inputs + 2 i18n keys 11028; frontend grammar accepts LEADER) | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r191-balloonleader.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -401,7 +402,9 @@ and one capability (optional section-view scale); capability count
 and one capability (detail views copy source splines; capability count
 196 → 197); `.ymodel` minor stays **97**. Tranche 101 (2026-12-27, round 190) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (DRAWVIEW projects source splines exactly; capability count
-197 → 198); `.ymodel` minor stays **97**. Round 98 also
+197 → 198); `.ymodel` minor stays **97**. Tranche 102 (2026-12-27, round 191) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (balloon leader); capability count 198 → 199);
+`.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
