@@ -150,6 +150,7 @@ A new command counts only when all of these are true:
 | 114 (2026-12-27) | DETAILVIEW projects non-XY body Circle/Arc edges: world circle→64 XY chords, arc→ceil(|sweep|/2π·64).clamp(2,256) chords (full turn 64 closed), clipped by boundary and counted 1 per curve in `drawing.detail_approx` (`Copies::add_sampled_curve`); XY circle/arc path (incl. −Z arc reframe) unchanged; all-outside curves count nothing; degenerate/finite guards | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_projected_curves.rs`, `crates/cad-app/src/app_drawing_detail_body.rs`, `docs/validation-mechanical-ui-r203-detailprojectedcurves.md` |
 | 115 (2026-12-28) | real solidcore `FEATUREEDIT` on a Shell row: base 40×30×20 extrude + SHELLBOX (wall ratio 0.1 → 2.0, +Z open; 7152) → edit wall 3 → 10128, 4 → 12736; validation (`feature.edit_value` bound, wall 1000 `shell.wall_too_large`), single shell/kernel_record, undo/redo semantics, snapshot reopen, downstream cut replay (7152−50π → 10128−75π), second target untouched | 0 | 0 | `crates/cad-cli-tools/tests/solid_feature_edit_shell.rs`, `docs/validation-mechanical-ui-r204-featureshellrealkernel.md` |
 | 116 (2026-12-28) | FEATURESUPPRESS/UNSUPPRESS now rebuild geometry: prefix before the first suppressed row rebuilt from base via real kernel (downstream rows skipped), suppressed target hidden Explicit(0); unsuppress rebuilds remaining prefix/full chain or display-only for base-only chains; base-row suppress stays display-only; no modeler on non-base suppress refuses Unsupported zero write; undo/redo restore geometry+display; r192 expectations updated; tests 7 real-kernel + 4 fake | 0 | 0 | `crates/cad-cli-tools/tests/solid_feature_suppress_geometry.rs`, `crates/cad-app/src/feature_suppress.rs`, `docs/validation-mechanical-ui-r205-truesuppression.md` |
+| 117 (2026-12-28) | DRAWMODELITEMS now dimensions visible model CIRCLE (Ø), ARC (R), ELLIPSE (major-axis Ø) plus LINE using DRAWSMARTDIM projection/dimension helpers; dedupe per type, shared 64-item `drawitem.cap`; draw_order rebased 100+; pure-LINE messages byte-identical, curve-aware messages say `visible model geometry/items`; logic extracted to `app_drawing_items_model.rs`; tests 10 new | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_curves.rs`, `crates/cad-app/src/app_drawing_items_model.rs`, `docs/validation-mechanical-ui-r206-drawmodelitemscurves.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -446,7 +447,9 @@ and one capability (DETAILVIEW projected non-XY body curves; capability count
 and one capability (real-kernel FEATUREEDIT shell row contract; capability count
 211 → 212); `.ymodel` minor stays **97**. Tranche 116 (2026-12-28, round 205) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (real FEATURESUPPRESS geometry rebuild; capability count
-212 → 213); `.ymodel` minor stays **97**. Round 98 also
+212 → 213); `.ymodel` minor stays **97**. Tranche 117 (2026-12-28, round 206) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (DRAWMODELITEMS circular/arc/ellipse dimensions; capability count
+213 → 214); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
