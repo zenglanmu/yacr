@@ -132,7 +132,11 @@ impl Application {
                 && point.y <= max_y + 1e-9
         };
         let cap_error = |saw_curve: bool| {
-            let noun = if saw_curve { "model items" } else { "model lines" };
+            let noun = if saw_curve {
+                "model items"
+            } else {
+                "model lines"
+            };
             invalid(
                 "drawitem.cap",
                 format!(
@@ -421,8 +425,7 @@ impl Application {
                     written += 1;
                 }
                 ModelItem::Arc { mid, radius } => {
-                    let generated =
-                        radius_dimension_entities(&mut candidate, layout, mid, radius);
+                    let generated = radius_dimension_entities(&mut candidate, layout, mid, radius);
                     push_rebased(&mut entities, generated);
                     written += 1;
                 }

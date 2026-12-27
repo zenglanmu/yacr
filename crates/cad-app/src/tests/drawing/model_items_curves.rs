@@ -226,12 +226,7 @@ fn assert_radial_dimension(
 
 #[test]
 fn model_items_writes_a_diameter_dimension_for_a_visible_model_circle() {
-    let (mut app, mut session) = app_with(vec![circle(
-        10,
-        (50.0, 40.0),
-        (0.0, 0.0, 1.0),
-        5.0,
-    )]);
+    let (mut app, mut session) = app_with(vec![circle(10, (50.0, 40.0), (0.0, 0.0, 1.0), 5.0)]);
     execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
     let viewport = paper_viewport(&app, &session);
     let center = viewport.model_to_paper(p3(50.0, 40.0, 0.0));
@@ -315,13 +310,7 @@ fn model_items_writes_a_radius_dimension_for_a_visible_model_arc() {
             .entity_count(),
         before_entities + 2
     );
-    assert_radial_dimension(
-        &app,
-        &outcome,
-        (paper_mid.x, paper_mid.y),
-        anchor,
-        "R8.00",
-    );
+    assert_radial_dimension(&app, &outcome, (paper_mid.x, paper_mid.y), anchor, "R8.00");
     let texts = paper_texts(&app);
     assert!(texts.iter().any(|text| text == "R8.00"), "{texts:?}");
     assert!(!texts.iter().any(|text| text == "Ø16.00"), "{texts:?}");
@@ -377,13 +366,7 @@ fn model_items_writes_a_major_diameter_for_a_visible_model_ellipse() {
             .entity_count(),
         before_entities + 2
     );
-    assert_radial_dimension(
-        &app,
-        &outcome,
-        (major_end.x, major_end.y),
-        anchor,
-        "Ø20.00",
-    );
+    assert_radial_dimension(&app, &outcome, (major_end.x, major_end.y), anchor, "Ø20.00");
     let texts = paper_texts(&app);
     assert!(texts.iter().any(|text| text == "Ø20.00"), "{texts:?}");
     let diagnostic = &outcome.diagnostics[0];
@@ -599,12 +582,8 @@ fn model_items_deduplicates_identical_projected_curves_across_types() {
 
 #[test]
 fn model_items_skips_a_curve_whose_centre_is_outside_the_view_and_writes_nothing() {
-    let (mut app, mut session) = manual_sheet_app(vec![circle(
-        10,
-        (200.0, 200.0),
-        (0.0, 0.0, 1.0),
-        10.0,
-    )]);
+    let (mut app, mut session) =
+        manual_sheet_app(vec![circle(10, (200.0, 200.0), (0.0, 0.0, 1.0), 10.0)]);
     let before_revision = app.workspace.documents[&DocumentId(1)].drawing.revision();
     let before_entities = app.workspace.documents[&DocumentId(1)]
         .drawing
@@ -612,10 +591,7 @@ fn model_items_skips_a_curve_whose_centre_is_outside_the_view_and_writes_nothing
 
     let error = execute(&mut app, &mut session, CommandId::DrawModelItems)
         .expect_err("an out-of-view circle leaves no dimension to write");
-    assert!(
-        format!("{error}").contains("drawitem.nothing"),
-        "{error}"
-    );
+    assert!(format!("{error}").contains("drawitem.nothing"), "{error}");
     assert!(
         format!("{error}").contains("no visible model geometry to dimension"),
         "{error}"
