@@ -115,6 +115,7 @@ A new command counts only when all of these are true:
 | 79 (2026-12-27) | real solidcore `EXTRUDECUT <depth>` geometry contract (7 tests: blind depth volume/centroid/bbox/direction/history/undo/snapshot/invalid) + boolean results keep their kernel record so later lifts (mass properties/boolean) reuse it verbatim (mass of cut solids works) | 0 | 0 | `crates/cad-cli-tools/tests/solid_extrude_cut_blind.rs`, `crates/cad-kernel-solidcore/src/ops/boolean.rs`, `docs/validation-mechanical-ui-r168-extrudecutrealkernel.md` |
 | 80 (2026-12-27) | solidcore ops keep the kernel record behind a single-unplaced-shell guard and an exact-pcurve lift gate (boolean/revolve/chamfer/fillet/offset/extrude/curved-primitive); real-kernel `MASSPROP` on a blind-cut body + extrude/fillet/chamfer/offset result records/volumes/snapshot tests; off-grid cone trim still refuses `solid.pcurve_not_exact` | 0 | 0 | `crates/cad-cli-tools/tests/solid_kernel_record_lift.rs`, `crates/cad-kernel-solidcore/src/ops/mod.rs`, `docs/validation-mechanical-ui-r169-kernelrecordops.md` |
 | 81 (2026-12-27) | polish: scoped CSS for the sheet-list apply-all checkbox; stale comments/doc sync (`ids.rs`/`argument_table.rs` `[ALL]`, feature edit/rebuild/history value docs, AGENTS DETAILVIEW/DRAWNOTE sentences); no behavior change | 0 | 0 | `apps/desktop-ui/test/drawing-sheet-apply-all.test.ts`, `AGENTS.md`, `docs/validation-mechanical-ui-r170-polishdocs.md` |
+| 82 (2026-12-27) | real solidcore `EXTRUDE` → blind `EXTRUDECUT 8` → `FEATUREEDIT` base thickness 20→30 rebuild contract (volume 36000−200π vs through-all 36000−750π; history/undo/snapshot/reopen and a second edit) | 0 | 0 | `crates/cad-cli-tools/tests/solid_blind_cut_rebuild.rs`, `docs/validation-mechanical-ui-r171-extrudecutrebuildrealkernel.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -341,7 +342,9 @@ and one capability (kernel record retention for solidcore ops with exact-pcurve
 and single-shell guards; MASSPROP on cut bodies; capability count 180 → 181);
 `.ymodel` minor stays **97**. Tranche 81 (2026-12-27, round 170) adds no new command ID (new-ID count stays 33 / 100)
 and no new capability (CSS/comment/doc polish; capability count stays 181);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 82 (2026-12-27, round 171) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (real-kernel feature rebuild preserves blind cut depth;
+capability count 181 → 182); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
