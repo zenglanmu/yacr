@@ -457,8 +457,8 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   { id: 'DATUMFEATURE', labelKey: 'draw.kind.datumfeature', icon: 'axes', group: 'annotate' },
   { id: 'GEOMTOL', labelKey: 'draw.kind.geomtol', icon: 'check', group: 'annotate' },
   // SURFACEFINISH / HOLECALLOUT are further typed paper annotations: one text
-  // plus a short underline tick, and one text plus a short leader line. Appended
-  // last so no shipped row moves.
+  // plus a short underline tick, and one text plus a short (or explicit
+  // leader-target) leader line. Appended last so no shipped row moves.
   { id: 'SURFACEFINISH', labelKey: 'draw.kind.surfacefinish', icon: 'check', group: 'annotate' },
   { id: 'HOLECALLOUT', labelKey: 'draw.kind.holecallout', icon: 'pencil', group: 'annotate' },
 ]);

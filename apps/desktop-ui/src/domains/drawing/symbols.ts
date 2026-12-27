@@ -171,17 +171,33 @@ export function surfaceFinishCommand(
   return `${base} LEADER ${targetX} ${targetY} ${label}`;
 }
 
-/** `HOLECALLOUT <x> <y> <text>`: one non-empty, control-free text of ≤128 bytes. */
+/**
+ * `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`: one non-empty,
+ * control-free text of ≤128 bytes at paper x/y, plus an optional paper leader
+ * target. Both leader targets empty leaves the old three-token form; filling
+ * only one or a non-finite target returns `null`. The leader sits between the
+ * coordinates and the free text.
+ */
 export function holeCalloutCommand(
   x: string | number,
   y: string | number,
   text: string,
+  leaderX: string | number = '',
+  leaderY: string | number = '',
 ): string | null {
   const at = position(x, y);
   if (at === null) return null;
   const label = annotationText(text, 128);
   if (label === null) return null;
-  return `HOLECALLOUT ${at[0]} ${at[1]} ${label}`;
+  const base = `HOLECALLOUT ${at[0]} ${at[1]}`;
+  const hasLeaderX = !(typeof leaderX === 'string' && leaderX.trim() === '');
+  const hasLeaderY = !(typeof leaderY === 'string' && leaderY.trim() === '');
+  if (!hasLeaderX && !hasLeaderY) return `${base} ${label}`;
+  if (!hasLeaderX || !hasLeaderY) return null;
+  const targetX = coordinate(leaderX);
+  const targetY = coordinate(leaderY);
+  if (targetX === null || targetY === null) return null;
+  return `${base} LEADER ${targetX} ${targetY} ${label}`;
 }
 
 /**

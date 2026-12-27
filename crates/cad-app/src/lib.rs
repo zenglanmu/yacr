@@ -572,6 +572,7 @@ mod app_drawing_revisions;
 mod app_drawing_section;
 mod app_drawing_sheet;
 mod app_drawing_symbols;
+mod app_drawing_symbols_leader;
 mod app_drawing_view;
 mod app_drawing_view_curves;
 mod app_feature_delete;

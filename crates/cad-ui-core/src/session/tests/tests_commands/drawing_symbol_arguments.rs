@@ -263,9 +263,23 @@ fn surfacefinish_argument_accepts_a_spaced_text_tail_optional_leader_and_refuses
 }
 
 #[test]
-fn holecallout_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() {
+fn holecallout_argument_accepts_a_spaced_text_tail_optional_leader_and_refuses_bad_operands() {
     let session = session_under_test();
-    for argument in ["10 20 2X 10 THRU", "10 20 TWO  SPACES", "0 0 M8x1.25"] {
+    for argument in [
+        "10 20 2X 10 THRU",
+        "10 20 TWO  SPACES",
+        "0 0 M8x1.25",
+        "10 20 LEADER 80 220 2X 10 THRU",
+        "10 20 leader 80 220 M6",
+        "10 20 Leader 80.5 -220 4x Ø8",
+        "10 20 LEADER -5 3.25 M8x1.25",
+        // A LEADER-prefixed tail without two finite numbers and trailing text
+        // stays the old free text (the text itself may start with LEADER).
+        "10 20 LEADER foo",
+        "10 20 LEADER NaN 220",
+        "10 20 LEADER 80 220",
+        "10 20 TRAILER 80 220",
+    ] {
         let error = session
             .holecallout_argument(argument, &format!("HOLECALLOUT {argument}"))
             .expect_err("a blank session stops at the sheet gate");
@@ -284,6 +298,7 @@ fn holecallout_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() {
         ("10", "drawing.holecallout_argument"),
         ("10 20", "drawing.holecallout_text"),
         ("x 20 2X 10", "drawing.symbol_position"),
+        ("10 NaN 2X 10", "drawing.symbol_position"),
         ("10 inf 2X 10", "drawing.symbol_position"),
         ("10 20   ", "drawing.holecallout_text"),
     ] {
@@ -292,4 +307,11 @@ fn holecallout_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() {
             .expect_err("refused");
         assert!(error.contains(code), "{argument}: {error}");
     }
+    let error = session
+        .holecallout_argument("10", "HOLECALLOUT 10")
+        .expect_err("missing operands");
+    assert!(
+        error.contains("HOLECALLOUT takes <x> <y> [LEADER <tx> <ty>] <text>"),
+        "the refusal names the new syntax: {error}"
+    );
 }

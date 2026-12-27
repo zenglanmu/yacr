@@ -783,7 +783,7 @@ pub enum CommandPayload {
     GeomTol(GeomTolInput),
     /// `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>`: one paper surface-finish text + underline and optional leader.
     SurfaceFinish(SurfaceFinishInput),
-    /// `HOLECALLOUT <x> <y> <text>`: one paper hole-callout text + leader line.
+    /// `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`: one paper hole-callout text + leader line.
     HoleCallout(HoleCalloutInput),
     BomColumn(crate::BomColumnInput),
     Rollback(u32),

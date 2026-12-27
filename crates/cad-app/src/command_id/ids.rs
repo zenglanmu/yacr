@@ -665,9 +665,9 @@ pub enum CommandId {
     /// `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` (Work-only): one paper text + optional leader on layer 0.
     /// No symbol library, compound frame or surface-texture association.
     SurfaceFinish,
-    /// `HOLECALLOUT <x> <y> <text>` (Work-only): one paper hole-callout text
-    /// plus a short leader LINE on layer 0. No arrowhead and no associative
-    /// link to a modelled hole.
+    /// `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>` (Work-only): one paper
+    /// hole-callout text plus a fixed short leader, or an explicit leader with
+    /// V arrowhead, on layer 0. No associative link to a modelled hole.
     HoleCallout,
     /// `NEWSHEET` (Work-only): append another paper sheet and switch to it.
     NewSheet,

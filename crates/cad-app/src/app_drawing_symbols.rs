@@ -2,10 +2,13 @@
 //! paper annotations on layer 0 (paper mm) at `draw_order = 810` (notes 800,
 //! BOM >= 1000). Optional leaders add a paper LINE and two V arrowhead legs:
 //! BALLOON 811..=813, DATUMFEATURE 821..=823, GEOMTOL 831..=833,
-//! SURFACEFINISH 841..=843 (SURFACEFINISH starts at the underline left anchor
-//! `(x, y - 1.2)`; GEOMTOL at the frame edge, far edge for an interior target).
-//! They are ordinary `SemanticGeometry` rows (persist/render/select/undo); no
-//! second model, associative link, compound frame or symbol library.
+//! SURFACEFINISH 841..=843, HOLECALLOUT 851..=853 (SURFACEFINISH starts at the
+//! underline left anchor `(x, y - 1.2)`; GEOMTOL at the frame edge, far edge
+//! for an interior target; HOLECALLOUT starts at the text origin and has no
+//! fixed 12 x 8 tail when a leader target is given). Shared leader geometry
+//! lives in `app_drawing_symbols_leader`. They are ordinary `SemanticGeometry`
+//! rows (persist/render/select/undo); no second model, associative link,
+//! compound frame or symbol library.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -16,6 +19,10 @@ use cad_domain::{
     TextAlignV, TextLineSpacing, TransactionId, DEFAULT_TEXT_WIDTH_FACTOR,
 };
 use cad_history::{drawing_patch, DrawingUndoRecord};
+
+use crate::app_drawing_symbols_leader::{
+    paper_line_at, push_leader, SYMBOL_LEADER_MIN_DISTANCE,
+};
 
 /// The symbol run sits above notes (`800`) and below the BOM table (`1000`).
 const SYMBOL_ORDER: i64 = 810;
@@ -28,13 +35,6 @@ const BALLOON_RADIUS: f64 = 5.0;
 const BALLOON_LEADER_ORDER: i64 = 811;
 /// First paper `draw_order` of the two V arrowhead legs (812 then 813).
 const BALLOON_ARROW_ORDER: i64 = 812;
-/// Length of each leader arrowhead leg on paper (millimetres).
-const SYMBOL_ARROW_LENGTH: f64 = 3.0;
-/// Half of the V arrowhead opening (15°, so the two legs span 30°).
-const SYMBOL_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
-/// Smallest centre-to-target distance (paper millimetres) that counts as
-/// distinct; a nearer target is refused instead of dividing by zero.
-const SYMBOL_LEADER_MIN_DISTANCE: f64 = 1e-9;
 /// The datum-feature square side (paper millimetres).
 const DATUM_FRAME: f64 = 6.0;
 /// Paper `draw_order` of the optional datum-feature leader line: directly
@@ -54,6 +54,10 @@ const GEOMTOL_ARROW_ORDER: i64 = 832;
 const SURFACE_LEADER_ORDER: i64 = 841;
 /// First paper `draw_order` of the surface-finish's two V arrowhead legs (842/843).
 const SURFACE_ARROW_ORDER: i64 = 842;
+/// Paper `draw_order` of the optional hole-callout leader line (above 841..=843, below 890).
+const HOLECALLOUT_LEADER_ORDER: i64 = 851;
+/// First paper `draw_order` of the hole-callout's two V arrowhead legs (852/853).
+const HOLECALLOUT_ARROW_ORDER: i64 = 852;
 /// The feature-control frame height (paper millimetres).
 const GEOMTOL_HEIGHT: f64 = 5.0;
 /// The minimum feature-control frame width (paper millimetres).
@@ -106,84 +110,8 @@ fn line(id: EntityId, layout: LayoutId, start: (f64, f64), end: (f64, f64)) -> D
     paper_line_at(id, layout, start, end, SYMBOL_ORDER)
 }
 
-/// One paper-space LINE on layer 0 (z = 0) with its own draw order.
-fn paper_line_at(
-    id: EntityId,
-    layout: LayoutId,
-    start: (f64, f64),
-    end: (f64, f64),
-    order: i64,
-) -> DbEntity {
-    DbEntity {
-        object: cad_db::DbObject {
-            id: ObjectId(id.0),
-            type_key: "AcDbLine".into(),
-            revision: Revision(0),
-            source_handle: None,
-        },
-        id,
-        layer: LayerId(0),
-        space: SpaceId::Paper(layout),
-        geometry: SemanticGeometry::Line {
-            start: Point3 {
-                x: start.0,
-                y: start.1,
-                z: 0.0,
-            },
-            end: Point3 {
-                x: end.0,
-                y: end.1,
-                z: 0.0,
-            },
-        },
-        draw_order: order,
-    }
-}
-
 fn centered_text(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String) -> DbEntity {
     text_at(id, layout, x, y, text, SYMBOL_TEXT_HEIGHT)
-}
-
-/// Append one paper leader LINE from `rim` to `target` and its two V arrowhead
-/// legs, consuming fresh entity ids from `candidate`. `anchor` points from the
-/// target back toward the rim where the leader starts. Both legs leave the
-/// target at ±15° around it, so the V tip sits on the target and opens toward
-/// the symbol (the same arrowhead rule as DRAWNOTE). Callers guarantee finite,
-/// distinct points so the arm length is non-zero.
-fn push_leader(
-    candidate: &mut cad_db::DrawingDatabase,
-    layout: LayoutId,
-    entities: &mut Vec<DbEntity>,
-    rim: (f64, f64),
-    target: (f64, f64),
-    leader_order: i64,
-    arrow_order: i64,
-) {
-    entities.push(paper_line_at(
-        candidate.allocate_entity_id(),
-        layout,
-        rim,
-        target,
-        leader_order,
-    ));
-    let arm = (rim.0 - target.0).hypot(rim.1 - target.1);
-    let anchor = ((rim.0 - target.0) / arm, (rim.1 - target.1) / arm);
-    let (sin, cos) = SYMBOL_ARROW_HALF_ANGLE.sin_cos();
-    for (index, sign) in [1.0_f64, -1.0_f64].into_iter().enumerate() {
-        let s = sign * sin;
-        let vx = anchor.0 * cos - anchor.1 * s;
-        let vy = anchor.0 * s + anchor.1 * cos;
-        entities.push(paper_line_at(
-            candidate.allocate_entity_id(),
-            layout,
-            target,
-            (
-                target.0 + SYMBOL_ARROW_LENGTH * vx,
-                target.1 + SYMBOL_ARROW_LENGTH * vy,
-            ),
-            arrow_order + index as i64,
-        ));
-    }
 }
 
 fn text_at(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String, height: f64) -> DbEntity {
@@ -812,7 +740,9 @@ impl Application {
         })
     }
 
-    /// `HOLECALLOUT <x> <y> <text>`: one paper text plus a short leader line.
+    /// `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`: one paper text plus a
+    /// short fixed leader line, or with a leader target an explicit paper LINE
+    /// from the text origin to that target plus a two-leg V arrowhead.
     pub(crate) fn draw_hole_callout(
         &mut self,
         session: &SessionState,
@@ -823,7 +753,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.holecallout_payload",
-                    "HOLECALLOUT takes a HoleCallout { x, y, text } payload",
+                    "HOLECALLOUT takes a HoleCallout { x, y, text, leader } payload",
                 ))
             }
         };
@@ -837,24 +767,51 @@ impl Application {
         .to_string();
         let (document_id, layout, mut candidate) =
             self.paper_symbol_target(session, command, "HOLECALLOUT", input.x, input.y)?;
+        let leader_target = match input.leader {
+            Some([tx, ty]) => {
+                if !(tx.is_finite() && ty.is_finite()) {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "HOLECALLOUT leader coordinates must be finite",
+                    ));
+                }
+                if (tx - input.x).hypot(ty - input.y) <= SYMBOL_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "HOLECALLOUT leader target must differ from the hole-callout text origin",
+                    ));
+                }
+                Some((tx, ty))
+            }
+            None => None,
+        };
         let transaction = next_transaction_id();
         let (dx, dy) = HOLECALLOUT_LEADER_END;
-        let entities = vec![
-            text_at(
-                candidate.allocate_entity_id(),
+        let mut entities = vec![text_at(
+            candidate.allocate_entity_id(),
+            layout,
+            input.x,
+            input.y,
+            text,
+            CALLOUT_TEXT_HEIGHT,
+        )];
+        match leader_target {
+            Some(target) => push_leader(
+                &mut candidate,
                 layout,
-                input.x,
-                input.y,
-                text,
-                CALLOUT_TEXT_HEIGHT,
+                &mut entities,
+                (input.x, input.y),
+                target,
+                HOLECALLOUT_LEADER_ORDER,
+                HOLECALLOUT_ARROW_ORDER,
             ),
-            line(
+            None => entities.push(line(
                 candidate.allocate_entity_id(),
                 layout,
                 (input.x, input.y),
                 (input.x + dx, input.y + dy),
-            ),
-        ];
+            )),
+        }
         let (change_set, objects) = self.commit_symbol_entities(
             document_id,
             candidate,
@@ -865,15 +822,27 @@ impl Application {
         Ok(CommandOutcome {
             objects,
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.holecallout_created".into(),
-                message: format!(
-                    "HOLECALLOUT: wrote a {CALLOUT_TEXT_HEIGHT} mm hole-callout text and a \
-                     {dx} x {dy} mm leader at ({} , {}); arrowheads, associative hole links and \
-                     symbol-library frames are NOT IMPLEMENTED",
-                    input.x, input.y
-                ),
+            diagnostics: vec![match input.leader {
+                Some([tx, ty]) => Diagnostic {
+                    object: None,
+                    code: "drawing.holecallout_created".into(),
+                    message: format!(
+                        "HOLECALLOUT: wrote a {CALLOUT_TEXT_HEIGHT} mm hole-callout text and a \
+                         leader line with V arrow to ({tx} , {ty}) at ({} , {}); associative \
+                         hole links and symbol-library frames are NOT IMPLEMENTED",
+                        input.x, input.y
+                    ),
+                },
+                None => Diagnostic {
+                    object: None,
+                    code: "drawing.holecallout_created".into(),
+                    message: format!(
+                        "HOLECALLOUT: wrote a {CALLOUT_TEXT_HEIGHT} mm hole-callout text and a \
+                         {dx} x {dy} mm leader at ({} , {}); arrowheads, associative hole links \
+                         and symbol-library frames are NOT IMPLEMENTED",
+                        input.x, input.y
+                    ),
+                },
             }],
             measurement: None,
             point_report: None,

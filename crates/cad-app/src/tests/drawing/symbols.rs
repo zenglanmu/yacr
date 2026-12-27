@@ -145,6 +145,7 @@ fn hole(x: f64, y: f64, text: &str) -> CommandPayload {
         x,
         y,
         text: text.into(),
+        leader: None,
     })
 }
 

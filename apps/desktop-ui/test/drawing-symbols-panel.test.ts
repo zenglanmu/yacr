@@ -243,6 +243,45 @@ test('a hole-callout text rejects empty, control and over-128-byte text', () => 
   assert.equal(holeCalloutCommand(35, 200, 'é'.repeat(65)), null, 'over 128 encoded bytes');
 });
 
+test('a hole-callout line carries an optional leader target before the free text', () => {
+  assert.equal(holeCalloutCommand(35, 200, 'M6 x 1 - 6H'), 'HOLECALLOUT 35 200 M6 x 1 - 6H');
+  assert.equal(holeCalloutCommand(35, 200, 'M6 x 1 - 6H', '', ''), 'HOLECALLOUT 35 200 M6 x 1 - 6H');
+  assert.equal(holeCalloutCommand(35, 200, 'M6 x 1 - 6H', '  ', ' '), 'HOLECALLOUT 35 200 M6 x 1 - 6H');
+  assert.equal(
+    holeCalloutCommand(35, 200, 'M6 x 1 - 6H', 80, 220),
+    'HOLECALLOUT 35 200 LEADER 80 220 M6 x 1 - 6H',
+  );
+  assert.equal(
+    holeCalloutCommand('35', '200', '  4x Ø8 THRU  ', ' 80.5 ', '-12.25'),
+    'HOLECALLOUT 35 200 LEADER 80.5 -12.25 4x Ø8 THRU',
+  );
+  assert.equal(
+    holeCalloutCommand(0, 0, 'M8x1.25', 0, 0),
+    'HOLECALLOUT 0 0 LEADER 0 0 M8x1.25',
+  );
+  assert.equal(
+    holeCalloutCommand(35, 200, 'LEADER text', 80, 220),
+    'HOLECALLOUT 35 200 LEADER 80 220 LEADER text',
+  );
+  for (const [leaderX, leaderY] of [
+    ['80', ''],
+    ['', '220'],
+    ['80', '   '],
+    ['x', '220'],
+    ['80', 'y'],
+    [Infinity, 220],
+    [80, -Infinity],
+    [NaN, 220],
+    [80, NaN],
+  ] as const) {
+    assert.equal(
+      holeCalloutCommand(35, 200, 'M6 x 1 - 6H', leaderX, leaderY),
+      null,
+      `leader ${String(leaderX)}/${String(leaderY)}`,
+    );
+  }
+});
+
 test('the weld-symbol kinds mirror the host WeldSymbol::KINDS order', () => {
   assert.deepEqual([...WELD_SYMBOL_KINDS], ['FILLET', 'SQUARE', 'V', 'BEVEL', 'U', 'J']);
 });
@@ -342,6 +381,16 @@ test('the shared argument grammar recognizes both callout tails', () => {
     true,
     'a LEADER-prefixed non-numeric tail stays old free text',
   );
+  assert.equal(
+    ARGUMENT_COMMANDS.HOLECALLOUT.parse('35 200 LEADER 80 220 M6 x 1 - 6H'),
+    true,
+    'holecallout accepts a numeric leader prefix',
+  );
+  assert.equal(
+    ARGUMENT_COMMANDS.HOLECALLOUT.parse('35 200 LEADER NaN 220'),
+    true,
+    'a LEADER-prefixed non-numeric hole-callout tail stays old free text',
+  );
 });
 
 test('every symbol builder refuses non-finite coordinates', () => {
@@ -387,6 +436,8 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.text',
     'drawing.symbols.surface_text',
     'drawing.symbols.hole_text',
+    'drawing.symbols.holecallout_leader_x',
+    'drawing.symbols.holecallout_leader_y',
     'drawing.symbols.balloon',
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
@@ -468,6 +519,15 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     /surfaceFinishCommand\(x, y, finishText, surfaceGuideX, surfaceGuideY\)/,
     'the surface-finish section forwards both optional leader targets',
   );
+  assert.match(source, /const \[holeGuideX, setHoleGuideX\] = useState\(''\);/);
+  assert.match(source, /const \[holeGuideY, setHoleGuideY\] = useState\(''\);/);
+  assert.match(source, /type="number" step="any" value=\{holeGuideX\}/);
+  assert.match(source, /type="number" step="any" value=\{holeGuideY\}/);
+  assert.match(
+    source,
+    /holeCalloutCommand\(x, y, holeText, holeGuideX, holeGuideY\)/,
+    'the hole-callout section forwards both optional leader targets',
+  );
   assert.match(
     source,
     /weldSymbolCommand\(weldKind, weldLength, weldAngle, weldLeaderX, weldLeaderY\),\s*'drawing\.symbols\.weld_invalid'/,
@@ -516,6 +576,8 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.hint',
     'drawing.symbols.surface_text',
     'drawing.symbols.hole_text',
+    'drawing.symbols.holecallout_leader_x',
+    'drawing.symbols.holecallout_leader_y',
     'drawing.symbols.surface',
     'drawing.symbols.hole',
     'drawing.symbols.invalid',
@@ -586,6 +648,8 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
     'drawing.symbols.hint',
     'drawing.symbols.hole',
     'drawing.symbols.hole_text',
+    'drawing.symbols.holecallout_leader_x',
+    'drawing.symbols.holecallout_leader_y',
     'drawing.symbols.invalid',
     'drawing.symbols.item',
     'drawing.symbols.letter',

@@ -5,7 +5,7 @@
 // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`,
 // `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`,
 // `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` and
-// `HOLECALLOUT <x> <y> <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>
+// `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>
 // [LEADER <x> <y>]`, attaches one of the six real weld-symbol kinds to the
 // single selected weld bead and prints it on the first drawing sheet; unlike
 // the other five its symbol placement takes no paper coordinates, though an
@@ -18,7 +18,8 @@
 // command the host refuses. The annotations are not associative, the weld kinds
 // are the only real symbol library (six kinds) and there is no general symbol
 // library or hole chart, SURFACEFINISH just adds an 8 mm underline and
-// HOLECALLOUT just adds one short fixed leader; the hint says so once.
+// HOLECALLOUT adds one short fixed leader unless an explicit leader target is
+// given; the hint says so once.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -64,6 +65,8 @@ export function SymbolsPanelBody() {
   const [surfaceGuideX, setSurfaceGuideX] = useState('');
   const [surfaceGuideY, setSurfaceGuideY] = useState('');
   const [holeText, setHoleText] = useState('M6 x 1 - 6H');
+  const [holeGuideX, setHoleGuideX] = useState('');
+  const [holeGuideY, setHoleGuideY] = useState('');
   const [weldKind, setWeldKind] = useState<string>(WELD_SYMBOL_KINDS[0]);
   const [weldLength, setWeldLength] = useState('40');
   const [weldAngle, setWeldAngle] = useState('45');
@@ -227,11 +230,21 @@ export function SymbolsPanelBody() {
           onChange={event => setHoleText(event.currentTarget.value)}
         />
       </label>
+      <div className="drawing-fields__coords">
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.holecallout_leader_x')}</span>
+          <input type="number" step="any" value={holeGuideX} onChange={event => setHoleGuideX(event.currentTarget.value)} />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.holecallout_leader_y')}</span>
+          <input type="number" step="any" value={holeGuideY} onChange={event => setHoleGuideY(event.currentTarget.value)} />
+        </label>
+      </div>
       <button
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
-        onClick={() => void run(holeCalloutCommand(x, y, holeText))}
+        onClick={() => void run(holeCalloutCommand(x, y, holeText, holeGuideX, holeGuideY))}
       >
         {t('drawing.symbols.hole')}
       </button>

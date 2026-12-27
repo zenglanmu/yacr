@@ -151,10 +151,10 @@ test('the detail panel adds a blank-by-default scale input wired into all three 
   );
 });
 
-test('both catalogs carry the scale keys with exact copy and the 11034-key set', () => {
+test('both catalogs carry the scale keys with exact copy and the 11036-key set', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11034);
-  assert.equal(Object.keys(en).length, 11034);
+  assert.equal(Object.keys(zh).length, 11036);
+  assert.equal(Object.keys(en).length, 11036);
   assert.equal(zh['drawing.detail_panel.scale'], '比例（SCALE，留空自动适配）');
   assert.equal(en['drawing.detail_panel.scale'], 'Scale (SCALE, blank = automatic fit)');
   assert.equal(

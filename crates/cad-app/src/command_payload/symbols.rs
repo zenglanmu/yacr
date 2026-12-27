@@ -5,10 +5,9 @@
 //! millimetres. The host validates the values (finite coordinates, a positive
 //! item, a 1..=2 ASCII uppercase/digit datum letter, a non-empty feature-control
 //! text, a bounded non-empty surface-finish / hole-callout text) before it
-//! writes any entity. `BALLOON`, `DATUMFEATURE`, `GEOMTOL` and
-//! `SURFACEFINISH` carry an optional static paper leader target; otherwise
-//! there is no associative link, compound frame or symbol-library entry behind
-//! these structs.
+//! writes any entity. All five carry an optional static paper leader target;
+//! otherwise there is no associative link, compound frame or symbol-library
+//! entry behind these structs.
 
 /// The payload of one `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` placement.
 #[derive(Debug, Clone, PartialEq)]
@@ -70,17 +69,22 @@ pub struct SurfaceFinishInput {
     pub leader: Option<[f64; 2]>,
 }
 
-/// The payload of one `HOLECALLOUT <x> <y> <text>` placement.
+/// The payload of one `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`
+/// placement.
 ///
 /// One paper TEXT at `(x, y)` plus a short leader line to `(x+12, y+8)`; the
 /// text is trimmed and validated by the host (non-empty, at most 128 bytes, no
-/// control characters). The leader carries no arrowhead and no associative hole
-/// link.
+/// control characters). With `LEADER`, a paper LINE runs from the text origin
+/// `(x, y)` to the target with a two-leg V arrowhead; the fixed short leader
+/// then stands down. There is no associative hole link or hole chart.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoleCalloutInput {
-    /// The text origin and leader start, paper millimetres.
+    /// The text origin and (with a leader) leader start, paper millimetres.
     pub x: f64,
     pub y: f64,
     /// The hole-callout text; trimmed and validated by the host.
     pub text: String,
+    /// Optional leader target `[tx, ty]` on paper; `None` writes only the text
+    /// and the fixed short leader line.
+    pub leader: Option<[f64; 2]>,
 }

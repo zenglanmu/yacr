@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { readAppSource, readCatalog, readModule } from './helpers.ts';
 
-const TOTAL_KEYS = 11034;
+const TOTAL_KEYS = 11036;
 
 const UPDATED = {
   'assembly.mates.pending': {
@@ -38,7 +38,7 @@ const DELETED = [
 const DEV_COPY =
   /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
 
-test('both catalogs keep the same 11034-key set after the stale keys are removed', async () => {
+test('both catalogs keep the same 11036-key set after the stale keys are removed', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
