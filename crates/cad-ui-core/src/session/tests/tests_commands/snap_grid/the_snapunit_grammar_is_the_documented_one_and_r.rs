@@ -368,6 +368,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "DRAFTCHECK",
             "THICKEN",
             "HOLE",
+            "EXTRUDECUT",
             "WALL",
             "LEVEL",
             "LEVELEDIT",
