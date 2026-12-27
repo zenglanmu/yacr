@@ -450,7 +450,7 @@ pub(crate) fn assert_history_step(
 ) {
     assert_eq!(
         revision_of(controller),
-        Revision(before_revision.0 + delta),
+        Revision(before_revision.0 + u64::from(delta)),
         "{context}: revision bookkeeping"
     );
     assert_eq!(

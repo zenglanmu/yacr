@@ -42,8 +42,8 @@
 mod common;
 
 use cad_app::{
-    CommandId, CommandPayload, FeatureOrderInput, FeatureReorderInput, FeatureRollbackMark,
-    live_feature_history,
+    live_feature_history, CommandId, CommandPayload, FeatureOrderInput, FeatureReorderInput,
+    FeatureRollbackMark,
 };
 use cad_db::FeatureOperation;
 use cad_domain::{ObjectId, Revision};
