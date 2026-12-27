@@ -231,7 +231,7 @@ fn sheetlist_rerun_replaces_only_its_own_band() {
         template_lines + 8,
         "only the table's 8 lines joined the layout's lines"
     );
-    assert_eq!(text_at(&app, layout, 106.2, 31.2).as_deref(), Some("A4"));
+    assert_eq!(text_at(&app, layout, 116.2, 31.2).as_deref(), Some("A4"));
 }
 
 #[test]
