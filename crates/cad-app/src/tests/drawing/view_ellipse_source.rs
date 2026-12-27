@@ -191,14 +191,7 @@ fn drawview_bottom_keeps_an_xy_ellipse_parallel() {
 fn drawview_projects_a_tilted_ellipse_plane_to_an_exact_ellipse_or_line() {
     let s = std::f64::consts::FRAC_1_SQRT_2;
     let ratio = 0.5 * s;
-    let source = ellipse_geometry(
-        (4.0, 5.0, 6.0),
-        (0.0, s, s),
-        (3.0, 0.0, 0.0),
-        0.5,
-        0.0,
-        TAU,
-    );
+    let source = ellipse_geometry((4.0, 5.0, 6.0), (0.0, s, s), (3.0, 0.0, 0.0), 0.5, 0.0, TAU);
     // TOP (identity) and FRONT (a mirror) keep the tilted plane as a tilted
     // ellipse: major X, minor shrunk to 3/(2√2).
     let (mut app, mut session) = sheet_app(vec![entity(1, "AcDbEllipse", source.clone(), 1)]);
@@ -273,12 +266,7 @@ fn drawview_projects_a_tilted_ellipse_plane_to_an_exact_ellipse_or_line() {
         TAU,
         "tilted RIGHT top",
     );
-    assert_circle_set_matches_projection(
-        &source,
-        &top[0].geometry,
-        "TOP",
-        "tilted RIGHT top",
-    );
+    assert_circle_set_matches_projection(&source, &top[0].geometry, "TOP", "tilted RIGHT top");
 }
 
 #[test]
@@ -459,12 +447,7 @@ fn drawview_projects_partial_ellipse_arcs_with_the_same_mapping_as_arcs() {
         -sweep,
         "tilted partial FRONT",
     );
-    assert_arc_matches_projection(
-        &source,
-        &front[0].geometry,
-        "FRONT",
-        "tilted partial FRONT",
-    );
+    assert_arc_matches_projection(&source, &front[0].geometry, "FRONT", "tilted partial FRONT");
 
     // BOTTOM mirrors a paper-plane partial ellipse: start -> -start, sweep -> -sweep.
     let flat = xy_ellipse((10.0, 20.0, 0.0), 8.0, 0.5, start, sweep);
@@ -752,7 +735,19 @@ fn drawview_standard_projects_an_xy_ellipse_onto_three_layers() {
         ((16.0, 3.0), (24.0, 3.0)),
         "standard right ellipse",
     );
-    assert_view_centered(&layout.viewports[0], (10.0, 20.0), "ellipse standard top fit");
-    assert_view_centered(&layout.viewports[1], (10.0, 3.0), "ellipse standard front fit");
-    assert_view_centered(&layout.viewports[2], (20.0, 3.0), "ellipse standard right fit");
+    assert_view_centered(
+        &layout.viewports[0],
+        (10.0, 20.0),
+        "ellipse standard top fit",
+    );
+    assert_view_centered(
+        &layout.viewports[1],
+        (10.0, 3.0),
+        "ellipse standard front fit",
+    );
+    assert_view_centered(
+        &layout.viewports[2],
+        (20.0, 3.0),
+        "ellipse standard right fit",
+    );
 }

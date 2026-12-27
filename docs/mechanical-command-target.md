@@ -130,6 +130,7 @@ A new command counts only when all of these are true:
 | 94 (2026-12-27) | `FEATUREEDIT` Shell wall now bounded to ≤1e6 (`feature.edit_value` before kernel/writes, fake zero-call tests incl 1_000_000 boundary); scoped CSS for the detail-panel ellipse fieldset matching rect/poly | 0 | 0 | `crates/cad-app/tests/extrude_cut_rebuild.rs`, `apps/desktop-ui/test/detail-ellipse-panel.test.ts`, `docs/validation-mechanical-ui-r183-shellboundcss.md` |
 | 95 (2026-12-27) | HOLE THREAD standards 30→44: +6 metric (M24, M24x2, M30, M30x2, M36, M36x3) and +8 inch (3/4-10, 3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12) in the single source, grammar/UI mirrors, i18n hints and tests (tap-drill acceptance/refusal, cosmetic circle radius, case variants) | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_standard_more.rs`, `crates/cad-app/src/app_hole/thread.rs`, `docs/validation-mechanical-ui-r184-holemorethreads.md` |
 | 96 (2026-12-27) | DRAWVIEW model source excludes drawing copy layers (`VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_`, case-insensitive) so earlier section/detail copies are never projected into new views; direction + STANDARD paths share the filter; source-compare tests after SECTIONVIEW/DETAILVIEW, empty-with-copies refusal | 0 | 0 | `crates/cad-app/src/tests/drawing/view_source_filter.rs`, `crates/cad-app/src/app_drawing_view.rs`, `docs/validation-mechanical-ui-r185-viewsourcefilter.md` |
+| 97 (2026-12-27) | DRAWVIEW projects source ELLIPSE entities exactly (TOP keeps ellipse/circle, edge-on views become LINE with interval extrema, tilted planes project via 2×2 SVD to exact ellipse/circle, partial-arc start/sweep mapped); model_bounds includes ELLIPSE so ellipse-only documents can make a drawing; tests incl. reopen | 0 | 0 | `crates/cad-app/src/tests/drawing/view_ellipse_source.rs`, `crates/cad-app/src/app_drawing_view_curves.rs`, `docs/validation-mechanical-ui-r186-drawviewellipse.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -386,7 +387,9 @@ capability count stays 192); `.ymodel` minor stays **97**. Tranche 95 (2026-12-2
 and one capability (more standard hole thread sizes, 30→44; capability count
 192 → 193); `.ymodel` minor stays **97**. Tranche 96 (2026-12-27, round 185) adds no new command ID (new-ID count stays 33 / 100)
 and no new capability (correctness fix: DRAWVIEW ignores drawing copy layers;
-capability count stays 193); `.ymodel` minor stays **97**. Round 98 also
+capability count stays 193); `.ymodel` minor stays **97**. Tranche 97 (2026-12-27, round 186) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (DRAWVIEW projects source ellipses exactly; capability count
+193 → 194); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
