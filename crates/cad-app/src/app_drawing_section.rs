@@ -414,9 +414,7 @@ impl Application {
             None => 45.0,
         };
         let hatch_scale = match input.hatch_scale {
-            Some(scale)
-                if scale.is_finite() && scale > 0.0 && scale <= SECTION_HATCH_SCALE_MAX =>
-            {
+            Some(scale) if scale.is_finite() && scale > 0.0 && scale <= SECTION_HATCH_SCALE_MAX => {
                 scale
             }
             Some(scale) => {
@@ -534,8 +532,13 @@ impl Application {
                  inside the body footprint, with non-zero height)",
             ));
         };
-        let mut entities =
-            section_geometry(section_layer, horizontal, vertical, hatch_angle, hatch_scale);
+        let mut entities = section_geometry(
+            section_layer,
+            horizontal,
+            vertical,
+            hatch_angle,
+            hatch_scale,
+        );
         let label_id = candidate.allocate_entity_id();
         entities.push(label(
             label_id,

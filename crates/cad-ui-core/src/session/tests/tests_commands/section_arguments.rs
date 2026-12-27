@@ -117,7 +117,10 @@ fn sectionview_scale_parses_in_either_order_with_the_angle() {
     // The upper bound (1000) is accepted, as is an explicit default scale 1
     // next to the default angle 45.
     assert_eq!(
-        parse_sectionview_argument("0 30 100 30 SCALE 1000", "SECTIONVIEW 0 30 100 30 SCALE 1000"),
+        parse_sectionview_argument(
+            "0 30 100 30 SCALE 1000",
+            "SECTIONVIEW 0 30 100 30 SCALE 1000"
+        ),
         Ok(SectionViewInput {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
@@ -176,10 +179,7 @@ fn sectionview_refuses_missing_extra_and_non_numeric_arguments() {
             "0 30 100 30 SCALE 1000.1",
             "SECTIONVIEW 0 30 100 30 SCALE 1000.1",
         ),
-        (
-            "0 30 100 30 SCALE 2 3",
-            "SECTIONVIEW 0 30 100 30 SCALE 2 3",
-        ),
+        ("0 30 100 30 SCALE 2 3", "SECTIONVIEW 0 30 100 30 SCALE 2 3"),
         (
             "0 30 100 30 SCALE 2 SCALE 3",
             "SECTIONVIEW 0 30 100 30 SCALE 2 SCALE 3",

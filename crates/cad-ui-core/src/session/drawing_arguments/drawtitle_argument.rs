@@ -460,7 +460,7 @@ pub(crate) fn parse_sectionview_argument(
         }
         Some(values)
     };
-    if tokens.len() < 4 || tokens.len() % 2 != 0 {
+    if tokens.len() < 4 || !tokens.len().is_multiple_of(2) {
         return Err(refused());
     }
     let Some(values) = coordinates(&tokens[..4]) else {
