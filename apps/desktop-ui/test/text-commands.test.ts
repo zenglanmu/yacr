@@ -181,8 +181,14 @@ test('TORIENT admits one signed decimal angle and TCASE its five modes', () => {
   for (const value of ['', 'TITL', 'X', 'title case', 'UPPER TITLE', 'Sentence2']) {
     assert.equal(tcase(value), false, value);
   }
-  // TXT2MTXT is name-only: it must not grow an argument grammar by accident.
-  assert.equal(ARGUMENT_COMMANDS.TXT2MTXT, undefined);
+  // TXT2MTXT carries its mirrored typed grammar (combine/order/uniform).
+  const txt2mtxt = ARGUMENT_COMMANDS.TXT2MTXT.parse;
+  for (const value of ['COMBINE', 'SEPARATE', 'WRAP', 'ORDER TOPDOWN', 'UNIFORM 2.5']) {
+    assert.equal(txt2mtxt(value), true, value);
+  }
+  for (const value of ['', 'BOGUS', 'UNIFORM x', 'ORDER SIDE']) {
+    assert.equal(txt2mtxt(value), false, value);
+  }
 
   assert.equal(admitCommandText('TORIENT 45', { status: selected(1) }).kind, 'admitted');
   assert.equal(admitCommandText('TCASE U', { status: selected(1) }).kind, 'admitted');

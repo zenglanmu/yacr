@@ -281,6 +281,7 @@ test('the text step keeps its generic semantics for MLEADER — no special case'
     // MLEADERSTYLE table; no MLEADER tool logic) and the argument grammars of
     // the separate MLEDIT/MLEADER* commands.
     'argument-commands-core.ts', 'argument-commands.ts', 'argument-mleader-grammar.ts',
+    'argument-shared-grammar.ts',
     // The status projection/parser rows for `mleaderStyles`, the Styles in Use
     // pair validator and the extended-field row validator split out of the
     // parser (status rows only — no leader-tool logic), and the selector
