@@ -138,6 +138,7 @@ A new command counts only when all of these are true:
 | 102 (2026-12-27) | `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: optional balloon leader (rim→target paper LINE + V arrow, same transaction; coincident/rim target refused zero write; panel optional leader inputs + 2 i18n keys 11028; frontend grammar accepts LEADER) | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r191-balloonleader.md` |
 | 103 (2026-12-27) | real solidcore feature-history operations contract: FEATURESUPPRESS/UNSUPPRESS are display/tree-only (no B-rep recompute; hidden body / transparency; volume unchanged), ROLLBACK 0 / ROLLFORWARD recompute base only / full, FEATUREDELETE 1 removes the cut row (undo restores B-rep only), FEATUREREORDER swaps two cuts with volume 24000−280π, snapshot reopen keeps states, invalid orders zero-write | 0 | 0 | `crates/cad-cli-tools/tests/solid_feature_ops.rs`, `crates/cad-cli-tools/tests/common/solid_feature_ops_helpers.rs`, `docs/validation-mechanical-ui-r192-featureopsrealkernel.md` |
 | 104 (2026-12-27) | `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: optional datum feature leader from the 6 mm frame edge to a target with V arrow (orders 821/822/823, shared leader helper with BALLOON); coincident/frame-edge targets refused; panel optional leader inputs + 2 i18n keys (11030); frontend grammar accepts LEADER | 0 | 0 | `crates/cad-app/src/tests/drawing/datum_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r193-datumleader.md` |
+| 105 (2026-12-27) | `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: optional tolerance-frame leader from the frame edge (width from text) with V arrow (orders 831/832/833); LEADER only parsed when followed by two finite numbers and remaining text; panel optional leader inputs + 2 i18n keys (11032); frontend grammar same fallback | 0 | 0 | `crates/cad-app/src/tests/drawing/geomtol_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r194-geotolleader.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -410,6 +411,8 @@ and one capability (balloon leader); capability count 198 → 199);
 and one capability (real-kernel feature-history operations contract verified;
 capability count 199 → 200); `.ymodel` minor stays **97**. Tranche 104 (2026-12-27, round 193) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (datum feature leader); capability count 200 → 201);
+`.ymodel` minor stays **97**. Tranche 105 (2026-12-27, round 194) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (GEOMTOL leader); capability count 201 → 202);
 `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
