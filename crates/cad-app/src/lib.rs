@@ -562,6 +562,7 @@ mod app_drawing_bom_edit;
 mod app_drawing_bom_rollup;
 mod app_drawing_bom_templates;
 mod app_drawing_detail;
+mod app_drawing_detail_ellipse;
 mod app_drawing_detail_poly;
 mod app_drawing_items;
 mod app_drawing_note;

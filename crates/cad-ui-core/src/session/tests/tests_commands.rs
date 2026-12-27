@@ -25,6 +25,7 @@ mod data_extraction;
 mod design_table_export;
 mod design_table_import;
 mod detail_arguments;
+mod detail_ellipse_arguments;
 mod detail_poly_arguments;
 mod dim_style_a2_status;
 mod dim_style_a3_status;

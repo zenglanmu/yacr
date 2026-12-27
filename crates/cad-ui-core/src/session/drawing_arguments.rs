@@ -18,6 +18,7 @@ pub(crate) use bim_region_argument::parse_bim_region_argument;
 pub(crate) use ceiling_argument::parse_ceiling_argument;
 mod datumaxis_argument;
 mod datumplane_argument;
+mod detail_ellipse_argument;
 mod detail_poly_argument;
 mod door_argument;
 mod draftcheck_argument;
