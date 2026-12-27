@@ -631,7 +631,7 @@ fn ellipse_detail_refuses_invalid_axes_and_empty_areas_without_writing() {
     assert!(text.contains("drawing.detail_empty"), "{text}");
     assert!(
         text.contains(
-            "the detail ellipse contains no model LINE/POLYLINE/CIRCLE/ARC/ELLIPSE/POINT geometry"
+            "the detail ellipse contains no model LINE/POLYLINE/CIRCLE/ARC/ELLIPSE/SPLINE/POINT geometry"
         ),
         "{text}"
     );

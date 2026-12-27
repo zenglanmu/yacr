@@ -436,7 +436,7 @@ fn circle_detail_clips_circles_and_arcs_and_copies_inside_or_boundary_points() {
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert_eq!(
         outcome.diagnostics[1].message,
-        "DETAILVIEW: copied 2 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations"
+        "DETAILVIEW: copied 2 CIRCLE/ARC/ELLIPSE/SPLINE curve(s) as clipped line-segment approximations"
     );
     // 47 detail rows + parent marker circle + marker A label.
     assert_eq!(outcome.objects.len(), 49);
@@ -529,7 +529,7 @@ fn rect_boundary_clips_a_circle_and_copies_points_inside_or_on_the_rectangle() {
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert!(outcome.diagnostics[1]
         .message
-        .contains("1 CIRCLE/ARC/ELLIPSE curve(s)"));
+        .contains("1 CIRCLE/ARC/ELLIPSE/SPLINE curve(s)"));
 }
 
 #[test]
@@ -572,7 +572,7 @@ fn rotated_ellipse_boundary_clips_a_circle_and_copies_points_inside_or_on_it() {
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert!(outcome.diagnostics[1]
         .message
-        .contains("1 CIRCLE/ARC/ELLIPSE curve(s)"));
+        .contains("1 CIRCLE/ARC/ELLIPSE/SPLINE curve(s)"));
 }
 
 fn u_shape() -> Vec<[f64; 2]> {
@@ -626,7 +626,7 @@ fn concave_polygon_boundary_clips_a_circle_and_copies_points_inside_or_on_edges(
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert!(outcome.diagnostics[1]
         .message
-        .contains("1 CIRCLE/ARC/ELLIPSE curve(s)"));
+        .contains("1 CIRCLE/ARC/ELLIPSE/SPLINE curve(s)"));
 }
 
 #[test]

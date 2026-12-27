@@ -1,5 +1,5 @@
-//! Model-XY helpers for the `DETAILVIEW` copies of model CIRCLE, ARC, ELLIPSE
-//! and POINT geometry.
+//! Model-XY helpers for the `DETAILVIEW` copies of model CIRCLE, ARC, ELLIPSE,
+//! SPLINE and POINT geometry.
 //!
 //! A CIRCLE whose whole circle lies inside the detail boundary with a float
 //! margin (`circle_fully_inside`, `1e-6`), or an ARC whose arc segment itself
@@ -46,6 +46,22 @@
 //! clipped segment by segment, and counted by `Copies::curves` when it
 //! contributes at least one line.
 //!
+//! A SPLINE source is handled only in the model XY plane: every control point
+//! must have `|z| <= 1e-9` and every sampled point `|z| <= 1e-9`; a spline on
+//! any other plane is skipped without copying. The definition is validated by
+//! `cad_geometry::NurbsCurve::new` (non-finite data, wrong-length knots or
+//! weights, non-positive weights, degree 0 or too few control points are
+//! skipped). It is sampled by the adaptive `NurbsCurve::discretize` with a
+//! chord tolerance of `1e-4` of the control-net diagonal (at least `1e-9`), at
+//! most 512 segments and a minimum of 8; a closed spline whose first and last
+//! samples differ is closed by appending the first sample. When every sample
+//! lies inside the boundary with the same `1e-6` margin the spline is copied
+//! exactly (the `closed` flag is kept); otherwise the adjacent samples are
+//! clipped segment by segment and counted by `Copies::curves` when at least
+//! one line is contributed. The finite-sample inside test can miss an
+//! excursion between samples (the same conservative-sampling boundary as the
+//! circle/arc/ellipse tests).
+//!
 //! A POINT is copied as an `AcDbPoint` when it lies inside or on the boundary
 //! (`Boundary::contains_point`). Curves use the model XY plane: the center's
 //! `(x, y)` and the radius (the entity `normal` is not projected).
@@ -55,6 +71,7 @@ use cad_domain::{
     CadError, CadResult, EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
     Transform3,
 };
+use cad_geometry::{NurbsCurve, TessellationParams};
 
 use super::app_drawing_detail::{point_at, Boundary, DetailViewInput};
 use crate::app_drawing_view::fit_transform;
@@ -76,6 +93,14 @@ const XY_ELLIPSE_TOLERANCE: f64 = 1e-9;
 /// Float margin kept from every boundary when deciding that a whole circle
 /// lies inside it; touching or nearer curves fall back to the approximation.
 const INSIDE_MARGIN: f64 = 1e-6;
+/// Largest out-of-plane component accepted for an XY-plane spline source.
+const XY_SPLINE_TOLERANCE: f64 = 1e-9;
+/// Spline sample chord tolerance as a fraction of the control-net diagonal.
+const SPLINE_SAMPLE_EXTENT_FRACTION: f64 = 1e-4;
+/// Hard cap on the segments sampled for one spline.
+const SPLINE_SEGMENT_CAP: usize = 512;
+/// Minimum sample count requested from the adaptive spline discretiser.
+const SPLINE_SEGMENT_MIN: usize = 8;
 
 /// Largest accepted `DETAILVIEW ... SCALE <factor>`.
 pub const DETAIL_SCALE_MAX: f64 = 1000.0;
@@ -204,12 +229,12 @@ pub(crate) struct Copies {
     pub(crate) segments: Vec<((f64, f64), (f64, f64))>,
     /// Model-XY positions copied as POINT entities.
     pub(crate) points: Vec<(f64, f64)>,
-    /// CIRCLE/ARC/ELLIPSE entities copied exactly because the whole circle
-    /// (CIRCLE), the arc segment (ARC) or the ellipse/elliptical arc in the
-    /// model XY plane (ELLIPSE) lies inside the boundary; each keeps its
-    /// original geometry.
+    /// CIRCLE/ARC/ELLIPSE/SPLINE entities copied exactly because the whole
+    /// circle (CIRCLE), the arc segment (ARC), the ellipse/elliptical arc in
+    /// the model XY plane (ELLIPSE) or the XY-plane spline samples (SPLINE)
+    /// lie inside the boundary; each keeps its original geometry.
     pub(crate) exact: Vec<SemanticGeometry>,
-    /// How many CIRCLE/ARC/ELLIPSE curves contributed at least one line segment.
+    /// How many CIRCLE/ARC/ELLIPSE/SPLINE curves contributed at least one line.
     pub(crate) curves: usize,
 }
 
@@ -217,10 +242,11 @@ impl Copies {
     /// Add one model entity's clipped copies. LINE/POLYLINE keep their
     /// historical segment-by-segment clipping; a CIRCLE wholly inside the
     /// boundary, an ARC whose segment lies inside it or an XY-plane ELLIPSE
-    /// whose sampled parameter range lies inside it is recorded for an exact
-    /// copy, otherwise they are sampled into line segments and clipped the
-    /// same way; POINT is kept when it lies inside or on the boundary; every
-    /// other geometry (and any non-XY-plane ELLIPSE) is ignored.
+    /// whose sampled parameter range lies inside it, or an XY-plane SPLINE
+    /// whose samples lie inside it is recorded for an exact copy, otherwise
+    /// they are sampled into line segments and clipped the same way; POINT is
+    /// kept when it lies inside or on the boundary; every other geometry (and
+    /// any non-XY-plane ELLIPSE/SPLINE) is ignored.
     pub(crate) fn add(&mut self, geometry: &SemanticGeometry, boundary: &Boundary) {
         match geometry {
             SemanticGeometry::Line { start, end } => {
@@ -288,6 +314,38 @@ impl Copies {
                     return;
                 }
                 let segments = ellipse_segments(&frame);
+                self.add_curve(&segments, boundary);
+            }
+            SemanticGeometry::Spline {
+                degree,
+                knots,
+                control_points,
+                weights,
+                closed,
+            } => {
+                if control_points.len() < 2 {
+                    return;
+                }
+                let Ok(curve) = NurbsCurve::new(
+                    *degree as usize,
+                    control_points.clone(),
+                    knots.clone(),
+                    weights.clone(),
+                ) else {
+                    return;
+                };
+                let Some(points) = xy_spline_points(&curve, *closed) else {
+                    return;
+                };
+                if points
+                    .iter()
+                    .all(|point| boundary_contains_with_margin(*point, boundary))
+                {
+                    self.exact.push(geometry.clone());
+                    return;
+                }
+                let segments: Vec<((f64, f64), (f64, f64))> =
+                    points.windows(2).map(|pair| (pair[0], pair[1])).collect();
                 self.add_curve(&segments, boundary);
             }
             SemanticGeometry::Point(position) => {
@@ -784,6 +842,62 @@ fn arc_segments(
     points.windows(2).map(|pair| (pair[0], pair[1])).collect()
 }
 
+/// Sample a spline source into ordered model-XY points, or `None` when the
+/// spline must be skipped: a control point outside the XY tolerance
+/// (`|z| > 1e-9`), a non-finite sample, a sample outside the XY tolerance,
+/// or fewer than two samples. A `closed` spline whose sampled first and last
+/// points differ is closed by appending the first point (the discretiser
+/// itself does not add a closing segment).
+fn xy_spline_points(curve: &NurbsCurve, closed: bool) -> Option<Vec<(f64, f64)>> {
+    if curve.control_points().iter().any(|point| {
+        !cad_geometry::is_finite(*point) || point.z.abs() > XY_SPLINE_TOLERANCE
+    }) {
+        return None;
+    }
+    let tolerance = (spline_control_span(curve.control_points())
+        * SPLINE_SAMPLE_EXTENT_FRACTION)
+        .max(1e-9);
+    let params = TessellationParams {
+        tolerance,
+        max_segments: SPLINE_SEGMENT_CAP,
+        min_segments: SPLINE_SEGMENT_MIN,
+    };
+    let samples = curve.discretize(tolerance, &params);
+    if samples.iter().any(|point| {
+        !cad_geometry::is_finite(*point) || point.z.abs() > XY_SPLINE_TOLERANCE
+    }) {
+        return None;
+    }
+    let mut points: Vec<(f64, f64)> = samples.iter().map(|point| (point.x, point.y)).collect();
+    if closed {
+        let first = *points.first()?;
+        let last = *points.last()?;
+        if (first.0 - last.0).hypot(first.1 - last.1) > XY_SPLINE_TOLERANCE {
+            points.push(first);
+        }
+    }
+    (points.len() >= 2).then_some(points)
+}
+
+/// Diagonal of the control net's axis-aligned box (`0.0` when every control
+/// point coincides), used as the spline sampling tolerance scale.
+fn spline_control_span(points: &[Point3]) -> f64 {
+    let Some(first) = points.first() else {
+        return 0.0;
+    };
+    let mut min = *first;
+    let mut max = *first;
+    for point in points {
+        min.x = min.x.min(point.x);
+        min.y = min.y.min(point.y);
+        min.z = min.z.min(point.z);
+        max.x = max.x.max(point.x);
+        max.y = max.y.max(point.y);
+        max.z = max.z.max(point.z);
+    }
+    (max.x - min.x).hypot(max.y - min.y).hypot(max.z - min.z)
+}
+
 /// One copied model POINT: an `AcDbPoint` on the detail layer in model space
 /// with the depth dropped (`z = 0`), like the clipped LINE copies.
 pub(crate) fn point_entity(id: EntityId, layer: LayerId, position: (f64, f64)) -> DbEntity {
@@ -806,9 +920,9 @@ pub(crate) fn point_entity(id: EntityId, layer: LayerId, position: (f64, f64)) -
     }
 }
 
-/// One copied CIRCLE/ARC/ELLIPSE entity that lies wholly inside the boundary:
-/// the original geometry is kept exactly and only the identity, layer, space
-/// and draw order change. Returns `None` for any other geometry.
+/// One copied CIRCLE/ARC/ELLIPSE/SPLINE entity that lies wholly inside the
+/// boundary: the original geometry is kept exactly and only the identity,
+/// layer, space and draw order change. Returns `None` for any other geometry.
 pub(crate) fn exact_entity(
     id: EntityId,
     layer: LayerId,
@@ -818,6 +932,7 @@ pub(crate) fn exact_entity(
         SemanticGeometry::Circle { .. } => "AcDbCircle",
         SemanticGeometry::Arc { .. } => "AcDbArc",
         SemanticGeometry::Ellipse { .. } => "AcDbEllipse",
+        SemanticGeometry::Spline { .. } => "AcDbSpline",
         _ => return None,
     };
     Some(DbEntity {

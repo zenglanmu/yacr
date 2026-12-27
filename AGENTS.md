@@ -361,7 +361,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `ELLIPSE cx cy rx ry [angle-deg]`（每种边界后可加可选 `SCALE <factor>`：有限且 `0 < factor <= 1000`，
   省略=自动适配、与 `SCALE 1` 同为历史变换；因子乘到详情视口 model→paper 变换并围绕该视口纸张中心缩放，
   只改 `viewports[1].model_to_paper`，不改变裁剪边界/标记/副本几何）用模型坐标边界（圆、轴对齐矩形、简单闭合多边形、可旋转椭圆）裁剪顶部模型几何副本
-  （仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；LINE/POLYLINE 线段；圆或整段圆弧完全位于边界内的 CIRCLE/ARC 直接复制为精确实体（弧按弧段判定，圆按整圆；椭圆/多边形边界按弧采样保守判定），其余 CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；源 ELLIPSE（仅模型 XY 平面）完全位于边界内 → 精确 ELLIPSE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；边界内 POINT；
+  （仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；LINE/POLYLINE 线段；圆或整段圆弧完全位于边界内的 CIRCLE/ARC 直接复制为精确实体（弧按弧段判定，圆按整圆；椭圆/多边形边界按弧采样保守判定），其余 CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；源 ELLIPSE（仅模型 XY 平面）完全位于边界内 → 精确 ELLIPSE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 SPLINE（XY 平面）完全位于边界内 → 精确 SPLINE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；边界内 POINT；
   旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL A`
   标签）并加 paper viewport，父视图在 `DETAILMARK_<n>` 图层写静态边界与 `A` 标签（圆弧/样条/自由手绘与
   自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y [LEADER <tx> <ty>] <text>`

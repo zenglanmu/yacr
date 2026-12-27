@@ -199,6 +199,11 @@ pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)
                     include(center.x + half_x, center.y + half_y);
                 }
             }
+            SemanticGeometry::Spline { control_points, .. } => {
+                for point in control_points {
+                    include(point.x, point.y);
+                }
+            }
             SemanticGeometry::Point(point) => include(point.x, point.y),
             SemanticGeometry::Body3d(body) => {
                 for point in &body.display.mesh.vertices {

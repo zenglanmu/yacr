@@ -14,9 +14,9 @@ const TAU: f64 = std::f64::consts::TAU;
 const PI: f64 = std::f64::consts::PI;
 const FRAC_PI_2: f64 = std::f64::consts::FRAC_PI_2;
 const ONE_APPROXIMATED_ELLIPSE: &str =
-    "DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations";
+    "DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE/SPLINE curve(s) as clipped line-segment approximations";
 const TWO_APPROXIMATED_ELLIPSES: &str =
-    "DETAILVIEW: copied 2 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations";
+    "DETAILVIEW: copied 2 CIRCLE/ARC/ELLIPSE/SPLINE curve(s) as clipped line-segment approximations";
 
 fn z_normal() -> Point3 {
     Point3 {
@@ -485,7 +485,7 @@ fn ellipse_wholly_outside_is_skipped_and_an_empty_detail_writes_nothing() {
     assert!(text.contains("drawing.detail_empty"), "{text}");
     assert!(
         text.contains(
-            "the detail circle contains no model LINE/POLYLINE/CIRCLE/ARC/ELLIPSE/POINT geometry"
+            "the detail circle contains no model LINE/POLYLINE/CIRCLE/ARC/ELLIPSE/SPLINE/POINT geometry"
         ),
         "{text}"
     );
