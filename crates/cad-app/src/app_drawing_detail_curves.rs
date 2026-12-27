@@ -208,67 +208,6 @@ pub(crate) fn is_model_source_layer(drawing: &cad_db::DrawingDatabase, layer: La
         .is_none_or(|layer| !is_view_copy_layer(&layer.name))
 }
 
-/// Add every top-model `DETAILVIEW` source: model-space entities outside the
-/// drawing-copy layers, with `Body3d` sources expanded into exact B-rep edges.
-pub(crate) fn add_model_sources(
-    drawing: &DrawingDatabase,
-    boundary: &Boundary,
-    copies: &mut Copies,
-) {
-    for entity in drawing.entities() {
-        if entity.space != SpaceId::Model || !is_model_source_layer(drawing, entity.layer) {
-            continue;
-        }
-        let body = matches!(entity.geometry, SemanticGeometry::Body3d(_));
-        for expanded in crate::app_drawing_view_body::expand_source(entity) {
-            if let Some(geometry) = body_edge_geometry(&expanded.geometry, body) {
-                copies.add(&geometry, boundary);
-            }
-        }
-    }
-}
-
-/// The model-XY geometry of one `expand_source` row, or `None` when a body
-/// CIRCLE/ARC leaves the model XY plane (normal not ±Z within
-/// `XY_ELLIPSE_TOLERANCE`). A −Z ARC uses `arbitrary_axis(−Z) = (−X, +Y, −Z)`,
-/// so it is re-expressed in `Copies::add`'s +Z frame: `start' = π − start`,
-/// `sweep' = −sweep`.
-fn body_edge_geometry(geometry: &SemanticGeometry, body: bool) -> Option<SemanticGeometry> {
-    if !body {
-        return Some(geometry.clone());
-    }
-    let xy = |n: &Point3| {
-        n.x.abs() <= XY_ELLIPSE_TOLERANCE
-            && n.y.abs() <= XY_ELLIPSE_TOLERANCE
-            && (n.z.abs() - 1.0).abs() <= XY_ELLIPSE_TOLERANCE
-    };
-    match geometry {
-        SemanticGeometry::Circle { normal, .. } | SemanticGeometry::Arc { normal, .. }
-            if !xy(normal) =>
-        {
-            None
-        }
-        SemanticGeometry::Arc {
-            center,
-            normal,
-            radius,
-            start,
-            sweep,
-        } if normal.z < 0.0 => Some(SemanticGeometry::Arc {
-            center: *center,
-            normal: Point3 {
-                x: 0.0,
-                y: 0.0,
-                z: 1.0,
-            },
-            radius: *radius,
-            start: std::f64::consts::PI - *start,
-            sweep: -*sweep,
-        }),
-        _ => Some(geometry.clone()),
-    }
-}
-
 /// The copies one `DETAILVIEW` collects from the top-model geometry.
 #[derive(Default)]
 pub(crate) struct Copies {

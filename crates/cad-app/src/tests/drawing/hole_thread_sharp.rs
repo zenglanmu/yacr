@@ -16,7 +16,9 @@ use super::hole::{hole_fixture, hole_fixture_with, run_hole, select, stored_shel
 const POINT_ID: u128 = 1651;
 
 fn entity_count(app: &Application) -> usize {
-    app.workspace.documents[&DocumentId(1)].drawing.entity_count()
+    app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entity_count()
 }
 
 fn thread_circles(app: &Application) -> Vec<DbEntity> {

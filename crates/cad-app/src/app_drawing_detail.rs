@@ -587,7 +587,7 @@ impl Application {
             ));
         }
         let mut copies = crate::app_drawing_detail_curves::Copies::default();
-        crate::app_drawing_detail_curves::add_model_sources(&drawing, &boundary, &mut copies);
+        crate::app_drawing_detail_body::add_model_sources(&drawing, &boundary, &mut copies);
         if copies.is_empty() {
             let kind = match shape {
                 DetailShape::Circle => "circle",
