@@ -455,4 +455,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'A', 'AL', 'AR', 'C', 'CHA', 'CO', 'CP', 'DAL', 'DAN', 'DCE', 'DDI', 'DLI', 'DRA',
   'E', 'EL', 'EX', 'F', 'GR', 'H', 'L', 'M', 'MA', 'MI', 'O', 'OR', 'OS', 'P', 'PL', 'PO',
   'POL', 'REC', 'RO', 'S', 'SC', 'SPL', 'T', 'TR', 'U', 'X', 'Z',
+  // Mechanical drawing/BOM/analysis commands the router vocabulary carries.
+  'BOMCLEAR', 'BOMCOPY', 'BOMINSERT', 'BOMMOVEDOWN', 'BOMMOVEUP', 'BOMRENUMBER',
+  'BOMSORT', 'DATUMAXIS', 'DRAFTCHECK', 'DRAWMODELITEMS', 'DRAWSMARTDIM',
+  'INTERFERENCECHECK', 'SECTIONPROPS',
 ];

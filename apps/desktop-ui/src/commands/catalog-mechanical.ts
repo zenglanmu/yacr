@@ -10,7 +10,7 @@ export const MECHANICAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object
   // Drawing setup and sheet management.
   { id: 'MAKEDRAWING', labelKey: 'draw.kind.makedrawing', icon: 'drawing', group: 'file' },
   { id: 'NEWSHEET', labelKey: 'draw.kind.newsheet', icon: 'plus', group: 'file' },
-  { id: 'DRAWTITLE', labelKey: 'draw.kind.drawtitle', icon: 'text', group: 'annotate' },
+  { id: 'DRAWTITLE', labelKey: 'draw.kind.drawtitle', icon: 'pencil', group: 'annotate' },
   // Drawing views.
   { id: 'DRAWVIEW', labelKey: 'draw.kind.drawview', icon: 'view', group: 'annotate' },
   { id: 'SECTIONVIEW', labelKey: 'draw.kind.sectionview', icon: 'cut', group: 'annotate' },
@@ -20,7 +20,7 @@ export const MECHANICAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object
   { id: 'DRAWSMARTDIM', labelKey: 'draw.kind.drawsmartdim', icon: 'dimlinear', group: 'annotate' },
   { id: 'DRAWMODELITEMS', labelKey: 'draw.kind.drawmodelitems', icon: 'list', group: 'annotate' },
   { id: 'DRAWBOM', labelKey: 'draw.kind.drawbom', icon: 'table', group: 'annotate' },
-  { id: 'DRAWNOTE', labelKey: 'draw.kind.drawnote', icon: 'text', group: 'annotate' },
+  { id: 'DRAWNOTE', labelKey: 'draw.kind.drawnote', icon: 'pencil', group: 'annotate' },
   // Reference geometry and the read-only part/assembly checks.
   { id: 'DATUMAXIS', labelKey: 'draw.kind.datumaxis', icon: 'axes', group: 'draw' },
   { id: 'DRAFTCHECK', labelKey: 'draw.kind.draftcheck', icon: 'check', group: 'properties' },

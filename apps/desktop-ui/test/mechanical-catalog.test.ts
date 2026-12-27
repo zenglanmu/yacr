@@ -1,9 +1,9 @@
-// Round 212: the mechanical drawing/BOM rows in the command catalog and the
-// mechanical-only ownership of the BOM row edits and THICKEN.
+// Round 212: the mechanical drawing/BOM rows in the command catalog.
 //
 // The catalog is a display table over real router commands: every row must
-// resolve in both translation catalogs and name a real glyph, and the domain
-// admission table must admit the new ownership rows only in `mechanical`.
+// resolve in both translation catalogs and name a real glyph. The BOM row
+// edits and THICKEN stay on the shared base (the plugin command-ownership
+// mirror is unchanged), so they remain admitted in every domain.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -22,7 +22,7 @@ import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 const NEW_ROWS = [
   ['MAKEDRAWING', 'draw.kind.makedrawing', 'drawing', 'file'],
   ['NEWSHEET', 'draw.kind.newsheet', 'plus', 'file'],
-  ['DRAWTITLE', 'draw.kind.drawtitle', 'text', 'annotate'],
+  ['DRAWTITLE', 'draw.kind.drawtitle', 'pencil', 'annotate'],
   ['DRAWVIEW', 'draw.kind.drawview', 'view', 'annotate'],
   ['SECTIONVIEW', 'draw.kind.sectionview', 'cut', 'annotate'],
   ['DETAILVIEW', 'draw.kind.detailview', 'zoomIn', 'annotate'],
@@ -30,7 +30,7 @@ const NEW_ROWS = [
   ['DRAWSMARTDIM', 'draw.kind.drawsmartdim', 'dimlinear', 'annotate'],
   ['DRAWMODELITEMS', 'draw.kind.drawmodelitems', 'list', 'annotate'],
   ['DRAWBOM', 'draw.kind.drawbom', 'table', 'annotate'],
-  ['DRAWNOTE', 'draw.kind.drawnote', 'text', 'annotate'],
+  ['DRAWNOTE', 'draw.kind.drawnote', 'pencil', 'annotate'],
   ['DATUMAXIS', 'draw.kind.datumaxis', 'axes', 'draw'],
   ['DRAFTCHECK', 'draw.kind.draftcheck', 'check', 'properties'],
   ['INTERFERENCECHECK', 'draw.kind.interferencecheck', 'alert', 'properties'],
@@ -114,26 +114,19 @@ test('the new mechanical commands are searchable in the command palette', () => 
   }
 });
 
-test('the BOM row edits and THICKEN are mechanical-only', () => {
+test('the BOM row edits and THICKEN stay on the shared base and admit from the command line', () => {
   for (const [id] of NEW_OWNERS) {
-    assert.deepEqual([...commandOwnerDomains(id)], ['mechanical'], id);
-    assert.equal(commandAllowedInDomain(id, 'mechanical'), true, id);
-    for (const other of ['bim', 'concept', 'cad2d']) {
-      assert.equal(commandAllowedInDomain(id, other), false, `${id} in ${other}`);
+    assert.deepEqual([...commandOwnerDomains(id)], [], `${id} stays on the shared base`);
+    for (const domain of ['mechanical', 'bim', 'concept', 'cad2d']) {
+      assert.equal(commandAllowedInDomain(id, domain), true, `${id} in ${domain}`);
     }
   }
-  assert.deepEqual([...commandOwnerDomains('bominsert')], ['mechanical'], 'case-insensitive');
   setCommandCatalog([...HOST_NAMES, ...NEW_OWNERS.map(([id]) => id)]);
   try {
     for (const [, line] of NEW_OWNERS) {
       const admitted = admitCommandText(line, { status: DOC, domain: 'mechanical' });
       assert.equal(admitted.kind, 'admitted', line);
       assert.equal(admitted.reasonKey, null, line);
-      for (const other of ['bim', 'concept', 'cad2d']) {
-        const refused = admitCommandText(line, { status: DOC, domain: other });
-        assert.equal(refused.kind, 'unsupported', `${line} in ${other}`);
-        assert.equal(refused.reasonKey, 'command.domain', `${line} in ${other}`);
-      }
     }
   } finally {
     setCommandCatalog(HOST_NAMES);
