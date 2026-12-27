@@ -354,8 +354,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （`tables/drawing-bom-columns.json`/minor 41；行值走 `BOMSET`，列变化重排所有图纸）、`BOMROLLUP`
   汇总所有图纸到活动空表图纸（只读；基础 ITEM/PART/QTY，另汇总各来源行一致的额外列并按 `QTY × 额外列` 渲染派生列；来源不一致/缺失/空白时该格留空并在诊断 `drawing.bom_rollup_conflict` 列出冲突（零件/列，附原因 `values differ`、`column missing` 或 `blank cell`；多个无值来源行先于值出现时按首个无值行归类，最多列 8 项，超出追加 `... (+N more)`）；rollup 行可带可选 `values`，存 `tables/bom-rollup.json`/minor 43），`BOMEXPORT <path.csv>` 把活动图纸 BOM 行按 RFC 4180 写成 CSV（经宿主 user-named-file 通道；无文件系统按 `unsupported-runtime: bom-export` 拒绝；不修改图纸），`BOMDERIVED ADD|DELETE`
   定义 `QTY×额外列` 派生列（存 `tables/drawing-bom-derived.json`/minor 50，只读单元格），`BOMTEMPLATESAVE|APPLY|DELETE`
-  管理文档级命名模板（存 `tables/bom-templates.json`/minor 54）；`DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD [SCALE <factor>]`
-  在专用图层写扁平投影副本并加 paper viewport（仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；STANDARD 写顶/前/右三视图与三个 viewport；ISO 写 `VIEW_TOP`/`VIEW_ISO` 与第二个右带 viewport，用正交单位且 det=+1 的等轴测旋转：paper x=(x−y)/√2、paper y=(x+y−2z)/√6、丢弃深度=(x+y+z)/√3，模型 X/Y/Z 单位轴投影等长 √(2/3)、为真投影长度、不缩放；静态；LINE/POLYLINE/POINT 直接投影，CIRCLE/ARC/ELLIPSE 精确投影为圆/弧/椭圆、侧视为线段、倾斜为精确椭圆；源 ELLIPSE 整圈投影规范化为整圆/整椭圆或直径线段，部分椭圆弧按投影参数区间/镜像规则迁移；源 SPLINE 按 NURBS 仿射不变性精确投影（控制点随视图旋转并压平 z，保留阶数/节点/权重/闭合；压平后控制点作视口包围盒）；源 Body3d 取精确 B-rep 去重边（Line/Circle/Arc，先应用 placement 映到世界；共享边按 1e-6 容差去重，Line 无序端点、Circle 中心/半径/轴、Arc 中心/半径/无序端点+弧中点），再按视图旋转精确投影为 LINE/CIRCLE/ARC 副本；`BodyExact::Unavailable` 体不投影（不回退 display mesh/edges）、`Unsupported` 边跳过，两种情况仅计数 > 0 时分别追加 `drawing.view_body_unavailable`/`drawing.view_body_edges_skipped` 诊断（DRAWVIEW STANDARD 每命令一次）、无隐藏线消除、静态），`SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
+  管理文档级命名模板（存 `tables/bom-templates.json`/minor 54）；`DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD [SCALE <factor>]`
+  在专用图层写扁平投影副本并加 paper viewport（仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；STANDARD 写顶/前/右三视图与三个 viewport；ISO/DIMETRIC/TRIMETRIC 写 `VIEW_TOP` 与 `VIEW_<dir>` 和第二个右带 viewport，共用同一正交旋转构造（单位视线 v 作 depth 行，up=(0,0,1)，paper_y=normalize(up−(up·v)v)、paper_x=paper_y×v，矩阵行 [paper_x; paper_y; v]；正交单位且 det=+1，模型 +Z 投到纸面向上、真投影长度、不缩放）：ISO 视线 (1,1,1)/√3 → paper x=(−x+y)/√2、paper y=(−x−y+2z)/√6、depth=(x+y+z)/√3，X/Y/Z 投影等长 √(2/3)；DIMETRIC 视线 (1,1,0.5) 归一 → X/Y 等长 √5/3、Z 为 2√2/3；TRIMETRIC 视线 (1,0.75,0.5) 归一 → X/Y/Z 分别为 √(13/29)、√(20/29)、5/√29（三轴不等）；静态；LINE/POLYLINE/POINT 直接投影，CIRCLE/ARC/ELLIPSE 精确投影为圆/弧/椭圆、侧视为线段、倾斜为精确椭圆；源 ELLIPSE 整圈投影规范化为整圆/整椭圆或直径线段，部分椭圆弧按投影参数区间/镜像规则迁移；源 SPLINE 按 NURBS 仿射不变性精确投影（控制点随视图旋转并压平 z，保留阶数/节点/权重/闭合；压平后控制点作视口包围盒）；源 Body3d 取精确 B-rep 去重边（Line/Circle/Arc，先应用 placement 映到世界；共享边按 1e-6 容差去重，Line 无序端点、Circle 中心/半径/轴、Arc 中心/半径/无序端点+弧中点），再按视图旋转精确投影为 LINE/CIRCLE/ARC 副本；`BodyExact::Unavailable` 体不投影（不回退 display mesh/edges）、`Unsupported` 边跳过，两种情况仅计数 > 0 时分别追加 `drawing.view_body_unavailable`/`drawing.view_body_edges_skipped` 诊断（DRAWVIEW STANDARD 每命令一次）、无隐藏线消除、静态），`SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
   对单个实体体的显示包围盒取轴对齐直剖：`SECTION_<id>` 图层写剖面矩形 + 可指定角度/间距的剖面线、第二个
   paper viewport 与 `SECTION A-A` 标签，父视图写 `CUTMARK_<id>` 静态剖切线/箭头（ANGLE 为剖面线角度，
   有限角归一化到 `[0,180)`、默认 45°；SCALE 为剖面线间距缩放，有限且 `0 < factor <= 1000`、默认 1；
@@ -390,8 +390,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `layout.last_layout` 拒绝），空 BOM 面板提供真实 `DRAWBOM` 插入按钮
   （BOM 行集/列模板按 sheet 保存，`SECTION_*`/`DETAIL_*`/`VIEW_*` 副本图层只在所属图纸可见）；
   Drawing 选项卡与 Insert > Model View 打开 **View Palette** 托盘：标准视图按钮分派既有
-  `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD`（等轴测 tile 复用 `view.standard.isometric`
-  与 `viewIsometric` 图标，Drawing 视图组另有 `mechanical.projected_iso` 按钮），导入源视图按
+  `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD`（`view.iso`/`view.dimetric`/
+  `view.trimetric` tile 复用 `viewIsometric` 图标与 `view.standard.isometric`/`view.standard.dimetric`/
+  `view.standard.trimetric` 键；ribbon 只保留既有 `mechanical.projected_iso` 按钮，不加二轴测/三轴测按钮），导入源视图按
   `VIEW RESTORE`/`VIEWSOURCE` 打开；**没有拖放定位**，视图落位仍是宿主固定布局。FeatureManager
   特征行右键菜单提供
   编辑特征（载入 order/当前值到编辑条，仍由 Rebuild 提交 `FEATUREEDIT`）、抑制/解除抑制/回滚/恢复

@@ -28,8 +28,9 @@ export interface ViewPaletteItem {
 }
 
 /**
- * The seven standard views, in the reference's order: the five single face-on
- * views, the isometric view and the standard three-view layout.
+ * The nine standard views, in the reference's order: the five single face-on
+ * views, the isometric, dimetric and trimetric views, and the standard
+ * three-view layout.
  *
  * Every command is the argument form of the one `DRAWVIEW` selector; the host
  * places the view with its fixed layout, which is why there is no position
@@ -42,6 +43,8 @@ export const VIEW_PALETTE_ITEMS: readonly ViewPaletteItem[] = Object.freeze<View
   { id: 'view.back', labelKey: 'view.standard.back', icon: 'viewBack', direction: 'BACK', command: 'DRAWVIEW BACK' },
   { id: 'view.bottom', labelKey: 'view.standard.bottom', icon: 'viewBottom', direction: 'BOTTOM', command: 'DRAWVIEW BOTTOM' },
   { id: 'view.iso', labelKey: 'view.standard.isometric', icon: 'viewIsometric', direction: 'ISO', command: 'DRAWVIEW ISO' },
+  { id: 'view.dimetric', labelKey: 'view.standard.dimetric', icon: 'viewIsometric', direction: 'DIMETRIC', command: 'DRAWVIEW DIMETRIC' },
+  { id: 'view.trimetric', labelKey: 'view.standard.trimetric', icon: 'viewIsometric', direction: 'TRIMETRIC', command: 'DRAWVIEW TRIMETRIC' },
   {
     id: 'view.standard_3_view',
     labelKey: 'mechanical.item.standard_3_view',

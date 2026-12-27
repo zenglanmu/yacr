@@ -693,6 +693,8 @@
   "view.standard.left": "Left",
   "view.standard.right": "Right",
   "view.standard.isometric": "Isometric",
+  "view.standard.dimetric": "Dimetric",
+  "view.standard.trimetric": "Trimetric",
   "view.standard_unavailable": "Standard views are not available on this carrier: it has no 3D camera.",
   "viewcube.title": "ViewCube",
   "viewcube.face.top": "Top face",

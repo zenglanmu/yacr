@@ -1,11 +1,11 @@
 //! `DRAWVIEW ISO`: the isometric projection. The view rotation maps model
-//! space onto the paper plane with paper x = `(x - y)/√2`, paper y =
-//! `(x + y - 2z)/√6` and depth `(x + y + z)/√3`. The rows are orthonormal and
-//! the determinant is +1, so the three axis directions keep equal true
-//! projected lengths (`√(2/3)`) and arc sweeps keep their sign. `DRAWVIEW ISO`
-//! writes the `VIEW_TOP` and `VIEW_ISO` copies plus the right-band viewport,
-//! through the same static/projection/body/diagnostic rules as every other
-//! direction.
+//! space onto the paper plane with paper x = `(-x + y)/√2`, paper y =
+//! `(-x - y + 2z)/√6` and depth `(x + y + z)/√3`. Model +Z projects up on the
+//! paper. The rows are orthonormal and the determinant is +1, so the three
+//! axis directions keep equal true projected lengths (`√(2/3)`) and arc
+//! sweeps keep their sign. `DRAWVIEW ISO` writes the `VIEW_TOP` and `VIEW_ISO`
+//! copies plus the right-band viewport, through the same
+//! static/projection/body/diagnostic rules as every other direction.
 
 use super::view_body_edges_helpers::*;
 use super::view_curves_helpers::*;
@@ -25,7 +25,7 @@ fn iso_paper(x: f64, y: f64, z: f64) -> (f64, f64) {
     // coordinate checks below stay bit-for-bit/1e-9 comparable.
     let s2 = iso_s2();
     let s6 = iso_s6();
-    (s2 * x + (-s2) * y, s6 * x + s6 * y + (-2.0 * s6) * z)
+    ((-s2) * x + s2 * y, (-s6) * x + (-s6) * y + (2.0 * s6) * z)
 }
 
 fn sorted_pair(a: (f64, f64), b: (f64, f64)) -> ((f64, f64), (f64, f64)) {
@@ -148,13 +148,13 @@ fn drawview_iso_projects_the_three_unit_axes_to_equal_true_lengths() {
     assert_has_segment(&iso, iso_y, "ISO Y");
     assert_has_segment(&iso, iso_z, "ISO Z");
     assert!(
-        close(iso_x.1 .0, s2)
-            && close(iso_x.1 .1, s6)
-            && close(iso_y.1 .0, -s2)
-            && close(iso_y.1 .1, s6)
+        close(iso_x.1 .0, -s2)
+            && close(iso_x.1 .1, -s6)
+            && close(iso_y.1 .0, s2)
+            && close(iso_y.1 .1, -s6)
             && close(iso_z.1 .0, 0.0)
-            && close(iso_z.1 .1, -2.0 * s6),
-        "the pinned isometric axis images"
+            && close(iso_z.1 .1, 2.0 * s6),
+        "the pinned isometric axis images (Z up)"
     );
 
     // The second viewport is the right band of the A4 two-band split; the
@@ -230,7 +230,7 @@ fn drawview_iso_lowercase_direction_and_scale_two_keep_the_copies() {
         ),
         "y scale 2"
     );
-    let model_center = (0.0, -iso_s6() * 0.5);
+    let model_center = (0.0, iso_s6() * 0.5);
     assert_view_centered(side_one, model_center, "ISO scale 1");
     assert_view_centered(side_two, model_center, "ISO scale 2");
     assert_eq!(
@@ -254,7 +254,8 @@ fn drawview_iso_projects_an_xy_circle_to_an_exact_ellipse() {
     assert_eq!(top[0].geometry, circle, "top copy is unchanged");
 
     // The XY-plane circle is tilted relative to the isometric paper plane:
-    // its exact image is an ellipse with semi-axes 5 and 5/√3 (ratio 1/√3).
+    // its exact image is an ellipse with semi-axes 5 and 5/√3 (ratio 1/√3)
+    // whose major axis lies on paper +x.
     let iso = layer_entities(drawing_ref, "VIEW_ISO");
     assert_eq!(iso.len(), 1, "one exact projected ellipse");
     assert_eq!(iso[0].object.type_key, "AcDbEllipse");
@@ -262,7 +263,7 @@ fn drawview_iso_projects_an_xy_circle_to_an_exact_ellipse() {
     assert_ellipse(
         &iso[0].geometry,
         (center_x, center_y),
-        (-5.0, 0.0),
+        (5.0, 0.0),
         1.0 / 3.0_f64.sqrt(),
         0.0,
         std::f64::consts::TAU,
@@ -289,11 +290,12 @@ fn drawview_iso_projects_a_partial_arc_to_an_elliptical_arc_with_sweep_kept() {
     assert_eq!(iso.len(), 1);
     assert_eq!(iso[0].object.type_key, "AcDbEllipse");
     // det = +1: the sweep keeps its sign; the principal-axis frame starts at
-    // theta = atan2(1/√2, -1/√2) = 3π/4, so start = 0 - theta = -3π/4.
+    // theta = atan2(1/√2, -1/√2) = 3π/4, so start = 0 - theta = -3π/4 and
+    // the major axis is paper +x.
     assert_ellipse(
         &iso[0].geometry,
         (0.0, 0.0),
-        (-1.0, 0.0),
+        (1.0, 0.0),
         1.0 / 3.0_f64.sqrt(),
         -3.0 * std::f64::consts::FRAC_PI_4,
         std::f64::consts::FRAC_PI_2,
@@ -376,7 +378,7 @@ fn drawview_iso_refuses_unknown_directions_with_the_updated_direction_list() {
         assert!(
             text.contains(
                 "drawing.view_unsupported: DRAWVIEW supports FRONT, RIGHT, LEFT, BACK, BOTTOM, \
-                 ISO and STANDARD"
+                 ISO, DIMETRIC, TRIMETRIC and STANDARD"
             ),
             "{direction}: {text}"
         );

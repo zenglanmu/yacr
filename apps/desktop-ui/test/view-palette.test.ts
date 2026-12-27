@@ -16,6 +16,7 @@ import {
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import { readCatalog } from './helpers.ts';
 
 /** One source-surface row with the host's wire defaults. */
 function sourceRow(overrides = {}) {
@@ -35,7 +36,7 @@ function sourceRow(overrides = {}) {
   };
 }
 
-test('the palette lists exactly the seven standard DRAWVIEW spellings', () => {
+test('the palette lists exactly the nine standard DRAWVIEW spellings', () => {
   assert.deepEqual(
     VIEW_PALETTE_ITEMS.map(item => item.command),
     [
@@ -45,6 +46,8 @@ test('the palette lists exactly the seven standard DRAWVIEW spellings', () => {
       'DRAWVIEW BACK',
       'DRAWVIEW BOTTOM',
       'DRAWVIEW ISO',
+      'DRAWVIEW DIMETRIC',
+      'DRAWVIEW TRIMETRIC',
       'DRAWVIEW STANDARD',
     ],
   );
@@ -58,7 +61,7 @@ test('the palette lists exactly the seven standard DRAWVIEW spellings', () => {
   }
 });
 
-test('the seven grid tiles keep their reference order, labels and icons', () => {
+test('the nine grid tiles keep their reference order, labels and icons', () => {
   assert.ok(Object.isFrozen(VIEW_PALETTE_ITEMS), 'the item list is frozen');
   assert.deepEqual(
     VIEW_PALETTE_ITEMS.map(item => [item.id, item.labelKey, item.icon]),
@@ -69,6 +72,8 @@ test('the seven grid tiles keep their reference order, labels and icons', () => 
       ['view.back', 'view.standard.back', 'viewBack'],
       ['view.bottom', 'view.standard.bottom', 'viewBottom'],
       ['view.iso', 'view.standard.isometric', 'viewIsometric'],
+      ['view.dimetric', 'view.standard.dimetric', 'viewIsometric'],
+      ['view.trimetric', 'view.standard.trimetric', 'viewIsometric'],
       ['view.standard_3_view', 'mechanical.item.standard_3_view', 'viewTop'],
     ],
   );
@@ -97,6 +102,8 @@ test('viewPaletteCommand composes the default and scaled DRAWVIEW lines', () => 
   assert.equal(viewPaletteCommand('RIGHT', '1'), 'DRAWVIEW RIGHT SCALE 1');
   assert.equal(viewPaletteCommand('ISO', '2'), 'DRAWVIEW ISO SCALE 2');
   assert.equal(viewPaletteCommand(' iso ', '0.5'), 'DRAWVIEW ISO SCALE 0.5');
+  assert.equal(viewPaletteCommand('DIMETRIC', '2'), 'DRAWVIEW DIMETRIC SCALE 2');
+  assert.equal(viewPaletteCommand(' trimetric ', '0.5'), 'DRAWVIEW TRIMETRIC SCALE 0.5');
   // The number is canonicalised through Number: case-insensitive direction,
   // surrounding whitespace dropped, trailing zeros removed.
   assert.equal(viewPaletteCommand(' front ', ' 2.50 '), 'DRAWVIEW FRONT SCALE 2.5');
@@ -118,6 +125,15 @@ test('every palette row carries the direction its command is composed from', () 
       `${item.id}: the default command matches the direction`,
     );
   }
+});
+
+test('the axonometric tiles carry the dimetric and trimetric catalog labels', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.equal(zh['view.standard.dimetric'], '二轴测');
+  assert.equal(en['view.standard.dimetric'], 'Dimetric');
+  assert.equal(zh['view.standard.trimetric'], '三轴测');
+  assert.equal(en['view.standard.trimetric'], 'Trimetric');
 });
 
 test('the mechanical tray carries a live View Palette panel', () => {

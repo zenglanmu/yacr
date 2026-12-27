@@ -176,7 +176,18 @@ pub(crate) fn projected(direction: &str, p: Point3) -> (f64, f64) {
         "ISO" => {
             let s2 = std::f64::consts::FRAC_1_SQRT_2;
             let s6 = 1.0 / 6.0_f64.sqrt();
-            ((p.x - p.y) * s2, (p.x + p.y - 2.0 * p.z) * s6)
+            ((-p.x + p.y) * s2, (-p.x - p.y + 2.0 * p.z) * s6)
+        }
+        "DIMETRIC" => {
+            let s2 = std::f64::consts::FRAC_1_SQRT_2;
+            let t = 1.0 / (3.0 * 2.0_f64.sqrt());
+            ((-p.x + p.y) * s2, (-p.x - p.y + 4.0 * p.z) * t)
+        }
+        "TRIMETRIC" => {
+            let s29 = 29.0_f64.sqrt();
+            let x = (-3.0 * p.x + 4.0 * p.y) / 5.0;
+            let y = (-8.0 * p.x - 6.0 * p.y + 25.0 * p.z) / (5.0 * s29);
+            (x, y)
         }
         other => panic!("unknown view direction {other}"),
     }

@@ -693,6 +693,8 @@
   "view.standard.left": "左视",
   "view.standard.right": "右视",
   "view.standard.isometric": "等轴测",
+  "view.standard.dimetric": "二轴测",
+  "view.standard.trimetric": "三轴测",
   "view.standard_unavailable": "当前载体不提供标准视图：该载体没有 3D 相机。",
   "viewcube.title": "视图立方",
   "viewcube.face.top": "顶面",

@@ -1,5 +1,6 @@
-//! `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD`: one projected
-//! orthographic/isometric view on the drawing sheet (`STANDARD` writes three).
+//! `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD`: one
+//! projected orthographic/axonometric view on the drawing sheet (`STANDARD`
+//! writes three).
 //!
 //! A paper viewport's stored transform is an axis-aligned paper→model map; the
 //! representation layer explicitly refuses rotation/shear. A front/right view
@@ -177,73 +178,6 @@ pub(crate) fn freeze_layers_in_other_layouts(
     changed
 }
 
-/// Rotate model space so the requested view becomes paper XY. Every returned
-/// linear part is a proper rotation (orthonormal rows, determinant +1), so the
-/// projection preserves true lengths and arc sweep direction; the `ISO` rows
-/// are the isometric axes: paper x = (x - y)/√2, paper y = (x + y - 2z)/√6,
-/// depth (x + y + z)/√3 (the omitted depth row).
-fn projection_rotation(direction: &str) -> Option<Transform3> {
-    let mut m = Transform3::identity().matrix;
-    match direction {
-        // Front: paper x = model x, paper y = model z.
-        "FRONT" => {
-            m[1][1] = 0.0;
-            m[1][2] = 1.0;
-            m[2][1] = -1.0;
-            m[2][2] = 0.0;
-        }
-        // Right: paper x = model y, paper y = model z.
-        "RIGHT" => {
-            m[0][0] = 0.0;
-            m[0][1] = 1.0;
-            m[1][1] = 0.0;
-            m[1][2] = 1.0;
-            m[2][0] = -1.0;
-            m[2][2] = 0.0;
-        }
-        // Left: paper x = -model y, paper y = model z.
-        "LEFT" => {
-            m[0][0] = 0.0;
-            m[0][1] = -1.0;
-            m[1][1] = 0.0;
-            m[1][2] = 1.0;
-            m[2][0] = -1.0;
-            m[2][2] = 0.0;
-        }
-        // Back: paper x = -model x, paper y = model z.
-        "BACK" => {
-            m[0][0] = -1.0;
-            m[1][1] = 0.0;
-            m[1][2] = 1.0;
-            m[2][1] = 1.0;
-            m[2][2] = 0.0;
-        }
-        // Bottom: paper x = model x, paper y = -model y (seen from -Z).
-        "BOTTOM" => {
-            m[1][1] = -1.0;
-            m[2][2] = -1.0;
-        }
-        // Isometric: the eye looks along (1, 1, 1) (depth = (x + y + z)/√3).
-        // Model X/Y/Z unit axes project to (1/√2, 1/√6), (-1/√2, 1/√6) and
-        // (0, -2/√6): three equal true lengths, none collapses to a point.
-        "ISO" => {
-            let s2 = std::f64::consts::FRAC_1_SQRT_2;
-            let s6 = 1.0 / 6.0_f64.sqrt();
-            let s3 = 1.0 / 3.0_f64.sqrt();
-            m[0][0] = s2;
-            m[0][1] = -s2;
-            m[1][0] = s6;
-            m[1][1] = s6;
-            m[1][2] = -2.0 * s6;
-            m[2][0] = s3;
-            m[2][1] = s3;
-            m[2][2] = s3;
-        }
-        _ => return None,
-    }
-    Some(Transform3 { matrix: m })
-}
-
 /// Drop the model depth so the copy is a true paper-plane projection.
 pub(crate) fn flatten(mut geometry: SemanticGeometry) -> SemanticGeometry {
     match &mut geometry {
@@ -348,8 +282,8 @@ fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
 }
 
 impl Application {
-    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD [SCALE <factor>]`:
-    /// add one projected viewport and its layer copies.
+    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD
+    /// [SCALE <factor>]`: add one projected viewport and its layer copies.
     ///
     /// The direction form applies `scale` only to the new side-view viewport
     /// (`viewports[1]`); the existing top viewport re-fits at the default scale.
@@ -375,10 +309,11 @@ impl Application {
         if direction == "STANDARD" {
             return self.draw_standard_views(session, command, scale);
         }
-        let Some(rotation) = projection_rotation(&direction) else {
+        let Some(rotation) = crate::app_drawing_view_rotation::projection_rotation(&direction)
+        else {
             return Err(CadError::Unsupported(format!(
                 "drawing.view_unsupported: DRAWVIEW supports FRONT, RIGHT, LEFT, BACK, BOTTOM, \
-                 ISO and STANDARD; got {direction}"
+                 ISO, DIMETRIC, TRIMETRIC and STANDARD; got {direction}"
             )));
         };
         let SpaceId::Paper(layout_id) = session.active_space else {
@@ -722,7 +657,7 @@ impl Application {
             let rotation = if direction == "TOP" {
                 Transform3::identity()
             } else {
-                projection_rotation(direction)
+                crate::app_drawing_view_rotation::projection_rotation(direction)
                     .expect("STANDARD only asks for the FRONT/RIGHT rotations")
             };
             for entity in &source {

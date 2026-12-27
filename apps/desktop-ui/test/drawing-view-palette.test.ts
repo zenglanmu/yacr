@@ -65,7 +65,7 @@ function physicalLines(text) {
   return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
 }
 
-test('standard views render as a two-column tile grid over the same seven commands', async () => {
+test('standard views render as a two-column tile grid over the same nine commands', async () => {
   const source = await readModule(SOURCE);
   const text = compact(source);
 
