@@ -11,10 +11,16 @@
 //!
 //! The copies are ordinary model entities on a `VIEW_FRONT`/`VIEW_RIGHT` layer
 //! and persist in the `.ymodel`; they do **not** update when the source model
-//! changes (no associative drawing views). Section/detail views and annotation
-//! editing remain explicit pending rows.
+//! changes (no associative drawing views). The source scan only takes top-model
+//! entities: model-space rows on the application-owned drawing-copy layers
+//! (`VIEW_*`, `SECTION_*`, `DETAIL_*`, `DETAILMARK_*`, `CUTMARK_*`, ASCII
+//! case-insensitive prefix) are excluded, so an earlier `DRAWVIEW`,
+//! `SECTIONVIEW` or `DETAILVIEW` copy is never projected again into a new
+//! view. Section/detail views and annotation editing remain explicit pending
+//! rows.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
+use crate::app_drawing_detail_curves::is_model_source_layer;
 use crate::app_drawing_sheet::{layout_view_region, standard_view_clips, two_band_split};
 use crate::app_drawing_view_curves::{copy_type_key, project_geometry};
 use crate::*;
@@ -421,7 +427,11 @@ impl Application {
         };
         let source: Vec<DbEntity> = candidate
             .entities()
-            .filter(|entity| entity.space == SpaceId::Model && copyable(&entity.geometry))
+            .filter(|entity| {
+                entity.space == SpaceId::Model
+                    && is_model_source_layer(&candidate, entity.layer)
+                    && copyable(&entity.geometry)
+            })
             .cloned()
             .collect();
         let mut copies: Vec<DbEntity> = Vec::new();
@@ -684,7 +694,11 @@ impl Application {
         };
         let source: Vec<DbEntity> = candidate
             .entities()
-            .filter(|entity| entity.space == SpaceId::Model && copyable(&entity.geometry))
+            .filter(|entity| {
+                entity.space == SpaceId::Model
+                    && is_model_source_layer(&candidate, entity.layer)
+                    && copyable(&entity.geometry)
+            })
             .cloned()
             .collect();
         let mut copies: Vec<DbEntity> = Vec::new();
