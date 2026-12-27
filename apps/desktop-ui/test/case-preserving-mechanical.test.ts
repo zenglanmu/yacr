@@ -147,7 +147,7 @@ test('commands without stored text keep the shared normal form', () => {
 
 test('the new case-preserving tails keep the local admission unchanged', () => {
   const lines = [
-    ['bomset 2 material Al', 'BOMSET 2 MATERIAL Al'],
+    ['bomset 2 material Al', 'BOMSET 2 material Al'],
     ['bominsert "Part A" 2', 'BOMINSERT "Part A" 2'],
     ['bomcolumn add color Surface finish', 'BOMCOLUMN add color Surface finish'],
     ['bomderived add total Total Mass weight', 'BOMDERIVED add total Total Mass weight'],

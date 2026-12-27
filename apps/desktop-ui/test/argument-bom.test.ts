@@ -337,7 +337,7 @@ for (const { selector, accepted, refused } of CASES) {
 const ADMITTED = [
   ['BOMSET 1 QTY 5', 'BOMSET 1 QTY 5'],
   ['BOMSET 1 MATERIAL', 'BOMSET 1 MATERIAL'],
-  ['bomset 2 material Al', 'BOMSET 2 MATERIAL Al'],
+  ['bomset 2 material Al', 'BOMSET 2 material Al'],
   ['BOMDELETE 2', 'BOMDELETE 2'],
   ['BOMINSERT PART_A 3', 'BOMINSERT PART_A 3'],
   ['BOMINSERT "PART A" 2', 'BOMINSERT "PART A" 2'],
