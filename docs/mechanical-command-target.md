@@ -166,6 +166,7 @@ A new command counts only when all of these are true:
 | 130 (2026-12-28) | probe syntax correction (no code change): BALLOON is `BALLOON <item> <x> <y> [LEADER tx ty]` and DATUMFEATURE is `DATUMFEATURE <letter> <x> <y> [LEADER tx ty]` (id/letter first); earlier probe `BALLOON 60 150 1` parsed item=60 at (150,1) and `DATUMFEATURE 100 175 A` rejected `drawing.datum_letter` (also cad_command accepted=true is pre-parse; error lands in cad_status.error); corrected probe `BALLOON 1 60 150` + `DATUMFEATURE A 100 175` → `error=no error`, entityCount=48, balloon circle 1 and datum frame visible in A4 2D sheet; no app bug; capability unchanged | 0 | 0 | `docs/evidence/mechanical-ui-r219-2026-12-28/`, `docs/validation-mechanical-ui-r219-2026-12-28.md` |
 | 131 (2026-12-28) | `MATLISTEXPORT`/`SHEETLISTEXPORT` new commands (material-list and sheet-list CSV via the host file channel, same columns as paper `MATLIST`/`SHEETLIST`, RFC 4180, drawing untouched) + Drawing Tables panel export buttons | 2 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/table_list_exports.rs`, `crates/cad-app/src/tests/table_list_exports.rs`, `apps/desktop-ui/test/table-list-exports.test.ts`, `docs/validation-mechanical-ui-r220-tableexports.md` |
 | 132 (2026-12-28) | BOMROLLUP conflict reasons split: `missing or blank` -> `column missing` (row lacks the extra-column key) / `blank cell` (key present but trim-empty), `values differ` unchanged; tri-state CellState, first no-value kind kept when missing precedes blank; rendering/derived/JSON unchanged; 4 new tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/bom_rollup_conflict_reason.rs`, `crates/cad-app/src/app_drawing_bom_rollup.rs`, `docs/validation-mechanical-ui-r221-bomrollupreasons.md` |
+| 133 (2026-12-28) | DRAWVIEW/STANDARD/DETAILVIEW report skipped body geometry explicitly: `drawing.view_body_unavailable` (Unavailable body count, no display fallback) and `drawing.view_body_edges_skipped` (unsupported/degenerate exact edges); STANDARD once per command; DETAILVIEW prefix; stats SourceExpansionStats; 10 new tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_body_diagnostics.rs`, `crates/cad-app/src/app_drawing_view_body.rs`, `docs/validation-mechanical-ui-r222-viewbodydiag.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -496,6 +497,8 @@ Tranche 131 (2026-12-28, round 220) adds two new command IDs
 count 224 → 226); `.ymodel` minor stays **97**.
 Tranche 132 (2026-12-28, round 221) adds no new command ID (new-ID count stays 35 / 100)
 and one capability (BOMROLLUP conflict reason diagnostics; capability count 226 → 227);
+`.ymodel` minor stays **97**. Tranche 133 (2026-12-28, round 222) adds no new command ID (new-ID count stays 35 / 100)
+and one capability (drawing view skipped-body diagnostics; capability count 227 → 228);
 `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
