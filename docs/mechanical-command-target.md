@@ -112,6 +112,7 @@ A new command counts only when all of these are true:
 | 76 (2026-12-27) | drawing sheet-list panel gains an “Apply to all sheets” checkbox: format buttons dispatch `SHEETFORMAT <fmt> ALL` when checked (`sheetFormatApplyCommand` helper, disabled/aria branches, 2 new i18n keys) | 0 | 0 | `apps/desktop-ui/test/drawing-sheet-apply-all.test.ts`, `apps/desktop-ui/src/domains/drawing/SheetList.tsx`, `docs/validation-mechanical-ui-r165-sheetlistapplyall.md` |
 | 77 (2026-12-27) | `SHEETLIST` adds a FORMAT column (per-sheet format token from `current_sheet_format`; empty cell when the sheet has no standard frame; 4 columns, 110 mm wide) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_list_format.rs`, `crates/cad-app/src/app_drawing_paper_tables.rs`, `docs/validation-mechanical-ui-r166-sheetlistformat.md` |
 | 78 (2026-12-27) | assembly tree marks mirrored component instances (`mirrored` derived from the INSERT 3×3 determinant < 0; wire field omitted when false; tree row badge `assembly.tree.mirrored`; no persistence/schema change) | 0 | 0 | `apps/desktop-ui/test/mechanical-tree-mirror.test.ts`, `crates/cad-host/src/mechanical.rs`, `docs/validation-mechanical-ui-r167-mirrormarker.md` |
+| 79 (2026-12-27) | real solidcore `EXTRUDECUT <depth>` geometry contract (7 tests: blind depth volume/centroid/bbox/direction/history/undo/snapshot/invalid) + boolean results keep their kernel record so later lifts (mass properties/boolean) reuse it verbatim (mass of cut solids works) | 0 | 0 | `crates/cad-cli-tools/tests/solid_extrude_cut_blind.rs`, `crates/cad-kernel-solidcore/src/ops/boolean.rs`, `docs/validation-mechanical-ui-r168-extrudecutrealkernel.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -330,7 +331,10 @@ and one capability (sheet-list panel apply-all-sheets option; capability count
 and one capability (SHEETLIST sheet format column; capability count 177 → 178);
 `.ymodel` minor stays **97**. Tranche 78 (2026-12-27, round 167) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (mirrored component instance marker in the tree; capability
-count 178 → 179); `.ymodel` minor stays **97**. Round 98 also
+count 178 → 179); `.ymodel` minor stays **97**. Tranche 79 (2026-12-27, round 168) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (real-kernel blind cut geometry verified; boolean results keep
+the kernel record for later lifts/mass properties; capability count 179 → 180);
+`.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
