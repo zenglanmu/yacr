@@ -171,6 +171,7 @@ A new command counts only when all of these are true:
 | 135 (2026-12-28) | HOLE THREAD custom metric M<major>x<pitch> (table-first, case-insensitive M/X, positive pitch<major, <=1e6, canonical trailing-zero trim; tap drill = major-pitch within 1e-6; cosmetic circle radius major/2; custom nominal must match major); core grammar + host validate_thread + frontend hole.ts/argument-hole-grammar + tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_custom.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/hole_custom_thread_arguments.rs`, `apps/desktop-ui/test/mechanical-hole-custom-thread.test.ts`, `docs/validation-mechanical-ui-r224-holecustomthread.md` |
 | 136 (2026-12-28) | REVISIONTABLEEXPORT new extended command (revision rows CSV with paper REVISIONTABLE columns: REV,DESCRIPTION or +DATE,APPROVED when any detail non-empty; RFC 4180; host file channel; drawing untouched) + Drawing Tables panel button; shared cad_app::revision_table_rows; new ID +1 (36/100), capability +1 | 1 | 0 | `crates/cad-app/src/tests/table_list_exports.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/revision_table_export.rs`, `apps/desktop-ui/test/revision-table-export.test.ts`, `docs/validation-mechanical-ui-r225-revisiontableexport.md` |
 | 137 (2026-12-28) | user-facing hint sync (no code/ID/i18n key count change): drawing.tables.export_hint/placeholder generalized for four CSV exports; drawing.item.model_items.hint describes LINE/CIRCLE/ARC/ELLIPSE, copy-layer/dup skip, off-sheet skip, 64 cap without internal codes; hole.hint adds custom metric M<major>x<pitch>; tests updated (mechanical-hole.test.ts 990→992 lines) | 0 | 0 | `crates/cad-ui-core/i18n/zh-CN.json`, `crates/cad-ui-core/i18n/en.json`, `docs/validation-mechanical-ui-r226-uicopysync.md` |
+| 138 (2026-12-28) | real-host Drawing Tables panel export probe found export controls squeezed into 4-column grid (labels wrapped vertically); fixed DrawingTablesPanel to stack CSV path + four export buttons full width; probe also verified host file channel writes `/tmp/r227-sheet.csv` (44 B, A4) and `/tmp/r227-rev.csv` (60 B, REV,DESCRIPTION,DATE,APPROVED + row) and correct refusals for MATLIST/WELDCUTLIST/BOM without data; recaptured screenshot shows clean panel; no new ID | 0 | 0 | `docs/evidence/mechanical-ui-r227-2026-12-28/`, `apps/desktop-ui/src/domains/drawing/DrawingTablesPanel.tsx`, `docs/validation-mechanical-ui-r227-2026-12-28.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -511,6 +512,8 @@ and one capability (custom metric HOLE THREAD designations; capability count 229
 new-ID count 35 → 36 / 100) and one capability (revision-table CSV export; capability
 count 230 → 231); `.ymodel` minor stays **97**. Tranche 137 (2026-12-28, round 226) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (accurate user-facing hints; capability count 231 → 232);
+`.ymodel` minor stays **97**. Tranche 138 (2026-12-28, round 227) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (clean Drawing Tables export layout; capability count 232 → 233);
 `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
