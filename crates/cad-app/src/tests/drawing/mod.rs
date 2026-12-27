@@ -405,6 +405,9 @@ mod sheet_view_region;
 // tilted ellipses).
 mod view_curves;
 mod view_curves_helpers;
+// DRAWVIEW exact ELLIPSE source projection (ellipses, circular images,
+// edge-on lines and partial elliptical arcs) plus mixed source order/keys.
+mod view_ellipse_source;
 // DRAWVIEW source filter: earlier VIEW_/SECTION_/DETAIL_/DETAILMARK_/CUTMARK_
 // copies are never projected again into a new view.
 mod view_source_filter;

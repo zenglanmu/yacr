@@ -186,6 +186,20 @@ pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)
                 include(center.x - radius, center.y - radius);
                 include(center.x + radius, center.y + radius);
             }
+            SemanticGeometry::Ellipse {
+                center,
+                normal,
+                major_axis,
+                ratio,
+                ..
+            } => {
+                if let Some((half_x, half_y)) =
+                    ellipse_xy_half_extent(*normal, *major_axis, *ratio)
+                {
+                    include(center.x - half_x, center.y - half_y);
+                    include(center.x + half_x, center.y + half_y);
+                }
+            }
             SemanticGeometry::Point(point) => include(point.x, point.y),
             SemanticGeometry::Body3d(body) => {
                 for point in &body.display.mesh.vertices {
@@ -197,6 +211,51 @@ pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)
     }
     grew.then_some((min, max))
 }
+
+/// The XY half-extents of a (possibly tilted) model ellipse. Its
+/// parameterisation is `center + major·cos t + minor·sin t` with
+/// `minor = cross(normal, major_unit) * |major| * |ratio|` (the tessellator
+/// convention), so the XY support is the root-sum-square of each projected
+/// semiaxis component's two vector components.
+fn ellipse_xy_half_extent(
+    normal: Point3,
+    major_axis: Point3,
+    ratio: f64,
+) -> Option<(f64, f64)> {
+    let major_len = major_axis.x.hypot(major_axis.y).hypot(major_axis.z);
+    if !major_len.is_finite() || major_len <= 1e-12 || !ratio.is_finite() {
+        return None;
+    }
+    let major_unit = Point3 {
+        x: major_axis.x / major_len,
+        y: major_axis.y / major_len,
+        z: major_axis.z / major_len,
+    };
+    let mut minor_dir = cad_geometry::cross(
+        cad_geometry::normalize(normal),
+        cad_geometry::normalize(major_unit),
+    );
+    if cad_geometry::length(minor_dir) < 1e-9 {
+        minor_dir = cad_geometry::cross(
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            major_unit,
+        );
+    }
+    if cad_geometry::length(minor_dir) < 1e-9 {
+        minor_dir = Point3 {
+            x: 1.0,
+            y: 0.0,
+            z: 0.0,
+        };
+    }
+    let minor = cad_geometry::scale(cad_geometry::normalize(minor_dir), major_len * ratio.abs());
+    Some((major_axis.x.hypot(minor.x), major_axis.y.hypot(minor.y)))
+}
+
 impl Application {
     /// `MAKEDRAWING`: create the first sheet, its title block and one model view.
     pub(crate) fn make_drawing(

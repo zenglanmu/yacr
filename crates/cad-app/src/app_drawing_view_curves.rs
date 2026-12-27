@@ -1,29 +1,35 @@
-//! Exact orthographic projection of model `CIRCLE`/`ARC` geometry for
+//! Exact orthographic projection of model `CIRCLE`/`ARC`/`ELLIPSE` geometry for
 //! `DRAWVIEW`.
 //!
 //! A `DRAWVIEW` direction maps model space through a rotation so the requested
 //! plane becomes paper XY; the projected copy is the orthogonal image onto
-//! that plane (the depth coordinate is dropped). A circle or arc is a conic, so
-//! its projected image is exact and never sampled:
+//! that plane (the depth coordinate is dropped). A circle, arc or ellipse is a
+//! conic, so its projected image is exact and never sampled:
 //!
 //! * plane parallel to the paper (mapped normal along ±Z): the copy is a
 //!   `CIRCLE`/`ARC` with the same radius, the projected centre and the mapped
-//!   parameter range;
+//!   parameter range (an ellipse whose image is circular becomes a
+//!   `CIRCLE`/`ARC` with the projected semi-axis as its radius);
 //! * plane edge-on (mapped normal lies in the paper plane): the copy is a
-//!   `LINE` spanning the projected curve — a circle becomes its diameter, an
-//!   arc spans the min/max of its projected parameter interval including any
-//!   interior extremes;
+//!   `LINE` spanning the projected curve — a full circle or ellipse becomes
+//!   its diameter, an arc/partial ellipse spans the min/max of its projected
+//!   parameter interval including any interior extremes;
 //! * any other tilt: the copy is an exact `ELLIPSE` (or elliptical arc) built
-//!   from the 2×2 singular value decomposition of the projected frame
-//!   `[u_xy, v_xy]`.
+//!   from the 2×2 singular value decomposition of the projected parameter
+//!   frame (`[u_xy, v_xy]` for circles/arcs, `[major_xy, minor_xy]` for
+//!   ellipses).
 //!
 //! The parameterisation follows the domain frame convention:
 //! `arbitrary_axis(normal) = (u, v, n)` and
-//! `p(t) = center + radius * (u cos t + v sin t)` — the same convention as
-//! `cad_db::transform_geometry` and the tessellator. `Arc` sweeps are signed;
-//! a reflection (`det < 0`) reverses the traced direction, so the copied
-//! `start`/`sweep` are mirrored/negated to keep the endpoint and midpoint
-//! images exact.
+//! `p(t) = center + radius * (u cos t + v sin t)` for circles/arcs, and
+//! `p(t) = center + major_axis cos t + minor_dir * |major_axis| * ratio sin t`
+//! with `minor_dir = cross(normal, major_unit)` for ellipses — the same
+//! convention as `cad_db::transform_geometry` and the tessellator. Sweeps are
+//! signed; a reflection (`det < 0`) reverses the traced direction, so the
+//! copied `start`/`sweep` are mirrored/negated to keep the endpoint and
+//! midpoint images exact. A full ellipse (`|sweep|` covers one turn) has no
+//! distinct start, so its copy is the canonical full conic (`start = 0`,
+//! `sweep = 2π`, or a `CIRCLE`/diameter `LINE`).
 
 use cad_domain::{CadResult, Point3, SemanticGeometry, Transform3};
 
@@ -61,33 +67,66 @@ pub(crate) fn project_geometry(
             center,
             normal,
             radius,
-        } => Ok(project_frame(
-            *center,
-            *normal,
-            radius.abs(),
-            None,
-            rotation,
-        )),
+        } => {
+            let (u, _, _) = cad_geometry::arbitrary_axis(*normal);
+            Ok(project_conic(
+                *center,
+                *normal,
+                cad_geometry::scale(u, radius.abs()),
+                1.0,
+                None,
+                rotation,
+            ))
+        }
         SemanticGeometry::Arc {
             center,
             normal,
             radius,
             start,
             sweep,
-        } => Ok(project_frame(
-            *center,
-            *normal,
-            radius.abs(),
-            Some((*start, *sweep)),
-            rotation,
-        )),
+        } => {
+            let (u, _, _) = cad_geometry::arbitrary_axis(*normal);
+            Ok(project_conic(
+                *center,
+                *normal,
+                cad_geometry::scale(u, radius.abs()),
+                1.0,
+                Some((*start, *sweep)),
+                rotation,
+            ))
+        }
+        SemanticGeometry::Ellipse {
+            center,
+            normal,
+            major_axis,
+            ratio,
+            start,
+            sweep,
+        } => {
+            // A full ellipse is the whole conic: its copy is canonical
+            // (CIRCLE, diameter LINE, or ELLIPSE with start 0 / sweep 2π).
+            let arc = if full_turn(*sweep) {
+                None
+            } else {
+                Some((*start, *sweep))
+            };
+            Ok(project_conic(
+                *center,
+                *normal,
+                *major_axis,
+                ratio.abs(),
+                arc,
+                rotation,
+            ))
+        }
         _ => Ok(None),
     }
 }
 
-/// The `type_key` for a projected copy. A CIRCLE/ARC that projects to an
-/// edge-on `LINE` or a tilted `ELLIPSE` changes entity class and gets that
-/// class's DXF key; every other copy keeps the source key.
+/// The `type_key` for a projected copy. A projected conic can change entity
+/// class (edge-on `LINE`, circular image, tilted `ELLIPSE`); each projected
+/// kind gets its own DXF class key, while a copy that keeps its source class
+/// (`CIRCLE`→`CIRCLE`, `ARC`→`ARC`, `ELLIPSE`→`ELLIPSE`) keeps the source key.
 pub(crate) fn copy_type_key(
     source_key: &str,
     source: &SemanticGeometry,
@@ -98,35 +137,46 @@ pub(crate) fn copy_type_key(
     }
     match projected {
         SemanticGeometry::Line { .. } => "AcDbLine".to_owned(),
+        SemanticGeometry::Circle { .. } => "AcDbCircle".to_owned(),
+        SemanticGeometry::Arc { .. } => "AcDbArc".to_owned(),
         SemanticGeometry::Ellipse { .. } => "AcDbEllipse".to_owned(),
         _ => source_key.to_owned(),
     }
 }
 
-/// A circle (`arc == None`) or arc (`arc == Some((start, sweep))`) projected
-/// onto the paper XY plane after `rotation`.
-fn project_frame(
+/// A full conic (`arc == None`) or partial conic arc (`arc == Some((start,
+/// sweep))`) projected onto the paper XY plane after `rotation`.
+/// `major_axis` is the semi-major axis vector and `ratio` the non-negative
+/// minor/major length ratio; the minor direction is `cross(normal,
+/// major_axis)`, matching the tessellator and `cad_db::transform_geometry`.
+fn project_conic(
     center: Point3,
     normal: Point3,
-    radius: f64,
+    major_axis: Point3,
+    ratio: f64,
     arc: Option<(f64, f64)>,
     rotation: &Transform3,
 ) -> Option<SemanticGeometry> {
-    if !radius.is_finite() || radius <= MIN_EXTENT {
+    let major_len = cad_geometry::length(major_axis);
+    if !major_len.is_finite() || major_len <= MIN_EXTENT || !ratio.is_finite() {
         return None;
     }
-    // The same plane frame the domain uses for CIRCLE/ARC parameters.
-    let (u, v, _) = cad_geometry::arbitrary_axis(normal);
+    // The source parameterisation p(t) = c + major·cos t + minor·sin t.
+    let major_unit = cad_geometry::scale(major_axis, 1.0 / major_len);
+    let minor_vec = cad_geometry::scale(
+        ellipse_minor_direction(normal, major_unit),
+        major_len * ratio,
+    );
     let c3 = rotation.apply_point(center);
-    let u3 = rotation.apply_vector(u);
-    let v3 = rotation.apply_vector(v);
-    // The projected image of the parameter frame, scaled by the radius:
-    // p(t) = c2 + U cos t + V sin t.
-    let u2 = (u3.x * radius, u3.y * radius);
-    let v2 = (v3.x * radius, v3.y * radius);
-    let a = dot(u2, u2);
-    let b = dot(u2, v2);
-    let d = dot(v2, v2);
+    let a3 = rotation.apply_vector(major_axis);
+    let b3 = rotation.apply_vector(minor_vec);
+    // The projected image of the parameter frame:
+    // p(t) = c2 + A cos t + B sin t.
+    let a2 = (a3.x, a3.y);
+    let b2 = (b3.x, b3.y);
+    let a = dot(a2, a2);
+    let b = dot(a2, b2);
+    let d = dot(b2, b2);
     let eigen = principal_axes(a, b, d);
     let s1 = eigen.major.max(0.0).sqrt();
     let s2 = eigen.minor.sqrt();
@@ -135,7 +185,7 @@ fn project_frame(
     }
     let (ex, ey) = eigen.axis;
     let theta = ey.atan2(ex);
-    let w1 = normalize2(((u2.0 * ex + v2.0 * ey) / s1, (u2.1 * ex + v2.1 * ey) / s1));
+    let w1 = normalize2(((a2.0 * ex + b2.0 * ey) / s1, (a2.1 * ex + b2.1 * ey) / s1));
     let center2 = Point3 {
         x: c3.x,
         y: c3.y,
@@ -146,12 +196,12 @@ fn project_frame(
         y: 0.0,
         z: 1.0,
     };
-    let mirrored = det(u2, v2) < 0.0;
+    let mirrored = det(a2, b2) < 0.0;
 
     if s2 <= RELATIVE_TOLERANCE * s1 {
         // Edge-on: the whole image lies on one paper line through center2.
-        let along_u = dot(u2, w1);
-        let along_v = dot(v2, w1);
+        let along_u = dot(a2, w1);
+        let along_v = dot(b2, w1);
         let amplitude = along_u.hypot(along_v);
         let (lo, hi) = match arc {
             None => (-amplitude, amplitude),
@@ -166,12 +216,11 @@ fn project_frame(
     }
 
     if (s1 - s2) <= RELATIVE_TOLERANCE * s1 {
-        // Plane parallel to the paper: the projected image is a circle of
-        // radius s1. The 2D map is a rotation (or rotation+reflection); its
-        // first column direction alpha is the parameter shift in the standard
-        // paper (+Z) frame.
+        // The projected image is a circle of radius s1. The 2D map is a
+        // rotation (or rotation+reflection); its first parameter direction
+        // alpha is the parameter shift in the standard paper (+Z) frame.
         if let Some((start, sweep)) = arc {
-            let alpha = u2.1.atan2(u2.0);
+            let alpha = a2.1.atan2(a2.0);
             let (start, sweep) = if mirrored {
                 (alpha - start, -sweep)
             } else {
@@ -219,12 +268,48 @@ fn project_frame(
     })
 }
 
+/// Whether a signed sweep covers the whole conic (the same full-turn rule the
+/// edge-on range and the tessellator use).
+fn full_turn(sweep: f64) -> bool {
+    sweep.abs() >= std::f64::consts::TAU - 1e-12
+}
+
+/// Unit minor-axis direction for an ellipse with plane normal `normal` and
+/// unit major axis `major_unit`: `cross(normal, major_unit)`, matching
+/// `cad_geometry`'s ellipse frame used by the tessellator and
+/// `cad_db::transform_geometry`. A normal parallel to the major axis is
+/// degenerate; the fallback keeps a usable perpendicular frame.
+fn ellipse_minor_direction(normal: Point3, major_unit: Point3) -> Point3 {
+    let n = cad_geometry::normalize(normal);
+    let m = cad_geometry::normalize(major_unit);
+    let minor = cad_geometry::cross(n, m);
+    if cad_geometry::length(minor) >= 1e-9 {
+        return cad_geometry::normalize(minor);
+    }
+    let fallback = cad_geometry::cross(
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        m,
+    );
+    if cad_geometry::length(fallback) >= 1e-9 {
+        return cad_geometry::normalize(fallback);
+    }
+    Point3 {
+        x: 1.0,
+        y: 0.0,
+        z: 0.0,
+    }
+}
+
 /// The min/max of `a cos t + b sin t` for `t` over the arc
 /// `[start, start + sweep]`. A sweep of at least one full turn covers the
 /// whole range `[-rho, rho]`; otherwise the interval endpoints and every local
 /// extreme `delta + kπ` inside the interval are evaluated.
 fn arc_range(a: f64, b: f64, start: f64, sweep: f64, rho: f64) -> (f64, f64) {
-    if sweep.abs() >= std::f64::consts::TAU - 1e-12 {
+    if full_turn(sweep) {
         return (-rho, rho);
     }
     let (t0, t1) = (start, start + sweep);

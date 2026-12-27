@@ -776,3 +776,171 @@ fn drawview_projects_circles_and_arcs_and_survives_reopen() {
         "the two projected LINE copies survive the round trip"
     );
 }
+
+/// One XY-plane full ellipse: the projected copies are a top ELLIPSE and an
+/// edge-on FRONT LINE.
+fn ellipse_database() -> cad_db::DrawingDatabase {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_entity(DbEntity {
+        object: DbObject {
+            id: ObjectId(1),
+            type_key: "AcDbEllipse".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(1),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Ellipse {
+            center: Point3 {
+                x: 10.0,
+                y: 20.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            major_axis: Point3 {
+                x: 8.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            ratio: 0.5,
+            start: 0.0,
+            sweep: std::f64::consts::TAU,
+        },
+        draw_order: 1,
+    })
+    .unwrap();
+    b.finish().unwrap()
+}
+
+#[test]
+fn drawview_projects_an_ellipse_and_survives_reopen() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(ellipse_database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(&mut source, CommandId::DrawView, drawview("FRONT", 1.0));
+    let drawing = source.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 2, "top + front viewports");
+    let top_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_TOP")
+        .expect("top layer");
+    let front_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_FRONT")
+        .expect("front layer");
+    let top: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == top_layer.id)
+        .collect();
+    assert_eq!(top.len(), 1, "top ellipse copy");
+    assert_eq!(top[0].object.type_key, "AcDbEllipse");
+    match &top[0].geometry {
+        SemanticGeometry::Ellipse {
+            center,
+            normal,
+            major_axis,
+            ratio,
+            start,
+            sweep,
+        } => {
+            assert!(
+                (center.x - 10.0).abs() < 1e-9
+                    && (center.y - 20.0).abs() < 1e-9
+                    && center.z.abs() < 1e-9,
+                "top center {center:?}"
+            );
+            assert!(
+                normal.x.abs() < 1e-9 && normal.y.abs() < 1e-9 && normal.z.abs() > 1.0 - 1e-9,
+                "top normal {normal:?}"
+            );
+            assert!(
+                (major_axis.x - 8.0).abs() < 1e-9
+                    && major_axis.y.abs() < 1e-9
+                    && major_axis.z.abs() < 1e-9,
+                "top major axis {major_axis:?}"
+            );
+            assert!((*ratio - 0.5).abs() < 1e-9, "top ratio {ratio}");
+            assert!(
+                start.abs() < 1e-9 && (*sweep - std::f64::consts::TAU).abs() < 1e-9,
+                "top parameter range {start} {sweep}"
+            );
+        }
+        other => panic!("top copy is not an ELLIPSE: {other:?}"),
+    }
+    let front: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == front_layer.id)
+        .collect();
+    assert_eq!(front.len(), 1, "front line copy");
+    assert_eq!(front[0].object.type_key, "AcDbLine");
+    match &front[0].geometry {
+        SemanticGeometry::Line { start, end } => {
+            let mut xs = [start.x, end.x];
+            xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            assert!(
+                (xs[0] - 2.0).abs() < 1e-9
+                    && (xs[1] - 18.0).abs() < 1e-9
+                    && start.y.abs() < 1e-9
+                    && end.y.abs() < 1e-9,
+                "front line {start:?} {end:?}"
+            );
+        }
+        other => panic!("front copy is not a LINE: {other:?}"),
+    }
+
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("view-ellipse".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 2);
+    let top_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_TOP")
+        .expect("reopened top layer");
+    let front_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_FRONT")
+        .expect("reopened front layer");
+    let top_rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == top_layer.id)
+        .collect();
+    assert_eq!(top_rows.len(), 1, "one projected ellipse survives reopen");
+    assert_eq!(top_rows[0].object.type_key, "AcDbEllipse");
+    assert!(matches!(
+        &top_rows[0].geometry,
+        SemanticGeometry::Ellipse { .. }
+    ));
+    let front_rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == front_layer.id)
+        .collect();
+    assert_eq!(front_rows.len(), 1, "one projected LINE survives reopen");
+    assert_eq!(front_rows[0].object.type_key, "AcDbLine");
+}

@@ -219,16 +219,18 @@ fn projection_rotation(direction: &str) -> Option<Transform3> {
 }
 
 fn copyable(geometry: &SemanticGeometry) -> bool {
-    // LINE/POLYLINE/POINT project directly; CIRCLE/ARC are projected exactly
-    // by `app_drawing_view_curves` (circle/arc, edge-on line or tilt ellipse).
-    // Bodies and the remaining curve kinds stay explicit boundaries
-    // (`drawing.view_empty`/pending) rather than being drawn as their 3D depth.
+    // LINE/POLYLINE/POINT project directly; CIRCLE/ARC/ELLIPSE are projected
+    // exactly by `app_drawing_view_curves` (circle/arc/ellipse, edge-on line or
+    // tilt ellipse). Bodies and the remaining curve kinds stay explicit
+    // boundaries (`drawing.view_empty`/pending) rather than being drawn as
+    // their 3D depth.
     matches!(
         geometry,
         SemanticGeometry::Line { .. }
             | SemanticGeometry::Polyline { .. }
             | SemanticGeometry::Circle { .. }
             | SemanticGeometry::Arc { .. }
+            | SemanticGeometry::Ellipse { .. }
             | SemanticGeometry::Point(_)
     )
 }
