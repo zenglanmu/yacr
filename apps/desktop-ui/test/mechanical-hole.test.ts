@@ -620,7 +620,7 @@ test('the tray, action table and body dispatcher register the hole panel', async
   const body = await readModule('domains/ui/tray-body.tsx');
   assert.match(body, /case 'hole': return <HolePanel \/>;/);
   const registry = await readModule('domains/ui/registry.ts');
-  assert.match(registry, /'sketchSlot', 'hole', 'transform3d'/);
+  assert.match(registry, /'sketchSlot', 'hole', 'extrudeCut', 'transform3d'/);
 });
 
 test('the panel builds the typed line through holeCommand and shows host refusals verbatim', async () => {
