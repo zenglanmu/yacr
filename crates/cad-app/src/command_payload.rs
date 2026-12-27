@@ -779,7 +779,7 @@ pub enum CommandPayload {
     Balloon(BalloonInput),
     /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one paper square datum frame + letter and optional leader.
     DatumFeature(DatumFeatureInput),
-    /// `GEOMTOL <x> <y> <text>`: one paper feature-control frame + text.
+    /// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: one paper feature-control frame + text and optional leader.
     GeomTol(GeomTolInput),
     /// `SURFACEFINISH <x> <y> <text>`: one paper surface-finish text + underline.
     SurfaceFinish(SurfaceFinishInput),

@@ -3,7 +3,7 @@
 // Five already-implemented typed commands place static paper annotations:
 // `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`,
 // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`,
-// `GEOMTOL <x> <y> <text>`, `SURFACEFINISH <x> <y> <text>` and
+// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`, `SURFACEFINISH <x> <y> <text>` and
 // `HOLECALLOUT <x> <y> <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>
 // [LEADER <x> <y>]`, attaches one of the six real weld-symbol kinds to the
 // single selected weld bead and prints it on the first drawing sheet; unlike
@@ -57,6 +57,8 @@ export function SymbolsPanelBody() {
   const [datumGuideX, setDatumGuideX] = useState('');
   const [datumGuideY, setDatumGuideY] = useState('');
   const [text, setText] = useState('0.05');
+  const [geoTolGuideX, setGeoTolGuideX] = useState('');
+  const [geoTolGuideY, setGeoTolGuideY] = useState('');
   const [finishText, setFinishText] = useState('Ra 3.2');
   const [holeText, setHoleText] = useState('M6 x 1 - 6H');
   const [weldKind, setWeldKind] = useState<string>(WELD_SYMBOL_KINDS[0]);
@@ -166,11 +168,21 @@ export function SymbolsPanelBody() {
           onChange={event => setText(event.currentTarget.value)}
         />
       </label>
+      <div className="drawing-fields__coords">
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.geomtol_leader_x')}</span>
+          <input type="number" step="any" value={geoTolGuideX} onChange={event => setGeoTolGuideX(event.currentTarget.value)} />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.geomtol_leader_y')}</span>
+          <input type="number" step="any" value={geoTolGuideY} onChange={event => setGeoTolGuideY(event.currentTarget.value)} />
+        </label>
+      </div>
       <button
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
-        onClick={() => void run(geomTolCommand(x, y, text))}
+        onClick={() => void run(geomTolCommand(x, y, text, geoTolGuideX, geoTolGuideY))}
       >
         {t('drawing.symbols.geomtol')}
       </button>

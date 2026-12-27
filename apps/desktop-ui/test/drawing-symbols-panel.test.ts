@@ -135,6 +135,45 @@ test('a tolerance text rejects empty, control and over-budget text', () => {
   assert.equal(geomTolCommand(35, 200, 'é'.repeat(65)), null, 'over 128 encoded bytes');
 });
 
+test('a tolerance line carries an optional leader target before the free text', () => {
+  assert.equal(geomTolCommand(35, 200, '0.05'), 'GEOMTOL 35 200 0.05');
+  assert.equal(geomTolCommand(35, 200, '0.05', '', ''), 'GEOMTOL 35 200 0.05');
+  assert.equal(geomTolCommand(35, 200, '0.05', '  ', ' '), 'GEOMTOL 35 200 0.05');
+  assert.equal(
+    geomTolCommand(35, 200, 'Flatness 0.05', 80, 220),
+    'GEOMTOL 35 200 LEADER 80 220 Flatness 0.05',
+  );
+  assert.equal(
+    geomTolCommand('35', '200', '  Profile 0.1  ', ' 80.5 ', '-12.25'),
+    'GEOMTOL 35 200 LEADER 80.5 -12.25 Profile 0.1',
+  );
+  assert.equal(
+    geomTolCommand(0, 0, '0.05', 0, 0),
+    'GEOMTOL 0 0 LEADER 0 0 0.05',
+  );
+  assert.equal(
+    geomTolCommand(35, 200, 'LEADER text', 80, 220),
+    'GEOMTOL 35 200 LEADER 80 220 LEADER text',
+  );
+  for (const [leaderX, leaderY] of [
+    ['80', ''],
+    ['', '220'],
+    ['80', '   '],
+    ['x', '220'],
+    ['80', 'y'],
+    [Infinity, 220],
+    [80, -Infinity],
+    [NaN, 220],
+    [80, NaN],
+  ] as const) {
+    assert.equal(
+      geomTolCommand(35, 200, '0.05', leaderX, leaderY),
+      null,
+      `leader ${String(leaderX)}/${String(leaderY)}`,
+    );
+  }
+});
+
 test('a surface-finish line carries a ≤64-byte text after finite paper coordinates', () => {
   assert.equal(surfaceFinishCommand(35, 200, 'Ra 3.2'), 'SURFACEFINISH 35 200 Ra 3.2');
   assert.equal(surfaceFinishCommand('35', '200.5', '  Profile 0.1  '), 'SURFACEFINISH 35 200.5 Profile 0.1');
@@ -306,6 +345,8 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',
     'drawing.symbols.geomtol',
+    'drawing.symbols.geomtol_leader_x',
+    'drawing.symbols.geomtol_leader_y',
     'drawing.symbols.surface',
     'drawing.symbols.hole',
     'drawing.symbols.weld_title',
@@ -357,6 +398,15 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     source,
     /datumFeatureCommand\(letter, x, y, datumGuideX, datumGuideY\)/,
     'the datum section forwards both optional leader targets',
+  );
+  assert.match(source, /const \[geoTolGuideX, setGeoTolGuideX\] = useState\(''\);/);
+  assert.match(source, /const \[geoTolGuideY, setGeoTolGuideY\] = useState\(''\);/);
+  assert.match(source, /type="number" step="any" value=\{geoTolGuideX\}/);
+  assert.match(source, /type="number" step="any" value=\{geoTolGuideY\}/);
+  assert.match(
+    source,
+    /geomTolCommand\(x, y, text, geoTolGuideX, geoTolGuideY\)/,
+    'the tolerance section forwards both optional leader targets',
   );
   assert.match(
     source,
@@ -413,6 +463,8 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.balloon_leader_y',
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',
+    'drawing.symbols.geomtol_leader_x',
+    'drawing.symbols.geomtol_leader_y',
     'drawing.symbols.weld_title',
     'drawing.symbols.weld_hint',
     'drawing.symbols.weld_kind',
@@ -467,6 +519,8 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',
     'drawing.symbols.geomtol',
+    'drawing.symbols.geomtol_leader_x',
+    'drawing.symbols.geomtol_leader_y',
     'drawing.symbols.hint',
     'drawing.symbols.hole',
     'drawing.symbols.hole_text',

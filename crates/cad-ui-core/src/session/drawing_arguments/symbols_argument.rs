@@ -3,9 +3,9 @@
 //! `HOLECALLOUT` command lines.
 //!
 //! All five are paper-space annotation placements; the session only parses the
-//! documented shape and dispatches the typed payload. `BALLOON` and
-//! `DATUMFEATURE` also accept an optional `LEADER <tx> <ty>` tail for a static
-//! paper leader. Every semantic refusal (no sheet, missing layer 0, non-finite
+//! documented shape and dispatches the typed payload. `BALLOON`,
+//! `DATUMFEATURE` and `GEOMTOL` also accept an optional `LEADER <tx> <ty>`
+//! tail for a static paper leader. Every semantic refusal (no sheet, missing layer 0, non-finite
 //! paper coordinates, a non-positive BOM item, a bad datum letter, an
 //! empty/bounded/control-free text) belongs to `cad-app` and keeps its stable
 //! `drawing.*` marker.
@@ -111,17 +111,21 @@ impl super::super::CadSession {
         )
     }
 
-    /// `GEOMTOL <x> <y> <text>`: two finite paper coordinates plus a non-empty
-    /// text tail; the tail keeps its internal spaces.
+    /// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: two finite paper
+    /// coordinates plus a non-empty text tail; the tail keeps its internal
+    /// spaces. The optional leader is recognised only when the first text
+    /// token is a case-insensitive `LEADER`, the next two tokens are finite
+    /// numbers and at least one text token follows; anything else stays the
+    /// old free text (so a text that itself starts with `LEADER` still works).
     pub(crate) fn geomtol_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let Some((x_token, rest)) = first_token(argument) else {
             return self.refuse_argument(format!(
-                "drawing.geomtol_argument: GEOMTOL takes <x> <y> <text>; got {text}"
+                "drawing.geomtol_argument: GEOMTOL takes <x> <y> [LEADER <tx> <ty>] <text>; got {text}"
             ));
         };
         let Some((y_token, tail)) = first_token(rest) else {
             return self.refuse_argument(format!(
-                "drawing.geomtol_argument: GEOMTOL takes <x> <y> <text>; got {text}"
+                "drawing.geomtol_argument: GEOMTOL takes <x> <y> [LEADER <tx> <ty>] <text>; got {text}"
             ));
         };
         let (Some(x), Some(y)) = (finite(x_token), finite(y_token)) else {
@@ -135,13 +139,23 @@ impl super::super::CadSession {
                 "drawing.geomtol_text: GEOMTOL needs non-empty feature-control text".to_string(),
             );
         }
+        let tokens: Vec<&str> = body.split_whitespace().collect();
+        let (leader, text_body) = if tokens.len() >= 4 && tokens[0].eq_ignore_ascii_case("LEADER") {
+            match (finite(tokens[1]), finite(tokens[2])) {
+                (Some(tx), Some(ty)) => (Some([tx, ty]), tokens[3..].join(" ")),
+                _ => (None, body.to_string()),
+            }
+        } else {
+            (None, body.to_string())
+        };
         self.dispatch_typed_argument(
             "GEOMTOL",
             CommandId::GeomTol,
             CommandPayload::GeomTol(cad_app::GeomTolInput {
                 x,
                 y,
-                text: body.to_string(),
+                text: text_body,
+                leader,
             }),
         )
     }

@@ -3977,6 +3977,8 @@
   "drawing.symbols.datum_leader_x": "Datum leader target X (optional)",
   "drawing.symbols.datum_leader_y": "Datum leader target Y (optional)",
   "drawing.symbols.datum": "Insert datum",
+  "drawing.symbols.geomtol_leader_x": "Tolerance frame leader target X (optional)",
+  "drawing.symbols.geomtol_leader_y": "Tolerance frame leader target Y (optional)",
   "drawing.symbols.geomtol": "Insert tolerance frame",
   "drawing.symbols.surface": "Insert surface finish",
   "drawing.symbols.hole": "Insert hole callout",

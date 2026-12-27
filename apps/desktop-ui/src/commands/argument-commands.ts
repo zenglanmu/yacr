@@ -615,7 +615,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
     },
   }),
   // `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` /
-  // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` / `GEOMTOL <x> <y> <text>`: the three
+  // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` / `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: the three
   // paper annotation placements. Shapes mirror
   // `drawing_arguments/symbols_argument.rs`; every semantic refusal (no
   // sheet, missing layer 0, bad item/letter/text) stays with the host.

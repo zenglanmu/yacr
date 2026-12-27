@@ -3977,6 +3977,8 @@
   "drawing.symbols.datum_leader_x": "基准引线目标 X（可选）",
   "drawing.symbols.datum_leader_y": "基准引线目标 Y（可选）",
   "drawing.symbols.datum": "插入基准要素",
+  "drawing.symbols.geomtol_leader_x": "公差框引线目标 X（可选）",
+  "drawing.symbols.geomtol_leader_y": "公差框引线目标 Y（可选）",
   "drawing.symbols.geomtol": "插入公差框",
   "drawing.symbols.surface": "插入表面粗糙度",
   "drawing.symbols.hole": "插入孔标注",

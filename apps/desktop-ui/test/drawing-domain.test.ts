@@ -284,8 +284,16 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   const geomtol = (text: string) => ARGUMENT_COMMANDS.GEOMTOL.parse(text);
   assert.equal(geomtol('10 20 0.05'), true);
   assert.equal(geomtol('10 20 flatness 0.05'), true);
+  assert.equal(geomtol('10 20 LEADER 80 220 0.05'), true);
+  assert.equal(geomtol('10 20 leader 80.5 -220 Flatness 0.05'), true);
+  // A LEADER-prefixed tail that is not a numeric leader stays old free text.
+  assert.equal(geomtol('10 20 LEADER foo'), true);
+  assert.equal(geomtol('10 20 LEADER NaN 220'), true);
+  assert.equal(geomtol('10 20 LEADER 80 220'), true);
   assert.equal(geomtol('10 20'), false);
   assert.equal(geomtol('x 20 flatness'), false);
+  assert.equal(geomtol('10 NaN flatness'), false);
+  assert.equal(geomtol('10 inf flatness'), false);
   assert.equal(geomtol('10 20   '), false);
 
   const surface = (text: string) => ARGUMENT_COMMANDS.SURFACEFINISH.parse(text);

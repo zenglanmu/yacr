@@ -5,9 +5,9 @@
 //! millimetres. The host validates the values (finite coordinates, a positive
 //! item, a 1..=2 ASCII uppercase/digit datum letter, a non-empty feature-control
 //! text, a bounded non-empty surface-finish / hole-callout text) before it
-//! writes any entity. `BALLOON` and `DATUMFEATURE` carry an optional static
-//! paper leader target; otherwise there is no associative link, compound frame
-//! or symbol-library entry behind these structs.
+//! writes any entity. `BALLOON`, `DATUMFEATURE` and `GEOMTOL` carry an
+//! optional static paper leader target; otherwise there is no associative
+//! link, compound frame or symbol-library entry behind these structs.
 
 /// The payload of one `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` placement.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +36,7 @@ pub struct DatumFeatureInput {
     pub leader: Option<[f64; 2]>,
 }
 
-/// The payload of one `GEOMTOL <x> <y> <text>` placement.
+/// The payload of one `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>` placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeomTolInput {
     /// The frame centre, paper millimetres.
@@ -44,6 +44,9 @@ pub struct GeomTolInput {
     pub y: f64,
     /// The feature-control text; trimmed and validated by the host.
     pub text: String,
+    /// Optional leader target `[tx, ty]` on paper; `None` writes only the
+    /// frame and text.
+    pub leader: Option<[f64; 2]>,
 }
 
 /// The payload of one `SURFACEFINISH <x> <y> <text>` placement.

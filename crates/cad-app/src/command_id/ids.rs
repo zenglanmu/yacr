@@ -660,8 +660,7 @@ pub enum CommandId {
     /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` (Work-only): one paper square
     /// datum-feature frame and its 1..=2 character designation on layer 0.
     DatumFeature,
-    /// `GEOMTOL <x> <y> <text>` (Work-only): one paper feature-control frame
-    /// rectangle and its text on layer 0. No symbol library or datums.
+    /// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>` (Work-only): one paper feature-control frame + optional leader on layer 0.
     GeomTol,
     /// `SURFACEFINISH <x> <y> <text>` (Work-only): one paper surface-finish
     /// text plus a short underline tick on layer 0, 3.5 mm high. No symbol

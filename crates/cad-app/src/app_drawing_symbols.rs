@@ -6,7 +6,8 @@
 //! these markers sit between them. An optional `BALLOON` leader adds a paper
 //! LINE and two V arrowhead legs in the adjacent 811..=813 band, and an
 //! optional `DATUMFEATURE` leader adds the same three rows in the 821..=823
-//! band. Because they
+//! band, and an optional `GEOMTOL` leader adds them in the 831..=833 band.
+//! Because they
 //! are ordinary `SemanticGeometry` rows they persist in the `.ymodel`, render,
 //! select and undo exactly like any other drawing entity — no second model, no
 //! associative link, no compound frame and no symbol library. Those are
@@ -18,8 +19,11 @@
 //! * `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` — one 6 mm square
 //!   frame with the letter plus, with `LEADER`, a paper LINE from the frame
 //!   edge to the target and a two-leg V arrowhead.
-//! * `GEOMTOL <x> <y> <text>` — one feature-control frame with the text; the
-//!   width follows the text length (2.4 mm/char, 4 mm minimum) and is 5 mm tall.
+//! * `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>` — one feature-control frame
+//!   with the text; the width follows the text length (2.4 mm/char, 4 mm
+//!   minimum) and is 5 mm tall. With `LEADER`, a paper LINE runs from the
+//!   frame edge (the far edge when the target is inside the frame) to the
+//!   target, with a two-leg V arrowhead.
 //! * `SURFACEFINISH <x> <y> <text>` — one text plus an 8 mm underline tick.
 //! * `HOLECALLOUT <x> <y> <text>` — one text plus a short leader line.
 
@@ -60,6 +64,12 @@ const DATUM_LEADER_ORDER: i64 = 821;
 /// First paper `draw_order` of the datum feature's two V arrowhead legs (822
 /// then 823).
 const DATUM_ARROW_ORDER: i64 = 822;
+/// Paper `draw_order` of the optional geom-tol leader line: directly above the
+/// datum leader band (`821..=823`) and below the weld-symbol leader band (`890`).
+const GEOMTOL_LEADER_ORDER: i64 = 831;
+/// First paper `draw_order` of the geom-tol frame's two V arrowhead legs (832
+/// then 833).
+const GEOMTOL_ARROW_ORDER: i64 = 832;
 /// The feature-control frame height (paper millimetres).
 const GEOMTOL_HEIGHT: f64 = 5.0;
 /// The minimum feature-control frame width (paper millimetres).
@@ -518,7 +528,9 @@ impl Application {
         })
     }
 
-    /// `GEOMTOL <x> <y> <text>`: one feature-control frame plus its text.
+    /// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: one feature-control frame
+    /// plus its text and, with a leader target, a paper LINE from the frame
+    /// edge to that target plus a two-leg V arrowhead.
     pub(crate) fn draw_geom_tol(
         &mut self,
         session: &SessionState,
@@ -529,7 +541,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.geomtol_payload",
-                    "GEOMTOL takes a GeomTol { x, y, text } payload",
+                    "GEOMTOL takes a GeomTol { x, y, text, leader } payload",
                 ))
             }
         };
@@ -564,6 +576,51 @@ impl Application {
                 "a feature-control text cannot contain control characters or line breaks",
             ));
         }
+        let width = (text.chars().count() as f64 * GEOMTOL_CHAR_WIDTH).max(GEOMTOL_MIN_WIDTH);
+        let half_w = width / 2.0;
+        let half_h = GEOMTOL_HEIGHT / 2.0;
+        let leader_rim = match input.leader {
+            Some([tx, ty]) => {
+                if !(tx.is_finite() && ty.is_finite()) {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "GEOMTOL leader coordinates must be finite",
+                    ));
+                }
+                let distance = (tx - input.x).hypot(ty - input.y);
+                if distance <= SYMBOL_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "GEOMTOL leader target must differ from the geom-tol frame centre",
+                    ));
+                }
+                let ux = (tx - input.x) / distance;
+                let uy = (ty - input.y) / distance;
+                // The frame is an axis-aligned rectangle centred on `(x, y)`;
+                // the ray meets its boundary at `min(half_w/|ux|, half_h/|uy|)`.
+                let reach_x = if ux == 0.0 {
+                    f64::INFINITY
+                } else {
+                    half_w / ux.abs()
+                };
+                let reach_y = if uy == 0.0 {
+                    f64::INFINITY
+                } else {
+                    half_h / uy.abs()
+                };
+                let reach = reach_x.min(reach_y);
+                let rim = (input.x + reach * ux, input.y + reach * uy);
+                let arm = (rim.0 - tx).hypot(rim.1 - ty);
+                if arm <= SYMBOL_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "GEOMTOL leader target must differ from the geom-tol frame edge",
+                    ));
+                }
+                Some(rim)
+            }
+            None => None,
+        };
         let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
         if drawing.layout(layout).is_none() {
@@ -580,12 +637,9 @@ impl Application {
         }
         let mut candidate = drawing;
         let transaction = next_transaction_id();
-        let width = (text.chars().count() as f64 * GEOMTOL_CHAR_WIDTH).max(GEOMTOL_MIN_WIDTH);
-        let half_w = width / 2.0;
-        let half_h = GEOMTOL_HEIGHT / 2.0;
         let (left, right) = (input.x - half_w, input.x + half_w);
         let (bottom, top) = (input.y - half_h, input.y + half_h);
-        let entities = vec![
+        let mut entities = vec![
             line(
                 candidate.allocate_entity_id(),
                 layout,
@@ -618,20 +672,43 @@ impl Application {
                 text.to_string(),
             ),
         ];
+        if let (Some([tx, ty]), Some(rim)) = (input.leader, leader_rim) {
+            push_leader(
+                &mut candidate,
+                layout,
+                &mut entities,
+                rim,
+                (tx, ty),
+                GEOMTOL_LEADER_ORDER,
+                GEOMTOL_ARROW_ORDER,
+            );
+        }
         let (change_set, objects) =
             self.commit_symbol_entities(document_id, candidate, transaction, "geomtol", &entities)?;
         Ok(CommandOutcome {
             objects,
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.geomtol_created".into(),
-                message: format!(
-                    "GEOMTOL: wrote a {width} x {GEOMTOL_HEIGHT} mm feature-control frame at \
-                     ({} , {}); datum references, compound frames and a symbol library are \
-                     NOT IMPLEMENTED",
-                    input.x, input.y
-                ),
+            diagnostics: vec![match input.leader {
+                Some([tx, ty]) => Diagnostic {
+                    object: None,
+                    code: "drawing.geomtol_created".into(),
+                    message: format!(
+                        "GEOMTOL: wrote a {width} x {GEOMTOL_HEIGHT} mm feature-control frame at \
+                         ({} , {}) with a leader line and V arrow to ({tx} , {ty}); datum \
+                         references, compound frames and a symbol library are NOT IMPLEMENTED",
+                        input.x, input.y
+                    ),
+                },
+                None => Diagnostic {
+                    object: None,
+                    code: "drawing.geomtol_created".into(),
+                    message: format!(
+                        "GEOMTOL: wrote a {width} x {GEOMTOL_HEIGHT} mm feature-control frame at \
+                         ({} , {}); datum references, compound frames and a symbol library are \
+                         NOT IMPLEMENTED",
+                        input.x, input.y
+                    ),
+                },
             }],
             measurement: None,
             point_report: None,
