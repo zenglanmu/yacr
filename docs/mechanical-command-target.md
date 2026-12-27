@@ -141,6 +141,7 @@ A new command counts only when all of these are true:
 | 105 (2026-12-27) | `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: optional tolerance-frame leader from the frame edge (width from text) with V arrow (orders 831/832/833); LEADER only parsed when followed by two finite numbers and remaining text; panel optional leader inputs + 2 i18n keys (11032); frontend grammar same fallback | 0 | 0 | `crates/cad-app/src/tests/drawing/geomtol_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r194-geotolleader.md` |
 | 106 (2026-12-27) | `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>`: optional surface-finish leader from the underline-tick anchor `(x, y−1.2)` with V arrow (orders 841/842/843); LEADER parsed only with two finite numbers + remaining text; panel optional leader inputs + 2 i18n keys (11034); frontend grammar same fallback | 0 | 0 | `crates/cad-app/src/tests/drawing/surfacefinish_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r195-surfacefinishleader.md` |
 | 107 (2026-12-27) | `MATLIST` gains a `TEXTURE` column (material texture key or empty cell; adaptive column width 24..80 mm via cell_text_width; headers MATERIAL/COLOR/TRANSPARENCY/TEXTURE; empty cell TEXT kept; rerun/undo/static behavior unchanged) | 0 | 0 | `crates/cad-app/src/tests/drawing/matlist_texture.rs`, `crates/cad-app/src/app_drawing_paper_tables.rs`, `docs/validation-mechanical-ui-r196-matlisttexture.md` |
+| 108 (2026-12-27) | `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`: optional explicit hole-callout leader from the text origin with V arrow (orders 851/852/853); LEADER only with two finite numbers + remaining text; shared leader helper extracted to `app_drawing_symbols_leader.rs`; panel optional leader inputs + 2 i18n keys (11036); frontend grammar same fallback | 0 | 0 | `crates/cad-app/src/tests/drawing/holecallout_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r197-holecalloutleader.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -419,6 +420,8 @@ and one capability (GEOMTOL leader); capability count 201 → 202);
 and one capability (SURFACEFINISH leader); capability count 202 → 203);
 `.ymodel` minor stays **97**. Tranche 107 (2026-12-27, round 196) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (MATLIST texture column); capability count 203 → 204);
+`.ymodel` minor stays **97**. Tranche 108 (2026-12-27, round 197) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (HOLECALLOUT explicit leader); capability count 204 → 205);
 `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the

@@ -111,8 +111,8 @@ fn holecallout_without_leader_keeps_the_old_text_leader_and_diagnostic() {
     let (mut app, mut session) = holecallout_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
-    let outcome = holecallout(&mut app, &mut session, 40.0, 200.0, "2X 10 THRU", None)
-        .expect("hole callout");
+    let outcome =
+        holecallout(&mut app, &mut session, 40.0, 200.0, "2X 10 THRU", None).expect("hole callout");
     assert_eq!(outcome.objects.len(), 2, "one text and one fixed leader");
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     let entities: Vec<&DbEntity> = outcome
@@ -313,8 +313,8 @@ fn holecallout_leader_refuses_non_finite_or_coincident_targets_without_writing()
 fn holecallouts_with_and_without_leaders_coexist_without_order_conflicts() {
     let (mut app, mut session) = holecallout_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
-    let plain = holecallout(&mut app, &mut session, 35.0, 200.0, "M6", None)
-        .expect("plain hole callout");
+    let plain =
+        holecallout(&mut app, &mut session, 35.0, 200.0, "M6", None).expect("plain hole callout");
     assert_eq!(plain.objects.len(), 2);
     let led = holecallout(
         &mut app,
