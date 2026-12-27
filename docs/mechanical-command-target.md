@@ -145,6 +145,7 @@ A new command counts only when all of these are true:
 | 109 (2026-12-27) | SECTIONVIEW capped hatch now diagnosed: `drawing.section_hatch_truncated` second diagnostic when the 40-line hatch cap drops remaining candidates (angle/scale in message); untruncated path keeps single `drawing.section_created` byte-identical; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/section_hatch_cap.rs`, `crates/cad-app/src/app_drawing_section.rs`, `docs/validation-mechanical-ui-r198-sectionhatchcap.md` |
 | 110 (2026-12-27) | DRAWVIEW projects exact B-rep edges of Body3d: deduped Line/Circle/Arc edges (placement applied to world, 1e-6 tolerance; arc midpoint key), projected exactly to LINE/CIRCLE/ARC copies on VIEW_* layers; STANDARD too; Unavailable bodies and Unsupported edges skipped (no display-edge fallback, no HLR); new `app_drawing_view_body.rs`; tests 8 | 0 | 0 | `crates/cad-app/src/tests/drawing/view_body_edges.rs`, `crates/cad-app/src/app_drawing_view_body.rs`, `docs/validation-mechanical-ui-r199-drawviewbodyedges.md` |
 | 111 (2026-12-27) | DETAILVIEW expands exact body B-rep edges (same deduped Line/Circle/Arc expansion as DRAWVIEW): XY-plane circles/arcs (normal ±Z, −Z arc re-framed to +Z) and XY-projected lines; non-XY circles/arcs skipped; degenerate XY segments dropped in `Copies::add_segment`; `add_model_sources` helper; Unavailable/Unsupported produce no rows; tests 9 | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_body_edges.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r200-detailbodyedges.md` |
+| 112 (2026-12-27) | HOLE THREAD gains five unified inch numbered sizes `#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32` (nominal/tap-drill/pitch mm); standards 44→49; Rust `thread.rs` authoritative table, `hole_grammar` + frontend `THREAD_STANDARDS`/`INCH_THREAD_NAMES` mirrors; panel select auto includes them; `#` token accepted; tests +5 new / existing counts updated | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_sharp.rs`, `crates/cad-app/src/app_hole/thread.rs`, `docs/validation-mechanical-ui-r201-holenumbersizes.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -431,7 +432,9 @@ count 205 → 206); `.ymodel` minor stays **97**. Tranche 110 (2026-12-27, round
 and one capability (DRAWVIEW body B-rep edge projection; capability count
 206 → 207); `.ymodel` minor stays **97**. Tranche 111 (2026-12-27, round 200) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (DETAILVIEW body B-rep edge sources; capability count
-207 → 208); `.ymodel` minor stays **97**. Round 98 also
+207 → 208); `.ymodel` minor stays **97**. Tranche 112 (2026-12-27, round 201) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (numbered unified inch thread standards); capability count
+208 → 209); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
