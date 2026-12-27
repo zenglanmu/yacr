@@ -282,7 +282,10 @@ fn surfacefinish_leader_anchor_is_the_underline_left_end_not_the_text_origin() {
         close(start, (60.0, 200.0 - UNDERLINE_DROP)),
         "the leader starts at the underline left anchor: {start:?}"
     );
-    assert!(close(end, (60.0, 200.0)), "the leader ends at the target: {end:?}");
+    assert!(
+        close(end, (60.0, 200.0)),
+        "the leader ends at the target: {end:?}"
+    );
     assert_eq!(leader.draw_order, LEADER_ORDER);
 }
 
@@ -295,7 +298,10 @@ fn surfacefinish_leader_refuses_non_finite_or_coincident_targets_without_writing
         (Some([f64::NAN, 220.0]), "finite"),
         (Some([100.0, f64::INFINITY]), "finite"),
         (Some([f64::NEG_INFINITY, 220.0]), "finite"),
-        (Some([60.0, 200.0 - UNDERLINE_DROP]), "surface-finish anchor"),
+        (
+            Some([60.0, 200.0 - UNDERLINE_DROP]),
+            "surface-finish anchor",
+        ),
         (
             Some([60.0 + 5e-10, 200.0 - UNDERLINE_DROP]),
             "surface-finish anchor",
