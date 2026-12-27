@@ -97,6 +97,7 @@ mod style_usage_status;
 mod table_arguments;
 mod table_cell_format_status;
 mod table_list_exports;
+mod revision_table_export;
 mod table_ops_arguments;
 mod text_arguments;
 mod text_batch;

@@ -1,6 +1,7 @@
-//! `MATLISTEXPORT`/`SHEETLISTEXPORT`: a text-less IPC invocation carries no
-//! destination path, so the application refuses by name instead of fabricating
-//! one. The typed command-line forms are session-owned (`cad-ui-core`).
+//! `MATLISTEXPORT`/`SHEETLISTEXPORT`/`REVISIONTABLEEXPORT`: a text-less IPC
+//! invocation carries no destination path, so the application refuses by name
+//! instead of fabricating one. The typed command-line forms are session-owned
+//! (`cad-ui-core`).
 
 use super::*;
 
@@ -34,6 +35,19 @@ fn sheetlistexport_ipc_invocation_refuses_by_name() {
             "sheetlistexport.needs_path: SHEETLISTEXPORT is a typed command-line export \
 (`SHEETLISTEXPORT <path.csv>`); an IPC invocation carries no destination path, so nothing was \
 written"
+        ),
+        other => panic!("expected Unsupported, got {other:?}"),
+    }
+}
+
+#[test]
+fn revisiontableexport_ipc_invocation_refuses_by_name() {
+    match needs_path(ExtendedCommandId::RevisionTableExport) {
+        CadError::Unsupported(reason) => assert_eq!(
+            reason,
+            "revisiontableexport.needs_path: REVISIONTABLEEXPORT is a typed command-line export \
+(`REVISIONTABLEEXPORT <path.csv>`); an IPC invocation carries no destination path, so nothing \
+was written"
         ),
         other => panic!("expected Unsupported, got {other:?}"),
     }

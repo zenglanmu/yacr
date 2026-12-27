@@ -468,6 +468,15 @@ was written"
                         .to_string(),
                 ));
             }
+            ExtendedCommandId::RevisionTableExport => {
+                crate::app_utility::require_none_payload(command, ext.selector())?;
+                return Err(CadError::Unsupported(
+                    "revisiontableexport.needs_path: REVISIONTABLEEXPORT is a typed command-line \
+export (`REVISIONTABLEEXPORT <path.csv>`); an IPC invocation carries no destination path, so \
+nothing was written"
+                        .to_string(),
+                ));
+            }
             // `FIELD`: a real write of one MTEXT host plus its supported AcVar
             // field row (one transaction / one undo step).
             ExtendedCommandId::Field => self.create_field(session, command)?,

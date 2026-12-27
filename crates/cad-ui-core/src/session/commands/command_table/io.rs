@@ -127,6 +127,10 @@ pub(super) const ROWS: &[Row] = &[
         CommandId::Extended(ExtendedCommandId::SheetListExport),
     ),
     (
+        "REVISIONTABLEEXPORT",
+        CommandId::Extended(ExtendedCommandId::RevisionTableExport),
+    ),
+    (
         "BIMEXPORT",
         CommandId::Extended(ExtendedCommandId::BimExport),
     ),

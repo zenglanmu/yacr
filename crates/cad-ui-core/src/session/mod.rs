@@ -100,6 +100,7 @@ mod design_table_import;
 mod exportpdf;
 mod field_arguments;
 mod matlist_export;
+mod revisiontable_export;
 mod paint_arguments;
 mod protractor_arguments;
 mod publish;

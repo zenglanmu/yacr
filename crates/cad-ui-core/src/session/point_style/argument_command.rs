@@ -194,6 +194,7 @@ impl CadSession {
             "WELDCUTLISTEXPORT" => self.weldcutlist_export_argument(argument, text),
             "MATLISTEXPORT" => self.matlist_export_argument(argument, text),
             "SHEETLISTEXPORT" => self.sheetlist_export_argument(argument, text),
+            "REVISIONTABLEEXPORT" => self.revisiontable_export_argument(argument, text),
             "BIMEXPORT" => self.bim_export_argument(argument, text),
             "DATAEXTRACTION" => self.data_extraction_argument(argument, text),
             // `EXPORTPDF <path.pdf>`: every non-empty paper layout to one

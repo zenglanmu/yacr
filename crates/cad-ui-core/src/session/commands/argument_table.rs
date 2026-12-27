@@ -262,6 +262,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "WELDCUTLISTEXPORT",
     "MATLISTEXPORT",
     "SHEETLISTEXPORT",
+    "REVISIONTABLEEXPORT",
     "BIMEXPORT",
     "DATAEXTRACTION",
     // `EXPORTPDF <path.pdf>`: every non-empty paper-space layout becomes one

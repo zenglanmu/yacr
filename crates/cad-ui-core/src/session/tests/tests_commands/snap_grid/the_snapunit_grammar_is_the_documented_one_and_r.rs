@@ -130,6 +130,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "WELDCUTLISTEXPORT",
             "MATLISTEXPORT",
             "SHEETLISTEXPORT",
+            "REVISIONTABLEEXPORT",
             "BIMEXPORT",
             "DATAEXTRACTION",
             // `EXPORTPDF <path.pdf>`: the multi-page layout PDF destination.

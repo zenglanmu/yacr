@@ -9,8 +9,9 @@
 // one typed destination plus an Export button. The path is validated locally
 // (non-empty, no control characters, `.csv`), while the weldment rows, the
 // file write and every semantic refusal stay the host's.
-// The material-list and sheet-list CSV exports (`MATLISTEXPORT <path.csv>` and
-// `SHEETLISTEXPORT <path.csv>`) reuse the same destination input and funnel.
+// The material-list, sheet-list and revision-table CSV exports
+// (`MATLISTEXPORT <path.csv>`, `SHEETLISTEXPORT <path.csv>` and
+// `REVISIONTABLEEXPORT <path.csv>`) reuse the same destination input and funnel.
 //
 // The panel also owns the document's revision rows: add/delete rows through the
 // typed `REVISION` lines (with an optional date and approver) and write the
@@ -30,6 +31,7 @@ import type { CadRevisionStatus } from '../../cad/cad-status.ts';
 import {
   matListExportCommand,
   paperTableCommand,
+  revisionTableExportCommand,
   sheetListExportCommand,
   weldCutListExportCommand,
 } from './tables.ts';
@@ -222,6 +224,14 @@ export function DrawingTablesPanel() {
           onClick={() => void runListExport(sheetListExportCommand(exportPath))}
         >
           {t('draw.kind.sheetlistexport')}
+        </button>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={busy}
+          onClick={() => void runListExport(revisionTableExportCommand(exportPath))}
+        >
+          {t('draw.kind.revisiontableexport')}
         </button>
       </div>
       <p className="concept-panel__hint">{t('drawing.tables.export_hint')}</p>

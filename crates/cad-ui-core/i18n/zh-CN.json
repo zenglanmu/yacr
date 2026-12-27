@@ -11080,5 +11080,6 @@
   "draw.kind.endtrim": "端部修剪",
   "draw.kind.weldsymbol": "焊缝符号",
   "draw.kind.matlistexport": "导出材料清单",
-  "draw.kind.sheetlistexport": "导出图纸清单"
+  "draw.kind.sheetlistexport": "导出图纸清单",
+  "draw.kind.revisiontableexport": "导出修订表"
 }

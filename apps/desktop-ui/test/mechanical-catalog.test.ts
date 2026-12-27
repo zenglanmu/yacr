@@ -67,6 +67,7 @@ const NEW_ROWS = [
   ['WELDSYMBOL', 'draw.kind.weldsymbol', 'pencil', 'annotate'],
   ['MATLISTEXPORT', 'draw.kind.matlistexport', 'table', 'annotate'],
   ['SHEETLISTEXPORT', 'draw.kind.sheetlistexport', 'table', 'annotate'],
+  ['REVISIONTABLEEXPORT', 'draw.kind.revisiontableexport', 'table', 'annotate'],
 ] as const;
 
 const NEW_OWNERS = [

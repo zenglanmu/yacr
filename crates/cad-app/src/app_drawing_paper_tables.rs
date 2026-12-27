@@ -194,6 +194,40 @@ pub fn material_list_rows(drawing: &DrawingDatabase) -> Vec<[String; 4]> {
         .collect()
 }
 
+/// The `REVISIONTABLE` header and rows shared by the paper table and
+/// `REVISIONTABLEEXPORT`: two columns (`REV`, `DESCRIPTION`) unless any row
+/// carries a non-empty date or approver, in which case the four-column
+/// `REV`/`DESCRIPTION`/`DATE`/`APPROVED` form is used. A missing detail is an
+/// empty string; row order follows the document's revision rows.
+pub fn revision_table_rows(
+    revisions: &[crate::RevisionRow],
+) -> (&'static [&'static str], Vec<Vec<String>>) {
+    let has_details = revisions
+        .iter()
+        .any(|row| !row.date.is_empty() || !row.approved.is_empty());
+    let headers = if has_details {
+        REVISION_DETAIL_HEADERS
+    } else {
+        REVISION_HEADERS
+    };
+    let rows = revisions
+        .iter()
+        .map(|row| {
+            if has_details {
+                vec![
+                    row.label.clone(),
+                    row.description.clone(),
+                    row.date.clone(),
+                    row.approved.clone(),
+                ]
+            } else {
+                vec![row.label.clone(), row.description.clone()]
+            }
+        })
+        .collect();
+    (headers, rows)
+}
+
 fn line(id: EntityId, layout: LayoutId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
     DbEntity {
         object: cad_db::DbObject {
@@ -658,11 +692,9 @@ impl Application {
                 ))
             }
         };
-        let has_details = session
-            .revisions
-            .iter()
-            .any(|row| !row.date.is_empty() || !row.approved.is_empty());
-        let (widths, headers): (Vec<f64>, &[&str]) = if has_details {
+        let (headers, rows) = revision_table_rows(&session.revisions);
+        let has_details = headers.len() == REVISION_DETAIL_HEADERS.len();
+        let widths: Vec<f64> = if has_details {
             let date_width = revision_detail_column_width(
                 "DATE",
                 session
@@ -677,34 +709,15 @@ impl Application {
                     .iter()
                     .map(|row| cell_text_width(&row.approved)),
             );
-            (
-                vec![
-                    REVISION_DETAIL_WIDTHS[0],
-                    REVISION_DETAIL_WIDTHS[1],
-                    date_width,
-                    approved_width,
-                ],
-                REVISION_DETAIL_HEADERS,
-            )
+            vec![
+                REVISION_DETAIL_WIDTHS[0],
+                REVISION_DETAIL_WIDTHS[1],
+                date_width,
+                approved_width,
+            ]
         } else {
-            (REVISION_WIDTHS.to_vec(), REVISION_HEADERS)
+            REVISION_WIDTHS.to_vec()
         };
-        let rows = session
-            .revisions
-            .iter()
-            .map(|row| {
-                if has_details {
-                    vec![
-                        row.label.clone(),
-                        row.description.clone(),
-                        row.date.clone(),
-                        row.approved.clone(),
-                    ]
-                } else {
-                    vec![row.label.clone(), row.description.clone()]
-                }
-            })
-            .collect::<Vec<_>>();
         write_table(
             self,
             session,

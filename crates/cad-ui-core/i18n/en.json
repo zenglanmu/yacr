@@ -11080,5 +11080,6 @@
   "draw.kind.endtrim": "End Trim",
   "draw.kind.weldsymbol": "Weld Symbol",
   "draw.kind.matlistexport": "Export Material List",
-  "draw.kind.sheetlistexport": "Export Sheet List"
+  "draw.kind.sheetlistexport": "Export Sheet List",
+  "draw.kind.revisiontableexport": "Export Revision Table"
 }

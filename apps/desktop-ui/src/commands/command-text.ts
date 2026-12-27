@@ -77,6 +77,8 @@ export function splitCommandText(text: unknown): SplitCommandText {
  * * `MATLISTEXPORT <path.csv>` / `SHEETLISTEXPORT <path.csv>`: the same opaque
  *   host-written paths for the material-list and sheet-list exports; the whole
  *   remainder is preserved.
+ * * `REVISIONTABLEEXPORT <path.csv>`: the same opaque host-written path for the
+ *   revision-table export; the whole remainder is preserved.
  * * `DATAEXTRACTION <path.csv>`: the same opaque host-written path for the
  *   top-level INSERT wide-table export; quote-aware and preserved verbatim.
  * * `EXPORTPDF <path.pdf>`: the same opaque host-written destination for the
@@ -198,6 +200,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   WELDCUTLISTEXPORT: () => true,
   MATLISTEXPORT: () => true,
   SHEETLISTEXPORT: () => true,
+  REVISIONTABLEEXPORT: () => true,
   DESIGNTABLEEXPORT: () => true,
   DESIGNTABLEIMPORT: () => true,
   DATAEXTRACTION: isDataExtractionPathArgument,

@@ -200,6 +200,7 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // Work-only user-named-file writes.
                 | ExtendedCommandId::MatListExport
                 | ExtendedCommandId::SheetListExport
+                | ExtendedCommandId::RevisionTableExport
                 // FIELD creates a field-bearing MTEXT and its fields row.
                 | ExtendedCommandId::Field
         );

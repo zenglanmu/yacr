@@ -380,7 +380,10 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   输入 paper X/Y 后派发这三条；`MATLISTEXPORT <path.csv>` / `SHEETLISTEXPORT <path.csv>` 把材料清单/图纸清单按纸面表同列
   （MATERIAL/COLOR/TRANSPARENCY/TEXTURE；SHEET/NAME/ENTITIES/FORMAT）按 RFC 4180 写成 CSV（经宿主
   user-named-file 通道；无文件系统按 `unsupported-runtime: matlist-export` / `sheetlist-export` 拒绝；不修改图纸），
-  Drawing Tables 面板的同一路径输入也派发这两条；`NEWSHEET` 追加 A4 图纸并切换（`MAKEDRAWING`/`NEWSHEET`/`SPACE`/
+  Drawing Tables 面板的同一路径输入也派发这两条；`REVISIONTABLEEXPORT <path.csv>` 把文档修订行按纸面
+  `REVISIONTABLE` 同列（`REV`/`DESCRIPTION`，任一行带 `DATE`/`APPROVED` 明细时为四列）按 RFC 4180 写成 CSV
+  （经宿主 user-named-file 通道；无文件系统按 `unsupported-runtime: revision-table-export` 拒绝；不修改图纸），
+  Drawing Tables 面板的同一路径输入也派发它；`NEWSHEET` 追加 A4 图纸并切换（`MAKEDRAWING`/`NEWSHEET`/`SPACE`/
   `LAYOUT SET`/`LAYOUTMERGE` 切到活动图纸以及纸面上的 `FIT`/`ZOOM EXTENTS` 在视图原为 3D 时都进入
   2D 平面并框住图纸；模型空间 3D 的 `FIT` 只重框、保持 3D），
   Drawing 托盘的图纸行还用既有 `LAYOUT RENAME|COPY|DELETE` 重命名/复制/删除（删除二次确认；最后一张由

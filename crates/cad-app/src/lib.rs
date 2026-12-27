@@ -531,7 +531,7 @@ pub use app_drawing::table_payload::{
     TableRowStyleCommand, TableStyleCommand, TableStyleEdge, TableStyleRowScope,
 };
 pub use app_drawing::OverkillSettings;
-pub use app_drawing_paper_tables::{material_list_rows, sheet_list_rows};
+pub use app_drawing_paper_tables::{material_list_rows, revision_table_rows, sheet_list_rows};
 pub use app_drawing_sheet::current_sheet_format;
 pub use ssx::{SsxCriterion, SsxCriterionKind, SsxFilter, SsxRequest};
 

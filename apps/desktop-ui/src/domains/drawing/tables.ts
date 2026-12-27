@@ -13,8 +13,9 @@
 // opaque path (it may contain spaces) ending in `.csv` (case-insensitive);
 // control characters and an empty path are refused locally. Every semantic
 // refusal (no weldment rows, no filesystem, write failure) stays the host's.
-// `MATLISTEXPORT <path.csv>` and `SHEETLISTEXPORT <path.csv>` share the same
-// path grammar and export the paper `MATLIST` / `SHEETLIST` rows.
+// `MATLISTEXPORT <path.csv>`, `SHEETLISTEXPORT <path.csv>` and
+// `REVISIONTABLEEXPORT <path.csv>` share the same path grammar and export the
+// paper `MATLIST` / `SHEETLIST` / `REVISIONTABLE` rows.
 
 /** The paper-table selectors this build writes (the revision table shares the coordinate grammar). */
 export type PaperTableCommand = 'WELDCUTLIST' | 'SHEETLIST' | 'MATLIST' | 'REVISIONTABLE';
@@ -98,4 +99,18 @@ export function sheetListExportPathValid(path: string): boolean {
 export function sheetListExportCommand(path: string): string | null {
   const trimmed = path.trim();
   return sheetListExportPathValid(trimmed) ? `SHEETLISTEXPORT ${trimmed}` : null;
+}
+
+/** Whether a typed destination is inside the `REVISIONTABLEEXPORT` path grammar. */
+export function revisionTableExportPathValid(path: string): boolean {
+  return exportPathValid(path);
+}
+
+/**
+ * The typed `REVISIONTABLEEXPORT <path.csv>` line, or `null` outside the grammar.
+ * The `REVISIONTABLEEXPORT` path tail is preserved by `command-text.ts`.
+ */
+export function revisionTableExportCommand(path: string): string | null {
+  const trimmed = path.trim();
+  return revisionTableExportPathValid(trimmed) ? `REVISIONTABLEEXPORT ${trimmed}` : null;
 }

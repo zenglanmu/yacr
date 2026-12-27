@@ -322,6 +322,7 @@ impl ExtendedCommandId {
         Self::WeldCutListExport,
         Self::MatListExport,
         Self::SheetListExport,
+        Self::RevisionTableExport,
         Self::BimExport,
         Self::DataExtraction,
         Self::TableStyleList,

@@ -702,9 +702,8 @@ pub enum ExtendedCommandId {
     /// `TABLEDIT`: rewrites one selected table's cell text or its merge spans
     /// (Work-only).
     TableEdit,
-    /// `TABLEEXPORT`: writes one table's grid to a CSV file through the host
-    /// file channel (the typed `TABLEEXPORT <path.csv>`); the file is written,
-    /// the drawing is not. An IPC call carries no path and refuses by name.
+    /// `TABLEEXPORT`: writes one table's grid to CSV via the host file channel
+    /// (typed `TABLEEXPORT <path.csv>`); the drawing is not written.
     TableExport,
     /// `BOMEXPORT <path.csv>`: writes the active sheet BOM rows to a CSV file
     /// through the host file channel; the file is written, the drawing is not.
@@ -719,12 +718,12 @@ pub enum ExtendedCommandId {
     MatListExport,
     /// `SHEETLISTEXPORT <path.csv>`: writes the sheet-list rows (as the paper `SHEETLIST`) as CSV; Work-only.
     SheetListExport,
+    /// `REVISIONTABLEEXPORT <path.csv>`: writes the revision rows (as the paper `REVISIONTABLE`) as CSV; Work-only.
+    RevisionTableExport,
     /// `BIMEXPORT <path.csv>`: writes every BIM component row of the open document as CSV.
     BimExport,
-    /// `DATAEXTRACTION <path.csv>`: writes the open document's top-level
-    /// `INSERT` wide table (fixed `EntityId`/`Block`/`Layer` columns plus one
-    /// column per attribute tag) to a CSV file through the host file channel;
-    /// the file is written, the drawing is not.
+    /// `DATAEXTRACTION <path.csv>`: writes the top-level `INSERT` wide table
+    /// (fixed columns plus one per attribute tag) as CSV; the drawing is not written.
     DataExtraction,
     /// `TABLESTYLE`: reports or rewrites the selected table's style snapshot and
     /// re-resolves the cells that inherit it (Work-only).
