@@ -43,6 +43,21 @@ fn validate_cut_edit_value(value: f64) -> CadResult<f64> {
         ),
     ))
 }
+/// The `FEATUREEDIT` value rule for a `Shell` row: the edited wall is a length
+/// and obeys the same finite/positive/upper bound as the extrude and cut
+/// edits.
+fn validate_shell_edit_value(value: f64) -> CadResult<f64> {
+    if value.is_finite() && value > 0.0 && value <= MAX_EXTRUDE_DISTANCE {
+        return Ok(value);
+    }
+    Err(invalid(
+        "feature.edit_value",
+        format!(
+            "the shell wall must be finite, positive and at most \
+             {MAX_EXTRUDE_DISTANCE}, got {value}"
+        ),
+    ))
+}
 impl Application {
     /// `FEATUREEDIT <order> <value>`: rebuild one applied chain row.
     ///
@@ -52,8 +67,9 @@ impl Application {
     /// revision, one undo step; the row values are updated from the rebuild.
     /// An edited cut row's value is its blind depth (or mid-plane total width
     /// for a symmetric row) and must be finite, positive and at most the same
-    /// bound `EXTRUDECUT` enforces; an edited shell wall must be a positive
-    /// finite length. All validation runs before the kernel or any write.
+    /// bound `EXTRUDECUT` enforces; an edited shell wall is a length with the
+    /// same finite/positive/upper bound. All validation runs before the kernel
+    /// or any write.
     pub(crate) fn feature_edit(
         &mut self,
         session: &mut SessionState,
@@ -82,15 +98,7 @@ impl Application {
         let value = match row.operation {
             cad_db::FeatureOperation::Extrude => validate_extrude_distance(input.value)?,
             cad_db::FeatureOperation::BooleanSubtract => validate_cut_edit_value(input.value)?,
-            cad_db::FeatureOperation::Shell => {
-                if !(input.value.is_finite() && input.value > 0.0) {
-                    return Err(invalid(
-                        "feature.edit_value",
-                        "the shell wall must be a positive finite length",
-                    ));
-                }
-                input.value
-            }
+            cad_db::FeatureOperation::Shell => validate_shell_edit_value(input.value)?,
             other => {
                 return Err(CadError::Unsupported(format!(
                     "feature.edit_unsupported: {} has no rebuild evaluator",

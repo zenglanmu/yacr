@@ -18,8 +18,9 @@
 //! `boolean_subtract` value is the blind depth (or the mid-plane total width
 //! for a symmetric row) and must be finite, positive and at most the same
 //! upper bound `EXTRUDECUT` enforces (`feature.edit_value` otherwise, before
-//! any kernel work or write). An edited `shell` wall must be a positive finite
-//! length.
+//! any kernel work or write). An edited `shell` wall is a length with the same
+//! finite, positive and upper-bound rule (`feature.edit_value` otherwise,
+//! before any kernel work or write).
 
 /// The payload of one `FEATUREEDIT` rebuild.
 #[derive(Debug, Clone, Copy, PartialEq)]

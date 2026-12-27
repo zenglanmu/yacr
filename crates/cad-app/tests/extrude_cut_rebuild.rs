@@ -447,6 +447,33 @@ fn history_chain(profile_z: f64, cut: Option<f64>) -> (HostController, Arc<Mutex
     (controller, calls)
 }
 
+/// A hand-built applied chain: base EXTRUDE on `TARGET` followed by one
+/// `Shell` row with the recorded wall value.
+fn shell_chain(profile_z: f64, wall: Option<f64>) -> (HostController, Arc<Mutex<Vec<CutCall>>>) {
+    let (mut controller, calls) = fixture(profile_z);
+    controller.session.feature_history = vec![
+        FeatureHistoryRow {
+            order: 0,
+            operation: cad_db::FeatureOperation::Extrude,
+            target: EntityId(TARGET),
+            inputs: inputs(),
+            value: Some(20.0),
+            suppressed: false,
+            symmetric: false,
+        },
+        FeatureHistoryRow {
+            order: 1,
+            operation: cad_db::FeatureOperation::Shell,
+            target: EntityId(TARGET),
+            inputs: inputs(),
+            value: wall,
+            suppressed: false,
+            symmetric: false,
+        },
+    ];
+    (controller, calls)
+}
+
 fn extract_cutter(calls: &[CutCall], index: usize) -> (f64, Point3, Vec<BrepCurve>) {
     let CutCall::Extrude {
         distance,
@@ -666,6 +693,80 @@ fn editing_a_cut_row_validates_the_depth_before_the_kernel() {
     );
     assert!((direction.z - 1.0).abs() < 1e-9, "{direction:?}");
     assert_eq!(calls[2], CutCall::Subtract);
+}
+
+#[test]
+fn editing_a_shell_row_validates_the_wall_before_the_kernel() {
+    for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, 1_000_000.1] {
+        let (mut controller, calls) = shell_chain(0.0, Some(2.0));
+        let before_geometry = stored_entity(&controller).geometry;
+        let before_revision = revision(&controller);
+        let before_undo = undo_depth(&controller);
+        let before_history = controller.session.feature_history.clone();
+        let error =
+            feature_edit(&mut controller, 1, bad).expect_err("an invalid shell edit is refused");
+        let text = refusal(error);
+        assert!(text.starts_with("feature.edit_value:"), "{bad}: {text}");
+        assert!(
+            text.contains("the shell wall must be finite, positive and at most 1000000"),
+            "{bad}: {text}"
+        );
+        assert_eq!(
+            revision(&controller),
+            before_revision,
+            "{bad} must not write a revision"
+        );
+        assert_eq!(
+            undo_depth(&controller),
+            before_undo,
+            "{bad} must not push undo"
+        );
+        assert_eq!(
+            stored_entity(&controller).geometry,
+            before_geometry,
+            "{bad} must not change the body"
+        );
+        assert_eq!(
+            controller.session.feature_history, before_history,
+            "{bad} must not change the history"
+        );
+        assert!(
+            calls.lock().unwrap().is_empty(),
+            "{bad}: the edit value is refused before the kernel runs"
+        );
+    }
+
+    // The upper bound itself passes validation: the rebuild starts (the base
+    // extrusion runs) and only the fake box's geometry refuses a 1e6 wall.
+    let (mut controller, calls) = shell_chain(0.0, Some(2.0));
+    let before_revision = revision(&controller);
+    let before_undo = undo_depth(&controller);
+    let before_history = controller.session.feature_history.clone();
+    let error = feature_edit(&mut controller, 1, 1_000_000.0)
+        .expect_err("a 1e6 wall does not fit the fake box");
+    let text = refusal(error);
+    assert!(text.starts_with("shell.wall_too_large:"), "{text}");
+    assert!(!text.starts_with("feature.edit_value:"), "{text}");
+    assert_eq!(
+        revision(&controller),
+        before_revision,
+        "the failed rebuild must not write a revision"
+    );
+    assert_eq!(
+        undo_depth(&controller),
+        before_undo,
+        "the failed rebuild must not push undo"
+    );
+    assert_eq!(
+        controller.session.feature_history, before_history,
+        "the failed rebuild must not change the history"
+    );
+    let calls = calls.lock().unwrap().clone();
+    assert_eq!(
+        calls.len(),
+        1,
+        "validation accepts 1e6 and only the base extrusion runs: {calls:?}"
+    );
 }
 
 #[test]

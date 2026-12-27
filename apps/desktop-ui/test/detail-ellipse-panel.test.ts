@@ -211,6 +211,12 @@ test('the ellipse section adds no IPC channel, storage or hard-coded CJK', async
   );
 });
 
+test('the ellipse section has mechanical-scoped fieldset CSS', async () => {
+  const css = await readModule('style.css');
+  assert.ok(css.includes(':root[data-domain="mechanical"] .drawing-detail__ellipse {'));
+  assert.ok(css.includes(':root[data-domain="mechanical"] .drawing-detail__ellipse > legend {'));
+});
+
 test('both catalogs carry the ellipse keys with exact copy and the 11024-key set', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   assert.equal(Object.keys(zh).length, 11024);
