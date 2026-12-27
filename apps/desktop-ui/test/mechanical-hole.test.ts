@@ -935,6 +935,8 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
   assert.match(zh['hole.face_hint'], /THREAD/, 'the Chinese face hint mentions THREAD');
   assert.match(en['hole.hint'], /M20/, 'the English hint lists the standard threads');
   assert.match(zh['hole.hint'], /M20/, 'the Chinese hint lists the standard threads');
+  assert.match(en['hole.hint'], /custom metric/, 'the English hint mentions a custom metric thread');
+  assert.match(zh['hole.hint'], /自定义公制/, 'the Chinese hint mentions a custom metric thread');
   assert.match(en['hole.hint'], /M8x1/, 'the English hint lists the fine threads');
   assert.match(zh['hole.hint'], /M8x1/, 'the Chinese hint lists the fine threads');
   assert.match(en['hole.hint'], /M20x1\.5/, 'the English hint ends with the largest fine thread');
