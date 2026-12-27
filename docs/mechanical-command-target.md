@@ -118,6 +118,7 @@ A new command counts only when all of these are true:
 | 82 (2026-12-27) | real solidcore `EXTRUDE` → blind `EXTRUDECUT 8` → `FEATUREEDIT` base thickness 20→30 rebuild contract (volume 36000−200π vs through-all 36000−750π; history/undo/snapshot/reopen and a second edit) | 0 | 0 | `crates/cad-cli-tools/tests/solid_blind_cut_rebuild.rs`, `docs/validation-mechanical-ui-r171-extrudecutrebuildrealkernel.md` |
 | 83 (2026-12-27) | `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>]` optional hatch angle (default 45° geometry unchanged; normalized mod 180; panel optional angle input + 2 i18n keys) | 0 | 0 | `crates/cad-app/src/tests/drawing/section_hatch_angle.rs`, `crates/cad-app/src/app_drawing_section.rs`, `docs/validation-mechanical-ui-r172-sectionhatchangle.md` |
 | 84 (2026-12-27) | `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]` optional hatch scale factor (finite >0 ≤1000; default 1.0 geometry unchanged; any order each at most once; panel optional scale input + 2 i18n keys; HATCH_CAP guard) | 0 | 0 | `crates/cad-app/src/tests/drawing/section_hatch_scale.rs`, `crates/cad-app/src/app_drawing_section.rs`, `docs/validation-mechanical-ui-r173-sectionhatchscale.md` |
+| 85 (2026-12-27) | DETAILVIEW copies a CIRCLE/ARC whose full circle lies conservatively inside the boundary as an exact CIRCLE/ARC entity (no chord approximation, not counted in `drawing.detail_approx`); crossing/outside curves keep the 64-chord clipped approximation | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_exact_curves.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r174-detailexactcurves.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -350,7 +351,9 @@ capability count 181 → 182); `.ymodel` minor stays **97**. Tranche 83 (2026-12
 and one capability (section-view hatch angle; capability count 182 → 183);
 `.ymodel` minor stays **97**. Tranche 84 (2026-12-27, round 173) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (section-view hatch scale; capability count 183 → 184);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 85 (2026-12-27, round 174) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (exact CIRCLE/ARC copies for detail-view curves wholly inside
+the boundary; capability count 184 → 185); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
