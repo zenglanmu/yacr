@@ -330,6 +330,8 @@ mod section;
 mod sheet_format;
 // `current_sheet_format`/`SHEETFORMAT` on a sheet with an incomplete border.
 mod sheet_format_partial;
+// `SHEETFORMAT` clearing every standard template frame and stale anchor text.
+mod sheet_format_overlap;
 mod sheet_numbers;
 // `sheet_size`: paper size from any available sheet-border edge.
 mod sheet_size_borders;

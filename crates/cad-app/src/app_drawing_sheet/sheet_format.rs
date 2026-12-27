@@ -6,17 +6,23 @@
 //! active sheet's format from the border LINE rows `create_sheet` wrote on
 //! layer 0 in paper space: all four when the frame is complete, otherwise
 //! whichever border template edges remain (see `current_sheet_format`). It
-//! replaces every old template line (border, view-region frame and title
-//! block) with the same template at the target format, and moves the three
-//! anchored title-block TEXT rows to the target anchors.
+//! clears every standard template line of every sheet format (border, view-frame
+//! and title block of A4 through A0) and writes the target format's template, so
+//! an overlapping or residual standard frame never duplicates or survives the
+//! migration; non-template paper lines are kept. For the three anchored
+//! title-block TEXT rows, the first row at the old format's anchor moves to the
+//! target anchor and every other row at a standard format's anchor for that
+//! field is deleted as stale.
 //!
 //! Text content is preserved verbatim (a custom title, the maintained
 //! `SHEET n/N` page number, a custom scale). A field TEXT that no longer sits
-//! at its old anchor (the user moved it) is not found and is left alone; no new
-//! text is fabricated. Existing model views, paper viewports and every other
-//! paper entity keep their original coordinates: only the drawn template lines
-//! migrate. `view_region` for the new format only affects views created after
-//! the switch, and the migrated view-region frame lines bound the new region.
+//! at its old anchor (the user moved it) is not found and is left alone; a field
+//! with no source text at its old anchor is not moved at all, and no new text
+//! is fabricated. Existing model views, paper viewports and every other paper
+//! entity keep their original coordinates: only the drawn standard template
+//! lines migrate. `view_region` for the new format only affects views created
+//! after the switch, and the migrated view-region frame lines bound the new
+//! region.
 //!
 //! One validated transaction, one revision and one undo step.
 
@@ -227,10 +233,17 @@ impl Application {
 
         let old_width = current.width();
         let new_width = target.width();
-        let mut old_segments: Vec<PaperSegment> = border_segments(current).to_vec();
-        old_segments.extend(view_frame_segments(current));
-        old_segments.extend(title_block_segments(current));
-        let deleted: Vec<(EntityId, DbEntity)> = drawing
+        // Every standard format's template is stale: a sheet can carry more
+        // than one complete or residual standard frame (copied, hand-drawn or
+        // left behind by earlier behaviour), and any template line left in
+        // place would duplicate or bloat the target frame. Match the union of
+        // all five standard templates (70 segments); a custom layer-0 paper
+        // line is not any standard template line and stays.
+        let mut old_segments: Vec<PaperSegment> = Vec::new();
+        for format in SheetFormat::ALL {
+            old_segments.extend(template_lines(format));
+        }
+        let mut deleted: Vec<(EntityId, DbEntity)> = drawing
             .entities()
             .filter_map(|entity| {
                 let actual = paper_line(entity, layout)?;
@@ -241,8 +254,12 @@ impl Application {
             })
             .collect();
 
-        // The field identity is the anchor (see `drawing_title`): a title row
-        // the user dragged off its anchor is no longer found and is skipped.
+        // The field identity is the anchor (see `drawing_title`). The source is
+        // the first TEXT at the old format's anchor: it moves to the target
+        // anchor and every other TEXT at any standard format's anchor for that
+        // field is deleted as stale. A field with no source text is left
+        // untouched (no text is invented, moved or deleted). A title row the
+        // user dragged off every standard anchor is not found and is skipped.
         let mut moved: Vec<(EntityId, DbEntity, DbEntity)> = Vec::new();
         for field in DrawingTitleField::ALL {
             let Some(before) = drawing
@@ -258,6 +275,24 @@ impl Application {
             else {
                 continue;
             };
+            let stale: Vec<(EntityId, DbEntity)> = drawing
+                .entities()
+                .filter(|entity| entity.space == SpaceId::Paper(layout) && entity.id != before.id)
+                .filter(|entity| {
+                    let SemanticGeometry::Text { position, .. } = &entity.geometry else {
+                        return false;
+                    };
+                    SheetFormat::ALL
+                        .into_iter()
+                        .any(|format| anchor_matches(position, field, format.width()))
+                })
+                .map(|entity| (entity.id, entity.clone()))
+                .collect();
+            for (id, entity) in stale {
+                if !deleted.iter().any(|(existing, _)| *existing == id) {
+                    deleted.push((id, entity));
+                }
+            }
             let mut after = before.clone();
             if let SemanticGeometry::Text { position, .. } = &mut after.geometry {
                 *position = field.anchor_on(new_width);
