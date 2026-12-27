@@ -2,7 +2,8 @@
 //
 // Rows come from `cad_status.drawingBom` (the active sheet's table). Apply sends
 // `BOMSET <item> QTY <n>` plus one `BOMSET <item> <KEY> <value>` per extra
-// column; Delete sends `BOMDELETE <item>`. Document-wide extra columns are
+// column (a blank input sends the two-token `BOMSET <item> <KEY>` clear);
+// Delete sends `BOMDELETE <item>`. Document-wide extra columns are
 // managed with `BOMCOLUMN ADD/DELETE`; every command is real and re-renders the
 // paper table. Export (`BOMEXPORT <path.csv>`), cross-sheet roll-up
 // (`BOMROLLUP`) and derived columns (`BOMDERIVED ADD/DELETE`) are UI entry
@@ -132,6 +133,7 @@ export function DrawingBomBody() {
     if (!(await run(bomSetQuantityCommand(row.item, draft[row.item] ?? '')))) return;
     for (const column of bom?.extraColumns ?? []) {
       const value = extra[`${row.item}:${column.key}`] ?? '';
+      // Empty input builds the two-token `BOMSET <item> <KEY>` clear line.
       if (!(await run(bomSetValueCommand(row.item, column.key, value)))) return;
     }
   };

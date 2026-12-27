@@ -190,9 +190,12 @@ test('extra BOM column write lines are exact and bounded', () => {
   assert.equal(bomColumnDeleteCommand(''), null);
   assert.equal(bomSetValueCommand(1, 'DESCRIPTION', 'BRACKET'), 'BOMSET 1 DESCRIPTION BRACKET');
   assert.equal(bomSetValueCommand(1, 'DESCRIPTION', '  BRACKET  '), 'BOMSET 1 DESCRIPTION BRACKET');
-  assert.equal(bomSetValueCommand(1, 'DESCRIPTION', '   '), null);
+  assert.equal(bomSetValueCommand(1, 'DESCRIPTION', ''), 'BOMSET 1 DESCRIPTION');
+  assert.equal(bomSetValueCommand(1, 'DESCRIPTION', '   '), 'BOMSET 1 DESCRIPTION');
   assert.equal(bomSetValueCommand(0, 'DESCRIPTION', 'X'), null);
+  assert.equal(bomSetValueCommand(0, 'DESCRIPTION', ''), null);
   assert.equal(bomSetValueCommand(1, 'description', 'X'), null);
+  assert.equal(bomSetValueCommand(1, 'description', ''), null);
 });
 
 test('BOM roll-up command is the bare aggregate line', () => {

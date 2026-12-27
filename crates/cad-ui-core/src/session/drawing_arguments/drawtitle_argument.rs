@@ -191,17 +191,19 @@ impl super::super::CadSession {
 /// document-defined extra column key (same shape `BomColumn::validate`
 /// accepts: 1..=16 uppercase letters/digits/underscores). The field is
 /// uppercased and the value trimmed; the remainder keeps interior spaces, so
-/// an empty tail clears an extra-column override. Whether an extra column is
-/// defined (or derived) is the host's decision.
+/// an empty tail clears an extra-column override. A two-token
+/// `BOMSET <item> <KEY>` is the same clear with the value omitted (the command
+/// pipeline trims the trailing blank); `QTY` and `PART` still require a value.
+/// Whether an extra column is defined (or derived) is the host's decision.
 pub(crate) fn parse_bomset_argument(
     argument: &str,
     text: &str,
 ) -> Result<cad_app::BomSetInput, String> {
     let parts: Vec<&str> = argument.splitn(3, char::is_whitespace).collect();
-    if parts.len() < 3 {
+    if parts.len() < 2 {
         return Err(format!(
             "drawing.bom_argument: BOMSET takes <item> QTY <n>, <item> PART <name> or \
-             <item> <KEY> <value>; got {text}"
+             <item> <KEY> [<value>]; got {text}"
         ));
     }
     let item = parts[0].parse::<u32>().ok().filter(|item| *item > 0);
@@ -209,7 +211,18 @@ pub(crate) fn parse_bomset_argument(
         return Err("drawing.bom_argument: the item must be a positive integer".to_string());
     };
     let field = parts[1].to_ascii_uppercase();
-    let value = parts[2].trim().to_string();
+    let value = match parts.get(2) {
+        Some(raw) => raw.trim().to_string(),
+        // A two-token line is the extra-column clear form; QTY/PART still need
+        // their operand and a blank field cannot be a column key.
+        None if field == "QTY" || field == "PART" || field.is_empty() => {
+            return Err(format!(
+                "drawing.bom_argument: BOMSET takes <item> QTY <n>, <item> PART <name> or \
+                 <item> <KEY> [<value>]; got {text}"
+            ))
+        }
+        None => String::new(),
+    };
     if field == "QTY" && value.parse::<u64>().is_err() {
         return Err("drawing.bom_quantity: QTY needs an unsigned integer".to_string());
     }
@@ -227,7 +240,8 @@ pub(crate) fn parse_bomset_argument(
 }
 impl super::super::CadSession {
     /// `BOMSET <item> QTY <n>` / `BOMSET <item> PART <name>` /
-    /// `BOMSET <item> <KEY> <value>` for a document-defined extra column.
+    /// `BOMSET <item> <KEY> [<value>]` for a document-defined extra column;
+    /// omitting `<value>` (or an empty value) clears that column's override.
     pub(crate) fn bomset_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let input = match parse_bomset_argument(argument, text) {
             Ok(input) => input,

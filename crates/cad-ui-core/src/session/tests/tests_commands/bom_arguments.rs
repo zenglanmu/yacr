@@ -1,5 +1,6 @@
 //! Typed `BOMSET <item> <field> <value>` grammar for row edits: `QTY`,
-//! `PART` and document-defined extra column keys.
+//! `PART` and document-defined extra column keys. The two-token
+//! `BOMSET <item> <KEY>` form clears an extra-column override.
 //!
 //! The session admits a field shaped like a `BomColumn` key (1..=16 uppercase
 //! letters/digits/underscores, case-insensitive on input) and leaves whether
@@ -46,6 +47,10 @@ fn bomset_parses_qty_part_and_extra_column_keys() {
         ("14 ABCDEFGHIJKLMNOP z", 14, "ABCDEFGHIJKLMNOP", "z"),
         ("15 ITEM x", 15, "ITEM", "x"),
         ("16 PART ", 16, "PART", ""),
+        ("1 MATERIAL", 1, "MATERIAL", ""),
+        ("17 material", 17, "MATERIAL", ""),
+        ("18 DESCRIPTION", 18, "DESCRIPTION", ""),
+        ("19 A1", 19, "A1", ""),
     ] {
         assert_eq!(
             parse_bomset_argument(argument, &format!("BOMSET {argument}")),
@@ -64,7 +69,8 @@ fn bomset_refuses_malformed_operands_and_names_the_new_syntax() {
     for (argument, code) in [
         ("", "drawing.bom_argument"),
         ("1", "drawing.bom_argument"),
-        ("1 MATERIAL", "drawing.bom_argument"),
+        ("1 ", "drawing.bom_argument"),
+        ("1 QTY", "drawing.bom_argument"),
         ("1 PART", "drawing.bom_argument"),
         ("0 QTY 5", "drawing.bom_argument"),
         ("abc QTY 5", "drawing.bom_argument"),
@@ -72,6 +78,10 @@ fn bomset_refuses_malformed_operands_and_names_the_new_syntax() {
         ("1 QTY x", "drawing.bom_quantity"),
         ("1 QTY -1", "drawing.bom_quantity"),
         ("1 QTY ", "drawing.bom_quantity"),
+        ("1 BAD-KEY", "drawing.bom_field"),
+        ("1 A.B", "drawing.bom_field"),
+        ("1 材料", "drawing.bom_field"),
+        ("1 ABCDEFGHIJKLMNOPQ", "drawing.bom_field"),
         ("1 BAD-KEY 1", "drawing.bom_field"),
         ("1 A.B 1", "drawing.bom_field"),
         ("1 材料 x", "drawing.bom_field"),
@@ -82,17 +92,21 @@ fn bomset_refuses_malformed_operands_and_names_the_new_syntax() {
             parse_bomset_argument(argument, &format!("BOMSET {argument}")).expect_err("refused");
         assert!(error.contains(code), "{argument:?}: {error}");
     }
-    for argument in ["", "1", "1 MATERIAL"] {
+    for argument in ["", "1", "1 ", "1 QTY", "1 PART"] {
         let error =
             parse_bomset_argument(argument, &format!("BOMSET {argument}")).expect_err("refused");
         assert!(
             error.contains(
-                "BOMSET takes <item> QTY <n>, <item> PART <name> or <item> <KEY> <value>"
+                "BOMSET takes <item> QTY <n>, <item> PART <name> or <item> <KEY> [<value>]"
             ),
             "the bom_argument message names the new syntax: {error}"
         );
     }
     for (argument, got) in [
+        ("1 BAD-KEY", "BAD-KEY"),
+        ("1 A.B", "A.B"),
+        ("1 材料", "材料"),
+        ("1 ABCDEFGHIJKLMNOPQ", "ABCDEFGHIJKLMNOPQ"),
         ("1 BAD-KEY 1", "BAD-KEY"),
         ("1 A.B 1", "A.B"),
         ("1 材料 x", "材料"),
@@ -117,6 +131,15 @@ fn bomset_admitted_forms_reach_the_host_and_parse_refusals_do_not() {
         typed_command_argument("BOMSET 1 MATERIAL AL"),
         Some(("BOMSET", "1 MATERIAL AL"))
     );
+    assert_eq!(
+        typed_command_argument("BOMSET 1 MATERIAL"),
+        Some(("BOMSET", "1 MATERIAL"))
+    );
+    assert_eq!(
+        typed_command_argument("BOMSET 1 MATERIAL "),
+        Some(("BOMSET", "1 MATERIAL")),
+        "the command pipeline trims the trailing blank that spelled the clear"
+    );
     assert!(ARGUMENT_SELECTORS.contains(&"BOMSET"));
 
     let session = blank_session();
@@ -130,6 +153,10 @@ fn bomset_admitted_forms_reach_the_host_and_parse_refusals_do_not() {
         "7 MATERIAL stainless steel",
         "8 MATERIAL ",
         "9 ITEM x",
+        "1 MATERIAL",
+        "2 material",
+        "3 DESCRIPTION",
+        "10 MATERIAL ",
     ] {
         let error = session
             .bomset_argument(argument, &format!("BOMSET {argument}"))
@@ -146,10 +173,13 @@ fn bomset_admitted_forms_reach_the_host_and_parse_refusals_do_not() {
         );
     }
     for (argument, code) in [
-        ("1 MATERIAL", "drawing.bom_argument"),
+        ("1 QTY", "drawing.bom_argument"),
+        ("1 PART", "drawing.bom_argument"),
         ("0 QTY 5", "drawing.bom_argument"),
         ("1 QTY x", "drawing.bom_quantity"),
+        ("1 BAD-KEY", "drawing.bom_field"),
         ("1 BAD-KEY 1", "drawing.bom_field"),
+        ("1 ABCDEFGHIJKLMNOPQ", "drawing.bom_field"),
         ("1 ABCDEFGHIJKLMNOPQ 1", "drawing.bom_field"),
     ] {
         let error = session

@@ -105,11 +105,18 @@ export function bomTemplateResetCommand(): string {
   return 'BOMTEMPLATE RESET';
 }
 
+/**
+ * `BOMSET <item> <KEY> <value>` for one document-defined extra column; a
+ * blank value sends the two-token `BOMSET <item> <KEY>` clear form (the host
+ * trims the value and removes the override). The key shape matches the host's
+ * `BomColumn::validate`; item and key are still checked for the clear form.
+ */
 export function bomSetValueCommand(item: number, key: string, value: string): string | null {
   if (!Number.isSafeInteger(item) || item <= 0) return null;
   if (!/^[A-Z][A-Z0-9_]{0,15}$/.test(key)) return null;
   const text = value.trim();
-  if (text === '' || text.length > 128 || /[\u0000-\u001f]/.test(text)) return null;
+  if (text === '') return `BOMSET ${item} ${key}`;
+  if (text.length > 128 || /[\u0000-\u001f]/.test(text)) return null;
   return `BOMSET ${item} ${key} ${text}`;
 }
 
