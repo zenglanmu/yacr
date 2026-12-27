@@ -64,7 +64,7 @@ fn sheet_format_is_an_optional_argument_on_both_sheet_commands() {
 fn sheet_format_refusals_name_the_optional_formats() {
     let session = blank_session();
     for selector in ["MAKEDRAWING", "NEWSHEET"] {
-        for argument in ["A5", "A4 X", "", "A", "A40", "A4,A3"] {
+        for argument in ["A5", "A4 X", "", "A", "A40", "A4,A3", "A3 ALL", "ALL"] {
             let text = format!("{selector} {argument}");
             let error = match parse_sheet_format_argument(selector, argument, &text) {
                 Ok(_) => panic!("{text} must be refused"),
@@ -118,7 +118,7 @@ fn sheet_format_accepts_a_format_without_a_parse_refusal() {
 }
 
 #[test]
-fn sheetformat_requires_exactly_one_sheet_format_token() {
+fn sheetformat_requires_a_sheet_format_token_with_an_optional_all_keyword() {
     assert_eq!(
         normalize_command("SHEETFORMAT"),
         Some(CommandId::SheetFormat)
@@ -131,6 +131,14 @@ fn sheetformat_requires_exactly_one_sheet_format_token() {
     assert_eq!(
         typed_command_argument("sheetformat a0"),
         Some(("SHEETFORMAT", "a0"))
+    );
+    assert_eq!(
+        typed_command_argument("SHEETFORMAT A3 ALL"),
+        Some(("SHEETFORMAT", "A3 ALL"))
+    );
+    assert_eq!(
+        typed_command_argument("sheetformat a2 all"),
+        Some(("SHEETFORMAT", "a2 all"))
     );
     // A bare line stays name-only and never reaches the argument parser; the
     // host refuses the missing format payload (`drawing.sheet_format_payload`).
@@ -148,11 +156,40 @@ fn sheetformat_requires_exactly_one_sheet_format_token() {
         let text = format!("SHEETFORMAT {token}");
         assert_eq!(
             parse_required_sheet_format_argument("SHEETFORMAT", token, &text),
-            Ok(expected),
+            Ok((expected, false)),
             "{text}"
         );
     }
-    for argument in ["", "A5", "A4 X", "A", "A40", "A4,A3", "a4 a3"] {
+    for (token, expected) in [
+        ("A4 ALL", SheetFormat::A4),
+        ("a3 all", SheetFormat::A3),
+        ("A3 All", SheetFormat::A3),
+        (" A2  aLl ", SheetFormat::A2),
+        ("A1 ALL", SheetFormat::A1),
+        ("a0 all", SheetFormat::A0),
+    ] {
+        let text = format!("SHEETFORMAT {token}");
+        assert_eq!(
+            parse_required_sheet_format_argument("SHEETFORMAT", token, &text),
+            Ok((expected, true)),
+            "{text}"
+        );
+    }
+    for argument in [
+        "",
+        "A5",
+        "A4 X",
+        "A",
+        "A40",
+        "A4,A3",
+        "a4 a3",
+        "ALL",
+        "A3 FOO",
+        "A3 ALL X",
+        "A3 ALL ALL",
+        "ALL A3",
+        "A4 ALLX",
+    ] {
         let text = if argument.is_empty() {
             "SHEETFORMAT".to_string()
         } else {
@@ -167,7 +204,7 @@ fn sheetformat_requires_exactly_one_sheet_format_token() {
             "unexpected code: {error}"
         );
         assert!(
-            error.contains("SHEETFORMAT takes a sheet format A4, A3, A2, A1 or A0;"),
+            error.contains("SHEETFORMAT takes a sheet format A4, A3, A2, A1 or A0 [ALL];"),
             "{error}"
         );
         assert!(
@@ -181,7 +218,16 @@ fn sheetformat_requires_exactly_one_sheet_format_token() {
 #[test]
 fn sheetformat_session_argument_dispatches_the_required_format() {
     let session = blank_session();
-    for token in ["A4", "a3", "A2", "A1", "a0"] {
+    for token in [
+        "A4",
+        "a3",
+        "A2",
+        "A1",
+        "a0",
+        "A2 ALL",
+        "a3 all",
+        " A1  ALL ",
+    ] {
         let text = format!("SHEETFORMAT {token}");
         if let Err(error) = session.required_sheet_format_argument(
             "SHEETFORMAT",
@@ -205,4 +251,17 @@ fn sheetformat_session_argument_dispatches_the_required_format() {
         )
         .expect_err("A9 must be refused");
     assert!(error.starts_with("drawing.sheet_format:"), "{error}");
+    for argument in ["A9 ALL", "A3 FOO", "ALL", "A3 ALL X"] {
+        let text = format!("SHEETFORMAT {argument}");
+        let error = match session.required_sheet_format_argument(
+            "SHEETFORMAT",
+            CommandId::SheetFormat,
+            argument,
+            &text,
+        ) {
+            Ok(()) => panic!("{text} must be refused"),
+            Err(reason) => reason,
+        };
+        assert!(error.starts_with("drawing.sheet_format:"), "{error}");
+    }
 }

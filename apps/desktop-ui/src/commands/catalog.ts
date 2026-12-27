@@ -228,8 +228,9 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // SKETCHCHAMFER: cut one corner of two connected sketch lines, dispatched by
   // the mechanical Sketch Chamfer tray panel. Appended last so no shipped row moves.
   { id: 'SKETCHCHAMFER', labelKey: 'draw.kind.sketchchamfer', icon: 'chamfer', group: 'modify' },
-  // SHEETFORMAT <A4|A3|A2|A1|A0>: change the active drawing sheet's paper
-  // format (relocates the border, title block and the anchored title texts).
+  // SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]: change the active drawing sheet's paper
+  // format (relocates the border, title block and the anchored title texts);
+  // trailing ALL migrates every drawing layout in one step.
   // Appended last so no shipped row moves.
   { id: 'SHEETFORMAT', labelKey: 'draw.kind.sheetformat', icon: 'table', group: 'annotate' },
   // DESIGNTABLEEXPORT: the parameter × configuration design-table CSV

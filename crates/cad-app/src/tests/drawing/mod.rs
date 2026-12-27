@@ -339,6 +339,10 @@ mod sheet_format_overlap;
 mod sheet_format_clean;
 // `SHEETFORMAT` title rule: stale standard-anchor text and absent-source fallback.
 mod sheet_format_clean_titles;
+// `SHEETFORMAT <format> ALL`: migrate every drawing layout in one transaction.
+mod sheet_format_all;
+// `SHEETFORMAT <format> ALL`: single-token, active-space and layout-free boundaries.
+mod sheet_format_all_context;
 mod sheet_numbers;
 // `sheet_size`: paper size from any available sheet-border edge.
 mod sheet_size_borders;

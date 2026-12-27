@@ -1,5 +1,5 @@
-//! `SHEETFORMAT <A4|A3|A2|A1|A0>`: change the paper format of the active
-//! drawing sheet.
+//! `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: change the paper format of the active
+//! drawing sheet, or with `ALL` migrate every drawing layout in the document.
 //!
 //! A sheet's paper format is not a stored layout field: the drawn frame is the
 //! source of truth (`sheet_size`/`view_region`). This command recognises the
@@ -34,6 +34,15 @@
 //! cleaned by the same migration.
 //!
 //! One validated transaction, one revision and one undo step.
+//!
+//! `SHEETFORMAT <format> ALL` applies the same migration to every paper layout
+//! in the document (layouts ordered by id). Each layout is recognised and
+//! cleaned from its own `current_sheet_format`; a layout already clean at the
+//! target is skipped. Any layout without a recognisable standard frame refuses
+//! the whole command before any write. All layouts share one transaction, one
+//! revision and one undo step; the active space is never changed, and the
+//! command does not require an active paper sheet. A document with no layout
+//! refuses with `drawing.no_sheet`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -254,23 +263,116 @@ pub fn current_sheet_format(drawing: &DrawingDatabase, layout: LayoutId) -> Opti
     winners.next().is_none().then_some(winner)
 }
 
+/// Plan the per-layout migration shared by `SHEETFORMAT <format> ALL`: delete
+/// every layer-0 paper LINE matching any of the 70 standard template segments,
+/// keep or move each title field's source text to the target anchor and delete
+/// its stale standard-anchor texts, and allocate the target's 14 template lines
+/// from `candidate`. The planning reads the untouched `drawing`, so layouts are
+/// independent; only the new line ids come from `candidate`.
+fn plan_layout_sheet_format(
+    drawing: &DrawingDatabase,
+    candidate: &mut DrawingDatabase,
+    layout: LayoutId,
+    current: SheetFormat,
+    target: SheetFormat,
+) -> (
+    Vec<(EntityId, DbEntity)>,
+    Vec<(EntityId, DbEntity, DbEntity)>,
+    Vec<DbEntity>,
+) {
+    let old_width = current.width();
+    let new_width = target.width();
+    let mut old_segments: Vec<PaperSegment> = Vec::new();
+    for format in SheetFormat::ALL {
+        old_segments.extend(template_lines(format));
+    }
+    let mut deleted: Vec<(EntityId, DbEntity)> = drawing
+        .entities()
+        .filter_map(|entity| {
+            let actual = paper_line(entity, layout)?;
+            old_segments
+                .iter()
+                .any(|expected| same_segment(actual, *expected))
+                .then(|| (entity.id, entity.clone()))
+        })
+        .collect();
+
+    let mut moved: Vec<(EntityId, DbEntity, DbEntity)> = Vec::new();
+    for field in DrawingTitleField::ALL {
+        let anchored: Vec<DbEntity> = drawing
+            .entities()
+            .filter(|entity| entity.space == SpaceId::Paper(layout))
+            .filter(|entity| match &entity.geometry {
+                SemanticGeometry::Text { position, .. } => SheetFormat::ALL
+                    .into_iter()
+                    .any(|format| anchor_matches(position, field, format.width())),
+                _ => false,
+            })
+            .cloned()
+            .collect();
+        let source = anchored
+            .iter()
+            .find(|entity| match &entity.geometry {
+                SemanticGeometry::Text { position, .. } => {
+                    anchor_matches(position, field, old_width)
+                }
+                _ => false,
+            })
+            .or_else(|| {
+                anchored.iter().find(|entity| match &entity.geometry {
+                    SemanticGeometry::Text { position, .. } => {
+                        anchor_matches(position, field, new_width)
+                    }
+                    _ => false,
+                })
+            })
+            .or_else(|| anchored.first());
+        let Some(before) = source.cloned() else {
+            continue;
+        };
+        for entity in anchored.iter().filter(|entity| entity.id != before.id) {
+            if !deleted.iter().any(|(existing, _)| *existing == entity.id) {
+                deleted.push((entity.id, entity.clone()));
+            }
+        }
+        let mut after = before.clone();
+        if let SemanticGeometry::Text { position, .. } = &mut after.geometry {
+            *position = field.anchor_on(new_width);
+        }
+        if after != before {
+            moved.push((before.id, before, after));
+        }
+    }
+
+    let mut inserted: Vec<DbEntity> = Vec::new();
+    for (index, (a, b)) in template_lines(target).iter().enumerate() {
+        let id = candidate.allocate_entity_id();
+        inserted.push(line_entity(id, layout, *a, *b, index as i64));
+    }
+    (deleted, moved, inserted)
+}
+
 impl Application {
-    /// `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's frame, view
-    /// frame, title block and anchored title texts to the target paper format.
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: migrate the active sheet's frame,
+    /// view frame, title block and anchored title texts to the target paper
+    /// format; `ALL` migrates every drawing layout instead.
     pub(crate) fn sheet_format(
         &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let target = match &command.payload {
-            CommandPayload::SheetFormat(format) => *format,
+            CommandPayload::SheetFormat(format) | CommandPayload::SheetFormatAll(format) => *format,
             _ => {
                 return Err(invalid(
                     "drawing.sheet_format_payload",
-                    "SHEETFORMAT takes a required sheet format A4, A3, A2, A1 or A0",
+                    "SHEETFORMAT takes a required sheet format A4, A3, A2, A1 or A0 [ALL]",
                 ))
             }
         };
+        if matches!(&command.payload, CommandPayload::SheetFormatAll(_)) {
+            return self.sheet_format_all(command, target);
+        }
         let SpaceId::Paper(layout) = session.active_space else {
             return Err(invalid(
                 "drawing.no_sheet",
@@ -460,6 +562,157 @@ impl Application {
                     layout.0,
                     inserted.len(),
                     moved.len()
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0> ALL`: migrate every paper layout in the
+    /// document to the target format in one transaction. A layout without a
+    /// recognisable standard frame refuses the whole command before any write;
+    /// a layout already clean at the target is skipped. The active space is
+    /// never read or changed.
+    fn sheet_format_all(
+        &mut self,
+        command: &Command,
+        target: SheetFormat,
+    ) -> CadResult<CommandOutcome> {
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        let mut layout_ids: Vec<LayoutId> = drawing.layouts().map(|layout| layout.id).collect();
+        layout_ids.sort_by_key(|layout| layout.0);
+        if layout_ids.is_empty() {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "SHEETFORMAT ALL needs at least one drawing layout; this document has none",
+            ));
+        }
+        let mut currents: Vec<(LayoutId, SheetFormat)> = Vec::with_capacity(layout_ids.len());
+        for layout in &layout_ids {
+            let Some(current) = current_sheet_format(&drawing, *layout) else {
+                return Err(invalid(
+                    "drawing.sheet_frame_missing",
+                    format!(
+                        "SHEETFORMAT ALL: layout {} has no standard frame; no layout was changed",
+                        layout.0
+                    ),
+                ));
+            };
+            currents.push((*layout, current));
+        }
+        let total = layout_ids.len();
+        let pending: Vec<(LayoutId, SheetFormat)> = currents
+            .iter()
+            .copied()
+            .filter(|(layout, current)| {
+                *current != target || !sheet_format_is_clean(&drawing, *layout, target)
+            })
+            .collect();
+        if pending.is_empty() {
+            return Ok(CommandOutcome {
+                objects: Vec::new(),
+                changes: None,
+                diagnostics: vec![Diagnostic {
+                    object: None,
+                    code: "drawing.sheet_format_unchanged".into(),
+                    message: format!(
+                        "SHEETFORMAT ALL: all {} layout(s) are already {}",
+                        total,
+                        target.token()
+                    ),
+                }],
+                measurement: None,
+                point_report: None,
+            });
+        }
+
+        let mut candidate = drawing.clone();
+        let mut deleted: Vec<(EntityId, DbEntity)> = Vec::new();
+        let mut moved: Vec<(EntityId, DbEntity, DbEntity)> = Vec::new();
+        let mut inserted: Vec<DbEntity> = Vec::new();
+        let mut detail: Vec<String> = Vec::new();
+        for (layout, current) in &pending {
+            let (layout_deleted, layout_moved, layout_inserted) =
+                plan_layout_sheet_format(&drawing, &mut candidate, *layout, *current, target);
+            detail.push(format!(
+                "layout {} {} -> {}",
+                layout.0,
+                current.token(),
+                target.token()
+            ));
+            deleted.extend(layout_deleted);
+            moved.extend(layout_moved);
+            inserted.extend(layout_inserted);
+        }
+
+        let transaction = next_transaction_id();
+        let mut change_set = {
+            let mut staged = candidate.begin_drawing_transaction("sheetformat", transaction)?;
+            for (id, _) in &deleted {
+                staged.delete_entity(*id)?;
+            }
+            for (_, _, after) in &moved {
+                staged.update_entity(after.clone())?;
+            }
+            for entity in &inserted {
+                staged.insert_entity(entity.clone())?;
+            }
+            staged.commit()?
+        };
+        change_set.scope.header();
+
+        let mut patches: Vec<DrawingPatch> = deleted
+            .iter()
+            .map(|(id, before)| drawing_patch(*id, Some(before.clone()), None))
+            .collect();
+        patches.extend(moved.iter().map(|(id, before, after)| {
+            drawing_patch(*id, Some(before.clone()), Some(after.clone()))
+        }));
+        patches.extend(
+            inserted
+                .iter()
+                .map(|entity| drawing_patch(entity.id, None, Some(entity.clone()))),
+        );
+        let mut objects: Vec<ObjectId> = inserted
+            .iter()
+            .map(|entity| ObjectId(entity.id.0))
+            .collect();
+        objects.extend(moved.iter().map(|(id, _, _)| ObjectId(id.0)));
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord {
+                transaction,
+                label: "sheetformat".into(),
+                patches,
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+        )?;
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.sheet_format".into(),
+                message: format!(
+                    "SHEETFORMAT {} ALL: migrated {} of {} layout(s) to {} ({} border, view-frame \
+                     and title-block lines replaced, {} title text rows moved; {}); existing views \
+                     and viewports keep their coordinates",
+                    target.token(),
+                    pending.len(),
+                    total,
+                    target.token(),
+                    inserted.len(),
+                    moved.len(),
+                    detail.join("; ")
                 ),
             }],
             measurement: None,

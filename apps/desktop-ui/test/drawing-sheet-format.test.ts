@@ -1,5 +1,5 @@
 // `MAKEDRAWING [A4|A3|A2|A1|A0]` / `NEWSHEET [A4|A3|A2|A1|A0]` and the required
-// `SHEETFORMAT <A4|A3|A2|A1|A0>`: local syntax only. The host owns sheet
+// `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: local syntax only. The host owns sheet
 // creation, the paper frame, the format migration and the payload refusal.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,13 +16,13 @@ test('MAKEDRAWING and NEWSHEET accept one optional A-series format', () => {
     for (const token of ['A4', 'a4', 'A3', 'a2', 'A1', 'a0', '  A3  ']) {
       assert.equal(spec.parse(token), true, `${selector} ${token}`);
     }
-    for (const argument of ['', 'A5', 'A4 X', 'A', 'A40', 'A4,A3']) {
+    for (const argument of ['', 'A5', 'A4 X', 'A', 'A40', 'A4,A3', 'A3 ALL', 'ALL']) {
       assert.equal(spec.parse(argument), false, `${selector} ${JSON.stringify(argument)}`);
     }
   }
 });
 
-test('SHEETFORMAT accepts exactly one A-series format token', () => {
+test('SHEETFORMAT accepts an A-series format token and an optional ALL keyword', () => {
   const spec = ARGUMENT_COMMANDS.SHEETFORMAT;
   assert.ok(spec, 'SHEETFORMAT has an argument row');
   assert.equal(
@@ -33,7 +33,22 @@ test('SHEETFORMAT accepts exactly one A-series format token', () => {
   for (const token of ['A4', 'a4', 'A3', 'a2', 'A1', 'a0', '  A3  ']) {
     assert.equal(spec.parse(token), true, `SHEETFORMAT ${token}`);
   }
-  for (const argument of ['', 'A5', 'A4 X', 'A', 'A40', 'A4,A3']) {
+  for (const token of ['A4 ALL', 'a3 all', ' A2  aLl ', 'a0 ALL']) {
+    assert.equal(spec.parse(token), true, `SHEETFORMAT ${token}`);
+  }
+  for (const argument of [
+    '',
+    'A5',
+    'A4 X',
+    'A',
+    'A40',
+    'A4,A3',
+    'ALL',
+    'A3 ALL X',
+    'A3 ALL ALL',
+    'ALL A3',
+    'A4 ALLX',
+  ]) {
     assert.equal(spec.parse(argument), false, `SHEETFORMAT ${JSON.stringify(argument)}`);
   }
 });
