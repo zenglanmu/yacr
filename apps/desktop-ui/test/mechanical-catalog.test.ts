@@ -1,0 +1,141 @@
+// Round 212: the mechanical drawing/BOM rows in the command catalog and the
+// mechanical-only ownership of the BOM row edits and THICKEN.
+//
+// The catalog is a display table over real router commands: every row must
+// resolve in both translation catalogs and name a real glyph, and the domain
+// admission table must admit the new ownership rows only in `mechanical`.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import {
+  commandAllowedInDomain,
+  commandOwnerDomains,
+} from '../src/commands/command-domains.ts';
+import {
+  admitCommandText,
+  filterCommandSuggestions,
+  setCommandCatalog,
+} from '../src/commands/commands.ts';
+import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
+
+// The rows appended in `catalog-mechanical.ts` (id, labelKey, icon, group).
+const NEW_ROWS = [
+  ['MAKEDRAWING', 'draw.kind.makedrawing', 'drawing', 'file'],
+  ['NEWSHEET', 'draw.kind.newsheet', 'plus', 'file'],
+  ['DRAWTITLE', 'draw.kind.drawtitle', 'text', 'annotate'],
+  ['DRAWVIEW', 'draw.kind.drawview', 'view', 'annotate'],
+  ['SECTIONVIEW', 'draw.kind.sectionview', 'cut', 'annotate'],
+  ['DETAILVIEW', 'draw.kind.detailview', 'zoomIn', 'annotate'],
+  ['DRAWDIM', 'draw.kind.drawdim', 'dimlinear', 'annotate'],
+  ['DRAWSMARTDIM', 'draw.kind.drawsmartdim', 'dimlinear', 'annotate'],
+  ['DRAWMODELITEMS', 'draw.kind.drawmodelitems', 'list', 'annotate'],
+  ['DRAWBOM', 'draw.kind.drawbom', 'table', 'annotate'],
+  ['DRAWNOTE', 'draw.kind.drawnote', 'text', 'annotate'],
+  ['DATUMAXIS', 'draw.kind.datumaxis', 'axes', 'draw'],
+  ['DRAFTCHECK', 'draw.kind.draftcheck', 'check', 'properties'],
+  ['INTERFERENCECHECK', 'draw.kind.interferencecheck', 'alert', 'properties'],
+  ['SECTIONPROPS', 'draw.kind.sectionprops', 'massprop', 'measure'],
+  ['BOMINSERT', 'draw.kind.bominsert', 'plus', 'modify'],
+  ['BOMCOPY', 'draw.kind.bomcopy', 'copy', 'modify'],
+  ['BOMMOVEUP', 'draw.kind.bommoveup', 'chevronUp', 'modify'],
+  ['BOMMOVEDOWN', 'draw.kind.bommovedown', 'chevronDown', 'modify'],
+  ['BOMSORT', 'draw.kind.bomsort', 'list', 'modify'],
+  ['BOMCLEAR', 'draw.kind.bomclear', 'erase', 'modify'],
+  ['BOMRENUMBER', 'draw.kind.bomrenumber', 'list', 'modify'],
+] as const;
+
+const NEW_OWNERS = [
+  ['BOMINSERT', 'BOMINSERT PART_A 3'],
+  ['BOMCOPY', 'BOMCOPY 2'],
+  ['BOMMOVEUP', 'BOMMOVEUP 1'],
+  ['BOMMOVEDOWN', 'BOMMOVEDOWN 2'],
+  ['BOMSORT', 'BOMSORT PART'],
+  ['BOMCLEAR', 'BOMCLEAR'],
+  ['BOMRENUMBER', 'BOMRENUMBER'],
+  ['THICKEN', 'THICKEN 10'],
+] as const;
+
+const GROUPS = new Set(['annotate', 'draw', 'file', 'measure', 'modify', 'properties', 'view']);
+const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
+const DEV_COPY =
+  /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
+
+const DOC = {
+  documentLabel: 'fixture.dwg',
+  entityCount: 3,
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: { count: 1 },
+};
+
+function iconNames(source) {
+  const map = source.match(/const P = \{([\s\S]*?)\n\};/);
+  assert.ok(map, 'expected the icon name map in icons.tsx');
+  return new Set([...map[1].matchAll(/\n\s*([A-Za-z][A-Za-z0-9]*):/g)].map(match => match[1]));
+}
+
+test('the new mechanical catalog rows are appended once with real glyphs and bilingual labels', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const icons = iconNames(await readModule('icons.tsx'));
+  for (const [id, labelKey, icon, group] of NEW_ROWS) {
+    const rows = COMMAND_CATALOG.filter(row => row.id === id);
+    assert.equal(rows.length, 1, `${id} must be catalogued exactly once`);
+    const row = rows[0];
+    assert.deepEqual({ ...row }, { id, labelKey, icon, group }, id);
+    assert.equal(labelKey, `draw.kind.${id.toLowerCase()}`, id);
+    assert.ok(icons.has(icon), `${id}: icon ${icon} must exist in icons.tsx`);
+    assert.ok(GROUPS.has(group), `${id}: unknown group ${group}`);
+    for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
+      const value = catalog[labelKey];
+      assert.equal(typeof value, 'string', `${locale} is missing ${labelKey}`);
+      assert.ok(value.trim().length > 0, `${locale} ${labelKey} is empty`);
+      assert.doesNotMatch(value, DEV_COPY, `${locale} ${labelKey} uses development wording`);
+    }
+    assert.match(zh[labelKey], CJK, `${labelKey} needs a Chinese label`);
+    assert.doesNotMatch(en[labelKey], CJK, `${labelKey} needs an English label`);
+  }
+  // The batch is appended last so no shipped row moves.
+  assert.deepEqual(
+    COMMAND_CATALOG.slice(-NEW_ROWS.length).map(row => row.id),
+    NEW_ROWS.map(([id]) => id),
+  );
+});
+
+test('the new mechanical commands are searchable in the command palette', () => {
+  for (const [id, labelKey] of NEW_ROWS) {
+    const hit = filterCommandSuggestions(id).find(row => row.id === id);
+    assert.ok(hit, `${id} must be offered by the command line`);
+    assert.equal(hit.labelKey, labelKey, id);
+  }
+});
+
+test('the BOM row edits and THICKEN are mechanical-only', () => {
+  for (const [id] of NEW_OWNERS) {
+    assert.deepEqual([...commandOwnerDomains(id)], ['mechanical'], id);
+    assert.equal(commandAllowedInDomain(id, 'mechanical'), true, id);
+    for (const other of ['bim', 'concept', 'cad2d']) {
+      assert.equal(commandAllowedInDomain(id, other), false, `${id} in ${other}`);
+    }
+  }
+  assert.deepEqual([...commandOwnerDomains('bominsert')], ['mechanical'], 'case-insensitive');
+  setCommandCatalog([...HOST_NAMES, ...NEW_OWNERS.map(([id]) => id)]);
+  try {
+    for (const [, line] of NEW_OWNERS) {
+      const admitted = admitCommandText(line, { status: DOC, domain: 'mechanical' });
+      assert.equal(admitted.kind, 'admitted', line);
+      assert.equal(admitted.reasonKey, null, line);
+      for (const other of ['bim', 'concept', 'cad2d']) {
+        const refused = admitCommandText(line, { status: DOC, domain: other });
+        assert.equal(refused.kind, 'unsupported', `${line} in ${other}`);
+        assert.equal(refused.reasonKey, 'command.domain', `${line} in ${other}`);
+      }
+    }
+  } finally {
+    setCommandCatalog(HOST_NAMES);
+  }
+});

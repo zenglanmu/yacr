@@ -12,6 +12,7 @@ import { TABLE_COMMAND_CATALOG } from './catalog-tables.ts';
 import { VIEW_FILE_COMMAND_CATALOG } from './catalog-view-file.ts';
 import { VIEW_LAYOUT_COMMAND_CATALOG } from './catalog-view-layout.ts';
 import { MATERIALS_DIALOG_COMMAND_CATALOG } from './catalog-materials.ts';
+import { MECHANICAL_COMMAND_CATALOG } from './catalog-mechanical.ts';
 /**
  * Every command name the app exposes in the chrome, in AutoCAD-style listing
  * order (file, draw, modify, view, measure, annotate, classify). `labelKey` is a
@@ -243,4 +244,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   // ConfigurationManager's Design Table panel. Appended last so no shipped row
   // moves.
   { id: 'DESIGNTABLEIMPORT', labelKey: 'draw.kind.designtableimport', icon: 'table', group: 'modify' },
+  // The 2026-12-28 mechanical drawing/BOM/check batch lives in a sibling module
+  // (`catalog-mechanical.ts`); appended last so no shipped row moves.
+  ...MECHANICAL_COMMAND_CATALOG,
 ]);

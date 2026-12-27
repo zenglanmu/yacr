@@ -111,6 +111,12 @@ const MECHANICAL_COMMANDS = set([
   'ROLLBACK', 'ROLLFORWARD',
   'STRUCTURALMEMBER', 'ENDCAP', 'GUSSET', 'WELDBEAD', 'WELDPROFILE',
   'ENDTRIM', 'WELDSYMBOL',
+  // The drawing-BOM row edits (`BOMINSERT`/`BOMCOPY`/`BOMMOVEUP`/`BOMMOVEDOWN`/
+  // `BOMSORT`/`BOMCLEAR`/`BOMRENUMBER`) and `THICKEN` (the part feature family
+  // that offsets a planar sheet body into a closed solid) are mechanical-only.
+  'BOMINSERT', 'BOMCOPY', 'BOMMOVEUP', 'BOMMOVEDOWN', 'BOMSORT', 'BOMCLEAR',
+  'BOMRENUMBER',
+  'THICKEN',
 ]);
 
 /** Domain-owned additions, frozen by the three non-drafting profiles. */
