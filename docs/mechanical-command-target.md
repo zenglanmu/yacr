@@ -111,6 +111,7 @@ A new command counts only when all of these are true:
 | 75 (2026-12-27) | `SHEETFORMAT <format> ALL` migrates/cleans every drawing layout in one transaction (per-layout source format, clean layouts skipped, any frameless layout refuses the whole command, all-clean → unchanged; frontend command-line grammar accepts `<fmt> ALL`) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_all.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r164-sheetformatall.md` |
 | 76 (2026-12-27) | drawing sheet-list panel gains an “Apply to all sheets” checkbox: format buttons dispatch `SHEETFORMAT <fmt> ALL` when checked (`sheetFormatApplyCommand` helper, disabled/aria branches, 2 new i18n keys) | 0 | 0 | `apps/desktop-ui/test/drawing-sheet-apply-all.test.ts`, `apps/desktop-ui/src/domains/drawing/SheetList.tsx`, `docs/validation-mechanical-ui-r165-sheetlistapplyall.md` |
 | 77 (2026-12-27) | `SHEETLIST` adds a FORMAT column (per-sheet format token from `current_sheet_format`; empty cell when the sheet has no standard frame; 4 columns, 110 mm wide) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_list_format.rs`, `crates/cad-app/src/app_drawing_paper_tables.rs`, `docs/validation-mechanical-ui-r166-sheetlistformat.md` |
+| 78 (2026-12-27) | assembly tree marks mirrored component instances (`mirrored` derived from the INSERT 3×3 determinant < 0; wire field omitted when false; tree row badge `assembly.tree.mirrored`; no persistence/schema change) | 0 | 0 | `apps/desktop-ui/test/mechanical-tree-mirror.test.ts`, `crates/cad-host/src/mechanical.rs`, `docs/validation-mechanical-ui-r167-mirrormarker.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -327,7 +328,9 @@ and one capability (SHEETFORMAT ALL across every layout; capability count
 and one capability (sheet-list panel apply-all-sheets option; capability count
 176 → 177); `.ymodel` minor stays **97**. Tranche 77 (2026-12-27, round 166) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (SHEETLIST sheet format column; capability count 177 → 178);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 78 (2026-12-27, round 167) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (mirrored component instance marker in the tree; capability
+count 178 → 179); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
