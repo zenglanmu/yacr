@@ -148,15 +148,14 @@ impl Copies {
 /// the margin, and every ARC whose full circle is not inside, return `false`).
 /// Non-finite or non-positive inputs also return `false`.
 fn circle_fully_inside(center: &Point3, radius: f64, boundary: &Boundary) -> bool {
-    if !(center.x.is_finite()
-        && center.y.is_finite()
-        && radius.is_finite()
-        && radius > 0.0)
-    {
+    if !(center.x.is_finite() && center.y.is_finite() && radius.is_finite() && radius > 0.0) {
         return false;
     }
     match boundary {
-        Boundary::Circle { center: bc, radius: br } => {
+        Boundary::Circle {
+            center: bc,
+            radius: br,
+        } => {
             if !(bc.0.is_finite() && bc.1.is_finite() && br.is_finite()) {
                 return false;
             }

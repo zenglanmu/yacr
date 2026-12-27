@@ -342,7 +342,10 @@ fn circle_crossing_the_boundary_stays_a_line_approximation() {
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     let layer = detail_layer(&drawing);
     let lines = detail_lines(&drawing, layer);
-    assert!(!lines.is_empty(), "the crossing circle is clipped to chords");
+    assert!(
+        !lines.is_empty(),
+        "the crossing circle is clipped to chords"
+    );
     for (x1, y1, x2, y2) in &lines {
         for (x, y) in [(*x1, *y1), (*x2, *y2)] {
             assert!(
@@ -379,10 +382,15 @@ fn circle_fully_outside_the_boundary_adds_no_copy() {
     let layout_id = sheet(&app);
     let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
     let error = detail_circle(&mut app, &mut session, 0.0, 0.0, 10.0).expect_err("empty detail");
-    assert!(format!("{error}").contains("drawing.detail_empty"), "{error}");
+    assert!(
+        format!("{error}").contains("drawing.detail_empty"),
+        "{error}"
+    );
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert_eq!(drawing.revision(), before);
-    assert!(!drawing.layers().any(|layer| layer.name.starts_with("DETAIL_")));
+    assert!(!drawing
+        .layers()
+        .any(|layer| layer.name.starts_with("DETAIL_")));
     assert_eq!(drawing.layout(layout_id).expect("sheet").viewports.len(), 1);
 }
 
@@ -539,14 +547,7 @@ fn ellipse_boundaries_keep_a_circle_crossing_them_as_chords() {
 
 #[test]
 fn polygon_boundary_copies_a_contained_circle_and_approximates_touching_or_crossing_ones() {
-    let square = || {
-        vec![
-            [-10.0, -10.0],
-            [10.0, -10.0],
-            [10.0, 10.0],
-            [-10.0, 10.0],
-        ]
-    };
+    let square = || vec![[-10.0, -10.0], [10.0, -10.0], [10.0, 10.0], [-10.0, 10.0]];
     for (cx, expect_exact) in [(0.0, true), (5.0, false), (9.0, false)] {
         let mut b = base_builder();
         b.insert_entity(model_circle(1, cx, 0.0, 5.0)).unwrap();
@@ -587,10 +588,7 @@ fn polygon_boundary_copies_a_contained_circle_and_approximates_touching_or_cross
             for (x1, y1, x2, y2) in &lines {
                 for (x, y) in [(*x1, *y1), (*x2, *y2)] {
                     assert!(
-                        crate::app_drawing_detail_poly::point_in_or_on_polygon(
-                            (x, y),
-                            &shape
-                        ),
+                        crate::app_drawing_detail_poly::point_in_or_on_polygon((x, y), &shape),
                         "cx {cx}: clipped chord endpoint outside the polygon: ({x}, {y})"
                     );
                 }
@@ -660,10 +658,7 @@ fn a_detail_with_only_an_exact_circle_is_not_empty_and_gets_its_label_and_viewpo
         None,
         "the detail viewport shows the detail layer"
     );
-    assert_eq!(
-        layout.viewports[0].layer_overrides.get(&layer),
-        Some(&true)
-    );
+    assert_eq!(layout.viewports[0].layer_overrides.get(&layer), Some(&true));
     assert_eq!(outcome.diagnostics.len(), 1);
     assert_eq!(outcome.diagnostics[0].code, "drawing.detail_created");
     assert!(outcome.diagnostics[0].message.contains("(3 rows)"));
@@ -718,9 +713,7 @@ fn mixed_detail_orders_exact_and_approximated_curves_and_counts_only_approximate
     let exact_arc = rows
         .iter()
         .find_map(|entity| match &entity.geometry {
-            SemanticGeometry::Arc { radius, .. } if (*radius - 2.0).abs() < 1e-12 => {
-                Some(*entity)
-            }
+            SemanticGeometry::Arc { radius, .. } if (*radius - 2.0).abs() < 1e-12 => Some(*entity),
             _ => None,
         })
         .expect("exact ARC copy");

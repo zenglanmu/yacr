@@ -106,14 +106,7 @@ fn curve_point(id: u128, x: f64, y: f64) -> DbEntity {
     }
 }
 
-fn curve_arc(
-    id: u128,
-    cx: f64,
-    cy: f64,
-    radius: f64,
-    start: f64,
-    sweep: f64,
-) -> DbEntity {
+fn curve_arc(id: u128, cx: f64, cy: f64, radius: f64, start: f64, sweep: f64) -> DbEntity {
     DbEntity {
         object: DbObject {
             id: ObjectId(id),
@@ -375,19 +368,11 @@ fn a_detail_view_copies_clipped_curves_and_points_across_save_and_reinstall() {
     assert_eq!(exact_circle.0.layer, detail.id);
     assert_eq!(exact_circle.0.space, SpaceId::Model);
     assert_eq!(
-        (
-            exact_circle.1.x,
-            exact_circle.1.y,
-            exact_circle.1.z
-        ),
+        (exact_circle.1.x, exact_circle.1.y, exact_circle.1.z),
         (50.0, 30.0, 0.0)
     );
     assert_eq!(
-        (
-            exact_circle.2.x,
-            exact_circle.2.y,
-            exact_circle.2.z
-        ),
+        (exact_circle.2.x, exact_circle.2.y, exact_circle.2.z),
         (0.0, 0.0, 1.0)
     );
     assert_eq!(exact_circle.3, 10.0);

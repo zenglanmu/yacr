@@ -394,7 +394,7 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
     assert!((m[0][0] - m[1][1]).abs() < 1e-12, "{m:?}");
     // outcome lists every new entity (7 line copies + point + exact circle +
     // border + DETAIL A + marker ellipse + marker A).
-    assert_eq!(outcome.objects.len(), 12);
+    assert_eq!(outcome.objects.len(), 13);
     for entity in drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id || entity.layer == mark_layer.id)
@@ -415,7 +415,7 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
     assert_eq!(
         diagnostic.message,
         format!(
-            "DETAILVIEW ELLIPSE: added a {} detail view (10 rows) from the top model projected \
+            "DETAILVIEW ELLIPSE: added a {} detail view (11 rows) from the top model projected \
              into the ellipse and a {} parent detail marker (2 rows: boundary ellipse and A \
              label); side-view details and associative updates are NOT IMPLEMENTED",
             detail_layer.name, mark_layer.name
@@ -437,7 +437,7 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
     assert!(!drawing
         .layers()
         .any(|layer| layer.name.starts_with("DETAIL_") || layer.name.starts_with("DETAILMARK_")));
-    assert_eq!(drawing.entities().count(), entities_after - 12);
+    assert_eq!(drawing.entities().count(), entities_after - 13);
 }
 
 #[test]
