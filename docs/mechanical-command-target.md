@@ -176,6 +176,7 @@ A new command counts only when all of these are true:
 | 140 (2026-12-28) | DRAWVIEW ISO isometric projection: orthogonal det=+1 rotation (paper x=(x-y)/sqrt2, y=(x+y-2z)/sqrt6, depth=(x+y+z)/sqrt3), VIEW_ISO layer + second right-band viewport, circles/arcs become exact ellipses (ratio 1/sqrt3), View Palette tile + Drawing ribbon button (existing view.standard.isometric key, viewIsometric icon), no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_iso.rs`, `apps/desktop-ui/test/view-palette.test.ts`, `docs/validation-mechanical-ui-r229-drawviewiso.md` |
 | 141 (2026-12-28) | DRAWVIEW DIMETRIC/TRIMETRIC + corrected ISO orientation (Z up): shared axis_view_rotation helper (new app_drawing_view_rotation.rs 126 lines; app_drawing_view.rs 921→856); ISO paper x=(-x+y)/sqrt2, y=(-x-y+2z)/sqrt6; DIMETRIC sight (1,1,.5) X/Y equal; TRIMETRIC sight (1,.75,.5) all three unequal; VIEW_* layers; View Palette view.dimetric/view.trimetric tiles + i18n keys (11083→11085); no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_dimetric_trimetric.rs`, `apps/desktop-ui/test/view-palette.test.ts`, `docs/validation-mechanical-ui-r230-drawviewdimetric.md` |
 | 142 (2026-12-28) | feature rebuild chain supports REVOLVE base: shared revolve_setup/revolve_brep helpers; FEATUREEDIT angle, downstream cut/shell, suppress/delete/reorder/rollback/replay; error wording `extrude or revolve`; fake modeler 10 tests; real solidcore 7 tests (360° tube 150π, cuts 135π/120π, construction axis 72π; partial 180°/90° explicitly refused by solidcore lift_unsupported rational-spline, zero writes); no new ID/schema/minor | 0 | 0 | `crates/cad-cli-tools/tests/solid_revolve_rebuild.rs`, `crates/cad-app/src/tests/drawing/revolve_base_rebuild.rs`, `docs/validation-mechanical-ui-r231-revolvebase.md` |
+| 143 (2026-12-28) | BALLOON SHAPE options: optional SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON (any order with LEADER, each once); BalloonShape payload enum; polygon outlines 3/4/6 paper LINEs radius 5, precise ray-edge leader rim, Circle unchanged; SymbolsPanel shape select; +5 i18n keys (11085→11090); no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r232-balloonshape.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -528,6 +529,9 @@ and one capability (DIMETRIC/TRIMETRIC drawing views + corrected ISO orientation
 `.ymodel` minor stays **98**.
 Tranche 142 (2026-12-28, round 231) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (REVOLVE base in the feature rebuild chain; capability count 236 → 237);
+`.ymodel` minor stays **98**.
+Tranche 143 (2026-12-28, round 232) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (BALLOON shape options; capability count 237 → 238);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
