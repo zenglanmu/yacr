@@ -329,6 +329,8 @@ mod section;
 // `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's paper format.
 mod sheet_format;
 mod sheet_numbers;
+// `sheet_size`: paper size from any available sheet-border edge.
+mod sheet_size_borders;
 mod symbols;
 mod weldcutlist;
 mod weldment;
