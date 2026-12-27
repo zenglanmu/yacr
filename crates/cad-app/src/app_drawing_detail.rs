@@ -43,6 +43,10 @@
 //! from a projected side/section view are not implemented.
 //! ELLIPSE/SPLINE sources outside the model XY plane are skipped (the exact copies
 //! and sampled approximations cover the XY-plane sources only).
+//! A `Body3d` source is expanded like `DRAWVIEW` into its deduplicated exact
+//! B-rep edges (`app_drawing_view_body::expand_source`; `Unavailable` bodies and
+//! `Unsupported` edges produce nothing, no display fallback) before the same
+//! boundary rules apply.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
@@ -583,15 +587,7 @@ impl Application {
             ));
         }
         let mut copies = crate::app_drawing_detail_curves::Copies::default();
-        for entity in drawing
-            .entities()
-            .filter(|entity| entity.space == SpaceId::Model)
-            .filter(|entity| {
-                crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
-            })
-        {
-            copies.add(&entity.geometry, &boundary);
-        }
+        crate::app_drawing_detail_curves::add_model_sources(&drawing, &boundary, &mut copies);
         if copies.is_empty() {
             let kind = match shape {
                 DetailShape::Circle => "circle",

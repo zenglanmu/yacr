@@ -1,72 +1,58 @@
 //! Model-XY helpers for the `DETAILVIEW` copies of model CIRCLE, ARC, ELLIPSE,
 //! SPLINE and POINT geometry.
 //!
-//! A CIRCLE whose whole circle lies inside the detail boundary with a float
-//! margin (`circle_fully_inside`, `1e-6`), or an ARC whose arc segment itself
-//! lies inside the boundary with the same margin (`arc_fully_inside`), is
-//! copied as the exact `Circle`/`Arc` entity: the original center, normal,
-//! radius, start and sweep, with only a new id, the `DETAIL_<id>` layer and
-//! the copy draw order changed. An ARC is tested as its segment, so an arc
-//! wholly inside the boundary is copied exactly even when its full circle
-//! leaves the boundary; an ARC spanning one full turn (or more) falls back to
-//! the whole-circle test. The circle and rectangle boundaries are exact for
-//! both tests; the ellipse and polygon boundaries sample the curve
-//! conservatively (never copying a curve that reaches the boundary). An exact
-//! copy contributes no line segment and is not counted by `Copies::curves`.
+//! A CIRCLE wholly inside the detail boundary with a float margin
+//! (`circle_fully_inside`, `1e-6`), or an ARC whose arc segment lies inside
+//! with the same margin (`arc_fully_inside`), is copied as the exact
+//! `Circle`/`Arc` entity (original center, normal, radius, start and sweep;
+//! only id, `DETAIL_<id>` layer and draw order change). An ARC is tested as
+//! its segment and falls back to the whole-circle test for a full turn;
+//! circle and rectangle boundaries are exact, ellipse/polygon sample
+//! conservatively. An exact copy adds no line segment and is not counted by
+//! `Copies::curves`.
 //!
-//! Any other CIRCLE or ARC is sampled as clipped chords. A CIRCLE is sampled
-//! as a closed polyline of `CIRCLE_SEGMENTS` (64) chords:
-//! point `k` sits at angle `2π k / 64` and the last chord closes exactly back
-//! to point `0`. An ARC is sampled along its signed `sweep` (radians,
-//! counter-clockwise for a positive sweep, the same angle convention as the
-//! loft/sweep arc sampling `center + r (cos, sin)`) with
-//! `ceil(|sweep| / 2π * 64)` segments clamped to `2..=256`; a sweep of one full
-//! turn (or more) is the same 64-segment closed loop. Every sampled chord is
-//! clipped by the boundary's `clip_segment`, so only the pieces inside the
-//! boundary become copies. The copies are ordinary LINE entities: the curve is
-//! a line-segment approximation, reported by `drawing.detail_approx`.
+//! Any other CIRCLE/ARC is sampled as clipped chords: 64 chords for a CIRCLE
+//! (`CIRCLE_SEGMENTS`, `2π k / 64`, closing back to point 0), and along a
+//! signed `sweep` for an ARC with `ceil(|sweep| / 2π * 64)` chords clamped to
+//! `2..=256` (a full turn is the 64-chord loop). Chords are clipped by
+//! `clip_segment`; the inside pieces become LINE copies reported by
+//! `drawing.detail_approx`.
 //!
-//! An ELLIPSE source is handled only in the model XY plane: its normal must be
-//! parallel to ±Z (`|normal.x|`, `|normal.y|` and `|normal.z| - 1` within
-//! `1e-9`) and its major axis must lie in XY (`|major_axis.z| <= 1e-9`);
-//! ellipses on any other plane, and ellipses with non-finite or non-positive
-//! parameters (or a degenerate `|sweep| <= 1e-9`), are skipped without copying.
-//! The parameterisation follows the r186 DRAWVIEW convention
-//! `p(t) = center + major_axis cos t + minor_dir * |major_axis| * ratio sin t`
-//! with `minor_dir = normalize(cross(normalize(normal), normalize(major_unit)))`
-//! (the shared `ellipse_minor_direction` fallback); a sweep of at least
-//! `TAU - 1e-12` is the whole ellipse. An ellipse (or elliptical arc) is
-//! copied exactly when a conservative sample of its parameter range (128
-//! points per full turn, at least 16 for an arc, endpoints included) lies
-//! strictly inside every boundary type with the same `1e-6` margin as the
-//! circle/arc tests; a curve touching the boundary, or one whose finite
-//! samples stay inside while an excursion between samples leaves, falls back
-//! to the approximation. Any other ellipse is sampled into chords (64 for a
-//! full ellipse, `ceil(|sweep| / 2π * 64)` clamped to `2..=256` for an arc),
-//! clipped segment by segment, and counted by `Copies::curves` when it
-//! contributes at least one line.
+//! An ELLIPSE source is handled only in the model XY plane (normal parallel to
+//! ±Z within `1e-9`, major axis in XY with `|major_axis.z| <= 1e-9`); other
+//! planes and non-finite/non-positive parameters (or `|sweep| <= 1e-9`) are
+//! skipped. Parameterisation: `center + major_axis cos t + minor_dir *
+//! |major_axis| * ratio sin t`, `minor_dir = normalize(cross(normalize(normal),
+//! normalize(major_unit)))` with the shared `ellipse_minor_direction`
+//! fallback; `sweep >= TAU - 1e-12` is the whole ellipse. An ellipse (or arc)
+//! is exact when conservative samples of its range (128 per turn, at least 16
+//! for an arc, endpoints included) stay strictly inside with the `1e-6`
+//! margin; otherwise it is sampled as chords (64 per full ellipse,
+//! `ceil(|sweep| / 2π * 64)` clamped to `2..=256`) and counted by
+//! `Copies::curves` when it contributes a line.
 //!
-//! A SPLINE source is handled only in the model XY plane: every control point
-//! must have `|z| <= 1e-9` and every sampled point `|z| <= 1e-9`; a spline on
-//! any other plane is skipped without copying. The definition is validated by
-//! `cad_geometry::NurbsCurve::new` (non-finite data, wrong-length knots or
-//! weights, non-positive weights, degree 0 or too few control points are
-//! skipped). It is sampled by the adaptive `NurbsCurve::discretize` with a
-//! chord tolerance of `1e-4` of the control-net diagonal (at least `1e-9`), at
-//! most 512 segments and a minimum of 8; a closed spline whose first and last
-//! samples differ is closed by appending the first sample. When every sample
-//! lies inside the boundary with the same `1e-6` margin the spline is copied
-//! exactly (the `closed` flag is kept); otherwise the adjacent samples are
-//! clipped segment by segment and counted by `Copies::curves` when at least
-//! one line is contributed. The finite-sample inside test can miss an
-//! excursion between samples (the same conservative-sampling boundary as the
-//! circle/arc/ellipse tests).
+//! A SPLINE source is handled only in the model XY plane (`|z| <= 1e-9` for
+//! control and sampled points); other planes are skipped. The definition is
+//! validated by `cad_geometry::NurbsCurve::new` (invalid data/degree/weights
+//! skipped) and sampled adaptively (`discretize`, chord tolerance `1e-4` of
+//! the control-net diagonal, at least `1e-9`, at most 512 segments, minimum
+//! 8; a closed spline's first sample is appended when the ends differ). All
+//! samples inside with the `1e-6` margin means an exact copy (closed flag
+//! kept), else clipped chords counted by `Copies::curves`. The finite-sample
+//! test can miss an excursion between samples (same conservative boundary as
+//! circle/arc/ellipse).
 //!
 //! A POINT is copied as an `AcDbPoint` when it lies inside or on the boundary
 //! (`Boundary::contains_point`). Curves use the model XY plane: the center's
 //! `(x, y)` and the radius (the entity `normal` is not projected).
+//!
+//! `add_model_sources` expands `Body3d` sources like `DRAWVIEW`
+//! (`expand_source`, exact B-rep edges only, no display fallback). Body
+//! CIRCLE/ARC edges must lie in the model XY plane (a −Z ARC is re-expressed
+//! in the +Z frame; other normals are skipped); body LINEs clip by their XY
+//! projection, so a vertical edge contributes nothing.
 
-use cad_db::DbEntity;
+use cad_db::{DbEntity, DrawingDatabase};
 use cad_domain::{
     CadError, CadResult, EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
     Transform3,
@@ -222,6 +208,54 @@ pub(crate) fn is_model_source_layer(drawing: &cad_db::DrawingDatabase, layer: La
         .is_none_or(|layer| !is_view_copy_layer(&layer.name))
 }
 
+/// Add every top-model `DETAILVIEW` source: model-space entities outside the
+/// drawing-copy layers, with `Body3d` sources expanded into exact B-rep edges.
+pub(crate) fn add_model_sources(
+    drawing: &DrawingDatabase,
+    boundary: &Boundary,
+    copies: &mut Copies,
+) {
+    for entity in drawing.entities() {
+        if entity.space != SpaceId::Model || !is_model_source_layer(drawing, entity.layer) {
+            continue;
+        }
+        let body = matches!(entity.geometry, SemanticGeometry::Body3d(_));
+        for expanded in crate::app_drawing_view_body::expand_source(entity) {
+            if let Some(geometry) = body_edge_geometry(&expanded.geometry, body) {
+                copies.add(&geometry, boundary);
+            }
+        }
+    }
+}
+
+/// The model-XY geometry of one `expand_source` row, or `None` when a body
+/// CIRCLE/ARC leaves the model XY plane (normal not ±Z within
+/// `XY_ELLIPSE_TOLERANCE`). A −Z ARC uses `arbitrary_axis(−Z) = (−X, +Y, −Z)`,
+/// so it is re-expressed in `Copies::add`'s +Z frame: `start' = π − start`,
+/// `sweep' = −sweep`.
+fn body_edge_geometry(geometry: &SemanticGeometry, body: bool) -> Option<SemanticGeometry> {
+    if !body {
+        return Some(geometry.clone());
+    }
+    let xy = |n: &Point3| {
+        n.x.abs() <= XY_ELLIPSE_TOLERANCE && n.y.abs() <= XY_ELLIPSE_TOLERANCE
+            && (n.z.abs() - 1.0).abs() <= XY_ELLIPSE_TOLERANCE
+    };
+    match geometry {
+        SemanticGeometry::Circle { normal, .. } | SemanticGeometry::Arc { normal, .. }
+            if !xy(normal) => None,
+        SemanticGeometry::Arc { center, normal, radius, start, sweep } if normal.z < 0.0 =>
+            Some(SemanticGeometry::Arc {
+                center: *center,
+                normal: Point3 { x: 0.0, y: 0.0, z: 1.0 },
+                radius: *radius,
+                start: std::f64::consts::PI - *start,
+                sweep: -*sweep,
+            }),
+        _ => Some(geometry.clone()),
+    }
+}
+
 /// The copies one `DETAILVIEW` collects from the top-model geometry.
 #[derive(Default)]
 pub(crate) struct Copies {
@@ -364,6 +398,11 @@ impl Copies {
     }
 
     fn add_segment(&mut self, a: (f64, f64), b: (f64, f64), boundary: &Boundary) {
+        if (b.0 - a.0).hypot(b.1 - a.1) <= 1e-9 {
+            // A collapsed XY segment (e.g. a vertical body edge projected to
+            // model XY) is not a line; never write a zero-length LINE copy.
+            return;
+        }
         for (lo, hi) in boundary.clip_segment(a, b) {
             if hi - lo > 1e-9 {
                 self.segments.push((point_at(a, b, lo), point_at(a, b, hi)));
