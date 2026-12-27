@@ -165,6 +165,7 @@ A new command counts only when all of these are true:
 | 129 (2026-12-28) | host screenshot probe at 2400x1431 (no code change): title block text (YACR DRAWING / SHEET 1/1 / SCALE 1:0.05) and annotation texts (Flatness 0.05, Ra 3.2, Ø10 H7, Surface finish 3.2) render clean -> the 1600x931 clipping/garbling is small-glyph software rasterization, not a text-atlas bug; BALLOON (60,150) and DATUMFEATURE (100,175) not visible in the captured frame (open observation); no white viewport block at 2400; capability count unchanged | 0 | 0 | `docs/evidence/mechanical-ui-r218-2026-12-28/`, `docs/validation-mechanical-ui-r218-2026-12-28.md` |
 | 130 (2026-12-28) | probe syntax correction (no code change): BALLOON is `BALLOON <item> <x> <y> [LEADER tx ty]` and DATUMFEATURE is `DATUMFEATURE <letter> <x> <y> [LEADER tx ty]` (id/letter first); earlier probe `BALLOON 60 150 1` parsed item=60 at (150,1) and `DATUMFEATURE 100 175 A` rejected `drawing.datum_letter` (also cad_command accepted=true is pre-parse; error lands in cad_status.error); corrected probe `BALLOON 1 60 150` + `DATUMFEATURE A 100 175` → `error=no error`, entityCount=48, balloon circle 1 and datum frame visible in A4 2D sheet; no app bug; capability unchanged | 0 | 0 | `docs/evidence/mechanical-ui-r219-2026-12-28/`, `docs/validation-mechanical-ui-r219-2026-12-28.md` |
 | 131 (2026-12-28) | `MATLISTEXPORT`/`SHEETLISTEXPORT` new commands (material-list and sheet-list CSV via the host file channel, same columns as paper `MATLIST`/`SHEETLIST`, RFC 4180, drawing untouched) + Drawing Tables panel export buttons | 2 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/table_list_exports.rs`, `crates/cad-app/src/tests/table_list_exports.rs`, `apps/desktop-ui/test/table-list-exports.test.ts`, `docs/validation-mechanical-ui-r220-tableexports.md` |
+| 132 (2026-12-28) | BOMROLLUP conflict reasons split: `missing or blank` -> `column missing` (row lacks the extra-column key) / `blank cell` (key present but trim-empty), `values differ` unchanged; tri-state CellState, first no-value kind kept when missing precedes blank; rendering/derived/JSON unchanged; 4 new tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/bom_rollup_conflict_reason.rs`, `crates/cad-app/src/app_drawing_bom_rollup.rs`, `docs/validation-mechanical-ui-r221-bomrollupreasons.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -493,7 +494,9 @@ Tranche 131 (2026-12-28, round 220) adds two new command IDs
 (`MATLISTEXPORT`/`SHEETLISTEXPORT`; new-ID count 33 → 35 / 100) and two capabilities
 (material-list and sheet-list CSV exports with the paper tables' columns; capability
 count 224 → 226); `.ymodel` minor stays **97**.
-Round 98 also
+Tranche 132 (2026-12-28, round 221) adds no new command ID (new-ID count stays 35 / 100)
+and one capability (BOMROLLUP conflict reason diagnostics; capability count 226 → 227);
+`.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
