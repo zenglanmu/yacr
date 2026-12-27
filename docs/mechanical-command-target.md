@@ -168,6 +168,7 @@ A new command counts only when all of these are true:
 | 132 (2026-12-28) | BOMROLLUP conflict reasons split: `missing or blank` -> `column missing` (row lacks the extra-column key) / `blank cell` (key present but trim-empty), `values differ` unchanged; tri-state CellState, first no-value kind kept when missing precedes blank; rendering/derived/JSON unchanged; 4 new tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/bom_rollup_conflict_reason.rs`, `crates/cad-app/src/app_drawing_bom_rollup.rs`, `docs/validation-mechanical-ui-r221-bomrollupreasons.md` |
 | 133 (2026-12-28) | DRAWVIEW/STANDARD/DETAILVIEW report skipped body geometry explicitly: `drawing.view_body_unavailable` (Unavailable body count, no display fallback) and `drawing.view_body_edges_skipped` (unsupported/degenerate exact edges); STANDARD once per command; DETAILVIEW prefix; stats SourceExpansionStats; 10 new tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_body_diagnostics.rs`, `crates/cad-app/src/app_drawing_view_body.rs`, `docs/validation-mechanical-ui-r222-viewbodydiag.md` |
 | 134 (2026-12-28) | DRAWNOTE optional BORDER: `DRAWNOTE [BORDER] x y [LEADER tx ty] <text>` writes 4 paper border LINEs (layer 0, draw_order 795, width chars*3.5*0.7, 1 mm padding) in the same transaction/undo; DrawNoteInput.border; NotePanel checkbox + `drawing.note.border` key (11081→11082); tests 2 core + 2 cad-app + frontend; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/note.rs`, `crates/cad-app/src/app_drawing_note.rs`, `apps/desktop-ui/test/drawing-note.test.ts`, `docs/validation-mechanical-ui-r223-noteborder.md` |
+| 135 (2026-12-28) | HOLE THREAD custom metric M<major>x<pitch> (table-first, case-insensitive M/X, positive pitch<major, <=1e6, canonical trailing-zero trim; tap drill = major-pitch within 1e-6; cosmetic circle radius major/2; custom nominal must match major); core grammar + host validate_thread + frontend hole.ts/argument-hole-grammar + tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_custom.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/hole_custom_thread_arguments.rs`, `apps/desktop-ui/test/mechanical-hole-custom-thread.test.ts`, `docs/validation-mechanical-ui-r224-holecustomthread.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -502,6 +503,8 @@ and one capability (BOMROLLUP conflict reason diagnostics; capability count 226 
 and one capability (drawing view skipped-body diagnostics; capability count 227 → 228);
 `.ymodel` minor stays **97**. Tranche 134 (2026-12-28, round 223) adds no new command ID (new-ID count stays 35 / 100)
 and one capability (DRAWNOTE optional border; capability count 228 → 229);
+`.ymodel` minor stays **97**. Tranche 135 (2026-12-28, round 224) adds no new command ID (new-ID count stays 35 / 100)
+and one capability (custom metric HOLE THREAD designations; capability count 229 → 230);
 `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
