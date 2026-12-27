@@ -390,7 +390,9 @@ fn hole_thread_refuses_unknown_standard_names_as_hole_thread() {
     assert!(
         error.contains(
             "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
-             M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20 or M20x1.5"
+             M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, or \
+             a unified inch UNC/UNF thread 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, \
+             3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11"
         ),
         "{error}"
     );

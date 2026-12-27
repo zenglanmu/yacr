@@ -19,14 +19,13 @@
 // An optional `thread` appends ` THREAD <nominal>` after the CBORE/CSINK pair
 // (or as the only option) and requires a finite positive nominal larger than
 // the main hole diameter; an empty/absent value leaves the old line untouched.
-// When `thread` names an ISO metric coarse or fine standard (`M3`, `M3x0.35`,
-// `M4`, `M4x0.5`, `M5`, `M5x0.5`, `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`,
-// `M10x1.25`, `M12`, `M12x1.25`, `M14x1.5`, `M16`, `M16x1.5`, `M18x1.5`,
-// `M20`, `M20x1.5`, case-insensitive) the builder writes the canonical name
-// (`M` uppercase, `x` lowercase) and locally requires the main hole diameter
-// to be that standard's tap-drill diameter; the host repeats the check and
-// owns the `hole.thread_standard` refusal. `THREAD` only appends a cosmetic
-// construction circle on the host.
+// When `thread` names an ISO metric coarse or fine standard (`M3`..`M20x1.5`)
+// or a unified inch UNC/UNF standard (`1/4-20`..`5/8-11`), the builder writes
+// the canonical name (`M` uppercase and `x` lowercase for metric; the slash and
+// hyphen kept for inch) and locally requires the main hole diameter to be that
+// standard's tap-drill diameter; the host repeats the check and owns the
+// `hole.thread_standard` refusal. `THREAD` only appends a cosmetic construction
+// circle on the host.
 // Whether a document is open, whether a body (and for the point form, a sketch
 // point; for the face form, one planar face) is selected, whether the centre
 // is inside the body and the cross-value counterbore/countersink rules (wider
@@ -40,15 +39,18 @@ function finite(value: string | number): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-/** One ISO metric coarse or fine thread standard for the panel and the command builder. */
-export interface MetricThread {
-  /** Canonical designation: `M` uppercase, pitch separator `x` lowercase (`M6`, `M8x1`). */
+/** One ISO metric coarse/fine or unified inch UNC/UNF thread standard. */
+export interface ThreadStandard {
+  /** Canonical designation (`M6`, `M8x1`, `1/4-20`, `1/4-28`). */
   readonly name: string;
   /** Nominal (major) diameter in millimetres; the cosmetic circle diameter. */
   readonly nominal: number;
   /** Tap-drill hole diameter in millimetres required for this standard. */
   readonly tapDrill: number;
 }
+
+/** The element type name kept for the metric table's existing importers. */
+export type MetricThread = ThreadStandard;
 
 /**
  * Mirror of the Rust host table in `crates/cad-app/src/app_hole/thread.rs`
@@ -79,10 +81,47 @@ export const METRIC_THREADS: readonly MetricThread[] = [
   { name: 'M20x1.5', nominal: 20, tapDrill: 18.5 },
 ];
 
+/**
+ * Mirror of the Rust host table in `crates/cad-app/src/app_hole/thread.rs`
+ * (`INCH_THREADS`): the 10 unified inch UNC/UNF designations, with the nominal
+ * (major) diameter in millimetres, the pitch `25.4 / TPI` and the standard
+ * inch tap drill converted to millimetres. Keep the list in sync.
+ */
+export const INCH_THREADS: readonly MetricThread[] = [
+  { name: '1/4-20', nominal: 6.35, tapDrill: 5.1054 },
+  { name: '1/4-28', nominal: 6.35, tapDrill: 5.4102 },
+  { name: '5/16-18', nominal: 7.9375, tapDrill: 6.5278 },
+  { name: '5/16-24', nominal: 7.9375, tapDrill: 6.9088 },
+  { name: '3/8-16', nominal: 9.525, tapDrill: 7.9375 },
+  { name: '3/8-24', nominal: 9.525, tapDrill: 8.4328 },
+  { name: '7/16-14', nominal: 11.1125, tapDrill: 9.921875 },
+  { name: '1/2-13', nominal: 12.7, tapDrill: 10.715625 },
+  { name: '1/2-20', nominal: 12.7, tapDrill: 11.509375 },
+  { name: '5/8-11', nominal: 15.875, tapDrill: 13.49375 },
+];
+
+/** All 30 standard thread designations in table order (20 metric, then 10 inch). */
+export const THREAD_STANDARDS: readonly MetricThread[] = [
+  ...METRIC_THREADS,
+  ...INCH_THREADS,
+];
+
 /** Resolve one standard metric coarse or fine thread designation case-insensitively. */
 export function metricThread(value: string): MetricThread | null {
   const upper = value.trim().toUpperCase();
   return METRIC_THREADS.find(thread => thread.name.toUpperCase() === upper) ?? null;
+}
+
+/** Resolve one unified inch UNC/UNF designation case-insensitively. */
+export function inchThread(value: string): MetricThread | null {
+  const upper = value.trim().toUpperCase();
+  return INCH_THREADS.find(thread => thread.name.toUpperCase() === upper) ?? null;
+}
+
+/** Resolve any of the 30 standard designations (metric or inch) case-insensitively. */
+export function threadStandard(value: string): MetricThread | null {
+  const upper = value.trim().toUpperCase();
+  return THREAD_STANDARDS.find(thread => thread.name.toUpperCase() === upper) ?? null;
 }
 
 /**
@@ -104,9 +143,10 @@ export function metricThread(value: string): MetricThread | null {
  * returns `null`. An optional `thread` (empty/whitespace, `null` or `undefined`
  * means no thread) appends ` THREAD <nominal>` after any CBORE/CSINK suffix and
  * requires a finite positive nominal larger than the main hole diameter. A
- * standard metric thread name is written as the canonical uppercase
- * designation (`THREAD M6`) and requires the main diameter to equal that
- * standard's tap-drill diameter (within `1e-6`); otherwise it returns `null`.
+ * standard thread name (metric or unified inch) is written as the canonical
+ * designation (`THREAD M6`, `THREAD 1/4-20`) and requires the main diameter to
+ * equal that standard's tap-drill diameter (within `1e-6`); otherwise it
+ * returns `null`.
  */
 export function holeCommand(
   x: string | number,
@@ -162,7 +202,7 @@ export function holeCommand(
   }
   if (thread !== undefined && thread !== null && String(thread).trim() !== '') {
     const text = String(thread).trim();
-    const standard = metricThread(text);
+    const standard = threadStandard(text);
     if (standard !== null) {
       if (Math.abs(d - standard.tapDrill) > 1e-6) return null;
       suffix += ` THREAD ${standard.name}`;

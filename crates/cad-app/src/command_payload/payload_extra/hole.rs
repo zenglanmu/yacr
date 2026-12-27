@@ -57,13 +57,16 @@ pub struct HoleCountersink {
 /// `1_000_000` and strictly larger than the main hole `diameter` (the
 /// counterbore/countersink mouth does not enter that check).
 ///
-/// `thread_standard` is the additive standard-metric-thread designation
-/// (`Some("M6")` only for `THREAD M6`, case-normalised by the grammar; `None`
-/// for a numeric `THREAD <nominal>` or no thread). When present, the host
-/// resolves the ISO metric coarse and fine table (`M3`..`M20x1.5`) and requires
-/// the main hole `diameter` to equal that standard's tap-drill diameter within
-/// `1e-6` (`hole.thread_standard` otherwise); `thread_nominal` carries the
-/// standard's nominal diameter so the cosmetic circle radius stays `nominal / 2`.
+/// `thread_standard` is the additive standard-thread designation
+/// (`Some("M6")` only for `THREAD M6`, `Some("1/4-20")` for `THREAD 1/4-20`,
+/// case-normalised by the grammar; `None` for a numeric `THREAD <nominal>` or
+/// no thread). When present, the host resolves the ISO metric coarse and fine
+/// table (`M3`..`M20x1.5`, 20 names) or the unified inch UNC/UNF table
+/// (`1/4-20`..`5/8-11`, 10 names) and requires the main hole `diameter` to
+/// equal that standard's tap-drill diameter within `1e-6`
+/// (`hole.thread_standard` otherwise); `thread_nominal` carries the
+/// standard's nominal diameter so the cosmetic circle radius stays
+/// `nominal / 2`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoleInput {
     pub x: f64,
@@ -85,10 +88,11 @@ pub struct HoleInput {
     /// `THREAD <nominal>`: the optional cosmetic thread nominal (major)
     /// diameter; `None` leaves the old cut untouched and creates no decoration.
     pub thread_nominal: Option<f64>,
-    /// `THREAD <standard>`: the optional standard metric coarse or fine thread
-    /// designation (uppercase canonical name; `M3`, `M3x0.35`, `M4`, `M4x0.5`,
-    /// `M5`, `M5x0.5`, `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`, `M10x1.25`, `M12`,
-    /// `M12x1.25`, `M14x1.5`, `M16`, `M16x1.5`, `M18x1.5`, `M20`, `M20x1.5`);
-    /// `None` for a numeric `THREAD <nominal>` or no thread.
+    /// `THREAD <standard>`: the optional standard thread designation — one of
+    /// the 20 ISO metric coarse or fine names (`M3`..`M20x1.5`, canonical
+    /// uppercase `M` and lowercase `x`) or one of the 10 unified inch UNC/UNF
+    /// names (`1/4-20`, `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`, `3/8-24`,
+    /// `7/16-14`, `1/2-13`, `1/2-20`, `5/8-11`); `None` for a numeric
+    /// `THREAD <nominal>` or no thread.
     pub thread_standard: Option<String>,
 }

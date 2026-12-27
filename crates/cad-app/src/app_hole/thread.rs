@@ -13,20 +13,20 @@
 //! schema or `FORMAT_MINOR` change is needed.
 //!
 //! Validation runs before selection or any kernel work. When `thread_standard`
-//! names a standard metric coarse or fine thread (`M3`, `M3x0.35`, `M4`,
-//! `M4x0.5`, `M5`, `M5x0.5`, `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`,
-//! `M10x1.25`, `M12`, `M12x1.25`, `M14x1.5`, `M16`, `M16x1.5`, `M18x1.5`,
-//! `M20` or `M20x1.5`), the name is resolved against [`METRIC_THREADS`]
-//! (unknown or damaged strings are `hole.thread`) and the main hole `diameter`
-//! must equal that standard's tap-drill diameter within `1e-6`
-//! (`hole.thread_standard`). Only then does the existing nominal validation
-//! run: a non-finite or non-positive nominal (or one above
-//! [`HOLE_MAX_THREAD_NOMINAL`]) is `hole.thread`; a nominal not larger than the
-//! main hole diameter is `hole.thread_diameter`. The counterbore/countersink
-//! mouth diameter is not the main hole diameter and does not enter that
-//! comparison: only `thread_nominal > hole diameter` is required. A numeric
-//! `THREAD <nominal>` has `thread_standard == None` and keeps the old checks
-//! (no tap-drill validation).
+//! names a standard thread — one of the 20 ISO metric coarse or fine
+//! designations in [`METRIC_THREADS`] (`M3`..`M20x1.5`) or one of the 10
+//! unified inch UNC/UNF designations in [`INCH_THREADS`] (`1/4-20`..`5/8-11`) —
+//! the name is resolved case-insensitively by [`thread_standard`] (unknown or
+//! damaged strings are `hole.thread`) and the main hole `diameter` must equal
+//! that standard's tap-drill diameter within `1e-6` (`hole.thread_standard`).
+//! Only then does the existing nominal validation run: a non-finite or
+//! non-positive nominal (or one above [`HOLE_MAX_THREAD_NOMINAL`]) is
+//! `hole.thread`; a nominal not larger than the main hole diameter is
+//! `hole.thread_diameter`. The counterbore/countersink mouth diameter is not
+//! the main hole diameter and does not enter that comparison: only
+//! `thread_nominal > hole diameter` is required. A numeric `THREAD <nominal>`
+//! has `thread_standard == None` and keeps the old checks (no tap-drill
+//! validation).
 
 use super::*;
 use cad_db::{DbEntity, DbObject, EntityRenderAttributes};
@@ -185,6 +185,101 @@ pub(super) const METRIC_THREADS: [MetricThread; 20] = [
     },
 ];
 
+/// One unified inch thread (UNC coarse or UNF fine): the designation, nominal
+/// (major) diameter, pitch and tap-drill diameter, in millimetres. The
+/// designation keeps its slash and hyphen (`1/4-20`, `5/8-11`); the pitch is
+/// `25.4 / TPI` and the tap drill is the standard inch drill size converted to
+/// millimetres (`inch * 25.4`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct InchThread {
+    /// Canonical designation such as `1/4-20` (UNC) or `1/4-28` (UNF).
+    pub(super) name: &'static str,
+    /// Nominal (major) diameter: also the cosmetic circle diameter.
+    /// Documented for the table; the grammar already stores the nominal in
+    /// `thread_nominal` and the host only reads `name`/`tap_drill`.
+    #[allow(dead_code)]
+    pub(super) nominal: f64,
+    /// Unified pitch in millimetres (`25.4 / TPI`; documented, never enters
+    /// the validation).
+    #[allow(dead_code)]
+    pub(super) pitch: f64,
+    /// Tap-drill hole diameter required for this standard.
+    pub(super) tap_drill: f64,
+}
+
+/// The supported unified inch UNC/UNF thread table (the single Rust source;
+/// the front-end `INCH_THREADS` in
+/// `apps/desktop-ui/src/domains/mechanical/hole.ts` mirrors it for the panel
+/// and the grammar resolves only the nominal). Every `tap_drill` is the
+/// standard inch drill diameter times 25.4: `1/4-20` uses #7 (0.201 in =
+/// 5.1054 mm), `1/4-28` #3 (0.213 in = 5.4102 mm), `5/16-18` F (0.257 in =
+/// 6.5278 mm), `5/16-24` I (0.272 in = 6.9088 mm), `3/8-16` 5/16 in =
+/// 7.9375 mm, `3/8-24` Q (0.332 in = 8.4328 mm), `7/16-14` 25/64 in =
+/// 9.921875 mm, `1/2-13` 27/64 in = 10.715625 mm, `1/2-20` 29/64 in =
+/// 11.509375 mm and `5/8-11` 17/32 in = 13.49375 mm.
+pub(super) const INCH_THREADS: [InchThread; 10] = [
+    InchThread {
+        name: "1/4-20",
+        nominal: 6.35,
+        pitch: 1.27,
+        tap_drill: 5.1054,
+    },
+    InchThread {
+        name: "1/4-28",
+        nominal: 6.35,
+        pitch: 25.4 / 28.0,
+        tap_drill: 5.4102,
+    },
+    InchThread {
+        name: "5/16-18",
+        nominal: 7.9375,
+        pitch: 25.4 / 18.0,
+        tap_drill: 6.5278,
+    },
+    InchThread {
+        name: "5/16-24",
+        nominal: 7.9375,
+        pitch: 25.4 / 24.0,
+        tap_drill: 6.9088,
+    },
+    InchThread {
+        name: "3/8-16",
+        nominal: 9.525,
+        pitch: 1.5875,
+        tap_drill: 7.9375,
+    },
+    InchThread {
+        name: "3/8-24",
+        nominal: 9.525,
+        pitch: 25.4 / 24.0,
+        tap_drill: 8.4328,
+    },
+    InchThread {
+        name: "7/16-14",
+        nominal: 11.1125,
+        pitch: 25.4 / 14.0,
+        tap_drill: 9.921875,
+    },
+    InchThread {
+        name: "1/2-13",
+        nominal: 12.7,
+        pitch: 25.4 / 13.0,
+        tap_drill: 10.715625,
+    },
+    InchThread {
+        name: "1/2-20",
+        nominal: 12.7,
+        pitch: 1.27,
+        tap_drill: 11.509375,
+    },
+    InchThread {
+        name: "5/8-11",
+        nominal: 15.875,
+        pitch: 25.4 / 11.0,
+        tap_drill: 13.49375,
+    },
+];
+
 /// Largest accepted tap-drill diameter difference: `5` vs `5.0` and parsed
 /// decimals such as `6.8` compare within this tolerance.
 const TAP_DRILL_TOLERANCE: f64 = 1e-6;
@@ -195,6 +290,27 @@ pub(super) fn metric_thread(name: &str) -> Option<&'static MetricThread> {
     METRIC_THREADS
         .iter()
         .find(|thread| thread.name.eq_ignore_ascii_case(name.trim()))
+}
+
+/// Resolve one unified inch UNC/UNF designation case-insensitively (the digits,
+/// `/` and `-` of the canonical names carry no case; the canonical name is
+/// returned).
+fn inch_thread(name: &str) -> Option<&'static InchThread> {
+    INCH_THREADS
+        .iter()
+        .find(|thread| thread.name.eq_ignore_ascii_case(name.trim()))
+}
+
+/// Resolve a standard designation (ISO metric coarse/fine or unified inch
+/// UNC/UNF) case-insensitively to its canonical name, nominal (major) diameter
+/// and tap-drill diameter, in millimetres. The host validates the main hole
+/// diameter against the tap drill; the grammar mirrors only the name and
+/// nominal.
+pub(super) fn thread_standard(name: &str) -> Option<(&'static str, f64, f64)> {
+    if let Some(thread) = metric_thread(name) {
+        return Some((thread.name, thread.nominal, thread.tap_drill));
+    }
+    inch_thread(name).map(|thread| (thread.name, thread.nominal, thread.tap_drill))
 }
 
 /// The cosmetic thread circle appended to the hole transaction.
@@ -214,22 +330,24 @@ pub(super) struct CosmeticThread {
 /// resolved hole top plane.
 pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
     if let Some(name) = input.thread_standard.as_deref() {
-        let standard = metric_thread(name).ok_or_else(|| {
+        let (canonical, _, tap_drill) = thread_standard(name).ok_or_else(|| {
             invalid(
                 "hole.thread",
                 format!(
-                    "unknown standard metric thread `{name}`; expected M3, M3x0.35, M4, M4x0.5, \
-                     M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, M14x1.5, \
-                     M16, M16x1.5, M18x1.5, M20 or M20x1.5"
+                    "unknown thread designation `{name}`; expected an ISO metric coarse or fine \
+                     thread M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
+                     M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, or \
+                     a unified inch UNC/UNF thread 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, \
+                     3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11"
                 ),
             )
         })?;
-        if (input.diameter - standard.tap_drill).abs() > TAP_DRILL_TOLERANCE {
+        if (input.diameter - tap_drill).abs() > TAP_DRILL_TOLERANCE {
             return Err(invalid(
                 "hole.thread_standard",
                 format!(
                     "{} needs the {:.2} tap-drill hole diameter, got {:.2}",
-                    standard.name, standard.tap_drill, input.diameter
+                    canonical, tap_drill, input.diameter
                 ),
             ));
         }

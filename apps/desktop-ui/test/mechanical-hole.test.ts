@@ -15,7 +15,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
-import { holeCommand, METRIC_THREADS, metricThread } from '../src/domains/mechanical/hole.ts';
+import {
+  holeCommand,
+  INCH_THREADS,
+  METRIC_THREADS,
+  metricThread,
+  THREAD_STANDARDS,
+  threadStandard,
+} from '../src/domains/mechanical/hole.ts';
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
@@ -347,6 +354,91 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
   );
 });
 
+test('the unified inch thread table mirrors the host and the builder fills its tap drill', () => {
+  assert.deepEqual(
+    INCH_THREADS.map(thread => [thread.name, thread.nominal, thread.tapDrill]),
+    [
+      ['1/4-20', 6.35, 5.1054],
+      ['1/4-28', 6.35, 5.4102],
+      ['5/16-18', 7.9375, 6.5278],
+      ['5/16-24', 7.9375, 6.9088],
+      ['3/8-16', 9.525, 7.9375],
+      ['3/8-24', 9.525, 8.4328],
+      ['7/16-14', 11.1125, 9.921875],
+      ['1/2-13', 12.7, 10.715625],
+      ['1/2-20', 12.7, 11.509375],
+      ['5/8-11', 15.875, 13.49375],
+    ],
+    'the inch panel mirror matches the Rust host table',
+  );
+  assert.equal(THREAD_STANDARDS.length, 30, '20 metric plus 10 unified inch');
+  assert.deepEqual(
+    THREAD_STANDARDS.map(thread => thread.name),
+    [
+      ...METRIC_THREADS.map(thread => thread.name),
+      ...INCH_THREADS.map(thread => thread.name),
+    ],
+    'metric names stay first in table order, inch names appended',
+  );
+  assert.equal(metricThread('1/4-20'), null, 'the metric lookup ignores inch names');
+  assert.equal(threadStandard(' 1/4-20 ')?.name, '1/4-20');
+  assert.equal(threadStandard('1/4-20')?.nominal, 6.35);
+  assert.equal(threadStandard('1/4-20')?.tapDrill, 5.1054);
+  assert.equal(threadStandard('5/8-11')?.tapDrill, 13.49375);
+  assert.equal(threadStandard('1/4-32'), null, 'an unlisted inch pitch is not a table entry');
+  assert.equal(threadStandard('1/4-20UNC'), null, 'a suffix is not a table entry');
+  assert.equal(threadStandard('#10-24'), null, 'a numbered size is not a table entry');
+  assert.equal(threadStandard('M6')?.name, 'M6', 'the unified lookup still resolves metric names');
+
+  for (const [name, tapDrill] of INCH_THREADS.map(
+    thread => [thread.name, thread.tapDrill] as const,
+  )) {
+    assert.equal(
+      holeCommand(0, 0, tapDrill, 5, false, null, null, false, false, name),
+      `HOLE 0 0 ${tapDrill} 5 THREAD ${name}`,
+      `${name} at its tap drill`,
+    );
+    assert.equal(
+      holeCommand(0, 0, tapDrill, 5, false, null, null, false, false, ` ${name} `),
+      `HOLE 0 0 ${tapDrill} 5 THREAD ${name}`,
+      `${name} canonical name is written`,
+    );
+  }
+  assert.equal(
+    holeCommand(0, 0, 5.1054, 5, false, null, null, false, false, '1/4-20'),
+    'HOLE 0 0 5.1054 5 THREAD 1/4-20',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5.1054, 5, false, null, null, true, false, '1/4-20'),
+    'HOLE POINT 5.1054 5 THREAD 1/4-20',
+    'the inch name works on the point form',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5.1054, 5, false, null, null, false, true, '1/4-20'),
+    'HOLE FACE 5.1054 5 THREAD 1/4-20',
+    'the inch name works on the face form',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5.1054, 5, false, { diameter: 9, depth: 2 }, null, false, false, '1/4-20'),
+    'HOLE 0 0 5.1054 5 CBORE 9 2 THREAD 1/4-20',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5.0, 5, false, null, null, false, false, '1/4-20'),
+    null,
+    'an inch standard requires its own tap-drill diameter',
+  );
+  assert.equal(
+    holeCommand(0, 0, 5.0, 5, false, null, null, false, false, '1/4-32'),
+    null,
+    'an unlisted inch designation is refused locally',
+  );
+  assert.equal(
+    holeCommand(0, 0, 9.525, 5, false, null, null, false, false, '3/8-24'),
+    null,
+    'the coarse 3/8-16 tap drill does not satisfy the fine 3/8-24',
+  );
+});
+
 test('the hole builder uses the selected sketch point form without reading x/y', () => {
   assert.equal(
     holeCommand(0, 0, 10, 5, false, null, null, true),
@@ -499,6 +591,16 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     '1 2 4.5 5 CBORE 8 2 THREAD M5X0.5',
     'POINT 12.5 6 THREAD M14x1.5',
     'FACE 16.5 THROUGH CSINK 20 90 THREAD m18x1.5',
+    '1 2 5.1054 5 THREAD 1/4-20',
+    '0 0 5.4102 through thread 1/4-28',
+    '1 2 6.5278 5 CBORE 8 2 THREAD 5/16-18',
+    'POINT 6.9088 6 THREAD 5/16-24',
+    'FACE 7.9375 THROUGH CSINK 10 90 THREAD 3/8-16',
+    '1 2 8.4328 5 THREAD 3/8-24',
+    '1 2 9.921875 5 THREAD 7/16-14',
+    '1 2 10.715625 5 THREAD 1/2-13',
+    '1 2 11.509375 5 THREAD 1/2-20',
+    'FACE 13.49375 THROUGH THREAD 5/8-11',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -590,6 +692,11 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'POINT 5 6 THREAD M8x1.5',
     'FACE 5 6 THREAD xyz',
     'FACE 5 6 THREAD M8x',
+    '1 2 5 5 THREAD 1/4-32',
+    '1 2 5 5 THREAD 1/4-20UNC',
+    '1 2 5 5 THREAD #10-24',
+    'POINT 5 6 THREAD 1/4-32',
+    'FACE 5 THROUGH THREAD 5/8-10',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -664,13 +771,14 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /t\('hole\.standard_thread_label'\)/, 'the standard thread label is translated');
   assert.match(source, /t\('hole\.standard_thread_custom'\)/, 'the custom option is translated');
   assert.match(source, /<select/, 'the standard thread selector is a select');
-  assert.match(source, /METRIC_THREADS\.map\(entry =>/, 'the options come from the mirrored table');
+  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the combined 30-name table');
+  assert.doesNotMatch(source, /METRIC_THREADS/, 'the panel uses the combined metric and inch table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.match(source, /setStandardThread\(value\);/, 'the selector writes its own state');
   assert.match(source, /setThread\(standard\.name\);/, 'choosing a standard fills the thread field');
   assert.match(source, /setDiameter\(String\(standard\.tapDrill\)\);/, 'choosing a standard fills the tap-drill diameter');
   assert.match(source, /if \(value === ''\) \{\s*setThread\(''\);/, 'clearing the selector clears the thread field');
-  assert.match(source, /metricThread\(thread\) !== null/, 'a standard-name failure picks the standard invalid hint');
+  assert.match(source, /threadStandard\(thread\) !== null/, 'a standard-name failure picks the standard invalid hint');
   assert.match(source, /'hole\.thread_standard_invalid'/, 'the standard thread invalid hint is local');
   assert.match(source, /type="text"/, 'the thread field accepts a standard designation as well as a number');
   assert.match(source, /value=\{thread\}/, 'the thread input is bound to its state');
@@ -695,7 +803,7 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /'hole\.invalid\.csink'/, 'the countersink unusable input hint is local');
   assert.match(
     source,
-    /const invalidKey = baseCommand === null\s*\? 'hole\.invalid'\s*: counterbore\s*\? 'hole\.invalid\.cbore'\s*: countersink\s*\? 'hole\.invalid\.csink'\s*: thread\.trim\(\) !== ''\s*\? metricThread\(thread\) !== null\s*\? 'hole\.thread_standard_invalid'\s*: 'hole\.thread_invalid'\s*: 'hole\.invalid';/,
+    /const invalidKey = baseCommand === null\s*\? 'hole\.invalid'\s*: counterbore\s*\? 'hole\.invalid\.cbore'\s*: countersink\s*\? 'hole\.invalid\.csink'\s*: thread\.trim\(\) !== ''\s*\? threadStandard\(thread\) !== null\s*\? 'hole\.thread_standard_invalid'\s*: 'hole\.thread_invalid'\s*: 'hole\.invalid';/,
   );
   assert.match(source, /t\(invalidKey\)/);
   assert.match(source, /disabled=\{blank \|\| busy\}/, 'the submit is gated on local validity');
@@ -772,19 +880,25 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
   assert.match(zh['hole.hint'], /M14x1\.5/, 'the Chinese hint lists the new M14 fine thread');
   assert.match(en['hole.hint'], /M18x1\.5/, 'the English hint lists the new M18 fine thread');
   assert.match(zh['hole.hint'], /M18x1\.5/, 'the Chinese hint lists the new M18 fine thread');
+  assert.match(en['hole.hint'], /1\/4-20/, 'the English hint lists the unified inch threads');
+  assert.match(zh['hole.hint'], /1\/4-20/, 'the Chinese hint lists the unified inch threads');
+  assert.match(en['hole.hint'], /5\/8-11/, 'the English hint ends with the largest inch thread');
+  assert.match(zh['hole.hint'], /5\/8-11/, 'the Chinese hint ends with the largest inch thread');
   assert.ok(
     en['hole.hint'].includes(
       'M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, '
-      + 'M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20 or M20x1.5',
+      + 'M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5; unified inch UNC/UNF '
+      + '1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11',
     ),
-    'the English hint lists all 20 standards in table order',
+    'the English hint lists all 30 standards in table order',
   );
   assert.ok(
     zh['hole.hint'].includes(
       'M3、M3x0.35、M4、M4x0.5、M5、M5x0.5、M6、M6x0.75、M8、M8x1、M10、M10x1.25、'
-      + 'M12、M12x1.25、M14x1.5、M16、M16x1.5、M18x1.5、M20、M20x1.5',
+      + 'M12、M12x1.25、M14x1.5、M16、M16x1.5、M18x1.5、M20、M20x1.5；统一英制 UNC/UNF '
+      + '1/4-20、1/4-28、5/16-18、5/16-24、3/8-16、3/8-24、7/16-14、1/2-13、1/2-20、5/8-11',
     ),
-    'the Chinese hint lists all 20 standards in table order',
+    'the Chinese hint lists all 30 standards in table order',
   );
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });

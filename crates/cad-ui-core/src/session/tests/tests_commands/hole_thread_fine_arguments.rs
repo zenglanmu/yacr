@@ -1,10 +1,12 @@
 //! Typed-argument contracts for the standard metric fine `HOLE ... THREAD`
 //! designations (`M6x0.75`..`M20x1.5` plus the r134 `M3x0.35`, `M4x0.5`,
 //! `M5x0.5`, `M14x1.5`, `M18x1.5`; all three forms, case-insensitive
-//! canonicalisation).
+//! canonicalisation) and the r163 unified inch UNC/UNF names
+//! (`1/4-20`..`5/8-11`; the name carries the nominal diameter, the host owns
+//! the tap-drill check).
 
 use super::super::super::*;
-use cad_app::{HoleCounterbore, HoleInput};
+use cad_app::{HoleCounterbore, HoleCountersink, HoleInput};
 
 use crate::session::commands::parse_hole_argument;
 
@@ -125,7 +127,9 @@ fn hole_thread_fine_refuses_unknown_designations_as_hole_thread() {
     assert!(
         error.contains(
             "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
-             M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20 or M20x1.5"
+             M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, or \
+             a unified inch UNC/UNF thread 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, \
+             3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11"
         ),
         "{error}"
     );
@@ -188,4 +192,122 @@ fn hole_thread_fine_leaves_the_coarse_and_numeric_paths_unchanged() {
     let numeric = parse_hole_argument("1 2 5 12 THREAD 8").expect("numeric THREAD 8");
     assert_eq!(numeric.thread_nominal, Some(8.0));
     assert_eq!(numeric.thread_standard, None);
+}
+
+#[test]
+fn hole_thread_inch_parses_all_ten_designations_on_all_three_forms() {
+    for (name, nominal) in [
+        ("1/4-20", 6.35),
+        ("1/4-28", 6.35),
+        ("5/16-18", 7.9375),
+        ("5/16-24", 7.9375),
+        ("3/8-16", 9.525),
+        ("3/8-24", 9.525),
+        ("7/16-14", 11.1125),
+        ("1/2-13", 12.7),
+        ("1/2-20", 12.7),
+        ("5/8-11", 15.875),
+    ] {
+        let explicit = parse_hole_argument(&format!("1 2 5 12 THREAD {name}"))
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(explicit.thread_standard.as_deref(), Some(name), "{name}");
+        assert_eq!(explicit.thread_nominal, Some(nominal), "{name}");
+        assert_eq!(
+            explicit.counterbore, None,
+            "{name}: explicit keeps no counterbore"
+        );
+        assert!(
+            !explicit.center_from_point && !explicit.center_from_face,
+            "{name}: explicit form"
+        );
+
+        let point = parse_hole_argument(&format!("POINT 5 12 THREAD {name}"))
+            .unwrap_or_else(|error| panic!("POINT {name}: {error}"));
+        assert_eq!(point.thread_standard.as_deref(), Some(name), "{name}");
+        assert_eq!(point.thread_nominal, Some(nominal), "{name}");
+        assert!(point.center_from_point, "{name}: point form");
+        assert!(!point.center_from_face, "{name}: point form");
+
+        let face = parse_hole_argument(&format!("FACE 5 THROUGH THREAD {name}"))
+            .unwrap_or_else(|error| panic!("FACE {name}: {error}"));
+        assert_eq!(face.thread_standard.as_deref(), Some(name), "{name}");
+        assert_eq!(face.thread_nominal, Some(nominal), "{name}");
+        assert!(face.center_from_face, "{name}: face form");
+        assert!(!face.center_from_point, "{name}: face form");
+        assert_eq!(face.depth, None, "{name}: THROUGH stays through");
+    }
+}
+
+#[test]
+fn hole_thread_inch_combines_with_cbore_and_csink_and_keeps_numeric_threads() {
+    let explicit =
+        parse_hole_argument("1 2 5.1054 12 CBORE 8 2 THREAD 1/4-20").expect("inch with CBORE");
+    assert_eq!(explicit.thread_standard.as_deref(), Some("1/4-20"));
+    assert_eq!(explicit.thread_nominal, Some(6.35));
+    assert_eq!(
+        explicit.counterbore,
+        Some(HoleCounterbore {
+            diameter: 8.0,
+            depth: 2.0,
+        })
+    );
+
+    let point =
+        parse_hole_argument("POINT 5 12 CSINK 8 90 THREAD 1/4-28").expect("inch with CSINK");
+    assert_eq!(point.thread_standard.as_deref(), Some("1/4-28"));
+    assert_eq!(point.thread_nominal, Some(6.35));
+    assert!(point.center_from_point);
+    assert_eq!(
+        point.countersink,
+        Some(HoleCountersink {
+            diameter: 8.0,
+            angle: 90.0,
+        })
+    );
+
+    let face =
+        parse_hole_argument("FACE 5 THROUGH CBORE 9 2 THREAD 5/8-11").expect("face inch name");
+    assert_eq!(face.thread_standard.as_deref(), Some("5/8-11"));
+    assert_eq!(face.thread_nominal, Some(15.875));
+    assert!(face.center_from_face);
+
+    // A numeric THREAD <nominal> still has no standard name, and a metric name
+    // on the same three forms is unchanged.
+    let numeric = parse_hole_argument("1 2 5 12 THREAD 6").expect("numeric THREAD 6");
+    assert_eq!(numeric.thread_standard, None);
+    assert_eq!(numeric.thread_nominal, Some(6.0));
+    let metric = parse_hole_argument("POINT 5 12 THREAD M6").expect("metric M6");
+    assert_eq!(metric.thread_standard.as_deref(), Some("M6"));
+    assert_eq!(metric.thread_nominal, Some(6.0));
+}
+
+#[test]
+fn hole_thread_inch_refuses_unknown_designations_as_hole_thread() {
+    for argument in [
+        "1 2 5 12 THREAD 1/4-32",
+        "1 2 5 12 THREAD 1/4-20UNC",
+        "1 2 5 12 THREAD #10-24",
+        "1 2 5 12 THREAD 1/4",
+        "1 2 5 12 THREAD 1/4x20",
+        "1 2 5 12 THREAD 1/2-12",
+        "1 2 5 12 THREAD 5/8-10",
+        "1 2 5 12 THREAD 3/16-20",
+        "POINT 5 12 THREAD 1/4-32",
+        "FACE 5 THROUGH THREAD 5/8-10",
+        "1 2 5 12 CBORE 9 2 THREAD 1/4-32",
+    ] {
+        let error = parse_hole_argument(argument).expect_err(argument);
+        assert!(error.starts_with("hole.thread"), "{argument}: {error}");
+    }
+    let error = parse_hole_argument("1 2 5 12 THREAD 1/4-32").expect_err("1/4-32");
+    assert!(
+        error.contains(
+            "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
+             M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, or \
+             a unified inch UNC/UNF thread 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, \
+             3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11"
+        ),
+        "{error}"
+    );
+    assert!(error.contains("got 1/4-32"), "{error}");
 }

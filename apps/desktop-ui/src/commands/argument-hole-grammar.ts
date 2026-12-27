@@ -24,10 +24,17 @@ const METRIC_THREAD_NAMES = [
   'M20', 'M20x1.5',
 ];
 
+/** The unified inch UNC/UNF thread designations (mirror of Rust). */
+const INCH_THREAD_NAMES = [
+  '1/4-20', '1/4-28', '5/16-18', '5/16-24', '3/8-16', '3/8-24',
+  '7/16-14', '1/2-13', '1/2-20', '5/8-11',
+];
+
 /** A `THREAD` value token: a standard designation or a positive decimal. */
 function isThreadValue(token: string): boolean {
   const upper = token.toUpperCase();
   return METRIC_THREAD_NAMES.some(name => name.toUpperCase() === upper)
+    || INCH_THREAD_NAMES.some(name => name.toUpperCase() === upper)
     || isPositiveDecimal(token);
 }
 
@@ -37,10 +44,12 @@ function isThreadValue(token: string): boolean {
  * (`<diameter> <depth|THROUGH>`), optionally followed by one `CBORE`/`CSINK`
  * keyword and two positive values, optionally followed by
  * `THREAD <nominal|standard>` (case-insensitive keyword; a positive decimal
- * nominal or a standard metric coarse or fine thread name M3, M3x0.35, M4,
+ * nominal, a standard metric coarse or fine thread name (M3, M3x0.35, M4,
  * M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25,
- * M14x1.5, M16, M16x1.5, M18x1.5, M20 or M20x1.5, case-insensitive). No
- * keyword may repeat and `THREAD` must be last.
+ * M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5) or a unified inch UNC/UNF
+ * thread name (1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14,
+ * 1/2-13, 1/2-20, 5/8-11), case-insensitive). No keyword may repeat and
+ * `THREAD` must be last.
  */
 export function isHoleArgument(argument: string): boolean {
   const parts = tokens(argument);

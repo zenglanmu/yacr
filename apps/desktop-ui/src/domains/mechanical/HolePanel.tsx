@@ -6,11 +6,12 @@
 // supplies the centroid and inward normal) is an already-typed host command: it
 // cuts one hole, preceded by an optional counterbore cylinder or countersink
 // cone in every form, and optionally appends `THREAD <nominal>` (a cosmetic
-// construction circle on the host; empty means no thread). A standard metric
-// thread `<select>` (`M3`..`M20x1.5`, coarse and fine) fills the hole diameter with that standard's
-// tap-drill diameter and the thread field with the designation; the user may
-// still edit both freely, and the builder requires the diameter to match the
-// tap drill. This panel only builds the line through
+// construction circle on the host; empty means no thread). A standard thread
+// `<select>` (the 20 ISO metric coarse/fine names `M3`..`M20x1.5` plus the 10
+// unified inch UNC/UNF names `1/4-20`..`5/8-11`) fills the hole diameter with
+// that standard's tap-drill diameter and the thread field with the designation;
+// the user may still edit both freely, and the builder requires the diameter to
+// match the tap drill. This panel only builds the line through
 // `holeCommand` and dispatches it on the one `cad_command` funnel. A host
 // refusal is shown verbatim; an unusable input is named locally before IPC.
 // CBORE and CSINK are mutually exclusive. This slice is a simple hole, not a
@@ -18,7 +19,7 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { holeCommand, METRIC_THREADS, metricThread } from './hole.ts';
+import { holeCommand, THREAD_STANDARDS, threadStandard } from './hole.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
 function refusalText(answer: unknown, command: string): string {
@@ -74,7 +75,7 @@ export function HolePanel() {
       : countersink
         ? 'hole.invalid.csink'
         : thread.trim() !== ''
-          ? metricThread(thread) !== null
+          ? threadStandard(thread) !== null
             ? 'hole.thread_standard_invalid'
             : 'hole.thread_invalid'
           : 'hole.invalid';
@@ -241,14 +242,14 @@ export function HolePanel() {
               setThread('');
               return;
             }
-            const standard = metricThread(value);
+            const standard = threadStandard(value);
             if (standard === null) return;
             setThread(standard.name);
             setDiameter(String(standard.tapDrill));
           }}
         >
           <option value="">{t('hole.standard_thread_custom')}</option>
-          {METRIC_THREADS.map(entry => (
+          {THREAD_STANDARDS.map(entry => (
             <option key={entry.name} value={entry.name}>{entry.name}</option>
           ))}
         </select>
