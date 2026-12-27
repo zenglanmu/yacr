@@ -36,6 +36,8 @@ fn hole_custom_thread_parses_on_all_three_forms_and_canonicalises() {
     );
 
     let lowercase = HoleInput {
+        x: 1.0,
+        y: 2.0,
         thread_nominal: Some(7.5),
         thread_standard: Some("M7.5x1.25".into()),
         ..base()
@@ -47,6 +49,8 @@ fn hole_custom_thread_parses_on_all_three_forms_and_canonicalises() {
     );
 
     let trailing_zero = HoleInput {
+        x: 1.0,
+        y: 2.0,
         thread_nominal: Some(7.0),
         thread_standard: Some("M7x1".into()),
         ..base()
