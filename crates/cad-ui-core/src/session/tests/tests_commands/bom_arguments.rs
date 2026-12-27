@@ -32,7 +32,12 @@ fn bomset_parses_qty_part_and_extra_column_keys() {
         ("5 material Al", 5, "MATERIAL", "Al"),
         ("6 DESC_1 text", 6, "DESC_1", "text"),
         ("7 A1 12.5", 7, "A1", "12.5"),
-        ("8 MATERIAL stainless steel", 8, "MATERIAL", "stainless steel"),
+        (
+            "8 MATERIAL stainless steel",
+            8,
+            "MATERIAL",
+            "stainless steel",
+        ),
         ("9 MATERIAL ", 9, "MATERIAL", ""),
         ("10 MATERIAL   ", 10, "MATERIAL", ""),
         ("11 MATERIAL  AL  ", 11, "MATERIAL", "AL"),
@@ -73,13 +78,13 @@ fn bomset_refuses_malformed_operands_and_names_the_new_syntax() {
         ("1 ABCDEFGHIJKLMNOPQ 1", "drawing.bom_field"),
         ("1  MATERIAL x", "drawing.bom_field"),
     ] {
-        let error = parse_bomset_argument(argument, &format!("BOMSET {argument}"))
-            .expect_err("refused");
+        let error =
+            parse_bomset_argument(argument, &format!("BOMSET {argument}")).expect_err("refused");
         assert!(error.contains(code), "{argument:?}: {error}");
     }
     for argument in ["", "1", "1 MATERIAL"] {
-        let error = parse_bomset_argument(argument, &format!("BOMSET {argument}"))
-            .expect_err("refused");
+        let error =
+            parse_bomset_argument(argument, &format!("BOMSET {argument}")).expect_err("refused");
         assert!(
             error.contains(
                 "BOMSET takes <item> QTY <n>, <item> PART <name> or <item> <KEY> <value>"
@@ -93,8 +98,8 @@ fn bomset_refuses_malformed_operands_and_names_the_new_syntax() {
         ("1 材料 x", "材料"),
         ("1 ABCDEFGHIJKLMNOPQ 1", "ABCDEFGHIJKLMNOPQ"),
     ] {
-        let error = parse_bomset_argument(argument, &format!("BOMSET {argument}"))
-            .expect_err("refused");
+        let error =
+            parse_bomset_argument(argument, &format!("BOMSET {argument}")).expect_err("refused");
         assert!(
             error.contains(&format!(
                 "drawing.bom_field: expected QTY, PART or an extra column key, got {got}"

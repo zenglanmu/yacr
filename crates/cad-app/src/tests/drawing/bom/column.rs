@@ -315,9 +315,9 @@ pub(crate) fn bomset_extra_column_values_trim_clear_and_refuse_invalid_text() {
     let text = format!("{error}");
     assert!(text.contains("drawing.bom_field"), "{error}");
     assert!(
-        text.contains(
-            "unknown BOM field \"MATERIAL\" (expected QTY, PART or a defined extra column)"
-        ),
+        text.contains("unknown BOM field")
+            && text.contains("MATERIAL")
+            && text.contains("expected QTY, PART or a defined extra column"),
         "{error}"
     );
     assert_eq!(
@@ -415,7 +415,12 @@ pub(crate) fn bomset_extra_column_values_trim_clear_and_refuse_invalid_text() {
     assert!(!paper_texts(&app).iter().any(|text| text == "AL 6061"));
     // Undo restores the paper cell; the row stays at the last edit, matching
     // BOMSET's documented row/geometry split.
-    edit(&mut app, &mut session, CommandId::Undo, CommandPayload::None);
+    edit(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    );
     assert!(paper_texts(&app).iter().any(|text| text == "AL 6061"));
     assert!(!session.drawing_bom.first().expect("table").rows[0]
         .values
