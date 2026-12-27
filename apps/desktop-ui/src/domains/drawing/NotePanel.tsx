@@ -11,13 +11,14 @@ export function DrawingNoteBody() {
   const [leaderX, setLeaderX] = useState('');
   const [leaderY, setLeaderY] = useState('');
   const [text, setText] = useState('ROUGH MACHINED FINISH');
+  const [border, setBorder] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const apply = async () => {
     setError('');
     setNotice('');
-    const command = drawNoteCommand(x, y, text, leaderX, leaderY);
+    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border);
     if (command === null) {
       setError(t('drawing.note_panel.invalid'));
       return;
@@ -66,6 +67,14 @@ export function DrawingNoteBody() {
           maxLength={256}
           value={text}
           onChange={event => setText(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.note.border')}</span>
+        <input
+          type="checkbox"
+          checked={border}
+          onChange={event => setBorder(event.currentTarget.checked)}
         />
       </label>
       <button type="button" className="assembly-mates__apply-button" onClick={() => void apply()}>

@@ -5,8 +5,9 @@
 //! drawing entity and renders without a second model. An optional leader adds
 //! a paper LINE from the note insertion point to a target point plus a two-leg
 //! V arrowhead whose tip sits on that target (all in the same transaction).
-//! There is no background mask, symbol or associative attachment: those stay
-//! explicit pending rows.
+//! An optional rectangular border adds four paper LINEs around the text box
+//! (also in the same transaction). There is no background mask, symbol or
+//! associative attachment: those stay explicit pending rows.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -33,6 +34,16 @@ const NOTE_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
 const NOTE_LEADER_MIN_DISTANCE: f64 = 1e-6;
 /// The BOM table owns `draw_order >= 1000`; notes stay below it.
 const NOTE_ORDER: i64 = 800;
+/// Paper `draw_order` shared by the four optional border LINEs: above the
+/// leader band (`790..=792`), below the note TEXT (`800`) and the symbol band
+/// (`810`).
+const NOTE_BORDER_ORDER: i64 = 795;
+/// Padding between the estimated text box and the border (paper millimetres).
+const NOTE_BORDER_PADDING: f64 = 1.0;
+/// Declared advance of one character in the border width estimate: every
+/// character counts `0.7 × NOTE_HEIGHT`. There are no font metrics, so this is
+/// a deterministic estimate, never a measured advance.
+const NOTE_BORDER_WIDTH_FACTOR: f64 = 0.7;
 const NOTE_MAX_BYTES: usize = 256;
 
 /// The payload of one `DRAWNOTE` placement.
@@ -43,6 +54,8 @@ pub struct DrawNoteInput {
     /// Optional leader target `[tx, ty]` on paper; `None` writes only the note.
     pub leader: Option<[f64; 2]>,
     pub text: String,
+    /// `true` writes four paper LINEs around the estimated text box.
+    pub border: bool,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -84,8 +97,9 @@ fn paper_line(
 }
 
 impl Application {
-    /// `DRAWNOTE x y [LEADER <tx> <ty>] <text>`: write one paper TEXT
-    /// annotation and, with a leader, its LINE and V arrowhead.
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>`: write one paper TEXT
+    /// annotation, with a leader its LINE and V arrowhead, and with a border
+    /// four paper LINEs around the estimated text box.
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,
@@ -96,7 +110,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.note_payload",
-                    "DRAWNOTE takes a DrawNote { x, y, leader, text } payload",
+                    "DRAWNOTE takes a DrawNote { x, y, leader, text, border } payload",
                 ))
             }
         };
@@ -221,6 +235,27 @@ impl Application {
                 ));
             }
         }
+        if input.border {
+            let width = text.chars().count() as f64 * NOTE_HEIGHT * NOTE_BORDER_WIDTH_FACTOR;
+            let left = input.x - NOTE_BORDER_PADDING;
+            let bottom = input.y - NOTE_BORDER_PADDING;
+            let right = input.x + width + NOTE_BORDER_PADDING;
+            let top = input.y + NOTE_HEIGHT + NOTE_BORDER_PADDING;
+            for (start, end) in [
+                ((left, bottom), (right, bottom)),
+                ((right, bottom), (right, top)),
+                ((right, top), (left, top)),
+                ((left, top), (left, bottom)),
+            ] {
+                entities.push(paper_line(
+                    candidate.allocate_entity_id(),
+                    layout,
+                    start,
+                    end,
+                    NOTE_BORDER_ORDER,
+                ));
+            }
+        }
         let label = "drawnote";
         let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
             .iter()
@@ -252,6 +287,11 @@ impl Application {
             Some([tx, ty]) => format!(" with a leader line and arrow to ({tx} , {ty})"),
             None => String::new(),
         };
+        let border_detail = if input.border {
+            " with a rectangular border (4 paper lines)"
+        } else {
+            ""
+        };
         Ok(CommandOutcome {
             objects,
             changes: Some(Arc::new(change_set)),
@@ -259,7 +299,7 @@ impl Application {
                 object: None,
                 code: "drawing.note_created".into(),
                 message: format!(
-                    "DRAWNOTE: wrote a {NOTE_HEIGHT} mm paper annotation at ({} , {}){leader_detail}; \
+                    "DRAWNOTE: wrote a {NOTE_HEIGHT} mm paper annotation at ({} , {}){leader_detail}{border_detail}; \
                      background masks, symbols and associative attachment are NOT IMPLEMENTED",
                     input.x, input.y,
                 ),

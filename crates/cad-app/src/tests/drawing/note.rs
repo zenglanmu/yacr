@@ -64,6 +64,7 @@ pub(crate) fn note(
                 y,
                 leader: None,
                 text: text.into(),
+                border: false,
             }),
         },
     )
@@ -90,6 +91,34 @@ fn note_with_leader(
                 y,
                 leader: Some([tx, ty]),
                 text: text.into(),
+                border: false,
+            }),
+        },
+    )
+}
+
+/// A border note: `border = true`, with an optional leader target.
+fn note_with_border(
+    app: &mut Application,
+    session: &mut SessionState,
+    x: f64,
+    y: f64,
+    text: &str,
+    leader: Option<[f64; 2]>,
+) -> CadResult<CommandOutcome> {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id: CommandId::DrawNote,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::DrawNote(crate::DrawNoteInput {
+                x,
+                y,
+                leader,
+                text: text.into(),
+                border: true,
             }),
         },
     )
@@ -102,6 +131,14 @@ fn drawnote_writes_one_paper_text_and_undoes_in_one_step() {
     let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
     let outcome = note(&mut app, &mut session, 35.0, 200.0, "ROUGH MACHINED FINISH").expect("note");
     assert_eq!(outcome.objects.len(), 1, "a plain note is one TEXT");
+    assert_eq!(outcome.diagnostics.len(), 1);
+    assert_eq!(outcome.diagnostics[0].code, "drawing.note_created");
+    assert_eq!(
+        outcome.diagnostics[0].message,
+        "DRAWNOTE: wrote a 3.5 mm paper annotation at (35 , 200); background masks, \
+         symbols and associative attachment are NOT IMPLEMENTED",
+        "a plain note keeps its diagnostic message verbatim"
+    );
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     let notes: Vec<&DbEntity> = drawing
         .entities()
@@ -294,4 +331,231 @@ fn drawnote_requires_an_active_paper_sheet() {
     let (mut app, mut session) = note_app();
     let error = note(&mut app, &mut session, 35.0, 40.0, "NO SHEET").expect_err("no sheet");
     assert!(format!("{error}").contains("drawing.no_sheet"), "{error}");
+}
+
+#[test]
+fn drawnote_border_wraps_the_text_box_in_four_paper_lines() {
+    let (mut app, mut session) = note_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let text = "SEE DETAIL";
+    let outcome =
+        note_with_border(&mut app, &mut session, 35.0, 200.0, text, None).expect("border note");
+    assert_eq!(outcome.objects.len(), 5, "TEXT + four border LINEs");
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let entities: Vec<&DbEntity> = outcome
+        .objects
+        .iter()
+        .map(|id| drawing.entity(EntityId(id.0)).expect("created entity"))
+        .collect();
+    for entity in &entities {
+        assert_eq!(entity.space, SpaceId::Paper(LayoutId(1)));
+        assert_eq!(entity.layer, LayerId(0));
+    }
+    assert_eq!(entities[0].object.type_key, "AcDbText");
+    assert_eq!(entities[0].draw_order, 800);
+    assert!(matches!(
+        &entities[0].geometry,
+        SemanticGeometry::Text { text: stored, .. } if stored == text
+    ));
+    // Declared estimate: every character is 0.7 * 3.5 mm, padding is 1 mm.
+    let width = text.chars().count() as f64 * 3.5 * 0.7;
+    let left = 35.0 - 1.0;
+    let bottom = 200.0 - 1.0;
+    let right = 35.0 + width + 1.0;
+    let top = 200.0 + 3.5 + 1.0;
+    let expected = [
+        ((left, bottom), (right, bottom)),
+        ((right, bottom), (right, top)),
+        ((right, top), (left, top)),
+        ((left, top), (left, bottom)),
+    ];
+    for (entity, (start, end)) in entities[1..].iter().zip(expected) {
+        assert_eq!(entity.object.type_key, "AcDbLine");
+        assert_eq!(entity.draw_order, 795, "shared border band");
+        let SemanticGeometry::Line {
+            start: got_start,
+            end: got_end,
+        } = &entity.geometry
+        else {
+            panic!("a border edge is a LINE: {entity:?}");
+        };
+        assert_eq!(got_start.z, 0.0);
+        assert_eq!(got_end.z, 0.0);
+        assert!(
+            close((got_start.x, got_start.y), start) && close((got_end.x, got_end.y), end),
+            "border edge {start:?}->{end:?} got {got_start:?}->{got_end:?}"
+        );
+    }
+    assert_eq!(outcome.diagnostics.len(), 1);
+    assert_eq!(outcome.diagnostics[0].code, "drawing.note_created");
+    assert!(
+        outcome.diagnostics[0]
+            .message
+            .contains("rectangular border"),
+        "{}",
+        outcome.diagnostics[0].message
+    );
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 1),
+        "a border note is one transaction"
+    );
+    execute(&mut app, &mut session, CommandId::Undo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    for id in &outcome.objects {
+        assert!(
+            drawing.entity(EntityId(id.0)).is_none(),
+            "one undo removes border row {id:?}"
+        );
+    }
+    execute(&mut app, &mut session, CommandId::Redo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    for id in &outcome.objects {
+        assert!(
+            drawing.entity(EntityId(id.0)).is_some(),
+            "redo restores border row {id:?}"
+        );
+    }
+}
+
+#[test]
+fn drawnote_border_with_leader_keeps_text_leader_then_border_order() {
+    let (mut app, mut session) = note_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let text = "SEE DETAIL";
+    let outcome = note_with_border(
+        &mut app,
+        &mut session,
+        35.0,
+        200.0,
+        text,
+        Some([80.0, 220.0]),
+    )
+    .expect("border leader note");
+    assert_eq!(
+        outcome.objects.len(),
+        8,
+        "TEXT + leader + two arrow legs + four border LINEs"
+    );
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let entities: Vec<&DbEntity> = outcome
+        .objects
+        .iter()
+        .map(|id| drawing.entity(EntityId(id.0)).expect("created entity"))
+        .collect();
+    assert_eq!(entities[0].object.type_key, "AcDbText");
+    assert_eq!(entities[0].draw_order, 800);
+    assert_eq!(entities[1].draw_order, 790, "leader line band");
+    assert_eq!(entities[2].draw_order, 791, "first arrow leg");
+    assert_eq!(entities[3].draw_order, 792, "second arrow leg");
+    let (start, end) = line_points(entities[1]);
+    assert!(close(start, (35.0, 200.0)));
+    assert!(close(end, (80.0, 220.0)));
+    let width = text.chars().count() as f64 * 3.5 * 0.7;
+    let left = 35.0 - 1.0;
+    let bottom = 200.0 - 1.0;
+    let right = 35.0 + width + 1.0;
+    let top = 200.0 + 3.5 + 1.0;
+    let expected = [
+        ((left, bottom), (right, bottom)),
+        ((right, bottom), (right, top)),
+        ((right, top), (left, top)),
+        ((left, top), (left, bottom)),
+    ];
+    for (entity, (start, end)) in entities[4..].iter().zip(expected) {
+        assert_eq!(entity.draw_order, 795);
+        let (got_start, got_end) = line_points(entity);
+        assert!(
+            close(got_start, start) && close(got_end, end),
+            "border edge {start:?}->{end:?} got {got_start:?}->{got_end:?}"
+        );
+    }
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 1)
+    );
+    execute(&mut app, &mut session, CommandId::Undo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    for id in &outcome.objects {
+        assert!(
+            drawing.entity(EntityId(id.0)).is_none(),
+            "undo removes {id:?}"
+        );
+    }
+    execute(&mut app, &mut session, CommandId::Redo);
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    for id in &outcome.objects {
+        assert!(
+            drawing.entity(EntityId(id.0)).is_some(),
+            "redo restores {id:?}"
+        );
+    }
+}
+
+#[test]
+fn drawnote_border_refusals_write_nothing() {
+    let (mut app, mut session) = note_app();
+    let error = note_with_border(&mut app, &mut session, 35.0, 40.0, "NO SHEET", None)
+        .expect_err("no sheet");
+    assert!(format!("{error}").contains("drawing.no_sheet"), "{error}");
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    for (x, y, text, leader, code) in [
+        (35.0, 40.0, "   ", None, "drawing.note_empty"),
+        (f64::NAN, 40.0, "NOTE", None, "drawing.note_position"),
+        (
+            40.0,
+            40.0,
+            "NOTE",
+            Some([f64::NAN, 50.0]),
+            "drawing.note_leader",
+        ),
+        (
+            40.0,
+            40.0,
+            "NOTE",
+            Some([40.0, 40.0]),
+            "drawing.note_leader",
+        ),
+    ] {
+        let error =
+            note_with_border(&mut app, &mut session, x, y, text, leader).expect_err("refused");
+        assert!(format!("{error}").contains(code), "{code}: {error}");
+    }
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before,
+        "refused border notes change nothing"
+    );
+}
+
+#[test]
+fn drawnote_payload_mismatch_names_the_border_field() {
+    let (mut app, mut session) = note_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let error = app
+        .execute(
+            &mut session,
+            Command {
+                schema_version: 1,
+                id: CommandId::DrawNote,
+                document: DocumentId(1),
+                viewport: ViewportId(1),
+                payload: CommandPayload::None,
+            },
+        )
+        .expect_err("payload mismatch");
+    let text = format!("{error}");
+    assert!(text.contains("drawing.note_payload"), "{text}");
+    assert!(
+        text.contains("DrawNote { x, y, leader, text, border }"),
+        "{text}"
+    );
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before
+    );
 }

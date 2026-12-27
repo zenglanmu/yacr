@@ -3945,6 +3945,7 @@
   "drawing.detail_panel.scale": "Scale (SCALE, blank = automatic fit)",
   "drawing.detail_panel.scale_invalid": "The scale is invalid: enter a finite number greater than 0 and at most 1000, or leave it blank for the automatic fit.",
   "drawing.panel.note": "Note",
+  "drawing.note.border": "Border",
   "drawing.note_panel.hint": "Place a free-text annotation at paper millimetre coordinates; an optional leader target draws a leader line from the note to that point with an arrowhead.",
   "drawing.note_panel.text": "Text",
   "drawing.note_panel.add": "Add note",

@@ -368,9 +368,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；LINE/POLYLINE 线段；圆或整段圆弧完全位于边界内的 CIRCLE/ARC 直接复制为精确实体（弧按弧段判定，圆按整圆；椭圆/多边形边界按弧采样保守判定），其余 CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；源 ELLIPSE（仅模型 XY 平面）完全位于边界内 → 精确 ELLIPSE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 SPLINE（XY 平面）完全位于边界内 → 精确 SPLINE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 Body3d 取精确 B-rep 去重边（同 DRAWVIEW 展开：placement、Line/Circle/Arc、Unsupported/Unavailable 不复制、无 display 回退，并追加 `drawing.view_body_unavailable`/`drawing.view_body_edges_skipped` 诊断（`DETAILVIEW:` 前缀））后按现有边界裁剪/精确复制/近似规则处理——体边 CIRCLE/ARC 在模型 XY 平面（法向 ±Z，−Z 弧换到 +Z 帧）照旧精确/采样；其它平面的体边 CIRCLE/ARC 按模型 XY 投影采样为折线段裁剪并计入 `drawing.detail_approx`（每条曲线计 1）；体 LINE 按 XY 投影裁剪，竖直边退化成零长度不复制；边界内 POINT；
   旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL A`
   标签）并加 paper viewport，父视图在 `DETAILMARK_<n>` 图层写静态边界与 `A` 标签（圆弧/样条/自由手绘与
-  自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y [LEADER <tx> <ty>] <text>`
+  自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>`
   写 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
-  两段 V 箭头，tip 落在目标点，draw_order 790/791/792；遮罩/符号/关联仍未实现）；`WELDCUTLIST x y` /
+  两段 V 箭头，tip 落在目标点，draw_order 790/791/792；首词 `BORDER` 时在同事务写 4 条纸面矩形边框 LINE
+  （layer 0、draw_order 795；宽 = 字符数 × 3.5 × 0.7 mm，四周留 1.0 mm padding）；遮罩/符号/关联仍未实现）；
+  `WELDCUTLIST x y` /
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含
   MATERIAL/COLOR/TRANSPARENCY/TEXTURE 列），各占
   900/910/920 `draw_order` 带、重跑只替换自己的旧表、一次事务/一步撤销；Drawing Tables 托盘面板

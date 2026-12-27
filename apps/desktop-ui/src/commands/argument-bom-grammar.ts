@@ -407,16 +407,21 @@ export function isDetailViewArgument(argument: string): boolean {
 }
 
 /**
- * `DRAWNOTE x y [LEADER <tx> <ty>] <text>`: two finite paper coordinates, an
+ * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>`: an optional case-
+ * insensitive leading `BORDER` keyword, two finite paper coordinates, an
  * optional case-insensitive `LEADER` keyword with two finite target coordinates
- * and a non-empty text tail. Mirrors `drawtitle_argument.rs::drawnote_argument`
- * (a text whose first word is `LEADER` enters the leader form).
+ * and a non-empty text tail. Mirrors
+ * `drawtitle_argument.rs::parse_drawnote_argument` (a text whose first word is
+ * `LEADER` enters the leader form; a `BORDER` anywhere else stays text).
  */
 export function isDrawNoteArgument(argument: string): boolean {
   const parts = tokens(argument);
-  if (parts.length < 2) return false;
-  if (!isFiniteDecimal(parts[0]) || !isFiniteDecimal(parts[1])) return false;
-  const rest = parts.slice(2);
+  const body = parts.length > 0 && parts[0].toUpperCase() === 'BORDER'
+    ? parts.slice(1)
+    : parts;
+  if (body.length < 2) return false;
+  if (!isFiniteDecimal(body[0]) || !isFiniteDecimal(body[1])) return false;
+  const rest = body.slice(2);
   let noteStart = 0;
   if (rest.length > 0 && rest[0].toUpperCase() === 'LEADER') {
     if (rest.length < 3) return false;

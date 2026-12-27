@@ -103,6 +103,12 @@ test('DRAWNOTE preserves the annotation text and its internal spacing', () => {
     'DRAWNOTE 10 20 leader 30 40 See Detail A',
   );
   assert.equal(sent('drawnote 10 20  Two  spaces'), 'DRAWNOTE 10 20  Two  spaces');
+  assert.equal(sent('drawnote border 10 20 Hello'), 'DRAWNOTE border 10 20 Hello');
+  assert.equal(sent('drawnote BORDER 10 20 Hello'), 'DRAWNOTE BORDER 10 20 Hello');
+  assert.equal(
+    sent('drawnote BORDER 10 20 leader 30 40 See Detail A'),
+    'DRAWNOTE BORDER 10 20 leader 30 40 See Detail A',
+  );
   assert.equal(sent('drawnote'), 'DRAWNOTE');
 });
 
@@ -155,6 +161,8 @@ test('the new case-preserving tails keep the local admission unchanged', () => {
     ['bomtemplatesave MyTemplate', 'BOMTEMPLATESAVE MyTemplate'],
     ['drawtitle title My Sheet', 'DRAWTITLE title My Sheet'],
     ['drawnote 10 20 Note', 'DRAWNOTE 10 20 Note'],
+    ['drawnote border 10 20 Note', 'DRAWNOTE border 10 20 Note'],
+    ['drawnote BORDER 10 20  Two  spaces', 'DRAWNOTE BORDER 10 20  Two  spaces'],
     ['geomtol 10 20 Flatness 0.05', 'GEOMTOL 10 20 Flatness 0.05'],
     ['surfacefinish 10 20 Ra 3.2', 'SURFACEFINISH 10 20 Ra 3.2'],
     ['holecallout 10 20 Ø10 h7', 'HOLECALLOUT 10 20 Ø10 h7'],

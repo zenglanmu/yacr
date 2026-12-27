@@ -86,13 +86,46 @@ test('drawNoteCommand refuses half-filled or non-numeric leader targets', () => 
   );
 });
 
+test('drawNoteCommand emits DRAWNOTE BORDER with and without a leader', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'ROUGH MACHINED FINISH', '', '', true),
+    'DRAWNOTE BORDER 35 200 ROUGH MACHINED FINISH',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', 80, 220, true),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand('35', '200', '  TWO SPACES  ', '80', '220', true),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 TWO SPACES',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', false),
+    'DRAWNOTE 35 200 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', 80, '', true),
+    null,
+    'a half-filled leader is still refused with a border',
+  );
+  assert.equal(drawNoteCommand(35, 200, '   ', '', '', true), null);
+  assert.equal(drawNoteCommand('x', 200, 'NOTE', '', '', true), null);
+  assert.equal(drawNoteCommand(35, 200, 'x'.repeat(257), '', '', true), null);
+  assert.equal(drawNoteCommand(35, 200, 'BAD\nLINE', '', '', true), null);
+});
+
 test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);
   assert.match(source, /const \[leaderY, setLeaderY\] = useState\(''\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY\)/);
+  assert.match(source, /const \[border, setBorder\] = useState\(false\);/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border\)/);
   assert.match(source, /drawing\.note_panel\.leader_x/);
   assert.match(source, /drawing\.note_panel\.leader_y/);
+  assert.match(source, /drawing\.note\.border/);
+  assert.match(source, /type="checkbox"/);
+  assert.match(source, /checked=\{border\}/);
+  assert.match(source, /setBorder\(event\.currentTarget\.checked\)/);
   assert.match(source, /t\('drawing\.note_panel\.invalid'\)/);
   assert.match(source, /role="alert"/);
   assert.equal(
@@ -118,6 +151,7 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
     'drawing.note_panel.invalid',
     'drawing.note_panel.leader_x',
     'drawing.note_panel.leader_y',
+    'drawing.note.border',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
@@ -129,6 +163,8 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
   assert.match(en['drawing.note_panel.invalid'], /leader/i);
   assert.match(zh['drawing.note_panel.leader_x'], /引线/);
   assert.match(en['drawing.note_panel.leader_x'], /Leader/);
+  assert.equal(zh['drawing.note.border'], '边框');
+  assert.equal(en['drawing.note.border'], 'Border');
 });
 
 test('the note work stays within the code-file size gate', async () => {

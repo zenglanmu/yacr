@@ -175,6 +175,7 @@ test('detail view write line is exact and rejects bad circles', () => {
 test('note write line keeps free text and rejects bad input', () => {
   assert.equal(drawNoteCommand(35, 200, 'ROUGH MACHINED FINISH'), 'DRAWNOTE 35 200 ROUGH MACHINED FINISH');
   assert.equal(drawNoteCommand('35', '200', '  TWO SPACES  '), 'DRAWNOTE 35 200 TWO SPACES');
+  assert.equal(drawNoteCommand(35, 200, 'NOTE', '', '', true), 'DRAWNOTE BORDER 35 200 NOTE');
   assert.equal(drawNoteCommand(35, 200, '   '), null);
   assert.equal(drawNoteCommand(35, 200, 'x'.repeat(257)), null);
   assert.equal(drawNoteCommand(35, 200, 'BAD\nLINE'), null);

@@ -169,6 +169,7 @@ fn two_sheets_keep_their_own_bom_template_and_notes_across_reopen() {
             y: 185.0,
             leader: None,
             text: "SHEET TWO NOTE".into(),
+            border: false,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
