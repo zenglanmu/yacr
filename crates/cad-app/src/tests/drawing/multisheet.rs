@@ -273,6 +273,17 @@ fn box_body(id: u128) -> DbEntity {
 fn section_and_detail_layers_stay_on_their_own_sheet() {
     let mut b = base_builder();
     b.insert_entity(box_body(10)).unwrap();
+    // A real model LINE inside the sheet-2 detail boundary: the detail view
+    // copies top-model geometry only, never another sheet's section copies.
+    b.insert_entity(ent(
+        55,
+        SemanticGeometry::Line {
+            start: point(15.0, 15.0),
+            end: point(25.0, 25.0),
+        },
+        55,
+    ))
+    .unwrap();
     let (mut app, mut session, _) = app_from_builder(b);
     run(
         &mut app,

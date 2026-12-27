@@ -315,7 +315,7 @@ fn a_detail_after_a_projected_view_survives_save_and_reinstall_without_copy_dupl
     let lines: Vec<&DbEntity> = rows
         .iter()
         .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
-        .map(|entity| *entity)
+        .copied()
         .collect();
     assert_eq!(
         lines.len(),

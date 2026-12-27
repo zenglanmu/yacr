@@ -477,8 +477,7 @@ fn copy_layer_prefixes_are_ascii_case_insensitive_and_reference_layers_copy() {
             })
             .unwrap();
     }
-    let mut id = 1u128;
-    for layer in [
+    for (index, layer) in [
         LayerId(1),
         LayerId(2),
         LayerId(3),
@@ -486,11 +485,14 @@ fn copy_layer_prefixes_are_ascii_case_insensitive_and_reference_layers_copy() {
         LayerId(5),
         LayerId(7),
         LayerId(8),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = index as u128 + 1;
         let mut row = model_line(id, (-1.0, id as f64), (1.0, id as f64));
         row.layer = layer;
         builder.insert_entity(row).unwrap();
-        id += 1;
     }
     let mut sketch_line = model_line(20, (-3.0, 0.0), (3.0, 0.0));
     sketch_line.layer = LayerId(6);
