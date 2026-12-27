@@ -184,10 +184,12 @@ pub(crate) fn paper_text(
 }
 
 /// The paper width of one layout's frame, the compatibility wrapper around
-/// `crate::app_drawing_sheet::sheet_size`: the width is the lower border LINE
-/// `(10, 10) -> (width - 10, 10)` on layer 0 (the longest such line wins). A
-/// layout without both drawn borders falls back to the A4 width, so hand-made
-/// layouts keep the historical anchors.
+/// `crate::app_drawing_sheet::sheet_size`: the width and height are derived
+/// from whichever drawn border edges are available on layer 0 (the bottom or
+/// top border gives the width, the left or right border gives the height; the
+/// longest candidate wins). A layout without one usable width and one usable
+/// height candidate falls back to the A4 size, so hand-made layouts keep the
+/// historical anchors.
 pub(crate) fn sheet_width(drawing: &DrawingDatabase, layout: LayoutId) -> f64 {
     crate::app_drawing_sheet::sheet_size(drawing, layout).0
 }
