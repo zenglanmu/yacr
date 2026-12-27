@@ -474,9 +474,10 @@ fn sheetformat_refuses_a_payload_that_is_not_a_sheet_format_without_writing() {
 }
 
 #[test]
-fn sheetformat_refuses_a_sheet_without_a_complete_standard_frame() {
-    // A4 with the left border missing: the four border segments do not match any
-    // standard format, so the command refuses before writing.
+fn sheetformat_refuses_a_sheet_without_a_standard_border_line() {
+    // Title-block and view-region template lines only: none of the twenty
+    // standard border segments is drawn, so no format is recognised and the
+    // command refuses before writing.
     let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
     b.insert_layer(Layer {
         id: LayerId(0),
@@ -491,9 +492,9 @@ fn sheetformat_refuses_a_sheet_without_a_complete_standard_frame() {
     })
     .unwrap();
     for (index, (a, c)) in [
-        ((10.0, 10.0), (287.0, 10.0)),
-        ((287.0, 10.0), (287.0, 200.0)),
-        ((287.0, 200.0), (10.0, 200.0)),
+        // A4 view-region frame bottom and title-block outer bottom lines.
+        ((30.0, 60.0), (277.0, 60.0)),
+        ((167.0, 10.0), (287.0, 10.0)),
     ]
     .into_iter()
     .enumerate()
@@ -521,6 +522,11 @@ fn sheetformat_refuses_a_sheet_without_a_complete_standard_frame() {
     session.active_space = SpaceId::Paper(LayoutId(1));
     let before_revision = revision(&app);
     let before_undo = undo_depth(&app);
+    assert_eq!(
+        crate::current_sheet_format(drawing(&app), LayoutId(1)),
+        None,
+        "non-border template lines do not identify a format"
+    );
 
     let error =
         sheetformat(&mut app, &mut session, crate::SheetFormat::A3).expect_err("no standard frame");
@@ -529,7 +535,7 @@ fn sheetformat_refuses_a_sheet_without_a_complete_standard_frame() {
     assert!(text.contains("no standard frame"), "{text}");
     assert_eq!(revision(&app), before_revision);
     assert_eq!(undo_depth(&app), before_undo);
-    assert_eq!(segments(&app, LayoutId(1)).len(), 3, "nothing was written");
+    assert_eq!(segments(&app, LayoutId(1)).len(), 2, "nothing was written");
 }
 
 #[test]

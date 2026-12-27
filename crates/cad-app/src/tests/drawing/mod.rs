@@ -328,6 +328,8 @@ mod note;
 mod section;
 // `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's paper format.
 mod sheet_format;
+// `current_sheet_format`/`SHEETFORMAT` on a sheet with an incomplete border.
+mod sheet_format_partial;
 mod sheet_numbers;
 // `sheet_size`: paper size from any available sheet-border edge.
 mod sheet_size_borders;

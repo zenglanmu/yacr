@@ -3,10 +3,12 @@
 //!
 //! A sheet's paper format is not a stored layout field: the drawn frame is the
 //! source of truth (`sheet_size`/`view_region`). This command recognises the
-//! active sheet's format from the four border LINE rows `create_sheet` wrote on
-//! layer 0 in paper space, replaces every old template line (border, view-region
-//! frame and title block) with the same template at the target format, and moves
-//! the three anchored title-block TEXT rows to the target anchors.
+//! active sheet's format from the border LINE rows `create_sheet` wrote on
+//! layer 0 in paper space: all four when the frame is complete, otherwise
+//! whichever border template edges remain (see `current_sheet_format`). It
+//! replaces every old template line (border, view-region frame and title
+//! block) with the same template at the target format, and moves the three
+//! anchored title-block TEXT rows to the target anchors.
 //!
 //! Text content is preserved verbatim (a custom title, the maintained
 //! `SHEET n/N` page number, a custom scale). A field TEXT that no longer sits
@@ -115,17 +117,63 @@ fn has_standard_border(drawing: &DrawingDatabase, layout: LayoutId, format: Shee
     })
 }
 
-/// The first standard format (A4..A0 order) whose four border lines are drawn
-/// on this layout's layer-0 paper space, or `None` when no standard frame is
-/// found. A sheet carrying more than one standard frame reports the first in
-/// `SheetFormat::ALL` order.
+/// The standard format of this layout's drawn frame, or `None` when no unique
+/// border geometry identifies one.
+///
+/// A complete frame (all four border lines of a format) wins first, in
+/// `SheetFormat::ALL` order: a sheet carrying more than one complete standard
+/// frame reports the first complete frame in that order (A4 before A3, ...).
+/// When no complete frame exists, the format is recognised from whichever
+/// border template lines are drawn: each format counts the segments of
+/// `border_segments(format)` present on the layout's layer-0 paper space
+/// (either stored direction, `same_segment`), and the unique format with the
+/// largest count (at least one) wins. A tie between formats, or no border
+/// template line at all, returns `None`; the command then refuses with
+/// `drawing.sheet_frame_missing`. View-frame, title-block and arbitrary paper
+/// lines are not border template lines and never count.
+///
+/// The twenty template border segments (5 formats x 4 edges) are pairwise
+/// distinct, so any single border edge uniquely identifies its format: the
+/// bottom and top edges have different widths or y, and the left and right
+/// edges have different heights or x.
 ///
 /// Public so the host status snapshot can project the active sheet's format
 /// (`cad_status.sheetFormat`) from the same authoritative frame.
 pub fn current_sheet_format(drawing: &DrawingDatabase, layout: LayoutId) -> Option<SheetFormat> {
-    SheetFormat::ALL
+    if let Some(format) = SheetFormat::ALL
         .into_iter()
         .find(|format| has_standard_border(drawing, layout, *format))
+    {
+        return Some(format);
+    }
+    let drawn: Vec<PaperSegment> = drawing
+        .entities()
+        .filter_map(|entity| paper_line(entity, layout))
+        .collect();
+    let counts: Vec<(SheetFormat, usize)> = SheetFormat::ALL
+        .into_iter()
+        .map(|format| {
+            let matched = border_segments(format)
+                .iter()
+                .filter(|expected| drawn.iter().any(|actual| same_segment(*actual, **expected)))
+                .count();
+            (format, matched)
+        })
+        .collect();
+    let most = counts
+        .iter()
+        .map(|(_, matched)| *matched)
+        .max()
+        .unwrap_or(0);
+    if most == 0 {
+        return None;
+    }
+    let mut winners = counts
+        .iter()
+        .filter(|(_, matched)| *matched == most)
+        .map(|(format, _)| *format);
+    let winner = winners.next()?;
+    winners.next().is_none().then_some(winner)
 }
 
 impl Application {
