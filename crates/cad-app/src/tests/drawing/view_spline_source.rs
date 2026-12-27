@@ -4,11 +4,12 @@
 //! point and the paper plane flattens its z to 0, so the copy keeps the same
 //! degree, knot vector, weights and `closed` flag with the projected control
 //! polygon. Nothing is sampled and no new field/diagnostic is produced.
-//! `DRAWVIEW` does not validate the NURBS definition: malformed control-point
-//! counts or weight lengths are copied verbatim, exactly like the control
-//! polygon of a well-formed spline. The viewport fit uses the flattened control
-//! polygon's axis-aligned box (a conservative control-hull bound, not the exact
-//! curve AABB).
+//! `DRAWVIEW` itself does not validate the NURBS definition, but a malformed
+//! projected copy (control-point count below the degree, empty or mismatched
+//! weight vector) is refused by the document geometry validation when the
+//! copies are applied, with no view layers written. The viewport fit uses the
+//! flattened control polygon's axis-aligned box (a conservative control-hull
+//! bound, not the exact curve AABB).
 
 use super::view_curves_helpers::*;
 use super::*;
@@ -95,6 +96,7 @@ fn drawview_top_keeps_an_xy_spline_exact() {
     );
     let (mut app, mut session) = sheet_app(vec![entity(1, "AcDbSpline", source, 7)]);
     make_sheet(&mut app, &mut session);
+    let base_entities = drawing(&app).entities().count();
     let outcome = run(
         &mut app,
         &mut session,
@@ -132,7 +134,7 @@ fn drawview_top_keeps_an_xy_spline_exact() {
     );
     assert_eq!(
         drawing_ref.entities().count(),
-        3,
+        base_entities + 2,
         "one source plus exactly the two projected copies"
     );
 }
@@ -572,130 +574,68 @@ fn drawview_standard_projects_a_spline_onto_three_layers() {
 }
 
 #[test]
-fn drawview_copies_malformed_splines_verbatim_without_nurbs_validation() {
-    // One control point (fewer than degree + 1): copied as-is, not rejected.
-    let one_point = spline_raw(
-        2,
-        vec![0.0, 0.0, 0.0, 1.0],
-        vec![point3(3.0, 4.0, 0.0)],
-        vec![1.0],
-        false,
-    );
-    let (mut app, mut session) = sheet_app(vec![
-        entity(
-            1,
-            "AcDbLine",
-            line_geometry((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
-            1,
-        ),
-        entity(2, "AcDbSpline", one_point, 2),
-    ]);
-    make_sheet(&mut app, &mut session);
-    run(
-        &mut app,
-        &mut session,
-        CommandId::DrawView,
-        drawview("FRONT"),
-    )
-    .expect("a one-control-point spline is copied, not rejected");
-    let drawing_ref = drawing(&app);
-    let top = layer_entities(drawing_ref, "VIEW_TOP");
-    assert_eq!(top.len(), 2);
-    assert_eq!(top[1].object.type_key, "AcDbSpline");
-    assert_spline(
-        &top[1].geometry,
-        2,
-        &[0.0, 0.0, 0.0, 1.0],
-        &[point3(3.0, 4.0, 0.0)],
-        &[1.0],
-        false,
-        "one-control-point top spline",
-    );
-    let front = layer_entities(drawing_ref, "VIEW_FRONT");
-    assert_eq!(front.len(), 2);
-    assert_eq!(front[1].object.type_key, "AcDbSpline");
-    assert_spline(
-        &front[1].geometry,
-        2,
-        &[0.0, 0.0, 0.0, 1.0],
-        &[point3(3.0, 0.0, 0.0)],
-        &[1.0],
-        false,
-        "one-control-point front spline",
-    );
-
-    // Empty control points, knots and weights: the SPLINE copy stays empty;
-    // the model stays drawable through the LINE source.
-    let empty = spline_raw(2, vec![0.0, 0.0, 0.0], Vec::new(), Vec::new(), false);
-    let (mut app, mut session) = sheet_app(vec![
-        entity(
-            1,
-            "AcDbLine",
-            line_geometry((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
-            1,
-        ),
-        entity(2, "AcDbSpline", empty, 2),
-    ]);
-    make_sheet(&mut app, &mut session);
-    run(
-        &mut app,
-        &mut session,
-        CommandId::DrawView,
-        drawview("FRONT"),
-    )
-    .expect("an empty spline is copied verbatim and does not fail the view");
-    let drawing_ref = drawing(&app);
-    let top = layer_entities(drawing_ref, "VIEW_TOP");
-    assert_eq!(top.len(), 2);
-    assert_eq!(top[1].object.type_key, "AcDbSpline");
-    assert_spline(
-        &top[1].geometry,
-        2,
-        &[0.0, 0.0, 0.0],
-        &[],
-        &[],
-        false,
-        "empty top spline",
-    );
-
-    // Weight count shorter than the control-point count: copied verbatim.
+fn drawview_refuses_malformed_spline_copies_through_geometry_validation() {
+    let knots = cad_geometry::clamped_uniform_knots(3, 2);
     let points = vec![
         point3(0.0, 0.0, 0.0),
         point3(2.0, 4.0, 0.0),
         point3(4.0, 0.0, 0.0),
     ];
-    let knots = cad_geometry::clamped_uniform_knots(3, 2);
-    let mismatched = spline_raw(2, knots.clone(), points.clone(), vec![1.0, 2.0], false);
-    let (mut app, mut session) = sheet_app(vec![
-        entity(
-            1,
-            "AcDbLine",
-            line_geometry((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
-            1,
+    let cases = vec![
+        (
+            "one control point",
+            spline_raw(
+                2,
+                vec![0.0, 0.0, 0.0, 1.0],
+                vec![point3(3.0, 4.0, 0.0)],
+                vec![1.0],
+                false,
+            ),
         ),
-        entity(2, "AcDbSpline", mismatched, 2),
-    ]);
-    make_sheet(&mut app, &mut session);
-    run(
-        &mut app,
-        &mut session,
-        CommandId::DrawView,
-        drawview("FRONT"),
-    )
-    .expect("a mismatched weight vector is copied, not rejected");
-    let drawing_ref = drawing(&app);
-    let top = layer_entities(drawing_ref, "VIEW_TOP");
-    assert_eq!(top.len(), 2);
-    assert_eq!(top[1].object.type_key, "AcDbSpline");
-    assert_spline(
-        &top[1].geometry,
-        2,
-        &knots,
-        &points,
-        &[1.0, 2.0],
-        false,
-        "mismatched-weight top spline",
-    );
+        (
+            "empty control points",
+            spline_raw(2, vec![0.0, 0.0, 0.0], Vec::new(), Vec::new(), false),
+        ),
+        (
+            "mismatched weights",
+            spline_raw(2, knots.clone(), points.clone(), vec![1.0, 2.0], false),
+        ),
+    ];
+    for (label, geometry) in cases {
+        let (mut app, mut session) = sheet_app(vec![
+            entity(
+                1,
+                "AcDbLine",
+                line_geometry((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
+                1,
+            ),
+            entity(2, "AcDbSpline", geometry, 2),
+        ]);
+        make_sheet(&mut app, &mut session);
+        let before = drawing(&app).entities().count();
+        let error = run(
+            &mut app,
+            &mut session,
+            CommandId::DrawView,
+            drawview("FRONT"),
+        )
+        .expect_err("a malformed projected spline copy is refused");
+        let text = format!("{error:?}");
+        assert!(
+            text.contains("invalid entity geometry") && text.contains("spline"),
+            "{label}: {text}"
+        );
+        let after = drawing(&app);
+        assert!(
+            !after.layers().any(|layer| layer.name.starts_with("VIEW_")),
+            "{label}: no projected view layer is written"
+        );
+        assert_eq!(
+            after.entities().count(),
+            before,
+            "{label}: no projected copy is written"
+        );
+    }
 }
 
 #[test]
