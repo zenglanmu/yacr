@@ -193,8 +193,7 @@ pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)
                 ratio,
                 ..
             } => {
-                if let Some((half_x, half_y)) =
-                    ellipse_xy_half_extent(*normal, *major_axis, *ratio)
+                if let Some((half_x, half_y)) = ellipse_xy_half_extent(*normal, *major_axis, *ratio)
                 {
                     include(center.x - half_x, center.y - half_y);
                     include(center.x + half_x, center.y + half_y);
@@ -217,11 +216,7 @@ pub(crate) fn model_bounds(drawing: &DrawingDatabase) -> Option<(Point3, Point3)
 /// `minor = cross(normal, major_unit) * |major| * |ratio|` (the tessellator
 /// convention), so the XY support is the root-sum-square of each projected
 /// semiaxis component's two vector components.
-fn ellipse_xy_half_extent(
-    normal: Point3,
-    major_axis: Point3,
-    ratio: f64,
-) -> Option<(f64, f64)> {
+fn ellipse_xy_half_extent(normal: Point3, major_axis: Point3, ratio: f64) -> Option<(f64, f64)> {
     let major_len = major_axis.x.hypot(major_axis.y).hypot(major_axis.z);
     if !major_len.is_finite() || major_len <= 1e-12 || !ratio.is_finite() {
         return None;
