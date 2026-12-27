@@ -1,7 +1,7 @@
 //! `FEATUREREORDER <order> <new_order>`: swap two applied feature orders.
 //!
 //! Both rows must belong to the same target and neither may be the base
-//! `EXTRUDE` (the base is the chain's anchor). The swapped history is replayed
+//! `EXTRUDE`/`REVOLVE` (the base is the chain's anchor). The swapped history is replayed
 //! from the base, the recomputed body replaces the target in one transaction,
 //! and the remaining row values follow the rebuild. Reordering a row onto
 //! itself is a named no-op with no revision or undo entry.
@@ -76,12 +76,16 @@ impl Application {
                 ),
             ));
         }
-        if row.operation == cad_db::FeatureOperation::Extrude
-            || other.operation == cad_db::FeatureOperation::Extrude
-        {
+        if matches!(
+            row.operation,
+            cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+        ) || matches!(
+            other.operation,
+            cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+        ) {
             return Err(invalid(
                 "feature.reorder_base",
-                "the base extrude row is the chain anchor and cannot be reordered",
+                "the base extrude or revolve row is the chain anchor and cannot be reordered",
             ));
         }
         let target_id = row.target;

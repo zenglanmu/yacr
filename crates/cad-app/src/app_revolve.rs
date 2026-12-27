@@ -50,6 +50,13 @@ pub(crate) fn validate_revolve_angle(value: f64) -> CadResult<f64> {
     ))
 }
 
+/// The world axis code used when no construction line is selected.
+///
+/// `REVOLVE` falls back to this code (X) when the `RevolveAxis` tool parameter
+/// is unset; a feature-history rebuild uses the same default because the
+/// persisted row stores only the inputs and the angle.
+pub(crate) const DEFAULT_REVOLVE_AXIS_CODE: f64 = 0.0;
+
 /// The world axis a code `0`/`1`/`2` names.
 fn revolve_axis(code: f64) -> CadResult<Point3> {
     match code as i64 {
@@ -129,6 +136,22 @@ fn construction_axis(line: &RevolveAxisCandidate) -> CadResult<(Point3, Point3)>
     ))
 }
 
+/// The resolved geometry of one revolution: one closed XY-parallel profile and
+/// its chosen axis.
+///
+/// [`Application::revolve_setup`] is the single place that turns selected rows
+/// into this shape, so the `REVOLVE` command and the feature-history rebuild
+/// apply exactly the same profile rules, construction-axis identification,
+/// world-axis fallback and axis-in-profile-plane check.
+pub(crate) struct RevolveSetup {
+    pub(crate) profile: crate::app_extrude::ExtrudeProfile,
+    pub(crate) origin: Point3,
+    pub(crate) axis: Point3,
+    /// True when a selected construction LINE supplied the axis; false for the
+    /// world axis through the origin.
+    pub(crate) construction: bool,
+}
+
 impl Application {
     /// The selected top-level model-space construction LINEs in `refs`.
     ///
@@ -175,30 +198,18 @@ impl Application {
         candidates
     }
 
-    /// `REVOLVE`: revolve the selected closed profile about a world or
-    /// construction-line axis.
-    pub(crate) fn revolve_selected_profile(
-        &mut self,
-        session: &mut SessionState,
-        command: &Command,
-    ) -> CadResult<CommandOutcome> {
-        let refs = match &command.payload {
-            CommandPayload::ProfileRefs(refs) => refs.as_slice(),
-            _ => {
-                return Err(invalid(
-                    "revolve.requires_profile",
-                    "REVOLVE takes the host-built ProfileRefs payload; it is started by its \
-                     pre-selection tool, never a bare typed line",
-                ))
-            }
-        };
-        let angle = validate_revolve_angle(
-            session
-                .tool_parameter(ToolParameter::RevolveAngle)
-                .number()
-                .unwrap_or(360.0),
-        )?;
-        let candidates = self.revolve_axis_candidates(command.document, refs);
+    /// Resolve one selection into its closed profile and revolution axis.
+    ///
+    /// `world_axis_code` is the `0`/`1`/`2` world-axis parameter and is only
+    /// consulted when the selection contains no construction LINE (a selected
+    /// construction line overrides it, exactly like the command).
+    pub(crate) fn revolve_setup(
+        &self,
+        document: DocumentId,
+        refs: &[SelectionRef],
+        world_axis_code: f64,
+    ) -> CadResult<RevolveSetup> {
+        let candidates = self.revolve_axis_candidates(document, refs);
         if candidates.len() > 1 {
             return Err(invalid(
                 "revolve.axis_ambiguous",
@@ -214,14 +225,9 @@ impl Application {
                     direction,
                 }
             }
-            None => RevolveAxisChoice::World(revolve_axis(
-                session
-                    .tool_parameter(ToolParameter::RevolveAxis)
-                    .number()
-                    .unwrap_or(0.0),
-            )?),
+            None => RevolveAxisChoice::World(revolve_axis(world_axis_code)?),
         };
-        let profile = self.profile_from_refs(command.document, refs)?;
+        let profile = self.profile_from_refs(document, refs)?;
         let (origin, axis, construction) = match choice {
             RevolveAxisChoice::Construction {
                 line,
@@ -254,6 +260,45 @@ impl Application {
                 false,
             ),
         };
+        Ok(RevolveSetup {
+            profile,
+            origin,
+            axis,
+            construction,
+        })
+    }
+
+    /// `REVOLVE`: revolve the selected closed profile about a world or
+    /// construction-line axis.
+    pub(crate) fn revolve_selected_profile(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let refs = match &command.payload {
+            CommandPayload::ProfileRefs(refs) => refs.as_slice(),
+            _ => {
+                return Err(invalid(
+                    "revolve.requires_profile",
+                    "REVOLVE takes the host-built ProfileRefs payload; it is started by its \
+                     pre-selection tool, never a bare typed line",
+                ))
+            }
+        };
+        let angle = validate_revolve_angle(
+            session
+                .tool_parameter(ToolParameter::RevolveAngle)
+                .number()
+                .unwrap_or(360.0),
+        )?;
+        let setup = self.revolve_setup(
+            command.document,
+            refs,
+            session
+                .tool_parameter(ToolParameter::RevolveAxis)
+                .number()
+                .unwrap_or(DEFAULT_REVOLVE_AXIS_CODE),
+        )?;
         let Some(modeler) = self.solid_modeler.clone() else {
             return Err(CadError::Unsupported(
                 crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into(),
@@ -266,39 +311,8 @@ impl Application {
                     .into(),
             ));
         }
-        let radians = angle.to_radians().min(std::f64::consts::TAU);
-        let request = SolidRequest {
-            stamp: TaskStamp::new(command.document, session.generation),
-            operation: SolidOperation::RevolveProfile {
-                profile: &profile.curves,
-                origin,
-                axis,
-                angle: radians,
-            },
-        };
-        let result = execute_solid(modeler.as_ref(), &request, &|| false)?;
-        let (brep, kernel_diagnostics) = match result.outcome {
-            SolidOutcome::Success(SolidProduct::Body { brep, diagnostics }) => (brep, diagnostics),
-            SolidOutcome::Success(SolidProduct::Mass(_)) => {
-                return Err(CadError::Invariant(
-                    "revolve.unexpected_mass: the modeler answered a revolution with mass \
-                     properties"
-                        .into(),
-                ))
-            }
-            SolidOutcome::Unsupported { reason } => {
-                return Err(CadError::Unsupported(format!(
-                    "{}: {}",
-                    reason.code, reason.detail
-                )))
-            }
-            SolidOutcome::Failed { diagnostics } => {
-                return Err(CadError::Unsupported(format!(
-                    "solid.kernel_failed: {}",
-                    crate::app_drawing::solids::kernel_failure_message(&diagnostics)
-                )))
-            }
-        };
+        let stamp = TaskStamp::new(command.document, session.generation);
+        let (brep, kernel_diagnostics) = revolve_brep(modeler.as_ref(), &stamp, &setup, angle)?;
         let body = crate::app_drawing::solids::solid_body(brep, self.solid_tessellator.as_deref())?;
         let mut outcome = self.commit_new_entity_typed(
             session,
@@ -319,7 +333,7 @@ impl Application {
                 Some(angle),
             );
         }
-        let axis_label = if construction {
+        let axis_label = if setup.construction {
             "the selected construction line"
         } else {
             "the world axis"
@@ -329,9 +343,48 @@ impl Application {
             code: "revolve.applied".into(),
             message: format!(
                 "REVOLVE: revolved the selected {} profile by {angle} degrees about {axis_label}",
-                profile.description,
+                setup.profile.description,
             ),
         });
         Ok(outcome)
+    }
+}
+
+/// Run one `RevolveProfile` request and map the kernel outcome to an exact
+/// body plus the kernel's non-fatal diagnostics.
+///
+/// Shared by the `REVOLVE` command and the feature-history rebuild so both send
+/// the same request shape and translate kernel refusals identically.
+pub(crate) fn revolve_brep(
+    modeler: &dyn cad_kernel_adapter::SolidModeler,
+    stamp: &TaskStamp,
+    setup: &RevolveSetup,
+    angle_deg: f64,
+) -> CadResult<(BrepData, Vec<Diagnostic>)> {
+    let radians = angle_deg.to_radians().min(std::f64::consts::TAU);
+    let request = SolidRequest {
+        stamp: stamp.clone(),
+        operation: SolidOperation::RevolveProfile {
+            profile: &setup.profile.curves,
+            origin: setup.origin,
+            axis: setup.axis,
+            angle: radians,
+        },
+    };
+    let result = execute_solid(modeler, &request, &|| false)?;
+    match result.outcome {
+        SolidOutcome::Success(SolidProduct::Body { brep, diagnostics }) => Ok((brep, diagnostics)),
+        SolidOutcome::Success(SolidProduct::Mass(_)) => Err(CadError::Invariant(
+            "revolve.unexpected_mass: the modeler answered a revolution with mass properties"
+                .into(),
+        )),
+        SolidOutcome::Unsupported { reason } => Err(CadError::Unsupported(format!(
+            "{}: {}",
+            reason.code, reason.detail
+        ))),
+        SolidOutcome::Failed { diagnostics } => Err(CadError::Unsupported(format!(
+            "solid.kernel_failed: {}",
+            crate::app_drawing::solids::kernel_failure_message(&diagnostics)
+        ))),
     }
 }

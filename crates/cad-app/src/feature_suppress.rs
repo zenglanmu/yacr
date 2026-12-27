@@ -12,20 +12,20 @@
 //!
 //! Suppression is a real chain edit. With `first_suppressed` the smallest
 //! `order` among the suppressed rows of the target, the body is rebuilt from its
-//! base `EXTRUDE` through the rows strictly before `first_suppressed`
+//! base `EXTRUDE` or `REVOLVE` through the rows strictly before `first_suppressed`
 //! (`Application::rebuild_feature_chain`), so the suppressed row and every
 //! downstream row are skipped. The body display state follows "any suppressed
 //! row for the target hides it" (explicit zero transparency) and returns to
 //! `ByLayer` once no suppressed row remains. Releasing a non-base row rebuilds
 //! the remaining prefix, or the full chain once no suppressed row is left.
 //!
-//! The **base** `EXTRUDE` row keeps a display-only fallback: suppressing the
+//! The **base** `EXTRUDE`/`REVOLVE` row keeps a display-only fallback: suppressing the
 //! base leaves the geometry as-is (there is no base-left prefix to rebuild), and
 //! releasing it on a target that has no downstream rows restores only the
 //! display state. A target with downstream rows rebuilds its full chain on any
 //! release that leaves no suppressed row, so a base release can never leave
 //! stale geometry from an earlier downstream suppression. A target without an
-//! `EXTRUDE` base (revolve/sweep/loft) is display-only as well. A rebuild needs
+//! `EXTRUDE`/`REVOLVE` base (sweep/loft) is display-only as well. A rebuild needs
 //! the injected solid modeler and refuses with the existing
 //! `unsupported-runtime: solid-modeler` (`CadError::Unsupported`) before any
 //! write; a row the chain cannot replay propagates its existing
@@ -116,7 +116,11 @@ impl Application {
         let base_order = rows_after
             .iter()
             .filter(|stored| {
-                stored.target == row.target && stored.operation == cad_db::FeatureOperation::Extrude
+                stored.target == row.target
+                    && matches!(
+                        stored.operation,
+                        cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+                    )
             })
             .map(|stored| stored.order)
             .min();
@@ -137,7 +141,7 @@ impl Application {
         });
         // Which rows to replay, or `None` for the display-only fallback.
         let rebuild_rows: Option<Vec<FeatureHistoryRow>> = match (base_order, first_suppressed) {
-            // No rebuildable base extrude (revolve/sweep/loft): display-only.
+            // No rebuildable base extrude/revolve (sweep/loft): display-only.
             (None, _) => None,
             // The base row itself (or a row before it) is suppressed: no base
             // is left to rebuild from, so hiding stays display-only.

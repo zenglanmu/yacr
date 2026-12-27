@@ -608,6 +608,9 @@ mod loft;
 mod loft_closed;
 // `REVOLVE`: world-axis or selected construction-line axis (fake-modeler contract).
 mod revolve;
+// `REVOLVE` base feature-history rebuild: FEATUREEDIT angle, suppress/delete/
+// reorder/rollback replay the recorded inputs and downstream cut/shell rows.
+mod revolve_base_rebuild;
 // `SWEEP`: single and multi-segment straight paths.
 mod sweep;
 // `DRAWMODELITEMS`: derived drawing dimensions from visible model lines.

@@ -97,6 +97,9 @@ impl Application {
             })?;
         let value = match row.operation {
             cad_db::FeatureOperation::Extrude => validate_extrude_distance(input.value)?,
+            cad_db::FeatureOperation::Revolve => {
+                crate::app_revolve::validate_revolve_angle(input.value)?
+            }
             cad_db::FeatureOperation::BooleanSubtract => validate_cut_edit_value(input.value)?,
             cad_db::FeatureOperation::Shell => validate_shell_edit_value(input.value)?,
             other => {

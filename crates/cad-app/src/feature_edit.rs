@@ -1,10 +1,16 @@
-//! Parametric rebuild of one applied EXTRUDE feature.
+//! Parametric rebuild of one applied EXTRUDE or REVOLVE feature.
 //!
 //! The applied history row keeps the profile inputs and the signed distance. A
 //! `FEATUREEDIT <order> <distance>` re-runs the kernel extrusion over those same
 //! profile rows at the new distance, replaces the target body's geometry in one
 //! transaction, and updates the history row's value. The geometry and the record
 //! therefore move together.
+//!
+//! A base `revolve` row keeps the profile inputs (plus an optional construction
+//! axis LINE) and the angle in degrees. `FEATUREEDIT <order> <angle>` re-runs
+//! the revolution over the recorded inputs at the new angle using the same
+//! `(0, 360]` finite rule as `REVOLVE` (`revolve.angle_invalid` otherwise),
+//! before any kernel work or write.
 //!
 //! `extrude`, `boolean_subtract` (cut) and `shell` rows are rebuilt: the base
 //! extrusion re-runs at the edited distance and downstream cuts/shells replay

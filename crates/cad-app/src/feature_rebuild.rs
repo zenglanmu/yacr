@@ -1,9 +1,13 @@
 //! Dependency-aware rebuild of one applied-body feature chain.
 //!
 //! The target body's applied history is a small ordered program: one base
-//! EXTRUDE, then EXTRUDECUT/SHELL operations on the same body. Editing any row
-//! re-runs the program from the base with the new value and replays the
-//! downstream rows. A `BooleanSubtract` row with `value = Some(depth)` and
+//! EXTRUDE or REVOLVE, then EXTRUDECUT/SHELL operations on the same body.
+//! Editing any row re-runs the program from the base with the new value and
+//! replays the downstream rows. A base REVOLVE row replays its recorded inputs
+//! (profile geometry plus an optional construction-line axis) and angle through
+//! the same `revolve_setup`/`revolve_brep` path the `REVOLVE` command uses; when
+//! no construction line is among the inputs it uses the command's default world
+//! X axis. A `BooleanSubtract` row with `value = Some(depth)` and
 //! `symmetric = false` is a blind cut: the recorded depth is kept and the
 //! direction follows the current rebuilt body's centroid relative to the
 //! profile plane. A row with `value = None` is through-all and recomputes its
@@ -16,14 +20,17 @@
 //! updates the row values with [`RebuildOutcome::values`].
 //!
 //! This is deliberately **not** a general parametric evaluator: it understands
-//! exactly the three operations this build records, refuses a second base
-//! extrude/unknown row by name, and refuses a shell whose current body is no
-//! longer an axis-aligned box.
+//! exactly the three downstream operations this build records, refuses a second
+//! base (extrude or revolve)/unknown row by name, and refuses a shell whose
+//! current body is no longer an axis-aligned box. SWEEP/LOFT bases stay
+//! unsupported: a chain with no extrude/revolve base refuses with
+//! `feature.rebuild_missing_base`.
 
 use crate::app_extrude::{
     resolve_cut_scope, translate_curves_z, validate_extrude_cut_depth, validate_extrude_distance,
     ExtrudeProfile,
 };
+use crate::app_revolve::{revolve_brep, validate_revolve_angle, DEFAULT_REVOLVE_AXIS_CODE};
 use crate::*;
 use cad_domain::{BrepCurve, BrepData, EntityId, Point3, SelectionRef, TaskStamp};
 use cad_kernel_adapter::{
@@ -232,19 +239,27 @@ impl Application {
         rows.sort_by_key(|row| row.order);
         let base = rows
             .iter()
-            .position(|row| row.operation == cad_db::FeatureOperation::Extrude)
+            .position(|row| {
+                matches!(
+                    row.operation,
+                    cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+                )
+            })
             .ok_or_else(|| {
                 invalid(
                     "feature.rebuild_missing_base",
-                    format!("body {} has no applied extrude base", target.0),
+                    format!("body {} has no applied extrude or revolve base", target.0),
                 )
             })?;
-        if rows[..base]
-            .iter()
-            .any(|row| row.operation != cad_db::FeatureOperation::Extrude)
-        {
+        if rows[..base].iter().any(|row| {
+            !matches!(
+                row.operation,
+                cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+            )
+        }) {
             return Err(CadError::Unsupported(
-                "feature.rebuild_unsupported: rows before the base extrude cannot be rebuilt"
+                "feature.rebuild_unsupported: rows before the base extrude or revolve cannot \
+                 be rebuilt"
                     .into(),
             ));
         }
@@ -252,14 +267,35 @@ impl Application {
         let base_value = match edit {
             Some((order, value)) if order == base_row.order => value,
             _ => base_row.value.ok_or_else(|| {
-                invalid("feature.rebuild_value", "the extrude row has no distance")
+                invalid(
+                    "feature.rebuild_value",
+                    match base_row.operation {
+                        cad_db::FeatureOperation::Extrude => "the extrude row has no distance",
+                        cad_db::FeatureOperation::Revolve => "the revolve row has no angle",
+                        _ => "the base row has no value",
+                    },
+                )
             })?,
         };
-        let base_value = validate_extrude_distance(base_value)?;
-        let base_value = if base_row.symmetric {
-            base_value.abs()
-        } else {
-            base_value
+        let base_value = match base_row.operation {
+            cad_db::FeatureOperation::Extrude => {
+                let value = validate_extrude_distance(base_value)?;
+                if base_row.symmetric {
+                    value.abs()
+                } else {
+                    value
+                }
+            }
+            cad_db::FeatureOperation::Revolve => {
+                if base_row.symmetric {
+                    return Err(invalid(
+                        "feature.rebuild_value",
+                        "the revolve base row cannot be symmetric",
+                    ));
+                }
+                validate_revolve_angle(base_value)?
+            }
+            _ => unreachable!("the base row was found as an extrude or revolve row"),
         };
         let modeler = self.solid_modeler.clone().ok_or_else(|| {
             CadError::Unsupported(crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into())
@@ -270,23 +306,38 @@ impl Application {
             ));
         }
         let stamp = TaskStamp::new(document, generation);
-        let profile = self.profile_from_refs(document, &refs_for(document, &base_row.inputs))?;
-        let mut brep = extrude_brep(
-            modeler.as_ref(),
-            &stamp,
-            &profile,
-            base_value,
-            base_row.symmetric,
-        )?;
+        let mut brep = match base_row.operation {
+            cad_db::FeatureOperation::Extrude => {
+                let profile =
+                    self.profile_from_refs(document, &refs_for(document, &base_row.inputs))?;
+                extrude_brep(
+                    modeler.as_ref(),
+                    &stamp,
+                    &profile,
+                    base_value,
+                    base_row.symmetric,
+                )?
+            }
+            cad_db::FeatureOperation::Revolve => {
+                let setup = self.revolve_setup(
+                    document,
+                    &refs_for(document, &base_row.inputs),
+                    DEFAULT_REVOLVE_AXIS_CODE,
+                )?;
+                let (brep, _) = revolve_brep(modeler.as_ref(), &stamp, &setup, base_value)?;
+                brep
+            }
+            _ => unreachable!("the base row was found as an extrude or revolve row"),
+        };
         let mut values = vec![(base_row.order, Some(base_value))];
         for row in rows.iter().skip(base + 1) {
             let edited = edit
                 .filter(|(order, _)| *order == row.order)
                 .map(|(_, value)| value);
             match row.operation {
-                cad_db::FeatureOperation::Extrude => {
+                cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve => {
                     return Err(CadError::Unsupported(
-                        "feature.rebuild_unsupported: a target with more than one base extrude is not modelled"
+                        "feature.rebuild_unsupported: a target with more than one base feature is not modelled"
                             .into(),
                     ))
                 }
