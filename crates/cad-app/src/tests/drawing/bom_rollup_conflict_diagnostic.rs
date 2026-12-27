@@ -154,7 +154,10 @@ pub(crate) fn bomrollup_differing_values_leave_the_cell_blank_and_report_the_con
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows[0].part, "PART_A");
-    assert_eq!(table.rows[0].quantity, 4, "2 + 2; the conflicting value changes no quantity");
+    assert_eq!(
+        table.rows[0].quantity, 4,
+        "2 + 2; the conflicting value changes no quantity"
+    );
     assert!(
         !table.rows[0].values.contains_key("DESCRIPTION"),
         "the conflicting cell stays blank"
@@ -312,13 +315,25 @@ pub(crate) fn bomrollup_conflict_list_truncates_after_eight_cells() {
     ];
     for (offset, part) in extra_parts.iter().enumerate() {
         insert_part(&mut app, &mut session, part, 1);
-        set_value(&mut app, &mut session, 3 + offset as u32, "DESCRIPTION", "LEFT");
+        set_value(
+            &mut app,
+            &mut session,
+            3 + offset as u32,
+            "DESCRIPTION",
+            "LEFT",
+        );
     }
     execute(&mut app, &mut session, CommandId::NewSheet);
     execute(&mut app, &mut session, CommandId::DrawBom);
     for (offset, part) in extra_parts.iter().enumerate() {
         insert_part(&mut app, &mut session, part, 1);
-        set_value(&mut app, &mut session, 3 + offset as u32, "DESCRIPTION", "RIGHT");
+        set_value(
+            &mut app,
+            &mut session,
+            3 + offset as u32,
+            "DESCRIPTION",
+            "RIGHT",
+        );
     }
     set_value(&mut app, &mut session, 1, "DESCRIPTION", "RIGHT");
     set_value(&mut app, &mut session, 2, "DESCRIPTION", "RIGHT");
@@ -412,14 +427,17 @@ pub(crate) fn bomrollup_conflict_keeps_quantity_and_derived_columns_unchanged() 
          PART_A/WEIGHT",
     );
     let created = &outcome.diagnostics[0].message;
+    assert!(created.contains("2 extra column(s) rolled up"), "{created}");
     assert!(
-        created.contains("2 extra column(s) rolled up"),
+        created.contains("1 derived column(s) rendered"),
         "{created}"
     );
-    assert!(created.contains("1 derived column(s) rendered"), "{created}");
     let table = rollup_table(&session);
     assert_eq!(table.rows[0].part, "PART_A");
-    assert_eq!(table.rows[0].quantity, 4, "the conflict changes no quantity");
+    assert_eq!(
+        table.rows[0].quantity, 4,
+        "the conflict changes no quantity"
+    );
     assert_eq!(
         table.rows[0].values.get("DESCRIPTION").map(String::as_str),
         Some("Plate"),
@@ -431,7 +449,15 @@ pub(crate) fn bomrollup_conflict_keeps_quantity_and_derived_columns_unchanged() 
     );
     let layout = active_layout(&session);
     let texts = layout_texts(&app, layout);
-    for expected in ["ITEM", "PART", "QTY", "DESCRIPTION", "WEIGHT", "TOTAL", "Plate"] {
+    for expected in [
+        "ITEM",
+        "PART",
+        "QTY",
+        "DESCRIPTION",
+        "WEIGHT",
+        "TOTAL",
+        "Plate",
+    ] {
         assert!(
             texts.iter().any(|text| text == expected),
             "missing {expected:?}: {texts:?}"

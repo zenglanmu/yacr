@@ -334,7 +334,10 @@ impl Application {
                 listed
             );
             if conflict_cells.len() > LIST_CAP {
-                message.push_str(&format!(", ... (+{} more)", conflict_cells.len() - LIST_CAP));
+                message.push_str(&format!(
+                    ", ... (+{} more)",
+                    conflict_cells.len() - LIST_CAP
+                ));
             }
             diagnostics.push(Diagnostic {
                 object: None,
