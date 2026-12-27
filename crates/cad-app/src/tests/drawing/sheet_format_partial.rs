@@ -88,7 +88,7 @@ fn layout_app(segments: &[Seg]) -> (Application, SessionState) {
         })
         .unwrap();
     }
-    let (mut app, mut session, _) = app_from_builder(b);
+    let (app, mut session, _) = app_from_builder(b);
     session.active_space = SpaceId::Paper(LayoutId(1));
     (app, session)
 }
