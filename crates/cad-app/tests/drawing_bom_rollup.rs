@@ -292,3 +292,96 @@ fn a_bom_rollup_persists_its_rolled_up_extra_column_values() {
     assert!(texts.iter().any(|text| text == "TOTAL"));
     assert!(texts.iter().any(|text| text == "10.00"), "4 x 2.5");
 }
+
+#[test]
+fn a_bom_rollup_persists_conflicting_extra_column_cells_as_blank() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing);
+    run_payload(
+        &mut source,
+        CommandId::BomColumn,
+        CommandPayload::BomColumn(cad_app::BomColumnInput {
+            action: "ADD".into(),
+            key: "WEIGHT".into(),
+            header: "WEIGHT".into(),
+        }),
+    );
+    run(&mut source, CommandId::DrawBom);
+    run_payload(
+        &mut source,
+        CommandId::BomSet,
+        CommandPayload::BomSet(cad_app::BomSetInput {
+            item: 1,
+            field: "WEIGHT".into(),
+            value: "2.5".into(),
+        }),
+    );
+    run(&mut source, CommandId::NewSheet);
+    run(&mut source, CommandId::DrawBom);
+    run_payload(
+        &mut source,
+        CommandId::BomSet,
+        CommandPayload::BomSet(cad_app::BomSetInput {
+            item: 1,
+            field: "WEIGHT".into(),
+            value: "3.0".into(),
+        }),
+    );
+    run(&mut source, CommandId::NewSheet);
+    run(&mut source, CommandId::BomRollup);
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let rows = snapshot
+        .tables
+        .get(cad_db::TableKind::BomRollup)
+        .expect("roll-up rows");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["rows"][0]["part"], "PART_A");
+    assert_eq!(rows[0]["rows"][0]["quantity"], 4, "2 + 2");
+    assert!(
+        rows[0]["rows"][0].get("values").is_none(),
+        "a conflicting extra-column value is not persisted: {}",
+        rows[0]
+    );
+
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("rollup-conflict".into()),
+        )
+        .expect("install");
+    let rollup = reopened
+        .session
+        .drawing_bom
+        .iter()
+        .find(|table| table.rollup)
+        .expect("roll-up table");
+    assert_eq!(rollup.rows.len(), 1);
+    assert!(
+        rollup.rows[0].values.is_empty(),
+        "the reopened roll-up keeps the conflicted cell blank"
+    );
+    let rollup_sheet = rollup.sheet;
+    let texts: Vec<String> = reopened
+        .drawing()
+        .expect("drawing")
+        .entities()
+        .filter(|entity| entity.space == SpaceId::Paper(rollup_sheet))
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(texts.iter().any(|text| text == "WEIGHT"), "header only");
+    assert!(!texts.iter().any(|text| text == "2.5"));
+    assert!(!texts.iter().any(|text| text == "3.0"));
+}

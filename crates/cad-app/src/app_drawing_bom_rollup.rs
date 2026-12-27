@@ -5,12 +5,18 @@
 //! renumbers items by part name. Document extra columns are rolled up only when
 //! **every** source row of a part carries the same non-empty value (compared
 //! after trimming, stored trimmed); a missing, blank or conflicting value drops
-//! the key for that part, so the cell prints empty. Derived columns store no
-//! value: the shared renderer computes `QTY x source` from the rolled-up row,
-//! which equals the sum of the per-source products whenever the sources agree.
-//! The table is read-only and persists as `tables/bom-rollup.json` (minor 43)
-//! with its source sheets and each row's optional `values` map so a reopen
-//! keeps the rolled-up extra values; re-running the command refreshes it.
+//! the key for that part, so the cell prints empty. Every dropped cell where the
+//! source rows disagreed (different values, or a value on one row and a missing
+//! or blank value on another) is reported by a `drawing.bom_rollup_conflict`
+//! diagnostic listing part/column pairs; a column that is missing or blank on
+//! every source row is left blank without being reported as a conflict. The
+//! success `drawing.bom_rollup_created` diagnostic stays first. Derived columns
+//! store no value: the shared renderer computes `QTY x source` from the
+//! rolled-up row, which equals the sum of the per-source products whenever the
+//! sources agree. The table is read-only and persists as
+//! `tables/bom-rollup.json` (minor 43) with its source sheets and each row's
+//! optional `values` map so a reopen keeps the rolled-up extra values;
+//! re-running the command refreshes it.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -171,8 +177,18 @@ impl Application {
             .collect();
         struct PartGroup {
             quantity: u64,
-            /// Extra-column values every source row so far agreed on (trimmed).
-            values: std::collections::BTreeMap<String, String>,
+            /// Extra-column values every source row so far agreed on (trimmed),
+            /// or `None` while every source row has been missing/blank.
+            values: std::collections::BTreeMap<String, Option<String>>,
+            /// Extra columns whose source rows disagreed; a conflict is sticky.
+            conflicts: std::collections::BTreeSet<String>,
+        }
+        fn trimmed_value(row: &crate::BomRow, key: &str) -> Option<String> {
+            row.values
+                .get(key)
+                .map(|text| text.trim())
+                .filter(|text| !text.is_empty())
+                .map(str::to_string)
         }
         let mut groups: std::collections::BTreeMap<String, PartGroup> = Default::default();
         for table in session
@@ -183,29 +199,31 @@ impl Application {
             for row in &table.rows {
                 if let Some(group) = groups.get_mut(&row.part) {
                     group.quantity = group.quantity.saturating_add(row.quantity);
-                    // Once a key is missing, blank or different on a later
-                    // source row it is dropped for this part for good.
-                    group.values.retain(|key, agreed| {
-                        row.values
-                            .get(key)
-                            .map(|text| text.trim())
-                            .is_some_and(|text| !text.is_empty() && text == agreed.as_str())
-                    });
+                    for key in &column_keys {
+                        // Once a key is missing, blank or different on a later
+                        // source row it is dropped for this part for good and
+                        // reported as a conflict.
+                        if group.conflicts.contains(key) {
+                            continue;
+                        }
+                        let incoming = trimmed_value(row, key);
+                        let agreed = group.values.get(key).cloned().flatten();
+                        if agreed != incoming {
+                            group.conflicts.insert(key.clone());
+                            group.values.insert(key.clone(), None);
+                        }
+                    }
                 } else {
                     let mut values = std::collections::BTreeMap::new();
                     for key in &column_keys {
-                        if let Some(text) = row.values.get(key) {
-                            let text = text.trim();
-                            if !text.is_empty() {
-                                values.insert(key.clone(), text.to_string());
-                            }
-                        }
+                        values.insert(key.clone(), trimmed_value(row, key));
                     }
                     groups.insert(
                         row.part.clone(),
                         PartGroup {
                             quantity: row.quantity,
                             values,
+                            conflicts: Default::default(),
                         },
                     );
                 }
@@ -221,6 +239,16 @@ impl Application {
                 ),
             ));
         }
+        // Sorted by part (BTreeMap order) then column key (BTreeSet order).
+        let conflict_cells: Vec<(String, String)> = groups
+            .iter()
+            .flat_map(|(part, group)| {
+                group
+                    .conflicts
+                    .iter()
+                    .map(move |key| (part.clone(), key.clone()))
+            })
+            .collect();
         let rows: Vec<crate::BomRow> = groups
             .into_iter()
             .enumerate()
@@ -228,7 +256,11 @@ impl Application {
                 item: index as u32 + 1,
                 part,
                 quantity: group.quantity,
-                values: group.values,
+                values: group
+                    .values
+                    .into_iter()
+                    .filter_map(|(key, value)| value.map(|text| (key, text)))
+                    .collect(),
             })
             .collect();
         let mut table = crate::DrawingBomTable::new(layout, rows).map_err(CadError::Unsupported)?;
@@ -274,26 +306,49 @@ impl Application {
             DrawingUndoRecord::entity_only(transaction, "bomrollup", patches),
         )?;
         session.drawing_bom.push(table);
+        let mut diagnostics = vec![Diagnostic {
+            object: None,
+            code: "drawing.bom_rollup_created".into(),
+            message: format!(
+                "BOMROLLUP: aggregated {} source sheet(s) into {} read-only rows on layout {}; \
+                 {} extra column(s) rolled up where every source row agrees and {} derived \
+                 column(s) rendered",
+                sources.len(),
+                row_count,
+                layout.0,
+                extra_count,
+                derived_count
+            ),
+        }];
+        if !conflict_cells.is_empty() {
+            const LIST_CAP: usize = 8;
+            let listed = conflict_cells
+                .iter()
+                .take(LIST_CAP)
+                .map(|(part, key)| format!("{part}/{key}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let mut message = format!(
+                "BOMROLLUP: {} extra-column cell(s) left blank because source rows disagree: {}",
+                conflict_cells.len(),
+                listed
+            );
+            if conflict_cells.len() > LIST_CAP {
+                message.push_str(&format!(", ... (+{} more)", conflict_cells.len() - LIST_CAP));
+            }
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "drawing.bom_rollup_conflict".into(),
+                message,
+            });
+        }
         Ok(CommandOutcome {
             objects: entities
                 .iter()
                 .map(|entity| ObjectId(entity.id.0))
                 .collect(),
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.bom_rollup_created".into(),
-                message: format!(
-                    "BOMROLLUP: aggregated {} source sheet(s) into {} read-only rows on layout {}; \
-                     {} extra column(s) rolled up where every source row agrees and {} derived \
-                     column(s) rendered",
-                    sources.len(),
-                    row_count,
-                    layout.0,
-                    extra_count,
-                    derived_count
-                ),
-            }],
+            diagnostics,
             measurement: None,
             point_report: None,
         })

@@ -348,7 +348,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
   `tables/drawing-bom-template.json`/minor 40），`BOMCOLUMN ADD|DELETE` 定义文档级额外列
   （`tables/drawing-bom-columns.json`/minor 41；行值走 `BOMSET`，列变化重排所有图纸）、`BOMROLLUP`
-  汇总所有图纸到活动空表图纸（只读；基础 ITEM/PART/QTY，另汇总各来源行一致的额外列并按 `QTY × 额外列` 渲染派生列；rollup 行可带可选 `values`，存 `tables/bom-rollup.json`/minor 43），`BOMEXPORT <path.csv>` 把活动图纸 BOM 行按 RFC 4180 写成 CSV（经宿主 user-named-file 通道；无文件系统按 `unsupported-runtime: bom-export` 拒绝；不修改图纸），`BOMDERIVED ADD|DELETE`
+  汇总所有图纸到活动空表图纸（只读；基础 ITEM/PART/QTY，另汇总各来源行一致的额外列并按 `QTY × 额外列` 渲染派生列；来源不一致/缺失/空白时该格留空并在诊断 `drawing.bom_rollup_conflict` 列出冲突（零件/列）；rollup 行可带可选 `values`，存 `tables/bom-rollup.json`/minor 43），`BOMEXPORT <path.csv>` 把活动图纸 BOM 行按 RFC 4180 写成 CSV（经宿主 user-named-file 通道；无文件系统按 `unsupported-runtime: bom-export` 拒绝；不修改图纸），`BOMDERIVED ADD|DELETE`
   定义 `QTY×额外列` 派生列（存 `tables/drawing-bom-derived.json`/minor 50，只读单元格），`BOMTEMPLATESAVE|APPLY|DELETE`
   管理文档级命名模板（存 `tables/bom-templates.json`/minor 54）；`DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD`
   在专用图层写扁平投影副本并加 paper viewport（STANDARD 写顶/前/右三视图与三个 viewport；静态；LINE/POLYLINE/POINT 直接投影，CIRCLE/ARC 精确投影为圆/弧、侧视为线段、倾斜为精确椭圆），`SECTIONVIEW x1 y1 x2 y2`
