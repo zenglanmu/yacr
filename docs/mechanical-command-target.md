@@ -102,6 +102,7 @@ A new command counts only when all of these are true:
 | 66 (2026-12-27) | feature rebuild preserves blind `EXTRUDECUT <depth>` (`BooleanSubtract` row `value=Some(depth)` replays blind; through-all rows write `value=None` and recompute reach; symmetric keeps `value=total,symmetric=true`; shared `resolve_cut_scope`) | 0 | 0 | `crates/cad-app/tests/extrude_cut_rebuild.rs`, `crates/cad-app/src/app_extrude/extrude_cut_scope.rs`, `docs/validation-mechanical-ui-r155-blindrebuild.md` |
 | 67 (2026-12-27) | drawing `sheet_size` derives width/height from any usable border edge subset (bottom/top width, left/right height; max candidate; A4 fallback only when a dimension has none) → `DRAWTITLE`/view regions work when a border side is missing | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_size_borders.rs`, `crates/cad-app/src/app_drawing_sheet/frame.rs`, `docs/validation-mechanical-ui-r156-sheetborder.md` |
 | 68 (2026-12-27) | drawing `current_sheet_format` recognizes a format from partial borders (complete frame first, then unique most-matching template border edges; ties/no edges → `drawing.sheet_frame_missing`) so `SHEETFORMAT` migrates sheets with 1–3 border edges missing | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_partial.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r157-sheetformatpartial.md` |
+| 69 (2026-12-27) | `SHEETFORMAT` migration clears all standard frame template lines (all 5 formats × 14) and stale standard-anchor title texts before inserting the target 14 lines (no duplicate/stray frames when frames overlap) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_overlap.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r158-sheetformatcleanup.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -300,7 +301,9 @@ capability count 166 → 167); `.ymodel` minor stays **97**. Tranche 67 (2026-12
 and one capability (sheet size from any border edge subset; capability count
 167 → 168); `.ymodel` minor stays **97**. Tranche 68 (2026-12-27, round 157) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (SHEETFORMAT/sheet-format recognition from partial borders;
-capability count 168 → 169); `.ymodel` minor stays **97**. Round 98 also
+capability count 168 → 169); `.ymodel` minor stays **97**. Tranche 69 (2026-12-27, round 158) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (SHEETFORMAT clears overlapping standard frames and stale
+title texts; capability count 169 → 170); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
