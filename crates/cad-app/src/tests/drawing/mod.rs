@@ -316,6 +316,7 @@ mod block_undo;
 mod bom;
 mod bom_rollup_columns;
 mod bom_rollup_conflict_diagnostic;
+mod bom_rollup_conflict_reason;
 mod boundary;
 mod break_curve;
 mod chamfer_fillet;

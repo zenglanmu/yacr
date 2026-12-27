@@ -6,11 +6,14 @@
 //! **every** source row of a part carries the same non-empty value (compared
 //! after trimming, stored trimmed); a missing, blank or conflicting value drops
 //! the key for that part, so the cell prints empty. Every dropped cell where the
-//! source rows disagreed (different values, or a value on one row and a missing
-//! or blank value on another) is reported by a `drawing.bom_rollup_conflict`
-//! diagnostic listing part/column pairs; a column that is missing or blank on
-//! every source row is left blank without being reported as a conflict. The
-//! success `drawing.bom_rollup_created` diagnostic stays first. Derived columns
+//! source rows disagreed is reported by a `drawing.bom_rollup_conflict`
+//! diagnostic listing up to eight `part/column (reason)` entries sorted by part
+//! and column, with a `... (+N more)` suffix after the cap. The reason is
+//! `values differ` when two source rows carry different non-empty values, and
+//! `missing or blank` when a source row is missing or blank while another row
+//! carries a value; a column that is missing or blank on every source row is
+//! left blank without being reported as a conflict. The success
+//! `drawing.bom_rollup_created` diagnostic stays first. Derived columns
 //! store no value: the shared renderer computes `QTY x source` from the
 //! rolled-up row, which equals the sum of the per-source products whenever the
 //! sources agree. The table is read-only and persists as
@@ -35,6 +38,24 @@ fn valid_column_key(key: &str) -> bool {
         && key
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// Why an extra-column cell first disagreed across the source rows.
+#[derive(Clone, Copy)]
+enum ConflictReason {
+    /// Two source rows carry different non-empty values.
+    ValuesDiffer,
+    /// A source row is missing or blank while another row carries a value.
+    MissingOrBlank,
+}
+
+impl ConflictReason {
+    fn label(self) -> &'static str {
+        match self {
+            Self::ValuesDiffer => "values differ",
+            Self::MissingOrBlank => "missing or blank",
+        }
+    }
 }
 
 /// One roll-up grid row on the wire (`sources` is per table). A row's `values`
@@ -180,8 +201,9 @@ impl Application {
             /// Extra-column values every source row so far agreed on (trimmed),
             /// or `None` while every source row has been missing/blank.
             values: std::collections::BTreeMap<String, Option<String>>,
-            /// Extra columns whose source rows disagreed; a conflict is sticky.
-            conflicts: std::collections::BTreeSet<String>,
+            /// Extra columns whose source rows disagreed, with the reason the
+            /// first disagreement was classified under; a conflict is sticky.
+            conflicts: std::collections::BTreeMap<String, ConflictReason>,
         }
         fn trimmed_value(row: &crate::BomRow, key: &str) -> Option<String> {
             row.values
@@ -203,13 +225,19 @@ impl Application {
                         // Once a key is missing, blank or different on a later
                         // source row it is dropped for this part for good and
                         // reported as a conflict.
-                        if group.conflicts.contains(key) {
+                        if group.conflicts.contains_key(key) {
                             continue;
                         }
                         let incoming = trimmed_value(row, key);
                         let agreed = group.values.get(key).cloned().flatten();
                         if agreed != incoming {
-                            group.conflicts.insert(key.clone());
+                            let reason = match (&agreed, &incoming) {
+                                (Some(left), Some(right)) if left != right => {
+                                    ConflictReason::ValuesDiffer
+                                }
+                                _ => ConflictReason::MissingOrBlank,
+                            };
+                            group.conflicts.insert(key.clone(), reason);
                             group.values.insert(key.clone(), None);
                         }
                     }
@@ -239,14 +267,14 @@ impl Application {
                 ),
             ));
         }
-        // Sorted by part (BTreeMap order) then column key (BTreeSet order).
-        let conflict_cells: Vec<(String, String)> = groups
+        // Sorted by part (BTreeMap order) then column key (BTreeMap order).
+        let conflict_cells: Vec<(String, String, ConflictReason)> = groups
             .iter()
             .flat_map(|(part, group)| {
                 group
                     .conflicts
                     .iter()
-                    .map(move |key| (part.clone(), key.clone()))
+                    .map(move |(key, reason)| (part.clone(), key.clone(), *reason))
             })
             .collect();
         let rows: Vec<crate::BomRow> = groups
@@ -325,7 +353,7 @@ impl Application {
             let listed = conflict_cells
                 .iter()
                 .take(LIST_CAP)
-                .map(|(part, key)| format!("{part}/{key}"))
+                .map(|(part, key, reason)| format!("{part}/{key} ({})", reason.label()))
                 .collect::<Vec<_>>()
                 .join(", ");
             let mut message = format!(

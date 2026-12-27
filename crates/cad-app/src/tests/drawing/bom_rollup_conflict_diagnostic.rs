@@ -1,5 +1,6 @@
 //! `BOMROLLUP`: a `drawing.bom_rollup_conflict` diagnostic lists the extra-column
-//! cells left blank because source rows disagree (different, missing or blank).
+//! cells left blank because source rows disagree (different, missing or blank),
+//! each annotated with its reason.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -150,7 +151,7 @@ pub(crate) fn bomrollup_differing_values_leave_the_cell_blank_and_report_the_con
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION",
+         PART_A/DESCRIPTION (values differ)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows[0].part, "PART_A");
@@ -193,7 +194,7 @@ pub(crate) fn bomrollup_missing_or_blank_value_conflicts_with_a_present_value() 
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 2 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION, PART_A/MATERIAL",
+         PART_A/DESCRIPTION (missing or blank), PART_A/MATERIAL (missing or blank)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows[0].part, "PART_A");
@@ -255,7 +256,7 @@ pub(crate) fn bomrollup_three_sources_keep_a_conflict_even_when_two_agree() {
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION",
+         PART_A/DESCRIPTION (values differ)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.sources.len(), 3);
@@ -290,7 +291,8 @@ pub(crate) fn bomrollup_conflicts_are_sorted_by_part_and_column() {
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 4 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION, PART_A/MATERIAL, PART_B/DESCRIPTION, PART_B/MATERIAL",
+         PART_A/DESCRIPTION (values differ), PART_A/MATERIAL (values differ), \
+         PART_B/DESCRIPTION (values differ), PART_B/MATERIAL (values differ)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows.len(), 2);
@@ -343,8 +345,10 @@ pub(crate) fn bomrollup_conflict_list_truncates_after_eight_cells() {
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 9 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION, PART_B/DESCRIPTION, PART_C/DESCRIPTION, PART_D/DESCRIPTION, \
-         PART_E/DESCRIPTION, PART_F/DESCRIPTION, PART_G/DESCRIPTION, PART_H/DESCRIPTION, \
+         PART_A/DESCRIPTION (values differ), PART_B/DESCRIPTION (values differ), \
+         PART_C/DESCRIPTION (values differ), PART_D/DESCRIPTION (values differ), \
+         PART_E/DESCRIPTION (values differ), PART_F/DESCRIPTION (values differ), \
+         PART_G/DESCRIPTION (values differ), PART_H/DESCRIPTION (values differ), \
          ... (+1 more)",
     );
     let table = rollup_table(&session);
@@ -424,7 +428,7 @@ pub(crate) fn bomrollup_conflict_keeps_quantity_and_derived_columns_unchanged() 
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/WEIGHT",
+         PART_A/WEIGHT (values differ)",
     );
     let created = &outcome.diagnostics[0].message;
     assert!(created.contains("2 extra column(s) rolled up"), "{created}");
@@ -487,7 +491,7 @@ pub(crate) fn bomrollup_repeated_rollup_reports_conflicts_from_the_current_sourc
     assert_conflict_diagnostic(
         &first,
         "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/WEIGHT",
+         PART_A/WEIGHT (values differ)",
     );
     assert!(rollup_table(&session).rows[0].values.is_empty());
 
