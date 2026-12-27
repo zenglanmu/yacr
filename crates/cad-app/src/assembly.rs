@@ -6,10 +6,10 @@
 //! distance preserves the current direction (or, between two planar B-rep
 //! faces, the current side of the first face normal) at a fixed separation,
 //! and parallel copies the first component's local X axis (or keeps two
-//! face/edge/axis sub-elements parallel; two axes only rotate about the second
-//! anchor). Mates are session metadata written
-//! to `tables/mates.json` at the snapshot boundary (minor 37), never a second
-//! copy of the drawing.
+//! face/edge/axis sub-elements parallel; two linear references — axes or mesh
+//! edges — only rotate about the second reference anchor). Mates are session
+//! metadata written to `tables/mates.json` at the snapshot boundary (minor 37),
+//! never a second copy of the drawing.
 
 #![allow(unused_imports, unused_macros)]
 use cad_db::DrawingDatabase;

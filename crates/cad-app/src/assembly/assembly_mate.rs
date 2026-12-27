@@ -243,13 +243,14 @@ pub(crate) enum MateRef {
     /// `half_angle = Some(theta)` and `apex = Some(world apex)`, where the
     /// placement-mapped apex is `apply(origin - axis * (radius * cos / sin))`
     /// (the reference-section radius over the cone slope). An invalid or
-    /// unknown cone half angle leaves both `None`. Concentric, Parallel,
-    /// Perpendicular and Distance accept any axis (Distance also accepts a
-    /// planar face against a parallel axis, in either order); Coincident
-    /// accepts an axis against another axis or a linear mesh edge in either
-    /// order (making the supporting lines collinear); Tangent accepts a
-    /// cylinder (`radius: Some`) or a cone with a known half angle and apex
-    /// against a planar face, in either order.
+    /// unknown cone half angle leaves both `None`. Concentric, Perpendicular
+    /// and Distance accept any axis (Distance also accepts a planar face
+    /// against a parallel axis, in either order); Parallel and Coincident
+    /// accept an axis against another axis or a linear mesh edge in either
+    /// order (rotating the second about its anchor, or making the supporting
+    /// lines collinear); Tangent accepts a cylinder (`radius: Some`) or a
+    /// cone with a known half angle and apex against a planar face, in either
+    /// order.
     Axis {
         anchor: Point3,
         direction: Point3,
@@ -647,12 +648,21 @@ pub(crate) fn direction_at_angle(reference: Point3, current: Point3, angle: f64)
         z: reference.z * cos + perpendicular.z * sin,
     })
 }
+/// The supporting line `(anchor, direction)` of an axis or linear mesh edge.
+fn linear_reference(reference: MateRef) -> Option<(Point3, Point3)> {
+    match reference {
+        MateRef::Axis {
+            anchor, direction, ..
+        }
+        | MateRef::Edge { anchor, direction } => Some((anchor, direction)),
+        _ => None,
+    }
+}
 /// The placement delta for one face/edge/axis mate or one face/face,
-/// axis/axis, edge/edge, planar-face/parallel-edge, planar-face/sphere-centre,
-/// sphere-centre/sphere-centre or planar-face/parallel-axis distance mate
-/// (`concentric` aligns lines; `parallel`/`perpendicular`/`angle` rotate the
-/// second direction, mirrored when flipped; `distance` only translates along
-/// the separation direction, on the current side).
+/// linear (axis/edge) or plane/sphere pair (`concentric` aligns lines;
+/// `parallel`/`perpendicular`/`angle` rotate the second direction, mirrored
+/// when flipped; `distance` only translates along the separation direction,
+/// on the current side).
 pub(crate) fn sub_element_delta(
     kind: MateKind,
     value: Option<f64>,
@@ -744,17 +754,23 @@ pub(crate) fn sub_element_delta(
             // A cylindrical/conical axis against another axis or linear mesh
             // edge (either order): make the second supporting line collinear
             // with the first (direction aligned or reversed when flipped).
-            let line = |reference: MateRef| match reference {
-                MateRef::Axis {
-                    anchor, direction, ..
-                }
-                | MateRef::Edge { anchor, direction } => Some((anchor, direction)),
-                _ => None,
-            };
-            let (first_anchor, first_direction) = line(first)?;
-            let (second_anchor, second_direction) = line(second)?;
+            let (first_anchor, first_direction) = linear_reference(first)?;
+            let (second_anchor, second_direction) = linear_reference(second)?;
             return super::mate_line::line_coincident_delta(
                 first_anchor,
+                first_direction,
+                second_anchor,
+                second_direction,
+                flipped,
+            );
+        }
+        if kind == MateKind::Parallel {
+            // Axis/axis, axis/edge or edge/axis: rotate the second about its
+            // anchor onto the first direction (negated when flipped); no
+            // translation, so offset lines stay offset.
+            let (_, first_direction) = linear_reference(first)?;
+            let (second_anchor, second_direction) = linear_reference(second)?;
+            return super::mate_line::line_parallel_delta(
                 first_direction,
                 second_anchor,
                 second_direction,
@@ -788,22 +804,6 @@ pub(crate) fn sub_element_delta(
                 value,
                 flipped,
             );
-        }
-        if kind == MateKind::Parallel {
-            // Two axes only need to be parallel: rotate the second about its
-            // anchor to the first direction (or its negation when flipped);
-            // no translation, so offset axes stay offset.
-            let target = if flipped {
-                Point3 {
-                    x: -first_direction.x,
-                    y: -first_direction.y,
-                    z: -first_direction.z,
-                }
-            } else {
-                first_direction
-            };
-            let rotation = rotation_between(second_direction, target)?;
-            return Some(rotated_about(second_anchor, &rotation));
         }
         if kind == MateKind::Perpendicular {
             // Two axes only need to be perpendicular: rotate the second

@@ -95,10 +95,11 @@ pub(crate) fn distance_flip_delta(
 /// mirror is the same direction, or a zero distance with no side.
 ///
 /// Steady orientation mates are not in this table: a face/face or edge/edge
-/// `COINCIDENT`, a linear (axis/axis, axis/edge or edge/axis) `COINCIDENT` and
-/// an axis/axis `CONCENTRIC` reverse their second direction as a pure function
-/// of the row's `flipped` flag, so the solver applies the toggled flag directly
-/// and a settled flipped pair is a no-op.
+/// `COINCIDENT`, a linear (axis/axis, axis/edge or edge/axis) `COINCIDENT`, a
+/// face/face or linear (axis/axis, axis/edge or edge/axis) `PARALLEL` and an
+/// axis/axis `CONCENTRIC` reverse or rotate their second direction as a pure
+/// function of the row's `flipped` flag, so the solver applies the toggled flag
+/// directly and a settled flipped pair is a no-op.
 pub(crate) fn flipped_mate_delta(
     mate: &AssemblyMate,
     first: &cad_db::DbEntity,

@@ -50,3 +50,29 @@ pub(crate) fn line_coincident_delta(
     });
     Some(translation.matrix_mul(&rotated))
 }
+
+/// The placement delta that makes two linear references parallel: rotate the
+/// second direction onto the first (or its negation when `flipped`) about the
+/// second anchor. Only the second component rotates, so the position stays
+/// free (offset lines stay offset and the axial slide is untouched). Used by
+/// the axis/axis, axis/edge and edge/axis parallel mates.
+pub(crate) fn line_parallel_delta(
+    first_direction: Point3,
+    second_anchor: Point3,
+    second_direction: Point3,
+    flipped: bool,
+) -> Option<Transform3> {
+    let d1 = normalized(first_direction)?;
+    let d2 = normalized(second_direction)?;
+    let target = if flipped {
+        Point3 {
+            x: -d1.x,
+            y: -d1.y,
+            z: -d1.z,
+        }
+    } else {
+        d1
+    };
+    let rotation = rotation_between(d2, target)?;
+    Some(rotated_about(second_anchor, &rotation))
+}

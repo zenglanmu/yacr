@@ -192,8 +192,9 @@ pub(crate) fn solved_mate_entities(
                 // concentric mate, the direction reversal of a face/face,
                 // edge/edge or linear (axis/axis, axis/edge, edge/axis)
                 // coincident mate, and the rotated-to-parallel/anti-parallel
-                // target of a parallel axis pair stay pure functions of the
-                // flag. A linear coincident mate moves the second anchor onto
+                // target of a parallel linear pair (axis/axis, axis/edge,
+                // edge/axis) stay pure functions of the flag. A linear
+                // coincident mate moves the second anchor onto
                 // the first supporting line and keeps the axial slide, so a
                 // settled pair (flipped or not) writes nothing. Two spherical
                 // centres have no other side; the
@@ -235,8 +236,9 @@ pub(crate) fn solved_mate_entities(
                     }
                     MateKind::Parallel => {
                         // Whole components copy the first local X axis about
-                        // world Z; a sub-element parallel axis pair is handled
-                        // above and reaches the same `mate.flipped` sign there.
+                        // world Z; a sub-element parallel linear pair is
+                        // handled above and reaches the same `mate.flipped`
+                        // sign there.
                         let mut target = local_x(first);
                         if mate.flipped {
                             target = Point3 {

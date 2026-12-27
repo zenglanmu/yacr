@@ -1,6 +1,6 @@
 //! Parallel mates between cylindrical/conical B-rep face axes: only rotation
 //! about the second anchor (same direction, or negated after `MATEFLIP`), and
-//! sphere-centre or mixed face/axis/edge references are refused under
+//! sphere-centre or planar-face/axis/edge mixed references are refused under
 //! `assembly.mate.parallel_reference` without writing.
 
 use std::sync::Arc;
@@ -876,7 +876,7 @@ fn a_flipped_parallel_axis_mate_survives_reopen_and_keeps_the_antiparallel_targe
 }
 
 #[test]
-fn parallel_refuses_sphere_centre_axis_mixed_and_face_axis_references_without_writing() {
+fn parallel_refuses_sphere_centre_and_planar_face_mixed_references_without_writing() {
     let mut controller = controller_with(database());
     let bodies = [100u128, 101, 102, 103, 104, 105];
     let placements_before: Vec<_> = bodies
@@ -885,14 +885,13 @@ fn parallel_refuses_sphere_centre_axis_mixed_and_face_axis_references_without_wr
         .collect();
     let depth = undo_depth(&controller);
     let edge_b = edge_key(&controller, 101);
-    let cases: [[(u128, Option<&str>); 2]; 8] = [
+    let cases: [[(u128, Option<&str>); 2]; 7] = [
         [(103, Some("brep:face:0/0")), (100, Some("brep:face:0/0"))],
         [(100, Some("brep:face:0/0")), (103, Some("brep:face:0/0"))],
         [(100, Some("brep:face:0/0")), (101, Some("brep:face:0/1"))],
         [(100, Some("brep:face:0/1")), (101, Some("brep:face:0/0"))],
         [(103, Some("brep:face:0/0")), (105, Some("brep:face:0/0"))],
         [(103, Some("brep:face:0/0")), (101, Some("brep:face:0/1"))],
-        [(100, Some("brep:face:0/0")), (101, Some(edge_b.as_str()))],
         [(100, Some("brep:face:0/1")), (101, Some(edge_b.as_str()))],
     ];
     for refs in cases {

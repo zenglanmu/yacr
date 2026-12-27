@@ -56,11 +56,12 @@ pub enum MateKind {
     /// centres have no other side (the flip is refused).
     Distance,
     /// The second component's local X axis matches the first's; for two
-    /// `brep:face:` sub-elements it aligns two planar face normals or two mesh
-    /// edge directions, and two cylindrical/conical face axes become parallel
-    /// (same direction, or reversed when the row is flipped) by rotating the
-    /// second component about its axis anchor only (no translation: the axes
-    /// may stay offset and the axial slide stays free).
+    /// `brep:face:` sub-elements it aligns two planar face normals, and any two
+    /// linear references (two mesh edges, two cylindrical/conical face axes, or
+    /// an axis and a mesh edge in either order) become parallel (same
+    /// direction, or reversed when the row is flipped) by rotating the second
+    /// component about the second reference anchor only (no translation: the
+    /// lines may stay offset and the axial slide stays free).
     Parallel,
     /// The second component's local X axis sits at a fixed angle from the first's.
     /// For a face/edge mate it is the angle between the two normals/directions.
