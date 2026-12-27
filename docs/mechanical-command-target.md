@@ -104,6 +104,7 @@ A new command counts only when all of these are true:
 | 68 (2026-12-27) | drawing `current_sheet_format` recognizes a format from partial borders (complete frame first, then unique most-matching template border edges; ties/no edges → `drawing.sheet_frame_missing`) so `SHEETFORMAT` migrates sheets with 1–3 border edges missing | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_partial.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r157-sheetformatpartial.md` |
 | 69 (2026-12-27) | `SHEETFORMAT` migration clears all standard frame template lines (all 5 formats × 14) and stale standard-anchor title texts before inserting the target 14 lines (no duplicate/stray frames when frames overlap) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_overlap.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r158-sheetformatcleanup.md` |
 | 70 (2026-12-27) | `DETAILVIEW ELLIPSE cx cy rx ry` axis-aligned elliptical detail boundary (exact `SemanticGeometry::Ellipse` boundary entity, clipped to the scaled unit disc; label/viewport/undo/save-reopen follow the detail pipeline) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_ellipse.rs`, `crates/cad-app/src/app_drawing_detail_ellipse.rs`, `docs/validation-mechanical-ui-r159-detailellipse.md` |
+| 71 (2026-12-27) | `DETAILVIEW ELLIPSE cx cy rx ry [angle]` optional rotation angle (degrees; rotation stored in the ELLIPSE major_axis; rotated clip scaling, rotated AABB, rotated parent marker anchor; angle 0 = axis-aligned) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_ellipse_rotated.rs`, `crates/cad-app/src/app_drawing_detail_ellipse.rs`, `docs/validation-mechanical-ui-r160-detailellipserotate.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -306,7 +307,9 @@ capability count 168 → 169); `.ymodel` minor stays **97**. Tranche 69 (2026-12
 and one capability (SHEETFORMAT clears overlapping standard frames and stale
 title texts; capability count 169 → 170); `.ymodel` minor stays **97**. Tranche 70 (2026-12-27, round 159) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (ellipse detail-view boundary; capability count 170 → 171);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 71 (2026-12-27, round 160) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (rotated ellipse detail-view boundary; capability count
+171 → 172); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
