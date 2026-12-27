@@ -253,8 +253,8 @@ test('the insert tray panel is a real assemblyInsert body kept in append order',
   assert.equal(panel.kind, 'assemblyInsert');
   assert.equal(panel.titleKey, 'assembly.panel.insert');
   assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 5]?.id, 'assembly.insert',
-    'the round-98 insert row stays put behind the later weldment, sketch-fillet, sketch-chamfer and mirror-component rows');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 6]?.id, 'assembly.insert',
+    'the round-98 insert row stays put behind the later weldment, sketch-fillet, sketch-chamfer, mirror-component and extruded-cut rows');
 });
 
 test('both insert_component ribbon rows open the panel through the shell action', () => {

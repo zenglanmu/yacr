@@ -88,7 +88,7 @@ test('the sketch chamfer tray panel is a real sketchChamfer body appended before
   assert.equal(panel.kind, 'sketchChamfer');
   assert.equal(panel.titleKey, 'sketchchamfer.panel.title');
   assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 2]?.id, 'sketch.chamfer');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 3]?.id, 'sketch.chamfer');
 });
 
 test('the action table, tray body, slots and registry know the sketchChamfer kind', async () => {

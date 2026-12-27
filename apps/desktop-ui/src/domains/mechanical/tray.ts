@@ -70,4 +70,8 @@ export const MECHANICAL_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>(
   // The mirror-components panel: exposes the existing `MIRRORCOMPONENT <X|Y|Z>
   // [<offset>]` command. Appended last so no shipped tray row moves.
   { id: 'assembly.mirrorComponent', titleKey: 'mirrorcomponent.panel.title', kind: 'mirrorComponent' },
+  // The extruded-cut panel: dispatches the existing bare, selection-based
+  // `EXTRUDECUT` command (through-all, no payload). Appended last so no
+  // shipped tray row moves.
+  { id: 'feature.extrudeCut', titleKey: 'extrudecut.panel.title', kind: 'extrudeCut' },
 ]);

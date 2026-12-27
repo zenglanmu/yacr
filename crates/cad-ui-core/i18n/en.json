@@ -10995,5 +10995,9 @@
   "mirrorcomponent.offset": "Plane offset (optional)",
   "mirrorcomponent.apply": "Mirror components",
   "mirrorcomponent.invalid": "Choose the X, Y or Z plane and enter a finite decimal offset.",
-  "mirrorcomponent.no_document": "Open or create a document first."
+  "mirrorcomponent.no_document": "Open or create a document first.",
+  "extrudecut.panel.title": "Extruded Cut",
+  "extrudecut.hint": "Select one closed planar sketch profile and one exact solid: cut through all along the profile plane normal in one step.",
+  "extrudecut.apply": "Extruded Cut",
+  "extrudecut.no_document": "Open or create a document first."
 }

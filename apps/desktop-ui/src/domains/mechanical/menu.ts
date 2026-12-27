@@ -99,7 +99,7 @@ const INSERT_FEATURE = panel('mechanical.menu.insert_feature', 'mechanical.panel
   { id: 'mechanical.menu.intersect', labelKey: 'draw.kind.intersect', icon: 'dot', command: 'INTERSECT' },
   { id: 'mechanical.menu.chamferedge', labelKey: 'draw.kind.chamferedge', icon: 'chamfer', command: 'CHAMFEREDGE' },
   { id: 'mechanical.menu.filletedge', labelKey: 'draw.kind.filletedge', icon: 'fillet', command: 'FILLETEDGE', hintKey: 'draw.kind.filletedge.hint' },
-  { id: 'mechanical.menu.extrudecut', labelKey: 'draw.kind.extrudecut', icon: 'trim', command: 'EXTRUDECUT' },
+  { id: 'mechanical.menu.extrudecut', labelKey: 'draw.kind.extrudecut', icon: 'trim', action: SHELL_ACTIONS.extrudeCut },
   { id: 'mechanical.menu.shell', labelKey: 'draw.kind.shell', icon: 'offset', command: 'SHELLBOX' },
   { id: 'mechanical.menu.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE', hintKey: 'draw.kind.revolve.hint' },
   { id: 'mechanical.menu.sweep', labelKey: 'mechanical.item.sweep', icon: 'spline', command: 'SWEEP', hintKey: 'mechanical.item.sweep.hint' },

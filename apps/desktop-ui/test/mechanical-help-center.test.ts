@@ -396,7 +396,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     'command:EXTRUDE', 'command:REVOLVE', 'command:SWEEP', 'command:LOFT', 'command:LOFT CLOSED', 'command:THICKEN',
     'command:BOX', 'command:CONE', 'command:CYLINDER', 'command:SPHERE', 'command:TORUS',
     'command:WEDGE', 'command:PYRAMID', 'command:SUBTRACT', 'command:UNION',
-    'command:INTERSECT', 'command:PRESSPULL', 'command:EXTRUDECUT', 'action:hole',
+    'command:INTERSECT', 'command:PRESSPULL', 'action:extrudeCut', 'action:hole',
     'command:CHAMFEREDGE',
     'command:SHELLBOX', 'command:FILLETEDGE', 'command:DATUMPLANE', 'command:DATUMAXIS',
     'command:XLINE', 'action:transform3d', 'command:INTERFERENCECHECK',

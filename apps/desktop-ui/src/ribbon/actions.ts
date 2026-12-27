@@ -216,6 +216,13 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   mirrorComponent: 'mirrorComponent',
   /**
+   * Opens the mechanical Extruded Cut tray panel. Chrome-local: the panel
+   * dispatches the bare, selection-based `EXTRUDECUT` command (through-all, no
+   * payload), so the ribbon and menu rows open the panel instead of firing the
+   * command directly.
+   */
+  extrudeCut: 'extrudeCut',
+  /**
    * Opens the mechanical Sketch Slot tray panel. Chrome-local like the mates
    * list: the panel owns the five typed values and sends `SLOT …`, so the ribbon
    * must not fire a value-less command.

@@ -10995,5 +10995,9 @@
   "mirrorcomponent.offset": "平面偏移（可选）",
   "mirrorcomponent.apply": "镜像零部件",
   "mirrorcomponent.invalid": "请选择 X、Y 或 Z 平面，并填写有限的十进制偏移。",
-  "mirrorcomponent.no_document": "请先打开或新建文档。"
+  "mirrorcomponent.no_document": "请先打开或新建文档。",
+  "extrudecut.panel.title": "拉伸切除",
+  "extrudecut.hint": "选中一个闭合的平面草图轮廓和一个精确实体后，沿轮廓平面法向一步全部贯通切除。",
+  "extrudecut.apply": "拉伸切除",
+  "extrudecut.no_document": "请先打开或新建文档。"
 }

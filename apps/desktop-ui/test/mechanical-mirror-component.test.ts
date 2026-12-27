@@ -82,14 +82,14 @@ test('the mirror component ribbon row opens the tray panel through the shell act
   );
 });
 
-test('the mirror component tray panel is a real mirrorComponent body appended last', () => {
+test('the mirror component tray panel is a real mirrorComponent body in the mechanical tray', () => {
   const panel = MECHANICAL_TRAY.find(entry => entry.id === 'assembly.mirrorComponent');
   assert.ok(panel, 'the mirror component panel is in the mechanical tray');
   assert.equal(panel.kind, 'mirrorComponent');
   assert.equal(panel.titleKey, 'mirrorcomponent.panel.title');
   assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 1]?.id, 'assembly.mirrorComponent');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 2]?.id, 'sketch.chamfer');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 2]?.id, 'assembly.mirrorComponent');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 3]?.id, 'sketch.chamfer');
 });
 
 test('the action table, tray body, slots and registry know the mirrorComponent kind', async () => {

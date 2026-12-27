@@ -92,6 +92,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The assembly Mirror Components row: show the tray and open the panel that
   // owns the plane/offset; it dispatches the typed `MIRRORCOMPONENT` line.
   mirrorComponent: () => focusTrayPanel('assembly.mirrorComponent'),
+  // The mechanical Extruded Cut row: show the tray and open the panel that
+  // dispatches the bare, selection-based `EXTRUDECUT` command.
+  extrudeCut: () => focusTrayPanel('feature.extrudeCut'),
   // The mechanical Sketch Slot row: show the tray and open the panel that owns
   // the five typed values; it dispatches the typed `SLOT …` line.
   slot: () => focusTrayPanel('sketch.slot'),

@@ -119,7 +119,8 @@
     "assembly.weldment",
     "sketch.fillet",
     "sketch.chamfer",
-    "assembly.mirrorComponent"
+    "assembly.mirrorComponent",
+    "feature.extrudeCut"
   ],
   "pendingTools": [
     "mechanical.new_part"

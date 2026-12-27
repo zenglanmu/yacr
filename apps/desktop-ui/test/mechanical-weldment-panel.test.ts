@@ -295,7 +295,7 @@ test('the weldment tray panel is a real weldmentPanel body appended before the s
   assert.equal(panel.kind, 'weldmentPanel');
   assert.equal(panel.titleKey, 'weldment.panel.title');
   assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
-  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 4]?.id, 'assembly.weldment');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 5]?.id, 'assembly.weldment');
 });
 
 test('the Features row opens the weldment panel through the shell action', () => {
