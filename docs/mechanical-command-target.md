@@ -116,6 +116,7 @@ A new command counts only when all of these are true:
 | 80 (2026-12-27) | solidcore ops keep the kernel record behind a single-unplaced-shell guard and an exact-pcurve lift gate (boolean/revolve/chamfer/fillet/offset/extrude/curved-primitive); real-kernel `MASSPROP` on a blind-cut body + extrude/fillet/chamfer/offset result records/volumes/snapshot tests; off-grid cone trim still refuses `solid.pcurve_not_exact` | 0 | 0 | `crates/cad-cli-tools/tests/solid_kernel_record_lift.rs`, `crates/cad-kernel-solidcore/src/ops/mod.rs`, `docs/validation-mechanical-ui-r169-kernelrecordops.md` |
 | 81 (2026-12-27) | polish: scoped CSS for the sheet-list apply-all checkbox; stale comments/doc sync (`ids.rs`/`argument_table.rs` `[ALL]`, feature edit/rebuild/history value docs, AGENTS DETAILVIEW/DRAWNOTE sentences); no behavior change | 0 | 0 | `apps/desktop-ui/test/drawing-sheet-apply-all.test.ts`, `AGENTS.md`, `docs/validation-mechanical-ui-r170-polishdocs.md` |
 | 82 (2026-12-27) | real solidcore `EXTRUDE` → blind `EXTRUDECUT 8` → `FEATUREEDIT` base thickness 20→30 rebuild contract (volume 36000−200π vs through-all 36000−750π; history/undo/snapshot/reopen and a second edit) | 0 | 0 | `crates/cad-cli-tools/tests/solid_blind_cut_rebuild.rs`, `docs/validation-mechanical-ui-r171-extrudecutrebuildrealkernel.md` |
+| 83 (2026-12-27) | `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>]` optional hatch angle (default 45° geometry unchanged; normalized mod 180; panel optional angle input + 2 i18n keys) | 0 | 0 | `crates/cad-app/src/tests/drawing/section_hatch_angle.rs`, `crates/cad-app/src/app_drawing_section.rs`, `docs/validation-mechanical-ui-r172-sectionhatchangle.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -344,7 +345,9 @@ and single-shell guards; MASSPROP on cut bodies; capability count 180 → 181);
 and no new capability (CSS/comment/doc polish; capability count stays 181);
 `.ymodel` minor stays **97**. Tranche 82 (2026-12-27, round 171) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (real-kernel feature rebuild preserves blind cut depth;
-capability count 181 → 182); `.ymodel` minor stays **97**. Round 98 also
+capability count 181 → 182); `.ymodel` minor stays **97**. Tranche 83 (2026-12-27, round 172) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (section-view hatch angle; capability count 182 → 183);
+`.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
