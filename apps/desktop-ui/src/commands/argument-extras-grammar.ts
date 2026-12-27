@@ -364,15 +364,23 @@ export function isGeomTolArgument(argument: string): boolean {
 }
 
 /**
- * `SURFACEFINISH <x> <y> <text>`: two finite paper coordinates and a non-empty
- * text tail (spaces allowed). The host trims, bounds and quotes the text; this
- * predicate only mirrors the token shape.
+ * `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>`: two finite paper
+ * coordinates and a non-empty text tail (spaces allowed). A leading `LEADER`
+ * with two finite numbers and more text is the optional leader; every other
+ * tail is free text, exactly as the host grammar falls back (so a text
+ * starting with `LEADER` stays valid). The host trims, bounds and quotes the
+ * text; this predicate only mirrors the token shape.
  */
 export function isSurfaceFinishArgument(argument: string): boolean {
   const parts = tokens(argument);
   if (parts.length < 3) return false;
   if (!parts.slice(0, 2).every(isFiniteDecimal)) return false;
-  return parts.slice(2).join(' ').trim().length > 0;
+  const tail = parts.slice(2);
+  if (tail[0].toUpperCase() === 'LEADER' && tail.length >= 4
+      && tail.slice(1, 3).every(isFiniteDecimal)) {
+    return tail.slice(3).join(' ').trim().length > 0;
+  }
+  return tail.join(' ').trim().length > 0;
 }
 
 /**

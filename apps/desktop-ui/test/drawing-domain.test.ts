@@ -299,9 +299,16 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   const surface = (text: string) => ARGUMENT_COMMANDS.SURFACEFINISH.parse(text);
   assert.equal(surface('10 20 Ra 3.2'), true);
   assert.equal(surface('0 0 TWO  SPACES'), true);
+  assert.equal(surface('10 20 LEADER 80 220 Ra 3.2'), true);
+  assert.equal(surface('10 20 leader 80.5 -220 Profile 0.1'), true);
+  // A LEADER-prefixed tail that is not a numeric leader stays old free text.
+  assert.equal(surface('10 20 LEADER foo'), true);
+  assert.equal(surface('10 20 LEADER NaN 220'), true);
+  assert.equal(surface('10 20 LEADER 80 220'), true);
   assert.equal(surface('10 20'), false);
   assert.equal(surface('x 20 Ra 3.2'), false);
   assert.equal(surface('10 NaN Ra 3.2'), false);
+  assert.equal(surface('10 inf Ra 3.2'), false);
   assert.equal(surface('10 20   '), false);
 
   const hole = (text: string) => ARGUMENT_COMMANDS.HOLECALLOUT.parse(text);

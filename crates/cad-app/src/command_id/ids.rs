@@ -662,9 +662,8 @@ pub enum CommandId {
     DatumFeature,
     /// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>` (Work-only): one paper feature-control frame + optional leader on layer 0.
     GeomTol,
-    /// `SURFACEFINISH <x> <y> <text>` (Work-only): one paper surface-finish
-    /// text plus a short underline tick on layer 0, 3.5 mm high. No symbol
-    /// library, compound frame or surface-texture association.
+    /// `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` (Work-only): one paper text + optional leader on layer 0.
+    /// No symbol library, compound frame or surface-texture association.
     SurfaceFinish,
     /// `HOLECALLOUT <x> <y> <text>` (Work-only): one paper hole-callout text
     /// plus a short leader LINE on layer 0. No arrowhead and no associative

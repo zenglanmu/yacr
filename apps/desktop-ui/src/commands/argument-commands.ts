@@ -628,7 +628,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   GEOMTOL: Object.freeze({
     parse: isGeomTolArgument,
   }),
-  // `SURFACEFINISH <x> <y> <text>` / `HOLECALLOUT <x> <y> <text>`: the two
+  // `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` / `HOLECALLOUT <x> <y> <text>`: the two
   // callout placements that also take a paper text tail. Shapes mirror
   // `drawing_arguments/symbols_argument.rs`; the host owns the sheet/layer/text
   // refusals and their bounds.

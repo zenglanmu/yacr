@@ -3980,6 +3980,8 @@
   "drawing.symbols.geomtol_leader_x": "Tolerance frame leader target X (optional)",
   "drawing.symbols.geomtol_leader_y": "Tolerance frame leader target Y (optional)",
   "drawing.symbols.geomtol": "Insert tolerance frame",
+  "drawing.symbols.surfacefinish_leader_x": "Surface finish leader target X (optional)",
+  "drawing.symbols.surfacefinish_leader_y": "Surface finish leader target Y (optional)",
   "drawing.symbols.surface": "Insert surface finish",
   "drawing.symbols.hole": "Insert hole callout",
   "drawing.symbols.invalid": "Check the item, letter, text (surface-finish text up to 64 bytes, other text up to 128) and paper coordinates.",

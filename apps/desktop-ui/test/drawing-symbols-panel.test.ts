@@ -189,6 +189,45 @@ test('a surface-finish text rejects empty, control and over-64-byte text', () =>
   assert.equal(surfaceFinishCommand(35, 200, 'é'.repeat(33)), null, 'over 64 encoded bytes');
 });
 
+test('a surface-finish line carries an optional leader target before the free text', () => {
+  assert.equal(surfaceFinishCommand(35, 200, 'Ra 3.2'), 'SURFACEFINISH 35 200 Ra 3.2');
+  assert.equal(surfaceFinishCommand(35, 200, 'Ra 3.2', '', ''), 'SURFACEFINISH 35 200 Ra 3.2');
+  assert.equal(surfaceFinishCommand(35, 200, 'Ra 3.2', '  ', ' '), 'SURFACEFINISH 35 200 Ra 3.2');
+  assert.equal(
+    surfaceFinishCommand(35, 200, 'Ra 3.2', 80, 220),
+    'SURFACEFINISH 35 200 LEADER 80 220 Ra 3.2',
+  );
+  assert.equal(
+    surfaceFinishCommand('35', '200', '  Profile 0.1  ', ' 80.5 ', '-12.25'),
+    'SURFACEFINISH 35 200 LEADER 80.5 -12.25 Profile 0.1',
+  );
+  assert.equal(
+    surfaceFinishCommand(0, 0, 'Ra 3.2', 0, 0),
+    'SURFACEFINISH 0 0 LEADER 0 0 Ra 3.2',
+  );
+  assert.equal(
+    surfaceFinishCommand(35, 200, 'LEADER text', 80, 220),
+    'SURFACEFINISH 35 200 LEADER 80 220 LEADER text',
+  );
+  for (const [leaderX, leaderY] of [
+    ['80', ''],
+    ['', '220'],
+    ['80', '   '],
+    ['x', '220'],
+    ['80', 'y'],
+    [Infinity, 220],
+    [80, -Infinity],
+    [NaN, 220],
+    [80, NaN],
+  ] as const) {
+    assert.equal(
+      surfaceFinishCommand(35, 200, 'Ra 3.2', leaderX, leaderY),
+      null,
+      `leader ${String(leaderX)}/${String(leaderY)}`,
+    );
+  }
+});
+
 test('a hole-callout line carries a ≤128-byte text after finite paper coordinates', () => {
   assert.equal(holeCalloutCommand(35, 200, 'M6 x 1 - 6H'), 'HOLECALLOUT 35 200 M6 x 1 - 6H');
   assert.equal(holeCalloutCommand('35', '200', '  4x Ø8 THRU  '), 'HOLECALLOUT 35 200 4x Ø8 THRU');
@@ -293,6 +332,16 @@ test('the shared argument grammar recognizes both callout tails', () => {
       assert.equal(parse(text), false, `${id} ${JSON.stringify(text)}`);
     }
   }
+  assert.equal(
+    ARGUMENT_COMMANDS.SURFACEFINISH.parse('35 200 LEADER 80 220 Ra 3.2'),
+    true,
+    'surfacefinish accepts a numeric leader prefix',
+  );
+  assert.equal(
+    ARGUMENT_COMMANDS.SURFACEFINISH.parse('35 200 LEADER NaN 220'),
+    true,
+    'a LEADER-prefixed non-numeric tail stays old free text',
+  );
 });
 
 test('every symbol builder refuses non-finite coordinates', () => {
@@ -348,6 +397,8 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.geomtol_leader_x',
     'drawing.symbols.geomtol_leader_y',
     'drawing.symbols.surface',
+    'drawing.symbols.surfacefinish_leader_x',
+    'drawing.symbols.surfacefinish_leader_y',
     'drawing.symbols.hole',
     'drawing.symbols.weld_title',
     'drawing.symbols.weld_hint',
@@ -408,6 +459,15 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     /geomTolCommand\(x, y, text, geoTolGuideX, geoTolGuideY\)/,
     'the tolerance section forwards both optional leader targets',
   );
+  assert.match(source, /const \[surfaceGuideX, setSurfaceGuideX\] = useState\(''\);/);
+  assert.match(source, /const \[surfaceGuideY, setSurfaceGuideY\] = useState\(''\);/);
+  assert.match(source, /type="number" step="any" value=\{surfaceGuideX\}/);
+  assert.match(source, /type="number" step="any" value=\{surfaceGuideY\}/);
+  assert.match(
+    source,
+    /surfaceFinishCommand\(x, y, finishText, surfaceGuideX, surfaceGuideY\)/,
+    'the surface-finish section forwards both optional leader targets',
+  );
   assert.match(
     source,
     /weldSymbolCommand\(weldKind, weldLength, weldAngle, weldLeaderX, weldLeaderY\),\s*'drawing\.symbols\.weld_invalid'/,
@@ -465,6 +525,8 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.datum_leader_y',
     'drawing.symbols.geomtol_leader_x',
     'drawing.symbols.geomtol_leader_y',
+    'drawing.symbols.surfacefinish_leader_x',
+    'drawing.symbols.surfacefinish_leader_y',
     'drawing.symbols.weld_title',
     'drawing.symbols.weld_hint',
     'drawing.symbols.weld_kind',
@@ -530,6 +592,8 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
     'drawing.symbols.no_sheet',
     'drawing.symbols.surface',
     'drawing.symbols.surface_text',
+    'drawing.symbols.surfacefinish_leader_x',
+    'drawing.symbols.surfacefinish_leader_y',
     'drawing.symbols.text',
     'drawing.symbols.weld',
     'drawing.symbols.weld_angle',

@@ -781,7 +781,7 @@ pub enum CommandPayload {
     DatumFeature(DatumFeatureInput),
     /// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: one paper feature-control frame + text and optional leader.
     GeomTol(GeomTolInput),
-    /// `SURFACEFINISH <x> <y> <text>`: one paper surface-finish text + underline.
+    /// `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>`: one paper surface-finish text + underline and optional leader.
     SurfaceFinish(SurfaceFinishInput),
     /// `HOLECALLOUT <x> <y> <text>`: one paper hole-callout text + leader line.
     HoleCallout(HoleCalloutInput),

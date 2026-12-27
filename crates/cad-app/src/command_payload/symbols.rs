@@ -5,9 +5,10 @@
 //! millimetres. The host validates the values (finite coordinates, a positive
 //! item, a 1..=2 ASCII uppercase/digit datum letter, a non-empty feature-control
 //! text, a bounded non-empty surface-finish / hole-callout text) before it
-//! writes any entity. `BALLOON`, `DATUMFEATURE` and `GEOMTOL` carry an
-//! optional static paper leader target; otherwise there is no associative
-//! link, compound frame or symbol-library entry behind these structs.
+//! writes any entity. `BALLOON`, `DATUMFEATURE`, `GEOMTOL` and
+//! `SURFACEFINISH` carry an optional static paper leader target; otherwise
+//! there is no associative link, compound frame or symbol-library entry behind
+//! these structs.
 
 /// The payload of one `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` placement.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,11 +50,14 @@ pub struct GeomTolInput {
     pub leader: Option<[f64; 2]>,
 }
 
-/// The payload of one `SURFACEFINISH <x> <y> <text>` placement.
+/// The payload of one `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>`
+/// placement.
 ///
 /// One paper TEXT plus a short underline tick at `(x, y)`; the text is trimmed
 /// and validated by the host (non-empty, at most 64 bytes, no control
-/// characters). There is no surface-texture symbol library behind it.
+/// characters). With `LEADER`, a paper LINE runs from the underline anchor
+/// `(x, y - 1.2)` to the target with a two-leg V arrowhead. There is no
+/// surface-texture symbol library behind it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SurfaceFinishInput {
     /// The text origin, paper millimetres.
@@ -61,6 +65,9 @@ pub struct SurfaceFinishInput {
     pub y: f64,
     /// The surface-finish text; trimmed and validated by the host.
     pub text: String,
+    /// Optional leader target `[tx, ty]` on paper; `None` writes only the
+    /// text and underline.
+    pub leader: Option<[f64; 2]>,
 }
 
 /// The payload of one `HOLECALLOUT <x> <y> <text>` placement.

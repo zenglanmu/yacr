@@ -3,7 +3,8 @@
 // Five already-implemented typed commands place static paper annotations:
 // `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`,
 // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`,
-// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`, `SURFACEFINISH <x> <y> <text>` and
+// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`,
+// `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` and
 // `HOLECALLOUT <x> <y> <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>
 // [LEADER <x> <y>]`, attaches one of the six real weld-symbol kinds to the
 // single selected weld bead and prints it on the first drawing sheet; unlike
@@ -60,6 +61,8 @@ export function SymbolsPanelBody() {
   const [geoTolGuideX, setGeoTolGuideX] = useState('');
   const [geoTolGuideY, setGeoTolGuideY] = useState('');
   const [finishText, setFinishText] = useState('Ra 3.2');
+  const [surfaceGuideX, setSurfaceGuideX] = useState('');
+  const [surfaceGuideY, setSurfaceGuideY] = useState('');
   const [holeText, setHoleText] = useState('M6 x 1 - 6H');
   const [weldKind, setWeldKind] = useState<string>(WELD_SYMBOL_KINDS[0]);
   const [weldLength, setWeldLength] = useState('40');
@@ -196,11 +199,21 @@ export function SymbolsPanelBody() {
           onChange={event => setFinishText(event.currentTarget.value)}
         />
       </label>
+      <div className="drawing-fields__coords">
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.surfacefinish_leader_x')}</span>
+          <input type="number" step="any" value={surfaceGuideX} onChange={event => setSurfaceGuideX(event.currentTarget.value)} />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.surfacefinish_leader_y')}</span>
+          <input type="number" step="any" value={surfaceGuideY} onChange={event => setSurfaceGuideY(event.currentTarget.value)} />
+        </label>
+      </div>
       <button
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
-        onClick={() => void run(surfaceFinishCommand(x, y, finishText))}
+        onClick={() => void run(surfaceFinishCommand(x, y, finishText, surfaceGuideX, surfaceGuideY))}
       >
         {t('drawing.symbols.surface')}
       </button>

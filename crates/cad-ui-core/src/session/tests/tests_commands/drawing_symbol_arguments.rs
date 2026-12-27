@@ -210,9 +210,22 @@ fn geomtol_argument_accepts_a_spaced_text_tail_optional_leader_and_refuses_bad_o
 }
 
 #[test]
-fn surfacefinish_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() {
+fn surfacefinish_argument_accepts_a_spaced_text_tail_optional_leader_and_refuses_bad_operands() {
     let session = session_under_test();
-    for argument in ["10 20 Ra 3.2", "10 20 TWO  SPACES", "0 0 N7"] {
+    for argument in [
+        "10 20 Ra 3.2",
+        "10 20 TWO  SPACES",
+        "0 0 N7",
+        "10 20 LEADER 80 220 Ra 3.2",
+        "10 20 leader 80 220 Ra",
+        "10 20 Leader 80.5 -220 Ra 0.1",
+        // A LEADER-prefixed tail without two finite numbers and trailing text
+        // stays the old free text (the text itself may start with LEADER).
+        "10 20 LEADER foo",
+        "10 20 LEADER NaN 220",
+        "10 20 LEADER 80 220",
+        "10 20 TRAILER 80 220",
+    ] {
         let error = session
             .surfacefinish_argument(argument, &format!("SURFACEFINISH {argument}"))
             .expect_err("a blank session stops at the sheet gate");
@@ -232,6 +245,7 @@ fn surfacefinish_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() 
         ("10 20", "drawing.surfacefinish_text"),
         ("x 20 Ra 3.2", "drawing.symbol_position"),
         ("10 NaN Ra 3.2", "drawing.symbol_position"),
+        ("10 inf Ra 3.2", "drawing.symbol_position"),
         ("10 20   ", "drawing.surfacefinish_text"),
     ] {
         let error = session
@@ -239,6 +253,13 @@ fn surfacefinish_argument_accepts_a_spaced_text_tail_and_refuses_bad_operands() 
             .expect_err("refused");
         assert!(error.contains(code), "{argument}: {error}");
     }
+    let error = session
+        .surfacefinish_argument("10", "SURFACEFINISH 10")
+        .expect_err("missing operands");
+    assert!(
+        error.contains("SURFACEFINISH takes <x> <y> [LEADER <tx> <ty>] <text>"),
+        "the refusal names the new syntax: {error}"
+    );
 }
 
 #[test]

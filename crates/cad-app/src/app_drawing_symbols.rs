@@ -1,31 +1,11 @@
-//! `BALLOON`, `DATUMFEATURE`, `GEOMTOL`, `SURFACEFINISH` and `HOLECALLOUT`:
-//! five paper-space drawing annotations.
-//!
-//! Each command writes ordinary paper entities on layer 0 (paper millimetres)
-//! with `draw_order = 810`: notes are 800 and the BOM table owns `>= 1000`, so
-//! these markers sit between them. An optional `BALLOON` leader adds a paper
-//! LINE and two V arrowhead legs in the adjacent 811..=813 band, and an
-//! optional `DATUMFEATURE` leader adds the same three rows in the 821..=823
-//! band, and an optional `GEOMTOL` leader adds them in the 831..=833 band.
-//! Because they
-//! are ordinary `SemanticGeometry` rows they persist in the `.ymodel`, render,
-//! select and undo exactly like any other drawing entity — no second model, no
-//! associative link, no compound frame and no symbol library. Those are
-//! reported as NOT IMPLEMENTED in the diagnostic.
-//!
-//! * `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` — one CIRCLE around the
-//!   decimal item number plus, with `LEADER`, a paper LINE from the circle rim
-//!   to the target and a two-leg V arrowhead.
-//! * `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` — one 6 mm square
-//!   frame with the letter plus, with `LEADER`, a paper LINE from the frame
-//!   edge to the target and a two-leg V arrowhead.
-//! * `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>` — one feature-control frame
-//!   with the text; the width follows the text length (2.4 mm/char, 4 mm
-//!   minimum) and is 5 mm tall. With `LEADER`, a paper LINE runs from the
-//!   frame edge (the far edge when the target is inside the frame) to the
-//!   target, with a two-leg V arrowhead.
-//! * `SURFACEFINISH <x> <y> <text>` — one text plus an 8 mm underline tick.
-//! * `HOLECALLOUT <x> <y> <text>` — one text plus a short leader line.
+//! `BALLOON`, `DATUMFEATURE`, `GEOMTOL`, `SURFACEFINISH`, `HOLECALLOUT`: five
+//! paper annotations on layer 0 (paper mm) at `draw_order = 810` (notes 800,
+//! BOM >= 1000). Optional leaders add a paper LINE and two V arrowhead legs:
+//! BALLOON 811..=813, DATUMFEATURE 821..=823, GEOMTOL 831..=833,
+//! SURFACEFINISH 841..=843 (SURFACEFINISH starts at the underline left anchor
+//! `(x, y - 1.2)`; GEOMTOL at the frame edge, far edge for an interior target).
+//! They are ordinary `SemanticGeometry` rows (persist/render/select/undo); no
+//! second model, associative link, compound frame or symbol library.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -70,6 +50,10 @@ const GEOMTOL_LEADER_ORDER: i64 = 831;
 /// First paper `draw_order` of the geom-tol frame's two V arrowhead legs (832
 /// then 833).
 const GEOMTOL_ARROW_ORDER: i64 = 832;
+/// Paper `draw_order` of the optional surface-finish leader line (above 831..=833, below 890).
+const SURFACE_LEADER_ORDER: i64 = 841;
+/// First paper `draw_order` of the surface-finish's two V arrowhead legs (842/843).
+const SURFACE_ARROW_ORDER: i64 = 842;
 /// The feature-control frame height (paper millimetres).
 const GEOMTOL_HEIGHT: f64 = 5.0;
 /// The minimum feature-control frame width (paper millimetres).
@@ -715,7 +699,9 @@ impl Application {
         })
     }
 
-    /// `SURFACEFINISH <x> <y> <text>`: one paper text plus a short underline.
+    /// `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>`: one paper text plus
+    /// a short underline and, with a leader target, a paper LINE from the
+    /// underline's left anchor to that target plus a two-leg V arrowhead.
     pub(crate) fn draw_surface_finish(
         &mut self,
         session: &SessionState,
@@ -726,7 +712,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.surfacefinish_payload",
-                    "SURFACEFINISH takes a SurfaceFinish { x, y, text } payload",
+                    "SURFACEFINISH takes a SurfaceFinish { x, y, text, leader } payload",
                 ))
             }
         };
@@ -740,9 +726,28 @@ impl Application {
         .to_string();
         let (document_id, layout, mut candidate) =
             self.paper_symbol_target(session, command, "SURFACEFINISH", input.x, input.y)?;
-        let transaction = next_transaction_id();
         let baseline = input.y - SURFACEFINISH_UNDERLINE_DROP;
-        let entities = vec![
+        let anchor = (input.x, baseline);
+        let leader_target = match input.leader {
+            Some([tx, ty]) => {
+                if !(tx.is_finite() && ty.is_finite()) {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "SURFACEFINISH leader coordinates must be finite",
+                    ));
+                }
+                if (tx - anchor.0).hypot(ty - anchor.1) <= SYMBOL_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "SURFACEFINISH leader target must differ from the surface-finish anchor",
+                    ));
+                }
+                Some((tx, ty))
+            }
+            None => None,
+        };
+        let transaction = next_transaction_id();
+        let mut entities = vec![
             text_at(
                 candidate.allocate_entity_id(),
                 layout,
@@ -758,6 +763,17 @@ impl Application {
                 (input.x + SURFACEFINISH_UNDERLINE, baseline),
             ),
         ];
+        if let Some(target) = leader_target {
+            push_leader(
+                &mut candidate,
+                layout,
+                &mut entities,
+                anchor,
+                target,
+                SURFACE_LEADER_ORDER,
+                SURFACE_ARROW_ORDER,
+            );
+        }
         let (change_set, objects) = self.commit_symbol_entities(
             document_id,
             candidate,
@@ -768,15 +784,28 @@ impl Application {
         Ok(CommandOutcome {
             objects,
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.surfacefinish_created".into(),
-                message: format!(
-                    "SURFACEFINISH: wrote a {CALLOUT_TEXT_HEIGHT} mm surface-finish text and its \
-                     {SURFACEFINISH_UNDERLINE} mm underline at ({} , {}); associative surfaces, \
-                     symbol-library variants and compound frames are NOT IMPLEMENTED",
-                    input.x, input.y
-                ),
+            diagnostics: vec![match input.leader {
+                Some([tx, ty]) => Diagnostic {
+                    object: None,
+                    code: "drawing.surfacefinish_created".into(),
+                    message: format!(
+                        "SURFACEFINISH: wrote a {CALLOUT_TEXT_HEIGHT} mm surface-finish text and \
+                         its {SURFACEFINISH_UNDERLINE} mm underline at ({} , {}) with a leader \
+                         line and V arrow to ({tx} , {ty}); associative surfaces, \
+                         symbol-library variants and compound frames are NOT IMPLEMENTED",
+                        input.x, input.y
+                    ),
+                },
+                None => Diagnostic {
+                    object: None,
+                    code: "drawing.surfacefinish_created".into(),
+                    message: format!(
+                        "SURFACEFINISH: wrote a {CALLOUT_TEXT_HEIGHT} mm surface-finish text and \
+                         its {SURFACEFINISH_UNDERLINE} mm underline at ({} , {}); associative \
+                         surfaces, symbol-library variants and compound frames are NOT IMPLEMENTED",
+                        input.x, input.y
+                    ),
+                },
             }],
             measurement: None,
             point_report: None,
