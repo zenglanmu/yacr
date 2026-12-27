@@ -6,9 +6,12 @@
 //! layer-0 paper LINE matching any of the five standard templates (70 segments),
 //! writes the target's 14 lines once, moves each field's first TEXT from the old
 //! format's anchor to the target anchor, and deletes every other TEXT at a
-//! standard format anchor for that field. A field without source text at its old
-//! anchor is left untouched. Non-template paper lines, other layers, model-space
-//! rows, viewports and off-anchor text keep their coordinates.
+//! standard format anchor for that field. A field without text at its old
+//! anchor keeps the first TEXT already at the target anchor, else moves the
+//! first TEXT at any other standard anchor to the target anchor; a field with
+//! no standard-anchor text is left untouched. Non-template paper lines, other
+//! layers, model-space rows, viewports and off-anchor text keep their
+//! coordinates.
 
 use super::*;
 use crate::app_drawing_sheet::sheet_size;
@@ -653,7 +656,7 @@ fn draw_order_of_the_overlapping_frames_does_not_change_the_result() {
 }
 
 #[test]
-fn unchanged_target_leaves_a_second_standard_frame_in_place() {
+fn same_format_overlap_is_cleaned_to_one_target_frame() {
     let mut lines = template(SheetFormat::A4);
     lines.extend(template(SheetFormat::A3));
     let (mut app, mut session) = layout_app(&lines);
@@ -673,34 +676,31 @@ fn unchanged_target_leaves_a_second_standard_frame_in_place() {
     let before_revision = revision(&app);
     let before_undo = undo_depth(&app);
 
-    let outcome = sheetformat(&mut app, &mut session, SheetFormat::A4).expect("unchanged A4");
+    let outcome = sheetformat(&mut app, &mut session, SheetFormat::A4).expect("clean A4");
 
-    // Boundary: current == target returns before the cleanup, so the overlaid
-    // A3 frame and texts stay (the unchanged branch does not repair a sheet).
-    assert!(outcome.changes.is_none());
-    assert!(outcome.objects.is_empty());
-    assert_eq!(revision(&app), before_revision);
-    assert_eq!(undo_depth(&app), before_undo);
-    assert!(outcome.diagnostics.iter().any(|diagnostic| {
-        diagnostic.code == "drawing.sheet_format_unchanged"
-            && diagnostic.message.contains("already A4")
-    }));
-    assert_eq!(paper_lines(&app, layout).len(), 28);
-    all_present(&app, layout, &template(SheetFormat::A4));
-    all_present(&app, layout, &template(SheetFormat::A3));
-    assert_eq!(texts_of(&app, layout).len(), 6);
+    // The sheet is recognised as A4 but is not clean: the overlaid A3 frame is
+    // residue and the A3 title texts are stale, so the same migration runs.
+    assert!(outcome.changes.is_some(), "one validated transaction");
+    assert_eq!(
+        outcome.objects.len(),
+        14,
+        "14 target lines plus 3 source texts already at the A4 anchors"
+    );
+    assert_eq!(
+        revision(&app),
+        Revision(before_revision.0 + 1),
+        "one revision"
+    );
+    assert_eq!(undo_depth(&app), before_undo + 1, "one undo step");
+    assert_only_template(&app, layout, SheetFormat::A4);
+    assert_eq!(texts_of(&app, layout).len(), 3);
     assert_titles_at(
         &app,
         layout,
         SheetFormat::A4,
         ["A4 TITLE", "A4 SHEET", "A4 SCALE"],
     );
-    assert_titles_at(
-        &app,
-        layout,
-        SheetFormat::A3,
-        ["A3 TITLE", "A3 SHEET", "A3 SCALE"],
-    );
+    assert_eq!(text_at(&app, layout, 293.0, 33.0), None);
 }
 
 #[test]
@@ -752,11 +752,11 @@ fn complete_frame_plus_a_partial_target_edge_migrates_to_one_target_frame() {
 }
 
 #[test]
-fn a_field_without_source_text_is_left_untouched() {
+fn a_field_without_old_anchor_source_moves_its_standard_anchor_text_to_the_target() {
     let (mut app, mut session) = layout_app(&template(SheetFormat::A4));
     let layout = LayoutId(1);
     // Title and Scale have A4 sources; Sheet has no A4 anchor text, only a
-    // hand-placed A2-anchor text.
+    // hand-placed A2-anchor text (a standard anchor, so not clean and moved).
     add_title_text(&mut app, layout, DrawingTitleField::Title, 297.0, "T");
     add_title_text(&mut app, layout, DrawingTitleField::Scale, 297.0, "S");
     add_title_text(
@@ -777,25 +777,25 @@ fn a_field_without_source_text_is_left_untouched() {
     assert_eq!(
         texts_of(&app, layout).len(),
         3,
-        "no text deleted or invented"
+        "no text deleted or invented at the target anchors"
     );
     assert_eq!(text_at(&app, layout, 293.0, 33.0).as_deref(), Some("T"));
     assert_eq!(text_at(&app, layout, 293.0, 15.0).as_deref(), Some("S"));
     assert_eq!(
-        text_at(&app, layout, 530.0, 33.0).as_deref(),
+        text_at(&app, layout, 356.0, 33.0).as_deref(),
         Some("A2 SHEET"),
-        "the field with no old-anchor source is not moved"
+        "the field with no old-anchor source moves its standard-anchor text"
     );
+    assert_eq!(text_at(&app, layout, 530.0, 33.0), None);
     assert_eq!(text_at(&app, layout, 233.0, 33.0), None);
-    assert_eq!(text_at(&app, layout, 356.0, 33.0), None);
     let fields = crate::drawing_title_fields(drawing(&app), layout);
     assert_eq!(
         fields
             .iter()
             .map(|field| (field.field.as_str(), field.value.as_str()))
             .collect::<Vec<_>>(),
-        vec![("title", "T"), ("scale", "S")],
-        "the Sheet field has no text at the new anchor"
+        vec![("title", "T"), ("sheet", "A2 SHEET"), ("scale", "S")],
+        "the Sheet field now has its text at the new anchor"
     );
 }
 

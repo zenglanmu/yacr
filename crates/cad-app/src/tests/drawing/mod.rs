@@ -335,6 +335,10 @@ mod sheet_format;
 mod sheet_format_partial;
 // `SHEETFORMAT` clearing every standard template frame and stale anchor text.
 mod sheet_format_overlap;
+// `SHEETFORMAT <current format>`: clean-only unchanged; same-format cleaning.
+mod sheet_format_clean;
+// `SHEETFORMAT` title rule: stale standard-anchor text and absent-source fallback.
+mod sheet_format_clean_titles;
 mod sheet_numbers;
 // `sheet_size`: paper size from any available sheet-border edge.
 mod sheet_size_borders;

@@ -701,7 +701,7 @@ fn sheetformat_migrates_a_sheet_whose_border_is_incomplete() {
 }
 
 #[test]
-fn sheetformat_unchanged_does_not_repair_a_partial_frame() {
+fn sheetformat_same_format_repairs_a_partial_frame_and_another_run_is_unchanged() {
     let (mut app, mut session) = sheet_app(rectangle(10));
     make_with_format(&mut app, &mut session, SheetFormat::A3);
     let layout = active_layout(&session);
@@ -710,29 +710,73 @@ fn sheetformat_unchanged_does_not_repair_a_partial_frame() {
     let before_revision = revision(&app);
     let before_undo = undo_depth(&app);
     let before_entities = drawing(&app).entity_count();
+    assert_eq!(paper_lines(&app, layout).len(), 13);
 
-    let outcome = sheetformat(&mut app, &mut session, SheetFormat::A3).expect("unchanged A3");
+    let outcome = sheetformat(&mut app, &mut session, SheetFormat::A3).expect("repair A3");
     assert!(
-        outcome.changes.is_none(),
-        "no write for the same recognized format"
+        outcome.changes.is_some(),
+        "the partial same-format sheet is cleaned and completed"
     );
-    assert!(outcome.objects.is_empty());
-    assert_eq!(revision(&app), before_revision);
-    assert_eq!(undo_depth(&app), before_undo);
-    assert_eq!(drawing(&app).entity_count(), before_entities);
+    assert_eq!(
+        outcome.objects.len(),
+        14,
+        "14 target lines; the three default title texts already sit at the A3 anchors"
+    );
+    assert_eq!(
+        revision(&app),
+        Revision(before_revision.0 + 1),
+        "one revision"
+    );
+    assert_eq!(undo_depth(&app), before_undo + 1, "one undo step");
     assert!(outcome.diagnostics.iter().any(|diagnostic| {
-        diagnostic.code == "drawing.sheet_format_unchanged"
-            && diagnostic.message.contains("already A3")
+        diagnostic.code == "drawing.sheet_format"
+            && diagnostic.message.contains("A3 -> A3")
+            && diagnostic
+                .message
+                .contains("14 border, view-frame and title-block lines replaced")
+            && diagnostic.message.contains("0 title text rows moved")
     }));
+    assert!(
+        has_segment(&app, layout, missing),
+        "the missing border line is restored"
+    );
+    all_present(&app, layout, &template(SheetFormat::A3));
+    assert_eq!(paper_lines(&app, layout).len(), 14);
+    assert_eq!(drawing(&app).entity_count(), before_entities + 1);
     assert_eq!(
         crate::current_sheet_format(drawing(&app), layout),
         Some(SheetFormat::A3)
     );
+
+    // Once repaired the sheet is clean: another same-format command is a
+    // zero-write no-op.
+    let clean_revision = revision(&app);
+    let clean_undo = undo_depth(&app);
+    let clean_outcome = sheetformat(&mut app, &mut session, SheetFormat::A3).expect("unchanged A3");
+    assert!(clean_outcome.changes.is_none());
+    assert!(clean_outcome.objects.is_empty());
+    assert_eq!(revision(&app), clean_revision);
+    assert_eq!(undo_depth(&app), clean_undo);
+    assert!(clean_outcome.diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == "drawing.sheet_format_unchanged"
+            && diagnostic.message.contains("already A3")
+    }));
+
+    // One undo restores the partial frame and its original entity count.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
+    assert_eq!(undo_depth(&app), before_undo);
     assert!(
         !has_segment(&app, layout, missing),
-        "the missing border line stays missing"
+        "undo restores the partial frame"
     );
     assert_eq!(paper_lines(&app, layout).len(), 13);
+    assert_eq!(drawing(&app).entity_count(), before_entities);
 }
 
 #[test]
@@ -829,12 +873,24 @@ fn multiple_complete_frames_report_the_first_format_in_all_order() {
     let mut segments: Vec<Seg> = border(SheetFormat::A3).to_vec();
     segments.extend(border(SheetFormat::A4));
     let (mut app, mut session) = layout_app(&segments);
-    let outcome = sheetformat(&mut app, &mut session, SheetFormat::A4).expect("unchanged A4");
-    assert!(outcome.changes.is_none());
+    let outcome = sheetformat(&mut app, &mut session, SheetFormat::A4).expect("repair A4");
+    // Recognised as A4 (first complete frame in ALL order) but not clean: only
+    // the two borders are drawn and the A3 border is residue, so the migration
+    // replaces them with the complete A4 template.
+    assert!(outcome.changes.is_some(), "one validated transaction");
+    assert_eq!(
+        outcome.objects.len(),
+        14,
+        "the complete A4 template lines; the fixture has no title texts"
+    );
     assert!(outcome.diagnostics.iter().any(|diagnostic| {
-        diagnostic.code == "drawing.sheet_format_unchanged"
-            && diagnostic.message.contains("already A4")
+        diagnostic.code == "drawing.sheet_format"
+            && diagnostic.message.contains("A4 -> A4")
+            && diagnostic.message.contains("0 title text rows moved")
     }));
+    assert_eq!(paper_lines(&app, LayoutId(1)).len(), 14);
+    all_present(&app, LayoutId(1), &template(SheetFormat::A4));
+    none_present(&app, LayoutId(1), &border(SheetFormat::A3));
 }
 
 #[test]
