@@ -21,9 +21,11 @@ impl super::super::CadSession {
     /// `SHAPE` keeps the default circle.
     pub(crate) fn balloon_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
-        let refuse = |text: &str| format!(
+        let refuse = |text: &str| {
+            format!(
             "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]; got {text}"
-        );
+        )
+        };
         if parts.len() < 3 {
             return self.refuse_argument(refuse(text));
         }

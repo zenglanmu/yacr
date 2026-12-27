@@ -184,7 +184,10 @@ fn assert_outline(
     assert_eq!(text.object.type_key, "AcDbText");
     let (label, position, height) = text_row(text);
     assert_eq!(label, "7");
-    assert!(close(position, (35.0, 200.0)), "the item text stays centered");
+    assert!(
+        close(position, (35.0, 200.0)),
+        "the item text stays centered"
+    );
     assert!((height - 3.0).abs() < 1e-9);
     assert_eq!(outcome.diagnostics.len(), 1);
     assert_eq!(outcome.diagnostics[0].code, "drawing.balloon_created");
@@ -298,16 +301,8 @@ fn polygon_leaders_start_at_the_exact_outline_rim() {
         ),
     ];
     for (shape, target, rim, expected_rows) in cases {
-        let outcome = run_shape(
-            &mut app,
-            &mut session,
-            7,
-            35.0,
-            200.0,
-            Some(target),
-            shape,
-        )
-        .expect("leader balloon");
+        let outcome = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
+            .expect("leader balloon");
         assert_eq!(
             outcome.objects.len(),
             expected_rows,
@@ -348,24 +343,12 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::Square, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Triangle, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Hexagon, [35.0, 200.0], "centre"),
-        (
-            crate::BalloonShape::Square,
-            [35.0 + half, 200.0],
-            "rim",
-        ),
+        (crate::BalloonShape::Square, [35.0 + half, 200.0], "rim"),
         (crate::BalloonShape::Triangle, [35.0, 205.0], "rim"),
         (crate::BalloonShape::Hexagon, [40.0, 200.0], "rim"),
     ] {
-        let error = run_shape(
-            &mut app,
-            &mut session,
-            7,
-            35.0,
-            200.0,
-            Some(target),
-            shape,
-        )
-        .expect_err("refused leader");
+        let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
+            .expect_err("refused leader");
         let text = format!("{error}");
         assert!(text.contains("drawing.symbol_position"), "{text}");
         assert!(text.contains(detail), "{shape:?} {target:?}: {text}");
@@ -393,8 +376,8 @@ fn polygon_balloons_keep_the_existing_sheet_item_and_layer_gates() {
         assert!(format!("{error}").contains(code), "{error}");
     }
     session.active_space = SpaceId::Model;
-    let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, None, shape)
-        .expect_err("model space");
+    let error =
+        run_shape(&mut app, &mut session, 7, 35.0, 200.0, None, shape).expect_err("model space");
     assert!(format!("{error}").contains("drawing.no_sheet"), "{error}");
     session.active_space = SpaceId::Paper(LayoutId(1));
     assert_eq!(
@@ -404,8 +387,8 @@ fn polygon_balloons_keep_the_existing_sheet_item_and_layer_gates() {
     assert_eq!(symbol_band_count(&app), 0);
 
     let (mut app, mut session) = sheet_without_layer_zero();
-    let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, None, shape)
-        .expect_err("no layer 0");
+    let error =
+        run_shape(&mut app, &mut session, 7, 35.0, 200.0, None, shape).expect_err("no layer 0");
     assert!(
         format!("{error}").contains("drawing.missing_layer"),
         "{error}"
@@ -436,8 +419,14 @@ fn circle_shape_keeps_the_default_circle_geometry_and_message() {
          and V arrow to (80 , 220); associative BOM links and a symbol library are NOT \
          IMPLEMENTED"
     );
-    assert_eq!(crate::BalloonShape::from_token("square"), Some(crate::BalloonShape::Square));
-    assert_eq!(crate::BalloonShape::from_token("HEXAGON"), Some(crate::BalloonShape::Hexagon));
+    assert_eq!(
+        crate::BalloonShape::from_token("square"),
+        Some(crate::BalloonShape::Square)
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("HEXAGON"),
+        Some(crate::BalloonShape::Hexagon)
+    );
     assert_eq!(crate::BalloonShape::from_token("pentagon"), None);
     assert_eq!(crate::BalloonShape::default(), crate::BalloonShape::Circle);
     assert_eq!(crate::BalloonShape::Triangle.as_token(), "triangle");

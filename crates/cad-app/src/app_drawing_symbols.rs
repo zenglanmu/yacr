@@ -175,13 +175,7 @@ impl Application {
             ));
         }
         let leader_rim = match input.leader {
-            Some([tx, ty]) => Some(balloon_leader_rim(
-                input.shape,
-                input.x,
-                input.y,
-                tx,
-                ty,
-            )?),
+            Some([tx, ty]) => Some(balloon_leader_rim(input.shape, input.x, input.y, tx, ty)?),
             None => None,
         };
         if input.item == 0 {
