@@ -110,6 +110,7 @@ A new command counts only when all of these are true:
 | 74 (2026-12-27) | `HOLE ... THREAD` adds 10 unified inch UNC/UNF standards (1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11; tap-drill validation; 30 standards total) across host/session/frontend/hints | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_fine.rs`, `crates/cad-app/src/app_hole/thread.rs`, `docs/validation-mechanical-ui-r163-inchthreads.md` |
 | 75 (2026-12-27) | `SHEETFORMAT <format> ALL` migrates/cleans every drawing layout in one transaction (per-layout source format, clean layouts skipped, any frameless layout refuses the whole command, all-clean → unchanged; frontend command-line grammar accepts `<fmt> ALL`) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_all.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r164-sheetformatall.md` |
 | 76 (2026-12-27) | drawing sheet-list panel gains an “Apply to all sheets” checkbox: format buttons dispatch `SHEETFORMAT <fmt> ALL` when checked (`sheetFormatApplyCommand` helper, disabled/aria branches, 2 new i18n keys) | 0 | 0 | `apps/desktop-ui/test/drawing-sheet-apply-all.test.ts`, `apps/desktop-ui/src/domains/drawing/SheetList.tsx`, `docs/validation-mechanical-ui-r165-sheetlistapplyall.md` |
+| 77 (2026-12-27) | `SHEETLIST` adds a FORMAT column (per-sheet format token from `current_sheet_format`; empty cell when the sheet has no standard frame; 4 columns, 110 mm wide) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_list_format.rs`, `crates/cad-app/src/app_drawing_paper_tables.rs`, `docs/validation-mechanical-ui-r166-sheetlistformat.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -324,7 +325,9 @@ and one capability (unified inch UNC/UNF hole thread standards; capability count
 and one capability (SHEETFORMAT ALL across every layout; capability count
 175 → 176); `.ymodel` minor stays **97**. Tranche 76 (2026-12-27, round 165) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (sheet-list panel apply-all-sheets option; capability count
-176 → 177); `.ymodel` minor stays **97**. Round 98 also
+176 → 177); `.ymodel` minor stays **97**. Tranche 77 (2026-12-27, round 166) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (SHEETLIST sheet format column; capability count 177 → 178);
+`.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
