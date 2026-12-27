@@ -143,6 +143,7 @@ A new command counts only when all of these are true:
 | 107 (2026-12-27) | `MATLIST` gains a `TEXTURE` column (material texture key or empty cell; adaptive column width 24..80 mm via cell_text_width; headers MATERIAL/COLOR/TRANSPARENCY/TEXTURE; empty cell TEXT kept; rerun/undo/static behavior unchanged) | 0 | 0 | `crates/cad-app/src/tests/drawing/matlist_texture.rs`, `crates/cad-app/src/app_drawing_paper_tables.rs`, `docs/validation-mechanical-ui-r196-matlisttexture.md` |
 | 108 (2026-12-27) | `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`: optional explicit hole-callout leader from the text origin with V arrow (orders 851/852/853); LEADER only with two finite numbers + remaining text; shared leader helper extracted to `app_drawing_symbols_leader.rs`; panel optional leader inputs + 2 i18n keys (11036); frontend grammar same fallback | 0 | 0 | `crates/cad-app/src/tests/drawing/holecallout_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r197-holecalloutleader.md` |
 | 109 (2026-12-27) | SECTIONVIEW capped hatch now diagnosed: `drawing.section_hatch_truncated` second diagnostic when the 40-line hatch cap drops remaining candidates (angle/scale in message); untruncated path keeps single `drawing.section_created` byte-identical; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/section_hatch_cap.rs`, `crates/cad-app/src/app_drawing_section.rs`, `docs/validation-mechanical-ui-r198-sectionhatchcap.md` |
+| 110 (2026-12-27) | DRAWVIEW projects exact B-rep edges of Body3d: deduped Line/Circle/Arc edges (placement applied to world, 1e-6 tolerance; arc midpoint key), projected exactly to LINE/CIRCLE/ARC copies on VIEW_* layers; STANDARD too; Unavailable bodies and Unsupported edges skipped (no display-edge fallback, no HLR); new `app_drawing_view_body.rs`; tests 8 | 0 | 0 | `crates/cad-app/src/tests/drawing/view_body_edges.rs`, `crates/cad-app/src/app_drawing_view_body.rs`, `docs/validation-mechanical-ui-r199-drawviewbodyedges.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -425,7 +426,9 @@ and one capability (MATLIST texture column); capability count 203 → 204);
 and one capability (HOLECALLOUT explicit leader); capability count 204 → 205);
 `.ymodel` minor stays **97**. Tranche 109 (2026-12-27, round 198) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (explicit section-hatch truncation diagnostic; capability
-count 205 → 206); `.ymodel` minor stays **97**. Round 98 also
+count 205 → 206); `.ymodel` minor stays **97**. Tranche 110 (2026-12-27, round 199) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (DRAWVIEW body B-rep edge projection; capability count
+206 → 207); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
