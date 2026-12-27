@@ -1,19 +1,22 @@
 //! `SECTIONVIEW`: one planar section of a single body, drawn as paper geometry.
 //!
-//! A `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>]` cut line (model XY, axis-aligned)
-//! is the cutting plane of a section view. The bounded slice sections **one
-//! axis-aligned body's display bounds**: the plane must cross the body, and the
-//! view is the resulting rectangle (horizontal span of the body perpendicular
-//! to the cut, vertical = Z) with a bounded parallel hatch. The optional
-//! `ANGLE <deg>` sets the hatch direction in degrees; the angle is normalized
-//! to `[0, 180)` (a direction and the same direction + 180° are the same line
-//! family), and omitting it or giving 45 keeps the historical 45° hatch
-//! coordinates exactly. The rectangle and hatch are ordinary model entities on
-//! a `SECTION_<n>` layer plus a second paper viewport, so they persist and undo
-//! like any drawing geometry. The parent view gets the static cut marker on a
-//! separate `CUTMARK_<n>` layer: the extended cut line, two V arrowheads that
-//! point in the viewing direction, and two paper `A` labels projected from the
-//! cut ends. The marker is plain geometry and never moves with the model.
+//! A `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]` cut line (model
+//! XY, axis-aligned) is the cutting plane of a section view. The bounded slice
+//! sections **one axis-aligned body's display bounds**: the plane must cross
+//! the body, and the view is the resulting rectangle (horizontal span of the
+//! body perpendicular to the cut, vertical = Z) with a bounded parallel hatch.
+//! The optional `ANGLE <deg>` sets the hatch direction in degrees; the angle is
+//! normalized to `[0, 180)` (a direction and the same direction + 180° are the
+//! same line family). The optional `SCALE <factor>` multiplies the hatch
+//! spacing (`None` = 1.0, and only 1.0 keeps the historical 45° hatch
+//! coordinates exactly). Omitting the angle or giving 45 with scale 1 keeps
+//! the historical 45° hatch coordinates bit-for-bit. The rectangle and hatch
+//! are ordinary model entities on a `SECTION_<n>` layer plus a second paper
+//! viewport, so they persist and undo like any drawing geometry. The parent
+//! view gets the static cut marker on a separate `CUTMARK_<n>` layer: the
+//! extended cut line, two V arrowheads that point in the viewing direction,
+//! and two paper `A` labels projected from the cut ends. The marker is plain
+//! geometry and never moves with the model.
 //!
 //! Explicit boundaries: stepped/offset and partial sections, hollow-cavity
 //! sections, and associative updates are not implemented; the hatch is a fixed
@@ -33,6 +36,9 @@ use cad_domain::{
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
 const HATCH_CAP: usize = 40;
+/// Largest accepted `SECTIONVIEW ... SCALE <factor>` hatch spacing factor,
+/// the same bound as `DRAWVIEW ... SCALE <factor>`.
+pub const SECTION_HATCH_SCALE_MAX: f64 = 1000.0;
 /// Desired extension of the cut line past each input endpoint (model units).
 /// The extension is clamped to the original model XY bounds, so a cut ending on
 /// a model bound is not extended and the marker never grows `model_bounds`.
@@ -49,12 +55,14 @@ const CUTMARK_MODEL_ORDER: i64 = 6100;
 const CUTMARK_LABEL_ORDER: i64 = 6110;
 
 /// A straight section cut line in model coordinates (`x1 y1 x2 y2`) plus an
-/// optional hatch angle in degrees (`None` = the historical 45° hatch).
+/// optional hatch angle in degrees (`None` = the historical 45° hatch) and an
+/// optional hatch spacing scale factor (`None` = 1.0).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SectionViewInput {
     pub start: [f64; 2],
     pub end: [f64; 2],
     pub hatch_angle_deg: Option<f64>,
+    pub hatch_scale: Option<f64>,
 }
 
 /// Normalize a hatch angle in degrees to `[0, 180)`: a hatch direction and the
@@ -234,13 +242,15 @@ fn clip_hatch_segment(
     Some((point(low), point(high)))
 }
 
-/// The outline plus a bounded parallel hatch inside it at `angle_deg`, already
-/// normalized to `[0, 180)`.
+/// The outline plus a bounded parallel hatch inside it at `angle_deg` (already
+/// normalized to `[0, 180)`) with spacing multiplied by `scale` (validated by
+/// the caller: finite, positive and at most `SECTION_HATCH_SCALE_MAX`).
 fn section_geometry(
     layer: LayerId,
     horizontal: (f64, f64),
     vertical: (f64, f64),
     angle_deg: f64,
+    scale: f64,
 ) -> Vec<DbEntity> {
     let (x0, x1) = horizontal;
     let (y0, y1) = vertical;
@@ -252,7 +262,7 @@ fn section_geometry(
     ];
     let spacing = (x1 - x0).max(y1 - y0) / 8.0;
     if spacing > 1e-9 {
-        if angle_deg == 45.0 {
+        if angle_deg == 45.0 && scale == 1.0 {
             // Historical 45° hatch: the lines `y = x + c` have normal distance
             // `spacing / sqrt(2)` and step by `spacing` in `c`. Kept verbatim
             // so the default section view (omitted or `ANGLE 45`) draws the
@@ -277,8 +287,9 @@ fn section_geometry(
             }
             let normal = (-direction.1, direction.0);
             // The legacy 45° family has normal spacing `spacing / sqrt(2)`;
-            // use the same normal step for every angle.
-            let step = spacing / std::f64::consts::SQRT_2;
+            // use the same normal step for every angle, multiplied by the
+            // hatch scale factor.
+            let step = spacing / std::f64::consts::SQRT_2 * scale;
             let mut offset_low = f64::INFINITY;
             let mut offset_high = f64::NEG_INFINITY;
             for (x, y) in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)] {
@@ -376,8 +387,8 @@ fn cut_marker(input: &SectionViewInput, model_min: Point3, model_max: Point3) ->
 }
 
 impl Application {
-    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>]`: one planar section of the
-    /// single body.
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]`: one planar
+    /// section of the single body.
     pub(crate) fn section_view(
         &mut self,
         session: &SessionState,
@@ -388,7 +399,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.section_payload",
-                    "SECTIONVIEW takes a SectionView { start, end, hatch_angle_deg } payload",
+                    "SECTIONVIEW takes a SectionView { start, end, hatch_angle_deg, hatch_scale } payload",
                 ))
             }
         };
@@ -401,6 +412,23 @@ impl Application {
                 ))
             }
             None => 45.0,
+        };
+        let hatch_scale = match input.hatch_scale {
+            Some(scale)
+                if scale.is_finite() && scale > 0.0 && scale <= SECTION_HATCH_SCALE_MAX =>
+            {
+                scale
+            }
+            Some(scale) => {
+                return Err(invalid(
+                    "drawing.section_argument",
+                    format!(
+                        "the section hatch scale must be finite, greater than 0 and at most \
+                         {SECTION_HATCH_SCALE_MAX}; got {scale}"
+                    ),
+                ))
+            }
+            None => 1.0,
         };
         let SpaceId::Paper(layout_id) = session.active_space else {
             return Err(invalid(
@@ -506,7 +534,8 @@ impl Application {
                  inside the body footprint, with non-zero height)",
             ));
         };
-        let mut entities = section_geometry(section_layer, horizontal, vertical, hatch_angle);
+        let mut entities =
+            section_geometry(section_layer, horizontal, vertical, hatch_angle, hatch_scale);
         let label_id = candidate.allocate_entity_id();
         entities.push(label(
             label_id,
@@ -674,7 +703,8 @@ impl Application {
                 code: "drawing.section_created".into(),
                 message: format!(
                     "SECTIONVIEW: added a {layer_name} section view ({section_rows} rows, hatch \
-                     {hatch_angle} deg) from the display bounds of one body and a {mark_name} \
+                     {hatch_angle} deg, scale {hatch_scale}) from the display bounds of one \
+                     body and a {mark_name} \
                      parent cut marker ({} rows: cut line, two view arrows, two A labels); \
                      stepped/partial sections, hollow cavities and associative updates are NOT \
                      IMPLEMENTED",

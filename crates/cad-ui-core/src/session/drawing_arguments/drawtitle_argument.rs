@@ -428,15 +428,24 @@ impl super::super::CadSession {
     }
 }
 /// Parse the typed `SECTIONVIEW` argument: `x1 y1 x2 y2`, optionally followed
-/// by `ANGLE <degrees>` (the keyword is case-insensitive). The four
-/// coordinates and the angle must all be finite. Omitted = `None`, which the
-/// host renders as the historical 45° hatch; any finite angle is accepted here
-/// and normalized modulo 180 by the host.
+/// by `ANGLE <degrees>` and/or `SCALE <factor>` in either order, each keyword
+/// at most once (case-insensitive). The four coordinates and the angle must be
+/// finite. Omitted angle = `None`, which the host renders as the historical
+/// 45° hatch; any finite angle is accepted here and normalized modulo 180 by
+/// the host. Omitted scale = `None` (1.0); a scale must be finite, greater
+/// than 0 and at most `SECTION_HATCH_SCALE_MAX` (1000).
 pub(crate) fn parse_sectionview_argument(
     argument: &str,
     text: &str,
 ) -> Result<cad_app::SectionViewInput, String> {
     let tokens: Vec<&str> = argument.split_whitespace().collect();
+    let refused = || {
+        format!(
+            "drawing.section_argument: SECTIONVIEW takes four finite model coordinates \
+             (x1 y1 x2 y2), optionally followed by ANGLE <degrees> and/or SCALE <factor>; \
+             got {text}"
+        )
+    };
     let coordinates = |words: &[&str]| -> Option<[f64; 4]> {
         if words.len() != 4 {
             return None;
@@ -451,31 +460,55 @@ pub(crate) fn parse_sectionview_argument(
         }
         Some(values)
     };
-    let parsed = match tokens.len() {
-        4 => coordinates(&tokens).map(|values| (values, None)),
-        6 if tokens[4].eq_ignore_ascii_case("ANGLE") => {
-            coordinates(&tokens[..4]).and_then(|values| {
-                let angle = tokens[5].parse::<f64>().ok()?;
-                angle.is_finite().then_some((values, Some(angle)))
-            })
+    if tokens.len() < 4 || tokens.len() % 2 != 0 {
+        return Err(refused());
+    }
+    let Some(values) = coordinates(&tokens[..4]) else {
+        return Err(refused());
+    };
+    let mut hatch_angle_deg = None;
+    let mut hatch_scale = None;
+    let mut index = 4;
+    while index < tokens.len() {
+        let keyword = tokens[index];
+        let word = tokens[index + 1];
+        if keyword.eq_ignore_ascii_case("ANGLE") {
+            if hatch_angle_deg.is_some() {
+                return Err(refused());
+            }
+            let Ok(angle) = word.parse::<f64>() else {
+                return Err(refused());
+            };
+            if !angle.is_finite() {
+                return Err(refused());
+            }
+            hatch_angle_deg = Some(angle);
+        } else if keyword.eq_ignore_ascii_case("SCALE") {
+            if hatch_scale.is_some() {
+                return Err(refused());
+            }
+            let Ok(scale) = word.parse::<f64>() else {
+                return Err(refused());
+            };
+            if !(scale.is_finite() && scale > 0.0 && scale <= cad_app::SECTION_HATCH_SCALE_MAX) {
+                return Err(refused());
+            }
+            hatch_scale = Some(scale);
+        } else {
+            return Err(refused());
         }
-        _ => None,
-    };
-    let Some((values, hatch_angle_deg)) = parsed else {
-        return Err(format!(
-            "drawing.section_argument: SECTIONVIEW takes four finite model coordinates \
-             (x1 y1 x2 y2), optionally followed by ANGLE <degrees>; got {text}"
-        ));
-    };
+        index += 2;
+    }
     Ok(cad_app::SectionViewInput {
         start: [values[0], values[1]],
         end: [values[2], values[3]],
         hatch_angle_deg,
+        hatch_scale,
     })
 }
 impl super::super::CadSession {
-    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>]`: a straight model-space cut line
-    /// with an optional hatch angle.
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]`: a straight
+    /// model-space cut line with an optional hatch angle and scale factor.
     pub(crate) fn sectionview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let input = match parse_sectionview_argument(argument, text) {
             Ok(input) => input,

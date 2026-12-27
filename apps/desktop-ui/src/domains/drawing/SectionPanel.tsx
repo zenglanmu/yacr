@@ -1,11 +1,12 @@
 // The section-view panel: a straight model-space cut line plus an optional
-// hatch angle, applied as a real `SECTIONVIEW` command. The host refuses
-// diagonal lines, cuts outside the body and sheets that already carry a second
-// view. A blank angle keeps the host default (45°).
+// hatch angle and hatch scale, applied as a real `SECTIONVIEW` command. The
+// host refuses diagonal lines, cuts outside the body and sheets that already
+// carry a second view. A blank angle keeps the host default (45°); a blank
+// scale keeps 1.0.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { sectionViewCommand } from './section.ts';
+import { sectionViewCommand, SECTION_HATCH_SCALE_MAX } from './section.ts';
 
 const COORDS = ['x1', 'y1', 'x2', 'y2'] as const;
 
@@ -18,6 +19,7 @@ export function DrawingSectionBody() {
     y2: '30',
   });
   const [angle, setAngle] = useState('');
+  const [scale, setScale] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -28,7 +30,14 @@ export function DrawingSectionBody() {
       setError(t('drawing.section.angle_invalid'));
       return;
     }
-    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle);
+    if (scale.trim() !== '') {
+      const factor = Number(scale);
+      if (!(Number.isFinite(factor) && factor > 0 && factor <= SECTION_HATCH_SCALE_MAX)) {
+        setError(t('drawing.section.scale_invalid'));
+        return;
+      }
+    }
+    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale);
     if (command === null) {
       setError(t('drawing.section_panel.invalid'));
       return;
@@ -69,6 +78,15 @@ export function DrawingSectionBody() {
           step="any"
           value={angle}
           onChange={event => setAngle(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__coord">
+        <span>{t('drawing.section.scale')}</span>
+        <input
+          type="number"
+          step="any"
+          value={scale}
+          onChange={event => setScale(event.currentTarget.value)}
         />
       </label>
       <button type="button" className="assembly-mates__apply-button" onClick={() => void apply()}>

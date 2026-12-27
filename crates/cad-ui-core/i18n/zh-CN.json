@@ -3914,6 +3914,8 @@
   "drawing.section_panel.invalid": "剖切线需要四个有限坐标，且两个端点不能重合。",
   "drawing.section.angle": "剖面线角度（°）",
   "drawing.section.angle_invalid": "剖面线角度必须是有限的角度值",
+  "drawing.section.scale": "剖面线缩放",
+  "drawing.section.scale_invalid": "剖面线缩放必须是大于 0 且不超过 1000 的有限数值",
   "drawing.panel.detail": "局部视图",
   "drawing.detail_panel.hint": "在模型坐标中输入圆形边界（圆心与半径）、矩形边界（X1、Y1、X2、Y2）或多边形边界（x1 y1 x2 y2 …，至少 3 个顶点），应用后把顶部视图的几何裁剪放大；命令行也支持 DETAILVIEW RECT x1 y1 x2 y2 的矩形边界与 DETAILVIEW POLY x1 y1 x2 y2 … 的多边形边界。",
   "drawing.detail_panel.add": "创建局部视图",

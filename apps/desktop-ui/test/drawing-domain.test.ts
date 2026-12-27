@@ -134,6 +134,16 @@ test('section view write line appends an optional finite hatch angle', () => {
   assert.equal(sectionViewCommand(0, 30, 100, 30, '30'), 'SECTIONVIEW 0 30 100 30 ANGLE 30');
 });
 
+test('section view write line appends an optional hatch scale after the angle', () => {
+  assert.equal(sectionViewCommand(0, 30, 100, 30, undefined, '2'), 'SECTIONVIEW 0 30 100 30 SCALE 2');
+  assert.equal(sectionViewCommand(0, 30, 100, 30, '30', '0.5'), 'SECTIONVIEW 0 30 100 30 ANGLE 30 SCALE 0.5');
+  assert.equal(sectionViewCommand(0, 30, 100, 30, undefined, ''), 'SECTIONVIEW 0 30 100 30');
+  // A non-positive or over-limit scale refuses the whole command.
+  for (const bad of ['0', '-1', '1000.1', 'NaN', 'Infinity', 'x']) {
+    assert.equal(sectionViewCommand(0, 30, 100, 30, undefined, bad), null, bad);
+  }
+});
+
 test('detail view write line is exact and rejects bad circles', () => {
   assert.equal(detailViewCommand(75, 40, 18), 'DETAILVIEW 75 40 18');
   assert.equal(detailViewCommand('75', '40', '18'), 'DETAILVIEW 75 40 18');

@@ -1,6 +1,7 @@
 //! Typed `SECTIONVIEW` argument grammar: the historical four coordinates
-//! `x1 y1 x2 y2` and the optional `ANGLE <degrees>` extension (keyword
-//! case-insensitive; the host normalizes the angle modulo 180).
+//! `x1 y1 x2 y2` and the optional `ANGLE <degrees>` / `SCALE <factor>`
+//! extensions (keywords case-insensitive and accepted in either order, each at
+//! most once; the host normalizes the angle modulo 180 and validates the scale).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -25,6 +26,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
             hatch_angle_deg: None,
+            hatch_scale: None,
         })
     );
     assert_eq!(
@@ -33,6 +35,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
             hatch_angle_deg: None,
+            hatch_scale: None,
         })
     );
     assert_eq!(
@@ -41,6 +44,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
             hatch_angle_deg: Some(30.0),
+            hatch_scale: None,
         })
     );
     // The ANGLE keyword is case-insensitive; negative and fractional degrees
@@ -51,6 +55,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
             hatch_angle_deg: Some(-30.0),
+            hatch_scale: None,
         })
     );
     assert_eq!(
@@ -62,6 +67,74 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
             hatch_angle_deg: Some(45.5),
+            hatch_scale: None,
+        })
+    );
+}
+
+#[test]
+fn sectionview_scale_parses_in_either_order_with_the_angle() {
+    assert_eq!(
+        parse_sectionview_argument("0 30 100 30 SCALE 2", "SECTIONVIEW 0 30 100 30 SCALE 2"),
+        Ok(SectionViewInput {
+            start: [0.0, 30.0],
+            end: [100.0, 30.0],
+            hatch_angle_deg: None,
+            hatch_scale: Some(2.0),
+        })
+    );
+    // The SCALE keyword is case-insensitive and fractional factors pass
+    // through to the host.
+    assert_eq!(
+        parse_sectionview_argument("0 30 100 30 scale 0.5", "SECTIONVIEW 0 30 100 30 scale 0.5"),
+        Ok(SectionViewInput {
+            start: [0.0, 30.0],
+            end: [100.0, 30.0],
+            hatch_angle_deg: None,
+            hatch_scale: Some(0.5),
+        })
+    );
+    let both = Ok(SectionViewInput {
+        start: [0.0, 30.0],
+        end: [100.0, 30.0],
+        hatch_angle_deg: Some(30.0),
+        hatch_scale: Some(2.0),
+    });
+    assert_eq!(
+        parse_sectionview_argument(
+            "0 30 100 30 ANGLE 30 SCALE 2",
+            "SECTIONVIEW 0 30 100 30 ANGLE 30 SCALE 2"
+        ),
+        both
+    );
+    assert_eq!(
+        parse_sectionview_argument(
+            "0 30 100 30 SCALE 2 AnGlE 30",
+            "SECTIONVIEW 0 30 100 30 SCALE 2 AnGlE 30"
+        ),
+        both
+    );
+    // The upper bound (1000) is accepted, as is an explicit default scale 1
+    // next to the default angle 45.
+    assert_eq!(
+        parse_sectionview_argument("0 30 100 30 SCALE 1000", "SECTIONVIEW 0 30 100 30 SCALE 1000"),
+        Ok(SectionViewInput {
+            start: [0.0, 30.0],
+            end: [100.0, 30.0],
+            hatch_angle_deg: None,
+            hatch_scale: Some(1000.0),
+        })
+    );
+    assert_eq!(
+        parse_sectionview_argument(
+            "0 30 100 30 SCALE 1.0 ANGLE 45",
+            "SECTIONVIEW 0 30 100 30 SCALE 1.0 ANGLE 45"
+        ),
+        Ok(SectionViewInput {
+            start: [0.0, 30.0],
+            end: [100.0, 30.0],
+            hatch_angle_deg: Some(45.0),
+            hatch_scale: Some(1.0),
         })
     );
 }
@@ -85,6 +158,41 @@ fn sectionview_refuses_missing_extra_and_non_numeric_arguments() {
             "0 30 100 30 ANGLE 30 40",
             "SECTIONVIEW 0 30 100 30 ANGLE 30 40",
         ),
+        (
+            "0 30 100 30 ANGLE 30 ANGLE 45",
+            "SECTIONVIEW 0 30 100 30 ANGLE 30 ANGLE 45",
+        ),
+        ("0 30 100 30 SCALE", "SECTIONVIEW 0 30 100 30 SCALE"),
+        ("0 30 100 30 SCALE x", "SECTIONVIEW 0 30 100 30 SCALE x"),
+        ("0 30 100 30 SCALE NaN", "SECTIONVIEW 0 30 100 30 SCALE NaN"),
+        ("0 30 100 30 SCALE inf", "SECTIONVIEW 0 30 100 30 SCALE inf"),
+        (
+            "0 30 100 30 SCALE -inf",
+            "SECTIONVIEW 0 30 100 30 SCALE -inf",
+        ),
+        ("0 30 100 30 SCALE 0", "SECTIONVIEW 0 30 100 30 SCALE 0"),
+        ("0 30 100 30 SCALE -1", "SECTIONVIEW 0 30 100 30 SCALE -1"),
+        (
+            "0 30 100 30 SCALE 1000.1",
+            "SECTIONVIEW 0 30 100 30 SCALE 1000.1",
+        ),
+        (
+            "0 30 100 30 SCALE 2 3",
+            "SECTIONVIEW 0 30 100 30 SCALE 2 3",
+        ),
+        (
+            "0 30 100 30 SCALE 2 SCALE 3",
+            "SECTIONVIEW 0 30 100 30 SCALE 2 SCALE 3",
+        ),
+        (
+            "0 30 100 30 SCALE 2 ANGLE",
+            "SECTIONVIEW 0 30 100 30 SCALE 2 ANGLE",
+        ),
+        (
+            "0 30 100 30 ANGLE 30 SCALE 2 3",
+            "SECTIONVIEW 0 30 100 30 ANGLE 30 SCALE 2 3",
+        ),
+        ("0 30 100 30 SLOPE 2", "SECTIONVIEW 0 30 100 30 SLOPE 2"),
         ("0 30 100 x", "SECTIONVIEW 0 30 100 x"),
         ("NaN 30 100 30", "SECTIONVIEW NaN 30 100 30"),
         ("0 30 100 inf", "SECTIONVIEW 0 30 100 inf"),
@@ -97,7 +205,7 @@ fn sectionview_refuses_missing_extra_and_non_numeric_arguments() {
         assert!(
             error.contains(
                 "SECTIONVIEW takes four finite model coordinates (x1 y1 x2 y2), \
-                 optionally followed by ANGLE <degrees>"
+                 optionally followed by ANGLE <degrees> and/or SCALE <factor>"
             ),
             "{error}"
         );
@@ -126,8 +234,29 @@ fn sectionview_argument_dispatches_the_angle_form_to_the_command() {
         "the ANGLE form parsed and reached the sheet gate: {error}"
     );
     let error = session
+        .sectionview_argument("0 30 100 30 SCALE 2", "SECTIONVIEW 0 30 100 30 SCALE 2")
+        .expect_err("the blank session has no sheet");
+    assert!(
+        error.contains("drawing.no_sheet") || error.contains("drawing.no_view"),
+        "the SCALE form parsed and reached the sheet gate: {error}"
+    );
+    let error = session
+        .sectionview_argument(
+            "0 30 100 30 SCALE 2 ANGLE 30",
+            "SECTIONVIEW 0 30 100 30 SCALE 2 ANGLE 30",
+        )
+        .expect_err("the blank session has no sheet");
+    assert!(
+        error.contains("drawing.no_sheet") || error.contains("drawing.no_view"),
+        "the SCALE-then-ANGLE form parsed and reached the sheet gate: {error}"
+    );
+    let error = session
         .sectionview_argument("0 30 100 30 ANGLE x", "SECTIONVIEW 0 30 100 30 ANGLE x")
         .expect_err("a non-numeric angle is refused");
+    assert!(error.contains("drawing.section_argument"), "{error}");
+    let error = session
+        .sectionview_argument("0 30 100 30 SCALE 0", "SECTIONVIEW 0 30 100 30 SCALE 0")
+        .expect_err("a non-positive scale is refused");
     assert!(error.contains("drawing.section_argument"), "{error}");
     assert_eq!(
         normalize_command("SECTIONVIEW"),

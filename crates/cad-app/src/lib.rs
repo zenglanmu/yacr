@@ -229,7 +229,7 @@ pub use app_drawing_revisions::{
     is_valid_revision_label, next_revision_label, RevisionRow, REVISION_DETAIL_MAX_BYTES,
     REVISION_ROW_CAP,
 };
-pub use app_drawing_section::SectionViewInput;
+pub use app_drawing_section::{SectionViewInput, SECTION_HATCH_SCALE_MAX};
 pub use app_drawing_view::DrawingViewInput;
 pub use app_extended_scale_list::ScaleListCommand;
 pub use app_make2d::Make2DInput;

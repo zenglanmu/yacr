@@ -134,6 +134,7 @@ fn a_section_view_survives_save_and_reinstall() {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
             hatch_angle_deg: None,
+            hatch_scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -204,6 +205,7 @@ fn a_section_view_with_a_hatch_angle_survives_save_and_reinstall() {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
             hatch_angle_deg: Some(0.0),
+            hatch_scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -235,6 +237,77 @@ fn a_section_view_with_a_hatch_angle_survives_save_and_reinstall() {
         assert!(
             (start.y - end.y).abs() < 1e-9,
             "the reopened hatch stays horizontal: {start:?} -> {end:?}"
+        );
+    }
+}
+
+#[test]
+fn a_section_view_with_a_hatch_scale_survives_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::SectionView,
+        CommandPayload::SectionView(cad_app::SectionViewInput {
+            start: [0.0, 30.0],
+            end: [100.0, 30.0],
+            hatch_angle_deg: None,
+            hatch_scale: Some(2.0),
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("section-scale".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + section viewports");
+    let section = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("SECTION_"))
+        .expect("section layer");
+    let mut rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == section.id)
+        .collect();
+    rows.sort_by_key(|entity| entity.draw_order);
+    assert_eq!(
+        rows.len(),
+        9,
+        "4 outline lines + 5 doubled-spacing 45 degree hatch lines"
+    );
+    let intercepts: Vec<f64> = rows
+        .iter()
+        .skip(4)
+        .map(|entity| {
+            let SemanticGeometry::Line { start, end } = &entity.geometry else {
+                panic!("section geometry must be lines");
+            };
+            assert!(
+                (end.y - end.x - (start.y - start.x)).abs() < 1e-9,
+                "the reopened hatch stays at 45 degrees: {start:?} -> {end:?}"
+            );
+            start.y - start.x
+        })
+        .collect();
+    for pair in intercepts.windows(2) {
+        assert!(
+            ((pair[1] - pair[0]) - 25.0).abs() < 1e-9,
+            "the doubled 45 degree intercept step survives reopening: {}",
+            pair[1] - pair[0]
         );
     }
 }

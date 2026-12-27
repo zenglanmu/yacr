@@ -331,6 +331,8 @@ mod note;
 mod section;
 // `SECTIONVIEW ... ANGLE <deg>`: selectable hatch direction.
 mod section_hatch_angle;
+// `SECTIONVIEW ... SCALE <factor>`: selectable hatch spacing scale.
+mod section_hatch_scale;
 // `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's paper format.
 mod sheet_format;
 // `current_sheet_format`/`SHEETFORMAT` on a sheet with an incomplete border.

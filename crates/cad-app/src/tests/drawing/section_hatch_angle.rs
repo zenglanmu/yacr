@@ -131,6 +131,7 @@ fn cut_with_angle(
                 start,
                 end,
                 hatch_angle_deg: angle,
+                hatch_scale: None,
             }),
         },
     )
