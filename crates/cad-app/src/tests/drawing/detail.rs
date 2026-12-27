@@ -68,6 +68,7 @@ fn detail(
             payload: CommandPayload::DetailView(crate::DetailViewInput::Circle {
                 center: [cx, cy],
                 radius: r,
+                scale: None,
             }),
         },
     )

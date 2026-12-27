@@ -10,6 +10,7 @@
 pub(crate) fn parse_detail_poly_argument(
     words: &[&str],
     text: &str,
+    scale: Option<f64>,
 ) -> Result<cad_app::DetailViewInput, String> {
     let values = &words[1..];
     let numbers: Vec<f64> = values
@@ -23,9 +24,9 @@ pub(crate) fn parse_detail_poly_argument(
     {
         return Err(format!(
             "drawing.detail_argument: DETAILVIEW POLY takes an even list of at least six finite \
-             model values (x1 y1 x2 y2 ...); got {text}"
+             model values (x1 y1 x2 y2 ...), optionally followed by SCALE <factor>; got {text}"
         ));
     }
     let vertices: Vec<[f64; 2]> = numbers.as_chunks::<2>().0.to_vec();
-    Ok(cad_app::DetailViewInput::Poly { vertices })
+    Ok(cad_app::DetailViewInput::Poly { vertices, scale })
 }

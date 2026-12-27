@@ -355,7 +355,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   对单个实体体的显示包围盒取轴对齐直剖：`SECTION_<id>` 图层写剖面矩形 + 固定 45° 剖面线、第二个
   paper viewport 与 `SECTION A-A` 标签（空腔/阶梯/局部剖、父视图剖切线/箭头、关联更新未实现；
   每张图纸最多一个额外视图）；`DETAILVIEW cx cy r` / `RECT x1 y1 x2 y2` / `POLY x1 y1 x2 y2 ...` /
-  `ELLIPSE cx cy rx ry [angle-deg]` 用模型坐标边界（圆、轴对齐矩形、简单闭合多边形、可旋转椭圆）裁剪顶部模型几何副本
+  `ELLIPSE cx cy rx ry [angle-deg]`（每种边界后可加可选 `SCALE <factor>`：有限且 `0 < factor <= 1000`，
+  省略=自动适配、与 `SCALE 1` 同为历史变换；因子乘到详情视口 model→paper 变换并围绕该视口纸张中心缩放，
+  只改 `viewports[1].model_to_paper`，不改变裁剪边界/标记/副本几何）用模型坐标边界（圆、轴对齐矩形、简单闭合多边形、可旋转椭圆）裁剪顶部模型几何副本
   （仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；LINE/POLYLINE 线段；圆或整段圆弧完全位于边界内的 CIRCLE/ARC 直接复制为精确实体（弧按弧段判定，圆按整圆；椭圆/多边形边界按弧采样保守判定），其余 CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；边界内 POINT；
   旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL A`
   标签）并加 paper viewport，父视图在 `DETAILMARK_<n>` 图层写静态边界与 `A` 标签（圆弧/样条/自由手绘与

@@ -90,6 +90,7 @@ fn detail_circle(
             payload: CommandPayload::DetailView(crate::DetailViewInput::Circle {
                 center: [cx, cy],
                 radius,
+                scale: None,
             }),
         },
     )
@@ -113,6 +114,7 @@ fn detail_rect(
             payload: CommandPayload::DetailView(crate::DetailViewInput::Rect {
                 min: [x1, y1],
                 max: [x2, y2],
+                scale: None,
             }),
         },
     )
@@ -130,7 +132,10 @@ fn detail_poly(
             id: CommandId::DetailView,
             document: DocumentId(1),
             viewport: ViewportId(1),
-            payload: CommandPayload::DetailView(crate::DetailViewInput::Poly { vertices }),
+            payload: CommandPayload::DetailView(crate::DetailViewInput::Poly {
+                vertices,
+                scale: None,
+            }),
         },
     )
 }
@@ -156,6 +161,7 @@ fn detail_ellipse(
                 rx,
                 ry,
                 angle_deg,
+                scale: None,
             }),
         },
     )

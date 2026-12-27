@@ -31,9 +31,13 @@
 //! `(x, y)` and the radius (the entity `normal` is not projected).
 
 use cad_db::DbEntity;
-use cad_domain::{EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId};
+use cad_domain::{
+    CadError, CadResult, EntityId, LayerId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
+    Transform3,
+};
 
-use super::app_drawing_detail::{point_at, Boundary};
+use super::app_drawing_detail::{point_at, Boundary, DetailViewInput};
+use crate::app_drawing_view::fit_transform;
 
 /// Segments of one full sampled circle (and the per-turn density of an arc).
 pub(crate) const CIRCLE_SEGMENTS: usize = 64;
@@ -48,6 +52,97 @@ const ARC_SAMPLE_MIN: usize = 16;
 /// Float margin kept from every boundary when deciding that a whole circle
 /// lies inside it; touching or nearer curves fall back to the approximation.
 const INSIDE_MARGIN: f64 = 1e-6;
+
+/// Largest accepted `DETAILVIEW ... SCALE <factor>`.
+pub const DETAIL_SCALE_MAX: f64 = 1000.0;
+
+impl DetailViewInput {
+    /// Largest accepted detail-view scale factor.
+    pub const SCALE_MAX: f64 = DETAIL_SCALE_MAX;
+
+    /// The optional `SCALE <factor>` of the boundary; `None` keeps the
+    /// automatic fit (the historical transform, identical to `1.0`).
+    pub(crate) fn scale(&self) -> Option<f64> {
+        match self {
+            Self::Circle { scale, .. }
+            | Self::Rect { scale, .. }
+            | Self::Poly { scale, .. }
+            | Self::Ellipse { scale, .. } => *scale,
+        }
+    }
+}
+
+/// Validate an optional detail scale: `None` is the automatic fit (`1.0`); any
+/// explicit factor must be finite, positive and at most `DETAIL_SCALE_MAX`.
+pub(crate) fn detail_scale(input: &DetailViewInput) -> CadResult<f64> {
+    match input.scale() {
+        None => Ok(1.0),
+        Some(scale) if scale.is_finite() && scale > 0.0 && scale <= DETAIL_SCALE_MAX => Ok(scale),
+        Some(scale) => Err(CadError::InvalidInput(format!(
+            "drawing.detail_argument: the detail view scale must be finite, greater than 0 and \
+             at most {DETAIL_SCALE_MAX}; got {scale}"
+        ))),
+    }
+}
+
+/// Scale a detail viewport transform about the viewport's paper centre.
+///
+/// The stored `PaperViewport::model_to_paper` transform is paper -> model
+/// (`fit_transform` stores model units per paper unit), so enlarging the view
+/// on paper by `factor` divides the stored linear part by `factor` and keeps
+/// the transform value at `center` fixed (the paper centre maps to the same
+/// model point). `factor == 1.0` returns the input bit-identically.
+pub(crate) fn scale_detail_transform(
+    transform: Transform3,
+    factor: f64,
+    center: (f64, f64),
+) -> Transform3 {
+    if factor == 1.0 {
+        return transform;
+    }
+    let inverse = 1.0 / factor;
+    let anchor = transform.apply_point(Point3 {
+        x: center.0,
+        y: center.1,
+        z: 0.0,
+    });
+    let mut matrix = transform.matrix;
+    for row in 0..2 {
+        matrix[row][0] *= inverse;
+        matrix[row][1] *= inverse;
+    }
+    matrix[0][3] = anchor.x - matrix[0][0] * center.0 - matrix[0][1] * center.1;
+    matrix[1][3] = anchor.y - matrix[1][0] * center.0 - matrix[1][1] * center.1;
+    Transform3 { matrix }
+}
+
+/// `fit_transform` for a detail viewport plus its optional scale factor about
+/// the paper centre of the detail clip (`clip_bounds`).
+pub(crate) fn detail_fit_transform(
+    model: ((f64, f64), (f64, f64)),
+    clip_bounds: ((f64, f64), (f64, f64)),
+    scale: f64,
+) -> Transform3 {
+    let transform = fit_transform(
+        Point3 {
+            x: model.0.0,
+            y: model.0.1,
+            z: 0.0,
+        },
+        Point3 {
+            x: model.1.0,
+            y: model.1.1,
+            z: 0.0,
+        },
+        clip_bounds.0,
+        clip_bounds.1,
+    );
+    let center = (
+        (clip_bounds.0.0 + clip_bounds.1.0) * 0.5,
+        (clip_bounds.0.1 + clip_bounds.1.1) * 0.5,
+    );
+    scale_detail_transform(transform, scale, center)
+}
 
 /// Layer-name prefixes reserved for the drawing-view, section-view and
 /// detail-view copies the application itself writes: `DRAWVIEW` uses

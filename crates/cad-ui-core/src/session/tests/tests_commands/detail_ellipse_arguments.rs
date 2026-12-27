@@ -27,6 +27,7 @@ fn detailview_ellipse_form_parses_to_its_payload() {
             rx: 30.0,
             ry: 20.0,
             angle_deg: 0.0,
+            scale: None,
         })
     );
     // The ELLIPSE keyword is case-insensitive, the semi-axes may be equal
@@ -39,6 +40,7 @@ fn detailview_ellipse_form_parses_to_its_payload() {
             rx: 3.0,
             ry: 3.0,
             angle_deg: 0.0,
+            scale: None,
         })
     );
     assert_eq!(
@@ -51,6 +53,7 @@ fn detailview_ellipse_form_parses_to_its_payload() {
             rx: 30.0,
             ry: 20.0,
             angle_deg: 45.0,
+            scale: None,
         })
     );
     // Negative and over-a-turn angles are finite model values: the parser
@@ -65,6 +68,7 @@ fn detailview_ellipse_form_parses_to_its_payload() {
             rx: 30.0,
             ry: 20.0,
             angle_deg: -30.0,
+            scale: None,
         })
     );
     assert_eq!(
@@ -77,6 +81,7 @@ fn detailview_ellipse_form_parses_to_its_payload() {
             rx: 30.0,
             ry: 20.0,
             angle_deg: 360.0,
+            scale: None,
         })
     );
     // An explicit zero angle is the omitted-angle payload.
@@ -90,6 +95,7 @@ fn detailview_ellipse_form_parses_to_its_payload() {
         Ok(DetailViewInput::Circle {
             center: [10.0, 10.0],
             radius: 20.0,
+            scale: None,
         })
     );
     // The rectangle and polygon forms are unchanged.
@@ -98,12 +104,14 @@ fn detailview_ellipse_form_parses_to_its_payload() {
         Ok(DetailViewInput::Rect {
             min: [10.0, 10.0],
             max: [60.0, 40.0],
+            scale: None,
         })
     );
     assert_eq!(
         parse_detailview_argument("POLY 0 0 10 0 10 10", "DETAILVIEW POLY 0 0 10 0 10 10"),
         Ok(DetailViewInput::Poly {
             vertices: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]],
+            scale: None,
         })
     );
 }

@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { detailPolyCommand, detailRectCommand, detailViewCommand } from './detail.ts';
+import { detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';
 
 export function DrawingDetailBody() {
   const { t } = useI18n();
@@ -17,6 +17,7 @@ export function DrawingDetailBody() {
   const [rectX2, setRectX2] = useState('');
   const [rectY2, setRectY2] = useState('');
   const [polyText, setPolyText] = useState('');
+  const [scale, setScale] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -39,18 +40,30 @@ export function DrawingDetailBody() {
   };
 
   const apply = async () => {
-    await run(detailViewCommand(cx, cy, radius), t('drawing.detail_panel.invalid'));
+    if (detailScale(scale) === null) {
+      await run(null, t('drawing.detail_panel.scale_invalid'));
+      return;
+    }
+    await run(detailViewCommand(cx, cy, radius, scale), t('drawing.detail_panel.invalid'));
   };
 
   const applyRect = async () => {
+    if (detailScale(scale) === null) {
+      await run(null, t('drawing.detail_panel.scale_invalid'));
+      return;
+    }
     await run(
-      detailRectCommand(rectX1, rectY1, rectX2, rectY2),
+      detailRectCommand(rectX1, rectY1, rectX2, rectY2, scale),
       t('drawing.detail_panel.rect_invalid'),
     );
   };
 
   const applyPoly = async () => {
-    await run(detailPolyCommand(polyText), t('drawing.detail_panel.poly_invalid'));
+    if (detailScale(scale) === null) {
+      await run(null, t('drawing.detail_panel.scale_invalid'));
+      return;
+    }
+    await run(detailPolyCommand(polyText, scale), t('drawing.detail_panel.poly_invalid'));
   };
 
   return (
@@ -58,6 +71,15 @@ export function DrawingDetailBody() {
       <p className="concept-panel__hint">{t('drawing.detail_panel.hint')}</p>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {notice !== '' ? <p className="concept-panel__hint">{notice}</p> : null}
+      <label className="drawing-fields__coord">
+        <span>{t('drawing.detail_panel.scale')}</span>
+        <input
+          type="number"
+          step="any"
+          value={scale}
+          onChange={event => setScale(event.currentTarget.value)}
+        />
+      </label>
       <div className="drawing-fields__coords">
         {([
           ['CX', cx, setCx],

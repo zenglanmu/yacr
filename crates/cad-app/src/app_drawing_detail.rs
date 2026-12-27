@@ -43,7 +43,7 @@
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
-use crate::app_drawing_view::{clip, fit_transform};
+use crate::app_drawing_view::clip;
 use crate::*;
 
 use cad_db::{
@@ -67,13 +67,13 @@ const DETAILMARK_LABEL_OFFSET: f64 = 2.0;
 /// (`cx cy rx ry [angle-deg]`, positive semi-axes and an optional rotation).
 #[derive(Debug, Clone, PartialEq)]
 pub enum DetailViewInput {
-    /// Circular boundary: model center and radius.
-    Circle { center: [f64; 2], radius: f64 },
-    /// Axis-aligned rectangular boundary: minimum and maximum corners.
-    Rect { min: [f64; 2], max: [f64; 2] },
+    /// Circular boundary: model center and radius, plus an optional scale factor.
+    Circle { center: [f64; 2], radius: f64, scale: Option<f64> },
+    /// Axis-aligned rectangular boundary: min/max corners and an optional scale.
+    Rect { min: [f64; 2], max: [f64; 2], scale: Option<f64> },
     /// Simple closed polygon boundary: at least three model-space vertices in
     /// input order; the last vertex closes back to the first.
-    Poly { vertices: Vec<[f64; 2]> },
+    Poly { vertices: Vec<[f64; 2]>, scale: Option<f64> },
     /// Elliptical boundary: model center, the positive semi-axes along the
     /// ellipse's local X and Y axes, and the rotation of those axes in degrees
     /// (counter-clockwise about the model +Z axis; 0 is axis-aligned).
@@ -82,6 +82,7 @@ pub enum DetailViewInput {
         rx: f64,
         ry: f64,
         angle_deg: f64,
+        scale: Option<f64>,
     },
 }
 
@@ -431,6 +432,7 @@ impl Application {
                 ))
             }
         };
+        let scale = crate::app_drawing_detail_curves::detail_scale(&input)?;
         let SpaceId::Paper(layout_id) = session.active_space else {
             return Err(invalid(
                 "drawing.no_sheet",
@@ -438,7 +440,7 @@ impl Application {
             ));
         };
         let (boundary, shape) = match &input {
-            DetailViewInput::Circle { center, radius } => {
+            DetailViewInput::Circle { center, radius, .. } => {
                 let [cx, cy] = *center;
                 let radius = *radius;
                 if !(cx.is_finite() && cy.is_finite()) {
@@ -461,7 +463,7 @@ impl Application {
                     DetailShape::Circle,
                 )
             }
-            DetailViewInput::Rect { min, max } => {
+            DetailViewInput::Rect { min, max, .. } => {
                 let [x1, y1] = *min;
                 let [x2, y2] = *max;
                 let finite = x1.is_finite()
@@ -484,7 +486,7 @@ impl Application {
                     DetailShape::Rect,
                 )
             }
-            DetailViewInput::Poly { vertices } => {
+            DetailViewInput::Poly { vertices, .. } => {
                 if let Err(reason) = crate::app_drawing_detail_poly::validate_polygon(vertices) {
                     return Err(invalid(
                         "drawing.detail_poly",
@@ -503,6 +505,7 @@ impl Application {
                 rx,
                 ry,
                 angle_deg,
+                ..
             } => {
                 let [cx, cy] = *center;
                 let (rx, ry) = (*rx, *ry);
@@ -839,19 +842,10 @@ impl Application {
         let (fit_min, fit_max) = boundary.fit_bounds();
         viewports.push(PaperViewport {
             clip: clip(detail_min, detail_max),
-            model_to_paper: fit_transform(
-                Point3 {
-                    x: fit_min.0,
-                    y: fit_min.1,
-                    z: 0.0,
-                },
-                Point3 {
-                    x: fit_max.0,
-                    y: fit_max.1,
-                    z: 0.0,
-                },
-                detail_min,
-                detail_max,
+            model_to_paper: crate::app_drawing_detail_curves::detail_fit_transform(
+                (fit_min, fit_max),
+                (detail_min, detail_max),
+                scale,
             ),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: detail_overrides,

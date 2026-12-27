@@ -3932,6 +3932,8 @@
   "drawing.detail_panel.poly_placeholder": "x1 y1 x2 y2 …（每对为模型坐标顶点）",
   "drawing.detail_panel.poly_button": "创建多边形局部视图",
   "drawing.detail_panel.poly_invalid": "多边形边界无效：需要至少 3 个顶点（偶数个有限数值），按 x1 y1 x2 y2 … 顺序输入。",
+  "drawing.detail_panel.scale": "比例（SCALE，留空自动适配）",
+  "drawing.detail_panel.scale_invalid": "比例无效：需要大于 0 且不超过 1000 的有限数值，或留空使用自动适配。",
   "drawing.panel.note": "注释",
   "drawing.note_panel.hint": "用图纸毫米坐标放置一条自由文本注释；可选的引线目标会从注释点画一条到目标的引线并加箭头。",
   "drawing.note_panel.text": "文字",

@@ -198,6 +198,7 @@ fn a_detail_view_survives_save_and_reinstall() {
         CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
             center: [75.0, 40.0],
             radius: 18.0,
+            scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -286,6 +287,7 @@ fn a_detail_after_a_projected_view_survives_save_and_reinstall_without_copy_dupl
         CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
             center: [75.0, 40.0],
             radius: 10.0,
+            scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -358,6 +360,7 @@ fn a_detail_view_copies_clipped_curves_and_points_across_save_and_reinstall() {
         CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
             center: [50.0, 30.0],
             radius: 15.0,
+            scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -509,6 +512,7 @@ fn an_ellipse_detail_view_survives_save_and_reinstall() {
             rx: 30.0,
             ry: 20.0,
             angle_deg: 0.0,
+            scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -612,6 +616,7 @@ fn a_rotated_ellipse_detail_view_survives_save_and_reinstall() {
             rx: 30.0,
             ry: 20.0,
             angle_deg: 45.0,
+            scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -707,5 +712,57 @@ fn a_rotated_ellipse_detail_view_survives_save_and_reinstall() {
         sheet.viewports[1].layer_overrides.get(&mark.id),
         Some(&true),
         "the detail viewport persists the hidden parent marker"
+    );
+}
+
+#[test]
+fn a_scaled_detail_view_transform_survives_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
+            center: [75.0, 40.0],
+            radius: 10.0,
+            scale: Some(2.0),
+        }),
+    );
+    let before_matrix = source
+        .drawing()
+        .expect("drawing")
+        .layouts()
+        .next()
+        .expect("sheet")
+        .viewports[1]
+        .model_to_paper
+        .matrix;
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-scale".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(
+        sheet.viewports.len(),
+        2,
+        "base + detail viewports"
+    );
+    assert_eq!(
+        sheet.viewports[1].model_to_paper.matrix, before_matrix,
+        "the scaled detail viewport transform persists through save and reopen"
     );
 }

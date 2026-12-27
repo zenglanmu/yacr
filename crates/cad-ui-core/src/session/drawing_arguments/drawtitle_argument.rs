@@ -538,14 +538,53 @@ impl super::super::CadSession {
     }
 }
 
+/// The largest accepted `DETAILVIEW ... SCALE <factor>`.
+const DETAIL_SCALE_MAX: f64 = cad_app::DetailViewInput::SCALE_MAX;
+
+/// Split the optional trailing `SCALE <factor>` from the detail boundary words.
+/// The keyword is case-insensitive and may appear only once, followed by one
+/// finite factor in `(0, DETAIL_SCALE_MAX]`. An unknown trailing keyword is
+/// left in the boundary words for the boundary parser to refuse.
+fn split_detail_scale<'a>(
+    words: &'a [&str],
+    text: &str,
+) -> Result<(&'a [&str], Option<f64>), String> {
+    let Some(position) = words
+        .iter()
+        .position(|word| word.eq_ignore_ascii_case("SCALE"))
+    else {
+        return Ok((words, None));
+    };
+    let refused = || {
+        format!(
+            "drawing.detail_argument: DETAILVIEW takes an optional SCALE <factor> with one \
+             finite factor greater than 0 and at most {DETAIL_SCALE_MAX}; got {text}"
+        )
+    };
+    let tail = &words[position + 1..];
+    if tail.len() != 1 {
+        return Err(refused());
+    }
+    let Ok(scale) = tail[0].parse::<f64>() else {
+        return Err(refused());
+    };
+    if !(scale.is_finite() && scale > 0.0 && scale <= DETAIL_SCALE_MAX) {
+        return Err(refused());
+    }
+    Ok((&words[..position], Some(scale)))
+}
+
 /// Parse the typed `DETAILVIEW` argument: `cx cy r` for a circle,
 /// `RECT x1 y1 x2 y2` for an axis-aligned rectangle, `POLY x1 y1 x2 y2 ...`
 /// for a simple polygon (an even list of at least six finite values), or
 /// `ELLIPSE cx cy rx ry [angle-deg]` for an ellipse (four finite values with
 /// positive semi-axes and an optional finite rotation angle in degrees;
-/// omitted = 0, axis-aligned). Keywords are case-insensitive; the rectangle
-/// form takes exactly four finite numbers, the ellipse form four or five, and
-/// the circle form keeps its historical three-number grammar.
+/// omitted = 0, axis-aligned). Any boundary form may be followed by
+/// `SCALE <factor>` (case-insensitive keyword, one finite factor in
+/// `(0, 1000]`; omitted = `None`, the automatic fit). Keywords are
+/// case-insensitive; the rectangle form takes exactly four finite numbers, the
+/// ellipse form four or five, and the circle form keeps its historical
+/// three-number grammar.
 pub(crate) fn parse_detailview_argument(
     argument: &str,
     text: &str,
@@ -555,47 +594,57 @@ pub(crate) fn parse_detailview_argument(
         .first()
         .is_some_and(|word| word.eq_ignore_ascii_case("POLY"))
     {
-        return super::detail_poly_argument::parse_detail_poly_argument(&words, text);
+        let (boundary, scale) = split_detail_scale(&words, text)?;
+        return super::detail_poly_argument::parse_detail_poly_argument(boundary, text, scale);
     }
     if words
         .first()
         .is_some_and(|word| word.eq_ignore_ascii_case("ELLIPSE"))
     {
-        return super::detail_ellipse_argument::parse_detail_ellipse_argument(&words, text);
+        let (boundary, scale) = split_detail_scale(&words, text)?;
+        return super::detail_ellipse_argument::parse_detail_ellipse_argument(
+            boundary, text, scale,
+        );
     }
     if words
         .first()
         .is_some_and(|word| word.eq_ignore_ascii_case("RECT"))
     {
-        let numbers: Vec<f64> = words[1..]
+        let (boundary, scale) = split_detail_scale(&words, text)?;
+        let numbers: Vec<f64> = boundary[1..]
             .iter()
             .filter_map(|word| word.parse::<f64>().ok())
             .collect();
-        if words.len() != 5 || numbers.len() != 4 || !numbers.iter().all(|value| value.is_finite())
+        if boundary.len() != 5
+            || numbers.len() != 4
+            || !numbers.iter().all(|value| value.is_finite())
         {
             return Err(format!(
                 "drawing.detail_argument: DETAILVIEW RECT takes four finite model values \
-                 (x1 y1 x2 y2); got {text}"
+                 (x1 y1 x2 y2), optionally followed by SCALE <factor>; got {text}"
             ));
         }
         return Ok(cad_app::DetailViewInput::Rect {
             min: [numbers[0], numbers[1]],
             max: [numbers[2], numbers[3]],
+            scale,
         });
     }
-    let numbers: Vec<f64> = argument
-        .split_whitespace()
+    let (boundary, scale) = split_detail_scale(&words, text)?;
+    let numbers: Vec<f64> = boundary
+        .iter()
         .filter_map(|word| word.parse::<f64>().ok())
         .collect();
-    if numbers.len() != 3 || !numbers.iter().all(|value| value.is_finite()) {
+    if boundary.len() != 3 || numbers.len() != 3 || !numbers.iter().all(|value| value.is_finite()) {
         return Err(format!(
             "drawing.detail_argument: DETAILVIEW takes three finite model values \
-             (cx cy r); got {text}"
+             (cx cy r), optionally followed by SCALE <factor>; got {text}"
         ));
     }
     Ok(cad_app::DetailViewInput::Circle {
         center: [numbers[0], numbers[1]],
         radius: numbers[2],
+        scale,
     })
 }
 impl super::super::CadSession {

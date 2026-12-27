@@ -85,6 +85,7 @@ fn detail_ellipse_rotated(
                 rx,
                 ry,
                 angle_deg,
+                scale: None,
             }),
         },
     )

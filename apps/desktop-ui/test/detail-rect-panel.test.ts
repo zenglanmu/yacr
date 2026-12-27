@@ -105,7 +105,7 @@ test('the detail panel adds a rectangular section with four typed inputs and its
   assert.equal((source.match(/<button\b/g) ?? []).length, 3, 'circle, rectangle and polygon buttons');
   assert.ok(source.includes('onClick={() => void apply()}'), 'the circle button is unchanged');
   assert.ok(source.includes('onClick={() => void applyRect()}'), 'the rectangle button uses its own apply');
-  assert.ok(source.includes('detailRectCommand(rectX1, rectY1, rectX2, rectY2)'));
+  assert.ok(source.includes('detailRectCommand(rectX1, rectY1, rectX2, rectY2, scale)'));
   assert.ok(source.includes('role="alert"'), 'invalid input and host refusals share the alert line');
   assert.equal((source.match(/const \[error, setError\] = useState\(''\);/g) ?? []).length, 1);
   assert.equal((source.match(/const \[notice, setNotice\] = useState\(''\);/g) ?? []).length, 1);
@@ -132,7 +132,7 @@ test('the rectangle validates locally before the one cad_command funnel', async 
   assert.ok(source.includes('setError(invalid);'), 'invalid input is reported locally');
   assert.ok(source.includes('setNotice(command);'), 'only a host-accepted command becomes the notice');
   const applyRectAt = source.indexOf('const applyRect = async');
-  const builderAt = source.indexOf('detailRectCommand(rectX1, rectY1, rectX2, rectY2)');
+  const builderAt = source.indexOf('detailRectCommand(rectX1, rectY1, rectX2, rectY2, scale)');
   assert.ok(applyRectAt >= 0 && builderAt > applyRectAt, 'the rectangle builds its line through the helper');
   const applyRectBlock = source.slice(applyRectAt, source.indexOf('};', applyRectAt) + 2);
   assert.equal(
@@ -161,7 +161,7 @@ test('the rectangle section adds no IPC channel, storage or hard-coded CJK', asy
   assert.ok(source.includes("import { invoke } from '../../host/invoke.ts';"));
   assert.ok(
     source.includes(
-      "import { detailPolyCommand, detailRectCommand, detailViewCommand } from './detail.ts';",
+      "import { detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';",
     ),
     'the pure helpers come from the drawing detail module',
   );

@@ -413,6 +413,7 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         CommandPayload::DetailView(crate::DetailViewInput::Circle {
             center: [20.0, 20.0],
             radius: 15.0,
+            scale: None,
         }),
     )
     .expect("detail on sheet 2");

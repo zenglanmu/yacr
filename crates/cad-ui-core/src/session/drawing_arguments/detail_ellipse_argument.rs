@@ -14,6 +14,7 @@
 pub(crate) fn parse_detail_ellipse_argument(
     words: &[&str],
     text: &str,
+    scale: Option<f64>,
 ) -> Result<cad_app::DetailViewInput, String> {
     let values = &words[1..];
     let numbers: Vec<f64> = values
@@ -28,7 +29,8 @@ pub(crate) fn parse_detail_ellipse_argument(
     {
         return Err(format!(
             "drawing.detail_argument: DETAILVIEW ELLIPSE takes four or five finite model values \
-             (cx cy rx ry [angle-deg]) with rx > 0 and ry > 0; got {text}"
+             (cx cy rx ry [angle-deg]) with rx > 0 and ry > 0, optionally followed by SCALE \
+             <factor>; got {text}"
         ));
     }
     Ok(cad_app::DetailViewInput::Ellipse {
@@ -36,5 +38,6 @@ pub(crate) fn parse_detail_ellipse_argument(
         rx: numbers[2],
         ry: numbers[3],
         angle_deg: numbers.get(4).copied().unwrap_or(0.0),
+        scale,
     })
 }

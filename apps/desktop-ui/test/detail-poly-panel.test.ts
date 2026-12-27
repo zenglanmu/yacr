@@ -97,7 +97,7 @@ test('the detail panel adds a polygonal section with one empty text input and it
   }
   assert.equal((source.match(/<button\b/g) ?? []).length, 3, 'circle, rectangle and polygon buttons');
   assert.ok(source.includes('onClick={() => void applyPoly()}'), 'the polygon button uses its own apply');
-  assert.ok(source.includes('detailPolyCommand(polyText)'), 'the polygon builder receives the typed text');
+  assert.ok(source.includes('detailPolyCommand(polyText, scale)'), 'the polygon builder receives the typed text');
   assert.ok(source.includes('role="alert"'), 'invalid input and host refusals share the alert line');
   assert.equal((source.match(/const \[error, setError\] = useState\(''\);/g) ?? []).length, 1);
   assert.equal((source.match(/const \[notice, setNotice\] = useState\(''\);/g) ?? []).length, 1);
@@ -124,7 +124,7 @@ test('the polygon validates locally before the one cad_command funnel', async ()
   assert.ok(source.includes('setError(invalid);'), 'invalid input is reported locally');
   assert.ok(source.includes('setNotice(command);'), 'only a host-accepted command becomes the notice');
   const applyPolyAt = source.indexOf('const applyPoly = async');
-  const builderAt = source.indexOf('detailPolyCommand(polyText)');
+  const builderAt = source.indexOf('detailPolyCommand(polyText, scale)');
   assert.ok(applyPolyAt >= 0 && builderAt > applyPolyAt, 'the polygon builds its line through the helper');
   const applyPolyBlock = source.slice(applyPolyAt, source.indexOf('};', applyPolyAt) + 2);
   assert.ok(
@@ -157,7 +157,7 @@ test('the polygon section adds no IPC channel, storage or hard-coded CJK', async
   assert.ok(source.includes("import { invoke } from '../../host/invoke.ts';"));
   assert.ok(
     source.includes(
-      "import { detailPolyCommand, detailRectCommand, detailViewCommand } from './detail.ts';",
+      "import { detailPolyCommand, detailRectCommand, detailScale, detailViewCommand } from './detail.ts';",
     ),
     'the pure helpers come from the drawing detail module',
   );

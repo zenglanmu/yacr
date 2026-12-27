@@ -43,6 +43,7 @@ fn detail_circle(
         CommandPayload::DetailView(crate::DetailViewInput::Circle {
             center: [cx, cy],
             radius,
+            scale: None,
         }),
     )
 }
@@ -62,6 +63,7 @@ fn detail_rect(
         CommandPayload::DetailView(crate::DetailViewInput::Rect {
             min: [x1, y1],
             max: [x2, y2],
+            scale: None,
         }),
     )
 }

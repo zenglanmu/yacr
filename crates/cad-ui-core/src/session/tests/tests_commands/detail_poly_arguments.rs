@@ -23,6 +23,7 @@ fn detailview_poly_form_parses_to_its_payloads() {
         parse_detailview_argument("POLY 0 0 10 0 10 10", "DETAILVIEW POLY 0 0 10 0 10 10"),
         Ok(DetailViewInput::Poly {
             vertices: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]],
+            scale: None,
         })
     );
     // The POLY keyword is case-insensitive, and more than three vertices are
@@ -34,6 +35,7 @@ fn detailview_poly_form_parses_to_its_payloads() {
         ),
         Ok(DetailViewInput::Poly {
             vertices: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+            scale: None,
         })
     );
     // The historical circle form is unchanged: three numbers, no keyword.
@@ -42,6 +44,7 @@ fn detailview_poly_form_parses_to_its_payloads() {
         Ok(DetailViewInput::Circle {
             center: [10.0, 10.0],
             radius: 20.0,
+            scale: None,
         })
     );
     // The rectangle form is unchanged.
@@ -50,6 +53,7 @@ fn detailview_poly_form_parses_to_its_payloads() {
         Ok(DetailViewInput::Rect {
             min: [10.0, 10.0],
             max: [60.0, 40.0],
+            scale: None,
         })
     );
 }
