@@ -154,6 +154,7 @@ A new command counts only when all of these are true:
 | 118 (2026-12-28) | DRAWMODELITEMS source filter excludes drawing-copy layers (`VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` prefixes via is_model_source_layer; copy curves no longer trigger curve wording); curve dimension entities checked against sheet bounds and skipped when off-sheet (LINE/TEXT/CIRCLE/ARC/ELLIPSE checks); all-skipped yields `drawitem.nothing` zero write (line vs geometry wording); tests 8 new | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_filter.rs`, `crates/cad-app/src/app_drawing_items_model.rs`, `docs/validation-mechanical-ui-r207-modelitemscleanup.md` |
 | 119 (2026-12-28) | BOMSET grammar accepts extra column keys: `BOMSET <item> <KEY> <value>` (KEY uppercased, shape `1..=16` A-Z/0-9/_ per host BomColumn rule; unknown well-shaped key passes grammar and host reports `drawing.bom_field`; undefined/derived/empty-clear and 128-byte rules stay host-side); pure `parse_bomset_argument` extracted; error wording updated; host unknown-field wording updated; Rust tests 3 grammar + 1 host; no frontend change | 0 | 0 | `crates/cad-app/src/tests/drawing/bom/column.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/bom_arguments.rs`, `docs/validation-mechanical-ui-r208-bomsetcolumns.md` |
 | 120 (2026-12-28) | BOMSET two-token clear: `BOMSET <item> <KEY>` (extra column key shape) dispatches value `""` clearing the override (real command funnel trims trailing spaces so r208 empty-value three-token form was unreachable); QTY/PART still require a value; frontend `bomSetValueCommand` sends two-token form for empty/blank value (BOM panel can clear extra columns); tests 4 new frontend + core grammar updates; CENTERMARK already exists (no new command ID) | 0 | 0 | `apps/desktop-ui/test/bom-clear.test.ts`, `crates/cad-ui-core/src/session/drawing_arguments/drawtitle_argument.rs`, `docs/validation-mechanical-ui-r209-bomsetclear.md` |
+| 121 (2026-12-28) | frontend ARGUMENT_COMMANDS gains 34 mechanical-domain typed grammars (BOM 13, drawing 6, feature/datum 7 + THICKEN, weldment 7) so typed command-line input is locally admitted (246→280 keys; BOMSET two/token clear, BOM template/column/derived forms, DRAWVIEW/SECTIONVIEW/DETAILVIEW/DRAWTITLE/DRAWDIM/DRAWNOTE, FEATUREEDIT/SUPPRESS/ROLLBACK, DATUMPLANE/AXIS/DRAFTCHECK/THICKEN, STRUCTURALMEMBER/ENDCAP/GUSSET/WELDBEAD/WELDPROFILE/ENDTRIM/WELDSYMBOL); new argument-bom-grammar.ts; tests 34 matrices + exact list updates | 0 | 0 | `apps/desktop-ui/test/argument-bom.test.ts`, `apps/desktop-ui/src/commands/argument-bom-grammar.ts`, `docs/validation-mechanical-ui-r210-frontendbomgrammar.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -458,7 +459,9 @@ and one capability (DRAWMODELITEMS source-layer filter and on-sheet curve leader
 and one capability (BOMSET extra-column CLI grammar; capability count 215 → 216);
 `.ymodel` minor stays **97**. Tranche 120 (2026-12-28, round 209) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (BOMSET two-token extra-column clear + panel clearing; capability count
-216 → 217); `.ymodel` minor stays **97**. Round 98 also
+216 → 217); `.ymodel` minor stays **97**. Tranche 121 (2026-12-28, round 210) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (frontend typed grammar for 34 mechanical commands; capability
+count 217 → 218); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
