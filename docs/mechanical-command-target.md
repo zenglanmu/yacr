@@ -136,6 +136,7 @@ A new command counts only when all of these are true:
 | 100 (2026-12-27) | DETAILVIEW model source supports SPLINE (XY plane): sampled via NurbsCurve::discretize, wholly inside → exact `AcDbSpline` copy, crossing → clipped chords + `drawing.detail_approx`, closed spline closing segment, outside/non-XY/invalid skipped; model_bounds includes SPLINE; empty/approx messages include SPLINE | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_spline_source.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r189-detailsplinesource.md` |
 | 101 (2026-12-27) | DRAWVIEW projects source SPLINE exactly via NURBS affine invariance (rotate control points, flatten z, keep degree/knots/weights/closed; `AcDbSpline`); control-hull AABB fit; malformed projected copies refused by geometry validation; tests incl. save/reopen | 0 | 0 | `crates/cad-app/src/tests/drawing/view_spline_source.rs`, `crates/cad-app/src/app_drawing_view_curves.rs`, `docs/validation-mechanical-ui-r190-drawviewspline.md` |
 | 102 (2026-12-27) | `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: optional balloon leader (rim→target paper LINE + V arrow, same transaction; coincident/rim target refused zero write; panel optional leader inputs + 2 i18n keys 11028; frontend grammar accepts LEADER) | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_leader.rs`, `crates/cad-app/src/app_drawing_symbols.rs`, `docs/validation-mechanical-ui-r191-balloonleader.md` |
+| 103 (2026-12-27) | real solidcore feature-history operations contract: FEATURESUPPRESS/UNSUPPRESS are display/tree-only (no B-rep recompute; hidden body / transparency; volume unchanged), ROLLBACK 0 / ROLLFORWARD recompute base only / full, FEATUREDELETE 1 removes the cut row (undo restores B-rep only), FEATUREREORDER swaps two cuts with volume 24000−280π, snapshot reopen keeps states, invalid orders zero-write | 0 | 0 | `crates/cad-cli-tools/tests/solid_feature_ops.rs`, `crates/cad-cli-tools/tests/common/solid_feature_ops_helpers.rs`, `docs/validation-mechanical-ui-r192-featureopsrealkernel.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -404,7 +405,9 @@ and one capability (detail views copy source splines; capability count
 and one capability (DRAWVIEW projects source splines exactly; capability count
 197 → 198); `.ymodel` minor stays **97**. Tranche 102 (2026-12-27, round 191) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (balloon leader); capability count 198 → 199);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 103 (2026-12-27, round 192) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (real-kernel feature-history operations contract verified;
+capability count 199 → 200); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
