@@ -320,7 +320,12 @@ fn detail_splines(drawing: &cad_db::DrawingDatabase, layer: LayerId) -> Vec<DbEn
 fn exact_caret_spline(drawing: &cad_db::DrawingDatabase, layer: LayerId) -> DbEntity {
     detail_splines(drawing, layer)
         .into_iter()
-        .find(|entity| matches!(&entity.geometry, SemanticGeometry::Spline { closed: false, .. }))
+        .find(|entity| {
+            matches!(
+                &entity.geometry,
+                SemanticGeometry::Spline { closed: false, .. }
+            )
+        })
         .expect("exact open SPLINE copy")
 }
 
@@ -541,8 +546,8 @@ fn rect_ellipse_and_poly_boundaries_copy_inside_and_approximate_crossing_splines
             model_open_spline(1)
         };
         let (mut app, mut session) = app_with(&[source]);
-        let outcome = detail_rect(&mut app, &mut session, -10.0, -10.0, 10.0, 10.0)
-            .expect("rect spline");
+        let outcome =
+            detail_rect(&mut app, &mut session, -10.0, -10.0, 10.0, 10.0).expect("rect spline");
         let drawing = drawing_of(&app);
         let layer = detail_layer(&drawing);
         let lines = detail_lines(&drawing, layer);
@@ -574,7 +579,10 @@ fn rect_ellipse_and_poly_boundaries_copy_inside_and_approximate_crossing_splines
         let layer = detail_layer(&drawing);
         let lines = detail_lines(&drawing, layer);
         if crossing {
-            assert!(!lines.is_empty(), "the crossing spline is clipped to chords");
+            assert!(
+                !lines.is_empty(),
+                "the crossing spline is clipped to chords"
+            );
             assert_eq!(detail_splines(&drawing, layer).len(), 0);
             assert_eq!(approx_message(&outcome), Some(ONE_APPROXIMATED_CURVE));
         } else {
@@ -662,7 +670,14 @@ fn non_xy_and_invalid_splines_are_skipped() {
 
     let invalid = [
         // Fewer than two control points.
-        model_spline_raw(1, 1, vec![0.0, 0.0, 1.0], vec![point(1.0, 2.0)], vec![1.0], false),
+        model_spline_raw(
+            1,
+            1,
+            vec![0.0, 0.0, 1.0],
+            vec![point(1.0, 2.0)],
+            vec![1.0],
+            false,
+        ),
         // Degree 0.
         model_spline_raw(
             1,
