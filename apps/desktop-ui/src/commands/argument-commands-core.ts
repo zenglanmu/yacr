@@ -12,6 +12,7 @@ import { isPositiveDecimal, isSignedDecimal, tokens } from './argument-clip-gram
 import { isLayerStateArgument, isLayerStateSaveArgument } from './argument-3d-and-leader-grammar.ts';
 import { isMlineArgument, splitQuotedTokens } from './argument-extras-grammar.ts';
 import { isRevCloudArgument } from './argument-revcloud.ts';
+import { SHARED_ARGUMENT_COMMANDS } from './argument-shared-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 import {
   isCoordinatePair, isDecimalNumber, isFindArgument, isOneName, isPositiveSignedDecimal,
@@ -438,4 +439,8 @@ export const ARGUMENT_COMMANDS_CORE: Readonly<Record<string, ArgumentSpec>> = Ob
       return parts.length === 3 && parts.every(part => isSignedDecimal(part));
     },
   }),
+  // Round 214: the 44 shared-base typed lines the r210 audit listed as Rust
+  // `ARGUMENT_SELECTORS` without a React row. Appended last inside the core
+  // spread so `argument-commands.ts` stays under the 1000-line gate.
+  ...SHARED_ARGUMENT_COMMANDS,
 });

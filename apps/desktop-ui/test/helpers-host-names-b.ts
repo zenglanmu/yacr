@@ -459,4 +459,9 @@ export const HOST_NAMES_TAIL: string[] = [
   'BOMCLEAR', 'BOMCOPY', 'BOMINSERT', 'BOMMOVEDOWN', 'BOMMOVEUP', 'BOMRENUMBER',
   'BOMSORT', 'DATUMAXIS', 'DRAFTCHECK', 'DRAWMODELITEMS', 'DRAWSMARTDIM',
   'INTERFERENCECHECK', 'SECTIONPROPS',
+  // Shared-base argument selectors the r210 audit found in Rust
+  // `ARGUMENT_SELECTORS` but absent from this mirror: `CVPORT`/`FSMODE` are
+  // session tokens, `FLIP` is the concept axis flip, `REFSET`/`REFCLOSE` are
+  // the in-place block-edit options and `SHAPE` is the shape/code draw form.
+  'CVPORT', 'FLIP', 'FSMODE', 'REFCLOSE', 'REFSET', 'SHAPE',
 ];
