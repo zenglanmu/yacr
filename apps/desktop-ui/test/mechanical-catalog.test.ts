@@ -64,7 +64,7 @@ const NEW_ROWS = [
   ['WELDBEAD', 'draw.kind.weldbead', 'fillet', 'modify'],
   ['WELDPROFILE', 'draw.kind.weldprofile', 'settings', 'modify'],
   ['ENDTRIM', 'draw.kind.endtrim', 'cut', 'modify'],
-  ['WELDSYMBOL', 'draw.kind.weldsymbol', 'hatch', 'annotate'],
+  ['WELDSYMBOL', 'draw.kind.weldsymbol', 'pencil', 'annotate'],
 ] as const;
 
 const NEW_OWNERS = [

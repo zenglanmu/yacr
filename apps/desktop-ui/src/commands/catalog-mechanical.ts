@@ -57,5 +57,5 @@ export const MECHANICAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object
   { id: 'WELDBEAD', labelKey: 'draw.kind.weldbead', icon: 'fillet', group: 'modify' },
   { id: 'WELDPROFILE', labelKey: 'draw.kind.weldprofile', icon: 'settings', group: 'modify' },
   { id: 'ENDTRIM', labelKey: 'draw.kind.endtrim', icon: 'cut', group: 'modify' },
-  { id: 'WELDSYMBOL', labelKey: 'draw.kind.weldsymbol', icon: 'hatch', group: 'annotate' },
+  { id: 'WELDSYMBOL', labelKey: 'draw.kind.weldsymbol', icon: 'pencil', group: 'annotate' },
 ]);
