@@ -43,7 +43,7 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *
  * Everything else keeps the shared normal form (`normalizeCommandText`: trimmed,
  * upper-cased), which the host's grammars read case-insensitively on both sides.
- * Two kinds of tail are not keywords:
+ * The tails below are not keywords:
  *
  * * a **filesystem path** — upper-casing it changes a real file name, and on a
  *   case-sensitive filesystem that is "missing";
@@ -98,7 +98,63 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *   description (and the optional date/approver tokens) are stored verbatim and
  *   displayed as typed, so their case is content. `DELETE`/`CLEAR` keywords and
  *   the uppercased label are matched case-insensitively by the host parser.
+ * * Mechanical drawing/BOM/weldment text:
+ *   - `BOMSET <item> PART <text>` / `BOMSET <item> <KEY> <text>`: the part name
+ *     and an extra-column value are stored verbatim by the host (`value.trim()`
+ *     keeps case). `QTY` is a number and the two-token clear form has no text,
+ *     so both keep the shared normal form.
+ *   - `BOMINSERT <part> [<qty>]`: the quoted or bare part token is stored
+ *     verbatim; the quantity is a number.
+ *   - `BOMCOLUMN ADD <KEY> [<HEADER>]` and `BOMDERIVED ADD <KEY> <HEADER…>
+ *     <SOURCE>`: the header text is stored verbatim (the host uppercases the
+ *     key and the derived source); the `DELETE` forms have no text and keep the
+ *     normal form.
+ *   - `BOMTEMPLATE HEADER <slot> <text>`: the header label is stored verbatim;
+ *     `WIDTH`/`HEIGHT`/`RESET` are numeric/keyword forms and keep the normal
+ *     form.
+ *   - `BOMTEMPLATESAVE|APPLY|DELETE <name>`: template names are compared and
+ *     stored case-sensitively (`preset.name == name`), so the name keeps its
+ *     typed case.
+ *   - `DRAWTITLE <title|sheet|scale> <text>`: the title-block text is stored
+ *     verbatim; the field word is matched case-insensitively by the host.
+ *   - `DRAWNOTE`, `GEOMTOL`, `SURFACEFINISH`, `HOLECALLOUT`: the free
+ *     annotation text is stored verbatim; the optional `LEADER` keyword and
+ *     coordinates are case-insensitive/numbers, so preserving them is a no-op.
+ *   - `DATUMPLANE`/`DATUMAXIS <X|Y|Z> <offset> [name]`: the optional name
+ *     becomes the `DATUM_<name>` layer and is displayed as typed; without a
+ *     name the tail is only the axis word and a number (normal form).
+ *   - `WELDPROFILE ADD|RENAME|DELETE`: profile names are compared and stored
+ *     case-sensitively; `ADD`'s kind word and dimensions stay readable
+ *     (case-insensitive keyword and numbers).
  */
+
+/** First whitespace-delimited word, upper-cased; empty for an empty tail. */
+function leadingWord(argument: string): string {
+  const trimmed = argument.trimStart();
+  const separated = trimmed.search(/\s/);
+  const word = separated < 0 ? trimmed : trimmed.slice(0, separated);
+  return word.toUpperCase();
+}
+
+/** Whether the tail has at least three whitespace-delimited tokens. */
+function hasThirdToken(argument: string): boolean {
+  const trimmed = argument.trim();
+  return trimmed !== '' && trimmed.split(/\s+/).length >= 3;
+}
+
+/**
+ * `BOMSET <item> PART <text>` / `BOMSET <item> <KEY> <text>`: the part name or
+ * the extra-column value is stored verbatim. `QTY` is a number and the
+ * two-token clear form has no text, so neither needs preservation.
+ */
+function bomSetCarriesText(argument: string): boolean {
+  const parts = argument.trim().split(/\s+/);
+  if (parts.length < 3) return false;
+  const field = parts[1].toUpperCase();
+  if (field === 'QTY') return false;
+  return field === 'PART' || /^[A-Z0-9_]{1,16}$/.test(field);
+}
+
 const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => boolean>> = Object.freeze({
   IMAGEATTACH: () => true,
   POINTCLOUDATTACH: () => true,
@@ -216,6 +272,26 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // Drawing revision descriptions are stored verbatim; the action keyword is
   // matched case-insensitively and the DELETE label is uppercased by the host.
   REVISION: () => true,
+  // Mechanical drawing/BOM/weldment text tails (see the comment above): the
+  // selector stays upper-cased and the text the host stores verbatim keeps its
+  // typed spelling. Keywords/numbers the host matches case-insensitively or
+  // parses as numbers are unchanged by preserving them.
+  BOMSET: bomSetCarriesText,
+  BOMINSERT: () => true,
+  BOMCOLUMN: (argument) => leadingWord(argument) === 'ADD',
+  BOMDERIVED: (argument) => leadingWord(argument) === 'ADD',
+  BOMTEMPLATE: (argument) => leadingWord(argument) === 'HEADER',
+  BOMTEMPLATESAVE: () => true,
+  BOMTEMPLATEAPPLY: () => true,
+  BOMTEMPLATEDELETE: () => true,
+  DRAWTITLE: () => true,
+  DRAWNOTE: () => true,
+  GEOMTOL: () => true,
+  SURFACEFINISH: () => true,
+  HOLECALLOUT: () => true,
+  DATUMPLANE: hasThirdToken,
+  DATUMAXIS: hasThirdToken,
+  WELDPROFILE: () => true,
 });
 
 /**
