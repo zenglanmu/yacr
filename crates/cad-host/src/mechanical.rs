@@ -67,6 +67,10 @@ pub struct MechanicalTreeRow {
     pub value: Option<f64>,
     /// Model-space LINE ids owned by a `sketch` row; empty for feature/body rows.
     pub members: Vec<u64>,
+    /// Whether a `component` row places a mirrored (orientation-reversing)
+    /// INSERT instance. Derived from the placement's 3x3 linear determinant
+    /// (`det < 0`); always `false` for non-component rows.
+    pub mirrored: bool,
 }
 
 /// The document's mechanical tree, bounded to the first
@@ -185,13 +189,24 @@ impl HostCore {
             + body_count;
         let mut rows = Vec::with_capacity(total.min(MECHANICAL_TREE_MAX_ROWS));
         for entity in &components {
-            let name = match &entity.geometry {
-                SemanticGeometry::Insert { block, .. } => database
-                    .block_name(*block)
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or("component")
-                    .to_string(),
-                _ => "component".to_string(),
+            // A mirrored instance is an orientation-reversing placement: the
+            // 3x3 linear part of its INSERT transform has a negative
+            // determinant (reflections, including `MIRRORCOMPONENT` copies).
+            // Proper rotations and translations keep det = +1; uniform scaling
+            // keeps the sign, so `det < 0` still reports the reflection. A
+            // non-finite determinant is not reported as mirrored.
+            let (name, mirrored) = match &entity.geometry {
+                SemanticGeometry::Insert {
+                    block, transform, ..
+                } => (
+                    database
+                        .block_name(*block)
+                        .filter(|name| !name.trim().is_empty())
+                        .unwrap_or("component")
+                        .to_string(),
+                    transform.determinant() < 0.0,
+                ),
+                _ => ("component".to_string(), false),
             };
             rows.push(MechanicalTreeRow {
                 kind: "component",
@@ -203,6 +218,7 @@ impl HostCore {
                 parameters: 0,
                 value: None,
                 members: Vec::new(),
+                mirrored,
             });
         }
         for (index, mate) in mates.iter().enumerate() {
@@ -216,6 +232,7 @@ impl HostCore {
                 parameters: 0,
                 value: None,
                 members: mate.components.iter().map(|id| id.0 as u64).collect(),
+                mirrored: false,
             });
         }
         if let Some(first) = sketch_entities.first() {
@@ -229,6 +246,7 @@ impl HostCore {
                 parameters: controller.session.constraint_relations.len(),
                 value: None,
                 members: sketch_entities.clone(),
+                mirrored: false,
             });
         }
         // Applied part-feature history first: this is the part's real operation
@@ -258,6 +276,7 @@ impl HostCore {
                 parameters: usize::from(feature.value.is_some()),
                 value: feature.value,
                 members: Vec::new(),
+                mirrored: false,
             });
         }
         // Parametric definitions in evaluation order: the reference design tree is
@@ -278,6 +297,7 @@ impl HostCore {
                 parameters: feature.parameters.len(),
                 value: None,
                 members: Vec::new(),
+                mirrored: false,
             });
         }
         // Weldment structural members sit between the features and the bodies.
@@ -295,6 +315,7 @@ impl HostCore {
                 parameters: 1,
                 value: Some(member.size),
                 members: vec![member.line.0 as u64],
+                mirrored: false,
             });
         }
         for member in weldments {
@@ -314,6 +335,7 @@ impl HostCore {
                 parameters: 1,
                 value: Some(angle),
                 members: vec![member.entity.0 as u64],
+                mirrored: false,
             });
         }
         for cap in caps {
@@ -330,6 +352,7 @@ impl HostCore {
                 parameters: 1,
                 value: Some(cap.thickness),
                 members: vec![cap.member.0 as u64],
+                mirrored: false,
             });
         }
         for gusset in gussets {
@@ -346,6 +369,7 @@ impl HostCore {
                 parameters: 2,
                 value: Some(gusset.height),
                 members: vec![gusset.member_a.0 as u64, gusset.member_b.0 as u64],
+                mirrored: false,
             });
         }
         for weld in welds {
@@ -362,6 +386,7 @@ impl HostCore {
                 parameters: 2,
                 value: Some(weld.leg),
                 members: vec![weld.member_a.0 as u64, weld.member_b.0 as u64],
+                mirrored: false,
             });
         }
         for symbol in symbols {
@@ -378,6 +403,7 @@ impl HostCore {
                 parameters: 2,
                 value: Some(symbol.length),
                 members: vec![symbol.member.0 as u64],
+                mirrored: false,
             });
         }
         for (index, row) in cut_rows.iter().enumerate() {
@@ -394,6 +420,7 @@ impl HostCore {
                 parameters: 0,
                 value: Some(row.length),
                 members: Vec::new(),
+                mirrored: false,
             });
         }
         // Then the bodies, by entity id. Feature rows above already own their
@@ -424,6 +451,7 @@ impl HostCore {
                     .unwrap_or(0),
                 value: None,
                 members: Vec::new(),
+                mirrored: false,
             });
         }
         MechanicalTree {

@@ -56,6 +56,7 @@ function row(overrides = {}) {
     parameters: 2,
     value: 10,
     members: [],
+    mirrored: false,
     ...overrides,
   };
 }

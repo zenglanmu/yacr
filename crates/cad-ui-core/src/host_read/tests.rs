@@ -414,6 +414,7 @@ fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
                 parameters: 10,
                 value: None,
                 members: vec![3, 4, 5, 6],
+                mirrored: false,
             },
             MechanicalTreeRow {
                 kind: "feature".into(),
@@ -425,6 +426,7 @@ fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
                 parameters: 2,
                 value: None,
                 members: Vec::new(),
+                mirrored: false,
             },
             MechanicalTreeRow {
                 kind: "body".into(),
@@ -436,6 +438,7 @@ fn the_mechanical_tree_kind_round_trips_and_has_its_own_no_seam_word() {
                 parameters: 0,
                 value: None,
                 members: Vec::new(),
+                mirrored: false,
             },
         ],
         total: 3,

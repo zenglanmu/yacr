@@ -582,10 +582,10 @@ test('the tree answer is normalised without inventing rows or a complete page', 
   assert.equal(answer.total, 12, 'the host total survives a short page');
   assert.equal(answer.truncated, true);
   assert.deepEqual(answer.rows[0], {
-    kind: 'sketch', id: 3, token: 'sketch', status: 'ready', order: null, inputs: 2, parameters: 1, value: null, members: [3, 4],
+    kind: 'sketch', id: 3, token: 'sketch', status: 'ready', order: null, inputs: 2, parameters: 1, value: null, members: [3, 4], mirrored: false,
   });
   assert.deepEqual(answer.rows[1], {
-    kind: 'feature', id: 7, token: 'extrude', status: 'schema_only', order: 0, inputs: 1, parameters: 2, value: null, members: [],
+    kind: 'feature', id: 7, token: 'extrude', status: 'schema_only', order: 0, inputs: 1, parameters: 2, value: null, members: [], mirrored: false,
   });
   assert.equal(answer.rows[2].value, 9);
   assert.equal(answer.rows[3].order, null);

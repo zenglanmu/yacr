@@ -717,6 +717,9 @@ export function MechanicalTreeBody() {
               <span className="sw-tree__name">
                 {row.token === 'component' ? t('assembly.tree.component') : row.token}
               </span>
+              {row.mirrored === true ? (
+                <span className="sw-tree__mirror" title={t('assembly.tree.mirrored')}>{t('assembly.tree.mirrored')}</span>
+              ) : null}
               <span className="sw-tree__meta">#{row.id}</span>
             </li>
           ))}

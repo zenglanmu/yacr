@@ -3782,6 +3782,7 @@
   "domain.close": "Close",
   "domain.name.bim": "Building information modelling",
   "assembly.tree.component": "Component",
+  "assembly.tree.mirrored": "Mirrored instance",
   "assembly.tree.mates": "Mates",
   "assembly.mate.angle": "Angle",
   "assembly.mates.angle": "Angle",

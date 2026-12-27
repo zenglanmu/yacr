@@ -3782,6 +3782,7 @@
   "domain.close": "关闭",
   "domain.name.bim": "建筑信息模型",
   "assembly.tree.component": "组件",
+  "assembly.tree.mirrored": "镜像实例",
   "assembly.tree.mates": "配合",
   "assembly.mate.angle": "角度",
   "assembly.mates.angle": "角度",

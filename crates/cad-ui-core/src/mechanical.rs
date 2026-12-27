@@ -79,6 +79,12 @@ pub struct MechanicalTreeRow {
     /// Entity ids of a `sketch` row's model-space LINEs; omitted for other rows.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<u64>,
+    /// Whether a `component` row is a mirrored (orientation-reversing)
+    /// instance. Derived from the INSERT placement by the host; omitted on the
+    /// wire when `false` so an ordinary row keeps the existing shape, and an
+    /// absent field decodes as `false`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mirrored: bool,
 }
 
 /// The whole bounded tree answer.
@@ -115,6 +121,7 @@ impl MechanicalTreeResponse {
                     parameters: row.parameters,
                     value: row.value,
                     members: row.members,
+                    mirrored: row.mirrored,
                 })
                 .collect(),
         }

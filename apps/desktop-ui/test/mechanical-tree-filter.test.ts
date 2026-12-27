@@ -24,6 +24,7 @@ function row(overrides = {}) {
     parameters: 1,
     value: 10,
     members: [],
+    mirrored: false,
     ...overrides,
   };
 }

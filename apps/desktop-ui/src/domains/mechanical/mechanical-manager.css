@@ -562,3 +562,12 @@
   border-left: 1px solid var(--line-soft);
   border-radius: 0 2px 2px 0;
 }
+
+/* A mirrored instance is still a normal component row; the marker is a small
+ * trailing word, not a different row kind or interaction. */
+:root[data-domain="mechanical"] .sw-tree__mirror {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}

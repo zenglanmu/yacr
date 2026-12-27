@@ -46,6 +46,8 @@ export interface MechanicalRow {
   readonly value: number | null;
   /** Entity ids of one sketch row's lines; empty for feature/body rows. */
   readonly members: readonly number[];
+  /** Whether a component row is a mirrored instance (`det < 0` placement). */
+  readonly mirrored: boolean;
 }
 
 /** One normalised answer. */
@@ -108,6 +110,7 @@ export function parseMechanicalTreeAnswer(answer: unknown): MechanicalTreeAnswer
       parameters: countOf(fields.parameters),
       value,
       members,
+      mirrored: fields.mirrored === true,
     });
   }
   const reported = source?.total;
