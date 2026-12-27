@@ -614,10 +614,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
       return parts.slice(1).every(part => Number.isFinite(Number(part)) && Number(part) > 0);
     },
   }),
-  // `BALLOON <item> <x> <y>` / `DATUMFEATURE <letter> <x> <y>` /
-  // `GEOMTOL <x> <y> <text>`: the three paper annotation placements. Shapes
-  // mirror `drawing_arguments/symbols_argument.rs`; every semantic refusal
-  // (no sheet, missing layer 0, bad item/letter/text) stays with the host.
+  // `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` /
+  // `DATUMFEATURE <letter> <x> <y>` / `GEOMTOL <x> <y> <text>`: the three
+  // paper annotation placements. Shapes mirror
+  // `drawing_arguments/symbols_argument.rs`; every semantic refusal (no
+  // sheet, missing layer 0, bad item/letter/text) stays with the host.
   BALLOON: Object.freeze({
     parse: isBalloonArgument,
   }),

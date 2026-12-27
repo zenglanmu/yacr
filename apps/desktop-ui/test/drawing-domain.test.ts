@@ -250,6 +250,17 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   assert.equal(balloon('3 NaN 200'), false);
   assert.equal(balloon('3 35 200 4'), false);
   assert.equal(balloon('x 35 200'), false);
+  assert.equal(balloon('3 35 200 LEADER 80 220'), true);
+  assert.equal(balloon('3 35 200 leader 80 220'), true);
+  assert.equal(balloon('3 35 200 Leader -10.5 2.5'), true);
+  assert.equal(balloon('3 35 200 LEADER'), false);
+  assert.equal(balloon('3 35 200 LEADER 80'), false);
+  assert.equal(balloon('3 35 200 LEADER 80 220 1'), false);
+  assert.equal(balloon('3 35 200 TRAILER 80 220'), false);
+  assert.equal(balloon('3 35 200 LEADER x 220'), false);
+  assert.equal(balloon('3 35 200 LEADER 80 y'), false);
+  assert.equal(balloon('3 35 200 LEADER 80 NaN'), false);
+  assert.equal(balloon('3 35 200 LEADER 80 inf'), false);
 
   const datum = (text: string) => ARGUMENT_COMMANDS.DATUMFEATURE.parse(text);
   assert.equal(datum('A 10 20'), true);

@@ -50,6 +50,35 @@ test('a balloon item must be a positive integer', () => {
   }
 });
 
+test('a balloon line carries an optional leader target only when both are finite', () => {
+  assert.equal(balloonCommand(7, 35, 200), 'BALLOON 7 35 200');
+  assert.equal(balloonCommand(7, 35, 200, '', ''), 'BALLOON 7 35 200');
+  assert.equal(balloonCommand('7', '35', '200', '   ', '  '), 'BALLOON 7 35 200');
+  assert.equal(balloonCommand(7, 35, 200, 80, 220), 'BALLOON 7 35 200 LEADER 80 220');
+  assert.equal(
+    balloonCommand('7', '35', '200', ' 80.5 ', '-12.25'),
+    'BALLOON 7 35 200 LEADER 80.5 -12.25',
+  );
+  assert.equal(balloonCommand(7, 35, 200, 0, 0), 'BALLOON 7 35 200 LEADER 0 0');
+  for (const [leaderX, leaderY] of [
+    ['80', ''],
+    ['', '220'],
+    ['80', '   '],
+    ['x', '220'],
+    ['80', 'y'],
+    [Infinity, 220],
+    [80, -Infinity],
+    [NaN, 220],
+    [80, NaN],
+  ] as const) {
+    assert.equal(
+      balloonCommand(7, 35, 200, leaderX, leaderY),
+      null,
+      `leader ${String(leaderX)}/${String(leaderY)}`,
+    );
+  }
+});
+
 test('a datum-feature line trims a 1-2 character uppercase label', () => {
   assert.equal(datumFeatureCommand('A', 35, 200), 'DATUMFEATURE A 35 200');
   assert.equal(datumFeatureCommand(' Z9 ', '12', '34.5'), 'DATUMFEATURE Z9 12 34.5');
@@ -242,6 +271,8 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.surface_text',
     'drawing.symbols.hole_text',
     'drawing.symbols.balloon',
+    'drawing.symbols.balloon_leader_x',
+    'drawing.symbols.balloon_leader_y',
     'drawing.symbols.datum',
     'drawing.symbols.geomtol',
     'drawing.symbols.surface',
@@ -278,6 +309,15 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
   assert.match(source, /const \[weldLeaderY, setWeldLeaderY\] = useState\(''\);/);
   assert.match(source, /type="number" step="any" value=\{weldLeaderX\}/);
   assert.match(source, /type="number" step="any" value=\{weldLeaderY\}/);
+  assert.match(source, /const \[balloonLeaderX, setBalloonLeaderX\] = useState\(''\);/);
+  assert.match(source, /const \[balloonLeaderY, setBalloonLeaderY\] = useState\(''\);/);
+  assert.match(source, /type="number" step="any" value=\{balloonLeaderX\}/);
+  assert.match(source, /type="number" step="any" value=\{balloonLeaderY\}/);
+  assert.match(
+    source,
+    /balloonCommand\(item, x, y, balloonLeaderX, balloonLeaderY\)/,
+    'the balloon section forwards both optional leader targets',
+  );
   assert.match(
     source,
     /weldSymbolCommand\(weldKind, weldLength, weldAngle, weldLeaderX, weldLeaderY\),\s*'drawing\.symbols\.weld_invalid'/,
@@ -329,6 +369,8 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.surface',
     'drawing.symbols.hole',
     'drawing.symbols.invalid',
+    'drawing.symbols.balloon_leader_x',
+    'drawing.symbols.balloon_leader_y',
     'drawing.symbols.weld_title',
     'drawing.symbols.weld_hint',
     'drawing.symbols.weld_kind',
@@ -377,6 +419,8 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
   assert.deepEqual(zhKeys, enKeys, 'the drawing.symbols keys stay paired');
   assert.deepEqual(zhKeys, [
     'drawing.symbols.balloon',
+    'drawing.symbols.balloon_leader_x',
+    'drawing.symbols.balloon_leader_y',
     'drawing.symbols.datum',
     'drawing.symbols.geomtol',
     'drawing.symbols.hint',

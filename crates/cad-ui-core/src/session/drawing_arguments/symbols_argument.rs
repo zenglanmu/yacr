@@ -3,20 +3,28 @@
 //! `HOLECALLOUT` command lines.
 //!
 //! All five are paper-space annotation placements; the session only parses the
-//! documented shape and dispatches the typed payload. Every semantic refusal
+//! documented shape and dispatches the typed payload. `BALLOON` also accepts an
+//! optional `LEADER <tx> <ty>` tail for a static paper leader. Every semantic refusal
 //! (no sheet, missing layer 0, non-finite paper coordinates, a non-positive
 //! BOM item, a bad datum letter, an empty/bounded/control-free text) belongs to
 //! `cad-app` and keeps its stable `drawing.*` marker.
 use super::*;
 
 impl super::super::CadSession {
-    /// `BALLOON <item> <x> <y>`: a positive integer item and two finite paper
-    /// coordinates.
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: a positive integer item,
+    /// two finite paper coordinates and, optionally, two finite leader-target
+    /// coordinates after a case-insensitive `LEADER` keyword.
     pub(crate) fn balloon_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
-        if parts.len() != 3 {
+        let has_leader = parts.len() == 6;
+        if parts.len() != 3 && !has_leader {
             return self.refuse_argument(format!(
-                "drawing.balloon_argument: BALLOON takes <item> <x> <y>; got {text}"
+                "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]; got {text}"
+            ));
+        }
+        if has_leader && !parts[3].eq_ignore_ascii_case("LEADER") {
+            return self.refuse_argument(format!(
+                "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]; got {text}"
             ));
         }
         let Some(item) = parts[0].parse::<u32>().ok().filter(|item| *item > 0) else {
@@ -29,10 +37,20 @@ impl super::super::CadSession {
                 "drawing.symbol_position: BALLOON needs two finite paper coordinates".to_string(),
             );
         };
+        let leader = if has_leader {
+            let (Some(tx), Some(ty)) = (finite(parts[4]), finite(parts[5])) else {
+                return self.refuse_argument(format!(
+                    "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]; got {text}"
+                ));
+            };
+            Some([tx, ty])
+        } else {
+            None
+        };
         self.dispatch_typed_argument(
             "BALLOON",
             CommandId::Balloon,
-            CommandPayload::Balloon(cad_app::BalloonInput { item, x, y }),
+            CommandPayload::Balloon(cad_app::BalloonInput { item, x, y, leader }),
         )
     }
 

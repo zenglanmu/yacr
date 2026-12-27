@@ -1,7 +1,7 @@
 // The drawing Symbols tray panel.
 //
 // Five already-implemented typed commands place static paper annotations:
-// `BALLOON <item> <x> <y>`, `DATUMFEATURE <letter> <x> <y>`,
+// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`, `DATUMFEATURE <letter> <x> <y>`,
 // `GEOMTOL <x> <y> <text>`, `SURFACEFINISH <x> <y> <text>` and
 // `HOLECALLOUT <x> <y> <text>`. The sixth, `WELDSYMBOL <kind> <length> <angle>
 // [LEADER <x> <y>]`, attaches one of the six real weld-symbol kinds to the
@@ -50,6 +50,8 @@ export function SymbolsPanelBody() {
   const [x, setX] = useState('35');
   const [y, setY] = useState('200');
   const [item, setItem] = useState('1');
+  const [balloonLeaderX, setBalloonLeaderX] = useState('');
+  const [balloonLeaderY, setBalloonLeaderY] = useState('');
   const [letter, setLetter] = useState('A');
   const [text, setText] = useState('0.05');
   const [finishText, setFinishText] = useState('Ra 3.2');
@@ -105,11 +107,21 @@ export function SymbolsPanelBody() {
           onChange={event => setItem(event.currentTarget.value)}
         />
       </label>
+      <div className="drawing-fields__coords">
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.balloon_leader_x')}</span>
+          <input type="number" step="any" value={balloonLeaderX} onChange={event => setBalloonLeaderX(event.currentTarget.value)} />
+        </label>
+        <label className="drawing-fields__coord">
+          <span>{t('drawing.symbols.balloon_leader_y')}</span>
+          <input type="number" step="any" value={balloonLeaderY} onChange={event => setBalloonLeaderY(event.currentTarget.value)} />
+        </label>
+      </div>
       <button
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
-        onClick={() => void run(balloonCommand(item, x, y))}
+        onClick={() => void run(balloonCommand(item, x, y, balloonLeaderX, balloonLeaderY))}
       >
         {t('drawing.symbols.balloon')}
       </button>

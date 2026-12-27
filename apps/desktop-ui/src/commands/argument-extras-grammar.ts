@@ -310,15 +310,20 @@ export function parseVportsGrid(argument: string): boolean {
 }
 
 /**
- * `BALLOON <item> <x> <y>`: one positive BOM item and two finite paper
- * coordinates. Mirrors `drawing_arguments/symbols_argument.rs`; the host owns
- * the no-sheet/layer/no-write refusals.
+ * `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: one positive BOM item, two
+ * finite paper coordinates and an optional case-insensitive `LEADER` keyword
+ * with two more finite paper coordinates. Mirrors
+ * `drawing_arguments/symbols_argument.rs`; the host owns the
+ * no-sheet/layer/no-write refusals.
  */
 export function isBalloonArgument(argument: string): boolean {
   const parts = tokens(argument);
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3 && parts.length !== 6) return false;
   if (!/^[0-9]+$/.test(parts[0]) || Number(parts[0]) <= 0) return false;
-  return parts.slice(1).every(isFiniteDecimal);
+  if (!parts.slice(1, 3).every(isFiniteDecimal)) return false;
+  if (parts.length === 3) return true;
+  if (parts[3].toUpperCase() !== 'LEADER') return false;
+  return parts.slice(4, 6).every(isFiniteDecimal);
 }
 
 /**

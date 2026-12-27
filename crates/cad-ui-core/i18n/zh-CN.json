@@ -3972,6 +3972,8 @@
   "drawing.symbols.surface_text": "表面粗糙度文本",
   "drawing.symbols.hole_text": "孔标注文本",
   "drawing.symbols.balloon": "插入零件序号",
+  "drawing.symbols.balloon_leader_x": "序号引线目标 X（可选）",
+  "drawing.symbols.balloon_leader_y": "序号引线目标 Y（可选）",
   "drawing.symbols.datum": "插入基准要素",
   "drawing.symbols.geomtol": "插入公差框",
   "drawing.symbols.surface": "插入表面粗糙度",

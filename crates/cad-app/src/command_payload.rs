@@ -775,7 +775,7 @@ pub enum CommandPayload {
     SectionView(crate::SectionViewInput),
     DetailView(crate::DetailViewInput),
     DrawNote(crate::DrawNoteInput),
-    /// `BALLOON <item> <x> <y>`: one paper circle + item-number text.
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: one paper circle + item-number text and optional leader.
     Balloon(BalloonInput),
     /// `DATUMFEATURE <letter> <x> <y>`: one paper square datum frame + letter.
     DatumFeature(DatumFeatureInput),

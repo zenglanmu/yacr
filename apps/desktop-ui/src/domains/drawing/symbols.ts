@@ -58,16 +58,31 @@ function annotationText(text: string, maxBytes: number): string | null {
   return label;
 }
 
-/** `BALLOON <n> <x> <y>`: one positive integer item at paper x/y. */
+/**
+ * `BALLOON <n> <x> <y> [LEADER <tx> <ty>]`: one positive integer item at
+ * paper x/y, plus an optional paper leader target. Both leader targets empty
+ * leaves the old three-token form; filling only one or a non-finite target
+ * returns `null`.
+ */
 export function balloonCommand(
   item: string | number,
   x: string | number,
   y: string | number,
+  leaderX: string | number = '',
+  leaderY: string | number = '',
 ): string | null {
   const number = itemNumber(item);
   const at = position(x, y);
   if (number === null || at === null) return null;
-  return `BALLOON ${number} ${at[0]} ${at[1]}`;
+  const base = `BALLOON ${number} ${at[0]} ${at[1]}`;
+  const hasLeaderX = !(typeof leaderX === 'string' && leaderX.trim() === '');
+  const hasLeaderY = !(typeof leaderY === 'string' && leaderY.trim() === '');
+  if (!hasLeaderX && !hasLeaderY) return base;
+  if (!hasLeaderX || !hasLeaderY) return null;
+  const targetX = coordinate(leaderX);
+  const targetY = coordinate(leaderY);
+  if (targetX === null || targetY === null) return null;
+  return `${base} LEADER ${targetX} ${targetY}`;
 }
 
 /** `DATUMFEATURE <letter> <x> <y>`: one 1–2 character ASCII datum label. */

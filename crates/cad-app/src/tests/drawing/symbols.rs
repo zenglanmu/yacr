@@ -105,7 +105,12 @@ fn symbol_entities(app: &Application) -> Vec<DbEntity> {
 }
 
 fn balloon(item: u32, x: f64, y: f64) -> CommandPayload {
-    CommandPayload::Balloon(crate::BalloonInput { item, x, y })
+    CommandPayload::Balloon(crate::BalloonInput {
+        item,
+        x,
+        y,
+        leader: None,
+    })
 }
 
 fn datum(letter: &str, x: f64, y: f64) -> CommandPayload {

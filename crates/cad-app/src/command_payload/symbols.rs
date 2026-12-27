@@ -5,10 +5,11 @@
 //! millimetres. The host validates the values (finite coordinates, a positive
 //! item, a 1..=2 ASCII uppercase/digit datum letter, a non-empty feature-control
 //! text, a bounded non-empty surface-finish / hole-callout text) before it
-//! writes any entity; there is no associative link, leader arrow, compound frame
-//! or symbol-library entry behind these structs.
+//! writes any entity. `BALLOON` carries an optional static paper leader target;
+//! otherwise there is no associative link, compound frame or symbol-library
+//! entry behind these structs.
 
-/// The payload of one `BALLOON <item> <x> <y>` placement.
+/// The payload of one `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {
     /// The BOM item number; the paper TEXT is its decimal spelling.
@@ -16,6 +17,9 @@ pub struct BalloonInput {
     /// The circle centre, paper millimetres.
     pub x: f64,
     pub y: f64,
+    /// Optional leader target `[tx, ty]` on paper; `None` writes only the
+    /// circle and item text.
+    pub leader: Option<[f64; 2]>,
 }
 
 /// The payload of one `DATUMFEATURE <letter> <x> <y>` placement.

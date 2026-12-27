@@ -18,7 +18,15 @@ fn session_under_test() -> CadSession {
 #[test]
 fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
     let session = session_under_test();
-    for argument in ["3 35 200", "1 -10 2.5", "12 0 0"] {
+    for argument in [
+        "3 35 200",
+        "1 -10 2.5",
+        "12 0 0",
+        "3 35 200 LEADER 80 220",
+        "3 35 200 leader 80 220",
+        "3 35 200 Leader 80.5 -220",
+        "1 -10 2.5 LEADER -5 3.25",
+    ] {
         let error = session
             .balloon_argument(argument, &format!("BALLOON {argument}"))
             .expect_err("a blank session stops at the sheet gate");
@@ -36,15 +44,44 @@ fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
     for (argument, code) in [
         ("3 35", "drawing.balloon_argument"),
         ("3 35 200 4", "drawing.balloon_argument"),
+        ("3 35 200 LEADER", "drawing.balloon_argument"),
+        ("3 35 200 LEADER 80", "drawing.balloon_argument"),
+        ("3 35 200 LEADER 80 220 3", "drawing.balloon_argument"),
+        (
+            "3 35 200 LEADER 80 220 LEADER 1 2",
+            "drawing.balloon_argument",
+        ),
+        ("3 35 200 TRAILER 80 220", "drawing.balloon_argument"),
+        ("3 35 200 LEADER x 220", "drawing.balloon_argument"),
+        ("3 35 200 LEADER 80 y", "drawing.balloon_argument"),
+        ("3 35 200 LEADER 80 NaN", "drawing.balloon_argument"),
+        ("3 35 200 LEADER 80 inf", "drawing.balloon_argument"),
+        ("3 35 200 LEADER -inf 220", "drawing.balloon_argument"),
         ("0 35 200", "drawing.balloon_item"),
         ("abc 35 200", "drawing.balloon_item"),
+        ("0 35 200 LEADER 80 220", "drawing.balloon_item"),
         ("3 NaN 200", "drawing.symbol_position"),
         ("3 35 inf", "drawing.symbol_position"),
+        ("3 35 200 LEADER NaN 220", "drawing.balloon_argument"),
     ] {
         let error = session
             .balloon_argument(argument, &format!("BALLOON {argument}"))
             .expect_err("refused");
         assert!(error.contains(code), "{argument}: {error}");
+    }
+    for argument in [
+        "3 35 200 4",
+        "3 35 200 LEADER",
+        "3 35 200 TRAILER 80 220",
+        "3 35 200 LEADER 80 NaN",
+    ] {
+        let error = session
+            .balloon_argument(argument, &format!("BALLOON {argument}"))
+            .expect_err("refused");
+        assert!(
+            error.contains("BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]"),
+            "the balloon_argument refusal names the new syntax: {error}"
+        );
     }
 }
 

@@ -3,13 +3,16 @@
 //!
 //! Each command writes ordinary paper entities on layer 0 (paper millimetres)
 //! with `draw_order = 810`: notes are 800 and the BOM table owns `>= 1000`, so
-//! these markers sit between them. Because they are ordinary `SemanticGeometry`
-//! rows they persist in the `.ymodel`, render, select and undo exactly like any
-//! other drawing entity — no second model, no associative link, no leader arrow,
-//! no compound frame and no symbol library. Those are reported as NOT
-//! IMPLEMENTED in the diagnostic.
+//! these markers sit between them. An optional `BALLOON` leader adds a paper
+//! LINE and two V arrowhead legs in the adjacent 811..=813 band. Because they
+//! are ordinary `SemanticGeometry` rows they persist in the `.ymodel`, render,
+//! select and undo exactly like any other drawing entity — no second model, no
+//! associative link, no compound frame and no symbol library. Those are
+//! reported as NOT IMPLEMENTED in the diagnostic.
 //!
-//! * `BALLOON <item> <x> <y>` — one CIRCLE around the decimal item number.
+//! * `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` — one CIRCLE around the
+//!   decimal item number plus, with `LEADER`, a paper LINE from the circle rim
+//!   to the target and a two-leg V arrowhead.
 //! * `DATUMFEATURE <letter> <x> <y>` — one 6 mm square frame with the letter.
 //! * `GEOMTOL <x> <y> <text>` — one feature-control frame with the text; the
 //!   width follows the text length (2.4 mm/char, 4 mm minimum) and is 5 mm tall.
@@ -32,6 +35,18 @@ const SYMBOL_ORDER: i64 = 810;
 const SYMBOL_TEXT_HEIGHT: f64 = 3.0;
 /// The balloon circle radius (paper millimetres).
 const BALLOON_RADIUS: f64 = 5.0;
+/// Paper `draw_order` of the optional balloon leader line: directly above the
+/// circle/text band (`810`) and below the weld-symbol leader band (`890`).
+const BALLOON_LEADER_ORDER: i64 = 811;
+/// First paper `draw_order` of the two V arrowhead legs (812 then 813).
+const BALLOON_ARROW_ORDER: i64 = 812;
+/// Length of each balloon arrowhead leg on paper (millimetres).
+const BALLOON_ARROW_LENGTH: f64 = 3.0;
+/// Half of the V arrowhead opening (15°, so the two legs span 30°).
+const BALLOON_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
+/// Smallest balloon-centre-to-target distance (paper millimetres) that counts
+/// as distinct; a nearer target is refused instead of dividing by zero.
+const BALLOON_LEADER_MIN_DISTANCE: f64 = 1e-9;
 /// The datum-feature square side (paper millimetres).
 const DATUM_FRAME: f64 = 6.0;
 /// The feature-control frame height (paper millimetres).
@@ -83,6 +98,17 @@ fn circle(id: EntityId, layout: LayoutId, x: f64, y: f64, radius: f64) -> DbEnti
 }
 
 fn line(id: EntityId, layout: LayoutId, start: (f64, f64), end: (f64, f64)) -> DbEntity {
+    paper_line_at(id, layout, start, end, SYMBOL_ORDER)
+}
+
+/// One paper-space LINE on layer 0 (z = 0) with its own draw order.
+fn paper_line_at(
+    id: EntityId,
+    layout: LayoutId,
+    start: (f64, f64),
+    end: (f64, f64),
+    order: i64,
+) -> DbEntity {
     DbEntity {
         object: cad_db::DbObject {
             id: ObjectId(id.0),
@@ -105,7 +131,7 @@ fn line(id: EntityId, layout: LayoutId, start: (f64, f64), end: (f64, f64)) -> D
                 z: 0.0,
             },
         },
-        draw_order: SYMBOL_ORDER,
+        draw_order: order,
     }
 }
 
@@ -143,7 +169,9 @@ fn text_at(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String, height:
 }
 
 impl Application {
-    /// `BALLOON <item> <x> <y>`: one paper circle plus the decimal item text.
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: one paper circle plus the
+    /// decimal item text and, with a leader target, a paper LINE from the
+    /// circle rim to that target plus a two-leg V arrowhead.
     pub(crate) fn draw_balloon(
         &mut self,
         session: &SessionState,
@@ -154,7 +182,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.balloon_payload",
-                    "BALLOON takes a Balloon { item, x, y } payload",
+                    "BALLOON takes a Balloon { item, x, y, leader } payload",
                 ))
             }
         };
@@ -170,6 +198,35 @@ impl Application {
                 "BALLOON needs finite paper coordinates",
             ));
         }
+        let leader_rim = match input.leader {
+            Some([tx, ty]) => {
+                if !(tx.is_finite() && ty.is_finite()) {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "BALLOON leader coordinates must be finite",
+                    ));
+                }
+                let distance = (tx - input.x).hypot(ty - input.y);
+                if distance <= BALLOON_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "BALLOON leader target must differ from the balloon centre",
+                    ));
+                }
+                let ux = (tx - input.x) / distance;
+                let uy = (ty - input.y) / distance;
+                let rim = (input.x + BALLOON_RADIUS * ux, input.y + BALLOON_RADIUS * uy);
+                let arm = (rim.0 - tx).hypot(rim.1 - ty);
+                if arm <= BALLOON_LEADER_MIN_DISTANCE {
+                    return Err(invalid(
+                        "drawing.symbol_position",
+                        "BALLOON leader target must differ from the balloon rim",
+                    ));
+                }
+                Some(rim)
+            }
+            None => None,
+        };
         if input.item == 0 {
             return Err(invalid(
                 "drawing.balloon_item",
@@ -194,16 +251,55 @@ impl Application {
         let transaction = next_transaction_id();
         let circle_id = candidate.allocate_entity_id();
         let text_id = candidate.allocate_entity_id();
-        let entities = vec![
+        let mut entities = vec![
             circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS),
             centered_text(text_id, layout, input.x, input.y, input.item.to_string()),
         ];
+        if let (Some([tx, ty]), Some(rim)) = (input.leader, leader_rim) {
+            entities.push(paper_line_at(
+                candidate.allocate_entity_id(),
+                layout,
+                rim,
+                (tx, ty),
+                BALLOON_LEADER_ORDER,
+            ));
+            // `anchor` points from the target back toward the rim where the
+            // leader starts. Both legs leave the target at ±15° around it, so
+            // the V tip sits on the target and opens toward the balloon (the
+            // same arrowhead rule as DRAWNOTE).
+            let arm = (rim.0 - tx).hypot(rim.1 - ty);
+            let anchor = ((rim.0 - tx) / arm, (rim.1 - ty) / arm);
+            let (sin, cos) = BALLOON_ARROW_HALF_ANGLE.sin_cos();
+            for (index, sign) in [1.0_f64, -1.0_f64].into_iter().enumerate() {
+                let s = sign * sin;
+                let vx = anchor.0 * cos - anchor.1 * s;
+                let vy = anchor.0 * s + anchor.1 * cos;
+                entities.push(paper_line_at(
+                    candidate.allocate_entity_id(),
+                    layout,
+                    (tx, ty),
+                    (
+                        tx + BALLOON_ARROW_LENGTH * vx,
+                        ty + BALLOON_ARROW_LENGTH * vy,
+                    ),
+                    BALLOON_ARROW_ORDER + index as i64,
+                ));
+            }
+        }
         let (change_set, objects) =
             self.commit_symbol_entities(document_id, candidate, transaction, "balloon", &entities)?;
-        Ok(CommandOutcome {
-            objects,
-            changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
+        let diagnostic = match input.leader {
+            Some([tx, ty]) => Diagnostic {
+                object: None,
+                code: "drawing.balloon_created".into(),
+                message: format!(
+                    "BALLOON: wrote item {} as a {BALLOON_RADIUS} mm paper circle at ({} , {}) \
+                     with a leader line and V arrow to ({tx} , {ty}); associative BOM links and \
+                     a symbol library are NOT IMPLEMENTED",
+                    input.item, input.x, input.y
+                ),
+            },
+            None => Diagnostic {
                 object: None,
                 code: "drawing.balloon_created".into(),
                 message: format!(
@@ -211,7 +307,12 @@ impl Application {
                      leaders, associative BOM links and a symbol library are NOT IMPLEMENTED",
                     input.item, input.x, input.y
                 ),
-            }],
+            },
+        };
+        Ok(CommandOutcome {
+            objects,
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![diagnostic],
             measurement: None,
             point_report: None,
         })
