@@ -122,16 +122,25 @@ impl Application {
     /// fit after a space switch (which must not burn a zoom step: the switch
     /// itself is the user action).
     ///
-    /// The observation mode decides what "fit" means:
+    /// The active space and the observation mode decide what "fit" means:
     ///
-    /// * **2D** is the historic plan fit: [`Self::framing_rect`] →
-    ///   [`Self::plan_camera`], and the viewport is (re)set to the 2D mode with
-    ///   that camera as its saved snapshot.
-    /// * **3D** only re-frames: [`Camera::enter_3d`] keeps the current eye
-    ///   direction and `up`, targets the bounds centre (`z` included) and
-    ///   rescales the eye distance with [`camera::FIT_3D_MARGIN`]. The mode and
-    ///   its saved 2D camera are untouched, so `FIT` never silently drops the
-    ///   user out of 3D.
+    /// * **Paper space** is a 2D sheet: its fit is always the plan fit
+    ///   ([`Self::framing_rect`] → [`Self::plan_camera`]) and the viewport is
+    ///   (re)set to the 2D mode with that camera as its saved snapshot, even
+    ///   when the viewport still carried a 3D observation (after `MAKEDRAWING`,
+    ///   `NEWSHEET`, a `SPACE`/`LAYOUT` switch or `LAYOUTMERGE` from a 3D
+    ///   part). A sheet is never fitted as a perspective observation. When the
+    ///   viewport was in 3D, the plan eye height is the saved 2D camera's: a
+    ///   Front/Left 3D eye has `z = 0`, which would make the plan camera
+    ///   degenerate.
+    /// * **Model space in 2D** is the historic plan fit: the same rect →
+    ///   camera rule and 2D mode update.
+    /// * **Model space in 3D** only re-frames: [`Camera::enter_3d`] keeps the
+    ///   current eye direction and `up`, targets the bounds centre (`z`
+    ///   included) and rescales the eye distance with
+    ///   [`camera::FIT_3D_MARGIN`]. The mode and its saved 2D camera are
+    ///   untouched, so `FIT` never silently drops the user out of 3D in model
+    ///   space.
     pub(crate) fn fit_active_space(
         &mut self,
         session: &mut SessionState,
@@ -144,13 +153,34 @@ impl Application {
             ActiveSpaceFrame::EmptyModel => return Ok(FitResult::EmptyModel),
             ActiveSpaceFrame::EmptyLayout(layout) => return Ok(FitResult::EmptyLayout(layout)),
         };
+        let paper_space = matches!(&session.active_space, SpaceId::Paper(_));
         let viewport = self
             .workspace
             .viewports
             .get_mut(viewport_id)
             .ok_or_else(|| CadError::InvalidInput("unknown viewport".into()))?;
-        let camera = match viewport.view_mode.kind() {
-            ProjectionKind::ThreeD => {
+        let camera = match viewport.view_mode {
+            ViewMode2d3d::TwoD { .. } => {
+                let (centre, scale) =
+                    Self::framing_rect(min, max, viewport.logical_size, FIT_MARGIN);
+                Self::plan_camera(centre, scale, viewport.camera.eye.z)
+            }
+            // Paper space is a flat sheet: enter (or return to) the 2D plan
+            // instead of re-framing the 3D part that happened to be on screen.
+            ViewMode2d3d::ThreeD { saved_2d } if paper_space => {
+                let saved_z = saved_2d.eye.z;
+                let eye_z = if saved_z.is_finite() && saved_z > 1e-6 {
+                    saved_z
+                } else {
+                    // A side/front 3D eye sits on the sheet plane (`z = 0`);
+                    // the canonical plan height keeps the camera non-degenerate.
+                    Camera::top_view_2d().eye.z
+                };
+                let (centre, scale) =
+                    Self::framing_rect(min, max, viewport.logical_size, FIT_MARGIN);
+                Self::plan_camera(centre, scale, eye_z)
+            }
+            ViewMode2d3d::ThreeD { .. } => {
                 // Re-frame at the FOV the observation already uses; a viewport
                 // still carrying an orthographic projection (an inconsistent
                 // mode) uses the documented 3D default instead of deriving an
@@ -164,17 +194,12 @@ impl Application {
                 };
                 viewport.camera.enter_3d(Some((min, max)), fov)?
             }
-            ProjectionKind::TwoD => {
-                let (centre, scale) =
-                    Self::framing_rect(min, max, viewport.logical_size, FIT_MARGIN);
-                Self::plan_camera(centre, scale, viewport.camera.eye.z)
-            }
         };
         if record_history {
             viewport.push_view_snapshot();
         }
         viewport.camera = camera;
-        if viewport.view_mode.kind() == ProjectionKind::TwoD {
+        if paper_space || viewport.view_mode.kind() == ProjectionKind::TwoD {
             viewport.view_mode = ViewMode2d3d::TwoD { saved: camera };
         }
         session.generation += 1;
@@ -185,11 +210,12 @@ impl Application {
     /// import so the first frame is usable without a synthetic command.
     ///
     /// In 2D the fit is a deterministic reset-and-frame of the plan view (audit
-    /// F13). In 3D it only re-frames — same direction, same `up`, target moved to
-    /// the bounds centre and the distance rescaled — so it stays a 3D
-    /// observation. In model space it frames the model bounds; in paper space it
-    /// frames the sheet (its entities plus viewport paper rectangles, or the plot
-    /// paper size when the sheet has no content).
+    /// F13). In model space 3D it only re-frames — same direction, same `up`,
+    /// target moved to the bounds centre and the distance rescaled — so it stays
+    /// a 3D observation. In model space it frames the model bounds; in paper
+    /// space it always lands in the 2D plan and frames the sheet (its entities
+    /// plus viewport paper rectangles, or the plot paper size when the sheet has
+    /// no content).
     ///
     /// Returns `false` when the active space has no measurable extent: the
     /// camera is left untouched and nothing is framed, so a caller can report

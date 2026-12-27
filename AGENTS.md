@@ -374,7 +374,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含
   MATERIAL/COLOR/TRANSPARENCY/TEXTURE 列），各占
   900/910/920 `draw_order` 带、重跑只替换自己的旧表、一次事务/一步撤销；Drawing Tables 托盘面板
-  输入 paper X/Y 后派发这三条；`NEWSHEET` 追加 A4 图纸并切换，
+  输入 paper X/Y 后派发这三条；`NEWSHEET` 追加 A4 图纸并切换（`MAKEDRAWING`/`NEWSHEET`/`SPACE`/
+  `LAYOUT SET`/`LAYOUTMERGE` 切到活动图纸以及纸面上的 `FIT`/`ZOOM EXTENTS` 在视图原为 3D 时都进入
+  2D 平面并框住图纸；模型空间 3D 的 `FIT` 只重框、保持 3D），
   Drawing 托盘的图纸行还用既有 `LAYOUT RENAME|COPY|DELETE` 重命名/复制/删除（删除二次确认；最后一张由
   `layout.last_layout` 拒绝），空 BOM 面板提供真实 `DRAWBOM` 插入按钮
   （BOM 行集/列模板按 sheet 保存，`SECTION_*`/`DETAIL_*`/`VIEW_*` 副本图层只在所属图纸可见）；

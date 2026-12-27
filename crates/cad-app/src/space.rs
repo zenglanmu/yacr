@@ -12,9 +12,11 @@ impl Application {
     ///
     /// A space switch is session state only: no database write, no `cad-history`
     /// entry and no `ChangeSet`. The camera is moved to the target space so a
-    /// sheet is not shown at the model's off-sheet coordinates. The automatic fit
-    /// records no `ZOOM PREVIOUS` step: switching tabs is the user action, not a
-    /// discrete zoom.
+    /// sheet is not shown at the model's off-sheet coordinates; a target paper
+    /// sheet always lands in the 2D plan (even when the view was 3D in model
+    /// space), because [`Application::fit_active_space`] fits paper space as a
+    /// 2D sheet. The automatic fit records no `ZOOM PREVIOUS` step: switching
+    /// tabs is the user action, not a discrete zoom.
     pub(crate) fn switch_space_command(
         &mut self,
         session: &mut SessionState,

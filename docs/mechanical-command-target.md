@@ -160,6 +160,7 @@ A new command counts only when all of these are true:
 | 124 (2026-12-28) | command palette/catalog gains remaining 21 mechanical rows (BOMSET, BOMDELETE, BOMTEMPLATE, BOMCOLUMN, BOMROLLUP, BOMDERIVED, BOMTEMPLATESAVE/APPLY/DELETE, FEATUREEDIT, FEATURESUPPRESS, FEATUREUNSUPPRESS, ROLLBACK, ROLLFORWARD, STRUCTURALMEMBER, ENDCAP, GUSSET, WELDBEAD, WELDPROFILE, ENDTRIM, WELDSYMBOL); 21 bilingual draw.kind labels (11058→11079); catalog-mechanical.ts 61 lines (43 rows total); SCENE left shared concept command | 0 | 0 | `apps/desktop-ui/test/mechanical-catalog.test.ts`, `apps/desktop-ui/src/commands/catalog-mechanical.ts`, `docs/validation-mechanical-ui-r213-mechanicalcatalog2.md` |
 | 125 (2026-12-28) | frontend ARGUMENT_COMMANDS gains 44 shared/base command grammars (ARRAY/-ARRAY/ARRAYCLASSIC, HATCH/-HATCH, ACADINFO, ALIGNSPACE, AUDIT, BASE, LIMITS, CAMERA, CENTERMARK, CENTERLINE, CHAMFER, FILLET, JOIN, OFFSET, MIRROR, EXPLODE, CVPORT, ELEV, FSMODE, MSTRETCH, VPSYNC, LAYFRZ, VPLAYER, DIMSPACE, QDIM, DIST, PROTRACTOR, FLIP, JULIAN, MINSERT, SHAPE, MLEADER, OVERKILL, WIPEOUT, TEXTMASK, TXT2MTXT, WALK, LOOKAROUND, TEXT3D, REFSET, REFCLOSE) mirroring Rust parsers; new argument-shared-grammar.ts 757 lines; keys 280→324; host mirror gains CVPORT/FLIP/FSMODE/REFCLOSE/REFSET/SHAPE; tests 316 lines | 0 | 0 | `apps/desktop-ui/test/argument-shared.test.ts`, `apps/desktop-ui/src/commands/argument-shared-grammar.ts`, `docs/validation-mechanical-ui-r214-sharedgrammars.md` |
 | 126 (2026-12-28) | command-text CASE_PRESERVING_ARGUMENTS gains 8 shared command text/path tails (ACADINFO path; HATCH/-HATCH PATTERNFILE path/name; MLEADER STYLE/BLOCK/text; TEXT3D font/text; SHAPE name; MINSERT block; VPLAYER layer names); host keywords stay case-insensitive; 3 argument-shared emissions updated; tests 140 lines | 0 | 0 | `apps/desktop-ui/test/case-preserving-shared.test.ts`, `apps/desktop-ui/src/commands/command-text.ts`, `docs/validation-mechanical-ui-r215-casepreserveshared.md` |
+| 127 (2026-12-28) | real host screenshot evidence (Weston headless + lavapipe, `scripts/capture-full.sh` + probe script) found: MAKEDRAWING/SPACE from a 3D part landed on paper space but stayed 3D perspective (sheet hidden, 3D model shown); fixed in cad-app `fit_active_space`: paper space always frames 2D plan (model 3D FIT unchanged); MAKEDRAWING/NEWSHEET/SPACE/LAYOUT SET/LAYOUTMERGE/paper FIT enter 2D; 8 new cad-app tests; recaptured screenshot shows A4 sheet in 2D with title block and annotations | 0 | 0 | `docs/evidence/mechanical-ui-r216-2026-12-28/`, `crates/cad-app/src/tests/drawing/paper_view.rs`, `docs/validation-mechanical-ui-r216-2026-12-28.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -476,7 +477,9 @@ and one capability (remaining mechanical command catalog rows; capability count
 and one capability (frontend typed grammar for 44 shared commands; capability
 count 221 → 222); `.ymodel` minor stays **97**. Tranche 126 (2026-12-28, round 215) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (case-preserving typed tails for 8 shared commands; capability
-count 222 → 223); `.ymodel` minor stays **97**. Round 98 also
+count 222 → 223); `.ymodel` minor stays **97**. Tranche 127 (2026-12-28, round 216) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (paper space switches/FIT from a 3D view land in the 2D sheet plan;
+capability count 223 → 224); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.

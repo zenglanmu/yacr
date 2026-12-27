@@ -368,7 +368,8 @@ impl Application {
                 }
                 patches.extend(extra_patches);
                 let moved_count = objects.len();
-                if session.active_space == SpaceId::Paper(source_id) {
+                let switched_active = session.active_space == SpaceId::Paper(source_id);
+                if switched_active {
                     session.active_space = SpaceId::Paper(target_id);
                 }
                 if session
@@ -394,6 +395,14 @@ impl Application {
                         merge_key: None,
                     },
                 )?;
+                if switched_active {
+                    // The merged-away active sheet is now the target sheet:
+                    // frame the target layout (and return to the 2D paper
+                    // plan if the viewport was still 3D) exactly like the
+                    // other paper-space switches. The write above is already
+                    // published, so the frame reads the merged layout.
+                    let _ = self.fit_active_space(session, &command.viewport, false);
+                }
                 Ok(CommandOutcome {
                     objects,
                     changes: Some(Arc::new(change_set)),
