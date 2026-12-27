@@ -11004,12 +11004,13 @@
   "mirrorcomponent.invalid": "Choose the X, Y or Z plane and enter a finite decimal offset.",
   "mirrorcomponent.no_document": "Open or create a document first.",
   "extrudecut.panel.title": "Extruded Cut",
-  "extrudecut.hint": "Select one closed planar sketch profile and one exact solid: cut through all, or choose blind and enter a depth (greater than 0, at most 1000000) along the profile plane normal in one step.",
+  "extrudecut.hint": "Select one closed planar sketch profile and one exact solid: cut through all, choose blind and enter a depth, or choose symmetric and enter a total width (greater than 0, at most 1000000) along the profile plane normal in one step.",
   "extrudecut.mode": "Cut mode",
   "extrudecut.mode.through": "Through all",
   "extrudecut.mode.blind": "Blind",
+  "extrudecut.mode.symmetric": "Symmetric (mid-plane)",
   "extrudecut.depth": "Depth",
   "extrudecut.apply": "Extruded Cut",
-  "extrudecut.invalid": "Enter a blind depth as a decimal greater than 0 and at most 1000000.",
+  "extrudecut.invalid": "Enter a blind depth or symmetric total width as a decimal greater than 0 and at most 1000000.",
   "extrudecut.no_document": "Open or create a document first."
 }

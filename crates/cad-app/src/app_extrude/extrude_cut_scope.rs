@@ -2,7 +2,8 @@
 //!
 //! Both entry points extrude one XY-parallel profile along the Z normal toward
 //! a target body. The blind form uses the requested depth verbatim and follows
-//! the target centroid relative to the profile plane; the through-all form
+//! the target centroid relative to the profile plane; `EXTRUDECUT SYMMETRIC
+//! <total>` centres that total about the profile plane; the through-all form
 //! reaches past the far side of the target with a margin and may be doubled
 //! about the profile plane (mid-plane). Keeping the arithmetic in one pure
 //! function makes the command and the rebuild replay agree exactly.

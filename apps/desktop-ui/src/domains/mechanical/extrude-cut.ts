@@ -4,7 +4,8 @@
 // closed planar profile into the selected exact solid and subtracts the cutter
 // in one transaction. Bare `EXTRUDECUT` cuts through all; `EXTRUDECUT <depth>`
 // cuts blind from the profile plane by that depth, with the direction taken
-// from the target body's side of the plane.
+// from the target body's side of the plane; `EXTRUDECUT SYMMETRIC <total>` cuts
+// blind with a total width centred about the profile plane.
 //
 // The depth grammar mirrors the host `extrude_cut_grammar.rs` (which parses one
 // token with `parse_signed_decimal`): an optional sign, digits and an optional
@@ -15,8 +16,8 @@
 // and name the bad input before IPC. Selection, profile plane, target side and
 // the kernel transaction stay the host's decisions.
 
-/** The two Extruded Cut modes the panel offers. */
-export type ExtrudeCutMode = 'through' | 'blind';
+/** The three Extruded Cut modes the panel offers. */
+export type ExtrudeCutMode = 'through' | 'blind' | 'symmetric';
 
 /** Largest accepted blind depth (the host's `EXTRUDECUT_MAX_DEPTH`). */
 export const EXTRUDE_CUT_MAX_DEPTH = 1_000_000;
@@ -40,16 +41,18 @@ function blindDepthToken(depth: string): string | null {
 }
 
 /**
- * Build `EXTRUDECUT` (through-all) or `EXTRUDECUT <depth>` (blind), or `null`
- * when the blind depth is outside the host grammar. `through` ignores the depth
- * text; the defaults keep the old bare-command call `extrudeCutCommand()`.
+ * Build `EXTRUDECUT` (through-all), `EXTRUDECUT <depth>` (blind) or
+ * `EXTRUDECUT SYMMETRIC <total>` (centred blind), or `null` when the depth text
+ * is outside the host grammar. `through` ignores the depth text; the defaults
+ * keep the old bare-command call `extrudeCutCommand()`.
  */
 export function extrudeCutCommand(
   mode: ExtrudeCutMode = 'through',
   depth = '',
 ): string | null {
   if (mode === 'through') return 'EXTRUDECUT';
-  if (mode !== 'blind') return null;
+  if (mode !== 'blind' && mode !== 'symmetric') return null;
   const token = blindDepthToken(depth);
-  return token === null ? null : `EXTRUDECUT ${token}`;
+  if (token === null) return null;
+  return mode === 'symmetric' ? `EXTRUDECUT SYMMETRIC ${token}` : `EXTRUDECUT ${token}`;
 }

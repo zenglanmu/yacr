@@ -216,7 +216,8 @@ pub use draw3_grammar::*;
 // The simple vertical `HOLE <x> <y> <diameter> <depth|THROUGH>` grammar.
 mod hole_grammar;
 pub use hole_grammar::*;
-// The optional blind depth of `EXTRUDECUT [<depth>]`.
+// The optional blind depth or symmetric total width of
+// `EXTRUDECUT [<depth> | SYMMETRIC <total>]`.
 mod extrude_cut_grammar;
 pub use extrude_cut_grammar::*;
 // The 2026-11-12 SHAPE/MINSERT/ADDSELECTED grammars.

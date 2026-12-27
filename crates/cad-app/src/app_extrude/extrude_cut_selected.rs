@@ -2,8 +2,9 @@
 use super::*;
 
 impl Application {
-    /// `EXTRUDECUT [<depth>]`: extrude the selected closed profile into the
-    /// selected exact solid and subtract the exact cutter, in one transaction.
+    /// `EXTRUDECUT [<depth> | SYMMETRIC <total>]`: extrude the selected closed
+    /// profile into the selected exact solid and subtract the exact cutter, in
+    /// one transaction.
     ///
     /// The profile comes from the non-body half of the selection and the target
     /// from the one `Body3d` half. A bare `EXTRUDECUT` is **through-all**: the
@@ -12,13 +13,16 @@ impl Application {
     /// starts on the profile plane and extends the finite positive `depth`
     /// toward the target's centroid along the profile plane normal (`+Z` here,
     /// because only XY-parallel profiles are supported); a centroid within
-    /// `1e-12` of the plane deterministically selects `+Z`. The mid-plane tool
-    /// flag applies only to the bare through-all form. The result replaces the
-    /// target row in place (same id/layer/space/draw order), one revision and
-    /// one undo entry. Every refusal happens before the kernel or the
-    /// transaction.
+    /// `1e-12` of the plane deterministically selects `+Z`.
+    /// `EXTRUDECUT SYMMETRIC <total>` is a **mid-plane blind** cut: the cutter
+    /// spans `total` about the profile plane (`total / 2` on each side), and
+    /// the mid-plane tool flag applies only to the bare through-all form. The
+    /// result replaces the target row in place (same id/layer/space/draw
+    /// order), one revision and one undo entry. Every refusal happens before
+    /// the kernel or the transaction.
     ///
-    /// The applied-history row records the blind depth as its `value`; the
+    /// The applied-history row records the blind depth or symmetric total width
+    /// as its `value` (with `symmetric = true` for the symmetric forms); the
     /// bare through-all form records no value (`None`) so a downstream rebuild
     /// recomputes its reach instead of keeping a stale computed length.
     pub(crate) fn extrude_cut_selected(
@@ -26,24 +30,26 @@ impl Application {
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let blind_depth = match &command.payload {
-            CommandPayload::None => None,
-            CommandPayload::ExtrudeCutDepth(depth) => Some(validate_extrude_cut_depth(*depth)?),
+        let (blind_depth, symmetric_requested) = match &command.payload {
+            CommandPayload::None => (None, false),
+            CommandPayload::ExtrudeCutDepth(depth) => {
+                (Some(validate_extrude_cut_depth(*depth)?), false)
+            }
+            CommandPayload::ExtrudeCutSymmetric(total) => {
+                (Some(validate_extrude_cut_depth(*total)?), true)
+            }
             _ => {
                 return Err(invalid(
                     "extrudecut.payload",
-                    "EXTRUDECUT takes no payload or only a positive blind depth; the current \
-                     selection is the input",
+                    "EXTRUDECUT takes no payload, a positive blind depth or a symmetric total \
+                     width; the current selection is the input",
                 ))
             }
         };
-        // The mid-plane flag shapes only the bare through-all cutter; a blind
-        // depth is always one-sided from the profile plane.
-        let symmetric = if blind_depth.is_none() {
-            extrude_symmetric(session)?
-        } else {
-            false
-        };
+        // The mid-plane flag shapes only the bare through-all cutter;
+        // `SYMMETRIC <total>` requests the centred blind form on its own.
+        let symmetric =
+            symmetric_requested || (blind_depth.is_none() && extrude_symmetric(session)?);
         let refs = session.selection.refs().to_vec();
         let (profile_refs, body_refs) =
             self.split_extrude_cut_selection(command.document, &refs)?;
@@ -256,7 +262,14 @@ impl Application {
                 recorded_value,
             );
         }
-        let message = if let Some(depth) = blind_depth {
+        let message = if symmetric_requested {
+            format!(
+                "EXTRUDECUT: extruded the selected {} profile symmetrically (total width \
+                 {distance}, {} each side of the profile plane) and subtracted it in place",
+                profile.description,
+                distance * 0.5
+            )
+        } else if let Some(depth) = blind_depth {
             format!(
                 "EXTRUDECUT: extruded the selected {} profile to a blind depth {depth} along {} \
                  toward the target and subtracted it in place",
@@ -450,8 +463,9 @@ pub(crate) fn validate_extrude_distance(value: f64) -> CadResult<f64> {
     ))
 }
 /// The cut-value rule: finite, strictly positive and within the seam bound.
-/// Used for the `EXTRUDECUT <depth>` blind depth and the rebuild's recorded
-/// blind depth or symmetric mid-plane width.
+/// Used for the `EXTRUDECUT <depth>` blind depth, the `EXTRUDECUT SYMMETRIC
+/// <total>` centred width and the rebuild's recorded blind depth or symmetric
+/// mid-plane width.
 pub(crate) fn validate_extrude_cut_depth(value: f64) -> CadResult<f64> {
     if value.is_finite() && value > 0.0 && value <= MAX_EXTRUDE_DISTANCE {
         return Ok(value);

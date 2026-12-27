@@ -3,10 +3,11 @@
 // `EXTRUDECUT` is an already-typed, selection-based host command: it extrudes
 // the selected closed planar profile into the selected exact solid and
 // subtracts the cutter in one transaction. The panel offers the two host
-// modes: through-all (bare `EXTRUDECUT`, the default) and blind (a depth input;
-// `EXTRUDECUT <depth>`). It builds the line through `extrudeCutCommand` and
-// dispatches it on the one `cad_command` funnel. An unusable blind depth is
-// named locally before IPC; a host refusal is shown verbatim.
+// modes: through-all (bare `EXTRUDECUT`, the default), blind (a depth input;
+// `EXTRUDECUT <depth>`) and symmetric (a total-width input;
+// `EXTRUDECUT SYMMETRIC <total>`). It builds the line through
+// `extrudeCutCommand` and dispatches it on the one `cad_command` funnel. An
+// unusable depth is named locally before IPC; a host refusal is shown verbatim.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -69,7 +70,7 @@ export function ExtrudeCutPanel() {
       <fieldset className="drawing-fields__field" disabled={!hasDocument || busy}>
         <legend>{t('extrudecut.mode')}</legend>
         <div className="drawing-fields__coords">
-          {(['through', 'blind'] as const).map(value => (
+          {(['through', 'blind', 'symmetric'] as const).map(value => (
             <label key={value} className="drawing-fields__coord">
               <input
                 type="radio"
@@ -82,7 +83,7 @@ export function ExtrudeCutPanel() {
             </label>
           ))}
         </div>
-        {mode === 'blind' ? (
+        {mode !== 'through' ? (
           <label className="drawing-fields__field">
             <span>{t('extrudecut.depth')}</span>
             <input

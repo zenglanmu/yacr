@@ -980,12 +980,13 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `DESIGNTABLEIMPORT <path.csv>`: import a design-table CSV; same path tail.
   DESIGNTABLEIMPORT: Object.freeze({ parse: isDesignTablePathArgument }),
   /**
-   * `EXTRUDECUT [<depth>]`: bare keeps the through-all cut; one plain positive
-   * decimal depth (finite, at most 1,000,000) selects a blind cut from the
-   * profile plane toward the target body. The grammar lives in
-   * `argument-extrudecut-grammar.ts`; the selection, profile plane, target side
-   * and kernel transaction stay the host's. Appended last so no shipped row
-   * moves.
+   * `EXTRUDECUT [<depth> | SYMMETRIC <total>]`: bare keeps the through-all cut;
+   * one plain positive decimal depth (finite, at most 1,000,000) selects a blind
+   * cut from the profile plane toward the target body, and `SYMMETRIC <total>`
+   * (case-insensitive keyword) selects a centred blind cut of that total width.
+   * The grammar lives in `argument-extrudecut-grammar.ts`; the selection,
+   * profile plane, target side and kernel transaction stay the host's. Appended
+   * last so no shipped row moves.
    */
   EXTRUDECUT: Object.freeze({ parse: isExtrudeCutArgument }),
 });

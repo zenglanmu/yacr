@@ -1,11 +1,12 @@
 // The mechanical Extruded Cut surface contract.
 //
 // `EXTRUDECUT` is the selection-based host command: bare cuts through all along
-// the profile plane normal, and `EXTRUDECUT <depth>` cuts blind from the profile
-// plane toward the target body. The tray panel offers both modes, validates the
-// blind depth against the host grammar before IPC and dispatches the built line
-// on the shared `cad_command` funnel; the ribbon and menu rows open the panel
-// instead of firing the command.
+// the profile plane normal, `EXTRUDECUT <depth>` cuts blind from the profile
+// plane toward the target body, and `EXTRUDECUT SYMMETRIC <total>` cuts a total
+// width centred about the profile plane. The tray panel offers all three modes,
+// validates the depth against the host grammar before IPC and dispatches the
+// built line on the shared `cad_command` funnel; the ribbon and menu rows open
+// the panel instead of firing the command.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extrudeCutCommand } from '../src/domains/mechanical/extrude-cut.ts';
@@ -26,6 +27,10 @@ test('the extruded cut line is bare through-all or a blind depth', () => {
   assert.equal(extrudeCutCommand('blind', ' 2.5 '), 'EXTRUDECUT 2.5');
   assert.equal(extrudeCutCommand('blind', '+0.5'), 'EXTRUDECUT +0.5');
   assert.equal(extrudeCutCommand('blind', '1000000'), 'EXTRUDECUT 1000000');
+  assert.equal(extrudeCutCommand('symmetric', '10'), 'EXTRUDECUT SYMMETRIC 10');
+  assert.equal(extrudeCutCommand('symmetric', ' 2.5 '), 'EXTRUDECUT SYMMETRIC 2.5');
+  assert.equal(extrudeCutCommand('symmetric', '+0.5'), 'EXTRUDECUT SYMMETRIC +0.5');
+  assert.equal(extrudeCutCommand('symmetric', '1000000'), 'EXTRUDECUT SYMMETRIC 1000000');
 });
 
 test('the blind depth builder refuses what the host grammar refuses', () => {
@@ -37,6 +42,11 @@ test('the blind depth builder refuses what the host grammar refuses', () => {
       extrudeCutCommand('blind', depth),
       null,
       `blind depth ${JSON.stringify(depth)} is refused`,
+    );
+    assert.equal(
+      extrudeCutCommand('symmetric', depth),
+      null,
+      `symmetric total width ${JSON.stringify(depth)} is refused`,
     );
   }
 });
@@ -105,7 +115,8 @@ test('the panel builds the mode line, validates blind depth and shows host refus
   assert.match(source, /<legend>\{t\('extrudecut\.mode'\)\}<\/legend>/);
   assert.match(source, /type="radio"/);
   assert.match(source, /type="number"/);
-  assert.match(source, /\{mode === 'blind' \? \(/);
+  assert.match(source, /\{mode !== 'through' \? \(/);
+  assert.ok(source.includes("'through', 'blind', 'symmetric'"), 'all three modes are offered');
   assert.match(source, /\{hasDocument && invalid \? \(/);
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one command funnel only');
   assert.equal(source.includes('localStorage'), false);
@@ -123,6 +134,7 @@ test('both catalogs carry every extruded-cut copy key and the existing label', a
     'extrudecut.mode',
     'extrudecut.mode.through',
     'extrudecut.mode.blind',
+    'extrudecut.mode.symmetric',
     'extrudecut.depth',
     'extrudecut.apply',
     'extrudecut.invalid',
@@ -138,6 +150,10 @@ test('both catalogs carry every extruded-cut copy key and the existing label', a
   assert.equal(zh['draw.kind.extrudecut'], '拉伸切除');
   assert.match(en['draw.kind.extrudecut.hint'], /EXTRUDECUT <depth>/);
   assert.match(zh['draw.kind.extrudecut.hint'], /EXTRUDECUT <深度>/);
+  assert.match(en['extrudecut.hint'], /symmetric/i);
+  assert.match(zh['extrudecut.hint'], /两侧对称/);
+  assert.equal(en['extrudecut.mode.symmetric'], 'Symmetric (mid-plane)');
+  assert.equal(zh['extrudecut.mode.symmetric'], '两侧对称');
   assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort());
 });
 

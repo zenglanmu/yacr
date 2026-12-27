@@ -1,7 +1,9 @@
-// `EXTRUDECUT [<depth>]`: bare keeps the through-all cut; the typed form takes
-// one plain positive decimal depth (finite, at most 1,000,000) for a blind cut
-// from the profile plane. Local admission only; the selection split, profile
-// plane, target side and kernel transaction stay the host's.
+// `EXTRUDECUT [<depth> | SYMMETRIC <total>]`: bare keeps the through-all cut;
+// the typed depth form takes one plain positive decimal depth (finite, at most
+// 1,000,000) for a blind cut from the profile plane; `SYMMETRIC <total>` (the
+// keyword is case-insensitive) takes one such total width for a centred blind
+// cut. Local admission only; the selection split, profile plane, target side
+// and kernel transaction stay the host's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HOST_NAMES } from './helpers.ts';
@@ -38,8 +40,16 @@ test('EXTRUDECUT has one plain positive decimal depth grammar', () => {
     assert.equal(spec.parse(argument), true, `EXTRUDECUT ${JSON.stringify(argument)}`);
   }
   for (const argument of [
+    'SYMMETRIC 10', 'symmetric 2.5', ' Symmetric +0.5 ', 'SYMMETRIC 1000000',
+  ]) {
+    assert.equal(spec.parse(argument), true, `EXTRUDECUT ${JSON.stringify(argument)}`);
+  }
+  for (const argument of [
     '', '0', '-1', 'NaN', 'inf', '-inf', 'abc', '5 6', '5,6',
     '1e3', '.5', '5.', '1000000.1', '1000001',
+    'SYMMETRIC', 'SYMMETRIC 0', 'SYMMETRIC -1', 'SYMMETRIC NaN', 'SYMMETRIC inf',
+    'SYMMETRIC abc', 'SYMMETRIC 5 6', 'SYMMETRIC 1e3', 'SYMMETRIC 1000000.1',
+    'MIDPLANE 5',
   ]) {
     assert.equal(spec.parse(argument), false, `EXTRUDECUT ${JSON.stringify(argument)}`);
   }
@@ -55,6 +65,9 @@ test('EXTRUDECUT is admitted bare and with a valid depth, and bad depths stop be
     ['  EXTRUDECUT 2.5  ', 'EXTRUDECUT 2.5'],
     ['EXTRUDECUT +0.5', 'EXTRUDECUT +0.5'],
     ['EXTRUDECUT 1000000', 'EXTRUDECUT 1000000'],
+    ['EXTRUDECUT SYMMETRIC 10', 'EXTRUDECUT SYMMETRIC 10'],
+    ['extrudecut symmetric 10', 'EXTRUDECUT SYMMETRIC 10'],
+    ['  EXTRUDECUT   Symmetric  2.5  ', 'EXTRUDECUT   SYMMETRIC  2.5'],
   ]) {
     const admission = admitCommandText(typed, { status: loaded, domain: 'mechanical' });
     assert.equal(admission.kind, 'admitted', typed);
@@ -68,6 +81,11 @@ test('EXTRUDECUT is admitted bare and with a valid depth, and bad depths stop be
     'EXTRUDECUT 5 6',
     'EXTRUDECUT 5,6',
     'EXTRUDECUT 1000000.1',
+    'EXTRUDECUT SYMMETRIC',
+    'EXTRUDECUT SYMMETRIC 0',
+    'EXTRUDECUT SYMMETRIC 5 6',
+    'EXTRUDECUT SYMMETRIC abc',
+    'EXTRUDECUT MIDPLANE 5',
   ]) {
     const admission = admitCommandText(typed, { status: loaded, domain: 'mechanical' });
     assert.equal(admission.kind, 'unsupported', typed);

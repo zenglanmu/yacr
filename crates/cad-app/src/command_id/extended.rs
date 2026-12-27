@@ -833,8 +833,9 @@ pub enum ExtendedCommandId {
     ChamferEdge,
     /// `SHELL`: hollows one axis-aligned exact box (open top; exact booleans).
     Shell,
-    /// `EXTRUDECUT`: extrudes the selected closed planar profile through the
-    /// selected exact solid and subtracts the exact cutter (Work-only).
+    /// `EXTRUDECUT [<depth> | SYMMETRIC <total>]`: extrudes the selected closed
+    /// planar profile through or blind into the selected exact solid and
+    /// subtracts the exact cutter (Work-only).
     ExtrudeCut,
     /// `HOLE <x> <y> <diameter> <depth|THROUGH>`: cuts one simple vertical
     /// cylinder into the selected exact solid body from its top bound (Work-only).

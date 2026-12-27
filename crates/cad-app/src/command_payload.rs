@@ -941,9 +941,7 @@ pub enum CommandPayload {
     /// `MLEDIT` / `-MLEDIT <option> …`: the two-LINE subset of multiline editing
     /// (Work-only; the selection is the input). Contract: [`crate::app_drawing::mledit`].
     MlEdit(Box<MlEditCommand>),
-    /// `MLEADERALIGN <LEFT|RIGHT|CENTER> [spacing]`: align / space the selected
-    /// MULTILEADERs (Work-only). The current selection is the object input.
-    /// Contract: [`crate::app_drawing::mleader_edit`].
+    /// `MLEADERALIGN <LEFT|RIGHT|CENTER> [spacing]`: align / space the selected MULTILEADERs (Work-only). The current selection is the object input. Contract: [`crate::app_drawing::mleader_edit`].
     MLeaderAlign(Box<MLeaderAlignCommand>),
     /// `MLEADEREDIT ADD <x> <y>` / `MLEADEREDIT REMOVE <index>`: add or remove a leader line on every selected MULTILEADER (Work-only). Contract: [`crate::app_drawing::mleader_edit`].
     MLeaderEdit(Box<MLeaderEditCommand>),
@@ -971,6 +969,7 @@ pub enum CommandPayload {
     /// `EXTRUDE`: the selected closed profile rows (the distance is the channel).
     ProfileRefs(Vec<SelectionRef>),
     #[doc = "`EXTRUDECUT <depth>`: finite positive blind depth from the profile plane; bare `EXTRUDECUT` keeps `None` (through-all)."] ExtrudeCutDepth(f64),
+    #[doc = "`EXTRUDECUT SYMMETRIC <total>`: finite positive total width of a blind cut centred about the profile plane."] ExtrudeCutSymmetric(f64),
     /// `LOFT CLOSED`: closed loft from the current selection (no end caps); bare LOFT keeps `ProfileRefs`.
     Loft(bool),
     /// `FOLLOWME`: profile and path rows.

@@ -11004,12 +11004,13 @@
   "mirrorcomponent.invalid": "请选择 X、Y 或 Z 平面，并填写有限的十进制偏移。",
   "mirrorcomponent.no_document": "请先打开或新建文档。",
   "extrudecut.panel.title": "拉伸切除",
-  "extrudecut.hint": "选中一个闭合的平面草图轮廓和一个精确实体后执行：全部贯通，或选择盲切并填写深度（大于 0、不超过 1000000），沿轮廓平面法向一步切除。",
+  "extrudecut.hint": "选中一个闭合的平面草图轮廓和一个精确实体后执行：全部贯通、选择盲切并填写深度，或选择两侧对称并填写总宽度（大于 0、不超过 1000000），沿轮廓平面法向一步切除。",
   "extrudecut.mode": "切除方式",
   "extrudecut.mode.through": "全部贯通",
   "extrudecut.mode.blind": "盲切",
+  "extrudecut.mode.symmetric": "两侧对称",
   "extrudecut.depth": "深度",
   "extrudecut.apply": "拉伸切除",
-  "extrudecut.invalid": "盲切深度需为大于 0 且不超过 1000000 的十进制数。",
+  "extrudecut.invalid": "盲切深度或对称总宽度需为大于 0 且不超过 1000000 的十进制数。",
   "extrudecut.no_document": "请先打开或新建文档。"
 }
