@@ -10,22 +10,24 @@
 //! input order: the border and marker use one LINE per polygon edge, the
 //! viewport and the paper label fit the polygon's axis-aligned bounding box,
 //! and every model segment is clipped to the polygon's interior (a concave
-//! segment may contribute several copies). `DETAILVIEW ELLIPSE cx cy rx ry`
-//! takes an axis-aligned ellipse (positive semi-axes, no rotation): the border
-//! and marker are one exact ELLIPSE entity centered at `(cx, cy)`, segments are
-//! clipped to the ellipse (scaled to the unit disc), and the viewport fits the
-//! ellipse's bounding box. The copies persist and undo like any drawing
-//! geometry (no associative update).
+//! segment may contribute several copies). `DETAILVIEW ELLIPSE cx cy rx ry
+//! [angle-deg]` takes an ellipse (positive semi-axes and an optional rotation
+//! about the model +Z axis in counter-clockwise degrees; omitted = 0, the
+//! axis-aligned ellipse): the border and marker are one exact ELLIPSE entity
+//! centered at `(cx, cy)` whose major axis is rotated by the angle, segments
+//! are clipped to the ellipse (rotated and scaled to the unit disc), and the
+//! viewport fits the ellipse's rotated axis-aligned bounding box. The copies
+//! persist and undo like any drawing geometry (no associative update).
 //!
 //! The parent view gets the static detail marker on a separate
 //! `DETAILMARK_<n>` layer: for a circle, the boundary CIRCLE at the model center
 //! and one paper `A` label just outside the 45° point on its rim; for a
 //! rectangle, the four boundary LINEs and the paper `A` label just outside the
 //! top-right corner; for an ellipse, the boundary ELLIPSE and the paper `A`
-//! label just outside its 45° rim point. The marker is plain geometry and never
-//! moves with the model.
+//! label just outside its rotated 45° parameter point. The marker is plain
+//! geometry and never moves with the model.
 //!
-//! Explicit boundaries: rotated ellipses, rotated, rounded, arc, spline and
+//! Explicit boundaries: rotated rectangles/polygons, rounded, arc, spline and
 //! self-intersecting boundaries, associative updates, and detail views taken
 //! from a projected side/section view are not implemented.
 
@@ -51,8 +53,8 @@ const DETAILMARK_LABEL_OFFSET: f64 = 2.0;
 
 /// A detail boundary in model XY: a circle (`cx cy r`), an axis-aligned
 /// rectangle (`x1 y1 x2 y2`, lower-left and upper-right corners), a simple
-/// closed polygon (`x1 y1 x2 y2 ...`, vertices in input order), or an
-/// axis-aligned ellipse (`cx cy rx ry`, positive semi-axes, no rotation).
+/// closed polygon (`x1 y1 x2 y2 ...`, vertices in input order), or an ellipse
+/// (`cx cy rx ry [angle-deg]`, positive semi-axes and an optional rotation).
 #[derive(Debug, Clone, PartialEq)]
 pub enum DetailViewInput {
     /// Circular boundary: model center and radius.
@@ -62,9 +64,15 @@ pub enum DetailViewInput {
     /// Simple closed polygon boundary: at least three model-space vertices in
     /// input order; the last vertex closes back to the first.
     Poly { vertices: Vec<[f64; 2]> },
-    /// Axis-aligned elliptical boundary: model center and the positive
-    /// semi-axes along the model X and Y axes.
-    Ellipse { center: [f64; 2], rx: f64, ry: f64 },
+    /// Elliptical boundary: model center, the positive semi-axes along the
+    /// ellipse's local X and Y axes, and the rotation of those axes in degrees
+    /// (counter-clockwise about the model +Z axis; 0 is axis-aligned).
+    Ellipse {
+        center: [f64; 2],
+        rx: f64,
+        ry: f64,
+        angle_deg: f64,
+    },
 }
 
 /// Which boundary grammar produced a detail view (messages and the diagnostic
@@ -261,6 +269,9 @@ enum Boundary {
         center: (f64, f64),
         rx: f64,
         ry: f64,
+        /// Counter-clockwise rotation of the semi-axes about the model +Z
+        /// axis, in radians normalised to `[0, 2π)`.
+        angle: f64,
     },
 }
 
@@ -277,8 +288,13 @@ impl Boundary {
             Boundary::Poly { vertices } => {
                 crate::app_drawing_detail_poly::clip_to_polygon(a, b, vertices)
             }
-            Boundary::Ellipse { center, rx, ry } => {
-                crate::app_drawing_detail_ellipse::clip_to_ellipse(a, b, *center, *rx, *ry)
+            Boundary::Ellipse {
+                center,
+                rx,
+                ry,
+                angle,
+            } => {
+                crate::app_drawing_detail_ellipse::clip_to_ellipse(a, b, *center, *rx, *ry, *angle)
                     .into_iter()
                     .collect()
             }
@@ -286,7 +302,8 @@ impl Boundary {
     }
 
     /// The model-space box the detail viewport fits: the circle's bounding
-    /// square, the rectangle's own corners, or the polygon's AABB.
+    /// square, the rectangle's own corners, or the polygon's or rotated
+    /// ellipse's AABB.
     fn fit_bounds(&self) -> ((f64, f64), (f64, f64)) {
         match self {
             Boundary::Circle { center, radius } => (
@@ -295,9 +312,12 @@ impl Boundary {
             ),
             Boundary::Rect { min, max } => (*min, *max),
             Boundary::Poly { vertices } => crate::app_drawing_detail_poly::polygon_bounds(vertices),
-            Boundary::Ellipse { center, rx, ry } => {
-                crate::app_drawing_detail_ellipse::ellipse_bounds(*center, *rx, *ry)
-            }
+            Boundary::Ellipse {
+                center,
+                rx,
+                ry,
+                angle,
+            } => crate::app_drawing_detail_ellipse::ellipse_bounds(*center, *rx, *ry, *angle),
         }
     }
 }
@@ -388,8 +408,9 @@ fn own_layers(drawing: &DrawingDatabase, viewport: &PaperViewport) -> Vec<LayerI
 
 impl Application {
     /// `DETAILVIEW cx cy r` / `DETAILVIEW RECT x1 y1 x2 y2` / `DETAILVIEW POLY
-    /// x1 y1 ...` / `DETAILVIEW ELLIPSE cx cy rx ry`: one circular,
-    /// rectangular, polygonal or elliptical detail of the top model geometry.
+    /// x1 y1 ...` / `DETAILVIEW ELLIPSE cx cy rx ry [angle-deg]`: one circular,
+    /// rectangular, polygonal or (optionally rotated) elliptical detail of the
+    /// top model geometry.
     pub(crate) fn detail_view(
         &mut self,
         session: &SessionState,
@@ -471,9 +492,15 @@ impl Application {
                     DetailShape::Poly,
                 )
             }
-            DetailViewInput::Ellipse { center, rx, ry } => {
+            DetailViewInput::Ellipse {
+                center,
+                rx,
+                ry,
+                angle_deg,
+            } => {
                 let [cx, cy] = *center;
                 let (rx, ry) = (*rx, *ry);
+                let angle_deg = *angle_deg;
                 if !(cx.is_finite() && cy.is_finite()) {
                     return Err(invalid(
                         "drawing.detail_center",
@@ -492,11 +519,21 @@ impl Application {
                         "DETAILVIEW ELLIPSE needs positive semi-axes of at most 10000 model units",
                     ));
                 }
+                if !angle_deg.is_finite() {
+                    return Err(invalid(
+                        "drawing.detail_ellipse",
+                        "DETAILVIEW ELLIPSE needs a finite rotation angle in degrees",
+                    ));
+                }
+                // Normalise to one counter-clockwise turn so 360° is exactly
+                // the axis-aligned ellipse and -30° equals 330°.
+                let angle = angle_deg.rem_euclid(360.0).to_radians();
                 (
                     Boundary::Ellipse {
                         center: (cx, cy),
                         rx,
                         ry,
+                        angle,
                     },
                     DetailShape::Ellipse,
                 )
@@ -621,6 +658,7 @@ impl Application {
                 center: (cx, cy),
                 rx,
                 ry,
+                angle,
             } => {
                 let id = candidate.allocate_entity_id();
                 entities.push(crate::app_drawing_detail_ellipse::ellipse(
@@ -629,6 +667,7 @@ impl Application {
                     (*cx, *cy),
                     *rx,
                     *ry,
+                    *angle,
                 ));
             }
         }
@@ -676,11 +715,11 @@ impl Application {
             viewport.layer_overrides.insert(mark_layer, true);
         }
         // Parent-view detail marker: the boundary itself (CIRCLE at the model
-        // center, four LINEs closing the rectangle, or one LINE per polygon
-        // edge) plus one paper `A` label just outside the 45° rim point
-        // (circle), the top-right corner (rectangle) or the AABB top-right
-        // corner (polygon), projected through the parent viewport's recomputed
-        // transform.
+        // center, four LINEs closing the rectangle, one LINE per polygon edge,
+        // or one ELLIPSE) plus one paper `A` label just outside the 45° rim
+        // point (circle, and the ellipse's rotated 45° parameter point), the
+        // top-right corner (rectangle) or the AABB top-right corner (polygon),
+        // projected through the parent viewport's recomputed transform.
         let diagonal = std::f64::consts::FRAC_1_SQRT_2;
         let anchor = match &boundary {
             Boundary::Circle {
@@ -728,20 +767,22 @@ impl Application {
                 (max_x, max_y)
             }
             Boundary::Ellipse {
-                center: (cx, cy),
+                center,
                 rx,
                 ry,
+                angle,
             } => {
                 let mut mark_ellipse = crate::app_drawing_detail_ellipse::ellipse(
                     candidate.allocate_entity_id(),
                     mark_layer,
-                    (*cx, *cy),
+                    *center,
                     *rx,
                     *ry,
+                    *angle,
                 );
                 mark_ellipse.draw_order = DETAILMARK_ORDER;
                 entities.push(mark_ellipse);
-                (*cx + *rx * diagonal, *cy + *ry * diagonal)
+                crate::app_drawing_detail_ellipse::ellipse_marker_anchor(*center, *rx, *ry, *angle)
             }
         };
         if let Some(transform) = viewports[0].model_to_paper.inverse() {
@@ -891,9 +932,8 @@ impl Application {
                     DetailShape::Ellipse => format!(
                         "DETAILVIEW ELLIPSE: added a {layer_name} detail view ({detail_rows} \
                          rows) from the top model projected into the ellipse and a {mark_name} \
-                         parent detail marker ({} rows: boundary ellipse and A label); rotated \
-                         ellipse boundaries, side-view details and associative updates are NOT \
-                         IMPLEMENTED",
+                         parent detail marker ({} rows: boundary ellipse and A label); side-view \
+                         details and associative updates are NOT IMPLEMENTED",
                         entities.len() - detail_rows
                     ),
                     DetailShape::Circle => format!(

@@ -1,7 +1,9 @@
 //! `DETAILVIEW ELLIPSE cx cy rx ry`: an axis-aligned elliptical detail boundary
-//! clips the top model geometry, writes one exact ELLIPSE border (and one on the
-//! parent marker layer), and adds the same paper viewport / `DETAIL A` label as
-//! the circle, rectangle and polygon forms.
+//! (angle omitted / 0; the rotated form is covered in
+//! `detail_ellipse_rotated`) clips the top model geometry, writes one exact
+//! ELLIPSE border (and one on the parent marker layer), and adds the same
+//! paper viewport / `DETAIL A` label as the circle, rectangle and polygon
+//! forms.
 //!
 //! The fixture ellipse is centered at `(50, 30)` with `rx = 30`, `ry = 20` on a
 //! 100x60 model: a horizontal crossing line, a vertical crossing line, a fully
@@ -106,6 +108,7 @@ fn detail_ellipse(
                 center: [cx, cy],
                 rx,
                 ry,
+                angle_deg: 0.0,
             }),
         },
     )
@@ -384,8 +387,7 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
         format!(
             "DETAILVIEW ELLIPSE: added a {} detail view (9 rows) from the top model projected \
              into the ellipse and a {} parent detail marker (2 rows: boundary ellipse and A \
-             label); rotated ellipse boundaries, side-view details and associative updates are \
-             NOT IMPLEMENTED",
+             label); side-view details and associative updates are NOT IMPLEMENTED",
             detail_layer.name, mark_layer.name
         )
     );

@@ -470,10 +470,11 @@ impl super::super::CadSession {
 /// Parse the typed `DETAILVIEW` argument: `cx cy r` for a circle,
 /// `RECT x1 y1 x2 y2` for an axis-aligned rectangle, `POLY x1 y1 x2 y2 ...`
 /// for a simple polygon (an even list of at least six finite values), or
-/// `ELLIPSE cx cy rx ry` for an axis-aligned ellipse (four finite values with
-/// positive semi-axes). Keywords are case-insensitive; the rectangle and
-/// ellipse forms take exactly four finite numbers and the circle form keeps
-/// its historical three-number grammar.
+/// `ELLIPSE cx cy rx ry [angle-deg]` for an ellipse (four finite values with
+/// positive semi-axes and an optional finite rotation angle in degrees;
+/// omitted = 0, axis-aligned). Keywords are case-insensitive; the rectangle
+/// form takes exactly four finite numbers, the ellipse form four or five, and
+/// the circle form keeps its historical three-number grammar.
 pub(crate) fn parse_detailview_argument(
     argument: &str,
     text: &str,

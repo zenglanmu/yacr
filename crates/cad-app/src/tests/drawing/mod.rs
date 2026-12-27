@@ -320,6 +320,7 @@ mod break_curve;
 mod chamfer_fillet;
 mod detail;
 mod detail_ellipse;
+mod detail_ellipse_rotated;
 mod detail_poly;
 mod detail_rect;
 mod make_unique;
