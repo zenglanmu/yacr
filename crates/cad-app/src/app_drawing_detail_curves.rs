@@ -849,23 +849,25 @@ fn arc_segments(
 /// points differ is closed by appending the first point (the discretiser
 /// itself does not add a closing segment).
 fn xy_spline_points(curve: &NurbsCurve, closed: bool) -> Option<Vec<(f64, f64)>> {
-    if curve.control_points().iter().any(|point| {
-        !cad_geometry::is_finite(*point) || point.z.abs() > XY_SPLINE_TOLERANCE
-    }) {
+    if curve
+        .control_points()
+        .iter()
+        .any(|point| !cad_geometry::is_finite(*point) || point.z.abs() > XY_SPLINE_TOLERANCE)
+    {
         return None;
     }
-    let tolerance = (spline_control_span(curve.control_points())
-        * SPLINE_SAMPLE_EXTENT_FRACTION)
-        .max(1e-9);
+    let tolerance =
+        (spline_control_span(curve.control_points()) * SPLINE_SAMPLE_EXTENT_FRACTION).max(1e-9);
     let params = TessellationParams {
         tolerance,
         max_segments: SPLINE_SEGMENT_CAP,
         min_segments: SPLINE_SEGMENT_MIN,
     };
     let samples = curve.discretize(tolerance, &params);
-    if samples.iter().any(|point| {
-        !cad_geometry::is_finite(*point) || point.z.abs() > XY_SPLINE_TOLERANCE
-    }) {
+    if samples
+        .iter()
+        .any(|point| !cad_geometry::is_finite(*point) || point.z.abs() > XY_SPLINE_TOLERANCE)
+    {
         return None;
     }
     let mut points: Vec<(f64, f64)> = samples.iter().map(|point| (point.x, point.y)).collect();
