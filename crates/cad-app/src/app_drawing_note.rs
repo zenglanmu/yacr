@@ -1,8 +1,8 @@
 //! `DRAWNOTE`: one free-text annotation on the active paper sheet.
 //!
 //! The note is an ordinary paper-space TEXT entity on layer 0 (paper
-//! millimetres, 3.5 mm text), so it persists in the `.ymodel`, undoes like any
-//! drawing entity and renders without a second model. An optional leader adds
+//! millimetres, 3.5 mm text unless a `HEIGHT` is given), so it persists in the
+//! `.ymodel`, undoes like any drawing entity and renders without a second model. An optional leader adds
 //! a paper LINE from the note insertion point to a target point plus a two-leg
 //! V arrowhead whose tip sits on that target (all in the same transaction).
 //! An optional rectangular border adds four paper LINEs around the text box
@@ -19,8 +19,10 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
-/// The fixed note text height on paper (millimetres).
+/// The default note text height on paper (millimetres).
 const NOTE_HEIGHT: f64 = 3.5;
+/// Largest accepted note text height on paper (millimetres).
+const NOTE_MAX_HEIGHT: f64 = 1000.0;
 /// Paper `draw_order` of the optional leader line: below the note TEXT (800)
 /// and the symbol band (810), above the sheet frame rows.
 const NOTE_LEADER_ORDER: i64 = 790;
@@ -56,6 +58,9 @@ pub struct DrawNoteInput {
     pub text: String,
     /// `true` writes four paper LINEs around the estimated text box.
     pub border: bool,
+    /// Optional text height on paper (millimetres); `None` keeps the default
+    /// 3.5 mm. It must be finite and `0 < height <= 1000`.
+    pub height: Option<f64>,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -97,9 +102,10 @@ fn paper_line(
 }
 
 impl Application {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>`: write one paper TEXT
-    /// annotation, with a leader its LINE and V arrowhead, and with a border
-    /// four paper LINEs around the estimated text box.
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>`: write
+    /// one paper TEXT annotation with an optional text height, with a leader
+    /// its LINE and V arrowhead, and with a border four paper LINEs around the
+    /// estimated text box.
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,
@@ -110,7 +116,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.note_payload",
-                    "DRAWNOTE takes a DrawNote { x, y, leader, text, border } payload",
+                    "DRAWNOTE takes a DrawNote { x, y, leader, text, border, height } payload",
                 ))
             }
         };
@@ -160,6 +166,15 @@ impl Application {
                 "a note cannot contain control characters or line breaks",
             ));
         }
+        let height = input.height.unwrap_or(NOTE_HEIGHT);
+        if !(height.is_finite() && height > 0.0 && height <= NOTE_MAX_HEIGHT) {
+            return Err(invalid(
+                "drawing.note_height",
+                format!(
+                    "DRAWNOTE HEIGHT must be finite, greater than 0 and at most 1000; got {height}"
+                ),
+            ));
+        }
         let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
         if drawing.layout(layout).is_none() {
@@ -196,7 +211,7 @@ impl Application {
                     z: 0.0,
                 },
                 style: StyleId(0),
-                height: NOTE_HEIGHT,
+                height,
                 rotation: 0.0,
                 font: None,
                 h_align: TextAlignH::Left,
@@ -236,11 +251,11 @@ impl Application {
             }
         }
         if input.border {
-            let width = text.chars().count() as f64 * NOTE_HEIGHT * NOTE_BORDER_WIDTH_FACTOR;
+            let width = text.chars().count() as f64 * height * NOTE_BORDER_WIDTH_FACTOR;
             let left = input.x - NOTE_BORDER_PADDING;
             let bottom = input.y - NOTE_BORDER_PADDING;
             let right = input.x + width + NOTE_BORDER_PADDING;
-            let top = input.y + NOTE_HEIGHT + NOTE_BORDER_PADDING;
+            let top = input.y + height + NOTE_BORDER_PADDING;
             for (start, end) in [
                 ((left, bottom), (right, bottom)),
                 ((right, bottom), (right, top)),
@@ -299,7 +314,7 @@ impl Application {
                 object: None,
                 code: "drawing.note_created".into(),
                 message: format!(
-                    "DRAWNOTE: wrote a {NOTE_HEIGHT} mm paper annotation at ({} , {}){leader_detail}{border_detail}; \
+                    "DRAWNOTE: wrote a {height} mm paper annotation at ({} , {}){leader_detail}{border_detail}; \
                      background masks, symbols and associative attachment are NOT IMPLEMENTED",
                     input.x, input.y,
                 ),

@@ -124,7 +124,8 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *     verbatim; the field word is matched case-insensitively by the host.
  *   - `DRAWNOTE`, `GEOMTOL`, `SURFACEFINISH`, `HOLECALLOUT`: the free
  *     annotation text is stored verbatim; the optional `LEADER` keyword and
- *     coordinates are case-insensitive/numbers, so preserving them is a no-op.
+ *     coordinates and the optional `HEIGHT` keyword and height are
+ *     case-insensitive/numbers, so preserving them is a no-op.
  *   - `DATUMPLANE`/`DATUMAXIS <X|Y|Z> <offset> [name]`: the optional name
  *     becomes the `DATUM_<name>` layer and is displayed as typed; without a
  *     name the tail is only the axis word and a number (normal form).

@@ -369,10 +369,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；LINE/POLYLINE 线段；圆或整段圆弧完全位于边界内的 CIRCLE/ARC 直接复制为精确实体（弧按弧段判定，圆按整圆；椭圆/多边形边界按弧采样保守判定），其余 CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；源 ELLIPSE（仅模型 XY 平面）完全位于边界内 → 精确 ELLIPSE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 SPLINE（XY 平面）完全位于边界内 → 精确 SPLINE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 Body3d 取精确 B-rep 去重边（同 DRAWVIEW 展开：placement、Line/Circle/Arc、Unsupported/Unavailable 不复制、无 display 回退，并追加 `drawing.view_body_unavailable`/`drawing.view_body_edges_skipped` 诊断（`DETAILVIEW:` 前缀））后按现有边界裁剪/精确复制/近似规则处理——体边 CIRCLE/ARC 在模型 XY 平面（法向 ±Z，−Z 弧换到 +Z 帧）照旧精确/采样；其它平面的体边 CIRCLE/ARC 按模型 XY 投影采样为折线段裁剪并计入 `drawing.detail_approx`（每条曲线计 1）；体 LINE 按 XY 投影裁剪，竖直边退化成零长度不复制；边界内 POINT；
   旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL A`
   标签）并加 paper viewport，父视图在 `DETAILMARK_<n>` 图层写静态边界与 `A` 标签（圆弧/样条/自由手绘与
-  自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>`
-  写 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
-  两段 V 箭头，tip 落在目标点，draw_order 790/791/792；首词 `BORDER` 时在同事务写 4 条纸面矩形边框 LINE
-  （layer 0、draw_order 795；宽 = 字符数 × 3.5 × 0.7 mm，四周留 1.0 mm padding）；遮罩/符号/关联仍未实现）；
+  自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>`
+  写默认 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `HEIGHT <mm>` 有限且 `0 < h <= 1000`，
+  文字 TEXT `height` 取该值，边框估宽 = 字符数 × h × 0.7 mm、top = y + h + 1.0，bottom/left/right 与 1.0 mm padding 不变；
+  缺省 3.5 mm 时几何/诊断逐字同旧；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
+  两段 V 箭头，tip 落在目标点，draw_order 790/791/792，箭头长度 3.0 mm 不随 h 缩放；首词 `BORDER` 时在同事务写 4 条纸面矩形边框 LINE
+  （layer 0、draw_order 795）；`HEIGHT` 仅在坐标/LEADER 后、文本前作关键字，首词为 `HEIGHT` 时其后必须为合法数值否则 `drawing.note_height`（文本以 `HEIGHT` 开头无法直接表达）；诊断 `DRAWNOTE: wrote a {height} mm paper annotation ...`（默认仍 `3.5 mm`）；遮罩/符号/关联仍未实现）；
   `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`
   写静态纸张气泡（默认半径 5 mm 圆；方形 4 条、三角形 3 条、六边形 6 条 LINE 轮廓，顶点均在半径 5 mm 圆上，
   方形轴对齐、三角形尖顶向上、六边形平顶；文字居中不变；leader 仍为 LINE + 两段 V 箭头，起点落在轮廓边界，

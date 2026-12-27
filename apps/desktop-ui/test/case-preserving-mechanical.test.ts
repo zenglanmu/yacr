@@ -109,6 +109,14 @@ test('DRAWNOTE preserves the annotation text and its internal spacing', () => {
     sent('drawnote BORDER 10 20 leader 30 40 See Detail A'),
     'DRAWNOTE BORDER 10 20 leader 30 40 See Detail A',
   );
+  assert.equal(
+    sent('drawnote 10 20 height 5 See Detail A'),
+    'DRAWNOTE 10 20 height 5 See Detail A',
+  );
+  assert.equal(
+    sent('drawnote border 10 20 leader 30 40 HEIGHT 5 See Detail A'),
+    'DRAWNOTE border 10 20 leader 30 40 HEIGHT 5 See Detail A',
+  );
   assert.equal(sent('drawnote'), 'DRAWNOTE');
 });
 

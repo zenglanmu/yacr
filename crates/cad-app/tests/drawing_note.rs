@@ -76,6 +76,7 @@ pub(crate) fn note(controller: &mut HostController, x: f64, y: f64, text: &str) 
                     leader: None,
                     text: text.into(),
                     border: false,
+                    height: None,
                 }),
             },
         )
@@ -100,6 +101,7 @@ fn note_with_leader(controller: &mut HostController, x: f64, y: f64, text: &str,
                     leader: Some([tx, ty]),
                     text: text.into(),
                     border: false,
+                    height: None,
                 }),
             },
         )
@@ -124,6 +126,7 @@ fn border_note(controller: &mut HostController, x: f64, y: f64, text: &str) {
                     leader: None,
                     text: text.into(),
                     border: true,
+                    height: None,
                 }),
             },
         )

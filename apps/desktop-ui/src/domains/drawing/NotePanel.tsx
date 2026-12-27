@@ -12,13 +12,14 @@ export function DrawingNoteBody() {
   const [leaderY, setLeaderY] = useState('');
   const [text, setText] = useState('ROUGH MACHINED FINISH');
   const [border, setBorder] = useState(false);
+  const [height, setHeight] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const apply = async () => {
     setError('');
     setNotice('');
-    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border);
+    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border, height);
     if (command === null) {
       setError(t('drawing.note_panel.invalid'));
       return;
@@ -68,6 +69,10 @@ export function DrawingNoteBody() {
           value={text}
           onChange={event => setText(event.currentTarget.value)}
         />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.note_panel.height')}</span>
+        <input type="number" step="any" value={height} onChange={event => setHeight(event.currentTarget.value)} />
       </label>
       <label className="drawing-fields__field">
         <span>{t('drawing.note.border')}</span>

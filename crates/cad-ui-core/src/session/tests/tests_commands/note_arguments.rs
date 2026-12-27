@@ -1,4 +1,4 @@
-//! The typed `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>` line:
+//! The typed `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>` line:
 //! admission, grammar and the plain-text/leader ambiguity boundary.
 //!
 //! These pin only the session-side parse; the host owns whether a paper sheet
@@ -29,6 +29,7 @@ fn assert_parsed(result: Result<(), String>) {
             "drawing.note_argument",
             "drawing.note_position",
             "drawing.note_empty",
+            "drawing.note_height",
         ] {
             assert!(
                 !error.contains(code),
@@ -99,7 +100,9 @@ fn drawnote_parse_refusals_keep_their_stable_codes_and_show_the_new_syntax() {
             .drawnote_argument(argument, &format!("DRAWNOTE {argument}"))
             .expect_err("refused");
         assert!(
-            error.contains("DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] <text>"),
+            error.contains(
+                "DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] [HEIGHT <mm>] <text>"
+            ),
             "the note_argument message names the new syntax: {error}"
         );
     }
@@ -150,6 +153,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             leader: None,
             text: "NOTE".into(),
             border: false,
+            height: None,
         }
     );
     let bordered = parse_drawnote_argument("BORDER 35 200 NOTE", "DRAWNOTE BORDER 35 200 NOTE")
@@ -162,6 +166,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             leader: None,
             text: "NOTE".into(),
             border: true,
+            height: None,
         }
     );
     let lower = parse_drawnote_argument(
@@ -177,6 +182,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             leader: None,
             text: "TWO SPACES".into(),
             border: true,
+            height: None,
         }
     );
     let leader = parse_drawnote_argument(
@@ -192,6 +198,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             leader: Some([80.0, 220.0]),
             text: "SEE DETAIL".into(),
             border: true,
+            height: None,
         }
     );
     let text_border = parse_drawnote_argument("35 200 BORDER", "DRAWNOTE 35 200 BORDER")
@@ -204,6 +211,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             leader: None,
             text: "BORDER".into(),
             border: false,
+            height: None,
         }
     );
 }
@@ -238,7 +246,138 @@ fn drawnote_border_form_keeps_the_plain_grammar_after_the_keyword() {
         .drawnote_argument("BORDER 35", "DRAWNOTE BORDER 35")
         .expect_err("refused");
     assert!(
-        error.contains("DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] <text>"),
+        error.contains("DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] [HEIGHT <mm>] <text>"),
         "{error}"
     );
+}
+
+#[test]
+fn drawnote_height_form_reads_one_positive_height_before_the_text() {
+    use cad_app::DrawNoteInput;
+    let plain = parse_drawnote_argument(
+        "35 200 HEIGHT 5 SEE DETAIL",
+        "DRAWNOTE 35 200 HEIGHT 5 SEE DETAIL",
+    )
+    .expect("height");
+    assert_eq!(
+        plain,
+        DrawNoteInput {
+            x: 35.0,
+            y: 200.0,
+            leader: None,
+            text: "SEE DETAIL".into(),
+            border: false,
+            height: Some(5.0),
+        }
+    );
+    let lower = parse_drawnote_argument(
+        "35 200 height 5.5 TWO  SPACES",
+        "DRAWNOTE 35 200 height 5.5 TWO  SPACES",
+    )
+    .expect("lower height");
+    assert_eq!(
+        lower,
+        DrawNoteInput {
+            x: 35.0,
+            y: 200.0,
+            leader: None,
+            text: "TWO SPACES".into(),
+            border: false,
+            height: Some(5.5),
+        }
+    );
+    let leader = parse_drawnote_argument(
+        "35 200 LEADER 80 220 HEIGHT 5 SEE DETAIL",
+        "DRAWNOTE 35 200 LEADER 80 220 HEIGHT 5 SEE DETAIL",
+    )
+    .expect("leader height");
+    assert_eq!(
+        leader,
+        DrawNoteInput {
+            x: 35.0,
+            y: 200.0,
+            leader: Some([80.0, 220.0]),
+            text: "SEE DETAIL".into(),
+            border: false,
+            height: Some(5.0),
+        }
+    );
+    let bordered = parse_drawnote_argument(
+        "BORDER 35 200 LEADER 80 220 HEIGHT 5 SEE DETAIL",
+        "DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 SEE DETAIL",
+    )
+    .expect("border leader height");
+    assert_eq!(
+        bordered,
+        DrawNoteInput {
+            x: 35.0,
+            y: 200.0,
+            leader: Some([80.0, 220.0]),
+            text: "SEE DETAIL".into(),
+            border: true,
+            height: Some(5.0),
+        }
+    );
+    let text_height =
+        parse_drawnote_argument("35 200 NOTE HEIGHT 5", "DRAWNOTE 35 200 NOTE HEIGHT 5")
+            .expect("HEIGHT after the text stays text");
+    assert_eq!(
+        text_height,
+        DrawNoteInput {
+            x: 35.0,
+            y: 200.0,
+            leader: None,
+            text: "NOTE HEIGHT 5".into(),
+            border: false,
+            height: None,
+        }
+    );
+}
+
+#[test]
+fn drawnote_height_refusals_keep_the_height_code_and_do_not_fall_back_to_text() {
+    let session = blank_session();
+    for argument in [
+        "35 200 HEIGHT",
+        "35 200 HEIGHT abc",
+        "35 200 HEIGHT 0",
+        "35 200 HEIGHT -1",
+        "35 200 HEIGHT 1000.1",
+        "35 200 HEIGHT NaN",
+        "35 200 HEIGHT inf",
+        "35 200 LEADER 80 220 HEIGHT",
+        "35 200 LEADER 80 220 HEIGHT abc",
+        "BORDER 35 200 HEIGHT 0 SEE DETAIL",
+    ] {
+        let error = session
+            .drawnote_argument(argument, &format!("DRAWNOTE {argument}"))
+            .expect_err("refused");
+        assert!(
+            error.contains("drawing.note_height"),
+            "{argument:?}: {error}"
+        );
+    }
+    for argument in [
+        "35 200 HEIGHT 5",
+        "35 200 LEADER 80 220 HEIGHT 5",
+        "BORDER 35 200 HEIGHT 5",
+    ] {
+        let error = session
+            .drawnote_argument(argument, &format!("DRAWNOTE {argument}"))
+            .expect_err("refused");
+        assert!(
+            error.contains("drawing.note_empty"),
+            "{argument:?}: {error}"
+        );
+    }
+    for argument in [
+        "35 200 HEIGHT 5 SEE DETAIL",
+        "35 200 height 5.5 SEE DETAIL",
+        "35 200 LEADER 80 220 HEIGHT 5 SEE DETAIL",
+        "BORDER 35 200 LEADER 80 220 HEIGHT 5 SEE DETAIL",
+        "BORDER 35 200 HEIGHT 1000 SEE DETAIL",
+        "35 200 NOTE HEIGHT 5",
+    ] {
+        assert_parsed(session.drawnote_argument(argument, &format!("DRAWNOTE {argument}")));
+    }
 }

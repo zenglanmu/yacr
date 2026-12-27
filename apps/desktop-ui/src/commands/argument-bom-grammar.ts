@@ -419,12 +419,15 @@ export function isDetailViewArgument(argument: string): boolean {
 }
 
 /**
- * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>`: an optional case-
- * insensitive leading `BORDER` keyword, two finite paper coordinates, an
- * optional case-insensitive `LEADER` keyword with two finite target coordinates
- * and a non-empty text tail. Mirrors
+ * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>`: an optional
+ * case-insensitive leading `BORDER` keyword, two finite paper coordinates, an
+ * optional case-insensitive `LEADER` keyword with two finite target coordinates,
+ * an optional case-insensitive `HEIGHT` keyword with one finite height greater
+ * than 0 and at most 1000 mm, and a non-empty text tail. Mirrors
  * `drawtitle_argument.rs::parse_drawnote_argument` (a text whose first word is
- * `LEADER` enters the leader form; a `BORDER` anywhere else stays text).
+ * `LEADER` enters the leader form, and one whose first word after that is
+ * `HEIGHT` enters the height form; `BORDER` anywhere else and `HEIGHT` after
+ * the text stay text).
  */
 export function isDrawNoteArgument(argument: string): boolean {
   const parts = tokens(argument);
@@ -439,6 +442,13 @@ export function isDrawNoteArgument(argument: string): boolean {
     if (rest.length < 3) return false;
     if (!isFiniteDecimal(rest[1]) || !isFiniteDecimal(rest[2])) return false;
     noteStart = 3;
+  }
+  if (rest.length > noteStart && rest[noteStart].toUpperCase() === 'HEIGHT') {
+    if (rest.length < noteStart + 2) return false;
+    if (!isFiniteDecimal(rest[noteStart + 1])) return false;
+    const height = Number(rest[noteStart + 1]);
+    if (height <= 0 || height > 1000) return false;
+    noteStart += 2;
   }
   return rest.slice(noteStart).join(' ').trim().length > 0;
 }

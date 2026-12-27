@@ -114,14 +114,63 @@ test('drawNoteCommand emits DRAWNOTE BORDER with and without a leader', () => {
   assert.equal(drawNoteCommand(35, 200, 'BAD\nLINE', '', '', true), null);
 });
 
+test('drawNoteCommand emits HEIGHT h between the leader and the text', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', false, '5'),
+    'DRAWNOTE 35 200 HEIGHT 5 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', false, 5),
+    'DRAWNOTE 35 200 HEIGHT 5 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', 80, 220, false, '5.5'),
+    'DRAWNOTE 35 200 LEADER 80 220 HEIGHT 5.5 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', 80, 220, true, '5'),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', true, '1000'),
+    'DRAWNOTE BORDER 35 200 HEIGHT 1000 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', false, ''),
+    'DRAWNOTE 35 200 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', false, '   '),
+    'DRAWNOTE 35 200 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', true),
+    'DRAWNOTE BORDER 35 200 NOTE',
+    'the legacy six-argument call emits no HEIGHT',
+  );
+});
+
+test('drawNoteCommand refuses heights outside (0, 1000] and non-numeric heights', () => {
+  for (const height of ['0', '-1', '1000.1', 'NaN', 'Infinity', 'x', 0, -1, 1000.1, NaN, Infinity]) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'NOTE', '', '', false, height),
+      null,
+      String(height),
+    );
+  }
+  assert.equal(drawNoteCommand(35, 200, 'NOTE', 80, 220, true, '0'), null);
+});
+
 test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);
   assert.match(source, /const \[leaderY, setLeaderY\] = useState\(''\);/);
   assert.match(source, /const \[border, setBorder\] = useState\(false\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border\)/);
+  assert.match(source, /const \[height, setHeight\] = useState\(''\);/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height\)/);
   assert.match(source, /drawing\.note_panel\.leader_x/);
   assert.match(source, /drawing\.note_panel\.leader_y/);
+  assert.match(source, /drawing\.note_panel\.height/);
   assert.match(source, /drawing\.note\.border/);
   assert.match(source, /type="checkbox"/);
   assert.match(source, /checked=\{border\}/);
@@ -135,6 +184,7 @@ test('the note panel exposes optional leader inputs and one cad_command funnel',
   );
   assert.match(source, /type="number" step="any" value=\{leaderX\}/);
   assert.match(source, /type="number" step="any" value=\{leaderY\}/);
+  assert.match(source, /type="number" step="any" value=\{height\}/);
 
   const applyAt = source.indexOf('const apply = async () =>');
   const guardAt = source.indexOf('if (command === null)');
@@ -151,6 +201,7 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
     'drawing.note_panel.invalid',
     'drawing.note_panel.leader_x',
     'drawing.note_panel.leader_y',
+    'drawing.note_panel.height',
     'drawing.note.border',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
@@ -163,6 +214,10 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
   assert.match(en['drawing.note_panel.invalid'], /leader/i);
   assert.match(zh['drawing.note_panel.leader_x'], /引线/);
   assert.match(en['drawing.note_panel.leader_x'], /Leader/);
+  assert.match(zh['drawing.note_panel.height'], /高度/);
+  assert.match(en['drawing.note_panel.height'], /height/i);
+  assert.match(zh['drawing.note_panel.invalid'], /高度/);
+  assert.match(en['drawing.note_panel.invalid'], /height/i);
   assert.equal(zh['drawing.note.border'], '边框');
   assert.equal(en['drawing.note.border'], 'Border');
 });

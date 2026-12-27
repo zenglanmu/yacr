@@ -704,9 +704,9 @@ pub(crate) fn parse_detailview_argument(
     })
 }
 impl super::super::CadSession {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] <text>`: paper coordinates
-    /// plus the free-text remainder, an optional rectangular border and an
-    /// optional leader target.
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>`: paper
+    /// coordinates plus the free-text remainder, an optional rectangular
+    /// border, an optional leader target and an optional text height.
     ///
     /// The grammar lives in [`parse_drawnote_argument`].
     pub(crate) fn drawnote_argument(&self, argument: &str, text: &str) -> Result<(), String> {
@@ -733,6 +733,12 @@ impl super::super::CadSession {
 /// whose text begins with that keyword therefore enters the leader form: with
 /// two numbers it becomes a leader note, and without them the line is refused
 /// rather than written as plain text.
+///
+/// The token `HEIGHT` (any case) after the coordinates and optional leader
+/// starts the height form and must be followed by one finite paper height in
+/// millimetres, greater than 0 and at most 1000. A note whose text begins with
+/// that keyword therefore enters the height form and is refused unless the next
+/// token is a valid height; `HEIGHT` anywhere else stays part of the text.
 pub(crate) fn parse_drawnote_argument(
     argument: &str,
     text: &str,
@@ -746,8 +752,8 @@ pub(crate) fn parse_drawnote_argument(
     }
     let (Some(x), Some(y)) = (words.next(), words.next()) else {
         return Err(format!(
-            "drawing.note_argument: DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] <text>; got \
-             {text}"
+            "drawing.note_argument: DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] \
+             [HEIGHT <mm>] <text>; got {text}"
         ));
     };
     let (Ok(x), Ok(y)) = (x.parse::<f64>(), y.parse::<f64>()) else {
@@ -758,14 +764,14 @@ pub(crate) fn parse_drawnote_argument(
     }
     let rest = words.collect::<Vec<_>>();
     let mut leader = None;
-    let note = if rest
+    let tail = if rest
         .first()
         .is_some_and(|word| word.eq_ignore_ascii_case("LEADER"))
     {
         let (Some(tx), Some(ty)) = (rest.get(1).copied(), rest.get(2).copied()) else {
             return Err(format!(
                 "drawing.note_argument: DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] \
-                 <text>; got {text}"
+                 [HEIGHT <mm>] <text>; got {text}"
             ));
         };
         let (Ok(tx), Ok(ty)) = (tx.parse::<f64>(), ty.parse::<f64>()) else {
@@ -779,10 +785,36 @@ pub(crate) fn parse_drawnote_argument(
             ));
         }
         leader = Some([tx, ty]);
-        rest[3..].join(" ")
+        &rest[3..]
     } else {
-        rest.join(" ")
+        &rest[..]
     };
+    let mut height = None;
+    let note_words = if tail
+        .first()
+        .is_some_and(|word| word.eq_ignore_ascii_case("HEIGHT"))
+    {
+        let height_error = || {
+            format!(
+                "drawing.note_height: DRAWNOTE HEIGHT must be finite, greater than 0 and at most \
+                 1000; got {text}"
+            )
+        };
+        let Some(value_word) = tail.get(1).copied() else {
+            return Err(height_error());
+        };
+        let Ok(value) = value_word.parse::<f64>() else {
+            return Err(height_error());
+        };
+        if !(value.is_finite() && value > 0.0 && value <= 1000.0) {
+            return Err(height_error());
+        }
+        height = Some(value);
+        &tail[2..]
+    } else {
+        tail
+    };
+    let note = note_words.join(" ");
     if note.trim().is_empty() {
         return Err("drawing.note_empty: DRAWNOTE needs annotation text".to_string());
     }
@@ -792,6 +824,7 @@ pub(crate) fn parse_drawnote_argument(
         leader,
         text: note,
         border,
+        height,
     })
 }
 impl super::super::CadSession {
