@@ -4073,6 +4073,8 @@
   "drawing.sheet.refused": "切换图纸被拒绝。",
   "drawing.sheet.format": "图纸格式",
   "drawing.sheet.format_action": "将活动图纸改为 {format}",
+  "drawing.sheet.format_action_all": "将所有图纸改为 {format}",
+  "drawing.sheet.apply_all": "应用到所有图纸",
   "drawing.sheet.format_current": "当前：{format}",
   "domain.name.mechanical": "机械设计",
   "domain.placeholder_body": "该应用域的界面与命令暂不可用：功能区与命令行不显示，文档数据仍以当前文件为准。",

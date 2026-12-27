@@ -88,6 +88,19 @@ export function sheetFormatCommand(format: string): string | null {
 }
 
 /**
+ * `SHEETFORMAT <format>` for the active sheet, or `SHEETFORMAT <format> ALL`
+ * when the panel's "apply to all sheets" option is on, or `null` when the
+ * value is not one of `SHEET_FORMATS`.
+ *
+ * The host migrates every drawing layout in one transaction for the `ALL`
+ * form; the panel only ever sends the canonical uppercase token.
+ */
+export function sheetFormatApplyCommand(format: string, applyAll: boolean): string | null {
+  if (!isSheetFormat(format)) return null;
+  return applyAll ? `SHEETFORMAT ${format} ALL` : `SHEETFORMAT ${format}`;
+}
+
+/**
  * The line that appends a fresh sheet in the given format.
  *
  * A4 keeps the legacy bare `NEWSHEET` (the panel's old call site and its

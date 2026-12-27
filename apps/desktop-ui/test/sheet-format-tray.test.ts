@@ -37,16 +37,20 @@ test('the Drawing tray offers the five A-series format buttons for the active sh
     'the matching format button exposes its pressed state',
   );
   assert.ok(
-    source.includes("aria-label={t('drawing.sheet.format_action', { format: option })}"),
-    'each aria label names the target format through the placeholder key',
+    source.includes("t('drawing.sheet.format_action', { format: option })"),
+    'with the option off each aria label names the active target format through the placeholder key',
   );
   assert.ok(
-    source.includes('disabled={activeSheet === null}'),
-    'the buttons are disabled without an active paper sheet',
+    source.includes("t('drawing.sheet.format_action_all', { format: option })"),
+    'with the option on each aria label names every sheet through the placeholder key',
   );
   assert.ok(
-    source.includes('onClick={() => void run(`SHEETFORMAT ${option}`)}'),
-    'clicks go through the panel run funnel with the selected format',
+    source.includes('disabled={applyAll ? layouts.length === 0 : activeSheet === null}'),
+    'off requires an active paper sheet; on only requires at least one layout',
+  );
+  assert.ok(
+    source.includes('onClick={() => void run(sheetFormatApplyCommand(option, applyAll))}'),
+    'clicks go through the panel run funnel with the selected format and the apply-all choice',
   );
   assert.ok(
     source.includes('>{option}</button>') || source.includes('{option}\n          </button>'),
@@ -61,9 +65,9 @@ test('the Drawing tray offers the five A-series format buttons for the active sh
     'the current format sentence uses the host-reported format, never a local guess',
   );
   assert.equal(
-    (source.match(/`SHEETFORMAT \$\{option\}`/g) ?? []).length,
+    (source.match(/sheetFormatApplyCommand\(/g) ?? []).length,
     1,
-    'SHEETFORMAT is built only from the A-series option, once',
+    'SHEETFORMAT lines are built by the one helper, once',
   );
 });
 
@@ -91,6 +95,10 @@ test('the format-row copy exists in both catalogs with the {format} placeholder'
   assert.equal(en['drawing.sheet.format_action'], 'Change the active sheet to {format}');
   assert.equal(zh['drawing.sheet.format_current'], '当前：{format}');
   assert.equal(en['drawing.sheet.format_current'], 'Current: {format}');
+  assert.equal(zh['drawing.sheet.apply_all'], '应用到所有图纸');
+  assert.equal(en['drawing.sheet.apply_all'], 'Apply to all sheets');
+  assert.equal(zh['drawing.sheet.format_action_all'], '将所有图纸改为 {format}');
+  assert.equal(en['drawing.sheet.format_action_all'], 'Change every sheet to {format}');
 });
 
 test('the format-row CSS is present and scoped to the mechanical profile', async () => {

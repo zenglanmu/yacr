@@ -9,8 +9,12 @@
 // `+` sends `NEWSHEET` for A4 or `NEWSHEET <format>` for the selected A3/A2/
 // A1/A0, and each row can rename (`LAYOUT RENAME`), copy
 // (`LAYOUT COPY`) or delete (`LAYOUT DELETE`) itself. The format row's five
-// buttons send the host's `SHEETFORMAT <format>` for the active sheet (the
-// select above only chooses the format of the next `+`). Names are validated by
+// buttons send the host's `SHEETFORMAT <format>` for the active sheet; with the
+// "apply to all sheets" checkbox on they send `SHEETFORMAT <format> ALL`, which
+// migrates every drawing layout in one transaction (the select above only
+// chooses the format of the next `+`). The checkbox does not change the active
+// format highlight or the current-format sentence, which still describe the
+// active sheet. Names are validated by
 // `sheet-actions.ts` before any IPC — the typed grammar cannot carry a name with
 // whitespace, quotes or control characters. The rows are always re-read from
 // `cad_status.layouts`; nothing is patched optimistically, so a host refusal
@@ -30,6 +34,7 @@ import {
   isSheetFormat,
   newSheetCommand,
   renameSheetCommand,
+  sheetFormatApplyCommand,
 } from './sheet-actions.ts';
 import type { SheetFormat } from './sheet-actions.ts';
 
@@ -53,6 +58,8 @@ export function DrawingSheetsBody() {
   const activeId = active.kind === 'paper' ? active.id : null;
   // `SHEETFORMAT` rewrites the active paper sheet; with no active sheet (no
   // document, no sheet, or model space active) the format buttons are disabled.
+  // With the "apply to all sheets" option on, `SHEETFORMAT ... ALL` needs no
+  // active paper sheet, only at least one layout to migrate.
   const activeSheet = layouts.find(layout => layout.id === activeId) ?? null;
   // The host reports the active sheet's standard paper format from the drawn
   // frame (`cad_status.sheetFormat`). An older host omits it, so nothing is
@@ -62,6 +69,10 @@ export function DrawingSheetsBody() {
   const [edit, setEdit] = useState<SheetEdit | null>(null);
   // The format the next `+` creates; it never rewrites existing sheets.
   const [format, setFormat] = useState<SheetFormat>(DEFAULT_SHEET_FORMAT);
+  // When checked, the format buttons send `SHEETFORMAT <format> ALL` and
+  // migrate every layout instead of only the active sheet. Off by default so
+  // the buttons keep their single-sheet behaviour unless the user opts in.
+  const [applyAll, setApplyAll] = useState(false);
 
   // A row that disappears (deleted, or a document switch) must not keep a stale
   // editor open. This is local view state; the rows themselves stay the host's.
@@ -189,15 +200,27 @@ export function DrawingSheetsBody() {
         aria-label={t('drawing.sheet.format')}
       >
         <span className="drawing-sheet-format__label">{t('drawing.sheet.format')}</span>
+        <label className="drawing-sheet-format__apply">
+          <input
+            type="checkbox"
+            checked={applyAll}
+            onChange={event => setApplyAll(event.currentTarget.checked)}
+          />
+          {t('drawing.sheet.apply_all')}
+        </label>
         {SHEET_FORMATS.map(option => (
           <button
             key={`sheet-format:${option}`}
             type="button"
             className={`drawing-sheet-format__button${currentFormat === option ? ' is-active' : ''}`}
-            aria-label={t('drawing.sheet.format_action', { format: option })}
+            aria-label={
+              applyAll
+                ? t('drawing.sheet.format_action_all', { format: option })
+                : t('drawing.sheet.format_action', { format: option })
+            }
             aria-pressed={currentFormat === option}
-            disabled={activeSheet === null}
-            onClick={() => void run(`SHEETFORMAT ${option}`)}
+            disabled={applyAll ? layouts.length === 0 : activeSheet === null}
+            onClick={() => void run(sheetFormatApplyCommand(option, applyAll))}
           >
             {option}
           </button>

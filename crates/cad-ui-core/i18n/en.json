@@ -4073,6 +4073,8 @@
   "drawing.sheet.refused": "The sheet switch was refused.",
   "drawing.sheet.format": "Sheet format",
   "drawing.sheet.format_action": "Change the active sheet to {format}",
+  "drawing.sheet.format_action_all": "Change every sheet to {format}",
+  "drawing.sheet.apply_all": "Apply to all sheets",
   "drawing.sheet.format_current": "Current: {format}",
   "domain.name.mechanical": "Mechanical design",
   "domain.placeholder_body": "This application domain's interface and commands are not available yet: its ribbon and command line are hidden, and the document stays the current file.",
