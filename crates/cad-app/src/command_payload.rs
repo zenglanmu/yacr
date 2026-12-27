@@ -970,6 +970,7 @@ pub enum CommandPayload {
     PressPullFace { body: SelectionRef, seed: Point3, copy: bool },
     /// `EXTRUDE`: the selected closed profile rows (the distance is the channel).
     ProfileRefs(Vec<SelectionRef>),
+    #[doc = "`EXTRUDECUT <depth>`: finite positive blind depth from the profile plane; bare `EXTRUDECUT` keeps `None` (through-all)."] ExtrudeCutDepth(f64),
     /// `LOFT CLOSED`: closed loft from the current selection (no end caps); bare LOFT keeps `ProfileRefs`.
     Loft(bool),
     /// `FOLLOWME`: profile and path rows.

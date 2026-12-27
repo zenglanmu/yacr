@@ -315,6 +315,7 @@ impl CadSession {
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::THICKEN_SELECTOR => self.thicken_argument(argument, text),
             super::super::commands::HOLE_SELECTOR => self.hole_argument(argument, text),
+            super::super::commands::EXTRUDECUT_SELECTOR => self.extrudecut_argument(argument, text),
             "DRAWTITLE" => self.drawtitle_argument(argument, text),
             "MAKEDRAWING" => self.sheet_format_argument(
                 "MAKEDRAWING",

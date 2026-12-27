@@ -2,23 +2,44 @@
 use super::*;
 
 impl Application {
-    /// `EXTRUDECUT`: extrude the selected closed profile through the selected
-    /// exact solid and subtract the exact cutter, in one transaction.
+    /// `EXTRUDECUT [<depth>]`: extrude the selected closed profile into the
+    /// selected exact solid and subtract the exact cutter, in one transaction.
     ///
     /// The profile comes from the non-body half of the selection and the target
-    /// from the one `Body3d` half. The cut is **through-all**: the distance and
-    /// direction are computed from the target's display bounds and the profile
-    /// plane, so no depth field is needed for this first slice. The result
-    /// replaces the target row in place (same id/layer/space/draw order), one
-    /// revision and one undo entry. Every refusal happens before the kernel or
-    /// the transaction.
+    /// from the one `Body3d` half. A bare `EXTRUDECUT` is **through-all**: the
+    /// distance and direction are computed from the target's display bounds and
+    /// the profile plane. `EXTRUDECUT <depth>` is a **blind** cut: the cutter
+    /// starts on the profile plane and extends the finite positive `depth`
+    /// toward the target's centroid along the profile plane normal (`+Z` here,
+    /// because only XY-parallel profiles are supported); a centroid within
+    /// `1e-12` of the plane deterministically selects `+Z`. The mid-plane tool
+    /// flag applies only to the bare through-all form. The result replaces the
+    /// target row in place (same id/layer/space/draw order), one revision and
+    /// one undo entry. Every refusal happens before the kernel or the
+    /// transaction.
     pub(crate) fn extrude_cut_selected(
         &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        crate::app_utility::require_none_payload(command, "EXTRUDECUT")?;
-        let symmetric = extrude_symmetric(session)?;
+        let blind_depth = match &command.payload {
+            CommandPayload::None => None,
+            CommandPayload::ExtrudeCutDepth(depth) => Some(validate_extrude_cut_depth(*depth)?),
+            _ => {
+                return Err(invalid(
+                    "extrudecut.payload",
+                    "EXTRUDECUT takes no payload or only a positive blind depth; the current \
+                     selection is the input",
+                ))
+            }
+        };
+        // The mid-plane flag shapes only the bare through-all cutter; a blind
+        // depth is always one-sided from the profile plane.
+        let symmetric = if blind_depth.is_none() {
+            extrude_symmetric(session)?
+        } else {
+            false
+        };
         let refs = session.selection.refs().to_vec();
         let (profile_refs, body_refs) =
             self.split_extrude_cut_selection(command.document, &refs)?;
@@ -39,8 +60,25 @@ impl Application {
         })?;
         let margin = ((max.z - min.z).abs() * 0.25).max(1.0);
         let center_z = (min.z + max.z) * 0.5;
-        let up = profile_z <= center_z;
-        let (distance, direction, curves) = if symmetric {
+        let up = if blind_depth.is_some() {
+            // dot(target centroid - profile plane anchor, +Z normal) >= -1e-12:
+            // a target straddling the plane follows its centroid, and a
+            // centroid exactly on the plane deterministically picks +Z.
+            center_z - profile_z >= -1e-12
+        } else {
+            profile_z <= center_z
+        };
+        let (distance, direction, curves) = if let Some(depth) = blind_depth {
+            (
+                depth,
+                Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: if up { 1.0 } else { -1.0 },
+                },
+                profile.curves.clone(),
+            )
+        } else if symmetric {
             // A mid-plane through-all cut must still pass through the whole
             // target: reach to the farther side from the profile plane, add the
             // usual margin, then double it so the cutter spans both sides
@@ -252,7 +290,14 @@ impl Application {
                 Some(distance),
             );
         }
-        let message = if symmetric {
+        let message = if let Some(depth) = blind_depth {
+            format!(
+                "EXTRUDECUT: extruded the selected {} profile to a blind depth {depth} along {} \
+                 toward the target and subtracted it in place",
+                profile.description,
+                if up { "+Z" } else { "-Z" }
+            )
+        } else if symmetric {
             format!(
                 "EXTRUDECUT: extruded the selected {} profile symmetrically ({} total about \
                  the profile plane) and subtracted it in place",
@@ -435,6 +480,19 @@ pub(crate) fn validate_extrude_distance(value: f64) -> CadResult<f64> {
         format!(
             "the extrusion distance must be finite, non-zero and at most \
              {MAX_EXTRUDE_DISTANCE} in magnitude, got {value}"
+        ),
+    ))
+}
+/// The blind-cut depth rule: finite, strictly positive and within the seam bound.
+pub(crate) fn validate_extrude_cut_depth(value: f64) -> CadResult<f64> {
+    if value.is_finite() && value > 0.0 && value <= MAX_EXTRUDE_DISTANCE {
+        return Ok(value);
+    }
+    Err(invalid(
+        "extrudecut.depth_invalid",
+        format!(
+            "the blind cut depth must be finite, positive and at most \
+             {MAX_EXTRUDE_DISTANCE}, got {value}"
         ),
     ))
 }
