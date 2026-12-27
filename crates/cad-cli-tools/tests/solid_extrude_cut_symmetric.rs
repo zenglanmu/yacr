@@ -4,15 +4,15 @@
 //! The command-layer cutter arithmetic is pinned with a fake modeler in
 //! `crates/cad-app/tests/extrude_cut_symmetric.rs`; this file closes the
 //! real-kernel gap: an 80 × 60 rectangle extruded 40 (base row order 0) with a
-//! r = 15 circle profile in the box's mid-plane (z = 20) is cut with
-//! `SYMMETRIC 30`. The centred cutter
-//! spans z = 5..35, so the removed volume is the full cylinder
-//! `π·15²·30` and the centroid stays at z = 20. A one-sided blind depth of 30
-//! from the same profile removes only the z = 20..40 overlap, proving the
-//! symmetric form uses the total width. The test also covers an oversized total
-//! (cuts through), a `FEATUREEDIT` of the symmetric row to total width 10,
-//! one-undo restoration, a snapshot reopen and invalid totals refused before
-//! any write.
+//! r = 15 circle profile at z = 10 is cut with `SYMMETRIC 30`. The centred
+//! cutter spans z = -5..25 and opens the bottom face, so the removed volume is
+//! the box overlap `π·15²·25` (the solidcore seam maps single shells only and
+//! refuses a sealed internal cavity). A one-sided blind depth of 30 from the
+//! same profile spans z = 10..40 and removes 30 heights, proving the symmetric
+//! form uses the total width. The test also covers an oversized total at the
+//! mid-plane (cuts through), a `FEATUREEDIT` of the symmetric row to total
+//! width 20, one-undo restoration, a snapshot reopen and invalid totals refused
+//! before any write.
 //!
 //! **Evidence boundary**: Linux x86-64 contract only (real `solidcore`, no GPU,
 //! no window, no carrier). It is not visual/pixel/performance evidence and says
@@ -43,12 +43,14 @@ const RECT_HEIGHT: f64 = 60.0;
 const EXTRUDE_DISTANCE: f64 = 40.0;
 /// The circle profile's radius (`(40, 30, z)` to `(55, 30, z)`).
 const PROFILE_RADIUS: f64 = 15.0;
-/// The box's mid-plane profile height.
+/// The box's mid-plane profile height (the through-all comparison fixture).
 const PROFILE_Z: f64 = 20.0;
+/// A profile height whose symmetric total opens the bottom face (no cavity).
+const EDGE_PROFILE_Z: f64 = 10.0;
 /// The centred cutter's total width.
 const SYMMETRIC_TOTAL: f64 = 30.0;
-/// The edited centred cutter's total width.
-const EDITED_WIDTH: f64 = 10.0;
+/// The edited centred cutter's total width (opens the bottom face).
+const EDITED_WIDTH: f64 = 20.0;
 /// Mass integration requests `1e-6` relative accuracy; assert the same.
 const VOLUME_RELATIVE_TOLERANCE: f64 = 1e-6;
 /// The four LINE rows of the base profile.
@@ -442,9 +444,9 @@ fn select_for_cut(controller: &mut HostController, body: EntityId, profile: Enti
     select_entities(controller, &[body, profile]);
 }
 
-/// Build the box + mid-plane circle + `SYMMETRIC 30` chain.
+/// Build the box + z=10 circle + `SYMMETRIC 30` chain.
 fn symmetric_fixture() -> (HostController, EntityId, EntityId) {
-    let (mut controller, body, profile) = cut_fixture(PROFILE_Z);
+    let (mut controller, body, profile) = cut_fixture(EDGE_PROFILE_Z);
     select_for_cut(&mut controller, body, profile);
     extrude_cut(
         &mut controller,
@@ -455,7 +457,7 @@ fn symmetric_fixture() -> (HostController, EntityId, EntityId) {
 
 #[test]
 fn symmetric_total_width_removes_the_full_centred_cylinder_volume() {
-    let (mut controller, body, profile) = cut_fixture(PROFILE_Z);
+    let (mut controller, body, profile) = cut_fixture(EDGE_PROFILE_Z);
     let (before_volume, _) = measure(&controller, body);
     assert_near(before_volume, BOX_VOLUME, "box baseline volume");
     let before_brep = stored_brep(&controller, body);
@@ -493,12 +495,15 @@ fn symmetric_total_width_removes_the_full_centred_cylinder_volume() {
         "the hole adds faces"
     );
 
-    let expected = BOX_VOLUME - cylinder_volume(SYMMETRIC_TOTAL);
+    // z=-5..25 intersects the box in z=0..25: 25 heights open at the bottom.
+    let removed = cylinder_volume(25.0);
+    let expected = BOX_VOLUME - removed;
+    let expected_centroid_z = (BOX_VOLUME * 20.0 - removed * 12.5) / expected;
     let (volume, centroid) = measure(&controller, body);
     assert_near(volume, expected, "symmetric total 30 volume");
     assert!(
-        (centroid.z - 20.0).abs() < 1e-3,
-        "the centred cut keeps the centroid at z=20, got {}",
+        (centroid.z - expected_centroid_z).abs() < 1e-3,
+        "the symmetric overlap keeps centroid z {} vs {expected_centroid_z}",
         centroid.z
     );
     assert_near(
@@ -521,34 +526,36 @@ fn symmetric_total_width_removes_the_full_centred_cylinder_volume() {
 
 #[test]
 fn symmetric_total_width_differs_from_a_one_sided_blind_depth() {
-    let (mut symmetric_controller, symmetric_body, symmetric_profile) = cut_fixture(PROFILE_Z);
+    let (mut symmetric_controller, symmetric_body, symmetric_profile) = cut_fixture(EDGE_PROFILE_Z);
     select_for_cut(&mut symmetric_controller, symmetric_body, symmetric_profile);
     extrude_cut(
         &mut symmetric_controller,
         CommandPayload::ExtrudeCutSymmetric(SYMMETRIC_TOTAL),
     );
     let (symmetric_volume, symmetric_centroid) = measure(&symmetric_controller, symmetric_body);
-    let symmetric_expected = BOX_VOLUME - cylinder_volume(SYMMETRIC_TOTAL);
+    let symmetric_removed = cylinder_volume(25.0);
+    let symmetric_expected = BOX_VOLUME - symmetric_removed;
     assert_near(symmetric_volume, symmetric_expected, "symmetric volume");
+    let symmetric_centroid_z = (BOX_VOLUME * 20.0 - symmetric_removed * 12.5) / symmetric_expected;
     assert!(
-        (symmetric_centroid.z - 20.0).abs() < 1e-3,
-        "symmetric centroid z {}",
+        (symmetric_centroid.z - symmetric_centroid_z).abs() < 1e-3,
+        "symmetric centroid z {} vs {symmetric_centroid_z}",
         symmetric_centroid.z
     );
 
-    // The same total as a one-sided blind depth from z=20 toward +Z spans
-    // z=20..50; only the z=20..40 overlap (height 20) is inside the box.
-    let (mut blind_controller, blind_body, blind_profile) = cut_fixture(PROFILE_Z);
+    // The same total as a one-sided blind depth from z=10 toward +Z spans
+    // z=10..40 and removes the full 30 heights (open at the top face).
+    let (mut blind_controller, blind_body, blind_profile) = cut_fixture(EDGE_PROFILE_Z);
     select_for_cut(&mut blind_controller, blind_body, blind_profile);
     extrude_cut(
         &mut blind_controller,
         CommandPayload::ExtrudeCutDepth(SYMMETRIC_TOTAL),
     );
     let (blind_volume, blind_centroid) = measure(&blind_controller, blind_body);
-    let blind_expected = BOX_VOLUME - cylinder_volume(20.0);
+    let blind_expected = BOX_VOLUME - cylinder_volume(30.0);
     assert_near(blind_volume, blind_expected, "one-sided blind volume");
-    let removed = cylinder_volume(20.0);
-    let expected_centroid_z = (BOX_VOLUME * 20.0 - removed * 30.0) / blind_expected;
+    let removed = cylinder_volume(30.0);
+    let expected_centroid_z = (BOX_VOLUME * 20.0 - removed * 25.0) / blind_expected;
     assert!(
         (blind_centroid.z - expected_centroid_z).abs() < 1e-3,
         "one-sided blind centroid z {} vs {expected_centroid_z}",
@@ -599,7 +606,7 @@ fn a_symmetric_total_passing_the_box_thickness_cuts_through() {
 #[test]
 fn feature_edit_of_a_symmetric_cut_row_sets_a_centered_total_width() {
     let (mut controller, body, profile) = symmetric_fixture();
-    let baseline = BOX_VOLUME - cylinder_volume(SYMMETRIC_TOTAL);
+    let baseline = BOX_VOLUME - cylinder_volume(25.0);
     assert_near(
         massprop_volume(&mut controller, body),
         baseline,
@@ -626,12 +633,15 @@ fn feature_edit_of_a_symmetric_cut_row_sets_a_centered_total_width() {
         "the rebuilt symmetric-cut body keeps its kernel record"
     );
 
-    let expected = BOX_VOLUME - cylinder_volume(EDITED_WIDTH);
+    // z=-10..10 intersects the box in z=0..20: 20 heights open at the bottom.
+    let removed = cylinder_volume(EDITED_WIDTH);
+    let expected = BOX_VOLUME - removed;
+    let expected_centroid_z = (BOX_VOLUME * 20.0 - removed * 10.0) / expected;
     let (volume, centroid) = measure(&controller, body);
     assert_near(volume, expected, "edited symmetric total-width volume");
     assert!(
-        (centroid.z - 20.0).abs() < 1e-3,
-        "the edited total width 10 stays centred at z=20, got {}",
+        (centroid.z - expected_centroid_z).abs() < 1e-3,
+        "the edited total width 20 gives centroid z {} vs {expected_centroid_z}",
         centroid.z
     );
     assert_box_bounds(&controller, body, "edited symmetric total 10");
@@ -640,7 +650,9 @@ fn feature_edit_of_a_symmetric_cut_row_sets_a_centered_total_width() {
 #[test]
 fn a_reopened_symmetric_cut_keeps_its_total_width_and_volume() {
     let (mut controller, body, profile) = symmetric_fixture();
-    let expected = BOX_VOLUME - cylinder_volume(SYMMETRIC_TOTAL);
+    let removed = cylinder_volume(25.0);
+    let expected = BOX_VOLUME - removed;
+    let expected_centroid_z = (BOX_VOLUME * 20.0 - removed * 12.5) / expected;
     assert_near(
         massprop_volume(&mut controller, body),
         expected,
@@ -682,8 +694,8 @@ fn a_reopened_symmetric_cut_keeps_its_total_width_and_volume() {
     let (reopened_volume, centroid) = measure(&reopened, body);
     assert_near(reopened_volume, expected, "reopened symmetric-cut volume");
     assert!(
-        (centroid.z - 20.0).abs() < 1e-3,
-        "reopened symmetric cut centroid z {}",
+        (centroid.z - expected_centroid_z).abs() < 1e-3,
+        "reopened symmetric cut centroid z {} vs {expected_centroid_z}",
         centroid.z
     );
     assert_box_bounds(&reopened, body, "reopened symmetric cut");
