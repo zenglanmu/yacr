@@ -58,11 +58,19 @@ function annotationText(text: string, maxBytes: number): string | null {
   return label;
 }
 
+/** The four static balloon outline tokens, in `SHAPE` token order. */
+export const BALLOON_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON'] as const;
+
+/** One static paper balloon outline; `CIRCLE` is the default. */
+export type BalloonShape = (typeof BALLOON_SHAPES)[number];
+
 /**
- * `BALLOON <n> <x> <y> [LEADER <tx> <ty>]`: one positive integer item at
- * paper x/y, plus an optional paper leader target. Both leader targets empty
- * leaves the old three-token form; filling only one or a non-finite target
- * returns `null`.
+ * `BALLOON <n> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: one positive integer
+ * item at paper x/y, plus an optional paper leader target and a static outline
+ * shape. Both leader targets empty leaves the old three-token form; filling
+ * only one or a non-finite target returns `null`. The default `CIRCLE` keeps
+ * the old command text with no `SHAPE` tail; any other shape appends
+ * `SHAPE <token>` after the optional leader.
  */
 export function balloonCommand(
   item: string | number,
@@ -70,19 +78,26 @@ export function balloonCommand(
   y: string | number,
   leaderX: string | number = '',
   leaderY: string | number = '',
+  shape: BalloonShape = 'CIRCLE',
 ): string | null {
   const number = itemNumber(item);
   const at = position(x, y);
   if (number === null || at === null) return null;
+  const token = shape.trim().toUpperCase();
+  if (!(BALLOON_SHAPES as readonly string[]).includes(token)) return null;
   const base = `BALLOON ${number} ${at[0]} ${at[1]}`;
   const hasLeaderX = !(typeof leaderX === 'string' && leaderX.trim() === '');
   const hasLeaderY = !(typeof leaderY === 'string' && leaderY.trim() === '');
-  if (!hasLeaderX && !hasLeaderY) return base;
-  if (!hasLeaderX || !hasLeaderY) return null;
-  const targetX = coordinate(leaderX);
-  const targetY = coordinate(leaderY);
-  if (targetX === null || targetY === null) return null;
-  return `${base} LEADER ${targetX} ${targetY}`;
+  let command = base;
+  if (hasLeaderX || hasLeaderY) {
+    if (!hasLeaderX || !hasLeaderY) return null;
+    const targetX = coordinate(leaderX);
+    const targetY = coordinate(leaderY);
+    if (targetX === null || targetY === null) return null;
+    command = `${base} LEADER ${targetX} ${targetY}`;
+  }
+  if (token === 'CIRCLE') return command;
+  return `${command} SHAPE ${token}`;
 }
 
 /**

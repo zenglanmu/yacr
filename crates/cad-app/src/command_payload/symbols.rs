@@ -9,17 +9,66 @@
 //! otherwise there is no associative link, compound frame or symbol-library
 //! entry behind these structs.
 
-/// The payload of one `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` placement.
+/// The static paper outline of one `BALLOON` placement. Every shape is
+/// inscribed in the same 5 mm circumcircle; `Circle` is the default and keeps
+/// the original `AcDbCircle` row, the other shapes are closed paper `LINE`
+/// outlines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BalloonShape {
+    /// The default 5 mm paper circle.
+    #[default]
+    Circle,
+    /// An axis-aligned square (vertices at 45°, 135°, 225°, 315°).
+    Square,
+    /// An upward-pointing triangle (vertices at 90°, 210°, 330°).
+    Triangle,
+    /// A flat-topped hexagon (vertices at 0°, 60°, 120°, 180°, 240°, 300°).
+    Hexagon,
+}
+
+impl BalloonShape {
+    /// The lowercase diagnostic token (`circle`, `square`, `triangle`,
+    /// `hexagon`).
+    pub fn as_token(self) -> &'static str {
+        match self {
+            Self::Circle => "circle",
+            Self::Square => "square",
+            Self::Triangle => "triangle",
+            Self::Hexagon => "hexagon",
+        }
+    }
+
+    /// Parse one case-insensitive `SHAPE` word; anything else is not a shape.
+    pub fn from_token(token: &str) -> Option<Self> {
+        if token.eq_ignore_ascii_case("CIRCLE") {
+            Some(Self::Circle)
+        } else if token.eq_ignore_ascii_case("SQUARE") {
+            Some(Self::Square)
+        } else if token.eq_ignore_ascii_case("TRIANGLE") {
+            Some(Self::Triangle)
+        } else if token.eq_ignore_ascii_case("HEXAGON") {
+            Some(Self::Hexagon)
+        } else {
+            None
+        }
+    }
+}
+
+/// The payload of one
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`
+/// placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {
     /// The BOM item number; the paper TEXT is its decimal spelling.
     pub item: u32,
-    /// The circle centre, paper millimetres.
+    /// The outline centre, paper millimetres.
     pub x: f64,
     pub y: f64,
     /// Optional leader target `[tx, ty]` on paper; `None` writes only the
-    /// circle and item text.
+    /// outline and item text.
     pub leader: Option<[f64; 2]>,
+    /// The static paper outline; omitted `SHAPE` keeps the default circle.
+    pub shape: BalloonShape,
 }
 
 /// The payload of one `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`

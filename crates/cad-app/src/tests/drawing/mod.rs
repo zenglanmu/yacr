@@ -365,6 +365,7 @@ mod sheet_list_format;
 mod sheet_numbers;
 // `sheet_size`: paper size from any available sheet-border edge.
 mod balloon_leader;
+mod balloon_shape;
 mod datum_leader;
 mod geomtol_leader;
 mod holecallout_leader;

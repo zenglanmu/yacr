@@ -373,6 +373,10 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   写 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
   两段 V 箭头，tip 落在目标点，draw_order 790/791/792；首词 `BORDER` 时在同事务写 4 条纸面矩形边框 LINE
   （layer 0、draw_order 795；宽 = 字符数 × 3.5 × 0.7 mm，四周留 1.0 mm padding）；遮罩/符号/关联仍未实现）；
+  `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`
+  写静态纸张气泡（默认半径 5 mm 圆；方形 4 条、三角形 3 条、六边形 6 条 LINE 轮廓，顶点均在半径 5 mm 圆上，
+  方形轴对齐、三角形尖顶向上、六边形平顶；文字居中不变；leader 仍为 LINE + 两段 V 箭头，起点落在轮廓边界，
+  多边形取射线与轮廓边的精确交点；`SHAPE CIRCLE` 等同默认；关联 BOM 与符号库仍未实现）；
   `WELDCUTLIST x y` /
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含
   MATERIAL/COLOR/TRANSPARENCY/TEXTURE 列），各占

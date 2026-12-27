@@ -4,29 +4,28 @@
 //!
 //! All five are paper-space annotation placements; the session only parses the
 //! documented shape and dispatches the typed payload. All five also accept an
-//! optional `LEADER <tx> <ty>` tail for a static paper leader. Every semantic refusal
-//! (no sheet, missing layer 0, non-finite
+//! optional `LEADER <tx> <ty>` tail for a static paper leader; `BALLOON` also
+//! accepts an optional `SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON` outline tail.
+//! Every semantic refusal (no sheet, missing layer 0, non-finite
 //! paper coordinates, a non-positive BOM item, a bad datum letter, an
 //! empty/bounded/control-free text) belongs to `cad-app` and keeps its stable
 //! `drawing.*` marker.
 use super::*;
 
 impl super::super::CadSession {
-    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: a positive integer item,
-    /// two finite paper coordinates and, optionally, two finite leader-target
-    /// coordinates after a case-insensitive `LEADER` keyword.
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: a positive
+    /// integer item, two finite paper coordinates, an optional case-insensitive
+    /// `LEADER` keyword with two finite target coordinates, and an optional
+    /// case-insensitive `SHAPE` keyword with `CIRCLE|SQUARE|TRIANGLE|HEXAGON`
+    /// (the two tails may come in either order, each at most once). A missing
+    /// `SHAPE` keeps the default circle.
     pub(crate) fn balloon_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
-        let has_leader = parts.len() == 6;
-        if parts.len() != 3 && !has_leader {
-            return self.refuse_argument(format!(
-                "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]; got {text}"
-            ));
-        }
-        if has_leader && !parts[3].eq_ignore_ascii_case("LEADER") {
-            return self.refuse_argument(format!(
-                "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]; got {text}"
-            ));
+        let refuse = |text: &str| format!(
+            "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]; got {text}"
+        );
+        if parts.len() < 3 {
+            return self.refuse_argument(refuse(text));
         }
         let Some(item) = parts[0].parse::<u32>().ok().filter(|item| *item > 0) else {
             return self.refuse_argument(
@@ -38,20 +37,43 @@ impl super::super::CadSession {
                 "drawing.symbol_position: BALLOON needs two finite paper coordinates".to_string(),
             );
         };
-        let leader = if has_leader {
-            let (Some(tx), Some(ty)) = (finite(parts[4]), finite(parts[5])) else {
-                return self.refuse_argument(format!(
-                    "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]; got {text}"
-                ));
-            };
-            Some([tx, ty])
-        } else {
-            None
-        };
+        let mut leader: Option<[f64; 2]> = None;
+        let mut shape: Option<cad_app::BalloonShape> = None;
+        let mut index = 3;
+        while index < parts.len() {
+            if parts[index].eq_ignore_ascii_case("LEADER") {
+                if leader.is_some() || index + 2 >= parts.len() {
+                    return self.refuse_argument(refuse(text));
+                }
+                let (Some(tx), Some(ty)) = (finite(parts[index + 1]), finite(parts[index + 2]))
+                else {
+                    return self.refuse_argument(refuse(text));
+                };
+                leader = Some([tx, ty]);
+                index += 3;
+            } else if parts[index].eq_ignore_ascii_case("SHAPE") {
+                if shape.is_some() || index + 1 >= parts.len() {
+                    return self.refuse_argument(refuse(text));
+                }
+                let Some(parsed) = cad_app::BalloonShape::from_token(parts[index + 1]) else {
+                    return self.refuse_argument(refuse(text));
+                };
+                shape = Some(parsed);
+                index += 2;
+            } else {
+                return self.refuse_argument(refuse(text));
+            }
+        }
         self.dispatch_typed_argument(
             "BALLOON",
             CommandId::Balloon,
-            CommandPayload::Balloon(cad_app::BalloonInput { item, x, y, leader }),
+            CommandPayload::Balloon(cad_app::BalloonInput {
+                item,
+                x,
+                y,
+                leader,
+                shape: shape.unwrap_or_default(),
+            }),
         )
     }
 

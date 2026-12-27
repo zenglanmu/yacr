@@ -30,7 +30,8 @@ mod layer_settings_write;
 pub use layer_settings_write::*;
 mod symbols;
 pub use symbols::{
-    BalloonInput, DatumFeatureInput, GeomTolInput, HoleCalloutInput, SurfaceFinishInput,
+    BalloonInput, BalloonShape, DatumFeatureInput, GeomTolInput, HoleCalloutInput,
+    SurfaceFinishInput,
 };
 #[rustfmt::skip]
 pub enum CommandPayload {

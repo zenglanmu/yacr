@@ -50,6 +50,18 @@ test('a balloon item must be a positive integer', () => {
   }
 });
 
+test('a balloon line can name one of four static paper outline shapes', () => {
+  assert.equal(balloonCommand(1, 35, 200, '', '', 'CIRCLE'), 'BALLOON 1 35 200');
+  assert.equal(balloonCommand(1, 35, 200, '', '', 'SQUARE'), 'BALLOON 1 35 200 SHAPE SQUARE');
+  assert.equal(balloonCommand(1, 35, 200, '', '', 'TRIANGLE'), 'BALLOON 1 35 200 SHAPE TRIANGLE');
+  assert.equal(balloonCommand(1, 35, 200, '', '', 'HEXAGON'), 'BALLOON 1 35 200 SHAPE HEXAGON');
+  assert.equal(balloonCommand('7', '35', '200', ' 80.5 ', '-12.25', 'square'), 'BALLOON 7 35 200 LEADER 80.5 -12.25 SHAPE SQUARE');
+  assert.equal(balloonCommand(7, 35, 200, 80, 220, 'TRIANGLE'), 'BALLOON 7 35 200 LEADER 80 220 SHAPE TRIANGLE');
+  for (const shape of ['', 'PENTAGON', 'CIRCLE SQUARE', 'SHAPE'] as const) {
+    assert.equal(balloonCommand(1, 35, 200, '', '', shape), null, `shape ${shape}`);
+  }
+});
+
 test('a balloon line carries an optional leader target only when both are finite', () => {
   assert.equal(balloonCommand(7, 35, 200), 'BALLOON 7 35 200');
   assert.equal(balloonCommand(7, 35, 200, '', ''), 'BALLOON 7 35 200');
@@ -441,6 +453,11 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.balloon',
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
+    'drawing.balloon.shape',
+    'drawing.balloon.shape.circle',
+    'drawing.balloon.shape.square',
+    'drawing.balloon.shape.triangle',
+    'drawing.balloon.shape.hexagon',
     'drawing.symbols.datum',
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',
@@ -485,12 +502,15 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
   assert.match(source, /type="number" step="any" value=\{weldLeaderY\}/);
   assert.match(source, /const \[balloonLeaderX, setBalloonLeaderX\] = useState\(''\);/);
   assert.match(source, /const \[balloonLeaderY, setBalloonLeaderY\] = useState\(''\);/);
+  assert.match(source, /const \[balloonShape, setBalloonShape\] = useState<BalloonShape>\('CIRCLE'\);/);
   assert.match(source, /type="number" step="any" value=\{balloonLeaderX\}/);
   assert.match(source, /type="number" step="any" value=\{balloonLeaderY\}/);
+  assert.match(source, /value=\{balloonShape\}/);
+  assert.match(source, /BALLOON_SHAPE_OPTIONS\.map\(option =>/);
   assert.match(
     source,
-    /balloonCommand\(item, x, y, balloonLeaderX, balloonLeaderY\)/,
-    'the balloon section forwards both optional leader targets',
+    /balloonCommand\(item, x, y, balloonLeaderX, balloonLeaderY, balloonShape\)/,
+    'the balloon section forwards both optional leader targets and the outline shape',
   );
   assert.match(source, /const \[datumGuideX, setDatumGuideX\] = useState\(''\);/);
   assert.match(source, /const \[datumGuideY, setDatumGuideY\] = useState\(''\);/);
@@ -669,6 +689,26 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
     'drawing.symbols.weld_length',
     'drawing.symbols.weld_title',
   ]);
+});
+
+test('the balloon shape copy is bilingual and the options come from the shared shape list', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  const expected: Record<string, [string, string]> = {
+    'drawing.balloon.shape': ['形状', 'Shape'],
+    'drawing.balloon.shape.circle': ['圆形', 'Circle'],
+    'drawing.balloon.shape.square': ['方形', 'Square'],
+    'drawing.balloon.shape.triangle': ['三角形', 'Triangle'],
+    'drawing.balloon.shape.hexagon': ['六边形', 'Hexagon'],
+  };
+  for (const [key, [zhValue, enValue]] of Object.entries(expected)) {
+    assert.equal(zh[key], zhValue, `zh ${key}`);
+    assert.equal(en[key], enValue, `en ${key}`);
+  }
+  const zhKeys = Object.keys(zh).filter(key => key.startsWith('drawing.balloon.shape')).sort();
+  const enKeys = Object.keys(en).filter(key => key.startsWith('drawing.balloon.shape')).sort();
+  assert.deepEqual(zhKeys, enKeys);
+  assert.equal(zhKeys.length, 5);
 });
 
 test('the weld symbols panel and builder stay within the 1000-line budget', async () => {

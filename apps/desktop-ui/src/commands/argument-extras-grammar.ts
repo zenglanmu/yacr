@@ -309,21 +309,41 @@ export function parseVportsGrid(argument: string): boolean {
   return ['SAVE', 'RESTORE', 'DELETE', 'JOIN'].includes(first);
 }
 
+const BALLOON_SHAPES = new Set(['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON']);
+
 /**
- * `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: one positive BOM item, two
- * finite paper coordinates and an optional case-insensitive `LEADER` keyword
- * with two more finite paper coordinates. Mirrors
+ * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`:
+ * one positive BOM item, two finite paper coordinates, and optional
+ * case-insensitive `LEADER` (two finite paper coordinates) and `SHAPE` (one of
+ * the four outline words) tails in either order, each at most once. Mirrors
  * `drawing_arguments/symbols_argument.rs`; the host owns the
  * no-sheet/layer/no-write refusals.
  */
 export function isBalloonArgument(argument: string): boolean {
   const parts = tokens(argument);
-  if (parts.length !== 3 && parts.length !== 6) return false;
+  if (parts.length < 3) return false;
   if (!/^[0-9]+$/.test(parts[0]) || Number(parts[0]) <= 0) return false;
   if (!parts.slice(1, 3).every(isFiniteDecimal)) return false;
-  if (parts.length === 3) return true;
-  if (parts[3].toUpperCase() !== 'LEADER') return false;
-  return parts.slice(4, 6).every(isFiniteDecimal);
+  let hasLeader = false;
+  let hasShape = false;
+  let index = 3;
+  while (index < parts.length) {
+    const keyword = parts[index].toUpperCase();
+    if (keyword === 'LEADER') {
+      if (hasLeader || index + 2 >= parts.length) return false;
+      if (!parts.slice(index + 1, index + 3).every(isFiniteDecimal)) return false;
+      hasLeader = true;
+      index += 3;
+    } else if (keyword === 'SHAPE') {
+      if (hasShape || index + 1 >= parts.length) return false;
+      if (!BALLOON_SHAPES.has(parts[index + 1].toUpperCase())) return false;
+      hasShape = true;
+      index += 2;
+    } else {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**

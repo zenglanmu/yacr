@@ -1,7 +1,7 @@
 // The drawing Symbols tray panel.
 //
 // Five already-implemented typed commands place static paper annotations:
-// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`,
+// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`,
 // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`,
 // `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`,
 // `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` and
@@ -33,6 +33,14 @@ import {
   surfaceFinishCommand,
   weldSymbolCommand,
 } from './symbols.ts';
+import type { BalloonShape } from './symbols.ts';
+
+const BALLOON_SHAPE_OPTIONS: ReadonlyArray<{ token: BalloonShape; labelKey: string }> = [
+  { token: 'CIRCLE', labelKey: 'drawing.balloon.shape.circle' },
+  { token: 'SQUARE', labelKey: 'drawing.balloon.shape.square' },
+  { token: 'TRIANGLE', labelKey: 'drawing.balloon.shape.triangle' },
+  { token: 'HEXAGON', labelKey: 'drawing.balloon.shape.hexagon' },
+];
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
 function refusalText(answer: unknown, command: string): string {
@@ -55,6 +63,7 @@ export function SymbolsPanelBody() {
   const [item, setItem] = useState('1');
   const [balloonLeaderX, setBalloonLeaderX] = useState('');
   const [balloonLeaderY, setBalloonLeaderY] = useState('');
+  const [balloonShape, setBalloonShape] = useState<BalloonShape>('CIRCLE');
   const [letter, setLetter] = useState('A');
   const [datumGuideX, setDatumGuideX] = useState('');
   const [datumGuideY, setDatumGuideY] = useState('');
@@ -118,6 +127,17 @@ export function SymbolsPanelBody() {
           onChange={event => setItem(event.currentTarget.value)}
         />
       </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.balloon.shape')}</span>
+        <select
+          value={balloonShape}
+          onChange={event => setBalloonShape(event.currentTarget.value as BalloonShape)}
+        >
+          {BALLOON_SHAPE_OPTIONS.map(option => (
+            <option key={option.token} value={option.token}>{t(option.labelKey)}</option>
+          ))}
+        </select>
+      </label>
       <div className="drawing-fields__coords">
         <label className="drawing-fields__coord">
           <span>{t('drawing.symbols.balloon_leader_x')}</span>
@@ -132,7 +152,7 @@ export function SymbolsPanelBody() {
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
-        onClick={() => void run(balloonCommand(item, x, y, balloonLeaderX, balloonLeaderY))}
+        onClick={() => void run(balloonCommand(item, x, y, balloonLeaderX, balloonLeaderY, balloonShape))}
       >
         {t('drawing.symbols.balloon')}
       </button>

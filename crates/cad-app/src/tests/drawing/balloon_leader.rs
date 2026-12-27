@@ -65,7 +65,13 @@ fn balloon(
             id: CommandId::Balloon,
             document: DocumentId(1),
             viewport: ViewportId(1),
-            payload: CommandPayload::Balloon(crate::BalloonInput { item, x, y, leader }),
+            payload: CommandPayload::Balloon(crate::BalloonInput {
+                item,
+                x,
+                y,
+                leader,
+                shape: crate::BalloonShape::Circle,
+            }),
         },
     )
 }

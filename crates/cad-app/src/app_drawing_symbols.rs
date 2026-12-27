@@ -20,14 +20,15 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
+use crate::app_drawing_symbols_balloon::{
+    balloon_leader_rim, balloon_message, push_balloon_polygon, BALLOON_RADIUS,
+};
 use crate::app_drawing_symbols_leader::{paper_line_at, push_leader, SYMBOL_LEADER_MIN_DISTANCE};
 
 /// The symbol run sits above notes (`800`) and below the BOM table (`1000`).
 const SYMBOL_ORDER: i64 = 810;
 /// The balloon/datum/feature-control text height on paper.
 const SYMBOL_TEXT_HEIGHT: f64 = 3.0;
-/// The balloon circle radius (paper millimetres).
-const BALLOON_RADIUS: f64 = 5.0;
 /// Paper `draw_order` of the optional balloon leader line: directly above the
 /// circle/text band (`810`) and below the weld-symbol leader band (`890`).
 const BALLOON_LEADER_ORDER: i64 = 811;
@@ -142,9 +143,11 @@ fn text_at(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String, height:
 }
 
 impl Application {
-    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: one paper circle plus the
-    /// decimal item text and, with a leader target, a paper LINE from the
-    /// circle rim to that target plus a two-leg V arrowhead.
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: one static
+    /// paper outline plus the decimal item text and, with a leader target, a
+    /// paper LINE from the outline rim to that target plus a two-leg V
+    /// arrowhead. The default circle keeps its `AcDbCircle`; square, triangle
+    /// and hexagon are closed paper LINE outlines on the same circumcircle.
     pub(crate) fn draw_balloon(
         &mut self,
         session: &SessionState,
@@ -155,7 +158,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.balloon_payload",
-                    "BALLOON takes a Balloon { item, x, y, leader } payload",
+                    "BALLOON takes a Balloon { item, x, y, leader, shape } payload",
                 ))
             }
         };
@@ -172,32 +175,13 @@ impl Application {
             ));
         }
         let leader_rim = match input.leader {
-            Some([tx, ty]) => {
-                if !(tx.is_finite() && ty.is_finite()) {
-                    return Err(invalid(
-                        "drawing.symbol_position",
-                        "BALLOON leader coordinates must be finite",
-                    ));
-                }
-                let distance = (tx - input.x).hypot(ty - input.y);
-                if distance <= SYMBOL_LEADER_MIN_DISTANCE {
-                    return Err(invalid(
-                        "drawing.symbol_position",
-                        "BALLOON leader target must differ from the balloon centre",
-                    ));
-                }
-                let ux = (tx - input.x) / distance;
-                let uy = (ty - input.y) / distance;
-                let rim = (input.x + BALLOON_RADIUS * ux, input.y + BALLOON_RADIUS * uy);
-                let arm = (rim.0 - tx).hypot(rim.1 - ty);
-                if arm <= SYMBOL_LEADER_MIN_DISTANCE {
-                    return Err(invalid(
-                        "drawing.symbol_position",
-                        "BALLOON leader target must differ from the balloon rim",
-                    ));
-                }
-                Some(rim)
-            }
+            Some([tx, ty]) => Some(balloon_leader_rim(
+                input.shape,
+                input.x,
+                input.y,
+                tx,
+                ty,
+            )?),
             None => None,
         };
         if input.item == 0 {
@@ -222,12 +206,40 @@ impl Application {
         }
         let mut candidate = drawing;
         let transaction = next_transaction_id();
-        let circle_id = candidate.allocate_entity_id();
-        let text_id = candidate.allocate_entity_id();
-        let mut entities = vec![
-            circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS),
-            centered_text(text_id, layout, input.x, input.y, input.item.to_string()),
-        ];
+        let mut entities = Vec::new();
+        match input.shape {
+            BalloonShape::Circle => {
+                let circle_id = candidate.allocate_entity_id();
+                let text_id = candidate.allocate_entity_id();
+                entities.push(circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS));
+                entities.push(centered_text(
+                    text_id,
+                    layout,
+                    input.x,
+                    input.y,
+                    input.item.to_string(),
+                ));
+            }
+            shape => {
+                push_balloon_polygon(
+                    &mut candidate,
+                    layout,
+                    &mut entities,
+                    shape,
+                    input.x,
+                    input.y,
+                    SYMBOL_ORDER,
+                );
+                let text_id = candidate.allocate_entity_id();
+                entities.push(centered_text(
+                    text_id,
+                    layout,
+                    input.x,
+                    input.y,
+                    input.item.to_string(),
+                ));
+            }
+        }
         if let (Some([tx, ty]), Some(rim)) = (input.leader, leader_rim) {
             push_leader(
                 &mut candidate,
@@ -241,26 +253,10 @@ impl Application {
         }
         let (change_set, objects) =
             self.commit_symbol_entities(document_id, candidate, transaction, "balloon", &entities)?;
-        let diagnostic = match input.leader {
-            Some([tx, ty]) => Diagnostic {
-                object: None,
-                code: "drawing.balloon_created".into(),
-                message: format!(
-                    "BALLOON: wrote item {} as a {BALLOON_RADIUS} mm paper circle at ({} , {}) \
-                     with a leader line and V arrow to ({tx} , {ty}); associative BOM links and \
-                     a symbol library are NOT IMPLEMENTED",
-                    input.item, input.x, input.y
-                ),
-            },
-            None => Diagnostic {
-                object: None,
-                code: "drawing.balloon_created".into(),
-                message: format!(
-                    "BALLOON: wrote item {} as a {BALLOON_RADIUS} mm paper circle at ({} , {}); \
-                     leaders, associative BOM links and a symbol library are NOT IMPLEMENTED",
-                    input.item, input.x, input.y
-                ),
-            },
+        let diagnostic = Diagnostic {
+            object: None,
+            code: "drawing.balloon_created".into(),
+            message: balloon_message(input.shape, input.item, input.x, input.y, input.leader),
         };
         Ok(CommandOutcome {
             objects,

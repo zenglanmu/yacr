@@ -79,8 +79,66 @@ fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
             .balloon_argument(argument, &format!("BALLOON {argument}"))
             .expect_err("refused");
         assert!(
-            error.contains("BALLOON takes <item> <x> <y> [LEADER <tx> <ty>]"),
+            error.contains(
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]"
+            ),
             "the balloon_argument refusal names the new syntax: {error}"
+        );
+    }
+}
+
+#[test]
+fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
+    let session = session_under_test();
+    for argument in [
+        "3 35 200 SHAPE CIRCLE",
+        "3 35 200 SHAPE SQUARE",
+        "3 35 200 shape triangle",
+        "3 35 200 Shape Hexagon",
+        "3 35 200 LEADER 80 220 SHAPE SQUARE",
+        "3 35 200 SHAPE TRIANGLE LEADER 80 220",
+        "1 -10 2.5 leader -5 3.25 shape hexagon",
+        "1 -10 2.5 shape hexagon leader -5 3.25",
+        "12 0 0 shape circle",
+    ] {
+        let error = session
+            .balloon_argument(argument, &format!("BALLOON {argument}"))
+            .expect_err("a blank session stops at the sheet gate");
+        assert!(
+            !error.contains("drawing.balloon_argument")
+                && !error.contains("drawing.balloon_item")
+                && !error.contains("drawing.symbol_position"),
+            "{argument} parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.missing_layer"),
+            "{argument} reaches the host: {error}"
+        );
+    }
+    for argument in [
+        "3 35 200 SHAPE",
+        "3 35 200 SHAPE SQUARE SHAPE HEXAGON",
+        "3 35 200 SHAPE PENTAGON",
+        "3 35 200 SHAPE SQUARE 1",
+        "3 35 200 SHAPE SQUARE SHAPE",
+        "3 35 200 SHAPE SQUARE LEADER 80 220 EXTRA",
+        "3 35 200 LEADER 80 220 SHAPE",
+        "3 35 200 LEADER 80 220 SHAPE SQUARE SHAPE TRIANGLE",
+        "3 35 200 SHAPE LEADER 80 220",
+        "3 35 200 SHAPE SQUARE LEADER 80 220 LEADER 1 2",
+    ] {
+        let error = session
+            .balloon_argument(argument, &format!("BALLOON {argument}"))
+            .expect_err("refused");
+        assert!(
+            error.contains("drawing.balloon_argument"),
+            "{argument}: {error}"
+        );
+        assert!(
+            error.contains(
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]"
+            ),
+            "{argument} names the full syntax: {error}"
         );
     }
 }
