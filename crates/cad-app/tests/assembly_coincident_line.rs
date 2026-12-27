@@ -895,7 +895,7 @@ fn coincident_refuses_spheres_planes_and_mixed_face_edge_pairs() {
         .iter()
         .map(|id| (*id, body_placement(&controller, *id)))
         .collect();
-    let cases: [([(u128, Option<&str>); 2], &str); 5] = [
+    let cases = [
         ([(104, Some(FACE0)), (100, Some(FACE0))], "sphere and axis"),
         ([(100, Some(FACE0)), (104, Some(FACE0))], "axis and sphere"),
         (
