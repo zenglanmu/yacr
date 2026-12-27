@@ -2,8 +2,10 @@
 //! bodies into their deduplicated exact B-rep edges like `DRAWVIEW`, then
 //! applies the existing detail boundary rules. Body LINE edges clip by their
 //! XY projection (vertical edges collapse and contribute nothing); body
-//! CIRCLE/ARC edges participate only in the model XY plane (±Z normal), a −Z
-//! ARC is re-expressed in the +Z frame; non-XY circles/arcs are skipped.
+//! CIRCLE/ARC edges in the model XY plane (±Z normal) keep the exact/sampled
+//! paths (a −Z ARC is re-expressed in the +Z frame); non-XY body circles/arcs
+//! are projected onto model XY as sampled polylines clipped by the boundary
+//! (counted once by `drawing.detail_approx` when a chord survives).
 //! `Unavailable` bodies and `Unsupported` edges produce nothing (no display
 //! fallback).
 
@@ -13,6 +15,8 @@ use super::*;
 use cad_domain::{BodyExact, BodyKind, BrepCurve, SemanticGeometry};
 
 const ONE_APPROX: &str = "DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE/SPLINE \
+                          curve(s) as clipped line-segment approximations";
+const TWO_APPROX: &str = "DETAILVIEW: copied 2 CIRCLE/ARC/ELLIPSE/SPLINE \
                           curve(s) as clipped line-segment approximations";
 
 fn detail_circle(
@@ -297,7 +301,7 @@ fn circle_detail_copies_xy_body_circles_exactly_and_ignores_the_vertical_seam() 
 }
 
 #[test]
-fn non_xy_body_circles_and_arcs_are_skipped_without_writing() {
+fn non_xy_body_circles_and_arcs_are_projected_and_approximated() {
     let circle_xz = BrepCurve::Circle {
         center: point3(20.0, 15.0, 0.0),
         normal: point3(0.0, 1.0, 0.0),
@@ -318,20 +322,45 @@ fn non_xy_body_circles_and_arcs_are_skipped_without_writing() {
     )]);
     make_sheet(&mut app, &mut session);
     let before_rev = drawing(&app).revision();
-    let before_entities = drawing(&app).entities().count();
-    let error = detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0)
-        .expect_err("non-XY body circles/arcs are skipped");
+    let outcome = detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0)
+        .expect("non-XY body circle/arc are projected into the detail view");
+    assert_eq!(drawing(&app).revision(), Revision(before_rev.0 + 1));
+    assert_eq!(outcome.diagnostics.len(), 2);
+    assert_eq!(outcome.diagnostics[0].code, "drawing.detail_created");
+    assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
+    assert_eq!(outcome.diagnostics[1].message, TWO_APPROX);
     assert!(
-        format!("{error}").contains("drawing.detail_empty"),
-        "{error}"
+        outcome.diagnostics[0]
+            .message
+            .contains("detail view (82 rows)"),
+        "{}",
+        outcome.diagnostics[0].message
     );
+    assert_eq!(
+        outcome.objects.len(),
+        84,
+        "80 projected chords + boundary circle + label + marker circle + marker label"
+    );
+
     let after = drawing(&app).clone();
-    assert_eq!(after.revision(), before_rev, "no write on detail_empty");
-    assert_eq!(after.entities().count(), before_entities);
-    assert!(!after
-        .layers()
-        .any(|layer| layer.name.starts_with("DETAIL_")));
-    assert_eq!(after.layouts().next().expect("sheet").viewports.len(), 1);
+    let layer = detail_layer(&after);
+    let lines = detail_lines(&after, layer);
+    assert_eq!(
+        lines.len(),
+        80,
+        "64 projected circle chords + 16 projected arc chords"
+    );
+    let arcs = layer_rows(&after, layer)
+        .into_iter()
+        .filter(|row| matches!(row.geometry, SemanticGeometry::Arc { .. }))
+        .count();
+    assert_eq!(arcs, 0, "non-XY arcs are approximated, not copied exactly");
+    assert_eq!(
+        detail_circles(&after, layer),
+        vec![(20.0, 15.0, 1.0, 30.0)],
+        "the boundary circle is the only exact CIRCLE copy"
+    );
+    assert_eq!(after.layouts().next().expect("sheet").viewports.len(), 2);
 }
 
 #[test]

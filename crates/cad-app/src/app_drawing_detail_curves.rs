@@ -48,9 +48,12 @@
 //!
 //! `add_model_sources` expands `Body3d` sources like `DRAWVIEW`
 //! (`expand_source`, exact B-rep edges only, no display fallback). Body
-//! CIRCLE/ARC edges must lie in the model XY plane (a −Z ARC is re-expressed
-//! in the +Z frame; other normals are skipped); body LINEs clip by their XY
-//! projection, so a vertical edge contributes nothing.
+//! CIRCLE/ARC edges in the model XY plane (a −Z ARC is re-expressed in the +Z
+//! frame) follow the rules above; body CIRCLE/ARC edges in other planes are
+//! projected onto model XY as sampled polylines clipped by the boundary
+//! (`Copies::add_sampled_curve`, counted once by `Copies::curves` when at
+//! least one chord survives); body LINEs clip by their XY projection, so a
+//! vertical edge contributes nothing.
 
 use cad_db::{DbEntity, DrawingDatabase};
 use cad_domain::{
@@ -65,7 +68,7 @@ use crate::app_drawing_view::fit_transform;
 /// Segments of one full sampled circle (and the per-turn density of an arc).
 pub(crate) const CIRCLE_SEGMENTS: usize = 64;
 /// Upper bound on the segments sampled for one ARC (`2..=256`).
-const ARC_SEGMENT_CAP: usize = 256;
+pub(crate) const ARC_SEGMENT_CAP: usize = 256;
 /// Sample count around a full circle for the conservative inside tests
 /// against an ellipse or polygon boundary.
 const CONTAINMENT_SAMPLES: usize = 128;
@@ -366,6 +369,21 @@ impl Copies {
         let before = self.segments.len();
         for (a, b) in segments {
             self.add_segment(*a, *b, boundary);
+        }
+        if self.segments.len() > before {
+            self.curves += 1;
+        }
+    }
+
+    /// Add a sampled polyline projected onto model XY (non-XY body
+    /// CIRCLE/ARC edges): every adjacent point pair is clipped through the
+    /// existing `add_segment` path (including the `<= 1e-9` degenerate guard),
+    /// and the curve is counted once by `curves` when at least one clipped
+    /// chord survives. No exact curve or POINT is recorded.
+    pub(crate) fn add_sampled_curve(&mut self, points: &[(f64, f64)], boundary: &Boundary) {
+        let before = self.segments.len();
+        for pair in points.windows(2) {
+            self.add_segment(pair[0], pair[1], boundary);
         }
         if self.segments.len() > before {
             self.curves += 1;

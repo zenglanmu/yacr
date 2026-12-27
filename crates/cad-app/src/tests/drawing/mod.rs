@@ -329,6 +329,7 @@ mod detail_ellipse_rotated;
 mod detail_ellipse_source;
 mod detail_exact_curves;
 mod detail_poly;
+mod detail_projected_curves;
 mod detail_rect;
 mod detail_scale;
 mod detail_source_filter;
