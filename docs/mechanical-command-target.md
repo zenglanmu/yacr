@@ -122,6 +122,7 @@ A new command counts only when all of these are true:
 | 86 (2026-12-27) | DRAWVIEW projects CIRCLE/ARC copies exactly: parallel-plane views keep circle/arc (mirror-aware start/sweep), edge-on views become LINE (arc min/max across extrema), tilted planes become exact ELLIPSE (2×2 SVD); Ellipse bounds, view fit, type keys, reopen tests | 0 | 0 | `crates/cad-app/src/tests/drawing/view_curves.rs`, `crates/cad-app/src/app_drawing_view_curves.rs`, `docs/validation-mechanical-ui-r175-drawviewcurves.md` |
 | 87 (2026-12-27) | DETAILVIEW model source excludes drawing copy layers (`VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_`, case-insensitive) so view/section/detail copies are never re-copied as top-model geometry; regression tests compare with/without DRAWVIEW and cover SECTION_/CUTMARK_/recursive DETAIL and boundary-only copies (`drawing.detail_empty`) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_source_filter.rs`, `crates/cad-app/src/app_drawing_detail.rs`, `docs/validation-mechanical-ui-r176-detailsourcefilter.md` |
 | 88 (2026-12-27) | `FEATUREEDIT` cut-row depth/symmetric-width validation gains the ≤1e6 bound (`feature.edit_value`, before kernel/writes); real solidcore cut-row edit tests (8→12 volume 24000−300π, invalid values zero write incl 1000000.1, undo restores B-rep, snapshot/reopen + edit to 5, symmetric mid-plane width edit) | 0 | 0 | `crates/cad-cli-tools/tests/solid_feature_edit_cut.rs`, `crates/cad-app/src/app_extrude/body_display_bounds.rs`, `docs/validation-mechanical-ui-r177-featureeditcutrealkernel.md` |
+| 89 (2026-12-27) | `EXTRUDECUT SYMMETRIC <total>`: mid-plane symmetric blind cut (total width, centered on the profile plane, ≤1e6; panel third mode + i18n `extrudecut.mode.symmetric`, frontend grammar; real-kernel volume 192000−5625π vs blind 30 192000−6750π, FEATUREEDIT to 20, reopen, invalid zero write) | 0 | 0 | `crates/cad-cli-tools/tests/solid_extrude_cut_symmetric.rs`, `crates/cad-app/src/app_extrude/extrude_cut_selected.rs`, `docs/validation-mechanical-ui-r178-extrudecutsymmetric.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -362,7 +363,9 @@ line or tilt ellipse; capability count 185 → 186); `.ymodel` minor stays **97*
 and no new capability (correctness fix: detail views ignore drawing copy
 layers; capability count stays 186); `.ymodel` minor stays **97**. Tranche 88 (2026-12-27, round 177) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (FEATUREEDIT bounded cut-row value validation + real-kernel
-cut-row edit verification; capability count 186 → 187); `.ymodel` minor stays **97**. Round 98 also
+cut-row edit verification; capability count 186 → 187); `.ymodel` minor stays **97**. Tranche 89 (2026-12-27, round 178) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (`EXTRUDECUT SYMMETRIC <total>` mid-plane blind cut;
+capability count 187 → 188); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
