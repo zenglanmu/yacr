@@ -107,6 +107,7 @@ A new command counts only when all of these are true:
 | 71 (2026-12-27) | `DETAILVIEW ELLIPSE cx cy rx ry [angle]` optional rotation angle (degrees; rotation stored in the ELLIPSE major_axis; rotated clip scaling, rotated AABB, rotated parent marker anchor; angle 0 = axis-aligned) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_ellipse_rotated.rs`, `crates/cad-app/src/app_drawing_detail_ellipse.rs`, `docs/validation-mechanical-ui-r160-detailellipserotate.md` |
 | 72 (2026-12-27) | DETAILVIEW also copies clipped CIRCLE/ARC (64-chord sampling, clipped line segments, `drawing.detail_approx` diagnostic) and boundary-inside POINT entities | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_curves.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r161-detailcurves.md` |
 | 73 (2026-12-27) | `SHEETFORMAT <same format>` cleans and repairs dirty sheets (overlapping/duplicate frames, missing border edges, stale standard-anchor title texts) and is idempotent (clean sheet → unchanged); title migration now falls back to a target/other standard anchor text source | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_clean.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r162-sheetformatalreadyclean.md` |
+| 74 (2026-12-27) | `HOLE ... THREAD` adds 10 unified inch UNC/UNF standards (1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11; tap-drill validation; 30 standards total) across host/session/frontend/hints | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_fine.rs`, `crates/cad-app/src/app_hole/thread.rs`, `docs/validation-mechanical-ui-r163-inchthreads.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -315,7 +316,9 @@ and one capability (rotated ellipse detail-view boundary; capability count
 and one capability (DETAILVIEW copies clipped curves and points; capability count
 172 → 173); `.ymodel` minor stays **97**. Tranche 73 (2026-12-27, round 162) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (same-format SHEETFORMAT cleans dirty sheets; capability count
-173 → 174); `.ymodel` minor stays **97**. Round 98 also
+173 → 174); `.ymodel` minor stays **97**. Tranche 74 (2026-12-27, round 163) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (unified inch UNC/UNF hole thread standards; capability count
+174 → 175); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
