@@ -1,11 +1,11 @@
 // The mechanical Extruded Cut surface contract.
 //
-// `EXTRUDECUT` is the existing bare, selection-based host command: it extrudes
-// the selected closed planar profile through the selected exact solid
-// (through-all; the host computes the reach from the target display bounds and
-// the profile plane) and accepts no payload. The tray panel only explains the
-// operation and dispatches the bare line on the shared `cad_command` funnel;
-// the ribbon and menu rows open the panel instead of firing the command.
+// `EXTRUDECUT` is the selection-based host command: bare cuts through all along
+// the profile plane normal, and `EXTRUDECUT <depth>` cuts blind from the profile
+// plane toward the target body. The tray panel offers both modes, validates the
+// blind depth against the host grammar before IPC and dispatches the built line
+// on the shared `cad_command` funnel; the ribbon and menu rows open the panel
+// instead of firing the command.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extrudeCutCommand } from '../src/domains/mechanical/extrude-cut.ts';
@@ -18,8 +18,27 @@ import { readCatalog, readModule } from './helpers.ts';
 const items = MECHANICAL_RIBBON_TABS.flatMap(tab => tab.panels).flatMap(panel => [...panel.items]);
 const menuItems = MECHANICAL_MENU.flatMap(tab => tab.panels).flatMap(panel => [...panel.items]);
 
-test('the extruded cut line is the bare host command', () => {
+test('the extruded cut line is bare through-all or a blind depth', () => {
   assert.equal(extrudeCutCommand(), 'EXTRUDECUT');
+  assert.equal(extrudeCutCommand('through'), 'EXTRUDECUT');
+  assert.equal(extrudeCutCommand('through', 'ignored'), 'EXTRUDECUT');
+  assert.equal(extrudeCutCommand('blind', '5'), 'EXTRUDECUT 5');
+  assert.equal(extrudeCutCommand('blind', ' 2.5 '), 'EXTRUDECUT 2.5');
+  assert.equal(extrudeCutCommand('blind', '+0.5'), 'EXTRUDECUT +0.5');
+  assert.equal(extrudeCutCommand('blind', '1000000'), 'EXTRUDECUT 1000000');
+});
+
+test('the blind depth builder refuses what the host grammar refuses', () => {
+  for (const depth of [
+    '', '   ', '0', '-1', 'NaN', 'inf', '-inf', 'abc', '5 6', '5,6',
+    '1e3', '.5', '5.', '1000000.1', '1000001',
+  ]) {
+    assert.equal(
+      extrudeCutCommand('blind', depth),
+      null,
+      `blind depth ${JSON.stringify(depth)} is refused`,
+    );
+  }
 });
 
 test('the extruded cut ribbon and menu rows open the tray panel through the shell action', () => {
@@ -62,24 +81,35 @@ test('the action table, tray body, slots and registry know the extrudeCut kind',
   assert.match(registry, /'hole', 'extrudeCut', 'transform3d'/);
 });
 
-test('the panel dispatches the bare command and shows host refusals verbatim', async () => {
+test('the panel builds the mode line, validates blind depth and shows host refusals verbatim', async () => {
   const source = await readModule('domains/mechanical/ExtrudeCutPanel.tsx');
   assert.match(source, /import \{ invoke \} from '\.\.\/\.\.\/host\/invoke\.ts';/);
   assert.match(source, /invoke\('cad_command', \{ command \}\)/);
   assert.match(source, /refusalText\(answer, command\)/);
   assert.match(source, /role="alert"/);
-  assert.match(source, /extrudeCutCommand\(\)/);
+  assert.match(source, /extrudeCutCommand\(mode, depth\)/);
+  assert.match(source, /useState<ExtrudeCutMode>\('through'\)/);
+  assert.match(source, /const invalid = command === null;/);
   assert.match(source, /t\('extrudecut\.hint'\)/);
   assert.match(source, /t\('extrudecut\.apply'\)/);
   assert.match(source, /t\('extrudecut\.no_document'\)/);
+  assert.match(source, /t\('extrudecut\.mode'\)/);
+  assert.match(source, /t\('extrudecut\.depth'\)/);
+  assert.match(source, /t\('extrudecut\.invalid'\)/);
+  assert.ok(source.includes('extrudecut.mode.${value}'), 'both mode labels come from the catalog');
   assert.match(source, /const hasDocument = \(shell\.status\?\.documentLabel \?\? null\) !== null;/);
   assert.match(source, /if \(!hasDocument\) \{\s*setError\(t\('extrudecut\.no_document'\)\);\s*return;\s*\}/);
-  assert.match(source, /disabled=\{locked\}/);
+  assert.match(source, /if \(command === null\) \{\s*setError\(t\('extrudecut\.invalid'\)\);\s*return;\s*\}/);
+  assert.match(source, /disabled=\{locked \|\| invalid\}/);
+  assert.match(source, /<fieldset className="drawing-fields__field" disabled=\{!hasDocument \|\| busy\}>/);
+  assert.match(source, /<legend>\{t\('extrudecut\.mode'\)\}<\/legend>/);
+  assert.match(source, /type="radio"/);
+  assert.match(source, /type="number"/);
+  assert.match(source, /\{mode === 'blind' \? \(/);
+  assert.match(source, /\{hasDocument && invalid \? \(/);
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one command funnel only');
   assert.equal(source.includes('localStorage'), false);
   assert.equal(source.includes('sessionStorage'), false);
-  assert.equal(source.includes('<fieldset'), false, 'the command takes no input fieldset');
-  assert.equal(source.includes('type="number"'), false, 'there is no depth input');
 });
 
 test('both catalogs carry every extruded-cut copy key and the existing label', async () => {
@@ -90,7 +120,12 @@ test('both catalogs carry every extruded-cut copy key and the existing label', a
     'mechanical.item.extrude_cut',
     'extrudecut.panel.title',
     'extrudecut.hint',
+    'extrudecut.mode',
+    'extrudecut.mode.through',
+    'extrudecut.mode.blind',
+    'extrudecut.depth',
     'extrudecut.apply',
+    'extrudecut.invalid',
     'extrudecut.no_document',
   ];
   for (const key of keys) {
@@ -101,6 +136,8 @@ test('both catalogs carry every extruded-cut copy key and the existing label', a
   }
   assert.equal(en['draw.kind.extrudecut'], 'Extruded Cut');
   assert.equal(zh['draw.kind.extrudecut'], '拉伸切除');
+  assert.match(en['draw.kind.extrudecut.hint'], /EXTRUDECUT <depth>/);
+  assert.match(zh['draw.kind.extrudecut.hint'], /EXTRUDECUT <深度>/);
   assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort());
 });
 

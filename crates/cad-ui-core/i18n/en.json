@@ -2602,7 +2602,7 @@
   "constraint.kind.length": "Lock length",
   "draw.kind.shell.hint": "Only an axis-aligned box is supported: a wall of 10% of the smallest extent, with the selected planar face open (default: top); it requires exact solid modeling support in the current environment. Other shapes are not supported, and the command explains why without changing the model.",
   "draw.kind.extrudecut": "Extruded Cut",
-  "draw.kind.extrudecut.hint": "Select one closed planar profile and one exact solid: cut through along the work-plane normal (through-all) in one transaction; needs a carrier with the exact solidcore modeler.",
+  "draw.kind.extrudecut.hint": "Select one closed planar profile and one exact solid: EXTRUDECUT cuts through all, or EXTRUDECUT <depth> cuts blind from the profile plane toward the target body at that depth (at most 1000000); needs a carrier with the exact solidcore modeler.",
   "draw.kind.hole": "Hole",
   "draw.kind.hole.hint": "With one exact solid selected: cut a simple vertical hole from the top bounding-box z along -Z, with a positive depth or through-all; not a full Hole Wizard.",
   "draw.kind.chamferedge.hint": "Select one exact 3D solid body, then click the edge to chamfer (the click position selects the nearest edge): the two set-backs come from the chamferDistanceA/B controls. One edge per run, planar edges only; curved bodies are not supported, and no edge highlight or preview is drawn.",
@@ -10997,7 +10997,12 @@
   "mirrorcomponent.invalid": "Choose the X, Y or Z plane and enter a finite decimal offset.",
   "mirrorcomponent.no_document": "Open or create a document first.",
   "extrudecut.panel.title": "Extruded Cut",
-  "extrudecut.hint": "Select one closed planar sketch profile and one exact solid: cut through all along the profile plane normal in one step.",
+  "extrudecut.hint": "Select one closed planar sketch profile and one exact solid: cut through all, or choose blind and enter a depth (greater than 0, at most 1000000) along the profile plane normal in one step.",
+  "extrudecut.mode": "Cut mode",
+  "extrudecut.mode.through": "Through all",
+  "extrudecut.mode.blind": "Blind",
+  "extrudecut.depth": "Depth",
   "extrudecut.apply": "Extruded Cut",
+  "extrudecut.invalid": "Enter a blind depth as a decimal greater than 0 and at most 1000000.",
   "extrudecut.no_document": "Open or create a document first."
 }

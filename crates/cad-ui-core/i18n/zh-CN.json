@@ -2602,7 +2602,7 @@
   "constraint.kind.length": "锁定长度",
   "draw.kind.shell.hint": "当前仅支持轴对齐长方体：按最小边长的 10% 生成壁厚，并在选中的平面（未选面时默认顶面）开口；需要当前运行环境支持精确实体建模。其它形状暂不支持，命令会说明原因且不改动模型。",
   "draw.kind.extrudecut": "拉伸切除",
-  "draw.kind.extrudecut.hint": "选中一个闭合平面轮廓和一个精确实体后执行：沿工作平面法向贯穿切除（through-all），一步事务；需要注入精确 solidcore 的载体。",
+  "draw.kind.extrudecut.hint": "选中一个闭合平面轮廓和一个精确实体后执行：EXTRUDECUT 全部贯通，或 EXTRUDECUT <深度> 从轮廓平面朝目标体盲切指定深度（不超过 1000000）；需要注入精确 solidcore 的载体。",
   "draw.kind.hole": "孔",
   "draw.kind.hole.hint": "选中一个精确实体后执行简单竖直孔：以顶部包围盒 z 为起点沿 -Z 切入，可给正深度或通孔；不是完整的异型孔向导。",
   "draw.kind.chamferedge.hint": "先选中一个精确的三维实体，再点击要倒角的边（以点击位置选取最近的边）：倒角距离使用 chamferDistanceA/B 控件。每次只倒一条边，仅支持平面边；曲面实体暂不支持，且不绘制边高亮或预览。",
@@ -10997,7 +10997,12 @@
   "mirrorcomponent.invalid": "请选择 X、Y 或 Z 平面，并填写有限的十进制偏移。",
   "mirrorcomponent.no_document": "请先打开或新建文档。",
   "extrudecut.panel.title": "拉伸切除",
-  "extrudecut.hint": "选中一个闭合的平面草图轮廓和一个精确实体后，沿轮廓平面法向一步全部贯通切除。",
+  "extrudecut.hint": "选中一个闭合的平面草图轮廓和一个精确实体后执行：全部贯通，或选择盲切并填写深度（大于 0、不超过 1000000），沿轮廓平面法向一步切除。",
+  "extrudecut.mode": "切除方式",
+  "extrudecut.mode.through": "全部贯通",
+  "extrudecut.mode.blind": "盲切",
+  "extrudecut.depth": "深度",
   "extrudecut.apply": "拉伸切除",
+  "extrudecut.invalid": "盲切深度需为大于 0 且不超过 1000000 的十进制数。",
   "extrudecut.no_document": "请先打开或新建文档。"
 }
