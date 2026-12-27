@@ -445,6 +445,15 @@ fn a_tiny_scale_truncates_the_hatch_at_the_cap() {
         "{}",
         outcome.diagnostics[0].message
     );
+    assert_eq!(
+        outcome.diagnostics.len(),
+        2,
+        "a capped hatch reports the truncation diagnostic after section_created"
+    );
+    assert_eq!(
+        outcome.diagnostics[1].code,
+        "drawing.section_hatch_truncated"
+    );
     let hatch = hatch_segments(&app);
     assert_eq!(hatch.len(), 40, "the cap truncates extra hatch lines");
     let expected_step = 12.5_f64 / std::f64::consts::SQRT_2 * 0.1;

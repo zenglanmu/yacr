@@ -357,7 +357,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   有限角归一化到 `[0,180)`、默认 45°；SCALE 为剖面线间距缩放，有限且 `0 < factor <= 1000`、默认 1；
   VIEWSCALE 为剖面视图比例，有限且 `0 < factor <= 1000`、默认自动适配，因子围绕剖面视口纸张中心缩放其
   model→paper 变换、只改 `viewports[1].model_to_paper`，空腔/阶梯/局部剖、关联更新未实现；
-  每张图纸最多一个额外视图）；`DETAILVIEW cx cy r` / `RECT x1 y1 x2 y2` / `POLY x1 y1 x2 y2 ...` /
+  每张图纸最多一个额外视图；剖面线超过 40 条上限时只画前 40 条并追加 `drawing.section_hatch_truncated`
+  诊断，未触上限时诊断不变）；`DETAILVIEW cx cy r` / `RECT x1 y1 x2 y2` / `POLY x1 y1 x2 y2 ...` /
   `ELLIPSE cx cy rx ry [angle-deg]`（每种边界后可加可选 `SCALE <factor>`：有限且 `0 < factor <= 1000`，
   省略=自动适配、与 `SCALE 1` 同为历史变换；因子乘到详情视口 model→paper 变换并围绕该视口纸张中心缩放，
   只改 `viewports[1].model_to_paper`，不改变裁剪边界/标记/副本几何）用模型坐标边界（圆、轴对齐矩形、简单闭合多边形、可旋转椭圆）裁剪顶部模型几何副本

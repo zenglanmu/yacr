@@ -26,8 +26,10 @@
 //!
 //! Explicit boundaries: stepped/offset and partial sections, hollow-cavity
 //! sections, and associative updates are not implemented; the hatch is a fixed
-//! line pattern (at most `HATCH_CAP` lines, truncated past the cap), not a
-//! hatch object.
+//! line pattern capped at `HATCH_CAP` lines, not a hatch object. When more
+//! hatch lines remain than the cap allows, the first `HATCH_CAP` lines are
+//! drawn and the command adds a `drawing.section_hatch_truncated` diagnostic
+//! after the `drawing.section_created` one.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{layout_view_region, two_band_split};
@@ -250,16 +252,28 @@ fn clip_hatch_segment(
     Some((point(low), point(high)))
 }
 
+/// The section outline plus its bounded parallel hatch, and whether the hatch
+/// hit `HATCH_CAP` while more hatch lines remained.
+struct SectionGeometry {
+    entities: Vec<DbEntity>,
+    truncated: bool,
+}
+
 /// The outline plus a bounded parallel hatch inside it at `angle_deg` (already
 /// normalized to `[0, 180)`) with spacing multiplied by `scale` (validated by
 /// the caller: finite, positive and at most `SECTION_HATCH_SCALE_MAX`).
+///
+/// `truncated` is `true` exactly when the loop stopped because `HATCH_CAP`
+/// hatch lines were already drawn while the next candidate offset still lies
+/// inside the section rectangle; the first `HATCH_CAP` hatch lines are kept so
+/// geometry is unchanged.
 fn section_geometry(
     layer: LayerId,
     horizontal: (f64, f64),
     vertical: (f64, f64),
     angle_deg: f64,
     scale: f64,
-) -> Vec<DbEntity> {
+) -> SectionGeometry {
     let (x0, x1) = horizontal;
     let (y0, y1) = vertical;
     let mut segments: Vec<((f64, f64), (f64, f64))> = vec![
@@ -268,6 +282,7 @@ fn section_geometry(
         ((x1, y1), (x0, y1)),
         ((x0, y1), (x0, y0)),
     ];
+    let mut truncated = false;
     let spacing = (x1 - x0).max(y1 - y0) / 8.0;
     if spacing > 1e-9 {
         if angle_deg == 45.0 && scale == 1.0 {
@@ -276,7 +291,14 @@ fn section_geometry(
             // so the default section view (omitted or `ANGLE 45`) draws the
             // exact same coordinates as before.
             let mut c = y0 - x1;
-            while c <= y1 - x0 && segments.len() < HATCH_CAP + 4 {
+            loop {
+                if segments.len() >= HATCH_CAP + 4 {
+                    truncated = c <= y1 - x0;
+                    break;
+                }
+                if c > y1 - x0 {
+                    break;
+                }
                 let start = x0.max(y0 - c);
                 let end = x1.min(y1 - c);
                 if end - start > 1e-9 {
@@ -306,7 +328,14 @@ fn section_geometry(
                 offset_high = offset_high.max(offset);
             }
             let mut offset = offset_low;
-            while offset <= offset_high && segments.len() < HATCH_CAP + 4 {
+            loop {
+                if segments.len() >= HATCH_CAP + 4 {
+                    truncated = offset <= offset_high;
+                    break;
+                }
+                if offset > offset_high {
+                    break;
+                }
                 if let Some((a, b)) = clip_hatch_segment(x0, x1, y0, y1, direction, normal, offset)
                 {
                     segments.push((a, b));
@@ -315,10 +344,13 @@ fn section_geometry(
             }
         }
     }
-    segments
-        .into_iter()
-        .map(|(a, b)| line(EntityId(0), layer, a, b, 0))
-        .collect()
+    SectionGeometry {
+        entities: segments
+            .into_iter()
+            .map(|(a, b)| line(EntityId(0), layer, a, b, 0))
+            .collect(),
+        truncated,
+    }
 }
 
 /// The parent-view cut marker in model XY: the extended cut line and two V
@@ -555,7 +587,10 @@ impl Application {
                  inside the body footprint, with non-zero height)",
             ));
         };
-        let mut entities = section_geometry(
+        let SectionGeometry {
+            mut entities,
+            truncated,
+        } = section_geometry(
             section_layer,
             horizontal,
             vertical,
@@ -725,25 +760,36 @@ impl Application {
                 merge_key: None,
             },
         )?;
+        let mut diagnostics = vec![Diagnostic {
+            object: None,
+            code: "drawing.section_created".into(),
+            message: format!(
+                "SECTIONVIEW: added a {layer_name} section view ({section_rows} rows, hatch \
+                 {hatch_angle} deg, scale {hatch_scale}) from the display bounds of one \
+                 body and a {mark_name} \
+                 parent cut marker ({} rows: cut line, two view arrows, two A labels); \
+                 stepped/partial sections, hollow cavities and associative updates are NOT \
+                 IMPLEMENTED",
+                entities.len() - section_rows
+            ),
+        }];
+        if truncated {
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: "drawing.section_hatch_truncated".into(),
+                message: format!(
+                    "SECTIONVIEW: the hatch was capped at {HATCH_CAP} lines (angle {hatch_angle} \
+                     deg, scale {hatch_scale}); increase SCALE to draw fewer, longer-spaced lines"
+                ),
+            });
+        }
         Ok(CommandOutcome {
             objects: entities
                 .iter()
                 .map(|entity| ObjectId(entity.id.0))
                 .collect(),
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.section_created".into(),
-                message: format!(
-                    "SECTIONVIEW: added a {layer_name} section view ({section_rows} rows, hatch \
-                     {hatch_angle} deg, scale {hatch_scale}) from the display bounds of one \
-                     body and a {mark_name} \
-                     parent cut marker ({} rows: cut line, two view arrows, two A labels); \
-                     stepped/partial sections, hollow cavities and associative updates are NOT \
-                     IMPLEMENTED",
-                    entities.len() - section_rows
-                ),
-            }],
+            diagnostics,
             measurement: None,
             point_report: None,
         })
