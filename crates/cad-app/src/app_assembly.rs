@@ -362,15 +362,12 @@ impl Application {
                 }
             } else if kind == MateKind::Parallel {
                 crate::assembly::require_parallel_pair(first_ref, second_ref)?;
-            } else if matches!(kind, MateKind::Angle | MateKind::Perpendicular)
-                && first_axis
-                && second_axis
-            {
+            } else if matches!(kind, MateKind::Angle | MateKind::Perpendicular) && line_pair {
             } else if kind == MateKind::Coincident && line_pair && (first_axis || second_axis) {
             } else {
                 if first_axis || second_axis || first_center || second_center {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by an angle, parallel or perpendicular mate when both references are axes, by a coincident mate when both references are linear (axis/edge), or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
+                        "assembly.mate.concentric_reference: an axis or spherical-centre face reference is only accepted by a concentric mate, by an angle, parallel or perpendicular mate when both references are linear (axis/edge), by a coincident mate when both references are linear (axis/edge), or by a tangent mate against a plane, another spherical face, a cylindrical face or a conical face"
                             .into(),
                     ));
                 }

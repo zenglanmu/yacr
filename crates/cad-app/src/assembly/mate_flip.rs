@@ -1,10 +1,11 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-/// The placement delta for an angle/perpendicular mate over face or edge
-/// directions. Unflipped keeps the side the second reference is on; a flipped
-/// solve mirrors the requested sweep to the other side of the first reference.
-/// A 0° or 180° angle has no other side and returns `None`.
+/// The placement delta for an angle/perpendicular mate over face/edge
+/// directions or two linear (axis/edge) references. Unflipped keeps the side
+/// the second reference is on; a flipped solve mirrors the requested sweep to
+/// the other side of the first reference. A 0° or 180° angle has no other side
+/// and returns `None`.
 pub(crate) fn angle_side_delta(
     kind: MateKind,
     value: Option<f64>,

@@ -777,6 +777,29 @@ pub(crate) fn sub_element_delta(
                 flipped,
             );
         }
+        if kind == MateKind::Perpendicular || kind == MateKind::Angle {
+            // Axis/axis, axis/edge or edge/axis: rotate the second about its
+            // anchor to 90 degrees (negated when flipped) or to the requested
+            // angle on the current side; no translation, so offsets stay.
+            let (_, first_direction) = linear_reference(first)?;
+            let (second_anchor, second_direction) = linear_reference(second)?;
+            return if kind == MateKind::Perpendicular {
+                super::mate_line::line_perpendicular_delta(
+                    first_direction,
+                    second_anchor,
+                    second_direction,
+                    flipped,
+                )
+            } else {
+                super::mate_line::line_angle_delta(
+                    first_direction,
+                    second_anchor,
+                    second_direction,
+                    value,
+                    flipped,
+                )
+            };
+        }
         let (
             MateRef::Axis {
                 anchor: first_anchor,
@@ -802,42 +825,6 @@ pub(crate) fn sub_element_delta(
                 second_anchor,
                 second_direction,
                 value,
-                flipped,
-            );
-        }
-        if kind == MateKind::Perpendicular {
-            // Two axes only need to be perpendicular: rotate the second
-            // about its anchor to the 90° direction closest to its current
-            // one (a deterministic perpendicular when collinear), negated
-            // when flipped; no translation, so offset axes stay offset.
-            let target = direction_at_angle(
-                first_direction,
-                second_direction,
-                std::f64::consts::FRAC_PI_2,
-            )?;
-            let target = if flipped {
-                Point3 {
-                    x: -target.x,
-                    y: -target.y,
-                    z: -target.z,
-                }
-            } else {
-                target
-            };
-            let rotation = rotation_between(second_direction, target)?;
-            return Some(rotated_about(second_anchor, &rotation));
-        }
-        if kind == MateKind::Angle {
-            // Two axes at the requested angle: rotate the second about its
-            // anchor to that angle from the first on the side it is on,
-            // mirrored when flipped; no translation, so offset axes stay
-            // offset and a settled pair is a no-op.
-            return super::mate_flip::angle_side_delta(
-                kind,
-                value,
-                first_direction,
-                second_direction,
-                second_anchor,
                 flipped,
             );
         }

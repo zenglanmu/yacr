@@ -76,3 +76,55 @@ pub(crate) fn line_parallel_delta(
     let rotation = rotation_between(d2, target)?;
     Some(rotated_about(second_anchor, &rotation))
 }
+
+/// The placement delta that makes two linear references perpendicular: rotate
+/// the second direction onto the 90-degree direction closest to it in the
+/// plane spanned by both (or its negation when `flipped`) about the second
+/// anchor. Only the second component rotates, so the position stays free.
+/// Used by the axis/axis, axis/edge and edge/axis perpendicular mates.
+pub(crate) fn line_perpendicular_delta(
+    first_direction: Point3,
+    second_anchor: Point3,
+    second_direction: Point3,
+    flipped: bool,
+) -> Option<Transform3> {
+    let target = direction_at_angle(
+        first_direction,
+        second_direction,
+        std::f64::consts::FRAC_PI_2,
+    )?;
+    let target = if flipped {
+        Point3 {
+            x: -target.x,
+            y: -target.y,
+            z: -target.z,
+        }
+    } else {
+        target
+    };
+    let rotation = rotation_between(second_direction, target)?;
+    Some(rotated_about(second_anchor, &rotation))
+}
+
+/// The placement delta for an angle mate between two linear references:
+/// rotate the second direction about the second anchor to `value` degrees
+/// from the first on its current side (mirrored when `flipped`). Shares the
+/// face/edge angle formula, so a settled pair is a no-op and 0/180 degrees
+/// have no flipped solution. Used by the axis/axis, axis/edge and edge/axis
+/// angle mates.
+pub(crate) fn line_angle_delta(
+    first_direction: Point3,
+    second_anchor: Point3,
+    second_direction: Point3,
+    value: Option<f64>,
+    flipped: bool,
+) -> Option<Transform3> {
+    super::mate_flip::angle_side_delta(
+        MateKind::Angle,
+        value,
+        first_direction,
+        second_direction,
+        second_anchor,
+        flipped,
+    )
+}

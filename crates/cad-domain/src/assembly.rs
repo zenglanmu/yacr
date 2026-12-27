@@ -65,25 +65,26 @@ pub enum MateKind {
     Parallel,
     /// The second component's local X axis sits at a fixed angle from the first's.
     /// For a face/edge mate it is the angle between the two normals/directions.
-    /// Two cylindrical/conical face axes become a pair at the requested angle
-    /// (the direction at that angle from the first in the plane spanned by the
-    /// two axes, on the side the second axis is currently on) by rotating the
-    /// second component about its axis anchor only (no translation: the axes
-    /// may stay offset and need not intersect). The value is in degrees and
-    /// lies in `[0, 180]`. A flipped row (set by `MATEFLIP`) mirrors the target
-    /// to the same angle on the other side of the first reference; 0° and 180°
-    /// have no other side.
+    /// Two linear references (two cylindrical/conical face axes, two mesh
+    /// edges, or an axis and a mesh edge in either order) become a pair at the
+    /// requested angle (the direction at that angle from the first in the
+    /// plane spanned by both, on the side the second reference is currently
+    /// on) by rotating the second component about its anchor only (no
+    /// translation: the lines may stay offset and need not intersect). The
+    /// value lies in `[0, 180]`. A flipped row (set by `MATEFLIP`) mirrors the
+    /// target to the same angle on the other side of the first reference; 0°
+    /// and 180° have no other side.
     Angle,
     /// The second component's local X axis sits at 90° from the first's; for a
     /// face/edge mate it is the 90° normal/direction relation. Carries no scalar
-    /// and accepts the same reference shapes as [`MateKind::Angle`], plus two
-    /// cylindrical/conical face axes: two axes become perpendicular (the
-    /// direction at 90° from the first that is closest to the second's current
-    /// direction, or the deterministic perpendicular when they are collinear)
-    /// by rotating the second component about its axis anchor only (no
-    /// translation: the axes may stay offset and need not intersect). A flipped
-    /// row takes the 90° solution on the other side, or for two axes the
-    /// negated target direction (still perpendicular).
+    /// and accepts the same reference shapes as [`MateKind::Angle`]: two linear
+    /// references (axes, mesh edges, or an axis and a mesh edge in either
+    /// order) become perpendicular (the direction at 90° from the first that
+    /// is closest to the second's current direction, or the deterministic
+    /// perpendicular when they are collinear) by rotating the second component
+    /// about its anchor only (no translation: the lines may stay offset and
+    /// need not intersect). A flipped row takes the 90° solution on the other
+    /// side, or the negated target direction (still perpendicular).
     Perpendicular,
     /// Records the relation without moving either component. Whole components
     /// only: a face/edge lock is refused by name (`assembly.mate.lock_reference`).

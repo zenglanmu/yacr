@@ -173,14 +173,14 @@ pub(crate) fn solved_mate_entities(
                 // mates and every
                 // angle/perpendicular mate
                 // (face/edge, whole component or two
-                // cylindrical/conical axes) are one-shot: their flipped
+                // linear axis/edge references) are one-shot: their flipped
                 // spelling means "the other side of the plane (or of the first
                 // face normal, the common perpendicular or the negated axis
                 // direction)", which is
                 // derived from the current geometry and
                 // has no fixed point, so the steady-state solver keeps the
                 // current side and the `MATEFLIP` command performs the one-shot
-                // move. For two axes, `angle_side_delta` derives the
+                // move. For a linear pair, `angle_side_delta` derives the
                 // perpendicular side from the current second direction, so an
                 // unflipped steady solve keeps whichever side the flipped move
                 // left the second axis on and is idempotent there. A sphere
