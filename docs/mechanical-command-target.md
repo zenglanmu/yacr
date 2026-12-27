@@ -173,6 +173,7 @@ A new command counts only when all of these are true:
 | 137 (2026-12-28) | user-facing hint sync (no code/ID/i18n key count change): drawing.tables.export_hint/placeholder generalized for four CSV exports; drawing.item.model_items.hint describes LINE/CIRCLE/ARC/ELLIPSE, copy-layer/dup skip, off-sheet skip, 64 cap without internal codes; hole.hint adds custom metric M<major>x<pitch>; tests updated (mechanical-hole.test.ts 990→992 lines) | 0 | 0 | `crates/cad-ui-core/i18n/zh-CN.json`, `crates/cad-ui-core/i18n/en.json`, `docs/validation-mechanical-ui-r226-uicopysync.md` |
 | 138 (2026-12-28) | real-host Drawing Tables panel export probe found export controls squeezed into 4-column grid (labels wrapped vertically); fixed DrawingTablesPanel to stack CSV path + four export buttons full width; probe also verified host file channel writes `/tmp/r227-sheet.csv` (44 B, A4) and `/tmp/r227-rev.csv` (60 B, REV,DESCRIPTION,DATE,APPROVED + row) and correct refusals for MATLIST/WELDCUTLIST/BOM without data; recaptured screenshot shows clean panel; no new ID | 0 | 0 | `docs/evidence/mechanical-ui-r227-2026-12-28/`, `apps/desktop-ui/src/domains/drawing/DrawingTablesPanel.tsx`, `docs/validation-mechanical-ui-r227-2026-12-28.md` |
 | 139 (2026-12-28) | SHELLBOX non-default opening persisted: `FeatureHistoryRow.opening` (optional JSON key on shell rows, 6 labels), `record_shell`, rebuild chain (FEATUREEDIT/suppress/delete/reorder/rollback) rebuilds with recorded opening (None -> +Z), `rebuild_shell_brep(..., opening)`; `.ymodel` minor 97 -> 98 (`FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING`, read gate rejects lower minor with opening); new tests: feature_history unit 5, roundtrip, cad-app shell_opening_history 8 (fake modeler), cad-cli-tools solid_shell_opening 5 (real kernel: +X vols 8192/11568/14496 vs +Z 7152/10128/12736), store-zip minor 5 | 0 | 0 | `crates/cad-cli-tools/tests/solid_shell_opening.rs`, `crates/cad-app/src/tests/drawing/shell_opening_history.rs`, `docs/validation-mechanical-ui-r228-shellopening.md` |
+| 140 (2026-12-28) | DRAWVIEW ISO isometric projection: orthogonal det=+1 rotation (paper x=(x-y)/sqrt2, y=(x+y-2z)/sqrt6, depth=(x+y+z)/sqrt3), VIEW_ISO layer + second right-band viewport, circles/arcs become exact ellipses (ratio 1/sqrt3), View Palette tile + Drawing ribbon button (existing view.standard.isometric key, viewIsometric icon), no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_iso.rs`, `apps/desktop-ui/test/view-palette.test.ts`, `docs/validation-mechanical-ui-r229-drawviewiso.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -518,7 +519,9 @@ and one capability (clean Drawing Tables export layout; capability count 232 →
 `.ymodel` minor stays **97**. Tranche 139 (2026-12-28, round 228) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (persisted SHELLBOX opening across rebuilds; capability count 233 → 234);
 `.ymodel` minor **97 → 98** (only documents with a non-default shell opening write 98).
-Round 98 also
+Tranche 140 (2026-12-28, round 229) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (DRAWVIEW ISO isometric projection; capability count 234 → 235);
+`.ymodel` minor stays **98**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
