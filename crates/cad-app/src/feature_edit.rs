@@ -13,6 +13,13 @@
 //! from its row). Other operations are refused with `feature.edit_unsupported`
 //! instead of inventing a rebuild. A feature whose row or target body is gone
 //! is refused (`feature.edit_missing`) rather than silently skipped.
+//!
+//! An edited `extrude` value uses the `EXTRUDE` distance rule. An edited
+//! `boolean_subtract` value is the blind depth (or the mid-plane total width
+//! for a symmetric row) and must be finite, positive and at most the same
+//! upper bound `EXTRUDECUT` enforces (`feature.edit_value` otherwise, before
+//! any kernel work or write). An edited `shell` wall must be a positive finite
+//! length.
 
 /// The payload of one `FEATUREEDIT` rebuild.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -28,6 +28,21 @@ pub(crate) fn profile_plane_z(profile: &ExtrudeProfile) -> Option<f64> {
         _ => None,
     }
 }
+/// The `FEATUREEDIT` value rule for a `BooleanSubtract` row: the edited value
+/// is the blind depth (one-sided) or the mid-plane total width (symmetric) and
+/// obeys the same finite/positive/upper bound as the `EXTRUDECUT` depth.
+fn validate_cut_edit_value(value: f64) -> CadResult<f64> {
+    if value.is_finite() && value > 0.0 && value <= MAX_EXTRUDE_DISTANCE {
+        return Ok(value);
+    }
+    Err(invalid(
+        "feature.edit_value",
+        format!(
+            "the cut depth or symmetric width must be finite, positive and at most \
+             {MAX_EXTRUDE_DISTANCE}, got {value}"
+        ),
+    ))
+}
 impl Application {
     /// `FEATUREEDIT <order> <value>`: rebuild one applied chain row.
     ///
@@ -35,6 +50,10 @@ impl Application {
     /// the edited value, then every downstream EXTRUDECUT/SHELL row is re-run
     /// (cut reach recomputed from the current body, shell wall from the row). One
     /// revision, one undo step; the row values are updated from the rebuild.
+    /// An edited cut row's value is its blind depth (or mid-plane total width
+    /// for a symmetric row) and must be finite, positive and at most the same
+    /// bound `EXTRUDECUT` enforces; an edited shell wall must be a positive
+    /// finite length. All validation runs before the kernel or any write.
     pub(crate) fn feature_edit(
         &mut self,
         session: &mut SessionState,
@@ -62,11 +81,12 @@ impl Application {
             })?;
         let value = match row.operation {
             cad_db::FeatureOperation::Extrude => validate_extrude_distance(input.value)?,
-            cad_db::FeatureOperation::BooleanSubtract | cad_db::FeatureOperation::Shell => {
+            cad_db::FeatureOperation::BooleanSubtract => validate_cut_edit_value(input.value)?,
+            cad_db::FeatureOperation::Shell => {
                 if !(input.value.is_finite() && input.value > 0.0) {
                     return Err(invalid(
                         "feature.edit_value",
-                        "the cut reach / shell wall must be a positive finite length",
+                        "the shell wall must be a positive finite length",
                     ));
                 }
                 input.value

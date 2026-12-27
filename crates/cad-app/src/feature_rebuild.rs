@@ -153,10 +153,11 @@ fn cut_brep(
             "the cut profile has no usable plane height",
         )
     })?;
-    // A recorded blind depth is a user parameter: refuse an invalid historical
-    // value with the same rule and code `EXTRUDECUT` uses before the kernel.
-    if let Some(depth) = requested.filter(|_| !symmetric) {
-        validate_extrude_cut_depth(depth)?;
+    // A recorded blind depth or symmetric mid-plane width is a user parameter:
+    // refuse an invalid historical value with the same rule and code
+    // `EXTRUDECUT` uses before the kernel.
+    if let Some(value) = requested {
+        validate_extrude_cut_depth(value)?;
     }
     let scope = resolve_cut_scope(z, min_z, max_z, requested, symmetric);
     let distance = scope.distance;

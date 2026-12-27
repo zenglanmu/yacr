@@ -449,7 +449,9 @@ pub(crate) fn validate_extrude_distance(value: f64) -> CadResult<f64> {
         ),
     ))
 }
-/// The blind-cut depth rule: finite, strictly positive and within the seam bound.
+/// The cut-value rule: finite, strictly positive and within the seam bound.
+/// Used for the `EXTRUDECUT <depth>` blind depth and the rebuild's recorded
+/// blind depth or symmetric mid-plane width.
 pub(crate) fn validate_extrude_cut_depth(value: f64) -> CadResult<f64> {
     if value.is_finite() && value > 0.0 && value <= MAX_EXTRUDE_DISTANCE {
         return Ok(value);
@@ -457,7 +459,7 @@ pub(crate) fn validate_extrude_cut_depth(value: f64) -> CadResult<f64> {
     Err(invalid(
         "extrudecut.depth_invalid",
         format!(
-            "the blind cut depth must be finite, positive and at most \
+            "the cut depth must be finite, positive and at most \
              {MAX_EXTRUDE_DISTANCE}, got {value}"
         ),
     ))

@@ -10,7 +10,8 @@
 //! Validation stays with the callers: `EXTRUDECUT` reports its own
 //! `extrudecut.depth_invalid` / `extrudecut.distance_invalid` refusals, while
 //! the rebuild reports `extrudecut.depth_invalid` for an invalid recorded blind
-//! depth and `feature.rebuild_cut` for a non-positive computed reach.
+//! depth or symmetric width and `feature.rebuild_cut` for a non-positive
+//! computed reach.
 
 /// One resolved cutter placement about the profile plane.
 pub(crate) struct CutScope {

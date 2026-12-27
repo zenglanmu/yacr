@@ -614,6 +614,61 @@ fn invalid_recorded_blind_depths_are_refused_without_writing() {
 }
 
 #[test]
+fn editing_a_cut_row_validates_the_depth_before_the_kernel() {
+    for bad in [0.0, -1.0, f64::NAN, f64::INFINITY, 1_000_000.1] {
+        let (mut controller, calls) = history_chain(0.0, Some(5.0));
+        let before_geometry = stored_entity(&controller).geometry;
+        let before_revision = revision(&controller);
+        let before_undo = undo_depth(&controller);
+        let before_history = controller.session.feature_history.clone();
+        let error =
+            feature_edit(&mut controller, 1, bad).expect_err("an invalid cut edit is refused");
+        let text = refusal(error);
+        assert!(text.starts_with("feature.edit_value:"), "{bad}: {text}");
+        assert_eq!(
+            revision(&controller),
+            before_revision,
+            "{bad} must not write a revision"
+        );
+        assert_eq!(
+            undo_depth(&controller),
+            before_undo,
+            "{bad} must not push undo"
+        );
+        assert_eq!(
+            stored_entity(&controller).geometry,
+            before_geometry,
+            "{bad} must not change the body"
+        );
+        assert_eq!(
+            controller.session.feature_history, before_history,
+            "{bad} must not change the history"
+        );
+        assert!(
+            calls.lock().unwrap().is_empty(),
+            "{bad}: the edit value is refused before the kernel runs"
+        );
+    }
+
+    let (mut controller, calls) = history_chain(0.0, Some(5.0));
+    feature_edit(&mut controller, 1, 1_000_000.0).expect("the upper bound is inclusive");
+    assert_eq!(
+        controller.session.feature_history[1].value,
+        Some(1_000_000.0),
+        "the edited cut row keeps the accepted bound"
+    );
+    let calls = calls.lock().unwrap().clone();
+    assert_eq!(calls.len(), 3, "base + cutter + subtract: {calls:?}");
+    let (distance, direction, _) = extract_cutter(&calls, 1);
+    assert!(
+        (distance - 1_000_000.0).abs() < 1e-9,
+        "cutter depth {distance}"
+    );
+    assert!((direction.z - 1.0).abs() < 1e-9, "{direction:?}");
+    assert_eq!(calls[2], CutCall::Subtract);
+}
+
+#[test]
 fn an_applied_blind_cut_replays_after_feature_editing_its_base() {
     let (mut controller, calls, target) = applied_blind_chain();
     assert_eq!(controller.session.feature_history.len(), 2);
