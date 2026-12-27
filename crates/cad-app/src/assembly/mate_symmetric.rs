@@ -10,7 +10,9 @@
 //! mirror of the first direction (the nearer of the two opposite directions,
 //! so a settled line is a fixed point) and translating its anchor
 //! perpendicular onto the mirrored line, leaving the position along that line
-//! free. `flipped` is not a supported spelling and returns `None`.
+//! free. Two spherical centres are mirrored by translating the second centre
+//! onto the mirror of the first centre, without rotating the component.
+//! `flipped` is not a supported spelling and returns `None`.
 
 use super::assembly_mate::{dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -101,19 +103,42 @@ pub(crate) fn symmetric_line_delta(
     Some(translation.matrix_mul(&rotated))
 }
 
+/// The placement delta that mirrors two spherical centres across a planar
+/// symmetry face.
+///
+/// `first_anchor` and `second_anchor` are the world centres of the two
+/// spheres and `plane_anchor`/`plane_normal` describe the planar symmetry
+/// face. The second centre is translated onto the mirror of the first centre
+/// (`target = reflect_point(first_anchor)`), so the second component only
+/// translates and never rotates. A settled pair yields the identity
+/// translation, which the solver's no-op check skips. Returns `None` for a
+/// zero-length plane normal.
+pub(crate) fn symmetric_point_delta(
+    first_anchor: Point3,
+    second_anchor: Point3,
+    plane_anchor: Point3,
+    plane_normal: Point3,
+) -> Option<Transform3> {
+    let plane_normal = normalized(plane_normal)?;
+    let target = reflect_point(first_anchor, plane_anchor, plane_normal);
+    Some(Transform3::translation(sub(target, second_anchor)))
+}
+
 /// The placement delta for a `Symmetric` mate.
 ///
-/// `first` and `second` are either two planar faces or two linear references
-/// (edges/axes, in any combination) and `plane` is the planar symmetry face.
+/// `first` and `second` are either two planar faces, two linear references
+/// (edges/axes, in any combination) or two spherical centres and `plane` is
+/// the planar symmetry face.
 /// For faces the mirror targets are computed from the fixed first face:
 /// `anchor' = reflect(first.anchor)` and `normal' = normalize(reflect(first.normal))`.
 /// The second component is rotated about its own anchor to point its normal at
 /// `normal'` (the deterministic 180-degree fallback in `rotation_between`
 /// handles an opposite normal), then translated by `anchor' - second.anchor`.
 /// Rotating about the second anchor keeps it fixed, so the translation can use
-/// the unrotated anchor. Linear references use [`symmetric_line_delta`].
+/// the unrotated anchor. Linear references use [`symmetric_line_delta`] and
+/// spherical centres use [`symmetric_point_delta`].
 /// Returns `None` for a flipped row, a mixed face/linear pair or for any
-/// non-planar reference.
+/// non-planar or mixed reference.
 pub(crate) fn symmetric_delta(
     first: MateRef,
     second: MateRef,
@@ -125,6 +150,23 @@ pub(crate) fn symmetric_delta(
     }
     if line_reference(first).is_some() && line_reference(second).is_some() {
         return symmetric_line_delta(first, second, plane);
+    }
+    if let (
+        MateRef::Center {
+            anchor: first_anchor,
+            ..
+        },
+        MateRef::Center {
+            anchor: second_anchor,
+            ..
+        },
+        MateRef::Face {
+            anchor: plane_anchor,
+            normal: plane_normal,
+        },
+    ) = (first, second, plane)
+    {
+        return symmetric_point_delta(first_anchor, second_anchor, plane_anchor, plane_normal);
     }
     let (
         MateRef::Face {
@@ -304,6 +346,48 @@ mod tests {
     }
 
     #[test]
+    fn two_spherical_centres_mirror_across_the_plane() {
+        let plane = face(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0));
+        let center = |anchor: Point3| MateRef::Center {
+            anchor,
+            radius: 3.0,
+        };
+        let first = center(p(0.0, 0.0, 6.0));
+        let second = center(p(3.0, 0.0, 10.0));
+        let delta = symmetric_delta(first, second, plane, false).expect("centre delta");
+        let moved = apply_point(&delta, p(3.0, 0.0, 10.0));
+        assert!(
+            moved.x.abs() < 1e-9 && moved.y.abs() < 1e-9 && (moved.z + 6.0).abs() < 1e-9,
+            "{moved:?}"
+        );
+        // Only translation: the second centre moves, directions stay put.
+        let moved_x = apply_direction(&delta, p(1.0, 0.0, 0.0));
+        assert!(
+            (moved_x.x - 1.0).abs() < 1e-9 && moved_x.y.abs() < 1e-9 && moved_x.z.abs() < 1e-9,
+            "{moved_x:?}"
+        );
+        let settled = center(moved);
+        assert!(is_identity(
+            &symmetric_delta(first, settled, plane, false).expect("settled centre delta")
+        ));
+
+        // Oblique plane x + z = 0: the mirror of (5, 0, 6) is (-6, 0, -5).
+        let s = std::f64::consts::FRAC_1_SQRT_2;
+        let oblique = face(p(0.0, 0.0, 0.0), p(s, 0.0, s));
+        let oblique_first = center(p(5.0, 0.0, 6.0));
+        let oblique_second = center(p(0.0, 0.0, 0.0));
+        let oblique_delta = symmetric_delta(oblique_first, oblique_second, oblique, false)
+            .expect("oblique centre delta");
+        let oblique_moved = apply_point(&oblique_delta, p(0.0, 0.0, 0.0));
+        assert!(
+            (oblique_moved.x + 6.0).abs() < 1e-9
+                && oblique_moved.y.abs() < 1e-9
+                && (oblique_moved.z + 5.0).abs() < 1e-9,
+            "{oblique_moved:?}"
+        );
+    }
+
+    #[test]
     fn symmetric_delta_refuses_flip_and_non_planar_references() {
         let x = p(1.0, 0.0, 0.0);
         let plane = face(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0));
@@ -332,6 +416,12 @@ mod tests {
         assert!(symmetric_delta(center_ref, face_ref, plane, false).is_none());
         assert!(symmetric_delta(face_ref, center_ref, plane, false).is_none());
         assert!(symmetric_delta(face_ref, face_ref, center_ref, false).is_none());
+        assert!(symmetric_delta(center_ref, edge_ref, plane, false).is_none());
+        assert!(symmetric_delta(edge_ref, center_ref, plane, false).is_none());
+        assert!(symmetric_delta(center_ref, center_ref, edge_ref, false).is_none());
+        assert!(symmetric_delta(center_ref, center_ref, axis_ref, false).is_none());
+        assert!(symmetric_delta(center_ref, center_ref, center_ref, false).is_none());
+        assert!(symmetric_delta(center_ref, center_ref, plane, true).is_none());
         assert_eq!(MateKind::Symmetric.token(), "symmetric");
     }
 }

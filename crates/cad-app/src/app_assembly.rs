@@ -208,7 +208,7 @@ impl Application {
                         }
                         if kind == MateKind::Symmetric {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.symmetric_reference: a symmetric mate needs three sub-element references (two planar faces or two linear edge/axis references, and one planar symmetry face), not a whole body"
+                                "assembly.mate.symmetric_reference: a symmetric mate needs three sub-element references (two planar faces, two linear edge/axis references, or two spherical centre references, and one planar symmetry face), not a whole body"
                                     .into(),
                             ));
                         }
@@ -241,7 +241,7 @@ impl Application {
         let expected = if kind == MateKind::Symmetric { 3 } else { 2 };
         if selected.len() != expected {
             return Err(CadError::InvalidInput(if kind == MateKind::Symmetric {
-                "assembly.mate.symmetric_reference: a symmetric mate needs exactly three references: two planar faces or two linear edge/axis references to mirror and one planar symmetry face"
+                "assembly.mate.symmetric_reference: a symmetric mate needs exactly three references: two planar faces, two linear edge/axis references, or two spherical centre references to mirror and one planar symmetry face"
                     .into()
             } else {
                 "assembly.mate.needs_two_components: select exactly two components, faces or edges"
@@ -333,10 +333,10 @@ impl Application {
                 }
             } else if kind == MateKind::Symmetric {
                 let valid = matches!(third_ref, Some(crate::assembly::MateRef::Face { .. }))
-                    && (face_face || line_pair);
+                    && (face_face || line_pair || (first_center && second_center));
                 if !valid {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.symmetric_reference: a symmetric mate needs two planar faces, or two linear edge/axis references, and one planar symmetry face"
+                        "assembly.mate.symmetric_reference: a symmetric mate needs two planar faces, two linear edge/axis references, or two spherical centre references, and one planar symmetry face"
                             .into(),
                     ));
                 }

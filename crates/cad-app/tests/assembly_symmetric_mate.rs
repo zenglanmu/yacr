@@ -11,7 +11,8 @@
 //! (cylindrical axis or mesh edge) references, a symmetry plane owned by the
 //! moved second component, a scalar, `MATEFLIP` and viewer mode. (Two linear
 //! references against a symmetry plane are covered by
-//! `assembly_symmetric_linear.rs`.)
+//! `assembly_symmetric_linear.rs`; two spherical centres against a symmetry
+//! plane are covered by `assembly_symmetric_center.rs`.)
 
 use std::sync::Arc;
 
