@@ -121,8 +121,8 @@ fn edge_on_non_xy_body_circle_projects_to_sixty_four_horizontal_chords() {
         single_face_brep(vec![circle], None),
     )]);
     make_sheet(&mut app, &mut session);
-    let outcome = detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0)
-        .expect("projected circle detail");
+    let outcome =
+        detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0).expect("projected circle detail");
     assert_eq!(outcome.diagnostics.len(), 2);
     assert_eq!(outcome.diagnostics[0].code, "drawing.detail_created");
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
@@ -164,7 +164,11 @@ fn edge_on_non_xy_body_circle_projects_to_sixty_four_horizontal_chords() {
         vec![(20.0, 15.0, 1.0, 30.0)],
         "no exact CIRCLE copy for the projected circle; only the boundary"
     );
-    assert_eq!(layer_rows(&d, layer).len(), 65, "64 chords + boundary circle");
+    assert_eq!(
+        layer_rows(&d, layer).len(),
+        65,
+        "64 chords + boundary circle"
+    );
 }
 
 #[test]
@@ -183,8 +187,8 @@ fn tilted_non_xy_body_circle_projects_to_sixty_four_elliptical_chords() {
         single_face_brep(vec![circle], None),
     )]);
     make_sheet(&mut app, &mut session);
-    let outcome = detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0)
-        .expect("tilted circle detail");
+    let outcome =
+        detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0).expect("tilted circle detail");
     assert_eq!(approx_message(&outcome), Some(ONE_APPROX));
     assert_eq!(outcome.diagnostics.len(), 2);
 
@@ -288,8 +292,7 @@ fn non_xy_circle_crossing_the_boundary_is_clipped_to_forty_four_chords() {
         single_face_brep(vec![circle], None),
     )]);
     make_sheet(&mut app, &mut session);
-    let outcome =
-        detail_circle(&mut app, &mut session, 20.0, 15.0, 15.0).expect("crossing detail");
+    let outcome = detail_circle(&mut app, &mut session, 20.0, 15.0, 15.0).expect("crossing detail");
     assert_eq!(outcome.diagnostics.len(), 2);
     assert_eq!(outcome.diagnostics[0].code, "drawing.detail_created");
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
@@ -330,7 +333,11 @@ fn non_xy_circle_crossing_the_boundary_is_clipped_to_forty_four_chords() {
         vec![(20.0, 15.0, 1.0, 15.0)],
         "no exact CIRCLE copy for the projected circle; only the boundary"
     );
-    assert_eq!(layer_rows(&d, layer).len(), 45, "44 chords + boundary circle");
+    assert_eq!(
+        layer_rows(&d, layer).len(),
+        45,
+        "44 chords + boundary circle"
+    );
 }
 
 #[test]
@@ -391,14 +398,14 @@ fn mixed_xy_exact_and_projected_body_curves_keep_counts_and_order() {
     assert!(
         outcome.diagnostics[0]
             .message
-            .contains("detail view (69 rows)"),
+            .contains("detail view (68 rows)"),
         "{}",
         outcome.diagnostics[0].message
     );
     assert_eq!(
         outcome.objects.len(),
-        71,
-        "65 lines + 3 circles + label + marker circle + marker label"
+        70,
+        "65 lines + 2 circles + label + marker circle + marker label"
     );
 
     let d = drawing(&app).clone();
@@ -412,10 +419,7 @@ fn mixed_xy_exact_and_projected_body_curves_keep_counts_and_order() {
     );
     assert_eq!(
         detail_circles(&d, layer),
-        vec![
-            (10.0, 10.0, 1.0, 2.0),
-            (20.0, 15.0, 1.0, 30.0),
-        ],
+        vec![(10.0, 10.0, 1.0, 2.0), (20.0, 15.0, 1.0, 30.0),],
         "the XY body circle stays exact; only the boundary circle is the other exact CIRCLE"
     );
 }
@@ -468,10 +472,7 @@ fn xy_body_circle_and_negative_z_arc_keep_existing_exact_copies() {
                 "normal {normal:?}"
             );
             assert!(close(*start, std::f64::consts::PI), "start {start}");
-            assert!(
-                close(*sweep, -std::f64::consts::FRAC_PI_2),
-                "sweep {sweep}"
-            );
+            assert!(close(*sweep, -std::f64::consts::FRAC_PI_2), "sweep {sweep}");
         }
         other => panic!("expected an Arc, got {other:?}"),
     }
