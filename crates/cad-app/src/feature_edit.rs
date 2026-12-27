@@ -6,11 +6,13 @@
 //! transaction, and updates the history row's value. The geometry and the record
 //! therefore move together.
 //!
-//! Only `extrude` is rebuilt: an `EXTRUDECUT` distance is the command's computed
-//! through-all reach, not a user parameter, and `shell` has no distance input, so
-//! both are refused with `feature.edit_unsupported` instead of inventing a
-//! rebuild. A feature whose target body or profile inputs are gone is refused
-//! (`feature.edit_missing`) rather than silently skipped.
+//! `extrude`, `boolean_subtract` (cut) and `shell` rows are rebuilt: the base
+//! extrusion re-runs at the edited distance and downstream cuts/shells replay
+//! (a blind cut keeps its recorded depth, a through-all cut recomputes its
+//! reach, a symmetric cut keeps its mid-plane width, and the shell wall comes
+//! from its row). Other operations are refused with `feature.edit_unsupported`
+//! instead of inventing a rebuild. A feature whose row or target body is gone
+//! is refused (`feature.edit_missing`) rather than silently skipped.
 
 /// The payload of one `FEATUREEDIT` rebuild.
 #[derive(Debug, Clone, Copy, PartialEq)]

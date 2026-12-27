@@ -5500,6 +5500,16 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--text-muted);
   font-size: 10px;
 }
+:root[data-domain="mechanical"] .drawing-sheet-format__apply {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:root[data-domain="mechanical"] .drawing-sheet-format__apply input { margin: 0; }
 :root[data-domain="mechanical"] .drawing-sheet-format__button {
   height: 20px;
   padding: 0 4px;

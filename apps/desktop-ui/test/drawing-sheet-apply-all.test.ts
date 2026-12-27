@@ -67,3 +67,9 @@ test('the Sheet List switches dispatch, aria label and enabled rule with the opt
     'the click goes through the one run funnel with the helper line',
   );
 });
+
+test('the apply-all checkbox has mechanical-scoped alignment CSS', async () => {
+  const css = await readModule('style.css');
+  assert.ok(css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__apply {'));
+  assert.ok(css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__apply input {'));
+});

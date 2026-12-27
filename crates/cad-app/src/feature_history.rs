@@ -4,8 +4,8 @@
 //! it cannot express a chain such as extrude → cut on the same body. This module
 //! records what the part actually ran instead: one row per successful
 //! `EXTRUDE`/`EXTRUDECUT`/`SHELL` command with its evaluation order, target body
-//! and input elements, plus the operation's scalar (extrusion distance or computed
-//! wall) when it has one.
+//! and input elements, plus the operation's scalar (extrusion distance, cut
+//! depth or computed wall) when it has one.
 //!
 //! The rows are **history, not a parametric evaluator**: the geometry is already
 //! committed, and the tree projects the rows without re-running them. Recording is
@@ -31,7 +31,11 @@ pub struct FeatureHistoryRow {
     pub target: EntityId,
     /// Profile/selection elements the operation read.
     pub inputs: Vec<EntityId>,
-    /// Extrusion distance or computed wall; `None` for operations without one.
+    /// Operation scalar: an extrusion distance, a shell wall, or a
+    /// `BooleanSubtract` cut reach. For a cut, `Some(depth)` with
+    /// `symmetric = false` is a blind cut, `Some(width)` with `symmetric = true`
+    /// is a mid-plane cut of that total width, and `None` is through-all
+    /// (recomputed on rebuild); `None` for operations without one.
     pub value: Option<f64>,
     /// Whether this feature is suppressed. Suppressed rows stay in the table
     /// with their target body made fully transparent; downstream rows on the

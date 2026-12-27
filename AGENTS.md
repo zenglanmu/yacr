@@ -354,10 +354,14 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   在专用图层写扁平投影副本并加 paper viewport（STANDARD 写顶/前/右三视图与三个 viewport；静态、仅线/折线/点），`SECTIONVIEW x1 y1 x2 y2`
   对单个实体体的显示包围盒取轴对齐直剖：`SECTION_<id>` 图层写剖面矩形 + 固定 45° 剖面线、第二个
   paper viewport 与 `SECTION A-A` 标签（空腔/阶梯/局部剖、父视图剖切线/箭头、关联更新未实现；
-  每张图纸最多一个额外视图）；`DETAILVIEW cx cy r` 用模型坐标圆裁剪顶部模型线副本，写 `DETAIL_<id>`
-  图层（边界 CIRCLE + `DETAIL A` 标签）并加 paper viewport（有第二个视图时收到右上/右下两带；
-  父视图圆圈、非圆形边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y <text>` 写 3.5 mm
-  纸张 TEXT（layer 0、draw_order 800、一步撤销；引线/遮罩/符号未实现）；`WELDCUTLIST x y` /
+  每张图纸最多一个额外视图）；`DETAILVIEW cx cy r` / `RECT x1 y1 x2 y2` / `POLY x1 y1 x2 y2 ...` /
+  `ELLIPSE cx cy rx ry [angle-deg]` 用模型坐标边界（圆、轴对齐矩形、简单闭合多边形、可旋转椭圆）裁剪顶部模型几何副本
+  （LINE/POLYLINE 线段；CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；边界内 POINT；
+  旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL A`
+  标签）并加 paper viewport，父视图在 `DETAILMARK_<n>` 图层写静态边界与 `A` 标签（圆弧/样条/自由手绘与
+  自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y [LEADER <tx> <ty>] <text>`
+  写 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
+  两段 V 箭头，tip 落在目标点，draw_order 790/791/792；遮罩/符号/关联仍未实现）；`WELDCUTLIST x y` /
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表），各占
   900/910/920 `draw_order` 带、重跑只替换自己的旧表、一次事务/一步撤销；Drawing Tables 托盘面板
   输入 paper X/Y 后派发这三条；`NEWSHEET` 追加 A4 图纸并切换，
