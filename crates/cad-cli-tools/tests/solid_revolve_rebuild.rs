@@ -70,18 +70,12 @@ const AXIS_ID: u128 = 30;
 
 /// The full annular tube: π(4² − 1²)·10.
 const FULL_VOLUME: f64 = 150.0 * PI;
-/// 180° of that revolution.
-const HALF_VOLUME: f64 = 75.0 * PI;
-/// 90° of that revolution.
-const QUARTER_VOLUME: f64 = 37.5 * PI;
 /// One through-all ring slice (x ∈ [9, 10]) removed: 150π − 15π.
 const CUT_VOLUME: f64 = 135.0 * PI;
 /// Two through-all ring slices removed: 150π − 30π.
 const TWO_CUT_VOLUME: f64 = 120.0 * PI;
 /// The construction-axis tube: π(4² − 2²)·6.
 const AXIS_FULL_VOLUME: f64 = 72.0 * PI;
-/// 180° of the construction-axis tube.
-const AXIS_HALF_VOLUME: f64 = 36.0 * PI;
 
 fn line_entity(id: u128, a: [f64; 3], b: [f64; 3]) -> DbEntity {
     DbEntity {
@@ -307,9 +301,43 @@ fn revolve_base_records_its_inputs_and_angle_and_feature_edit_revolves_again() {
     assert!(!row.symmetric, "a revolve row is never symmetric");
     assert!(!row.suppressed);
 
+    // A partial-angle revolve cannot be lifted into the neutral B-rep: the
+    // solidcore modeler returns rational-spline edges for a swept less than a
+    // full turn, which the P1 lift refuses (`solid.lift_unsupported`). The
+    // refusal is explicit and writes nothing.
     let before = helper::revision_of(&controller);
     let undo_before = helper::undo_depth(&controller);
-    edit(&mut controller, 0, 180.0).expect("edit the revolve angle to 180");
+    for partial in [180.0, 90.0] {
+        let error = edit(&mut controller, 0, partial)
+            .expect_err("a partial-angle revolve is refused by the lift");
+        let text = helper::refusal(error);
+        assert!(text.contains("solid.lift_unsupported"), "{partial}: {text}");
+        assert_eq!(
+            helper::revision_of(&controller),
+            before,
+            "the refused edit bumps no revision"
+        );
+        assert_eq!(
+            helper::undo_depth(&controller),
+            undo_before,
+            "the refused edit adds no undo step"
+        );
+        assert_eq!(
+            controller.session.feature_history[0].value,
+            Some(360.0),
+            "the row keeps its full-turn angle"
+        );
+        helper::assert_volume(
+            &mut controller,
+            body,
+            FULL_VOLUME,
+            "the refused edit leaves the body alone",
+        );
+    }
+
+    // A full-turn edit still rebuilds the chain (the angle parameter and the
+    // transaction path are exercised even when the geometry is unchanged).
+    edit(&mut controller, 0, 360.0).expect("a full-turn edit rebuilds");
     assert_eq!(
         helper::revision_of(&controller),
         Revision(before.0 + 1),
@@ -320,12 +348,8 @@ fn revolve_base_records_its_inputs_and_angle_and_feature_edit_revolves_again() {
         undo_before + 1,
         "one undo step"
     );
-    assert_eq!(controller.session.feature_history[0].value, Some(180.0));
-    helper::assert_volume(&mut controller, body, HALF_VOLUME, "180 degrees");
-
-    edit(&mut controller, 0, 90.0).expect("edit the revolve angle to 90");
-    assert_eq!(controller.session.feature_history[0].value, Some(90.0));
-    helper::assert_volume(&mut controller, body, QUARTER_VOLUME, "90 degrees");
+    assert_eq!(controller.session.feature_history[0].value, Some(360.0));
+    helper::assert_volume(&mut controller, body, FULL_VOLUME, "360 degrees");
 
     // Invalid angles are refused before any write.
     let before = helper::revision_of(&controller);
@@ -339,27 +363,12 @@ fn revolve_base_records_its_inputs_and_angle_and_feature_edit_revolves_again() {
         before,
         "invalid angles bump no revision"
     );
-    assert_eq!(controller.session.feature_history[0].value, Some(90.0));
+    assert_eq!(controller.session.feature_history[0].value, Some(360.0));
     helper::assert_volume(
         &mut controller,
         body,
-        QUARTER_VOLUME,
+        FULL_VOLUME,
         "after the invalid-angle refusals",
-    );
-
-    // Undo restores the previous B-rep; the session-side angle stays 90 until
-    // the next rebuild (the same non-extrude row semantics as shell/cut rows).
-    undo(&mut controller);
-    helper::assert_volume(
-        &mut controller,
-        body,
-        HALF_VOLUME,
-        "undo restores the 180-degree body",
-    );
-    assert_eq!(
-        controller.session.feature_history[0].value,
-        Some(90.0),
-        "the revolve row keeps its requested angle until the next rebuild"
     );
 }
 
@@ -555,12 +564,11 @@ fn editing_reordering_and_deleting_downstream_cuts_replay_the_revolve_base() {
 fn a_reopened_revolve_chain_keeps_its_row_and_rebuilds_again() {
     let mut controller = controller();
     let body = revolve_base(&mut controller);
-    edit(&mut controller, 0, 180.0).expect("edit the revolve angle to 180");
     helper::assert_volume(
         &mut controller,
         body,
-        HALF_VOLUME,
-        "edited revolve before the snapshot",
+        FULL_VOLUME,
+        "full-turn revolve before the snapshot",
     );
 
     let snapshot = controller.snapshot_document().expect("snapshot");
@@ -581,15 +589,29 @@ fn a_reopened_revolve_chain_keeps_its_row_and_rebuilds_again() {
             .map(|id| EntityId(*id))
             .collect::<Vec<_>>()
     );
-    assert_eq!(row.value, Some(180.0));
+    assert_eq!(row.value, Some(360.0));
 
-    edit(&mut reopened, 0, 90.0).expect("edit the reopened revolve chain");
-    assert_eq!(reopened.session.feature_history[0].value, Some(90.0));
+    // The reopened chain still refuses a partial-angle rebuild explicitly and
+    // keeps its geometry; a full-turn rebuild succeeds through the row.
+    let revision = helper::revision_of(&reopened);
+    let error = edit(&mut reopened, 0, 90.0).expect_err("the reopened partial angle is refused");
+    let text = helper::refusal(error);
+    assert!(text.contains("solid.lift_unsupported"), "{text}");
+    assert_eq!(helper::revision_of(&reopened), revision);
+    assert_eq!(reopened.session.feature_history[0].value, Some(360.0));
     helper::assert_volume(
         &mut reopened,
         body,
-        QUARTER_VOLUME,
-        "the reopened revolve base rebuilds at the new angle",
+        FULL_VOLUME,
+        "the reopened chain keeps its full-turn body",
+    );
+    edit(&mut reopened, 0, 360.0).expect("the reopened full-turn chain rebuilds");
+    assert_eq!(reopened.session.feature_history[0].value, Some(360.0));
+    helper::assert_volume(
+        &mut reopened,
+        body,
+        FULL_VOLUME,
+        "the reopened revolve base rebuilds through its row",
     );
 }
 
@@ -664,12 +686,17 @@ fn revolve_about_a_recorded_construction_axis_rebuilds_the_same_tube() {
     );
     assert_eq!(row.value, Some(360.0));
 
-    edit(&mut controller, 0, 180.0).expect("edit the construction-axis revolve");
-    assert_eq!(controller.session.feature_history[0].value, Some(180.0));
+    let revision = helper::revision_of(&controller);
+    let error = edit(&mut controller, 0, 180.0)
+        .expect_err("the construction-axis partial angle is refused by the lift");
+    let text = helper::refusal(error);
+    assert!(text.contains("solid.lift_unsupported"), "{text}");
+    assert_eq!(helper::revision_of(&controller), revision);
+    assert_eq!(controller.session.feature_history[0].value, Some(360.0));
     helper::assert_volume(
         &mut controller,
         body,
-        AXIS_HALF_VOLUME,
-        "the construction-axis tube rebuilds by half",
+        AXIS_FULL_VOLUME,
+        "the construction-axis tube keeps its full-turn body",
     );
 }

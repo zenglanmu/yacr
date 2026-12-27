@@ -799,11 +799,11 @@ fn rollback_and_rollforward_replay_the_revolve_base_chain() {
             order: 0
         }]
     );
-    let calls = calls.lock().unwrap().clone();
-    assert_eq!(calls.len(), 1, "only the revolve base ran: {calls:?}");
+    let first = calls.lock().unwrap().clone();
+    assert_eq!(first.len(), 1, "only the revolve base ran: {first:?}");
     assert!(
-        matches!(&calls[0], RebuildCall::Revolve { .. }),
-        "{calls:?}"
+        matches!(&first[0], RebuildCall::Revolve { .. }),
+        "{first:?}"
     );
 
     execute(

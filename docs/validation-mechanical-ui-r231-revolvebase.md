@@ -89,3 +89,9 @@ python3 scripts/check-i18n.py
   该既有边界算法。
 - 未改 `.ymodel` minor、`FeatureHistoryRow` 字段、命令 ID、i18n、前端、插件；未运行任何构建/测试/
   截图；无像素/GPU/性能结论。
+
+## 主控验证修正（2026-12-28）
+
+- 真实 solidcore 测试 `solid_revolve_rebuild.rs` 原计划断言 180°/90° 部分角重建体积（75π/37.5π/36π）；运行返回 `solid.lift_unsupported: a 'rational-spline' edge curve is not mapped to the neutral B-rep in P1 (only lines, circles (full or open) and exactly straight splines are)`——solidcore 部分角旋转产生 rational-spline 边，当前中性 B-rep 抬升不支持。测试改为断言显式拒绝、零写入/零修订/零 undo/体积与行角度保持 360°；整圈 360° 编辑/重开重建通过。cad-app fake modeler 10 项仍覆盖角度参数与事务路径。
+- `revolve_base_rebuild.rs` 修正 rollback/rollforward 测试的 `calls` 遮蔽编译错误（第一次 clone 改名 `first`，rollforward 后再 lock 共享 Arc）。
+- AGENTS feature-history 句补充部分角限制。
