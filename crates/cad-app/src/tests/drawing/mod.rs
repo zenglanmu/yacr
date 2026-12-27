@@ -343,6 +343,7 @@ mod sheet_format_clean_titles;
 mod sheet_format_all;
 // `SHEETFORMAT <format> ALL`: single-token, active-space and layout-free boundaries.
 mod sheet_format_all_context;
+mod sheet_list_format;
 mod sheet_numbers;
 // `sheet_size`: paper size from any available sheet-border edge.
 mod sheet_size_borders;

@@ -217,14 +217,34 @@ fn sheetlist_writes_the_layout_index() {
         outcome.diagnostics
     );
     let rows = table_for(&app, crate::app_drawing_paper_tables::SHEET_LIST_ORDER);
-    assert!(rows.iter().any(|entity| matches!(
-        &entity.geometry,
-        SemanticGeometry::Text { text, .. } if text == "Sheet1"
-    )));
-    assert!(rows.iter().any(|entity| matches!(
-        &entity.geometry,
-        SemanticGeometry::Text { text, .. } if text == "SHEET"
-    )));
+    for expected in ["SHEET", "NAME", "ENTITIES", "FORMAT", "Sheet1", "0"] {
+        assert!(
+            rows.iter().any(|entity| matches!(
+                &entity.geometry,
+                SemanticGeometry::Text { text, .. } if text == expected
+            )),
+            "missing {expected}: {rows:?}"
+        );
+    }
+    // The fixture layout draws no standard border: the FORMAT cell is written
+    // as one empty TEXT cell, and four columns still give eight table lines.
+    assert_eq!(
+        rows.iter()
+            .filter(|entity| matches!(
+                &entity.geometry,
+                SemanticGeometry::Text { text, .. } if text.is_empty()
+            ))
+            .count(),
+        1,
+        "one empty FORMAT cell"
+    );
+    assert_eq!(
+        rows.iter()
+            .filter(|entity| matches!(&entity.geometry, SemanticGeometry::Line { .. }))
+            .count(),
+        8,
+        "three horizontal rules and five column dividers"
+    );
     execute(
         &mut app,
         &mut session,

@@ -7,7 +7,10 @@
 //!
 //! * `WELDCUTLIST` uses [`crate::weldment_cut_rows`] (profile/section, summed
 //!   source-line length, member count);
-//! * `SHEETLIST` lists `drawing.layouts()` (1-based index, name, entity count);
+//! * `SHEETLIST` lists `drawing.layouts()` (1-based index, name, entity count,
+//!   sheet format token); the format column is derived from the layout's drawn
+//!   standard frame via [`crate::current_sheet_format`], and a sheet with no
+//!   recognisable standard border writes an empty cell;
 //! * `MATLIST` lists `drawing.materials().iter()` (name, colour, transparency).
 //! * `BIMTABLE` lists the document's BIM components through the same projection
 //!   as `cad_bim_query` (`BimIndex::rows`, every component, never paged or
@@ -439,10 +442,14 @@ impl Application {
             .layouts()
             .enumerate()
             .map(|(index, layout)| {
+                let format = current_sheet_format(&drawing, layout.id)
+                    .map(|format| format.token().to_string())
+                    .unwrap_or_default();
                 vec![
                     (index + 1).to_string(),
                     layout.name.clone(),
                     drawing.layout_entities(layout.id).len().to_string(),
+                    format,
                 ]
             })
             .collect::<Vec<_>>();
@@ -452,8 +459,8 @@ impl Application {
             command,
             "SHEETLIST",
             SHEET_LIST_ORDER,
-            &[15.0, 60.0, 20.0],
-            &["SHEET", "NAME", "ENTITIES"],
+            &[15.0, 60.0, 20.0, 15.0],
+            &["SHEET", "NAME", "ENTITIES", "FORMAT"],
             &rows,
             input,
             "drawing.tables.no_sheets",
