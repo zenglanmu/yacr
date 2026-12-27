@@ -261,6 +261,86 @@ fn a_detail_view_survives_save_and_reinstall() {
 }
 
 #[test]
+fn a_detail_after_a_projected_view_survives_save_and_reinstall_without_copy_duplicates() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DrawView,
+        CommandPayload::DrawingView(cad_app::DrawingViewInput {
+            direction: "FRONT".into(),
+            scale: 1.0,
+        }),
+    );
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
+            center: [75.0, 40.0],
+            radius: 10.0,
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-source".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(
+        sheet.viewports.len(),
+        3,
+        "base + projected view + detail viewports"
+    );
+    let detail = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAIL_"))
+        .expect("detail layer");
+    let rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == detail.id)
+        .collect();
+    let lines: Vec<&DbEntity> = rows
+        .iter()
+        .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
+        .map(|entity| *entity)
+        .collect();
+    assert_eq!(
+        lines.len(),
+        4,
+        "the four inner-square model lines are copied once; VIEW_TOP copies add nothing"
+    );
+    for entity in &lines {
+        let SemanticGeometry::Line { start, end } = &entity.geometry else {
+            panic!("expected LINE, got {:?}", entity.geometry);
+        };
+        for point in [start, end] {
+            let distance = ((point.x - 75.0).powi(2) + (point.y - 40.0).powi(2)).sqrt();
+            assert!(distance <= 10.0 + 1e-6, "clipped point outside the disc");
+        }
+    }
+    assert_eq!(
+        rows.iter()
+            .filter(|entity| matches!(entity.geometry, SemanticGeometry::Circle { .. }))
+            .count(),
+        1,
+        "only the detail boundary circle"
+    );
+}
+
+#[test]
 fn a_detail_view_copies_clipped_curves_and_points_across_save_and_reinstall() {
     let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     let document = source.document_id;

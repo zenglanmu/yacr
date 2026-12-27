@@ -40,6 +40,35 @@ const CONTAINMENT_SAMPLES: usize = 128;
 /// lies inside it; touching or nearer curves fall back to the approximation.
 const INSIDE_MARGIN: f64 = 1e-6;
 
+/// Layer-name prefixes reserved for the drawing-view, section-view and
+/// detail-view copies the application itself writes: `DRAWVIEW` uses
+/// `VIEW_*`, `SECTIONVIEW` uses `SECTION_*`/`CUTMARK_*`, and `DETAILVIEW`
+/// uses `DETAIL_*`/`DETAILMARK_*`. A `DETAILVIEW` source scan skips
+/// model-space entities on these layers so earlier copies are never re-copied
+/// as top-model geometry; ordinary user layers (and `DATUM_*` reference
+/// geometry) stay eligible.
+const VIEW_COPY_LAYER_PREFIXES: [&str; 5] =
+    ["VIEW_", "SECTION_", "DETAIL_", "DETAILMARK_", "CUTMARK_"];
+
+/// True when a layer name starts with one of the application-owned
+/// drawing-copy prefixes, compared ASCII case-insensitively.
+pub(crate) fn is_view_copy_layer(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    VIEW_COPY_LAYER_PREFIXES
+        .iter()
+        .any(|prefix| upper.starts_with(prefix))
+}
+
+/// True when a model-space entity on `layer` is a top-model source for
+/// `DETAILVIEW`: the layer must exist and not be a drawing-copy layer (an
+/// unknown layer id is treated as a plain user layer, matching the historical
+/// model-space-only filter).
+pub(crate) fn is_model_source_layer(drawing: &cad_db::DrawingDatabase, layer: LayerId) -> bool {
+    drawing
+        .layer(layer)
+        .is_none_or(|layer| !is_view_copy_layer(&layer.name))
+}
+
 /// The copies one `DETAILVIEW` collects from the top-model geometry.
 #[derive(Default)]
 pub(crate) struct Copies {

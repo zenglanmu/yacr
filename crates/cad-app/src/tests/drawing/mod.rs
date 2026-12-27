@@ -325,6 +325,7 @@ mod detail_ellipse_rotated;
 mod detail_exact_curves;
 mod detail_poly;
 mod detail_rect;
+mod detail_source_filter;
 mod make_unique;
 mod multisheet;
 // Automatic title-block page numbers (`SHEET i/N`) across sheet commands.

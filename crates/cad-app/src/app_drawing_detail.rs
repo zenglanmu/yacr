@@ -23,6 +23,11 @@
 //! are clipped to the ellipse (rotated and scaled to the unit disc), and the
 //! viewport fits the ellipse's rotated axis-aligned bounding box. The copies
 //! persist and undo like any drawing geometry (no associative update).
+//! The source scan only takes model-space entities on non-copy layers: layer
+//! names with the ASCII case-insensitive prefixes `VIEW_`, `SECTION_`,
+//! `DETAIL_`, `DETAILMARK_` and `CUTMARK_` (written by earlier `DRAWVIEW`,
+//! `SECTIONVIEW` and `DETAILVIEW` runs) are excluded, so view/section/detail
+//! copies are never re-copied; ordinary user layers stay model sources.
 //!
 //! The parent view gets the static detail marker on a separate
 //! `DETAILMARK_<n>` layer: for a circle, the boundary CIRCLE at the model center
@@ -564,6 +569,9 @@ impl Application {
         for entity in drawing
             .entities()
             .filter(|entity| entity.space == SpaceId::Model)
+            .filter(|entity| {
+                crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
+            })
         {
             copies.add(&entity.geometry, &boundary);
         }
