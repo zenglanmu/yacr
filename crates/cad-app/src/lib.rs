@@ -567,6 +567,7 @@ mod app_drawing_detail_curves;
 mod app_drawing_detail_ellipse;
 mod app_drawing_detail_poly;
 mod app_drawing_items;
+mod app_drawing_items_model;
 mod app_drawing_note;
 mod app_drawing_paper_tables;
 mod app_drawing_revisions;

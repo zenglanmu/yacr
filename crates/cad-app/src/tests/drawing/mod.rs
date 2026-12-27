@@ -595,6 +595,9 @@ mod revolve;
 mod sweep;
 // `DRAWMODELITEMS`: derived drawing dimensions from visible model lines.
 mod model_items;
+// `DRAWMODELITEMS`: derived dimensions from visible model CIRCLE/ARC/ELLIPSE
+// geometry, mixed models, dedup and the shared item cap.
+mod model_items_curves;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).

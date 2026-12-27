@@ -617,8 +617,9 @@ pub enum CommandId {
     DrawTitle,
     /// `DRAWDIM` (Work-only): one linear dimension annotation on the active view.
     DrawDim,
-    /// `DRAWMODELITEMS` (Work-only): one derived linear dimension per visible
-    /// model line on the active sheet's first supported viewport.
+    /// `DRAWMODELITEMS` (Work-only): one derived dimension per visible model
+    /// LINE (linear), CIRCLE (diameter), ARC (radius) or ELLIPSE (major
+    /// diameter) on the active sheet's first supported viewport.
     DrawModelItems,
     /// `DRAWSMARTDIM` (Work-only): one auto-typed linear, diameter or radius dimension on the selected model LINE, CIRCLE or ARC in the active sheet's view.
     DrawSmartDim,

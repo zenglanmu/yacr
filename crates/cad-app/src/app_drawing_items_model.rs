@@ -1,0 +1,510 @@
+//! `DRAWMODELITEMS`: derive one dimension per visible model LINE, CIRCLE, ARC
+//! or full ELLIPSE on the active sheet's first supported projected view.
+//!
+//! This is the bounded "Model Items" import. A LINE becomes a linear dimension
+//! between its projected endpoints (dimension line, two end ticks, value text);
+//! a CIRCLE a `Ø` diameter text plus leader; an ARC an `R` radius text plus
+//! leader; a full ELLIPSE a major-axis `Ø` text plus leader. Projection and
+//! paper-entity rules are shared with `DRAWSMARTDIM` (same `inside` tests,
+//! paper-radius/midpoint/major-axis planning and entity helpers). Each result is
+//! an ordinary paper-space annotation written in one transaction / one undo
+//! step; it is **not associative** and does not update when the model changes.
+//!
+//! Identical projected geometry is deduplicated across the model rows, and the
+//! same `MODEL_ITEM_CAP` applies to every supported type. Curves use the fixed
+//! `DRAWSMARTDIM` leader/text anchor (not checked against the sheet edge; lines
+//! keep the existing `on_sheet` offset fallback) and overlapping leaders are not
+//! resolved.
+
+use crate::app_drawing::next_transaction_id;
+use crate::app_drawing_items::{first_supported_view, normal_faces_view};
+use crate::app_drawing_sheet::{
+    diameter_dimension_entities, ellipse_major_dimension_entities, invalid, line_entity,
+    plan_ellipse_major_dimension, radius_dimension_entities, EllipseMajorPlanned,
+};
+use crate::*;
+use cad_db::{DbEntity, DrawingDatabase};
+use cad_domain::{EntityId, ObjectId, Point3, SemanticGeometry, SpaceId};
+use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
+
+/// Most dimensions one `DRAWMODELITEMS` run writes; a document with more visible
+/// model items is refused by name instead of being silently truncated.
+pub(crate) const MODEL_ITEM_CAP: usize = 64;
+/// Paper offset of the dimension line from the source line, in millimetres.
+const DIM_OFFSET: f64 = 6.0;
+
+fn rounded(value: f64) -> i64 {
+    (value * 1e6).round() as i64
+}
+
+/// One planned dimension in model-entity order.
+enum ModelItem {
+    Line {
+        start: (f64, f64),
+        end: (f64, f64),
+        distance: f64,
+    },
+    Circle {
+        center: (f64, f64),
+        paper_radius: f64,
+        diameter: f64,
+    },
+    Arc {
+        mid: (f64, f64),
+        radius: f64,
+    },
+    Ellipse(EllipseMajorPlanned),
+}
+
+/// The dedup key of one projected model item. Each variant keeps the rounded
+/// paper-space values that fix the written annotation: line endpoints, circle
+/// centre/paper radius, arc centre/paper midpoint/start/sweep, and ellipse
+/// paper centre/major endpoint/diameter/ratio.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum ItemKey {
+    Line(i64, i64, i64, i64),
+    Circle(i64, i64, i64),
+    Arc(i64, i64, i64, i64, i64, i64),
+    Ellipse(i64, i64, i64, i64, i64, i64),
+}
+
+/// Append one paper-space line and return nothing (the id comes from the batch).
+fn push_paper_line(
+    candidate: &mut DrawingDatabase,
+    entities: &mut Vec<DbEntity>,
+    layout: cad_domain::LayoutId,
+    a: (f64, f64),
+    b: (f64, f64),
+) {
+    let id = candidate.allocate_entity_id();
+    entities.push(line_entity(id, layout, a, b, 100 + entities.len() as i64));
+}
+
+/// Re-base entities produced by a shared `DRAWSMARTDIM` helper onto the running
+/// draw-order band. The helpers order their own local pair from 100; here every
+/// written paper row continues the same `100 + entities.len()` sequence as the
+/// LINE path so multiple curve annotations never share a draw order.
+fn push_rebased(entities: &mut Vec<DbEntity>, generated: Vec<DbEntity>) {
+    for mut entity in generated {
+        entity.draw_order = 100 + entities.len() as i64;
+        entities.push(entity);
+    }
+}
+
+impl Application {
+    /// `DRAWMODELITEMS`: one derived dimension per visible model item.
+    pub(crate) fn draw_model_items(
+        &mut self,
+        session: &SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        crate::app_utility::require_none_payload(command, "DRAWMODELITEMS")?;
+        let SpaceId::Paper(layout) = session.active_space else {
+            return Err(invalid(
+                "drawing.no_sheet",
+                "DRAWMODELITEMS annotates the active paper sheet; switch to a sheet first",
+            ));
+        };
+        let document_id = command.document;
+        let drawing = self.drawing(document_id)?.clone();
+        let layout_row = drawing.layout(layout).ok_or_else(|| {
+            invalid(
+                "drawing.no_sheet",
+                format!("layout {} is not in this document", layout.0),
+            )
+        })?;
+        let (viewport, frozen) = first_supported_view(layout_row).ok_or_else(|| {
+            invalid(
+                "drawing.no_view",
+                format!("layout {} has no supported projected view", layout.0),
+            )
+        })?;
+        let visible_layers: std::collections::BTreeSet<cad_domain::LayerId> = drawing
+            .layers()
+            .filter(|layer| layer.visible)
+            .map(|layer| layer.id)
+            .collect();
+        let ([min_x, min_y], [max_x, max_y]) = viewport.paper_bounds();
+        let inside = |point: &Point3| {
+            point.x >= min_x - 1e-9
+                && point.x <= max_x + 1e-9
+                && point.y >= min_y - 1e-9
+                && point.y <= max_y + 1e-9
+        };
+        let cap_error = |saw_curve: bool| {
+            let noun = if saw_curve { "model items" } else { "model lines" };
+            invalid(
+                "drawitem.cap",
+                format!(
+                    "the active view has more than {MODEL_ITEM_CAP} visible {noun}; \
+                     DRAWMODELITEMS refuses rather than silently truncating"
+                ),
+            )
+        };
+
+        let mut seen: std::collections::BTreeSet<ItemKey> = std::collections::BTreeSet::new();
+        let mut plans: Vec<ModelItem> = Vec::new();
+        let mut saw_curve = false;
+        for entity in drawing.entities() {
+            if entity.space != SpaceId::Model || !visible_layers.contains(&entity.layer) {
+                continue;
+            }
+            if frozen.get(&entity.layer).copied().unwrap_or(false) {
+                continue;
+            }
+            match &entity.geometry {
+                SemanticGeometry::Line { start, end } => {
+                    let distance = (end.x - start.x)
+                        .hypot(end.y - start.y)
+                        .hypot(end.z - start.z);
+                    if !(distance.is_finite() && distance > 1e-9) {
+                        continue;
+                    }
+                    let a = viewport.model_to_paper(*start);
+                    let b = viewport.model_to_paper(*end);
+                    if !inside(&a) || !inside(&b) {
+                        continue;
+                    }
+                    let (a_key, b_key) = if (a.x, a.y) <= (b.x, b.y) {
+                        ((a.x, a.y), (b.x, b.y))
+                    } else {
+                        ((b.x, b.y), (a.x, a.y))
+                    };
+                    let key = ItemKey::Line(
+                        rounded(a_key.0),
+                        rounded(a_key.1),
+                        rounded(b_key.0),
+                        rounded(b_key.1),
+                    );
+                    if !seen.insert(key) {
+                        continue;
+                    }
+                    if plans.len() >= MODEL_ITEM_CAP {
+                        return Err(cap_error(saw_curve));
+                    }
+                    plans.push(ModelItem::Line {
+                        start: (a.x, a.y),
+                        end: (b.x, b.y),
+                        distance,
+                    });
+                }
+                SemanticGeometry::Circle {
+                    center,
+                    normal,
+                    radius,
+                } => {
+                    saw_curve = true;
+                    let (center, normal, radius) = (*center, *normal, *radius);
+                    if !(center.x.is_finite() && center.y.is_finite() && center.z.is_finite()) {
+                        continue;
+                    }
+                    if !(radius.is_finite() && radius > 1e-9) {
+                        continue;
+                    }
+                    let diameter = radius * 2.0;
+                    if !(diameter.is_finite() && diameter > 0.0) {
+                        continue;
+                    }
+                    if !normal_faces_view(&normal) {
+                        continue;
+                    }
+                    let paper_center = viewport.model_to_paper(center);
+                    if !inside(&paper_center) {
+                        continue;
+                    }
+                    let radius_edge = viewport.model_to_paper(Point3 {
+                        x: center.x + radius,
+                        y: center.y,
+                        z: center.z,
+                    });
+                    let paper_radius =
+                        (radius_edge.x - paper_center.x).hypot(radius_edge.y - paper_center.y);
+                    if !(paper_radius.is_finite() && paper_radius > 1e-9) {
+                        continue;
+                    }
+                    let key = ItemKey::Circle(
+                        rounded(paper_center.x),
+                        rounded(paper_center.y),
+                        rounded(paper_radius),
+                    );
+                    if !seen.insert(key) {
+                        continue;
+                    }
+                    if plans.len() >= MODEL_ITEM_CAP {
+                        return Err(cap_error(saw_curve));
+                    }
+                    plans.push(ModelItem::Circle {
+                        center: (paper_center.x, paper_center.y),
+                        paper_radius,
+                        diameter,
+                    });
+                }
+                SemanticGeometry::Arc {
+                    center,
+                    normal,
+                    radius,
+                    start,
+                    sweep,
+                } => {
+                    saw_curve = true;
+                    let (center, normal, radius, start, sweep) =
+                        (*center, *normal, *radius, *start, *sweep);
+                    if !(center.x.is_finite() && center.y.is_finite() && center.z.is_finite()) {
+                        continue;
+                    }
+                    if !(radius.is_finite() && radius > 1e-9) {
+                        continue;
+                    }
+                    if !(start.is_finite() && sweep.is_finite() && sweep.abs() > 1e-12) {
+                        continue;
+                    }
+                    let mid_angle = start + sweep / 2.0;
+                    if !mid_angle.is_finite() {
+                        continue;
+                    }
+                    if !normal_faces_view(&normal) {
+                        continue;
+                    }
+                    let paper_center = viewport.model_to_paper(center);
+                    if !inside(&paper_center) {
+                        continue;
+                    }
+                    let mid =
+                        crate::app_extended_w9_draw::arc_point(center, normal, radius, mid_angle);
+                    let paper_mid = viewport.model_to_paper(mid);
+                    if !inside(&paper_mid) {
+                        continue;
+                    }
+                    let paper_radius =
+                        (paper_mid.x - paper_center.x).hypot(paper_mid.y - paper_center.y);
+                    if !(paper_radius.is_finite() && paper_radius > 1e-9) {
+                        continue;
+                    }
+                    let key = ItemKey::Arc(
+                        rounded(paper_center.x),
+                        rounded(paper_center.y),
+                        rounded(paper_mid.x),
+                        rounded(paper_mid.y),
+                        rounded(start),
+                        rounded(sweep),
+                    );
+                    if !seen.insert(key) {
+                        continue;
+                    }
+                    if plans.len() >= MODEL_ITEM_CAP {
+                        return Err(cap_error(saw_curve));
+                    }
+                    plans.push(ModelItem::Arc {
+                        mid: (paper_mid.x, paper_mid.y),
+                        radius,
+                    });
+                }
+                SemanticGeometry::Ellipse {
+                    center,
+                    normal,
+                    major_axis,
+                    ratio,
+                    start,
+                    sweep,
+                } => {
+                    saw_curve = true;
+                    let Ok(planned) = plan_ellipse_major_dimension(
+                        center,
+                        normal,
+                        major_axis,
+                        *ratio,
+                        *start,
+                        *sweep,
+                        viewport.as_ref(),
+                    ) else {
+                        continue;
+                    };
+                    let paper_center = viewport.model_to_paper(*center);
+                    let key = ItemKey::Ellipse(
+                        rounded(paper_center.x),
+                        rounded(paper_center.y),
+                        rounded(planned.paper_major.0),
+                        rounded(planned.paper_major.1),
+                        rounded(planned.diameter),
+                        rounded(*ratio),
+                    );
+                    if !seen.insert(key) {
+                        continue;
+                    }
+                    if plans.len() >= MODEL_ITEM_CAP {
+                        return Err(cap_error(saw_curve));
+                    }
+                    plans.push(ModelItem::Ellipse(planned));
+                }
+                _ => continue,
+            }
+        }
+        if plans.is_empty() {
+            let detail = if saw_curve {
+                "the active view has no visible model geometry to dimension"
+            } else {
+                "the active view has no visible model lines to dimension"
+            };
+            return Err(invalid("drawitem.nothing", detail));
+        }
+
+        let mut candidate = drawing;
+        let transaction = next_transaction_id();
+        let mut entities: Vec<DbEntity> = Vec::new();
+        let (sheet_w, sheet_h) = crate::app_drawing_sheet::sheet_size(&candidate, layout);
+        let on_sheet =
+            |x: f64, y: f64| (0.0..=sheet_w).contains(&x) && (0.0..=sheet_h).contains(&y);
+        let mut written = 0usize;
+        for item in plans {
+            match item {
+                ModelItem::Line {
+                    start: (ax, ay),
+                    end: (bx, by),
+                    distance,
+                } => {
+                    let dx = bx - ax;
+                    let dy = by - ay;
+                    let length = dx.hypot(dy);
+                    if !(length.is_finite() && length > 1e-9) {
+                        continue;
+                    }
+                    let mut nx = -dy / length * DIM_OFFSET;
+                    let mut ny = dx / length * DIM_OFFSET;
+                    if !on_sheet(ax + nx, ay + ny) || !on_sheet(bx + nx, by + ny) {
+                        nx = -nx;
+                        ny = -ny;
+                        if !on_sheet(ax + nx, ay + ny) || !on_sheet(bx + nx, by + ny) {
+                            continue;
+                        }
+                    }
+                    let a = (ax + nx, ay + ny);
+                    let b = (bx + nx, by + ny);
+                    push_paper_line(&mut candidate, &mut entities, layout, a, b);
+                    let (tx, ty) = (-dy / length, dx / length);
+                    for (px, py) in [a, b] {
+                        push_paper_line(
+                            &mut candidate,
+                            &mut entities,
+                            layout,
+                            (px - tx, py - ty),
+                            (px + tx, py + ty),
+                        );
+                    }
+                    let id = candidate.allocate_entity_id();
+                    entities.push(crate::drawing_title::paper_text(
+                        id,
+                        layout,
+                        Point3 {
+                            x: (a.0 + b.0) * 0.5 + tx * 1.6,
+                            y: (a.1 + b.1) * 0.5 + ty * 1.6,
+                            z: 0.0,
+                        },
+                        format!("{distance:.2}"),
+                        3.5,
+                        100 + entities.len() as i64,
+                    ));
+                    written += 1;
+                }
+                ModelItem::Circle {
+                    center,
+                    paper_radius,
+                    diameter,
+                } => {
+                    let generated = diameter_dimension_entities(
+                        &mut candidate,
+                        layout,
+                        center,
+                        paper_radius,
+                        diameter,
+                    );
+                    push_rebased(&mut entities, generated);
+                    written += 1;
+                }
+                ModelItem::Arc { mid, radius } => {
+                    let generated =
+                        radius_dimension_entities(&mut candidate, layout, mid, radius);
+                    push_rebased(&mut entities, generated);
+                    written += 1;
+                }
+                ModelItem::Ellipse(planned) => {
+                    let (generated, _) =
+                        ellipse_major_dimension_entities(&mut candidate, layout, &planned);
+                    push_rebased(&mut entities, generated);
+                    written += 1;
+                }
+            }
+        }
+        if entities.is_empty() {
+            let detail = if saw_curve {
+                "no visible model geometry could be placed on the sheet"
+            } else {
+                "no visible model line could be placed on the sheet"
+            };
+            return Err(invalid("drawitem.nothing", detail));
+        }
+        let count = written;
+        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = entities
+            .iter()
+            .map(|entity| (entity.id, Some(entity.clone())))
+            .collect();
+        let mut change_set = candidate
+            .apply_drawing_changes_with_blocks_display_layers_and_layouts(
+                "draw model items",
+                transaction,
+                &[],
+                entity_changes,
+                &[],
+                &[],
+                &[],
+            )?;
+        change_set.scope.header();
+        let patches: Vec<DrawingPatch> = entities
+            .iter()
+            .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
+            .collect();
+        self.publish_candidate(
+            document_id,
+            candidate,
+            DrawingUndoRecord {
+                transaction,
+                label: "draw model items".into(),
+                patches,
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+        )?;
+        let message = if saw_curve {
+            format!(
+                "DRAWMODELITEMS: wrote {count} dimension(s) on layout {} from the visible model \
+                 geometry (static annotations; associative model items are NOT IMPLEMENTED)",
+                layout.0
+            )
+        } else {
+            format!(
+                "DRAWMODELITEMS: wrote {count} linear dimension(s) on layout {} from the \
+                 visible model lines (static annotations; associative model items are NOT \
+                 IMPLEMENTED)",
+                layout.0
+            )
+        };
+        Ok(CommandOutcome {
+            objects: entities
+                .iter()
+                .map(|entity| ObjectId(entity.id.0))
+                .collect(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "drawing.model_items".into(),
+                message,
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+}

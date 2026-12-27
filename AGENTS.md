@@ -342,8 +342,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   距离/角度都按行 `value` 持久化；托盘/配合类型按类型列重合/平行/垂直/距离/角度/锁定/同轴心/相切/对称九种已实现配合，选择数为 2（对称配合为 3）时启用、否则禁用并提示，配合列表可逐行删除；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性）与工程图选项卡/托盘
   （`MAKEDRAWING`
   建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
-  显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图的每条可见模型 LINE 写一个线性尺寸
-  （>64 条按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型 LINE
+  显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
+  按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
+  `DRAWSMARTDIM`；同几何去重，>64 条/项按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型 LINE
   投影后写一条线性尺寸（非 LINE/未选/不在视图按名拒绝）、`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 改行、
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
   `tables/drawing-bom-template.json`/minor 40），`BOMCOLUMN ADD|DELETE` 定义文档级额外列

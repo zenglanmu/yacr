@@ -58,8 +58,9 @@ Measurements 框；阶段 4：`bim` 接线为域 ribbon（`ribbon` 槽）+左侧
 一个真实 `PaperViewport` 投影视图（一个 revision/一个撤销步；图纸面板读 `cad_status.layouts`，
 含 `titleFields`）。`DRAWTITLE <title|sheet|scale> <text>` 改写标题栏字段；`DRAWDIM x1 y1 x2 y2`
 在视图内写一条按模型距离显示的 paper 线性尺寸（越界/无图纸按名拒绝）；`DRAWMODELITEMS` 按活动图纸
-第一个受支持的投影视图，为每条可见模型 `LINE` 写一个线性尺寸（尺寸线/端标记/数值文本；>64 条按
-`drawitem.cap` 拒绝而非截断，注释静态不关联）；`DRAWSMARTDIM` 把当前选中的一条可见模型 `LINE`
+第一个受支持的投影视图，为每条可见模型 `LINE`/`CIRCLE`/`ARC`/`ELLIPSE` 按类型写尺寸（`LINE` 线性
+尺寸（尺寸线/端标记/数值文本）；`CIRCLE` 直径 `Ø`、`ARC` 半径 `R`、`ELLIPSE` 长轴直径 `Ø`，投影与尺寸实体
+规则同 `DRAWSMARTDIM`，同几何去重；>64 条/项按 `drawitem.cap` 拒绝而非截断，注释静态不关联）；`DRAWSMARTDIM` 把当前选中的一条可见模型 `LINE`
 投影后写一条线性尺寸（非 LINE/未选中/不在视图按名拒绝）；第 107 轮起也接受 XY 平面内、面向活动视图的可见模型 `CIRCLE`：写 `Ø<diameter:.2>` 文本 + 45° 纸面引线（平面/退化/越界/隐藏/冻结按名拒绝）；第 108 轮起也接受同条件可见模型 `ARC`：写 `R<radius:.2>` 半径文本 + 引线（弧中点投影 `mid_angle=start+sweep/2`、+Z `(cos,sin)`/−Z `(−cos,sin)`；圆弧中点须在视图内）；第 109 轮起也接受两个可见模型 `LINE`：写两条纸面直线交点为圆心的 12 mm 纸面 ARC（+Z、sweep 取锐角扇区）与 `θ.2f°` 文本（θ=acos(|u1·u2|)∈(0,90]，位于角平分线弧外 3 mm），一事务/一步撤销；两线非 LINE → `drawsmartdim.angle_lines`、平行/共线 → `drawsmartdim.parallel`；其它几何（SPLINE 等）仍 `drawsmartdim.not_line`（第 113 轮起 ELLIPSE 也支持，见下；`ELLIPSE` 长轴直径）；`DRAWBOM` 按模型空间 INSERT
 的块名分组计数，在活动图纸写 ITEM/PART/QTY 表（重复/空/超预算按名拒绝）；插入后
 `BOMSET <item> QTY <n>|PART <name>` 改行、`BOMDELETE <item>` 删行并重编号，表格几何按行集在一
