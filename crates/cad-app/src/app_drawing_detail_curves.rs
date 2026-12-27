@@ -47,7 +47,7 @@
 //! `(x, y)` and the radius (the entity `normal` is not projected).
 //!
 //! `add_model_sources` expands `Body3d` sources like `DRAWVIEW`
-//! (`expand_source`, exact B-rep edges only, no display fallback). Body
+//! (`expand_source_with_stats`, exact B-rep edges only, no display fallback). Body
 //! CIRCLE/ARC edges in the model XY plane (a −Z ARC is re-expressed in the +Z
 //! frame) follow the rules above; body CIRCLE/ARC edges in other planes are
 //! projected onto model XY as sampled polylines clipped by the boundary

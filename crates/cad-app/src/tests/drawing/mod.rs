@@ -438,6 +438,9 @@ mod view_source_filter;
 mod view_body_curves;
 mod view_body_edges;
 mod view_body_edges_helpers;
+// DRAWVIEW/DETAILVIEW diagnostics for unavailable bodies and skipped exact
+// B-rep edges (once per command, including STANDARD; no display fallback).
+mod view_body_diagnostics;
 // The imported-content (picture-branch DIMENSION / spline-path MULTILEADER)
 // decomposition tests, split out of `explode` so both files stay inside the
 // code-size limit.

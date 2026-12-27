@@ -44,13 +44,14 @@
 //! ELLIPSE/SPLINE sources outside the model XY plane are skipped (the exact copies
 //! and sampled approximations cover the XY-plane sources only).
 //! A `Body3d` source is expanded like `DRAWVIEW` into its deduplicated exact
-//! B-rep edges (`app_drawing_view_body::expand_source`; `Unavailable` bodies and
+//! B-rep edges (`app_drawing_view_body::expand_source_with_stats`; `Unavailable` bodies and
 //! `Unsupported` edges produce nothing, no display fallback) before the same
 //! boundary rules apply.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
 use crate::app_drawing_view::{clip, fit_transform};
+use crate::app_drawing_view_body::push_source_expansion_diagnostics as push_body_diag;
 use crate::*;
 
 use cad_db::{
@@ -587,7 +588,8 @@ impl Application {
             ));
         }
         let mut copies = crate::app_drawing_detail_curves::Copies::default();
-        crate::app_drawing_detail_body::add_model_sources(&drawing, &boundary, &mut copies);
+        let expansion_stats =
+            crate::app_drawing_detail_body::add_model_sources(&drawing, &boundary, &mut copies);
         if copies.is_empty() {
             let kind = match shape {
                 DetailShape::Circle => "circle",
@@ -981,6 +983,7 @@ impl Application {
                 ),
             });
         }
+        push_body_diag(&mut diagnostics, "DETAILVIEW", expansion_stats);
         Ok(CommandOutcome {
             objects: entities
                 .iter()

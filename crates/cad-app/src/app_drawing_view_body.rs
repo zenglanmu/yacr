@@ -14,6 +14,14 @@
 //! * there is no hidden-line removal: every exact edge is projected, visible or
 //!   not, and the copies are static (no associativity to the source body).
 //!
+//! Both skips are reported to the caller: [`expand_source_with_stats`] and
+//! [`view_source_entities_with_stats`] count unavailable bodies (one count per
+//! body) and edges that failed conversion (one count per edge occurrence,
+//! deduplicated shared edges excluded). [`push_source_expansion_diagnostics`]
+//! turns non-zero counts into `drawing.view_body_unavailable` /
+//! `drawing.view_body_edges_skipped` diagnostics; `DRAWVIEW` passes them once
+//! per command (including `STANDARD`), `DETAILVIEW` after its own diagnostics.
+//!
 //! The B-rep placement, when present, maps shell coordinates to world first:
 //! points through [`BrepPlacement::apply`], directions through
 //! [`BrepPlacement::apply_direction`], and radii/lengths scale by
@@ -52,7 +60,7 @@
 
 use cad_db::{DbEntity, DbObject, DrawingDatabase};
 use cad_domain::{
-    Body3d, BodyExact, BrepCurve, BrepPlacement, EntityId, ObjectId, Point3, Revision,
+    Body3d, BodyExact, BrepCurve, BrepPlacement, Diagnostic, EntityId, ObjectId, Point3, Revision,
     SemanticGeometry, SpaceId,
 };
 
@@ -71,8 +79,8 @@ const MIN_SWEEP: f64 = 1e-12;
 const DEDUPE_TOLERANCE: f64 = 1e-6;
 
 /// Whether `geometry` is a direct `DRAWVIEW` source kind. Bodies are not copied
-/// directly; [`expand_source`] expands them into their exact B-rep edge curves
-/// first.
+/// directly; [`expand_source_with_stats`] expands them into their exact B-rep
+/// edge curves first.
 pub(crate) fn copyable(geometry: &SemanticGeometry) -> bool {
     // LINE/POLYLINE/POINT project directly; CIRCLE/ARC/ELLIPSE/SPLINE are
     // projected exactly by `app_drawing_view_curves` (circle/arc/ellipse,
@@ -90,14 +98,70 @@ pub(crate) fn copyable(geometry: &SemanticGeometry) -> bool {
     )
 }
 
+/// Counts of model sources that produced no exact B-rep edge. Unsupported or
+/// unavailable non-body source kinds are not counted.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SourceExpansionStats {
+    /// Model-source `Body3d` rows whose `exact` is not `BodyExact::Exact` (one
+    /// count per body, never per edge).
+    pub(crate) unavailable_bodies: usize,
+    /// Exact B-rep edge occurrences whose conversion returned `None`
+    /// (unsupported curve or degenerate after placement). Edges dropped by the
+    /// shared-edge dedupe are not counted.
+    pub(crate) skipped_edges: usize,
+}
+
+impl SourceExpansionStats {
+    /// Add `other`'s counts into `self`.
+    pub(crate) fn accumulate(&mut self, other: SourceExpansionStats) {
+        self.unavailable_bodies += other.unavailable_bodies;
+        self.skipped_edges += other.skipped_edges;
+    }
+}
+
+/// Append the user-visible source-expansion diagnostics of one command, in a
+/// fixed order: unavailable bodies first, skipped exact edges second. Nothing
+/// is appended when both counts are zero, so clean views keep their exact old
+/// diagnostic list. `command` is the message prefix (`DRAWVIEW`,
+/// `DRAWVIEW STANDARD` or `DETAILVIEW`).
+pub(crate) fn push_source_expansion_diagnostics(
+    diagnostics: &mut Vec<Diagnostic>,
+    command: &str,
+    stats: SourceExpansionStats,
+) {
+    if stats.unavailable_bodies > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "drawing.view_body_unavailable".into(),
+            message: format!(
+                "{command}: {} body(ies) without exact B-rep edges were not projected; \
+                 the view does not fall back to display mesh geometry",
+                stats.unavailable_bodies
+            ),
+        });
+    }
+    if stats.skipped_edges > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "drawing.view_body_edges_skipped".into(),
+            message: format!(
+                "{command}: {} exact B-rep edge(s) were skipped \
+                 (unsupported curve or degenerate after placement)",
+                stats.skipped_edges
+            ),
+        });
+    }
+}
+
 /// Expand one model entity into the entities `DRAWVIEW` projects: a `Body3d`
 /// becomes its deduplicated exact B-rep edge rows, a copyable curve is kept as
-/// is, and anything else contributes nothing.
-pub(crate) fn expand_source(entity: &DbEntity) -> Vec<DbEntity> {
+/// is, and anything else contributes nothing. The returned stats count an
+/// unavailable body or a skipped exact edge when they occur.
+pub(crate) fn expand_source_with_stats(entity: &DbEntity) -> (Vec<DbEntity>, SourceExpansionStats) {
     match &entity.geometry {
-        SemanticGeometry::Body3d(body) => body_source_edges(entity, body),
-        geometry if copyable(geometry) => vec![entity.clone()],
-        _ => Vec::new(),
+        SemanticGeometry::Body3d(body) => body_source_edges_with_stats(entity, body),
+        geometry if copyable(geometry) => (vec![entity.clone()], SourceExpansionStats::default()),
+        _ => (Vec::new(), SourceExpansionStats::default()),
     }
 }
 
@@ -105,24 +169,43 @@ pub(crate) fn expand_source(entity: &DbEntity) -> Vec<DbEntity> {
 /// outside the drawing-copy layers (`VIEW_*`/`SECTION_*`/`DETAIL_*`/
 /// `DETAILMARK_*`/`CUTMARK_*`), with exact bodies expanded into their edge
 /// rows. Filtering happens before expansion so a body on a copy layer is
-/// excluded as a whole.
-pub(crate) fn view_source_entities(drawing: &DrawingDatabase) -> Vec<DbEntity> {
+/// excluded as a whole (and not counted by the stats).
+pub(crate) fn view_source_entities_with_stats(
+    drawing: &DrawingDatabase,
+) -> (Vec<DbEntity>, SourceExpansionStats) {
     let mut sources: Vec<DbEntity> = Vec::new();
+    let mut stats = SourceExpansionStats::default();
     for entity in drawing.entities() {
         if entity.space != SpaceId::Model || !is_model_source_layer(drawing, entity.layer) {
             continue;
         }
-        sources.extend(expand_source(entity));
+        let (expanded, entity_stats) = expand_source_with_stats(entity);
+        sources.extend(expanded);
+        stats.accumulate(entity_stats);
     }
-    sources
+    (sources, stats)
 }
 
 /// The exact B-rep edge rows of `body` (in shell → face → loop → edge order,
 /// first occurrence of each geometric edge kept). `Unavailable` bodies produce
-/// no rows.
+/// no rows. Kept for the source-expansion tests; the commands use
+/// [`expand_source_with_stats`].
+#[cfg(test)]
 pub(crate) fn body_source_edges(entity: &DbEntity, body: &Body3d) -> Vec<DbEntity> {
+    body_source_edges_with_stats(entity, body).0
+}
+
+/// `body_source_edges` plus the skip counts: one `unavailable_bodies` count
+/// for a non-`Exact` body, or one `skipped_edges` count per edge that
+/// `convert_edge` could not convert.
+fn body_source_edges_with_stats(
+    entity: &DbEntity,
+    body: &Body3d,
+) -> (Vec<DbEntity>, SourceExpansionStats) {
+    let mut stats = SourceExpansionStats::default();
     let BodyExact::Exact(brep) = &body.exact else {
-        return Vec::new();
+        stats.unavailable_bodies += 1;
+        return (Vec::new(), stats);
     };
     let placement = brep.placement.unwrap_or_else(BrepPlacement::identity);
     let mut keys: Vec<EdgeKey> = Vec::new();
@@ -132,6 +215,7 @@ pub(crate) fn body_source_edges(entity: &DbEntity, body: &Body3d) -> Vec<DbEntit
             for loop_ in &face.loops {
                 for curve in &loop_.edges {
                     let Some((geometry, key)) = convert_edge(curve, &placement) else {
+                        stats.skipped_edges += 1;
                         continue;
                     };
                     if keys.iter().any(|seen| seen.same(&key)) {
@@ -143,7 +227,7 @@ pub(crate) fn body_source_edges(entity: &DbEntity, body: &Body3d) -> Vec<DbEntit
             }
         }
     }
-    rows
+    (rows, stats)
 }
 
 /// A world-space deduplication key for one exact edge (see the module docs for

@@ -25,7 +25,9 @@
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{layout_view_region, standard_view_clips, two_band_split};
-use crate::app_drawing_view_body::view_source_entities;
+use crate::app_drawing_view_body::{
+    push_source_expansion_diagnostics, view_source_entities_with_stats,
+};
 use crate::app_drawing_view_curves::{copy_type_key, project_geometry};
 use crate::*;
 
@@ -429,7 +431,7 @@ impl Application {
             },
             attributes: LayerAttributes::default(),
         };
-        let source: Vec<DbEntity> = view_source_entities(&candidate);
+        let (source, stats) = view_source_entities_with_stats(&candidate);
         let mut copies: Vec<DbEntity> = Vec::new();
         for (layer, rotation) in [(top_layer, Transform3::identity()), (front_layer, rotation)] {
             for entity in &source {
@@ -582,19 +584,21 @@ impl Application {
                 merge_key: None,
             },
         )?;
+        let mut diagnostics = vec![Diagnostic {
+            object: None,
+            code: "drawing.view_created".into(),
+            message: format!(
+                "DRAWVIEW: added top/front views on layers {top_layer_name}/{front_layer_name} \
+                 ({} copied rows); the copies do not update with the model, and section/\
+                 detail views are NOT IMPLEMENTED",
+                copies.len()
+            ),
+        }];
+        push_source_expansion_diagnostics(&mut diagnostics, "DRAWVIEW", stats);
         Ok(CommandOutcome {
             objects: copies.iter().map(|entity| ObjectId(entity.id.0)).collect(),
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.view_created".into(),
-                message: format!(
-                    "DRAWVIEW: added top/front views on layers {top_layer_name}/{front_layer_name} \
-                     ({} copied rows); the copies do not update with the model, and section/\
-                     detail views are NOT IMPLEMENTED",
-                    copies.len()
-                ),
-            }],
+            diagnostics,
             measurement: None,
             point_report: None,
         })
@@ -688,7 +692,7 @@ impl Application {
             },
             attributes: LayerAttributes::default(),
         };
-        let source: Vec<DbEntity> = view_source_entities(&candidate);
+        let (source, stats) = view_source_entities_with_stats(&candidate);
         let mut copies: Vec<DbEntity> = Vec::new();
         for (layer, direction) in [
             (top_layer, "TOP"),
@@ -875,19 +879,21 @@ impl Application {
                 merge_key: None,
             },
         )?;
+        let mut diagnostics = vec![Diagnostic {
+            object: None,
+            code: "drawing.view_created".into(),
+            message: format!(
+                "DRAWVIEW STANDARD: added top/front/right views on layers \
+                 VIEW_TOP/VIEW_FRONT/VIEW_RIGHT ({} copied rows); the copies do not \
+                 update with the model",
+                copies.len()
+            ),
+        }];
+        push_source_expansion_diagnostics(&mut diagnostics, "DRAWVIEW STANDARD", stats);
         Ok(CommandOutcome {
             objects: copies.iter().map(|entity| ObjectId(entity.id.0)).collect(),
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![Diagnostic {
-                object: None,
-                code: "drawing.view_created".into(),
-                message: format!(
-                    "DRAWVIEW STANDARD: added top/front/right views on layers \
-                     VIEW_TOP/VIEW_FRONT/VIEW_RIGHT ({} copied rows); the copies do not \
-                     update with the model",
-                    copies.len()
-                ),
-            }],
+            diagnostics,
             measurement: None,
             point_report: None,
         })

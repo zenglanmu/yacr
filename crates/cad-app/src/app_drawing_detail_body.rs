@@ -17,7 +17,7 @@ use crate::app_drawing_detail::Boundary;
 use crate::app_drawing_detail_curves::{
     is_model_source_layer, Copies, ARC_SEGMENT_CAP, CIRCLE_SEGMENTS,
 };
-use crate::app_drawing_view_body::expand_source;
+use crate::app_drawing_view_body::{expand_source_with_stats, SourceExpansionStats};
 
 /// Normal tolerance for the model XY plane (the same value `DETAILVIEW` uses
 /// for its ellipse/spline source checks).
@@ -33,17 +33,22 @@ const FULL_TURN_MARGIN: f64 = 1e-9;
 
 /// Add every top-model `DETAILVIEW` source: model-space entities outside the
 /// drawing-copy layers, with `Body3d` sources expanded into exact B-rep edges.
+/// Returns the expansion counts (unavailable bodies, skipped exact edges) so
+/// the caller can diagnose what was not projected.
 pub(crate) fn add_model_sources(
     drawing: &DrawingDatabase,
     boundary: &Boundary,
     copies: &mut Copies,
-) {
+) -> SourceExpansionStats {
+    let mut stats = SourceExpansionStats::default();
     for entity in drawing.entities() {
         if entity.space != SpaceId::Model || !is_model_source_layer(drawing, entity.layer) {
             continue;
         }
         let body = matches!(entity.geometry, SemanticGeometry::Body3d(_));
-        for expanded in expand_source(entity) {
+        let (expanded_rows, entity_stats) = expand_source_with_stats(entity);
+        stats.accumulate(entity_stats);
+        for expanded in expanded_rows {
             let geometry = &expanded.geometry;
             if let Some(xy_geometry) = body_edge_geometry(geometry, body) {
                 copies.add(&xy_geometry, boundary);
@@ -52,9 +57,10 @@ pub(crate) fn add_model_sources(
             }
         }
     }
+    stats
 }
 
-/// The model-XY geometry of one `expand_source` row, or `None` when a body
+/// The model-XY geometry of one `expand_source_with_stats` row, or `None` when a body
 /// CIRCLE/ARC leaves the model XY plane (normal not ±Z within
 /// `XY_TOLERANCE`); the caller then projects it with
 /// `projected_body_curve`. A −Z ARC uses `arbitrary_axis(−Z) = (−X, +Y, −Z)`,
