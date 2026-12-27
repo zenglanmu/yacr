@@ -21,13 +21,14 @@ function isFeatureKeyword(token: string): boolean {
 const METRIC_THREAD_NAMES = [
   'M3', 'M3x0.35', 'M4', 'M4x0.5', 'M5', 'M5x0.5', 'M6', 'M6x0.75', 'M8', 'M8x1',
   'M10', 'M10x1.25', 'M12', 'M12x1.25', 'M14x1.5', 'M16', 'M16x1.5', 'M18x1.5',
-  'M20', 'M20x1.5',
+  'M20', 'M20x1.5', 'M24', 'M24x2', 'M30', 'M30x2', 'M36', 'M36x3',
 ];
 
 /** The unified inch UNC/UNF thread designations (mirror of Rust). */
 const INCH_THREAD_NAMES = [
   '1/4-20', '1/4-28', '5/16-18', '5/16-24', '3/8-16', '3/8-24',
-  '7/16-14', '1/2-13', '1/2-20', '5/8-11',
+  '7/16-14', '1/2-13', '1/2-20', '5/8-11', '3/4-10', '3/4-16',
+  '7/8-9', '7/8-14', '1-8', '1-12', '1-1/4-7', '1-1/4-12',
 ];
 
 /** A `THREAD` value token: a standard designation or a positive decimal. */
@@ -46,9 +47,10 @@ function isThreadValue(token: string): boolean {
  * `THREAD <nominal|standard>` (case-insensitive keyword; a positive decimal
  * nominal, a standard metric coarse or fine thread name (M3, M3x0.35, M4,
  * M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25,
- * M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5) or a unified inch UNC/UNF
- * thread name (1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14,
- * 1/2-13, 1/2-20, 5/8-11), case-insensitive). No keyword may repeat and
+ * M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, M24, M24x2, M30, M30x2,
+ * M36, M36x3) or a unified inch UNC/UNF thread name (1/4-20, 1/4-28, 5/16-18,
+ * 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16,
+ * 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12), case-insensitive). No keyword may repeat and
  * `THREAD` must be last.
  */
 export function isHoleArgument(argument: string): boolean {

@@ -13,9 +13,9 @@
 //! schema or `FORMAT_MINOR` change is needed.
 //!
 //! Validation runs before selection or any kernel work. When `thread_standard`
-//! names a standard thread — one of the 20 ISO metric coarse or fine
-//! designations in [`METRIC_THREADS`] (`M3`..`M20x1.5`) or one of the 10
-//! unified inch UNC/UNF designations in [`INCH_THREADS`] (`1/4-20`..`5/8-11`) —
+//! names a standard thread — one of the 26 ISO metric coarse or fine
+//! designations in [`METRIC_THREADS`] (`M3`..`M36x3`) or one of the 18
+//! unified inch UNC/UNF designations in [`INCH_THREADS`] (`1/4-20`..`1-1/4-12`) —
 //! the name is resolved case-insensitively by [`thread_standard`] (unknown or
 //! damaged strings are `hole.thread`) and the main hole `diameter` must equal
 //! that standard's tap-drill diameter within `1e-6` (`hole.thread_standard`).
@@ -62,7 +62,7 @@ pub(super) struct MetricThread {
 /// the grammar resolves only the nominal). The bare `M<d>` entries are the
 /// coarse threads, the `M<d>x<pitch>` entries the common fine threads; each
 /// `tap_drill` is the common metric tap-drill diameter for that designation.
-pub(super) const METRIC_THREADS: [MetricThread; 20] = [
+pub(super) const METRIC_THREADS: [MetricThread; 26] = [
     MetricThread {
         name: "M3",
         nominal: 3.0,
@@ -183,6 +183,42 @@ pub(super) const METRIC_THREADS: [MetricThread; 20] = [
         pitch: 1.5,
         tap_drill: 18.5,
     },
+    MetricThread {
+        name: "M24",
+        nominal: 24.0,
+        pitch: 3.0,
+        tap_drill: 21.0,
+    },
+    MetricThread {
+        name: "M24x2",
+        nominal: 24.0,
+        pitch: 2.0,
+        tap_drill: 22.0,
+    },
+    MetricThread {
+        name: "M30",
+        nominal: 30.0,
+        pitch: 3.5,
+        tap_drill: 26.5,
+    },
+    MetricThread {
+        name: "M30x2",
+        nominal: 30.0,
+        pitch: 2.0,
+        tap_drill: 28.0,
+    },
+    MetricThread {
+        name: "M36",
+        nominal: 36.0,
+        pitch: 4.0,
+        tap_drill: 32.0,
+    },
+    MetricThread {
+        name: "M36x3",
+        nominal: 36.0,
+        pitch: 3.0,
+        tap_drill: 33.0,
+    },
 ];
 
 /// One unified inch thread (UNC coarse or UNF fine): the designation, nominal
@@ -216,8 +252,12 @@ pub(super) struct InchThread {
 /// 6.5278 mm), `5/16-24` I (0.272 in = 6.9088 mm), `3/8-16` 5/16 in =
 /// 7.9375 mm, `3/8-24` Q (0.332 in = 8.4328 mm), `7/16-14` 25/64 in =
 /// 9.921875 mm, `1/2-13` 27/64 in = 10.715625 mm, `1/2-20` 29/64 in =
-/// 11.509375 mm and `5/8-11` 17/32 in = 13.49375 mm.
-pub(super) const INCH_THREADS: [InchThread; 10] = [
+/// 11.509375 mm, `5/8-11` 17/32 in = 13.49375 mm, `3/4-10` 21/32 in =
+/// 16.66875 mm, `3/4-16` 45/64 in = 17.859375 mm, `7/8-9` 49/64 in =
+/// 19.446875 mm, `7/8-14` 13/16 in = 20.6375 mm, `1-8` 7/8 in = 22.225 mm,
+/// `1-12` 59/64 in = 23.415625 mm, `1-1/4-7` 1-7/64 in = 28.178125 mm and
+/// `1-1/4-12` 1-11/64 in = 29.765625 mm.
+pub(super) const INCH_THREADS: [InchThread; 18] = [
     InchThread {
         name: "1/4-20",
         nominal: 6.35,
@@ -278,6 +318,54 @@ pub(super) const INCH_THREADS: [InchThread; 10] = [
         pitch: 25.4 / 11.0,
         tap_drill: 13.49375,
     },
+    InchThread {
+        name: "3/4-10",
+        nominal: 19.05,
+        pitch: 25.4 / 10.0,
+        tap_drill: 16.66875,
+    },
+    InchThread {
+        name: "3/4-16",
+        nominal: 19.05,
+        pitch: 25.4 / 16.0,
+        tap_drill: 17.859375,
+    },
+    InchThread {
+        name: "7/8-9",
+        nominal: 22.225,
+        pitch: 25.4 / 9.0,
+        tap_drill: 19.446875,
+    },
+    InchThread {
+        name: "7/8-14",
+        nominal: 22.225,
+        pitch: 25.4 / 14.0,
+        tap_drill: 20.6375,
+    },
+    InchThread {
+        name: "1-8",
+        nominal: 25.4,
+        pitch: 25.4 / 8.0,
+        tap_drill: 22.225,
+    },
+    InchThread {
+        name: "1-12",
+        nominal: 25.4,
+        pitch: 25.4 / 12.0,
+        tap_drill: 23.415625,
+    },
+    InchThread {
+        name: "1-1/4-7",
+        nominal: 31.75,
+        pitch: 25.4 / 7.0,
+        tap_drill: 28.178125,
+    },
+    InchThread {
+        name: "1-1/4-12",
+        nominal: 31.75,
+        pitch: 25.4 / 12.0,
+        tap_drill: 29.765625,
+    },
 ];
 
 /// Largest accepted tap-drill diameter difference: `5` vs `5.0` and parsed
@@ -336,9 +424,11 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
                 format!(
                     "unknown thread designation `{name}`; expected an ISO metric coarse or fine \
                      thread M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
-                     M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, or \
-                     a unified inch UNC/UNF thread 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, \
-                     3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11"
+                     M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, \
+                     M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF thread \
+                     1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, \
+                     1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, \
+                     1-1/4-12"
                 ),
             )
         })?;

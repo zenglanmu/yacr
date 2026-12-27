@@ -2,8 +2,8 @@
 //! CSINK <diameter> <angle>] [THREAD <nominal|standard>]`, `HOLE POINT ...`
 //! and `HOLE FACE ...`: one simple hole cut with an optional counterbore or
 //! countersink and an optional cosmetic thread decoration. A standard thread
-//! name — an ISO metric coarse or fine name (`M3`..`M20x1.5`, 20 names) or a
-//! unified inch UNC/UNF name (`1/4-20`..`5/8-11`, 10 names) — is parsed into
+//! name — an ISO metric coarse or fine name (`M3`..`M36x3`, 26 names) or a
+//! unified inch UNC/UNF name (`1/4-20`..`1-1/4-12`, 18 names) — is parsed into
 //! `thread_standard` (canonical form) plus its nominal diameter in
 //! `thread_nominal`; the host requires the matching tap-drill hole diameter.
 

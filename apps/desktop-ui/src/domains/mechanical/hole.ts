@@ -19,8 +19,8 @@
 // An optional `thread` appends ` THREAD <nominal>` after the CBORE/CSINK pair
 // (or as the only option) and requires a finite positive nominal larger than
 // the main hole diameter; an empty/absent value leaves the old line untouched.
-// When `thread` names an ISO metric coarse or fine standard (`M3`..`M20x1.5`)
-// or a unified inch UNC/UNF standard (`1/4-20`..`5/8-11`), the builder writes
+// When `thread` names an ISO metric coarse or fine standard (`M3`..`M36x3`)
+// or a unified inch UNC/UNF standard (`1/4-20`..`1-1/4-12`), the builder writes
 // the canonical name (`M` uppercase and `x` lowercase for metric; the slash and
 // hyphen kept for inch) and locally requires the main hole diameter to be that
 // standard's tap-drill diameter; the host repeats the check and owns the
@@ -79,11 +79,17 @@ export const METRIC_THREADS: readonly MetricThread[] = [
   { name: 'M18x1.5', nominal: 18, tapDrill: 16.5 },
   { name: 'M20', nominal: 20, tapDrill: 17.5 },
   { name: 'M20x1.5', nominal: 20, tapDrill: 18.5 },
+  { name: 'M24', nominal: 24, tapDrill: 21 },
+  { name: 'M24x2', nominal: 24, tapDrill: 22 },
+  { name: 'M30', nominal: 30, tapDrill: 26.5 },
+  { name: 'M30x2', nominal: 30, tapDrill: 28 },
+  { name: 'M36', nominal: 36, tapDrill: 32 },
+  { name: 'M36x3', nominal: 36, tapDrill: 33 },
 ];
 
 /**
  * Mirror of the Rust host table in `crates/cad-app/src/app_hole/thread.rs`
- * (`INCH_THREADS`): the 10 unified inch UNC/UNF designations, with the nominal
+ * (`INCH_THREADS`): the 18 unified inch UNC/UNF designations, with the nominal
  * (major) diameter in millimetres, the pitch `25.4 / TPI` and the standard
  * inch tap drill converted to millimetres. Keep the list in sync.
  */
@@ -98,9 +104,17 @@ export const INCH_THREADS: readonly MetricThread[] = [
   { name: '1/2-13', nominal: 12.7, tapDrill: 10.715625 },
   { name: '1/2-20', nominal: 12.7, tapDrill: 11.509375 },
   { name: '5/8-11', nominal: 15.875, tapDrill: 13.49375 },
+  { name: '3/4-10', nominal: 19.05, tapDrill: 16.66875 },
+  { name: '3/4-16', nominal: 19.05, tapDrill: 17.859375 },
+  { name: '7/8-9', nominal: 22.225, tapDrill: 19.446875 },
+  { name: '7/8-14', nominal: 22.225, tapDrill: 20.6375 },
+  { name: '1-8', nominal: 25.4, tapDrill: 22.225 },
+  { name: '1-12', nominal: 25.4, tapDrill: 23.415625 },
+  { name: '1-1/4-7', nominal: 31.75, tapDrill: 28.178125 },
+  { name: '1-1/4-12', nominal: 31.75, tapDrill: 29.765625 },
 ];
 
-/** All 30 standard thread designations in table order (20 metric, then 10 inch). */
+/** All 44 standard thread designations in table order (26 metric, then 18 inch). */
 export const THREAD_STANDARDS: readonly MetricThread[] = [
   ...METRIC_THREADS,
   ...INCH_THREADS,
@@ -118,7 +132,7 @@ export function inchThread(value: string): MetricThread | null {
   return INCH_THREADS.find(thread => thread.name.toUpperCase() === upper) ?? null;
 }
 
-/** Resolve any of the 30 standard designations (metric or inch) case-insensitively. */
+/** Resolve any of the 44 standard designations (metric or inch) case-insensitively. */
 export function threadStandard(value: string): MetricThread | null {
   const upper = value.trim().toUpperCase();
   return THREAD_STANDARDS.find(thread => thread.name.toUpperCase() === upper) ?? null;

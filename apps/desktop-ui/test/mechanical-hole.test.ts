@@ -215,6 +215,12 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
       ['M18x1.5', 18, 16.5],
       ['M20', 20, 17.5],
       ['M20x1.5', 20, 18.5],
+      ['M24', 24, 21],
+      ['M24x2', 24, 22],
+      ['M30', 30, 26.5],
+      ['M30x2', 30, 28],
+      ['M36', 36, 32],
+      ['M36x3', 36, 33],
     ],
     'the panel mirror matches the Rust host table',
   );
@@ -233,6 +239,13 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
   assert.equal(metricThread('M7x1'), null, 'an unknown fine designation is not a table entry');
   assert.equal(metricThread('M8x'), null, 'a missing pitch is not a table entry');
   assert.equal(metricThread('M7'), null, 'an unknown standard is not a table entry');
+  assert.equal(metricThread('m24')?.name, 'M24', 'a lowercase new coarse name is canonicalised');
+  assert.equal(metricThread('M30X2')?.name, 'M30x2', 'an uppercase X on a new fine name becomes lowercase x');
+  assert.equal(metricThread(' m36x3 ')?.tapDrill, 33);
+  assert.equal(metricThread('M24')?.nominal, 24);
+  assert.equal(metricThread('M36')?.tapDrill, 32);
+  assert.equal(metricThread('M22'), null, 'M22 is not in the table');
+  assert.equal(metricThread('M24x1.5'), null, 'an unlisted metric pitch is not a table entry');
 
   assert.equal(
     holeCommand(0, 0, 5, 5, false, null, null, false, false, 'M6'),
@@ -266,7 +279,22 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
   assert.equal(
     holeCommand(0, 0, 18.5, 6, false, null, null, false, false, 'M20x1.5'),
     'HOLE 0 0 18.5 6 THREAD M20x1.5',
-    'the largest fine standard is accepted with its tap drill',
+    'M20x1.5 is accepted with its tap drill',
+  );
+  assert.equal(
+    holeCommand(0, 0, 21, 6, false, null, null, false, false, 'M24'),
+    'HOLE 0 0 21 6 THREAD M24',
+    'the new coarse standard is accepted with its tap drill',
+  );
+  assert.equal(
+    holeCommand(0, 0, 33, 6, false, null, null, false, false, 'm36x3'),
+    'HOLE 0 0 33 6 THREAD M36x3',
+    'the largest new fine standard is canonicalised and written',
+  );
+  assert.equal(
+    holeCommand(0, 0, 32, 6, false, null, null, false, false, 'M36X3'),
+    null,
+    'a new fine standard requires its own tap-drill diameter',
   );
   assert.equal(
     holeCommand(0, 0, 6.8, 5, false, null, null, false, false, 'M8x1'),
@@ -368,10 +396,18 @@ test('the unified inch thread table mirrors the host and the builder fills its t
       ['1/2-13', 12.7, 10.715625],
       ['1/2-20', 12.7, 11.509375],
       ['5/8-11', 15.875, 13.49375],
+      ['3/4-10', 19.05, 16.66875],
+      ['3/4-16', 19.05, 17.859375],
+      ['7/8-9', 22.225, 19.446875],
+      ['7/8-14', 22.225, 20.6375],
+      ['1-8', 25.4, 22.225],
+      ['1-12', 25.4, 23.415625],
+      ['1-1/4-7', 31.75, 28.178125],
+      ['1-1/4-12', 31.75, 29.765625],
     ],
     'the inch panel mirror matches the Rust host table',
   );
-  assert.equal(THREAD_STANDARDS.length, 30, '20 metric plus 10 unified inch');
+  assert.equal(THREAD_STANDARDS.length, 44, '26 metric plus 18 unified inch');
   assert.deepEqual(
     THREAD_STANDARDS.map(thread => thread.name),
     [
@@ -385,6 +421,13 @@ test('the unified inch thread table mirrors the host and the builder fills its t
   assert.equal(threadStandard('1/4-20')?.nominal, 6.35);
   assert.equal(threadStandard('1/4-20')?.tapDrill, 5.1054);
   assert.equal(threadStandard('5/8-11')?.tapDrill, 13.49375);
+  assert.equal(threadStandard(' 1-1/4-12 ')?.name, '1-1/4-12');
+  assert.equal(threadStandard('1-1/4-12')?.nominal, 31.75);
+  assert.equal(threadStandard('1-1/4-12')?.tapDrill, 29.765625);
+  assert.equal(threadStandard('1-1/4-7')?.tapDrill, 28.178125);
+  assert.equal(threadStandard('3/4-10')?.tapDrill, 16.66875);
+  assert.equal(threadStandard('7/8-14')?.tapDrill, 20.6375);
+  assert.equal(threadStandard('1-1/2-6'), null, 'an unlisted large inch size is not a table entry');
   assert.equal(threadStandard('1/4-32'), null, 'an unlisted inch pitch is not a table entry');
   assert.equal(threadStandard('1/4-20UNC'), null, 'a suffix is not a table entry');
   assert.equal(threadStandard('#10-24'), null, 'a numbered size is not a table entry');
@@ -601,6 +644,20 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     '1 2 10.715625 5 THREAD 1/2-13',
     '1 2 11.509375 5 THREAD 1/2-20',
     'FACE 13.49375 THROUGH THREAD 5/8-11',
+    '1 2 21 5 THREAD M24',
+    '0 0 22 through thread m24x2',
+    '1 2 26.5 5 CBORE 30 2 THREAD M30',
+    'POINT 28 6 THREAD M30x2',
+    'FACE 32 THROUGH CSINK 40 90 THREAD M36',
+    '1 2 33 5 THREAD M36x3',
+    '1 2 16.66875 5 THREAD 3/4-10',
+    '0 0 17.859375 through thread 3/4-16',
+    '1 2 19.446875 5 CBORE 24 2 THREAD 7/8-9',
+    'POINT 20.6375 6 THREAD 7/8-14',
+    'FACE 22.225 THROUGH CSINK 30 90 THREAD 1-8',
+    '1 2 23.415625 5 THREAD 1-12',
+    '1 2 28.178125 5 THREAD 1-1/4-7',
+    'FACE 29.765625 THROUGH THREAD 1-1/4-12',
   ]) {
     assert.equal(parse(admitted), true, admitted);
   }
@@ -697,6 +754,13 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     '1 2 5 5 THREAD #10-24',
     'POINT 5 6 THREAD 1/4-32',
     'FACE 5 THROUGH THREAD 5/8-10',
+    '1 2 5 5 THREAD M22',
+    '1 2 5 5 THREAD M24x1.5',
+    'POINT 5 6 THREAD M22',
+    'FACE 5 6 THREAD M36x2',
+    '1 2 5 5 THREAD 1-1/2-6',
+    '1 2 5 5 THREAD 1-1/4-8',
+    'POINT 5 6 THREAD 1-1/2-6',
   ]) {
     assert.equal(parse(refused), false, refused);
   }
@@ -771,7 +835,7 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /t\('hole\.standard_thread_label'\)/, 'the standard thread label is translated');
   assert.match(source, /t\('hole\.standard_thread_custom'\)/, 'the custom option is translated');
   assert.match(source, /<select/, 'the standard thread selector is a select');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the combined 30-name table');
+  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the combined 44-name table');
   assert.doesNotMatch(source, /METRIC_THREADS/, 'the panel uses the combined metric and inch table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.match(source, /setStandardThread\(value\);/, 'the selector writes its own state');
@@ -884,21 +948,29 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
   assert.match(zh['hole.hint'], /1\/4-20/, 'the Chinese hint lists the unified inch threads');
   assert.match(en['hole.hint'], /5\/8-11/, 'the English hint ends with the largest inch thread');
   assert.match(zh['hole.hint'], /5\/8-11/, 'the Chinese hint ends with the largest inch thread');
+  assert.match(en['hole.hint'], /M36x3/, 'the English hint lists the new largest metric thread');
+  assert.match(zh['hole.hint'], /M36x3/, 'the Chinese hint lists the new largest metric thread');
+  assert.match(en['hole.hint'], /1-1\/4-12/, 'the English hint lists the new largest inch thread');
+  assert.match(zh['hole.hint'], /1-1\/4-12/, 'the Chinese hint lists the new largest inch thread');
   assert.ok(
     en['hole.hint'].includes(
       'M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, M10x1.25, '
-      + 'M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5; unified inch UNC/UNF '
-      + '1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11',
+      + 'M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, M24, M24x2, M30, '
+      + 'M30x2, M36, M36x3; unified inch UNC/UNF 1/4-20, 1/4-28, 5/16-18, 5/16-24, '
+      + '3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, '
+      + '7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12',
     ),
-    'the English hint lists all 30 standards in table order',
+    'the English hint lists all 44 standards in table order',
   );
   assert.ok(
     zh['hole.hint'].includes(
       'M3、M3x0.35、M4、M4x0.5、M5、M5x0.5、M6、M6x0.75、M8、M8x1、M10、M10x1.25、'
-      + 'M12、M12x1.25、M14x1.5、M16、M16x1.5、M18x1.5、M20、M20x1.5；统一英制 UNC/UNF '
-      + '1/4-20、1/4-28、5/16-18、5/16-24、3/8-16、3/8-24、7/16-14、1/2-13、1/2-20、5/8-11',
+      + 'M12、M12x1.25、M14x1.5、M16、M16x1.5、M18x1.5、M20、M20x1.5、M24、M24x2、M30、'
+      + 'M30x2、M36、M36x3；统一英制 UNC/UNF 1/4-20、1/4-28、5/16-18、5/16-24、'
+      + '3/8-16、3/8-24、7/16-14、1/2-13、1/2-20、5/8-11、3/4-10、3/4-16、7/8-9、'
+      + '7/8-14、1-8、1-12、1-1/4-7、1-1/4-12',
     ),
-    'the Chinese hint lists all 30 standards in table order',
+    'the Chinese hint lists all 44 standards in table order',
   );
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });
