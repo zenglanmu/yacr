@@ -38,10 +38,10 @@ pub(crate) fn parse_required_sheet_format_argument(
     match tokens.as_slice() {
         [format] => SheetFormat::parse(format)
             .map(|format| (format, false))
-            .ok_or_else(|| refuse()),
+            .ok_or_else(refuse),
         [format, keyword] if keyword.eq_ignore_ascii_case("ALL") => SheetFormat::parse(format)
             .map(|format| (format, true))
-            .ok_or_else(|| refuse()),
+            .ok_or_else(refuse),
         _ => Err(refuse()),
     }
 }

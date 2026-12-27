@@ -425,7 +425,7 @@ fn all_migrates_two_layouts_to_a2_and_one_undo_restores_both() {
     let before_revision = revision(&app);
     let before_undo = undo_depth(&app);
     let before_entities = drawing(&app).entity_count();
-    let before_active = session.active_space;
+    let before_active = session.active_space.clone();
 
     let outcome = sheetformat_all(&mut app, &mut session, SheetFormat::A2).expect("ALL A2");
 
