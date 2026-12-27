@@ -322,6 +322,7 @@ mod detail;
 mod detail_curves;
 mod detail_ellipse;
 mod detail_ellipse_rotated;
+mod detail_exact_curves;
 mod detail_poly;
 mod detail_rect;
 mod make_unique;

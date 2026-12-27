@@ -106,7 +106,45 @@ fn curve_point(id: u128, x: f64, y: f64) -> DbEntity {
     }
 }
 
-/// A line crossing the boundary, a fully inside circle and an inside point.
+fn curve_arc(
+    id: u128,
+    cx: f64,
+    cy: f64,
+    radius: f64,
+    start: f64,
+    sweep: f64,
+) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbArc".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Arc {
+            center: Point3 {
+                x: cx,
+                y: cy,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius,
+            start,
+            sweep,
+        },
+        draw_order: id as i64,
+    }
+}
+
+/// A line crossing the boundary, a fully inside circle, an inside point and a
+/// fully inside arc.
 fn curves_database() -> cad_db::DrawingDatabase {
     let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
     b.insert_layer(Layer {
@@ -119,6 +157,15 @@ fn curves_database() -> cad_db::DrawingDatabase {
         .unwrap();
     b.insert_entity(curve_circle(2, 50.0, 30.0, 10.0)).unwrap();
     b.insert_entity(curve_point(3, 50.0, 30.0)).unwrap();
+    b.insert_entity(curve_arc(
+        4,
+        50.0,
+        30.0,
+        5.0,
+        0.0,
+        std::f64::consts::FRAC_PI_2,
+    ))
+    .unwrap();
     b.finish().unwrap()
 }
 
@@ -260,14 +307,15 @@ fn a_detail_view_copies_clipped_curves_and_points_across_save_and_reinstall() {
         .entities()
         .filter(|entity| entity.layer == detail.id)
         .collect();
-    // The r=10 circle sampled into 64 chords plus the clipped y=30 line
-    // (35,30)-(65,30), all as LINE entities inside the r=15 boundary.
+    // The r=10 circle and the r=5 arc lie wholly inside the r=15 boundary, so
+    // they are copied as exact CIRCLE/ARC entities; only the clipped y=30 line
+    // (35,30)-(65,30) stays a LINE entity.
     let lines: Vec<&DbEntity> = rows
         .iter()
         .copied()
         .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
         .collect();
-    assert_eq!(lines.len(), 65, "64 circle chords + 1 clipped line");
+    assert_eq!(lines.len(), 1, "1 clipped line");
     for entity in &lines {
         if let SemanticGeometry::Line { start, end } = &entity.geometry {
             for point in [start, end] {
@@ -299,11 +347,77 @@ fn a_detail_view_copies_clipped_curves_and_points_across_save_and_reinstall() {
         })
         .collect();
     assert_eq!(points, vec![(50.0, 30.0)], "the inside POINT copy persists");
-    assert!(
-        rows.iter()
-            .any(|entity| matches!(entity.geometry, SemanticGeometry::Circle { .. })),
-        "the boundary circle persists"
+    let mut circles: Vec<(f64, f64, f64)> = rows
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle { center, radius, .. } => Some((center.x, center.y, *radius)),
+            _ => None,
+        })
+        .collect();
+    circles.sort_by(|left, right| left.2.total_cmp(&right.2));
+    assert_eq!(
+        circles,
+        vec![(50.0, 30.0, 10.0), (50.0, 30.0, 15.0)],
+        "the exact model CIRCLE copy and the boundary CIRCLE persist"
     );
+    let exact_circle = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle {
+                center,
+                normal,
+                radius,
+            } if (*radius - 10.0).abs() < 1e-12 => Some((entity, *center, *normal, *radius)),
+            _ => None,
+        })
+        .expect("the exact CIRCLE copy persists");
+    assert_eq!(exact_circle.0.object.type_key, "AcDbCircle");
+    assert_eq!(exact_circle.0.layer, detail.id);
+    assert_eq!(exact_circle.0.space, SpaceId::Model);
+    assert_eq!(
+        (
+            exact_circle.1.x,
+            exact_circle.1.y,
+            exact_circle.1.z
+        ),
+        (50.0, 30.0, 0.0)
+    );
+    assert_eq!(
+        (
+            exact_circle.2.x,
+            exact_circle.2.y,
+            exact_circle.2.z
+        ),
+        (0.0, 0.0, 1.0)
+    );
+    assert_eq!(exact_circle.3, 10.0);
+    let exact_arc = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Arc {
+                center,
+                normal,
+                radius,
+                start,
+                sweep,
+            } => Some((entity, *center, *normal, *radius, *start, *sweep)),
+            _ => None,
+        })
+        .expect("the exact ARC copy persists");
+    assert_eq!(exact_arc.0.object.type_key, "AcDbArc");
+    assert_eq!(exact_arc.0.layer, detail.id);
+    assert_eq!(exact_arc.0.space, SpaceId::Model);
+    assert_eq!(
+        (exact_arc.1.x, exact_arc.1.y, exact_arc.1.z),
+        (50.0, 30.0, 0.0)
+    );
+    assert_eq!(
+        (exact_arc.2.x, exact_arc.2.y, exact_arc.2.z),
+        (0.0, 0.0, 1.0)
+    );
+    assert_eq!(exact_arc.3, 5.0);
+    assert_eq!(exact_arc.4, 0.0);
+    assert_eq!(exact_arc.5, std::f64::consts::FRAC_PI_2);
     assert!(drawing.entities().any(|entity| matches!(
         &entity.geometry,
         SemanticGeometry::Text { text, .. } if text == "DETAIL A"

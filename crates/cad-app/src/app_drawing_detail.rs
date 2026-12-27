@@ -2,10 +2,12 @@
 //! of the top-model geometry.
 //!
 //! `DETAILVIEW cx cy r` copies the top model geometry inside the model-XY
-//! circle: LINE/POLYLINE segments and CIRCLE/ARC curves sampled into line
-//! segments are clipped to the disc (curves are approximations reported by
-//! `drawing.detail_approx`), and POINTs inside or on the boundary are copied as
-//! POINT entities. The clipped paper copies go on a `DETAIL_<id>` layer with a
+//! circle: LINE/POLYLINE segments are clipped to the disc, CIRCLE/ARC curves
+//! wholly inside the boundary are copied as exact curve entities while the
+//! ones crossing or outside are sampled into clipped line segments
+//! (approximations reported by `drawing.detail_approx`), and POINTs inside or
+//! on the boundary are copied as POINT entities. The clipped paper copies go
+//! on a `DETAIL_<id>` layer with a
 //! circle border, a second/third paper viewport and a `DETAIL A` sheet label.
 //! `DETAILVIEW RECT x1 y1 x2 y2` does the same with
 //! an axis-aligned rectangular boundary: the border is four LINEs closing the
@@ -627,6 +629,14 @@ impl Application {
                 detail_layer,
                 *position,
             ));
+        }
+        for geometry in &copies.exact {
+            let id = candidate.allocate_entity_id();
+            if let Some(curve) =
+                crate::app_drawing_detail_curves::exact_entity(id, detail_layer, geometry)
+            {
+                entities.push(curve);
+            }
         }
         match &boundary {
             Boundary::Circle {

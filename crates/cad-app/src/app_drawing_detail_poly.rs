@@ -194,7 +194,7 @@ fn collect_edge_intersections(
 /// Whether the point is strictly inside the polygon: ray casting to +x with a
 /// half-open vertical rule (`(a.y > p.y) != (b.y > p.y)`) so a ray through a
 /// vertex is counted once; a point on any boundary edge is not inside.
-fn point_strictly_inside(p: (f64, f64), vertices: &[[f64; 2]]) -> bool {
+pub(crate) fn point_strictly_inside(p: (f64, f64), vertices: &[[f64; 2]]) -> bool {
     let n = vertices.len();
     let mut inside = false;
     for i in 0..n {

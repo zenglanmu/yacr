@@ -1,7 +1,15 @@
 //! Model-XY helpers for the `DETAILVIEW` copies of model CIRCLE, ARC and POINT
 //! geometry.
 //!
-//! A CIRCLE is sampled as a closed polyline of `CIRCLE_SEGMENTS` (64) chords:
+//! A CIRCLE or ARC whose whole circle lies inside the detail boundary with a
+//! float margin (`circle_fully_inside`, `1e-6`; an ARC uses its full circle,
+//! so an arc inside the boundary whose circle is not stays approximated) is
+//! copied as the exact `Circle`/`Arc` entity: the original center, normal,
+//! radius, start and sweep, with only a new id, the `DETAIL_<id>` layer and
+//! the copy draw order changed. It contributes no line segment and is not
+//! counted by `Copies::curves`.
+//!
+//! Any other CIRCLE is sampled as a closed polyline of `CIRCLE_SEGMENTS` (64) chords:
 //! point `k` sits at angle `2π k / 64` and the last chord closes exactly back
 //! to point `0`. An ARC is sampled along its signed `sweep` (radians,
 //! counter-clockwise for a positive sweep, the same angle convention as the
@@ -25,6 +33,12 @@ use super::app_drawing_detail::{point_at, Boundary};
 pub(crate) const CIRCLE_SEGMENTS: usize = 64;
 /// Upper bound on the segments sampled for one ARC (`2..=256`).
 const ARC_SEGMENT_CAP: usize = 256;
+/// Sample count around a full circle for the conservative inside tests
+/// against an ellipse or polygon boundary.
+const CONTAINMENT_SAMPLES: usize = 128;
+/// Float margin kept from every boundary when deciding that a whole circle
+/// lies inside it; touching or nearer curves fall back to the approximation.
+const INSIDE_MARGIN: f64 = 1e-6;
 
 /// The copies one `DETAILVIEW` collects from the top-model geometry.
 #[derive(Default)]
@@ -33,13 +47,17 @@ pub(crate) struct Copies {
     pub(crate) segments: Vec<((f64, f64), (f64, f64))>,
     /// Model-XY positions copied as POINT entities.
     pub(crate) points: Vec<(f64, f64)>,
+    /// CIRCLE/ARC entities copied exactly because their whole circle lies
+    /// inside the boundary; each keeps its original geometry.
+    pub(crate) exact: Vec<SemanticGeometry>,
     /// How many CIRCLE/ARC curves contributed at least one line segment.
     pub(crate) curves: usize,
 }
 
 impl Copies {
     /// Add one model entity's clipped copies. LINE/POLYLINE keep their
-    /// historical segment-by-segment clipping; CIRCLE/ARC are sampled into
+    /// historical segment-by-segment clipping; CIRCLE/ARC wholly inside the
+    /// boundary are recorded for an exact copy, otherwise they are sampled into
     /// line segments and clipped the same way; POINT is kept when it lies
     /// inside or on the boundary; every other geometry is ignored.
     pub(crate) fn add(&mut self, geometry: &SemanticGeometry, boundary: &Boundary) {
@@ -58,6 +76,10 @@ impl Copies {
                     && radius.is_finite()
                     && *radius > 0.0)
                 {
+                    return;
+                }
+                if circle_fully_inside(center, *radius, boundary) {
+                    self.exact.push(geometry.clone());
                     return;
                 }
                 let segments = circle_segments((center.x, center.y), *radius);
@@ -80,6 +102,10 @@ impl Copies {
                 {
                     return;
                 }
+                if circle_fully_inside(center, *radius, boundary) {
+                    self.exact.push(geometry.clone());
+                    return;
+                }
                 let segments = arc_segments((center.x, center.y), *radius, *start, *sweep);
                 self.add_curve(&segments, boundary);
             }
@@ -93,9 +119,9 @@ impl Copies {
         }
     }
 
-    /// Whether no LINE/POLYLINE segment and no POINT was copied.
+    /// Whether no LINE/POLYLINE segment, POINT or exact curve was copied.
     pub(crate) fn is_empty(&self) -> bool {
-        self.segments.is_empty() && self.points.is_empty()
+        self.segments.is_empty() && self.points.is_empty() && self.exact.is_empty()
     }
 
     fn add_segment(&mut self, a: (f64, f64), b: (f64, f64), boundary: &Boundary) {
@@ -114,6 +140,68 @@ impl Copies {
         if self.segments.len() > before {
             self.curves += 1;
         }
+    }
+}
+
+/// Whether the full circle centered at `center` with `radius` lies inside
+/// `boundary` with a `1e-6` margin (conservative: curves touching or within
+/// the margin, and every ARC whose full circle is not inside, return `false`).
+/// Non-finite or non-positive inputs also return `false`.
+fn circle_fully_inside(center: &Point3, radius: f64, boundary: &Boundary) -> bool {
+    if !(center.x.is_finite()
+        && center.y.is_finite()
+        && radius.is_finite()
+        && radius > 0.0)
+    {
+        return false;
+    }
+    match boundary {
+        Boundary::Circle { center: bc, radius: br } => {
+            if !(bc.0.is_finite() && bc.1.is_finite() && br.is_finite()) {
+                return false;
+            }
+            (center.x - bc.0).hypot(center.y - bc.1) + radius <= *br - INSIDE_MARGIN
+        }
+        Boundary::Rect { min, max } => {
+            center.x - radius >= min.0 + INSIDE_MARGIN
+                && center.x + radius <= max.0 - INSIDE_MARGIN
+                && center.y - radius >= min.1 + INSIDE_MARGIN
+                && center.y + radius <= max.1 - INSIDE_MARGIN
+        }
+        Boundary::Ellipse {
+            center: ec,
+            rx,
+            ry,
+            angle,
+        } => {
+            if !(ec.0.is_finite()
+                && ec.1.is_finite()
+                && rx.is_finite()
+                && ry.is_finite()
+                && *rx > 0.0
+                && *ry > 0.0
+                && angle.is_finite())
+            {
+                return false;
+            }
+            let (sin, cos) = (*angle).sin_cos();
+            (0..CONTAINMENT_SAMPLES).all(|index| {
+                let theta = std::f64::consts::TAU * index as f64 / CONTAINMENT_SAMPLES as f64;
+                let dx = center.x + radius * theta.cos() - ec.0;
+                let dy = center.y + radius * theta.sin() - ec.1;
+                let u = (dx * cos + dy * sin) / *rx;
+                let v = (-dx * sin + dy * cos) / *ry;
+                u * u + v * v <= 1.0 - INSIDE_MARGIN
+            })
+        }
+        Boundary::Poly { vertices } => (0..CONTAINMENT_SAMPLES).all(|index| {
+            let theta = std::f64::consts::TAU * index as f64 / CONTAINMENT_SAMPLES as f64;
+            let point = (
+                center.x + radius * theta.cos(),
+                center.y + radius * theta.sin(),
+            );
+            crate::app_drawing_detail_poly::point_strictly_inside(point, vertices)
+        }),
     }
 }
 
@@ -194,4 +282,32 @@ pub(crate) fn point_entity(id: EntityId, layer: LayerId, position: (f64, f64)) -
         }),
         draw_order: 0,
     }
+}
+
+/// One copied CIRCLE/ARC entity that lies wholly inside the boundary: the
+/// original geometry is kept exactly and only the identity, layer, space and
+/// draw order change. Returns `None` for any other geometry.
+pub(crate) fn exact_entity(
+    id: EntityId,
+    layer: LayerId,
+    geometry: &SemanticGeometry,
+) -> Option<DbEntity> {
+    let type_key = match geometry {
+        SemanticGeometry::Circle { .. } => "AcDbCircle",
+        SemanticGeometry::Arc { .. } => "AcDbArc",
+        _ => return None,
+    };
+    Some(DbEntity {
+        object: cad_db::DbObject {
+            id: ObjectId(id.0),
+            type_key: type_key.into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id,
+        layer,
+        space: SpaceId::Model,
+        geometry: geometry.clone(),
+        draw_order: 0,
+    })
 }

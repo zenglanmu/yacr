@@ -1,7 +1,8 @@
-//! `DETAILVIEW` copies model CIRCLE/ARC as clipped LINE-segment approximations
-//! (`drawing.detail_approx`) and model POINT entities inside or on the boundary
-//! as POINT entities, for the circle, rectangle, rotated-ellipse and concave
-//! polygon boundary forms.
+//! `DETAILVIEW` copies a model CIRCLE/ARC wholly inside the boundary as an
+//! exact CIRCLE/ARC entity, samples the partially crossing curves into clipped
+//! LINE-segment approximations (`drawing.detail_approx`) and copies model
+//! POINT entities inside or on the boundary as POINT entities, for the circle,
+//! rectangle, rotated-ellipse and concave polygon boundary forms.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -216,7 +217,7 @@ fn curves_app() -> (Application, SessionState) {
         1,
     ))
     .unwrap();
-    // Fully inside the r=8 boundary: 64 chords.
+    // Fully inside the r=8 boundary: copied as an exact CIRCLE.
     b.insert_entity(model_circle(2, 0.0, 0.0, 5.0)).unwrap();
     // Center (6,0) r=4: sampled points k=14..=50 (37 points) are inside the
     // r=8 disc, giving 36 inside chords plus 2 boundary-crossing clipped
@@ -268,8 +269,8 @@ fn circle_detail_clips_circles_and_arcs_and_copies_inside_or_boundary_points() {
     let lines = detail_lines(&drawing, layer);
     assert_eq!(
         lines.len(),
-        64 + 38 + 3 + 1,
-        "r=5 circle 64 + r=4 partial circle 38 + arc 3 + line 1"
+        38 + 3 + 1,
+        "r=4 partial circle 38 + arc 3 + line 1"
     );
     for (x1, y1, x2, y2) in &lines {
         for (x, y) in [(*x1, *y1), (*x2, *y2)] {
@@ -282,28 +283,44 @@ fn circle_detail_clips_circles_and_arcs_and_copies_inside_or_boundary_points() {
     // The crossing model line keeps its historical clip to (-8,0)-(8,0).
     assert!(has_line(&lines, (-8.0, 0.0), (8.0, 0.0)));
 
-    // The fully inside r=5 circle is copied as a closed 64-chord ring.
-    let ring: Vec<(f64, f64, f64, f64)> = lines
+    // The fully inside r=5 circle is copied as one exact CIRCLE entity and
+    // adds no sampled chords.
+    let ring_lines: Vec<(f64, f64, f64, f64)> = lines
         .iter()
         .filter(|(x1, y1, x2, y2)| {
             (x1 * x1 + y1 * y1 - 25.0).abs() < 1e-9 && (x2 * x2 + y2 * y2 - 25.0).abs() < 1e-9
         })
         .copied()
         .collect();
-    assert_eq!(ring.len(), 64, "the r=5 circle becomes 64 chords");
-    let step = std::f64::consts::TAU / 64.0;
-    let chord = 2.0 * 5.0 * (step / 2.0).sin();
-    for (x1, y1, x2, y2) in &ring {
-        let length = (x2 - x1).hypot(y2 - y1);
-        assert!((length - chord).abs() < 1e-9, "chord length {length}");
-        let first = y1.atan2(*x1).rem_euclid(std::f64::consts::TAU);
-        let second = y2.atan2(*x2).rem_euclid(std::f64::consts::TAU);
-        let mut gap = (second - first).abs();
-        if gap > std::f64::consts::PI {
-            gap = std::f64::consts::TAU - gap;
-        }
-        assert!((gap - step).abs() < 1e-9, "chord angle gap {gap}");
-    }
+    assert!(
+        ring_lines.is_empty(),
+        "the exact circle adds no line chords"
+    );
+    let exact_circle = drawing
+        .entities()
+        .filter(|entity| entity.layer == layer)
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle {
+                center,
+                normal,
+                radius,
+            } if (*radius - 5.0).abs() < 1e-12 => Some((entity.clone(), *center, *normal, *radius)),
+            _ => None,
+        })
+        .expect("exact CIRCLE copy");
+    assert_eq!(
+        (exact_circle.1.x, exact_circle.1.y, exact_circle.1.z),
+        (0.0, 0.0, 0.0)
+    );
+    assert_eq!(
+        (exact_circle.2.x, exact_circle.2.y, exact_circle.2.z),
+        (0.0, 0.0, 1.0)
+    );
+    assert_eq!(exact_circle.3, 5.0);
+    assert_eq!(exact_circle.0.object.type_key, "AcDbCircle");
+    assert_eq!(exact_circle.0.space, SpaceId::Model);
+    assert_eq!(exact_circle.0.layer, layer);
+    assert_eq!(exact_circle.0.draw_order, 8000 + 42 + 2);
 
     // The r=4 circle centered (6,0) is cut by the disc: 38 clipped chords.
     let partial: Vec<(f64, f64, f64, f64)> = lines
@@ -354,9 +371,10 @@ fn circle_detail_clips_circles_and_arcs_and_copies_inside_or_boundary_points() {
         }
     }
 
-    // Only the boundary is an exact CIRCLE on the detail layer: the model
-    // circle copies are LINE entities, never CIRCLE entities.
-    let circles: Vec<(f64, f64, f64)> = drawing
+    // Two exact CIRCLE entities are on the detail layer: the copied model r=5
+    // circle and the r=8 boundary; the crossing circle and the arc stay LINE
+    // approximations.
+    let mut circles: Vec<(f64, f64, f64)> = drawing
         .entities()
         .filter(|entity| entity.layer == layer)
         .filter_map(|entity| match &entity.geometry {
@@ -364,19 +382,23 @@ fn circle_detail_clips_circles_and_arcs_and_copies_inside_or_boundary_points() {
             _ => None,
         })
         .collect();
-    assert_eq!(circles, vec![(0.0, 0.0, 8.0)]);
+    circles.sort_by(|left, right| left.2.total_cmp(&right.2));
+    assert_eq!(circles, vec![(0.0, 0.0, 5.0), (0.0, 0.0, 8.0)]);
 
-    // Draw order: 106 line copies (8000..8105), 2 points (8106, 8107), the
-    // boundary CIRCLE (8108) and the DETAIL A label (8109).
+    // Draw order: 42 line copies (8000..8041), 2 points (8042, 8043), the
+    // exact r=5 CIRCLE (8044), the boundary CIRCLE (8045) and the DETAIL A
+    // label (8046).
     let mut point_orders: Vec<i64> = point_rows.iter().map(|entity| entity.draw_order).collect();
     point_orders.sort();
-    assert_eq!(point_orders, vec![8000 + 106, 8000 + 107]);
+    assert_eq!(point_orders, vec![8000 + 42, 8000 + 43]);
     let border = drawing
         .entities()
         .filter(|entity| entity.layer == layer)
-        .find(|entity| matches!(entity.geometry, SemanticGeometry::Circle { .. }))
+        .find(|entity| {
+            matches!(&entity.geometry, SemanticGeometry::Circle { radius, .. } if (*radius - 8.0).abs() < 1e-12)
+        })
         .expect("boundary circle");
-    assert_eq!(border.draw_order, 8000 + 106 + 2);
+    assert_eq!(border.draw_order, 8000 + 42 + 2 + 1);
     let label = drawing
         .entities()
         .find_map(|entity| match &entity.geometry {
@@ -388,15 +410,17 @@ fn circle_detail_clips_circles_and_arcs_and_copies_inside_or_boundary_points() {
         .expect("DETAIL A label");
     assert_eq!(label.0.layer, LayerId(0));
     assert_eq!(label.0.space, SpaceId::Paper(layout_id));
-    assert_eq!(label.0.draw_order, 8000 + 106 + 2 + 1);
+    assert_eq!(label.0.draw_order, 8000 + 42 + 2 + 2);
 
-    // Diagnostics: detail_created counts the 110 detail rows (106 line copies
-    // + 2 points + boundary circle + DETAIL A); detail_approx counts the 3
-    // curves that contributed at least one line segment (circle, circle, arc).
+    // Diagnostics: detail_created counts the 47 detail rows (42 line copies
+    // + 2 points + 1 exact circle copy + boundary circle + DETAIL A);
+    // detail_approx counts the 2 curves that contributed at least one line
+    // segment (the partial circle and the partial arc; the exact circle is not
+    // approximated).
     assert_eq!(outcome.diagnostics.len(), 2);
     assert_eq!(outcome.diagnostics[0].code, "drawing.detail_created");
     assert!(
-        outcome.diagnostics[0].message.contains("(110 rows)"),
+        outcome.diagnostics[0].message.contains("(47 rows)"),
         "{}",
         outcome.diagnostics[0].message
     );
@@ -406,10 +430,10 @@ fn circle_detail_clips_circles_and_arcs_and_copies_inside_or_boundary_points() {
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert_eq!(
         outcome.diagnostics[1].message,
-        "DETAILVIEW: copied 3 CIRCLE/ARC curve(s) as clipped line-segment approximations"
+        "DETAILVIEW: copied 2 CIRCLE/ARC curve(s) as clipped line-segment approximations"
     );
-    // 110 detail rows + parent marker circle + marker A label.
-    assert_eq!(outcome.objects.len(), 112);
+    // 47 detail rows + parent marker circle + marker A label.
+    assert_eq!(outcome.objects.len(), 49);
     assert_eq!(
         drawing.revision(),
         Revision(before.0 + 1),

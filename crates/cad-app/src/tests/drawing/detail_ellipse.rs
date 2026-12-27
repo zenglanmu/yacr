@@ -10,8 +10,8 @@
 //! inside segment, a fully outside segment, a diagonal crossing the center, a
 //! polyline (two inside segments and one clipped segment), a point inside the
 //! ellipse and a circle fully inside it: the point is copied as a POINT and the
-//! circle is sampled into 64 clipped line-segment copies (reported by
-//! `drawing.detail_approx`).
+//! circle wholly inside the ellipse is copied as an exact CIRCLE entity, so no
+//! `drawing.detail_approx` diagnostic is emitted.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -236,10 +236,10 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
         .clone();
     assert_eq!(mark_layer.name, format!("DETAILMARK_{}", mark_layer.id.0));
     let lines = detail_lines(&drawing, detail_layer.id);
-    // 71 clipped copies: 7 from the lines/polyline (the outside segment is
-    // dropped) and 64 line segments from the model circle sampled at 64 chords.
-    // The boundary ELLIPSE is not a LINE.
-    assert_eq!(lines.len(), 71, "7 clipped copies + 64 circle segments");
+    // 7 clipped line copies from the lines/polyline (the outside segment is
+    // dropped); the model circle is an exact CIRCLE, not sampled chords. The
+    // boundary ELLIPSE is not a LINE.
+    assert_eq!(lines.len(), 7, "7 clipped copies");
     // Horizontal y = 30 crosses the ellipse x = 50 +/- 30 at (20, 30), (80, 30).
     assert!(has_line(&lines, (20.0, 30.0), (80.0, 30.0)));
     // Vertical x = 50 crosses the ellipse y = 30 +/- 20 at (50, 10), (50, 50).
@@ -267,20 +267,44 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
             );
         }
     }
-    // The point inside the ellipse is copied as one POINT; the circular model
-    // entity is copied as LINE segments, so no CIRCLE geometry is written.
+    // The point inside the ellipse is copied as one POINT; the model circle
+    // wholly inside the ellipse is copied as one exact CIRCLE entity.
     let rows: Vec<&DbEntity> = drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id)
         .collect();
-    assert_eq!(rows.len(), 73, "71 clipped copies + point + ellipse border");
+    assert_eq!(
+        rows.len(),
+        10,
+        "7 clipped copies + point + exact circle + ellipse border"
+    );
     assert!(rows.iter().any(|entity| matches!(
         &entity.geometry,
         SemanticGeometry::Point(p) if (p.x - 50.0).abs() < 1e-9 && (p.y - 30.0).abs() < 1e-9
     )));
-    assert!(!rows
+    let exact_circle = rows
         .iter()
-        .any(|entity| matches!(entity.geometry, SemanticGeometry::Circle { .. })));
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle {
+                center,
+                normal,
+                radius,
+            } if (*radius - 8.0).abs() < 1e-12 => Some((entity, *center, *normal, *radius)),
+            _ => None,
+        })
+        .expect("exact CIRCLE copy");
+    assert_eq!(
+        (exact_circle.1.x, exact_circle.1.y, exact_circle.1.z),
+        (50.0, 30.0, 0.0)
+    );
+    assert_eq!(
+        (exact_circle.2.x, exact_circle.2.y, exact_circle.2.z),
+        (0.0, 0.0, 1.0)
+    );
+    assert_eq!(exact_circle.3, 8.0);
+    assert_eq!(exact_circle.0.object.type_key, "AcDbCircle");
+    assert_eq!(exact_circle.0.space, SpaceId::Model);
+    assert_eq!(exact_circle.0.layer, detail_layer.id);
     // The boundary is one exact full ELLIPSE on the detail layer: center
     // (50, 30), normal +Z, major axis (30, 0, 0), ratio 20/30, sweep 2*pi.
     let border = detail_ellipse_entity(&drawing, detail_layer.id);
@@ -304,8 +328,8 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
     }
     assert_eq!(border.space, SpaceId::Model);
     assert_eq!(
-        border.draw_order, 8072,
-        "copies 8000..8070, point 8071, border 8072"
+        border.draw_order, 8009,
+        "7 line copies 8000..8006, point 8007, exact circle 8008, border 8009"
     );
     // The DETAIL A label keeps the fixed paper anchor and its draw_order
     // directly after the detail-layer rows.
@@ -320,7 +344,7 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
         .expect("DETAIL A label");
     assert_eq!(label.0.layer, LayerId(0));
     assert_eq!(label.0.space, SpaceId::Paper(layout_id));
-    assert_eq!(label.0.draw_order, 8073);
+    assert_eq!(label.0.draw_order, 8010);
     assert!(
         (label.1.x - 164.0).abs() < 1e-9 && (label.1.y - 52.0).abs() < 1e-9,
         "{:?}",
@@ -368,9 +392,9 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
     // ellipse (not an affine skew) in paper space.
     let m = layout.viewports[1].model_to_paper.matrix;
     assert!((m[0][0] - m[1][1]).abs() < 1e-12, "{m:?}");
-    // outcome lists every new entity (71 line copies + point + border +
-    // DETAIL A + marker ellipse + marker A).
-    assert_eq!(outcome.objects.len(), 76);
+    // outcome lists every new entity (7 line copies + point + exact circle +
+    // border + DETAIL A + marker ellipse + marker A).
+    assert_eq!(outcome.objects.len(), 12);
     for entity in drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id || entity.layer == mark_layer.id)
@@ -391,17 +415,16 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
     assert_eq!(
         diagnostic.message,
         format!(
-            "DETAILVIEW ELLIPSE: added a {} detail view (74 rows) from the top model projected \
+            "DETAILVIEW ELLIPSE: added a {} detail view (10 rows) from the top model projected \
              into the ellipse and a {} parent detail marker (2 rows: boundary ellipse and A \
              label); side-view details and associative updates are NOT IMPLEMENTED",
             detail_layer.name, mark_layer.name
         )
     );
-    assert_eq!(outcome.diagnostics.len(), 2);
-    assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert_eq!(
-        outcome.diagnostics[1].message,
-        "DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations"
+        outcome.diagnostics.len(),
+        1,
+        "the exact circle copy emits no detail_approx diagnostic"
     );
     // One undo removes the whole elliptical detail.
     let entities_after = app.workspace.documents[&DocumentId(1)]
@@ -414,7 +437,7 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
     assert!(!drawing
         .layers()
         .any(|layer| layer.name.starts_with("DETAIL_") || layer.name.starts_with("DETAILMARK_")));
-    assert_eq!(drawing.entities().count(), entities_after - 76);
+    assert_eq!(drawing.entities().count(), entities_after - 12);
 }
 
 #[test]
