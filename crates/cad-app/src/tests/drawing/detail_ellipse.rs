@@ -273,7 +273,7 @@ fn ellipse_detail_clips_the_top_geometry_to_the_ellipse() {
         .entities()
         .filter(|entity| entity.layer == detail_layer.id)
         .collect();
-    assert_eq!(rows.len(), 74, "71 clipped copies + point + ellipse border");
+    assert_eq!(rows.len(), 73, "71 clipped copies + point + ellipse border");
     assert!(rows.iter().any(|entity| matches!(
         &entity.geometry,
         SemanticGeometry::Point(p) if (p.x - 50.0).abs() < 1e-9 && (p.y - 30.0).abs() < 1e-9
