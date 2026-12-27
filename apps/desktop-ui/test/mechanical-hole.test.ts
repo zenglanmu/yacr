@@ -331,7 +331,7 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
   assert.equal(
     holeCommand(0, 0, 8, 5, false, null, null, false, false, 'M8x1.5'),
     null,
-    'an unlisted fine pitch is refused locally',
+    'a custom thread still requires its major-minus-pitch tap drill',
   );
   assert.equal(
     holeCommand(0, 0, 4.5, 5, false, null, null, false, false, 'M6'),
@@ -367,8 +367,8 @@ test('the standard metric thread table mirrors the host and fills the tap-drill 
   );
   assert.equal(
     holeCommand(0, 0, 5, 5, false, null, null, false, false, 'M6x1'),
-    null,
-    'a pitch suffix is not a bare standard name',
+    'HOLE 0 0 5 5 THREAD M6x1',
+    'a custom metric thread is written canonically with its tap drill',
   );
   assert.equal(
     holeCommand(0, 0, 5, 5, false, null, null, false, false, '6'),
@@ -746,14 +746,10 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'FACE 8 6 THREAD 0',
     'FACE 8 6 THREAD 10 CBORE 14 2',
     '1 2 5 5 THREAD M7',
-    '1 2 5 5 THREAD M6x1',
-    '1 2 5 5 THREAD M8x1.5',
-    '1 2 5 5 THREAD M7x1',
     '1 2 5 5 THREAD M8x',
     '1 2 5 5 THREAD M0',
     '1 2 5 5 THREAD M6 7',
     'POINT 5 6 THREAD M7',
-    'POINT 5 6 THREAD M8x1.5',
     'FACE 5 6 THREAD xyz',
     'FACE 5 6 THREAD M8x',
     '1 2 5 5 THREAD 1/4-32',
@@ -762,9 +758,7 @@ test('the command line admits HOLE with four or seven tokens and the POINT and F
     'POINT 5 6 THREAD 1/4-32',
     'FACE 5 THROUGH THREAD 5/8-10',
     '1 2 5 5 THREAD M22',
-    '1 2 5 5 THREAD M24x1.5',
     'POINT 5 6 THREAD M22',
-    'FACE 5 6 THREAD M36x2',
     '1 2 5 5 THREAD 1-1/2-6',
     '1 2 5 5 THREAD 1-1/4-8',
     'POINT 5 6 THREAD 1-1/2-6',

@@ -113,19 +113,18 @@ fn hole_thread_fine_parses_all_six_designations() {
 #[test]
 fn hole_thread_fine_refuses_unknown_designations_as_hole_thread() {
     for argument in [
-        "1 2 7 12 THREAD M8x1.5",
-        "1 2 7 12 THREAD M7x1",
         "1 2 7 12 THREAD M8x",
-        "1 2 7 12 THREAD m8x1.5",
-        "1 2 7 12 THREAD M6x0.5",
-        "POINT 7 12 THREAD M8x1.5",
-        "FACE 7 THROUGH THREAD M7x1",
+        "1 2 7 12 THREAD M7x8",
+        "1 2 7 12 THREAD M7x0",
+        "1 2 7 12 THREAD M-7x1",
+        "POINT 7 12 THREAD M7x",
+        "FACE 7 THROUGH THREAD M7x8",
         "1 2 7 12 CBORE 12 2 THREAD M8x",
     ] {
         let error = parse_hole_argument(argument).expect_err(argument);
         assert!(error.starts_with("hole.thread"), "{argument}: {error}");
     }
-    let error = parse_hole_argument("1 2 7 12 THREAD M8x1.5").expect_err("M8x1.5");
+    let error = parse_hole_argument("1 2 7 12 THREAD M8x").expect_err("M8x");
     assert!(
         error.contains(
             "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
@@ -137,7 +136,8 @@ fn hole_thread_fine_refuses_unknown_designations_as_hole_thread() {
         ),
         "{error}"
     );
-    assert!(error.contains("got M8x1.5"), "{error}");
+    assert!(error.contains("M<major>x<pitch>"), "{error}");
+    assert!(error.contains("got M8x"), "{error}");
 }
 
 #[test]

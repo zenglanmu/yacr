@@ -270,8 +270,9 @@ fn hole_fine_thread_leaves_the_numeric_and_coarse_paths_unchanged() {
         .expect("numeric THREAD 6 on a diameter-4 hole has no tap-drill check");
     expect_thread_circle(&app, [0.5, 0.5, 1.0], 3.0);
 
-    // A directly built payload with an unlisted pitch suffix is `hole.thread`.
-    for name in ["M8x1.5", "M7x1", "M8x", "m6x0.5"] {
+    // A directly built payload with a damaged or absent pitch is `hole.thread`
+    // (a well-formed custom metric `M<major>x<pitch>` is resolved separately).
+    for name in ["M8x", "M7", "M7x8", "M7x0"] {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
         let before = revision(&app);

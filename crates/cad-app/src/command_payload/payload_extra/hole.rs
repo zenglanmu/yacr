@@ -59,14 +59,18 @@ pub struct HoleCountersink {
 ///
 /// `thread_standard` is the additive standard-thread designation
 /// (`Some("M6")` only for `THREAD M6`, `Some("1/4-20")` for `THREAD 1/4-20`,
-/// case-normalised by the grammar; `None` for a numeric `THREAD <nominal>` or
-/// no thread). When present, the host resolves the ISO metric coarse and fine
+/// `Some("M7x1")` for the custom metric `THREAD M7x1`, case-normalised by the
+/// grammar; `None` for a numeric `THREAD <nominal>` or no thread). When
+/// present, the host resolves the ISO metric coarse and fine
 /// table (`M3`..`M36x3`, 26 names) or the unified inch UNC/UNF table
 /// (`#4-40`..`1-1/4-12`, 23 names) and requires the main hole `diameter` to
 /// equal that standard's tap-drill diameter within `1e-6`
 /// (`hole.thread_standard` otherwise); `thread_nominal` carries the
 /// standard's nominal diameter so the cosmetic circle radius stays
-/// `nominal / 2`.
+/// `nominal / 2`. A designation outside both tables may be a custom metric
+/// `M<major>x<pitch>`: its tap drill is `major - pitch` (same tolerance and
+/// refusal), and `thread_nominal` must equal the designation's major diameter
+/// within `1e-6` (`hole.thread` otherwise).
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoleInput {
     pub x: f64,
@@ -88,13 +92,14 @@ pub struct HoleInput {
     /// `THREAD <nominal>`: the optional cosmetic thread nominal (major)
     /// diameter; `None` leaves the old cut untouched and creates no decoration.
     pub thread_nominal: Option<f64>,
-    /// `THREAD <standard>`: the optional standard thread designation — one of
+    /// `THREAD <standard>`: the optional standard or custom thread designation — one of
     /// the 26 ISO metric coarse or fine names (`M3`..`M36x3`, canonical
     /// uppercase `M` and lowercase `x`) or one of the 23 unified inch UNC/UNF
     /// names (`#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32`, `1/4-20`,
     /// `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`, `3/8-24`, `7/16-14`, `1/2-13`,
     /// `1/2-20`, `5/8-11`, `3/4-10`, `3/4-16`, `7/8-9`, `7/8-14`, `1-8`,
-    /// `1-12`, `1-1/4-7`, `1-1/4-12`); `None` for a numeric `THREAD <nominal>`
-    /// or no thread.
+    /// `1-12`, `1-1/4-7`, `1-1/4-12`), or a custom metric `M<major>x<pitch>`
+    /// (canonical uppercase `M`, lowercase `x`); `None` for a numeric
+    /// `THREAD <nominal>` or no thread.
     pub thread_standard: Option<String>,
 }

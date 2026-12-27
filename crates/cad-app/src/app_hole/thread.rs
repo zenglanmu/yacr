@@ -27,6 +27,16 @@
 //! `thread_nominal > hole diameter` is required. A numeric `THREAD <nominal>`
 //! has `thread_standard == None` and keeps the old checks (no tap-drill
 //! validation).
+//!
+//! A designation absent from both tables is also resolved as a custom metric
+//! thread `M<major>x<pitch>` (case-insensitive `M`/`m` and `x`/`X`): both
+//! numbers are finite positive plain decimals, the pitch is smaller than the
+//! major diameter and neither exceeds [`HOLE_MAX_THREAD_NOMINAL`]. Its
+//! tap-drill diameter is `major - pitch` (same `1e-6` tolerance and
+//! `hole.thread_standard` refusal), the main hole must match it, and the
+//! payload's `thread_nominal` must be the designation's major diameter within
+//! `1e-6` (`hole.thread` otherwise). The table lookup runs first, so a listed
+//! standard keeps its own nominal and tap drill.
 
 use super::*;
 use cad_db::{DbEntity, DbObject, EntityRenderAttributes};
@@ -435,6 +445,50 @@ pub(super) fn thread_standard(name: &str) -> Option<(&'static str, f64, f64)> {
     inch_thread(name).map(|thread| (thread.name, thread.nominal, thread.tap_drill))
 }
 
+/// Parse one plain decimal (`[+-]digits[.digits]`) the same narrow way the
+/// grammar's `parse_signed_decimal` does: no exponent, no bare `.`/`5.`, and a
+/// magnitude that overflows to a non-finite `f64` is refused.
+fn parse_decimal(text: &str) -> Option<f64> {
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let digits_only = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    match digits.split_once('.') {
+        Some((whole, fraction)) => {
+            if !digits_only(whole) || !digits_only(fraction) {
+                return None;
+            }
+        }
+        None => {
+            if !digits_only(digits) {
+                return None;
+            }
+        }
+    }
+    let value: f64 = text.parse().ok()?;
+    value.is_finite().then_some(value)
+}
+
+/// Resolve a custom metric designation `M<major>x<pitch>` to its canonical
+/// name, major diameter, pitch and tap-drill diameter (`major - pitch`).
+/// Both numbers are finite positive plain decimals, the pitch is smaller than
+/// the major diameter and neither exceeds [`HOLE_MAX_THREAD_NOMINAL`].
+pub(super) fn custom_metric(name: &str) -> Option<(String, f64, f64, f64)> {
+    let rest = name.trim().strip_prefix(['M', 'm'])?;
+    let (major_text, pitch_text) = rest.split_once(['x', 'X'])?;
+    let major = parse_decimal(major_text)?;
+    let pitch = parse_decimal(pitch_text)?;
+    if !(major.is_finite() && major > 0.0 && pitch.is_finite() && pitch > 0.0) {
+        return None;
+    }
+    if pitch >= major || major > HOLE_MAX_THREAD_NOMINAL || pitch > HOLE_MAX_THREAD_NOMINAL {
+        return None;
+    }
+    let tap_drill = major - pitch;
+    if !(tap_drill.is_finite() && tap_drill > 0.0) {
+        return None;
+    }
+    Some((format!("M{major}x{pitch}"), major, pitch, tap_drill))
+}
+
 /// The cosmetic thread circle appended to the hole transaction.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct CosmeticThread {
@@ -451,21 +505,33 @@ pub(super) struct CosmeticThread {
 /// Returns the nominal when present so the caller can build the circle on the
 /// resolved hole top plane.
 pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
+    let mut custom_designation: Option<(String, f64)> = None;
     if let Some(name) = input.thread_standard.as_deref() {
-        let (canonical, _, tap_drill) = thread_standard(name).ok_or_else(|| {
-            invalid(
-                "hole.thread",
-                format!(
-                    "unknown thread designation `{name}`; expected an ISO metric coarse or fine \
-                     thread M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
-                     M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, \
-                     M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF thread \
-                     #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
-                     5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, \
-                     3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12"
-                ),
-            )
-        })?;
+        let (canonical, tap_drill) = match thread_standard(name) {
+            Some((canonical, _, tap_drill)) => (canonical.to_string(), tap_drill),
+            None => {
+                let (canonical, major, _pitch, tap_drill) =
+                    custom_metric(name).ok_or_else(|| {
+                        invalid(
+                            "hole.thread",
+                            format!(
+                                "unknown thread designation `{name}`; expected an ISO metric \
+                                 coarse or fine thread M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, \
+                                 M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, M14x1.5, M16, \
+                                 M16x1.5, M18x1.5, M20, M20x1.5, M24, M24x2, M30, M30x2, M36, \
+                                 M36x3, or a unified inch UNC/UNF thread #4-40, #6-32, #8-32, \
+                                 #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, \
+                                 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, \
+                                 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, or a custom \
+                                 metric thread M<major>x<pitch> (positive finite major and \
+                                 pitch, pitch < major)"
+                            ),
+                        )
+                    })?;
+                custom_designation = Some((canonical.clone(), major));
+                (canonical, tap_drill)
+            }
+        };
         if (input.diameter - tap_drill).abs() > TAP_DRILL_TOLERANCE {
             return Err(invalid(
                 "hole.thread_standard",
@@ -477,6 +543,15 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
         }
     }
     let Some(nominal) = input.thread_nominal else {
+        if let Some((canonical, _major)) = custom_designation {
+            return Err(invalid(
+                "hole.thread",
+                format!(
+                    "the custom metric designation {canonical} needs its major diameter as \
+                     the thread nominal"
+                ),
+            ));
+        }
         return Ok(None);
     };
     if !(nominal.is_finite() && nominal > 0.0) {
@@ -493,6 +568,17 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
                  got {nominal}"
             ),
         ));
+    }
+    if let Some((canonical, major)) = custom_designation {
+        if (nominal - major).abs() > TAP_DRILL_TOLERANCE {
+            return Err(invalid(
+                "hole.thread",
+                format!(
+                    "thread nominal {nominal} does not match the custom metric designation \
+                     {canonical} (nominal {major})"
+                ),
+            ));
+        }
     }
     if nominal <= input.diameter {
         return Err(invalid(

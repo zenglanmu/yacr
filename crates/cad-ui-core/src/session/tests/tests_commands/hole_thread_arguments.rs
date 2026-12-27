@@ -377,11 +377,11 @@ fn hole_thread_refuses_unknown_standard_names_as_hole_thread() {
     for argument in [
         "1 2 5 12 THREAD M7",
         "1 2 5 12 THREAD M0",
-        "1 2 5 12 THREAD M6x1",
         "1 2 5 12 THREAD xyz",
         "POINT 5 12 THREAD M7",
         "FACE 5 THROUGH THREAD m7",
-        "1 2 5 12 CBORE 8 2 THREAD M6x1",
+        "1 2 5 12 THREAD M7x",
+        "1 2 5 12 CBORE 8 2 THREAD M7x8",
     ] {
         let error = parse_hole_argument(argument).expect_err(argument);
         assert!(error.starts_with("hole.thread"), "{argument}: {error}");
@@ -398,6 +398,7 @@ fn hole_thread_refuses_unknown_standard_names_as_hole_thread() {
         ),
         "{error}"
     );
+    assert!(error.contains("M<major>x<pitch>"), "{error}");
     assert!(error.contains("got M7"), "{error}");
 }
 

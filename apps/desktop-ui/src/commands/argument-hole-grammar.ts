@@ -32,11 +32,23 @@ const INCH_THREAD_NAMES = [
   '7/8-9', '7/8-14', '1-8', '1-12', '1-1/4-7', '1-1/4-12',
 ];
 
-/** A `THREAD` value token: a standard designation or a positive decimal. */
+/** A custom metric thread `M<major>x<pitch>`: positive finite decimals, pitch < major. */
+function isCustomMetricThread(token: string): boolean {
+  const match = /^[Mm]([0-9]+(?:\.[0-9]+)?)[xX]([0-9]+(?:\.[0-9]+)?)$/.exec(token);
+  if (match === null) return false;
+  const major = Number(match[1]);
+  const pitch = Number(match[2]);
+  return Number.isFinite(major) && Number.isFinite(pitch)
+    && major > 0 && pitch > 0 && pitch < major
+    && major <= 1_000_000 && pitch <= 1_000_000;
+}
+
+/** A `THREAD` value token: a standard designation, a custom metric thread or a positive decimal. */
 function isThreadValue(token: string): boolean {
   const upper = token.toUpperCase();
   return METRIC_THREAD_NAMES.some(name => name.toUpperCase() === upper)
     || INCH_THREAD_NAMES.some(name => name.toUpperCase() === upper)
+    || isCustomMetricThread(token)
     || isPositiveDecimal(token);
 }
 
@@ -52,8 +64,10 @@ function isThreadValue(token: string): boolean {
  * M36, M36x3) or a unified inch UNC/UNF thread name (#4-40, #6-32, #8-32,
  * #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14,
  * 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7,
- * 1-1/4-12), case-insensitive). No keyword may repeat and `THREAD` must be
- * last.
+ * 1-1/4-12), case-insensitive, or a custom metric thread `M<major>x<pitch>`
+ * (`M`/`m` and `x`/`X` case-insensitive, both numbers finite positive plain
+ * decimals, pitch smaller than the major diameter, both at most 1e6). No
+ * keyword may repeat and `THREAD` must be last.
  */
 export function isHoleArgument(argument: string): boolean {
   const parts = tokens(argument);

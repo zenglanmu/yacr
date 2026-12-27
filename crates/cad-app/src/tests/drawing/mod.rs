@@ -592,6 +592,8 @@ mod hole_thread_fine;
 mod hole_thread_standard_more;
 // `HOLE ... THREAD #4-40|#6-32|#8-32|#10-24|#10-32`: numbered unified inch sizes.
 mod hole_thread_sharp;
+// `HOLE ... THREAD M<major>x<pitch>`: custom metric threads (tap drill = major - pitch).
+mod hole_thread_custom;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 mod loft_closed;

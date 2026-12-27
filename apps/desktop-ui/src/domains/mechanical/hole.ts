@@ -24,7 +24,11 @@
 // the canonical name (`M` uppercase and `x` lowercase for metric; the number
 // sign, slash and hyphen kept for inch) and locally requires the main hole
 // diameter to be that standard's tap-drill diameter; the host repeats the
-// check and owns the `hole.thread_standard` refusal. `THREAD` only appends a
+// check and owns the `hole.thread_standard` refusal. A custom metric thread
+// `M<major>x<pitch>` (`M`/`m` and `x`/`X` case-insensitive, both numbers
+// finite positive plain decimals, pitch smaller than the major diameter, both
+// at most 1e6) is canonicalised the same way and requires the main hole
+// diameter to equal `major - pitch` within `1e-6`. `THREAD` only appends a
 // cosmetic construction circle on the host.
 // Whether a document is open, whether a body (and for the point form, a sketch
 // point; for the face form, one planar face) is selected, whether the centre
@@ -37,6 +41,27 @@ function finite(value: string | number): number | null {
   if (typeof value === 'string' && value.trim() === '') return null;
   const number = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+/** Parse one plain decimal (`[+-]digits[.digits]`) as the Rust grammar does. */
+function parseDecimal(text: string): number | null {
+  if (!/^[+-]?[0-9]+(\.[0-9]+)?$/.test(text)) return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** Format a positive finite number the way Rust's f64 Display does, without an exponent. */
+function canonicalNumber(value: number): string {
+  const text = String(value);
+  if (!/[eE]/.test(text)) return text;
+  const [mantissa, exponentText] = text.toLowerCase().split('e');
+  const exponent = Number(exponentText);
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = whole + fraction;
+  const point = whole.length + exponent;
+  if (point <= 0) return `0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return `${digits}${'0'.repeat(point - digits.length)}`;
+  return `${digits.slice(0, point)}.${digits.slice(point)}`;
 }
 
 /** One ISO metric coarse/fine or unified inch UNC/UNF thread standard. */
@@ -138,10 +163,36 @@ export function inchThread(value: string): MetricThread | null {
   return INCH_THREADS.find(thread => thread.name.toUpperCase() === upper) ?? null;
 }
 
-/** Resolve any of the 49 standard designations (metric or inch) case-insensitively. */
+/**
+ * Resolve any of the 49 standard designations (metric or inch) case-insensitively,
+ * falling back to a custom metric thread `M<major>x<pitch>` when no table row
+ * matches. The table is checked first, so a listed standard keeps its own tap
+ * drill.
+ */
 export function threadStandard(value: string): MetricThread | null {
   const upper = value.trim().toUpperCase();
-  return THREAD_STANDARDS.find(thread => thread.name.toUpperCase() === upper) ?? null;
+  return THREAD_STANDARDS.find(thread => thread.name.toUpperCase() === upper)
+    ?? customMetricThread(value);
+}
+
+/**
+ * Resolve a custom metric thread `M<major>x<pitch>` (`M`/`m` and `x`/`X`
+ * case-insensitive): both numbers must be finite positive plain decimals,
+ * pitch smaller than the major diameter and both at most 1e6. The canonical
+ * name is `M<major>x<pitch>` and the tap drill is `major - pitch`.
+ */
+export function customMetricThread(value: string): MetricThread | null {
+  const text = value.trim();
+  if (text.length < 2 || (text[0] !== 'M' && text[0] !== 'm')) return null;
+  const parts = text.slice(1).split(/[xX]/);
+  if (parts.length !== 2) return null;
+  const major = parseDecimal(parts[0]);
+  const pitch = parseDecimal(parts[1]);
+  if (major === null || pitch === null) return null;
+  if (!(major > 0 && pitch > 0 && pitch < major)) return null;
+  if (major > 1e6 || pitch > 1e6) return null;
+  const name = `M${canonicalNumber(major)}x${canonicalNumber(pitch)}`;
+  return { name, nominal: major, tapDrill: major - pitch };
 }
 
 /**
@@ -166,7 +217,9 @@ export function threadStandard(value: string): MetricThread | null {
  * standard thread name (metric or unified inch) is written as the canonical
  * designation (`THREAD M6`, `THREAD 1/4-20`) and requires the main diameter to
  * equal that standard's tap-drill diameter (within `1e-6`); otherwise it
- * returns `null`.
+ * returns `null`. A custom metric designation `M<major>x<pitch>` is written
+ * canonically (`THREAD M7x1`) and requires the main diameter to equal
+ * `major - pitch` within `1e-6`.
  */
 export function holeCommand(
   x: string | number,

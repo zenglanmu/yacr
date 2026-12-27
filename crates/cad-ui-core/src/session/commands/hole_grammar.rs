@@ -12,6 +12,13 @@
 //! `1/4-20`, `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`, `3/8-24`, `7/16-14`,
 //! `1/2-13`, `1/2-20`, `5/8-11`, `3/4-10`, `3/4-16`, `7/8-9`, `7/8-14`, `1-8`,
 //! `1-12`, `1-1/4-7`, `1-1/4-12`).
+//! A custom metric thread `M<major>x<pitch>` (case-insensitive `M`/`m` and
+//! `x`/`X`) is accepted when both numbers are finite and positive, the pitch
+//! is smaller than the major diameter and neither exceeds `HOLE_MAX_DEPTH`;
+//! its canonical name (`M7x1`, `M7.5x1.25`) is stored in `thread_standard`
+//! and the major diameter in `thread_nominal`. The table check runs first, so
+//! a listed standard keeps its table nominal. The host derives the custom
+//! tap-drill diameter as `major - pitch`.
 //! Standard names are matched case-insensitively; the canonical metric name
 //! (uppercase `M`, lowercase `x`) or the canonical inch name (number sign,
 //! slash and hyphen kept) is stored in `thread_standard` and its nominal
@@ -143,6 +150,24 @@ fn thread_standard_name(token: &str) -> Option<(&'static str, f64)> {
     metric_thread_name(token).or_else(|| inch_thread_name(token))
 }
 
+/// Resolve a custom metric designation `M<major>x<pitch>` (case-insensitive
+/// `M`/`m` and `x`/`X`) to its canonical name, major diameter and pitch.
+/// Both numbers are finite positive plain decimals, the pitch is smaller than
+/// the major diameter and neither exceeds `HOLE_MAX_DEPTH`.
+fn custom_metric_thread(token: &str) -> Option<(String, f64, f64)> {
+    let rest = token.strip_prefix(['M', 'm'])?;
+    let (major_text, pitch_text) = rest.split_once(['x', 'X'])?;
+    let major = parse_signed_decimal(major_text)?;
+    let pitch = parse_signed_decimal(pitch_text)?;
+    if !(major.is_finite() && major > 0.0 && pitch.is_finite() && pitch > 0.0) {
+        return None;
+    }
+    if pitch >= major || major > HOLE_MAX_DEPTH || pitch > HOLE_MAX_DEPTH {
+        return None;
+    }
+    Some((format!("M{major}x{pitch}"), major, pitch))
+}
+
 /// Parse the optional trailing `CBORE <diameter> <depth>` or
 /// `CSINK <diameter> <angle>` pair. The caller has already matched the
 /// keyword shape (case-insensitive).
@@ -213,6 +238,9 @@ fn parse_thread(nominal: &str) -> Result<(f64, Option<String>), String> {
     if let Some((name, value)) = thread_standard_name(nominal) {
         return Ok((value, Some(name.to_string())));
     }
+    if let Some((name, major, _pitch)) = custom_metric_thread(nominal) {
+        return Ok((major, Some(name)));
+    }
     let value = parse_signed_decimal(nominal).ok_or_else(|| {
         format!(
             "hole.thread: HOLE THREAD takes a positive finite nominal diameter, an ISO metric \
@@ -221,7 +249,9 @@ fn parse_thread(nominal: &str) -> Result<(f64, Option<String>), String> {
              M20x1.5, M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF \
              thread #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
              5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, \
-             7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12; got {nominal}"
+             7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, or a custom metric thread \
+             M<major>x<pitch> (positive finite major and pitch, pitch < major, both at \
+             most {HOLE_MAX_DEPTH}); got {nominal}"
         )
     })?;
     if !(value.is_finite() && value > 0.0) {
@@ -338,8 +368,11 @@ fn parse_values(
 /// thread name: an ISO metric coarse or fine name (`M3`..`M36x3`) or a
 /// unified inch UNC/UNF name (`#4-40`..`1-1/4-12`), case-insensitive; stored in
 /// its canonical form in `thread_standard` with its nominal in
-/// `thread_nominal`. Whether the nominal exceeds the main diameter and whether
-/// the main diameter is the standard tap drill are enforced by the host.
+/// `thread_nominal`. A custom metric `M<major>x<pitch>` (positive finite
+/// numbers, pitch smaller than the major diameter, both at most
+/// `HOLE_MAX_DEPTH`) is also accepted and canonicalised the same way. Whether
+/// the nominal exceeds the main diameter and whether the main diameter is the
+/// standard or custom (`major - pitch`) tap drill are enforced by the host.
 ///
 /// `HOLE POINT <diameter> <depth|THROUGH> [CBORE ... | CSINK ...]
 /// [THREAD <nominal|standard>]`: three tokens, optionally followed by one
