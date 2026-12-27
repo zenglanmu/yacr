@@ -355,16 +355,18 @@ fn omitted_view_scale_and_unit_view_scale_keep_the_historical_transform_bit_for_
         .drawing
         .clone();
     let default_layout = default_drawing.layouts().next().expect("sheet").clone();
-    assert_eq!(default_layout.viewports.len(), 2, "base + section viewports");
+    assert_eq!(
+        default_layout.viewports.len(),
+        2,
+        "base + section viewports"
+    );
     assert_same_matrix(
         default_layout.viewports[1].model_to_paper.matrix,
         expected.matrix,
     );
 
     let (unit_app, _, unit_outcome) = make_section(None, None, Some(1.0));
-    let unit_drawing = unit_app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .clone();
+    let unit_drawing = unit_app.workspace.documents[&DocumentId(1)].drawing.clone();
     let unit_layout = unit_drawing.layouts().next().expect("sheet").clone();
     assert_eq!(unit_layout.viewports.len(), 2, "base + section viewports");
     assert_same_matrix(
@@ -389,7 +391,10 @@ fn omitted_view_scale_and_unit_view_scale_keep_the_historical_transform_bit_for_
     let diagnostic = &default_outcome.diagnostics[0];
     assert_eq!(diagnostic.code, "drawing.section_created");
     assert_eq!(diagnostic.message, unit_outcome.diagnostics[0].message);
-    assert!(!diagnostic.message.to_ascii_lowercase().contains("viewscale"));
+    assert!(!diagnostic
+        .message
+        .to_ascii_lowercase()
+        .contains("viewscale"));
 }
 
 fn assert_view_scaled_preserves_geometry(
@@ -398,16 +403,12 @@ fn assert_view_scaled_preserves_geometry(
     factor: f64,
 ) {
     let (base_app, _, base_outcome) = make_section(angle, hatch_scale, None);
-    let base_drawing = base_app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .clone();
+    let base_drawing = base_app.workspace.documents[&DocumentId(1)].drawing.clone();
     let base_layout = base_drawing.layouts().next().expect("sheet").clone();
     assert_eq!(base_layout.viewports.len(), 2);
 
     let (app, _, outcome) = make_section(angle, hatch_scale, Some(factor));
-    let drawing = app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .clone();
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     let layout = drawing.layouts().next().expect("sheet").clone();
     assert_eq!(layout.viewports.len(), 2, "base + section viewports");
     assert_eq!(
@@ -442,7 +443,10 @@ fn assert_view_scaled_preserves_geometry(
     let diagnostic = &outcome.diagnostics[0];
     assert_eq!(diagnostic.code, "drawing.section_created");
     assert_eq!(diagnostic.message, base_outcome.diagnostics[0].message);
-    assert!(!diagnostic.message.to_ascii_lowercase().contains("viewscale"));
+    assert!(!diagnostic
+        .message
+        .to_ascii_lowercase()
+        .contains("viewscale"));
 
     let center = clip_center(&layout.viewports[1]);
     assert_transform_scaled_by(base_transform, scaled_transform, center, factor);
@@ -493,9 +497,7 @@ fn angle_scale_and_viewscale_apply_together() {
     );
     assert_eq!(diagnostic.message, base_outcome.diagnostics[0].message);
 
-    let base_drawing = base_app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .clone();
+    let base_drawing = base_app.workspace.documents[&DocumentId(1)].drawing.clone();
     let combo_drawing = combo_app.workspace.documents[&DocumentId(1)]
         .drawing
         .clone();
