@@ -549,7 +549,12 @@ impl Application {
             command,
             "MATLIST",
             MAT_LIST_ORDER,
-            &[MATERIAL_WIDTHS[0], MATERIAL_WIDTHS[1], MATERIAL_WIDTHS[2], texture_width],
+            &[
+                MATERIAL_WIDTHS[0],
+                MATERIAL_WIDTHS[1],
+                MATERIAL_WIDTHS[2],
+                texture_width,
+            ],
             MATERIAL_HEADERS,
             &rows,
             input,

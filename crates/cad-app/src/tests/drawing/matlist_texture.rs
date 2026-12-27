@@ -108,9 +108,7 @@ fn rows(app: &Application) -> Vec<Vec<String>> {
     let texts: Vec<(f64, f64, String)> = table(app)
         .into_iter()
         .filter_map(|entity| match entity.geometry {
-            SemanticGeometry::Text { text, position, .. } => {
-                Some((position.y, position.x, text))
-            }
+            SemanticGeometry::Text { text, position, .. } => Some((position.y, position.x, text)),
             _ => None,
         })
         .collect();
@@ -143,10 +141,12 @@ fn right_edge(app: &Application) -> f64 {
 fn count_empty_texts(app: &Application) -> usize {
     table(app)
         .iter()
-        .filter(|entity| matches!(
-            &entity.geometry,
-            SemanticGeometry::Text { text, .. } if text.is_empty()
-        ))
+        .filter(|entity| {
+            matches!(
+                &entity.geometry,
+                SemanticGeometry::Text { text, .. } if text.is_empty()
+            )
+        })
         .count()
 }
 
@@ -222,7 +222,11 @@ fn matlist_writes_the_full_texture_key_in_a_column_wide_enough_for_it() {
             vec!["Wood", "#070809", "50%", KEY],
         ]
     );
-    assert_eq!(count_empty_texts(&app), 0, "the textured row writes its key");
+    assert_eq!(
+        count_empty_texts(&app),
+        0,
+        "the textured row writes its key"
+    );
     // 36 ASCII glyphs are estimated at 36 × 0.6 × 3.5 = 75.6 mm; the column
     // adds the 2.0 mm cell padding and widens to 77.6 mm (within the 80 mm
     // cap), so the whole key sits inside the table's right border:
