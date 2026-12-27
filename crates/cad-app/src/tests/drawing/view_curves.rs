@@ -588,6 +588,7 @@ fn drawview_accepts_a_circle_only_model_and_still_refuses_an_empty_projection() 
     );
     let (mut app, mut session) = sheet_app(vec![vertical]);
     make_sheet(&mut app, &mut session);
+    let base_entities = drawing(&app).entities().count();
     let error = run(
         &mut app,
         &mut session,
@@ -603,7 +604,7 @@ fn drawview_accepts_a_circle_only_model_and_still_refuses_an_empty_projection() 
     assert!(!drawing_ref
         .layers()
         .any(|layer| layer.name.starts_with("VIEW_")));
-    assert_eq!(drawing_ref.entities().count(), 1);
+    assert_eq!(drawing_ref.entities().count(), base_entities);
     assert_eq!(drawing_ref.layouts().next().unwrap().viewports.len(), 1);
 }
 
@@ -643,6 +644,7 @@ fn drawview_curve_copies_follow_source_order_keep_draw_order_and_class_keys() {
     ];
     let (mut app, mut session) = sheet_app(entities);
     make_sheet(&mut app, &mut session);
+    let base_entities = drawing(&app).entities().count();
     let outcome = run(
         &mut app,
         &mut session,
@@ -719,6 +721,6 @@ fn drawview_curve_copies_follow_source_order_keep_draw_order_and_class_keys() {
     assert!(!drawing_ref
         .layers()
         .any(|layer| layer.name.starts_with("VIEW_")));
-    assert_eq!(drawing_ref.entities().count(), 4);
+    assert_eq!(drawing_ref.entities().count(), base_entities);
     assert_eq!(drawing_ref.layouts().next().unwrap().viewports.len(), 1);
 }
