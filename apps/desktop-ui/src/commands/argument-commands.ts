@@ -19,6 +19,7 @@ import { DESIGN_CENTER_INSERT_ARGUMENT_COMMANDS } from './argument-design-center
 import { DRAWING_SHEET_ARGUMENT_COMMANDS } from './argument-drawing-sheet-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
+import { BOM_ARGUMENT_COMMANDS, MECHANICAL_DRAWING_ARGUMENT_COMMANDS } from './argument-bom-grammar.ts';
 import {
   isClipArgument, isPositiveDecimal, isSignedDecimal, isXclipArgument, tokens,
 } from './argument-clip-grammar.ts';
@@ -990,4 +991,9 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * last so no shipped row moves.
    */
   EXTRUDECUT: Object.freeze({ parse: isExtrudeCutArgument }),
+  // Round 210: the BOM row/column/template edits (`BOMSET …` through
+  // `BOMTEMPLATEDELETE`) plus the drawing/feature/datum/weldment typed lines the
+  // command line used to refuse locally. Appended last so no shipped row moves.
+  ...BOM_ARGUMENT_COMMANDS,
+  ...MECHANICAL_DRAWING_ARGUMENT_COMMANDS,
 });
