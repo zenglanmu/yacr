@@ -135,6 +135,7 @@ fn a_section_view_survives_save_and_reinstall() {
             end: [100.0, 30.0],
             hatch_angle_deg: None,
             hatch_scale: None,
+            view_scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -206,6 +207,7 @@ fn a_section_view_with_a_hatch_angle_survives_save_and_reinstall() {
             end: [100.0, 30.0],
             hatch_angle_deg: Some(0.0),
             hatch_scale: None,
+            view_scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -261,6 +263,7 @@ fn a_section_view_with_a_hatch_scale_survives_save_and_reinstall() {
             end: [100.0, 30.0],
             hatch_angle_deg: None,
             hatch_scale: Some(2.0),
+            view_scale: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -310,4 +313,67 @@ fn a_section_view_with_a_hatch_scale_survives_save_and_reinstall() {
             pair[1] - pair[0]
         );
     }
+}
+
+#[test]
+fn a_section_view_with_a_view_scale_survives_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::SectionView,
+        CommandPayload::SectionView(cad_app::SectionViewInput {
+            start: [0.0, 30.0],
+            end: [100.0, 30.0],
+            hatch_angle_deg: None,
+            hatch_scale: None,
+            view_scale: Some(2.0),
+        }),
+    );
+    let before_matrix = source
+        .drawing()
+        .expect("drawing")
+        .layouts()
+        .next()
+        .expect("sheet")
+        .viewports[1]
+        .model_to_paper
+        .matrix;
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("section-view-scale".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + section viewports");
+    assert_eq!(
+        sheet.viewports[1].model_to_paper.matrix, before_matrix,
+        "the VIEWSCALE section viewport transform persists through save and reopen"
+    );
+    let section = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("SECTION_"))
+        .expect("section layer");
+    let rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == section.id)
+        .collect();
+    assert_eq!(
+        rows.len(),
+        15,
+        "4 outline lines + 11 default 45 degree hatch lines"
+    );
 }

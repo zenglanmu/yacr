@@ -272,6 +272,7 @@ fn detail_after_sectionview_ignores_section_and_cutmark_layers() {
             end: [100.0, 30.0],
             hatch_angle_deg: None,
             hatch_scale: None,
+            view_scale: None,
         }),
     )
     .expect("SECTIONVIEW");

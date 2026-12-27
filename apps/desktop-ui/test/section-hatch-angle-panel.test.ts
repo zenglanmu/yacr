@@ -49,7 +49,7 @@ test('the section panel adds an optional angle input after the coordinates', asy
   const angleAt = source.indexOf("t('drawing.section.angle')");
   assert.ok(coordinatesAt >= 0 && angleAt > coordinatesAt, 'angle sits below the four coordinates');
   assert.ok(
-    source.includes('sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale)'),
+    source.includes('sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale)'),
     'the helper receives the angle',
   );
   assert.ok(

@@ -3916,6 +3916,8 @@
   "drawing.section.angle_invalid": "The hatch angle needs a finite number of degrees.",
   "drawing.section.scale": "Hatch scale",
   "drawing.section.scale_invalid": "The hatch scale needs a finite number greater than 0 and no more than 1000.",
+  "drawing.section.viewscale": "View scale (VIEWSCALE)",
+  "drawing.section.viewscale_invalid": "The view scale needs a finite number greater than 0 and no more than 1000.",
   "drawing.panel.detail": "Detail View",
   "drawing.detail_panel.hint": "Enter a circular boundary (center and radius), a rectangular boundary (X1, Y1, X2, Y2), a polygonal boundary (x1 y1 x2 y2 …, at least three vertices), or an elliptical boundary (center, major semi-axis RX, minor semi-axis RY and an optional rotation angle in degrees) in model coordinates; Apply clips and enlarges the top-view geometry. The command line also accepts DETAILVIEW RECT x1 y1 x2 y2 for a rectangular boundary, DETAILVIEW POLY x1 y1 x2 y2 … for a polygonal boundary and DETAILVIEW ELLIPSE cx cy rx ry [angle-deg] for an elliptical boundary; any boundary may be followed by SCALE <factor> (a finite factor greater than 0 and at most 1000; blank = automatic fit).",
   "drawing.detail_panel.add": "Create detail view",

@@ -123,6 +123,7 @@ fn cut(
                 end,
                 hatch_angle_deg: None,
                 hatch_scale: None,
+                view_scale: None,
             }),
         },
     )

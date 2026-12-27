@@ -144,6 +144,25 @@ test('section view write line appends an optional hatch scale after the angle', 
   }
 });
 
+test('section view write line appends an optional view scale after the hatch scale', () => {
+  assert.equal(
+    sectionViewCommand(0, 30, 100, 30, undefined, undefined, '2'),
+    'SECTIONVIEW 0 30 100 30 VIEWSCALE 2',
+  );
+  assert.equal(
+    sectionViewCommand(0, 30, 100, 30, '30', '2', '0.5'),
+    'SECTIONVIEW 0 30 100 30 ANGLE 30 SCALE 2 VIEWSCALE 0.5',
+  );
+  assert.equal(
+    sectionViewCommand(0, 30, 100, 30, undefined, undefined, ''),
+    'SECTIONVIEW 0 30 100 30',
+  );
+  // A non-positive or over-limit view scale refuses the whole command.
+  for (const bad of ['0', '-1', '1000.1', 'NaN', 'Infinity', 'x']) {
+    assert.equal(sectionViewCommand(0, 30, 100, 30, undefined, undefined, bad), null, bad);
+  }
+});
+
 test('detail view write line is exact and rejects bad circles', () => {
   assert.equal(detailViewCommand(75, 40, 18), 'DETAILVIEW 75 40 18');
   assert.equal(detailViewCommand('75', '40', '18'), 'DETAILVIEW 75 40 18');

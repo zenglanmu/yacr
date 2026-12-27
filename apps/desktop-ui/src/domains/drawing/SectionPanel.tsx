@@ -1,12 +1,17 @@
 // The section-view panel: a straight model-space cut line plus an optional
-// hatch angle and hatch scale, applied as a real `SECTIONVIEW` command. The
-// host refuses diagonal lines, cuts outside the body and sheets that already
-// carry a second view. A blank angle keeps the host default (45°); a blank
-// scale keeps 1.0.
+// hatch angle, hatch scale and view scale, applied as a real `SECTIONVIEW`
+// command. The host refuses diagonal lines, cuts outside the body and sheets
+// that already carry a second view. A blank angle keeps the host default
+// (45°); a blank hatch scale keeps 1.0; a blank view scale keeps the
+// automatic fit.
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { sectionViewCommand, SECTION_HATCH_SCALE_MAX } from './section.ts';
+import {
+  sectionViewCommand,
+  SECTION_HATCH_SCALE_MAX,
+  SECTION_VIEW_SCALE_MAX,
+} from './section.ts';
 
 const COORDS = ['x1', 'y1', 'x2', 'y2'] as const;
 
@@ -20,6 +25,7 @@ export function DrawingSectionBody() {
   });
   const [angle, setAngle] = useState('');
   const [scale, setScale] = useState('');
+  const [viewScale, setViewScale] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -37,7 +43,14 @@ export function DrawingSectionBody() {
         return;
       }
     }
-    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale);
+    if (viewScale.trim() !== '') {
+      const factor = Number(viewScale);
+      if (!(Number.isFinite(factor) && factor > 0 && factor <= SECTION_VIEW_SCALE_MAX)) {
+        setError(t('drawing.section.viewscale_invalid'));
+        return;
+      }
+    }
+    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale);
     if (command === null) {
       setError(t('drawing.section_panel.invalid'));
       return;
@@ -87,6 +100,15 @@ export function DrawingSectionBody() {
           step="any"
           value={scale}
           onChange={event => setScale(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__coord">
+        <span>{t('drawing.section.viewscale')}</span>
+        <input
+          type="number"
+          step="any"
+          value={viewScale}
+          onChange={event => setViewScale(event.currentTarget.value)}
         />
       </label>
       <button type="button" className="assembly-mates__apply-button" onClick={() => void apply()}>

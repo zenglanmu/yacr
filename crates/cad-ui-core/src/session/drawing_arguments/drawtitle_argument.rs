@@ -428,12 +428,13 @@ impl super::super::CadSession {
     }
 }
 /// Parse the typed `SECTIONVIEW` argument: `x1 y1 x2 y2`, optionally followed
-/// by `ANGLE <degrees>` and/or `SCALE <factor>` in either order, each keyword
-/// at most once (case-insensitive). The four coordinates and the angle must be
-/// finite. Omitted angle = `None`, which the host renders as the historical
-/// 45° hatch; any finite angle is accepted here and normalized modulo 180 by
-/// the host. Omitted scale = `None` (1.0); a scale must be finite, greater
-/// than 0 and at most `SECTION_HATCH_SCALE_MAX` (1000).
+/// by `ANGLE <degrees>`, `SCALE <factor>` and/or `VIEWSCALE <factor>` in any
+/// order, each keyword at most once (case-insensitive). The four coordinates
+/// and the angle must be finite. Omitted angle = `None`, which the host renders
+/// as the historical 45° hatch; any finite angle is accepted here and
+/// normalized modulo 180 by the host. Omitted `SCALE` = `None` (1.0) and an
+/// omitted `VIEWSCALE` = `None` (the automatic fit); each factor must be
+/// finite, greater than 0 and at most `SECTION_HATCH_SCALE_MAX` (1000).
 pub(crate) fn parse_sectionview_argument(
     argument: &str,
     text: &str,
@@ -442,8 +443,8 @@ pub(crate) fn parse_sectionview_argument(
     let refused = || {
         format!(
             "drawing.section_argument: SECTIONVIEW takes four finite model coordinates \
-             (x1 y1 x2 y2), optionally followed by ANGLE <degrees> and/or SCALE <factor>; \
-             got {text}"
+             (x1 y1 x2 y2), optionally followed by ANGLE <degrees>, SCALE <factor> \
+             and/or VIEWSCALE <factor>; got {text}"
         )
     };
     let coordinates = |words: &[&str]| -> Option<[f64; 4]> {
@@ -468,6 +469,7 @@ pub(crate) fn parse_sectionview_argument(
     };
     let mut hatch_angle_deg = None;
     let mut hatch_scale = None;
+    let mut view_scale = None;
     let mut index = 4;
     while index < tokens.len() {
         let keyword = tokens[index];
@@ -494,6 +496,17 @@ pub(crate) fn parse_sectionview_argument(
                 return Err(refused());
             }
             hatch_scale = Some(scale);
+        } else if keyword.eq_ignore_ascii_case("VIEWSCALE") {
+            if view_scale.is_some() {
+                return Err(refused());
+            }
+            let Ok(scale) = word.parse::<f64>() else {
+                return Err(refused());
+            };
+            if !(scale.is_finite() && scale > 0.0 && scale <= cad_app::SECTION_HATCH_SCALE_MAX) {
+                return Err(refused());
+            }
+            view_scale = Some(scale);
         } else {
             return Err(refused());
         }
@@ -504,11 +517,13 @@ pub(crate) fn parse_sectionview_argument(
         end: [values[2], values[3]],
         hatch_angle_deg,
         hatch_scale,
+        view_scale,
     })
 }
 impl super::super::CadSession {
-    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]`: a straight
-    /// model-space cut line with an optional hatch angle and scale factor.
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`:
+    /// a straight model-space cut line with an optional hatch angle, hatch
+    /// spacing scale factor and section view scale factor.
     pub(crate) fn sectionview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let input = match parse_sectionview_argument(argument, text) {
             Ok(input) => input,

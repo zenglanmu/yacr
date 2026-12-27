@@ -1,7 +1,7 @@
 //! `SECTIONVIEW`: one planar section of a single body, drawn as paper geometry.
 //!
-//! A `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]` cut line (model
-//! XY, axis-aligned) is the cutting plane of a section view. The bounded slice
+//! A `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
+//! cut line (model XY, axis-aligned) is the cutting plane of a section view. The bounded slice
 //! sections **one axis-aligned body's display bounds**: the plane must cross
 //! the body, and the view is the resulting rectangle (horizontal span of the
 //! body perpendicular to the cut, vertical = Z) with a bounded parallel hatch.
@@ -10,7 +10,13 @@
 //! same line family). The optional `SCALE <factor>` multiplies the hatch
 //! spacing (`None` = 1.0, and only 1.0 keeps the historical 45° hatch
 //! coordinates exactly). Omitting the angle or giving 45 with scale 1 keeps
-//! the historical 45° hatch coordinates bit-for-bit. The rectangle and hatch
+//! the historical 45° hatch coordinates bit-for-bit. The optional
+//! `VIEWSCALE <factor>` enlarges the section view on paper by `factor` about
+//! the paper centre of its viewport clip: the stored paper->model linear part
+//! is divided by `factor` and the paper centre maps to the same model anchor
+//! (`None` or 1.0 keeps the automatic fit transform bit-for-bit). It changes
+//! only the section viewport's `model_to_paper` transform, never the section
+//! rectangle, hatch, label or parent cut marker. The rectangle and hatch
 //! are ordinary model entities on a `SECTION_<n>` layer plus a second paper
 //! viewport, so they persist and undo like any drawing geometry. The parent
 //! view gets the static cut marker on a separate `CUTMARK_<n>` layer: the
@@ -55,14 +61,16 @@ const CUTMARK_MODEL_ORDER: i64 = 6100;
 const CUTMARK_LABEL_ORDER: i64 = 6110;
 
 /// A straight section cut line in model coordinates (`x1 y1 x2 y2`) plus an
-/// optional hatch angle in degrees (`None` = the historical 45° hatch) and an
-/// optional hatch spacing scale factor (`None` = 1.0).
+/// optional hatch angle in degrees (`None` = the historical 45° hatch), an
+/// optional hatch spacing scale factor (`None` = 1.0) and an optional section
+/// view scale factor (`None` = the automatic fit, 1.0).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SectionViewInput {
     pub start: [f64; 2],
     pub end: [f64; 2],
     pub hatch_angle_deg: Option<f64>,
     pub hatch_scale: Option<f64>,
+    pub view_scale: Option<f64>,
 }
 
 /// Normalize a hatch angle in degrees to `[0, 180)`: a hatch direction and the
@@ -387,8 +395,8 @@ fn cut_marker(input: &SectionViewInput, model_min: Point3, model_max: Point3) ->
 }
 
 impl Application {
-    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]`: one planar
-    /// section of the single body.
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`:
+    /// one planar section of the single body.
     pub(crate) fn section_view(
         &mut self,
         session: &SessionState,
@@ -399,7 +407,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.section_payload",
-                    "SECTIONVIEW takes a SectionView { start, end, hatch_angle_deg, hatch_scale } payload",
+                    "SECTIONVIEW takes a SectionView { start, end, hatch_angle_deg, hatch_scale, view_scale } payload",
                 ))
             }
         };
@@ -422,6 +430,21 @@ impl Application {
                     "drawing.section_argument",
                     format!(
                         "the section hatch scale must be finite, greater than 0 and at most \
+                         {SECTION_HATCH_SCALE_MAX}; got {scale}"
+                    ),
+                ))
+            }
+            None => 1.0,
+        };
+        let view_scale = match input.view_scale {
+            Some(scale) if scale.is_finite() && scale > 0.0 && scale <= SECTION_HATCH_SCALE_MAX => {
+                scale
+            }
+            Some(scale) => {
+                return Err(invalid(
+                    "drawing.section_argument",
+                    format!(
+                        "the section view scale must be finite, greater than 0 and at most \
                          {SECTION_HATCH_SCALE_MAX}; got {scale}"
                     ),
                 ))
@@ -602,22 +625,29 @@ impl Application {
         // viewport freezes it explicitly: a section view shows only the
         // `SECTION_<id>` rows, never the parent cut marker.
         section_overrides.insert(mark_layer, true);
+        let section_transform = fit_transform(
+            Point3 {
+                x: horizontal.0,
+                y: vertical.0,
+                z: 0.0,
+            },
+            Point3 {
+                x: horizontal.1,
+                y: vertical.1,
+                z: 0.0,
+            },
+            (right_min, min_y),
+            (max_x, max_y),
+        );
+        let view_center = ((right_min + max_x) * 0.5, (min_y + max_y) * 0.5);
+        let section_transform = crate::app_drawing_detail_curves::scale_detail_transform(
+            section_transform,
+            view_scale,
+            view_center,
+        );
         viewports.push(PaperViewport {
             clip: clip((right_min, min_y), (max_x, max_y)),
-            model_to_paper: fit_transform(
-                Point3 {
-                    x: horizontal.0,
-                    y: vertical.0,
-                    z: 0.0,
-                },
-                Point3 {
-                    x: horizontal.1,
-                    y: vertical.1,
-                    z: 0.0,
-                },
-                (right_min, min_y),
-                (max_x, max_y),
-            ),
+            model_to_paper: section_transform,
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: section_overrides,
             frame: None,

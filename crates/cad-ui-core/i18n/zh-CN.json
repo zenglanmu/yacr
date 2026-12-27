@@ -3916,6 +3916,8 @@
   "drawing.section.angle_invalid": "剖面线角度必须是有限的角度值",
   "drawing.section.scale": "剖面线缩放",
   "drawing.section.scale_invalid": "剖面线缩放必须是大于 0 且不超过 1000 的有限数值",
+  "drawing.section.viewscale": "视图比例（VIEWSCALE）",
+  "drawing.section.viewscale_invalid": "视图比例必须是大于 0 且不超过 1000 的有限数值",
   "drawing.panel.detail": "局部视图",
   "drawing.detail_panel.hint": "在模型坐标中输入圆形边界（圆心与半径）、矩形边界（X1、Y1、X2、Y2）、多边形边界（x1 y1 x2 y2 …，至少 3 个顶点）或椭圆边界（圆心、长半轴 RX、短半轴 RY 与可选旋转角，单位度），应用后把顶部视图的几何裁剪放大；命令行也支持 DETAILVIEW RECT x1 y1 x2 y2 的矩形边界、DETAILVIEW POLY x1 y1 x2 y2 … 的多边形边界与 DETAILVIEW ELLIPSE cx cy rx ry [angle-deg] 的椭圆边界；各边界后均可加 SCALE <factor> 指定比例（有限且大于 0、不超过 1000，留空为自动适配）。",
   "drawing.detail_panel.add": "创建局部视图",
