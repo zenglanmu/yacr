@@ -105,6 +105,7 @@ A new command counts only when all of these are true:
 | 69 (2026-12-27) | `SHEETFORMAT` migration clears all standard frame template lines (all 5 formats × 14) and stale standard-anchor title texts before inserting the target 14 lines (no duplicate/stray frames when frames overlap) | 0 | 0 | `crates/cad-app/src/tests/drawing/sheet_format_overlap.rs`, `crates/cad-app/src/app_drawing_sheet/sheet_format.rs`, `docs/validation-mechanical-ui-r158-sheetformatcleanup.md` |
 | 70 (2026-12-27) | `DETAILVIEW ELLIPSE cx cy rx ry` axis-aligned elliptical detail boundary (exact `SemanticGeometry::Ellipse` boundary entity, clipped to the scaled unit disc; label/viewport/undo/save-reopen follow the detail pipeline) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_ellipse.rs`, `crates/cad-app/src/app_drawing_detail_ellipse.rs`, `docs/validation-mechanical-ui-r159-detailellipse.md` |
 | 71 (2026-12-27) | `DETAILVIEW ELLIPSE cx cy rx ry [angle]` optional rotation angle (degrees; rotation stored in the ELLIPSE major_axis; rotated clip scaling, rotated AABB, rotated parent marker anchor; angle 0 = axis-aligned) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_ellipse_rotated.rs`, `crates/cad-app/src/app_drawing_detail_ellipse.rs`, `docs/validation-mechanical-ui-r160-detailellipserotate.md` |
+| 72 (2026-12-27) | DETAILVIEW also copies clipped CIRCLE/ARC (64-chord sampling, clipped line segments, `drawing.detail_approx` diagnostic) and boundary-inside POINT entities | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_curves.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r161-detailcurves.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -309,7 +310,9 @@ title texts; capability count 169 → 170); `.ymodel` minor stays **97**. Tranch
 and one capability (ellipse detail-view boundary; capability count 170 → 171);
 `.ymodel` minor stays **97**. Tranche 71 (2026-12-27, round 160) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (rotated ellipse detail-view boundary; capability count
-171 → 172); `.ymodel` minor stays **97**. Round 98 also
+171 → 172); `.ymodel` minor stays **97**. Tranche 72 (2026-12-27, round 161) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (DETAILVIEW copies clipped curves and points; capability count
+172 → 173); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
