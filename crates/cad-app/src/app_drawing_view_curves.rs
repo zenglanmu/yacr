@@ -279,7 +279,7 @@ fn full_turn(sweep: f64) -> bool {
 /// `cad_geometry`'s ellipse frame used by the tessellator and
 /// `cad_db::transform_geometry`. A normal parallel to the major axis is
 /// degenerate; the fallback keeps a usable perpendicular frame.
-fn ellipse_minor_direction(normal: Point3, major_unit: Point3) -> Point3 {
+pub(crate) fn ellipse_minor_direction(normal: Point3, major_unit: Point3) -> Point3 {
     let n = cad_geometry::normalize(normal);
     let m = cad_geometry::normalize(major_unit);
     let minor = cad_geometry::cross(n, m);

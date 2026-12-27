@@ -1,5 +1,5 @@
-//! Model-XY helpers for the `DETAILVIEW` copies of model CIRCLE, ARC and POINT
-//! geometry.
+//! Model-XY helpers for the `DETAILVIEW` copies of model CIRCLE, ARC, ELLIPSE
+//! and POINT geometry.
 //!
 //! A CIRCLE whose whole circle lies inside the detail boundary with a float
 //! margin (`circle_fully_inside`, `1e-6`), or an ARC whose arc segment itself
@@ -26,6 +26,26 @@
 //! boundary become copies. The copies are ordinary LINE entities: the curve is
 //! a line-segment approximation, reported by `drawing.detail_approx`.
 //!
+//! An ELLIPSE source is handled only in the model XY plane: its normal must be
+//! parallel to ±Z (`|normal.x|`, `|normal.y|` and `|normal.z| - 1` within
+//! `1e-9`) and its major axis must lie in XY (`|major_axis.z| <= 1e-9`);
+//! ellipses on any other plane, and ellipses with non-finite or non-positive
+//! parameters (or a degenerate `|sweep| <= 1e-9`), are skipped without copying.
+//! The parameterisation follows the r186 DRAWVIEW convention
+//! `p(t) = center + major_axis cos t + minor_dir * |major_axis| * ratio sin t`
+//! with `minor_dir = normalize(cross(normalize(normal), normalize(major_unit)))`
+//! (the shared `ellipse_minor_direction` fallback); a sweep of at least
+//! `TAU - 1e-12` is the whole ellipse. An ellipse (or elliptical arc) is
+//! copied exactly when a conservative sample of its parameter range (128
+//! points per full turn, at least 16 for an arc, endpoints included) lies
+//! strictly inside every boundary type with the same `1e-6` margin as the
+//! circle/arc tests; a curve touching the boundary, or one whose finite
+//! samples stay inside while an excursion between samples leaves, falls back
+//! to the approximation. Any other ellipse is sampled into chords (64 for a
+//! full ellipse, `ceil(|sweep| / 2π * 64)` clamped to `2..=256` for an arc),
+//! clipped segment by segment, and counted by `Copies::curves` when it
+//! contributes at least one line.
+//!
 //! A POINT is copied as an `AcDbPoint` when it lies inside or on the boundary
 //! (`Boundary::contains_point`). Curves use the model XY plane: the center's
 //! `(x, y)` and the radius (the entity `normal` is not projected).
@@ -49,6 +69,10 @@ const CONTAINMENT_SAMPLES: usize = 128;
 /// Minimum samples taken along an arc for the conservative inside tests
 /// against an ellipse or polygon boundary.
 const ARC_SAMPLE_MIN: usize = 16;
+/// Full-turn threshold shared with the r186 DRAWVIEW ellipse projection.
+const ELLIPSE_FULL_TURN_MARGIN: f64 = 1e-12;
+/// Largest out-of-plane component accepted for an XY-plane ellipse source.
+const XY_ELLIPSE_TOLERANCE: f64 = 1e-9;
 /// Float margin kept from every boundary when deciding that a whole circle
 /// lies inside it; touching or nearer curves fall back to the approximation.
 const INSIDE_MARGIN: f64 = 1e-6;
@@ -180,21 +204,23 @@ pub(crate) struct Copies {
     pub(crate) segments: Vec<((f64, f64), (f64, f64))>,
     /// Model-XY positions copied as POINT entities.
     pub(crate) points: Vec<(f64, f64)>,
-    /// CIRCLE/ARC entities copied exactly because the whole circle (CIRCLE) or
-    /// the arc segment (ARC) lies inside the boundary; each keeps its original
-    /// geometry.
+    /// CIRCLE/ARC/ELLIPSE entities copied exactly because the whole circle
+    /// (CIRCLE), the arc segment (ARC) or the ellipse/elliptical arc in the
+    /// model XY plane (ELLIPSE) lies inside the boundary; each keeps its
+    /// original geometry.
     pub(crate) exact: Vec<SemanticGeometry>,
-    /// How many CIRCLE/ARC curves contributed at least one line segment.
+    /// How many CIRCLE/ARC/ELLIPSE curves contributed at least one line segment.
     pub(crate) curves: usize,
 }
 
 impl Copies {
     /// Add one model entity's clipped copies. LINE/POLYLINE keep their
     /// historical segment-by-segment clipping; a CIRCLE wholly inside the
-    /// boundary or an ARC whose segment lies inside it is recorded for an exact
-    /// copy, otherwise they are sampled into line segments and clipped the same
-    /// way; POINT is kept when it lies inside or on the boundary; every other
-    /// geometry is ignored.
+    /// boundary, an ARC whose segment lies inside it or an XY-plane ELLIPSE
+    /// whose sampled parameter range lies inside it is recorded for an exact
+    /// copy, otherwise they are sampled into line segments and clipped the
+    /// same way; POINT is kept when it lies inside or on the boundary; every
+    /// other geometry (and any non-XY-plane ELLIPSE) is ignored.
     pub(crate) fn add(&mut self, geometry: &SemanticGeometry, boundary: &Boundary) {
         match geometry {
             SemanticGeometry::Line { start, end } => {
@@ -242,6 +268,26 @@ impl Copies {
                     return;
                 }
                 let segments = arc_segments((center.x, center.y), *radius, *start, *sweep);
+                self.add_curve(&segments, boundary);
+            }
+            SemanticGeometry::Ellipse {
+                center,
+                normal,
+                major_axis,
+                ratio,
+                start,
+                sweep,
+            } => {
+                let Some(frame) =
+                    xy_ellipse_frame(center, normal, major_axis, *ratio, *start, *sweep)
+                else {
+                    return;
+                };
+                if ellipse_fully_inside(&frame, boundary) {
+                    self.exact.push(geometry.clone());
+                    return;
+                }
+                let segments = ellipse_segments(&frame);
                 self.add_curve(&segments, boundary);
             }
             SemanticGeometry::Point(position) => {
@@ -523,6 +569,189 @@ fn circle_segments(center: (f64, f64), radius: f64) -> Vec<((f64, f64), (f64, f6
         .collect()
 }
 
+/// The model-XY parameter frame of an eligible ellipse source.
+struct EllipseFrame {
+    center: (f64, f64),
+    /// Semi-major axis vector in model XY (`major_axis.x`, `major_axis.y`).
+    major: (f64, f64),
+    /// Semi-minor axis vector in model XY:
+    /// `minor_dir * |major_axis| * ratio`.
+    minor: (f64, f64),
+    start: f64,
+    sweep: f64,
+}
+
+/// Build the XY-plane parameter frame of an ellipse source, or `None` when
+/// the ellipse must be skipped: only the model XY plane is supported (normal
+/// parallel to ±Z, major axis in XY), and the centre, axes, ratio, start and
+/// sweep must be finite with `ratio > 0`, `|major_axis| > 0` and a
+/// non-degenerate sweep (`|sweep| > 1e-9`, the ARC rule).
+fn xy_ellipse_frame(
+    center: &Point3,
+    normal: &Point3,
+    major_axis: &Point3,
+    ratio: f64,
+    start: f64,
+    sweep: f64,
+) -> Option<EllipseFrame> {
+    if !(center.x.is_finite()
+        && center.y.is_finite()
+        && normal.x.is_finite()
+        && normal.y.is_finite()
+        && normal.z.is_finite()
+        && major_axis.x.is_finite()
+        && major_axis.y.is_finite()
+        && major_axis.z.is_finite()
+        && ratio.is_finite()
+        && ratio > 0.0
+        && start.is_finite()
+        && sweep.is_finite()
+        && sweep.abs() > 1e-9)
+    {
+        return None;
+    }
+    if normal.x.abs() > XY_ELLIPSE_TOLERANCE
+        || normal.y.abs() > XY_ELLIPSE_TOLERANCE
+        || (normal.z.abs() - 1.0).abs() > XY_ELLIPSE_TOLERANCE
+        || major_axis.z.abs() > XY_ELLIPSE_TOLERANCE
+    {
+        return None;
+    }
+    let major_len = cad_geometry::length(*major_axis);
+    if !major_len.is_finite() || major_len <= 0.0 {
+        return None;
+    }
+    let major_unit = cad_geometry::scale(*major_axis, 1.0 / major_len);
+    let minor_scale = major_len * ratio;
+    let minor_dir = crate::app_drawing_view_curves::ellipse_minor_direction(*normal, major_unit);
+    let minor = (minor_dir.x * minor_scale, minor_dir.y * minor_scale);
+    if !(minor.0.is_finite() && minor.1.is_finite()) {
+        return None;
+    }
+    Some(EllipseFrame {
+        center: (center.x, center.y),
+        major: (major_axis.x, major_axis.y),
+        minor,
+        start,
+        sweep,
+    })
+}
+
+/// A parameter point of the ellipse frame following the r186 DRAWVIEW
+/// parameterisation `center + major cos t + minor sin t`.
+fn ellipse_point(frame: &EllipseFrame, angle: f64) -> (f64, f64) {
+    let (sin, cos) = angle.sin_cos();
+    (
+        frame.center.0 + frame.major.0 * cos + frame.minor.0 * sin,
+        frame.center.1 + frame.major.1 * cos + frame.minor.1 * sin,
+    )
+}
+
+/// Whether every conservative sample of the ellipse/elliptical arc lies
+/// strictly inside `boundary` with the `1e-6` margin. Samples: 128 around a
+/// full turn (or a sweep at least `TAU - 1e-12`), otherwise
+/// `max(16, ceil(|sweep| / 2π * 128))` with both endpoints included. All four
+/// boundary types are sampled point by point; a sample inside does not exclude
+/// an excursion between samples, which falls back to the approximation.
+fn ellipse_fully_inside(frame: &EllipseFrame, boundary: &Boundary) -> bool {
+    let full_turn = std::f64::consts::TAU;
+    if frame.sweep.abs() >= full_turn - ELLIPSE_FULL_TURN_MARGIN {
+        let samples = CONTAINMENT_SAMPLES;
+        return (0..samples).all(|index| {
+            let angle = frame.start + full_turn * index as f64 / samples as f64;
+            boundary_contains_with_margin(ellipse_point(frame, angle), boundary)
+        });
+    }
+    let samples = ((frame.sweep.abs() / full_turn * CONTAINMENT_SAMPLES as f64).ceil() as usize)
+        .max(ARC_SAMPLE_MIN);
+    (0..=samples).all(|index| {
+        let angle = frame.start + frame.sweep * index as f64 / samples as f64;
+        boundary_contains_with_margin(ellipse_point(frame, angle), boundary)
+    })
+}
+
+/// Whether one model-XY point lies strictly inside `boundary` with the
+/// `1e-6` margin: circle boundary distance `<= R - M`; rectangle within
+/// `[min + M, max - M]`; rotated ellipse `u² + v² <= 1 - M` after the inverse
+/// rotation and axis scaling; polygon `point_strictly_inside` (strict
+/// interior, touching an edge is outside).
+fn boundary_contains_with_margin(point: (f64, f64), boundary: &Boundary) -> bool {
+    if !(point.0.is_finite() && point.1.is_finite()) {
+        return false;
+    }
+    match boundary {
+        Boundary::Circle { center, radius } => {
+            if !(center.0.is_finite() && center.1.is_finite() && radius.is_finite()) {
+                return false;
+            }
+            (point.0 - center.0).hypot(point.1 - center.1) <= *radius - INSIDE_MARGIN
+        }
+        Boundary::Rect { min, max } => {
+            (min.0 + INSIDE_MARGIN..=max.0 - INSIDE_MARGIN).contains(&point.0)
+                && (min.1 + INSIDE_MARGIN..=max.1 - INSIDE_MARGIN).contains(&point.1)
+        }
+        Boundary::Ellipse {
+            center,
+            rx,
+            ry,
+            angle,
+        } => {
+            if !(center.0.is_finite()
+                && center.1.is_finite()
+                && rx.is_finite()
+                && ry.is_finite()
+                && *rx > 0.0
+                && *ry > 0.0
+                && angle.is_finite())
+            {
+                return false;
+            }
+            let (sin, cos) = angle.sin_cos();
+            let dx = point.0 - center.0;
+            let dy = point.1 - center.1;
+            let u = (dx * cos + dy * sin) / rx;
+            let v = (-dx * sin + dy * cos) / ry;
+            u * u + v * v <= 1.0 - INSIDE_MARGIN
+        }
+        Boundary::Poly { vertices } => {
+            crate::app_drawing_detail_poly::point_strictly_inside(point, vertices)
+        }
+    }
+}
+
+/// The sampled chords of an ellipse or elliptical arc in the model XY plane.
+/// A full turn (or more) becomes the `CIRCLE_SEGMENTS` (64) chord closed loop
+/// starting at `start`; a shorter arc gets `ceil(|sweep| / 2π * 64)` chords,
+/// at least 2 and at most 256 (the ARC cap).
+fn ellipse_segments(frame: &EllipseFrame) -> Vec<((f64, f64), (f64, f64))> {
+    let full_turn = std::f64::consts::TAU;
+    if frame.sweep.abs() >= full_turn - ELLIPSE_FULL_TURN_MARGIN {
+        let count = CIRCLE_SEGMENTS;
+        let points: Vec<(f64, f64)> = (0..count)
+            .map(|index| {
+                ellipse_point(
+                    frame,
+                    frame.start + full_turn * index as f64 / count as f64,
+                )
+            })
+            .collect();
+        return (0..count)
+            .map(|index| (points[index], points[(index + 1) % count]))
+            .collect();
+    }
+    let count = ((frame.sweep.abs() / full_turn * CIRCLE_SEGMENTS as f64).ceil() as usize)
+        .clamp(2, ARC_SEGMENT_CAP);
+    let points: Vec<(f64, f64)> = (0..=count)
+        .map(|index| {
+            ellipse_point(
+                frame,
+                frame.start + frame.sweep * index as f64 / count as f64,
+            )
+        })
+        .collect();
+    points.windows(2).map(|pair| (pair[0], pair[1])).collect()
+}
+
 /// The sampled chords of an arbitrary arc (signed sweep in radians). A full
 /// turn or more becomes the 64-chord closed loop; a shorter arc gets
 /// `ceil(|sweep| / 2π * 64)` chords, at least 2 and at most 256.
@@ -580,9 +809,9 @@ pub(crate) fn point_entity(id: EntityId, layer: LayerId, position: (f64, f64)) -
     }
 }
 
-/// One copied CIRCLE/ARC entity that lies wholly inside the boundary: the
-/// original geometry is kept exactly and only the identity, layer, space and
-/// draw order change. Returns `None` for any other geometry.
+/// One copied CIRCLE/ARC/ELLIPSE entity that lies wholly inside the boundary:
+/// the original geometry is kept exactly and only the identity, layer, space
+/// and draw order change. Returns `None` for any other geometry.
 pub(crate) fn exact_entity(
     id: EntityId,
     layer: LayerId,
@@ -591,6 +820,7 @@ pub(crate) fn exact_entity(
     let type_key = match geometry {
         SemanticGeometry::Circle { .. } => "AcDbCircle",
         SemanticGeometry::Arc { .. } => "AcDbArc",
+        SemanticGeometry::Ellipse { .. } => "AcDbEllipse",
         _ => return None,
     };
     Some(DbEntity {

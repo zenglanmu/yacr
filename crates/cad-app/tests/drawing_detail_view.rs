@@ -136,6 +136,49 @@ fn curve_arc(id: u128, cx: f64, cy: f64, radius: f64, start: f64, sweep: f64) ->
     }
 }
 
+fn curve_ellipse(
+    id: u128,
+    cx: f64,
+    cy: f64,
+    major: [f64; 3],
+    ratio: f64,
+    start: f64,
+    sweep: f64,
+) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbEllipse".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Ellipse {
+            center: Point3 {
+                x: cx,
+                y: cy,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            major_axis: Point3 {
+                x: major[0],
+                y: major[1],
+                z: major[2],
+            },
+            ratio,
+            start,
+            sweep,
+        },
+        draw_order: id as i64,
+    }
+}
+
 /// A line crossing the boundary, a fully inside circle, an inside point and a
 /// fully inside arc.
 fn curves_database() -> cad_db::DrawingDatabase {
@@ -761,4 +804,107 @@ fn a_scaled_detail_view_transform_survives_save_and_reinstall() {
         sheet.viewports[1].model_to_paper.matrix, before_matrix,
         "the scaled detail viewport transform persists through save and reopen"
     );
+}
+
+#[test]
+fn an_exact_ellipse_source_copy_survives_save_and_reinstall() {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_entity(curve_ellipse(
+        1,
+        50.0,
+        30.0,
+        [8.0, 0.0, 0.0],
+        0.5,
+        0.0,
+        std::f64::consts::TAU,
+    ))
+    .unwrap();
+    let database = b.finish().unwrap();
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database);
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
+            center: [50.0, 30.0],
+            radius: 15.0,
+            scale: None,
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-ellipse-source".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + detail viewports");
+    let detail = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAIL_"))
+        .expect("detail layer");
+    let rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == detail.id)
+        .collect();
+    assert_eq!(rows.len(), 3, "exact ELLIPSE + boundary CIRCLE + DETAIL A");
+    assert!(
+        rows.iter()
+            .all(|entity| matches!(
+                entity.geometry,
+                SemanticGeometry::Ellipse { .. }
+                    | SemanticGeometry::Circle { .. }
+                    | SemanticGeometry::Text { .. }
+            )),
+        "no sampled LINE copies persist for the exact ellipse"
+    );
+    let exact = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Ellipse {
+                center,
+                normal,
+                major_axis,
+                ratio,
+                start,
+                sweep,
+            } => Some((entity, *center, *normal, *major_axis, *ratio, *start, *sweep)),
+            _ => None,
+        })
+        .expect("the exact ELLIPSE source copy persists");
+    assert_eq!(exact.0.object.type_key, "AcDbEllipse");
+    assert_eq!(exact.0.layer, detail.id);
+    assert_eq!(exact.0.space, SpaceId::Model);
+    assert_eq!((exact.1.x, exact.1.y, exact.1.z), (50.0, 30.0, 0.0));
+    assert_eq!((exact.2.x, exact.2.y, exact.2.z), (0.0, 0.0, 1.0));
+    assert_eq!((exact.3.x, exact.3.y, exact.3.z), (8.0, 0.0, 0.0));
+    assert_eq!(exact.4, 0.5);
+    assert_eq!(exact.5, 0.0);
+    assert_eq!(exact.6, std::f64::consts::TAU);
+    let boundary_circle = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle { radius, .. } => Some(*radius),
+            _ => None,
+        })
+        .expect("the boundary CIRCLE persists");
+    assert_eq!(boundary_circle, 15.0);
 }

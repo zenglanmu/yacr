@@ -376,7 +376,7 @@ fn circle_crossing_the_boundary_stays_a_line_approximation() {
     );
     assert_eq!(
         approx_message(&outcome),
-        Some("DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations")
+        Some("DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations")
     );
 }
 
@@ -468,7 +468,7 @@ fn rect_boundary_copies_an_inside_circle_exactly_and_approximates_a_crossing_one
     );
     assert_eq!(
         approx_message(&outcome),
-        Some("DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations")
+        Some("DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations")
     );
 }
 
@@ -547,7 +547,7 @@ fn ellipse_boundaries_keep_a_circle_crossing_them_as_chords() {
         );
         assert_eq!(
             approx_message(&outcome),
-            Some("DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations")
+            Some("DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations")
         );
     }
 }
@@ -607,7 +607,7 @@ fn polygon_boundary_copies_a_contained_circle_and_approximates_touching_or_cross
             assert_eq!(
                 approx_message(&outcome),
                 Some(
-                    "DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations"
+                    "DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations"
                 )
             );
         }
@@ -760,6 +760,6 @@ fn mixed_detail_orders_exact_and_approximated_curves_and_counts_only_approximate
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert_eq!(
         outcome.diagnostics[1].message,
-        "DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations"
+        "DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations"
     );
 }

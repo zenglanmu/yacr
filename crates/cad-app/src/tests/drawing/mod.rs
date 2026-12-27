@@ -324,6 +324,7 @@ mod detail_arc_inside;
 mod detail_curves;
 mod detail_ellipse;
 mod detail_ellipse_rotated;
+mod detail_ellipse_source;
 mod detail_exact_curves;
 mod detail_poly;
 mod detail_rect;

@@ -2,10 +2,11 @@
 //! of the top-model geometry.
 //!
 //! `DETAILVIEW cx cy r` copies the top model geometry inside the model-XY
-//! circle: LINE/POLYLINE segments are clipped to the disc, CIRCLE/ARC curves
-//! wholly inside the boundary are copied as exact curve entities while the
-//! ones crossing or outside are sampled into clipped line segments
-//! (approximations reported by `drawing.detail_approx`), and POINTs inside or
+//! circle: LINE/POLYLINE segments are clipped to the disc, CIRCLE/ARC/ELLIPSE
+//! curves (ELLIPSE only in the model XY plane) wholly inside the boundary are
+//! copied as exact curve entities while the ones crossing or outside are
+//! sampled into clipped line segments (approximations reported by
+//! `drawing.detail_approx`), and POINTs inside or
 //! on the boundary are copied as POINT entities. The clipped paper copies go
 //! on a `DETAIL_<id>` layer with a
 //! circle border, a second/third paper viewport and a `DETAIL A` sheet label.
@@ -40,6 +41,8 @@
 //! Explicit boundaries: rotated rectangles/polygons, rounded, arc, spline and
 //! self-intersecting boundaries, associative updates, and detail views taken
 //! from a projected side/section view are not implemented.
+//! ELLIPSE sources outside the model XY plane are skipped (the exact ellipse
+//! copy and the 64-chord approximation cover XY-plane ellipses only).
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
@@ -600,7 +603,7 @@ impl Application {
                 "drawing.detail_empty",
                 format!(
                     "the detail {kind} contains no model \
-                     LINE/POLYLINE/CIRCLE/ARC/POINT geometry"
+                     LINE/POLYLINE/CIRCLE/ARC/ELLIPSE/POINT geometry"
                 ),
             ));
         }
@@ -976,7 +979,7 @@ impl Application {
                 object: None,
                 code: "drawing.detail_approx".into(),
                 message: format!(
-                    "DETAILVIEW: copied {} CIRCLE/ARC curve(s) as clipped line-segment \
+                    "DETAILVIEW: copied {} CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment \
                      approximations",
                     copies.curves
                 ),

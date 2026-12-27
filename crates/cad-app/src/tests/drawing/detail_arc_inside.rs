@@ -243,7 +243,7 @@ fn approx_message(outcome: &CommandOutcome) -> Option<&str> {
 }
 
 const ONE_APPROXIMATED_CURVE: &str =
-    "DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations";
+    "DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations";
 
 #[test]
 fn circle_boundary_copies_an_arc_inside_even_when_its_full_circle_leaves() {
@@ -672,7 +672,7 @@ fn mixed_detail_orders_exact_and_approximated_arcs_and_counts_only_approximated_
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
     assert_eq!(
         outcome.diagnostics[1].message,
-        "DETAILVIEW: copied 1 CIRCLE/ARC curve(s) as clipped line-segment approximations"
+        "DETAILVIEW: copied 1 CIRCLE/ARC/ELLIPSE curve(s) as clipped line-segment approximations"
     );
     assert_eq!(
         arc_entities(&drawing, layer),
