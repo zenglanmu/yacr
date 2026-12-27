@@ -147,6 +147,7 @@ A new command counts only when all of these are true:
 | 111 (2026-12-27) | DETAILVIEW expands exact body B-rep edges (same deduped Line/Circle/Arc expansion as DRAWVIEW): XY-plane circles/arcs (normal ±Z, −Z arc re-framed to +Z) and XY-projected lines; non-XY circles/arcs skipped; degenerate XY segments dropped in `Copies::add_segment`; `add_model_sources` helper; Unavailable/Unsupported produce no rows; tests 9 | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_body_edges.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r200-detailbodyedges.md` |
 | 112 (2026-12-27) | HOLE THREAD gains five unified inch numbered sizes `#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32` (nominal/tap-drill/pitch mm); standards 44→49; Rust `thread.rs` authoritative table, `hole_grammar` + frontend `THREAD_STANDARDS`/`INCH_THREAD_NAMES` mirrors; panel select auto includes them; `#` token accepted; tests +5 new / existing counts updated | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_sharp.rs`, `crates/cad-app/src/app_hole/thread.rs`, `docs/validation-mechanical-ui-r201-holenumbersizes.md` |
 | 113 (2026-12-27) | BOMROLLUP conflict diagnostic annotates each dropped cell with a reason: `PART/COL (values differ)` or `PART/COL (missing or blank)`; list cap 8 + `... (+N more)` kept; conflict set/blanking/derived values unchanged; tests 9 new + existing assertions synced | 0 | 0 | `crates/cad-app/src/tests/drawing/bom_rollup_conflict_reason.rs`, `crates/cad-app/src/app_drawing_bom_rollup.rs`, `docs/validation-mechanical-ui-r202-bomrollupreason.md` |
+| 114 (2026-12-27) | DETAILVIEW projects non-XY body Circle/Arc edges: world circle→64 XY chords, arc→ceil(|sweep|/2π·64).clamp(2,256) chords (full turn 64 closed), clipped by boundary and counted 1 per curve in `drawing.detail_approx` (`Copies::add_sampled_curve`); XY circle/arc path (incl. −Z arc reframe) unchanged; all-outside curves count nothing; degenerate/finite guards | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_projected_curves.rs`, `crates/cad-app/src/app_drawing_detail_body.rs`, `docs/validation-mechanical-ui-r203-detailprojectedcurves.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -437,7 +438,9 @@ and one capability (DETAILVIEW body B-rep edge sources; capability count
 and one capability (numbered unified inch thread standards); capability count
 208 → 209); `.ymodel` minor stays **97**. Tranche 113 (2026-12-27, round 202) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (BOMROLLUP conflict reasons; capability count 209 → 210);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 114 (2026-12-27, round 203) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (DETAILVIEW projected non-XY body curves; capability count
+210 → 211); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
