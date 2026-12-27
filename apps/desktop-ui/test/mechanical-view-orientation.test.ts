@@ -337,11 +337,24 @@ test('the orientation dialog copy is bilingual, catalog-backed and reuses standa
   assert.equal(Object.hasOwn(en, 'mechanical.item.view_orientation.hint'), false,
     'the row adds only the label key, not an invented hint');
   assert.equal(Object.hasOwn(zh, 'mechanical.item.view_orientation.hint'), false);
+  // The drawing View Palette shares the `view.standard.*` namespace and adds
+  // the two axonometric labels (dimetric/trimetric) the 3D orientation dialog
+  // does not offer.
+  const paletteOnly = ['view.standard.dimetric', 'view.standard.trimetric'];
   assert.deepEqual(
-    Object.keys(en).filter(key => key.startsWith('view.standard.')).sort(),
+    Object.keys(en)
+      .filter(key => key.startsWith('view.standard.') && !paletteOnly.includes(key))
+      .sort(),
     [...STANDARD_VIEWS.map(entry => entry.labelKey)].sort(),
-    'no new standard-view label key is introduced',
+    'no new standard-view label key is introduced for the orientation dialog',
   );
+  for (const key of paletteOnly) {
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+    assert.ok(en[key].trim().length > 0);
+    assert.ok(zh[key].trim().length > 0);
+    assert.notEqual(en[key], zh[key], `${key} is translated`);
+  }
   for (const entry of STANDARD_VIEWS) {
     assert.equal(typeof en[entry.labelKey], 'string', `en missing ${entry.labelKey}`);
     assert.equal(typeof zh[entry.labelKey], 'string', `zh-CN missing ${entry.labelKey}`);
