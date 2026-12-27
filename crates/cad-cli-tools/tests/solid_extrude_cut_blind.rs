@@ -147,13 +147,18 @@ fn measure(controller: &HostController, id: EntityId) -> (f64, Point3) {
         &modeler,
         &SolidRequest {
             stamp: TaskStamp::new(controller.document_id, 1),
-            operation: SolidOperation::MassProperties { brep, density: 1.0 },
+            operation: SolidOperation::MassProperties {
+                brep: &brep,
+                density: 1.0,
+            },
         },
         &|| false,
     )
     .expect("mass properties")
     .outcome;
-    let mass = outcome.mass().expect("a mass answer");
+    let Some(mass) = outcome.mass() else {
+        panic!("no mass answer: {outcome:?}");
+    };
     (mass.volume, mass.centroid)
 }
 

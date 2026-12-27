@@ -71,7 +71,15 @@ pub(crate) fn boolean(
     match result {
         Ok(Some(body)) => match body.to_record() {
             Ok((record, _order)) => match unlift(&record) {
-                Ok(brep) => Ok(body_outcome(brep)),
+                Ok(mut brep) => {
+                    // Keep the kernel's own record with the result so a later
+                    // lift (mass properties, another boolean) reuses it verbatim
+                    // instead of re-deriving uses that the neutral writer does
+                    // not order canonically.
+                    brep.kernel_record = serde_json::to_value(&record).ok();
+                    super::remember_record(&brep, &record);
+                    Ok(body_outcome(brep))
+                }
                 Err(refusal) => Ok(error::unsupported(refusal, FAMILY)),
             },
             Err(error) => error::from_ops(error, FAMILY),
