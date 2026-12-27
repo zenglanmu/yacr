@@ -646,13 +646,7 @@ fn a_reopened_edited_cut_chain_keeps_the_depth_and_rebuilds_again() {
         "both applied rows survive the snapshot"
     );
     assert_base_row(&reopened, body, EXTRUDE_DISTANCE);
-    assert_cut_row(
-        &reopened,
-        body,
-        profile,
-        Some(EDITED_CUT_DEPTH),
-        false,
-    );
+    assert_cut_row(&reopened, body, profile, Some(EDITED_CUT_DEPTH), false);
     assert!(
         stored_brep(&reopened, body).kernel_record.is_some(),
         "the edited body's kernel record survives reopen"
@@ -670,13 +664,7 @@ fn a_reopened_edited_cut_chain_keeps_the_depth_and_rebuilds_again() {
         "the reopened edit replaces the target body"
     );
     assert_base_row(&reopened, body, EXTRUDE_DISTANCE);
-    assert_cut_row(
-        &reopened,
-        body,
-        profile,
-        Some(REOPENED_CUT_DEPTH),
-        false,
-    );
+    assert_cut_row(&reopened, body, profile, Some(REOPENED_CUT_DEPTH), false);
     assert!(
         stored_brep(&reopened, body).kernel_record.is_some(),
         "the reopened rebuild keeps its kernel record"
