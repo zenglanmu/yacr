@@ -289,6 +289,139 @@ pub(crate) fn derived(
     )
 }
 #[test]
+pub(crate) fn bomset_extra_column_values_trim_clear_and_refuse_invalid_text() {
+    let (mut app, mut session) = bom_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    // An undefined extra column is refused with the updated host wording and
+    // writes nothing.
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let error = app
+        .execute(
+            &mut session,
+            Command {
+                schema_version: 1,
+                id: CommandId::BomSet,
+                document: DocumentId(1),
+                viewport: ViewportId(1),
+                payload: CommandPayload::BomSet(crate::BomSetInput {
+                    item: 1,
+                    field: "MATERIAL".into(),
+                    value: "AL".into(),
+                }),
+            },
+        )
+        .expect_err("undefined column");
+    let text = format!("{error}");
+    assert!(text.contains("drawing.bom_field"), "{error}");
+    assert!(
+        text.contains(
+            "unknown BOM field \"MATERIAL\" (expected QTY, PART or a defined extra column)"
+        ),
+        "{error}"
+    );
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        before
+    );
+    assert!(session.drawing_bom.first().expect("table").rows[0]
+        .values
+        .is_empty());
+
+    column(&mut app, &mut session, "ADD", "MATERIAL", "MATERIAL").expect("material");
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let undo_before = app.history[&DocumentId(1)].undo_depth();
+    // The host uppercases the field and trims the value; interior spaces stay.
+    let outcome = app
+        .execute(
+            &mut session,
+            Command {
+                schema_version: 1,
+                id: CommandId::BomSet,
+                document: DocumentId(1),
+                viewport: ViewportId(1),
+                payload: CommandPayload::BomSet(crate::BomSetInput {
+                    item: 1,
+                    field: "material".into(),
+                    value: "  AL 6061  ".into(),
+                }),
+            },
+        )
+        .expect("extra column value");
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 1)
+    );
+    assert_eq!(app.history[&DocumentId(1)].undo_depth(), undo_before + 1);
+    assert_eq!(
+        session.drawing_bom.first().expect("table").rows[0].values["MATERIAL"],
+        "AL 6061"
+    );
+    assert!(paper_texts(&app).iter().any(|text| text == "AL 6061"));
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "drawing.bom_edited"));
+
+    // Too-long and control-character values are refused without touching the row.
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    for value in ["X".repeat(129), "A\u{1}B".to_string()] {
+        let error = app
+            .execute(
+                &mut session,
+                Command {
+                    schema_version: 1,
+                    id: CommandId::BomSet,
+                    document: DocumentId(1),
+                    viewport: ViewportId(1),
+                    payload: CommandPayload::BomSet(crate::BomSetInput {
+                        item: 1,
+                        field: "MATERIAL".into(),
+                        value,
+                    }),
+                },
+            )
+            .expect_err("invalid extra value");
+        assert!(format!("{error}").contains("drawing.bom_column"), "{error}");
+        assert_eq!(
+            app.workspace.documents[&DocumentId(1)].drawing.revision(),
+            before
+        );
+        assert_eq!(
+            session.drawing_bom.first().expect("table").rows[0].values["MATERIAL"],
+            "AL 6061"
+        );
+    }
+
+    // An empty value clears the override and removes the printed cell.
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    edit(
+        &mut app,
+        &mut session,
+        CommandId::BomSet,
+        CommandPayload::BomSet(crate::BomSetInput {
+            item: 1,
+            field: "MATERIAL".into(),
+            value: "   ".into(),
+        }),
+    );
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 1)
+    );
+    assert!(!session.drawing_bom.first().expect("table").rows[0]
+        .values
+        .contains_key("MATERIAL"));
+    assert!(!paper_texts(&app).iter().any(|text| text == "AL 6061"));
+    // Undo restores the paper cell; the row stays at the last edit, matching
+    // BOMSET's documented row/geometry split.
+    edit(&mut app, &mut session, CommandId::Undo, CommandPayload::None);
+    assert!(paper_texts(&app).iter().any(|text| text == "AL 6061"));
+    assert!(!session.drawing_bom.first().expect("table").rows[0]
+        .values
+        .contains_key("MATERIAL"));
+}
+#[test]
 pub(crate) fn bomderived_computes_qty_times_an_extra_column() {
     let (mut app, mut session) = bom_app(true);
     execute(&mut app, &mut session, CommandId::MakeDrawing);

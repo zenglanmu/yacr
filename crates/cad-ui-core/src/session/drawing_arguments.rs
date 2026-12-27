@@ -23,6 +23,7 @@ mod detail_poly_argument;
 mod door_argument;
 mod draftcheck_argument;
 mod drawtitle_argument;
+pub(crate) use drawtitle_argument::parse_bomset_argument;
 pub(crate) use drawtitle_argument::parse_detailview_argument;
 pub(crate) use drawtitle_argument::parse_sectionview_argument;
 mod duct_argument;

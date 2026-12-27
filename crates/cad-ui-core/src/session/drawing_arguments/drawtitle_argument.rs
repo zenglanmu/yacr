@@ -187,37 +187,56 @@ impl super::super::CadSession {
         )
     }
 }
+/// Parse `BOMSET <item> <field> <value>`: the field is `QTY`, `PART` or a
+/// document-defined extra column key (same shape `BomColumn::validate`
+/// accepts: 1..=16 uppercase letters/digits/underscores). The field is
+/// uppercased and the value trimmed; the remainder keeps interior spaces, so
+/// an empty tail clears an extra-column override. Whether an extra column is
+/// defined (or derived) is the host's decision.
+pub(crate) fn parse_bomset_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::BomSetInput, String> {
+    let parts: Vec<&str> = argument.splitn(3, char::is_whitespace).collect();
+    if parts.len() < 3 {
+        return Err(format!(
+            "drawing.bom_argument: BOMSET takes <item> QTY <n>, <item> PART <name> or \
+             <item> <KEY> <value>; got {text}"
+        ));
+    }
+    let item = parts[0].parse::<u32>().ok().filter(|item| *item > 0);
+    let Some(item) = item else {
+        return Err("drawing.bom_argument: the item must be a positive integer".to_string());
+    };
+    let field = parts[1].to_ascii_uppercase();
+    let value = parts[2].trim().to_string();
+    if field == "QTY" && value.parse::<u64>().is_err() {
+        return Err("drawing.bom_quantity: QTY needs an unsigned integer".to_string());
+    }
+    let extra_key = !field.is_empty()
+        && field.len() <= 16
+        && field
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+    if field != "QTY" && field != "PART" && !extra_key {
+        return Err(format!(
+            "drawing.bom_field: expected QTY, PART or an extra column key, got {field}"
+        ));
+    }
+    Ok(cad_app::BomSetInput { item, field, value })
+}
 impl super::super::CadSession {
-    /// `BOMSET <item> QTY <n>` / `BOMSET <item> PART <name>`.
+    /// `BOMSET <item> QTY <n>` / `BOMSET <item> PART <name>` /
+    /// `BOMSET <item> <KEY> <value>` for a document-defined extra column.
     pub(crate) fn bomset_argument(&self, argument: &str, text: &str) -> Result<(), String> {
-        let parts: Vec<&str> = argument.splitn(3, char::is_whitespace).collect();
-        if parts.len() < 3 {
-            return self.refuse_argument(format!(
-                "drawing.bom_argument: BOMSET takes <item> QTY <n> or <item> PART <name>; got {text}"
-            ));
-        }
-        let item = parts[0].parse::<u32>().ok().filter(|item| *item > 0);
-        let Some(item) = item else {
-            return self.refuse_argument(
-                "drawing.bom_argument: the item must be a positive integer".to_string(),
-            );
+        let input = match parse_bomset_argument(argument, text) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(reason),
         };
-        let field = parts[1].to_ascii_uppercase();
-        let value = parts[2].trim().to_string();
-        if field == "QTY" && value.parse::<u64>().is_err() {
-            return self.refuse_argument(
-                "drawing.bom_quantity: QTY needs an unsigned integer".to_string(),
-            );
-        }
-        if field != "QTY" && field != "PART" {
-            return self.refuse_argument(format!(
-                "drawing.bom_field: expected QTY or PART, got {field}"
-            ));
-        }
         self.dispatch_typed_argument(
             "BOMSET",
             cad_app::CommandId::BomSet,
-            cad_app::CommandPayload::BomSet(cad_app::BomSetInput { item, field, value }),
+            cad_app::CommandPayload::BomSet(input),
         )
     }
 

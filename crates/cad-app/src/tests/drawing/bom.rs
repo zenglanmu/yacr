@@ -22,7 +22,8 @@ pub(crate) use column::{
     bomcolumn_refuses_reserved_duplicate_and_unknown_keys,
     bomderived_computes_qty_times_an_extra_column,
     bomrollup_refuses_sheets_without_sources_or_with_an_existing_table,
-    bomrollup_sums_every_sheet_into_one_read_only_table, column, derived, preset, rollup,
+    bomrollup_sums_every_sheet_into_one_read_only_table,
+    bomset_extra_column_values_trim_clear_and_refuse_invalid_text, column, derived, preset, rollup,
 };
 pub(crate) use insert_copy_move_sort::{
     bomcopy_duplicates_values_and_rejects_an_unknown_item,

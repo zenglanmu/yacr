@@ -242,7 +242,9 @@ impl Application {
             other => {
                 return Err(invalid(
                     "drawing.bom_field",
-                    format!("unknown BOM field {other:?} (expected QTY or PART)"),
+                    format!(
+                        "unknown BOM field {other:?} (expected QTY, PART or a defined extra column)"
+                    ),
                 ))
             }
         }
