@@ -598,6 +598,9 @@ mod model_items;
 // `DRAWMODELITEMS`: derived dimensions from visible model CIRCLE/ARC/ELLIPSE
 // geometry, mixed models, dedup and the shared item cap.
 mod model_items_curves;
+// `DRAWMODELITEMS`: top-model source-layer filtering (copy layers) and the
+// on-sheet check for generated curve dimension paper entities.
+mod model_items_filter;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).

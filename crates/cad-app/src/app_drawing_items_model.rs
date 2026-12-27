@@ -10,11 +10,15 @@
 //! an ordinary paper-space annotation written in one transaction / one undo
 //! step; it is **not associative** and does not update when the model changes.
 //!
-//! Identical projected geometry is deduplicated across the model rows, and the
-//! same `MODEL_ITEM_CAP` applies to every supported type. Curves use the fixed
-//! `DRAWSMARTDIM` leader/text anchor (not checked against the sheet edge; lines
-//! keep the existing `on_sheet` offset fallback) and overlapping leaders are not
-//! resolved.
+//! Only top-level model sources are annotated: model geometry on the
+//! application-owned drawing-copy layers (`VIEW_*`, `SECTION_*`, `DETAIL_*`,
+//! `DETAILMARK_*`, `CUTMARK_*`, compared ASCII case-insensitively) is skipped
+//! via the shared `is_model_source_layer` rule. Identical projected geometry is
+//! deduplicated across the model rows, and the same `MODEL_ITEM_CAP` applies to
+//! every supported type. Curves use the fixed `DRAWSMARTDIM` leader/text
+//! anchor; a curve dimension whose generated paper entities fall outside the
+//! sheet is skipped as a whole (lines keep the existing `on_sheet` offset
+//! fallback) and overlapping leaders are not resolved.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_items::{first_supported_view, normal_faces_view};
@@ -91,6 +95,36 @@ fn push_rebased(entities: &mut Vec<DbEntity>, generated: Vec<DbEntity>) {
     }
 }
 
+/// True when every paper point of every generated curve-dimension entity lies
+/// on the active sheet (`[0, sheet_w] x [0, sheet_h]`). Unknown geometry is
+/// rejected conservatively.
+fn generated_on_sheet(entities: &[DbEntity], on_sheet: &impl Fn(f64, f64) -> bool) -> bool {
+    entities.iter().all(|entity| match &entity.geometry {
+        SemanticGeometry::Line { start, end } => {
+            on_sheet(start.x, start.y) && on_sheet(end.x, end.y)
+        }
+        SemanticGeometry::Text { position, .. } => on_sheet(position.x, position.y),
+        SemanticGeometry::Circle { center, radius, .. }
+        | SemanticGeometry::Arc { center, radius, .. } => {
+            on_sheet(center.x - radius, center.y - radius)
+                && on_sheet(center.x + radius, center.y + radius)
+        }
+        SemanticGeometry::Ellipse {
+            center,
+            major_axis,
+            ratio,
+            ..
+        } => {
+            let minor = major_axis.x.hypot(major_axis.y) * ratio.abs();
+            let half_x = major_axis.x.abs() + minor;
+            let half_y = major_axis.y.abs() + minor;
+            on_sheet(center.x - half_x, center.y - half_y)
+                && on_sheet(center.x + half_x, center.y + half_y)
+        }
+        _ => false,
+    })
+}
+
 impl Application {
     /// `DRAWMODELITEMS`: one derived dimension per visible model item.
     pub(crate) fn draw_model_items(
@@ -150,7 +184,10 @@ impl Application {
         let mut plans: Vec<ModelItem> = Vec::new();
         let mut saw_curve = false;
         for entity in drawing.entities() {
-            if entity.space != SpaceId::Model || !visible_layers.contains(&entity.layer) {
+            if entity.space != SpaceId::Model
+                || !visible_layers.contains(&entity.layer)
+                || !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
+            {
                 continue;
             }
             if frozen.get(&entity.layer).copied().unwrap_or(false) {
@@ -421,17 +458,26 @@ impl Application {
                         paper_radius,
                         diameter,
                     );
+                    if !generated_on_sheet(&generated, &on_sheet) {
+                        continue;
+                    }
                     push_rebased(&mut entities, generated);
                     written += 1;
                 }
                 ModelItem::Arc { mid, radius } => {
                     let generated = radius_dimension_entities(&mut candidate, layout, mid, radius);
+                    if !generated_on_sheet(&generated, &on_sheet) {
+                        continue;
+                    }
                     push_rebased(&mut entities, generated);
                     written += 1;
                 }
                 ModelItem::Ellipse(planned) => {
                     let (generated, _) =
                         ellipse_major_dimension_entities(&mut candidate, layout, &planned);
+                    if !generated_on_sheet(&generated, &on_sheet) {
+                        continue;
+                    }
                     push_rebased(&mut entities, generated);
                     written += 1;
                 }
