@@ -278,7 +278,11 @@ fn arc_fully_inside(
     }
     let start = start.rem_euclid(full_turn);
     let end = start + sweep;
-    let (lo, hi) = if start <= end { (start, end) } else { (end, start) };
+    let (lo, hi) = if start <= end {
+        (start, end)
+    } else {
+        (end, start)
+    };
     match boundary {
         Boundary::Circle {
             center: bc,
@@ -386,13 +390,7 @@ fn arc_fully_inside(
 /// Calls `visit` with every value `base + k * period` (integer `k`) lying in
 /// the closed interval `[lo, hi]`. Callers keep the interval shorter than one
 /// full turn, so at most a few angles are visited.
-fn visit_congruent(
-    lo: f64,
-    hi: f64,
-    base: f64,
-    period: f64,
-    visit: &mut impl FnMut(f64),
-) {
+fn visit_congruent(lo: f64, hi: f64, base: f64, period: f64, visit: &mut impl FnMut(f64)) {
     let mut angle = lo + (base - lo).rem_euclid(period);
     while angle <= hi {
         visit(angle);

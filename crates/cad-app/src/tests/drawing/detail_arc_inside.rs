@@ -577,14 +577,15 @@ fn negative_sweeps_and_arcs_crossing_angle_zero_are_judged_on_their_interval() {
     assert_eq!(exact.object.type_key, "AcDbArc");
     assert!(approx_message(&outcome).is_none());
 
-    // The same wrapped arc against the r=10 circle boundary: it includes
-    // t = 2π -> (13,0), so the arc crosses the boundary.
+    // The same wrapped arc against an r=12.5 circle boundary: its points span
+    // distances ~12.07..13 from the origin (it includes t = 2π -> (13,0)), so
+    // the arc crosses the boundary and stays approximated.
     let mut b = base_builder();
     b.insert_entity(model_arc(1, 8.0, 0.0, 5.0, 5.5, 1.5))
         .unwrap();
     let (mut app, mut session, _) = app_from_builder(b);
     execute(&mut app, &mut session, CommandId::MakeDrawing);
-    let outcome = detail_circle(&mut app, &mut session, 0.0, 0.0, 10.0).expect("arc detail");
+    let outcome = detail_circle(&mut app, &mut session, 0.0, 0.0, 12.5).expect("arc detail");
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     let layer = detail_layer(&drawing);
     assert!(!detail_lines(&drawing, layer).is_empty());
