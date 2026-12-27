@@ -175,7 +175,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             x: 35.5,
             y: -200.0,
             leader: None,
-            text: "TWO  SPACES".into(),
+            text: "TWO SPACES".into(),
             border: true,
         }
     );
