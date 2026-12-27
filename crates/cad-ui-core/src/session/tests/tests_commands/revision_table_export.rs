@@ -8,8 +8,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use cad_app::RevisionRow;
-use cad_db::{DatabaseId, DrawingDatabase, DrawingDatabaseBuilder, Layer};
-use cad_domain::LayerId;
+use cad_db::{DrawingDatabase, DrawingDatabaseBuilder, Layer};
+use cad_domain::{DatabaseId, LayerId};
 use cad_host::{HostCore, HostResources};
 use cad_platform::NamedFileError;
 
@@ -176,7 +176,10 @@ fn revisiontableexport_typed_form_admits_csv_paths() {
         let error = session
             .revisiontable_export_argument(text, &format!("REVISIONTABLEEXPORT {text}"))
             .unwrap_err();
-        assert!(error.contains("revisiontableexport.path"), "{text:?}: {error}");
+        assert!(
+            error.contains("revisiontableexport.path"),
+            "{text:?}: {error}"
+        );
     }
     // The extension match is case-insensitive; the `.CSV` path passes the
     // grammar and reaches the semantic checks instead of `.path`.
@@ -195,7 +198,10 @@ fn revisiontableexport_refuses_without_revisions() {
     let error = session
         .command(&format!("REVISIONTABLEEXPORT {}", path.display()))
         .expect_err("no revisions");
-    assert!(error.contains("revisiontableexport.no_revisions"), "{error}");
+    assert!(
+        error.contains("revisiontableexport.no_revisions"),
+        "{error}"
+    );
     assert!(!path.exists(), "a refused export creates no file");
 }
 
@@ -227,7 +233,7 @@ fn revisiontableexport_writes_the_two_column_rows_and_leaves_the_drawing_alone()
         text,
         concat!(
             "REV,DESCRIPTION\r\n",
-            "\"Tolerance, \"\"tight\"\"\nline2\"\r\n",
+            "A,\"Tolerance, \"\"tight\"\"\nline2\"\r\n",
             "B,second\r\n",
         )
     );
@@ -306,7 +312,10 @@ fn revisiontableexport_uses_the_runtime_marker_without_a_filesystem() {
     let error = session
         .command(&format!("REVISIONTABLEEXPORT {}", path.display()))
         .expect_err("no filesystem");
-    assert!(error.contains("unsupported-runtime: revision-table-export"), "{error}");
+    assert!(
+        error.contains("unsupported-runtime: revision-table-export"),
+        "{error}"
+    );
     assert!(!path.exists());
 }
 
@@ -317,7 +326,10 @@ fn revisiontableexport_maps_a_platform_write_failure() {
     let error = session
         .command("REVISIONTABLEEXPORT /tmp/yacr-fixture/revision-table.csv")
         .expect_err("the platform refused the write");
-    assert!(error.contains("revisiontableexport.write_failed"), "{error}");
+    assert!(
+        error.contains("revisiontableexport.write_failed"),
+        "{error}"
+    );
     assert!(error.contains("disk full"), "{error}");
     assert!(
         !error.contains("unsupported-runtime"),
