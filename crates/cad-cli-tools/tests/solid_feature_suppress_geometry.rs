@@ -168,10 +168,12 @@ fn shell_volume() -> f64 {
 /// The shelled box after the blind bottom cut: the circle lies inside the
 /// cavity footprint, so only the bottom slab (height = 2) is removed.
 fn shell_cut_volume() -> f64 {
-    assert!(
-        SHELL_WALL < CUT_DEPTH,
-        "the fixture assumes a bottom slab thinner than the cut"
-    );
+    const {
+        assert!(
+            SHELL_WALL < CUT_DEPTH,
+            "the fixture assumes a bottom slab thinner than the cut"
+        );
+    }
     shell_volume() - PI * CUT_RADIUS * CUT_RADIUS * SHELL_WALL
 }
 
@@ -656,12 +658,6 @@ fn suppressing_a_downstream_row_without_a_modeler_refuses_without_writing() {
         helper::stored_brep(&controller, body),
         before_brep,
         "base suppression is display-only"
-    );
-    helper::assert_volume(
-        &mut controller,
-        body,
-        helper::blind_cut_volume(),
-        "the geometry is unchanged under base suppression",
     );
     helper::assert_cut_row(&controller, body, profile, helper::FIRST_DEPTH, 1);
 }

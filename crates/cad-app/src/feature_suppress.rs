@@ -116,8 +116,7 @@ impl Application {
         let base_order = rows_after
             .iter()
             .filter(|stored| {
-                stored.target == row.target
-                    && stored.operation == cad_db::FeatureOperation::Extrude
+                stored.target == row.target && stored.operation == cad_db::FeatureOperation::Extrude
             })
             .map(|stored| stored.order)
             .min();
