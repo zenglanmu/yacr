@@ -1,6 +1,7 @@
 //! `BOMROLLUP`: each `drawing.bom_rollup_conflict` entry names why the cell was
-//! left blank: `values differ` (different non-empty values) or
-//! `missing or blank` (a source row is missing or whitespace-only).
+//! left blank: `values differ` (different non-empty values), `column missing`
+//! (a source row has no entry for the column) or `blank cell` (a source row has
+//! the column but its text is whitespace-only).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -133,7 +134,7 @@ pub(crate) fn bomrollup_reason_values_differ_when_two_sources_disagree() {
 }
 
 #[test]
-pub(crate) fn bomrollup_reason_missing_or_blank_when_a_source_lacks_the_value() {
+pub(crate) fn bomrollup_reason_column_missing_and_blank_cell_when_a_source_lacks_the_value() {
     let (mut app, mut session) = bom_app(true);
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
@@ -156,7 +157,7 @@ pub(crate) fn bomrollup_reason_missing_or_blank_when_a_source_lacks_the_value() 
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 2 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION (missing or blank), PART_B/DESCRIPTION (missing or blank)",
+         PART_A/DESCRIPTION (column missing), PART_B/DESCRIPTION (blank cell)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows.len(), 2);
@@ -167,7 +168,7 @@ pub(crate) fn bomrollup_reason_missing_or_blank_when_a_source_lacks_the_value() 
 }
 
 #[test]
-pub(crate) fn bomrollup_reason_missing_or_blank_when_the_first_source_is_blank() {
+pub(crate) fn bomrollup_reason_column_missing_when_the_first_source_lacks_the_column() {
     let (mut app, mut session) = bom_app(true);
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
@@ -182,7 +183,7 @@ pub(crate) fn bomrollup_reason_missing_or_blank_when_the_first_source_is_blank()
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION (missing or blank)",
+         PART_A/DESCRIPTION (column missing)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows[0].part, "PART_A");
@@ -217,7 +218,7 @@ pub(crate) fn bomrollup_reason_agreed_values_emit_only_the_created_diagnostic() 
 }
 
 #[test]
-pub(crate) fn bomrollup_reason_all_sources_missing_or_blank_stay_silent() {
+pub(crate) fn bomrollup_reason_all_sources_blank_stay_silent() {
     let (mut app, mut session) = bom_app(true);
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
@@ -270,8 +271,8 @@ pub(crate) fn bomrollup_reason_multiple_conflicts_are_sorted_with_their_reasons(
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 3 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION (values differ), PART_A/MATERIAL (missing or blank), \
-         PART_B/DESCRIPTION (missing or blank)",
+         PART_A/DESCRIPTION (values differ), PART_A/MATERIAL (column missing), \
+         PART_B/DESCRIPTION (column missing)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows.len(), 2);
@@ -330,7 +331,7 @@ pub(crate) fn bomrollup_reason_conflict_list_truncates_after_eight_cells_with_re
          PART_A/DESCRIPTION (values differ), PART_B/DESCRIPTION (values differ), \
          PART_C/DESCRIPTION (values differ), PART_D/DESCRIPTION (values differ), \
          PART_E/DESCRIPTION (values differ), PART_F/DESCRIPTION (values differ), \
-         PART_G/DESCRIPTION (values differ), PART_H/DESCRIPTION (missing or blank), \
+         PART_G/DESCRIPTION (values differ), PART_H/DESCRIPTION (column missing), \
          ... (+1 more)",
     );
     let table = rollup_table(&session);
@@ -431,5 +432,133 @@ pub(crate) fn bomrollup_reason_diagnostics_keep_created_first_and_conflict_secon
         outcome.diagnostics[1].message,
         "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
          PART_A/MATERIAL (values differ)"
+    );
+}
+
+#[test]
+pub(crate) fn bomrollup_reason_first_none_kind_is_column_missing_when_missing_precedes_blank() {
+    let (mut app, mut session) = bom_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    // Sheet 1: PART_A has no DESCRIPTION entry (missing).
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    {
+        let layout = active_layout(&session);
+        // Sheet 2: PART_A has the column but its text is whitespace-only.
+        sheet_row_mut(&mut session, layout, "PART_A")
+            .values
+            .insert("DESCRIPTION".into(), "   ".into());
+    }
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    set_value(&mut app, &mut session, 1, "DESCRIPTION", "Plate");
+    execute(&mut app, &mut session, CommandId::NewSheet);
+
+    let outcome = rollup(&mut app, &mut session).expect("roll-up");
+    assert_conflict_diagnostic(
+        &outcome,
+        "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
+         PART_A/DESCRIPTION (column missing)",
+    );
+    let table = rollup_table(&session);
+    assert_eq!(table.rows.len(), 2);
+    assert!(
+        !table.rows[0].values.contains_key("DESCRIPTION"),
+        "missing and blank rows agree on no value, so the first kind (missing) is kept"
+    );
+}
+
+#[test]
+pub(crate) fn bomrollup_reason_first_none_kind_is_blank_cell_when_blank_precedes_missing() {
+    let (mut app, mut session) = bom_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    {
+        let layout = active_layout(&session);
+        // Sheet 1: PART_A has the column but its text is whitespace-only.
+        sheet_row_mut(&mut session, layout, "PART_A")
+            .values
+            .insert("DESCRIPTION".into(), "   ".into());
+    }
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    // Sheet 2: PART_A has no DESCRIPTION entry (missing).
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    set_value(&mut app, &mut session, 1, "DESCRIPTION", "Plate");
+    execute(&mut app, &mut session, CommandId::NewSheet);
+
+    let outcome = rollup(&mut app, &mut session).expect("roll-up");
+    assert_conflict_diagnostic(
+        &outcome,
+        "BOMROLLUP: 1 extra-column cell(s) left blank because source rows disagree: \
+         PART_A/DESCRIPTION (blank cell)",
+    );
+    let table = rollup_table(&session);
+    assert_eq!(table.rows.len(), 2);
+    assert!(
+        !table.rows[0].values.contains_key("DESCRIPTION"),
+        "incoming missing does not replace the first blank kind"
+    );
+}
+
+#[test]
+pub(crate) fn bomrollup_reason_all_sources_missing_stay_silent() {
+    let (mut app, mut session) = bom_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    execute(&mut app, &mut session, CommandId::NewSheet);
+
+    let outcome = rollup(&mut app, &mut session).expect("roll-up");
+    assert_eq!(outcome.diagnostics.len(), 1);
+    assert_eq!(outcome.diagnostics[0].code, "drawing.bom_rollup_created");
+    let table = rollup_table(&session);
+    assert_eq!(table.rows.len(), 2);
+    assert!(
+        table.rows.iter().all(|row| row.values.is_empty()),
+        "every source row is missing every extra column: silent blank"
+    );
+}
+
+#[test]
+pub(crate) fn bomrollup_reason_missing_and_blank_without_a_value_stay_silent() {
+    let (mut app, mut session) = bom_app(true);
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    {
+        let layout = active_layout(&session);
+        // Sheet 1: PART_A is blank; sheet 2 keeps PART_A missing.
+        sheet_row_mut(&mut session, layout, "PART_A")
+            .values
+            .insert("DESCRIPTION".into(), "   ".into());
+    }
+    execute(&mut app, &mut session, CommandId::NewSheet);
+    execute(&mut app, &mut session, CommandId::DrawBom);
+    execute(&mut app, &mut session, CommandId::NewSheet);
+
+    let outcome = rollup(&mut app, &mut session).expect("roll-up");
+    assert_eq!(
+        outcome.diagnostics.len(),
+        1,
+        "missing and blank rows with no value agree on no value: {:?}",
+        outcome
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(outcome.diagnostics[0].code, "drawing.bom_rollup_created");
+    let table = rollup_table(&session);
+    assert_eq!(table.rows.len(), 2);
+    assert!(
+        table.rows.iter().all(|row| row.values.is_empty()),
+        "a missing row and a blank row agree on no value and stay silent"
     );
 }

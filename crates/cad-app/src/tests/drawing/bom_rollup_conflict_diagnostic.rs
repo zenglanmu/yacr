@@ -1,6 +1,6 @@
 //! `BOMROLLUP`: a `drawing.bom_rollup_conflict` diagnostic lists the extra-column
-//! cells left blank because source rows disagree (different, missing or blank),
-//! each annotated with its reason.
+//! cells left blank because source rows disagree (values differ, column missing
+//! or blank cell), each annotated with its reason.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -171,7 +171,7 @@ pub(crate) fn bomrollup_differing_values_leave_the_cell_blank_and_report_the_con
 }
 
 #[test]
-pub(crate) fn bomrollup_missing_or_blank_value_conflicts_with_a_present_value() {
+pub(crate) fn bomrollup_missing_and_blank_values_conflict_with_a_present_value() {
     let (mut app, mut session) = bom_app(true);
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");
@@ -194,7 +194,7 @@ pub(crate) fn bomrollup_missing_or_blank_value_conflicts_with_a_present_value() 
     assert_conflict_diagnostic(
         &outcome,
         "BOMROLLUP: 2 extra-column cell(s) left blank because source rows disagree: \
-         PART_A/DESCRIPTION (missing or blank), PART_A/MATERIAL (missing or blank)",
+         PART_A/DESCRIPTION (column missing), PART_A/MATERIAL (blank cell)",
     );
     let table = rollup_table(&session);
     assert_eq!(table.rows[0].part, "PART_A");
@@ -366,7 +366,7 @@ pub(crate) fn bomrollup_conflict_list_truncates_after_eight_cells() {
 }
 
 #[test]
-pub(crate) fn bomrollup_columns_missing_or_blank_on_every_source_are_silent() {
+pub(crate) fn bomrollup_columns_missing_and_blank_on_every_source_are_silent() {
     let (mut app, mut session) = bom_app(true);
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     column(&mut app, &mut session, "ADD", "DESCRIPTION", "DESCRIPTION").expect("description");

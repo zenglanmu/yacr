@@ -9,11 +9,15 @@
 //! source rows disagreed is reported by a `drawing.bom_rollup_conflict`
 //! diagnostic listing up to eight `part/column (reason)` entries sorted by part
 //! and column, with a `... (+N more)` suffix after the cap. The reason is
-//! `values differ` when two source rows carry different non-empty values, and
-//! `missing or blank` when a source row is missing or blank while another row
-//! carries a value; a column that is missing or blank on every source row is
-//! left blank without being reported as a conflict. The success
-//! `drawing.bom_rollup_created` diagnostic stays first. Derived columns
+//! `values differ` when two source rows carry different non-empty values,
+//! `column missing` when a source row has no entry for the column while
+//! another row carries a value, and `blank cell` when a source row has the
+//! column but its text is whitespace-only while another row carries a value.
+//! When several source rows are missing or blank before any value appears, the
+//! reason of the first such source row is kept (missing and blank rows without
+//! any value never conflict with each other). A column that is missing or blank
+//! on every source row is left blank without being reported as a conflict. The
+//! success `drawing.bom_rollup_created` diagnostic stays first. Derived columns
 //! store no value: the shared renderer computes `QTY x source` from the
 //! rolled-up row, which equals the sum of the per-source products whenever the
 //! sources agree. The table is read-only and persists as
@@ -45,16 +49,40 @@ fn valid_column_key(key: &str) -> bool {
 enum ConflictReason {
     /// Two source rows carry different non-empty values.
     ValuesDiffer,
-    /// A source row is missing or blank while another row carries a value.
-    MissingOrBlank,
+    /// A source row has no entry for the column while another row carries a
+    /// value.
+    ColumnMissing,
+    /// A source row has the column but its text is whitespace-only while
+    /// another row carries a value.
+    BlankCell,
 }
 
 impl ConflictReason {
     fn label(self) -> &'static str {
         match self {
             Self::ValuesDiffer => "values differ",
-            Self::MissingOrBlank => "missing or blank",
+            Self::ColumnMissing => "column missing",
+            Self::BlankCell => "blank cell",
         }
+    }
+}
+
+/// What one source row carries in an extra-column cell.
+enum CellState {
+    /// The cell carries a non-empty trimmed value.
+    Value(String),
+    /// The row has no entry for the column.
+    Missing,
+    /// The row has the column but its text is whitespace-only.
+    Blank,
+}
+
+/// Classify one source row's extra-column cell as value, missing or blank.
+fn cell_state(row: &crate::BomRow, key: &str) -> CellState {
+    match row.values.get(key) {
+        None => CellState::Missing,
+        Some(text) if text.trim().is_empty() => CellState::Blank,
+        Some(text) => CellState::Value(text.trim().to_string()),
     }
 }
 
@@ -198,19 +226,13 @@ impl Application {
             .collect();
         struct PartGroup {
             quantity: u64,
-            /// Extra-column values every source row so far agreed on (trimmed),
-            /// or `None` while every source row has been missing/blank.
-            values: std::collections::BTreeMap<String, Option<String>>,
+            /// Extra-column state every source row so far agreed on: a trimmed
+            /// value, or the first missing/blank kind seen while no value has
+            /// appeared. A key is removed when it conflicts.
+            cells: std::collections::BTreeMap<String, CellState>,
             /// Extra columns whose source rows disagreed, with the reason the
             /// first disagreement was classified under; a conflict is sticky.
             conflicts: std::collections::BTreeMap<String, ConflictReason>,
-        }
-        fn trimmed_value(row: &crate::BomRow, key: &str) -> Option<String> {
-            row.values
-                .get(key)
-                .map(|text| text.trim())
-                .filter(|text| !text.is_empty())
-                .map(str::to_string)
         }
         let mut groups: std::collections::BTreeMap<String, PartGroup> = Default::default();
         for table in session
@@ -224,33 +246,56 @@ impl Application {
                     for key in &column_keys {
                         // Once a key is missing, blank or different on a later
                         // source row it is dropped for this part for good and
-                        // reported as a conflict.
+                        // reported as a conflict. A value that meets a missing
+                        // or blank agreement is classified by the kind of the
+                        // first missing/blank row; missing and blank rows with
+                        // no value yet agree and keep that first kind.
                         if group.conflicts.contains_key(key) {
                             continue;
                         }
-                        let incoming = trimmed_value(row, key);
-                        let agreed = group.values.get(key).cloned().flatten();
-                        if agreed != incoming {
-                            let reason = match (&agreed, &incoming) {
-                                (Some(left), Some(right)) if left != right => {
-                                    ConflictReason::ValuesDiffer
-                                }
-                                _ => ConflictReason::MissingOrBlank,
-                            };
+                        let incoming = cell_state(row, key);
+                        let reason = match (group.cells.get(key), &incoming) {
+                            (Some(CellState::Value(left)), CellState::Value(right))
+                                if left == right =>
+                            {
+                                None
+                            }
+                            (Some(CellState::Value(_)), CellState::Value(_)) => {
+                                Some(ConflictReason::ValuesDiffer)
+                            }
+                            (Some(CellState::Value(_)), CellState::Missing) => {
+                                Some(ConflictReason::ColumnMissing)
+                            }
+                            (Some(CellState::Value(_)), CellState::Blank) => {
+                                Some(ConflictReason::BlankCell)
+                            }
+                            (Some(CellState::Missing), CellState::Value(_)) => {
+                                Some(ConflictReason::ColumnMissing)
+                            }
+                            (Some(CellState::Blank), CellState::Value(_)) => {
+                                Some(ConflictReason::BlankCell)
+                            }
+                            (
+                                Some(CellState::Missing | CellState::Blank),
+                                CellState::Missing | CellState::Blank,
+                            ) => None,
+                            (None, _) => continue,
+                        };
+                        if let Some(reason) = reason {
                             group.conflicts.insert(key.clone(), reason);
-                            group.values.insert(key.clone(), None);
+                            group.cells.remove(key);
                         }
                     }
                 } else {
-                    let mut values = std::collections::BTreeMap::new();
+                    let mut cells = std::collections::BTreeMap::new();
                     for key in &column_keys {
-                        values.insert(key.clone(), trimmed_value(row, key));
+                        cells.insert(key.clone(), cell_state(row, key));
                     }
                     groups.insert(
                         row.part.clone(),
                         PartGroup {
                             quantity: row.quantity,
-                            values,
+                            cells,
                             conflicts: Default::default(),
                         },
                     );
@@ -285,9 +330,12 @@ impl Application {
                 part,
                 quantity: group.quantity,
                 values: group
-                    .values
+                    .cells
                     .into_iter()
-                    .filter_map(|(key, value)| value.map(|text| (key, text)))
+                    .filter_map(|(key, state)| match state {
+                        CellState::Value(text) => Some((key, text)),
+                        CellState::Missing | CellState::Blank => None,
+                    })
                     .collect(),
             })
             .collect();
