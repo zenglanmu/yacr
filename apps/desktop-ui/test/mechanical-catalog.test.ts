@@ -1,4 +1,5 @@
-// Round 212: the mechanical drawing/BOM rows in the command catalog.
+// Rounds 212-213: the mechanical drawing/BOM/feature/weldment rows in the
+// command catalog.
 //
 // The catalog is a display table over real router commands: every row must
 // resolve in both translation catalogs and name a real glyph. The BOM row
@@ -18,7 +19,8 @@ import {
 } from '../src/commands/commands.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
-// The rows appended in `catalog-mechanical.ts` (id, labelKey, icon, group).
+// The rows appended in `catalog-mechanical.ts` (id, labelKey, icon, group):
+// the round-212 batch followed by the round-213 batch.
 const NEW_ROWS = [
   ['MAKEDRAWING', 'draw.kind.makedrawing', 'drawing', 'file'],
   ['NEWSHEET', 'draw.kind.newsheet', 'plus', 'file'],
@@ -42,6 +44,27 @@ const NEW_ROWS = [
   ['BOMSORT', 'draw.kind.bomsort', 'list', 'modify'],
   ['BOMCLEAR', 'draw.kind.bomclear', 'erase', 'modify'],
   ['BOMRENUMBER', 'draw.kind.bomrenumber', 'list', 'modify'],
+  ['BOMSET', 'draw.kind.bomset', 'table', 'modify'],
+  ['BOMDELETE', 'draw.kind.bomdelete', 'erase', 'modify'],
+  ['BOMTEMPLATE', 'draw.kind.bomtemplate', 'settings', 'properties'],
+  ['BOMCOLUMN', 'draw.kind.bomcolumn', 'list', 'modify'],
+  ['BOMROLLUP', 'draw.kind.bomrollup', 'table', 'annotate'],
+  ['BOMDERIVED', 'draw.kind.bomderived', 'list', 'modify'],
+  ['BOMTEMPLATESAVE', 'draw.kind.bomtemplatesave', 'table', 'file'],
+  ['BOMTEMPLATEAPPLY', 'draw.kind.bomtemplateapply', 'table', 'file'],
+  ['BOMTEMPLATEDELETE', 'draw.kind.bomtemplatedelete', 'erase', 'file'],
+  ['FEATUREEDIT', 'draw.kind.featureedit', 'pencil', 'modify'],
+  ['FEATURESUPPRESS', 'draw.kind.featuresuppress', 'eyeOff', 'modify'],
+  ['FEATUREUNSUPPRESS', 'draw.kind.featureunsuppress', 'eye', 'modify'],
+  ['ROLLBACK', 'draw.kind.rollback', 'undo', 'modify'],
+  ['ROLLFORWARD', 'draw.kind.rollforward', 'redo', 'modify'],
+  ['STRUCTURALMEMBER', 'draw.kind.structuralmember', 'line', 'modify'],
+  ['ENDCAP', 'draw.kind.endcap', 'rectang', 'modify'],
+  ['GUSSET', 'draw.kind.gusset', 'polygon', 'modify'],
+  ['WELDBEAD', 'draw.kind.weldbead', 'fillet', 'modify'],
+  ['WELDPROFILE', 'draw.kind.weldprofile', 'settings', 'modify'],
+  ['ENDTRIM', 'draw.kind.endtrim', 'cut', 'modify'],
+  ['WELDSYMBOL', 'draw.kind.weldsymbol', 'hatch', 'annotate'],
 ] as const;
 
 const NEW_OWNERS = [

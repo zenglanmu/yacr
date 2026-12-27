@@ -34,4 +34,28 @@ export const MECHANICAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object
   { id: 'BOMSORT', labelKey: 'draw.kind.bomsort', icon: 'list', group: 'modify' },
   { id: 'BOMCLEAR', labelKey: 'draw.kind.bomclear', icon: 'erase', group: 'modify' },
   { id: 'BOMRENUMBER', labelKey: 'draw.kind.bomrenumber', icon: 'list', group: 'modify' },
+  // BOM row/column edits, rollup and named templates.
+  { id: 'BOMSET', labelKey: 'draw.kind.bomset', icon: 'table', group: 'modify' },
+  { id: 'BOMDELETE', labelKey: 'draw.kind.bomdelete', icon: 'erase', group: 'modify' },
+  { id: 'BOMTEMPLATE', labelKey: 'draw.kind.bomtemplate', icon: 'settings', group: 'properties' },
+  { id: 'BOMCOLUMN', labelKey: 'draw.kind.bomcolumn', icon: 'list', group: 'modify' },
+  { id: 'BOMROLLUP', labelKey: 'draw.kind.bomrollup', icon: 'table', group: 'annotate' },
+  { id: 'BOMDERIVED', labelKey: 'draw.kind.bomderived', icon: 'list', group: 'modify' },
+  { id: 'BOMTEMPLATESAVE', labelKey: 'draw.kind.bomtemplatesave', icon: 'table', group: 'file' },
+  { id: 'BOMTEMPLATEAPPLY', labelKey: 'draw.kind.bomtemplateapply', icon: 'table', group: 'file' },
+  { id: 'BOMTEMPLATEDELETE', labelKey: 'draw.kind.bomtemplatedelete', icon: 'erase', group: 'file' },
+  // Feature history edits, suppression and the rollback bar.
+  { id: 'FEATUREEDIT', labelKey: 'draw.kind.featureedit', icon: 'pencil', group: 'modify' },
+  { id: 'FEATURESUPPRESS', labelKey: 'draw.kind.featuresuppress', icon: 'eyeOff', group: 'modify' },
+  { id: 'FEATUREUNSUPPRESS', labelKey: 'draw.kind.featureunsuppress', icon: 'eye', group: 'modify' },
+  { id: 'ROLLBACK', labelKey: 'draw.kind.rollback', icon: 'undo', group: 'modify' },
+  { id: 'ROLLFORWARD', labelKey: 'draw.kind.rollforward', icon: 'redo', group: 'modify' },
+  // Weldment members, end treatments and the weld symbol.
+  { id: 'STRUCTURALMEMBER', labelKey: 'draw.kind.structuralmember', icon: 'line', group: 'modify' },
+  { id: 'ENDCAP', labelKey: 'draw.kind.endcap', icon: 'rectang', group: 'modify' },
+  { id: 'GUSSET', labelKey: 'draw.kind.gusset', icon: 'polygon', group: 'modify' },
+  { id: 'WELDBEAD', labelKey: 'draw.kind.weldbead', icon: 'fillet', group: 'modify' },
+  { id: 'WELDPROFILE', labelKey: 'draw.kind.weldprofile', icon: 'settings', group: 'modify' },
+  { id: 'ENDTRIM', labelKey: 'draw.kind.endtrim', icon: 'cut', group: 'modify' },
+  { id: 'WELDSYMBOL', labelKey: 'draw.kind.weldsymbol', icon: 'hatch', group: 'annotate' },
 ]);
