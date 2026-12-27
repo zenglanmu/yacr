@@ -11,7 +11,16 @@
 //!   sheet format token); the format column is derived from the layout's drawn
 //!   standard frame via [`crate::current_sheet_format`], and a sheet with no
 //!   recognisable standard border writes an empty cell;
-//! * `MATLIST` lists `drawing.materials().iter()` (name, colour, transparency).
+//! * `MATLIST` lists `drawing.materials().iter()` (name, colour, transparency,
+//!   texture). The `TEXTURE` cell holds the material's document texture key
+//!   (`textures/<key>` form) verbatim, or one empty TEXT cell when the row has
+//!   no texture: no placeholder key is synthesised. The first three columns stay
+//!   `[55, 20, 25]` mm; the `TEXTURE` column widens with its longest key:
+//!   `clamp(max(24.0, header_width, longest_key_width + 2.0), 24.0, 80.0)` mm,
+//!   with the same glyph estimate as `REVISIONTABLE` (an ASCII glyph is
+//!   `0.6 × 3.5 mm`). A canonical 36-character key is estimated at `75.6` mm,
+//!   so its column becomes `77.6` mm and the full key sits inside the table's
+//!   right border; a sheet with no texture keeps the `24` mm minimum.
 //! * `BIMTABLE` lists the document's BIM components through the same projection
 //!   as `cad_bim_query` (`BimIndex::rows`, every component, never paged or
 //!   truncated): category, name, level, type and material, with a missing field
@@ -88,6 +97,17 @@ const REVISION_DETAIL_WIDTHS: &[f64] = &[
 ];
 const REVISION_DETAIL_HEADERS: &[&str] = &["REV", "DESCRIPTION", "DATE", "APPROVED"];
 
+/// The three fixed `MATLIST` columns (`MATERIAL`, `COLOR`, `TRANSPARENCY`).
+const MATERIAL_WIDTHS: &[f64] = &[55.0, 20.0, 25.0];
+/// The `MATLIST` header row, in column order.
+const MATERIAL_HEADERS: &[&str] = &["MATERIAL", "COLOR", "TRANSPARENCY", "TEXTURE"];
+/// Floor of the adaptive `TEXTURE` column: keeps the header and an empty cell
+/// readable even when no row carries a texture.
+const MATERIAL_TEXTURE_MIN_WIDTH: f64 = 24.0;
+/// Ceiling of the adaptive `TEXTURE` column. A canonical key (`36` ASCII
+/// characters) needs `75.6 + 2.0` mm and fits under this cap.
+const MATERIAL_TEXTURE_MAX_WIDTH: f64 = 80.0;
+
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
@@ -119,6 +139,21 @@ fn revision_detail_column_width(header: &str, value_widths: impl Iterator<Item =
         .fold(0.0_f64, f64::max);
     let needed = header_width.max(longest + REVISION_COLUMN_PADDING);
     needed.clamp(REVISION_DETAIL_MIN_WIDTH, REVISION_DETAIL_MAX_WIDTH)
+}
+
+/// Adaptive width of the `MATLIST` `TEXTURE` column:
+/// `clamp(max(24.0, header_width, longest_key_width + 2.0), 24.0, 80.0)` mm.
+///
+/// The table never truncates a cell, so the column must hold the whole
+/// canonical texture key (`36` ASCII glyphs ≈ `75.6` mm) rather than let it
+/// overrun the table border. Rows without a texture contribute nothing.
+fn material_texture_column_width(value_widths: impl Iterator<Item = f64>) -> f64 {
+    let header_width = cell_text_width("TEXTURE");
+    let longest = value_widths
+        .filter(|width| *width > 0.0)
+        .fold(0.0_f64, f64::max);
+    let needed = header_width.max(longest + REVISION_COLUMN_PADDING);
+    needed.clamp(MATERIAL_TEXTURE_MIN_WIDTH, MATERIAL_TEXTURE_MAX_WIDTH)
 }
 
 fn line(id: EntityId, layout: LayoutId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
@@ -470,6 +505,11 @@ impl Application {
     }
 
     /// `MATLIST <x> <y>`: one static paper material list.
+    ///
+    /// Columns are `MATERIAL`, `COLOR`, `TRANSPARENCY` and `TEXTURE`. The
+    /// `TEXTURE` cell is the material's document texture key, or one empty TEXT
+    /// cell when the row has no texture. The `TEXTURE` column width is derived
+    /// from the longest key so the whole key stays inside the table border.
     pub(crate) fn material_list(
         &mut self,
         session: &mut SessionState,
@@ -485,25 +525,32 @@ impl Application {
             }
         };
         let drawing = self.drawing(command.document)?.clone();
-        let rows = drawing
-            .materials()
+        let materials = drawing.materials();
+        let rows = materials
             .iter()
             .map(|material| {
                 vec![
                     material.name.clone(),
                     cad_domain::material::color_hex(material.color),
                     format!("{:.0}%", material.transparency * 100.0),
+                    material.texture.clone().unwrap_or_default(),
                 ]
             })
             .collect::<Vec<_>>();
+        let texture_width = material_texture_column_width(
+            materials
+                .iter()
+                .filter_map(|material| material.texture.as_deref())
+                .map(cell_text_width),
+        );
         write_table(
             self,
             session,
             command,
             "MATLIST",
             MAT_LIST_ORDER,
-            &[55.0, 20.0, 25.0],
-            &["MATERIAL", "COLOR", "TRANSPARENCY"],
+            &[MATERIAL_WIDTHS[0], MATERIAL_WIDTHS[1], MATERIAL_WIDTHS[2], texture_width],
+            MATERIAL_HEADERS,
             &rows,
             input,
             "drawing.tables.no_materials",

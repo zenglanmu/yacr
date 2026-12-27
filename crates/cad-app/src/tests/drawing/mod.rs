@@ -362,6 +362,7 @@ mod sheet_numbers;
 mod balloon_leader;
 mod datum_leader;
 mod geomtol_leader;
+mod matlist_texture;
 mod sheet_size_borders;
 mod surfacefinish_leader;
 mod symbols;

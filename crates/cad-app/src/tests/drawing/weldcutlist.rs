@@ -295,7 +295,7 @@ fn matlist_writes_the_material_rows_and_refuses_an_empty_table() {
     )
     .expect("MATLIST");
     let rows = table_for(&app, crate::app_drawing_paper_tables::MAT_LIST_ORDER);
-    for expected in ["Red", "#010203", "25%", "MATERIAL"] {
+    for expected in ["Red", "#010203", "25%", "MATERIAL", "TEXTURE"] {
         assert!(
             rows.iter().any(|entity| matches!(
                 &entity.geometry,
@@ -304,4 +304,14 @@ fn matlist_writes_the_material_rows_and_refuses_an_empty_table() {
             "missing {expected}: {rows:?}"
         );
     }
+    assert_eq!(
+        rows.iter()
+            .filter(|entity| matches!(
+                &entity.geometry,
+                SemanticGeometry::Text { text, .. } if text.is_empty()
+            ))
+            .count(),
+        1,
+        "the textureless row writes one empty TEXTURE cell"
+    );
 }

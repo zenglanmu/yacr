@@ -367,7 +367,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE x y [LEADER <tx> <ty>] <text>`
   写 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
   两段 V 箭头，tip 落在目标点，draw_order 790/791/792；遮罩/符号/关联仍未实现）；`WELDCUTLIST x y` /
-  `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表），各占
+  `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含
+  MATERIAL/COLOR/TRANSPARENCY/TEXTURE 列），各占
   900/910/920 `draw_order` 带、重跑只替换自己的旧表、一次事务/一步撤销；Drawing Tables 托盘面板
   输入 paper X/Y 后派发这三条；`NEWSHEET` 追加 A4 图纸并切换，
   Drawing 托盘的图纸行还用既有 `LAYOUT RENAME|COPY|DELETE` 重命名/复制/删除（删除二次确认；最后一张由
