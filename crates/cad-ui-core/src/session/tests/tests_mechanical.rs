@@ -85,11 +85,7 @@ fn the_request_kind_is_the_documented_spelling() {
     assert_eq!(MECHANICAL_TREE_KIND, "mechanicalTree");
 }
 
-fn host_tree_row(
-    kind: &'static str,
-    token: &str,
-    mirrored: bool,
-) -> cad_host::MechanicalTreeRow {
+fn host_tree_row(kind: &'static str, token: &str, mirrored: bool) -> cad_host::MechanicalTreeRow {
     cad_host::MechanicalTreeRow {
         kind,
         id: 1,

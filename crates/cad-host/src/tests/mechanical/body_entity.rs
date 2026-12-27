@@ -175,7 +175,10 @@ pub(crate) fn features_come_first_in_evaluation_order_and_are_schema_only() {
         );
         assert_eq!(row.inputs, 0);
         assert_eq!(row.parameters, 0);
-        assert!(!row.mirrored, "a feature row never claims a mirrored instance");
+        assert!(
+            !row.mirrored,
+            "a feature row never claims a mirrored instance"
+        );
     }
 }
 #[test]
@@ -188,7 +191,10 @@ pub(crate) fn bodies_follow_by_id_and_report_their_exactness() {
     for body in bodies {
         assert_eq!(body.token, "solid");
         assert_eq!(body.order, None);
-        assert!(!body.mirrored, "a body row never claims a mirrored instance");
+        assert!(
+            !body.mirrored,
+            "a body row never claims a mirrored instance"
+        );
     }
 }
 #[test]
@@ -240,7 +246,10 @@ pub(crate) fn a_model_space_line_set_projects_one_sketch_node() {
     assert_eq!(sketch.inputs, 3, "two lines and one circle");
     assert_eq!(sketch.parameters, 1, "one session relation");
     assert_eq!(sketch.members, vec![3, 4, 5]);
-    assert!(!sketch.mirrored, "a sketch row never claims a mirrored instance");
+    assert!(
+        !sketch.mirrored,
+        "a sketch row never claims a mirrored instance"
+    );
 }
 #[test]
 pub(crate) fn assembly_components_and_mates_project_into_the_tree() {
@@ -330,9 +339,15 @@ pub(crate) fn assembly_components_and_mates_project_into_the_tree() {
     assert_eq!(tree.total, 5);
     assert_eq!(tree.rows[0].kind, "component");
     assert_eq!(tree.rows[0].token, "A");
-    assert!(!tree.rows[0].mirrored, "a translated placement is not mirrored");
+    assert!(
+        !tree.rows[0].mirrored,
+        "a translated placement is not mirrored"
+    );
     assert_eq!(tree.rows[1].token, "B");
-    assert!(!tree.rows[1].mirrored, "a translated placement is not mirrored");
+    assert!(
+        !tree.rows[1].mirrored,
+        "a translated placement is not mirrored"
+    );
     assert_eq!(tree.rows[2].kind, "mate");
     assert_eq!(tree.rows[2].token, "coincident");
     assert_eq!(tree.rows[2].members, vec![30, 31]);
@@ -429,11 +444,7 @@ pub(crate) fn mirrored_components_are_derived_from_the_insert_transform_determin
         (11, Transform3::reflection_axis(WorldAxis::X)),
         (
             12,
-            Transform3::rotation_axis(
-                WorldAxis::Z,
-                std::f64::consts::FRAC_PI_2,
-                Point3::default(),
-            ),
+            Transform3::rotation_axis(WorldAxis::Z, std::f64::consts::FRAC_PI_2, Point3::default()),
         ),
         (
             13,
