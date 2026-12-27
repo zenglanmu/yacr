@@ -516,7 +516,15 @@ pub const FORMAT_WRITE: u32 = 2;
 /// supporting ellipse and can store the point outside the ellipse sweep, so
 /// the read gate refuses a lower-minor archive carrying one instead of
 /// silently re-solving the old semantics.
-pub const FORMAT_MINOR: u32 = 97;
+///
+/// `98` adds the optional `opening` key to an applied feature-history `shell`
+/// row: one canonical face label (`+X`/`-X`/`+Y`/`-Y`/`+Z`/`-Z`) naming the
+/// face the shell removed. The writer emits the key only for a non-default
+/// opening (the default `+Z` top opening omits it), so default-opening shell
+/// rows keep minor 38. A pre-98 rebuild replays the shell with the default `+Z`
+/// opening, so the read gate refuses a lower-minor archive carrying the key
+/// instead of silently rebuilding the wrong geometry.
+pub const FORMAT_MINOR: u32 = 98;
 
 /// Stable failure markers.
 ///

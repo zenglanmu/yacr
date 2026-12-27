@@ -270,6 +270,7 @@ fn feature_edit_replays_a_symmetric_cut_about_its_profile_plane() {
             value: Some(1.0),
             suppressed: false,
             symmetric: false,
+            opening: None,
         },
         crate::FeatureHistoryRow {
             order: 1,
@@ -282,6 +283,7 @@ fn feature_edit_replays_a_symmetric_cut_about_its_profile_plane() {
             value: Some(4.0),
             suppressed: false,
             symmetric: true,
+            opening: None,
         },
     ];
     execute(

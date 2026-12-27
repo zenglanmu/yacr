@@ -9,7 +9,10 @@
 //! profile plane. A row with `value = None` is through-all and recomputes its
 //! reach from the current body. A symmetric row keeps its mid-plane cutter
 //! (a requested value is the total width; without one the through length is
-//! doubled). The final B-rep replaces the body in one transaction; the caller
+//! doubled). A shell row replays the opening face recorded on the row
+//! (`opening`), falling back to the default `+Z` top opening when the row or a
+//! pre-minor-98 archive carries none. The final B-rep replaces the body in one
+//! transaction; the caller
 //! updates the row values with [`RebuildOutcome::values`].
 //!
 //! This is deliberately **not** a general parametric evaluator: it understands
@@ -326,11 +329,23 @@ impl Application {
                             format!("the shell wall {wall} is not a positive finite length"),
                         ));
                     }
+                    let opening = match row.opening.as_deref() {
+                        None => crate::app_shell::DEFAULT_OPENING,
+                        Some(label) => {
+                            crate::app_shell::parse_opening_label(label).ok_or_else(|| {
+                                invalid(
+                                    "feature.rebuild_shell_opening",
+                                    format!("the shell row names unknown opening face {label:?}"),
+                                )
+                            })?
+                        }
+                    };
                     brep = crate::app_shell::rebuild_shell_brep(
                         modeler.as_ref(),
                         stamp.clone(),
                         &brep,
                         wall,
+                        opening,
                     )?;
                     values.push((row.order, Some(wall)));
                 }

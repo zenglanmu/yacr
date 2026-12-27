@@ -290,6 +290,15 @@ pub(crate) const FORMAT_MINOR_PIERCE_ARC: u32 = 96;
 /// ELLIPSE element, so a `pierce` row on a LINE/CIRCLE keeps minor 89, one on
 /// an ARC takes 96 and every other constraint table keeps its lower minor.
 pub(crate) const FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT: u32 = 97;
+/// An applied feature-history `shell` row records the removed opening face in
+/// its optional `opening` key (`+X`/`-X`/`+Y`/`-Y`/`+Z`/`-Z`, minor 98). The
+/// writer emits the key only for a non-default opening (`+X`/`-X`/`+Y`/`-Y`/`-Z`;
+/// the default `+Z` top opening omits it), so a default-opening shell row keeps
+/// minor 38 and a document without shell rows keeps its lower minor. A pre-98
+/// rebuild replays a shell with the default `+Z` opening, so the read gate
+/// refuses a lower-minor archive carrying the key instead of silently rebuilding
+/// the wrong geometry.
+pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING: u32 = 98;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -346,6 +355,8 @@ const _: () = assert!(FORMAT_MINOR_SYMMETRIC_RADIALS + 1 == FORMAT_MINOR_TANGENT
 const _: () = assert!(FORMAT_MINOR_TANGENT_ELLIPSE + 1 == FORMAT_MINOR_MIDPOINT_ARC);
 const _: () = assert!(FORMAT_MINOR_MIDPOINT_ARC + 1 == FORMAT_MINOR_PIERCE_ARC);
 const _: () = assert!(FORMAT_MINOR_PIERCE_ARC + 1 == FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT);
+const _: () =
+    assert!(FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT + 1 == FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -391,6 +402,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A shell feature-history row recording its removed opening face is the
+    // newest tier (98): a pre-98 rebuild replays the shell with the default +Z
+    // opening and would silently produce wrong geometry. Rows without
+    // `opening` (including default-opening shells) keep their lower minor.
+    if snapshot.has_feature_history_shell_opening() {
+        return FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING;
+    }
     // A `pierce` row whose curve is an ELLIPSE is the newest tier (97): a
     // pre-97 reader solves the supporting XY ellipse without clamping the
     // sweep and can store the point off the ellipse arc segment. A `pierce`

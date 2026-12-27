@@ -23,6 +23,7 @@ fn row(
         value: Some(value),
         suppressed: false,
         symmetric: false,
+        opening: None,
     }
 }
 

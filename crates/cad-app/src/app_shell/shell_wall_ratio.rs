@@ -44,6 +44,40 @@ impl FaceAxis {
         }
     }
 }
+/// Parse one canonical opening-face label (`+X`, `-X`, `+Y`, `-Y`, `+Z`, `-Z`).
+///
+/// The labels are the persisted `opening` values of a shell history row; the
+/// default `+Z` opening is still accepted here (the writer simply omits the key
+/// for it) so an archive that spells the default out rebuilds the same face.
+pub(crate) fn parse_opening_label(label: &str) -> Option<FaceAxis> {
+    match label {
+        "+X" => Some(FaceAxis {
+            axis: 0,
+            positive: true,
+        }),
+        "-X" => Some(FaceAxis {
+            axis: 0,
+            positive: false,
+        }),
+        "+Y" => Some(FaceAxis {
+            axis: 1,
+            positive: true,
+        }),
+        "-Y" => Some(FaceAxis {
+            axis: 1,
+            positive: false,
+        }),
+        "+Z" => Some(FaceAxis {
+            axis: 2,
+            positive: true,
+        }),
+        "-Z" => Some(FaceAxis {
+            axis: 2,
+            positive: false,
+        }),
+        _ => None,
+    }
+}
 /// The default opening when the user selects only the body: the top face.
 pub(crate) const DEFAULT_OPENING: FaceAxis = FaceAxis {
     axis: 2,
@@ -285,12 +319,12 @@ impl Application {
             },
         )?;
 
-        crate::feature_history::record(
+        let opening_label = (opening != DEFAULT_OPENING).then_some(opening.label());
+        crate::feature_history::record_shell(
             &mut session.feature_history,
-            cad_db::FeatureOperation::Shell,
             cad_domain::EntityId(id.0),
-            Vec::new(),
-            Some(wall),
+            wall,
+            opening_label,
         );
         diagnostics.push(Diagnostic {
             object: Some(ObjectId(id.0)),

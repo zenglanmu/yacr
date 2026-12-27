@@ -17,6 +17,7 @@ pub(crate) fn a_suppressed_feature_hides_its_body_and_filters_downstream_rows() 
                 value: Some(8.0),
                 suppressed: true,
                 symmetric: false,
+                opening: None,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -26,6 +27,7 @@ pub(crate) fn a_suppressed_feature_hides_its_body_and_filters_downstream_rows() 
                 value: None,
                 suppressed: false,
                 symmetric: false,
+                opening: None,
             },
         ];
     }
@@ -72,6 +74,7 @@ pub(crate) fn a_rollback_marker_marks_downstream_applied_rows() {
                 value: Some(5.0),
                 suppressed: false,
                 symmetric: false,
+                opening: None,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -81,6 +84,7 @@ pub(crate) fn a_rollback_marker_marks_downstream_applied_rows() {
                 value: Some(2.0),
                 suppressed: false,
                 symmetric: false,
+                opening: None,
             },
         ];
         controller.session.feature_rollback = vec![cad_app::FeatureRollbackMark {
@@ -361,6 +365,7 @@ pub(crate) fn a_multi_body_rollback_marks_only_the_matching_targets() {
                 value: Some(5.0),
                 suppressed: false,
                 symmetric: false,
+                opening: None,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -370,6 +375,7 @@ pub(crate) fn a_multi_body_rollback_marks_only_the_matching_targets() {
                 value: Some(5.0),
                 suppressed: false,
                 symmetric: false,
+                opening: None,
             },
         ];
         controller.session.feature_rollback = vec![cad_app::FeatureRollbackMark {

@@ -621,6 +621,9 @@ mod smart_dim_parallel;
 mod mesh_edit;
 mod mesh_solids;
 mod shell;
+// The selected shell opening face is recorded on the applied shell row and
+// replayed by every rebuild path instead of defaulting to +Z.
+mod shell_opening_history;
 mod solids;
 // ADR-0036 phase C2: the three boolean commands (validation + job start).
 mod solids_bool;

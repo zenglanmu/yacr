@@ -100,6 +100,7 @@ fn history(target: u128) -> FeatureHistoryRow {
         value: Some(5.0),
         suppressed: false,
         symmetric: false,
+        opening: None,
     }
 }
 
@@ -253,4 +254,65 @@ fn a_suppressed_flag_and_target_opacity_survive_reopen() {
         state.attributes.transparency,
         cad_domain::EntityTransparency::Explicit(opacity) if opacity <= 0.001
     ));
+}
+
+#[test]
+fn a_shell_opening_saves_and_reloads_and_default_rows_omit_it() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database(false));
+    let mut row = history(2);
+    row.operation = FeatureOperation::Shell;
+    row.inputs = Vec::new();
+    row.value = Some(2.0);
+    row.opening = Some("+X".into());
+    controller.session.feature_history = vec![row];
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    assert!(
+        snapshot.has_feature_history_shell_opening(),
+        "a recorded non-default opening raises the minor-98 tier"
+    );
+    let rows = snapshot
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert_eq!(rows[0]["operation"], "shell");
+    assert_eq!(rows[0]["opening"], "+X");
+    assert_eq!(rows[0]["value"], 2.0);
+
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("shell".into()),
+        )
+        .expect("install");
+    assert_eq!(reopened.session.feature_history.len(), 1);
+    let reloaded = &reopened.session.feature_history[0];
+    assert_eq!(reloaded.operation, FeatureOperation::Shell);
+    assert_eq!(reloaded.opening.as_deref(), Some("+X"));
+    assert_eq!(reloaded.value, Some(2.0));
+
+    let mut default_row = history(2);
+    default_row.operation = FeatureOperation::Shell;
+    default_row.inputs = Vec::new();
+    default_row.value = Some(2.0);
+    controller.session.feature_history = vec![default_row];
+    let plain = controller.snapshot_document().expect("snapshot");
+    assert!(!plain.has_feature_history_shell_opening());
+    let rows = plain
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert!(
+        rows[0].get("opening").is_none(),
+        "the default +Z opening must not write the key"
+    );
 }

@@ -173,13 +173,15 @@ pub(crate) fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
 ///
 /// This is the kernel half of `feature_rebuild`: it reuses exactly the same
 /// box/cavity/subtract sequence as [`Application::shell_selected_box`], with the
-/// default top opening (the applied-history row does not store the picked face).
-/// A non-box body is refused by name instead of approximated.
+/// opening face recorded on the history row (the default `+Z` top face for a
+/// row/archive that carries no `opening`). A non-box body is refused by name
+/// instead of approximated.
 pub(crate) fn rebuild_shell_brep(
     modeler: &dyn cad_kernel_adapter::SolidModeler,
     stamp: TaskStamp,
     brep: &BrepData,
     wall: f64,
+    opening: FaceAxis,
 ) -> CadResult<BrepData> {
     if !(wall.is_finite() && wall > 0.0) {
         return Err(invalid(
@@ -193,7 +195,7 @@ pub(crate) fn rebuild_shell_brep(
             "SHELL rebuild supports one axis-aligned exact box (six planar faces)",
         )
     })?;
-    let cutter = cavity_box(extents, wall, DEFAULT_OPENING)?;
+    let cutter = cavity_box(extents, wall, opening)?;
     let primitive = execute_solid(
         modeler,
         &SolidRequest {

@@ -76,7 +76,7 @@
 | Sections | `tables/sections.json` | `cad-db` | 32 |
 | Constraints | `tables/constraints.json` | `cad-db` | 33（坐标行 34/35/36） |
 | Mates | `tables/mates.json` | `cad-app` | 37 |
-| FeatureHistory | `tables/feature-history.json` | `cad-app` | 38 |
+| FeatureHistory | `tables/feature-history.json` | `cad-app` | 38（symmetric 85，shell opening 98） |
 | DrawingBom | `tables/drawing-bom.json` | `cad-app` | 39 |
 | DrawingBomTemplate | `tables/drawing-bom-template.json` | `cad-app` | 40 |
 | DrawingBomColumns | `tables/drawing-bom-columns.json` | `cad-app` | 41 |

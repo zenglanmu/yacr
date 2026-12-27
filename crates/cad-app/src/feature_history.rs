@@ -46,6 +46,13 @@ pub struct FeatureHistoryRow {
     /// additive `symmetric: true` key only for a symmetric row (minor 85);
     /// absent means the one-sided form every earlier archive carried.
     pub symmetric: bool,
+    /// The removed face of an applied SHELL row when it is not the default
+    /// `+Z` top face, as one canonical label (`+X`/`-X`/`+Y`/`-Y`/`+Z`/`-Z`).
+    /// The writer emits the additive `opening` key only for a shell row with a
+    /// non-default opening (minor 98); absent means the default `+Z` opening
+    /// for a shell row (the form every earlier archive carried) and is never
+    /// set for a non-shell row.
+    pub opening: Option<String>,
 }
 
 /// Append one applied feature, assigning the next order after the current rows.
@@ -61,8 +68,9 @@ pub(crate) fn record(
 
 /// Append one applied feature with an explicit mid-plane flag.
 ///
-/// Extra extrinsic features (REVOLVE/SWEEP/SHELL/LOFT) keep using [`record`],
-/// which passes `false`; only EXTRUDE/EXTRUDECUT pass their session flag here.
+/// Extra extrinsic features (REVOLVE/SWEEP/LOFT) keep using [`record`], which
+/// passes `false`; only EXTRUDE/EXTRUDECUT pass their session flag here. SHELL
+/// uses [`record_shell`] so it can carry the opening face.
 pub(crate) fn record_symmetric(
     rows: &mut Vec<FeatureHistoryRow>,
     operation: FeatureOperation,
@@ -90,7 +98,34 @@ pub(crate) fn record_symmetric(
         value,
         suppressed: false,
         symmetric,
+        opening: None,
     });
+}
+
+/// Append one applied shell feature with its removed opening face label.
+///
+/// `opening` is the canonical face label (`+X`/`-X`/`+Y`/`-Y`/`+Z`/`-Z`) when
+/// the user removed a face other than the default top face; `None` means the
+/// default `+Z` opening. The label is stored verbatim; [`from_json`] validates
+/// the six canonical labels on load and the rebuild chain maps the label back
+/// to a face axis.
+pub(crate) fn record_shell(
+    rows: &mut Vec<FeatureHistoryRow>,
+    target: EntityId,
+    wall: f64,
+    opening: Option<&str>,
+) {
+    record_symmetric(
+        rows,
+        FeatureOperation::Shell,
+        target,
+        Vec::new(),
+        Some(wall),
+        false,
+    );
+    if let Some(row) = rows.last_mut() {
+        row.opening = opening.map(str::to_owned);
+    }
 }
 
 /// Drop rows whose target element no longer exists.
@@ -156,6 +191,7 @@ pub(crate) fn live_rows(
             value: row.value,
             suppressed: row.suppressed,
             symmetric: row.symmetric,
+            opening: row.opening.clone(),
         });
     }
     live.sort_by_key(|row| row.order);
@@ -180,6 +216,7 @@ pub(crate) fn to_json(rows: &[FeatureHistoryRow], drawing: &DrawingDatabase) -> 
             value: row.value,
             suppressed: row.suppressed,
             symmetric: row.symmetric,
+            opening: row.opening.clone(),
         })
         .collect();
     ordered.sort_by_key(|row| row.order);
@@ -203,6 +240,16 @@ pub(crate) fn to_json(rows: &[FeatureHistoryRow], drawing: &DrawingDatabase) -> 
             if row.symmetric {
                 object.insert("symmetric".into(), serde_json::Value::Bool(true));
             }
+            if let Some(opening) = row
+                .opening
+                .as_deref()
+                .filter(|_| row.operation == FeatureOperation::Shell)
+            {
+                object.insert(
+                    "opening".into(),
+                    serde_json::Value::String(opening.to_owned()),
+                );
+            }
             Value::Object(object)
         })
         .collect()
@@ -225,7 +272,14 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
         for key in object.keys() {
             if !matches!(
                 key.as_str(),
-                "order" | "operation" | "target" | "inputs" | "value" | "suppressed" | "symmetric"
+                "order"
+                    | "operation"
+                    | "target"
+                    | "inputs"
+                    | "value"
+                    | "suppressed"
+                    | "symmetric"
+                    | "opening"
             ) {
                 return Err(format!(
                     "feature_history.row: row {index} has unknown key {key:?}"
@@ -309,6 +363,30 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
             }
             None => false,
         };
+        let opening = match object.get("opening") {
+            Some(serde_json::Value::String(label)) => {
+                if operation != FeatureOperation::Shell {
+                    return Err(format!(
+                        "feature_history.opening: row {index} names an opening on a {} row; \
+                         only a shell row can carry one",
+                        operation.as_token()
+                    ));
+                }
+                let face = crate::app_shell::parse_opening_label(label).ok_or_else(|| {
+                    format!(
+                        "feature_history.opening: row {index} names unknown opening face \
+                         {label:?}; expected one of +X, -X, +Y, -Y, +Z, -Z"
+                    )
+                })?;
+                Some(face.label().to_owned())
+            }
+            Some(_) => {
+                return Err(format!(
+                    "feature_history.opening: row {index} is not a string"
+                ))
+            }
+            None => None,
+        };
         decoded.push(FeatureHistoryRow {
             order,
             operation,
@@ -317,6 +395,7 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
             value,
             suppressed,
             symmetric,
+            opening,
         });
     }
     decoded.sort_by_key(|row| row.order);
@@ -450,8 +529,164 @@ mod tests {
             value: Some(18.0),
             suppressed: false,
             symmetric: false,
+            opening: None,
         }];
         reconcile_extrude_values(&mut rows, &drawing);
         assert_eq!(rows[0].value, Some(5.0));
+    }
+
+    fn drawing_with_body() -> DrawingDatabase {
+        let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+        builder
+            .insert_layer(Layer {
+                id: LayerId(0),
+                name: "0".into(),
+                visible: true,
+            })
+            .expect("layer");
+        builder.insert_entity(body(9, 5.0)).expect("body");
+        builder.finish().expect("database")
+    }
+
+    fn shell_row(target: u128, opening: Option<&str>) -> FeatureHistoryRow {
+        FeatureHistoryRow {
+            order: 0,
+            operation: FeatureOperation::Shell,
+            target: EntityId(target),
+            inputs: Vec::new(),
+            value: Some(2.0),
+            suppressed: false,
+            symmetric: false,
+            opening: opening.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn record_shell_stores_the_opening_label_and_leaves_the_default_empty() {
+        let mut rows = Vec::new();
+        record_shell(&mut rows, EntityId(9), 2.0, Some("+X"));
+        record_shell(&mut rows, EntityId(9), 2.0, None);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].operation, FeatureOperation::Shell);
+        assert_eq!(rows[0].value, Some(2.0));
+        assert!(rows[0].inputs.is_empty());
+        assert_eq!(rows[0].opening.as_deref(), Some("+X"));
+        assert_eq!(rows[0].order, 0);
+        assert_eq!(rows[1].order, 1);
+        assert!(rows[1].opening.is_none());
+    }
+
+    #[test]
+    fn an_opening_key_is_written_only_for_a_shell_row_that_carries_one() {
+        let drawing = drawing_with_body();
+        let with_opening = vec![shell_row(9, Some("+X"))];
+        let encoded = to_json(&with_opening, &drawing);
+        assert_eq!(encoded.len(), 1);
+        assert_eq!(encoded[0]["operation"], "shell");
+        assert_eq!(encoded[0]["opening"], "+X");
+        let decoded = from_json(&encoded).expect("decode shell opening");
+        assert_eq!(decoded.len(), 1);
+        assert_eq!(decoded[0].opening.as_deref(), Some("+X"));
+        assert_eq!(decoded[0].value, Some(2.0));
+        assert_eq!(decoded[0].operation, FeatureOperation::Shell);
+        let live = live_rows(&with_opening, &drawing);
+        assert_eq!(live[0].opening.as_deref(), Some("+X"));
+
+        let default_opening = vec![shell_row(9, None)];
+        let encoded = to_json(&default_opening, &drawing);
+        assert!(
+            encoded[0].get("opening").is_none(),
+            "the default +Z opening is omitted"
+        );
+        let decoded = from_json(&encoded).expect("decode shell without opening");
+        assert!(decoded[0].opening.is_none());
+
+        let mut extrude = shell_row(9, Some("+X"));
+        extrude.operation = FeatureOperation::Extrude;
+        let encoded = to_json(&[extrude], &drawing);
+        assert!(
+            encoded[0].get("opening").is_none(),
+            "a non-shell row never writes an opening"
+        );
+    }
+
+    #[test]
+    fn from_json_accepts_every_canonical_opening_label() {
+        for label in ["+X", "-X", "+Y", "-Y", "+Z", "-Z"] {
+            let encoded = vec![serde_json::json!({
+                "order": 0,
+                "operation": "shell",
+                "target": 9,
+                "inputs": [],
+                "value": 2.0,
+                "opening": label,
+            })];
+            let decoded = from_json(&encoded).unwrap_or_else(|error| panic!("{label}: {error}"));
+            assert_eq!(decoded[0].opening.as_deref(), Some(label), "{label}");
+        }
+    }
+
+    #[test]
+    fn from_json_rejects_a_noncanonical_or_non_shell_opening() {
+        for bad in ["+W", "+x", "x", "+Z ", "", "X+", "sideways"] {
+            let encoded = vec![serde_json::json!({
+                "order": 0,
+                "operation": "shell",
+                "target": 9,
+                "inputs": [],
+                "value": 2.0,
+                "opening": bad,
+            })];
+            let error = from_json(&encoded).expect_err("a noncanonical label is refused");
+            assert!(
+                error.starts_with("feature_history.opening:"),
+                "{bad}: {error}"
+            );
+        }
+        let non_shell = vec![serde_json::json!({
+            "order": 0,
+            "operation": "extrude",
+            "target": 9,
+            "inputs": [1],
+            "value": 5.0,
+            "opening": "+X",
+        })];
+        let error = from_json(&non_shell).expect_err("a non-shell opening is refused");
+        assert!(error.starts_with("feature_history.opening:"), "{error}");
+        for bad in [
+            serde_json::json!(1),
+            serde_json::json!(true),
+            serde_json::json!(null),
+        ] {
+            let encoded = vec![serde_json::json!({
+                "order": 0,
+                "operation": "shell",
+                "target": 9,
+                "inputs": [],
+                "value": 2.0,
+                "opening": bad,
+            })];
+            let error = from_json(&encoded).expect_err("a non-string opening is refused");
+            assert!(
+                error.starts_with("feature_history.opening:"),
+                "{bad}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_old_shell_row_without_an_opening_decodes_as_the_default() {
+        let encoded = vec![serde_json::json!({
+            "order": 0,
+            "operation": "shell",
+            "target": 9,
+            "inputs": [],
+            "value": 2.0,
+        })];
+        let decoded = from_json(&encoded).expect("decode legacy shell row");
+        assert_eq!(decoded.len(), 1);
+        assert!(decoded[0].opening.is_none());
+        assert_eq!(decoded[0].operation, FeatureOperation::Shell);
+        assert_eq!(decoded[0].value, Some(2.0));
     }
 }

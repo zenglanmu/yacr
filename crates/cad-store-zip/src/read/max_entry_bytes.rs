@@ -316,6 +316,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
             ),
         ));
     }
+    // A lower-minor archive carrying a shell history row's `opening` face came
+    // from a writer that stamped a higher minor than it understood. Accepting it
+    // would silently rebuild the shell with the default `+Z` opening, so refuse
+    // instead (ADR-0037 D11/D13).
+    super::feature_history_opening_gate::reject_shell_opening_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive whose `symmetric` constraint row names three
     // LINEs came from a writer that did not model the mirrored-line form:
     // keeping it would let a pre-92 reader refuse or mis-solve the three-LINE

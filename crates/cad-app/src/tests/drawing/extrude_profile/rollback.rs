@@ -17,6 +17,7 @@ fn chain_app() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
             value: Some(5.0),
             suppressed: false,
             symmetric: false,
+            opening: None,
         },
         crate::FeatureHistoryRow {
             order: 1,
@@ -29,6 +30,7 @@ fn chain_app() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
             value: Some(2.0),
             suppressed: false,
             symmetric: false,
+            opening: None,
         },
     ];
     (app, session, calls)
@@ -165,6 +167,7 @@ fn rollback_handles_two_bodies_and_refuses_a_marker_before_a_base() {
         value: Some(if order.is_multiple_of(2) { 5.0 } else { 2.0 }),
         suppressed: false,
         symmetric: false,
+        opening: None,
     };
     session.feature_history = vec![
         row(0, cad_db::FeatureOperation::Extrude, TARGET_BODY),

@@ -18,6 +18,7 @@ fn seeded() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
             value: Some(5.0),
             suppressed: false,
             symmetric: false,
+            opening: None,
         },
         crate::FeatureHistoryRow {
             order: 1,
@@ -30,6 +31,7 @@ fn seeded() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
             value: Some(2.0),
             suppressed: false,
             symmetric: false,
+            opening: None,
         },
     ];
     (app, session, calls)

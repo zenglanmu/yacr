@@ -38,5 +38,6 @@ mod shell_wall_ratio;
 pub(crate) use opening_face::{cavity_box, invalid, opening_face, rebuild_shell_brep};
 pub use shell_wall_ratio::SHELL_WALL_RATIO;
 pub(crate) use shell_wall_ratio::{
-    axis_aligned_box, axis_of, component, BoxExtents, FaceAxis, DEFAULT_OPENING,
+    axis_aligned_box, axis_of, component, parse_opening_label, BoxExtents, FaceAxis,
+    DEFAULT_OPENING,
 };

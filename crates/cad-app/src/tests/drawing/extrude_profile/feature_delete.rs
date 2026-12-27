@@ -18,6 +18,7 @@ fn row(order: u32, operation: cad_db::FeatureOperation, value: f64) -> crate::Fe
         value: Some(value),
         suppressed: false,
         symmetric: false,
+        opening: None,
     }
 }
 
@@ -197,6 +198,7 @@ fn deleting_missing_orders_stale_targets_or_without_a_modeler_writes_nothing() {
         value: Some(1.0),
         suppressed: false,
         symmetric: false,
+        opening: None,
     });
     let stale = execute(
         &mut app,

@@ -58,6 +58,22 @@ impl DocumentSnapshot {
             })
     }
 
+    /// Whether any applied feature-history row records the removed face of a
+    /// SHELL feature (`opening`, minor 98). The writer emits the key only for a
+    /// shell row with a non-default opening, so a present string is the only
+    /// evidence of the tier; a default `+Z` opening omits the key.
+    pub fn has_feature_history_shell_opening(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureHistory)
+            .is_some_and(|rows| {
+                rows.iter().any(|row| {
+                    row.get("opening")
+                        .and_then(serde_json::Value::as_str)
+                        .is_some()
+                })
+            })
+    }
+
     /// Whether this document carries construction guides (`tables/guides.json`,
     /// minor 26).
     pub fn has_guides(&self) -> bool {
