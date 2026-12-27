@@ -173,6 +173,11 @@ pub(crate) fn projected(direction: &str, p: Point3) -> (f64, f64) {
         "LEFT" => (-p.y, p.z),
         "BACK" => (-p.x, p.z),
         "BOTTOM" => (p.x, -p.y),
+        "ISO" => {
+            let s2 = std::f64::consts::FRAC_1_SQRT_2;
+            let s6 = 1.0 / 6.0_f64.sqrt();
+            ((p.x - p.y) * s2, (p.x + p.y - 2.0 * p.z) * s6)
+        }
         other => panic!("unknown view direction {other}"),
     }
 }

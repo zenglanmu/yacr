@@ -452,7 +452,7 @@ pub(crate) fn drawview_standard_passes_argument_validation_and_reaches_the_sheet
         "the typed line reached the drawing command's sheet gate: {error}"
     );
     // Every sibling direction still parses; an unknown one is refused by name.
-    for direction in ["FRONT", "RIGHT", "LEFT", "BACK", "BOTTOM"] {
+    for direction in ["FRONT", "RIGHT", "LEFT", "BACK", "BOTTOM", "ISO"] {
         let error = session
             .drawview_argument(direction, &format!("DRAWVIEW {direction}"))
             .unwrap_err();
@@ -483,6 +483,9 @@ pub(crate) fn drawview_scale_argument_accepts_the_optional_scale_and_refuses_bad
         ("STANDARD SCALE 0.5", "DRAWVIEW STANDARD SCALE 0.5"),
         ("RIGHT SCALE 1000", "DRAWVIEW RIGHT SCALE 1000"),
         ("BOTTOM SCALE 1.25", "DRAWVIEW BOTTOM SCALE 1.25"),
+        ("ISO SCALE 2", "DRAWVIEW ISO SCALE 2"),
+        ("iso", "DRAWVIEW iso"),
+        ("iso scale 0.5", "DRAWVIEW iso scale 0.5"),
     ] {
         let error = session.drawview_argument(argument, text).unwrap_err();
         assert!(
@@ -503,6 +506,7 @@ pub(crate) fn drawview_scale_argument_accepts_the_optional_scale_and_refuses_bad
         ("FRONT SCALE inf", "DRAWVIEW FRONT SCALE inf"),
         ("FRONT SCALE 1000.5", "DRAWVIEW FRONT SCALE 1000.5"),
         ("STANDARD SCALE abc", "DRAWVIEW STANDARD SCALE abc"),
+        ("ISO SCALE 0", "DRAWVIEW ISO SCALE 0"),
     ] {
         let error = session.drawview_argument(argument, text).unwrap_err();
         assert!(
@@ -517,6 +521,7 @@ pub(crate) fn drawview_scale_argument_accepts_the_optional_scale_and_refuses_bad
         ("FRONT 2", "DRAWVIEW FRONT 2"),
         ("FRONT bogus 2", "DRAWVIEW FRONT bogus 2"),
         ("FRONT SCALE 2 SCALE 3", "DRAWVIEW FRONT SCALE 2 SCALE 3"),
+        ("ISO X", "DRAWVIEW ISO X"),
     ] {
         let error = session.drawview_argument(argument, text).unwrap_err();
         assert!(
@@ -524,15 +529,24 @@ pub(crate) fn drawview_scale_argument_accepts_the_optional_scale_and_refuses_bad
             "{text}: expected drawing.view_argument, got {error}"
         );
     }
-    // The unknown-direction wording is unchanged, with or without a scale.
+    // The unknown-direction wording names the seven accepted directions
+    // (including ISO) and still refuses TOP/ISOMETRIC by name, with or without
+    // a scale.
     for (argument, text) in [
         ("SIDE", "DRAWVIEW SIDE"),
         ("SIDE SCALE 2", "DRAWVIEW SIDE SCALE 2"),
+        ("TOP", "DRAWVIEW TOP"),
+        ("ISOMETRIC", "DRAWVIEW ISOMETRIC"),
+        ("ISOMETRIC SCALE 2", "DRAWVIEW ISOMETRIC SCALE 2"),
     ] {
         let error = session.drawview_argument(argument, text).unwrap_err();
         assert!(
             error.contains("drawing.view_unsupported"),
             "{text}: an unknown direction is refused by name: {error}"
+        );
+        assert!(
+            error.contains("BOTTOM, ISO and STANDARD"),
+            "{text}: the refusal lists ISO: {error}"
         );
     }
 }

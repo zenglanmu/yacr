@@ -432,6 +432,10 @@ mod view_spline_source;
 // DRAWVIEW source filter: earlier VIEW_/SECTION_/DETAIL_/DETAILMARK_/CUTMARK_
 // copies are never projected again into a new view.
 mod view_source_filter;
+// DRAWVIEW ISO: the isometric rotation (paper x = (x - y)/√2, paper y =
+// (x + y - 2z)/√6, depth (x + y + z)/√3), its VIEW_TOP/VIEW_ISO copies,
+// second right-band viewport, SCALE factor and exact conic/body projection.
+mod view_iso;
 // DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
 // Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported
 // edges are skipped (no display-edge fallback, no hidden-line removal).

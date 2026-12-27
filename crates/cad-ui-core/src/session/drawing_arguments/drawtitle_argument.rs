@@ -138,10 +138,10 @@ impl super::super::CadSession {
     }
 }
 impl super::super::CadSession {
-    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD [SCALE <factor>]`: one
-    /// projected orthographic view on the sheet. `SCALE` (case-insensitive) is
-    /// optional; an omitted scale is `1.0`, and the accepted range is
-    /// `(0, 1000]`.
+    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD [SCALE <factor>]`:
+    /// one projected orthographic or isometric view on the sheet. `SCALE`
+    /// (case-insensitive) is optional; an omitted scale is `1.0`, and the
+    /// accepted range is `(0, 1000]`.
     pub(crate) fn drawview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         let direction = parts
@@ -150,11 +150,11 @@ impl super::super::CadSession {
             .unwrap_or_default();
         if !matches!(
             direction.as_str(),
-            "FRONT" | "RIGHT" | "LEFT" | "BACK" | "BOTTOM" | "STANDARD"
+            "FRONT" | "RIGHT" | "LEFT" | "BACK" | "BOTTOM" | "ISO" | "STANDARD"
         ) {
             return self.refuse_argument(format!(
-                "drawing.view_unsupported: DRAWVIEW supports FRONT, RIGHT, LEFT, BACK, BOTTOM \
-                 and STANDARD; got {text}"
+                "drawing.view_unsupported: DRAWVIEW supports FRONT, RIGHT, LEFT, BACK, BOTTOM, \
+                 ISO and STANDARD; got {text}"
             ));
         }
         let scale = match parts.as_slice() {

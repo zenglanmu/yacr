@@ -222,6 +222,7 @@ const DRAWING_VIEWS = panel('mechanical.drawing.views', 'mechanical.panel.drawin
   { id: 'mechanical.projected_left', labelKey: 'drawing.item.view_left', icon: 'viewLeft', command: 'DRAWVIEW LEFT' },
   { id: 'mechanical.projected_back', labelKey: 'drawing.item.view_back', icon: 'viewBack', command: 'DRAWVIEW BACK' },
   { id: 'mechanical.projected_bottom', labelKey: 'drawing.item.view_bottom', icon: 'viewBottom', command: 'DRAWVIEW BOTTOM' },
+  { id: 'mechanical.projected_iso', labelKey: 'view.standard.isometric', icon: 'viewIsometric', command: 'DRAWVIEW ISO' },
   { id: 'mechanical.standard_3_view', labelKey: 'mechanical.item.standard_3_view', icon: 'viewTop', command: 'DRAWVIEW STANDARD', hintKey: 'mechanical.item.standard_3_view.hint' },
   { id: 'mechanical.view_palette', labelKey: 'drawing.panel.view_palette', icon: 'drawing', action: SHELL_ACTIONS.viewPalette },
   { id: 'mechanical.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', hintKey: 'draw.kind.vports.hint' },

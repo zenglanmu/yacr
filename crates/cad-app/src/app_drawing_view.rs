@@ -1,5 +1,5 @@
-//! `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM`: one projected orthographic view on
-//! the drawing sheet.
+//! `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD`: one projected
+//! orthographic/isometric view on the drawing sheet (`STANDARD` writes three).
 //!
 //! A paper viewport's stored transform is an axis-aligned paper→model map; the
 //! representation layer explicitly refuses rotation/shear. A front/right view
@@ -177,7 +177,11 @@ pub(crate) fn freeze_layers_in_other_layouts(
     changed
 }
 
-/// Rotate model space so the requested plane becomes paper XY.
+/// Rotate model space so the requested view becomes paper XY. Every returned
+/// linear part is a proper rotation (orthonormal rows, determinant +1), so the
+/// projection preserves true lengths and arc sweep direction; the `ISO` rows
+/// are the isometric axes: paper x = (x - y)/√2, paper y = (x + y - 2z)/√6,
+/// depth (x + y + z)/√3 (the omitted depth row).
 fn projection_rotation(direction: &str) -> Option<Transform3> {
     let mut m = Transform3::identity().matrix;
     match direction {
@@ -218,6 +222,22 @@ fn projection_rotation(direction: &str) -> Option<Transform3> {
         "BOTTOM" => {
             m[1][1] = -1.0;
             m[2][2] = -1.0;
+        }
+        // Isometric: the eye looks along (1, 1, 1) (depth = (x + y + z)/√3).
+        // Model X/Y/Z unit axes project to (1/√2, 1/√6), (-1/√2, 1/√6) and
+        // (0, -2/√6): three equal true lengths, none collapses to a point.
+        "ISO" => {
+            let s2 = std::f64::consts::FRAC_1_SQRT_2;
+            let s6 = 1.0 / 6.0_f64.sqrt();
+            let s3 = 1.0 / 3.0_f64.sqrt();
+            m[0][0] = s2;
+            m[0][1] = -s2;
+            m[1][0] = s6;
+            m[1][1] = s6;
+            m[1][2] = -2.0 * s6;
+            m[2][0] = s3;
+            m[2][1] = s3;
+            m[2][2] = s3;
         }
         _ => return None,
     }
@@ -328,8 +348,8 @@ fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
 }
 
 impl Application {
-    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|STANDARD [SCALE <factor>]`: add
-    /// one projected viewport and its layer copies.
+    /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD [SCALE <factor>]`:
+    /// add one projected viewport and its layer copies.
     ///
     /// The direction form applies `scale` only to the new side-view viewport
     /// (`viewports[1]`); the existing top viewport re-fits at the default scale.
@@ -357,8 +377,8 @@ impl Application {
         }
         let Some(rotation) = projection_rotation(&direction) else {
             return Err(CadError::Unsupported(format!(
-                "drawing.view_unsupported: DRAWVIEW supports FRONT, RIGHT, LEFT, BACK, BOTTOM \
-                 and STANDARD; got {direction}"
+                "drawing.view_unsupported: DRAWVIEW supports FRONT, RIGHT, LEFT, BACK, BOTTOM, \
+                 ISO and STANDARD; got {direction}"
             )));
         };
         let SpaceId::Paper(layout_id) = session.active_space else {

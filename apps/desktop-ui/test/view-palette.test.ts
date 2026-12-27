@@ -35,7 +35,7 @@ function sourceRow(overrides = {}) {
   };
 }
 
-test('the palette lists exactly the six standard DRAWVIEW spellings', () => {
+test('the palette lists exactly the seven standard DRAWVIEW spellings', () => {
   assert.deepEqual(
     VIEW_PALETTE_ITEMS.map(item => item.command),
     [
@@ -44,6 +44,7 @@ test('the palette lists exactly the six standard DRAWVIEW spellings', () => {
       'DRAWVIEW LEFT',
       'DRAWVIEW BACK',
       'DRAWVIEW BOTTOM',
+      'DRAWVIEW ISO',
       'DRAWVIEW STANDARD',
     ],
   );
@@ -57,7 +58,7 @@ test('the palette lists exactly the six standard DRAWVIEW spellings', () => {
   }
 });
 
-test('the six grid tiles keep their reference order, labels and icons', () => {
+test('the seven grid tiles keep their reference order, labels and icons', () => {
   assert.ok(Object.isFrozen(VIEW_PALETTE_ITEMS), 'the item list is frozen');
   assert.deepEqual(
     VIEW_PALETTE_ITEMS.map(item => [item.id, item.labelKey, item.icon]),
@@ -67,6 +68,7 @@ test('the six grid tiles keep their reference order, labels and icons', () => {
       ['view.left', 'view.standard.left', 'viewLeft'],
       ['view.back', 'view.standard.back', 'viewBack'],
       ['view.bottom', 'view.standard.bottom', 'viewBottom'],
+      ['view.iso', 'view.standard.isometric', 'viewIsometric'],
       ['view.standard_3_view', 'mechanical.item.standard_3_view', 'viewTop'],
     ],
   );
@@ -93,6 +95,8 @@ test('viewPaletteCommand composes the default and scaled DRAWVIEW lines', () => 
   assert.equal(viewPaletteCommand('FRONT', '0.5'), 'DRAWVIEW FRONT SCALE 0.5');
   assert.equal(viewPaletteCommand('STANDARD', '0.5'), 'DRAWVIEW STANDARD SCALE 0.5');
   assert.equal(viewPaletteCommand('RIGHT', '1'), 'DRAWVIEW RIGHT SCALE 1');
+  assert.equal(viewPaletteCommand('ISO', '2'), 'DRAWVIEW ISO SCALE 2');
+  assert.equal(viewPaletteCommand(' iso ', '0.5'), 'DRAWVIEW ISO SCALE 0.5');
   // The number is canonicalised through Number: case-insensitive direction,
   // surrounding whitespace dropped, trailing zeros removed.
   assert.equal(viewPaletteCommand(' front ', ' 2.50 '), 'DRAWVIEW FRONT SCALE 2.5');

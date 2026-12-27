@@ -315,15 +315,16 @@ export function isDrawDimArgument(argument: string): boolean {
 }
 
 /**
- * `DRAWVIEW <DIRECTION> [SCALE <factor>]`: one of the six supported direction
- * words and an optional finite scale in `(0, 1000]`. Mirrors
+ * `DRAWVIEW <DIRECTION> [SCALE <factor>]`: one of the seven supported direction
+ * words (`FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|STANDARD`) and an optional finite
+ * scale in `(0, 1000]`. Mirrors
  * `drawtitle_argument.rs::drawview_argument`.
  */
 export function isDrawViewArgument(argument: string): boolean {
   const parts = tokens(argument);
   if (parts.length === 0) return false;
   const direction = parts[0].toUpperCase();
-  if (!['FRONT', 'RIGHT', 'LEFT', 'BACK', 'BOTTOM', 'STANDARD'].includes(direction)) return false;
+  if (!['FRONT', 'RIGHT', 'LEFT', 'BACK', 'BOTTOM', 'ISO', 'STANDARD'].includes(direction)) return false;
   if (parts.length === 1) return true;
   if (parts.length !== 3 || parts[1].toUpperCase() !== 'SCALE') return false;
   if (!isFiniteDecimal(parts[2])) return false;
