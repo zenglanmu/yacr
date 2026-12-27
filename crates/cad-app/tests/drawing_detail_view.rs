@@ -62,6 +62,66 @@ fn database() -> cad_db::DrawingDatabase {
     b.finish().unwrap()
 }
 
+fn curve_circle(id: u128, cx: f64, cy: f64, radius: f64) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbCircle".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Circle {
+            center: Point3 {
+                x: cx,
+                y: cy,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius,
+        },
+        draw_order: id as i64,
+    }
+}
+
+fn curve_point(id: u128, x: f64, y: f64) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDbPoint".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Point(Point3 { x, y, z: 0.0 }),
+        draw_order: id as i64,
+    }
+}
+
+/// A line crossing the boundary, a fully inside circle and an inside point.
+fn curves_database() -> cad_db::DrawingDatabase {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_entity(line(1, [20.0, 30.0], [80.0, 30.0]))
+        .unwrap();
+    b.insert_entity(curve_circle(2, 50.0, 30.0, 10.0)).unwrap();
+    b.insert_entity(curve_point(3, 50.0, 30.0)).unwrap();
+    b.finish().unwrap()
+}
+
 fn run(controller: &mut HostController, id: CommandId, payload: CommandPayload) {
     let document = controller.document_id;
     let viewport = controller.viewport_id;
@@ -158,6 +218,96 @@ fn a_detail_view_survives_save_and_reinstall() {
         Some(&true),
         "the detail viewport persists the hidden parent marker"
     );
+}
+
+#[test]
+fn a_detail_view_copies_clipped_curves_and_points_across_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(curves_database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
+            center: [50.0, 30.0],
+            radius: 15.0,
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-curves".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + detail viewports");
+    let detail = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAIL_"))
+        .expect("detail layer");
+    let rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == detail.id)
+        .collect();
+    // The r=10 circle sampled into 64 chords plus the clipped y=30 line
+    // (35,30)-(65,30), all as LINE entities inside the r=15 boundary.
+    let lines: Vec<&DbEntity> = rows
+        .iter()
+        .copied()
+        .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
+        .collect();
+    assert_eq!(lines.len(), 65, "64 circle chords + 1 clipped line");
+    for entity in &lines {
+        if let SemanticGeometry::Line { start, end } = &entity.geometry {
+            for point in [start, end] {
+                let distance = ((point.x - 50.0).powi(2) + (point.y - 30.0).powi(2)).sqrt();
+                assert!(
+                    distance <= 15.0 + 1e-6,
+                    "clipped point outside the disc: {distance}"
+                );
+            }
+        }
+    }
+    assert!(
+        lines.iter().any(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => {
+                (start.x - 35.0).abs() < 1e-9
+                    && (start.y - 30.0).abs() < 1e-9
+                    && (end.x - 65.0).abs() < 1e-9
+                    && (end.y - 30.0).abs() < 1e-9
+            }
+            _ => false,
+        }),
+        "the clipped model line persists"
+    );
+    let points: Vec<(f64, f64)> = rows
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Point(position) => Some((position.x, position.y)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(points, vec![(50.0, 30.0)], "the inside POINT copy persists");
+    assert!(
+        rows.iter()
+            .any(|entity| matches!(entity.geometry, SemanticGeometry::Circle { .. })),
+        "the boundary circle persists"
+    );
+    assert!(drawing.entities().any(|entity| matches!(
+        &entity.geometry,
+        SemanticGeometry::Text { text, .. } if text == "DETAIL A"
+    )));
 }
 
 #[test]

@@ -125,3 +125,21 @@ pub(crate) fn ellipse_marker_anchor(
         center.1 + local_x * sin + local_y * cos,
     )
 }
+
+/// Whether a model-XY point lies inside or on the rotated ellipse: the same
+/// inverse rotation and scaling as `clip_to_ellipse`, evaluated as the
+/// unit-disc implicit `u² + v² <= 1 + 1e-9`.
+pub(crate) fn ellipse_contains_point(
+    point: (f64, f64),
+    center: (f64, f64),
+    rx: f64,
+    ry: f64,
+    angle: f64,
+) -> bool {
+    let (sin, cos) = angle.sin_cos();
+    let dx = point.0 - center.0;
+    let dy = point.1 - center.1;
+    let u = (dx * cos + dy * sin) / rx;
+    let v = (-dx * sin + dy * cos) / ry;
+    u * u + v * v <= 1.0 + 1e-9
+}

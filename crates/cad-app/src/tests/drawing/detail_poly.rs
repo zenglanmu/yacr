@@ -9,7 +9,7 @@ use crate::tests::inquiry::app_from_builder;
 
 /// A 100x60 model with: a horizontal crossing line, a vertical crossing line,
 /// a fully inside segment, a fully outside segment, a diagonal crossing line, a
-/// polyline, and a point (points are never copied, matching the circle clip).
+/// polyline, and a point inside the triangle (copied as a POINT).
 fn poly_app() -> (Application, SessionState) {
     let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
     b.insert_layer(Layer {
@@ -262,13 +262,19 @@ fn poly_detail_clips_the_top_geometry_to_the_simple_polygon() {
             );
         }
     }
-    // The point inside the triangle is not copied (same policy as the circle).
-    assert!(!drawing
+    // The point inside the triangle is copied as one POINT at its model XY.
+    let points: Vec<(f64, f64)> = drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id)
-        .any(|entity| matches!(entity.geometry, SemanticGeometry::Point(_))));
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Point(p) => Some((p.x, p.y)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(points, vec![(40.0, 25.0)]);
     // The three boundary LINEs close the triangle on the detail layer (model
-    // space, draw_order 8000 + index after the seven clipped copies).
+    // space, draw_order 8000 + index after the seven clipped copies and the
+    // copied point at index 7).
     let rows: Vec<&DbEntity> = drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id)
@@ -289,7 +295,7 @@ fn poly_detail_clips_the_top_geometry_to_the_simple_polygon() {
             })
             .unwrap_or_else(|| panic!("boundary edge {index} missing"));
         assert_eq!(entity.space, SpaceId::Model);
-        assert_eq!(entity.draw_order, 8000 + 7 + index as i64);
+        assert_eq!(entity.draw_order, 8000 + 8 + index as i64);
     }
     // The DETAIL A label keeps the circular form's fixed paper anchor and its
     // draw_order directly after the detail-layer rows.
@@ -304,7 +310,7 @@ fn poly_detail_clips_the_top_geometry_to_the_simple_polygon() {
         .expect("DETAIL A label");
     assert_eq!(label.0.layer, LayerId(0));
     assert_eq!(label.0.space, SpaceId::Paper(layout_id));
-    assert_eq!(label.0.draw_order, 8000 + 10);
+    assert_eq!(label.0.draw_order, 8000 + 11);
     assert!(
         (label.1.x - 164.0).abs() < 1e-9 && (label.1.y - 52.0).abs() < 1e-9,
         "{:?}",
@@ -323,9 +329,9 @@ fn poly_detail_clips_the_top_geometry_to_the_simple_polygon() {
         layout.viewports[1].layer_overrides.get(&detail_layer.id),
         None
     );
-    // The outcome lists every new entity (7 copies + 3 border + 1 label +
-    // 3 marker LINEs + 1 marker label).
-    assert_eq!(outcome.objects.len(), 15);
+    // The outcome lists every new entity (7 copies + 1 point + 3 border +
+    // 1 label + 3 marker LINEs + 1 marker label).
+    assert_eq!(outcome.objects.len(), 16);
     for entity in drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id || entity.layer == mark_layer.id)
@@ -363,7 +369,7 @@ fn poly_detail_clips_the_top_geometry_to_the_simple_polygon() {
     assert!(!drawing
         .layers()
         .any(|layer| layer.name.starts_with("DETAIL_") || layer.name.starts_with("DETAILMARK_")));
-    assert_eq!(drawing.entities().count(), entities_after - 15);
+    assert_eq!(drawing.entities().count(), entities_after - 16);
 }
 
 #[test]

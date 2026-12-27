@@ -90,6 +90,15 @@ pub(crate) fn polygon_bounds(vertices: &[[f64; 2]]) -> ((f64, f64), (f64, f64)) 
     (min, max)
 }
 
+/// Whether the point lies inside or on the boundary of the simple polygon:
+/// the strict ray-cast interior or any boundary edge within the
+/// point-on-segment tolerance (`BBOX_EPS` and the cross-product scale).
+pub(crate) fn point_in_or_on_polygon(p: (f64, f64), vertices: &[[f64; 2]]) -> bool {
+    let n = vertices.len();
+    (0..n).any(|i| point_on_segment(p, vertices[i], vertices[(i + 1) % n]))
+        || point_strictly_inside(p, vertices)
+}
+
 /// The parameter intervals of `a + t(b - a)`, `t` in `0..=1`, whose midpoint
 /// lies strictly inside the polygon (a midpoint on the boundary is not kept).
 /// A segment degenerate to a point yields no interval (zero-length copies are

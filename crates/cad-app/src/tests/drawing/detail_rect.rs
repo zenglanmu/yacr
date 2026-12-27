@@ -8,7 +8,7 @@ use crate::tests::inquiry::app_from_builder;
 
 /// A 100x60 model with: a horizontal crossing line, a vertical crossing line,
 /// a fully inside segment, a fully outside segment, a diagonal crossing line, a
-/// polyline, and a point (points are never copied, matching the circle clip).
+/// polyline, and a point inside the rectangle (copied as a POINT).
 fn rect_app() -> (Application, SessionState) {
     let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
     b.insert_layer(Layer {
@@ -210,13 +210,19 @@ fn rect_detail_clips_the_top_geometry_to_the_axis_aligned_boundary() {
             );
         }
     }
-    // The point inside the rectangle is not copied (same policy as the circle).
-    assert!(!drawing
+    // The point inside the rectangle is copied as one POINT at its model XY.
+    let points: Vec<(f64, f64)> = drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id)
-        .any(|entity| matches!(entity.geometry, SemanticGeometry::Point(_))));
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Point(p) => Some((p.x, p.y)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(points, vec![(40.0, 25.0)]);
     // The four boundary LINEs close the rectangle on the detail layer (model
-    // space, draw_order 8000 + index after the seven clipped copies).
+    // space, draw_order 8000 + index after the seven clipped copies and the
+    // copied point at index 7).
     let rows: Vec<&DbEntity> = drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id)
@@ -238,7 +244,7 @@ fn rect_detail_clips_the_top_geometry_to_the_axis_aligned_boundary() {
             })
             .unwrap_or_else(|| panic!("boundary edge {index} missing"));
         assert_eq!(entity.space, SpaceId::Model);
-        assert_eq!(entity.draw_order, 8000 + 7 + index as i64);
+        assert_eq!(entity.draw_order, 8000 + 8 + index as i64);
     }
     // The DETAIL A label keeps the circular form's fixed paper anchor and its
     // draw_order directly after the detail-layer rows.
@@ -253,7 +259,7 @@ fn rect_detail_clips_the_top_geometry_to_the_axis_aligned_boundary() {
         .expect("DETAIL A label");
     assert_eq!(label.0.layer, LayerId(0));
     assert_eq!(label.0.space, SpaceId::Paper(layout_id));
-    assert_eq!(label.0.draw_order, 8000 + 11);
+    assert_eq!(label.0.draw_order, 8000 + 12);
     assert!(
         (label.1.x - 164.0).abs() < 1e-9 && (label.1.y - 52.0).abs() < 1e-9,
         "{:?}",
@@ -272,9 +278,9 @@ fn rect_detail_clips_the_top_geometry_to_the_axis_aligned_boundary() {
         layout.viewports[1].layer_overrides.get(&detail_layer.id),
         None
     );
-    // The outcome lists every new entity (7 copies + 4 border + 1 label +
-    // 4 marker LINEs + 1 marker label).
-    assert_eq!(outcome.objects.len(), 17);
+    // The outcome lists every new entity (7 copies + 1 point + 4 border +
+    // 1 label + 4 marker LINEs + 1 marker label).
+    assert_eq!(outcome.objects.len(), 18);
     for entity in drawing
         .entities()
         .filter(|entity| entity.layer == detail_layer.id || entity.layer == mark_layer.id)
@@ -314,7 +320,7 @@ fn rect_detail_clips_the_top_geometry_to_the_axis_aligned_boundary() {
     assert!(!drawing
         .layers()
         .any(|layer| layer.name.starts_with("DETAIL_") || layer.name.starts_with("DETAILMARK_")));
-    assert_eq!(drawing.entities().count(), entities_after - 17);
+    assert_eq!(drawing.entities().count(), entities_after - 18);
 }
 
 #[test]
