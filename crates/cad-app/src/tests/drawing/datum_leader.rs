@@ -130,7 +130,7 @@ fn datum_without_leader_keeps_the_old_frame_letter_and_diagnostic() {
     let mut xs = Vec::new();
     let mut ys = Vec::new();
     for row in &entities[..4] {
-        let (start, end) = line_points(*row);
+        let (start, end) = line_points(row);
         xs.extend([start.0, end.0]);
         ys.extend([start.1, end.1]);
     }

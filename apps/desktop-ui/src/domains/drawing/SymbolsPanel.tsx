@@ -54,8 +54,8 @@ export function SymbolsPanelBody() {
   const [balloonLeaderX, setBalloonLeaderX] = useState('');
   const [balloonLeaderY, setBalloonLeaderY] = useState('');
   const [letter, setLetter] = useState('A');
-  const [datumLeaderX, setDatumLeaderX] = useState('');
-  const [datumLeaderY, setDatumLeaderY] = useState('');
+  const [datumGuideX, setDatumGuideX] = useState('');
+  const [datumGuideY, setDatumGuideY] = useState('');
   const [text, setText] = useState('0.05');
   const [finishText, setFinishText] = useState('Ra 3.2');
   const [holeText, setHoleText] = useState('M6 x 1 - 6H');
@@ -141,18 +141,18 @@ export function SymbolsPanelBody() {
       <div className="drawing-fields__coords">
         <label className="drawing-fields__coord">
           <span>{t('drawing.symbols.datum_leader_x')}</span>
-          <input type="number" step="any" value={datumLeaderX} onChange={event => setDatumLeaderX(event.currentTarget.value)} />
+          <input type="number" step="any" value={datumGuideX} onChange={event => setDatumGuideX(event.currentTarget.value)} />
         </label>
         <label className="drawing-fields__coord">
           <span>{t('drawing.symbols.datum_leader_y')}</span>
-          <input type="number" step="any" value={datumLeaderY} onChange={event => setDatumLeaderY(event.currentTarget.value)} />
+          <input type="number" step="any" value={datumGuideY} onChange={event => setDatumGuideY(event.currentTarget.value)} />
         </label>
       </div>
       <button
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
-        onClick={() => void run(datumFeatureCommand(letter, x, y, datumLeaderX, datumLeaderY))}
+        onClick={() => void run(datumFeatureCommand(letter, x, y, datumGuideX, datumGuideY))}
       >
         {t('drawing.symbols.datum')}
       </button>

@@ -349,13 +349,13 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     /balloonCommand\(item, x, y, balloonLeaderX, balloonLeaderY\)/,
     'the balloon section forwards both optional leader targets',
   );
-  assert.match(source, /const \[datumLeaderX, setDatumLeaderX\] = useState\(''\);/);
-  assert.match(source, /const \[datumLeaderY, setDatumLeaderY\] = useState\(''\);/);
-  assert.match(source, /type="number" step="any" value=\{datumLeaderX\}/);
-  assert.match(source, /type="number" step="any" value=\{datumLeaderY\}/);
+  assert.match(source, /const \[datumGuideX, setDatumGuideX\] = useState\(''\);/);
+  assert.match(source, /const \[datumGuideY, setDatumGuideY\] = useState\(''\);/);
+  assert.match(source, /type="number" step="any" value=\{datumGuideX\}/);
+  assert.match(source, /type="number" step="any" value=\{datumGuideY\}/);
   assert.match(
     source,
-    /datumFeatureCommand\(letter, x, y, datumLeaderX, datumLeaderY\)/,
+    /datumFeatureCommand\(letter, x, y, datumGuideX, datumGuideY\)/,
     'the datum section forwards both optional leader targets',
   );
   assert.match(
