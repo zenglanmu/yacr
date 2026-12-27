@@ -226,7 +226,10 @@ fn shell_volume(wall: f64) -> f64 {
 /// circle at (20, 15): the circle lies inside the cavity footprint, so only
 /// the bottom slab (height = wall, since wall < CUT_DEPTH) is removed.
 fn shell_cut_volume(wall: f64) -> f64 {
-    assert!(wall < CUT_DEPTH, "the fixture assumes a bottom slab thinner than the cut");
+    assert!(
+        wall < CUT_DEPTH,
+        "the fixture assumes a bottom slab thinner than the cut"
+    );
     shell_volume(wall) - PI * CUT_RADIUS * CUT_RADIUS * wall
 }
 
@@ -379,10 +382,12 @@ fn shellbox_on_an_extruded_box_records_the_shell_row_and_volume() {
     let outcome = shell_selected(&mut controller);
     assert_eq!(outcome.objects, vec![ObjectId(body.0)]);
     assert!(
-        outcome.diagnostics.iter().any(|diagnostic| diagnostic.code
-            == "shell.applied"
-            && diagnostic.message.contains("+Z")
-            && diagnostic.message.contains("with a 2 wall")),
+        outcome
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "shell.applied"
+                && diagnostic.message.contains("+Z")
+                && diagnostic.message.contains("with a 2 wall")),
         "the shell success names the default +Z opening and the computed wall: {:?}",
         outcome.diagnostics
     );
@@ -434,7 +439,13 @@ fn feature_edit_of_the_shell_row_thickens_the_real_wall() {
         "the edit reports feature.edited: {:?}",
         outcome.diagnostics
     );
-    helper::assert_history_step(&controller, before_revision, before_undo, 1, "FEATUREEDIT shell");
+    helper::assert_history_step(
+        &controller,
+        before_revision,
+        before_undo,
+        1,
+        "FEATUREEDIT shell",
+    );
 
     assert_eq!(
         controller.session.feature_history.len(),
@@ -641,9 +652,7 @@ fn a_reopened_edited_shell_chain_keeps_the_wall_and_rebuilds_again() {
     helper::assert_base_row(&reopened, body, helper::EXTRUDE_DISTANCE);
     assert_shell_row(&reopened, body, 1, EDITED_WALL);
     assert!(
-        helper::stored_brep(&reopened, body)
-            .kernel_record
-            .is_some(),
+        helper::stored_brep(&reopened, body).kernel_record.is_some(),
         "the edited shell body's kernel record survives reopen"
     );
     helper::assert_volume(
@@ -777,9 +786,7 @@ fn feature_edit_of_a_shell_row_replays_a_downstream_cut() {
     assert_shell_row(&reopened, body, 1, EDITED_WALL);
     helper::assert_cut_row(&reopened, body, profile, CUT_DEPTH, 2);
     assert!(
-        helper::stored_brep(&reopened, body)
-            .kernel_record
-            .is_some(),
+        helper::stored_brep(&reopened, body).kernel_record.is_some(),
         "the edited shell+cut body's kernel record survives reopen"
     );
     helper::assert_volume(
@@ -825,7 +832,12 @@ fn editing_a_shell_row_leaves_another_target_body_unchanged() {
     let mut controller = two_rectangle_controller();
     let body_a = extrude_profile(&mut controller, &BASE_LINE_IDS, helper::EXTRUDE_DISTANCE);
     let body_b = extrude_profile(&mut controller, &SECOND_LINE_IDS, SECOND_EXTRUDE_DISTANCE);
-    helper::assert_volume(&mut controller, body_a, helper::base_volume(), "target A base");
+    helper::assert_volume(
+        &mut controller,
+        body_a,
+        helper::base_volume(),
+        "target A base",
+    );
     helper::assert_volume(&mut controller, body_b, SECOND_VOLUME, "target B base");
 
     select_entities(&mut controller, &[body_a]);
@@ -851,7 +863,10 @@ fn editing_a_shell_row_leaves_another_target_body_unchanged() {
         assert_eq!(rows[0].target, body_a);
         assert_eq!(
             rows[0].inputs,
-            BASE_LINE_IDS.iter().map(|id| EntityId(*id)).collect::<Vec<_>>()
+            BASE_LINE_IDS
+                .iter()
+                .map(|id| EntityId(*id))
+                .collect::<Vec<_>>()
         );
         assert_eq!(rows[0].value, Some(helper::EXTRUDE_DISTANCE));
         assert_eq!(rows[1].order, 1);
