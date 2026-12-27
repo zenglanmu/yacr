@@ -729,10 +729,7 @@ fn ellipse_segments(frame: &EllipseFrame) -> Vec<((f64, f64), (f64, f64))> {
         let count = CIRCLE_SEGMENTS;
         let points: Vec<(f64, f64)> = (0..count)
             .map(|index| {
-                ellipse_point(
-                    frame,
-                    frame.start + full_turn * index as f64 / count as f64,
-                )
+                ellipse_point(frame, frame.start + full_turn * index as f64 / count as f64)
             })
             .collect();
         return (0..count)

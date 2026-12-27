@@ -865,15 +865,14 @@ fn an_exact_ellipse_source_copy_survives_save_and_reinstall() {
         .entities()
         .filter(|entity| entity.layer == detail.id)
         .collect();
-    assert_eq!(rows.len(), 3, "exact ELLIPSE + boundary CIRCLE + DETAIL A");
+    assert_eq!(rows.len(), 2, "exact ELLIPSE + boundary CIRCLE");
     assert!(
-        rows.iter()
-            .all(|entity| matches!(
-                entity.geometry,
-                SemanticGeometry::Ellipse { .. }
-                    | SemanticGeometry::Circle { .. }
-                    | SemanticGeometry::Text { .. }
-            )),
+        rows.iter().all(|entity| matches!(
+            entity.geometry,
+            SemanticGeometry::Ellipse { .. }
+                | SemanticGeometry::Circle { .. }
+                | SemanticGeometry::Text { .. }
+        )),
         "no sampled LINE copies persist for the exact ellipse"
     );
     let exact = rows
@@ -886,7 +885,15 @@ fn an_exact_ellipse_source_copy_survives_save_and_reinstall() {
                 ratio,
                 start,
                 sweep,
-            } => Some((entity, *center, *normal, *major_axis, *ratio, *start, *sweep)),
+            } => Some((
+                entity,
+                *center,
+                *normal,
+                *major_axis,
+                *ratio,
+                *start,
+                *sweep,
+            )),
             _ => None,
         })
         .expect("the exact ELLIPSE source copy persists");

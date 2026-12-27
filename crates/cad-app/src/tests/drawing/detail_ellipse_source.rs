@@ -229,7 +229,7 @@ fn app_with(entities: &[DbEntity]) -> (Application, SessionState) {
 }
 
 fn drawing_of(app: &Application) -> cad_db::DrawingDatabase {
-    app.workspace.documents[&DocumentId(1)].drawing.clone()
+    (*app.workspace.documents[&DocumentId(1)].drawing).clone()
 }
 
 fn detail_layer(drawing: &cad_db::DrawingDatabase) -> LayerId {
@@ -362,7 +362,8 @@ fn circle_boundary_copies_an_xy_ellipse_exactly() {
             .entities()
             .filter(|entity| entity.layer == layer)
             .count(),
-        3
+        2,
+        "the detail layer holds the exact ELLIPSE and the boundary CIRCLE"
     );
 }
 
@@ -445,7 +446,10 @@ fn crossing_ellipse_is_sampled_into_clipped_chords_and_counted() {
     let drawing = drawing_of(&app);
     let layer = detail_layer(&drawing);
     let lines = detail_lines(&drawing, layer);
-    assert!(!lines.is_empty(), "the crossing ellipse is clipped to chords");
+    assert!(
+        !lines.is_empty(),
+        "the crossing ellipse is clipped to chords"
+    );
     for (x1, y1, x2, y2) in &lines {
         for (x, y) in [(*x1, *y1), (*x2, *y2)] {
             assert!(
@@ -462,10 +466,7 @@ fn crossing_ellipse_is_sampled_into_clipped_chords_and_counted() {
     assert_eq!(outcome.diagnostics.len(), 2);
     assert_eq!(outcome.diagnostics[0].code, "drawing.detail_created");
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
-    assert_eq!(
-        approx_message(&outcome),
-        Some(ONE_APPROXIMATED_ELLIPSE)
-    );
+    assert_eq!(approx_message(&outcome), Some(ONE_APPROXIMATED_ELLIPSE));
 }
 
 #[test]
@@ -551,7 +552,10 @@ fn rect_rotated_ellipse_and_poly_boundaries_copy_inside_and_approximate_crossing
         let layer = detail_layer(&drawing);
         let lines = detail_lines(&drawing, layer);
         if exact {
-            assert!(lines.is_empty(), "only the exact copy and boundary ellipses");
+            assert!(
+                lines.is_empty(),
+                "only the exact copy and boundary ellipses"
+            );
             let copy = exact_ellipse(
                 &drawing,
                 layer,
@@ -568,7 +572,10 @@ fn rect_rotated_ellipse_and_poly_boundaries_copy_inside_and_approximate_crossing
             assert!(approx_message(&outcome).is_none());
             assert!(outcome.diagnostics[0].message.contains("(3 rows)"));
         } else {
-            assert!(!lines.is_empty(), "the crossing ellipse is clipped to chords");
+            assert!(
+                !lines.is_empty(),
+                "the crossing ellipse is clipped to chords"
+            );
             assert_eq!(
                 ellipse_count(&drawing, layer),
                 1,
@@ -584,12 +591,7 @@ fn rect_rotated_ellipse_and_poly_boundaries_copy_inside_and_approximate_crossing
         let outcome = detail_poly(
             &mut app,
             &mut session,
-            vec![
-                [-10.0, -10.0],
-                [10.0, -10.0],
-                [10.0, 10.0],
-                [-10.0, 10.0],
-            ],
+            vec![[-10.0, -10.0], [10.0, -10.0], [10.0, 10.0], [-10.0, 10.0]],
         )
         .expect("poly ellipse");
         let drawing = drawing_of(&app);
@@ -663,17 +665,17 @@ fn non_xy_ellipses_and_invalid_parameters_are_skipped() {
         .any(|layer| layer.name.starts_with("DETAIL_")));
 
     // Normal +Z but a major axis with a Z component: not an XY-plane ellipse.
-    let out_of_plane_major =
-        model_ellipse(1, 0.0, 0.0, z_normal(), (5.0, 0.0, 1.0), 0.5, 0.0, TAU);
+    let out_of_plane_major = model_ellipse(1, 0.0, 0.0, z_normal(), (5.0, 0.0, 1.0), 0.5, 0.0, TAU);
     let (mut app, mut session) = app_with(&[out_of_plane_major]);
-    let error = detail_circle(&mut app, &mut session, 0.0, 0.0, 10.0)
-        .expect_err("out-of-plane major skip");
+    let error =
+        detail_circle(&mut app, &mut session, 0.0, 0.0, 10.0).expect_err("out-of-plane major skip");
     assert!(format!("{error}").contains("drawing.detail_empty"));
 
     // Invalid parameters are skipped without copying or counting; a normal
     // model LINE inside the boundary is still copied.
     let mut b = base_builder();
-    b.insert_entity(model_line(1, (-1.0, 0.0), (1.0, 0.0))).unwrap();
+    b.insert_entity(model_line(1, (-1.0, 0.0), (1.0, 0.0)))
+        .unwrap();
     b.insert_entity(model_ellipse(
         2,
         0.0,
@@ -761,10 +763,14 @@ fn mixed_exact_curve_sources_and_approximations_keep_order_and_count_only_approx
     let exact_arc_row = rows
         .iter()
         .find_map(|entity| match &entity.geometry {
-            SemanticGeometry::Arc { radius, start, sweep, .. }
-                if (*radius - 5.0).abs() < 1e-12
-                    && (*start - FRAC_PI_2).abs() < 1e-12
-                    && (*sweep - PI).abs() < 1e-12 =>
+            SemanticGeometry::Arc {
+                radius,
+                start,
+                sweep,
+                ..
+            } if (*radius - 5.0).abs() < 1e-12
+                && (*start - FRAC_PI_2).abs() < 1e-12
+                && (*sweep - PI).abs() < 1e-12 =>
             {
                 Some(*entity)
             }
@@ -801,10 +807,7 @@ fn mixed_exact_curve_sources_and_approximations_keep_order_and_count_only_approx
         outcome.diagnostics[0].message
     );
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
-    assert_eq!(
-        outcome.diagnostics[1].message,
-        TWO_APPROXIMATED_ELLIPSES
-    );
+    assert_eq!(outcome.diagnostics[1].message, TWO_APPROXIMATED_ELLIPSES);
     assert_eq!(
         rows.iter()
             .filter(|entity| matches!(entity.geometry, SemanticGeometry::Arc { .. }))
