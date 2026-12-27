@@ -575,3 +575,204 @@ fn drawview_refuses_an_out_of_range_scale_by_name() {
     let layout = drawing.layouts().next().expect("sheet");
     assert_eq!(layout.viewports.len(), 2, "SCALE 1000 is within range");
 }
+
+/// One XY-plane circle and one XY-plane arc: the projected copies are a top
+/// CIRCLE/ARC pair and an edge-on FRONT LINE pair.
+fn curved_database() -> cad_db::DrawingDatabase {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_entity(DbEntity {
+        object: DbObject {
+            id: ObjectId(1),
+            type_key: "AcDbCircle".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(1),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Circle {
+            center: Point3 {
+                x: 10.0,
+                y: 20.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius: 5.0,
+        },
+        draw_order: 1,
+    })
+    .unwrap();
+    b.insert_entity(DbEntity {
+        object: DbObject {
+            id: ObjectId(2),
+            type_key: "AcDbArc".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(2),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Arc {
+            center: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius: 3.0,
+            start: 0.0,
+            sweep: std::f64::consts::FRAC_PI_2,
+        },
+        draw_order: 2,
+    })
+    .unwrap();
+    b.finish().unwrap()
+}
+
+#[test]
+fn drawview_projects_circles_and_arcs_and_survives_reopen() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(curved_database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(&mut source, CommandId::DrawView, drawview("FRONT", 1.0));
+    let drawing = source.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 2, "top + front viewports");
+    let top_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_TOP")
+        .expect("top layer");
+    let front_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_FRONT")
+        .expect("front layer");
+
+    let mut top_rows: Vec<_> = drawing
+        .entities()
+        .filter(|entity| entity.layer == top_layer.id)
+        .cloned()
+        .collect();
+    top_rows.sort_by_key(|entity| entity.id.0);
+    assert_eq!(top_rows.len(), 2, "top CIRCLE + top ARC");
+    assert!(matches!(
+        &top_rows[0].geometry,
+        SemanticGeometry::Circle {
+            center,
+            normal,
+            radius
+        } if (center.x - 10.0).abs() < 1e-9
+            && (center.y - 20.0).abs() < 1e-9
+            && normal.z.abs() > 1.0 - 1e-9
+            && (*radius - 5.0).abs() < 1e-9
+    ));
+    assert!(matches!(
+        &top_rows[1].geometry,
+        SemanticGeometry::Arc {
+            center,
+            normal,
+            radius,
+            start,
+            sweep
+        } if center.x.abs() < 1e-9
+            && center.y.abs() < 1e-9
+            && normal.z.abs() > 1.0 - 1e-9
+            && (*radius - 3.0).abs() < 1e-9
+            && start.abs() < 1e-9
+            && (*sweep - std::f64::consts::FRAC_PI_2).abs() < 1e-9
+    ));
+
+    let front_lines: Vec<((f64, f64), (f64, f64))> = drawing
+        .entities()
+        .filter(|entity| entity.layer == front_layer.id)
+        .map(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => ((start.x, start.y), (end.x, end.y)),
+            other => panic!("front copy is not a LINE: {other:?}"),
+        })
+        .collect();
+    assert_eq!(front_lines.len(), 2, "two edge-on LINE copies");
+    let has_segment = |a: (f64, f64), b: (f64, f64)| {
+        front_lines.iter().any(|(start, end)| {
+            let forward = (start.0 - a.0).abs() < 1e-9
+                && (start.1 - a.1).abs() < 1e-9
+                && (end.0 - b.0).abs() < 1e-9
+                && (end.1 - b.1).abs() < 1e-9;
+            let backward = (start.0 - b.0).abs() < 1e-9
+                && (start.1 - b.1).abs() < 1e-9
+                && (end.0 - a.0).abs() < 1e-9
+                && (end.1 - a.1).abs() < 1e-9;
+            forward || backward
+        })
+    };
+    assert!(
+        has_segment((5.0, 0.0), (15.0, 0.0)),
+        "circle diameter line: {front_lines:?}"
+    );
+    assert!(
+        has_segment((0.0, 0.0), (3.0, 0.0)),
+        "arc span line: {front_lines:?}"
+    );
+
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("view-curves".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let layout = drawing.layouts().next().expect("sheet");
+    assert_eq!(layout.viewports.len(), 2);
+    let top_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_TOP")
+        .expect("reopened top layer");
+    let front_layer = drawing
+        .layers()
+        .find(|layer| layer.name == "VIEW_FRONT")
+        .expect("reopened front layer");
+    assert!(drawing
+        .entities()
+        .filter(|entity| entity.layer == top_layer.id)
+        .any(|entity| matches!(
+            &entity.geometry,
+            SemanticGeometry::Circle { radius, .. } if (*radius - 5.0).abs() < 1e-9
+        )));
+    assert!(drawing
+        .entities()
+        .filter(|entity| entity.layer == top_layer.id)
+        .any(|entity| matches!(
+            &entity.geometry,
+            SemanticGeometry::Arc { radius, .. } if (*radius - 3.0).abs() < 1e-9
+        )));
+    assert_eq!(
+        drawing
+            .entities()
+            .filter(|entity| entity.layer == front_layer.id)
+            .count(),
+        2,
+        "the two projected LINE copies survive the round trip"
+    );
+}

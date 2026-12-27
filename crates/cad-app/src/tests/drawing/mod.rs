@@ -397,6 +397,10 @@ mod follow_me;
 mod measure;
 mod press_pull;
 mod sheet_view_region;
+// DRAWVIEW exact CIRCLE/ARC projection copies (edge-on lines, paper circles,
+// tilted ellipses).
+mod view_curves;
+mod view_curves_helpers;
 // The imported-content (picture-branch DIMENSION / spline-path MULTILEADER)
 // decomposition tests, split out of `explode` so both files stay inside the
 // code-size limit.

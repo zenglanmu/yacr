@@ -16,6 +16,7 @@
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{layout_view_region, standard_view_clips, two_band_split};
+use crate::app_drawing_view_curves::{copy_type_key, project_geometry};
 use crate::*;
 
 use cad_db::{
@@ -212,14 +213,16 @@ fn projection_rotation(direction: &str) -> Option<Transform3> {
 }
 
 fn copyable(geometry: &SemanticGeometry) -> bool {
-    // Only geometry that projects back to flat paper XY is copied. Circles/arcs
-    // would need an ellipse synthesis and bodies a display-only silhouette; both
-    // stay explicit boundaries (`drawing.view_empty`/pending) rather than being
-    // drawn as their 3D depth.
+    // LINE/POLYLINE/POINT project directly; CIRCLE/ARC are projected exactly
+    // by `app_drawing_view_curves` (circle/arc, edge-on line or tilt ellipse).
+    // Bodies and the remaining curve kinds stay explicit boundaries
+    // (`drawing.view_empty`/pending) rather than being drawn as their 3D depth.
     matches!(
         geometry,
         SemanticGeometry::Line { .. }
             | SemanticGeometry::Polyline { .. }
+            | SemanticGeometry::Circle { .. }
+            | SemanticGeometry::Arc { .. }
             | SemanticGeometry::Point(_)
     )
 }
@@ -235,6 +238,12 @@ pub(crate) fn flatten(mut geometry: SemanticGeometry) -> SemanticGeometry {
             for point in points {
                 point.z = 0.0;
             }
+        }
+        SemanticGeometry::Ellipse {
+            center, major_axis, ..
+        } => {
+            center.z = 0.0;
+            major_axis.z = 0.0;
         }
         SemanticGeometry::Point(point) => point.z = 0.0,
         _ => {}
@@ -278,6 +287,21 @@ fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
             | SemanticGeometry::Arc { center, radius, .. } => {
                 include(center.x - radius, center.y - radius);
                 include(center.x + radius, center.y + radius);
+            }
+            SemanticGeometry::Ellipse {
+                center,
+                major_axis,
+                ratio,
+                ..
+            } => {
+                // Paper-plane ellipse: the minor vector is `ratio * J(major)`
+                // (normal +Z), so the axis-aligned support is the two
+                // component-wise roots of the semi-axis squares.
+                let ratio = ratio.abs();
+                let half_x = major_axis.x.hypot(major_axis.y * ratio);
+                let half_y = major_axis.y.hypot(major_axis.x * ratio);
+                include(center.x - half_x, center.y - half_y);
+                include(center.x + half_x, center.y + half_y);
             }
             SemanticGeometry::Point(point) => include(point.x, point.y),
             SemanticGeometry::Body3d(body) => {
@@ -403,21 +427,20 @@ impl Application {
         let mut copies: Vec<DbEntity> = Vec::new();
         for (layer, rotation) in [(top_layer, Transform3::identity()), (front_layer, rotation)] {
             for entity in &source {
-                let geometry = flatten(cad_db::transform_geometry(&entity.geometry, &rotation)?);
-                if let SemanticGeometry::Line { start, end } = &geometry {
-                    let length = (end.x - start.x)
-                        .hypot(end.y - start.y)
-                        .hypot(end.z - start.z);
-                    if length <= 1e-12 {
-                        // A depth edge is edge-on in the projected direction.
-                        continue;
-                    }
-                }
+                // A depth edge/curve that is edge-on in the projected
+                // direction collapses and is skipped by the projection.
+                let Some(geometry) = project_geometry(&entity.geometry, &rotation)? else {
+                    continue;
+                };
                 let id = candidate.allocate_entity_id();
                 copies.push(DbEntity {
                     object: cad_db::DbObject {
                         id: ObjectId(id.0),
-                        type_key: entity.object.type_key.clone(),
+                        type_key: copy_type_key(
+                            &entity.object.type_key,
+                            &entity.geometry,
+                            &geometry,
+                        ),
                         revision: Revision(0),
                         source_handle: None,
                     },
@@ -677,20 +700,18 @@ impl Application {
                     .expect("STANDARD only asks for the FRONT/RIGHT rotations")
             };
             for entity in &source {
-                let geometry = flatten(cad_db::transform_geometry(&entity.geometry, &rotation)?);
-                if let SemanticGeometry::Line { start, end } = &geometry {
-                    let length = (end.x - start.x)
-                        .hypot(end.y - start.y)
-                        .hypot(end.z - start.z);
-                    if length <= 1e-12 {
-                        continue;
-                    }
-                }
+                let Some(geometry) = project_geometry(&entity.geometry, &rotation)? else {
+                    continue;
+                };
                 let id = candidate.allocate_entity_id();
                 copies.push(DbEntity {
                     object: cad_db::DbObject {
                         id: ObjectId(id.0),
-                        type_key: entity.object.type_key.clone(),
+                        type_key: copy_type_key(
+                            &entity.object.type_key,
+                            &entity.geometry,
+                            &geometry,
+                        ),
                         revision: Revision(0),
                         source_handle: None,
                     },
