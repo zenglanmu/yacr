@@ -78,10 +78,7 @@ fn detail_lines(drawing: &cad_db::DrawingDatabase, layer: LayerId) -> Vec<DbEnti
 }
 
 /// `(center.x, center.y, normal.z, radius)` of every CIRCLE copy, sorted.
-fn detail_circles(
-    drawing: &cad_db::DrawingDatabase,
-    layer: LayerId,
-) -> Vec<(f64, f64, f64, f64)> {
+fn detail_circles(drawing: &cad_db::DrawingDatabase, layer: LayerId) -> Vec<(f64, f64, f64, f64)> {
     let mut circles: Vec<(f64, f64, f64, f64)> = layer_rows(drawing, layer)
         .into_iter()
         .filter_map(|entity| match entity.geometry {
@@ -130,10 +127,7 @@ fn cylinder_body_entity(id: u128) -> DbEntity {
         radius: 5.0,
     };
     let seam = line_curve((25.0, 15.0, 0.0), (25.0, 15.0, 20.0));
-    exact_body_entity(
-        id,
-        single_face_brep(vec![top, bottom, seam], None),
-    )
+    exact_body_entity(id, single_face_brep(vec![top, bottom, seam], None))
 }
 
 #[test]
@@ -141,8 +135,7 @@ fn rect_detail_copies_exact_box_body_edges_and_skips_collapsed_vertical_edges() 
     let (mut app, mut session) = sheet_app(vec![box_body_entity(10)]);
     make_sheet(&mut app, &mut session);
     let before_rev = drawing(&app).revision();
-    let outcome =
-        detail_rect(&mut app, &mut session, -5.0, -5.0, 45.0, 35.0).expect("box detail");
+    let outcome = detail_rect(&mut app, &mut session, -5.0, -5.0, 45.0, 35.0).expect("box detail");
     assert_eq!(drawing(&app).revision(), Revision(before_rev.0 + 1));
     assert_eq!(
         outcome.diagnostics.len(),
@@ -197,7 +190,13 @@ fn rect_detail_copies_exact_box_body_edges_and_skips_collapsed_vertical_edges() 
         "the sheet carries the detail label"
     );
 
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(!drawing(&app)
         .layers()
         .any(|layer| layer.name.starts_with("DETAIL_")));
@@ -253,8 +252,7 @@ fn circle_detail_accepts_an_exact_body_only_model() {
 fn circle_detail_copies_xy_body_circles_exactly_and_ignores_the_vertical_seam() {
     let (mut app, mut session) = sheet_app(vec![cylinder_body_entity(10)]);
     make_sheet(&mut app, &mut session);
-    let outcome = detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0)
-        .expect("cylinder detail");
+    let outcome = detail_circle(&mut app, &mut session, 20.0, 15.0, 30.0).expect("cylinder detail");
     assert_eq!(
         outcome.diagnostics.len(),
         1,
@@ -343,8 +341,7 @@ fn body_circle_crossing_the_detail_boundary_is_sampled_once() {
         single_face_brep(vec![xy_circle(20.0, 15.0, 10.0)], None),
     )]);
     make_sheet(&mut app, &mut session);
-    let outcome =
-        detail_circle(&mut app, &mut session, 30.0, 15.0, 15.0).expect("crossing detail");
+    let outcome = detail_circle(&mut app, &mut session, 30.0, 15.0, 15.0).expect("crossing detail");
     assert_eq!(
         approx_message(&outcome),
         Some(ONE_APPROX),
@@ -461,8 +458,7 @@ fn mixed_body_and_plain_sources_keep_order_and_count_only_approximations() {
     let body_two = exact_body_entity(40, single_face_brep(vec![xy_circle(25.0, 10.0, 4.0)], None));
     let (mut app, mut session) = sheet_app(vec![body_one, plain_line, plain_circle, body_two]);
     make_sheet(&mut app, &mut session);
-    let outcome =
-        detail_circle(&mut app, &mut session, 15.0, 15.0, 15.0).expect("mixed detail");
+    let outcome = detail_circle(&mut app, &mut session, 15.0, 15.0, 15.0).expect("mixed detail");
     assert_eq!(outcome.diagnostics.len(), 2);
     assert_eq!(outcome.diagnostics[0].code, "drawing.detail_created");
     assert_eq!(outcome.diagnostics[1].code, "drawing.detail_approx");
@@ -547,19 +543,13 @@ fn bottom_face_xy_arc_with_negative_normal_is_copied_in_the_positive_z_frame() {
             );
             assert!(close(*radius, 5.0));
             assert!(close(*start, std::f64::consts::PI), "start {start}");
-            assert!(
-                close(*sweep, -std::f64::consts::FRAC_PI_2),
-                "sweep {sweep}"
-            );
+            assert!(close(*sweep, -std::f64::consts::FRAC_PI_2), "sweep {sweep}");
             let (sx, sy) = (
                 center.x + radius * start.cos(),
                 center.y + radius * start.sin(),
             );
             let end = start + sweep;
-            let (ex, ey) = (
-                center.x + radius * end.cos(),
-                center.y + radius * end.sin(),
-            );
+            let (ex, ey) = (center.x + radius * end.cos(), center.y + radius * end.sin());
             assert!(close(sx, 15.0) && close(sy, 15.0), "start ({sx}, {sy})");
             assert!(close(ex, 20.0) && close(ey, 20.0), "end ({ex}, {ey})");
         }

@@ -238,20 +238,33 @@ fn body_edge_geometry(geometry: &SemanticGeometry, body: bool) -> Option<Semanti
         return Some(geometry.clone());
     }
     let xy = |n: &Point3| {
-        n.x.abs() <= XY_ELLIPSE_TOLERANCE && n.y.abs() <= XY_ELLIPSE_TOLERANCE
+        n.x.abs() <= XY_ELLIPSE_TOLERANCE
+            && n.y.abs() <= XY_ELLIPSE_TOLERANCE
             && (n.z.abs() - 1.0).abs() <= XY_ELLIPSE_TOLERANCE
     };
     match geometry {
         SemanticGeometry::Circle { normal, .. } | SemanticGeometry::Arc { normal, .. }
-            if !xy(normal) => None,
-        SemanticGeometry::Arc { center, normal, radius, start, sweep } if normal.z < 0.0 =>
-            Some(SemanticGeometry::Arc {
-                center: *center,
-                normal: Point3 { x: 0.0, y: 0.0, z: 1.0 },
-                radius: *radius,
-                start: std::f64::consts::PI - *start,
-                sweep: -*sweep,
-            }),
+            if !xy(normal) =>
+        {
+            None
+        }
+        SemanticGeometry::Arc {
+            center,
+            normal,
+            radius,
+            start,
+            sweep,
+        } if normal.z < 0.0 => Some(SemanticGeometry::Arc {
+            center: *center,
+            normal: Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 1.0,
+            },
+            radius: *radius,
+            start: std::f64::consts::PI - *start,
+            sweep: -*sweep,
+        }),
         _ => Some(geometry.clone()),
     }
 }
