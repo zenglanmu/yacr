@@ -28,7 +28,7 @@ use cad_domain::{BrepCurve, CadError, CadResult, Point3};
 use cad_kernel_adapter::{SolidOperationFamily, SolidOutcome};
 use solidcore_ops::sweep::{extrude, Curve, DraftCorner};
 
-use super::{body_outcome, unlift, watched};
+use super::{body_outcome, keep_record, unlift, watched};
 use crate::error::{self, LiftRefusal};
 use crate::record::{cross, dot, length, mul, normalize, sub};
 use crate::{EMPTY_RESULT, EXTRUDE_PROFILE_FAILED, LIFT_UNSUPPORTED};
@@ -207,10 +207,11 @@ fn finish(body: &solidcore_ops::Body) -> CadResult<SolidOutcome> {
         Ok((record, _order)) => record,
         Err(error) => return error::from_ops(error, FAMILY),
     };
-    let brep = match unlift(&record) {
+    let mut brep = match unlift(&record) {
         Ok(brep) => brep,
         Err(refusal) => return Ok(error::unsupported(refusal, FAMILY)),
     };
+    keep_record(&mut brep, &record);
     if brep.face_count() == 0 {
         return Ok(error::failed(
             EMPTY_RESULT,

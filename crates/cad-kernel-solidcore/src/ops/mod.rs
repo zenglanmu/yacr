@@ -125,6 +125,23 @@ pub(crate) fn remember_record(brep: &BrepData, record: &Record) {
     }
 }
 
+/// Keep the kernel's own record with a result this seam can carry.
+///
+/// The sidecar is written **only** for a single unplaced shell, the same guard
+/// [`remember_record`] applies: [`lift`] reuses `brep.kernel_record` verbatim
+/// *before* [`record::to_record`] checks the shell count, so attaching a record
+/// to a multi-shell result would let its next lift bypass the refusal, and a
+/// placed body's record is in the body's own frame rather than the world frame
+/// the neutral writer bakes. Any other body is left exactly as it was and its
+/// next lift keeps the existing refusal/recompute path.
+pub(crate) fn keep_record(brep: &mut BrepData, record: &Record) {
+    if brep.shells.len() != 1 || brep.placement.is_some() {
+        return;
+    }
+    brep.kernel_record = serde_json::to_value(record).ok();
+    remember_record(brep, record);
+}
+
 /// Kernel record → neutral body.
 pub(crate) fn unlift(record: &Record) -> Result<BrepData, LiftRefusal> {
     record::from_record(record)
@@ -188,5 +205,67 @@ impl Drop for StopGuard<'_> {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         self.thread.unpark();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cad_domain::Point3;
+
+    fn box_brep() -> BrepData {
+        crate::polyhedra::box_brep(
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            1.0,
+            1.0,
+            1.0,
+        )
+    }
+
+    fn record_of(brep: &BrepData) -> Record {
+        crate::record::to_record(brep, crate::record::DEFAULT_TOLERANCE).expect("box lifts")
+    }
+
+    /// The guard runs on both sides of the write: a single unplaced shell keeps
+    /// the record, a multi-shell result stays record-free so `lift` cannot serve
+    /// it verbatim and bypass `to_record`'s shell-count refusal, and a placed
+    /// body also stays record-free (its record is in the body's own frame).
+    #[test]
+    fn keep_record_writes_only_for_a_single_unplaced_shell() {
+        let single = box_brep();
+        let record = record_of(&single);
+
+        let mut kept = single.clone();
+        keep_record(&mut kept, &record);
+        assert!(
+            kept.kernel_record.is_some(),
+            "a single unplaced shell keeps the kernel record"
+        );
+        assert!(lift(&kept).is_ok());
+
+        let mut two_shells = single.clone();
+        two_shells.shells.push(single.shells[0].clone());
+        assert_eq!(two_shells.shells.len(), 2);
+        keep_record(&mut two_shells, &record);
+        assert!(
+            two_shells.kernel_record.is_none(),
+            "a multi-shell result must not carry a record its next lift would reuse"
+        );
+        assert!(
+            lift(&two_shells).is_err(),
+            "the multi-shell result is still refused by its next lift"
+        );
+
+        let mut placed = single;
+        placed.placement = Some(cad_domain::BrepPlacement::identity());
+        keep_record(&mut placed, &record);
+        assert!(
+            placed.kernel_record.is_none(),
+            "a placed body must not carry a record in the body frame"
+        );
     }
 }

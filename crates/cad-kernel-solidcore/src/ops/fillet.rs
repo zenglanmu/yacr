@@ -33,7 +33,9 @@ use cad_kernel_adapter::{SolidEdgeSelector, SolidOperationFamily, SolidOutcome};
 use solidcore_ops::{blend_ordered, Blend, BlendOptions, Body, Corners};
 
 use super::chamfer::nearest_edge;
-use super::{bbox_diagonal, body_outcome, lift, unlift, watched, PICK_FLOOR, PICK_RELATIVE};
+use super::{
+    bbox_diagonal, body_outcome, keep_record, lift, unlift, watched, PICK_FLOOR, PICK_RELATIVE,
+};
 use crate::error::{self, LiftRefusal};
 use crate::{EDGE_NOT_FOUND, EMPTY_RESULT, LIFT_UNSUPPORTED};
 
@@ -108,10 +110,11 @@ fn finish(body: &Body) -> CadResult<SolidOutcome> {
         Ok((record, _order)) => record,
         Err(error) => return error::from_ops(error, FAMILY),
     };
-    let brep = match unlift(&record) {
+    let mut brep = match unlift(&record) {
         Ok(brep) => brep,
         Err(refusal) => return Ok(error::unsupported(refusal, FAMILY)),
     };
+    keep_record(&mut brep, &record);
     if brep.face_count() == 0 {
         return Ok(error::failed(EMPTY_RESULT, "the fillet produced no face"));
     }

@@ -25,7 +25,7 @@ use cad_domain::{CadResult, Point3};
 use cad_kernel_adapter::{PrimitiveSpec, SolidOperationFamily, SolidOutcome};
 use solidcore_ops::Body;
 
-use super::{body_outcome, lift, unlift};
+use super::{body_outcome, keep_record, lift, unlift};
 use crate::error;
 use crate::polyhedra;
 
@@ -133,7 +133,10 @@ fn curved(body: solidcore_ops::Result<Body>) -> CadResult<SolidOutcome> {
         Err(error) => return error::from_ops(error, FAMILY),
     };
     match unlift(&record) {
-        Ok(brep) => Ok(body_outcome(brep)),
+        Ok(mut brep) => {
+            keep_record(&mut brep, &record);
+            Ok(body_outcome(brep))
+        }
         Err(refusal) => Ok(error::unsupported(refusal, FAMILY)),
     }
 }

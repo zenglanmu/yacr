@@ -1,5 +1,5 @@
 use super::extrude_profile::sweep_curves;
-use super::{body_outcome, unlift, watched};
+use super::{body_outcome, keep_record, unlift, watched};
 use crate::error::{self, LiftRefusal};
 use crate::{EMPTY_RESULT, LIFT_UNSUPPORTED, REVOLVE_PROFILE_FAILED};
 use cad_domain::{BrepCurve, CadError, CadResult, Point3};
@@ -51,8 +51,7 @@ fn finish(body: &solidcore_ops::Body) -> CadResult<SolidOutcome> {
         Ok(b) => b,
         Err(r) => return Ok(error::unsupported(r, FAMILY)),
     };
-    brep.kernel_record = serde_json::to_value(&record).ok();
-    super::remember_record(&brep, &record);
+    keep_record(&mut brep, &record);
     if brep.face_count() == 0 {
         return Ok(error::failed(
             EMPTY_RESULT,

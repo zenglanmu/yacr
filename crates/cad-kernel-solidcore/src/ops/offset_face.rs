@@ -34,7 +34,9 @@ use cad_kernel_adapter::{SolidFaceSelector, SolidOperationFamily, SolidOutcome};
 use solidcore_ops::order::Order;
 use solidcore_ops::{offset::offset_faces, Body};
 
-use super::{bbox_diagonal, body_outcome, lift, unlift, watched, PICK_FLOOR, PICK_RELATIVE};
+use super::{
+    bbox_diagonal, body_outcome, keep_record, lift, unlift, watched, PICK_FLOOR, PICK_RELATIVE,
+};
 use crate::error::{self, LiftRefusal};
 use crate::record::{length, point, sub};
 use crate::{EMPTY_RESULT, FACE_NOT_FOUND, LIFT_UNSUPPORTED};
@@ -116,10 +118,11 @@ fn finish(body: &Body) -> CadResult<SolidOutcome> {
         Ok((record, _order)) => record,
         Err(error) => return error::from_ops(error, FAMILY),
     };
-    let brep = match unlift(&record) {
+    let mut brep = match unlift(&record) {
         Ok(brep) => brep,
         Err(refusal) => return Ok(error::unsupported(refusal, FAMILY)),
     };
+    keep_record(&mut brep, &record);
     if brep.face_count() == 0 {
         return Ok(error::failed(
             EMPTY_RESULT,

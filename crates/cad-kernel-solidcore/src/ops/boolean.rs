@@ -27,7 +27,7 @@ use cad_domain::{BrepData, CadError, CadResult};
 use cad_kernel_adapter::{BooleanOp, SolidOperationFamily, SolidOutcome};
 use solidcore_ops::Body;
 
-use super::{body_outcome, lift, unlift, watched};
+use super::{body_outcome, keep_record, lift, unlift, watched};
 use crate::error;
 
 const FAMILY: SolidOperationFamily = SolidOperationFamily::Boolean;
@@ -76,8 +76,7 @@ pub(crate) fn boolean(
                     // lift (mass properties, another boolean) reuses it verbatim
                     // instead of re-deriving uses that the neutral writer does
                     // not order canonically.
-                    brep.kernel_record = serde_json::to_value(&record).ok();
-                    super::remember_record(&brep, &record);
+                    keep_record(&mut brep, &record);
                     Ok(body_outcome(brep))
                 }
                 Err(refusal) => Ok(error::unsupported(refusal, FAMILY)),
