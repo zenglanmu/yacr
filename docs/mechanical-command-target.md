@@ -123,6 +123,7 @@ A new command counts only when all of these are true:
 | 87 (2026-12-27) | DETAILVIEW model source excludes drawing copy layers (`VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_`, case-insensitive) so view/section/detail copies are never re-copied as top-model geometry; regression tests compare with/without DRAWVIEW and cover SECTION_/CUTMARK_/recursive DETAIL and boundary-only copies (`drawing.detail_empty`) | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_source_filter.rs`, `crates/cad-app/src/app_drawing_detail.rs`, `docs/validation-mechanical-ui-r176-detailsourcefilter.md` |
 | 88 (2026-12-27) | `FEATUREEDIT` cut-row depth/symmetric-width validation gains the ≤1e6 bound (`feature.edit_value`, before kernel/writes); real solidcore cut-row edit tests (8→12 volume 24000−300π, invalid values zero write incl 1000000.1, undo restores B-rep, snapshot/reopen + edit to 5, symmetric mid-plane width edit) | 0 | 0 | `crates/cad-cli-tools/tests/solid_feature_edit_cut.rs`, `crates/cad-app/src/app_extrude/body_display_bounds.rs`, `docs/validation-mechanical-ui-r177-featureeditcutrealkernel.md` |
 | 89 (2026-12-27) | `EXTRUDECUT SYMMETRIC <total>`: mid-plane symmetric blind cut (total width, centered on the profile plane, ≤1e6; panel third mode + i18n `extrudecut.mode.symmetric`, frontend grammar; real-kernel volume 192000−5625π vs blind 30 192000−6750π, FEATUREEDIT to 20, reopen, invalid zero write) | 0 | 0 | `crates/cad-cli-tools/tests/solid_extrude_cut_symmetric.rs`, `crates/cad-app/src/app_extrude/extrude_cut_selected.rs`, `docs/validation-mechanical-ui-r178-extrudecutsymmetric.md` |
+| 90 (2026-12-27) | DETAILVIEW exact-copy test for an ARC is arc-aware now: a whole arc inside the boundary (full circle not) becomes an exact ARC; Circle/Rect exact interval extrema, Ellipse/Poly conservative arc sampling, full-turn arc falls back to full-circle rule; 9 new tests | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_arc_inside.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r179-detailarcexact.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -365,7 +366,9 @@ layers; capability count stays 186); `.ymodel` minor stays **97**. Tranche 88 (2
 and one capability (FEATUREEDIT bounded cut-row value validation + real-kernel
 cut-row edit verification; capability count 186 → 187); `.ymodel` minor stays **97**. Tranche 89 (2026-12-27, round 178) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (`EXTRUDECUT SYMMETRIC <total>` mid-plane blind cut;
-capability count 187 → 188); `.ymodel` minor stays **97**. Round 98 also
+capability count 187 → 188); `.ymodel` minor stays **97**. Tranche 90 (2026-12-27, round 179) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (arc-aware exact copies in detail views; capability count
+188 → 189); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
