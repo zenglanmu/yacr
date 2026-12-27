@@ -92,6 +92,7 @@ A new command counts only when all of these are true:
 | 56 (2026-12-27) | `MATE DISTANCE <value>` between a cylindrical/conical axis and a linear edge (supporting-line distance via the shared line-pair helper; translate-only either order; `MATEFLIP` other side) | 0 | 0 | `crates/cad-app/tests/assembly_distance_axis_edge.rs`, `crates/cad-app/src/assembly/mate_distance.rs`, `docs/validation-mechanical-ui-r145-distanceaxisedge.md` |
 | 57 (2026-12-27) | `MATE SYMMETRIC` between two linear edge/axis references about a planar face (mirror the first line across the plane; align the second line collinear; symmetric stays non-flippable) | 0 | 0 | `crates/cad-app/tests/assembly_symmetric_linear.rs`, `crates/cad-app/src/assembly/mate_symmetric.rs`, `docs/validation-mechanical-ui-r146-symmetrylinear.md` |
 | 58 (2026-12-27) | `MATE COINCIDENT` between linear axis/edge references (axis–axis, axis–edge, edge–axis collinear via the shared `line_coincident_delta`; edge–edge stays the existing path; MATEFLIP reverses the second direction) | 0 | 0 | `crates/cad-app/tests/assembly_coincident_line.rs`, `crates/cad-app/src/assembly/mate_line.rs`, `docs/validation-mechanical-ui-r147-coincidentline.md` |
+| 59 (2026-12-27) | `MATE PARALLEL` between mixed linear axis/edge references (any two of Axis/Edge: axis–axis, edge–edge, axis–edge, edge–axis; rotate-only about the second anchor; `MATEFLIP` reverses direction) | 0 | 0 | `crates/cad-app/tests/assembly_parallel_axis_edge.rs`, `crates/cad-app/src/assembly/mate_line.rs`, `docs/validation-mechanical-ui-r148-parallelaxisedge.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -270,7 +271,9 @@ count 157 → 158); `.ymodel` minor stays **97**. Tranche 57 (2026-12-27, round 
 and one capability (symmetric mate between two linear edge/axis references;
 capability count 158 → 159); `.ymodel` minor stays **97**. Tranche 58 (2026-12-27, round 147) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (coincident mate between linear axis/edge references;
-capability count 159 → 160); `.ymodel` minor stays **97**. Round 98 also
+capability count 159 → 160); `.ymodel` minor stays **97**. Tranche 59 (2026-12-27, round 148) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (parallel mate between mixed linear axis/edge references;
+capability count 160 → 161); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
