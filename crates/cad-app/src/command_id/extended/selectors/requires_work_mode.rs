@@ -179,6 +179,10 @@ impl ExtendedCommandId {
                 // writes it to a user-named file; the export contract is
                 // Work-only, so Viewer/read-only refuse it before the write.
                 | Self::WeldCutListExport
+                // MATLISTEXPORT/SHEETLISTEXPORT are the same user-named-file
+                // CSV exports, so they are Work-only too.
+                | Self::MatListExport
+                | Self::SheetListExport
         )
     }
 }

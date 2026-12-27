@@ -156,6 +156,44 @@ fn material_texture_column_width(value_widths: impl Iterator<Item = f64>) -> f64
     needed.clamp(MATERIAL_TEXTURE_MIN_WIDTH, MATERIAL_TEXTURE_MAX_WIDTH)
 }
 
+/// The `SHEETLIST` rows shared by the paper table and `SHEETLISTEXPORT`:
+/// 1-based sheet index, layout name, paper entity count and the derived sheet
+/// format token (empty when the layout has no recognisable standard frame).
+pub fn sheet_list_rows(drawing: &DrawingDatabase) -> Vec<[String; 4]> {
+    drawing
+        .layouts()
+        .enumerate()
+        .map(|(index, layout)| {
+            let format = current_sheet_format(drawing, layout.id)
+                .map(|format| format.token().to_string())
+                .unwrap_or_default();
+            [
+                (index + 1).to_string(),
+                layout.name.clone(),
+                drawing.layout_entities(layout.id).len().to_string(),
+                format,
+            ]
+        })
+        .collect()
+}
+
+/// The `MATLIST` rows shared by the paper table and `MATLISTEXPORT`: material
+/// name, hex colour, transparency percent and texture key (empty when none).
+pub fn material_list_rows(drawing: &DrawingDatabase) -> Vec<[String; 4]> {
+    drawing
+        .materials()
+        .iter()
+        .map(|material| {
+            [
+                material.name.clone(),
+                cad_domain::material::color_hex(material.color),
+                format!("{:.0}%", material.transparency * 100.0),
+                material.texture.clone().unwrap_or_default(),
+            ]
+        })
+        .collect()
+}
+
 fn line(id: EntityId, layout: LayoutId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
     DbEntity {
         object: cad_db::DbObject {
@@ -473,20 +511,9 @@ impl Application {
             }
         };
         let drawing = self.drawing(command.document)?.clone();
-        let rows = drawing
-            .layouts()
-            .enumerate()
-            .map(|(index, layout)| {
-                let format = current_sheet_format(&drawing, layout.id)
-                    .map(|format| format.token().to_string())
-                    .unwrap_or_default();
-                vec![
-                    (index + 1).to_string(),
-                    layout.name.clone(),
-                    drawing.layout_entities(layout.id).len().to_string(),
-                    format,
-                ]
-            })
+        let rows = sheet_list_rows(&drawing)
+            .into_iter()
+            .map(|row| row.to_vec())
             .collect::<Vec<_>>();
         write_table(
             self,
@@ -526,16 +553,9 @@ impl Application {
         };
         let drawing = self.drawing(command.document)?.clone();
         let materials = drawing.materials();
-        let rows = materials
-            .iter()
-            .map(|material| {
-                vec![
-                    material.name.clone(),
-                    cad_domain::material::color_hex(material.color),
-                    format!("{:.0}%", material.transparency * 100.0),
-                    material.texture.clone().unwrap_or_default(),
-                ]
-            })
+        let rows = material_list_rows(&drawing)
+            .into_iter()
+            .map(|row| row.to_vec())
             .collect::<Vec<_>>();
         let texture_width = material_texture_column_width(
             materials

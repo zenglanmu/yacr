@@ -11077,5 +11077,7 @@
   "draw.kind.weldbead": "Weld Bead",
   "draw.kind.weldprofile": "Weld Profile",
   "draw.kind.endtrim": "End Trim",
-  "draw.kind.weldsymbol": "Weld Symbol"
+  "draw.kind.weldsymbol": "Weld Symbol",
+  "draw.kind.matlistexport": "Export Material List",
+  "draw.kind.sheetlistexport": "Export Sheet List"
 }

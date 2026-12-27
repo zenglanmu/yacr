@@ -58,4 +58,8 @@ export const MECHANICAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object
   { id: 'WELDPROFILE', labelKey: 'draw.kind.weldprofile', icon: 'settings', group: 'modify' },
   { id: 'ENDTRIM', labelKey: 'draw.kind.endtrim', icon: 'cut', group: 'modify' },
   { id: 'WELDSYMBOL', labelKey: 'draw.kind.weldsymbol', icon: 'pencil', group: 'annotate' },
+  // The material-list and sheet-list CSV exports (the same paper-table rows
+  // through the host file channel), dispatched by the Drawing Tables panel.
+  { id: 'MATLISTEXPORT', labelKey: 'draw.kind.matlistexport', icon: 'table', group: 'annotate' },
+  { id: 'SHEETLISTEXPORT', labelKey: 'draw.kind.sheetlistexport', icon: 'table', group: 'annotate' },
 ]);

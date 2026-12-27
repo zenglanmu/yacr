@@ -164,6 +164,7 @@ A new command counts only when all of these are true:
 | 128 (2026-12-28) | host screenshot probe isolation (no code change): corrected r216 annotation probe coordinates into A4 landscape (previous y=205..260 outside 210 mm height was a probe placement error, not an app bug); MAKEDRAWING-only/DRAWVIEW FRONT-only/DRAWNOTE-only title text clean; with five symbols + note (8 annotation texts) title block and annotation texts show garbled/clipped rendering and the paper viewport shows a white filled block in some runs (software Vulkan / WebKit snapshot observation; suspected text atlas or viewport draw-order issue, to investigate); DRAWBOM on a part without INSERT rows rejected InvalidInput (expected); capability count unchanged | 0 | 0 | `docs/evidence/mechanical-ui-r217-2026-12-28/`, `docs/validation-mechanical-ui-r217-2026-12-28.md` |
 | 129 (2026-12-28) | host screenshot probe at 2400x1431 (no code change): title block text (YACR DRAWING / SHEET 1/1 / SCALE 1:0.05) and annotation texts (Flatness 0.05, Ra 3.2, Ø10 H7, Surface finish 3.2) render clean -> the 1600x931 clipping/garbling is small-glyph software rasterization, not a text-atlas bug; BALLOON (60,150) and DATUMFEATURE (100,175) not visible in the captured frame (open observation); no white viewport block at 2400; capability count unchanged | 0 | 0 | `docs/evidence/mechanical-ui-r218-2026-12-28/`, `docs/validation-mechanical-ui-r218-2026-12-28.md` |
 | 130 (2026-12-28) | probe syntax correction (no code change): BALLOON is `BALLOON <item> <x> <y> [LEADER tx ty]` and DATUMFEATURE is `DATUMFEATURE <letter> <x> <y> [LEADER tx ty]` (id/letter first); earlier probe `BALLOON 60 150 1` parsed item=60 at (150,1) and `DATUMFEATURE 100 175 A` rejected `drawing.datum_letter` (also cad_command accepted=true is pre-parse; error lands in cad_status.error); corrected probe `BALLOON 1 60 150` + `DATUMFEATURE A 100 175` → `error=no error`, entityCount=48, balloon circle 1 and datum frame visible in A4 2D sheet; no app bug; capability unchanged | 0 | 0 | `docs/evidence/mechanical-ui-r219-2026-12-28/`, `docs/validation-mechanical-ui-r219-2026-12-28.md` |
+| 131 (2026-12-28) | `MATLISTEXPORT`/`SHEETLISTEXPORT` new commands (material-list and sheet-list CSV via the host file channel, same columns as paper `MATLIST`/`SHEETLIST`, RFC 4180, drawing untouched) + Drawing Tables panel export buttons | 2 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/table_list_exports.rs`, `crates/cad-app/src/tests/table_list_exports.rs`, `apps/desktop-ui/test/table-list-exports.test.ts`, `docs/validation-mechanical-ui-r220-tableexports.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -488,6 +489,10 @@ Tranche 129 (2026-12-28, round 218) adds no new command ID (new-ID count stays 3
 and no capability change (capability count stays 224); `.ymodel` minor stays **97**.
 Tranche 130 (2026-12-28, round 219) adds no new command ID (new-ID count stays 33 / 100)
 and no capability change (capability count stays 224); `.ymodel` minor stays **97**.
+Tranche 131 (2026-12-28, round 220) adds two new command IDs
+(`MATLISTEXPORT`/`SHEETLISTEXPORT`; new-ID count 33 → 35 / 100) and two capabilities
+(material-list and sheet-list CSV exports with the paper tables' columns; capability
+count 224 → 226); `.ymodel` minor stays **97**.
 Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the

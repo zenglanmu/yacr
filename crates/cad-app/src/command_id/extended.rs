@@ -713,14 +713,13 @@ pub enum ExtendedCommandId {
     DesignTableExport,
     /// `DESIGNTABLEIMPORT <path.csv>`: import a design-table CSV into configurations/overrides (Work-only).
     DesignTableImport,
-    /// `WELDCUTLISTEXPORT <path.csv>`: writes the document's derived weldment
-    /// cut-list rows (the same rows the paper `WELDCUTLIST` table prints) to a
-    /// CSV file through the host file channel; the file is written, the
-    /// drawing is not. Work-only (Viewer/read-only refuse).
+    /// `WELDCUTLISTEXPORT <path.csv>`: writes the derived weldment cut-list rows (as the paper `WELDCUTLIST`) as CSV; Work-only.
     WeldCutListExport,
-    /// `BIMEXPORT <path.csv>`: writes every BIM component row of the open
-    /// document to a CSV file through the host file channel; the file is
-    /// written, the drawing is not.
+    /// `MATLISTEXPORT <path.csv>`: writes the material-list rows (as the paper `MATLIST`) as CSV; Work-only.
+    MatListExport,
+    /// `SHEETLISTEXPORT <path.csv>`: writes the sheet-list rows (as the paper `SHEETLIST`) as CSV; Work-only.
+    SheetListExport,
+    /// `BIMEXPORT <path.csv>`: writes every BIM component row of the open document as CSV.
     BimExport,
     /// `DATAEXTRACTION <path.csv>`: writes the open document's top-level
     /// `INSERT` wide table (fixed `EntityId`/`Block`/`Layer` columns plus one

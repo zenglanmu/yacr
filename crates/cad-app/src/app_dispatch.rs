@@ -448,6 +448,26 @@ nothing was written"
                         .to_string(),
                 ));
             }
+            // `MATLISTEXPORT`/`SHEETLISTEXPORT` are the same typed command-line
+            // CSV exports (session-owned); an IPC call carries no path.
+            ExtendedCommandId::MatListExport => {
+                crate::app_utility::require_none_payload(command, ext.selector())?;
+                return Err(CadError::Unsupported(
+                    "matlistexport.needs_path: MATLISTEXPORT is a typed command-line export \
+(`MATLISTEXPORT <path.csv>`); an IPC invocation carries no destination path, so nothing \
+was written"
+                        .to_string(),
+                ));
+            }
+            ExtendedCommandId::SheetListExport => {
+                crate::app_utility::require_none_payload(command, ext.selector())?;
+                return Err(CadError::Unsupported(
+                    "sheetlistexport.needs_path: SHEETLISTEXPORT is a typed command-line export \
+(`SHEETLISTEXPORT <path.csv>`); an IPC invocation carries no destination path, so nothing \
+was written"
+                        .to_string(),
+                ));
+            }
             // `FIELD`: a real write of one MTEXT host plus its supported AcVar
             // field row (one transaction / one undo step).
             ExtendedCommandId::Field => self.create_field(session, command)?,

@@ -119,6 +119,14 @@ pub(super) const ROWS: &[Row] = &[
         CommandId::Extended(ExtendedCommandId::WeldCutListExport),
     ),
     (
+        "MATLISTEXPORT",
+        CommandId::Extended(ExtendedCommandId::MatListExport),
+    ),
+    (
+        "SHEETLISTEXPORT",
+        CommandId::Extended(ExtendedCommandId::SheetListExport),
+    ),
+    (
         "BIMEXPORT",
         CommandId::Extended(ExtendedCommandId::BimExport),
     ),

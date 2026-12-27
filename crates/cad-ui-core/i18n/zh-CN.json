@@ -11077,5 +11077,7 @@
   "draw.kind.weldbead": "焊缝",
   "draw.kind.weldprofile": "编辑焊件轮廓",
   "draw.kind.endtrim": "端部修剪",
-  "draw.kind.weldsymbol": "焊缝符号"
+  "draw.kind.weldsymbol": "焊缝符号",
+  "draw.kind.matlistexport": "导出材料清单",
+  "draw.kind.sheetlistexport": "导出图纸清单"
 }

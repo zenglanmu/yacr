@@ -321,6 +321,8 @@ impl ExtendedCommandId {
             Self::DesignTableExport => "DESIGNTABLEEXPORT",
             Self::DesignTableImport => "DESIGNTABLEIMPORT",
             Self::WeldCutListExport => "WELDCUTLISTEXPORT",
+            Self::MatListExport => "MATLISTEXPORT",
+            Self::SheetListExport => "SHEETLISTEXPORT",
             Self::BimExport => "BIMEXPORT",
             Self::DataExtraction => "DATAEXTRACTION",
             Self::TableStyleList => "TABLESTYLE",

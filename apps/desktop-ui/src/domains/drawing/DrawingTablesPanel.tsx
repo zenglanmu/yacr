@@ -9,6 +9,8 @@
 // one typed destination plus an Export button. The path is validated locally
 // (non-empty, no control characters, `.csv`), while the weldment rows, the
 // file write and every semantic refusal stay the host's.
+// The material-list and sheet-list CSV exports (`MATLISTEXPORT <path.csv>` and
+// `SHEETLISTEXPORT <path.csv>`) reuse the same destination input and funnel.
 //
 // The panel also owns the document's revision rows: add/delete rows through the
 // typed `REVISION` lines (with an optional date and approver) and write the
@@ -26,7 +28,9 @@ import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf } from '../../cad/cad-status.ts';
 import type { CadRevisionStatus } from '../../cad/cad-status.ts';
 import {
+  matListExportCommand,
   paperTableCommand,
+  sheetListExportCommand,
   weldCutListExportCommand,
 } from './tables.ts';
 import type { PaperTableCommand } from './tables.ts';
@@ -135,6 +139,14 @@ export function DrawingTablesPanel() {
     await dispatch(command);
   };
 
+  const runListExport = async (command: string | null) => {
+    if (command === null) {
+      setError(t('drawing.tables.export_invalid'));
+      return;
+    }
+    await dispatch(command);
+  };
+
   return (
     <div className="drawing-fields">
       <p className="concept-panel__hint">{t('drawing.tables.hint')}</p>
@@ -192,6 +204,24 @@ export function DrawingTablesPanel() {
           onClick={() => void runExport()}
         >
           {t('drawing.tables.export')}
+        </button>
+      </div>
+      <div className="drawing-fields__coords">
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={busy}
+          onClick={() => void runListExport(matListExportCommand(exportPath))}
+        >
+          {t('draw.kind.matlistexport')}
+        </button>
+        <button
+          type="button"
+          className="assembly-mates__apply-button"
+          disabled={busy}
+          onClick={() => void runListExport(sheetListExportCommand(exportPath))}
+        >
+          {t('draw.kind.sheetlistexport')}
         </button>
       </div>
       <p className="concept-panel__hint">{t('drawing.tables.export_hint')}</p>

@@ -24,8 +24,22 @@ function isSheetFormatCommandArgument(argument: string): boolean {
   );
 }
 
+// `MATLISTEXPORT <path.csv>` / `SHEETLISTEXPORT <path.csv>`: the whole trimmed
+// tail is one opaque host-written path (it may contain spaces and keeps its
+// typed case through `CASE_PRESERVING_ARGUMENTS`). Only an empty path, control
+// characters or a non-`.csv` extension are refused locally; the rows, file
+// write and every semantic refusal stay with the host.
+function isCsvExportPathArgument(argument: string): boolean {
+  const path = argument.trim();
+  if (path === '') return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+  return path.toLowerCase().endsWith('.csv');
+}
+
 export const DRAWING_SHEET_ARGUMENT_COMMANDS = Object.freeze({
   MAKEDRAWING: Object.freeze({ parse: isSheetFormatArgument }),
   NEWSHEET: Object.freeze({ parse: isSheetFormatArgument }),
   SHEETFORMAT: Object.freeze({ parse: isSheetFormatCommandArgument }),
+  MATLISTEXPORT: Object.freeze({ parse: isCsvExportPathArgument }),
+  SHEETLISTEXPORT: Object.freeze({ parse: isCsvExportPathArgument }),
 });

@@ -65,6 +65,8 @@ const NEW_ROWS = [
   ['WELDPROFILE', 'draw.kind.weldprofile', 'settings', 'modify'],
   ['ENDTRIM', 'draw.kind.endtrim', 'cut', 'modify'],
   ['WELDSYMBOL', 'draw.kind.weldsymbol', 'pencil', 'annotate'],
+  ['MATLISTEXPORT', 'draw.kind.matlistexport', 'table', 'annotate'],
+  ['SHEETLISTEXPORT', 'draw.kind.sheetlistexport', 'table', 'annotate'],
 ] as const;
 
 const NEW_OWNERS = [

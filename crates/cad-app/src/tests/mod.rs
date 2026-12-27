@@ -341,6 +341,7 @@ mod soften;
 // SSX Express-Tool selection-filter contracts.
 mod ssx;
 mod style_tables;
+mod table_list_exports;
 mod text3d;
 mod text_commands;
 mod txt2mtxt;
