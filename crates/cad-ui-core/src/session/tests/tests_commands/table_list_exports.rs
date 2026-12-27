@@ -168,6 +168,12 @@ fn material_drawing() -> DrawingDatabase {
     materials
         .set_texture(glass, Some(TEXTURE_KEY.to_string()))
         .expect("texture fixture");
+    builder
+        .insert_texture(
+            TEXTURE_KEY,
+            std::sync::Arc::from(vec![0x89u8, 0x50, 0x4e, 0x47]),
+        )
+        .expect("texture fixture");
     builder.set_materials(materials).expect("materials fixture");
     builder.finish().expect("material drawing builds")
 }
@@ -191,7 +197,12 @@ fn sheet_drawing() -> DrawingDatabase {
         })
         .expect("layout fixture inserts");
     builder
-        .insert_entity(line(10, SpaceId::Paper(LayoutId(1)), (1.5, 2.5), (3.5, 4.5)))
+        .insert_entity(line(
+            10,
+            SpaceId::Paper(LayoutId(1)),
+            (1.5, 2.5),
+            (3.5, 4.5),
+        ))
         .expect("paper line fixture inserts");
     builder
         .insert_entity(line(11, SpaceId::Model, (0.0, 0.0), (10.0, 0.0)))
@@ -441,10 +452,7 @@ fn sheetlistexport_typed_form_admits_csv_paths() {
         let error = session
             .sheetlist_export_argument(text, &format!("SHEETLISTEXPORT {text}"))
             .unwrap_err();
-        assert!(
-            error.contains("sheetlistexport.path"),
-            "{text:?}: {error}"
-        );
+        assert!(error.contains("sheetlistexport.path"), "{text:?}: {error}");
     }
     let error = session
         .sheetlist_export_argument("a.CSV", "SHEETLISTEXPORT a.CSV")
@@ -593,8 +601,5 @@ fn sheetlistexport_is_work_only() {
         .expect("Work runs the export");
     assert!(path.exists(), "the Work export wrote the file");
     let text = std::fs::read_to_string(&path).expect("the file exists");
-    assert!(
-        text.starts_with("SHEET,NAME,ENTITIES,FORMAT\r\n"),
-        "{text}"
-    );
+    assert!(text.starts_with("SHEET,NAME,ENTITIES,FORMAT\r\n"), "{text}");
 }

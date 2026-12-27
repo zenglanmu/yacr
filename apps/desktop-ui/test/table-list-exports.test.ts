@@ -1,7 +1,7 @@
 // `MATLISTEXPORT <path.csv>` / `SHEETLISTEXPORT <path.csv>`: the Drawing Tables
 // panel's material-list and sheet-list CSV exports.
 //
-// The typed lines mirror the host path grammar, are mechanical-only, keep the
+// The typed lines mirror the host path grammar, stay on the shared base, keep the
 // typed path tail and dispatch through the one `cad_command` funnel. The rows
 // are the same derivations the paper `MATLIST` / `SHEETLIST` tables print and
 // stay host-owned.
@@ -96,16 +96,15 @@ test('both selectors are admitted argument commands with the .csv path grammar',
   }
 });
 
-test('both selectors belong to the mechanical domain only', () => {
-  for (const { id } of COMMANDS) {
-    assert.deepEqual(commandOwnerDomains(id), ['mechanical'], id);
-    assert.equal(commandAllowedInDomain(id, 'mechanical'), true, id);
-    assert.equal(commandAllowedInDomain(id.toLowerCase(), 'mechanical'), true, id);
-    for (const other of ['cad2d', 'bim', 'concept']) {
-      assert.equal(commandAllowedInDomain(id, other), false, `${id} in ${other}`);
-      const refusal = admitCommandText(`${id} out.csv`, { status: loaded, domain: other });
-      assert.equal(refusal.kind, 'unsupported', `${id} in ${other}`);
-      assert.equal(refusal.reasonKey, 'command.domain', `${id} in ${other}`);
+test('both selectors stay on the shared base and admit in every domain', () => {
+  for (const id of ['MATLISTEXPORT', 'SHEETLISTEXPORT']) {
+    assert.deepEqual(commandOwnerDomains(id), [], id);
+    for (const domain of ['mechanical', 'concept', 'bim', 'cad2d']) {
+      assert.equal(commandAllowedInDomain(id, domain), true, `${id} in ${domain}`);
+      assert.equal(commandAllowedInDomain(id.toLowerCase(), domain), true, `${id.toLowerCase()} in ${domain}`);
+      const admitted = admitCommandText(`${id.toLowerCase()} out.csv`, { status: loaded, domain });
+      assert.equal(admitted.kind, 'admitted', `${id} in ${domain}`);
+      assert.equal(admitted.reasonKey, null, `${id} in ${domain}`);
     }
   }
 });
