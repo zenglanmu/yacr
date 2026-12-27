@@ -33,6 +33,15 @@ const UNSUPPORTED_KEY = 'command.unsupported';
 // `mechanical` and `cad2d`.
 const CONCEPT_OWNED = new Set(['FLIP', 'LOOKAROUND', 'PROTRACTOR', 'TEXT3D', 'WALK']);
 
+// Round 215: these selectors forward the typed tail byte for byte (a path, a
+// block name or stored text), so their first accepted shape keeps its mixed
+// case while every other selector still uses the shared upper-case form.
+const CASE_PRESERVING_FIRST = new Map([
+  ['ACADINFO', 'ACADINFO /tmp/acadinfo.json'],
+  ['MLEADER', 'MLEADER 0 0 10 2 Note'],
+  ['TEXT3D', 'TEXT3D 0 0 0 5 2 - Hello'],
+]);
+
 /** Per selector: shapes the Rust parser admits and malformed ones it refuses. */
 const CASES = [
   {
@@ -293,7 +302,8 @@ for (const { selector, accepted, refused } of CASES) {
 test('the shared lines are admitted in mechanical and cad2d (concept-owned in concept)', () => {
   for (const { selector, accepted } of CASES) {
     const typed = `${selector} ${accepted[0]}`;
-    const expected = `${selector} ${accepted[0].trim().toUpperCase()}`;
+    const expected = CASE_PRESERVING_FIRST.get(selector)
+      ?? `${selector} ${accepted[0].trim().toUpperCase()}`;
     const domains = CONCEPT_OWNED.has(selector) ? ['concept'] : ['mechanical', 'cad2d'];
     for (const domain of domains) {
       const admission = admitCommandText(typed, { status: loaded, domain });

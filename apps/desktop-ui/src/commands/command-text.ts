@@ -126,6 +126,34 @@ export function splitCommandText(text: unknown): SplitCommandText {
  *   - `WELDPROFILE ADD|RENAME|DELETE`: profile names are compared and stored
  *     case-sensitively; `ADD`'s kind word and dimensions stay readable
  *     (case-insensitive keyword and numbers).
+ * * Shared-base typed lines mirrored by round 214 (round 215 case-preserving
+ *   wiring):
+ *   - `ACADINFO <path.json>`: the whole trimmed tail is one host-written path
+ *     (the `.json` extension check is case-insensitive, the path itself is
+ *     not), so a mixed-case file name keeps its spelling.
+ *   - `HATCH`/`-HATCH PATTERNFILE <path.pat> [<name>]`: only the `PATTERNFILE`
+ *     form carries a host-read path (and an optional pattern name); the path
+ *     and name are opaque and kept byte for byte. `PATTERN <name>` is a
+ *     built-in library keyword matched case-insensitively, so its form keeps
+ *     the shared normal form.
+ *   - `MLEADER [STYLE <name>] [DOGLEG …] [DOGLEGANGLE …] [ATTACH …]
+ *     [TEXTANGLE|ANGLE …] [CONTENT MTEXT|BLOCK <name>|TOLERANCE] <x y x y>
+ *     [text…]`: the optional style/block name and the trailing annotation text
+ *     are content stored as typed; the option keywords are matched
+ *     case-insensitively by the host parser.
+ *   - `TEXT3D <x> <y> <z> <height> <extrusion> <font|-> <text…>`: the font token
+ *     and the text remainder are kept verbatim (the text keeps its internal
+ *     spacing and case); the five numbers are no-ops under preservation.
+ *   - `SHAPE <name-or-code> <x> <y> [size] [rotation]`: a name-form shape is
+ *     stored as `shape_name` byte for byte; a code form is digits only, so
+ *     preserving it is a no-op.
+ *   - `MINSERT <block> <rows> <cols> <row-spacing> <col-spacing> <x> <y>`: the
+ *     block name resolves exact-first (case-insensitive fallback), so the
+ *     block token keeps its typed spelling; the counts/coordinates are numbers.
+ *   - `VPLAYER FREEZE|THAW|RESET <layer,...> [<viewport-index>]` /
+ *     `REMOVEOVERRIDES`: layer names are user data resolved exact-first with a
+ *     unique ASCII case-insensitive fallback, so the tail keeps its typed
+ *     spelling; the operation word and `ALL` are case-insensitive in the host.
  */
 
 /** First whitespace-delimited word, upper-cased; empty for an empty tail. */
@@ -292,6 +320,17 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   DATUMPLANE: hasThirdToken,
   DATUMAXIS: hasThirdToken,
   WELDPROFILE: () => true,
+  // Round 214 shared-base lines whose tail carries a path, a user name or
+  // stored text (see the comment above): the selector stays upper-cased and
+  // the tail keeps its typed spelling.
+  ACADINFO: () => true,
+  HATCH: (argument) => leadingWord(argument) === 'PATTERNFILE',
+  '-HATCH': (argument) => leadingWord(argument) === 'PATTERNFILE',
+  MLEADER: () => true,
+  TEXT3D: () => true,
+  SHAPE: () => true,
+  MINSERT: () => true,
+  VPLAYER: () => true,
 });
 
 /**
