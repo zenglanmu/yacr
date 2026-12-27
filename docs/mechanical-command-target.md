@@ -95,6 +95,7 @@ A new command counts only when all of these are true:
 | 59 (2026-12-27) | `MATE PARALLEL` between mixed linear axis/edge references (any two of Axis/Edge: axis–axis, edge–edge, axis–edge, edge–axis; rotate-only about the second anchor; `MATEFLIP` reverses direction) | 0 | 0 | `crates/cad-app/tests/assembly_parallel_axis_edge.rs`, `crates/cad-app/src/assembly/mate_line.rs`, `docs/validation-mechanical-ui-r148-parallelaxisedge.md` |
 | 60 (2026-12-27) | `MATE PERPENDICULAR` / `MATE ANGLE <deg>` between mixed linear axis/edge references (any two of Axis/Edge; rotate-only about the second anchor; `MATEFLIP` reverses/mirrors) | 0 | 0 | `crates/cad-app/tests/assembly_angle_perpendicular_axis_edge.rs`, `crates/cad-app/src/assembly/mate_line.rs`, `docs/validation-mechanical-ui-r149-angleperpaxisedge.md` |
 | 61 (2026-12-27) | `MATE SYMMETRIC` between two spherical centres about a planar face (translate-only second centre to the mirrored first centre; symmetric stays non-flippable) | 0 | 0 | `crates/cad-app/tests/assembly_symmetric_center.rs`, `crates/cad-app/src/assembly/mate_symmetric.rs`, `docs/validation-mechanical-ui-r150-symmetrypoint.md` |
+| 62 (2026-12-27) | copy/docs audit: `draw.kind.mateflip.hint` rewritten to the current flip matrix; `mechanical.pending.assembly`/`assembly.mates.hint`/`selection_hint`/`item.more_mates` refreshed; `AGENTS.md` assembly capability sentence updated; no behavior change | 0 | 0 | `crates/cad-ui-core/i18n/zh-CN.json`, `AGENTS.md`, `docs/validation-mechanical-ui-r151-matecopy.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -279,7 +280,9 @@ capability count 160 → 161); `.ymodel` minor stays **97**. Tranche 60 (2026-12
 and one capability (perpendicular and angle mates between mixed linear axis/edge
 references; capability count 161 → 162); `.ymodel` minor stays **97**. Tranche 61 (2026-12-27, round 150) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (symmetric mate between two spherical centres;
-capability count 162 → 163); `.ymodel` minor stays **97**. Round 98 also
+capability count 162 → 163); `.ymodel` minor stays **97**. Tranche 62 (2026-12-27, round 151) adds no new command ID (new-ID count stays 33 / 100)
+and no new capability (mate hint/assembly-note copy audit; capability count stays
+163); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
