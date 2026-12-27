@@ -146,6 +146,7 @@ A new command counts only when all of these are true:
 | 110 (2026-12-27) | DRAWVIEW projects exact B-rep edges of Body3d: deduped Line/Circle/Arc edges (placement applied to world, 1e-6 tolerance; arc midpoint key), projected exactly to LINE/CIRCLE/ARC copies on VIEW_* layers; STANDARD too; Unavailable bodies and Unsupported edges skipped (no display-edge fallback, no HLR); new `app_drawing_view_body.rs`; tests 8 | 0 | 0 | `crates/cad-app/src/tests/drawing/view_body_edges.rs`, `crates/cad-app/src/app_drawing_view_body.rs`, `docs/validation-mechanical-ui-r199-drawviewbodyedges.md` |
 | 111 (2026-12-27) | DETAILVIEW expands exact body B-rep edges (same deduped Line/Circle/Arc expansion as DRAWVIEW): XY-plane circles/arcs (normal ±Z, −Z arc re-framed to +Z) and XY-projected lines; non-XY circles/arcs skipped; degenerate XY segments dropped in `Copies::add_segment`; `add_model_sources` helper; Unavailable/Unsupported produce no rows; tests 9 | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_body_edges.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r200-detailbodyedges.md` |
 | 112 (2026-12-27) | HOLE THREAD gains five unified inch numbered sizes `#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32` (nominal/tap-drill/pitch mm); standards 44→49; Rust `thread.rs` authoritative table, `hole_grammar` + frontend `THREAD_STANDARDS`/`INCH_THREAD_NAMES` mirrors; panel select auto includes them; `#` token accepted; tests +5 new / existing counts updated | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_sharp.rs`, `crates/cad-app/src/app_hole/thread.rs`, `docs/validation-mechanical-ui-r201-holenumbersizes.md` |
+| 113 (2026-12-27) | BOMROLLUP conflict diagnostic annotates each dropped cell with a reason: `PART/COL (values differ)` or `PART/COL (missing or blank)`; list cap 8 + `... (+N more)` kept; conflict set/blanking/derived values unchanged; tests 9 new + existing assertions synced | 0 | 0 | `crates/cad-app/src/tests/drawing/bom_rollup_conflict_reason.rs`, `crates/cad-app/src/app_drawing_bom_rollup.rs`, `docs/validation-mechanical-ui-r202-bomrollupreason.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -434,7 +435,9 @@ and one capability (DRAWVIEW body B-rep edge projection; capability count
 and one capability (DETAILVIEW body B-rep edge sources; capability count
 207 → 208); `.ymodel` minor stays **97**. Tranche 112 (2026-12-27, round 201) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (numbered unified inch thread standards); capability count
-208 → 209); `.ymodel` minor stays **97**. Round 98 also
+208 → 209); `.ymodel` minor stays **97**. Tranche 113 (2026-12-27, round 202) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (BOMROLLUP conflict reasons; capability count 209 → 210);
+`.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
