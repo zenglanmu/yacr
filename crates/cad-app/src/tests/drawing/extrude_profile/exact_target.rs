@@ -93,7 +93,10 @@ pub(crate) fn extrudecut_extrudes_the_profile_through_the_target_and_subtracts_i
     assert_eq!(history.operation, cad_db::FeatureOperation::BooleanSubtract);
     assert_eq!(history.target, EntityId(TARGET_BODY));
     assert_eq!(history.inputs.len(), 4, "the four profile lines");
-    assert_eq!(history.value, Some(2.0));
+    assert_eq!(
+        history.value, None,
+        "through-all records no user depth; the rebuild recomputes its reach"
+    );
 }
 #[test]
 pub(crate) fn extrudecut_requires_both_a_profile_and_a_target() {

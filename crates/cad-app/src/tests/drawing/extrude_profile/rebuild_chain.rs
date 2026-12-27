@@ -73,7 +73,7 @@ fn editing_a_cut_rebuilds_the_base_and_updates_the_row() {
 }
 
 #[test]
-fn editing_the_base_extrude_recomputes_the_downstream_cut() {
+fn editing_the_base_extrude_keeps_the_downstream_blind_depth() {
     let (mut app, mut session, calls) = seeded();
     execute(
         &mut app,
@@ -86,11 +86,10 @@ fn editing_the_base_extrude_recomputes_the_downstream_cut() {
     )
     .expect("base rebuild");
     assert_eq!(session.feature_history[0].value, Some(9.0));
-    assert!(
-        session.feature_history[1]
-            .value
-            .is_some_and(|value| value > 0.0),
-        "the cut reach is recomputed"
+    assert_eq!(
+        session.feature_history[1].value,
+        Some(2.0),
+        "the blind depth is preserved"
     );
     let calls = calls.lock().unwrap().clone();
     assert_eq!(calls.len(), 3, "base + cutter + subtract");
@@ -98,9 +97,104 @@ fn editing_the_base_extrude_recomputes_the_downstream_cut() {
         panic!("base extrude first");
     };
     assert!((distance - 9.0).abs() < 1e-9, "base {distance}");
-    let CutCall::Extrude { distance, .. } = calls[1] else {
+    let CutCall::Extrude {
+        distance,
+        direction,
+        ..
+    } = calls[1]
+    else {
         panic!("cut extrude second");
     };
-    assert!(distance > 0.0, "recomputed cut reach {distance}");
+    assert!(
+        (distance - 2.0).abs() < 1e-9,
+        "the blind cut keeps its recorded depth, got {distance}"
+    );
+    assert!(
+        (direction.z - 1.0).abs() < 1e-9,
+        "the rebuilt target is above the profile: {direction:?}"
+    );
     assert_eq!(calls[2], CutCall::Subtract);
+}
+
+#[test]
+fn editing_the_base_extrude_recomputes_a_through_all_downstream_cut() {
+    let (mut app, mut session, calls) = seeded();
+    session.feature_history[1].value = None;
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::FeatureEdit,
+        CommandPayload::FeatureEdit(crate::FeatureEditInput {
+            order: 0,
+            value: 9.0,
+        }),
+    )
+    .expect("base rebuild");
+    assert_eq!(session.feature_history[0].value, Some(9.0));
+    assert_eq!(
+        session.feature_history[1].value, None,
+        "a through-all row keeps no recorded depth"
+    );
+    let calls = calls.lock().unwrap().clone();
+    assert_eq!(calls.len(), 3, "base + cutter + subtract");
+    let CutCall::Extrude { distance, .. } = calls[0] else {
+        panic!("base extrude first");
+    };
+    assert!((distance - 9.0).abs() < 1e-9, "base {distance}");
+    let CutCall::Extrude {
+        distance,
+        direction,
+        ..
+    } = calls[1]
+    else {
+        panic!("cut extrude second");
+    };
+    // The fake modeler answers every extrusion with the unit box z in [0, 1];
+    // the profile sits at z = 0, so the margin is 1 and the through-all reach
+    // is 1 + 1 = 2, recomputed from the rebuilt body.
+    assert!(
+        (distance - 2.0).abs() < 1e-9,
+        "through-all reach {distance}"
+    );
+    assert!(
+        (direction.z - 1.0).abs() < 1e-9,
+        "the rebuilt target is above the profile: {direction:?}"
+    );
+    assert_eq!(calls[2], CutCall::Subtract);
+}
+
+#[test]
+fn editing_the_base_refuses_an_invalid_recorded_blind_depth() {
+    for bad in [-1.0, 0.0, f64::NAN, f64::INFINITY, 1_000_000.1] {
+        let (mut app, mut session, calls) = seeded();
+        session.feature_history[1].value = Some(bad);
+        let before = revision(&app);
+        let error = execute(
+            &mut app,
+            &mut session,
+            CommandId::FeatureEdit,
+            CommandPayload::FeatureEdit(crate::FeatureEditInput {
+                order: 0,
+                value: 9.0,
+            }),
+        )
+        .expect_err("an invalid recorded blind depth is refused");
+        let text = refusal_text(error);
+        assert!(
+            text.starts_with("extrudecut.depth_invalid:"),
+            "{bad}: {text}"
+        );
+        assert_eq!(revision(&app), before, "{bad} must not write");
+        assert_eq!(
+            session.feature_history[1].value.map(f64::to_bits),
+            Some(bad.to_bits()),
+            "{bad} keeps the recorded row"
+        );
+        let calls = calls.lock().unwrap().clone();
+        assert_eq!(
+            calls.len(),
+            1,
+            "{bad}: only the base extrusion ran before refusing"
+        );
+    }
 }

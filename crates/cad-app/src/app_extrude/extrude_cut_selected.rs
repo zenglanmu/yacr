@@ -17,6 +17,10 @@ impl Application {
     /// target row in place (same id/layer/space/draw order), one revision and
     /// one undo entry. Every refusal happens before the kernel or the
     /// transaction.
+    ///
+    /// The applied-history row records the blind depth as its `value`; the
+    /// bare through-all form records no value (`None`) so a downstream rebuild
+    /// recomputes its reach instead of keeping a stale computed length.
     pub(crate) fn extrude_cut_selected(
         &mut self,
         session: &mut SessionState,
@@ -58,74 +62,31 @@ impl Application {
                 "the selected profile has no XY-parallel plane this command can place",
             )
         })?;
-        let margin = ((max.z - min.z).abs() * 0.25).max(1.0);
-        let center_z = (min.z + max.z) * 0.5;
-        let up = if blind_depth.is_some() {
-            // dot(target centroid - profile plane anchor, +Z normal) >= -1e-12:
-            // a target straddling the plane follows its centroid, and a
-            // centroid exactly on the plane deterministically picks +Z.
-            center_z - profile_z >= -1e-12
-        } else {
-            profile_z <= center_z
-        };
-        let (distance, direction, curves) = if let Some(depth) = blind_depth {
-            (
-                depth,
-                Point3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: if up { 1.0 } else { -1.0 },
-                },
-                profile.curves.clone(),
-            )
-        } else if symmetric {
-            // A mid-plane through-all cut must still pass through the whole
-            // target: reach to the farther side from the profile plane, add the
-            // usual margin, then double it so the cutter spans both sides
-            // equally about the profile plane.
-            let reach = (max.z - profile_z).abs().max((profile_z - min.z).abs());
-            let total = 2.0 * (reach + margin);
-            if !(total.is_finite() && total > 0.0 && total <= MAX_EXTRUDE_DISTANCE) {
-                return Err(invalid(
-                    "extrudecut.distance_invalid",
-                    format!(
-                        "the symmetric through-all distance {total} is outside \
-                         (0, {MAX_EXTRUDE_DISTANCE}]"
-                    ),
-                ));
-            }
-            let curves = translate_curves_z(&profile.curves, -total * 0.5)?;
-            (
-                total,
-                Point3 {
-                    x: 0.0,
-                    y: 0.0,
-                    z: 1.0,
-                },
-                curves,
-            )
-        } else {
-            let reach = if up {
-                (max.z - profile_z).abs()
+        let scope = resolve_cut_scope(profile_z, min.z, max.z, blind_depth, symmetric);
+        let up = scope.direction_z > 0.0;
+        let distance = scope.distance;
+        if blind_depth.is_none()
+            && !(distance.is_finite() && distance > 0.0 && distance <= MAX_EXTRUDE_DISTANCE)
+        {
+            let label = if symmetric {
+                "symmetric through-all"
             } else {
-                (profile_z - min.z).abs()
+                "through-all"
             };
-            let distance = reach + margin;
-            if !(distance.is_finite() && distance > 0.0 && distance <= MAX_EXTRUDE_DISTANCE) {
-                return Err(invalid(
-                    "extrudecut.distance_invalid",
-                    format!(
-                        "the through-all distance {distance} is outside \
-                         (0, {MAX_EXTRUDE_DISTANCE}]"
-                    ),
-                ));
-            }
-            let direction = Point3 {
-                x: 0.0,
-                y: 0.0,
-                z: if up { 1.0 } else { -1.0 },
-            };
-            (distance, direction, profile.curves.clone())
+            return Err(invalid(
+                "extrudecut.distance_invalid",
+                format!("the {label} distance {distance} is outside (0, {MAX_EXTRUDE_DISTANCE}]"),
+            ));
+        }
+        let direction = Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: scope.direction_z,
+        };
+        let curves = if scope.centered {
+            translate_curves_z(&profile.curves, -distance * 0.5)?
+        } else {
+            profile.curves.clone()
         };
         let Some(modeler) = self.solid_modeler.clone() else {
             return Err(CadError::Unsupported(
@@ -272,13 +233,18 @@ impl Application {
             .iter()
             .map(|reference| reference.entity)
             .collect();
+        let recorded_value = if symmetric || blind_depth.is_some() {
+            Some(distance)
+        } else {
+            None
+        };
         if symmetric {
             crate::feature_history::record_symmetric(
                 &mut session.feature_history,
                 cad_db::FeatureOperation::BooleanSubtract,
                 cad_domain::EntityId(id.0),
                 inputs,
-                Some(distance),
+                recorded_value,
                 true,
             );
         } else {
@@ -287,7 +253,7 @@ impl Application {
                 cad_db::FeatureOperation::BooleanSubtract,
                 cad_domain::EntityId(id.0),
                 inputs,
-                Some(distance),
+                recorded_value,
             );
         }
         let message = if let Some(depth) = blind_depth {

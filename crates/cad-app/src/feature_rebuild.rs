@@ -2,17 +2,25 @@
 //!
 //! The target body's applied history is a small ordered program: one base
 //! EXTRUDE, then EXTRUDECUT/SHELL operations on the same body. Editing any row
-//! re-runs the program from the base with the new value and recomputes the
-//! downstream rows (cut reach from the current body, shell wall from the row).
-//! The final B-rep replaces the body in one transaction; the caller updates the
-//! row values with [`RebuildOutcome::values`].
+//! re-runs the program from the base with the new value and replays the
+//! downstream rows. A `BooleanSubtract` row with `value = Some(depth)` and
+//! `symmetric = false` is a blind cut: the recorded depth is kept and the
+//! direction follows the current rebuilt body's centroid relative to the
+//! profile plane. A row with `value = None` is through-all and recomputes its
+//! reach from the current body. A symmetric row keeps its mid-plane cutter
+//! (a requested value is the total width; without one the through length is
+//! doubled). The final B-rep replaces the body in one transaction; the caller
+//! updates the row values with [`RebuildOutcome::values`].
 //!
 //! This is deliberately **not** a general parametric evaluator: it understands
 //! exactly the three operations this build records, refuses a second base
 //! extrude/unknown row by name, and refuses a shell whose current body is no
 //! longer an axis-aligned box.
 
-use crate::app_extrude::{translate_curves_z, validate_extrude_distance, ExtrudeProfile};
+use crate::app_extrude::{
+    resolve_cut_scope, translate_curves_z, validate_extrude_cut_depth, validate_extrude_distance,
+    ExtrudeProfile,
+};
 use crate::*;
 use cad_domain::{BrepCurve, BrepData, EntityId, Point3, SelectionRef, TaskStamp};
 use cad_kernel_adapter::{
@@ -145,41 +153,25 @@ fn cut_brep(
             "the cut profile has no usable plane height",
         )
     })?;
-    let center = (min_z + max_z) * 0.5;
-    let up = z <= center;
-    let margin = ((max_z - min_z).abs() * 0.25).max(1.0);
-    let distance = if symmetric {
-        requested.unwrap_or_else(|| {
-            let reach = (max_z - z).abs().max((z - min_z).abs());
-            2.0 * (reach + margin)
-        })
-    } else {
-        let reach = if up {
-            (max_z - z).abs()
-        } else {
-            (z - min_z).abs()
-        };
-        requested.unwrap_or(reach + margin)
-    };
+    // A recorded blind depth is a user parameter: refuse an invalid historical
+    // value with the same rule and code `EXTRUDECUT` uses before the kernel.
+    if let Some(depth) = requested.filter(|_| !symmetric) {
+        validate_extrude_cut_depth(depth)?;
+    }
+    let scope = resolve_cut_scope(z, min_z, max_z, requested, symmetric);
+    let distance = scope.distance;
     if !(distance.is_finite() && distance > 0.0) {
         return Err(invalid(
             "feature.rebuild_cut",
             format!("the cut distance {distance} is not positive and finite"),
         ));
     }
-    let cutter = extrude_brep(
-        modeler,
-        stamp,
-        profile,
-        if symmetric {
-            distance
-        } else if up {
-            distance
-        } else {
-            -distance
-        },
-        symmetric,
-    )?;
+    let signed = if scope.direction_z > 0.0 {
+        distance
+    } else {
+        -distance
+    };
+    let cutter = extrude_brep(modeler, stamp, profile, signed, symmetric)?;
     let result = execute_solid(
         modeler,
         &SolidRequest {
@@ -296,10 +288,32 @@ impl Application {
                 }
                 cad_db::FeatureOperation::BooleanSubtract => {
                     let profile = self.profile_from_refs(document, &refs_for(document, &row.inputs))?;
-                    let (next, distance) =
-                        cut_brep(modeler.as_ref(), &stamp, &brep, &profile, edited, row.symmetric)?;
+                    // A non-symmetric row's recorded value is the blind depth;
+                    // a symmetric row's value is its mid-plane total width.
+                    // `FEATUREEDIT` on the cut row overrides either one.
+                    let requested = if row.symmetric {
+                        edited
+                    } else {
+                        edited.or(row.value)
+                    };
+                    let (next, distance) = cut_brep(
+                        modeler.as_ref(),
+                        &stamp,
+                        &brep,
+                        &profile,
+                        requested,
+                        row.symmetric,
+                    )?;
                     brep = next;
-                    values.push((row.order, Some(distance)));
+                    // Keep a through-all row as through-all (`None`) so a
+                    // later rebuild recomputes its reach again; blind and
+                    // symmetric rows keep their explicit distance.
+                    let stored = if row.symmetric || requested.is_some() {
+                        Some(distance)
+                    } else {
+                        None
+                    };
+                    values.push((row.order, stored));
                 }
                 cad_db::FeatureOperation::Shell => {
                     let wall = edited.or(row.value).ok_or_else(|| {

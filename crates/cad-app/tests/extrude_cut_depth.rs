@@ -432,7 +432,10 @@ fn bare_extrudecut_keeps_the_through_all_cut() {
     assert_eq!(controller.session.feature_history.len(), 1);
     let row = &controller.session.feature_history[0];
     assert_eq!(row.operation, cad_db::FeatureOperation::BooleanSubtract);
-    assert_eq!(row.value, Some(12.5));
+    assert_eq!(
+        row.value, None,
+        "through-all has no user depth; the rebuild recomputes its reach"
+    );
     assert!(!row.symmetric);
     assert!(outcome
         .diagnostics
