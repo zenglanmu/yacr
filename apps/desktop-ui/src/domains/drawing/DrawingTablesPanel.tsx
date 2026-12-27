@@ -183,57 +183,53 @@ export function DrawingTablesPanel() {
         );
       })}
 
-      <div className="drawing-fields__coords">
-        <label className="drawing-fields__coord">
-          <span>{t('drawing.tables.export_path')}</span>
-          <input
-            type="text"
-            value={exportPath}
-            placeholder={t('drawing.tables.export_placeholder')}
-            aria-label={t('drawing.tables.export_path')}
-            onChange={event => setExportPath(event.currentTarget.value)}
-            onKeyDown={event => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              void runExport();
-            }}
-          />
-        </label>
-        <button
-          type="button"
-          className="assembly-mates__apply-button"
-          disabled={busy}
-          onClick={() => void runExport()}
-        >
-          {t('drawing.tables.export')}
-        </button>
-      </div>
-      <div className="drawing-fields__coords">
-        <button
-          type="button"
-          className="assembly-mates__apply-button"
-          disabled={busy}
-          onClick={() => void runListExport(matListExportCommand(exportPath))}
-        >
-          {t('draw.kind.matlistexport')}
-        </button>
-        <button
-          type="button"
-          className="assembly-mates__apply-button"
-          disabled={busy}
-          onClick={() => void runListExport(sheetListExportCommand(exportPath))}
-        >
-          {t('draw.kind.sheetlistexport')}
-        </button>
-        <button
-          type="button"
-          className="assembly-mates__apply-button"
-          disabled={busy}
-          onClick={() => void runListExport(revisionTableExportCommand(exportPath))}
-        >
-          {t('draw.kind.revisiontableexport')}
-        </button>
-      </div>
+      <label className="drawing-fields__coord">
+        <span>{t('drawing.tables.export_path')}</span>
+        <input
+          type="text"
+          value={exportPath}
+          placeholder={t('drawing.tables.export_placeholder')}
+          aria-label={t('drawing.tables.export_path')}
+          onChange={event => setExportPath(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            void runExport();
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={busy}
+        onClick={() => void runExport()}
+      >
+        {t('drawing.tables.export')}
+      </button>
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={busy}
+        onClick={() => void runListExport(matListExportCommand(exportPath))}
+      >
+        {t('draw.kind.matlistexport')}
+      </button>
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={busy}
+        onClick={() => void runListExport(sheetListExportCommand(exportPath))}
+      >
+        {t('draw.kind.sheetlistexport')}
+      </button>
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={busy}
+        onClick={() => void runListExport(revisionTableExportCommand(exportPath))}
+      >
+        {t('draw.kind.revisiontableexport')}
+      </button>
       <p className="concept-panel__hint">{t('drawing.tables.export_hint')}</p>
       {exportInvalid ? (
         <p className="concept-panel__hint">{t('drawing.tables.export_invalid')}</p>
