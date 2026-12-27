@@ -104,13 +104,11 @@ fn ellipse() -> crate::DetailViewInput {
 
 fn scaled(input: &crate::DetailViewInput, scale: Option<f64>) -> crate::DetailViewInput {
     match input {
-        crate::DetailViewInput::Circle { center, radius, .. } => {
-            crate::DetailViewInput::Circle {
-                center: *center,
-                radius: *radius,
-                scale,
-            }
-        }
+        crate::DetailViewInput::Circle { center, radius, .. } => crate::DetailViewInput::Circle {
+            center: *center,
+            radius: *radius,
+            scale,
+        },
         crate::DetailViewInput::Rect { min, max, .. } => crate::DetailViewInput::Rect {
             min: *min,
             max: *max,
@@ -217,7 +215,7 @@ fn omitted_scale_and_unit_scale_keep_the_historical_transform_bit_for_bit() {
         .drawing
         .clone();
     let region = crate::app_drawing_sheet::layout_view_region(&drawing_before, setup_layout);
-    let ((min_x, min_y), (max_x, max_y)) = region;
+    let ((_min_x, min_y), (max_x, max_y)) = region;
     let (_, right_min) = crate::app_drawing_sheet::two_band_split(region);
     let expected = crate::app_drawing_view::fit_transform(
         point(75.0 - 18.0, 40.0 - 18.0),
@@ -243,9 +241,7 @@ fn omitted_scale_and_unit_scale_keep_the_historical_transform_bit_for_bit() {
     assert_same_matrix(layout.viewports[1].model_to_paper.matrix, expected.matrix);
     assert_same_matrix(matrix_none, layout.viewports[1].model_to_paper.matrix);
 
-    let drawing_none = app_none.workspace.documents[&DocumentId(1)]
-        .drawing
-        .clone();
+    let drawing_none = app_none.workspace.documents[&DocumentId(1)].drawing.clone();
     let layout_none_row = drawing_none.layout(layout_none).expect("sheet");
     assert_eq!(layout.viewports[0], layout_none_row.viewports[0]);
     let mut detail_none = layout_none_row.viewports[1].clone();
@@ -270,9 +266,7 @@ fn omitted_scale_and_unit_scale_keep_the_historical_transform_bit_for_bit() {
 
 fn assert_scaled_preserves_geometry(boundary: &crate::DetailViewInput, factor: f64) {
     let (base_app, _, base_layout_id, base_outcome) = with_detail(boundary, None);
-    let base_drawing = base_app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .clone();
+    let base_drawing = base_app.workspace.documents[&DocumentId(1)].drawing.clone();
     let base_layout = base_drawing.layout(base_layout_id).expect("sheet").clone();
     assert_eq!(base_layout.viewports.len(), 2);
 
@@ -300,12 +294,10 @@ fn assert_scaled_preserves_geometry(boundary: &crate::DetailViewInput, factor: f
     assert_eq!(entities, base_entities);
     assert_eq!(drawing.revision(), base_drawing.revision());
     assert!(
-        entities
-            .iter()
-            .any(|entity| matches!(
-                &entity.geometry,
-                SemanticGeometry::Text { text, .. } if text == "DETAIL A"
-            )),
+        entities.iter().any(|entity| matches!(
+            &entity.geometry,
+            SemanticGeometry::Text { text, .. } if text == "DETAIL A"
+        )),
         "the DETAIL A label is unchanged"
     );
     assert!(
@@ -333,8 +325,14 @@ fn assert_scaled_preserves_geometry(boundary: &crate::DetailViewInput, factor: f
     let center_point = point(center.0, center.1);
     let base_anchor = base_transform.apply_point(center_point);
     let scaled_anchor = scaled_transform.apply_point(center_point);
-    assert!((base_anchor.x - scaled_anchor.x).abs() < 1e-9, "{base_anchor:?} vs {scaled_anchor:?}");
-    assert!((base_anchor.y - scaled_anchor.y).abs() < 1e-9, "{base_anchor:?} vs {scaled_anchor:?}");
+    assert!(
+        (base_anchor.x - scaled_anchor.x).abs() < 1e-9,
+        "{base_anchor:?} vs {scaled_anchor:?}"
+    );
+    assert!(
+        (base_anchor.y - scaled_anchor.y).abs() < 1e-9,
+        "{base_anchor:?} vs {scaled_anchor:?}"
+    );
     let inverse = 1.0 / factor;
     for row in 0..2 {
         for column in 0..2 {
@@ -350,7 +348,10 @@ fn assert_scaled_preserves_geometry(boundary: &crate::DetailViewInput, factor: f
     assert_eq!(scaled_transform.matrix[3], base_transform.matrix[3]);
 
     let probe = point(80.0, 42.0);
-    let base_paper = base_transform.inverse().expect("invertible").apply_point(probe);
+    let base_paper = base_transform
+        .inverse()
+        .expect("invertible")
+        .apply_point(probe);
     let scaled_paper = scaled_transform
         .inverse()
         .expect("invertible")
@@ -407,9 +408,7 @@ fn invalid_detail_scale_factors_are_refused_without_writing() {
         let (mut app, mut session) = scale_app();
         execute(&mut app, &mut session, CommandId::MakeDrawing);
         let layout_id = sheet(&app);
-        let before = app.workspace.documents[&DocumentId(1)]
-            .drawing
-            .clone();
+        let before = app.workspace.documents[&DocumentId(1)].drawing.clone();
         let error = detail(&mut app, &mut session, scaled(&circle(), Some(scale)))
             .expect_err("an invalid scale is refused");
         assert!(
@@ -441,9 +440,7 @@ fn scaled_detail_undoes_in_one_step() {
     let (mut app, mut session) = scale_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     let layout_id = sheet(&app);
-    let before = app.workspace.documents[&DocumentId(1)]
-        .drawing
-        .clone();
+    let before = app.workspace.documents[&DocumentId(1)].drawing.clone();
     detail(&mut app, &mut session, scaled(&circle(), Some(2.0))).expect("scaled detail");
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     assert_eq!(
@@ -460,10 +457,7 @@ fn scaled_detail_undoes_in_one_step() {
     assert_eq!(layout.viewports.len(), 1, "the detail viewport is removed");
     assert_eq!(
         layout.viewports[0].model_to_paper.matrix,
-        before
-            .layout(layout_id)
-            .expect("sheet")
-            .viewports[0]
+        before.layout(layout_id).expect("sheet").viewports[0]
             .model_to_paper
             .matrix
     );

@@ -43,7 +43,7 @@
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
-use crate::app_drawing_view::clip;
+use crate::app_drawing_view::{clip, fit_transform};
 use crate::*;
 
 use cad_db::{
@@ -68,12 +68,23 @@ const DETAILMARK_LABEL_OFFSET: f64 = 2.0;
 #[derive(Debug, Clone, PartialEq)]
 pub enum DetailViewInput {
     /// Circular boundary: model center and radius, plus an optional scale factor.
-    Circle { center: [f64; 2], radius: f64, scale: Option<f64> },
+    Circle {
+        center: [f64; 2],
+        radius: f64,
+        scale: Option<f64>,
+    },
     /// Axis-aligned rectangular boundary: min/max corners and an optional scale.
-    Rect { min: [f64; 2], max: [f64; 2], scale: Option<f64> },
+    Rect {
+        min: [f64; 2],
+        max: [f64; 2],
+        scale: Option<f64>,
+    },
     /// Simple closed polygon boundary: at least three model-space vertices in
     /// input order; the last vertex closes back to the first.
-    Poly { vertices: Vec<[f64; 2]>, scale: Option<f64> },
+    Poly {
+        vertices: Vec<[f64; 2]>,
+        scale: Option<f64>,
+    },
     /// Elliptical boundary: model center, the positive semi-axes along the
     /// ellipse's local X and Y axes, and the rotation of those axes in degrees
     /// (counter-clockwise about the model +Z axis; 0 is axis-aligned).

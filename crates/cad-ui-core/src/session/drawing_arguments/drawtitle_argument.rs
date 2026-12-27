@@ -546,9 +546,9 @@ const DETAIL_SCALE_MAX: f64 = cad_app::DetailViewInput::SCALE_MAX;
 /// finite factor in `(0, DETAIL_SCALE_MAX]`. An unknown trailing keyword is
 /// left in the boundary words for the boundary parser to refuse.
 fn split_detail_scale<'a>(
-    words: &'a [&str],
+    words: &'a [&'a str],
     text: &str,
-) -> Result<(&'a [&str], Option<f64>), String> {
+) -> Result<(&'a [&'a str], Option<f64>), String> {
     let Some(position) = words
         .iter()
         .position(|word| word.eq_ignore_ascii_case("SCALE"))

@@ -107,9 +107,9 @@ pub(crate) fn scale_detail_transform(
         z: 0.0,
     });
     let mut matrix = transform.matrix;
-    for row in 0..2 {
-        matrix[row][0] *= inverse;
-        matrix[row][1] *= inverse;
+    for row in &mut matrix[..2] {
+        row[0] *= inverse;
+        row[1] *= inverse;
     }
     matrix[0][3] = anchor.x - matrix[0][0] * center.0 - matrix[0][1] * center.1;
     matrix[1][3] = anchor.y - matrix[1][0] * center.0 - matrix[1][1] * center.1;
@@ -125,21 +125,21 @@ pub(crate) fn detail_fit_transform(
 ) -> Transform3 {
     let transform = fit_transform(
         Point3 {
-            x: model.0.0,
-            y: model.0.1,
+            x: model.0 .0,
+            y: model.0 .1,
             z: 0.0,
         },
         Point3 {
-            x: model.1.0,
-            y: model.1.1,
+            x: model.1 .0,
+            y: model.1 .1,
             z: 0.0,
         },
         clip_bounds.0,
         clip_bounds.1,
     );
     let center = (
-        (clip_bounds.0.0 + clip_bounds.1.0) * 0.5,
-        (clip_bounds.0.1 + clip_bounds.1.1) * 0.5,
+        (clip_bounds.0 .0 + clip_bounds.1 .0) * 0.5,
+        (clip_bounds.0 .1 + clip_bounds.1 .1) * 0.5,
     );
     scale_detail_transform(transform, scale, center)
 }

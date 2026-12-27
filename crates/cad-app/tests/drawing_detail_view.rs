@@ -756,11 +756,7 @@ fn a_scaled_detail_view_transform_survives_save_and_reinstall() {
         .expect("install");
     let drawing = reopened.drawing().expect("drawing");
     let sheet = drawing.layouts().next().expect("sheet");
-    assert_eq!(
-        sheet.viewports.len(),
-        2,
-        "base + detail viewports"
-    );
+    assert_eq!(sheet.viewports.len(), 2, "base + detail viewports");
     assert_eq!(
         sheet.viewports[1].model_to_paper.matrix, before_matrix,
         "the scaled detail viewport transform persists through save and reopen"

@@ -214,7 +214,10 @@ fn detailview_scale_refuses_invalid_factors_duplicates_and_bad_forms() {
         ("10 10 20 SCALE", "DETAILVIEW 10 10 20 SCALE"),
         ("10 10 20 SCALE 2 3", "DETAILVIEW 10 10 20 SCALE 2 3"),
         ("10 10 20 SCALE x", "DETAILVIEW 10 10 20 SCALE x"),
-        ("10 10 20 SCALE 2 extra", "DETAILVIEW 10 10 20 SCALE 2 extra"),
+        (
+            "10 10 20 SCALE 2 extra",
+            "DETAILVIEW 10 10 20 SCALE 2 extra",
+        ),
         (
             "10 10 20 SCALE 2 SCALE 3",
             "DETAILVIEW 10 10 20 SCALE 2 SCALE 3",
@@ -223,7 +226,10 @@ fn detailview_scale_refuses_invalid_factors_duplicates_and_bad_forms() {
             "RECT 10 10 60 40 SCALE 2 SCALE 3",
             "DETAILVIEW RECT 10 10 60 40 SCALE 2 SCALE 3",
         ),
-        ("RECT 10 10 60 40 SCALE", "DETAILVIEW RECT 10 10 60 40 SCALE"),
+        (
+            "RECT 10 10 60 40 SCALE",
+            "DETAILVIEW RECT 10 10 60 40 SCALE",
+        ),
         (
             "RECT 10 10 60 40 SCALE 0",
             "DETAILVIEW RECT 10 10 60 40 SCALE 0",
@@ -232,10 +238,7 @@ fn detailview_scale_refuses_invalid_factors_duplicates_and_bad_forms() {
             "RECT 10 10 60 40 FOO 2",
             "DETAILVIEW RECT 10 10 60 40 FOO 2",
         ),
-        (
-            "POLY 1 2 3 4 SCALE 2",
-            "DETAILVIEW POLY 1 2 3 4 SCALE 2",
-        ),
+        ("POLY 1 2 3 4 SCALE 2", "DETAILVIEW POLY 1 2 3 4 SCALE 2"),
         (
             "POLY 0 0 10 0 10 SCALE 2",
             "DETAILVIEW POLY 0 0 10 0 10 SCALE 2",
