@@ -138,6 +138,18 @@ pub(crate) fn keep_record(brep: &mut BrepData, record: &Record) {
     if brep.shells.len() != 1 || brep.placement.is_some() {
         return;
     }
+    // Reuse the kernel's own record only when the neutral geometry lifts with
+    // exact pcurves. An off-grid trim the neutral writer can only approximate
+    // must keep being refused (`solid.pcurve_not_exact`) by its next lift
+    // instead of being measured through a fitted pcurve from the record. A mere
+    // structural ordering refusal of the neutral writer (the kernel record from
+    // the result already carries its own use order) does not forbid the reuse.
+    let tolerance = brep.tolerance.unwrap_or(record::DEFAULT_TOLERANCE);
+    if let Err(refusal) = record::to_record(brep, tolerance) {
+        if refusal.code != crate::LIFT_UNSUPPORTED {
+            return;
+        }
+    }
     brep.kernel_record = serde_json::to_value(record).ok();
     remember_record(brep, record);
 }
