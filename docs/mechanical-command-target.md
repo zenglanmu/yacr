@@ -169,6 +169,7 @@ A new command counts only when all of these are true:
 | 133 (2026-12-28) | DRAWVIEW/STANDARD/DETAILVIEW report skipped body geometry explicitly: `drawing.view_body_unavailable` (Unavailable body count, no display fallback) and `drawing.view_body_edges_skipped` (unsupported/degenerate exact edges); STANDARD once per command; DETAILVIEW prefix; stats SourceExpansionStats; 10 new tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_body_diagnostics.rs`, `crates/cad-app/src/app_drawing_view_body.rs`, `docs/validation-mechanical-ui-r222-viewbodydiag.md` |
 | 134 (2026-12-28) | DRAWNOTE optional BORDER: `DRAWNOTE [BORDER] x y [LEADER tx ty] <text>` writes 4 paper border LINEs (layer 0, draw_order 795, width chars*3.5*0.7, 1 mm padding) in the same transaction/undo; DrawNoteInput.border; NotePanel checkbox + `drawing.note.border` key (11081→11082); tests 2 core + 2 cad-app + frontend; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/note.rs`, `crates/cad-app/src/app_drawing_note.rs`, `apps/desktop-ui/test/drawing-note.test.ts`, `docs/validation-mechanical-ui-r223-noteborder.md` |
 | 135 (2026-12-28) | HOLE THREAD custom metric M<major>x<pitch> (table-first, case-insensitive M/X, positive pitch<major, <=1e6, canonical trailing-zero trim; tap drill = major-pitch within 1e-6; cosmetic circle radius major/2; custom nominal must match major); core grammar + host validate_thread + frontend hole.ts/argument-hole-grammar + tests; no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_custom.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/hole_custom_thread_arguments.rs`, `apps/desktop-ui/test/mechanical-hole-custom-thread.test.ts`, `docs/validation-mechanical-ui-r224-holecustomthread.md` |
+| 136 (2026-12-28) | REVISIONTABLEEXPORT new extended command (revision rows CSV with paper REVISIONTABLE columns: REV,DESCRIPTION or +DATE,APPROVED when any detail non-empty; RFC 4180; host file channel; drawing untouched) + Drawing Tables panel button; shared cad_app::revision_table_rows; new ID +1 (36/100), capability +1 | 1 | 0 | `crates/cad-app/src/tests/table_list_exports.rs`, `crates/cad-ui-core/src/session/tests/tests_commands/revision_table_export.rs`, `apps/desktop-ui/test/revision-table-export.test.ts`, `docs/validation-mechanical-ui-r225-revisiontableexport.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -505,7 +506,9 @@ and one capability (drawing view skipped-body diagnostics; capability count 227 
 and one capability (DRAWNOTE optional border; capability count 228 → 229);
 `.ymodel` minor stays **97**. Tranche 135 (2026-12-28, round 224) adds no new command ID (new-ID count stays 35 / 100)
 and one capability (custom metric HOLE THREAD designations; capability count 229 → 230);
-`.ymodel` minor stays **97**. Round 98 also
+`.ymodel` minor stays **97**. Tranche 136 (2026-12-28, round 225) adds one new command ID (`REVISIONTABLEEXPORT`;
+new-ID count 35 → 36 / 100) and one capability (revision-table CSV export; capability
+count 230 → 231); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
