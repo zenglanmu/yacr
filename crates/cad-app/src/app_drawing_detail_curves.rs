@@ -1,15 +1,21 @@
 //! Model-XY helpers for the `DETAILVIEW` copies of model CIRCLE, ARC and POINT
 //! geometry.
 //!
-//! A CIRCLE or ARC whose whole circle lies inside the detail boundary with a
-//! float margin (`circle_fully_inside`, `1e-6`; an ARC uses its full circle,
-//! so an arc inside the boundary whose circle is not stays approximated) is
+//! A CIRCLE whose whole circle lies inside the detail boundary with a float
+//! margin (`circle_fully_inside`, `1e-6`), or an ARC whose arc segment itself
+//! lies inside the boundary with the same margin (`arc_fully_inside`), is
 //! copied as the exact `Circle`/`Arc` entity: the original center, normal,
 //! radius, start and sweep, with only a new id, the `DETAIL_<id>` layer and
-//! the copy draw order changed. It contributes no line segment and is not
-//! counted by `Copies::curves`.
+//! the copy draw order changed. An ARC is tested as its segment, so an arc
+//! wholly inside the boundary is copied exactly even when its full circle
+//! leaves the boundary; an ARC spanning one full turn (or more) falls back to
+//! the whole-circle test. The circle and rectangle boundaries are exact for
+//! both tests; the ellipse and polygon boundaries sample the curve
+//! conservatively (never copying a curve that reaches the boundary). An exact
+//! copy contributes no line segment and is not counted by `Copies::curves`.
 //!
-//! Any other CIRCLE is sampled as a closed polyline of `CIRCLE_SEGMENTS` (64) chords:
+//! Any other CIRCLE or ARC is sampled as clipped chords. A CIRCLE is sampled
+//! as a closed polyline of `CIRCLE_SEGMENTS` (64) chords:
 //! point `k` sits at angle `2π k / 64` and the last chord closes exactly back
 //! to point `0`. An ARC is sampled along its signed `sweep` (radians,
 //! counter-clockwise for a positive sweep, the same angle convention as the
@@ -36,6 +42,9 @@ const ARC_SEGMENT_CAP: usize = 256;
 /// Sample count around a full circle for the conservative inside tests
 /// against an ellipse or polygon boundary.
 const CONTAINMENT_SAMPLES: usize = 128;
+/// Minimum samples taken along an arc for the conservative inside tests
+/// against an ellipse or polygon boundary.
+const ARC_SAMPLE_MIN: usize = 16;
 /// Float margin kept from every boundary when deciding that a whole circle
 /// lies inside it; touching or nearer curves fall back to the approximation.
 const INSIDE_MARGIN: f64 = 1e-6;
@@ -76,8 +85,9 @@ pub(crate) struct Copies {
     pub(crate) segments: Vec<((f64, f64), (f64, f64))>,
     /// Model-XY positions copied as POINT entities.
     pub(crate) points: Vec<(f64, f64)>,
-    /// CIRCLE/ARC entities copied exactly because their whole circle lies
-    /// inside the boundary; each keeps its original geometry.
+    /// CIRCLE/ARC entities copied exactly because the whole circle (CIRCLE) or
+    /// the arc segment (ARC) lies inside the boundary; each keeps its original
+    /// geometry.
     pub(crate) exact: Vec<SemanticGeometry>,
     /// How many CIRCLE/ARC curves contributed at least one line segment.
     pub(crate) curves: usize,
@@ -85,10 +95,11 @@ pub(crate) struct Copies {
 
 impl Copies {
     /// Add one model entity's clipped copies. LINE/POLYLINE keep their
-    /// historical segment-by-segment clipping; CIRCLE/ARC wholly inside the
-    /// boundary are recorded for an exact copy, otherwise they are sampled into
-    /// line segments and clipped the same way; POINT is kept when it lies
-    /// inside or on the boundary; every other geometry is ignored.
+    /// historical segment-by-segment clipping; a CIRCLE wholly inside the
+    /// boundary or an ARC whose segment lies inside it is recorded for an exact
+    /// copy, otherwise they are sampled into line segments and clipped the same
+    /// way; POINT is kept when it lies inside or on the boundary; every other
+    /// geometry is ignored.
     pub(crate) fn add(&mut self, geometry: &SemanticGeometry, boundary: &Boundary) {
         match geometry {
             SemanticGeometry::Line { start, end } => {
@@ -131,7 +142,7 @@ impl Copies {
                 {
                     return;
                 }
-                if circle_fully_inside(center, *radius, boundary) {
+                if arc_fully_inside(center, *radius, *start, *sweep, boundary) {
                     self.exact.push(geometry.clone());
                     return;
                 }
@@ -173,9 +184,10 @@ impl Copies {
 }
 
 /// Whether the full circle centered at `center` with `radius` lies inside
-/// `boundary` with a `1e-6` margin (conservative: curves touching or within
-/// the margin, and every ARC whose full circle is not inside, return `false`).
-/// Non-finite or non-positive inputs also return `false`.
+/// `boundary` with a `1e-6` margin. This is the full-circle-only test for
+/// CIRCLE; an ARC uses `arc_fully_inside`, which falls back to this test for a
+/// full turn. Conservative: curves touching or within the margin return
+/// `false`. Non-finite or non-positive inputs also return `false`.
 fn circle_fully_inside(center: &Point3, radius: f64, boundary: &Boundary) -> bool {
     if !(center.x.is_finite() && center.y.is_finite() && radius.is_finite() && radius > 0.0) {
         return false;
@@ -231,6 +243,169 @@ fn circle_fully_inside(center: &Point3, radius: f64, boundary: &Boundary) -> boo
             crate::app_drawing_detail_poly::point_strictly_inside(point, vertices)
         }),
     }
+}
+
+/// Whether the arc segment centered at `center` with `radius`, starting at
+/// angle `start` and spanning the signed `sweep` (radians), lies inside
+/// `boundary` with a `1e-6` margin. Non-finite inputs, a non-positive radius
+/// and a degenerate `|sweep| <= 1e-9` return `false`. A sweep of one full turn
+/// or more (the `TAU - 1e-9` threshold shared with `arc_segments`) uses the
+/// whole-circle `circle_fully_inside` test.
+///
+/// The circle and rectangle boundaries are exact. For a circle boundary the
+/// farthest arc point is an endpoint or the angle of `center - boundary
+/// center` (mod `2π`) inside the parameter interval; for a rectangle boundary
+/// the extreme `x`/`y` values are endpoints or the angles where `cos`/`sin`
+/// reach ±1 inside the interval. The ellipse and polygon boundaries first try
+/// the whole-circle fast path and otherwise conservatively sample the arc.
+fn arc_fully_inside(
+    center: &Point3,
+    radius: f64,
+    start: f64,
+    sweep: f64,
+    boundary: &Boundary,
+) -> bool {
+    if !(center.x.is_finite() && center.y.is_finite() && radius.is_finite() && radius > 0.0)
+        || !start.is_finite()
+        || !sweep.is_finite()
+        || sweep.abs() <= 1e-9
+    {
+        return false;
+    }
+    let full_turn = std::f64::consts::TAU;
+    if sweep.abs() >= full_turn - 1e-9 {
+        return circle_fully_inside(center, radius, boundary);
+    }
+    let start = start.rem_euclid(full_turn);
+    let end = start + sweep;
+    let (lo, hi) = if start <= end { (start, end) } else { (end, start) };
+    match boundary {
+        Boundary::Circle {
+            center: bc,
+            radius: br,
+        } => {
+            if !(bc.0.is_finite() && bc.1.is_finite() && br.is_finite()) {
+                return false;
+            }
+            let limit = *br - INSIDE_MARGIN;
+            if limit < 0.0 {
+                return false;
+            }
+            let limit_sq = limit * limit;
+            if !limit_sq.is_finite() {
+                return false;
+            }
+            let mut max_sq = 0.0_f64;
+            let mut check = |angle: f64| {
+                let dx = center.x + radius * angle.cos() - bc.0;
+                let dy = center.y + radius * angle.sin() - bc.1;
+                max_sq = max_sq.max(dx * dx + dy * dy);
+            };
+            check(start);
+            check(end);
+            let dx = center.x - bc.0;
+            let dy = center.y - bc.1;
+            if dx.hypot(dy) > 0.0 {
+                visit_congruent(lo, hi, dy.atan2(dx), full_turn, &mut check);
+            }
+            max_sq <= limit_sq
+        }
+        Boundary::Rect { min, max } => {
+            let mut min_x = f64::INFINITY;
+            let mut max_x = f64::NEG_INFINITY;
+            let mut min_y = f64::INFINITY;
+            let mut max_y = f64::NEG_INFINITY;
+            let mut check = |angle: f64| {
+                let x = center.x + radius * angle.cos();
+                let y = center.y + radius * angle.sin();
+                min_x = min_x.min(x);
+                max_x = max_x.max(x);
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+            };
+            check(start);
+            check(end);
+            visit_congruent(lo, hi, 0.0, std::f64::consts::PI, &mut check);
+            visit_congruent(
+                lo,
+                hi,
+                std::f64::consts::FRAC_PI_2,
+                std::f64::consts::PI,
+                &mut check,
+            );
+            max_x <= max.0 - INSIDE_MARGIN
+                && min_x >= min.0 + INSIDE_MARGIN
+                && max_y <= max.1 - INSIDE_MARGIN
+                && min_y >= min.1 + INSIDE_MARGIN
+        }
+        Boundary::Ellipse {
+            center: ec,
+            rx,
+            ry,
+            angle,
+        } => {
+            if circle_fully_inside(center, radius, boundary) {
+                return true;
+            }
+            if !(ec.0.is_finite()
+                && ec.1.is_finite()
+                && rx.is_finite()
+                && ry.is_finite()
+                && *rx > 0.0
+                && *ry > 0.0
+                && angle.is_finite())
+            {
+                return false;
+            }
+            let (sin, cos) = (*angle).sin_cos();
+            let samples = arc_inside_samples(sweep);
+            (0..=samples).all(|index| {
+                let theta = start + sweep * index as f64 / samples as f64;
+                let point = circle_point((center.x, center.y), radius, theta);
+                let dx = point.0 - ec.0;
+                let dy = point.1 - ec.1;
+                let u = (dx * cos + dy * sin) / *rx;
+                let v = (-dx * sin + dy * cos) / *ry;
+                u * u + v * v <= 1.0 - INSIDE_MARGIN
+            })
+        }
+        Boundary::Poly { vertices } => {
+            if circle_fully_inside(center, radius, boundary) {
+                return true;
+            }
+            let samples = arc_inside_samples(sweep);
+            (0..=samples).all(|index| {
+                let theta = start + sweep * index as f64 / samples as f64;
+                let point = circle_point((center.x, center.y), radius, theta);
+                crate::app_drawing_detail_poly::point_strictly_inside(point, vertices)
+            })
+        }
+    }
+}
+
+/// Calls `visit` with every value `base + k * period` (integer `k`) lying in
+/// the closed interval `[lo, hi]`. Callers keep the interval shorter than one
+/// full turn, so at most a few angles are visited.
+fn visit_congruent(
+    lo: f64,
+    hi: f64,
+    base: f64,
+    period: f64,
+    visit: &mut impl FnMut(f64),
+) {
+    let mut angle = lo + (base - lo).rem_euclid(period);
+    while angle <= hi {
+        visit(angle);
+        angle += period;
+    }
+}
+
+/// Samples taken along an arc for the conservative ellipse/polygon inside
+/// tests: `CONTAINMENT_SAMPLES` per full turn of `|sweep|`, at least
+/// `ARC_SAMPLE_MIN` (both arc endpoints are included by the caller).
+fn arc_inside_samples(sweep: f64) -> usize {
+    ((sweep.abs() / std::f64::consts::TAU * CONTAINMENT_SAMPLES as f64).ceil() as usize)
+        .max(ARC_SAMPLE_MIN)
 }
 
 fn circle_point(center: (f64, f64), radius: f64, angle: f64) -> (f64, f64) {

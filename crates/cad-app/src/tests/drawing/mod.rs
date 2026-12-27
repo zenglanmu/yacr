@@ -319,6 +319,7 @@ mod boundary;
 mod break_curve;
 mod chamfer_fillet;
 mod detail;
+mod detail_arc_inside;
 mod detail_curves;
 mod detail_ellipse;
 mod detail_ellipse_rotated;
