@@ -20,9 +20,7 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
-use crate::app_drawing_symbols_leader::{
-    paper_line_at, push_leader, SYMBOL_LEADER_MIN_DISTANCE,
-};
+use crate::app_drawing_symbols_leader::{paper_line_at, push_leader, SYMBOL_LEADER_MIN_DISTANCE};
 
 /// The symbol run sits above notes (`800`) and below the BOM table (`1000`).
 const SYMBOL_ORDER: i64 = 810;

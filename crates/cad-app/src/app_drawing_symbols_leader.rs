@@ -6,9 +6,7 @@
 //! `SemanticGeometry::Line` on layer 0 with the caller's draw order.
 
 use cad_db::DbEntity;
-use cad_domain::{
-    EntityId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
-};
+use cad_domain::{EntityId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId};
 
 use crate::LayerId;
 
