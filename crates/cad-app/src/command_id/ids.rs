@@ -638,9 +638,9 @@ pub enum CommandId {
     RevisionTable,
     /// `FEATUREEDIT` (Work-only): rebuild one applied EXTRUDE at a new distance.
     FeatureEdit,
-    /// `FEATURESUPPRESS` (Work-only): hide one applied feature and its target.
+    /// `FEATURESUPPRESS` (Work-only): suppress one applied feature, rebuild and hide its target.
     FeatureSuppress,
-    /// `FEATUREUNSUPPRESS` (Work-only): restore one suppressed feature.
+    /// `FEATUREUNSUPPRESS` (Work-only): release one suppressed feature and rebuild its target.
     FeatureUnsuppress,
     /// `FEATUREDELETE <order>` (Work-only): delete one applied row; the base extrude removes its body, any other row rebuilds the remaining chain.
     FeatureDelete,

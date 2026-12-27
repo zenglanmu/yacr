@@ -13,13 +13,15 @@
 //!
 //! Semantics pinned against the module docs and the fake-modeler tests in
 //! `crates/cad-app/src/tests/drawing/extrude_profile/`:
-//! - `FEATURESUPPRESS`/`FEATUREUNSUPPRESS` are display/tree operations: the
-//!   target body's transparency is set to explicit 0.0 (hidden) or restored to
-//!   `ByLayer`, `live_feature_history` keeps the row marked `suppressed` and
-//!   filters later rows on the same target. Suppressing the cut row does **not**
-//!   re-run the chain up to that row, so the stored B-rep and its `MASSPROP`
-//!   volume stay the real blind-cut body; undo restores the display state (and
-//!   `reconcile_suppression` clears the flag) but never changes the geometry.
+//! - `FEATURESUPPRESS`/`FEATUREUNSUPPRESS` hide the target body (explicit 0.0
+//!   transparency) until no suppressed row remains (`ByLayer`), and suppress
+//!   is a real chain edit: the target body is rebuilt from its base `EXTRUDE`
+//!   through the rows strictly before the first suppressed row. Suppressing the
+//!   cut row therefore rebuilds the base extrusion only, so its `MASSPROP`
+//!   volume becomes 24000 instead of 24000 − 200π; `live_feature_history` keeps
+//!   the row marked `suppressed` and filters later rows on the same target.
+//!   Undo restores the pre-suppression B-rep and display state in one step (and
+//!   `reconcile_suppression` clears the flag), so the blind-cut volume returns.
 //! - `ROLLBACK <order>` must name an applied row strictly before the last row
 //!   (`ROLLBACK 1` on a base+cut chain is refused `feature.rollback_tail`);
 //!   `ROLLBACK 0` rebuilds the base only (volume 24000), keeps both history
@@ -50,9 +52,9 @@ use cad_domain::{ObjectId, Revision};
 use common::solid_feature_ops_helpers::*;
 
 /// `FEATURESUPPRESS` on the cut row hides the target body by transparency and
-/// marks the row: the stored B-rep is not rebuilt, so the real blind-cut volume
-/// stays 24000 − 200π. Undo restores the display state (and the flag) without
-/// changing the geometry.
+/// rebuilds the stored B-rep through the rows before the suppressed cut (base
+/// `EXTRUDE` only): the real blind-cut volume becomes the base 24000. Undo
+/// restores the pre-suppression B-rep and display state (and the flag).
 #[test]
 fn suppressing_the_cut_row_hides_the_target_and_undo_restores_the_display_state() {
     let (mut controller, body, profile) = base_with_blind_cut();
@@ -92,19 +94,19 @@ fn suppressing_the_cut_row_hides_the_target_and_undo_restores_the_display_state(
         body_is_hidden(&controller, body),
         "suppression hides the target body by explicit zero transparency"
     );
-    // Suppression is a display/tree operation (`feature_suppress` module doc): it
-    // hides the target body and filters later rows on the same target; it does
-    // not re-run the chain up to the suppressed row.
-    assert_eq!(
+    // Suppression is a real chain edit (`feature_suppress` module doc): the
+    // target body is rebuilt through the rows strictly before the first
+    // suppressed row, so the suppressed cut and its dependents are skipped.
+    assert_ne!(
         stored_brep(&controller, body),
         before_brep,
-        "suppression must not change the stored B-rep"
+        "suppression rebuilds the body through the prefix before the cut"
     );
     assert_volume(
         &mut controller,
         body,
-        blind_cut_volume(),
-        "the suppressed chain keeps the real blind-cut volume",
+        base_volume(),
+        "the suppressed cut leaves the base extrusion",
     );
     {
         let drawing = &controller.application.workspace.documents[&controller.document_id].drawing;
@@ -132,7 +134,7 @@ fn suppressing_the_cut_row_hides_the_target_and_undo_restores_the_display_state(
     assert_eq!(
         stored_brep(&controller, body),
         before_brep,
-        "undo after suppression leaves the geometry untouched"
+        "undo restores the pre-suppression blind-cut B-rep exactly"
     );
     assert_volume(
         &mut controller,
@@ -152,12 +154,19 @@ fn suppressing_the_cut_row_hides_the_target_and_undo_restores_the_display_state(
     );
 }
 
-/// `FEATUREUNSUPPRESS` makes the target body visible again while the real cut
-/// geometry stays; unsuppressing an already active row is a named no-op.
+/// `FEATUREUNSUPPRESS` makes the target body visible again and rebuilds the
+/// full chain (the real cut returns); unsuppressing an already active row is a
+/// named no-op.
 #[test]
 fn unsuppressing_the_cut_row_revives_the_display_and_keeps_the_real_cut() {
     let (mut controller, body, profile) = base_with_blind_cut();
     feature_suppress(&mut controller, 1);
+    assert_volume(
+        &mut controller,
+        body,
+        base_volume(),
+        "suppression rebuilt the base before unsuppressing",
+    );
     let before_revision = revision_of(&controller);
     let before_undo = undo_depth(&controller);
 
@@ -628,8 +637,9 @@ fn invalid_feature_operations_refuse_without_writing() {
 }
 
 /// A suppressed cut chain survives a snapshot reopen: both rows, the
-/// `suppressed` flag, the hidden display state and the real blind-cut volume
-/// come back, and `FEATUREUNSUPPRESS` still revives the body.
+/// `suppressed` flag, the hidden display state and the rebuilt base volume
+/// (24000) come back, and `FEATUREUNSUPPRESS` rebuilds the full chain to the
+/// real blind-cut volume again.
 #[test]
 fn a_suppressed_cut_chain_roundtrips_through_a_snapshot_reopen() {
     let (mut controller, body, profile) = base_with_blind_cut();
@@ -660,8 +670,8 @@ fn a_suppressed_cut_chain_roundtrips_through_a_snapshot_reopen() {
     assert_volume(
         &mut reopened,
         body,
-        blind_cut_volume(),
-        "the reopened suppressed body keeps the real blind cut",
+        base_volume(),
+        "the reopened suppressed body is the rebuilt base extrusion",
     );
 
     let before_revision = revision_of(&reopened);
