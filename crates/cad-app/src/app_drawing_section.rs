@@ -288,8 +288,7 @@ fn section_geometry(
             }
             let mut offset = offset_low;
             while offset <= offset_high && segments.len() < HATCH_CAP + 4 {
-                if let Some((a, b)) =
-                    clip_hatch_segment(x0, x1, y0, y1, direction, normal, offset)
+                if let Some((a, b)) = clip_hatch_segment(x0, x1, y0, y1, direction, normal, offset)
                 {
                     segments.push((a, b));
                 }

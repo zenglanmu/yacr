@@ -36,10 +36,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
         })
     );
     assert_eq!(
-        parse_sectionview_argument(
-            "0 30 100 30 ANGLE 30",
-            "SECTIONVIEW 0 30 100 30 ANGLE 30"
-        ),
+        parse_sectionview_argument("0 30 100 30 ANGLE 30", "SECTIONVIEW 0 30 100 30 ANGLE 30"),
         Ok(SectionViewInput {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
@@ -49,10 +46,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
     // The ANGLE keyword is case-insensitive; negative and fractional degrees
     // pass through to the host, which normalizes modulo 180.
     assert_eq!(
-        parse_sectionview_argument(
-            "0 30 100 30 angle -30",
-            "SECTIONVIEW 0 30 100 30 angle -30"
-        ),
+        parse_sectionview_argument("0 30 100 30 angle -30", "SECTIONVIEW 0 30 100 30 angle -30"),
         Ok(SectionViewInput {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
@@ -78,26 +72,11 @@ fn sectionview_refuses_missing_extra_and_non_numeric_arguments() {
         ("", "SECTIONVIEW"),
         ("0 30 100", "SECTIONVIEW 0 30 100"),
         ("0 30 100 30 45", "SECTIONVIEW 0 30 100 30 45"),
-        (
-            "0 30 100 30 SLOPE 30",
-            "SECTIONVIEW 0 30 100 30 SLOPE 30",
-        ),
-        (
-            "0 30 100 30 ANGLE",
-            "SECTIONVIEW 0 30 100 30 ANGLE",
-        ),
-        (
-            "0 30 100 30 ANGLE x",
-            "SECTIONVIEW 0 30 100 30 ANGLE x",
-        ),
-        (
-            "0 30 100 30 ANGLE NaN",
-            "SECTIONVIEW 0 30 100 30 ANGLE NaN",
-        ),
-        (
-            "0 30 100 30 ANGLE inf",
-            "SECTIONVIEW 0 30 100 30 ANGLE inf",
-        ),
+        ("0 30 100 30 SLOPE 30", "SECTIONVIEW 0 30 100 30 SLOPE 30"),
+        ("0 30 100 30 ANGLE", "SECTIONVIEW 0 30 100 30 ANGLE"),
+        ("0 30 100 30 ANGLE x", "SECTIONVIEW 0 30 100 30 ANGLE x"),
+        ("0 30 100 30 ANGLE NaN", "SECTIONVIEW 0 30 100 30 ANGLE NaN"),
+        ("0 30 100 30 ANGLE inf", "SECTIONVIEW 0 30 100 30 ANGLE inf"),
         (
             "0 30 100 30 ANGLE -inf",
             "SECTIONVIEW 0 30 100 30 ANGLE -inf",
@@ -140,20 +119,14 @@ fn sectionview_argument_dispatches_the_angle_form_to_the_command() {
         "the four-coordinate form parsed and reached the sheet gate: {error}"
     );
     let error = session
-        .sectionview_argument(
-            "0 30 100 30 ANGLE 30",
-            "SECTIONVIEW 0 30 100 30 ANGLE 30",
-        )
+        .sectionview_argument("0 30 100 30 ANGLE 30", "SECTIONVIEW 0 30 100 30 ANGLE 30")
         .expect_err("the blank session has no sheet");
     assert!(
         error.contains("drawing.no_sheet") || error.contains("drawing.no_view"),
         "the ANGLE form parsed and reached the sheet gate: {error}"
     );
     let error = session
-        .sectionview_argument(
-            "0 30 100 30 ANGLE x",
-            "SECTIONVIEW 0 30 100 30 ANGLE x",
-        )
+        .sectionview_argument("0 30 100 30 ANGLE x", "SECTIONVIEW 0 30 100 30 ANGLE x")
         .expect_err("a non-numeric angle is refused");
     assert!(error.contains("drawing.section_argument"), "{error}");
     assert_eq!(

@@ -453,12 +453,12 @@ pub(crate) fn parse_sectionview_argument(
     };
     let parsed = match tokens.len() {
         4 => coordinates(&tokens).map(|values| (values, None)),
-        6 if tokens[4].eq_ignore_ascii_case("ANGLE") => coordinates(&tokens[..4]).and_then(
-            |values| {
+        6 if tokens[4].eq_ignore_ascii_case("ANGLE") => {
+            coordinates(&tokens[..4]).and_then(|values| {
                 let angle = tokens[5].parse::<f64>().ok()?;
                 angle.is_finite().then_some((values, Some(angle)))
-            },
-        ),
+            })
+        }
         _ => None,
     };
     let Some((values, hatch_angle_deg)) = parsed else {

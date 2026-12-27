@@ -105,19 +105,11 @@ fn execute(app: &mut Application, session: &mut SessionState, id: CommandId) {
     .expect("command");
 }
 
-fn make_section(
-    angle: Option<f64>,
-) -> (Application, SessionState, CommandOutcome) {
+fn make_section(angle: Option<f64>) -> (Application, SessionState, CommandOutcome) {
     let (mut app, mut session) = section_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
-    let outcome = cut_with_angle(
-        &mut app,
-        &mut session,
-        [0.0, 30.0],
-        [100.0, 30.0],
-        angle,
-    )
-    .expect("section");
+    let outcome =
+        cut_with_angle(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0], angle).expect("section");
     (app, session, outcome)
 }
 
@@ -217,7 +209,7 @@ fn omitted_and_45_degree_hatch_are_the_same_historical_45_geometry() {
     // The historical 45° family: all hatch lines have slope +1 (`y - x = c`).
     let hatch = hatch_segments(&default_app);
     assert_eq!(hatch.len(), 11, "100x40 rectangle at spacing 12.5");
-    for ((x1, y1), (x2, y2)) in hatch {
+    for &((x1, y1), (x2, y2)) in &hatch {
         assert!((y2 - x2 - (y1 - x1)).abs() < 1e-9, "slope +1");
         assert!(x2 > x1);
     }
@@ -232,11 +224,15 @@ fn angle_0_draws_a_horizontal_hatch_family() {
         outcome.diagnostics[0].message
     );
     let hatch = hatch_segments(&app);
-    assert_eq!(hatch.len(), 5, "40 high rectangle at normal step 12.5/sqrt2");
-    for ((x1, y1), (x2, y2)) in hatch {
+    assert_eq!(
+        hatch.len(),
+        5,
+        "40 high rectangle at normal step 12.5/sqrt2"
+    );
+    for &((x1, y1), (x2, y2)) in &hatch {
         assert!((y1 - y2).abs() < 1e-9, "horizontal line: {y1} vs {y2}");
         assert!((x1 - 0.0).abs() < 1e-9 && (x2 - 100.0).abs() < 1e-9);
-        assert!(y1 >= -1e-9 && y1 <= 40.0 + 1e-9);
+        assert!((-1e-9..=40.0 + 1e-9).contains(&y1));
     }
     assert!(hatch.len() <= 40, "stays under HATCH_CAP");
 }
@@ -250,11 +246,15 @@ fn angle_90_draws_a_vertical_hatch_family() {
         outcome.diagnostics[0].message
     );
     let hatch = hatch_segments(&app);
-    assert_eq!(hatch.len(), 12, "100 wide rectangle at normal step 12.5/sqrt2");
-    for ((x1, y1), (x2, y2)) in hatch {
+    assert_eq!(
+        hatch.len(),
+        12,
+        "100 wide rectangle at normal step 12.5/sqrt2"
+    );
+    for &((x1, y1), (x2, y2)) in &hatch {
         assert!((x1 - x2).abs() < 1e-9, "vertical line: {x1} vs {x2}");
         assert!((y1 - 0.0).abs() < 1e-9 && (y2 - 40.0).abs() < 1e-9);
-        assert!(x1 >= -1e-9 && x1 <= 100.0 + 1e-9);
+        assert!((-1e-9..=100.0 + 1e-9).contains(&x1));
     }
     assert!(hatch.len() <= 40, "stays under HATCH_CAP");
 }
@@ -265,7 +265,7 @@ fn angle_30_lines_run_at_30_degrees_and_stay_inside_the_rectangle() {
     let hatch = hatch_segments(&app);
     assert_eq!(hatch.len(), 9);
     let expected = 30.0_f64.to_radians();
-    for ((x1, y1), (x2, y2)) in hatch {
+    for &((x1, y1), (x2, y2)) in &hatch {
         let dx = x2 - x1;
         let dy = y2 - y1;
         assert!(dx.hypot(dy) > 1e-9, "non-degenerate hatch segment");
@@ -276,7 +276,7 @@ fn angle_30_lines_run_at_30_degrees_and_stay_inside_the_rectangle() {
         );
         for (x, y) in [(x1, y1), (x2, y2)] {
             assert!(
-                x >= -1e-9 && x <= 100.0 + 1e-9 && y >= -1e-9 && y <= 40.0 + 1e-9,
+                (-1e-9..=100.0 + 1e-9).contains(&x) && (-1e-9..=40.0 + 1e-9).contains(&y),
                 "endpoint ({x}, {y}) outside the section rectangle"
             );
         }
@@ -423,14 +423,23 @@ fn a_non_finite_hatch_angle_is_refused_without_writing() {
 
 #[test]
 fn an_angled_section_undoes_in_one_step() {
-    let (mut app, mut session, _) = make_section(Some(30.0));
+    let (mut app, mut session) = section_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
     let layout_id = app.workspace.documents[&DocumentId(1)]
         .drawing
         .layouts()
         .next()
         .expect("sheet")
         .id;
-    let before_undo = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let before_cut = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    cut_with_angle(
+        &mut app,
+        &mut session,
+        [0.0, 30.0],
+        [100.0, 30.0],
+        Some(30.0),
+    )
+    .expect("section");
     execute(&mut app, &mut session, CommandId::Undo);
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     assert_eq!(drawing.layout(layout_id).expect("sheet").viewports.len(), 1);
@@ -440,5 +449,9 @@ fn an_angled_section_undoes_in_one_step() {
     assert!(!drawing
         .layers()
         .any(|layer| layer.name.starts_with("CUTMARK_")));
-    assert!(drawing.revision().0 < before_undo.0);
+    assert_eq!(
+        drawing.revision(),
+        Revision(before_cut.0 + 2),
+        "the section command and its undo each bump the revision"
+    );
 }
