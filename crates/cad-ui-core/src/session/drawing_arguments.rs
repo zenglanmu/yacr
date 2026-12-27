@@ -24,6 +24,7 @@ mod door_argument;
 mod draftcheck_argument;
 mod drawtitle_argument;
 pub(crate) use drawtitle_argument::parse_detailview_argument;
+pub(crate) use drawtitle_argument::parse_sectionview_argument;
 mod duct_argument;
 mod elevation_argument;
 mod extrude_cut_argument;

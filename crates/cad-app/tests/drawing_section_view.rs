@@ -133,6 +133,7 @@ fn a_section_view_survives_save_and_reinstall() {
         CommandPayload::SectionView(cad_app::SectionViewInput {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
+            hatch_angle_deg: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -182,4 +183,58 @@ fn a_section_view_survives_save_and_reinstall() {
         Some(&true),
         "the section viewport persists the hidden parent marker"
     );
+}
+
+#[test]
+fn a_section_view_with_a_hatch_angle_survives_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::SectionView,
+        CommandPayload::SectionView(cad_app::SectionViewInput {
+            start: [0.0, 30.0],
+            end: [100.0, 30.0],
+            hatch_angle_deg: Some(0.0),
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("section-angle".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + section viewports");
+    let section = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("SECTION_"))
+        .expect("section layer");
+    let mut rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == section.id)
+        .collect();
+    rows.sort_by_key(|entity| entity.draw_order);
+    assert_eq!(rows.len(), 9, "4 outline lines + 5 horizontal hatch lines");
+    for entity in rows.iter().skip(4) {
+        let SemanticGeometry::Line { start, end } = &entity.geometry else {
+            panic!("section geometry must be lines");
+        };
+        assert!(
+            (start.y - end.y).abs() < 1e-9,
+            "the reopened hatch stays horizontal: {start:?} -> {end:?}"
+        );
+    }
 }

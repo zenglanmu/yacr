@@ -427,26 +427,64 @@ impl super::super::CadSession {
         )
     }
 }
-impl super::super::CadSession {
-    /// `SECTIONVIEW x1 y1 x2 y2`: a straight model-space cut line.
-    pub(crate) fn sectionview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
-        let numbers: Vec<f64> = argument
-            .split_whitespace()
-            .filter_map(|word| word.parse::<f64>().ok())
-            .collect();
-        if numbers.len() != 4 || !numbers.iter().all(|value| value.is_finite()) {
-            return self.refuse_argument(format!(
-                "drawing.section_argument: SECTIONVIEW takes four finite model coordinates \
-                 (x1 y1 x2 y2); got {text}"
-            ));
+/// Parse the typed `SECTIONVIEW` argument: `x1 y1 x2 y2`, optionally followed
+/// by `ANGLE <degrees>` (the keyword is case-insensitive). The four
+/// coordinates and the angle must all be finite. Omitted = `None`, which the
+/// host renders as the historical 45° hatch; any finite angle is accepted here
+/// and normalized modulo 180 by the host.
+pub(crate) fn parse_sectionview_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::SectionViewInput, String> {
+    let tokens: Vec<&str> = argument.split_whitespace().collect();
+    let coordinates = |words: &[&str]| -> Option<[f64; 4]> {
+        if words.len() != 4 {
+            return None;
         }
+        let mut values = [0.0; 4];
+        for (slot, word) in values.iter_mut().zip(words) {
+            let value = word.parse::<f64>().ok()?;
+            if !value.is_finite() {
+                return None;
+            }
+            *slot = value;
+        }
+        Some(values)
+    };
+    let parsed = match tokens.len() {
+        4 => coordinates(&tokens).map(|values| (values, None)),
+        6 if tokens[4].eq_ignore_ascii_case("ANGLE") => coordinates(&tokens[..4]).and_then(
+            |values| {
+                let angle = tokens[5].parse::<f64>().ok()?;
+                angle.is_finite().then_some((values, Some(angle)))
+            },
+        ),
+        _ => None,
+    };
+    let Some((values, hatch_angle_deg)) = parsed else {
+        return Err(format!(
+            "drawing.section_argument: SECTIONVIEW takes four finite model coordinates \
+             (x1 y1 x2 y2), optionally followed by ANGLE <degrees>; got {text}"
+        ));
+    };
+    Ok(cad_app::SectionViewInput {
+        start: [values[0], values[1]],
+        end: [values[2], values[3]],
+        hatch_angle_deg,
+    })
+}
+impl super::super::CadSession {
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>]`: a straight model-space cut line
+    /// with an optional hatch angle.
+    pub(crate) fn sectionview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = match parse_sectionview_argument(argument, text) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(reason),
+        };
         self.dispatch_typed_argument(
             "SECTIONVIEW",
             cad_app::CommandId::SectionView,
-            cad_app::CommandPayload::SectionView(cad_app::SectionViewInput {
-                start: [numbers[0], numbers[1]],
-                end: [numbers[2], numbers[3]],
-            }),
+            cad_app::CommandPayload::SectionView(input),
         )
     }
 }

@@ -117,6 +117,23 @@ test('section view write line is exact and rejects degenerate input', () => {
   assert.equal(sectionViewCommand('Infinity', 0, 100, 0), null);
 });
 
+test('section view write line appends an optional finite hatch angle', () => {
+  assert.equal(sectionViewCommand(0, 30, 100, 30, '30'), 'SECTIONVIEW 0 30 100 30 ANGLE 30');
+  assert.equal(sectionViewCommand(0, 30, 100, 30, 30), 'SECTIONVIEW 0 30 100 30 ANGLE 30');
+  assert.equal(sectionViewCommand(0, 30, 100, 30, '-30'), 'SECTIONVIEW 0 30 100 30 ANGLE -30');
+  assert.equal(sectionViewCommand(0, 30, 100, 30, '45.5'), 'SECTIONVIEW 0 30 100 30 ANGLE 45.5');
+  // Omitted or blank keeps the host default (45°) with no ANGLE token.
+  assert.equal(sectionViewCommand(0, 30, 100, 30, undefined), 'SECTIONVIEW 0 30 100 30');
+  assert.equal(sectionViewCommand(0, 30, 100, 30, ''), 'SECTIONVIEW 0 30 100 30');
+  assert.equal(sectionViewCommand(0, 30, 100, 30, '   '), 'SECTIONVIEW 0 30 100 30');
+  // A non-finite angle refuses the whole command, like a non-finite coordinate.
+  assert.equal(sectionViewCommand(0, 30, 100, 30, 'NaN'), null);
+  assert.equal(sectionViewCommand(0, 30, 100, 30, 'Infinity'), null);
+  assert.equal(sectionViewCommand(0, 30, 100, 30, Number.NaN), null);
+  assert.equal(sectionViewCommand(0, 30, 100, 30, 'x'), null);
+  assert.equal(sectionViewCommand(0, 30, 100, 30, '30'), 'SECTIONVIEW 0 30 100 30 ANGLE 30');
+});
+
 test('detail view write line is exact and rejects bad circles', () => {
   assert.equal(detailViewCommand(75, 40, 18), 'DETAILVIEW 75 40 18');
   assert.equal(detailViewCommand('75', '40', '18'), 'DETAILVIEW 75 40 18');

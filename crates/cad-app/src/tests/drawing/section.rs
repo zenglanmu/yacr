@@ -118,7 +118,11 @@ fn cut(
             id: CommandId::SectionView,
             document: DocumentId(1),
             viewport: ViewportId(1),
-            payload: CommandPayload::SectionView(crate::SectionViewInput { start, end }),
+            payload: CommandPayload::SectionView(crate::SectionViewInput {
+                start,
+                end,
+                hatch_angle_deg: None,
+            }),
         },
     )
 }

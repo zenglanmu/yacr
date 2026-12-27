@@ -288,6 +288,7 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         CommandPayload::SectionView(crate::SectionViewInput {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
+            hatch_angle_deg: None,
         }),
     )
     .expect("section on sheet 1");
@@ -335,6 +336,7 @@ fn section_and_detail_layers_stay_on_their_own_sheet() {
         CommandPayload::SectionView(crate::SectionViewInput {
             start: [0.0, 10.0],
             end: [100.0, 10.0],
+            hatch_angle_deg: None,
         }),
     )
     .expect("section on sheet 2");

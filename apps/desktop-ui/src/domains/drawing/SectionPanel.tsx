@@ -1,6 +1,7 @@
-// The section-view panel: a straight model-space cut line, applied as a real
-// `SECTIONVIEW` command. The host refuses diagonal lines, cuts outside the body
-// and sheets that already carry a second view.
+// The section-view panel: a straight model-space cut line plus an optional
+// hatch angle, applied as a real `SECTIONVIEW` command. The host refuses
+// diagonal lines, cuts outside the body and sheets that already carry a second
+// view. A blank angle keeps the host default (45°).
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -16,13 +17,18 @@ export function DrawingSectionBody() {
     x2: '100',
     y2: '30',
   });
+  const [angle, setAngle] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const apply = async () => {
     setError('');
     setNotice('');
-    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2);
+    if (angle.trim() !== '' && !Number.isFinite(Number(angle))) {
+      setError(t('drawing.section.angle_invalid'));
+      return;
+    }
+    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle);
     if (command === null) {
       setError(t('drawing.section_panel.invalid'));
       return;
@@ -56,6 +62,15 @@ export function DrawingSectionBody() {
           </label>
         ))}
       </div>
+      <label className="drawing-fields__coord">
+        <span>{t('drawing.section.angle')}</span>
+        <input
+          type="number"
+          step="any"
+          value={angle}
+          onChange={event => setAngle(event.currentTarget.value)}
+        />
+      </label>
       <button type="button" className="assembly-mates__apply-button" onClick={() => void apply()}>
         {t('drawing.section_panel.add')}
       </button>

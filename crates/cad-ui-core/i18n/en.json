@@ -3912,6 +3912,8 @@
   "drawing.section_panel.hint": "Enter a straight cut line along model X or Y; Apply builds the section view.",
   "drawing.section_panel.add": "Create section view",
   "drawing.section_panel.invalid": "The cut line needs four finite coordinates and two distinct endpoints.",
+  "drawing.section.angle": "Hatch angle (deg)",
+  "drawing.section.angle_invalid": "The hatch angle needs a finite number of degrees.",
   "drawing.panel.detail": "Detail View",
   "drawing.detail_panel.hint": "Enter a circular boundary (center and radius), a rectangular boundary (X1, Y1, X2, Y2), or a polygonal boundary (x1 y1 x2 y2 …, at least three vertices) in model coordinates; Apply clips and enlarges the top-view geometry. The command line also accepts DETAILVIEW RECT x1 y1 x2 y2 for a rectangular boundary and DETAILVIEW POLY x1 y1 x2 y2 … for a polygonal boundary.",
   "drawing.detail_panel.add": "Create detail view",

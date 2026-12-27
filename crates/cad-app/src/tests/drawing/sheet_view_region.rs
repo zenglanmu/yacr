@@ -401,6 +401,7 @@ fn sectionview_on_a3_uses_the_larger_region_for_both_viewports_and_label() {
         CommandPayload::SectionView(crate::SectionViewInput {
             start: [0.0, 30.0],
             end: [100.0, 30.0],
+            hatch_angle_deg: None,
         }),
     )
     .expect("SECTIONVIEW A3");
