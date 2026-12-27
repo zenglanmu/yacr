@@ -175,6 +175,7 @@ A new command counts only when all of these are true:
 | 139 (2026-12-28) | SHELLBOX non-default opening persisted: `FeatureHistoryRow.opening` (optional JSON key on shell rows, 6 labels), `record_shell`, rebuild chain (FEATUREEDIT/suppress/delete/reorder/rollback) rebuilds with recorded opening (None -> +Z), `rebuild_shell_brep(..., opening)`; `.ymodel` minor 97 -> 98 (`FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING`, read gate rejects lower minor with opening); new tests: feature_history unit 5, roundtrip, cad-app shell_opening_history 8 (fake modeler), cad-cli-tools solid_shell_opening 5 (real kernel: +X vols 8192/11568/14496 vs +Z 7152/10128/12736), store-zip minor 5 | 0 | 0 | `crates/cad-cli-tools/tests/solid_shell_opening.rs`, `crates/cad-app/src/tests/drawing/shell_opening_history.rs`, `docs/validation-mechanical-ui-r228-shellopening.md` |
 | 140 (2026-12-28) | DRAWVIEW ISO isometric projection: orthogonal det=+1 rotation (paper x=(x-y)/sqrt2, y=(x+y-2z)/sqrt6, depth=(x+y+z)/sqrt3), VIEW_ISO layer + second right-band viewport, circles/arcs become exact ellipses (ratio 1/sqrt3), View Palette tile + Drawing ribbon button (existing view.standard.isometric key, viewIsometric icon), no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_iso.rs`, `apps/desktop-ui/test/view-palette.test.ts`, `docs/validation-mechanical-ui-r229-drawviewiso.md` |
 | 141 (2026-12-28) | DRAWVIEW DIMETRIC/TRIMETRIC + corrected ISO orientation (Z up): shared axis_view_rotation helper (new app_drawing_view_rotation.rs 126 lines; app_drawing_view.rs 921→856); ISO paper x=(-x+y)/sqrt2, y=(-x-y+2z)/sqrt6; DIMETRIC sight (1,1,.5) X/Y equal; TRIMETRIC sight (1,.75,.5) all three unequal; VIEW_* layers; View Palette view.dimetric/view.trimetric tiles + i18n keys (11083→11085); no new ID | 0 | 0 | `crates/cad-app/src/tests/drawing/view_dimetric_trimetric.rs`, `apps/desktop-ui/test/view-palette.test.ts`, `docs/validation-mechanical-ui-r230-drawviewdimetric.md` |
+| 142 (2026-12-28) | feature rebuild chain supports REVOLVE base: shared revolve_setup/revolve_brep helpers; FEATUREEDIT angle, downstream cut/shell, suppress/delete/reorder/rollback/replay; error wording `extrude or revolve`; fake modeler 10 tests; real solidcore 7 tests (360° tube 150π, cuts 135π/120π, construction axis 72π; partial 180°/90° explicitly refused by solidcore lift_unsupported rational-spline, zero writes); no new ID/schema/minor | 0 | 0 | `crates/cad-cli-tools/tests/solid_revolve_rebuild.rs`, `crates/cad-app/src/tests/drawing/revolve_base_rebuild.rs`, `docs/validation-mechanical-ui-r231-revolvebase.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -524,6 +525,9 @@ Tranche 140 (2026-12-28, round 229) adds no new command ID (new-ID count stays 3
 and one capability (DRAWVIEW ISO isometric projection; capability count 234 → 235);
 `.ymodel` minor stays **98**. Tranche 141 (2026-12-28, round 230) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (DIMETRIC/TRIMETRIC drawing views + corrected ISO orientation; capability count 235 → 236);
+`.ymodel` minor stays **98**.
+Tranche 142 (2026-12-28, round 231) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (REVOLVE base in the feature rebuild chain; capability count 236 → 237);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
