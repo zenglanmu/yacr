@@ -99,6 +99,7 @@ A new command counts only when all of these are true:
 | 63 (2026-12-27) | dedicated Extruded Cut tray panel (`ExtrudeCutPanel`, host-true through-all, no depth input; ribbon/menu Extruded Cut opens the panel and dispatches bare `EXTRUDECUT`) | 0 | 0 | `apps/desktop-ui/test/extrude-cut.test.ts`, `apps/desktop-ui/src/domains/mechanical/ExtrudeCutPanel.tsx`, `docs/validation-mechanical-ui-r152-extrudecutpanel.md` |
 | 64 (2026-12-27) | `EXTRUDECUT <depth>` blind depth (finite positive depth ≤ 1e6; cutter from profile plane along the normal toward the target side; bare `EXTRUDECUT` through-all unchanged; session argument grammar `extrudecut.depth_invalid`) | 0 | 0 | `crates/cad-app/tests/extrude_cut_depth.rs`, `crates/cad-ui-core/src/session/commands/extrude_cut_grammar.rs`, `docs/validation-mechanical-ui-r153-extrudecutdepth.md` |
 | 65 (2026-12-27) | Extruded Cut panel gains depth mode (through-all / blind depth) and the command line admits `EXTRUDECUT [<depth>]` in the frontend argument grammar (snapshot 246) | 0 | 0 | `apps/desktop-ui/test/extrude-cut.test.ts`, `apps/desktop-ui/test/extrudecut-argument.test.ts`, `docs/validation-mechanical-ui-r154-extrudecutpanel-depth.md` |
+| 66 (2026-12-27) | feature rebuild preserves blind `EXTRUDECUT <depth>` (`BooleanSubtract` row `value=Some(depth)` replays blind; through-all rows write `value=None` and recompute reach; symmetric keeps `value=total,symmetric=true`; shared `resolve_cut_scope`) | 0 | 0 | `crates/cad-app/tests/extrude_cut_rebuild.rs`, `crates/cad-app/src/app_extrude/extrude_cut_scope.rs`, `docs/validation-mechanical-ui-r155-blindrebuild.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -291,7 +292,9 @@ and one capability (dedicated Extruded Cut parameter panel; capability count
 and one capability (blind-depth `EXTRUDECUT <depth>`; capability count 164 → 165);
 `.ymodel` minor stays **97**. Tranche 65 (2026-12-27, round 154) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (Extruded Cut depth mode in the panel and frontend command-line
-grammar; capability count 165 → 166); `.ymodel` minor stays **97**. Round 98 also
+grammar; capability count 165 → 166); `.ymodel` minor stays **97**. Tranche 66 (2026-12-27, round 155) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (blind extrude-cut depth preserved across feature rebuilds;
+capability count 166 → 167); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
