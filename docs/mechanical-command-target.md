@@ -126,6 +126,7 @@ A new command counts only when all of these are true:
 | 90 (2026-12-27) | DETAILVIEW exact-copy test for an ARC is arc-aware now: a whole arc inside the boundary (full circle not) becomes an exact ARC; Circle/Rect exact interval extrema, Ellipse/Poly conservative arc sampling, full-turn arc falls back to full-circle rule; 9 new tests | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_arc_inside.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r179-detailarcexact.md` |
 | 91 (2026-12-27) | `DETAILVIEW <boundary> [SCALE <factor>]`: optional detail-view scale (finite, 0<factor≤1000; default fit unchanged); paper→model stored transform linear part ÷ factor anchored at the detail viewport centre; panel optional scale input + 2 i18n keys; syntax/host/panel/save-reopen tests | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_scale.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r180-detailviewscale.md` |
 | 92 (2026-12-27) | DetailPanel ellipse boundary input + `detailEllipseCommand` (center/rx/ry/optional angle/optional SCALE) so the panel reaches `DETAILVIEW ELLIPSE`; +8 i18n keys (11016→11024), hint updated | 0 | 0 | `apps/desktop-ui/test/detail-ellipse-panel.test.ts`, `apps/desktop-ui/src/domains/drawing/DetailPanel.tsx`, `docs/validation-mechanical-ui-r181-detailellipsepanel.md` |
+| 93 (2026-12-27) | `BOMROLLUP` extra-column conflicts (different/missing/blank values across sources) now emit a `drawing.bom_rollup_conflict` diagnostic listing up to 8 `PART/KEY` cells sorted (with `... (+N more)`), cells stay blank as before; trim-equal values still agree, all-blank columns stay silent | 0 | 0 | `crates/cad-app/src/tests/drawing/bom_rollup_conflict_diagnostic.rs`, `crates/cad-app/src/app_drawing_bom_rollup.rs`, `docs/validation-mechanical-ui-r182-rollupconflictdiag.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -374,7 +375,9 @@ and one capability (arc-aware exact copies in detail views; capability count
 and one capability (optional detail-view scale factor; capability count
 189 → 190); `.ymodel` minor stays **97**. Tranche 92 (2026-12-27, round 181) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (detail-panel ellipse boundary UI; capability count
-190 → 191); `.ymodel` minor stays **97**. Round 98 also
+190 → 191); `.ymodel` minor stays **97**. Tranche 93 (2026-12-27, round 182) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (BOM roll-up conflict diagnostics; capability count
+191 → 192); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
