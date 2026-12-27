@@ -125,6 +125,7 @@ A new command counts only when all of these are true:
 | 89 (2026-12-27) | `EXTRUDECUT SYMMETRIC <total>`: mid-plane symmetric blind cut (total width, centered on the profile plane, ≤1e6; panel third mode + i18n `extrudecut.mode.symmetric`, frontend grammar; real-kernel volume 192000−5625π vs blind 30 192000−6750π, FEATUREEDIT to 20, reopen, invalid zero write) | 0 | 0 | `crates/cad-cli-tools/tests/solid_extrude_cut_symmetric.rs`, `crates/cad-app/src/app_extrude/extrude_cut_selected.rs`, `docs/validation-mechanical-ui-r178-extrudecutsymmetric.md` |
 | 90 (2026-12-27) | DETAILVIEW exact-copy test for an ARC is arc-aware now: a whole arc inside the boundary (full circle not) becomes an exact ARC; Circle/Rect exact interval extrema, Ellipse/Poly conservative arc sampling, full-turn arc falls back to full-circle rule; 9 new tests | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_arc_inside.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r179-detailarcexact.md` |
 | 91 (2026-12-27) | `DETAILVIEW <boundary> [SCALE <factor>]`: optional detail-view scale (finite, 0<factor≤1000; default fit unchanged); paper→model stored transform linear part ÷ factor anchored at the detail viewport centre; panel optional scale input + 2 i18n keys; syntax/host/panel/save-reopen tests | 0 | 0 | `crates/cad-app/src/tests/drawing/detail_scale.rs`, `crates/cad-app/src/app_drawing_detail_curves.rs`, `docs/validation-mechanical-ui-r180-detailviewscale.md` |
+| 92 (2026-12-27) | DetailPanel ellipse boundary input + `detailEllipseCommand` (center/rx/ry/optional angle/optional SCALE) so the panel reaches `DETAILVIEW ELLIPSE`; +8 i18n keys (11016→11024), hint updated | 0 | 0 | `apps/desktop-ui/test/detail-ellipse-panel.test.ts`, `apps/desktop-ui/src/domains/drawing/DetailPanel.tsx`, `docs/validation-mechanical-ui-r181-detailellipsepanel.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -371,7 +372,9 @@ capability count 187 → 188); `.ymodel` minor stays **97**. Tranche 90 (2026-12
 and one capability (arc-aware exact copies in detail views; capability count
 188 → 189); `.ymodel` minor stays **97**. Tranche 91 (2026-12-27, round 180) adds no new command ID (new-ID count stays 33 / 100)
 and one capability (optional detail-view scale factor; capability count
-189 → 190); `.ymodel` minor stays **97**. Round 98 also
+189 → 190); `.ymodel` minor stays **97**. Tranche 92 (2026-12-27, round 181) adds no new command ID (new-ID count stays 33 / 100)
+and one capability (detail-panel ellipse boundary UI; capability count
+190 → 191); `.ymodel` minor stays **97**. Round 98 also
 added the Insert Component
 panel (real block definitions), the ConfigurationManager Tree Order menu and the
 `.ymodel` minor 79 tier; those are UI/host capabilities, not new CAD command IDs.
