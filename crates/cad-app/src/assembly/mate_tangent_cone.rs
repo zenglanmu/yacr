@@ -1,5 +1,5 @@
-//! Tangent mate placement delta for a conical B-rep face against a planar or
-//! spherical B-rep face (either selection order).
+//! Tangent mate placement delta for a conical B-rep face against a planar,
+//! spherical or cylindrical B-rep face (either selection order).
 //!
 //! A plane is tangent to a cone along one ruling exactly when the plane passes
 //! through the cone apex `A` and its unit normal `n` satisfies
@@ -38,6 +38,11 @@
 //! when the gradient move would cross the axis (the inside family), the
 //! centre is moved onto the axis at the target axial station instead, keeping
 //! the solve one-shot and idempotent.
+//!
+//! Cone/cylinder pairs are solved in `mate_tangent_cone_cylinder.rs`: the
+//! unflipped external family translates the cylinder (cone first) or rotates
+//! the cone about its apex and translates it onto the common tangent plane
+//! (cylinder first); `flipped` is refused (no flipped family in this slice).
 
 use super::assembly_mate::{dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -276,11 +281,13 @@ fn cone_plane_delta(
     Some(translation.matrix_mul(&rotated))
 }
 
-/// Whether a resolved tangent reference pair is a plane/cone or a sphere/cone
-/// pair (either selection order) with a valid conical axis and, for a sphere,
-/// a valid positive radius and a tangency point on the positive nappe. A
-/// conical axis with no half angle/apex is refused; cone/cone, cone/cylinder
-/// and cone/edge are not handled here.
+/// Whether a resolved tangent reference pair is a plane/cone, sphere/cone or
+/// cone/cylinder pair (either selection order) with a valid conical axis and,
+/// for a sphere, a valid positive radius and a tangency point on the positive
+/// nappe. Cone/cylinder validity and solvability (common tangent plane) are
+/// checked in `mate_tangent_cone_cylinder.rs`. A conical axis with no half
+/// angle/apex is refused; cone/cone, cone/edge and other pairs are not handled
+/// here.
 fn valid_cone_ref(half_angle: f64, apex: Point3) -> bool {
     half_angle.is_finite()
         && half_angle > 0.0
@@ -291,6 +298,9 @@ fn valid_cone_ref(half_angle: f64, apex: Point3) -> bool {
 }
 
 pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option<MateRef>) -> bool {
+    if super::mate_tangent_cone_cylinder::tangent_pair_supported_cone_cylinder(first, second) {
+        return true;
+    }
     match (first, second) {
         (
             Some(MateRef::Face { .. }),
@@ -352,17 +362,24 @@ pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option
     }
 }
 
-/// The placement delta for a plane/cone or sphere/cone tangent pair. Returns
-/// `None` when the pair is neither; `Some(None)` when the cone/sphere is
-/// degenerate (missing/invalid half angle, missing/non-finite apex, a
-/// cylinder-style radius, a non-positive/non-finite sphere radius, or a
-/// tangency point below the apex) and `Some(Some(delta))` otherwise. `flipped`
+/// The placement delta for a plane/cone, sphere/cone or cone/cylinder tangent
+/// pair. Returns `None` when the pair is neither; `Some(None)` when the
+/// cone/sphere is degenerate (missing/invalid half angle, missing/non-finite
+/// apex, a cylinder-style radius, a non-positive/non-finite sphere radius, or a
+/// tangency point below the apex), when a cone/cylinder pair is invalid,
+/// unsolvable (`h <= 1e-12` or `h < sin(theta)`), or `flipped`, and
+/// `Some(Some(delta))` otherwise. For plane/cone and sphere/cone, `flipped`
 /// selects the opposite tangent family.
 pub(crate) fn tangent_delta_cone(
     first: MateRef,
     second: MateRef,
     flipped: bool,
 ) -> Option<Option<Transform3>> {
+    if let Some(result) =
+        super::mate_tangent_cone_cylinder::tangent_delta_cone_cylinder(first, second, flipped)
+    {
+        return Some(result);
+    }
     match (first, second) {
         (
             MateRef::Face {

@@ -28,6 +28,7 @@ mod mate_parallel;
 mod mate_symmetric;
 mod mate_tangent;
 mod mate_tangent_cone;
+mod mate_tangent_cone_cylinder;
 mod transform_is_noop;
 pub(crate) use assembly_mate::{
     canonical_sub_element, coincident_translation, component_insertion, cross, decode_mesh_edge,

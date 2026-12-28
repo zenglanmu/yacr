@@ -2,7 +2,7 @@
 //! faces against planes, spheres and cylinders (either order): two cylinders
 //! or spheres flip between external/internal tangency; a sphere/cylinder has
 //! one external side; a cone is tangent to a plane along a ruling and to a
-//! sphere on its lateral surface (`mate_tangent_cone.rs`); other pairs refuse.
+//! sphere on its lateral surface (`mate_tangent_cone.rs`), or to a cylinder (`mate_tangent_cone_cylinder.rs`); other pairs refuse.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -110,11 +110,11 @@ pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool
 
 /// Whether a resolved tangent reference pair is accepted by `MATE TANGENT`:
 /// two cylinder axes, a cylinder axis and a plane, a conical axis with a known
-/// half angle and apex against a plane or a sphere, a sphere centre and a
-/// plane, another sphere centre or a cylinder axis, in either order. An
+/// half angle and apex against a plane, a sphere or a cylinder, a sphere centre
+/// and a plane, another sphere centre or a cylinder axis, in either order. An
 /// unknown/degenerate cone half angle, a degenerate sphere or a tangency point
-/// below the apex, a cone against a non-plane/non-sphere, a cone against a
-/// cylinder or another cone, two planes, edges and whole bodies are refused.
+/// below the apex, a cone against an unsupported shape or another cone, two
+/// planes, edges and whole bodies are refused.
 pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<MateRef>) -> bool {
     if super::mate_tangent_cone::tangent_pair_supported_cone(first, second) {
         return true;
