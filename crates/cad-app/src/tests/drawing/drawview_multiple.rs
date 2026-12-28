@@ -361,8 +361,8 @@ fn second_and_third_side_views_share_the_sheet_without_duplicating_top() {
         "five projected views split the right column into three equal bands"
     );
     let revision = drawing(&app).revision();
-    let error = run_view(&mut app, &mut session, "BOTTOM", None)
-        .expect_err("a fifth side view is refused");
+    let error =
+        run_view(&mut app, &mut session, "BOTTOM", None).expect_err("a fifth side view is refused");
     let text = format!("{error}");
     assert!(text.contains("drawing.view_limit"), "{text}");
     assert!(

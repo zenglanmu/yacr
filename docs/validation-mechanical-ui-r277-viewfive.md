@@ -84,3 +84,8 @@ python3 scripts/check-i18n.py
   4. `is_projected_view_layout` 未改；含 SECTION/DETAIL viewport 的布局继续按旧 `drawing.view_limit`（"supports one projected side view"）拒绝追加，`detail.rs` 旧测试应保持通过。
   5. 文件行数：`drawview_five.rs` 687 行、`drawview_multiple.rs` 646 行、`frame.rs` 417 行、`app_drawing_view_more.rs` 360 行、`mod.rs` 756 行，均 ≤1000；`app_drawing_view.rs` 未改（947）。
 - 无 `docs/compatibility.md` / `docs/mechanical-command-target.md` 改动（由主控写）。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复 `drawview_five.rs`：旋转线段断言改为端点顺序无关的容差比较（旋转+90 后 LINE 端点顺序为 (0,60)→(0,-40) 与 (10,10)→(-10,10)）；undo 5 视图回到 1 视图时 `VIEW_FIRST FRONT` 撤销会移除 `VIEW_TOP` 层，`VIEW_TOP` 副本断言仅在 `removed != "VIEW_FRONT"` 时执行（末态无 `VIEW_*` 已单独断言）；`cargo fmt --all`。
+- 主控验证：`cad-app --lib drawview` 81 passed、`cad-app --lib model_items` 63、`cad-app --lib` 5596 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11123、file-size 7559、architecture 42）通过。
