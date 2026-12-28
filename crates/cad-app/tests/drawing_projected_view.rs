@@ -237,7 +237,10 @@ fn a_duplicate_projected_direction_is_refused_by_name() {
             },
         )
         .expect_err("a repeated projected direction is refused");
-    assert!(format!("{error}").contains("drawing.view_exists"), "{error}");
+    assert!(
+        format!("{error}").contains("drawing.view_exists"),
+        "{error}"
+    );
 }
 
 /// The `VIEW_<direction>` copies' paper-space extent (width, height).

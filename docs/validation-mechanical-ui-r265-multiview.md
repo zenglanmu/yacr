@@ -112,3 +112,8 @@ python3 scripts/check-architecture.py
 - 不新增命令 ID / 参数 / schema / `.ymodel` minor / i18n / 前端按钮；View Palette 既有
   `DRAWVIEW <direction>` 按钮可重复点击不同方向。未运行任何验证，未声称 cargo/clippy/
   fmt/门禁通过。
+
+## 主控验证修正（2026-12-29）
+
+- 修复 `drawview_multiple.rs` 变量遮蔽编译错误（外层 `bounds` → `all_bounds`、内层 `rect`）；clippy `unnecessary_get_then_check` → `!contains_key`；`cargo fmt --all` 格式化 `app_drawing_view_more.rs`/`drawview_multiple.rs`/`drawing_projected_view.rs`。
+- 主控验证：`cad-app --lib drawview` 75 passed、`cad-app --lib model_items` 63、`cad-app --test drawing_projected_view` 9、`cad-app --lib` 5519 / 3 ignored、`cad-ui-core --lib` 1622 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11106、file-size 7515、architecture 42）通过。

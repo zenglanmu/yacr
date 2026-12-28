@@ -56,16 +56,12 @@ pub(crate) fn is_projected_view_layout(drawing: &DrawingDatabase, layout: &Layou
         let Some(only) = copies.next() else {
             return false;
         };
-        copies.next().is_none()
-            && only.name.to_ascii_uppercase().starts_with("VIEW_")
+        copies.next().is_none() && only.name.to_ascii_uppercase().starts_with("VIEW_")
     })
 }
 
 /// The sole visible copy-geometry layer of a projected viewport.
-fn sole_visible_copy_layer(
-    drawing: &DrawingDatabase,
-    viewport: &PaperViewport,
-) -> Option<LayerId> {
+fn sole_visible_copy_layer(drawing: &DrawingDatabase, viewport: &PaperViewport) -> Option<LayerId> {
     let mut layers = drawing.layers().filter(|layer| {
         crate::app_drawing_items::is_dimension_copy_layer(&layer.name)
             && !viewport
@@ -94,8 +90,8 @@ fn clip_bounds(clip: &[Point3]) -> ((f64, f64), (f64, f64)) {
 fn fit_base(min: Point3, max: Point3, clip: ((f64, f64), (f64, f64))) -> f64 {
     let model_w = (max.x - min.x).max(1e-9);
     let model_h = (max.y - min.y).max(1e-9);
-    let view_w = clip.1.0 - clip.0.0;
-    let view_h = clip.1.1 - clip.0.1;
+    let view_w = clip.1 .0 - clip.0 .0;
+    let view_h = clip.1 .1 - clip.0 .1;
     (view_w / model_w).min(view_h / model_h) * 0.9
 }
 
@@ -224,8 +220,7 @@ impl Application {
                 matrix[1][3] = center_y - sin * center_x - cos * center_y;
                 let spin = Transform3 { matrix };
                 for entity in &mut copies {
-                    entity.geometry =
-                        cad_db::transform_geometry(&entity.geometry, &spin)?;
+                    entity.geometry = cad_db::transform_geometry(&entity.geometry, &spin)?;
                 }
                 let (rotated_min, rotated_max) = bounds_of(&copies).ok_or_else(|| {
                     invalid(
@@ -265,13 +260,7 @@ impl Application {
         let new_clip = clips[viewports.len()];
         viewports.push(PaperViewport {
             clip: clip(new_clip.0, new_clip.1),
-            model_to_paper: fit_transform_scaled(
-                new_min,
-                new_max,
-                new_clip.0,
-                new_clip.1,
-                scale,
-            ),
+            model_to_paper: fit_transform_scaled(new_min, new_max, new_clip.0, new_clip.1, scale),
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: new_overrides,
             frame: None,

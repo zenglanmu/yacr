@@ -164,10 +164,7 @@ fn assert_inside_viewport(
         };
         for (x, y) in points {
             assert!(
-                x >= min_x - 1e-6
-                    && x <= max_x + 1e-6
-                    && y >= min_y - 1e-6
-                    && y <= max_y + 1e-6,
+                x >= min_x - 1e-6 && x <= max_x + 1e-6 && y >= min_y - 1e-6 && y <= max_y + 1e-6,
                 "written point ({x}, {y}) must stay inside viewport {index} \
                  [{min_x}, {max_x}] x [{min_y}, {max_y}]"
             );
@@ -281,36 +278,30 @@ fn second_and_third_side_views_share_the_sheet_without_duplicating_top() {
         ((160.0, 129.0), (277.0, 190.0)),
         ((160.0, 60.0), (277.0, 121.0)),
     ];
-    let bounds: Vec<_> = layout
+    let all_bounds: Vec<_> = layout
         .viewports
         .iter()
         .map(|viewport| clip_bounds(&viewport.clip))
         .collect();
-    assert_eq!(bounds, expected);
-    for (index, bounds) in bounds.iter().enumerate() {
+    assert_eq!(all_bounds, expected);
+    for (index, rect) in all_bounds.iter().enumerate() {
         assert!(
-            bounds.0.0 >= 0.0
-                && bounds.0.1 >= 0.0
-                && bounds.1.0 <= 297.0
-                && bounds.1.1 <= 210.0,
-            "viewport {index} must stay inside the sheet: {bounds:?}"
+            rect.0 .0 >= 0.0 && rect.0 .1 >= 0.0 && rect.1 .0 <= 297.0 && rect.1 .1 <= 210.0,
+            "viewport {index} must stay inside the sheet: {rect:?}"
         );
-        for other in bounds.iter().skip(index + 1) {
-            let overlap = bounds.0.0 < other.1.0
-                && other.0.0 < bounds.1.0
-                && bounds.0.1 < other.1.1
-                && other.0.1 < bounds.1.1;
-            assert!(!overlap, "viewports must not overlap: {bounds:?} {other:?}");
+        for other in all_bounds.iter().skip(index + 1) {
+            let overlap = rect.0 .0 < other.1 .0
+                && other.0 .0 < rect.1 .0
+                && rect.0 .1 < other.1 .1
+                && other.0 .1 < rect.1 .1;
+            assert!(!overlap, "viewports must not overlap: {rect:?} {other:?}");
         }
     }
 
     // Each viewport leaves exactly its own copy layer unfrozen; the other copy
     // layers (including later additions) and the model layer are frozen.
     let names = ["VIEW_TOP", "VIEW_FRONT", "VIEW_RIGHT", "VIEW_ISO"];
-    let ids: Vec<LayerId> = names
-        .iter()
-        .map(|name| layer_id(&app, name))
-        .collect();
+    let ids: Vec<LayerId> = names.iter().map(|name| layer_id(&app, name)).collect();
     for (index, viewport) in layout.viewports.iter().enumerate() {
         for (other_index, id) in ids.iter().enumerate() {
             let expected = if other_index == index {
@@ -335,15 +326,15 @@ fn second_and_third_side_views_share_the_sheet_without_duplicating_top() {
     // A repeated direction stays refused; a fourth side view names the cap;
     // STANDARD keeps its own single-extra-view limit.
     let revision = drawing(&app).revision();
-    let error =
-        run_view(&mut app, &mut session, "RIGHT", None).expect_err("duplicate direction is refused");
+    let error = run_view(&mut app, &mut session, "RIGHT", None)
+        .expect_err("duplicate direction is refused");
     assert!(
         format!("{error}").contains("drawing.view_exists"),
         "{error}"
     );
     assert_eq!(drawing(&app).revision(), revision, "refusals write nothing");
-    let error = run_view(&mut app, &mut session, "LEFT", None)
-        .expect_err("a fourth side view is refused");
+    let error =
+        run_view(&mut app, &mut session, "LEFT", None).expect_err("a fourth side view is refused");
     let text = format!("{error}");
     assert!(text.contains("drawing.view_limit"), "{text}");
     assert!(
@@ -363,28 +354,56 @@ fn second_and_third_side_views_share_the_sheet_without_duplicating_top() {
     );
 
     // Each appended view is its own undo step.
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo ISO");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo ISO");
     let drawing_ref = drawing(&app);
     assert_eq!(
-        drawing_ref.layout(layout_id).expect("sheet").viewports.len(),
+        drawing_ref
+            .layout(layout_id)
+            .expect("sheet")
+            .viewports
+            .len(),
         3
     );
     assert!(!drawing_ref.layers().any(|layer| layer.name == "VIEW_ISO"));
     assert!(drawing_ref.layers().any(|layer| layer.name == "VIEW_RIGHT"));
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo RIGHT");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo RIGHT");
     let drawing_ref = drawing(&app);
     assert_eq!(
-        drawing_ref.layout(layout_id).expect("sheet").viewports.len(),
+        drawing_ref
+            .layout(layout_id)
+            .expect("sheet")
+            .viewports
+            .len(),
         2
     );
-    assert!(!drawing_ref
-        .layers()
-        .any(|layer| layer.name == "VIEW_RIGHT"));
+    assert!(!drawing_ref.layers().any(|layer| layer.name == "VIEW_RIGHT"));
     assert!(drawing_ref.layers().any(|layer| layer.name == "VIEW_FRONT"));
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo FRONT");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo FRONT");
     let drawing_ref = drawing(&app);
     assert_eq!(
-        drawing_ref.layout(layout_id).expect("sheet").viewports.len(),
+        drawing_ref
+            .layout(layout_id)
+            .expect("sheet")
+            .viewports
+            .len(),
         1
     );
     assert!(!drawing_ref
@@ -460,8 +479,8 @@ fn rotate_on_a_later_side_view_rotates_only_that_layer() {
         .map(|entity| (entity.id, entity.geometry))
         .collect();
 
-    let outcome = run_view(&mut app, &mut session, "RIGHT", Some(90.0))
-        .expect("DRAWVIEW RIGHT ROTATE 90");
+    let outcome =
+        run_view(&mut app, &mut session, "RIGHT", Some(90.0)).expect("DRAWVIEW RIGHT ROTATE 90");
     assert_eq!(outcome.objects.len(), 2, "Y and Z line copies");
     assert!(
         outcome.diagnostics[0]
@@ -480,7 +499,10 @@ fn rotate_on_a_later_side_view_rotates_only_that_layer() {
         .map(|entity| (entity.id, entity.geometry))
         .collect();
     assert_eq!(before_top, after_top, "VIEW_TOP copies stay untouched");
-    assert_eq!(before_front, after_front, "VIEW_FRONT copies stay untouched");
+    assert_eq!(
+        before_front, after_front,
+        "VIEW_FRONT copies stay untouched"
+    );
 
     // RIGHT projects (x, y, z) to (y, z): the Y line copy is (-30,0)-(30,0),
     // the Z line copy is (0,0)-(0,20); their combined bounds centre is (0,10).
@@ -505,17 +527,21 @@ fn rotate_on_a_later_side_view_rotates_only_that_layer() {
         })
         .collect();
     assert!(
-        segments.iter().any(|points| (points[0].0 - 10.0).abs() < 1e-9
-            && (points[0].1 + 20.0).abs() < 1e-9
-            && (points[1].0 - 10.0).abs() < 1e-9
-            && (points[1].1 - 40.0).abs() < 1e-9),
+        segments
+            .iter()
+            .any(|points| (points[0].0 - 10.0).abs() < 1e-9
+                && (points[0].1 + 20.0).abs() < 1e-9
+                && (points[1].0 - 10.0).abs() < 1e-9
+                && (points[1].1 - 40.0).abs() < 1e-9),
         "the Y line copy is rotated: {segments:?}"
     );
     assert!(
-        segments.iter().any(|points| (points[0].0 + 10.0).abs() < 1e-9
-            && (points[0].1 - 10.0).abs() < 1e-9
-            && (points[1].0 - 10.0).abs() < 1e-9
-            && (points[1].1 - 10.0).abs() < 1e-9),
+        segments
+            .iter()
+            .any(|points| (points[0].0 + 10.0).abs() < 1e-9
+                && (points[0].1 - 10.0).abs() < 1e-9
+                && (points[1].0 - 10.0).abs() < 1e-9
+                && (points[1].1 - 10.0).abs() < 1e-9),
         "the Z line copy is rotated: {segments:?}"
     );
 
@@ -530,9 +556,8 @@ fn rotate_on_a_later_side_view_rotates_only_that_layer() {
     for name in ["VIEW_TOP", "VIEW_FRONT"] {
         let layer = layer_id(&app, name);
         assert!(
-            app.drawing_view_rotations
-                .get(&(DocumentId(1), layout_id, layer))
-                .is_none(),
+            !app.drawing_view_rotations
+                .contains_key(&(DocumentId(1), layout_id, layer)),
             "{name} has no rotation record"
         );
     }
