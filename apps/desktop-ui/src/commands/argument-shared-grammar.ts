@@ -185,6 +185,13 @@ function isCameraArgument(argument: string): boolean {
 
 function isCentermarkArgument(argument: string): boolean {
   let parts = tokens(argument);
+  if (parts.length > 0 && parts[0].toUpperCase() === 'SLOT') {
+    if (parts.length < 2) return false;
+    const mode = parts[1].toUpperCase();
+    if (mode !== 'CENTER' && mode !== 'ENDS') return false;
+    parts = parts.slice(2);
+    if (parts.length === 0) return true;
+  }
   if (parts.length === 2 && parts[0].toUpperCase() === 'ARM') parts = parts.slice(1);
   if (parts.length !== 1) return false;
   const token = parts[0];

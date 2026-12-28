@@ -48,11 +48,13 @@ mod property_ops;
 mod xplode;
 
 mod cdorder;
+mod center_slot;
 mod centerline_angle;
 mod extend_centerline;
 mod insert_similarity_tolerance;
 mod paper_center;
 pub(crate) use cdorder::{midway_parallel_line, point_add, require_none_payload, resolve_direct};
+pub(crate) use center_slot::{slot_mark_geometries, slot_shape, SlotShape, SLOT_TOLERANCE};
 pub(crate) use centerline_angle::centerline_between;
 pub(crate) use extend_centerline::{color_index, extend_centerline};
 pub(crate) use insert_similarity_tolerance::{

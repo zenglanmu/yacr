@@ -345,6 +345,7 @@ mod multisheet;
 mod note;
 // `CENTERLINE` angle bisector for two non-parallel LINEs (model/paper/copy).
 mod centerline_angle;
+mod centermark_slot;
 mod paper_center_copy;
 mod paper_center_mark_line;
 mod section;

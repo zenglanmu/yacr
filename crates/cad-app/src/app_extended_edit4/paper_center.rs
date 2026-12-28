@@ -76,6 +76,68 @@ fn paper_point(point: Point3) -> Point3 {
     }
 }
 
+/// Flatten one paper-sheet slot entity onto the paper plane (`z = 0`).
+fn slot_paper_geometry(geometry: &SemanticGeometry) -> SemanticGeometry {
+    match geometry {
+        SemanticGeometry::Line { start, end } => SemanticGeometry::Line {
+            start: paper_point(*start),
+            end: paper_point(*end),
+        },
+        SemanticGeometry::Arc {
+            center,
+            normal,
+            radius,
+            start,
+            sweep,
+        } => SemanticGeometry::Arc {
+            center: paper_point(*center),
+            normal: *normal,
+            radius: *radius,
+            start: *start,
+            sweep: *sweep,
+        },
+        other => other.clone(),
+    }
+}
+
+/// Map one drawing-copy slot entity to the paper sheet through the copy
+/// layer's viewport (the same uniform-scale mapping the per-CIRCLE/ARC branch
+/// uses); LINE endpoints flatten to z = 0 and ARC radii take the paper scale.
+fn slot_copy_paper_geometry(
+    geometry: &SemanticGeometry,
+    transform: &cad_representation::layout::ViewportTransform,
+) -> SemanticGeometry {
+    match geometry {
+        SemanticGeometry::Line { start, end } => SemanticGeometry::Line {
+            start: paper_point(transform.model_to_paper(*start)),
+            end: paper_point(transform.model_to_paper(*end)),
+        },
+        SemanticGeometry::Arc {
+            center,
+            normal,
+            radius,
+            start,
+            sweep,
+        } => {
+            let paper_center = paper_point(transform.model_to_paper(*center));
+            let edge = transform.model_to_paper(Point3 {
+                x: center.x + *radius,
+                y: center.y,
+                z: center.z,
+            });
+            let paper_radius = (edge.x - paper_center.x).hypot(edge.y - paper_center.y);
+            SemanticGeometry::Arc {
+                center: paper_center,
+                normal: *normal,
+                radius: paper_radius,
+                start: *start,
+                sweep: *sweep,
+            }
+        }
+        other => other.clone(),
+    }
+}
+
 /// The supported viewport that displays the whole-entity selection when every
 /// selected row is a model-space copy (`SpaceId::Model`, the space
 /// `DRAWVIEW`/`SECTIONVIEW`/`DETAILVIEW` write) on one visible copy-geometry
@@ -129,6 +191,36 @@ impl Application {
                 "centermark",
                 "CENTERMARK on a sheet needs paper-space CIRCLE/ARC selections",
             )?;
+        }
+        if let Some(mode) = options.slot {
+            let items: Vec<(u128, SemanticGeometry)> = entities
+                .iter()
+                .map(|entity| {
+                    let geometry = match copy_view.as_ref() {
+                        Some((transform, _)) => {
+                            slot_copy_paper_geometry(&entity.geometry, transform)
+                        }
+                        None => slot_paper_geometry(&entity.geometry),
+                    };
+                    (entity.id.0, geometry)
+                })
+                .collect();
+            let shape = slot_shape(&items)?;
+            let geometries = slot_mark_geometries(&shape, mode, options.arm)?;
+            require_paper_sheet(drawing, layout, "CENTERMARK")?;
+            let mut outcome = self.commit_paper_center_entities(
+                command,
+                "centermark",
+                drawing,
+                layout,
+                geometries,
+            )?;
+            outcome.diagnostics.push(Diagnostic {
+                object: None,
+                code: "centermark.applied".into(),
+                message: centermark_applied_message(options.arm),
+            });
+            return Ok(outcome);
         }
         let mut geometries = Vec::with_capacity(entities.len() * 2);
         for entity in &entities {

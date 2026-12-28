@@ -1892,7 +1892,7 @@
   "draw.kind.constraintsettings": "约束设置（CONSTRAINTSETTINGS）",
   "draw.kind.constraintsettings.hint": "CONSTRAINTSETTINGS 暂不可用：当前版本没有约束模型。",
   "draw.kind.centermark": "圆心标记（CENTERMARK）",
-  "draw.kind.centermark.hint": "CENTERMARK 在每个选中的圆/圆弧圆心创建两条交叉直线；臂长默认取半径的 10%，可用 `CENTERMARK ARM <distance>` 或 `CENTERMARK <factor>x` 指定绝对长度或半径倍数；一条事务提交，模型空间与图纸空间（选中纸面圆/圆弧）均可用。没有关联式 CENTERMARK 对象，修改后不关联更新。",
+  "draw.kind.centermark.hint": "CENTERMARK 在每个选中的圆/圆弧圆心创建两条交叉直线；臂长默认取半径的 10%，可用 `CENTERMARK ARM <distance>` 或 `CENTERMARK <factor>x` 指定绝对长度或半径倍数；`CENTERMARK SLOT CENTER|ENDS [ARM <distance>|<factor>x]` 选择一个直槽（两条平行直线加两个等半径半圆圆弧，选中这 4 个实体），在槽中点（`CENTER`）或两个端弧圆心（`ENDS`）创建中心标记；一条事务提交，模型空间与图纸空间（选中纸面对象）均可用。没有关联式 CENTERMARK 对象，修改后不关联更新。",
   "draw.kind.centerline": "中心线（CENTERLINE）",
   "draw.kind.centerline.hint": "CENTERLINE 在恰好两条选中的直线之间创建一条直线：平行时创建覆盖投影重叠段的中间直线，非平行时创建过两线交点的角平分线，可用 `EXTENSION <distance>` 与 `GAP <distance>` 调整两端延伸/内缩；一条事务提交，模型空间与图纸空间（选中纸面直线）均可用。没有关联更新。",
   "draw.kind.ncopy": "复制块成员（NCOPY）",

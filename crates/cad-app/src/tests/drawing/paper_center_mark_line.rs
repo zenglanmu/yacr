@@ -99,6 +99,7 @@ fn select(session: &mut SessionState, ids: &[u128]) {
 fn arm_payload(arm: Option<crate::CenterArm>) -> CommandPayload {
     CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand {
         arm,
+        slot: None,
     }))
 }
 

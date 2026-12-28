@@ -22,13 +22,14 @@
 use cad_app::{
     AnnotationBatchPayload, CenterArm, CenterEditPayload, CenterLineCommand, CenterMarkCommand,
     CommandId, CommandPayload, ExtendedCommandId, GroupCommand, GroupEditCommand,
-    HatchOriginCommand, LeaderCommand, MLeaderContentSpec, TextFitCommand,
+    HatchOriginCommand, LeaderCommand, MLeaderContentSpec, SlotCenterMode, TextFitCommand,
 };
 
 use super::diagnostics::cad_error_text;
 use super::CadSession;
 
-/// `CENTERMARK [ARM <distance>|<factor>x]`: the associative centre mark.
+/// `CENTERMARK [SLOT CENTER|ENDS] [ARM <distance>|<factor>x]`: the associative
+/// centre mark.
 pub const CENTERMARK_SELECTOR: &str = "CENTERMARK";
 
 /// `CENTERLINE [EXTENSION <distance>] [GAP <distance>]`: the midway centreline.
@@ -301,13 +302,33 @@ fn parse_point(token: &str) -> Option<cad_domain::Point3> {
     })
 }
 
-/// Parse `CENTERMARK [ARM] <distance>|<factor>x`.
+/// Parse `CENTERMARK [SLOT CENTER|ENDS] [ARM] <distance>|<factor>x`.
 ///
 /// The optional `ARM` keyword is accepted (`CENTERMARK ARM 5`); the value is a
 /// positive finite decimal, optionally suffixed with `x` to mean a factor of the
-/// source radius (`CENTERMARK 0.1x`). Anything else is `None`.
+/// source radius (`CENTERMARK 0.1x`). A leading `SLOT` selects the straight-slot
+/// mode and requires exactly one of `CENTER`/`ENDS` (case-insensitive); the
+/// optional arm form follows the old grammar (`CENTERMARK SLOT ENDS`,
+/// `CENTERMARK SLOT CENTER ARM 5`, `CENTERMARK SLOT ENDS 2x`). Anything else is
+/// `None`.
 pub fn parse_centermark_argument(argument: &str) -> Option<CenterMarkCommand> {
     let mut tokens: Vec<&str> = argument.split_whitespace().collect();
+    let mut slot = None;
+    if tokens
+        .first()
+        .is_some_and(|token| token.eq_ignore_ascii_case("SLOT"))
+    {
+        let mode = match tokens.get(1) {
+            Some(token) if token.eq_ignore_ascii_case("CENTER") => SlotCenterMode::Center,
+            Some(token) if token.eq_ignore_ascii_case("ENDS") => SlotCenterMode::Ends,
+            _ => return None,
+        };
+        tokens.drain(..2);
+        slot = Some(mode);
+        if tokens.is_empty() {
+            return Some(CenterMarkCommand { arm: None, slot });
+        }
+    }
     if tokens.len() == 2 && tokens[0].eq_ignore_ascii_case("ARM") {
         tokens.remove(0);
     }
@@ -329,6 +350,7 @@ pub fn parse_centermark_argument(argument: &str) -> Option<CenterMarkCommand> {
         } else {
             CenterArm::Absolute(value)
         }),
+        slot,
     })
 }
 
@@ -384,6 +406,16 @@ pub fn invalid_center_argument_reason(selector: &str, text: &str) -> String {
     }
 }
 
+/// Stable refusal for a malformed `CENTERMARK SLOT …` argument.
+pub fn invalid_centermark_slot_argument_reason(text: &str) -> String {
+    format!(
+        "centermark.argument: unsupported or malformed CENTERMARK SLOT argument in `{}`: \
+         the typed form is `CENTERMARK SLOT CENTER|ENDS [ARM <distance>|<factor>x]`; \
+         nothing was changed",
+        text.trim()
+    )
+}
+
 impl CadSession {
     /// Dispatch one admitted annotation-batch argument line.
     pub(super) fn annot_argument(
@@ -395,6 +427,13 @@ impl CadSession {
         if selector == CENTERMARK_SELECTOR || selector == CENTERLINE_SELECTOR {
             let (id, payload) = if selector == CENTERMARK_SELECTOR {
                 let Some(parsed) = parse_centermark_argument(argument) else {
+                    if argument
+                        .split_whitespace()
+                        .next()
+                        .is_some_and(|word| word.eq_ignore_ascii_case("SLOT"))
+                    {
+                        return self.refuse_argument(invalid_centermark_slot_argument_reason(text));
+                    }
                     return self.refuse_argument(invalid_center_argument_reason(selector, text));
                 };
                 (

@@ -11,7 +11,7 @@ mod m_insert_command;
 mod two_line_command;
 pub use m_insert_command::{
     AddSelectedCommand, CenterArm, CenterEditPayload, CenterLineCommand, CenterMarkCommand,
-    FlipAxis, GuideCommand, MInsertCommand, MaterialCommand,
+    FlipAxis, GuideCommand, MInsertCommand, MaterialCommand, SlotCenterMode,
 };
 pub use two_line_command::{
     AngularDimensionInput, MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment,

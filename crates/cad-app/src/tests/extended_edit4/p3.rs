@@ -269,6 +269,7 @@ pub(crate) fn centermark_arm_and_centerline_extension_gap_options_apply() {
         ExtendedCommandId::CenterMark,
         CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand {
             arm: Some(crate::CenterArm::Absolute(3.0)),
+            slot: None,
         })),
     )
     .unwrap();
@@ -309,6 +310,7 @@ pub(crate) fn centermark_arm_and_centerline_extension_gap_options_apply() {
         ExtendedCommandId::CenterMark,
         CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand {
             arm: Some(crate::CenterArm::Factor(0.25)),
+            slot: None,
         })),
     )
     .unwrap();

@@ -101,8 +101,15 @@ const CASES = [
   },
   {
     selector: 'CENTERMARK',
-    accepted: ['5', 'ARM 5', '0.1x', '2X'],
-    refused: ['', '0', '-1', '0x', 'ARM', 'ARM 5 6'],
+    accepted: [
+      '5', 'ARM 5', '0.1x', '2X',
+      'SLOT CENTER', 'SLOT ENDS', 'slot center ARM 5', 'SLOT ENDS 2x', 'SLOT CENTER 0.1x',
+    ],
+    refused: [
+      '', '0', '-1', '0x', 'ARM', 'ARM 5 6',
+      'SLOT', 'SLOT FOO', 'SLOT CENTER SLOT ENDS', 'SLOT CENTER ARM',
+      'SLOT CENTER 0', 'SLOT ENDS 0x', 'SLOT CENTER ARM 5 6',
+    ],
   },
   {
     selector: 'CENTERLINE',

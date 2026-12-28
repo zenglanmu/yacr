@@ -46,11 +46,26 @@ pub enum CenterArm {
     /// A factor of the source circle/arc radius (`0.1x` = 10% of the radius).
     Factor(f64),
 }
-/// `CENTERMARK [ARM <distance>|<factor>x]`: the optional arm size; `None` keeps
-/// the declared 10% of the source radius.
+/// Which slot centre mark `CENTERMARK SLOT` writes.
+///
+/// `Center` (`CENTER`) writes one crossing at the midpoint of the straight
+/// slot's two end-arc centres; `Ends` (`ENDS`) writes one crossing at each end
+/// arc centre (the historical per-ARC geometry).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlotCenterMode {
+    /// `CENTERMARK SLOT CENTER`: one mark at the slot midpoint.
+    Center,
+    /// `CENTERMARK SLOT ENDS`: one mark at each end arc centre.
+    Ends,
+}
+/// `CENTERMARK [ARM <distance>|<factor>x]` and
+/// `CENTERMARK SLOT CENTER|ENDS [ARM <distance>|<factor>x]`: the optional arm
+/// size (`None` keeps the declared 10% of the source radius) and the optional
+/// straight-slot mode (`None` keeps the historical CIRCLE/ARC centre mark).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CenterMarkCommand {
     pub arm: Option<CenterArm>,
+    pub slot: Option<SlotCenterMode>,
 }
 /// `CENTERLINE [EXTENSION <distance>] [GAP <distance>]`: how far the midway
 /// line runs past the projected overlap (`extension`) and how far it is inset

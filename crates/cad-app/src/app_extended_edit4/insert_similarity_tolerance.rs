@@ -84,7 +84,10 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         let options = match &command.payload {
-            CommandPayload::None => crate::CenterMarkCommand { arm: None },
+            CommandPayload::None => crate::CenterMarkCommand {
+                arm: None,
+                slot: None,
+            },
             CommandPayload::Center(center) => match center {
                 crate::CenterEditPayload::Mark(options) => *options,
                 crate::CenterEditPayload::Line(_) => {
@@ -115,6 +118,23 @@ impl Application {
             return self.paper_center_mark(session, command, layout, &drawing, options);
         }
         let entities = resolve_direct(session, &drawing, command, "centermark", true)?;
+
+        if let Some(mode) = options.slot {
+            let items: Vec<(u128, SemanticGeometry)> = entities
+                .iter()
+                .map(|entity| (entity.id.0, entity.geometry.clone()))
+                .collect();
+            let shape = slot_shape(&items)?;
+            let geometries = slot_mark_geometries(&shape, mode, options.arm)?;
+            let mut outcome =
+                self.commit_new_entities(session, command, geometries, "centermark")?;
+            outcome.diagnostics.push(Diagnostic {
+                object: None,
+                code: "centermark.applied".into(),
+                message: centermark_applied_message(options.arm),
+            });
+            return Ok(outcome);
+        }
 
         let mut geometries = Vec::with_capacity(entities.len() * 2);
         for entity in &entities {

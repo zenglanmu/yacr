@@ -6,7 +6,7 @@
 use super::super::super::*;
 use cad_app::{
     CenterArm, CenterLineCommand, CenterMarkCommand, GroupCommand, GroupEditCommand, LeaderCommand,
-    MLeaderContentSpec, TextFitCommand,
+    MLeaderContentSpec, SlotCenterMode, TextFitCommand,
 };
 
 use crate::session::annot_arguments::{
@@ -288,21 +288,84 @@ fn centermark_grammar_is_an_absolute_arm_or_a_radius_factor() {
         parse_centermark_argument("ARM 5"),
         Some(CenterMarkCommand {
             arm: Some(CenterArm::Absolute(5.0)),
+            slot: None,
         })
     );
     assert_eq!(
         parse_centermark_argument("0.1x"),
         Some(CenterMarkCommand {
             arm: Some(CenterArm::Factor(0.1)),
+            slot: None,
+        })
+    );
+    assert_eq!(
+        parse_centermark_argument("SLOT CENTER"),
+        Some(CenterMarkCommand {
+            arm: None,
+            slot: Some(SlotCenterMode::Center),
+        })
+    );
+    assert_eq!(
+        parse_centermark_argument("slot ends"),
+        Some(CenterMarkCommand {
+            arm: None,
+            slot: Some(SlotCenterMode::Ends),
+        })
+    );
+    assert_eq!(
+        parse_centermark_argument("SLOT CENTER ARM 5"),
+        Some(CenterMarkCommand {
+            arm: Some(CenterArm::Absolute(5.0)),
+            slot: Some(SlotCenterMode::Center),
+        })
+    );
+    assert_eq!(
+        parse_centermark_argument("SLOT ENDS 2x"),
+        Some(CenterMarkCommand {
+            arm: Some(CenterArm::Factor(2.0)),
+            slot: Some(SlotCenterMode::Ends),
+        })
+    );
+    assert_eq!(
+        parse_centermark_argument("SLOT CENTER 0.1x"),
+        Some(CenterMarkCommand {
+            arm: Some(CenterArm::Factor(0.1)),
+            slot: Some(SlotCenterMode::Center),
         })
     );
     for bad in ["", "0", "-1", "0x", "ARM", "ARM 5 6", "auto"] {
         assert_eq!(parse_centermark_argument(bad), None, "{bad:?}");
     }
+    for bad in [
+        "SLOT",
+        "SLOT FOO",
+        "SLOT CENTER SLOT ENDS",
+        "SLOT CENTER ARM",
+        "SLOT CENTER 0",
+        "SLOT ENDS 0x",
+        "SLOT CENTER -1",
+        "SLOT CENTER ARM 5 6",
+        "SLOT CENTER FOO 5",
+    ] {
+        assert_eq!(parse_centermark_argument(bad), None, "{bad:?}");
+    }
+    assert!(
+        crate::session::invalid_centermark_slot_argument_reason("CENTERMARK SLOT")
+            .contains("centermark.argument")
+    );
     assert_eq!(
         typed_command_argument("CENTERMARK 0.1x"),
         Some(("CENTERMARK", "0.1x"))
     );
+    assert_eq!(
+        typed_command_argument("CENTERMARK SLOT CENTER"),
+        Some(("CENTERMARK", "SLOT CENTER"))
+    );
+    assert_eq!(
+        typed_command_argument("CENTERMARK SLOT ENDS 2x"),
+        Some(("CENTERMARK", "SLOT ENDS 2x"))
+    );
+    assert_eq!(typed_command_argument("CENTERMARK SLOT"), None);
     assert_eq!(typed_command_argument("CENTERMARK"), None);
 }
 

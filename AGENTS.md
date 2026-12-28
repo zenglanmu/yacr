@@ -406,6 +406,15 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （`VIEW_*`/`SECTION_*`/`DETAIL_*`，该层是某个受支持 viewport 的唯一未冻结复制几何层）上的副本
   （CENTERMARK: CIRCLE/ARC，CENTERLINE: 两条 LINE，平行/非平行同规则），先用该 viewport 映射到纸面再按纸面规则写标注
   （中心/臂长按纸面半径比例，`ARM` 绝对值与 `EXTENSION`/`GAP` 为纸面 mm），副本本身不动；
+  `CENTERMARK SLOT CENTER|ENDS [ARM <distance>|<factor>x]` 选择 4 个实体（2 条平行 LINE + 2 个等半径半圆 ARC
+  组成的直槽，来自 `SLOT` 命令，选择顺序任意）：`ENDS` 在两圆弧圆心各写一组十字（4 条 LINE，几何同旧单弧规则），
+  `CENTER` 在圆弧圆心中点（槽中心）写一组十字（2 条 LINE）；臂长默认槽半径 10%、`ARM` 绝对值或 `<factor>x`；
+  模型空间写 active layer/Model，纸面/视图副本写 layer 0/Paper(layout)/draw_order 805/z=0，一步事务/撤销，
+  `centermark.applied` 旧诊断文案复用，副本本身不动；槽判定失败（数量≠4、非 LINE/ARC、半径不等/非正、非半圆、
+  法向≠±Z、中心不重合/不在同一 XY 平面、线不平行/长度不匹配/端点不匹配）按 `centermark.slot_selection` 零写入；
+  无 `SLOT` 的旧 `CENTERMARK`（CIRCLE/ARC 多选、`ARM`/`<factor>x`、旧错误 `centermark.unsupported`/
+  `selection`/`payload`/`invalid_arm`/`degenerate`）逐字不变且不自动尝试槽检测；`SLOT` 后缺子选项/未知/
+  重复/缺值按 `centermark.argument` 解析拒绝零写入；
   `CENTERLINE` 两条 LINE 平行（含反平行/共线）保持旧 `midway_parallel_line` 几何与
   `centerline.degenerate`/`centerline.no_overlap` 错误；非平行（叉积模长大于 `PARALLEL_TOLERANCE`=1e-9）
   时在 XY 平面求两无限直线交点 P，方向取 `normalize(u1+u2)`（u1/u2 按各自 start→end 单位方向），

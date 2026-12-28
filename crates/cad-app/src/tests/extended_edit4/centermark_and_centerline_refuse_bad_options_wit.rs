@@ -26,6 +26,7 @@ pub(crate) fn centermark_and_centerline_refuse_bad_options_without_writing() {
         ExtendedCommandId::CenterMark,
         CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand {
             arm: Some(crate::CenterArm::Absolute(0.0)),
+            slot: None,
         })),
     )
     .unwrap_err();
