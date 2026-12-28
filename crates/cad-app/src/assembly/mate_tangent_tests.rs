@@ -35,16 +35,14 @@ fn apply_direction(transform: &Transform3, direction: Point3) -> Point3 {
 fn is_identity(transform: &Transform3) -> bool {
     let identity = Transform3::identity().matrix;
     (0..3).all(|row| {
-        (0..4)
-            .all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+        (0..4).all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
     })
 }
 
 fn is_pure_translation(transform: &Transform3) -> bool {
     let identity = Transform3::identity().matrix;
     (0..3).all(|row| {
-        (0..3)
-            .all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
+        (0..3).all(|column| (transform.matrix[row][column] - identity[row][column]).abs() < 1e-9)
     })
 }
 
@@ -513,8 +511,7 @@ fn sphere_axis_tangent_moves_to_the_radius_sum_on_the_current_side() {
         moved.x.abs() < 1e-9 && (moved.y + 5.0).abs() < 1e-9 && moved.z.abs() < 1e-9,
         "{moved:?}"
     );
-    let moved_center =
-        tangent_delta(cylinder, on_axis, false).expect("degenerate reverse delta");
+    let moved_center = tangent_delta(cylinder, on_axis, false).expect("degenerate reverse delta");
     let moved = apply_point(&moved_center, p(0.0, 0.0, 5.0));
     assert!(
         moved.x.abs() < 1e-9 && (moved.y - 5.0).abs() < 1e-9 && (moved.z - 5.0).abs() < 1e-9,

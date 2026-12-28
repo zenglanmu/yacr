@@ -68,3 +68,8 @@ python3 scripts/check-architecture.py
 - `max_entry_bytes_gate.rs`/`max_entry_bytes_table.rs` 依赖 `read.rs` 既有重导出经 `use super::*` 解析（与既有 `drawing_view_rotations_gate.rs` 等 sibling gate 同一模式）；新增的 `max_entry_bytes` → gate/table 重导出与 `read.rs` 的 `pub(crate) use max_entry_bytes::{...}` 形成模块间重导出链，需主控 `cargo check`/`clippy` 确认无 glob/import 循环告警。
 - `parse`/`open`/`gate` 与 `TABLE_ENTRIES` 为逐行搬运，无行为/错误码/归档语义变化；仅新增文件头模块文档与 `read.rs` 两行 `mod` 声明。
 - 未运行 `cargo fmt`：新文件沿用原缩进；主控 `cargo fmt --all -- --check` 若报告格式差异（例如测试模块去缩进后的多行调用布局），为纯格式化，不改语义。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo test -p cad-app --lib tangent` 77 passed / 1 ignored；`cargo test -p cad-store-zip --locked` 全部通过；`cargo check -p cad-app -p cad-store-zip --all-targets --locked` 通过；`cad-app --lib` 5611 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored；10-crate clippy、fmt、门禁（i18n 11123、file-size 7568、architecture 42、file-naming、command-docs 0 mismatches）通过；`cargo fmt --all` 已格式化 `mate_tangent_tests.rs`。
+- 主控真实宿主证据：`scripts/capture-full.sh --no-build` + Weston headless 打开 `drawing-mechanical.ymodel`，probe 点特征页签“孔”打开 Hole 面板，读回 `holeButton=true`、螺纹下拉 5 个 optgroup（公制 26/英制 23/BSPP 9/BSPT 9/NPT 9，共 76 标准 + 自定义共 77 option）、error=no error；产出 `docs/evidence/mechanical-ui-r282-2026-12-29/r282-hole-panel.png`（1600×931，222461 bytes）与日志；截图显示 Hole 面板提示与上方工具；下拉在折叠区下方由读回确认。
