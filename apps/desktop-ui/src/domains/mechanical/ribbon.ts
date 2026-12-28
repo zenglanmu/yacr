@@ -247,6 +247,13 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   { id: 'mechanical.model_items', labelKey: 'drawing.item.model_items', icon: 'list', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
   { id: 'mechanical.center_mark', labelKey: 'drawing.item.center_mark', icon: 'circle', command: 'CENTERMARK' },
   { id: 'mechanical.center_line', labelKey: 'drawing.item.center_line', icon: 'line', command: 'CENTERLINE' },
+  // The paper note and part-balloon tools: the Note row opens the Note panel
+  // (which owns the coordinates/text/border and dispatches `DRAWNOTE`), and
+  // the Balloon row opens the Symbols panel filtered to its balloon tool
+  // section (which owns the item/coordinates/leader and dispatches `BALLOON`).
+  // Both reuse the Markup rows' shell action tokens and catalog label/glyph.
+  { id: 'mechanical.drawing_note', labelKey: 'draw.kind.drawnote', icon: 'pencil', action: SHELL_ACTIONS.drawingNote },
+  { id: 'mechanical.drawing_balloon', labelKey: 'draw.kind.balloon', icon: 'circle', action: SHELL_ACTIONS.drawingBalloon },
   // The paper symbols: the row opens the Symbols panel, which owns the paper
   // coordinates/text and dispatches `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/
   // `SURFACEFINISH`/`HOLECALLOUT`.

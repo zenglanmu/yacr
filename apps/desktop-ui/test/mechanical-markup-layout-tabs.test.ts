@@ -481,11 +481,11 @@ test('the Help Center lists both new tab categories and the new real rows', () =
       'drawing.panel.symbols', 'drawing.panel.symbols.hint',
     ],
     [
-      SHELL_ACTIONS.drawingNote, 'mechanical.markup.note', 'mechanical.tab.markup',
+      SHELL_ACTIONS.drawingNote, 'mechanical.drawing_note', 'mechanical.tab.drawing',
       'draw.kind.drawnote', 'draw.kind.drawnote.hint',
     ],
     [
-      SHELL_ACTIONS.drawingBalloon, 'mechanical.markup.balloon', 'mechanical.tab.markup',
+      SHELL_ACTIONS.drawingBalloon, 'mechanical.drawing_balloon', 'mechanical.tab.drawing',
       'draw.kind.balloon', 'draw.kind.balloon.hint',
     ],
     [
