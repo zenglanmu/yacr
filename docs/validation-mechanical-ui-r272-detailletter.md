@@ -106,3 +106,7 @@ python3 scripts/check-architecture.py
 - 第 2 个 detail 的旧诊断文案仍写 `A label`（为保持旧测试逐字不变），与新增的 `B` 标签文本
   不完全一致；若主控希望诊断同步字母，需要同步 `detail_poly.rs` 的精确诊断断言（旧→新）。
 - `docs/compatibility.md` / `docs/mechanical-command-target.md` 主控同步；历史轮次文档不追改。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo test -p cad-app --lib detail` 117 passed、`cad-app --lib` 5545 / 3 ignored、`cad-ui-core --lib` 1637 / 1 ignored、10-crate clippy、fmt、`npm test` 6801 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11115、file-size 7537、architecture 42）通过。

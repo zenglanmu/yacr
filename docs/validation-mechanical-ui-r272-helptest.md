@@ -67,3 +67,7 @@ python3 scripts/check-architecture.py
 - `fallback` 文件复制了 `localizer`/`catalogs`/`expectedEntries` helper 以保持两个测试块与旧文件逐字一致；后续如修改机械帮助目录投影逻辑，需同步原文件与 `fallback` 两处 helper（`dialog` 不依赖这些 helper）。
 - `mechanical-weldment-panel.test.ts` 的行数守卫只列了原文件，未新增监听两个新文件；新文件 248/266 行均远低于 1000，原文件 584 ≤ 700 目标。
 - 仅移动测试、无源码变化；若主控 `npm test` 出现失败，应优先检查新文件导入路径或是否有遗漏的 helper 依赖。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo test -p cad-app --lib detail` 117 passed、`cad-app --lib` 5545 / 3 ignored、`cad-ui-core --lib` 1637 / 1 ignored、10-crate clippy、fmt、`npm test` 6801 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11115、file-size 7537、architecture 42）通过。
