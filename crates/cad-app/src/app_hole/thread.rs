@@ -29,14 +29,18 @@
 //! validation).
 //!
 //! A designation absent from both tables is also resolved as a custom metric
-//! thread `M<major>x<pitch>` (case-insensitive `M`/`m` and `x`/`X`): both
-//! numbers are finite positive plain decimals, the pitch is smaller than the
-//! major diameter and neither exceeds [`HOLE_MAX_THREAD_NOMINAL`]. Its
-//! tap-drill diameter is `major - pitch` (same `1e-6` tolerance and
-//! `hole.thread_standard` refusal), the main hole must match it, and the
-//! payload's `thread_nominal` must be the designation's major diameter within
-//! `1e-6` (`hole.thread` otherwise). The table lookup runs first, so a listed
-//! standard keeps its own nominal and tap drill.
+//! thread `M<major>x<pitch>` (case-insensitive `M`/`m` and `x`/`X`) or a
+//! custom metric trapezoidal thread `Tr<major>x<pitch>` (case-insensitive
+//! `Tr`/`TR`/`tr` and `x`/`X`): both numbers are finite positive plain
+//! decimals, the pitch is smaller than the major diameter and neither exceeds
+//! [`HOLE_MAX_THREAD_NOMINAL`]. Its tap-drill diameter is `major - pitch`
+//! (same `1e-6` tolerance and `hole.thread_standard` refusal), the main hole
+//! must match it, and the payload's `thread_nominal` must be the
+//! designation's major diameter within `1e-6` (`hole.thread` otherwise). The
+//! canonical designation is `M<major>x<pitch>` / `Tr<major>x<pitch>` (prefix
+//! `M` or `Tr`, separator `x` lowercase, trailing zeros dropped). The table
+//! lookup runs first, so a listed standard keeps its own nominal and tap
+//! drill.
 
 use super::*;
 use cad_db::{DbEntity, DbObject, EntityRenderAttributes};
@@ -467,12 +471,11 @@ fn parse_decimal(text: &str) -> Option<f64> {
     value.is_finite().then_some(value)
 }
 
-/// Resolve a custom metric designation `M<major>x<pitch>` to its canonical
-/// name, major diameter, pitch and tap-drill diameter (`major - pitch`).
-/// Both numbers are finite positive plain decimals, the pitch is smaller than
-/// the major diameter and neither exceeds [`HOLE_MAX_THREAD_NOMINAL`].
-pub(super) fn custom_metric(name: &str) -> Option<(String, f64, f64, f64)> {
-    let rest = name.trim().strip_prefix(['M', 'm'])?;
+/// Parse the `<major>x<pitch>` tail shared by the custom metric and custom
+/// trapezoidal designations. Both numbers are finite positive plain decimals,
+/// the pitch is smaller than the major diameter and neither exceeds
+/// [`HOLE_MAX_THREAD_NOMINAL`]; the tap drill is `major - pitch`.
+fn custom_pair(rest: &str) -> Option<(f64, f64)> {
     let (major_text, pitch_text) = rest.split_once(['x', 'X'])?;
     let major = parse_decimal(major_text)?;
     let pitch = parse_decimal(pitch_text)?;
@@ -486,7 +489,34 @@ pub(super) fn custom_metric(name: &str) -> Option<(String, f64, f64, f64)> {
     if !(tap_drill.is_finite() && tap_drill > 0.0) {
         return None;
     }
-    Some((format!("M{major}x{pitch}"), major, pitch, tap_drill))
+    Some((major, pitch))
+}
+
+/// Resolve a custom metric designation `M<major>x<pitch>` to its canonical
+/// name, major diameter, pitch and tap-drill diameter (`major - pitch`).
+/// Both numbers are finite positive plain decimals, the pitch is smaller than
+/// the major diameter and neither exceeds [`HOLE_MAX_THREAD_NOMINAL`].
+pub(super) fn custom_metric(name: &str) -> Option<(String, f64, f64, f64)> {
+    let rest = name.trim().strip_prefix(['M', 'm'])?;
+    let (major, pitch) = custom_pair(rest)?;
+    Some((format!("M{major}x{pitch}"), major, pitch, major - pitch))
+}
+
+/// Resolve a custom metric trapezoidal designation `Tr<major>x<pitch>`
+/// (case-insensitive `Tr`/`TR`/`tr` and `x`/`X`) to its canonical name, major
+/// diameter, pitch and tap-drill diameter (`major - pitch`). The digits follow
+/// the same rules as [`custom_metric`], and the canonical name is
+/// `Tr<major>x<pitch>` (uppercase `T`, lowercase `r` and `x`).
+pub(super) fn custom_trapezoidal(name: &str) -> Option<(String, f64, f64, f64)> {
+    let text = name.trim();
+    let mut chars = text.chars();
+    let t = chars.next()?;
+    let r = chars.next()?;
+    if !matches!(t, 'T' | 't') || !matches!(r, 'r' | 'R') {
+        return None;
+    }
+    let (major, pitch) = custom_pair(chars.as_str())?;
+    Some((format!("Tr{major}x{pitch}"), major, pitch, major - pitch))
 }
 
 /// The cosmetic thread circle appended to the hole transaction.
@@ -505,13 +535,21 @@ pub(super) struct CosmeticThread {
 /// Returns the nominal when present so the caller can build the circle on the
 /// resolved hole top plane.
 pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
-    let mut custom_designation: Option<(String, f64)> = None;
+    let mut custom_designation: Option<(String, f64, &'static str)> = None;
     if let Some(name) = input.thread_standard.as_deref() {
         let (canonical, tap_drill) = match thread_standard(name) {
             Some((canonical, _, tap_drill)) => (canonical.to_string(), tap_drill),
             None => {
-                let (canonical, major, _pitch, tap_drill) =
-                    custom_metric(name).ok_or_else(|| {
+                let (canonical, major, _pitch, tap_drill, family) = custom_metric(name)
+                    .map(|(canonical, major, pitch, tap_drill)| {
+                        (canonical, major, pitch, tap_drill, "metric")
+                    })
+                    .or_else(|| {
+                        custom_trapezoidal(name).map(|(canonical, major, pitch, tap_drill)| {
+                            (canonical, major, pitch, tap_drill, "trapezoidal")
+                        })
+                    })
+                    .ok_or_else(|| {
                         invalid(
                             "hole.thread",
                             format!(
@@ -524,11 +562,13 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
                                  3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, \
                                  7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, or a custom \
                                  metric thread M<major>x<pitch> (positive finite major and \
-                                 pitch, pitch < major)"
+                                 pitch, pitch < major), or a custom trapezoidal thread \
+                                 Tr<major>x<pitch> (positive finite major and pitch, pitch \
+                                 < major)"
                             ),
                         )
                     })?;
-                custom_designation = Some((canonical.clone(), major));
+                custom_designation = Some((canonical.clone(), major, family));
                 (canonical, tap_drill)
             }
         };
@@ -543,11 +583,11 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
         }
     }
     let Some(nominal) = input.thread_nominal else {
-        if let Some((canonical, _major)) = custom_designation {
+        if let Some((canonical, _major, family)) = &custom_designation {
             return Err(invalid(
                 "hole.thread",
                 format!(
-                    "the custom metric designation {canonical} needs its major diameter as \
+                    "the custom {family} designation {canonical} needs its major diameter as \
                      the thread nominal"
                 ),
             ));
@@ -569,12 +609,12 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
             ),
         ));
     }
-    if let Some((canonical, major)) = custom_designation {
-        if (nominal - major).abs() > TAP_DRILL_TOLERANCE {
+    if let Some((canonical, major, family)) = &custom_designation {
+        if (nominal - *major).abs() > TAP_DRILL_TOLERANCE {
             return Err(invalid(
                 "hole.thread",
                 format!(
-                    "thread nominal {nominal} does not match the custom metric designation \
+                    "thread nominal {nominal} does not match the custom {family} designation \
                      {canonical} (nominal {major})"
                 ),
             ));

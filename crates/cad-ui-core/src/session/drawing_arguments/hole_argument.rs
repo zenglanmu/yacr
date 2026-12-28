@@ -6,9 +6,10 @@
 //! unified inch UNC/UNF name (`#4-40`..`1-1/4-12`, 23 names) — is parsed into
 //! `thread_standard` (canonical form) plus its nominal diameter in
 //! `thread_nominal`; the host requires the matching tap-drill hole diameter.
-//! A custom metric designation `M<major>x<pitch>` (positive finite plain
-//! decimals, pitch smaller than the major diameter) is canonicalised the same
-//! way and uses `major - pitch` as the tap drill.
+//! A custom metric designation `M<major>x<pitch>` or a custom trapezoidal
+//! designation `Tr<major>x<pitch>` (positive finite plain decimals, pitch
+//! smaller than the major diameter) is canonicalised the same way and uses
+//! `major - pitch` as the tap drill.
 
 use cad_app::{CommandId, CommandPayload, ExtendedCommandId};
 

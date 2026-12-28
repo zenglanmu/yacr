@@ -25,11 +25,12 @@
 // sign, slash and hyphen kept for inch) and locally requires the main hole
 // diameter to be that standard's tap-drill diameter; the host repeats the
 // check and owns the `hole.thread_standard` refusal. A custom metric thread
-// `M<major>x<pitch>` (`M`/`m` and `x`/`X` case-insensitive, both numbers
-// finite positive plain decimals, pitch smaller than the major diameter, both
-// at most 1e6) is canonicalised the same way and requires the main hole
-// diameter to equal `major - pitch` within `1e-6`. `THREAD` only appends a
-// cosmetic construction circle on the host.
+// `M<major>x<pitch>` or a custom metric trapezoidal thread `Tr<major>x<pitch>`
+// (prefix and `x`/`X` case-insensitive, both numbers finite positive plain
+// decimals, pitch smaller than the major diameter, both at most 1e6) is
+// canonicalised the same way and requires the main hole diameter to equal
+// `major - pitch` within `1e-6`. `THREAD` only appends a cosmetic construction
+// circle on the host.
 // Whether a document is open, whether a body (and for the point form, a sketch
 // point; for the face form, one planar face) is selected, whether the centre
 // is inside the body and the cross-value counterbore/countersink rules (wider
@@ -165,14 +166,15 @@ export function inchThread(value: string): MetricThread | null {
 
 /**
  * Resolve any of the 49 standard designations (metric or inch) case-insensitively,
- * falling back to a custom metric thread `M<major>x<pitch>` when no table row
- * matches. The table is checked first, so a listed standard keeps its own tap
- * drill.
+ * falling back to a custom metric thread `M<major>x<pitch>` or a custom metric
+ * trapezoidal thread `Tr<major>x<pitch>` when no table row matches. The table
+ * is checked first, so a listed standard keeps its own tap drill.
  */
 export function threadStandard(value: string): MetricThread | null {
   const upper = value.trim().toUpperCase();
   return THREAD_STANDARDS.find(thread => thread.name.toUpperCase() === upper)
-    ?? customMetricThread(value);
+    ?? customMetricThread(value)
+    ?? customTrapezoidalThread(value);
 }
 
 /**
@@ -192,6 +194,26 @@ export function customMetricThread(value: string): MetricThread | null {
   if (!(major > 0 && pitch > 0 && pitch < major)) return null;
   if (major > 1e6 || pitch > 1e6) return null;
   const name = `M${canonicalNumber(major)}x${canonicalNumber(pitch)}`;
+  return { name, nominal: major, tapDrill: major - pitch };
+}
+
+/**
+ * Resolve a custom metric trapezoidal thread `Tr<major>x<pitch>` (`Tr`/`TR`
+ * and `x`/`X` case-insensitive): both numbers must be finite positive plain
+ * decimals, pitch smaller than the major diameter and both at most 1e6. The
+ * canonical name is `Tr<major>x<pitch>` and the tap drill is `major - pitch`.
+ */
+export function customTrapezoidalThread(value: string): MetricThread | null {
+  const text = value.trim();
+  if (text.length < 3 || text.slice(0, 2).toUpperCase() !== 'TR') return null;
+  const parts = text.slice(2).split(/[xX]/);
+  if (parts.length !== 2) return null;
+  const major = parseDecimal(parts[0]);
+  const pitch = parseDecimal(parts[1]);
+  if (major === null || pitch === null) return null;
+  if (!(major > 0 && pitch > 0 && pitch < major)) return null;
+  if (major > 1e6 || pitch > 1e6) return null;
+  const name = `Tr${canonicalNumber(major)}x${canonicalNumber(pitch)}`;
   return { name, nominal: major, tapDrill: major - pitch };
 }
 
@@ -217,8 +239,9 @@ export function customMetricThread(value: string): MetricThread | null {
  * standard thread name (metric or unified inch) is written as the canonical
  * designation (`THREAD M6`, `THREAD 1/4-20`) and requires the main diameter to
  * equal that standard's tap-drill diameter (within `1e-6`); otherwise it
- * returns `null`. A custom metric designation `M<major>x<pitch>` is written
- * canonically (`THREAD M7x1`) and requires the main diameter to equal
+ * returns `null`. A custom metric designation `M<major>x<pitch>` or custom
+ * metric trapezoidal designation `Tr<major>x<pitch>` is written canonically
+ * (`THREAD M7x1`, `THREAD Tr10x2`) and requires the main diameter to equal
  * `major - pitch` within `1e-6`.
  */
 export function holeCommand(

@@ -49,6 +49,7 @@ mod header_arguments;
 mod hole_arguments;
 mod hole_custom_thread_arguments;
 mod hole_thread_arguments;
+mod hole_trapezoidal_thread_arguments;
 mod hole_thread_fine_arguments;
 mod ibl_environment;
 mod image_arguments;

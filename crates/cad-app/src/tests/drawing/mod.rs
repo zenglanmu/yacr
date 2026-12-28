@@ -616,6 +616,8 @@ mod hole_thread_standard_more;
 mod hole_thread_sharp;
 // `HOLE ... THREAD M<major>x<pitch>`: custom metric threads (tap drill = major - pitch).
 mod hole_thread_custom;
+// `HOLE ... THREAD Tr<major>x<pitch>`: custom trapezoidal threads (tap drill = major - pitch).
+mod hole_thread_trapezoidal;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 mod loft_closed;
