@@ -145,6 +145,7 @@ fn cut_with(
                 hatch_angle_deg,
                 hatch_scale,
                 view_scale,
+                pattern: None,
             }),
         },
     )

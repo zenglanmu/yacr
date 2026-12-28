@@ -662,6 +662,7 @@ fn section_copy_line_uses_the_section_viewport() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         }),
     )
     .expect("SECTIONVIEW");

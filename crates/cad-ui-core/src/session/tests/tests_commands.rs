@@ -92,6 +92,7 @@ mod revision_arguments;
 mod revision_table_export;
 mod scale_list_arguments;
 mod section_arguments;
+mod section_pattern_arguments;
 mod select_filter;
 mod selection_cycling;
 mod shape_block_arguments;

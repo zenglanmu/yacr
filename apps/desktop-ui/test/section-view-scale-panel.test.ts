@@ -120,7 +120,7 @@ test('the section panel adds an optional view scale input after the hatch scale'
   assert.ok(viewScaleAt > scaleAt, 'view scale sits below the hatch scale');
   assert.ok(
     source.includes(
-      'sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale)',
+      'sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale, pattern)',
     ),
     'the helper receives the angle, hatch scale and view scale',
   );

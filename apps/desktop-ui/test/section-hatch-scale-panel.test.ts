@@ -80,7 +80,7 @@ test('the section panel adds an optional scale input after the angle', async () 
   assert.ok(coordinatesAt >= 0 && angleAt > coordinatesAt, 'angle sits below the four coordinates');
   assert.ok(scaleAt > angleAt, 'scale sits below the angle');
   assert.ok(
-    source.includes('sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale)'),
+    source.includes('sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale, pattern)'),
     'the helper receives the angle and scale',
   );
   assert.ok(source.includes("scale.trim() !== ''"), 'a blank scale keeps the host default');

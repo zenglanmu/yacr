@@ -127,6 +127,7 @@ fn cut_with_scale(
                 hatch_angle_deg: angle,
                 hatch_scale: scale,
                 view_scale: None,
+                pattern: None,
             }),
         },
     )

@@ -661,6 +661,7 @@ fn limits_after_five_views_and_standard_keep_old_refusals() {
                     hatch_angle_deg: None,
                     hatch_scale: None,
                     view_scale: None,
+                    pattern: None,
                 }),
             },
         )

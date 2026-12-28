@@ -1,6 +1,7 @@
 //! `SECTIONVIEW`: one planar section of a single body, drawn as paper geometry.
 //!
-//! A `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
+//! A `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]
+//! [PATTERN ANSI31|ANSI32|ANSI37]`
 //! cut line (model XY, axis-aligned) is the cutting plane of a section view. The bounded slice
 //! sections **one axis-aligned body's display bounds**: the plane must cross
 //! the body, and the view is the resulting rectangle (horizontal span of the
@@ -16,7 +17,13 @@
 //! is divided by `factor` and the paper centre maps to the same model anchor
 //! (`None` or 1.0 keeps the automatic fit transform bit-for-bit). It changes
 //! only the section viewport's `model_to_paper` transform, never the section
-//! rectangle, hatch, label or parent cut marker. The rectangle and hatch
+//! rectangle, hatch, label or parent cut marker. The optional
+//! `PATTERN ANSI31|ANSI32|ANSI37` selects the hatch pattern: omitted or
+//! `ANSI31` is the historical single family at the hatch angle, `ANSI32` adds
+//! a second parallel family at `3 * step` spacing shifted by `sqrt(2) * step`
+//! along the normal, and `ANSI37` adds the crossing family at angle + 90°;
+//! the families share the 40-line cap and are emitted family 1 first. The
+//! rectangle and hatch
 //! are ordinary model entities on a `SECTION_<n>` layer plus a second paper
 //! viewport, so they persist and undo like any drawing geometry. The parent
 //! view gets the static cut marker on a separate `CUTMARK_<n>` layer: the
@@ -44,6 +51,7 @@
 //! single-viewport layout (top + the full right band) is unchanged.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
+use crate::app_drawing_section_hatch::{section_hatch, HATCH_CAP};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
 use crate::app_drawing_view::{clip, fit_transform};
 use crate::*;
@@ -57,7 +65,6 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
-const HATCH_CAP: usize = 40;
 /// Largest accepted `SECTIONVIEW ... SCALE <factor>` hatch spacing factor,
 /// the same bound as `DRAWVIEW ... SCALE <factor>`.
 pub const SECTION_HATCH_SCALE_MAX: f64 = 1000.0;
@@ -76,10 +83,22 @@ const CUT_LABEL_OFFSET: f64 = 2.0;
 const CUTMARK_MODEL_ORDER: i64 = 6100;
 const CUTMARK_LABEL_ORDER: i64 = 6110;
 
+/// The hatch line pattern of a section view. `Ansi31` is the historical single
+/// family at the hatch angle (also what `pattern: None` means); `Ansi32` is a
+/// second parallel family offset along the normal; `Ansi37` is a crossing
+/// family at the hatch angle + 90°.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SectionPattern {
+    Ansi31,
+    Ansi32,
+    Ansi37,
+}
+
 /// A straight section cut line in model coordinates (`x1 y1 x2 y2`) plus an
 /// optional hatch angle in degrees (`None` = the historical 45° hatch), an
-/// optional hatch spacing scale factor (`None` = 1.0) and an optional section
-/// view scale factor (`None` = the automatic fit, 1.0).
+/// optional hatch spacing scale factor (`None` = 1.0), an optional section
+/// view scale factor (`None` = the automatic fit, 1.0) and an optional hatch
+/// pattern (`None` = `ANSI31`, the historical single family).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SectionViewInput {
     pub start: [f64; 2],
@@ -87,6 +106,7 @@ pub struct SectionViewInput {
     pub hatch_angle_deg: Option<f64>,
     pub hatch_scale: Option<f64>,
     pub view_scale: Option<f64>,
+    pub pattern: Option<SectionPattern>,
 }
 
 /// Normalize a hatch angle in degrees to `[0, 180)`: a hatch direction and the
@@ -299,48 +319,6 @@ fn section_extents(
     }
 }
 
-/// Clip the hatch line `normal · p = offset` against the section rectangle.
-/// `direction` is the unit line direction `(cos θ, sin θ)` and `normal` is
-/// `(-sin θ, cos θ)`. Returns the endpoints of the inside span when it is
-/// longer than the 1e-9 degeneracy tolerance.
-fn clip_hatch_segment(
-    x0: f64,
-    x1: f64,
-    y0: f64,
-    y1: f64,
-    direction: (f64, f64),
-    normal: (f64, f64),
-    offset: f64,
-) -> Option<((f64, f64), (f64, f64))> {
-    let mut low = f64::NEG_INFINITY;
-    let mut high = f64::INFINITY;
-    for (anchor, dir, min, max) in [
-        (offset * normal.0, direction.0, x0, x1),
-        (offset * normal.1, direction.1, y0, y1),
-    ] {
-        if dir.abs() < 1e-12 {
-            if anchor < min || anchor > max {
-                return None;
-            }
-        } else {
-            let first = (min - anchor) / dir;
-            let second = (max - anchor) / dir;
-            low = low.max(first.min(second));
-            high = high.min(first.max(second));
-        }
-    }
-    if high - low <= 1e-9 {
-        return None;
-    }
-    let point = |t: f64| {
-        (
-            offset * normal.0 + t * direction.0,
-            offset * normal.1 + t * direction.1,
-        )
-    };
-    Some((point(low), point(high)))
-}
-
 /// The section outline plus its bounded parallel hatch, and whether the hatch
 /// hit `HATCH_CAP` while more hatch lines remained.
 struct SectionGeometry {
@@ -348,97 +326,27 @@ struct SectionGeometry {
     truncated: bool,
 }
 
-/// The outline plus a bounded parallel hatch inside it at `angle_deg` (already
+/// The outline plus a bounded hatch inside it at `angle_deg` (already
 /// normalized to `[0, 180)`) with spacing multiplied by `scale` (validated by
-/// the caller: finite, positive and at most `SECTION_HATCH_SCALE_MAX`).
-///
-/// `truncated` is `true` exactly when the loop stopped because `HATCH_CAP`
-/// hatch lines were already drawn while the next candidate offset still lies
-/// inside the section rectangle; the first `HATCH_CAP` hatch lines are kept so
-/// geometry is unchanged.
+/// the caller: finite, positive and at most `SECTION_HATCH_SCALE_MAX`). The
+/// pattern families come from `app_drawing_section_hatch`; `None` is the
+/// historical `ANSI31` single family.
 fn section_geometry(
     layer: LayerId,
     horizontal: (f64, f64),
     vertical: (f64, f64),
     angle_deg: f64,
     scale: f64,
+    pattern: Option<SectionPattern>,
 ) -> SectionGeometry {
-    let (x0, x1) = horizontal;
-    let (y0, y1) = vertical;
-    let mut segments: Vec<((f64, f64), (f64, f64))> = vec![
-        ((x0, y0), (x1, y0)),
-        ((x1, y0), (x1, y1)),
-        ((x1, y1), (x0, y1)),
-        ((x0, y1), (x0, y0)),
-    ];
-    let mut truncated = false;
-    let spacing = (x1 - x0).max(y1 - y0) / 8.0;
-    if spacing > 1e-9 {
-        if angle_deg == 45.0 && scale == 1.0 {
-            // Historical 45° hatch: the lines `y = x + c` have normal distance
-            // `spacing / sqrt(2)` and step by `spacing` in `c`. Kept verbatim
-            // so the default section view (omitted or `ANGLE 45`) draws the
-            // exact same coordinates as before.
-            let mut c = y0 - x1;
-            loop {
-                if segments.len() >= HATCH_CAP + 4 {
-                    truncated = c <= y1 - x0;
-                    break;
-                }
-                if c > y1 - x0 {
-                    break;
-                }
-                let start = x0.max(y0 - c);
-                let end = x1.min(y1 - c);
-                if end - start > 1e-9 {
-                    segments.push(((start, start + c), (end, end + c)));
-                }
-                c += spacing;
-            }
-        } else {
-            let theta = angle_deg.to_radians();
-            let mut direction = (theta.cos(), theta.sin());
-            if direction.0.abs() < 1e-12 {
-                direction.0 = 0.0;
-            }
-            if direction.1.abs() < 1e-12 {
-                direction.1 = 0.0;
-            }
-            let normal = (-direction.1, direction.0);
-            // The legacy 45° family has normal spacing `spacing / sqrt(2)`;
-            // use the same normal step for every angle, multiplied by the
-            // hatch scale factor.
-            let step = spacing / std::f64::consts::SQRT_2 * scale;
-            let mut offset_low = f64::INFINITY;
-            let mut offset_high = f64::NEG_INFINITY;
-            for (x, y) in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)] {
-                let offset = normal.0 * x + normal.1 * y;
-                offset_low = offset_low.min(offset);
-                offset_high = offset_high.max(offset);
-            }
-            let mut offset = offset_low;
-            loop {
-                if segments.len() >= HATCH_CAP + 4 {
-                    truncated = offset <= offset_high;
-                    break;
-                }
-                if offset > offset_high {
-                    break;
-                }
-                if let Some((a, b)) = clip_hatch_segment(x0, x1, y0, y1, direction, normal, offset)
-                {
-                    segments.push((a, b));
-                }
-                offset += step;
-            }
-        }
-    }
+    let hatch = section_hatch(horizontal, vertical, angle_deg, scale, pattern);
     SectionGeometry {
-        entities: segments
+        entities: hatch
+            .segments
             .into_iter()
             .map(|(a, b)| line(EntityId(0), layer, a, b, 0))
             .collect(),
-        truncated,
+        truncated: hatch.truncated,
     }
 }
 
@@ -516,8 +424,8 @@ fn cut_marker(input: &SectionViewInput, model_min: Point3, model_max: Point3) ->
 }
 
 impl Application {
-    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`:
-    /// one planar section of the single body.
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
+    /// `[PATTERN ANSI31|ANSI32|ANSI37]`: one planar section of the single body.
     pub(crate) fn section_view(
         &mut self,
         session: &SessionState,
@@ -528,7 +436,8 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.section_payload",
-                    "SECTIONVIEW takes a SectionView { start, end, hatch_angle_deg, hatch_scale, view_scale } payload",
+                    "SECTIONVIEW takes a SectionView { start, end, hatch_angle_deg, \
+                     hatch_scale, view_scale, pattern } payload",
                 ))
             }
         };
@@ -698,6 +607,7 @@ impl Application {
             vertical,
             hatch_angle,
             hatch_scale,
+            input.pattern,
         );
         let label_id = candidate.allocate_entity_id();
         let section_label = format!("SECTION {letter}-{letter}");

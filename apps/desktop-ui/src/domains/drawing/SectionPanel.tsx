@@ -1,9 +1,9 @@
 // The section-view panel: a straight model-space cut line plus an optional
-// hatch angle, hatch scale and view scale, applied as a real `SECTIONVIEW`
-// command. The host refuses diagonal lines, cuts outside the body and sheets
-// that already carry a second view. A blank angle keeps the host default
-// (45°); a blank hatch scale keeps 1.0; a blank view scale keeps the
-// automatic fit.
+// hatch angle, hatch scale, view scale and hatch pattern, applied as a real
+// `SECTIONVIEW` command. The host refuses diagonal lines, cuts outside the
+// body and sheets that already carry a second view. A blank angle keeps the
+// host default (45°); a blank hatch scale keeps 1.0; a blank view scale keeps
+// the automatic fit; a blank pattern keeps the host default (ANSI31).
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -26,6 +26,7 @@ export function DrawingSectionBody() {
   const [angle, setAngle] = useState('');
   const [scale, setScale] = useState('');
   const [viewScale, setViewScale] = useState('');
+  const [pattern, setPattern] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -50,7 +51,7 @@ export function DrawingSectionBody() {
         return;
       }
     }
-    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale);
+    const command = sectionViewCommand(values.x1, values.y1, values.x2, values.y2, angle, scale, viewScale, pattern);
     if (command === null) {
       setError(t('drawing.section_panel.invalid'));
       return;
@@ -110,6 +111,15 @@ export function DrawingSectionBody() {
           value={viewScale}
           onChange={event => setViewScale(event.currentTarget.value)}
         />
+      </label>
+      <label className="drawing-fields__coord">
+        <span>{t('drawing.section.pattern')}</span>
+        <select value={pattern} onChange={event => setPattern(event.currentTarget.value)}>
+          <option value="">{t('drawing.note_panel.justify_default')}</option>
+          <option value="ANSI31">{t('drawing.section.pattern_ansi31')}</option>
+          <option value="ANSI32">{t('drawing.section.pattern_ansi32')}</option>
+          <option value="ANSI37">{t('drawing.section.pattern_ansi37')}</option>
+        </select>
       </label>
       <button type="button" className="assembly-mates__apply-button" onClick={() => void apply()}>
         {t('drawing.section_panel.add')}

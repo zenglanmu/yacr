@@ -513,13 +513,18 @@ impl super::super::CadSession {
     }
 }
 /// Parse the typed `SECTIONVIEW` argument: `x1 y1 x2 y2`, optionally followed
-/// by `ANGLE <degrees>`, `SCALE <factor>` and/or `VIEWSCALE <factor>` in any
-/// order, each keyword at most once (case-insensitive). The four coordinates
-/// and the angle must be finite. Omitted angle = `None`, which the host renders
-/// as the historical 45° hatch; any finite angle is accepted here and
-/// normalized modulo 180 by the host. Omitted `SCALE` = `None` (1.0) and an
-/// omitted `VIEWSCALE` = `None` (the automatic fit); each factor must be
-/// finite, greater than 0 and at most `SECTION_HATCH_SCALE_MAX` (1000).
+/// by `ANGLE <degrees>`, `SCALE <factor>`, `VIEWSCALE <factor>` and/or
+/// `PATTERN ANSI31|ANSI32|ANSI37` in any order, each keyword at most once
+/// (case-insensitive). The four coordinates and the angle must be finite.
+/// Omitted angle = `None`, which the host renders as the historical 45° hatch;
+/// any finite angle is accepted here and normalized modulo 180 by the host.
+/// Omitted `SCALE` = `None` (1.0) and an omitted `VIEWSCALE` = `None` (the
+/// automatic fit); each factor must be finite, greater than 0 and at most
+/// `SECTION_HATCH_SCALE_MAX` (1000). The pattern keyword/value is
+/// case-insensitive; omitted = `None` (the historical ANSI31 single family),
+/// an unknown pattern value is refused with `drawing.section_pattern`, while
+/// a missing or repeated PATTERN reuses the `drawing.section_argument`
+/// refusal.
 pub(crate) fn parse_sectionview_argument(
     argument: &str,
     text: &str,
@@ -555,6 +560,7 @@ pub(crate) fn parse_sectionview_argument(
     let mut hatch_angle_deg = None;
     let mut hatch_scale = None;
     let mut view_scale = None;
+    let mut pattern = None;
     let mut index = 4;
     while index < tokens.len() {
         let keyword = tokens[index];
@@ -592,6 +598,21 @@ pub(crate) fn parse_sectionview_argument(
                 return Err(refused());
             }
             view_scale = Some(scale);
+        } else if keyword.eq_ignore_ascii_case("PATTERN") {
+            if pattern.is_some() {
+                return Err(refused());
+            }
+            pattern = Some(match word.to_ascii_uppercase().as_str() {
+                "ANSI31" => cad_app::SectionPattern::Ansi31,
+                "ANSI32" => cad_app::SectionPattern::Ansi32,
+                "ANSI37" => cad_app::SectionPattern::Ansi37,
+                _ => {
+                    return Err(format!(
+                        "drawing.section_pattern: SECTIONVIEW PATTERN must be ANSI31, ANSI32 \
+                         or ANSI37; got {word}"
+                    ))
+                }
+            });
         } else {
             return Err(refused());
         }
@@ -603,12 +624,14 @@ pub(crate) fn parse_sectionview_argument(
         hatch_angle_deg,
         hatch_scale,
         view_scale,
+        pattern,
     })
 }
 impl super::super::CadSession {
-    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`:
-    /// a straight model-space cut line with an optional hatch angle, hatch
-    /// spacing scale factor and section view scale factor.
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
+    /// `[PATTERN ANSI31|ANSI32|ANSI37]`: a straight model-space cut line with
+    /// an optional hatch angle, hatch spacing scale factor, section view scale
+    /// factor and hatch pattern.
     pub(crate) fn sectionview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let input = match parse_sectionview_argument(argument, text) {
             Ok(input) => input,

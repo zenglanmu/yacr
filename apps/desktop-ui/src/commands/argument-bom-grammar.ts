@@ -361,10 +361,12 @@ export function isDrawViewArgument(argument: string): boolean {
 
 /**
  * `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]
- * [VIEWSCALE <factor>]`: four finite model coordinates (even token count) and
- * optional keyword/value pairs in any order, each keyword at most once. `ANGLE`
- * is any finite value; `SCALE` and `VIEWSCALE` are finite in `(0, 1000]`.
- * Mirrors `drawtitle_argument.rs::parse_sectionview_argument`.
+ * [VIEWSCALE <factor>] [PATTERN ANSI31|ANSI32|ANSI37]`: four finite model
+ * coordinates (even token count) and optional keyword/value pairs in any
+ * order, each keyword at most once. `ANGLE` is any finite value; `SCALE` and
+ * `VIEWSCALE` are finite in `(0, 1000]`; `PATTERN` is one of the three ANSI
+ * pattern names (case-insensitive). Mirrors
+ * `drawtitle_argument.rs::parse_sectionview_argument`.
  */
 export function isSectionViewArgument(argument: string): boolean {
   const parts = tokens(argument);
@@ -381,6 +383,9 @@ export function isSectionViewArgument(argument: string): boolean {
       if (!isFiniteDecimal(valueText)) return false;
       const value = Number(valueText);
       if (!(value > 0 && value <= 1000)) return false;
+    } else if (keyword === 'PATTERN') {
+      const pattern = valueText.toUpperCase();
+      if (pattern !== 'ANSI31' && pattern !== 'ANSI32' && pattern !== 'ANSI37') return false;
     } else {
       return false;
     }

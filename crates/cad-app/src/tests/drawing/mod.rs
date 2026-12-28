@@ -355,6 +355,8 @@ mod section_hatch_angle;
 mod section_hatch_scale;
 // `SECTIONVIEW` hatch cap: `drawing.section_hatch_truncated` when 40 lines are exceeded.
 mod section_hatch_cap;
+// `SECTIONVIEW ... PATTERN ANSI31|ANSI32|ANSI37`: hatch pattern families.
+mod section_patterns;
 // `SECTIONVIEW` letters: document-wide A-Z labels (`SECTION A-A`, `SECTION B-B`).
 mod section_letters;
 // `SECTIONVIEW ... VIEWSCALE <factor>`: optional section view scale.

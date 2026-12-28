@@ -86,6 +86,7 @@ fn section_view(app: &mut Application, session: &mut SessionState, start: [f64; 
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         }),
     )
     .unwrap_or_else(|error| panic!("SECTIONVIEW {start:?} {end:?}: {error}"));

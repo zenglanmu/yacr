@@ -136,6 +136,7 @@ fn a_section_view_survives_save_and_reinstall() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -208,6 +209,7 @@ fn a_section_view_with_a_hatch_angle_survives_save_and_reinstall() {
             hatch_angle_deg: Some(0.0),
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -264,6 +266,7 @@ fn a_section_view_with_a_hatch_scale_survives_save_and_reinstall() {
             hatch_angle_deg: None,
             hatch_scale: Some(2.0),
             view_scale: None,
+            pattern: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");
@@ -336,6 +339,7 @@ fn a_section_view_with_a_view_scale_survives_save_and_reinstall() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: Some(2.0),
+            pattern: None,
         }),
     );
     let before_matrix = source

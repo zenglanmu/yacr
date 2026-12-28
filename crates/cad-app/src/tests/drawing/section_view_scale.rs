@@ -136,6 +136,7 @@ fn cut_with_view_scale(
                 hatch_angle_deg: angle,
                 hatch_scale,
                 view_scale,
+                pattern: None,
             }),
         },
     )

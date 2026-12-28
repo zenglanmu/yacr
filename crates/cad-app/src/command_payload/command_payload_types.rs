@@ -441,6 +441,9 @@ pub enum CommandPayload {
     /// `DRAWVIEW <direction> [SCALE <factor>]`: one projected drawing view with its optional paper scale (`1.0` = the untransformed fit).
     DrawingView(crate::DrawingViewInput),
     Make2D(crate::Make2DInput),
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
+    /// `[PATTERN ANSI31|ANSI32|ANSI37]`: one flat section view with an optional
+    /// hatch angle, hatch spacing scale, view scale and hatch pattern.
     SectionView(crate::SectionViewInput),
     DetailView(crate::DetailViewInput),
     DrawNote(crate::DrawNoteInput),

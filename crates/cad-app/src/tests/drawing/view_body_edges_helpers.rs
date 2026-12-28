@@ -292,6 +292,7 @@ pub(crate) fn section_view(
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         }),
     )
 }

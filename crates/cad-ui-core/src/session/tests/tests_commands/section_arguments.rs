@@ -29,6 +29,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         })
     );
     assert_eq!(
@@ -39,6 +40,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         })
     );
     assert_eq!(
@@ -49,6 +51,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             hatch_angle_deg: Some(30.0),
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         })
     );
     // The ANGLE keyword is case-insensitive; negative and fractional degrees
@@ -61,6 +64,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             hatch_angle_deg: Some(-30.0),
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         })
     );
     assert_eq!(
@@ -74,6 +78,7 @@ fn sectionview_coordinates_and_optional_angle_parse_to_the_payload() {
             hatch_angle_deg: Some(45.5),
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         })
     );
 }
@@ -88,6 +93,7 @@ fn sectionview_scale_parses_in_either_order_with_the_angle() {
             hatch_angle_deg: None,
             hatch_scale: Some(2.0),
             view_scale: None,
+            pattern: None,
         })
     );
     // The SCALE keyword is case-insensitive and fractional factors pass
@@ -100,6 +106,7 @@ fn sectionview_scale_parses_in_either_order_with_the_angle() {
             hatch_angle_deg: None,
             hatch_scale: Some(0.5),
             view_scale: None,
+            pattern: None,
         })
     );
     let both = Ok(SectionViewInput {
@@ -108,6 +115,7 @@ fn sectionview_scale_parses_in_either_order_with_the_angle() {
         hatch_angle_deg: Some(30.0),
         hatch_scale: Some(2.0),
         view_scale: None,
+        pattern: None,
     });
     assert_eq!(
         parse_sectionview_argument(
@@ -136,6 +144,7 @@ fn sectionview_scale_parses_in_either_order_with_the_angle() {
             hatch_angle_deg: None,
             hatch_scale: Some(1000.0),
             view_scale: None,
+            pattern: None,
         })
     );
     assert_eq!(
@@ -149,6 +158,7 @@ fn sectionview_scale_parses_in_either_order_with_the_angle() {
             hatch_angle_deg: Some(45.0),
             hatch_scale: Some(1.0),
             view_scale: None,
+            pattern: None,
         })
     );
 }
@@ -166,6 +176,7 @@ fn sectionview_viewscale_parses_in_any_order_with_angle_and_scale() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: Some(2.0),
+            pattern: None,
         })
     );
     // The VIEWSCALE keyword is case-insensitive and fractional factors pass
@@ -181,6 +192,7 @@ fn sectionview_viewscale_parses_in_any_order_with_angle_and_scale() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: Some(0.5),
+            pattern: None,
         })
     );
     let all = Ok(SectionViewInput {
@@ -189,6 +201,7 @@ fn sectionview_viewscale_parses_in_any_order_with_angle_and_scale() {
         hatch_angle_deg: Some(30.0),
         hatch_scale: Some(2.0),
         view_scale: Some(0.5),
+        pattern: None,
     });
     for argument in [
         "0 30 100 30 ANGLE 30 SCALE 2 VIEWSCALE 0.5",
@@ -214,6 +227,7 @@ fn sectionview_viewscale_parses_in_any_order_with_angle_and_scale() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: Some(1000.0),
+            pattern: None,
         })
     );
 }

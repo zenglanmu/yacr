@@ -405,6 +405,7 @@ fn sectionview_on_a3_uses_the_larger_region_for_both_viewports_and_label() {
             hatch_angle_deg: None,
             hatch_scale: None,
             view_scale: None,
+            pattern: None,
         }),
     )
     .expect("SECTIONVIEW A3");
