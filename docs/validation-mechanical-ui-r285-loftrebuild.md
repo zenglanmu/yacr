@@ -193,3 +193,8 @@ python3 scripts/check-i18n.py
 - `to_json` 对非 Loft 行携带 `loft_closed` 字段采用与 `opening` 相同的“仅 Loft 行写键”过滤；
   `from_json` 对非 Loft 行带键严格拒绝（`feature_history.loft_closed:`）。并未新增命令 ID、
   i18n、前端、插件或 Cargo 依赖；未运行任何构建/测试/截图，所有断言均为静态设计预期。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo check -p cad-app -p cad-store-zip -p cad-db --all-targets --locked` 通过；`cad-app --lib feature` 61、`--lib loft` 31、`--lib tangent` 77/1 ignored、`--lib revolve` 21、`cad-store-zip` 全部测试通过；`cad-app --lib` 5624 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored、`cad-host --lib mechanical` 17、`cad-store-zip` 无失败；10-crate clippy、fmt、门禁（i18n 11123、file-size 7576、architecture 42、file-naming、command-docs 0 mismatches）全部通过；`cargo fmt --all` 已格式化。
+- 本轮无截图（LOFT 历史重建为 Rust 单元/集成测试 + 归档 minor gate 验证）。
