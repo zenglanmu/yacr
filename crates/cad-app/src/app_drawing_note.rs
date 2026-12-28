@@ -111,12 +111,14 @@ fn paper_line(
 }
 
 impl Application {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] [TEXT] <text>`:
     /// write one paper TEXT annotation with an optional text height and an
     /// optional rotation (degrees, applied to the TEXT and the border), with a
     /// leader its LINE and V arrowhead, and with a border four paper LINEs
     /// around the estimated (unrotated) text box, rotated about the note
-    /// origin when the angle is non-zero.
+    /// origin when the angle is non-zero. The optional parse-time `TEXT`
+    /// literal marker is already consumed: `input.text` is the literal text
+    /// (which may start with `HEIGHT`, `ANGLE` or `TEXT`).
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,

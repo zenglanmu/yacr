@@ -228,6 +228,44 @@ test('drawNoteCommand refuses non-finite angles', () => {
   assert.equal(drawNoteCommand(35, 200, '   ', '', '', false, '', '30'), null);
 });
 
+test('drawNoteCommand prefixes literal TEXT when the note starts with HEIGHT, ANGLE or TEXT', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'HEIGHT 5'),
+    'DRAWNOTE 35 200 TEXT HEIGHT 5',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'ANGLE 30'),
+    'DRAWNOTE 35 200 TEXT ANGLE 30',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TEXT HELLO'),
+    'DRAWNOTE 35 200 TEXT TEXT HELLO',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'text hello'),
+    'DRAWNOTE 35 200 TEXT text hello',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'HEIGHT'),
+    'DRAWNOTE 35 200 TEXT HEIGHT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TEXT'),
+    'DRAWNOTE 35 200 TEXT TEXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'HEIGHT 5', 80, 220, true, '5', '30'),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 ANGLE 30 TEXT HEIGHT 5',
+  );
+  // A keyword after the first word stays plain text; ordinary notes keep the
+  // legacy output verbatim.
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE HEIGHT 5'),
+    'DRAWNOTE 35 200 NOTE HEIGHT 5',
+  );
+  assert.equal(drawNoteCommand(35, 200, 'HEIGHT5'), 'DRAWNOTE 35 200 HEIGHT5');
+});
+
 test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);

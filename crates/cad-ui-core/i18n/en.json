@@ -3948,7 +3948,7 @@
   "drawing.detail_panel.scale_invalid": "The scale is invalid: enter a finite number greater than 0 and at most 1000, or leave it blank for the automatic fit.",
   "drawing.panel.note": "Note",
   "drawing.note.border": "Border",
-  "drawing.note_panel.hint": "Place a free-text annotation at paper millimetre coordinates; an optional leader target draws a leader line from the note to that point with an arrowhead; an optional rotation angle rotates both the note text and its border (the command line uses `HEIGHT <mm>` and `ANGLE <deg>` before the text, in either order and at most once each); the leader stays unrotated.",
+  "drawing.note_panel.hint": "Place a free-text annotation at paper millimetre coordinates; an optional leader target draws a leader line from the note to that point with an arrowhead; an optional rotation angle rotates both the note text and its border (the command line uses `HEIGHT <mm>` and `ANGLE <deg>` before the text, in either order and at most once each; a note beginning with `HEIGHT`, `ANGLE` or `TEXT` gets an automatic `TEXT ` literal prefix, and `TEXT <text>` makes the rest literal); the leader stays unrotated.",
   "drawing.note_panel.text": "Text",
   "drawing.note_panel.height": "Text height (mm, optional)",
   "drawing.note_panel.angle": "Rotation angle (deg, optional)",

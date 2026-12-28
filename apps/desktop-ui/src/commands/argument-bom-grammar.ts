@@ -435,13 +435,17 @@ export function isDetailViewArgument(argument: string): boolean {
 }
 
 /**
- * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
+ * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] [TEXT] <text>`:
  * an optional case-insensitive leading `BORDER` keyword, two finite paper
  * coordinates, an optional case-insensitive `LEADER` keyword with two finite
  * target coordinates, optional case-insensitive `HEIGHT` and `ANGLE` keywords
  * in either order, each at most once (`HEIGHT` takes one finite height greater
- * than 0 and at most 1000 mm; `ANGLE` takes one finite number of degrees),
- * and a non-empty text tail. Mirrors
+ * than 0 and at most 1000 mm; `ANGLE` takes one finite number of degrees), plus
+ * an optional case-insensitive `TEXT` marker after those keywords, and a
+ * non-empty text tail. A `TEXT` marker is consumed and every remaining token is
+ * literal text (so the text may start with `HEIGHT`, `ANGLE` or `TEXT`; `TEXT`
+ * with nothing after it is refused; without the marker the old parsing stays).
+ * Mirrors
  * `drawtitle_argument.rs::parse_drawnote_argument` (a text whose first word is
  * `LEADER` enters the leader form, the first keyword word after that enters
  * its keyword form, a repeated keyword is refused, and the first non-keyword
@@ -486,6 +490,7 @@ export function isDrawNoteArgument(argument: string): boolean {
     }
     break;
   }
+  if (rest[noteStart]?.toUpperCase() === 'TEXT') noteStart += 1;
   return rest.slice(noteStart).join(' ').trim().length > 0;
 }
 

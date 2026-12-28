@@ -748,11 +748,12 @@ pub(crate) fn parse_detailview_argument(
     })
 }
 impl super::super::CadSession {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] [TEXT] <text>`:
     /// paper coordinates plus the free-text remainder, an optional rectangular
     /// border, an optional leader target, an optional text height and an
-    /// optional text rotation in degrees. `HEIGHT` and `ANGLE` may appear in
-    /// either order, each at most once.
+    /// optional text rotation in degrees, plus an optional literal `TEXT`
+    /// marker. `HEIGHT` and `ANGLE` may appear in either order, each at most
+    /// once.
     ///
     /// The grammar lives in [`parse_drawnote_argument`].
     pub(crate) fn drawnote_argument(&self, argument: &str, text: &str) -> Result<(), String> {
@@ -792,6 +793,14 @@ impl super::super::CadSession {
 /// therefore enters that keyword form and is refused unless the next token is
 /// valid; a keyword anywhere else, including after the text has started, stays
 /// part of the text.
+///
+/// After the keyword loop, a `TEXT` token (any case) is an optional literal
+/// marker: it is consumed and every remaining token is the note text exactly as
+/// written, so the text may safely start with `HEIGHT`, `ANGLE` or `TEXT`
+/// (`TEXT TEXT foo` is the text `TEXT foo`). `TEXT` after the marker and
+/// `HEIGHT`/`ANGLE` inside the text are not special. `TEXT` without any text
+/// after it is refused with `drawing.note_empty`; without the marker the old
+/// parsing, ambiguities and error strings are unchanged.
 pub(crate) fn parse_drawnote_argument(
     argument: &str,
     text: &str,
@@ -900,6 +909,14 @@ pub(crate) fn parse_drawnote_argument(
         }
         break;
     }
+    let note_words = if note_words
+        .first()
+        .is_some_and(|word| word.eq_ignore_ascii_case("TEXT"))
+    {
+        &note_words[1..]
+    } else {
+        note_words
+    };
     let note = note_words.join(" ");
     if note.trim().is_empty() {
         return Err("drawing.note_empty: DRAWNOTE needs annotation text".to_string());
