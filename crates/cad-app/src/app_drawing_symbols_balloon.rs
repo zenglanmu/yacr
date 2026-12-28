@@ -1,13 +1,16 @@
 //! `BALLOON` shape outlines and the exact outline/leader-rim intersection.
 //!
-//! Every shape is a static paper outline inscribed in the same 5 mm
-//! circumcircle as the default circle. Square vertices sit at 45° + k·90°
-//! (axis aligned), triangle vertices at 90° + k·120° (apex up) and hexagon
-//! vertices at k·60° (flat top). Polygon outlines are closed paper `LINE`
-//! cycles on layer 0 in the symbol band. A leader starts where the ray from
-//! the centre to the target meets the outline: the ray direction `theta` uses
-//! the nearest edge normal `phi`, with reach `r = R·cos(π/n) / cos(theta - phi)`
-//! (the circle keeps `R`).
+//! Every shape is a static paper outline in the same 5 mm half-extent as the
+//! default circle. Square vertices sit at 45° + k·90° (axis aligned), triangle
+//! vertices at 90° + k·120° (apex up), hexagon vertices at k·60° (flat top)
+//! and diamond vertices at k·90°. The swallowtail flag spans `±R` in both
+//! axes with a concave notch at `(x + 0.55·R, y)`. Polygon outlines are closed
+//! paper `LINE` cycles on layer 0 in the symbol band. A leader starts where
+//! the ray from the centre to the target meets the outline: the regular
+//! polygons use the ray direction `theta` and the nearest edge normal `phi`,
+//! with reach `r = R·cos(π/n) / cos(theta - phi)` (the circle keeps `R`), and
+//! the flag intersects the ray with each edge, keeping the nearest positive
+//! hit.
 
 use cad_db::DbEntity;
 use cad_domain::{CadError, CadResult, LayoutId};
@@ -54,6 +57,22 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
                 (x + half, y - dy),
             ]
         }
+        BalloonShape::Diamond => vec![
+            (x + BALLOON_RADIUS, y),
+            (x, y + BALLOON_RADIUS),
+            (x - BALLOON_RADIUS, y),
+            (x, y - BALLOON_RADIUS),
+        ],
+        BalloonShape::Flag => {
+            let notch = x + 0.55 * BALLOON_RADIUS;
+            vec![
+                (x - BALLOON_RADIUS, y - BALLOON_RADIUS),
+                (x + BALLOON_RADIUS, y - BALLOON_RADIUS),
+                (notch, y),
+                (x + BALLOON_RADIUS, y + BALLOON_RADIUS),
+                (x - BALLOON_RADIUS, y + BALLOON_RADIUS),
+            ]
+        }
     }
 }
 
@@ -85,19 +104,27 @@ pub(crate) fn push_balloon_polygon(
 /// The exact point where the ray from `(x, y)` in the unit direction
 /// `(ux, uy)` leaves the outline of `shape`.
 pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64) -> (f64, f64) {
+    if shape == BalloonShape::Flag {
+        return polygon_ray_rim(&outline_vertices(shape, x, y), x, y, ux, uy);
+    }
     let reach = match shape {
         BalloonShape::Circle => BALLOON_RADIUS,
+        BalloonShape::Flag => unreachable!(),
         _ => {
             let sides = match shape {
                 BalloonShape::Square => 4.0,
                 BalloonShape::Triangle => 3.0,
                 BalloonShape::Hexagon => 6.0,
-                BalloonShape::Circle => unreachable!(),
+                BalloonShape::Diamond => 4.0,
+                BalloonShape::Circle | BalloonShape::Flag => unreachable!(),
             };
             let vertex_offset = match shape {
                 BalloonShape::Square => std::f64::consts::FRAC_PI_4,
                 BalloonShape::Triangle => std::f64::consts::FRAC_PI_2,
-                BalloonShape::Hexagon | BalloonShape::Circle => 0.0,
+                BalloonShape::Hexagon
+                | BalloonShape::Diamond
+                | BalloonShape::Circle
+                | BalloonShape::Flag => 0.0,
             };
             let step = std::f64::consts::TAU / sides;
             let theta = uy.atan2(ux);
@@ -110,6 +137,42 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
         }
     };
     (x + reach * ux, y + reach * uy)
+}
+
+/// The nearest positive intersection of the ray `(x, y) + t·(ux, uy)` with
+/// the closed outline through `vertices` (in order, wrapping from the last
+/// vertex to the first). The ray is tested against every edge; the smallest
+/// positive `t` wins, so a ray through a concave notch still stops at the
+/// outline.
+fn polygon_ray_rim(
+    vertices: &[(f64, f64)],
+    x: f64,
+    y: f64,
+    ux: f64,
+    uy: f64,
+) -> (f64, f64) {
+    const EPSILON: f64 = 1e-12;
+    let mut best: Option<f64> = None;
+    for (index, &(ax, ay)) in vertices.iter().enumerate() {
+        let (bx, by) = vertices[(index + 1) % vertices.len()];
+        let ex = bx - ax;
+        let ey = by - ay;
+        let denom = ux * ey - uy * ex;
+        if denom.abs() < EPSILON {
+            continue;
+        }
+        let dx = ax - x;
+        let dy = ay - y;
+        let t = (dx * ey - dy * ex) / denom;
+        let s = (dx * uy - dy * ux) / denom;
+        if t > EPSILON && s >= -EPSILON && s <= 1.0 + EPSILON {
+            if best.is_none_or(|current| t < current) {
+                best = Some(t);
+            }
+        }
+    }
+    let t = best.expect("the ray from the centre meets the closed balloon outline");
+    (x + t * ux, y + t * uy)
 }
 
 /// Validate the leader target and return the outline rim for its direction.

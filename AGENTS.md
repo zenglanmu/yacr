@@ -379,10 +379,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   缺省 3.5 mm 时几何/诊断逐字同旧；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
   两段 V 箭头，tip 落在目标点，draw_order 790/791/792，箭头长度 3.0 mm 不随 h 缩放；首词 `BORDER` 时在同事务写 4 条纸面矩形边框 LINE
   （layer 0、draw_order 795）；`HEIGHT` 仅在坐标/LEADER 后、文本前作关键字，首词为 `HEIGHT` 时其后必须为合法数值否则 `drawing.note_height`（文本以 `HEIGHT` 开头无法直接表达）；诊断 `DRAWNOTE: wrote a {height} mm paper annotation ...`（默认仍 `3.5 mm`）；遮罩/符号/关联仍未实现）；
-  `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`
-  写静态纸张气泡（默认半径 5 mm 圆；方形 4 条、三角形 3 条、六边形 6 条 LINE 轮廓，顶点均在半径 5 mm 圆上，
+  `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG]`
+  写静态纸张气泡（默认半径 5 mm 圆；方形 4 条、三角形 3 条、六边形 6 条、菱形 4 条 LINE 轮廓，顶点均在半径 5 mm 圆上，
+  菱形顶点 `(x+R,y)/(x,y+R)/(x−R,y)/(x,y−R)`；旗形 5 条 LINE 轮廓，顶点
+  `(x−R,y−R)→(x+R,y−R)→(x+0.55R,y)→(x+R,y+R)→(x−R,y+R)` 闭合，右侧燕尾内凹；
   方形轴对齐、三角形尖顶向上、六边形平顶；文字居中不变；leader 仍为 LINE + 两段 V 箭头，起点落在轮廓边界，
-  多边形取射线与轮廓边的精确交点；`SHAPE CIRCLE` 等同默认；关联 BOM 与符号库仍未实现）；
+  正多边形取射线与轮廓边的精确公式、旗形逐边求交取最近正交点；`SHAPE CIRCLE` 等同默认；关联 BOM 与符号库仍未实现）；
   `WELDCUTLIST x y` /
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含
   MATERIAL/COLOR/TRANSPARENCY/TEXTURE 列），各占

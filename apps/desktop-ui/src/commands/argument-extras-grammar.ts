@@ -309,13 +309,13 @@ export function parseVportsGrid(argument: string): boolean {
   return ['SAVE', 'RESTORE', 'DELETE', 'JOIN'].includes(first);
 }
 
-const BALLOON_SHAPES = new Set(['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON']);
+const BALLOON_SHAPES = new Set(['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG']);
 
 /**
- * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`:
+ * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG]`:
  * one positive BOM item, two finite paper coordinates, and optional
  * case-insensitive `LEADER` (two finite paper coordinates) and `SHAPE` (one of
- * the four outline words) tails in either order, each at most once. Mirrors
+ * the six outline words) tails in either order, each at most once. Mirrors
  * `drawing_arguments/symbols_argument.rs`; the host owns the
  * no-sheet/layer/no-write refusals.
  */

@@ -3985,6 +3985,8 @@
   "drawing.balloon.shape.square": "Square",
   "drawing.balloon.shape.triangle": "Triangle",
   "drawing.balloon.shape.hexagon": "Hexagon",
+  "drawing.balloon.shape.diamond": "Diamond",
+  "drawing.balloon.shape.flag": "Flag",
   "drawing.symbols.datum_leader_x": "Datum leader target X (optional)",
   "drawing.symbols.datum_leader_y": "Datum leader target Y (optional)",
   "drawing.symbols.datum": "Insert datum",

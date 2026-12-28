@@ -1,6 +1,6 @@
-//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON`: the static paper
-//! polygon outlines and the exact outline/leader-rim intersection. The default
-//! circle stays covered by `balloon_leader` and `symbols`.
+//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG`: the
+//! static paper outlines and the exact outline/leader-rim intersection. The
+//! default circle stays covered by `balloon_leader` and `symbols`.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -258,6 +258,45 @@ fn hexagon_balloon_writes_a_flat_topped_six_edge_outline() {
 }
 
 #[test]
+fn diamond_balloon_writes_a_four_edge_outline_with_centered_text() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    assert_outline(
+        &mut app,
+        &mut session,
+        crate::BalloonShape::Diamond,
+        &[
+            (40.0, 200.0),
+            (35.0, 205.0),
+            (30.0, 200.0),
+            (35.0, 195.0),
+        ],
+        "BALLOON: wrote item 7 as a 5 mm paper diamond outline at (35 , 200); leaders, \
+         associative BOM links and a symbol library are NOT IMPLEMENTED",
+    );
+}
+
+#[test]
+fn flag_balloon_writes_a_five_edge_swallowtail_outline_with_centered_text() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    assert_outline(
+        &mut app,
+        &mut session,
+        crate::BalloonShape::Flag,
+        &[
+            (30.0, 195.0),
+            (40.0, 195.0),
+            (37.75, 200.0),
+            (40.0, 205.0),
+            (30.0, 205.0),
+        ],
+        "BALLOON: wrote item 7 as a 5 mm paper flag outline at (35 , 200); leaders, \
+         associative BOM links and a symbol library are NOT IMPLEMENTED",
+    );
+}
+
+#[test]
 fn polygon_leaders_start_at_the_exact_outline_rim() {
     let (mut app, mut session) = balloon_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
@@ -334,6 +373,99 @@ fn polygon_leaders_start_at_the_exact_outline_rim() {
 }
 
 #[test]
+fn diamond_and_flag_leaders_start_at_the_exact_outline_rim() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let cases = [
+        (
+            crate::BalloonShape::Diamond,
+            [80.0, 200.0],
+            (40.0, 200.0),
+            8,
+        ),
+        (
+            crate::BalloonShape::Diamond,
+            [35.0, 260.0],
+            (35.0, 205.0),
+            8,
+        ),
+        (
+            crate::BalloonShape::Diamond,
+            [80.0, 220.0],
+            (35.0 + 45.0 / 13.0, 200.0 + 20.0 / 13.0),
+            8,
+        ),
+        (
+            crate::BalloonShape::Flag,
+            [80.0, 200.0],
+            (37.75, 200.0),
+            9,
+        ),
+        (
+            crate::BalloonShape::Flag,
+            [35.0, 260.0],
+            (35.0, 205.0),
+            9,
+        ),
+        (
+            crate::BalloonShape::Flag,
+            [0.0, 200.0],
+            (30.0, 200.0),
+            9,
+        ),
+        (
+            crate::BalloonShape::Flag,
+            [35.0, 140.0],
+            (35.0, 195.0),
+            9,
+        ),
+        (
+            crate::BalloonShape::Flag,
+            [75.0, 220.0],
+            (35.0 + 110.0 / 31.0, 200.0 + 55.0 / 31.0),
+            9,
+        ),
+        (
+            crate::BalloonShape::Flag,
+            [55.0, 240.0],
+            (37.5, 205.0),
+            9,
+        ),
+    ];
+    for (shape, target, rim, expected_rows) in cases {
+        let outcome = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
+            .expect("leader balloon");
+        assert_eq!(
+            outcome.objects.len(),
+            expected_rows,
+            "{shape:?}: outline rows, text, leader LINE and two arrow legs"
+        );
+        let entities = created_entities(&app, &outcome);
+        let count = entities.len();
+        assert_eq!(entities[count - 3].draw_order, LEADER_ORDER);
+        assert_eq!(entities[count - 2].draw_order, ARROW_ORDER);
+        assert_eq!(entities[count - 1].draw_order, ARROW_ORDER + 1);
+        let (start, end) = line_points(&entities[count - 3]);
+        assert!(
+            close(start, rim),
+            "{shape:?} leader starts on the outline: expected {rim:?}, got {start:?}"
+        );
+        assert!(close(end, (target[0], target[1])));
+        let message = &outcome.diagnostics[0].message;
+        assert!(
+            message.contains(&format!("mm paper {} outline", shape.as_token())),
+            "{message}"
+        );
+        assert!(
+            message.contains("with a leader line and V arrow to"),
+            "{message}"
+        );
+        execute(&mut app, &mut session, CommandId::Undo);
+    }
+    assert_eq!(symbol_band_count(&app), 0);
+}
+
+#[test]
 fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
     let (mut app, mut session) = balloon_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
@@ -343,9 +475,16 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::Square, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Triangle, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Hexagon, [35.0, 200.0], "centre"),
+        (crate::BalloonShape::Diamond, [35.0, 200.0], "centre"),
+        (crate::BalloonShape::Flag, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Square, [35.0 + half, 200.0], "rim"),
         (crate::BalloonShape::Triangle, [35.0, 205.0], "rim"),
         (crate::BalloonShape::Hexagon, [40.0, 200.0], "rim"),
+        (crate::BalloonShape::Diamond, [40.0, 200.0], "rim"),
+        (crate::BalloonShape::Diamond, [35.0, 205.0], "rim"),
+        (crate::BalloonShape::Flag, [30.0, 200.0], "rim"),
+        (crate::BalloonShape::Flag, [37.75, 200.0], "rim"),
+        (crate::BalloonShape::Flag, [35.0, 205.0], "rim"),
     ] {
         let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
             .expect_err("refused leader");
@@ -430,4 +569,14 @@ fn circle_shape_keeps_the_default_circle_geometry_and_message() {
     assert_eq!(crate::BalloonShape::from_token("pentagon"), None);
     assert_eq!(crate::BalloonShape::default(), crate::BalloonShape::Circle);
     assert_eq!(crate::BalloonShape::Triangle.as_token(), "triangle");
+    assert_eq!(
+        crate::BalloonShape::from_token("diamond"),
+        Some(crate::BalloonShape::Diamond)
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("FLAG"),
+        Some(crate::BalloonShape::Flag)
+    );
+    assert_eq!(crate::BalloonShape::Diamond.as_token(), "diamond");
+    assert_eq!(crate::BalloonShape::Flag.as_token(), "flag");
 }

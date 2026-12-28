@@ -16,6 +16,7 @@ import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
 import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import {
+  BALLOON_SHAPES,
   WELD_SYMBOL_KINDS,
   balloonCommand,
   datumFeatureCommand,
@@ -50,14 +51,18 @@ test('a balloon item must be a positive integer', () => {
   }
 });
 
-test('a balloon line can name one of four static paper outline shapes', () => {
+test('a balloon line can name one of six static paper outline shapes', () => {
   assert.equal(balloonCommand(1, 35, 200, '', '', 'CIRCLE'), 'BALLOON 1 35 200');
   assert.equal(balloonCommand(1, 35, 200, '', '', 'SQUARE'), 'BALLOON 1 35 200 SHAPE SQUARE');
   assert.equal(balloonCommand(1, 35, 200, '', '', 'TRIANGLE'), 'BALLOON 1 35 200 SHAPE TRIANGLE');
   assert.equal(balloonCommand(1, 35, 200, '', '', 'HEXAGON'), 'BALLOON 1 35 200 SHAPE HEXAGON');
+  assert.equal(balloonCommand(1, 35, 200, '', '', 'DIAMOND'), 'BALLOON 1 35 200 SHAPE DIAMOND');
+  assert.equal(balloonCommand(1, 35, 200, '', '', 'FLAG'), 'BALLOON 1 35 200 SHAPE FLAG');
   assert.equal(balloonCommand('7', '35', '200', ' 80.5 ', '-12.25', 'square'), 'BALLOON 7 35 200 LEADER 80.5 -12.25 SHAPE SQUARE');
   assert.equal(balloonCommand(7, 35, 200, 80, 220, 'TRIANGLE'), 'BALLOON 7 35 200 LEADER 80 220 SHAPE TRIANGLE');
-  for (const shape of ['', 'PENTAGON', 'CIRCLE SQUARE', 'SHAPE'] as const) {
+  assert.equal(balloonCommand('7', '35', '200', ' 80.5 ', '-12.25', 'flag'), 'BALLOON 7 35 200 LEADER 80.5 -12.25 SHAPE FLAG');
+  assert.equal(balloonCommand(7, 35, 200, 80, 220, 'DIAMOND'), 'BALLOON 7 35 200 LEADER 80 220 SHAPE DIAMOND');
+  for (const shape of ['', 'PENTAGON', 'CIRCLE SQUARE', 'SHAPE', 'DIAMONDS', 'FLAGGY'] as const) {
     assert.equal(balloonCommand(1, 35, 200, '', '', shape), null, `shape ${shape}`);
   }
 });
@@ -458,6 +463,8 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.balloon.shape.square',
     'drawing.balloon.shape.triangle',
     'drawing.balloon.shape.hexagon',
+    'drawing.balloon.shape.diamond',
+    'drawing.balloon.shape.flag',
     'drawing.symbols.datum',
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',
@@ -700,6 +707,8 @@ test('the balloon shape copy is bilingual and the options come from the shared s
     'drawing.balloon.shape.square': ['方形', 'Square'],
     'drawing.balloon.shape.triangle': ['三角形', 'Triangle'],
     'drawing.balloon.shape.hexagon': ['六边形', 'Hexagon'],
+    'drawing.balloon.shape.diamond': ['菱形', 'Diamond'],
+    'drawing.balloon.shape.flag': ['旗形', 'Flag'],
   };
   for (const [key, [zhValue, enValue]] of Object.entries(expected)) {
     assert.equal(zh[key], zhValue, `zh ${key}`);
@@ -708,7 +717,12 @@ test('the balloon shape copy is bilingual and the options come from the shared s
   const zhKeys = Object.keys(zh).filter(key => key.startsWith('drawing.balloon.shape')).sort();
   const enKeys = Object.keys(en).filter(key => key.startsWith('drawing.balloon.shape')).sort();
   assert.deepEqual(zhKeys, enKeys);
-  assert.equal(zhKeys.length, 5);
+  assert.equal(zhKeys.length, 7);
+  assert.deepEqual(
+    [...BALLOON_SHAPES],
+    ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG'],
+    'the shared shape list carries all six outlines in SHAPE token order',
+  );
 });
 
 test('the weld symbols panel and builder stay within the 1000-line budget', async () => {

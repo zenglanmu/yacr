@@ -9,10 +9,10 @@
 //! otherwise there is no associative link, compound frame or symbol-library
 //! entry behind these structs.
 
-/// The static paper outline of one `BALLOON` placement. Every shape is
-/// inscribed in the same 5 mm circumcircle; `Circle` is the default and keeps
-/// the original `AcDbCircle` row, the other shapes are closed paper `LINE`
-/// outlines.
+/// The static paper outline of one `BALLOON` placement. The regular polygon
+/// shapes are inscribed in the same 5 mm circumcircle and the flag spans the
+/// same 5 mm half-extent; `Circle` is the default and keeps the original
+/// `AcDbCircle` row, the other shapes are closed paper `LINE` outlines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BalloonShape {
     /// The default 5 mm paper circle.
@@ -24,17 +24,24 @@ pub enum BalloonShape {
     Triangle,
     /// A flat-topped hexagon (vertices at 0°, 60°, 120°, 180°, 240°, 300°).
     Hexagon,
+    /// A diamond (vertices at 0°, 90°, 180°, 270°).
+    Diamond,
+    /// A swallowtail flag: a rectangle with a concave notch on the right
+    /// midpoint.
+    Flag,
 }
 
 impl BalloonShape {
     /// The lowercase diagnostic token (`circle`, `square`, `triangle`,
-    /// `hexagon`).
+    /// `hexagon`, `diamond`, `flag`).
     pub fn as_token(self) -> &'static str {
         match self {
             Self::Circle => "circle",
             Self::Square => "square",
             Self::Triangle => "triangle",
             Self::Hexagon => "hexagon",
+            Self::Diamond => "diamond",
+            Self::Flag => "flag",
         }
     }
 
@@ -48,6 +55,10 @@ impl BalloonShape {
             Some(Self::Triangle)
         } else if token.eq_ignore_ascii_case("HEXAGON") {
             Some(Self::Hexagon)
+        } else if token.eq_ignore_ascii_case("DIAMOND") {
+            Some(Self::Diamond)
+        } else if token.eq_ignore_ascii_case("FLAG") {
+            Some(Self::Flag)
         } else {
             None
         }
@@ -55,7 +66,7 @@ impl BalloonShape {
 }
 
 /// The payload of one
-/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]`
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG]`
 /// placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {

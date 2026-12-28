@@ -5,7 +5,8 @@
 //! All five are paper-space annotation placements; the session only parses the
 //! documented shape and dispatches the typed payload. All five also accept an
 //! optional `LEADER <tx> <ty>` tail for a static paper leader; `BALLOON` also
-//! accepts an optional `SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON` outline tail.
+//! accepts an optional `SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG`
+//! outline tail.
 //! Every semantic refusal (no sheet, missing layer 0, non-finite
 //! paper coordinates, a non-positive BOM item, a bad datum letter, an
 //! empty/bounded/control-free text) belongs to `cad-app` and keeps its stable
@@ -16,14 +17,15 @@ impl super::super::CadSession {
     /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: a positive
     /// integer item, two finite paper coordinates, an optional case-insensitive
     /// `LEADER` keyword with two finite target coordinates, and an optional
-    /// case-insensitive `SHAPE` keyword with `CIRCLE|SQUARE|TRIANGLE|HEXAGON`
-    /// (the two tails may come in either order, each at most once). A missing
-    /// `SHAPE` keeps the default circle.
+    /// case-insensitive `SHAPE` keyword with
+    /// `CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG` (the two tails may come
+    /// in either order, each at most once). A missing `SHAPE` keeps the
+    /// default circle.
     pub(crate) fn balloon_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         let refuse = |text: &str| {
             format!(
-            "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON]; got {text}"
+            "drawing.balloon_argument: BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG]; got {text}"
         )
         };
         if parts.len() < 3 {
