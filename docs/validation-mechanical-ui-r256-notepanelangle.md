@@ -138,3 +138,8 @@ python3 scripts/check-architecture.py
 - `drawing.note_panel.hint` / `.invalid` 既有文案被更新（键数不变），若其它 lane 对这些文案做逐字断言需同步；
   本 lane 全仓 grep 仅 `drawing-note.test.ts` 以正则断言，已保留匹配。
 - 无 Rust 改动、无命令 ID/schema/minor/插件/依赖变化；未运行任何命令验证，以上均为静态编辑结果。
+
+## 主控验证修正（2026-12-29）
+
+- 主控前端测试 `id-join-layiso-catalog.test.ts::no rendered copy still claims the retired OFFSET/MIRROR entity limits` 失败：新 `en/drawing.note_panel.hint` 中 `rotates only the note text (the command line...` 的 "only ... line" 触发旧词扫描正则（假阳性）→ 文案改为 `rotates the note text (...); the border and leader stay unrotated.`（移除 "only"），中文 hint 未触发；`npm test` 6763 passed / 0 failed、`npm run build` OK。
+- 主控验证：`npm test` 6763、`npm run build`、门禁（i18n 11105、file-size 7499、architecture 42）通过；本轮无 Rust 改动，未跑 cargo。
