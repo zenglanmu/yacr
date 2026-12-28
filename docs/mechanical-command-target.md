@@ -199,6 +199,7 @@ A new command counts only when all of these are true:
 | 163 (2026-12-28) | BALLOON BOX shape: official Box rectangle (half-width R=5, half-height R/2=2.5; vertices (x−R,y−R/2)→(x+R,y−R/2)→(x+R,y+R/2)→(x−R,y+R/2); 4 LINEs + centered text = 5 objects, 8 with leader; polygon leader rim exact); SHAPE BOX grammar/UI select 10 options; +1 i18n key drawing.balloon.shape.box (11100→11101); new tests rectangle edges/6 leader rim directions/refusals; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r252-balloonbox.md` |
 | 164 (2026-12-28) | BALLOON SQUARE_SPLIT_LINE shape: square outline (half=R/√2) + horizontal centre split line + centered text (6 objects, 9 with leader; leader rim same as square regular polygon); SHAPE SQUARE_SPLIT_LINE grammar/UI select 11 options; +1 i18n key (11101→11102); new test file 4 tests; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_square_split.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r253-balloonsplitsquare.md` |
 | 165 (2026-12-28) | BALLOON NONE and UNDERLINE shapes + shape-writing refactor: NONE writes only centered text (1 object/4 with leader); UNDERLINE writes LINE→TEXT (2/5 with leader) with text-box underline; both leader rim = text box half_w=max(1,digits*2.1/2+1)/half_h=2.5 exact polygon; write_balloon_shape moved to balloon module (app_drawing_symbols.rs 995→948), balloon_rim/leader_rim take item; SHAPE NONE|UNDERLINE grammar/UI select 13; +2 i18n keys (11102→11104); new tests 10; existing shapes unchanged; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_none_underline.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r254-balloonnoneunderline.md` |
+| 166 (2026-12-28) | DRAWNOTE optional ANGLE <deg>: fixed after optional HEIGHT before text; finite degrees any value (negative/0/large; 0=omitted); rotation=deg.to_radians() on TEXT only (border/leader unchanged axis-aligned); non-finite/parse drawing.note_angle; default geometry/messages verbatim; frontend grammar/argument-bom matrix; i18n hint text update (keys 11104); 6 host tests + ui-core parse tests; DrawNoteInput.angle field; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/drawnote_angle.rs`, `apps/desktop-ui/test/argument-bom.test.ts`, `docs/validation-mechanical-ui-r255-drawnoteangle.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -620,6 +621,9 @@ and one capability (BALLOON SQUARE_SPLIT_LINE shape; capability count 256 → 25
 `.ymodel` minor stays **98**.
 Tranche 165 (2026-12-28, round 254) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (BALLOON NONE + UNDERLINE shapes, capability count 257 → 258);
+`.ymodel` minor stays **98**.
+Tranche 166 (2026-12-28, round 255) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (DRAWNOTE ANGLE text rotation; capability count 258 → 259);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
