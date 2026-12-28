@@ -170,13 +170,13 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const explicit = source.filter(entry => entry.explicitHint);
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
-  assert.equal(explicit.length, 35, '35 first rows carry their own hintKey');
+  assert.equal(explicit.length, 37, '37 first rows carry their own hintKey');
   assert.equal(candidates.length, 140, '140 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 10, 'the catalog actually carries ten of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
-    45,
-    'the visible hint rows grow from 35 explicit hints to 45 (35 + 10 fallback)',
+    47,
+    'the visible hint rows grow from 37 explicit hints to 47 (37 + 10 fallback)',
   );
   assert.equal(
     source.filter(entry => entry.labelKey.endsWith('.hint')).length,
@@ -200,6 +200,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     'command:XLINE', 'action:transform3d', 'command:INTERFERENCECHECK',
     'command:EXPLODEASSEMBLY', 'command:DRAWVIEW STANDARD', 'command:VPORTS',
     'command:QLEADER', 'command:DRAWSMARTDIM', 'command:DRAWMODELITEMS', 'command:WELDSYMBOL',
+    'command:REVCLOUD', 'command:REVCLOUDPROPERTIES',
     'command:LAYOUT LIST', 'command:MASSPROP', 'command:SECTIONPROPS', 'command:MEASUREGEOM', 'command:DRAFTCHECK',
     'command:VIEWBACK', 'command:DIMSTYLE', 'command:STATUS', 'command:RECOVER',
     'command:DWGPROPS', 'command:TOOLBAR',
@@ -233,7 +234,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     130,
     '130 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 175, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 177, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);

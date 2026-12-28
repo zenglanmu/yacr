@@ -320,7 +320,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   **机械设计是一个域**：零件/装配体/工程图是同一 ribbon
   的选项卡和同一托盘的面板，不是三个可切换的应用域（`assembly`/`drawing` 不再是域 token）；
   工程图上下文的 CommandManager 还带 Markup（标记）与 Layout（布局）两个页签（只在 drawing 上下文
-  出现，Simplified Interface 的固定四页集不变），行只复用既有真实命令/面板动作。零件
+  出现，Simplified Interface 的固定四页集不变），行只复用既有真实命令/面板动作；Markup 页签的
+  修订云（`REVCLOUD`）与修订云特性（`REVCLOUDPROPERTIES`）两行复用共享基座命令及其既有 catalog
+  标签/图标/提示。零件
   选项卡的“扫掠”按钮分派 `SWEEP`（闭合轮廓 + 一条可多段的**直线**开放路径 → 精确实体；单段走
   内核 `ExtrudeProfile`，多段按段平移并缝合成一个 B-Rep，轮廓不在拐点旋转；`ARC`/`SPLINE`/带 bulge 的开放多段线
   路径采样成短段后走同一链并标注 `sweep.approx_path` 多边形近似；会话参数 `sweepTwist`（度）

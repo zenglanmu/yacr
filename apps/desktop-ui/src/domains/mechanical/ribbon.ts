@@ -263,12 +263,16 @@ const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
 // The official drawing band's Markup tab. Every row reuses an existing real
 // paper-annotation command token and its catalog label/glyph (the symbols and
 // smart-dimension rows reuse the exact Drawing-tab/command-catalog spellings);
+// the revision-cloud rows reuse the shared-base `REVCLOUD` /
+// `REVCLOUDPROPERTIES` commands and their existing catalog hints;
 // the Symbols row opens the tray panel that owns the paper coordinates and
 // text for the typed placement commands (`BALLOON`, `DATUMFEATURE`, `GEOMTOL`,
 // `SURFACEFINISH`, `HOLECALLOUT`). No command id, schema or pending row is
 // added.
 const MARKUP_ANNOTATE = panel('mechanical.markup.panel', 'mechanical.panel.markup', [
   { id: 'mechanical.markup.symbols', labelKey: 'drawing.panel.symbols', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
+  { id: 'mechanical.markup.revcloud', labelKey: 'draw.kind.revcloud', icon: 'polyline', command: 'REVCLOUD', hintKey: 'draw.kind.revcloud.hint' },
+  { id: 'mechanical.markup.revcloud_properties', labelKey: 'draw.kind.revcloudproperties', icon: 'properties', command: 'REVCLOUDPROPERTIES', hintKey: 'draw.kind.revcloudproperties.hint' },
   { id: 'mechanical.markup.note', labelKey: 'draw.kind.drawnote', icon: 'pencil', command: 'DRAWNOTE' },
   { id: 'mechanical.markup.balloon', labelKey: 'draw.kind.balloon', icon: 'circle', command: 'BALLOON' },
   { id: 'mechanical.markup.datum_feature', labelKey: 'draw.kind.datumfeature', icon: 'axes', command: 'DATUMFEATURE' },

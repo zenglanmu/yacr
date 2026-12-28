@@ -33,6 +33,8 @@ const LAYOUT_PANEL_ID = 'mechanical.layout.panel';
 
 // [row id, command, labelKey, icon] — the exact existing command spellings.
 const MARKUP_COMMANDS = [
+  ['mechanical.markup.revcloud', 'REVCLOUD', 'draw.kind.revcloud', 'polyline'],
+  ['mechanical.markup.revcloud_properties', 'REVCLOUDPROPERTIES', 'draw.kind.revcloudproperties', 'properties'],
   ['mechanical.markup.note', 'DRAWNOTE', 'draw.kind.drawnote', 'pencil'],
   ['mechanical.markup.balloon', 'BALLOON', 'draw.kind.balloon', 'circle'],
   ['mechanical.markup.datum_feature', 'DATUMFEATURE', 'draw.kind.datumfeature', 'axes'],
@@ -61,6 +63,8 @@ const ACTION_ROWS = [
 ] as const;
 
 const EXPLICIT_HINTS = [
+  ['mechanical.markup.revcloud', 'draw.kind.revcloud.hint'],
+  ['mechanical.markup.revcloud_properties', 'draw.kind.revcloudproperties.hint'],
   ['mechanical.markup.weld_symbol', 'drawing.item.weld_symbol.hint'],
   ['mechanical.markup.smart_dimension', 'drawing.item.smart_dimension.hint'],
   ['mechanical.markup.model_items', 'drawing.item.model_items.hint'],
@@ -230,7 +234,9 @@ test('every Markup and Layout command is a real mechanical-admitted command and 
   ] as const) {
     assert.deepEqual([...commandOwnerDomains(command)], ['mechanical'], `${id} stays mechanical-owned`);
   }
-  for (const command of ['CENTERMARK', 'CENTERLINE', 'LAYOUT LIST']) {
+  for (const command of [
+    'CENTERMARK', 'CENTERLINE', 'LAYOUT LIST', 'REVCLOUD', 'REVCLOUDPROPERTIES',
+  ]) {
     assert.equal(commandAllowedInDomain(command, 'mechanical'), true, `${command} admits in mechanical`);
     const base = command.split(/\s+/)[0];
     assert.equal(commandOwnerDomains(base).includes('mechanical'), false, `${base} stays shared base`);
@@ -323,6 +329,8 @@ test('the Help Center lists both new tab categories and the new real rows', () =
   assert.ok(categoryIds.includes('mechanical.tab.markup'), 'the Markup category exists');
   assert.ok(categoryIds.includes('mechanical.tab.layout'), 'the Layout category exists');
   const expected = [
+    ['REVCLOUD', 'mechanical.markup.revcloud', 'mechanical.tab.markup'],
+    ['REVCLOUDPROPERTIES', 'mechanical.markup.revcloud_properties', 'mechanical.tab.markup'],
     ['DRAWNOTE', 'mechanical.markup.note', 'mechanical.tab.markup'],
     ['BALLOON', 'mechanical.markup.balloon', 'mechanical.tab.markup'],
     ['DATUMFEATURE', 'mechanical.markup.datum_feature', 'mechanical.tab.markup'],
@@ -348,5 +356,116 @@ test('the Help Center lists both new tab categories and the new real rows', () =
       MECHANICAL_HELP_ENTRIES.some(row => row.kind === 'action' && row.action === action),
       `${action} is listed in the Help Center`,
     );
+  }
+});
+
+test('the Markup revision-cloud rows reuse the shared-base commands and their real gating', () => {
+  const markupTab = tabById(MECHANICAL_RIBBON_TABS, MARKUP_TAB_ID);
+  const items = [...markupTab.panels[0].items];
+  const expected = [
+    [
+      'mechanical.markup.revcloud', 'REVCLOUD', 'draw.kind.revcloud', 'polyline',
+      'draw.kind.revcloud.hint',
+    ],
+    [
+      'mechanical.markup.revcloud_properties', 'REVCLOUDPROPERTIES',
+      'draw.kind.revcloudproperties', 'properties', 'draw.kind.revcloudproperties.hint',
+    ],
+  ] as const;
+  for (const [id, command, labelKey, icon, hintKey] of expected) {
+    const item = items.find(entry => entry.id === id);
+    assert.ok(item, `${id} exists`);
+    assert.equal(item.command, command);
+    assert.equal(item.labelKey, labelKey);
+    assert.equal(item.icon, icon);
+    assert.equal(item.hintKey, hintKey, `${id} carries its existing catalog hint`);
+    assert.equal(item.action, undefined);
+    assert.equal(item.pendingKey, undefined, `${id} is not pending`);
+    assert.equal(item.standardView, undefined);
+    assert.equal(item.viewPreset, undefined);
+    assert.equal(
+      commandOwnerDomains(command).length,
+      0,
+      `${command} stays a shared base command (no domain owner)`,
+    );
+    assert.equal(commandAllowedInDomain(command, 'mechanical'), true);
+    const catalogEntry = COMMAND_CATALOG.find(entry => entry.id === command);
+    assert.ok(catalogEntry, `${command} has its existing catalog entry`);
+    assert.equal(catalogEntry.labelKey, labelKey);
+    assert.equal(catalogEntry.icon, icon);
+    const help = MECHANICAL_HELP_ENTRIES.find(row => row.kind === 'command' && row.command === command);
+    assert.ok(help, `${command} is a Help Center row`);
+    assert.equal(help.id, id, `${command} keeps its first ribbon row id`);
+    assert.equal(help.category, 'mechanical.tab.markup');
+    assert.equal(help.hintKey, hintKey);
+  }
+  assert.equal(new Set(items.map(item => item.id)).size, items.length, 'the Markup row ids stay unique');
+
+  const base = {
+    documentLabel: 'fixture.dwg',
+    entityCount: 3,
+    loading: false,
+    canOpen: true,
+    canNew: true,
+    canSave: true,
+    canPlot: true,
+    canFit: true,
+    selection: { count: 1 },
+  };
+  const status = (selectionCount: number, documentLabel: string | null) => ({
+    ...base,
+    documentLabel,
+    selection: { count: selectionCount },
+  });
+  setCommandCatalog(HOST_NAMES);
+  try {
+    // Bare REVCLOUD rewrites exactly one selected object; the coordinate
+    // construction forms relax only that count check and still need a document.
+    assert.equal(
+      admitCommandText('REVCLOUD', { status: status(1, 'fixture.dwg'), domain: 'mechanical' }).kind,
+      'admitted',
+    );
+    const noSelection = admitCommandText('REVCLOUD', {
+      status: status(0, 'fixture.dwg'),
+      domain: 'mechanical',
+    });
+    assert.equal(noSelection.kind, 'unavailable');
+    assert.equal(noSelection.reasonKey, 'draw.kind.revcloud.hint');
+    assert.equal(
+      admitCommandText('REVCLOUD RECT 0,0 10,10', {
+        status: status(0, 'fixture.dwg'),
+        domain: 'mechanical',
+      }).kind,
+      'admitted',
+    );
+    // REVCLOUDPROPERTIES reports bare and accepts one positive length.
+    assert.equal(
+      admitCommandText('REVCLOUDPROPERTIES', {
+        status: status(0, 'fixture.dwg'),
+        domain: 'mechanical',
+      }).kind,
+      'admitted',
+    );
+    assert.equal(
+      admitCommandText('REVCLOUDPROPERTIES 20', {
+        status: status(0, 'fixture.dwg'),
+        domain: 'mechanical',
+      }).kind,
+      'admitted',
+    );
+    const badLength = admitCommandText('REVCLOUDPROPERTIES abc', {
+      status: status(0, 'fixture.dwg'),
+      domain: 'mechanical',
+    });
+    assert.equal(badLength.kind, 'unsupported');
+    assert.equal(badLength.reasonKey, 'command.unsupported');
+    const noDocument = admitCommandText('REVCLOUDPROPERTIES', {
+      status: status(0, null),
+      domain: 'mechanical',
+    });
+    assert.equal(noDocument.kind, 'unavailable');
+    assert.equal(noDocument.reasonKey, 'plot.no_document');
+  } finally {
+    setCommandCatalog(HOST_NAMES);
   }
 });
