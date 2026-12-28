@@ -199,7 +199,11 @@ fn try_feature_edit(
     helper::execute(
         controller,
         CommandId::FeatureEdit,
-        CommandPayload::FeatureEdit(FeatureEditInput { order, value }),
+        CommandPayload::FeatureEdit(FeatureEditInput {
+            order,
+            value,
+            mode: None,
+        }),
     )
 }
 

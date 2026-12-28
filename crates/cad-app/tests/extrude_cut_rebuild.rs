@@ -377,7 +377,11 @@ fn feature_edit(
     dispatch(
         controller,
         CommandId::FeatureEdit,
-        CommandPayload::FeatureEdit(FeatureEditInput { order, value }),
+        CommandPayload::FeatureEdit(FeatureEditInput {
+            order,
+            value,
+            mode: None,
+        }),
     )
 }
 

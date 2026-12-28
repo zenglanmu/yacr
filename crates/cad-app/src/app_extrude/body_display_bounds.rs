@@ -58,6 +58,99 @@ fn validate_shell_edit_value(value: f64) -> CadResult<f64> {
         ),
     ))
 }
+
+/// Check that `row` is the base `loft`/`sweep` row of its target chain; a
+/// non-base row of the same type is not the feature the mode can edit.
+fn ensure_edit_base(
+    rows: &[crate::FeatureHistoryRow],
+    row: &crate::FeatureHistoryRow,
+    kind: &str,
+) -> CadResult<()> {
+    let base = rows
+        .iter()
+        .filter(|stored| {
+            stored.target == row.target
+                && matches!(
+                    stored.operation,
+                    cad_db::FeatureOperation::Extrude
+                        | cad_db::FeatureOperation::Revolve
+                        | cad_db::FeatureOperation::Loft
+                        | cad_db::FeatureOperation::Sweep
+                )
+        })
+        .map(|stored| stored.order)
+        .min();
+    if base == Some(row.order) {
+        return Ok(());
+    }
+    Err(CadError::Unsupported(format!(
+        "feature.edit_unsupported: order {} is not the {kind} base row of body {}",
+        row.order, row.target.0
+    )))
+}
+
+/// Copy the history with one row's non-numeric mode field updated.
+///
+/// The mode must match the row's operation (`LOFT` on a loft row, `SWEEP` on a
+/// sweep row) and that row must be the target's base feature. A legacy loft row
+/// missing `loft_closed` or a legacy sweep row missing either twist setting is
+/// completed here; validation runs before any kernel work or write.
+fn prepare_mode_edit(
+    rows: &[crate::FeatureHistoryRow],
+    row: &crate::FeatureHistoryRow,
+    mode: crate::FeatureEditMode,
+) -> CadResult<Vec<crate::FeatureHistoryRow>> {
+    let mut edited = rows.to_vec();
+    match mode {
+        crate::FeatureEditMode::Loft { closed } => {
+            if row.operation != cad_db::FeatureOperation::Loft {
+                return Err(CadError::Unsupported(format!(
+                    "feature.edit_unsupported: LOFT settings can only edit a loft base row; \
+                     order {} is a {} row",
+                    row.order,
+                    row.operation.as_token()
+                )));
+            }
+            ensure_edit_base(rows, row, "loft")?;
+            if let Some(stored) = edited
+                .iter_mut()
+                .find(|stored| stored.order == row.order && stored.target == row.target)
+            {
+                stored.loft_closed = Some(closed);
+            }
+        }
+        crate::FeatureEditMode::Sweep { twist, law } => {
+            if row.operation != cad_db::FeatureOperation::Sweep {
+                return Err(CadError::Unsupported(format!(
+                    "feature.edit_unsupported: SWEEP settings can only edit a sweep base row; \
+                     order {} is a {} row",
+                    row.order,
+                    row.operation.as_token()
+                )));
+            }
+            ensure_edit_base(rows, row, "sweep")?;
+            if !twist.is_finite() || twist.abs() > crate::draw_tool::SWEEP_TWIST_MAX_DEGREES {
+                return Err(invalid(
+                    "sweep.twist_range",
+                    format!(
+                        "the sweep twist must be finite and within ±{} degrees, got {twist}",
+                        crate::draw_tool::SWEEP_TWIST_MAX_DEGREES
+                    ),
+                ));
+            }
+            crate::app_sweep_guide::TwistLaw::from_number(law as f64)?;
+            if let Some(stored) = edited
+                .iter_mut()
+                .find(|stored| stored.order == row.order && stored.target == row.target)
+            {
+                stored.sweep_twist = Some(twist);
+                stored.sweep_twist_law = Some(law as f64);
+            }
+        }
+    }
+    Ok(edited)
+}
+
 impl Application {
     /// `FEATUREEDIT <order> <value>`: rebuild one applied chain row.
     ///
@@ -95,35 +188,54 @@ impl Application {
                     format!("there is no applied feature at order {}", input.order),
                 )
             })?;
-        let value = match row.operation {
-            cad_db::FeatureOperation::Extrude => validate_extrude_distance(input.value)?,
-            cad_db::FeatureOperation::Revolve => {
-                crate::app_revolve::validate_revolve_angle(input.value)?
+        let (rows, edit, numeric_value, mode_update) = match input.mode {
+            None => {
+                let value = match row.operation {
+                    cad_db::FeatureOperation::Extrude => validate_extrude_distance(input.value)?,
+                    cad_db::FeatureOperation::Revolve => {
+                        crate::app_revolve::validate_revolve_angle(input.value)?
+                    }
+                    cad_db::FeatureOperation::BooleanSubtract => {
+                        validate_cut_edit_value(input.value)?
+                    }
+                    cad_db::FeatureOperation::Shell => validate_shell_edit_value(input.value)?,
+                    // A loft has no distance or angle to edit: the chain edit
+                    // commands replay its recorded profiles/closed flag, but
+                    // the numeric FEATUREEDIT has no scalar to replace and
+                    // refuses without touching the chain.
+                    cad_db::FeatureOperation::Loft => {
+                        return Err(CadError::Unsupported(
+                            "feature.edit_unsupported: loft has no editable distance or angle"
+                                .into(),
+                        ))
+                    }
+                    // A sweep has no distance or angle to edit either: the
+                    // chain edit commands replay it from its recorded inputs
+                    // and twist settings, but the numeric FEATUREEDIT has no
+                    // scalar to replace and refuses without touching the chain.
+                    cad_db::FeatureOperation::Sweep => {
+                        return Err(CadError::Unsupported(
+                            "feature.edit_unsupported: sweep has no editable distance or angle"
+                                .into(),
+                        ))
+                    }
+                    other => {
+                        return Err(CadError::Unsupported(format!(
+                            "feature.edit_unsupported: {} has no rebuild evaluator",
+                            other.as_token()
+                        )))
+                    }
+                };
+                (
+                    session.feature_history.clone(),
+                    Some((row.order, value)),
+                    Some(value),
+                    None,
+                )
             }
-            cad_db::FeatureOperation::BooleanSubtract => validate_cut_edit_value(input.value)?,
-            cad_db::FeatureOperation::Shell => validate_shell_edit_value(input.value)?,
-            // A loft has no distance or angle to edit: the chain edit commands
-            // replay its recorded profiles/closed flag, but FEATUREEDIT has no
-            // scalar to replace and refuses without touching the chain.
-            cad_db::FeatureOperation::Loft => {
-                return Err(CadError::Unsupported(
-                    "feature.edit_unsupported: loft has no editable distance or angle".into(),
-                ))
-            }
-            // A sweep has no distance or angle to edit either: the chain edit
-            // commands replay it from its recorded inputs and twist settings,
-            // but FEATUREEDIT has no scalar to replace and refuses without
-            // touching the chain.
-            cad_db::FeatureOperation::Sweep => {
-                return Err(CadError::Unsupported(
-                    "feature.edit_unsupported: sweep has no editable distance or angle".into(),
-                ))
-            }
-            other => {
-                return Err(CadError::Unsupported(format!(
-                    "feature.edit_unsupported: {} has no rebuild evaluator",
-                    other.as_token()
-                )))
+            Some(mode) => {
+                let rows = prepare_mode_edit(&session.feature_history, &row, mode)?;
+                (rows, None, None, Some(mode))
             }
         };
         let document_id = command.document;
@@ -137,8 +249,8 @@ impl Application {
         let rebuilt = self.rebuild_feature_chain(
             document_id,
             row.target,
-            &session.feature_history,
-            Some((row.order, value)),
+            &rows,
+            edit,
             None,
             session.generation,
         )?;
@@ -188,17 +300,56 @@ impl Application {
                 stored.value = new_value;
             }
         }
+        match mode_update {
+            Some(crate::FeatureEditMode::Loft { closed }) => {
+                if let Some(stored) = session
+                    .feature_history
+                    .iter_mut()
+                    .find(|stored| stored.order == row.order)
+                {
+                    stored.loft_closed = Some(closed);
+                }
+            }
+            Some(crate::FeatureEditMode::Sweep { twist, law }) => {
+                if let Some(stored) = session
+                    .feature_history
+                    .iter_mut()
+                    .find(|stored| stored.order == row.order)
+                {
+                    stored.sweep_twist = Some(twist);
+                    stored.sweep_twist_law = Some(law as f64);
+                }
+            }
+            None => {}
+        }
+        let message = match mode_update {
+            Some(crate::FeatureEditMode::Loft { closed }) => format!(
+                "FEATUREEDIT: rebuilt loft order {} as {} and re-ran downstream rows (one revision)",
+                row.order,
+                if closed { "CLOSED" } else { "OPEN" }
+            ),
+            Some(crate::FeatureEditMode::Sweep { twist, law }) => format!(
+                "FEATUREEDIT: rebuilt sweep order {} with twist {twist} and law {law} and \
+                 re-ran downstream rows (one revision)",
+                row.order
+            ),
+            None => {
+                let value = numeric_value
+                    .expect("a numeric FEATUREEDIT validated its scalar before rebuilding");
+                format!(
+                    "FEATUREEDIT: rebuilt {} order {} at {value} and re-ran downstream rows                      (one revision)",
+                    row.operation.as_token(),
+                    row.order
+                )
+            }
+        };
         Ok(CommandOutcome {
             objects: vec![ObjectId(id.0)],
             changes: Some(Arc::new(change_set)),
             diagnostics: vec![Diagnostic {
                 object: Some(ObjectId(id.0)),
                 code: "feature.edited".into(),
-                message: format!(
-                    "FEATUREEDIT: rebuilt {} order {} at {value} and re-ran downstream rows                      (one revision)",
-                    row.operation.as_token(),
-                    row.order
-                ),
+                message,
             }],
             measurement: None,
             point_report: None,

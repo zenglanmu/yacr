@@ -72,36 +72,122 @@ impl super::super::CadSession {
         )
     }
 }
-impl super::super::CadSession {
-    /// `FEATUREEDIT <order> <distance>`: rebuild one applied EXTRUDE.
-    pub(crate) fn featureedit_argument(&self, argument: &str, text: &str) -> Result<(), String> {
-        let parts: Vec<&str> = argument.split_whitespace().collect();
-        if parts.len() != 2 {
-            return self.refuse_argument(format!(
-                "feature.edit_invalid: FEATUREEDIT takes <order> <distance>; got {text}"
+/// Parse the three `FEATUREEDIT` forms: the historical `<order> <distance>`
+/// scalar, `<order> LOFT CLOSED|OPEN`, and `<order> SWEEP TWIST <deg> LAW
+/// <0|1|2>`. Keywords are case-insensitive; the sweep twist obeys the shared
+/// `SWEEP` range (`±SWEEP_TWIST_MAX_DEGREES`) and the law is the shared
+/// `SWEEP` law number (`0` linear, `1` per segment, `2` eased).
+fn parse_featureedit_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::FeatureEditInput, String> {
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() >= 2 && parts[1].eq_ignore_ascii_case("LOFT") {
+        if parts.len() != 3 {
+            return Err(format!(
+                "feature.edit_invalid: FEATUREEDIT takes <order> LOFT CLOSED|OPEN; got {text}"
             ));
         }
-        let order = parts[0]
-            .parse::<u32>()
-            .map_err(|_| "feature.edit_invalid: the order must be an unsigned integer".to_string());
-        let value = parts[1]
-            .parse::<f64>()
-            .map_err(|_| "feature.edit_invalid: the distance must be a number".to_string());
-        let (Ok(order), Ok(value)) = (order, value) else {
-            return self.refuse_argument(format!(
-                "feature.edit_invalid: FEATUREEDIT takes <order> <distance>; got {text}"
+        let order = parts[0].parse::<u32>().map_err(|_| {
+            "feature.edit_invalid: the order must be an unsigned integer".to_string()
+        })?;
+        let closed = if parts[2].eq_ignore_ascii_case("CLOSED") {
+            true
+        } else if parts[2].eq_ignore_ascii_case("OPEN") {
+            false
+        } else {
+            return Err(format!(
+                "feature.edit_invalid: the loft mode must be CLOSED or OPEN; got {}",
+                parts[2]
             ));
         };
-        if !(value.is_finite() && value != 0.0) {
-            return self.refuse_argument(
-                "feature.edit_invalid: the distance must be finite and non-zero".to_string(),
-            );
+        return Ok(cad_app::FeatureEditInput {
+            order,
+            value: 0.0,
+            mode: Some(cad_app::FeatureEditMode::Loft { closed }),
+        });
+    }
+    if parts.len() >= 2 && parts[1].eq_ignore_ascii_case("SWEEP") {
+        if parts.len() != 6
+            || !parts[2].eq_ignore_ascii_case("TWIST")
+            || !parts[4].eq_ignore_ascii_case("LAW")
+        {
+            return Err(format!(
+                "feature.edit_invalid: FEATUREEDIT takes <order> SWEEP TWIST <deg> LAW <0|1|2>; \
+                 got {text}"
+            ));
         }
-        self.dispatch_typed_argument(
-            "FEATUREEDIT",
-            cad_app::CommandId::FeatureEdit,
-            cad_app::CommandPayload::FeatureEdit(cad_app::FeatureEditInput { order, value }),
-        )
+        let order = parts[0].parse::<u32>().map_err(|_| {
+            "feature.edit_invalid: the order must be an unsigned integer".to_string()
+        })?;
+        let twist = parts[3].parse::<f64>().map_err(|_| {
+            format!(
+                "feature.edit_invalid: the sweep twist must be a number; got {}",
+                parts[3]
+            )
+        })?;
+        if !twist.is_finite() || twist.abs() > cad_app::draw_tool::SWEEP_TWIST_MAX_DEGREES {
+            return Err(format!(
+                "feature.edit_invalid: the sweep twist must be finite and within ±{} degrees; \
+                 got {}",
+                cad_app::draw_tool::SWEEP_TWIST_MAX_DEGREES,
+                parts[3]
+            ));
+        }
+        let law = match parts[5].parse::<u8>() {
+            Ok(law) if law <= 2 => law,
+            _ => {
+                return Err(format!(
+                    "feature.edit_invalid: the sweep twist law must be 0 (linear), 1 (per \
+                     segment) or 2 (eased); got {}",
+                    parts[5]
+                ))
+            }
+        };
+        return Ok(cad_app::FeatureEditInput {
+            order,
+            value: 0.0,
+            mode: Some(cad_app::FeatureEditMode::Sweep { twist, law }),
+        });
+    }
+    if parts.len() != 2 {
+        return Err(format!(
+            "feature.edit_invalid: FEATUREEDIT takes <order> <distance>; got {text}"
+        ));
+    }
+    let order = parts[0]
+        .parse::<u32>()
+        .map_err(|_| "feature.edit_invalid: the order must be an unsigned integer".to_string());
+    let value = parts[1]
+        .parse::<f64>()
+        .map_err(|_| "feature.edit_invalid: the distance must be a number".to_string());
+    let (Ok(order), Ok(value)) = (order, value) else {
+        return Err(format!(
+            "feature.edit_invalid: FEATUREEDIT takes <order> <distance>; got {text}"
+        ));
+    };
+    if !(value.is_finite() && value != 0.0) {
+        return Err("feature.edit_invalid: the distance must be finite and non-zero".to_string());
+    }
+    Ok(cad_app::FeatureEditInput {
+        order,
+        value,
+        mode: None,
+    })
+}
+impl super::super::CadSession {
+    /// `FEATUREEDIT <order> <distance>` / `FEATUREEDIT <order> LOFT CLOSED|OPEN`
+    /// / `FEATUREEDIT <order> SWEEP TWIST <deg> LAW <0|1|2>`: rebuild one
+    /// applied chain row.
+    pub(crate) fn featureedit_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        match parse_featureedit_argument(argument, text) {
+            Ok(input) => self.dispatch_typed_argument(
+                "FEATUREEDIT",
+                cad_app::CommandId::FeatureEdit,
+                cad_app::CommandPayload::FeatureEdit(input),
+            ),
+            Err(reason) => self.refuse_argument(reason),
+        }
     }
 }
 impl super::super::CadSession {

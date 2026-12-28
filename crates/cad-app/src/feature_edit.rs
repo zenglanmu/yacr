@@ -1,4 +1,4 @@
-//! Parametric rebuild of one applied EXTRUDE or REVOLVE feature.
+//! Parametric rebuild of one applied feature row.
 //!
 //! The applied history row keeps the profile inputs and the signed distance. A
 //! `FEATUREEDIT <order> <distance>` re-runs the kernel extrusion over those same
@@ -20,17 +20,23 @@
 //! instead of inventing a rebuild. A feature whose row or target body is gone
 //! is refused (`feature.edit_missing`) rather than silently skipped.
 //!
-//! A `loft` row has no distance or angle: the chain edit commands replay it
-//! from its recorded profiles and `loft_closed` flag, but `FEATUREEDIT` refuses
-//! it with `feature.edit_unsupported` (and a legacy row missing `loft_closed`
-//! refuses rebuild with `feature.loft_closed_missing`) with zero writes.
+//! A `loft` row takes its open/closed mode from `FEATUREEDIT <order> LOFT
+//! CLOSED` or `FEATUREEDIT <order> LOFT OPEN` (case-insensitive). The command
+//! writes the row's `loft_closed` flag (also filling a legacy row that has
+//! none) and replays the chain from its recorded profiles. A numeric
+//! `FEATUREEDIT <order> <distance>` still refuses a loft row with
+//! `feature.edit_unsupported: loft has no editable distance or angle` and zero
+//! writes.
 //!
-//! A `sweep` row also has no distance or angle: the chain edit commands replay
-//! it from its recorded profile/path/guide inputs and `sweep_twist`/
-//! `sweep_twist_law` settings, but `FEATUREEDIT` refuses it with
-//! `feature.edit_unsupported: sweep has no editable distance or angle` (and a
-//! legacy row missing the twist settings refuses rebuild with
-//! `feature.sweep_settings_missing`) with zero writes.
+//! A `sweep` row takes both twist settings from `FEATUREEDIT <order> SWEEP
+//! TWIST <deg> LAW <0|1|2>` (`0` linear, `1` per segment, `2` eased). Both
+//! keywords are required; the twist obeys the shared `SWEEP` range rule
+//! (finite, `±SWEEP_TWIST_MAX_DEGREES`) and the law must be one of the three
+//! `SWEEP` values. The command writes the row's `sweep_twist`/`sweep_twist_law`
+//! (also filling a legacy row missing either) and replays the chain. A numeric
+//! `FEATUREEDIT <order> <distance>` still refuses a sweep row with
+//! `feature.edit_unsupported: sweep has no editable distance or angle` and zero
+//! writes.
 //!
 //! An edited `extrude` value uses the `EXTRUDE` distance rule. An edited
 //! `boolean_subtract` value is the blind depth (or the mid-plane total width
@@ -45,6 +51,20 @@
 pub struct FeatureEditInput {
     /// The applied history row's evaluation order.
     pub order: u32,
-    /// The new signed extrusion distance.
+    /// The new signed extrusion distance (the historical numeric form). Ignored
+    /// when [`FeatureEditInput::mode`] is `Some`.
     pub value: f64,
+    /// The non-numeric edit mode: a loft's open/closed flag or a sweep's twist
+    /// settings. `None` keeps the historical `<order> <distance>` scalar edit.
+    pub mode: Option<FeatureEditMode>,
+}
+
+/// The non-numeric `FEATUREEDIT` forms.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FeatureEditMode {
+    /// `FEATUREEDIT <order> LOFT CLOSED|OPEN` for a loft base row.
+    Loft { closed: bool },
+    /// `FEATUREEDIT <order> SWEEP TWIST <deg> LAW <0|1|2>` for a sweep base
+    /// row; `law` is the shared `SWEEP` twist law number.
+    Sweep { twist: f64, law: u8 },
 }

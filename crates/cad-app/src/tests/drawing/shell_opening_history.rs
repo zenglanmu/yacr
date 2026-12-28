@@ -236,7 +236,11 @@ fn feature_edit(
         app,
         session,
         CommandId::FeatureEdit,
-        CommandPayload::FeatureEdit(crate::FeatureEditInput { order, value }),
+        CommandPayload::FeatureEdit(crate::FeatureEditInput {
+            order,
+            value,
+            mode: None,
+        }),
     )
 }
 

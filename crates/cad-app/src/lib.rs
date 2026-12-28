@@ -263,7 +263,7 @@ pub use drawing_bom::{
 pub use drawing_title::{
     title_fields as drawing_title_fields, DrawingTitleInput, DrawingTitleValue,
 };
-pub use feature_edit::FeatureEditInput;
+pub use feature_edit::{FeatureEditInput, FeatureEditMode};
 pub use feature_history::{live_feature_history, FeatureHistoryRow, FeatureRollbackMark};
 pub(crate) use feature_history::{reconcile_extrude_values, reconcile_suppression};
 

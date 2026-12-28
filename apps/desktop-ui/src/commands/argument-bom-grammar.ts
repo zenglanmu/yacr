@@ -21,6 +21,8 @@ import type { ArgumentSpec } from './argument-spec.ts';
 
 const U32_MAX = 4294967295n;
 const U64_MAX = 18446744073709551615n;
+/** Shared `SWEEP` twist range (`cad_app::draw_tool::SWEEP_TWIST_MAX_DEGREES`). */
+const SWEEP_TWIST_MAX_DEGREES = 3600;
 
 /** Rust `char::is_control` over the C0/C1 ranges. */
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
@@ -535,12 +537,33 @@ export function isDrawNoteArgument(argument: string): boolean {
 }
 
 /**
- * `FEATUREEDIT <order> <distance>`: one `u32` order (zero included) and one
- * finite non-zero distance. Mirrors
- * `drawtitle_argument.rs::featureedit_argument`.
+ * `FEATUREEDIT <order> <distance>` / `<order> LOFT CLOSED|OPEN` /
+ * `<order> SWEEP TWIST <deg> LAW <0|1|2>`. The historical scalar form takes
+ * one `u32` order (zero included) and one finite non-zero distance; the loft
+ * form one case-insensitive `CLOSED`/`OPEN`; the sweep form both keywords, a
+ * finite twist within the shared `SWEEP` range and one law number 0/1/2.
+ * Mirrors `drawtitle_argument.rs::parse_featureedit_argument`.
  */
 export function isFeatureEditArgument(argument: string): boolean {
   const parts = tokens(argument);
+  if (parts.length >= 2) {
+    const kind = parts[1].toUpperCase();
+    if (kind === 'LOFT') {
+      if (parts.length !== 3) return false;
+      if (parseUnsigned(parts[0], U32_MAX) === null) return false;
+      const mode = parts[2].toUpperCase();
+      return mode === 'CLOSED' || mode === 'OPEN';
+    }
+    if (kind === 'SWEEP') {
+      if (parts.length !== 6) return false;
+      if (parseUnsigned(parts[0], U32_MAX) === null) return false;
+      if (parts[2].toUpperCase() !== 'TWIST') return false;
+      if (!isFiniteDecimal(parts[3])) return false;
+      if (Math.abs(Number(parts[3])) > SWEEP_TWIST_MAX_DEGREES) return false;
+      if (parts[4].toUpperCase() !== 'LAW') return false;
+      return parseUnsigned(parts[5], 2n) !== null;
+    }
+  }
   if (parts.length !== 2) return false;
   if (parseUnsigned(parts[0], U32_MAX) === null) return false;
   if (!isFiniteDecimal(parts[1])) return false;

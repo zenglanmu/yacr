@@ -11,10 +11,11 @@
 //! through the same `app_loft_geom::loft_geometry` path the `LOFT` command uses
 //! with the row's `loft_closed` flag (open or closed); the loft base needs no
 //! solid modeler, and a legacy loft row without `loft_closed` refuses with
-//! `feature.loft_closed_missing` instead of guessing. `FEATUREEDIT` on a loft
-//! row is refused (`feature.edit_unsupported`) because a loft has no distance
-//! or angle to edit; the chain edit commands (suppress/delete/reorder/rollback)
-//! still replay it. A base SWEEP row replays its recorded whole-entity
+//! `feature.loft_closed_missing` instead of guessing. `FEATUREEDIT <order> LOFT
+//! CLOSED|OPEN` edits the base loft row's flag and replays the chain; the
+//! historical numeric form still refuses a loft row (`feature.edit_unsupported`),
+//! and the chain edit commands (suppress/delete/reorder/rollback) replay it.
+//! A base SWEEP row replays its recorded whole-entity
 //! profile/path/guide inputs through the same `app_sweep_geom::place` path the
 //! `SWEEP` command uses with the row's `sweep_twist` and `sweep_twist_law`
 //! settings; a legacy sweep row missing either setting refuses with
@@ -22,9 +23,11 @@
 //! straight untwisted, unguided path extrudes through the kernel and needs the
 //! modeler; multi-point, twisted, guided or sampled paths build analytically.
 //! A face sub-element profile cannot be restored from a whole-entity id and
-//! refuses with the shared plan's own stable `sweep.*` error. `FEATUREEDIT` on
-//! a sweep row is refused (`feature.edit_unsupported: sweep has no editable
-//! distance or angle`). A `BooleanSubtract` row with `value = Some(depth)` and
+//! refuses with the shared plan's own stable `sweep.*` error. `FEATUREEDIT
+//! <order> SWEEP TWIST <deg> LAW <0|1|2>` edits the base sweep row's settings
+//! and replays the chain; the historical numeric form still refuses a sweep row
+//! (`feature.edit_unsupported: sweep has no editable distance or angle`).
+//! A `BooleanSubtract` row with `value = Some(depth)` and
 //! `symmetric = false` is a blind cut: the recorded depth is kept and the
 //! direction follows the current rebuilt body's centroid relative to the
 //! profile plane. A row with `value = None` is through-all and recomputes its

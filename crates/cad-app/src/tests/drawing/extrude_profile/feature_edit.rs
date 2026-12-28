@@ -22,6 +22,7 @@ fn feature_edit_reruns_the_extrude_and_updates_the_history_row() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 0,
             value: 9.0,
+            mode: None,
         }),
     )
     .expect("the extrude rebuilds");
@@ -56,6 +57,7 @@ fn feature_edit_refuses_missing_orders_and_non_extrude_rows() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 4,
             value: 3.0,
+            mode: None,
         }),
     )
     .expect_err("no such feature");
@@ -75,6 +77,7 @@ fn feature_edit_refuses_missing_orders_and_non_extrude_rows() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 0,
             value: 3.0,
+            mode: None,
         }),
     )
     .expect_err("fillet has no rebuild evaluator");

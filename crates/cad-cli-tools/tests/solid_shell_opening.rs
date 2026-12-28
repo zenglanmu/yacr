@@ -160,7 +160,11 @@ fn feature_edit(
     helper::execute(
         controller,
         CommandId::FeatureEdit,
-        CommandPayload::FeatureEdit(cad_app::FeatureEditInput { order, value }),
+        CommandPayload::FeatureEdit(cad_app::FeatureEditInput {
+            order,
+            value,
+            mode: None,
+        }),
     )
     .expect("FEATUREEDIT")
 }

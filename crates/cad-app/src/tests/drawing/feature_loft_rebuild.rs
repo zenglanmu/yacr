@@ -5,8 +5,10 @@
 //! `FEATUREDELETE`/`FEATUREREORDER`/`ROLLBACK`/`ROLLFORWARD` replay the same
 //! geometry the command built (the fake modeler answers downstream cut/shell
 //! operations with the unit box and logs every call, while the Loft base itself
-//! never touches it). `FEATUREEDIT` on a loft row is refused with zero writes,
-//! and a legacy loft row without `loft_closed` refuses rebuild without guessing.
+//! never touches it). The numeric `FEATUREEDIT` on a loft row is refused with
+//! zero writes, and a legacy loft row without `loft_closed` refuses rebuild
+//! without guessing; the `FEATUREEDIT <order> LOFT CLOSED|OPEN` mode is covered
+//! by `feature_edit_loft_sweep.rs`.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -577,6 +579,7 @@ fn feature_edit_refuses_a_loft_row_and_keeps_sweep_unsupported_without_writing()
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 0,
             value: 3.0,
+            mode: None,
         }),
     )
     .expect_err("a loft has no editable distance or angle");
@@ -616,6 +619,7 @@ fn feature_edit_refuses_a_loft_row_and_keeps_sweep_unsupported_without_writing()
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 0,
             value: 3.0,
+            mode: None,
         }),
     )
     .expect_err("a sweep base stays unsupported");

@@ -54,6 +54,7 @@ fn editing_a_cut_rebuilds_the_base_and_updates_the_row() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 1,
             value: 4.0,
+            mode: None,
         }),
     )
     .expect("cut rebuild");
@@ -90,6 +91,7 @@ fn editing_the_base_extrude_keeps_the_downstream_blind_depth() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 0,
             value: 9.0,
+            mode: None,
         }),
     )
     .expect("base rebuild");
@@ -135,6 +137,7 @@ fn editing_the_base_extrude_recomputes_a_through_all_downstream_cut() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 0,
             value: 9.0,
+            mode: None,
         }),
     )
     .expect("base rebuild");
@@ -184,6 +187,7 @@ fn editing_the_base_refuses_an_invalid_recorded_blind_depth() {
             CommandPayload::FeatureEdit(crate::FeatureEditInput {
                 order: 0,
                 value: 9.0,
+                mode: None,
             }),
         )
         .expect_err("an invalid recorded blind depth is refused");

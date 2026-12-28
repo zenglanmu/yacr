@@ -235,6 +235,7 @@ fn feature_edit_replays_a_symmetric_extrude_as_symmetric() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 0,
             value: 4.0,
+            mode: None,
         }),
     )
     .expect("the symmetric extrude rebuilds");
@@ -299,6 +300,7 @@ fn feature_edit_replays_a_symmetric_cut_about_its_profile_plane() {
         CommandPayload::FeatureEdit(crate::FeatureEditInput {
             order: 1,
             value: 3.0,
+            mode: None,
         }),
     )
     .expect("the symmetric cut rebuilds");
