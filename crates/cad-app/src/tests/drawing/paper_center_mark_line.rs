@@ -524,7 +524,6 @@ fn paper_centerline_refuses_bad_selections_and_wrong_spaces_by_name() {
         (vec![1u128], "centerline.selection"),
         (vec![1, 2, 3], "centerline.selection"),
         (vec![1, 4], "centerline.unsupported"),
-        (vec![1, 3], "centerline.not_parallel"),
         (vec![1, 5], "centerline.paper_space"),
         (vec![5, 6], "centerline.paper_space"),
         (vec![1, 7], "centerline.paper_space"),

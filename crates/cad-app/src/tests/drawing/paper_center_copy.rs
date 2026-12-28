@@ -859,8 +859,8 @@ fn centerline_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     assert_eq!(revision(&f.app), before_revision);
     assert_eq!(entity_count(&f.app), count);
     assert_eq!(undo_depth(&f.app), depth);
-    // A non-LINE copy mixed with a copy LINE, and two perpendicular copies on
-    // the same displayed copy layer.
+    // A non-LINE copy mixed with a copy LINE, then two perpendicular copies on
+    // the same displayed copy layer (the new angle-bisector path).
     let (mut app, mut session) = app_with(
         &[(LayerId(0), "0", true)],
         vec![
@@ -885,17 +885,38 @@ fn centerline_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     });
     let before_revision = revision(&app);
     let count = entity_count(&app);
-    for (ids, code) in [
-        (vec![x_copy, circle_copy], "centerline.unsupported"),
-        (vec![x_copy, z_copy], "centerline.not_parallel"),
-    ] {
-        select(&mut session, &ids);
-        expect_code(
-            center_line(&mut app, &mut session, CommandPayload::None),
-            code,
-        );
-    }
+    select(&mut session, &[x_copy, circle_copy]);
+    expect_code(
+        center_line(&mut app, &mut session, CommandPayload::None),
+        "centerline.unsupported",
+    );
     assert_eq!(revision(&app), before_revision);
+    assert_eq!(entity_count(&app), count);
+    // Two perpendicular copies form `normalize(u1 + u2)` through their
+    // projected intersection instead of being refused: copy space (0,10) with
+    // copies (0,10)→(100,10) and (0,0)→(0,50), bis 45°, endpoints (-5,5)→(50,60).
+    let layout = match session.active_space {
+        SpaceId::Paper(layout) => layout,
+        other => panic!("active space must be a paper sheet: {other:?}"),
+    };
+    let transform = supported_viewport(&app, &session, 1);
+    select(&mut session, &[x_copy, z_copy]);
+    let outcome = center_line(&mut app, &mut session, CommandPayload::None)
+        .expect("non-parallel copy centerline");
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(outcome.diagnostics[0].code, "centerline.applied");
+    let entities = created(&app, &outcome);
+    assert_paper_created(&entities, layout);
+    let raw_start = transform.model_to_paper(p3(-5.0, 5.0, 0.0));
+    let raw_end = transform.model_to_paper(p3(50.0, 60.0, 0.0));
+    assert_line(
+        &entities,
+        p3(raw_start.x, raw_start.y, 0.0),
+        p3(raw_end.x, raw_end.y, 0.0),
+    );
+    assert_eq!(revision(&app), Revision(before_revision.0 + 1));
+    assert_eq!(entity_count(&app), count + 1);
+    undo(&mut app, &mut session);
     assert_eq!(entity_count(&app), count);
     // Two copy LINEs on a manual `VIEW_CUSTOM` layer whose viewport does not
     // display it (`MAKEDRAWING` freezes pre-existing copy layers).

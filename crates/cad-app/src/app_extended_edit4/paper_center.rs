@@ -226,9 +226,10 @@ impl Application {
         Ok(outcome)
     }
 
-    /// Paper-space `CENTERLINE`: one midway paper LINE between two parallel
-    /// selected paper LINEs on the active sheet, spanning the projection
-    /// overlap with the same `EXTENSION` / `GAP` rules as the model branch.
+    /// Paper-space `CENTERLINE`: one paper LINE between two selected paper
+    /// LINEs on the active sheet. Parallel pairs keep the midway LINE across the
+    /// projection overlap; non-parallel pairs produce the angle bisector through
+    /// their XY intersection; both use the model branch's `EXTENSION` / `GAP`.
     pub(crate) fn paper_center_line(
         &mut self,
         session: &SessionState,
@@ -284,7 +285,7 @@ impl Application {
                     "CENTERLINE supports exactly two LINEs; mixed or non-LINE selection refused",
                 )),
             };
-        let mut line = midway_parallel_line(a, b)?;
+        let mut line = centerline_between(a, b)?;
         extend_centerline(&mut line, options.extension, options.gap)?;
         require_paper_sheet(drawing, layout, "CENTERLINE")?;
         let mut outcome =

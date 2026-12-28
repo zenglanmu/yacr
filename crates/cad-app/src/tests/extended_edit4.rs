@@ -30,7 +30,7 @@ pub(crate) use centermark_and_centerline_refuse_bad_options_wit::{
 pub(crate) use every_wave4_write_is_refused_in_viewer_mode_with::every_wave4_write_is_refused_in_viewer_mode_without_writing;
 pub(crate) use p3::{
     build, centerline_creates_one_midway_line_spanning_the_overlap,
-    centerline_refuses_non_parallel_lines_by_name,
+    centerline_creates_the_angle_bisector_for_non_parallel_lines,
     centermark_arm_and_centerline_extension_gap_options_apply,
     centermark_creates_two_crossing_lines_per_circle_and_undoes_once,
     centermark_refuses_a_non_circle_selection_by_name_and_writes_nothing, drawing_of, insert, line,

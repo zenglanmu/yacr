@@ -1894,7 +1894,7 @@
   "draw.kind.centermark": "Centre mark (CENTERMARK)",
   "draw.kind.centermark.hint": "CENTERMARK creates two crossing LINEs at the centre of every selected CIRCLE/ARC; each arm defaults to 10% of the radius and can be overridden with `CENTERMARK ARM <distance>` or `CENTERMARK <factor>x`; one transaction, available in model space and on an active sheet (with paper CIRCLE/ARC selections). No associative CENTERMARK object; the mark is static and does not update.",
   "draw.kind.centerline": "Centre line (CENTERLINE)",
-  "draw.kind.centerline.hint": "CENTERLINE creates one midway LINE between exactly two parallel selected LINEs, spanning their projection overlap, with optional `EXTENSION <distance>` and `GAP <distance>`; one transaction, available in model space and on an active sheet (with paper LINE selections). No associative update.",
+  "draw.kind.centerline.hint": "CENTERLINE creates one LINE between exactly two selected LINEs: parallel LINEs get the midway LINE across their projection overlap, non-parallel LINEs get the angle bisector through their intersection, with optional `EXTENSION <distance>` and `GAP <distance>`; one transaction, available in model space and on an active sheet (with paper LINE selections). No associative update.",
   "draw.kind.ncopy": "Copy block members (NCOPY)",
   "draw.kind.ncopy.hint": "NCOPY copies the member geometry of selected INSERT references into model space at their world transform, in one transaction. Nested-selection UI is not supported.",
   "draw.kind.copytolayer": "Copy to layer (COPYTOLAYER)",

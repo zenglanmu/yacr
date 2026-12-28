@@ -399,13 +399,21 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   模型两线路径不变；副本层隐藏、无匹配 viewport 或多副本层歧义仍按既有 `drawsmartdim.not_in_view`
   （Model 行）或 `drawsmartdim.not_model`（Paper 行）拒绝、
   `CENTERMARK`/`CENTERLINE` 在模型空间或激活图纸（Paper）均可：
-  模型分支规则不变；图纸中选中纸面 CIRCLE/ARC（CENTERMARK，默认臂长 10% 半径，`ARM <distance>`/`<factor>x`）
-  或两条平行纸面 LINE（CENTERLINE，可选 `EXTENSION`/`GAP`）时写入纸面 LINE 标注（layer 0、
+  模型分支规则不变（`CENTERLINE` 两条 LINE 平行仍走旧中位线，非平行走下述角平分线）；
+  图纸中选中纸面 CIRCLE/ARC（CENTERMARK，默认臂长 10% 半径，`ARM <distance>`/`<factor>x`）
+  或两条纸面 LINE（CENTERLINE，平行或非平行，可选 `EXTENSION`/`GAP`）时写入纸面 LINE 标注（layer 0、
   draw_order 805、z=0、一步事务/撤销）；图纸上也可整实体选中同一视图复制层
   （`VIEW_*`/`SECTION_*`/`DETAIL_*`，该层是某个受支持 viewport 的唯一未冻结复制几何层）上的副本
-  （CENTERMARK: CIRCLE/ARC，CENTERLINE: 两条 LINE），先用该 viewport 映射到纸面再按纸面规则写标注
+  （CENTERMARK: CIRCLE/ARC，CENTERLINE: 两条 LINE，平行/非平行同规则），先用该 viewport 映射到纸面再按纸面规则写标注
   （中心/臂长按纸面半径比例，`ARM` 绝对值与 `EXTENSION`/`GAP` 为纸面 mm），副本本身不动；
-  模型空间、纸面与副本混合、不同副本层、隐藏或未映射副本层的选择按名拒绝
+  `CENTERLINE` 两条 LINE 平行（含反平行/共线）保持旧 `midway_parallel_line` 几何与
+  `centerline.degenerate`/`centerline.no_overlap` 错误；非平行（叉积模长大于 `PARALLEL_TOLERANCE`=1e-9）
+  时在 XY 平面求两无限直线交点 P，方向取 `normalize(u1+u2)`（u1/u2 按各自 start→end 单位方向），
+  长度取四端点在 P 起该方向上的投影 `[min,max]`（构造 `P+bis*min` → `P+bis*max`），并复用同一
+  `EXTENSION`/`GAP`（净延长 `extension-gap`、两端同向，耗尽跨度为 `centerline.degenerate`，
+  `centerline.applied` 文案逐字不变）；近共线（叉积≤容差）仍走旧平行路径；无唯一 2D 交点/非有限按
+  `centerline.degenerate` 零写入；模型/纸面/副本三路径共用同一 helper；
+ 模型空间、纸面与副本混合、不同副本层、隐藏或未映射副本层的选择按名拒绝
   （`centermark.paper_space`/`centerline.paper_space`），静态、不关联更新；
   `DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 或 `BOMSET <item> <KEY> [<value>]`（文档级额外列值；空值或省略 `<value>` 的两段式 `BOMSET <item> <KEY>` 清除该列覆盖）改行、
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存

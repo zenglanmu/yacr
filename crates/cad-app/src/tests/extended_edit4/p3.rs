@@ -194,7 +194,7 @@ pub(crate) fn centerline_creates_one_midway_line_spanning_the_overlap() {
     assert_eq!(created.geometry, line(p3(2.0, 2.0, 0.0), p3(8.0, 2.0, 0.0)));
 }
 #[test]
-pub(crate) fn centerline_refuses_non_parallel_lines_by_name() {
+pub(crate) fn centerline_creates_the_angle_bisector_for_non_parallel_lines() {
     let (mut app, mut session) = build(
         vec![
             part(
@@ -216,12 +216,30 @@ pub(crate) fn centerline_refuses_non_parallel_lines_by_name() {
         ],
         Vec::new(),
     );
-    let before = revision(&app);
     select(&mut session, &[1, 2]);
-    let error = run(&mut app, &mut session, ExtendedCommandId::CenterLine).unwrap_err();
-    assert!(error.to_string().contains("centerline.not_parallel"));
-    assert_eq!(revision(&app), before);
-    assert_eq!(undo_depth(&app), 0);
+    let outcome = run(&mut app, &mut session, ExtendedCommandId::CenterLine).unwrap();
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(outcome.diagnostics[0].code, "centerline.applied");
+    assert_eq!(undo_depth(&app), 1);
+    let created = drawing_of(&app)
+        .entity(EntityId(outcome.objects[0].0))
+        .unwrap();
+    // Horizontal x-axis and the 45° line through (0, 4): intersection
+    // (-4, 0), bisector 22.5°, four-endpoint projection span
+    // [4·cos22.5°, 14·cos22.5°].
+    let SemanticGeometry::Line { start, end } = &created.geometry else {
+        panic!("CENTERLINE must write a LINE");
+    };
+    for (actual, expected) in [
+        (start.x, -0.5857864376269049),
+        (start.y, 1.4142135623730951),
+        (end.x, 7.949747468305833),
+        (end.y, 4.949747468305833),
+    ] {
+        assert!((actual - expected).abs() <= 1e-9, "got {actual}, expected {expected}");
+    }
+    assert_eq!(start.z, 0.0);
+    assert_eq!(end.z, 0.0);
 }
 #[test]
 pub(crate) fn centermark_arm_and_centerline_extension_gap_options_apply() {

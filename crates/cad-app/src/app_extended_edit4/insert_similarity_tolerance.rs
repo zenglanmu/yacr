@@ -190,11 +190,12 @@ impl Application {
         Ok(outcome)
     }
 
-    /// `CENTERLINE`: one midway LINE between two parallel selected LINEs.
+    /// `CENTERLINE`: one LINE between two selected LINEs.
     ///
-    /// The new line spans the overlap of the two lines' projections onto their
-    /// common direction, extended beyond both ends by `EXTENSION` and inset from
-    /// both ends by `GAP`. Non-parallel or mixed selections are refused by name.
+    /// Parallel pairs keep the historical midway LINE across their projection
+    /// overlap; non-parallel pairs produce the angle bisector through their XY
+    /// intersection. The result is extended beyond both ends by `EXTENSION` and
+    /// inset from both ends by `GAP`. Mixed selections are refused by name.
     fn center_line(
         &mut self,
         session: &SessionState,
@@ -272,7 +273,7 @@ impl Application {
                     "CENTERLINE supports exactly two LINEs; mixed or non-LINE selection refused",
                 )),
             };
-        let mut line = midway_parallel_line(a, b)?;
+        let mut line = centerline_between(a, b)?;
         extend_centerline(&mut line, options.extension, options.gap)?;
         let mut outcome = self.commit_new_entities(session, command, vec![line], "centerline")?;
         outcome.diagnostics.push(Diagnostic {

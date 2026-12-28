@@ -1894,7 +1894,7 @@
   "draw.kind.centermark": "圆心标记（CENTERMARK）",
   "draw.kind.centermark.hint": "CENTERMARK 在每个选中的圆/圆弧圆心创建两条交叉直线；臂长默认取半径的 10%，可用 `CENTERMARK ARM <distance>` 或 `CENTERMARK <factor>x` 指定绝对长度或半径倍数；一条事务提交，模型空间与图纸空间（选中纸面圆/圆弧）均可用。没有关联式 CENTERMARK 对象，修改后不关联更新。",
   "draw.kind.centerline": "中心线（CENTERLINE）",
-  "draw.kind.centerline.hint": "CENTERLINE 在恰好两条平行选中的直线之间创建一条中间直线，覆盖投影重叠段，可用 `EXTENSION <distance>` 与 `GAP <distance>` 调整两端延伸/内缩；一条事务提交，模型空间与图纸空间（选中纸面平行线）均可用。没有关联更新。",
+  "draw.kind.centerline.hint": "CENTERLINE 在恰好两条选中的直线之间创建一条直线：平行时创建覆盖投影重叠段的中间直线，非平行时创建过两线交点的角平分线，可用 `EXTENSION <distance>` 与 `GAP <distance>` 调整两端延伸/内缩；一条事务提交，模型空间与图纸空间（选中纸面直线）均可用。没有关联更新。",
   "draw.kind.ncopy": "复制块成员（NCOPY）",
   "draw.kind.ncopy.hint": "NCOPY 将选中块参照的成员几何按其世界变换复制到模型空间，一条事务提交。嵌套选择界面暂不支持。",
   "draw.kind.copytolayer": "复制到图层（COPYTOLAYER）",

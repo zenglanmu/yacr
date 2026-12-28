@@ -343,6 +343,8 @@ mod make_unique;
 mod multisheet;
 // Automatic title-block page numbers (`SHEET i/N`) across sheet commands.
 mod note;
+// `CENTERLINE` angle bisector for two non-parallel LINEs (model/paper/copy).
+mod centerline_angle;
 mod paper_center_copy;
 mod paper_center_mark_line;
 mod section;
