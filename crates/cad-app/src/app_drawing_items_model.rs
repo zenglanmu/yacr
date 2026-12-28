@@ -47,15 +47,20 @@
 //! rotated CIRCLE/ARC whose plane is edge-on to the view (its normal has no
 //! view-depth component) is skipped; a tilted one is dimensioned at its
 //! projected ellipse/elliptical-arc position while keeping the true model
-//! diameter/radius. Source ELLIPSEs still follow the shared
-//! `normal_faces_view` rule. Any other selection — model geometry, mixed
-//! layers, a sub-element, a foreign document or an unmapped copy layer — falls
-//! back to the first supported viewport with the identity rotation.
+//! diameter/radius. A full source ELLIPSE that faces the view keeps the old
+//! major-axis path; a tilted full ELLIPSE is dimensioned at the major axis of
+//! its projected ellipse (the larger singular direction of the projected
+//! axis matrix) while the value text keeps the true model major diameter;
+//! edge-on, partial-ellipse-arc and degenerate ellipses are skipped. Any
+//! other selection — model geometry, mixed layers, a sub-element, a foreign
+//! document or an unmapped copy layer — falls back to the first supported
+//! viewport with the identity rotation.
 //! `DRAWSMARTDIM` uses the first view for model sources and the copy layer's
 //! view for a selected copy row.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_items::{first_supported_view, normal_faces_view, SupportedView};
+use crate::app_drawing_items_tilted_ellipse::plan_tilted_ellipse_dimension;
 use crate::app_drawing_sheet::{
     diameter_dimension_entities, ellipse_major_dimension_entities, invalid, line_entity,
     plan_ellipse_major_dimension, radius_dimension_entities, EllipseMajorPlanned,
@@ -126,7 +131,7 @@ fn rotate_view_point(point: Point3, extra: Option<(f64, (f64, f64))>) -> Point3 
 
 /// Apply an extra in-paper rotation to a projected direction vector (no
 /// centre translation); the z component is preserved.
-fn rotate_view_vector(vector: Point3, extra: Option<(f64, (f64, f64))>) -> Point3 {
+pub(crate) fn rotate_view_vector(vector: Point3, extra: Option<(f64, (f64, f64))>) -> Point3 {
     let Some((degrees, _)) = extra else {
         return vector;
     };
@@ -609,25 +614,44 @@ impl Application {
                     sweep,
                 } => {
                     saw_curve = true;
-                    let view_center = flatten_view_point(&rotation, *center);
+                    let view_center =
+                        rotate_view_point(flatten_view_point(&rotation, *center), extra_rotation);
                     let view_normal =
                         rotate_view_vector(rotation.apply_vector(*normal), extra_rotation);
-                    // A facing ellipse's rotated major axis lies in the view
-                    // plane; keeping its z component preserves the true 3D
-                    // major diameter (the viewport projection ignores paper z).
                     let view_major =
                         rotate_view_vector(rotation.apply_vector(*major_axis), extra_rotation);
-                    let view_center = rotate_view_point(view_center, extra_rotation);
-                    let Ok(planned) = plan_ellipse_major_dimension(
-                        &view_center,
-                        &view_normal,
-                        &view_major,
-                        *ratio,
-                        *start,
-                        *sweep,
-                        viewport.as_ref(),
-                    ) else {
-                        continue;
+                    let (planned, ratio_key) = if normal_faces_view(&view_normal) {
+                        // Facing ellipse: keep the old major-axis path and
+                        // the true model ratio verbatim.
+                        let Ok(planned) = plan_ellipse_major_dimension(
+                            &view_center,
+                            &view_normal,
+                            &view_major,
+                            *ratio,
+                            *start,
+                            *sweep,
+                            viewport.as_ref(),
+                        ) else {
+                            continue;
+                        };
+                        (planned, *ratio)
+                    } else {
+                        let Some((planned, projected_ratio)) = plan_tilted_ellipse_dimension(
+                            center,
+                            normal,
+                            major_axis,
+                            *ratio,
+                            *start,
+                            *sweep,
+                            &rotation,
+                            extra_rotation,
+                            view_center,
+                            view_normal,
+                            viewport.as_ref(),
+                        ) else {
+                            continue;
+                        };
+                        (planned, projected_ratio)
                     };
                     let paper_center = viewport.model_to_paper(view_center);
                     let key = ItemKey::Ellipse(
@@ -636,7 +660,7 @@ impl Application {
                         rounded(planned.paper_major.0),
                         rounded(planned.paper_major.1),
                         rounded(planned.diameter),
-                        rounded(*ratio),
+                        rounded(ratio_key),
                     );
                     if !seen.insert(key) {
                         continue;

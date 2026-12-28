@@ -26,6 +26,11 @@ const ELLIPSE_TEXT_OFFSET: f64 = 4.0;
 /// non-degenerate, full turn, facing the view, projected inside the view) and
 /// plan its paper-space major-diameter annotation. `major_axis` stores the
 /// half major axis as a vector; `ratio` is the minor/major semi-axis ratio.
+/// The displayed diameter is the true model major diameter `2·|major_axis|`;
+/// `plan_ellipse_major_dimension_with_diameter` is the same validation and
+/// paper planning for a projected (tilted) ellipse, where `major_axis` is the
+/// projected semi-major vector and the value text keeps the true model
+/// diameter.
 pub(crate) fn plan_ellipse_major_dimension(
     center: &Point3,
     normal: &Point3,
@@ -33,6 +38,36 @@ pub(crate) fn plan_ellipse_major_dimension(
     ratio: f64,
     start: f64,
     sweep: f64,
+    viewport: &cad_representation::layout::ViewportTransform,
+) -> CadResult<EllipseMajorPlanned> {
+    let major =
+        (major_axis.x * major_axis.x + major_axis.y * major_axis.y + major_axis.z * major_axis.z)
+            .sqrt();
+    plan_ellipse_major_dimension_with_diameter(
+        center,
+        normal,
+        major_axis,
+        ratio,
+        start,
+        sweep,
+        major * 2.0,
+        viewport,
+    )
+}
+
+/// Validate an `ELLIPSE` and plan its paper-space major-diameter annotation
+/// with an explicit displayed `true_diameter`. A tilted model ellipse passes
+/// its projected semi-major vector as `major_axis` while the text keeps the
+/// true model diameter; the facing DRAWSMARTDIM path calls
+/// `plan_ellipse_major_dimension`, which passes `2·|major_axis|`.
+pub(crate) fn plan_ellipse_major_dimension_with_diameter(
+    center: &Point3,
+    normal: &Point3,
+    major_axis: &Point3,
+    ratio: f64,
+    start: f64,
+    sweep: f64,
+    true_diameter: f64,
     viewport: &cad_representation::layout::ViewportTransform,
 ) -> CadResult<EllipseMajorPlanned> {
     if !(center.x.is_finite() && center.y.is_finite() && center.z.is_finite()) {
@@ -50,7 +85,7 @@ pub(crate) fn plan_ellipse_major_dimension(
             "the selected ELLIPSE has a zero or non-finite major axis",
         ));
     }
-    let diameter = major * 2.0;
+    let diameter = true_diameter;
     if !(diameter.is_finite() && diameter > 0.0) {
         return Err(invalid(
             "drawsmartdim.degenerate",

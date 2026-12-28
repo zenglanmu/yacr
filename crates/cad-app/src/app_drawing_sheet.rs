@@ -38,7 +38,8 @@ mod parallel_dimension;
 mod sheet_format;
 mod sheet_w;
 pub(crate) use ellipse_dimension::{
-    ellipse_major_dimension_entities, plan_ellipse_major_dimension, EllipseMajorPlanned,
+    ellipse_major_dimension_entities, plan_ellipse_major_dimension,
+    plan_ellipse_major_dimension_with_diameter, EllipseMajorPlanned,
 };
 pub(crate) use frame::{
     detail_band_split, layout_view_region, sheet_size, standard_view_clips, two_band_split,

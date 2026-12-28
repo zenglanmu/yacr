@@ -661,6 +661,11 @@ mod model_items_rotated_persist;
 // ellipse/elliptical-arc positions (true model diameter/radius); facing curves
 // keep the circular path and edge-on curves are still skipped.
 mod model_items_tilted_curves;
+// `DRAWMODELITEMS`: a full tilted model ELLIPSE is dimensioned at its
+// projected ellipse's SVD major axis while the text keeps the true model
+// major diameter; facing ellipses keep the old path and partial/edge-on/
+// degenerate ellipses are skipped.
+mod model_items_tilted_ellipse;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).

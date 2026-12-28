@@ -366,7 +366,10 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
   `DRAWSMARTDIM`；模型测量值仍为真实模型尺寸，旋转后法向侧视（投影退化为线段）的圆/弧仍跳过（如 FRONT 对 XY 圆），
   法向倾斜且非侧视的圆/弧按投影后的椭圆/椭圆弧位置生成尺寸（圆仍为真实直径 Ø、弧仍为真实半径 R，如
-  ISO/DIMETRIC/TRIMETRIC 中的 XY 圆；源码 ELLIPSE 行为不变）；
+  ISO/DIMETRIC/TRIMETRIC 中的 XY 圆；完整源 ELLIPSE 在倾斜视图同样按投影椭圆位置标注真实模型长轴直径（投影
+  长轴方向取投影轴矩阵的 SVD 主特征向量、文本仍为 `Ø<2·|major_axis|>`；部分椭圆弧仍不支持，侧视/退化跳过；
+  法向正对视图的源 ELLIPSE 沿用原长轴路径，输出与旧测试逐字一致）；`DRAWSMARTDIM` 的单模型 ELLIPSE 仍只
+  接受法向正对视图的完整椭圆，旧输出与错误消息不变；
   仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
   模型源可见性只看模型图层可见性与非复制层，不受纸面视口 `layer_overrides`（如 `DRAWVIEW` 顶部视图冻结模型层）
   影响；曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，
