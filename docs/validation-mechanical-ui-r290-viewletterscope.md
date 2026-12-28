@@ -70,3 +70,9 @@ python3 scripts/check-i18n.py
 - 真实视图判定依赖生成命名 `PREFIX_<layer id>`、唯一未冻结 viewport 以及配对 marker 层；通过手工删除配对 marker 层或手工复制 viewport 改变 overrides 的非常规编辑会改变字母计数范围（正常命令流不受影响）。
 - `SECTIONVIEW` 的 `drawing.section_exists` 现在同样忽略同前缀用户层；这修复了用户 `SECTION_99` 导致假存在拒绝的问题，但极端手工 override 构造（用户层只保留在 section viewport）可能被视为 viewport 拥有层。
 - helper 的 `index == 0` 基础视口排除依赖当前布局视口顺序约定（detail/section viewport 永远追加）；若未来引入把基础视口移动/删除的布局编辑命令，需同步复核该判定。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`view_letter_scope.rs` 一处 clippy `get().is_none()` → `!contains_key()`；`cargo fmt --all`。
+- 主控验证：`cad-app --lib view_letter_scope` 7 passed、`--lib detail` 121、`--lib section` 123、`cad-app --lib` 5663 / 3 ignored、`cad-ui-core --lib` 1662 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11127、file-size 7589、architecture 42、file-naming、command-docs 0 mismatches）全部通过。
+- 主控真实宿主证据：重建 debug host 嵌入 r289 dist 后，用 `scripts/capture-full.sh --no-build` + Weston headless 打开 `drawing-mechanical.ymodel`，probe 点 Drawing 页签 → 剖面视图按钮；读回 `sectionButton=true`、`patternSelect=true`、pattern options 默认/ANSI31/ANSI32/ANSI37、`patternValue="ANSI32"`、error=no error；产出 `docs/evidence/mechanical-ui-r290-2026-12-29/r290-section-panel.png`（1600×931，149575 bytes）与日志。截图显示 Drawing 页签的剖面视图/局部视图按钮与 Section 面板的剖面线图案=ANSI32；仅布局/DOM 证据。

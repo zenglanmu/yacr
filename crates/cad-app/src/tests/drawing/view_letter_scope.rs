@@ -314,10 +314,9 @@ fn visible_user_detail_layers_do_not_consume_the_next_detail_letter() {
         let layer = drawing.layer(user_99).expect("user layer");
         assert!(layer.visible, "the user layer is globally visible");
         assert!(
-            drawing.layout(layout_id).expect("sheet").viewports[0]
+            !drawing.layout(layout_id).expect("sheet").viewports[0]
                 .layer_overrides
-                .get(&user_99)
-                .is_none(),
+                .contains_key(&user_99),
             "the unfrozen user layer is absent from the base viewport overrides"
         );
     }
