@@ -4,13 +4,21 @@
 //! two commands keep the model-space geometry rules, options and error codes
 //! but write plain `AcDbLine` rows on layer 0 in that paper layout at
 //! `draw_order = 805` (paper mm, z = 0) through one transaction / one undo
-//! step. Every selected row must already live on the same active sheet; a row
-//! from model space or another sheet is refused by name
+//! step. A row selection on the active sheet is handled in paper coordinates.
+//! A whole-entity selection of drawing copies on the same visible
+//! `VIEW_*`/`SECTION_*`/`DETAIL_*` layer is mapped to paper through that copy
+//! layer's single supported viewport first (centre-mark arm and centreline
+//! `EXTENSION`/`GAP` are paper millimetres); the copy rows themselves stay
+//! untouched in model space. Any other selection — plain model rows, mixed
+//! paper/copy rows, copies from different layers, hidden or unmapped copy
+//! layers — keeps the existing named refusal
 //! (`centermark.paper_space` / `centerline.paper_space`), never silently
 //! skipped. The model-space branch stays in `insert_similarity_tolerance.rs`
 //! and is untouched.
 
 use super::*;
+use crate::app_drawing_detail_curves::is_model_source_layer;
+use crate::app_drawing_items::{copy_layer_viewport, is_dimension_copy_layer, SupportedView};
 
 /// Paper `draw_order` shared by the `CENTERMARK` and `CENTERLINE` LINE rows:
 /// above the note leader/border bands (`790..=795`) and below the note TEXT
@@ -68,6 +76,38 @@ fn paper_point(point: Point3) -> Point3 {
     }
 }
 
+/// The supported viewport that displays the whole-entity selection when every
+/// selected row is a model-space copy (`SpaceId::Model`, the space
+/// `DRAWVIEW`/`SECTIONVIEW`/`DETAILVIEW` write) on one visible copy-geometry
+/// layer (`VIEW_*`/`SECTION_*`/`DETAIL_*`, not a model source layer) that is
+/// the sole unfrozen copy layer of that viewport.
+///
+/// `None` for paper rows, mixed spaces/layers, ordinary model rows, hidden
+/// copy layers and unmapped/ambiguous copy layers, so the caller keeps the
+/// existing paper-space selection gate unchanged.
+fn copy_selection_view<'a>(
+    drawing: &'a DrawingDatabase,
+    layout: LayoutId,
+    entities: &[DbEntity],
+) -> Option<SupportedView<'a>> {
+    let first = entities.first()?;
+    if entities
+        .iter()
+        .any(|entity| entity.space != SpaceId::Model || entity.layer != first.layer)
+    {
+        return None;
+    }
+    let layer = drawing.layer(first.layer)?;
+    if !layer.visible
+        || !is_dimension_copy_layer(&layer.name)
+        || !is_model_source_layer(drawing, layer.id)
+    {
+        return None;
+    }
+    let layout_row = drawing.layout(layout)?;
+    copy_layer_viewport(drawing, layout_row, layer.id)
+}
+
 impl Application {
     /// Paper-space `CENTERMARK`: two crossing paper LINEs at each selected
     /// paper CIRCLE/ARC centre. Arm default and options match the model
@@ -81,12 +121,15 @@ impl Application {
         options: crate::CenterMarkCommand,
     ) -> CadResult<CommandOutcome> {
         let entities = resolve_direct(session, drawing, command, "centermark", false)?;
-        require_paper_selection(
-            &entities,
-            layout,
-            "centermark",
-            "CENTERMARK on a sheet needs paper-space CIRCLE/ARC selections",
-        )?;
+        let copy_view = copy_selection_view(drawing, layout, &entities);
+        if copy_view.is_none() {
+            require_paper_selection(
+                &entities,
+                layout,
+                "centermark",
+                "CENTERMARK on a sheet needs paper-space CIRCLE/ARC selections",
+            )?;
+        }
         let mut geometries = Vec::with_capacity(entities.len() * 2);
         for entity in &entities {
             let (center, radius) = match &entity.geometry {
@@ -111,6 +154,27 @@ impl Application {
                     format!("entity {} has a non-positive radius", entity.id.0),
                 ));
             }
+            let (center, radius) = match &copy_view {
+                Some((transform, _)) => {
+                    let paper_center = paper_point(transform.model_to_paper(center));
+                    let edge = transform.model_to_paper(Point3 {
+                        x: center.x + radius,
+                        y: center.y,
+                        z: center.z,
+                    });
+                    let paper_radius =
+                        (edge.x - paper_center.x).hypot(edge.y - paper_center.y);
+                    if !paper_radius.is_finite() || paper_radius <= 0.0 {
+                        return Err(invalid(
+                            "centermark",
+                            "degenerate",
+                            format!("entity {} has a non-positive radius", entity.id.0),
+                        ));
+                    }
+                    (paper_center, paper_radius)
+                }
+                None => (center, radius),
+            };
             let arm = match options.arm {
                 None => radius * 0.10,
                 Some(crate::CenterArm::Absolute(value)) => value,
@@ -175,12 +239,15 @@ impl Application {
         options: crate::CenterLineCommand,
     ) -> CadResult<CommandOutcome> {
         let entities = resolve_direct(session, drawing, command, "centerline", false)?;
-        require_paper_selection(
-            &entities,
-            layout,
-            "centerline",
-            "CENTERLINE on a sheet needs paper-space LINE selections",
-        )?;
+        let copy_view = copy_selection_view(drawing, layout, &entities);
+        if copy_view.is_none() {
+            require_paper_selection(
+                &entities,
+                layout,
+                "centerline",
+                "CENTERLINE on a sheet needs paper-space LINE selections",
+            )?;
+        }
         if entities.len() != 2 {
             return Err(invalid(
                 "centerline",
@@ -196,10 +263,22 @@ impl Application {
                 (
                     SemanticGeometry::Line { start: a0, end: a1 },
                     SemanticGeometry::Line { start: b0, end: b1 },
-                ) => (
-                    (paper_point(*a0), paper_point(*a1)),
-                    (paper_point(*b0), paper_point(*b1)),
-                ),
+                ) => match &copy_view {
+                    Some((transform, _)) => (
+                        (
+                            paper_point(transform.model_to_paper(*a0)),
+                            paper_point(transform.model_to_paper(*a1)),
+                        ),
+                        (
+                            paper_point(transform.model_to_paper(*b0)),
+                            paper_point(transform.model_to_paper(*b1)),
+                        ),
+                    ),
+                    None => (
+                        (paper_point(*a0), paper_point(*a1)),
+                        (paper_point(*b0), paper_point(*b1)),
+                    ),
+                },
                 _ => return Err(unsupported(
                     "centerline",
                     "unsupported",

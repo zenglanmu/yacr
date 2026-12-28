@@ -372,8 +372,13 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `CENTERMARK`/`CENTERLINE` 在模型空间或激活图纸（Paper）均可：
   模型分支规则不变；图纸中选中纸面 CIRCLE/ARC（CENTERMARK，默认臂长 10% 半径，`ARM <distance>`/`<factor>x`）
   或两条平行纸面 LINE（CENTERLINE，可选 `EXTENSION`/`GAP`）时写入纸面 LINE 标注（layer 0、
-  draw_order 805、z=0、一步事务/撤销），错空间选择按名拒绝（`centermark.paper_space`/`centerline.paper_space`），
-  静态、不关联更新；`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 或 `BOMSET <item> <KEY> [<value>]`（文档级额外列值；空值或省略 `<value>` 的两段式 `BOMSET <item> <KEY>` 清除该列覆盖）改行、
+  draw_order 805、z=0、一步事务/撤销）；图纸上也可整实体选中同一视图复制层
+  （`VIEW_*`/`SECTION_*`/`DETAIL_*`，该层是某个受支持 viewport 的唯一未冻结复制几何层）上的副本
+  （CENTERMARK: CIRCLE/ARC，CENTERLINE: 两条 LINE），先用该 viewport 映射到纸面再按纸面规则写标注
+  （中心/臂长按纸面半径比例，`ARM` 绝对值与 `EXTENSION`/`GAP` 为纸面 mm），副本本身不动；
+  模型空间、纸面与副本混合、不同副本层、隐藏或未映射副本层的选择按名拒绝
+  （`centermark.paper_space`/`centerline.paper_space`），静态、不关联更新；
+  `DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 或 `BOMSET <item> <KEY> [<value>]`（文档级额外列值；空值或省略 `<value>` 的两段式 `BOMSET <item> <KEY>` 清除该列覆盖）改行、
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
   `tables/drawing-bom-template.json`/minor 40），`BOMCOLUMN ADD|DELETE` 定义文档级额外列
   （`tables/drawing-bom-columns.json`/minor 41；行值走 `BOMSET`，列变化重排所有图纸）、`BOMROLLUP`

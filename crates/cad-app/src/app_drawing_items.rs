@@ -60,7 +60,7 @@ const DIMENSION_COPY_LAYER_PREFIXES: [&str; 3] = ["VIEW_", "SECTION_", "DETAIL_"
 
 /// True when a layer name starts with a copy-geometry prefix (ASCII
 /// case-insensitive), matching the application-owned copy-layer rule.
-fn is_dimension_copy_layer(name: &str) -> bool {
+pub(crate) fn is_dimension_copy_layer(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
     DIMENSION_COPY_LAYER_PREFIXES
         .iter()
@@ -75,7 +75,7 @@ fn is_dimension_copy_layer(name: &str) -> bool {
 /// unfrozen and be the sole unfrozen copy layer of that viewport; ambiguous
 /// (more than one) or unmapped copy layers decline so the caller keeps the
 /// existing refusals.
-fn copy_layer_viewport<'a>(
+pub(crate) fn copy_layer_viewport<'a>(
     drawing: &DrawingDatabase,
     layout_row: &'a cad_db::Layout,
     selected: cad_domain::LayerId,
