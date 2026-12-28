@@ -205,6 +205,7 @@ A new command counts only when all of these are true:
 | 169 (2026-12-28) | INTERFERENCECHECK empty selection auto-collects model-space top-level Body3d/Mesh sorted by entity id (no layer filter; Paper/non-body excluded; same 2..=8 limit and message); explicit selection unchanged; frontend gating count 2→0; new fake tests (auto objects/order/identical diagnostics to explicit 3-body; <2 refusal) + real solidcore zero-selection three-box test; hint copy updated; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/interference_multi.rs`, `crates/cad-cli-tools/tests/interference_check.rs`, `apps/desktop-ui/test/mechanical-domain.test.ts`, `docs/validation-mechanical-ui-r258-interferenceauto.md` |
 | 170 (2026-12-28) | DRAWNOTE BORDER rotates with ANGLE: 4 estimated corners rotated about note origin (x,y) by angle.to_radians(), same edge order and draw_order 795; ANGLE 0/omitted keeps legacy axis-aligned geometry verbatim; LEADER line/arrows stay unrotated; hint copy updated (border rotates, leader not); drawnote_angle tests 3 new + 1 updated (SEE DETAIL 90° coords); +i18n no key change; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/drawnote_angle.rs`, `docs/validation-mechanical-ui-r259-noteborderrotate.md` |
 | 171 (2026-12-28) | DRAWNOTE HEIGHT and ANGLE accepted in either order (each at most once; keywords case-insensitive; duplicate → drawing.note_argument "... at most once each"; missing/invalid values keep drawing.note_height/drawing.note_angle; fixed canonical order unchanged); frontend isDrawNoteArgument loop any order/dup false; +Rust ui-core 2 tests, app either-order equality test, frontend ADMITTED +7/REFUSED +12; hint copy updates (keys 11105); no new ID/schema/minor | 0 | 0 | `crates/cad-ui-core/src/session/tests/tests_commands/note_arguments.rs`, `apps/desktop-ui/test/argument-bom.test.ts`, `docs/validation-mechanical-ui-r260-notekeywordorder.md` |
+| 172 (2026-12-28) | DRAWMODELITEMS honors DRAWVIEW ROTATE: in-memory Application.drawing_view_rotations keyed (document, layout, VIEW_<dir> layer) → (degrees, pre-rotation projected bounds center); DRAWVIEW records non-zero rotation after commit, clears on rotate 0/unrotated/STANDARD/failure, reset_for_new_content clears; DRAWMODELITEMS selected rotated copy view applies extra planar rotation to LINE/CIRCLE/ARC/ELLIPSE projection before viewport, true model measurements unchanged; not persisted across reopen (documented fallback); new model_items_rotated 5 tests; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_rotated.rs`, `crates/cad-app/src/app_drawing_items_model.rs`, `docs/validation-mechanical-ui-r261-modelitemsrotated.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -644,6 +645,9 @@ and one capability (DRAWNOTE border rotation with ANGLE; capability count 261 �
 `.ymodel` minor stays **98**.
 Tranche 171 (2026-12-28, round 260) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (DRAWNOTE HEIGHT/ANGLE free order; capability count 262 → 263);
+`.ymodel` minor stays **98**.
+Tranche 172 (2026-12-28, round 261) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (DRAWMODELITEMS replay of DRAWVIEW ROTATE; capability count 263 → 264);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
