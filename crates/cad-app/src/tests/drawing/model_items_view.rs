@@ -1,14 +1,28 @@
 //! `DRAWMODELITEMS` with a projected-view copy layer selected: the selected
-//! `VIEW_*` layer picks that view's viewport (transform and clip) for the
-//! projected model items. Model geometry, mixed layers, block members, foreign
-//! documents and unmapped `VIEW_*` layers all fall back to the first supported
-//! viewport.
+//! `VIEW_*` layer picks that view's viewport (transform and clip) and its
+//! `DRAWVIEW` projection rotation for the projected model items. Model
+//! geometry, mixed layers, block members, foreign documents and unmapped
+//! `VIEW_*` layers all fall back to the first supported viewport with the
+//! identity rotation.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
 
 fn p(x: f64, y: f64) -> Point3 {
     Point3 { x, y, z: 0.0 }
+}
+
+/// Rotate a model point into a `DRAWVIEW` direction's paper frame and drop the
+/// depth, the same flattening the projected copy on `VIEW_<direction>` has.
+fn view_point(direction: &str, point: Point3) -> Point3 {
+    let rotation = crate::app_drawing_view_rotation::projection_rotation(direction)
+        .expect("known DRAWVIEW direction");
+    let rotated = rotation.apply_point(point);
+    Point3 {
+        x: rotated.x,
+        y: rotated.y,
+        z: 0.0,
+    }
 }
 
 fn rectangle(id: u128, x0: f64, x1: f64, y0: f64, y1: f64) -> Vec<DbEntity> {
@@ -134,11 +148,11 @@ fn active_layout(session: &SessionState) -> cad_domain::LayoutId {
     }
 }
 
-fn paper_texts(app: &Application) -> Vec<String> {
+fn annotation_texts(app: &Application) -> Vec<String> {
     let mut texts: Vec<String> = app.workspace.documents[&DocumentId(1)]
         .drawing
         .entities()
-        .filter(|entity| matches!(entity.space, SpaceId::Paper(_)))
+        .filter(|entity| matches!(entity.space, SpaceId::Paper(_)) && entity.draw_order >= 100)
         .filter_map(|entity| match &entity.geometry {
             SemanticGeometry::Text { text, .. } => Some(text.clone()),
             _ => None,
@@ -305,14 +319,15 @@ fn model_items_with_a_selected_front_view_copy_use_the_right_band_viewport() {
         execute(&mut app, &mut session, CommandId::DrawModelItems).expect("DRAWMODELITEMS");
     assert_eq!(
         outcome.objects.len(),
-        16,
-        "four lines x (dim line + two ticks + text)"
+        4,
+        "under the front rotation the planar rectangle's vertical edges collapse \
+         and the two horizontal edges overlap, leaving one linear dimension"
     );
     assert_eq!(
         app.workspace.documents[&DocumentId(1)]
             .drawing
             .entity_count(),
-        before_entities + 16
+        before_entities + 4
     );
     assert_eq!(
         app.workspace.documents[&DocumentId(1)].drawing.revision(),
@@ -338,10 +353,11 @@ fn model_items_with_a_selected_front_view_copy_use_the_right_band_viewport() {
         );
     }
 
-    // The first model LINE is (-50,-30)->(50,-30); the dimension line
-    // sits 6 mm above it in the selected viewport's paper frame.
-    let a = front.model_to_paper(p(-50.0, -30.0));
-    let b = front.model_to_paper(p(50.0, -30.0));
+    // The first model LINE is (-50,-30)->(50,-30) in the model XY plane; the
+    // FRONT rotation maps it to the XZ view plane at model y = 0 and the
+    // dimension line sits 6 mm above it in the selected viewport's paper frame.
+    let a = front.model_to_paper(view_point("FRONT", p(-50.0, -30.0)));
+    let b = front.model_to_paper(view_point("FRONT", p(50.0, -30.0)));
     assert_dimension_line(
         &written,
         (a.x, a.y + 6.0),
@@ -352,7 +368,7 @@ fn model_items_with_a_selected_front_view_copy_use_the_right_band_viewport() {
     let diagnostic = &outcome.diagnostics[0];
     assert_eq!(diagnostic.code, "drawing.model_items");
     assert!(
-        diagnostic.message.contains("wrote 4 linear dimension(s)"),
+        diagnostic.message.contains("wrote 1 linear dimension(s)"),
         "{}",
         diagnostic.message
     );
@@ -362,11 +378,32 @@ fn model_items_with_a_selected_front_view_copy_use_the_right_band_viewport() {
         diagnostic.message
     );
 
-    // Same item count, values and diagnostic as the default first view.
+    // The unselected fallback keeps the top view's identity projection: all
+    // four rectangle lines survive there, so only the selected front view
+    // collapses to one line.
     let (baseline_app, baseline_outcome) = run_front_items(entities, &[]);
-    assert_eq!(outcome.objects.len(), baseline_outcome.objects.len());
-    assert_eq!(paper_texts(&app), paper_texts(&baseline_app));
-    assert_eq!(diagnostic.message, baseline_outcome.diagnostics[0].message);
+    assert_eq!(baseline_outcome.objects.len(), 16);
+    assert_eq!(
+        annotation_texts(&app),
+        vec!["100.00".to_string()],
+        "the front view writes only the surviving horizontal edge's true model length"
+    );
+    assert_eq!(
+        annotation_texts(&baseline_app),
+        vec![
+            "100.00".to_string(),
+            "100.00".to_string(),
+            "60.00".to_string(),
+            "60.00".to_string()
+        ]
+    );
+    assert!(
+        baseline_outcome.diagnostics[0]
+            .message
+            .contains("wrote 4 linear dimension(s)"),
+        "{}",
+        baseline_outcome.diagnostics[0].message
+    );
 }
 
 #[test]
@@ -437,7 +474,11 @@ fn two_copies_on_the_same_view_layer_still_use_that_view_viewport() {
     select(&mut session, &front_copies[..2]);
     let outcome =
         execute(&mut app, &mut session, CommandId::DrawModelItems).expect("DRAWMODELITEMS");
-    assert_eq!(outcome.objects.len(), 16);
+    assert_eq!(
+        outcome.objects.len(),
+        4,
+        "the planar rectangle collapses to one front-projected line"
+    );
     let written = written_entities(&app, &outcome);
     let points = written_points(&written);
     let front = active_transform(&app, &session, 1);
@@ -572,7 +613,16 @@ fn standard_front_selection_uses_the_second_viewport() {
     select(&mut session, &[front_copy]);
     let outcome =
         execute(&mut app, &mut session, CommandId::DrawModelItems).expect("DRAWMODELITEMS");
-    assert_eq!(outcome.objects.len(), 16);
+    assert_eq!(
+        outcome.objects.len(),
+        4,
+        "the planar rectangle's vertical edges collapse in the standard front view"
+    );
+    assert_eq!(
+        annotation_texts(&app),
+        vec!["100.00".to_string()],
+        "the standard front view writes the surviving edge's true model length"
+    );
     let written = written_entities(&app, &outcome);
     let points = written_points(&written);
     let front = active_transform(&app, &session, 1).paper_bounds();
@@ -597,8 +647,8 @@ fn standard_front_selection_uses_the_second_viewport() {
         );
     }
     let transform = active_transform(&app, &session, 1);
-    let a = transform.model_to_paper(p(-50.0, -10.0));
-    let b = transform.model_to_paper(p(50.0, -10.0));
+    let a = transform.model_to_paper(view_point("FRONT", p(-50.0, -10.0)));
+    let b = transform.model_to_paper(view_point("FRONT", p(50.0, -10.0)));
     assert_dimension_line(
         &written,
         (a.x, a.y + 6.0),
@@ -617,7 +667,17 @@ fn standard_right_selection_uses_the_third_viewport() {
     select(&mut session, &[right_copy]);
     let outcome =
         execute(&mut app, &mut session, CommandId::DrawModelItems).expect("DRAWMODELITEMS");
-    assert_eq!(outcome.objects.len(), 16);
+    assert_eq!(
+        outcome.objects.len(),
+        4,
+        "the planar rectangle's horizontal edges collapse and the vertical edges \
+         overlap in the standard right view"
+    );
+    assert_eq!(
+        annotation_texts(&app),
+        vec!["60.00".to_string()],
+        "the surviving right-projected edge keeps its true model length"
+    );
     let written = written_entities(&app, &outcome);
     let points = written_points(&written);
     let right = active_transform(&app, &session, 2);
@@ -628,8 +688,8 @@ fn standard_right_selection_uses_the_third_viewport() {
             "written point ({x}, {y}) must stay inside the right viewport clip"
         );
     }
-    let a = right.model_to_paper(p(-10.0, -30.0));
-    let b = right.model_to_paper(p(10.0, -30.0));
+    let a = right.model_to_paper(view_point("RIGHT", p(10.0, -30.0)));
+    let b = right.model_to_paper(view_point("RIGHT", p(10.0, 30.0)));
     assert_dimension_line(
         &written,
         (a.x, a.y + 6.0),

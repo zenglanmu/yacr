@@ -637,6 +637,10 @@ mod model_items_after_view;
 // the model items through that view's viewport; other selections fall back to
 // the first supported view.
 mod model_items_view;
+// `DRAWMODELITEMS`: a selected `VIEW_<direction>` layer also rotates model
+// points, normals and axes by the `DRAWVIEW` projection rotation before the
+// viewport mapping; model measurements stay true 3D values.
+mod model_items_projection;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).

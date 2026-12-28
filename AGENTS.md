@@ -351,10 +351,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （`MAKEDRAWING`
   建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
   显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图（当前选择恰为活动图纸某投影视图副本层
-  `VIEW_*` 上的整实体副本时改用该视图 viewport 的变换/裁剪区；未选、多视图图层、不可映射或无效选择
-  仍回退到第一个受支持视图）的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
+  `VIEW_*` 上的整实体副本时改用该视图 viewport 的变换/裁剪区，并把模型点/曲线法向/轴先按 `DRAWVIEW`
+  同款 `projection_rotation(<方向>)` 旋转（模型点去除深度；`VIEW_TOP` 为 identity）再送入该 viewport，与副本投影一致；
+  未选、多视图图层、不可映射或无效选择仍回退到第一个受支持视图/identity）的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
   按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
-  `DRAWSMARTDIM`；仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
+  `DRAWSMARTDIM`；模型测量值仍为真实模型尺寸，旋转后法向不面向视图的圆/弧/椭圆跳过（如侧视 XY 圆、ISO 倾斜圆）；
+  仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
   模型源可见性只看模型图层可见性与非复制层，不受纸面视口 `layer_overrides`（如 `DRAWVIEW` 顶部视图冻结模型层）
   影响；曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，
   >64 条/项按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型 LINE
