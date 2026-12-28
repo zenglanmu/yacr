@@ -216,7 +216,10 @@ fn expected_dimension_line(
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     let length = dx.hypot(dy);
-    assert!(length > 1e-9, "the projected fixture line must not be edge-on for {direction}");
+    assert!(
+        length > 1e-9,
+        "the projected fixture line must not be edge-on for {direction}"
+    );
     let (tx, ty) = (-dy / length, dx / length);
     let mut nx = tx * 6.0;
     let mut ny = ty * 6.0;
@@ -289,7 +292,10 @@ fn view_layer_rotation_maps_top_to_identity_and_declines_unknown_tokens() {
         crate::app_drawing_items_model::view_layer_rotation("VIEW_CUSTOM"),
         None
     );
-    assert_eq!(crate::app_drawing_items_model::view_layer_rotation("0"), None);
+    assert_eq!(
+        crate::app_drawing_items_model::view_layer_rotation("0"),
+        None
+    );
 }
 
 #[test]
@@ -321,7 +327,11 @@ fn front_selection_rotates_3d_lines_before_projecting() {
         ),
     ];
     let (app, session, outcome) = run_selected("FRONT", entities);
-    assert_eq!(outcome.objects.len(), 8, "two visible front lines x four rows");
+    assert_eq!(
+        outcome.objects.len(),
+        8,
+        "two visible front lines x four rows"
+    );
     let written = written_entities(&app, &outcome);
     assert_eq!(
         written_texts(&written),
@@ -396,12 +406,8 @@ fn right_selection_rotates_3d_lines_before_projecting() {
         "the edge-on X line writes nothing; Y and Z keep their true model lengths"
     );
     let right = viewport_transform(&app, &session, 1);
-    let ((ax, ay), (bx, by), (tx, ty)) = expected_dimension_line(
-        "RIGHT",
-        &right,
-        p3(-50.0, -30.0, 0.0),
-        p3(-50.0, 30.0, 0.0),
-    );
+    let ((ax, ay), (bx, by), (tx, ty)) =
+        expected_dimension_line("RIGHT", &right, p3(-50.0, -30.0, 0.0), p3(-50.0, 30.0, 0.0));
     assert_has_line(&written, (ax, ay), (bx, by), "right Y edge");
     assert_has_text(&written, "60.00", (tx, ty), "right Y edge value");
     let ((ax, ay), (bx, by), (tx, ty)) =
@@ -461,20 +467,12 @@ fn iso_selection_projects_all_three_axis_lines() {
         ]
     );
     let iso = viewport_transform(&app, &session, 1);
-    let ((ax, ay), (bx, by), (tx, ty)) = expected_dimension_line(
-        "ISO",
-        &iso,
-        p3(-50.0, -30.0, 10.0),
-        p3(50.0, -30.0, 10.0),
-    );
+    let ((ax, ay), (bx, by), (tx, ty)) =
+        expected_dimension_line("ISO", &iso, p3(-50.0, -30.0, 10.0), p3(50.0, -30.0, 10.0));
     assert_has_line(&written, (ax, ay), (bx, by), "iso X edge");
     assert_has_text(&written, "100.00", (tx, ty), "iso X edge value");
-    let ((ax, ay), (bx, by), (tx, ty)) = expected_dimension_line(
-        "ISO",
-        &iso,
-        p3(-50.0, -30.0, 0.0),
-        p3(-50.0, 30.0, 0.0),
-    );
+    let ((ax, ay), (bx, by), (tx, ty)) =
+        expected_dimension_line("ISO", &iso, p3(-50.0, -30.0, 0.0), p3(-50.0, 30.0, 0.0));
     assert_has_line(&written, (ax, ay), (bx, by), "iso Y edge");
     assert_has_text(&written, "60.00", (tx, ty), "iso Y edge value");
     let ((ax, ay), (bx, by), (tx, ty)) =
@@ -618,12 +616,7 @@ fn front_selection_dimensions_face_on_curves_and_skips_edge_on_ones() {
         ellipse_anchor,
         "front XZ ellipse leader",
     );
-    assert_has_text(
-        &written,
-        "Ø20.00",
-        ellipse_anchor,
-        "front XZ ellipse value",
-    );
+    assert_has_text(&written, "Ø20.00", ellipse_anchor, "front XZ ellipse value");
 
     let diagnostic = &outcome.diagnostics[0];
     assert!(

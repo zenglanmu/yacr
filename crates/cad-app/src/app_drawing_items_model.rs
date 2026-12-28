@@ -265,10 +265,8 @@ impl Application {
             )
         })?;
         let selected = selected_view_viewport(session, &drawing, command, layout, layout_row);
-        let (viewport, rotation) = selected
-            .or_else(|| {
-                first_supported_view(layout_row).map(|view| (view, Transform3::identity()))
-            })
+        let ((viewport, _), rotation) = selected
+            .or_else(|| first_supported_view(layout_row).map(|view| (view, Transform3::identity())))
             .ok_or_else(|| {
                 invalid(
                     "drawing.no_view",

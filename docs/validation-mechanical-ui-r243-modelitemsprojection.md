@@ -132,3 +132,8 @@ python3 scripts/check-i18n.py
 - 模型测量值仍为真实模型尺寸；诊断消息逐字未改，不区分视图。
 - 行数：`app_drawing_items_model.rs` 686、`model_items_view.rs` 699、`model_items_projection.rs` 729
   （均 ≤1000）；未触碰 998/999/989/992/954/859 边缘文件。无渲染/像素/真实 GPU 证据；`DRAWSMARTDIM` 不变。
+
+## 主控验证修正（2026-12-28）
+
+- `app_drawing_items_model.rs`：`selected_view_viewport` 返回 `(SupportedView, rotation)`，与原 `first_supported_view`（`(Box<ViewportTransform>, &overrides)`）嵌套 → 解构改为 `let ((viewport, _), rotation)`；`cargo fmt --all`。
+- 主控验证：`cargo check -p cad-app --all-targets --locked` 通过；`cad-app --lib model_items` 36 passed、`--lib drawing` 2757、`--lib view` 616、`cad-app --lib` 5423 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11097、file-size 7491、architecture 42）通过。
