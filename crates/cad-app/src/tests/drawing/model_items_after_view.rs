@@ -108,7 +108,7 @@ fn select(session: &mut SessionState, entities: &[u128]) {
                 instance: InstancePath::default(),
                 sub_element: None,
             })
-            .collect(),
+            .collect::<Vec<_>>(),
     );
 }
 
@@ -230,7 +230,11 @@ fn model_items_and_smart_dim_after_drawview_front_keep_frozen_model_layer_source
         .entity_count();
     let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim)
         .expect("DRAWSMARTDIM on a model LINE after DRAWVIEW FRONT");
-    assert_eq!(outcome.objects.len(), 4, "dimension line, two ticks, value text");
+    assert_eq!(
+        outcome.objects.len(),
+        4,
+        "dimension line, two ticks, value text"
+    );
     assert_eq!(
         app.workspace.documents[&DocumentId(1)]
             .drawing

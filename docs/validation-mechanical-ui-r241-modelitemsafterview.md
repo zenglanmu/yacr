@@ -142,3 +142,8 @@ cargo test -p cad-app --lib smart_dim --locked
    仍应保持成立。
 4. `DRAWVIEW` 行为未改，纸面仍通过 `layer_overrides` 冻结模型层（前置断言固定这一点）；若未来有人“顺手”
    清掉这些 overrides，前置断言会显式失败，提醒纸面显示隔离已被破坏。
+
+## 主控验证修正（2026-12-28）
+
+- 新测试 `model_items_after_view.rs` `select()` 的 `.collect()` 类型推断歧义 → 改为 `.collect::<Vec<_>>()`；`cargo fmt --all`。
+- 主控验证：`cargo check -p cad-app --all-targets --locked` 通过；`cad-app --lib model_items` 23 passed、`--lib smart_dim` 42、`--lib drawing` 2744、`--lib` 5410 / 3 ignored；`cad-ui-core --lib` 1612 / 1 ignored；10-crate clippy、fmt、`npm test` 6761、门禁（i18n 11097、file-size 7489、architecture 42）通过。
