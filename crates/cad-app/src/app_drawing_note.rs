@@ -217,7 +217,7 @@ impl Application {
         }
         let justify = input.justify.unwrap_or(TextAlignH::Left);
         let padding = input.padding.unwrap_or(NOTE_BORDER_PADDING);
-        if !(padding.is_finite() && padding >= 0.0 && padding <= NOTE_MAX_PADDING) {
+        if !(padding.is_finite() && (0.0..=NOTE_MAX_PADDING).contains(&padding)) {
             return Err(invalid(
                 "drawing.note_padding",
                 format!(

@@ -234,7 +234,7 @@ pub(crate) fn parse_drawnote_argument(
             let Ok(value) = value_word.parse::<f64>() else {
                 return Err(padding_error());
             };
-            if !(value.is_finite() && value >= 0.0 && value <= 1000.0) {
+            if !(value.is_finite() && (0.0..=1000.0).contains(&value)) {
                 return Err(padding_error());
             }
             padding = Some(value);

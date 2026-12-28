@@ -112,3 +112,8 @@ python3 scripts/check-architecture.py
 - `detail_poly.rs` 该测试是唯一需要旧→新同步的旧断言；若后续其它旧测试在隐藏处二次创建
   detail 且精确断言诊断，需按同样规则改为实际字母。
 - `docs/compatibility.md` / `docs/mechanical-command-target.md` 由主控同步；历史轮次文档不追改。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复新测试编译：`drawnote_justify.rs` helper 的 `padding: None` → `padding: Option<f64>`、`DrawNoteInput` 补 `padding` 字段、7 个 `justify_note` 调用补第 11 个参数 `None`；`note.rs` payload 不匹配文案断言补 `justify, padding`；clippy `manual_range_contains`（`app_drawing_note.rs` 与 `drawnote_argument.rs` 的 padding 范围检查改 `(0.0..=1000.0).contains(&value)`）；`cargo fmt --all`。
+- 主控验证：`cad-app --lib drawnote` 37 passed、`cad-app --lib detail` 117、`cad-ui-core --lib note` 23、`cad-app --lib` 5564 / 3 ignored、`cad-ui-core --lib` 1645 / 1 ignored、10-crate clippy、fmt、`npm test` 6815 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11121、file-size 7546、architecture 42）通过。

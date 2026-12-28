@@ -60,7 +60,7 @@ fn justify_note(
     height: Option<f64>,
     angle: Option<f64>,
     justify: Option<TextAlignH>,
-    padding: None,
+    padding: Option<f64>,
 ) -> CadResult<CommandOutcome> {
     app.execute(
         session,
@@ -78,6 +78,7 @@ fn justify_note(
                 height,
                 angle,
                 justify,
+                padding,
             }),
         },
     )
@@ -137,6 +138,7 @@ fn justify_center_aligns_the_text_and_centers_the_border() {
         None,
         None,
         Some(TextAlignH::Center),
+        None,
     )
     .expect("centered border note");
     assert_eq!(outcome.objects.len(), 5, "TEXT + four border LINEs");
@@ -208,6 +210,7 @@ fn justify_right_aligns_the_text_and_ends_the_border_at_the_origin() {
         None,
         None,
         Some(TextAlignH::Right),
+        None,
     )
     .expect("right-aligned border note");
     assert_eq!(outcome.objects.len(), 5, "TEXT + four border LINEs");
@@ -266,6 +269,7 @@ fn justify_left_matches_the_omitted_justify_geometry_verbatim() {
             height,
             angle,
             None,
+            None,
         )
         .expect("default note");
         let explicit = justify_note(
@@ -279,6 +283,7 @@ fn justify_left_matches_the_omitted_justify_geometry_verbatim() {
             height,
             angle,
             Some(TextAlignH::Left),
+            None,
         )
         .expect("left note");
         assert_eq!(omitted.objects.len(), explicit.objects.len());
@@ -315,6 +320,7 @@ fn justify_center_combines_with_border_height_and_angle() {
         Some(5.0),
         Some(90.0),
         Some(TextAlignH::Center),
+        None,
     )
     .expect("centered rotated border note");
     assert_eq!(outcome.objects.len(), 5, "TEXT + four border LINEs");
@@ -368,6 +374,7 @@ fn justify_right_keeps_the_legacy_leader_and_arrow_geometry() {
         None,
         None,
         None,
+        None,
     )
     .expect("left leader note");
     let right = justify_note(
@@ -381,6 +388,7 @@ fn justify_right_keeps_the_legacy_leader_and_arrow_geometry() {
         None,
         None,
         Some(TextAlignH::Right),
+        None,
     )
     .expect("right leader note");
     assert_eq!(left.objects.len(), 8, "TEXT + leader + arrow legs + border");

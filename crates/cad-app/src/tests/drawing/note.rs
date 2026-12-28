@@ -563,7 +563,7 @@ fn drawnote_payload_mismatch_names_the_border_field() {
     let text = format!("{error}");
     assert!(text.contains("drawing.note_payload"), "{text}");
     assert!(
-        text.contains("DrawNote { x, y, leader, text, border, height, angle }"),
+        text.contains("DrawNote { x, y, leader, text, border, height, angle, justify, padding }"),
         "{text}"
     );
     assert_eq!(
