@@ -351,8 +351,9 @@ fn model_items_and_smart_dim_after_drawview_keep_hidden_and_copy_layers_excluded
         "{error}"
     );
 
-    // Drawing-copy geometry is Model-space and on a visible layer, but is not
-    // a top-level model source: `DRAWSMARTDIM` must still refuse it.
+    // Drawing-copy geometry is Model-space and on a visible layer: the copy
+    // belongs to a viewport, so `DRAWSMARTDIM` dimensions the displayed copy
+    // through that viewport.
     let copy_line = {
         let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
         let view_top = drawing
@@ -370,10 +371,12 @@ fn model_items_and_smart_dim_after_drawview_keep_hidden_and_copy_layers_excluded
             .expect("VIEW_TOP copy line")
     };
     select(&mut session, &[copy_line]);
-    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("a VIEW_TOP copy is not a top-level model source");
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect("the VIEW_TOP copy is dimensioned through its viewport");
+    assert_eq!(outcome.objects.len(), 4, "one linear copy dimension");
     assert!(
-        format!("{error}").contains("drawsmartdim.not_in_view"),
-        "{error}"
+        outcome.diagnostics[0].message.contains("measured 100.00"),
+        "{}",
+        outcome.diagnostics[0].message
     );
 }

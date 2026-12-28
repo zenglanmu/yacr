@@ -136,3 +136,10 @@ python3 scripts/check-i18n.py
   几何的半径/长轴；模型实体仍取真实尺寸。
 - 行数：`app_drawing_items.rs` 841、`smart_dim_copy.rs` 720（均 ≤1000）；`app_drawing_items_model.rs`
   685 行仅更新模块注释；未触碰 998/999/989/992/954/859 边缘文件；无渲染/像素/真实 GPU 证据。
+
+## 主控验证修正（2026-12-29）
+
+- `app_drawing_items.rs`：副本视图选择 `SupportedView` tuple 未解构 → 两个分支均 `(transform, _)` 取 `Box<ViewportTransform>`；`cargo fmt --all`。
+- 新测试 `smart_dim_copy.rs` `select_many()` `.collect()` 类型推断 → `.collect::<Vec<_>>()`。
+- 旧 r241 测试 `model_items_after_view.rs::..._keep_hidden_and_copy_layers_excluded` 最后一段原断言 `VIEW_TOP` 副本 LINE 被 `DRAWSMARTDIM` 拒绝（`drawsmartdim.not_in_view`）→ 按本轮新能力改为成功（4 objects，诊断 `measured 100.00`）；该测试的 `DRAWMODELITEMS` 隐藏层/复制层排除与隐藏层 `DRAWSMARTDIM` 拒绝断言保留。
+- 主控验证：`cad-app --lib smart_dim` 52 passed、`--lib model_items` 36、`--lib drawing` 2767、`cad-app --lib` 5433 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、`npm test` 6761、门禁（i18n 11097、file-size 7492、architecture 42）通过。

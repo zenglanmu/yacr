@@ -93,9 +93,9 @@ fn copy_layer_viewport<'a>(
         if !unfrozen(selected) {
             return None;
         }
-        let mut copies = drawing.layers().filter(|layer| {
-            is_dimension_copy_layer(&layer.name) && unfrozen(layer.id)
-        });
+        let mut copies = drawing
+            .layers()
+            .filter(|layer| is_dimension_copy_layer(&layer.name) && unfrozen(layer.id));
         let only = copies.next()?;
         if only.id != selected || copies.next().is_some() {
             return None;
@@ -312,25 +312,22 @@ impl Application {
         })?;
         let copy_layer = drawing.layer(entity.layer).and_then(|layer| {
             (is_dimension_copy_layer(&layer.name)
-                && !crate::app_drawing_detail_curves::is_model_source_layer(
-                    &drawing,
-                    entity.layer,
-                ))
+                && !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer))
             .then_some(layer.id)
         });
         let copy_view =
             copy_layer.and_then(|layer| copy_layer_viewport(&drawing, layout_row, layer));
         let (viewport, from_copy) = match copy_view {
-            Some(view) => (view, true),
-            None => (
-                first_supported_view(layout_row).ok_or_else(|| {
+            Some((transform, _)) => (transform, true),
+            None => {
+                let (transform, _) = first_supported_view(layout_row).ok_or_else(|| {
                     invalid(
                         "drawing.no_view",
                         format!("layout {} has no supported projected view", layout.0),
                     )
-                })?,
-                false,
-            ),
+                })?;
+                (transform, false)
+            }
         };
         if !from_copy && entity.space != SpaceId::Model {
             return Err(invalid(
@@ -356,10 +353,7 @@ impl Application {
             .any(|layer| layer.id == entity.layer && layer.visible);
         if !layer_visible
             || (!from_copy
-                && !crate::app_drawing_detail_curves::is_model_source_layer(
-                    &drawing,
-                    entity.layer,
-                ))
+                && !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer))
         {
             return Err(invalid(
                 "drawsmartdim.not_in_view",

@@ -11,7 +11,10 @@ use crate::command_payload::DashLayerOps;
 use crate::tests::inquiry::app_from_builder;
 use cad_db::Layer;
 
-fn app_with(layers: &[(LayerId, &str, bool)], entities: Vec<DbEntity>) -> (Application, SessionState) {
+fn app_with(
+    layers: &[(LayerId, &str, bool)],
+    entities: Vec<DbEntity>,
+) -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name, visible) in layers {
         builder
@@ -142,7 +145,7 @@ fn select_many(session: &mut SessionState, entities: &[u128]) {
                 instance: InstancePath::default(),
                 sub_element: None,
             })
-            .collect(),
+            .collect::<Vec<_>>(),
     );
 }
 
@@ -174,18 +177,10 @@ fn layer_id_prefixed(app: &Application, prefix: &str) -> LayerId {
         .id
 }
 
-fn copy_matching(
-    app: &Application,
-    layer: LayerId,
-    pick: impl Fn(&DbEntity) -> bool,
-) -> u128 {
+fn copy_matching(app: &Application, layer: LayerId, pick: impl Fn(&DbEntity) -> bool) -> u128 {
     drawing(app)
         .entities()
-        .find(|entity| {
-            entity.layer == layer
-                && entity.space == SpaceId::Model
-                && pick(entity)
-        })
+        .find(|entity| entity.layer == layer && entity.space == SpaceId::Model && pick(entity))
         .unwrap_or_else(|| panic!("missing copy on layer {}", layer.0))
         .id
         .0
@@ -255,10 +250,7 @@ fn assert_inside_viewport(
         };
         for (x, y) in points {
             assert!(
-                x >= min_x - 1e-6
-                    && x <= max_x + 1e-6
-                    && y >= min_y - 1e-6
-                    && y <= max_y + 1e-6,
+                x >= min_x - 1e-6 && x <= max_x + 1e-6 && y >= min_y - 1e-6 && y <= max_y + 1e-6,
                 "written point ({x}, {y}) must stay inside viewport {index} \
                  [{min_x}, {max_x}] x [{min_y}, {max_y}]"
             );
@@ -424,15 +416,7 @@ fn front_copy_circle_and_arc_report_the_copy_geometry() {
             SemanticGeometry::Arc { radius, .. } if (radius - 5.0).abs() <= 1e-6
         )
     });
-    assert_success(
-        &mut app,
-        &mut session,
-        copy,
-        2,
-        "R5.00",
-        "radius 5.00",
-        1,
-    );
+    assert_success(&mut app, &mut session, copy, 2, "R5.00", "radius 5.00", 1);
 }
 
 #[test]
@@ -449,7 +433,11 @@ fn iso_copy_ellipse_uses_its_major_axis_and_line_its_projected_length() {
     let copy = copy_matching(&app, layer, |entity| {
         matches!(&entity.geometry, SemanticGeometry::Ellipse { .. })
     });
-    let major = match &drawing(&app).entity(EntityId(copy)).expect("ellipse").geometry {
+    let major = match &drawing(&app)
+        .entity(EntityId(copy))
+        .expect("ellipse")
+        .geometry
+    {
         SemanticGeometry::Ellipse { major_axis, .. } => {
             major_axis.x.hypot(major_axis.y).hypot(major_axis.z)
         }
@@ -498,7 +486,12 @@ fn hidden_or_unmapped_copy_layers_keep_the_existing_refusals() {
         CommandPayload::DashLayer(DashLayerOps::Off(vec!["VIEW_FRONT".into()])),
     )
     .expect("-LAYER OFF hides VIEW_FRONT");
-    assert!(!drawing(&app).layer(layer_id(&app, "VIEW_FRONT")).unwrap().visible);
+    assert!(
+        !drawing(&app)
+            .layer(layer_id(&app, "VIEW_FRONT"))
+            .unwrap()
+            .visible
+    );
     let before_revision = revision(&app);
     let before_entities = entity_count(&app);
     select(&mut session, copy);
