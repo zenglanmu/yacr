@@ -33,9 +33,8 @@ fn paper_text_rows(app: &Application, layout: LayoutId) -> Vec<(f64, f64, String
 }
 
 fn same_segment(actual: ((f64, f64), (f64, f64)), expected: ((f64, f64), (f64, f64))) -> bool {
-    let point = |a: (f64, f64), b: (f64, f64)| {
-        (a.0 - b.0).abs() <= 1e-9 && (a.1 - b.1).abs() <= 1e-9
-    };
+    let point =
+        |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() <= 1e-9 && (a.1 - b.1).abs() <= 1e-9;
     (point(actual.0, expected.0) && point(actual.1, expected.1))
         || (point(actual.0, expected.1) && point(actual.1, expected.0))
 }
@@ -46,9 +45,7 @@ fn ansi_formats_have_exact_tokens_sizes_and_parse_case_insensitively() {
     assert_eq!(SheetFormat::ALL.len(), 10);
     assert_eq!(
         SheetFormat::ALL.map(|format| format.token()),
-        [
-            "A4", "A3", "A2", "A1", "A0", "ANSI_A", "ANSI_B", "ANSI_C", "ANSI_D", "ANSI_E"
-        ],
+        ["A4", "A3", "A2", "A1", "A0", "ANSI_A", "ANSI_B", "ANSI_C", "ANSI_D", "ANSI_E"],
         "old ISO order first, ANSI appends last"
     );
     for (token, width, height) in [
@@ -75,19 +72,8 @@ fn ansi_formats_have_exact_tokens_sizes_and_parse_case_insensitively() {
         assert_eq!(SheetFormat::parse(&format!(" {token} ")), Some(format));
     }
     for refused in [
-        "",
-        "ANSI",
-        "ANSI_F",
-        "ANSI A",
-        "ANSI_",
-        "ANSI_AA",
-        "ANSI_A A",
-        "A",
-        "A5",
-        "A40",
-        "A4,A3",
-        "4",
-        "A03",
+        "", "ANSI", "ANSI_F", "ANSI A", "ANSI_", "ANSI_AA", "ANSI_A A", "A", "A5", "A40", "A4,A3",
+        "4", "A03",
     ] {
         assert_eq!(SheetFormat::parse(refused), None, "{refused:?}");
     }
@@ -208,8 +194,8 @@ fn sheetformat_migrates_a4_to_ansi_b_moves_titles_is_idempotent_and_undos() {
     );
     let before_revision = clean::revision(&app);
     let before_undo = clean::undo_depth(&app);
-    let outcome = clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiB)
-        .expect("SHEETFORMAT ANSI_B");
+    let outcome =
+        clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiB).expect("SHEETFORMAT ANSI_B");
 
     assert!(outcome.changes.is_some(), "one validated transaction");
     assert_eq!(
@@ -222,11 +208,7 @@ fn sheetformat_migrates_a4_to_ansi_b_moves_titles_is_idempotent_and_undos() {
         Revision(before_revision.0 + 1),
         "one revision"
     );
-    assert_eq!(
-        clean::undo_depth(&app),
-        before_undo + 1,
-        "one undo step"
-    );
+    assert_eq!(clean::undo_depth(&app), before_undo + 1, "one undo step");
     assert!(outcome.diagnostics.iter().any(|diagnostic| {
         diagnostic.code == "drawing.sheet_format"
             && diagnostic.message.contains("A4 -> ANSI_B")
@@ -255,8 +237,8 @@ fn sheetformat_migrates_a4_to_ansi_b_moves_titles_is_idempotent_and_undos() {
     let clean_revision = clean::revision(&app);
     let clean_undo = clean::undo_depth(&app);
     let clean_entities = all::drawing(&app).entity_count();
-    let clean_outcome = clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiB)
-        .expect("unchanged ANSI_B");
+    let clean_outcome =
+        clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiB).expect("unchanged ANSI_B");
     clean::assert_unchanged_noop(
         &clean_outcome,
         &app,
@@ -395,8 +377,7 @@ fn snapshot_reopen_keeps_ansi_c_format_template_and_title_texts() {
         SheetFormat::A4,
         ["ANSI TITLE", "SHEET 1/1", "SCALE 1:4"],
     );
-    clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiC)
-        .expect("SHEETFORMAT ANSI_C");
+    clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiC).expect("SHEETFORMAT ANSI_C");
     let document = &app.workspace.documents[&DocumentId(1)];
     let snapshot = document
         .drawing
@@ -426,12 +407,14 @@ fn snapshot_reopen_keeps_ansi_c_format_template_and_title_texts() {
             _ => None,
         })
         .collect();
-    assert_eq!(lines.len(), 14, "the reopened sheet keeps its 14 template lines");
+    assert_eq!(
+        lines.len(),
+        14,
+        "the reopened sheet keeps its 14 template lines"
+    );
     for expected in clean::template(SheetFormat::AnsiC) {
         assert!(
-            lines
-                .iter()
-                .any(|actual| same_segment(*actual, expected)),
+            lines.iter().any(|actual| same_segment(*actual, expected)),
             "reopened ANSI_C sheet is missing {expected:?}"
         );
     }
@@ -449,8 +432,8 @@ fn current_sheet_format_recognises_ansi_b_from_a_partial_border() {
         "three remaining ANSI_B border edges still identify the format"
     );
     assert_eq!(all::paper_lines(&app, layout).len(), 13);
-    let outcome = clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiB)
-        .expect("repair ANSI_B");
+    let outcome =
+        clean::sheetformat(&mut app, &mut session, SheetFormat::AnsiB).expect("repair ANSI_B");
     assert!(outcome.changes.is_some(), "the partial frame is completed");
     clean::assert_only_template(&app, layout, SheetFormat::AnsiB);
     assert_eq!(

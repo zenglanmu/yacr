@@ -343,12 +343,7 @@ fn invalid_ansi_tokens_are_refused_before_dispatch_and_leave_the_sheet_unchanged
     ] {
         let text = format!("SHEETFORMAT {argument}");
         let error = session
-            .required_sheet_format_argument(
-                "SHEETFORMAT",
-                CommandId::SheetFormat,
-                argument,
-                &text,
-            )
+            .required_sheet_format_argument("SHEETFORMAT", CommandId::SheetFormat, argument, &text)
             .expect_err("invalid ANSI token is refused");
         assert!(error.starts_with("drawing.sheet_format:"), "{error}");
     }
