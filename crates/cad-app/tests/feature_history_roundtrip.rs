@@ -439,7 +439,11 @@ fn sweep_twist_settings_save_and_reload_and_legacy_rows_omit_them() {
 
     let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     reopened
-        .install_snapshot(&snapshot, PersistenceState::untitled(), Some("sweep".into()))
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("sweep".into()),
+        )
         .expect("install");
     assert_eq!(reopened.session.feature_history.len(), 1);
     let reloaded = &reopened.session.feature_history[0];

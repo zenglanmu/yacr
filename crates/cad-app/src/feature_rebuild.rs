@@ -369,9 +369,7 @@ impl Application {
             }
             cad_db::FeatureOperation::Loft => None,
             cad_db::FeatureOperation::Sweep => None,
-            _ => unreachable!(
-                "the base row was found as an extrude, revolve, loft or sweep row"
-            ),
+            _ => unreachable!("the base row was found as an extrude, revolve, loft or sweep row"),
         };
         let modeler = self.solid_modeler.clone();
         // The loft base and the multi-station sweep base build their B-reps
@@ -472,9 +470,7 @@ impl Application {
                     placed.single_brep(modeler.as_ref(), stamp.clone())?.0
                 }
             }
-            _ => unreachable!(
-                "the base row was found as an extrude, revolve, loft or sweep row"
-            ),
+            _ => unreachable!("the base row was found as an extrude, revolve, loft or sweep row"),
         };
         let mut values = if matches!(
             base_row.operation,

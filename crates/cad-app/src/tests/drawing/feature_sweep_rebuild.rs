@@ -322,11 +322,7 @@ fn sweep_base(
     guide: bool,
 ) -> (Application, SessionState, EntityId, cad_domain::BrepData) {
     let mut entities = vec![profile()];
-    entities.push(if multi {
-        multi_path()
-    } else {
-        single_path()
-    });
+    entities.push(if multi { multi_path() } else { single_path() });
     if guide {
         entities.push(guide_ring());
     }
@@ -359,7 +355,7 @@ fn sweep_base(
 fn sweep_commands_record_the_twist_settings_and_old_value_semantics() {
     // Default single straight path: twist 0, linear law 0, value is the path
     // length.
-    let (_app, mut session, body, _brep) = sweep_base(0.0, 0.0, false, false);
+    let (_app, session, body, _brep) = sweep_base(0.0, 0.0, false, false);
     let row = &session.feature_history[0];
     assert_eq!(row.operation, FeatureOperation::Sweep);
     assert_eq!(row.target, body);
@@ -375,7 +371,7 @@ fn sweep_commands_record_the_twist_settings_and_old_value_semantics() {
 
     // Bent path with a non-zero twist and a non-linear law: the recorded value
     // is the chord between the path endpoints, as before.
-    let (_app, mut session, body, _brep) = sweep_base(90.0, 2.0, true, false);
+    let (_app, session, body, _brep) = sweep_base(90.0, 2.0, true, false);
     let row = &session.feature_history[0];
     assert_eq!(row.operation, FeatureOperation::Sweep);
     assert_eq!(row.target, body);
@@ -387,7 +383,7 @@ fn sweep_commands_record_the_twist_settings_and_old_value_semantics() {
 
     // Guide selection: the guide entity id is recorded after the path and the
     // guide forces the analytic chain even with a single path segment.
-    let (_app, mut session, body, _brep) = sweep_base(0.0, 0.0, false, true);
+    let (_app, session, body, _brep) = sweep_base(0.0, 0.0, false, true);
     let row = &session.feature_history[0];
     assert_eq!(row.target, body);
     assert_eq!(
@@ -481,11 +477,15 @@ fn a_single_segment_sweep_base_replays_through_the_modeler_and_refuses_without_o
             },
             RebuildCall::Extrude {
                 curves: 4,
+                distance: 5.0,
+            },
+            RebuildCall::Extrude {
+                curves: 4,
                 distance: 2.0,
             },
             RebuildCall::Subtract,
         ],
-        "{recorded:?}"
+        "the call log is cumulative: suppress replayed the base once, release replayed base + cut: {recorded:?}"
     );
 
     // A single-segment sweep base needs the modeler on replay: without one a
@@ -721,11 +721,18 @@ fn feature_edit_refuses_a_sweep_row_with_zero_writes() {
         text.contains("sweep has no editable distance or angle"),
         "{text}"
     );
-    assert_eq!(revision(&app), before, "FEATUREEDIT on sweep writes nothing");
+    assert_eq!(
+        revision(&app),
+        before,
+        "FEATUREEDIT on sweep writes nothing"
+    );
     assert_eq!(undo_depth(&app), undo, "no undo entry is created");
     assert!(calls.lock().unwrap().is_empty());
     assert_eq!(session.feature_history.len(), 2);
-    assert_eq!(session.feature_history[0].operation, FeatureOperation::Sweep);
+    assert_eq!(
+        session.feature_history[0].operation,
+        FeatureOperation::Sweep
+    );
     assert_eq!(session.feature_history[0].sweep_twist, Some(90.0));
     assert_eq!(session.feature_history[0].sweep_twist_law, Some(1.0));
     assert_eq!(exact_brep(&app, body), base_brep);
@@ -790,7 +797,10 @@ fn a_legacy_sweep_row_missing_twist_settings_refuses_rebuild_with_zero_writes() 
     )
     .expect_err("deleting the cut replays the legacy sweep base");
     let text = refusal_text(error);
-    assert!(text.starts_with("feature.sweep_settings_missing:"), "{text}");
+    assert!(
+        text.starts_with("feature.sweep_settings_missing:"),
+        "{text}"
+    );
     assert_eq!(revision(&app), before);
     assert_eq!(session.feature_history.len(), 2);
     assert!(calls.lock().unwrap().is_empty());
@@ -806,7 +816,10 @@ fn a_legacy_sweep_row_missing_twist_settings_refuses_rebuild_with_zero_writes() 
     )
     .expect_err("rolling back to the legacy sweep base refuses");
     let text = refusal_text(error);
-    assert!(text.starts_with("feature.sweep_settings_missing:"), "{text}");
+    assert!(
+        text.starts_with("feature.sweep_settings_missing:"),
+        "{text}"
+    );
     assert_eq!(revision(&app), before);
     assert!(session.feature_rollback.is_empty());
     assert!(calls.lock().unwrap().is_empty());

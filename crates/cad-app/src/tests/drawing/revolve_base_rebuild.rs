@@ -494,8 +494,8 @@ fn a_chain_without_a_base_or_a_sweep_base_without_settings_refuses_by_name() {
         Some(2.0),
     )];
     let before = revision(&app);
-    let error = run_edit(&mut app, &mut session, 0, 3.0)
-        .expect_err("a chain with no base is refused");
+    let error =
+        run_edit(&mut app, &mut session, 0, 3.0).expect_err("a chain with no base is refused");
     let text = refusal_text(error);
     assert!(text.starts_with("feature.rebuild_missing_base:"), "{text}");
     assert!(

@@ -25,7 +25,7 @@ use crate::app_follow_me::{
     add, align, check_path, check_planar, check_simple, cross, dot, length, mul, normalize,
     place_ring, plane_basis, profile_plane, sub, SweepInput,
 };
-use crate::app_sweep_guide::{TwistLaw, SweepPlan};
+use crate::app_sweep_guide::{SweepPlan, TwistLaw};
 use crate::draw_tool::SWEEP_TWIST_MAX_DEGREES;
 use cad_db::DrawingDatabase;
 use cad_domain::{
@@ -136,10 +136,7 @@ impl PlacedSweep {
     /// Whether the geometry needs the multi-station analytic chain rather than
     /// the single-segment kernel extrusion.
     pub(crate) fn is_multi(&self) -> bool {
-        self.input.path.len() > 2
-            || self.sampled_path
-            || self.twist != 0.0
-            || self.guide.is_some()
+        self.input.path.len() > 2 || self.sampled_path || self.twist != 0.0 || self.guide.is_some()
     }
 
     /// Extrude the placed ring along the first straight segment via the kernel.

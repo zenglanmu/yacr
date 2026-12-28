@@ -500,21 +500,22 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
             }
             None => None,
         };
-        let sweep_twist = match object.get("sweep_twist") {
-            Some(value) => {
-                if operation != FeatureOperation::Sweep {
-                    return Err(format!(
-                        "feature_history.sweep_twist: row {index} names a sweep_twist on a {} \
+        let sweep_twist =
+            match object.get("sweep_twist") {
+                Some(value) => {
+                    if operation != FeatureOperation::Sweep {
+                        return Err(format!(
+                            "feature_history.sweep_twist: row {index} names a sweep_twist on a {} \
                          row; only a sweep row can carry one",
-                        operation.as_token()
-                    ));
-                }
-                Some(value.as_f64().filter(|value| value.is_finite()).ok_or_else(|| {
+                            operation.as_token()
+                        ));
+                    }
+                    Some(value.as_f64().filter(|value| value.is_finite()).ok_or_else(|| {
                     format!("feature_history.sweep_twist: row {index} is not a finite number")
                 })?)
-            }
-            None => None,
-        };
+                }
+                None => None,
+            };
         let sweep_twist_law = match object.get("sweep_twist_law") {
             Some(value) => {
                 if operation != FeatureOperation::Sweep {
@@ -524,11 +525,16 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
                         operation.as_token()
                     ));
                 }
-                Some(value.as_f64().filter(|value| value.is_finite()).ok_or_else(|| {
-                    format!(
+                Some(
+                    value
+                        .as_f64()
+                        .filter(|value| value.is_finite())
+                        .ok_or_else(|| {
+                            format!(
                         "feature_history.sweep_twist_law: row {index} is not a finite number"
                     )
-                })?)
+                        })?,
+                )
             }
             None => None,
         };

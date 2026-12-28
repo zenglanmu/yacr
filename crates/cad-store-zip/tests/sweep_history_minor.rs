@@ -128,7 +128,11 @@ fn a_sweep_row_with_twist_settings_is_minor_one_hundred_and_one() {
 fn either_sweep_setting_key_alone_takes_the_tier() {
     for (twist, law) in [(Some(45.0), None), (None, Some(1.0))] {
         let bytes = write_bytes(&snapshot(twist, law));
-        assert_eq!(manifest(&bytes)["format"]["minor"], 101, "{twist:?} {law:?}");
+        assert_eq!(
+            manifest(&bytes)["format"]["minor"],
+            101,
+            "{twist:?} {law:?}"
+        );
         let mut source = MemorySource::new(bytes);
         let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
         assert!(loaded.snapshot.has_feature_history_sweep_settings());

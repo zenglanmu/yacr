@@ -245,3 +245,8 @@ python3 scripts/check-i18n.py
   行门禁余量较小，后续修改需注意。
 - 只写验证文档（NOT RUN）；`docs/compatibility.md` 与
   `docs/mechanical-command-target.md` 由主控更新。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复：`feature_sweep_rebuild.rs` 单段 Sweep modeler 调用期望改为累计日志（抑制时 base Extrude 5 + 解除时 base Extrude 5 + cut Extrude 2 + Subtract，四条）；去掉 3 处未使用 `mut session`（clippy）；`cargo fmt --all` 格式化 9 个文件。
+- 主控验证：`cad-app --lib sweep` 81 passed、`--lib feature` 77、`--lib loft` 31、`--lib tangent` 77/1 ignored、`--lib revolve` 21、`cad-app --lib` 5640 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored、`cad-host --lib mechanical` 17、`cad-store-zip` 全部通过、10-crate clippy、fmt、门禁（i18n 11123、file-size 7581、architecture 42、file-naming、command-docs 0 mismatches）通过。本轮无截图。
