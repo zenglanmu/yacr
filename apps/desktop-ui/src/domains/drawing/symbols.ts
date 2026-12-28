@@ -58,15 +58,15 @@ function annotationText(text: string, maxBytes: number): string | null {
   return label;
 }
 
-/** The eleven static balloon outline tokens, in `SHAPE` token order. */
-export const BALLOON_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG', 'PENTAGON', 'FLAG_TRIANGLE', 'CIRCULAR_SPLIT_LINE', 'BOX', 'SQUARE_SPLIT_LINE'] as const;
+/** The thirteen static balloon style tokens, in `SHAPE` token order. */
+export const BALLOON_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG', 'PENTAGON', 'FLAG_TRIANGLE', 'CIRCULAR_SPLIT_LINE', 'BOX', 'SQUARE_SPLIT_LINE', 'NONE', 'UNDERLINE'] as const;
 
-/** One static paper balloon outline; `CIRCLE` is the default. */
+/** One static paper balloon style; `CIRCLE` is the default. */
 export type BalloonShape = (typeof BALLOON_SHAPES)[number];
 
 /**
  * `BALLOON <n> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: one positive integer
- * item at paper x/y, plus an optional paper leader target and a static outline
+ * item at paper x/y, plus an optional paper leader target and a static paper
  * shape. Both leader targets empty leaves the old three-token form; filling
  * only one or a non-finite target returns `null`. The default `CIRCLE` keeps
  * the old command text with no `SHAPE` tail; any other shape appends

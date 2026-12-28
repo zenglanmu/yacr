@@ -20,16 +20,13 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
-use crate::app_drawing_symbols_balloon::{
-    balloon_leader_rim, balloon_message, push_balloon_polygon, push_square_split_line,
-    BALLOON_RADIUS,
-};
+use crate::app_drawing_symbols_balloon::{balloon_leader_rim, balloon_message, write_balloon_shape};
 use crate::app_drawing_symbols_leader::{paper_line_at, push_leader, SYMBOL_LEADER_MIN_DISTANCE};
 
 /// The symbol run sits above notes (`800`) and below the BOM table (`1000`).
-const SYMBOL_ORDER: i64 = 810;
+pub(crate) const SYMBOL_ORDER: i64 = 810;
 /// The balloon/datum/feature-control text height on paper.
-const SYMBOL_TEXT_HEIGHT: f64 = 3.0;
+pub(crate) const SYMBOL_TEXT_HEIGHT: f64 = 3.0;
 /// Paper `draw_order` of the optional balloon leader line: directly above the
 /// circle/text band (`810`) and below the weld-symbol leader band (`890`).
 const BALLOON_LEADER_ORDER: i64 = 811;
@@ -82,7 +79,7 @@ fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
 
-fn circle(id: EntityId, layout: LayoutId, x: f64, y: f64, radius: f64) -> DbEntity {
+pub(crate) fn circle(id: EntityId, layout: LayoutId, x: f64, y: f64, radius: f64) -> DbEntity {
     DbEntity {
         object: cad_db::DbObject {
             id: ObjectId(id.0),
@@ -106,11 +103,17 @@ fn circle(id: EntityId, layout: LayoutId, x: f64, y: f64, radius: f64) -> DbEnti
     }
 }
 
-fn line(id: EntityId, layout: LayoutId, start: (f64, f64), end: (f64, f64)) -> DbEntity {
+pub(crate) fn line(id: EntityId, layout: LayoutId, start: (f64, f64), end: (f64, f64)) -> DbEntity {
     paper_line_at(id, layout, start, end, SYMBOL_ORDER)
 }
 
-fn centered_text(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String) -> DbEntity {
+pub(crate) fn centered_text(
+    id: EntityId,
+    layout: LayoutId,
+    x: f64,
+    y: f64,
+    text: String,
+) -> DbEntity {
     text_at(id, layout, x, y, text, SYMBOL_TEXT_HEIGHT)
 }
 
@@ -145,13 +148,17 @@ fn text_at(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String, height:
 
 impl Application {
     /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: one static
-    /// paper outline plus the decimal item text and, with a leader target, a
+    /// paper style plus the decimal item text and, with a leader target, a
     /// paper LINE from the outline rim to that target plus a two-leg V
     /// arrowhead. The default circle keeps its `AcDbCircle`; square, triangle,
-    /// hexagon, diamond, flag, pentagon, flag triangle and box are closed paper LINE outlines.
-    /// The circular split line writes an `AcDbCircle` plus one horizontal
-    /// diameter paper LINE through the centre; the square split line writes
-    /// the four axis-aligned square edges plus one horizontal split LINE.
+    /// hexagon, diamond, flag, pentagon, flag triangle and box are closed paper
+    /// LINE outlines. The circular split line writes an `AcDbCircle` plus one
+    /// horizontal diameter paper LINE through the centre; the square split line
+    /// writes the four axis-aligned square edges plus one horizontal split
+    /// LINE. `None` writes only the centred item text (its leader rim is the
+    /// invisible text box) and `Underline` adds one horizontal LINE along the
+    /// bottom edge of that box. The shape rows themselves come from
+    /// `write_balloon_shape`.
     pub(crate) fn draw_balloon(
         &mut self,
         session: &SessionState,
@@ -179,7 +186,14 @@ impl Application {
             ));
         }
         let leader_rim = match input.leader {
-            Some([tx, ty]) => Some(balloon_leader_rim(input.shape, input.x, input.y, tx, ty)?),
+            Some([tx, ty]) => Some(balloon_leader_rim(
+                input.shape,
+                input.x,
+                input.y,
+                input.item,
+                tx,
+                ty,
+            )?),
             None => None,
         };
         if input.item == 0 {
@@ -205,76 +219,15 @@ impl Application {
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let mut entities = Vec::new();
-        match input.shape {
-            BalloonShape::Circle => {
-                let circle_id = candidate.allocate_entity_id();
-                let text_id = candidate.allocate_entity_id();
-                entities.push(circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS));
-                entities.push(centered_text(
-                    text_id,
-                    layout,
-                    input.x,
-                    input.y,
-                    input.item.to_string(),
-                ));
-            }
-            BalloonShape::CircularSplitLine => {
-                let circle_id = candidate.allocate_entity_id();
-                let line_id = candidate.allocate_entity_id();
-                let text_id = candidate.allocate_entity_id();
-                entities.push(circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS));
-                entities.push(line(
-                    line_id,
-                    layout,
-                    (input.x - BALLOON_RADIUS, input.y),
-                    (input.x + BALLOON_RADIUS, input.y),
-                ));
-                entities.push(centered_text(
-                    text_id,
-                    layout,
-                    input.x,
-                    input.y,
-                    input.item.to_string(),
-                ));
-            }
-            BalloonShape::SquareSplitLine => {
-                push_square_split_line(
-                    &mut candidate,
-                    layout,
-                    &mut entities,
-                    input.x,
-                    input.y,
-                    SYMBOL_ORDER,
-                );
-                let text_id = candidate.allocate_entity_id();
-                entities.push(centered_text(
-                    text_id,
-                    layout,
-                    input.x,
-                    input.y,
-                    input.item.to_string(),
-                ));
-            }
-            shape => {
-                push_balloon_polygon(
-                    &mut candidate,
-                    layout,
-                    &mut entities,
-                    shape,
-                    input.x,
-                    input.y,
-                    SYMBOL_ORDER,
-                );
-                let text_id = candidate.allocate_entity_id();
-                entities.push(centered_text(
-                    text_id,
-                    layout,
-                    input.x,
-                    input.y,
-                    input.item.to_string(),
-                ));
-            }
-        }
+        write_balloon_shape(
+            &mut candidate,
+            layout,
+            &mut entities,
+            input.shape,
+            input.item,
+            input.x,
+            input.y,
+        );
         if let (Some([tx, ty]), Some(rim)) = (input.leader, leader_rim) {
             push_leader(
                 &mut candidate,

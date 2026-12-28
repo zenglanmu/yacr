@@ -9,13 +9,15 @@
 //! otherwise there is no associative link, compound frame or symbol-library
 //! entry behind these structs.
 
-/// The static paper outline of one `BALLOON` placement. The regular polygon
+/// The static paper style of one `BALLOON` placement. The regular polygon
 /// shapes are inscribed in the same 5 mm circumcircle and the flag and flag
 /// triangle span the same 5 mm half-extent; `Circle` is the default and keeps
-/// the original `AcDbCircle` row, the other shapes are closed paper `LINE`
-/// outlines; `CircularSplitLine` keeps the 5 mm circle and adds one horizontal
-/// diameter `LINE` through its centre; `SquareSplitLine` keeps the axis-aligned
-/// square outline and adds one horizontal `LINE` through its centre.
+/// the original `AcDbCircle` row, the other outlined shapes are closed paper
+/// `LINE` outlines; `CircularSplitLine` keeps the 5 mm circle and adds one
+/// horizontal diameter `LINE` through its centre; `SquareSplitLine` keeps the
+/// axis-aligned square outline and adds one horizontal `LINE` through its
+/// centre. `None` draws only the centred item `TEXT` with no border and
+/// `Underline` draws the same text plus one horizontal `LINE` under it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BalloonShape {
     /// The default 5 mm paper circle.
@@ -47,12 +49,22 @@ pub enum BalloonShape {
     /// horizontal `LINE` through the centre from `(x−R/√2, y)` to
     /// `(x+R/√2, y)`.
     SquareSplitLine,
+    /// No outline: only the centred item `TEXT` (height 3.0 mm) is written.
+    /// The invisible text box around the digits is
+    /// `half_w = max(1.0, digits·3.0·0.7/2 + 1.0)`, `half_h = 3.0/2 + 1.0`
+    /// and is only used as the leader rim.
+    None,
+    /// The centred item `TEXT` plus one horizontal underline `LINE` along the
+    /// bottom edge of the same text box, from `(x−half_w, y−half_h)` to
+    /// `(x+half_w, y−half_h)`.
+    Underline,
 }
 
 impl BalloonShape {
     /// The lowercase diagnostic token (`circle`, `square`, `triangle`,
     /// `hexagon`, `diamond`, `flag`, `pentagon`, `flag_triangle`,
-    /// `circular_split_line`, `box`, `square_split_line`).
+    /// `circular_split_line`, `box`, `square_split_line`, `none`,
+    /// `underline`).
     pub fn as_token(self) -> &'static str {
         match self {
             Self::Circle => "circle",
@@ -66,6 +78,8 @@ impl BalloonShape {
             Self::CircularSplitLine => "circular_split_line",
             Self::Box => "box",
             Self::SquareSplitLine => "square_split_line",
+            Self::None => "none",
+            Self::Underline => "underline",
         }
     }
 
@@ -93,6 +107,10 @@ impl BalloonShape {
             Some(Self::Box)
         } else if token.eq_ignore_ascii_case("SQUARE_SPLIT_LINE") {
             Some(Self::SquareSplitLine)
+        } else if token.eq_ignore_ascii_case("NONE") {
+            Some(Self::None)
+        } else if token.eq_ignore_ascii_case("UNDERLINE") {
+            Some(Self::Underline)
         } else {
             None
         }
@@ -100,7 +118,7 @@ impl BalloonShape {
 }
 
 /// The payload of one
-/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE]`
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE]`
 /// placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {
@@ -112,7 +130,7 @@ pub struct BalloonInput {
     /// Optional leader target `[tx, ty]` on paper; `None` writes only the
     /// outline and item text.
     pub leader: Option<[f64; 2]>,
-    /// The static paper outline; omitted `SHAPE` keeps the default circle.
+    /// The static paper style; omitted `SHAPE` keeps the default circle.
     pub shape: BalloonShape,
 }
 

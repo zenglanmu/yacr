@@ -19,10 +19,16 @@
 //! The square split line keeps the axis-aligned square (half-extent
 //! `R/√2`) and adds one horizontal `LINE` across its centre; its rim is the
 //! same regular-square rim as `Square`.
+//! `None` draws only the centred item `TEXT`; `Underline` draws that text plus
+//! one horizontal `LINE` along the bottom of the text box. Their leader rim
+//! is the invisible text box around the digits: half-width
+//! `max(1.0, digits·3.0·0.7/2 + 1.0)` and half-height `3.0/2 + 1.0`, solved by
+//! the same edge-by-edge nearest-hit ray test.
 
 use cad_db::DbEntity;
 use cad_domain::{CadError, CadResult, LayoutId};
 
+use crate::app_drawing_symbols::{centered_text, circle, line, SYMBOL_ORDER, SYMBOL_TEXT_HEIGHT};
 use crate::app_drawing_symbols_leader::{paper_line_at, SYMBOL_LEADER_MIN_DISTANCE};
 use crate::BalloonShape;
 
@@ -30,13 +36,24 @@ use crate::BalloonShape;
 /// polygon circumradius.
 pub(crate) const BALLOON_RADIUS: f64 = 5.0;
 
+/// The padding around the item digits of the borderless `None` and
+/// `Underline` text box (paper millimetres).
+const TEXT_BOX_PADDING: f64 = 1.0;
+/// The item digit width factor at the 3 mm paper text height.
+const TEXT_DIGIT_WIDTH_FACTOR: f64 = 0.7;
+/// The minimum half-width of the invisible item text box (paper millimetres).
+const TEXT_BOX_MIN_HALF_WIDTH: f64 = 1.0;
+
 /// Closed outline vertices of `shape`, counter-clockwise from the first
-/// vertex; a circle has none because it is written as an `AcDbCircle`.
+/// vertex; a circle has none because it is written as an `AcDbCircle` and
+/// `None`/`Underline` have no outline at all.
 pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64, f64)> {
     match shape {
-        BalloonShape::Circle | BalloonShape::CircularSplitLine | BalloonShape::SquareSplitLine => {
-            Vec::new()
-        }
+        BalloonShape::Circle
+        | BalloonShape::CircularSplitLine
+        | BalloonShape::SquareSplitLine
+        | BalloonShape::None
+        | BalloonShape::Underline => Vec::new(),
         BalloonShape::Square => {
             let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
             vec![
@@ -113,6 +130,30 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
     }
 }
 
+/// The half-width and half-height of the invisible item text box that is the
+/// leader rim of the borderless `None` and `Underline` shapes: the digits are
+/// 3.0 mm high with a 0.7 width factor plus 1.0 mm padding on each side.
+pub(crate) fn text_box_half_extents(item: u32) -> (f64, f64) {
+    let digits = item.to_string().len() as f64;
+    let half_w = (digits * SYMBOL_TEXT_HEIGHT * TEXT_DIGIT_WIDTH_FACTOR / 2.0
+        + TEXT_BOX_PADDING)
+        .max(TEXT_BOX_MIN_HALF_WIDTH);
+    let half_h = SYMBOL_TEXT_HEIGHT / 2.0 + TEXT_BOX_PADDING;
+    (half_w, half_h)
+}
+
+/// The four counter-clockwise corners of the invisible item text box, used as
+/// the `None`/`Underline` leader rim.
+fn text_box_vertices(x: f64, y: f64, item: u32) -> Vec<(f64, f64)> {
+    let (half_w, half_h) = text_box_half_extents(item);
+    vec![
+        (x - half_w, y - half_h),
+        (x + half_w, y - half_h),
+        (x + half_w, y + half_h),
+        (x - half_w, y + half_h),
+    ]
+}
+
 /// Write the `SquareSplitLine` outline: the four closed axis-aligned square
 /// edges (the same half-extent `R/√2` and vertex order as `Square`) followed
 /// by one horizontal split `LINE` through the centre from
@@ -177,18 +218,96 @@ pub(crate) fn push_balloon_polygon(
     }
 }
 
+/// Write all shape rows for one `BALLOON` placement. For every shape the shape
+/// rows come first and the centred item `TEXT` last, keeping the entity-id
+/// allocation order of the original `draw_balloon` branches. `None` writes
+/// only the text; `Underline` writes one horizontal `LINE` along the bottom of
+/// the text box followed by the text.
+pub(crate) fn write_balloon_shape(
+    candidate: &mut cad_db::DrawingDatabase,
+    layout: LayoutId,
+    entities: &mut Vec<DbEntity>,
+    shape: BalloonShape,
+    item: u32,
+    x: f64,
+    y: f64,
+) {
+    let label = item.to_string();
+    match shape {
+        BalloonShape::Circle => {
+            let circle_id = candidate.allocate_entity_id();
+            let text_id = candidate.allocate_entity_id();
+            entities.push(circle(circle_id, layout, x, y, BALLOON_RADIUS));
+            entities.push(centered_text(text_id, layout, x, y, label));
+        }
+        BalloonShape::CircularSplitLine => {
+            let circle_id = candidate.allocate_entity_id();
+            let line_id = candidate.allocate_entity_id();
+            let text_id = candidate.allocate_entity_id();
+            entities.push(circle(circle_id, layout, x, y, BALLOON_RADIUS));
+            entities.push(line(
+                line_id,
+                layout,
+                (x - BALLOON_RADIUS, y),
+                (x + BALLOON_RADIUS, y),
+            ));
+            entities.push(centered_text(text_id, layout, x, y, label));
+        }
+        BalloonShape::SquareSplitLine => {
+            push_square_split_line(candidate, layout, entities, x, y, SYMBOL_ORDER);
+            let text_id = candidate.allocate_entity_id();
+            entities.push(centered_text(text_id, layout, x, y, label));
+        }
+        BalloonShape::None => {
+            let text_id = candidate.allocate_entity_id();
+            entities.push(centered_text(text_id, layout, x, y, label));
+        }
+        BalloonShape::Underline => {
+            let line_id = candidate.allocate_entity_id();
+            let text_id = candidate.allocate_entity_id();
+            let (half_w, half_h) = text_box_half_extents(item);
+            entities.push(line(
+                line_id,
+                layout,
+                (x - half_w, y - half_h),
+                (x + half_w, y - half_h),
+            ));
+            entities.push(centered_text(text_id, layout, x, y, label));
+        }
+        shape => {
+            push_balloon_polygon(candidate, layout, entities, shape, x, y, SYMBOL_ORDER);
+            let text_id = candidate.allocate_entity_id();
+            entities.push(centered_text(text_id, layout, x, y, label));
+        }
+    }
+}
+
 /// The exact point where the ray from `(x, y)` in the unit direction
 /// `(ux, uy)` leaves the outline of `shape`.
-pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64) -> (f64, f64) {
+pub(crate) fn balloon_rim(
+    shape: BalloonShape,
+    x: f64,
+    y: f64,
+    item: u32,
+    ux: f64,
+    uy: f64,
+) -> (f64, f64) {
     if matches!(
         shape,
         BalloonShape::Flag | BalloonShape::FlagTriangle | BalloonShape::Box
     ) {
         return polygon_ray_rim(&outline_vertices(shape, x, y), x, y, ux, uy);
     }
+    if matches!(shape, BalloonShape::None | BalloonShape::Underline) {
+        return polygon_ray_rim(&text_box_vertices(x, y, item), x, y, ux, uy);
+    }
     let reach = match shape {
         BalloonShape::Circle | BalloonShape::CircularSplitLine => BALLOON_RADIUS,
-        BalloonShape::Flag | BalloonShape::FlagTriangle | BalloonShape::Box => unreachable!(),
+        BalloonShape::Flag
+        | BalloonShape::FlagTriangle
+        | BalloonShape::Box
+        | BalloonShape::None
+        | BalloonShape::Underline => unreachable!(),
         _ => {
             let sides = match shape {
                 BalloonShape::Square | BalloonShape::SquareSplitLine => 4.0,
@@ -200,7 +319,9 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 | BalloonShape::Flag
                 | BalloonShape::FlagTriangle
                 | BalloonShape::CircularSplitLine
-                | BalloonShape::Box => unreachable!(),
+                | BalloonShape::Box
+                | BalloonShape::None
+                | BalloonShape::Underline => unreachable!(),
             };
             let vertex_offset = match shape {
                 BalloonShape::Square | BalloonShape::SquareSplitLine => std::f64::consts::FRAC_PI_4,
@@ -212,7 +333,9 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 | BalloonShape::Flag
                 | BalloonShape::FlagTriangle
                 | BalloonShape::CircularSplitLine
-                | BalloonShape::Box => 0.0,
+                | BalloonShape::Box
+                | BalloonShape::None
+                | BalloonShape::Underline => 0.0,
             };
             let step = std::f64::consts::TAU / sides;
             let theta = uy.atan2(ux);
@@ -263,6 +386,7 @@ pub(crate) fn balloon_leader_rim(
     shape: BalloonShape,
     x: f64,
     y: f64,
+    item: u32,
     tx: f64,
     ty: f64,
 ) -> CadResult<(f64, f64)> {
@@ -281,7 +405,7 @@ pub(crate) fn balloon_leader_rim(
     }
     let ux = (tx - x) / distance;
     let uy = (ty - y) / distance;
-    let rim = balloon_rim(shape, x, y, ux, uy);
+    let rim = balloon_rim(shape, x, y, item, ux, uy);
     let arm = (rim.0 - tx).hypot(rim.1 - ty);
     if arm <= SYMBOL_LEADER_MIN_DISTANCE {
         return Err(invalid(
@@ -302,6 +426,7 @@ pub(crate) fn balloon_message(
     leader: Option<[f64; 2]>,
 ) -> String {
     let radius = BALLOON_RADIUS;
+    let height = SYMBOL_TEXT_HEIGHT;
     match (shape, leader) {
         (BalloonShape::Circle, Some([tx, ty])) => format!(
             "BALLOON: wrote item {item} as a {radius} mm paper circle at ({x} , {y}) \
@@ -311,6 +436,25 @@ pub(crate) fn balloon_message(
         (BalloonShape::Circle, None) => format!(
             "BALLOON: wrote item {item} as a {radius} mm paper circle at ({x} , {y}); \
              leaders, associative BOM links and a symbol library are NOT IMPLEMENTED"
+        ),
+        (BalloonShape::None, Some([tx, ty])) => format!(
+            "BALLOON: wrote item {item} as a {height} mm paper none text at ({x} , {y}) \
+             with a leader line and V arrow to ({tx} , {ty}); associative BOM links and \
+             a symbol library are NOT IMPLEMENTED"
+        ),
+        (BalloonShape::None, None) => format!(
+            "BALLOON: wrote item {item} as a {height} mm paper none text at ({x} , {y}); \
+             leaders, associative BOM links and a symbol library are NOT IMPLEMENTED"
+        ),
+        (BalloonShape::Underline, Some([tx, ty])) => format!(
+            "BALLOON: wrote item {item} as a {height} mm paper underline text and its \
+             underline at ({x} , {y}) with a leader line and V arrow to ({tx} , {ty}); \
+             associative BOM links and a symbol library are NOT IMPLEMENTED"
+        ),
+        (BalloonShape::Underline, None) => format!(
+            "BALLOON: wrote item {item} as a {height} mm paper underline text and its \
+             underline at ({x} , {y}); leaders, associative BOM links and a symbol \
+             library are NOT IMPLEMENTED"
         ),
         (shape, Some([tx, ty])) => format!(
             "BALLOON: wrote item {item} as a {radius} mm paper {} outline at ({x} , {y}) \
