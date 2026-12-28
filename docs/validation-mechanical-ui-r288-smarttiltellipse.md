@@ -212,3 +212,8 @@ python3 scripts/check-i18n.py
 - No test/build/clippy was run in this lane (explicit instruction); only the
   edited Rust files were formatted with the standalone `rustfmt` binary. All
   evidence above is source-level.
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`smart_dim_tilted_ellipse.rs` 一处未使用 `mut app`（clippy）；`cargo fmt --all`。
+- 主控验证：`cad-app --lib smart` 68 passed、`--lib drawsmartdim` 1、`--lib model_items` 63、`cad-app --lib` 5656 / 3 ignored、`cad-ui-core --lib` 1662 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11127、file-size 7586、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。

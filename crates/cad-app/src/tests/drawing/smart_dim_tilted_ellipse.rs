@@ -510,7 +510,7 @@ fn manual_view_app(entities: Vec<DbEntity>) -> (Application, SessionState) {
     for entity in entities {
         builder.insert_entity(entity).unwrap();
     }
-    let (mut app, mut session, _) = app_from_builder(builder);
+    let (app, mut session, _) = app_from_builder(builder);
     session.active_space = SpaceId::Paper(LayoutId(1));
     (app, session)
 }
