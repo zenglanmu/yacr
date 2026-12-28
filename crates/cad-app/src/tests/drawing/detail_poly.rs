@@ -695,7 +695,7 @@ fn circle_and_rect_details_keep_their_messages_and_share_the_three_view_limit() 
         outcome.diagnostics[0].message,
         format!(
             "DETAILVIEW RECT: added a {} detail view ({} rows) from the top model projected into \
-             the rectangle and a {} parent detail marker ({} rows: boundary rectangle and A label); \
+             the rectangle and a {} parent detail marker ({} rows: boundary rectangle and B label); \
              rotated or rounded boundaries, side-view details and associative updates are NOT \
              IMPLEMENTED",
             rect_detail_layer.name, rect_detail_rows, rect_mark_layer.name, rect_mark_rows

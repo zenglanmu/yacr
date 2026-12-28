@@ -762,7 +762,7 @@ impl Application {
                 DetailShape::Rect => format!(
                     "DETAILVIEW RECT: added a {layer_name} detail view ({detail_rows} rows) \
                      from the top model projected into the rectangle and a {mark_name} parent \
-                     detail marker ({} rows: boundary rectangle and A label); rotated or \
+                     detail marker ({} rows: boundary rectangle and {letter} label); rotated or \
                      rounded boundaries, side-view details and associative updates are NOT \
                      IMPLEMENTED",
                     entities.len() - detail_rows
@@ -770,7 +770,7 @@ impl Application {
                 DetailShape::Poly => format!(
                     "DETAILVIEW POLY: added a {layer_name} detail view ({detail_rows} rows) \
                      from the top model projected into the polygon and a {mark_name} parent \
-                     detail marker ({} rows: boundary polygon and A label); rounded or arc \
+                     detail marker ({} rows: boundary polygon and {letter} label); rounded or arc \
                      boundaries, side-view details and associative updates are NOT \
                      IMPLEMENTED",
                     entities.len() - detail_rows
@@ -778,14 +778,14 @@ impl Application {
                 DetailShape::Ellipse => format!(
                     "DETAILVIEW ELLIPSE: added a {layer_name} detail view ({detail_rows} \
                      rows) from the top model projected into the ellipse and a {mark_name} \
-                     parent detail marker ({} rows: boundary ellipse and A label); side-view \
+                     parent detail marker ({} rows: boundary ellipse and {letter} label); side-view \
                      details and associative updates are NOT IMPLEMENTED",
                     entities.len() - detail_rows
                 ),
                 DetailShape::Circle => format!(
                     "DETAILVIEW: added a {layer_name} detail view ({detail_rows} rows) from the \
                      top model projected into the circle and a {mark_name} parent detail marker \
-                     ({} rows: boundary circle and A label); non-circular boundaries, side-view \
+                     ({} rows: boundary circle and {letter} label); non-circular boundaries, side-view \
                      details and associative updates are NOT IMPLEMENTED",
                     entities.len() - detail_rows
                 ),

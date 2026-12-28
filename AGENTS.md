@@ -415,7 +415,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL <letter>`
   标签：字母按本 sheet 上可见（至少一个 viewport 未冻结）的 `DETAIL_` 图层数递增，0 个已有 detail 图层→
   `DETAIL A`/父标记 `A`（首个 detail 逐字保持旧行为），1 个→`DETAIL B`/`B`，最多 26 个字母，用尽按
-  `drawing.detail_letter` 拒绝且零写入；视图上限仍为 3 个 viewport，即本 sheet 最多 2 个 detail）并加 paper viewport，
+  `drawing.detail_letter` 拒绝且零写入；`drawing.detail_created` 诊断的标记行摘要按实际字母写 `A label`/`B label`
+  （首个 detail 仍逐字 `A label`）；视图上限仍为 3 个 viewport，即本 sheet 最多 2 个 detail）并加 paper viewport，
   父视图在 `DETAILMARK_<n>` 图层写静态边界与同一字母 `A`/`B` 标签（圆弧/样条/自由手绘与
   自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] [JUSTIFY LEFT|CENTER|RIGHT] [TEXT] <text>`
   写默认 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `HEIGHT <mm>` 有限且 `0 < h <= 1000`，

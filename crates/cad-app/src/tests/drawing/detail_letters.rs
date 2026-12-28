@@ -1,7 +1,8 @@
 //! Multiple `DETAILVIEW` runs on one sheet get incrementing labels: the first
 //! detail keeps `DETAIL A` / marker `A`, the second visible detail on the same
 //! sheet gets `DETAIL B` / marker `B`, another sheet restarts at `A`, and the
-//! shared three-viewport limit still refuses a third detail.
+//! shared three-viewport limit still refuses a third detail. The creation
+//! diagnostic also names the active letter (`A label` / `B label`).
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -175,7 +176,20 @@ fn first_detail_keeps_detail_a_and_marker_a() {
     let (mut app, mut session) = detail_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     let layout_id = active_sheet(&app);
-    detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("first detail");
+    let first = detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("first detail");
+    assert_eq!(first.diagnostics[0].code, "drawing.detail_created");
+    assert!(
+        first.diagnostics[0]
+            .message
+            .contains("boundary circle and A label"),
+        "{}",
+        first.diagnostics[0].message
+    );
+    assert!(
+        !first.diagnostics[0].message.contains("B label"),
+        "{}",
+        first.diagnostics[0].message
+    );
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     assert_eq!(
         drawing.layout(layout_id).expect("sheet").viewports.len(),
@@ -194,14 +208,36 @@ fn second_detail_on_the_same_sheet_gets_detail_b_and_marker_b() {
     let (mut app, mut session) = detail_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     let layout_id = active_sheet(&app);
-    detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("first detail");
+    let first = detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("first detail");
+    assert_eq!(first.diagnostics[0].code, "drawing.detail_created");
+    assert!(
+        first.diagnostics[0]
+            .message
+            .contains("boundary circle and A label"),
+        "{}",
+        first.diagnostics[0].message
+    );
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     let first_mark = drawing
         .layers()
         .find(|layer| layer.name.starts_with("DETAILMARK_"))
         .expect("first marker layer")
         .id;
-    detail_rect(&mut app, &mut session, 60.0, 30.0, 90.0, 50.0).expect("second detail");
+    let second =
+        detail_rect(&mut app, &mut session, 60.0, 30.0, 90.0, 50.0).expect("second detail");
+    assert_eq!(second.diagnostics[0].code, "drawing.detail_created");
+    assert!(
+        second.diagnostics[0]
+            .message
+            .contains("boundary rectangle and B label"),
+        "{}",
+        second.diagnostics[0].message
+    );
+    assert!(
+        !second.diagnostics[0].message.contains("A label"),
+        "{}",
+        second.diagnostics[0].message
+    );
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     assert_eq!(
         drawing.layout(layout_id).expect("sheet").viewports.len(),
@@ -240,7 +276,20 @@ fn second_detail_on_the_same_sheet_gets_detail_b_and_marker_b() {
     assert_eq!(detail_labels(&drawing, layout_id), vec!["DETAIL A"]);
     assert_eq!(marker_labels(&drawing, layout_id), vec!["A"]);
     // Re-adding a detail on the same sheet reuses `B`.
-    detail_rect(&mut app, &mut session, 60.0, 30.0, 90.0, 50.0).expect("replacement detail");
+    let replacement =
+        detail_rect(&mut app, &mut session, 60.0, 30.0, 90.0, 50.0).expect("replacement detail");
+    assert!(
+        replacement.diagnostics[0]
+            .message
+            .contains("boundary rectangle and B label"),
+        "{}",
+        replacement.diagnostics[0].message
+    );
+    assert!(
+        !replacement.diagnostics[0].message.contains("A label"),
+        "{}",
+        replacement.diagnostics[0].message
+    );
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     assert_eq!(
         detail_labels(&drawing, layout_id),
@@ -254,13 +303,36 @@ fn another_sheet_restarts_at_detail_a() {
     let (mut app, mut session) = detail_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     let first_sheet = active_sheet(&app);
-    detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("first sheet detail");
+    let first_on_first_sheet =
+        detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("first sheet detail");
+    assert!(
+        first_on_first_sheet.diagnostics[0]
+            .message
+            .contains("boundary circle and A label"),
+        "{}",
+        first_on_first_sheet.diagnostics[0].message
+    );
     execute(&mut app, &mut session, CommandId::NewSheet);
     let SpaceId::Paper(second_sheet) = session.active_space else {
         panic!("NEWSHEET switches to the new paper sheet");
     };
     assert_ne!(second_sheet, first_sheet);
-    detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("second sheet detail");
+    let first_on_second_sheet =
+        detail_circle(&mut app, &mut session, 75.0, 40.0, 18.0).expect("second sheet detail");
+    assert!(
+        first_on_second_sheet.diagnostics[0]
+            .message
+            .contains("boundary circle and A label"),
+        "{}",
+        first_on_second_sheet.diagnostics[0].message
+    );
+    assert!(
+        !first_on_second_sheet.diagnostics[0]
+            .message
+            .contains("B label"),
+        "{}",
+        first_on_second_sheet.diagnostics[0].message
+    );
     let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
     assert_eq!(
         drawing
