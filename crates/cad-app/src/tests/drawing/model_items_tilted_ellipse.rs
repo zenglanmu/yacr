@@ -4,7 +4,9 @@
 //! projected major axis comes from the singular values of the view-plane
 //! projection matrix `A = [u_view, w_view]`. Facing ellipses keep the old
 //! major-axis path verbatim; edge-on, degenerate and partial elliptical arcs
-//! are still skipped. `DRAWSMARTDIM` keeps its facing-only ELLIPSE contract.
+//! are still skipped. `DRAWSMARTDIM` reuses the same projection for a tilted
+//! single model ELLIPSE (see `smart_dim_tilted_ellipse.rs`), while facing
+//! ellipses and edge-on refusals keep the old behavior.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -865,8 +867,10 @@ fn drawsmartdim_facing_ellipse_keeps_old_output_and_off_plane_error() {
         outcome.diagnostics[0].message
     );
 
-    // Off-plane model ellipse: the old `drawsmartdim.not_in_view` error is
-    // unchanged (the tilted projection path is DRAWMODELITEMS-only).
+    // Edge-on model ellipse (normal +X in the top view): the old
+    // `drawsmartdim.not_in_view` refusal is unchanged; a non-edge-on tilted
+    // ellipse now takes the projected SVD path (see
+    // `smart_dim_tilted_ellipse.rs`).
     let (mut app, mut session) = app_with_model(vec![ellipse(
         20,
         p3(60.0, 35.0, 0.0),

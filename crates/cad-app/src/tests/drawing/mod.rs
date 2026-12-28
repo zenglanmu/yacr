@@ -711,6 +711,11 @@ mod smart_dim;
 mod smart_dim_angle;
 // `DRAWSMARTDIM`: the full-ellipse major-axis diameter dimension.
 mod smart_dim_ellipse;
+// `DRAWSMARTDIM`: a full tilted model ELLIPSE is dimensioned at its projected
+// ellipse's SVD major axis while the text keeps the true model major diameter;
+// facing ellipses keep the old path and edge-on/degenerate/partial ones are
+// refused with zero writes.
+mod smart_dim_tilted_ellipse;
 // `DRAWSMARTDIM`: the two-line distance dimension (parallel model LINEs).
 mod smart_dim_parallel;
 // `DRAWSMARTDIM`: a selected drawing-copy geometry row (`VIEW_*`/`SECTION_*`/

@@ -379,8 +379,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   法向倾斜且非侧视的圆/弧按投影后的椭圆/椭圆弧位置生成尺寸（圆仍为真实直径 Ø、弧仍为真实半径 R，如
   ISO/DIMETRIC/TRIMETRIC 中的 XY 圆；完整源 ELLIPSE 在倾斜视图同样按投影椭圆位置标注真实模型长轴直径（投影
   长轴方向取投影轴矩阵的 SVD 主特征向量、文本仍为 `Ø<2·|major_axis|>`；部分椭圆弧仍不支持，侧视/退化跳过；
-  法向正对视图的源 ELLIPSE 沿用原长轴路径，输出与旧测试逐字一致）；`DRAWSMARTDIM` 的单模型 ELLIPSE 仍只
-  接受法向正对视图的完整椭圆，旧输出与错误消息不变；
+  法向正对视图的源 ELLIPSE 沿用原长轴路径，输出与旧测试逐字一致）；`DRAWSMARTDIM` 的单模型 ELLIPSE
+  正对第一受支持视图时保留旧长轴路径/输出逐字不变，非正对（倾斜、非侧视）完整椭圆复用同一投影 SVD 长轴
+  规划（文本仍为真实模型长轴直径 `Ø<2·|major_axis|>`，2 实体顺序/4 mm 文本偏移/`drawsmartdim` 诊断不变；
+  侧视退化按既有 `drawsmartdim.not_in_view` 拒绝、中心/长轴端点越出视图按 `drawsmartdim.outside_view`、
+  参数非有限/ratio 越界/投影退化按 `drawsmartdim.degenerate`、部分椭圆弧仍按 `drawsmartdim.ellipse_partial`
+  拒绝且零写入；模型选择仍投影到第一受支持视图、不应用 `DRAWVIEW ... ROTATE` 记录，副本选择不变）；
   仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
   模型源可见性只看模型图层可见性与非复制层，不受纸面视口 `layer_overrides`（如 `DRAWVIEW` 顶部视图冻结模型层）
   影响；曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，

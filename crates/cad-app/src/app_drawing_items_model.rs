@@ -55,8 +55,9 @@
 //! other selection — model geometry, mixed layers, a sub-element, a foreign
 //! document or an unmapped copy layer — falls back to the first supported
 //! viewport with the identity rotation.
-//! `DRAWSMARTDIM` uses the first view for model sources and the copy layer's
-//! view for a selected copy row.
+//! `DRAWSMARTDIM` uses the first supported view for model sources (a tilted
+//! full model ellipse reuses the same projected SVD planning) and the copy
+//! layer's view for a selected copy row.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_items::{first_supported_view, normal_faces_view, SupportedView};

@@ -4,7 +4,10 @@
 //! Each smart dimension is an ordinary paper-space annotation written in one
 //! transaction / one undo step; it is **not associative** and does not update
 //! when the model changes. A single selected model LINE/CIRCLE/ARC/ELLIPSE is
-//! projected through the first supported view; a single selected copy row on
+//! projected through the first supported view; a full model ELLIPSE whose
+//! plane does not face that view uses the same projected SVD major axis as
+//! `DRAWMODELITEMS` while keeping the true model diameter (an edge-on plane
+//! keeps the old `drawsmartdim.not_in_view` refusal). A single selected copy row on
 //! the viewport's displayed `VIEW_*`/`SECTION_*`/`DETAIL_*` layer is projected
 //! through that copy layer's viewport and measured as the displayed copy. Two
 //! selected LINEs are either two model lines (first supported view) or two
@@ -19,7 +22,7 @@ use crate::app_drawing_sheet::{
 };
 use crate::*;
 use cad_db::{DbEntity, DrawingDatabase};
-use cad_domain::{EntityId, ObjectId, Point3, SelectionRef, SemanticGeometry, SpaceId};
+use cad_domain::{CadError, EntityId, ObjectId, Point3, SelectionRef, SemanticGeometry, SpaceId};
 use cad_history::{drawing_patch, DrawingPatch, DrawingUndoRecord};
 
 /// Whether a curve plane normal faces the active (XY) sheet view: the unit
@@ -260,7 +263,10 @@ impl Application {
     /// layer's viewport (the value is the copy's displayed geometry), while a
     /// mixed model/copy pair or copies from different layers are refused. A
     /// full `ELLIPSE` on that plane is written as a major-axis diameter `Ø`
-    /// text with one leader line.
+    /// text with one leader line; a full model `ELLIPSE` whose plane is tilted
+    /// (not facing, not edge-on) uses the projected-ellipse SVD major axis while
+    /// the text keeps the true model diameter, and an edge-on plane keeps the
+    /// old `drawsmartdim.not_in_view` refusal.
     pub(crate) fn draw_smart_dim(
         &mut self,
         session: &SessionState,
@@ -553,15 +559,34 @@ impl Application {
                 ratio,
                 start,
                 sweep,
-            } => PlannedDim::Ellipse(Box::new(plan_ellipse_major_dimension(
-                center,
-                normal,
-                major_axis,
-                *ratio,
-                *start,
-                *sweep,
-                viewport.as_ref(),
-            )?)),
+            } => {
+                let planned = match plan_ellipse_major_dimension(
+                    center,
+                    normal,
+                    major_axis,
+                    *ratio,
+                    *start,
+                    *sweep,
+                    viewport.as_ref(),
+                ) {
+                    Ok(planned) => planned,
+                    Err(CadError::InvalidInput(message))
+                        if !from_copy && message.starts_with("drawsmartdim.not_in_view:") =>
+                    {
+                        crate::app_drawing_items_tilted_ellipse::plan_tilted_ellipse_smart_dimension(
+                            center,
+                            normal,
+                            major_axis,
+                            *ratio,
+                            *start,
+                            *sweep,
+                            viewport.as_ref(),
+                        )?
+                    }
+                    Err(error) => return Err(error),
+                };
+                PlannedDim::Ellipse(Box::new(planned))
+            }
             _ => unreachable!("the supported geometry was checked above"),
         };
 
