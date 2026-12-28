@@ -362,6 +362,28 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   assert.equal(balloon('3 35 200 LEADER 80 y'), false);
   assert.equal(balloon('3 35 200 LEADER 80 NaN'), false);
   assert.equal(balloon('3 35 200 LEADER 80 inf'), false);
+  assert.equal(balloon('3 35 200 SIZE TIGHT'), true);
+  assert.equal(balloon('3 35 200 size tight'), true);
+  assert.equal(balloon('3 35 200 Size TiGhT'), true);
+  assert.equal(balloon('3 35 200 SIZE 10'), true);
+  assert.equal(balloon('3 35 200 size 0.5'), true);
+  assert.equal(balloon('3 35 200 SIZE 12.5'), true);
+  assert.equal(balloon('3 35 200 SIZE 1000'), true);
+  assert.equal(balloon('3 35 200 SIZE TIGHT LEADER 80 220 SHAPE BOX'), true);
+  assert.equal(balloon('3 35 200 LEADER 80 220 SHAPE NONE SIZE 50'), true);
+  assert.equal(balloon('3 35 200 SIZE 7 SHAPE CIRCLE LEADER 80 220'), true);
+  assert.equal(balloon('3 35 200 SIZE'), false);
+  assert.equal(balloon('3 35 200 SIZE 0'), false);
+  assert.equal(balloon('3 35 200 SIZE -1'), false);
+  assert.equal(balloon('3 35 200 SIZE 1000.1'), false);
+  assert.equal(balloon('3 35 200 SIZE NaN'), false);
+  assert.equal(balloon('3 35 200 SIZE inf'), false);
+  assert.equal(balloon('3 35 200 SIZE abc'), false);
+  assert.equal(balloon('3 35 200 SIZE 0x10'), false);
+  assert.equal(balloon('3 35 200 SIZE TIGHT SIZE TIGHT'), false);
+  assert.equal(balloon('3 35 200 SIZE 10 SIZE 20'), false);
+  assert.equal(balloon('3 35 200 SIZE TIGHT SIZE'), false);
+  assert.equal(balloon('3 35 200 SIZE SHAPE BOX'), false);
 
   const datum = (text: string) => ARGUMENT_COMMANDS.DATUMFEATURE.parse(text);
   assert.equal(datum('A 10 20'), true);

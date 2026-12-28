@@ -1,6 +1,6 @@
 //! `BALLOON` shape outlines and the exact outline/leader-rim intersection.
 //!
-//! Every shape is a static paper outline in the same 5 mm half-extent as the
+//! Every shape is a static paper outline in the same half-extent `R` as the
 //! default circle. Square vertices sit at 45° + k·90° (axis aligned), triangle
 //! vertices at 90° + k·120° (apex up), hexagon vertices at k·60° (flat top)
 //! diamond vertices at k·90°, pentagon vertices at 90° + k·72° (regular
@@ -23,6 +23,9 @@
 //! adds its inscribed circle (centre `(x, y)`, radius `R/√2`); its rows are
 //! the four outline `LINE` rows, then the circle, then the item `TEXT`, and
 //! its leader rim is that inscribed circle.
+//! `R` is 5 mm without a `SIZE` tail, `SIZE <mm> / 2` for a fixed millimetre
+//! diameter and `max(2.5, digits·3.0·0.7/2 + 1.0)` for `SIZE TIGHT` (the same
+//! digit estimate as the borderless text box).
 //! `None` draws only the centred item `TEXT`; `Underline` draws that text plus
 //! one horizontal `LINE` along the bottom of the text box. Their leader rim
 //! is the invisible text box around the digits: half-width
@@ -34,11 +37,13 @@ use cad_domain::{CadError, CadResult, LayoutId};
 
 use crate::app_drawing_symbols::{centered_text, circle, line, SYMBOL_ORDER, SYMBOL_TEXT_HEIGHT};
 use crate::app_drawing_symbols_leader::{paper_line_at, SYMBOL_LEADER_MIN_DISTANCE};
-use crate::BalloonShape;
+use crate::{BalloonShape, BalloonSize};
 
-/// The balloon circumradius (paper millimetres): the circle radius and the
-/// polygon circumradius.
+/// The legacy balloon circumradius (paper millimetres): the circle radius and
+/// the polygon circumradius, used when no `SIZE` tail is given.
 pub(crate) const BALLOON_RADIUS: f64 = 5.0;
+/// The minimum radius of a `SIZE TIGHT` balloon (paper millimetres).
+const BALLOON_TIGHT_MIN_RADIUS: f64 = 2.5;
 
 /// The padding around the item digits of the borderless `None` and
 /// `Underline` text box (paper millimetres).
@@ -48,10 +53,32 @@ const TEXT_DIGIT_WIDTH_FACTOR: f64 = 0.7;
 /// The minimum half-width of the invisible item text box (paper millimetres).
 const TEXT_BOX_MIN_HALF_WIDTH: f64 = 1.0;
 
+/// The outline radius in paper millimetres for one `BALLOON` placement.
+///
+/// No `SIZE` keeps the legacy 5 mm radius; `SIZE <mm>` uses half the
+/// millimetre diameter; `SIZE TIGHT` fits the item digit count with the same
+/// width estimate as the borderless text box, floored at 2.5 mm.
+pub(crate) fn balloon_radius(size: Option<BalloonSize>, item: u32) -> f64 {
+    match size {
+        None => BALLOON_RADIUS,
+        Some(BalloonSize::Fixed(diameter)) => diameter / 2.0,
+        Some(BalloonSize::Tight) => {
+            let digits = item.to_string().len() as f64;
+            (digits * SYMBOL_TEXT_HEIGHT * TEXT_DIGIT_WIDTH_FACTOR / 2.0 + TEXT_BOX_PADDING)
+                .max(BALLOON_TIGHT_MIN_RADIUS)
+        }
+    }
+}
+
 /// Closed outline vertices of `shape`, counter-clockwise from the first
 /// vertex; a circle has none because it is written as an `AcDbCircle` and
 /// `None`/`Underline` have no outline at all.
-pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64, f64)> {
+pub(crate) fn outline_vertices(
+    shape: BalloonShape,
+    x: f64,
+    y: f64,
+    radius: f64,
+) -> Vec<(f64, f64)> {
     match shape {
         BalloonShape::Circle
         | BalloonShape::CircularSplitLine
@@ -59,7 +86,7 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
         | BalloonShape::None
         | BalloonShape::Underline => Vec::new(),
         BalloonShape::Square | BalloonShape::SquareCircleInspection => {
-            let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
+            let half = radius / std::f64::consts::SQRT_2;
             vec![
                 (x - half, y - half),
                 (x + half, y - half),
@@ -68,40 +95,40 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
             ]
         }
         BalloonShape::Triangle => {
-            let half = BALLOON_RADIUS / 2.0;
+            let half = radius / 2.0;
             let dx = half * 3.0_f64.sqrt();
             vec![
-                (x, y + BALLOON_RADIUS),
+                (x, y + radius),
                 (x - dx, y - half),
                 (x + dx, y - half),
             ]
         }
         BalloonShape::Hexagon => {
-            let half = BALLOON_RADIUS / 2.0;
+            let half = radius / 2.0;
             let dy = half * 3.0_f64.sqrt();
             vec![
-                (x + BALLOON_RADIUS, y),
+                (x + radius, y),
                 (x + half, y + dy),
                 (x - half, y + dy),
-                (x - BALLOON_RADIUS, y),
+                (x - radius, y),
                 (x - half, y - dy),
                 (x + half, y - dy),
             ]
         }
         BalloonShape::Diamond => vec![
-            (x + BALLOON_RADIUS, y),
-            (x, y + BALLOON_RADIUS),
-            (x - BALLOON_RADIUS, y),
-            (x, y - BALLOON_RADIUS),
+            (x + radius, y),
+            (x, y + radius),
+            (x - radius, y),
+            (x, y - radius),
         ],
         BalloonShape::Flag => {
-            let notch = x + 0.55 * BALLOON_RADIUS;
+            let notch = x + 0.55 * radius;
             vec![
-                (x - BALLOON_RADIUS, y - BALLOON_RADIUS),
-                (x + BALLOON_RADIUS, y - BALLOON_RADIUS),
+                (x - radius, y - radius),
+                (x + radius, y - radius),
                 (notch, y),
-                (x + BALLOON_RADIUS, y + BALLOON_RADIUS),
-                (x - BALLOON_RADIUS, y + BALLOON_RADIUS),
+                (x + radius, y + radius),
+                (x - radius, y + radius),
             ]
         }
         BalloonShape::Pentagon => {
@@ -111,24 +138,24 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
                 .map(|index| {
                     let angle = first + index as f64 * step;
                     (
-                        x + BALLOON_RADIUS * angle.cos(),
-                        y + BALLOON_RADIUS * angle.sin(),
+                        x + radius * angle.cos(),
+                        y + radius * angle.sin(),
                     )
                 })
                 .collect()
         }
         BalloonShape::FlagTriangle => vec![
-            (x - BALLOON_RADIUS, y - BALLOON_RADIUS),
-            (x + BALLOON_RADIUS, y),
-            (x - BALLOON_RADIUS, y + BALLOON_RADIUS),
+            (x - radius, y - radius),
+            (x + radius, y),
+            (x - radius, y + radius),
         ],
         BalloonShape::Box => {
-            let half_height = BALLOON_RADIUS / 2.0;
+            let half_height = radius / 2.0;
             vec![
-                (x - BALLOON_RADIUS, y - half_height),
-                (x + BALLOON_RADIUS, y - half_height),
-                (x + BALLOON_RADIUS, y + half_height),
-                (x - BALLOON_RADIUS, y + half_height),
+                (x - radius, y - half_height),
+                (x + radius, y - half_height),
+                (x + radius, y + half_height),
+                (x - radius, y + half_height),
             ]
         }
     }
@@ -168,9 +195,10 @@ pub(crate) fn push_square_split_line(
     entities: &mut Vec<DbEntity>,
     x: f64,
     y: f64,
+    radius: f64,
     order: i64,
 ) {
-    let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
+    let half = radius / std::f64::consts::SQRT_2;
     let vertices = [
         (x - half, y - half),
         (x + half, y - half),
@@ -206,9 +234,10 @@ pub(crate) fn push_balloon_polygon(
     shape: BalloonShape,
     x: f64,
     y: f64,
+    radius: f64,
     order: i64,
 ) {
-    let vertices = outline_vertices(shape, x, y);
+    let vertices = outline_vertices(shape, x, y, radius);
     for (index, start) in vertices.iter().enumerate() {
         let end = vertices[(index + 1) % vertices.len()];
         entities.push(paper_line_at(
@@ -234,30 +263,31 @@ pub(crate) fn write_balloon_shape(
     item: u32,
     x: f64,
     y: f64,
+    radius: f64,
 ) {
     let label = item.to_string();
     match shape {
         BalloonShape::Circle => {
             let circle_id = candidate.allocate_entity_id();
             let text_id = candidate.allocate_entity_id();
-            entities.push(circle(circle_id, layout, x, y, BALLOON_RADIUS));
+            entities.push(circle(circle_id, layout, x, y, radius));
             entities.push(centered_text(text_id, layout, x, y, label));
         }
         BalloonShape::CircularSplitLine => {
             let circle_id = candidate.allocate_entity_id();
             let line_id = candidate.allocate_entity_id();
             let text_id = candidate.allocate_entity_id();
-            entities.push(circle(circle_id, layout, x, y, BALLOON_RADIUS));
+            entities.push(circle(circle_id, layout, x, y, radius));
             entities.push(line(
                 line_id,
                 layout,
-                (x - BALLOON_RADIUS, y),
-                (x + BALLOON_RADIUS, y),
+                (x - radius, y),
+                (x + radius, y),
             ));
             entities.push(centered_text(text_id, layout, x, y, label));
         }
         BalloonShape::SquareSplitLine => {
-            push_square_split_line(candidate, layout, entities, x, y, SYMBOL_ORDER);
+            push_square_split_line(candidate, layout, entities, x, y, radius, SYMBOL_ORDER);
             let text_id = candidate.allocate_entity_id();
             entities.push(centered_text(text_id, layout, x, y, label));
         }
@@ -278,15 +308,15 @@ pub(crate) fn write_balloon_shape(
             entities.push(centered_text(text_id, layout, x, y, label));
         }
         BalloonShape::SquareCircleInspection => {
-            push_balloon_polygon(candidate, layout, entities, shape, x, y, SYMBOL_ORDER);
+            push_balloon_polygon(candidate, layout, entities, shape, x, y, radius, SYMBOL_ORDER);
             let circle_id = candidate.allocate_entity_id();
             let text_id = candidate.allocate_entity_id();
-            let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
+            let half = radius / std::f64::consts::SQRT_2;
             entities.push(circle(circle_id, layout, x, y, half));
             entities.push(centered_text(text_id, layout, x, y, label));
         }
         shape => {
-            push_balloon_polygon(candidate, layout, entities, shape, x, y, SYMBOL_ORDER);
+            push_balloon_polygon(candidate, layout, entities, shape, x, y, radius, SYMBOL_ORDER);
             let text_id = candidate.allocate_entity_id();
             entities.push(centered_text(text_id, layout, x, y, label));
         }
@@ -302,19 +332,20 @@ pub(crate) fn balloon_rim(
     item: u32,
     ux: f64,
     uy: f64,
+    radius: f64,
 ) -> (f64, f64) {
     if matches!(
         shape,
         BalloonShape::Flag | BalloonShape::FlagTriangle | BalloonShape::Box
     ) {
-        return polygon_ray_rim(&outline_vertices(shape, x, y), x, y, ux, uy);
+        return polygon_ray_rim(&outline_vertices(shape, x, y, radius), x, y, ux, uy);
     }
     if matches!(shape, BalloonShape::None | BalloonShape::Underline) {
         return polygon_ray_rim(&text_box_vertices(x, y, item), x, y, ux, uy);
     }
     let reach = match shape {
-        BalloonShape::Circle | BalloonShape::CircularSplitLine => BALLOON_RADIUS,
-        BalloonShape::SquareCircleInspection => BALLOON_RADIUS / std::f64::consts::SQRT_2,
+        BalloonShape::Circle | BalloonShape::CircularSplitLine => radius,
+        BalloonShape::SquareCircleInspection => radius / std::f64::consts::SQRT_2,
         BalloonShape::Flag
         | BalloonShape::FlagTriangle
         | BalloonShape::Box
@@ -358,7 +389,7 @@ pub(crate) fn balloon_rim(
             let nearest = ((theta - vertex_offset - step / 2.0) / step).round();
             let normal = vertex_offset + step / 2.0 + nearest * step;
             let delta = wrap_angle(theta - normal);
-            BALLOON_RADIUS * (std::f64::consts::PI / sides).cos() / delta.cos()
+            radius * (std::f64::consts::PI / sides).cos() / delta.cos()
         }
     };
     (x + reach * ux, y + reach * uy)
@@ -403,6 +434,7 @@ pub(crate) fn balloon_leader_rim(
     item: u32,
     tx: f64,
     ty: f64,
+    radius: f64,
 ) -> CadResult<(f64, f64)> {
     if !(tx.is_finite() && ty.is_finite()) {
         return Err(invalid(
@@ -419,7 +451,7 @@ pub(crate) fn balloon_leader_rim(
     }
     let ux = (tx - x) / distance;
     let uy = (ty - y) / distance;
-    let rim = balloon_rim(shape, x, y, item, ux, uy);
+    let rim = balloon_rim(shape, x, y, item, ux, uy, radius);
     let arm = (rim.0 - tx).hypot(rim.1 - ty);
     if arm <= SYMBOL_LEADER_MIN_DISTANCE {
         return Err(invalid(
@@ -438,8 +470,9 @@ pub(crate) fn balloon_message(
     x: f64,
     y: f64,
     leader: Option<[f64; 2]>,
+    radius: f64,
 ) -> String {
-    let radius = BALLOON_RADIUS;
+    let radius = display_radius(radius);
     let height = SYMBOL_TEXT_HEIGHT;
     match (shape, leader) {
         (BalloonShape::Circle, Some([tx, ty])) => format!(
@@ -486,6 +519,12 @@ pub(crate) fn balloon_message(
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// Format the outline radius for the diagnostic text, dropping binary
+/// floating-point noise (`SIZE TIGHT` gives 3.0999… → `3.1`; 5.0 stays `5`).
+fn display_radius(radius: f64) -> String {
+    ((radius * 1e9).round() / 1e9).to_string()
 }
 
 /// Wrap an angle into `(-π, π]`.

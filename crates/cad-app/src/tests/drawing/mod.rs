@@ -379,6 +379,7 @@ mod sheet_numbers;
 mod balloon_leader;
 mod balloon_none_underline;
 mod balloon_shape;
+mod balloon_size;
 mod balloon_square_circle;
 mod balloon_square_split;
 mod datum_leader;

@@ -6,7 +6,7 @@
 //! documented shape and dispatches the typed payload. All five also accept an
 //! optional `LEADER <tx> <ty>` tail for a static paper leader; `BALLOON` also
 //! accepts an optional `SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION`
-//! outline tail.
+//! outline tail and an optional `SIZE TIGHT|<mm>` tail.
 //! Every semantic refusal (no sheet, missing layer 0, non-finite
 //! paper coordinates, a non-positive BOM item, a bad datum letter, an
 //! empty/bounded/control-free text) belongs to `cad-app` and keeps its stable
@@ -14,13 +14,19 @@
 use super::*;
 
 impl super::super::CadSession {
-    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: a positive
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...] [SIZE TIGHT|<mm>]`:
+    /// a positive
     /// integer item, two finite paper coordinates, an optional case-insensitive
     /// `LEADER` keyword with two finite target coordinates, and an optional
     /// case-insensitive `SHAPE` keyword with
     /// `CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION` (the
-    /// two tails may come in either order, each at most once). A missing
-    /// `SHAPE` keeps the default circle.
+    /// tails may come in any order, each at most once). `SIZE` takes either
+    /// the case-insensitive word `TIGHT` (fit the outline to the item digits)
+    /// or a finite millimetre diameter `0 < size <= 1000`; any other value is
+    /// refused with `drawing.balloon_size`, while a missing value or a
+    /// repeated `SIZE` keeps the legacy `drawing.balloon_argument` refusal.
+    /// A missing `SHAPE` keeps the default circle and a missing `SIZE` keeps
+    /// the legacy 5 mm radius and its exact error strings.
     pub(crate) fn balloon_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         let refuse = |text: &str| {
@@ -43,6 +49,7 @@ impl super::super::CadSession {
         };
         let mut leader: Option<[f64; 2]> = None;
         let mut shape: Option<cad_app::BalloonShape> = None;
+        let mut size: Option<cad_app::BalloonSize> = None;
         let mut index = 3;
         while index < parts.len() {
             if parts[index].eq_ignore_ascii_case("LEADER") {
@@ -64,6 +71,28 @@ impl super::super::CadSession {
                 };
                 shape = Some(parsed);
                 index += 2;
+            } else if parts[index].eq_ignore_ascii_case("SIZE") {
+                if size.is_some() || index + 1 >= parts.len() {
+                    return self.refuse_argument(refuse(text));
+                }
+                let token = parts[index + 1];
+                if token.eq_ignore_ascii_case("SIZE") {
+                    return self.refuse_argument(refuse(text));
+                }
+                let parsed = if token.eq_ignore_ascii_case("TIGHT") {
+                    cad_app::BalloonSize::Tight
+                } else {
+                    match finite(token) {
+                        Some(mm) if mm > 0.0 && mm <= 1000.0 => cad_app::BalloonSize::Fixed(mm),
+                        _ => {
+                            return self.refuse_argument(format!(
+                                "drawing.balloon_size: BALLOON SIZE must be TIGHT or a finite number greater than 0 and at most 1000; got {token}"
+                            ));
+                        }
+                    }
+                };
+                size = Some(parsed);
+                index += 2;
             } else {
                 return self.refuse_argument(refuse(text));
             }
@@ -77,6 +106,7 @@ impl super::super::CadSession {
                 y,
                 leader,
                 shape: shape.unwrap_or_default(),
+                size,
             }),
         )
     }

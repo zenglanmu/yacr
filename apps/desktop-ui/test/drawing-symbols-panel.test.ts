@@ -474,6 +474,7 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.symbols.balloon',
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
+    'drawing.symbols.balloon_size',
     'drawing.balloon.shape',
     'drawing.balloon.shape.circle',
     'drawing.balloon.shape.square',
@@ -534,14 +535,16 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
   assert.match(source, /const \[balloonLeaderX, setBalloonLeaderX\] = useState\(''\);/);
   assert.match(source, /const \[balloonLeaderY, setBalloonLeaderY\] = useState\(''\);/);
   assert.match(source, /const \[balloonShape, setBalloonShape\] = useState<BalloonShape>\('CIRCLE'\);/);
+  assert.match(source, /const \[balloonSize, setBalloonSize\] = useState\(''\);/);
   assert.match(source, /type="number" step="any" value=\{balloonLeaderX\}/);
   assert.match(source, /type="number" step="any" value=\{balloonLeaderY\}/);
+  assert.match(source, /type="text"\s+value=\{balloonSize\}/);
   assert.match(source, /value=\{balloonShape\}/);
   assert.match(source, /BALLOON_SHAPE_OPTIONS\.map\(option =>/);
   assert.match(
     source,
-    /balloonCommand\(item, x, y, balloonLeaderX, balloonLeaderY, balloonShape\)/,
-    'the balloon section forwards both optional leader targets and the outline shape',
+    /balloonCommand\(item, x, y, balloonLeaderX, balloonLeaderY, balloonShape, balloonSize\)/,
+    'the balloon section forwards both optional leader targets, the outline shape and the optional size',
   );
   assert.match(source, /const \[datumGuideX, setDatumGuideX\] = useState\(''\);/);
   assert.match(source, /const \[datumGuideY, setDatumGuideY\] = useState\(''\);/);
@@ -634,6 +637,7 @@ test('the symbols copy is bilingual and describes the real static underline and 
     'drawing.symbols.invalid',
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
+    'drawing.symbols.balloon_size',
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',
     'drawing.symbols.geomtol_leader_x',
@@ -690,6 +694,7 @@ test('both catalogs carry the same drawing.symbols key set including the weld ke
     'drawing.symbols.balloon',
     'drawing.symbols.balloon_leader_x',
     'drawing.symbols.balloon_leader_y',
+    'drawing.symbols.balloon_size',
     'drawing.symbols.datum',
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',

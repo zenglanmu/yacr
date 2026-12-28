@@ -71,6 +71,7 @@ fn balloon(
                 y,
                 leader,
                 shape: crate::BalloonShape::Circle,
+                size: None,
             }),
         },
     )

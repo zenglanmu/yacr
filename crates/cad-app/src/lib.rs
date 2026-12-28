@@ -247,7 +247,8 @@ pub use command_payload::{
     WeldSymbolInput,
 };
 pub use command_payload::{
-    BalloonInput, BalloonShape, DatumFeatureInput, DesignCenterFileError, DesignCenterFileSource,
+    BalloonInput, BalloonShape, BalloonSize, DatumFeatureInput, DesignCenterFileError,
+    DesignCenterFileSource,
     DesignCenterInsertCommand, DesignTableImportCommand, DesignTableImportRow, FeatureOrderInput,
     FeatureReorderInput, GeomTolInput, HoleCalloutInput, PaperTableInput, PaperTablePayload,
     RevisionInput, SurfaceFinishInput, DESIGN_CENTER_INSERT_MAX_BYTES,

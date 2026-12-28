@@ -21,7 +21,7 @@ use cad_domain::{
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
 use crate::app_drawing_symbols_balloon::{
-    balloon_leader_rim, balloon_message, write_balloon_shape,
+    balloon_leader_rim, balloon_message, balloon_radius, write_balloon_shape,
 };
 use crate::app_drawing_symbols_leader::{paper_line_at, push_leader, SYMBOL_LEADER_MIN_DISTANCE};
 
@@ -149,7 +149,8 @@ fn text_at(id: EntityId, layout: LayoutId, x: f64, y: f64, text: String, height:
 }
 
 impl Application {
-    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: one static
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE ...] [SIZE TIGHT|<mm>]`:
+    /// one static
     /// paper style plus the decimal item text and, with a leader target, a
     /// paper LINE from the outline rim to that target plus a two-leg V
     /// arrowhead. The default circle keeps its `AcDbCircle`; square, triangle,
@@ -161,7 +162,11 @@ impl Application {
     /// inscribed circle. `None` writes only the centred item text (its leader rim is the
     /// invisible text box) and `Underline` adds one horizontal LINE along the
     /// bottom edge of that box. The shape rows themselves come from
-    /// `write_balloon_shape`.
+    /// `write_balloon_shape`. The optional `SIZE` tail changes only the
+    /// outline radius `R` (default 5 mm, `SIZE <mm>` → `mm / 2`,
+    /// `SIZE TIGHT` → digit-fit radius) for the outlined shapes and their
+    /// leader rim; `None`/`Underline` keep their text box and underline
+    /// geometry unchanged.
     pub(crate) fn draw_balloon(
         &mut self,
         session: &SessionState,
@@ -172,7 +177,7 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.balloon_payload",
-                    "BALLOON takes a Balloon { item, x, y, leader, shape } payload",
+                    "BALLOON takes a Balloon { item, x, y, leader, shape, size } payload",
                 ))
             }
         };
@@ -188,6 +193,17 @@ impl Application {
                 "BALLOON needs finite paper coordinates",
             ));
         }
+        if matches!(
+            input.size,
+            Some(crate::BalloonSize::Fixed(diameter))
+                if !(diameter.is_finite() && diameter > 0.0 && diameter <= 1000.0)
+        ) {
+            return Err(invalid(
+                "drawing.balloon_size",
+                "BALLOON SIZE must be TIGHT or a finite number greater than 0 and at most 1000",
+            ));
+        }
+        let radius = balloon_radius(input.size, input.item);
         let leader_rim = match input.leader {
             Some([tx, ty]) => Some(balloon_leader_rim(
                 input.shape,
@@ -196,6 +212,7 @@ impl Application {
                 input.item,
                 tx,
                 ty,
+                radius,
             )?),
             None => None,
         };
@@ -230,6 +247,7 @@ impl Application {
             input.item,
             input.x,
             input.y,
+            radius,
         );
         if let (Some([tx, ty]), Some(rim)) = (input.leader, leader_rim) {
             push_leader(
@@ -247,7 +265,14 @@ impl Application {
         let diagnostic = Diagnostic {
             object: None,
             code: "drawing.balloon_created".into(),
-            message: balloon_message(input.shape, input.item, input.x, input.y, input.leader),
+            message: balloon_message(
+                input.shape,
+                input.item,
+                input.x,
+                input.y,
+                input.leader,
+                radius,
+            ),
         };
         Ok(CommandOutcome {
             objects,

@@ -26,7 +26,7 @@ mod layer_settings_write;
 pub use layer_settings_write::*;
 mod symbols;
 pub use symbols::{
-    BalloonInput, BalloonShape, DatumFeatureInput, GeomTolInput, HoleCalloutInput,
+    BalloonInput, BalloonShape, BalloonSize, DatumFeatureInput, GeomTolInput, HoleCalloutInput,
     SurfaceFinishInput,
 };
 mod command_payload_types;

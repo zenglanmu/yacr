@@ -127,8 +127,16 @@ impl BalloonShape {
 }
 
 /// The payload of one
-/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]`
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION] [SIZE TIGHT|<mm>]`
 /// placement.
+///
+/// `SIZE TIGHT` fits the outline radius to the item digits
+/// (`max(2.5, digits · 3.0 · 0.7 / 2 + 1.0)` mm, so 1 digit keeps 2.5 mm,
+/// 2 digits 3.1 mm and 3 digits 4.15 mm); `SIZE <mm>` sets the outline outer
+/// diameter in paper millimetres (`0 < mm <= 1000`, radius `mm / 2`). The
+/// borderless `None`/`Underline` shapes accept and validate `SIZE` but keep
+/// their existing text box and underline geometry. Omitting `SIZE` keeps the
+/// 5 mm radius and every legacy row/diagnostic verbatim.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {
     /// The BOM item number; the paper TEXT is its decimal spelling.
@@ -141,6 +149,18 @@ pub struct BalloonInput {
     pub leader: Option<[f64; 2]>,
     /// The static paper style; omitted `SHAPE` keeps the default circle.
     pub shape: BalloonShape,
+    /// The optional `SIZE` tail; omitted keeps the legacy 5 mm radius.
+    pub size: Option<BalloonSize>,
+}
+
+/// The optional `SIZE` of one `BALLOON` placement.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BalloonSize {
+    /// `SIZE TIGHT`: size the outline to the item digits.
+    Tight,
+    /// `SIZE <mm>`: the paper outline diameter in millimetres,
+    /// `0 < mm <= 1000`; the radius is `mm / 2`.
+    Fixed(f64),
 }
 
 /// The payload of one `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`

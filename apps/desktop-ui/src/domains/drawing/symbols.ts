@@ -65,12 +65,15 @@ export const BALLOON_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMO
 export type BalloonShape = (typeof BALLOON_SHAPES)[number];
 
 /**
- * `BALLOON <n> <x> <y> [LEADER <tx> <ty>] [SHAPE ...]`: one positive integer
- * item at paper x/y, plus an optional paper leader target and a static paper
- * shape. Both leader targets empty leaves the old three-token form; filling
- * only one or a non-finite target returns `null`. The default `CIRCLE` keeps
- * the old command text with no `SHAPE` tail; any other shape appends
- * `SHAPE <token>` after the optional leader.
+ * `BALLOON <n> <x> <y> [LEADER <tx> <ty>] [SHAPE ...] [SIZE TIGHT|<mm>]`: one
+ * positive integer item at paper x/y, plus an optional paper leader target, a
+ * static paper shape and an optional outline size. Both leader targets empty
+ * leaves the old three-token form; filling only one or a non-finite target
+ * returns `null`. The default `CIRCLE` keeps the old command text with no
+ * `SHAPE` tail; any other shape appends `SHAPE <token>` after the optional
+ * leader. `size` empty/blank omits `SIZE` and keeps every legacy output
+ * verbatim; `TIGHT` (case-insensitive) or a finite number `0 < size <= 1000`
+ * appends `SIZE TIGHT` or the canonical `SIZE <number>` after the shape.
  */
 export function balloonCommand(
   item: string | number,
@@ -79,6 +82,7 @@ export function balloonCommand(
   leaderX: string | number = '',
   leaderY: string | number = '',
   shape: BalloonShape = 'CIRCLE',
+  size: string | number = '',
 ): string | null {
   const number = itemNumber(item);
   const at = position(x, y);
@@ -96,8 +100,20 @@ export function balloonCommand(
     if (targetX === null || targetY === null) return null;
     command = `${base} LEADER ${targetX} ${targetY}`;
   }
-  if (token === 'CIRCLE') return command;
-  return `${command} SHAPE ${token}`;
+  if (token !== 'CIRCLE') command = `${command} SHAPE ${token}`;
+  const hasSize = !(typeof size === 'string' && size.trim() === '');
+  if (hasSize) {
+    const text = typeof size === 'string' ? size.trim() : String(size);
+    if (text.toUpperCase() === 'TIGHT') {
+      command = `${command} SIZE TIGHT`;
+    } else {
+      const decimalSize = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text);
+      const value = typeof size === 'number' ? size : decimalSize ? Number(text) : Number.NaN;
+      if (!Number.isFinite(value) || value <= 0 || value > 1000) return null;
+      command = `${command} SIZE ${value}`;
+    }
+  }
+  return command;
 }
 
 /**

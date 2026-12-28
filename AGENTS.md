@@ -441,6 +441,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   None/Underline 的 leader rim 为不可见文本外接框 `half_w = max(1.0, digits×3.0×0.7/2 + 1.0)`、`half_h = 3.0/2 + 1.0 = 2.5`（digits = item 十进制位数），框顶点 `(x±half_w,y±half_h)` 逐边求交取最近正交点；
   方形轴对齐、三角形尖顶向上、六边形平顶；文字居中不变；leader 仍为 LINE + 两段 V 箭头，起点落在轮廓边界（圆形分线取半径 R=5 的圆 rim，方形圆检验取半径 R/√2 的内切圆 rim），
   正多边形（含方形分线）取射线与轮廓边的精确公式、旗形/三角旗形/方框/文本外接框逐边求交取最近正交点；`SHAPE CIRCLE` 等同默认；关联 BOM 与符号库仍未实现）；
+  可选 `SIZE TIGHT|<mm>`（关键字大小写不敏感，与 `LEADER`/`SHAPE` 任意顺序、各至多一次；值 `TIGHT` 大小写不敏感或有限数 `0 < size <= 1000`，单位 mm = 气泡外形直径；非数/≤0/>1000 按新 `drawing.balloon_size` 拒绝，缺值/重复 `SIZE` 与未知 token 仍按旧 `drawing.balloon_argument`；不写 `SIZE` 时旧几何、错误与诊断逐字不变）；
+  半径规则：`SIZE <mm>` → `R = mm/2`（`SIZE 10` 等同默认 5 mm）；`SIZE TIGHT` → `R = max(2.5, digits×3.0×0.7/2 + 1.0)`（`digits = item` 十进制位数，1 位 2.5、2 位 3.1、3 位 4.15 mm）；所有轮廓形状（`CIRCLE`/`SQUARE`/`BOX`/`SQUARE_CIRCLE_INSPECTION`/分线等）与 leader rim 共用同一 R（Box 半宽 R/半高 R/2、Inspection 内切圆 R/√2、split 按既有公式），顶点顺序/对象顺序/draw_order 不变；`NONE`/`UNDERLINE` 接受并校验 `SIZE` 但几何无效果（仍用既有文本外接框与下划线公式）；无 `SIZE`（及 `SIZE 10`）的诊断逐字不变，轮廓诊断的半径写实际 R（如 `6.25 mm`）；
+  前端 `SymbolsPanel` 新增“气泡大小（TIGHT 或 mm，可选）”文本输入（默认空=不输出 `SIZE`，i18n 键 `drawing.symbols.balloon_size`，zh `气泡大小（TIGHT 或 mm，可选）`/en `Balloon size (TIGHT or mm, optional)`），`balloonCommand` 第 7 可选参数 `size`（空/空白省略；`tight` 大小写不敏感 → `SIZE TIGHT`；有限数 `0 < size <= 1000` → canonical `SIZE <number>`，位于 `LEADER`/`SHAPE` 之后；非法返回 `null` 不派发），`argument-extras-grammar.ts` 的 `isBalloonArgument` 同步 `SIZE` 谓词；旧输出逐字不变；
   `WELDCUTLIST x y` /
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含
   MATERIAL/COLOR/TRANSPARENCY/TEXTURE 列），各占

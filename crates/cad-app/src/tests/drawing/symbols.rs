@@ -111,6 +111,7 @@ fn balloon(item: u32, x: f64, y: f64) -> CommandPayload {
         y,
         leader: None,
         shape: crate::BalloonShape::Circle,
+        size: None,
     })
 }
 

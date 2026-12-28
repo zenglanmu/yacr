@@ -327,11 +327,12 @@ const BALLOON_SHAPES = new Set([
 ]);
 
 /**
- * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]`:
+ * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION] [SIZE TIGHT|<mm>]`:
  * one positive BOM item, two finite paper coordinates, and optional
  * case-insensitive `LEADER` (two finite paper coordinates) and `SHAPE` (one of
- * the fourteen style words) tails in either order, each at most once. Mirrors
- * `drawing_arguments/symbols_argument.rs`; the host owns the
+ * the fourteen style words) and `SIZE` (case-insensitive `TIGHT` or a finite
+ * `0 < size <= 1000` millimetre diameter) tails in any order, each at most
+ * once. Mirrors `drawing_arguments/symbols_argument.rs`; the host owns the
  * no-sheet/layer/no-write refusals.
  */
 export function isBalloonArgument(argument: string): boolean {
@@ -341,6 +342,7 @@ export function isBalloonArgument(argument: string): boolean {
   if (!parts.slice(1, 3).every(isFiniteDecimal)) return false;
   let hasLeader = false;
   let hasShape = false;
+  let hasSize = false;
   let index = 3;
   while (index < parts.length) {
     const keyword = parts[index].toUpperCase();
@@ -353,6 +355,16 @@ export function isBalloonArgument(argument: string): boolean {
       if (hasShape || index + 1 >= parts.length) return false;
       if (!BALLOON_SHAPES.has(parts[index + 1].toUpperCase())) return false;
       hasShape = true;
+      index += 2;
+    } else if (keyword === 'SIZE') {
+      if (hasSize || index + 1 >= parts.length) return false;
+      const value = parts[index + 1];
+      if (value.toUpperCase() !== 'TIGHT') {
+        if (!isFiniteDecimal(value)) return false;
+        const size = Number(value);
+        if (size <= 0 || size > 1000) return false;
+      }
+      hasSize = true;
       index += 2;
     } else {
       return false;

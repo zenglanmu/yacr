@@ -73,6 +73,7 @@ fn run_shape(
                 y,
                 leader,
                 shape,
+                size: None,
             }),
         },
     )

@@ -1,7 +1,7 @@
 // The drawing Symbols tray panel.
 //
 // Five already-implemented typed commands place static paper annotations:
-// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]`,
+// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION] [SIZE TIGHT|<mm>]`,
 // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`,
 // `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`,
 // `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` and
@@ -74,6 +74,7 @@ export function SymbolsPanelBody() {
   const [balloonLeaderX, setBalloonLeaderX] = useState('');
   const [balloonLeaderY, setBalloonLeaderY] = useState('');
   const [balloonShape, setBalloonShape] = useState<BalloonShape>('CIRCLE');
+  const [balloonSize, setBalloonSize] = useState('');
   const [letter, setLetter] = useState('A');
   const [datumGuideX, setDatumGuideX] = useState('');
   const [datumGuideY, setDatumGuideY] = useState('');
@@ -158,11 +159,19 @@ export function SymbolsPanelBody() {
           <input type="number" step="any" value={balloonLeaderY} onChange={event => setBalloonLeaderY(event.currentTarget.value)} />
         </label>
       </div>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.symbols.balloon_size')}</span>
+        <input
+          type="text"
+          value={balloonSize}
+          onChange={event => setBalloonSize(event.currentTarget.value)}
+        />
+      </label>
       <button
         type="button"
         className="assembly-mates__apply-button"
         disabled={!canInsert}
-        onClick={() => void run(balloonCommand(item, x, y, balloonLeaderX, balloonLeaderY, balloonShape))}
+        onClick={() => void run(balloonCommand(item, x, y, balloonLeaderX, balloonLeaderY, balloonShape, balloonSize))}
       >
         {t('drawing.symbols.balloon')}
       </button>
