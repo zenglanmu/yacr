@@ -54,3 +54,8 @@ python3 scripts/check-architecture.py
 - 枚举保持一个完整 `pub enum`（Rust 无法把枚举变体跨文件定义）；为满足新模块 ≤800 行，仅重排既有 variant 文档注释的换行，未改任何标识符、类型、字段、属性、顺序或行为。
 - `command_payload.rs` 顶部删除的两个 `use` 仅曾服务于枚举定义；现已由新模块显式引入。sibling 模块不继承父模块 `use`，不受影响。
 - 无行为/语义/错误码/测试断言变化；无持久化/渲染/前端影响。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复：`balloon_size.rs` 测试 fixture 补 4 条模型 LINE（否则 `MAKEDRAWING` 报 `drawing.empty_model`）；删除未使用的 `LEADER_ORDER` 常量（clippy dead_code）；`cargo fmt --all` 格式化 `app_drawing_symbols_balloon.rs`/`lib.rs`/`balloon_size.rs`/`tests_commands.rs`。
+- 主控验证：`cad-app --lib balloon` 51 passed、`cad-ui-core --lib balloon` 6、`cad-app --lib` 5590 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored、10-crate clippy、fmt、`npm test` 6832 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11123、file-size 7558、architecture 42）通过。

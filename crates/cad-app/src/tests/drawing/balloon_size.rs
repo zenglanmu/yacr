@@ -11,7 +11,6 @@ use crate::tests::inquiry::app_from_builder;
 use crate::BalloonSize;
 
 const SYMBOL_ORDER: i64 = 810;
-const LEADER_ORDER: i64 = 811;
 const ARROW_ORDER: i64 = 812;
 
 fn balloon_app() -> (Application, SessionState) {
@@ -22,6 +21,22 @@ fn balloon_app() -> (Application, SessionState) {
         visible: true,
     })
     .unwrap();
+    for (id, a, c) in [
+        (1u128, (0.0, 0.0), (100.0, 0.0)),
+        (2, (100.0, 0.0), (100.0, 60.0)),
+        (3, (100.0, 60.0), (0.0, 60.0)),
+        (4, (0.0, 60.0), (0.0, 0.0)),
+    ] {
+        b.insert_entity(ent(
+            id,
+            SemanticGeometry::Line {
+                start: point(a.0, a.1),
+                end: point(c.0, c.1),
+            },
+            id as i64,
+        ))
+        .unwrap();
+    }
     let (app, session, _) = app_from_builder(b);
     (app, session)
 }
@@ -329,7 +344,10 @@ fn fixed_size_scales_the_square_and_box_outlines() {
     for (index, row) in entities[..4].iter().enumerate() {
         let (start, end) = line_points(row);
         assert!(close(start, expected[index]), "box edge {index} start");
-        assert!(close(end, expected[(index + 1) % 4]), "box edge {index} end");
+        assert!(
+            close(end, expected[(index + 1) % 4]),
+            "box edge {index} end"
+        );
     }
 }
 
@@ -351,7 +369,10 @@ fn size_scales_the_inspection_circle_and_the_split_lines() {
     let entities = created_entities(&app, &outcome);
     assert_eq!(entities.len(), 6);
     let half = 2.5 / std::f64::consts::SQRT_2;
-    assert!(close(line_points(&entities[0]).0, (35.0 - half, 200.0 - half)));
+    assert!(close(
+        line_points(&entities[0]).0,
+        (35.0 - half, 200.0 - half)
+    ));
     let (center, radius) = circle_row(&entities[4]);
     assert!(close(center, (35.0, 200.0)));
     assert!((radius - half).abs() < 1e-12, "inspection radius R/√2");

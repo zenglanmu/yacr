@@ -169,3 +169,8 @@ python3 scripts/check-command-docs.py
 - `command_payload.rs` 恰为 1000 行，门禁上限内但已无余量；后续改动该文件需先拆行/拆模块。
 - Host 对直接 payload 的 `Fixed` 校验位于坐标校验后、item 校验前；解析路径已先拒绝非法值，
   直接 payload 测试覆盖零写入。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复：`balloon_size.rs` 测试 fixture 补 4 条模型 LINE（否则 `MAKEDRAWING` 报 `drawing.empty_model`）；删除未使用的 `LEADER_ORDER` 常量（clippy dead_code）；`cargo fmt --all` 格式化 `app_drawing_symbols_balloon.rs`/`lib.rs`/`balloon_size.rs`/`tests_commands.rs`。
+- 主控验证：`cad-app --lib balloon` 51 passed、`cad-ui-core --lib balloon` 6、`cad-app --lib` 5590 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored、10-crate clippy、fmt、`npm test` 6832 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11123、file-size 7558、architecture 42）通过。

@@ -97,11 +97,7 @@ pub(crate) fn outline_vertices(
         BalloonShape::Triangle => {
             let half = radius / 2.0;
             let dx = half * 3.0_f64.sqrt();
-            vec![
-                (x, y + radius),
-                (x - dx, y - half),
-                (x + dx, y - half),
-            ]
+            vec![(x, y + radius), (x - dx, y - half), (x + dx, y - half)]
         }
         BalloonShape::Hexagon => {
             let half = radius / 2.0;
@@ -137,10 +133,7 @@ pub(crate) fn outline_vertices(
             (0..5)
                 .map(|index| {
                     let angle = first + index as f64 * step;
-                    (
-                        x + radius * angle.cos(),
-                        y + radius * angle.sin(),
-                    )
+                    (x + radius * angle.cos(), y + radius * angle.sin())
                 })
                 .collect()
         }
@@ -278,12 +271,7 @@ pub(crate) fn write_balloon_shape(
             let line_id = candidate.allocate_entity_id();
             let text_id = candidate.allocate_entity_id();
             entities.push(circle(circle_id, layout, x, y, radius));
-            entities.push(line(
-                line_id,
-                layout,
-                (x - radius, y),
-                (x + radius, y),
-            ));
+            entities.push(line(line_id, layout, (x - radius, y), (x + radius, y)));
             entities.push(centered_text(text_id, layout, x, y, label));
         }
         BalloonShape::SquareSplitLine => {
@@ -308,7 +296,16 @@ pub(crate) fn write_balloon_shape(
             entities.push(centered_text(text_id, layout, x, y, label));
         }
         BalloonShape::SquareCircleInspection => {
-            push_balloon_polygon(candidate, layout, entities, shape, x, y, radius, SYMBOL_ORDER);
+            push_balloon_polygon(
+                candidate,
+                layout,
+                entities,
+                shape,
+                x,
+                y,
+                radius,
+                SYMBOL_ORDER,
+            );
             let circle_id = candidate.allocate_entity_id();
             let text_id = candidate.allocate_entity_id();
             let half = radius / std::f64::consts::SQRT_2;
@@ -316,7 +313,16 @@ pub(crate) fn write_balloon_shape(
             entities.push(centered_text(text_id, layout, x, y, label));
         }
         shape => {
-            push_balloon_polygon(candidate, layout, entities, shape, x, y, radius, SYMBOL_ORDER);
+            push_balloon_polygon(
+                candidate,
+                layout,
+                entities,
+                shape,
+                x,
+                y,
+                radius,
+                SYMBOL_ORDER,
+            );
             let text_id = candidate.allocate_entity_id();
             entities.push(centered_text(text_id, layout, x, y, label));
         }
