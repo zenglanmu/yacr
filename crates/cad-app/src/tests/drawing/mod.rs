@@ -371,6 +371,8 @@ mod section_view_scale;
 mod view_letter_scope;
 // `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's paper format.
 mod sheet_format;
+// `SHEETFORMAT`/`MAKEDRAWING`/`NEWSHEET`: ANSI_A..ANSI_E paper formats.
+mod sheet_format_ansi;
 // `current_sheet_format`/`SHEETFORMAT` on a sheet with an incomplete border.
 mod sheet_format_partial;
 // `SHEETFORMAT` clearing every standard template frame and stale anchor text.

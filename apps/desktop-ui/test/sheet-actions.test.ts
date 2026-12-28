@@ -30,20 +30,33 @@ test('sheet format lines keep the bare NEWSHEET for A4 and append other formats'
   assert.equal(newSheetCommand('A2'), 'NEWSHEET A2');
   assert.equal(newSheetCommand('A1'), 'NEWSHEET A1');
   assert.equal(newSheetCommand('A0'), 'NEWSHEET A0');
+  assert.equal(newSheetCommand('ANSI_A'), 'NEWSHEET ANSI_A');
+  assert.equal(newSheetCommand('ANSI_B'), 'NEWSHEET ANSI_B');
+  assert.equal(newSheetCommand('ANSI_C'), 'NEWSHEET ANSI_C');
+  assert.equal(newSheetCommand('ANSI_D'), 'NEWSHEET ANSI_D');
+  assert.equal(newSheetCommand('ANSI_E'), 'NEWSHEET ANSI_E');
   assert.equal(sheetFormatCommand('A4'), 'NEWSHEET');
   assert.equal(sheetFormatCommand('A3'), 'NEWSHEET A3');
   assert.equal(sheetFormatCommand('A2'), 'NEWSHEET A2');
   assert.equal(sheetFormatCommand('A1'), 'NEWSHEET A1');
   assert.equal(sheetFormatCommand('A0'), 'NEWSHEET A0');
+  assert.equal(sheetFormatCommand('ANSI_A'), 'NEWSHEET ANSI_A');
+  assert.equal(sheetFormatCommand('ANSI_E'), 'NEWSHEET ANSI_E');
 });
 
 test('sheet formats keep paper-size order and reject unknown values', () => {
-  assert.deepEqual([...SHEET_FORMATS], ['A4', 'A3', 'A2', 'A1', 'A0']);
+  assert.deepEqual([...SHEET_FORMATS], [
+    'A4', 'A3', 'A2', 'A1', 'A0', 'ANSI_A', 'ANSI_B', 'ANSI_C', 'ANSI_D', 'ANSI_E',
+  ]);
   assert.equal(DEFAULT_SHEET_FORMAT, 'A4');
   for (const format of SHEET_FORMATS) {
     assert.equal(isSheetFormat(format), true, format);
   }
-  for (const value of ['', 'a4', 'A5', 'B4', 'A4 ', ' A4', 'NEWSHEET', null, undefined, 42]) {
+  for (const value of [
+    '', 'a4', 'A5', 'B4', 'A4 ', ' A4', 'NEWSHEET',
+    'ansi_a', 'ANSI', 'ANSI_F', 'ANSI A', 'ANSI_', 'ANSI_AA',
+    null, undefined, 42,
+  ]) {
     assert.equal(isSheetFormat(value), false, JSON.stringify(value));
     assert.equal(sheetFormatCommand(value), null, JSON.stringify(value));
   }
@@ -51,6 +64,7 @@ test('sheet formats keep paper-size order and reject unknown values', () => {
   // instead of being forwarded as an arbitrary token.
   assert.equal(newSheetCommand('A5'), 'NEWSHEET');
   assert.equal(newSheetCommand('a4'), 'NEWSHEET');
+  assert.equal(newSheetCommand('ANSI_F'), 'NEWSHEET');
 });
 
 test('the Sheet List adds a sheet-format select wired to the one command funnel', async () => {
@@ -93,6 +107,8 @@ test('both catalogs carry the sheet-format copy and the updated empty/hint sente
   assert.match(en['drawing.sheets.empty'], /New sheet/);
   assert.match(zh['drawing.sheets.hint'], /A4\/A3\/A2\/A1\/A0/);
   assert.match(en['drawing.sheets.hint'], /A4\/A3\/A2\/A1\/A0/);
+  assert.match(zh['drawing.sheets.hint'], /ANSI_A\/ANSI_B\/ANSI_C\/ANSI_D\/ANSI_E/);
+  assert.match(en['drawing.sheets.hint'], /ANSI_A\/ANSI_B\/ANSI_C\/ANSI_D\/ANSI_E/);
   assert.match(en['drawing.sheets.hint'], /Title-block text/);
   assert.match(en['drawing.sheets.hint'], /view\/annotation editing/);
 });

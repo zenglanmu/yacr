@@ -361,7 +361,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `tables/mates.json` 持久化；角度配合按 `MATE ANGLE <deg>` 旋转第二组件的局部 X 轴或面法向、边/轴线方向，
   距离/角度都按行 `value` 持久化；托盘/配合类型按类型列重合/平行/垂直/距离/角度/锁定/同轴心/相切/对称九种已实现配合，选择数为 2（对称配合为 3）时启用、否则禁用并提示，配合列表可逐行删除；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性；相切配合新增圆锥侧面–圆柱侧面（两种选择顺序；仅 cylinder-first 支持 `flipped`）由共同切平面求解：平面过圆锥 apex 且法向满足 `n·d = s·sinθ`（`s=±1`），`n⊥` 圆柱轴且圆柱轴到平面的有符号距离为 `-s·R`，圆锥与圆柱分居平面两侧；cone-first 时圆柱纯平移（`h=|d-(d·e)e|`，`h<=1e-12` 或 `h<sinθ` 拒绝；unflipped 取 `v=normalize(e×u)`（`u=normalize(d-(d·e)e)`）、`n(s)=(s·sinθ/h)u+(sqrt(h²−sin²θ)/h)v`，按当前轴到平面距离的残差选最近族、并列取 `+1`，平移圆柱到 `-s·R`；该顺序 `flipped` 拒绝：`v'=-v` 只把 `s` 标号反转、两无向切平面族相同，无独立翻转解），cylinder-first 时 unflipped 法向为 apex 径向 `n=radial/rho`（`rho<=1e-12` 用 `perpendicular_to(e)`），`flipped` 用确定性固定法向 `n=perpendicular_to(e)`（不随 apex 移动，保证幂等），平面 `n·(x-C)=R`，圆锥绕 apex 旋转到 `n·d'=sinθ` 并平移 apex 到 `n·(A'-C)=R`（`u=normalize(d-(d·n)n)`，失败用 `perpendicular_to(n)`）；两顺序 unflipped 与 cylinder-first flipped 再解均为恒等、重复求解矩阵逐位相同（apex 在圆柱轴上时 cylinder-first 两拼写同解属退化）；无效/退化圆锥半角或 apex、圆柱半径非有限或 `<=0`、轴不可归一化均拒绝；cone-first `flipped` 拒绝（`tangent_delta` 返回 None），cylinder-first 合法配对 `MATEFLIP` 翻转 flag 后由稳态求解器（不在 one-shot 列表）求解并写入；相切配合新增圆锥侧面–圆锥侧面（两种选择顺序，含 `flipped` 两个切平面族）：固定第一圆锥 `C1(A1,d1,θ1)`，取 `s=flipped?-1:+1`、`w1=perpendicular_to(d1)`（`d1` 的确定性单位垂线），共同切平面 `P` 过 `A1` 且法向 `n=s·sinθ1·d1+cosθ1·w1`，接触母线 `r1=normalize(d1-(d1·n)n)`（指正 nappe，`d1·r1=cosθ1>0`），第二圆锥目标轴 `d2'=-s·sinθ2·n+cosθ2·r1`、apex `A2'=A1+t·r1`（`t=(A2-A1)·r1`，若 `t>1e-9` 保留否则取 `1.0`），第二组件按 `translation(A2'-A2)·rotated_about(A2, d2→d2')` 移动（先绕 apex 旋转再平移）；两圆锥分居 `P` 两侧并共享接触母线，再解为恒等、重复求解矩阵逐位相同；cone–cone 要求两圆锥半角有限且严格在 `(0,π/2)`、`cosθ>1e-12`（仅该配对拒绝 `θ=90°`，旧 plane/cone、sphere/cone 仍接受 `θ=90°`）、`radius: None`、apex 有限、方向可归一化，否则拒绝；该配对的 `flipped` 切换另一族切平面（`MATEFLIP` 翻转 flag 后稳态求解））与工程图选项卡/托盘
   （`MAKEDRAWING`
-  建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
+  建默认 A4（可选 `<format>`，含 ANSI_A..ANSI_E）图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
   显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图（当前选择恰为活动图纸某一复制几何层
   `VIEW_*`/`SECTION_*`/`DETAIL_*` 上的整实体副本且该层是某个受支持 viewport 的唯一未冻结复制层时改用
   该 viewport 的变换/裁剪区：`VIEW_*` 把模型点/曲线法向/轴先按 `DRAWVIEW` 同款
@@ -482,7 +482,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   Drawing Tables 面板的同一路径输入也派发这两条；`REVISIONTABLEEXPORT <path.csv>` 把文档修订行按纸面
   `REVISIONTABLE` 同列（`REV`/`DESCRIPTION`，任一行带 `DATE`/`APPROVED` 明细时为四列）按 RFC 4180 写成 CSV
   （经宿主 user-named-file 通道；无文件系统按 `unsupported-runtime: revision-table-export` 拒绝；不修改图纸），
-  Drawing Tables 面板的同一路径输入也派发它；`NEWSHEET` 追加 A4 图纸并切换（`MAKEDRAWING`/`NEWSHEET`/`SPACE`/
+  Drawing Tables 面板的同一路径输入也派发它；`NEWSHEET [<format>]` 追加图纸（默认 A4）并切换；
+  `MAKEDRAWING [<format>]`/`NEWSHEET [<format>]`/`SHEETFORMAT <format> [ALL]` 的 `<format>` 为
+  `A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E`（ANSI_A 279.4×215.9、ANSI_B 431.8×279.4、
+  ANSI_C 558.8×431.8、ANSI_D 863.6×558.8、ANSI_E 1117.6×863.6 mm，横向精确值；token 大小写不敏感；
+  模板按宽度/高度通用生成，标题块仍为确定性 120×38 mm（左边界 w-130、右 w-10、分格
+  x=w-130+63 与 y=29/48）；旧 A4–A0 尺寸/模板坐标/诊断不变）（`MAKEDRAWING`/`NEWSHEET`/`SPACE`/
   `LAYOUT SET`/`LAYOUTMERGE` 切到活动图纸以及纸面上的 `FIT`/`ZOOM EXTENTS` 在视图原为 3D 时都进入
   2D 平面并框住图纸；模型空间 3D 的 `FIT` 只重框、保持 3D），
   Drawing 托盘的图纸行还用既有 `LAYOUT RENAME|COPY|DELETE` 重命名/复制/删除（删除二次确认；最后一张由

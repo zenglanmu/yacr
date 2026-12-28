@@ -200,7 +200,7 @@ export interface CadStatus {
    * back to the part tab set), never guessed into a context.
    */
   readonly documentKind?: 'part' | 'assembly' | 'drawing' | null;
-  /** Active drawing sheet format (`A4`..`A0`) from the drawn frame; absent otherwise. */
+  /** Active drawing sheet format (`A4`..`A0` or `ANSI_A`..`ANSI_E`) from the drawn frame; absent otherwise. */
   readonly sheetFormat?: string | null;
   readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
   readonly constraintCount?: number;

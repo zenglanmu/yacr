@@ -12,18 +12,19 @@ pub(crate) fn parse_sheet_format_argument(
 ) -> Result<SheetFormat, String> {
     SheetFormat::parse(argument.trim()).ok_or_else(|| {
         format!(
-            "drawing.sheet_format: {selector} takes an optional sheet format A4, A3, A2, A1 or A0; got {text}"
+            "drawing.sheet_format: {selector} takes an optional sheet format A4, A3, A2, A1 or A0; \
+             ANSI_A, ANSI_B, ANSI_C, ANSI_D or ANSI_E; got {text}"
         )
     })
 }
 
-/// Parse `SHEETFORMAT <format> [ALL]`: one required `A4|A3|A2|A1|A0` token
-/// (case-insensitive) followed by an optional case-insensitive `ALL` keyword
-/// that applies the migration to every drawing layout. An empty argument, an
-/// unknown format, or any other extra token is refused with the same stable
-/// `drawing.sheet_format` code the optional form uses. `NEWSHEET` and
-/// `MAKEDRAWING` share only [`parse_sheet_format_argument`], so they never
-/// accept `ALL`.
+/// Parse `SHEETFORMAT <format> [ALL]`: one required
+/// `A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E` token (case-insensitive)
+/// followed by an optional case-insensitive `ALL` keyword that applies the
+/// migration to every drawing layout. An empty argument, an unknown format, or
+/// any other extra token is refused with the same stable `drawing.sheet_format`
+/// code the optional form uses. `NEWSHEET` and `MAKEDRAWING` share only
+/// [`parse_sheet_format_argument`], so they never accept `ALL`.
 pub(crate) fn parse_required_sheet_format_argument(
     selector: &str,
     argument: &str,
@@ -32,7 +33,8 @@ pub(crate) fn parse_required_sheet_format_argument(
     let tokens: Vec<&str> = argument.split_whitespace().collect();
     let refuse = || {
         format!(
-            "drawing.sheet_format: {selector} takes a sheet format A4, A3, A2, A1 or A0 [ALL]; got {text}"
+            "drawing.sheet_format: {selector} takes a sheet format A4, A3, A2, A1 or A0 [ALL]; \
+             ANSI_A, ANSI_B, ANSI_C, ANSI_D or ANSI_E [ALL]; got {text}"
         )
     };
     match tokens.as_slice() {
@@ -47,8 +49,9 @@ pub(crate) fn parse_required_sheet_format_argument(
 }
 
 impl super::super::CadSession {
-    /// `MAKEDRAWING [A4|A3|A2|A1|A0]` / `NEWSHEET [A4|A3|A2|A1|A0]`: dispatch the
-    /// existing drawing-sheet command with the selected paper format payload.
+    /// `MAKEDRAWING [A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E]` /
+    /// `NEWSHEET [A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E]`: dispatch
+    /// the existing drawing-sheet command with the selected paper format payload.
     pub(crate) fn sheet_format_argument(
         &self,
         selector: &'static str,
@@ -64,9 +67,9 @@ impl super::super::CadSession {
         }
     }
 
-    /// `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: dispatch the sheet-format
-    /// migration command; `ALL` targets every drawing layout instead of the
-    /// active sheet.
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E> [ALL]`:
+    /// dispatch the sheet-format migration command; `ALL` targets every drawing
+    /// layout instead of the active sheet.
     pub(crate) fn required_sheet_format_argument(
         &self,
         selector: &'static str,

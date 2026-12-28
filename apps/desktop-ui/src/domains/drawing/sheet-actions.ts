@@ -13,10 +13,31 @@
 export const MAX_SHEET_NAME_LENGTH = 64;
 
 /** The sheet formats the host's `NEWSHEET [<format>]` line accepts. */
-export type SheetFormat = 'A4' | 'A3' | 'A2' | 'A1' | 'A0';
+export type SheetFormat =
+  | 'A4'
+  | 'A3'
+  | 'A2'
+  | 'A1'
+  | 'A0'
+  | 'ANSI_A'
+  | 'ANSI_B'
+  | 'ANSI_C'
+  | 'ANSI_D'
+  | 'ANSI_E';
 
-/** The offered formats, in paper-size order. Labels are the format itself. */
-export const SHEET_FORMATS: readonly SheetFormat[] = ['A4', 'A3', 'A2', 'A1', 'A0'];
+/** The offered formats: ISO A4-A0 first, then ANSI A-E. Labels are the token. */
+export const SHEET_FORMATS: readonly SheetFormat[] = [
+  'A4',
+  'A3',
+  'A2',
+  'A1',
+  'A0',
+  'ANSI_A',
+  'ANSI_B',
+  'ANSI_C',
+  'ANSI_D',
+  'ANSI_E',
+];
 
 /** The format a bare `NEWSHEET` creates; also the panel's initial selection. */
 export const DEFAULT_SHEET_FORMAT: SheetFormat = 'A4';

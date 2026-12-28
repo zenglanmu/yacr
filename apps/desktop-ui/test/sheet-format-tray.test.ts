@@ -1,5 +1,5 @@
-// The Drawing tray's active-sheet paper-format row: five A-series buttons that
-// dispatch the host's existing `SHEETFORMAT <format>` through the panel's one
+// The Drawing tray's active-sheet paper-format row: ten buttons (ISO A4-A0 and
+// ANSI_A-ANSI_E) that dispatch the host's existing `SHEETFORMAT <format>` through the panel's one
 // `run`/`cad_command` funnel. No new IPC channel, storage or command name; the
 // buttons are disabled when there is no active paper sheet, and nothing is
 // patched optimistically (the host's refusal is shown verbatim by the panel).
@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
-test('the Drawing tray offers the five A-series format buttons for the active sheet', async () => {
+test('the Drawing tray offers the ten ISO and ANSI format buttons for the active sheet', async () => {
   const source = await readModule('domains/drawing/SheetList.tsx');
   assert.ok(
     source.includes("const activeSheet = layouts.find(layout => layout.id === activeId) ?? null;"),

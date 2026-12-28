@@ -672,7 +672,7 @@ pub enum CommandId {
     HoleCallout,
     /// `NEWSHEET` (Work-only): append another paper sheet and switch to it.
     NewSheet,
-    /// `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]` (Work-only): active sheet format, or all layouts with `ALL`.
+    /// `SHEETFORMAT <A4..A0|ANSI_A..ANSI_E> [ALL]` (Work-only): active sheet format, or all layouts with `ALL`.
     SheetFormat,
     /// `BOMCOLUMN` (Work-only): define/delete an extra BOM column.
     BomColumn,

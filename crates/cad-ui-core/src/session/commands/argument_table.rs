@@ -606,7 +606,8 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // The drawing revision rows and their static paper table.
     "REVISION",
     "REVISIONTABLE",
-    // `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: the required-format sheet migration.
+    // `SHEETFORMAT <A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E> [ALL]`:
+    // the required-format sheet migration.
     "SHEETFORMAT",
     // `MATEFLIP [<index>]`: the optional 1-based session mate index.
     "MATEFLIP",

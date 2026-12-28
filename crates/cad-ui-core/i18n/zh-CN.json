@@ -4130,7 +4130,7 @@
   "drawing.sheets.unsupported": "不可绘制",
   "drawing.sheets.format": "图纸格式",
   "drawing.sheets.empty": "没有图纸；先选图纸格式，再用“新建图纸”创建。",
-  "drawing.sheets.hint": "点图纸切换到该图纸；用行操作可重命名、复制或删除图纸。新建图纸时可选择格式 A4/A3/A2/A1/A0。标题栏文字与视图/注释编辑不可用。",
+  "drawing.sheets.hint": "点图纸切换到该图纸；用行操作可重命名、复制或删除图纸。新建图纸时可选择格式 A4/A3/A2/A1/A0 或 ANSI_A/ANSI_B/ANSI_C/ANSI_D/ANSI_E。标题栏文字与视图/注释编辑不可用。",
   "drawing.sheets.rename": "重命名图纸",
   "drawing.sheets.copy": "复制图纸",
   "drawing.sheets.delete": "删除图纸",

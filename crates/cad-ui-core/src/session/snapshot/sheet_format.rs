@@ -10,7 +10,8 @@ use cad_domain::LayoutId;
 
 use super::super::*;
 
-/// Derive the active paper layout's standard format token (`A4`..`A0`).
+/// Derive the active paper layout's standard format token (`A4`..`A0` or
+/// `ANSI_A`..`ANSI_E`).
 ///
 /// * `None` without a document;
 /// * `None` while model space is the active space;

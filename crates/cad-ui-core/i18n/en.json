@@ -4130,7 +4130,7 @@
   "drawing.sheets.unsupported": "not drawable",
   "drawing.sheets.format": "Sheet format",
   "drawing.sheets.empty": "No sheets; pick a sheet format, then use \"New sheet\".",
-  "drawing.sheets.hint": "Click a sheet to switch to it; use the row actions to rename, copy or delete it. Pick a sheet format (A4/A3/A2/A1/A0) when creating a new sheet. Title-block text and view/annotation editing are not available.",
+  "drawing.sheets.hint": "Click a sheet to switch to it; use the row actions to rename, copy or delete it. Pick a sheet format (A4/A3/A2/A1/A0 or ANSI_A/ANSI_B/ANSI_C/ANSI_D/ANSI_E) when creating a new sheet. Title-block text and view/annotation editing are not available.",
   "drawing.sheets.rename": "Rename sheet",
   "drawing.sheets.copy": "Copy sheet",
   "drawing.sheets.delete": "Delete sheet",

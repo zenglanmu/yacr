@@ -5487,7 +5487,7 @@ button, input, select { font: inherit; color: inherit; }
   font-size: 11px;
 }
 .drawing-sheets__confirm .concept-panel__hint { flex: 1 1 auto; margin: 0; }
-/* Active-sheet paper-format row in the Drawing tray: five text buttons that
+/* Active-sheet paper-format row in the Drawing tray: ten text buttons that
    dispatch `SHEETFORMAT <format>`; with no active sheet they are disabled. */
 :root[data-domain="mechanical"] .drawing-sheet-format {
   display: flex;

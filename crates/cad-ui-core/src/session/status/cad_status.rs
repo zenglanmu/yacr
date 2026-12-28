@@ -417,8 +417,9 @@ pub struct CadStatus {
     /// Mechanical document context (`drawing`/`assembly`/`part`); absent without a document.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub document_kind: Option<String>,
-    /// Standard paper format of the active drawing sheet (`A4`..`A0`), recognized
-    /// from the drawn layer-0 frame; absent without one.
+    /// Standard paper format of the active drawing sheet (`A4`..`A0` or
+    /// `ANSI_A`..`ANSI_E`), recognized from the drawn layer-0 frame; absent
+    /// without one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sheet_format: Option<String>,
     /// The session's 3D **body** visual-style token (`WIREFRAME`/`SHADED`), or

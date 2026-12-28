@@ -1,5 +1,5 @@
 // The Drawing tray's "apply to all sheets" option: unchecked (the default) the
-// five format buttons keep sending `SHEETFORMAT <format>` for the active
+// ten format buttons keep sending `SHEETFORMAT <format>` for the active
 // sheet; checked they send `SHEETFORMAT <format> ALL`, the host line that
 // migrates every drawing layout in one transaction. Only the helper builds the
 // line; the panel never builds a raw SHEETFORMAT token itself.
@@ -15,6 +15,8 @@ import { readModule } from './helpers.ts';
 test('sheetFormatApplyCommand builds the active-sheet and all-sheets lines', () => {
   assert.equal(sheetFormatApplyCommand('A4', false), 'SHEETFORMAT A4');
   assert.equal(sheetFormatApplyCommand('A3', true), 'SHEETFORMAT A3 ALL');
+  assert.equal(sheetFormatApplyCommand('ANSI_A', false), 'SHEETFORMAT ANSI_A');
+  assert.equal(sheetFormatApplyCommand('ANSI_E', true), 'SHEETFORMAT ANSI_E ALL');
   for (const format of SHEET_FORMATS) {
     assert.equal(sheetFormatApplyCommand(format, false), `SHEETFORMAT ${format}`);
     assert.equal(sheetFormatApplyCommand(format, true), `SHEETFORMAT ${format} ALL`);
@@ -22,10 +24,15 @@ test('sheetFormatApplyCommand builds the active-sheet and all-sheets lines', () 
   // The two helpers stay distinct: NEWSHEET creation vs SHEETFORMAT migration.
   assert.equal(sheetFormatCommand('A4'), 'NEWSHEET');
   assert.equal(sheetFormatCommand('A3'), 'NEWSHEET A3');
+  assert.equal(sheetFormatCommand('ANSI_B'), 'NEWSHEET ANSI_B');
 });
 
-test('sheetFormatApplyCommand rejects anything outside the A-series formats', () => {
-  for (const value of ['', 'a4', 'a3 all', 'A5', 'B4', 'A4 ALL', 'A4 ', ' A4', 'SHEETFORMAT', null, undefined, 42]) {
+test('sheetFormatApplyCommand rejects anything outside the ISO and ANSI formats', () => {
+  for (const value of [
+    '', 'a4', 'a3 all', 'A5', 'B4', 'A4 ALL', 'A4 ', ' A4', 'SHEETFORMAT',
+    'ansi_a', 'ANSI', 'ANSI_F', 'ANSI A', 'ANSI_', 'ANSI_AA',
+    null, undefined, 42,
+  ]) {
     assert.equal(sheetFormatApplyCommand(value, false), null, JSON.stringify(value));
     assert.equal(sheetFormatApplyCommand(value, true), null, JSON.stringify(value));
   }

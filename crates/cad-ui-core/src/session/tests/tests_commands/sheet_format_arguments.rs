@@ -48,6 +48,11 @@ fn sheet_format_is_an_optional_argument_on_both_sheet_commands() {
         ("A1", SheetFormat::A1),
         ("a0", SheetFormat::A0),
         (" A3 ", SheetFormat::A3),
+        ("ANSI_A", SheetFormat::AnsiA),
+        ("ansi_b", SheetFormat::AnsiB),
+        ("ANSI_C", SheetFormat::AnsiC),
+        ("ansi_d", SheetFormat::AnsiD),
+        (" ANSI_E ", SheetFormat::AnsiE),
     ] {
         for selector in ["MAKEDRAWING", "NEWSHEET"] {
             let text = format!("{selector} {token}");
@@ -64,7 +69,22 @@ fn sheet_format_is_an_optional_argument_on_both_sheet_commands() {
 fn sheet_format_refusals_name_the_optional_formats() {
     let session = blank_session();
     for selector in ["MAKEDRAWING", "NEWSHEET"] {
-        for argument in ["A5", "A4 X", "", "A", "A40", "A4,A3", "A3 ALL", "ALL"] {
+        for argument in [
+            "A5",
+            "A4 X",
+            "",
+            "A",
+            "A40",
+            "A4,A3",
+            "A3 ALL",
+            "ALL",
+            "ANSI",
+            "ANSI_F",
+            "ANSI A",
+            "ANSI_",
+            "ANSI_AA",
+            "ansi_a ansi_b",
+        ] {
             let text = format!("{selector} {argument}");
             let error = match parse_sheet_format_argument(selector, argument, &text) {
                 Ok(_) => panic!("{text} must be refused"),
@@ -152,6 +172,11 @@ fn sheetformat_requires_a_sheet_format_token_with_an_optional_all_keyword() {
         ("A1", SheetFormat::A1),
         ("a0", SheetFormat::A0),
         (" A3 ", SheetFormat::A3),
+        ("ANSI_A", SheetFormat::AnsiA),
+        ("ansi_b", SheetFormat::AnsiB),
+        ("ANSI_C", SheetFormat::AnsiC),
+        ("ansi_d", SheetFormat::AnsiD),
+        (" ANSI_E ", SheetFormat::AnsiE),
     ] {
         let text = format!("SHEETFORMAT {token}");
         assert_eq!(
@@ -167,6 +192,11 @@ fn sheetformat_requires_a_sheet_format_token_with_an_optional_all_keyword() {
         (" A2  aLl ", SheetFormat::A2),
         ("A1 ALL", SheetFormat::A1),
         ("a0 all", SheetFormat::A0),
+        ("ANSI_A ALL", SheetFormat::AnsiA),
+        ("ansi_b all", SheetFormat::AnsiB),
+        ("ANSI_C All", SheetFormat::AnsiC),
+        ("ansi_d ALL", SheetFormat::AnsiD),
+        (" ANSI_E  all ", SheetFormat::AnsiE),
     ] {
         let text = format!("SHEETFORMAT {token}");
         assert_eq!(
@@ -189,6 +219,15 @@ fn sheetformat_requires_a_sheet_format_token_with_an_optional_all_keyword() {
         "A3 ALL ALL",
         "ALL A3",
         "A4 ALLX",
+        "ANSI",
+        "ANSI_F",
+        "ANSI_F ALL",
+        "ANSI A",
+        "ANSI A ALL",
+        "ANSI_",
+        "ANSI_AA",
+        "ANSI_A ALL X",
+        "ANSI_A ALL ALL",
     ] {
         let text = if argument.is_empty() {
             "SHEETFORMAT".to_string()
@@ -227,6 +266,11 @@ fn sheetformat_session_argument_dispatches_the_required_format() {
         "A2 ALL",
         "a3 all",
         " A1  ALL ",
+        "ANSI_A",
+        "ansi_b",
+        "ANSI_C ALL",
+        "ansi_e all",
+        " ANSI_D  ALL ",
     ] {
         let text = format!("SHEETFORMAT {token}");
         if let Err(error) = session.required_sheet_format_argument(
@@ -251,7 +295,19 @@ fn sheetformat_session_argument_dispatches_the_required_format() {
         )
         .expect_err("A9 must be refused");
     assert!(error.starts_with("drawing.sheet_format:"), "{error}");
-    for argument in ["A9 ALL", "A3 FOO", "ALL", "A3 ALL X"] {
+    for argument in [
+        "A9 ALL",
+        "A3 FOO",
+        "ALL",
+        "A3 ALL X",
+        "ANSI_F",
+        "ANSI_F ALL",
+        "ANSI",
+        "ANSI A",
+        "ANSI A ALL",
+        "ANSI_",
+        "ANSI_AA",
+    ] {
         let text = format!("SHEETFORMAT {argument}");
         let error = match session.required_sheet_format_argument(
             "SHEETFORMAT",
@@ -264,4 +320,48 @@ fn sheetformat_session_argument_dispatches_the_required_format() {
         };
         assert!(error.starts_with("drawing.sheet_format:"), "{error}");
     }
+}
+
+#[test]
+fn invalid_ansi_tokens_are_refused_before_dispatch_and_leave_the_sheet_unchanged() {
+    let session = blank_session();
+    session
+        .command("MAKEDRAWING")
+        .expect("MAKEDRAWING creates the first standard A4 sheet");
+    assert_eq!(
+        session.snapshot(None, None, 0).sheet_format.as_deref(),
+        Some("A4")
+    );
+    for argument in [
+        "ANSI_F",
+        "ANSI_F ALL",
+        "ANSI",
+        "ANSI A",
+        "ANSI A ALL",
+        "ANSI_",
+        "ANSI_AA",
+    ] {
+        let text = format!("SHEETFORMAT {argument}");
+        let error = session
+            .required_sheet_format_argument(
+                "SHEETFORMAT",
+                CommandId::SheetFormat,
+                argument,
+                &text,
+            )
+            .expect_err("invalid ANSI token is refused");
+        assert!(error.starts_with("drawing.sheet_format:"), "{error}");
+    }
+    for argument in ["ANSI_F", "ANSI", "ANSI A"] {
+        let text = format!("MAKEDRAWING {argument}");
+        let error = session
+            .sheet_format_argument("MAKEDRAWING", CommandId::MakeDrawing, argument, &text)
+            .expect_err("invalid ANSI token is refused");
+        assert!(error.starts_with("drawing.sheet_format:"), "{error}");
+    }
+    assert_eq!(
+        session.snapshot(None, None, 0).sheet_format.as_deref(),
+        Some("A4"),
+        "the refused lines never migrated the sheet"
+    );
 }

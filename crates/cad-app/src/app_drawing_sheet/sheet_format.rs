@@ -1,5 +1,6 @@
-//! `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: change the paper format of the active
-//! drawing sheet, or with `ALL` migrate every drawing layout in the document.
+//! `SHEETFORMAT <A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E> [ALL]`:
+//! change the paper format of the active drawing sheet, or with `ALL` migrate
+//! every drawing layout in the document.
 //!
 //! A sheet's paper format is not a stored layout field: the drawn frame is the
 //! source of truth (`sheet_size`/`view_region`). This command recognises the
@@ -7,13 +8,25 @@
 //! layer 0 in paper space: all four when the frame is complete, otherwise
 //! whichever border template edges remain (see `current_sheet_format`). It
 //! clears every standard template line of every sheet format (border, view-frame
-//! and title block of A4 through A0) and writes the target format's template, so
-//! an overlapping or residual standard frame never duplicates or survives the
-//! migration; non-template paper lines are kept. For the three anchored
-//! title-block TEXT rows, the first row at the old format's anchor (else the
-//! first row already at the target anchor, else the first row at any standard
-//! anchor) becomes the field's one row at the target anchor, and every other
-//! row at a standard format's anchor for that field is deleted as stale.
+//! and title block of the ISO A4 through A0 and ANSI_A through ANSI_E formats)
+//! and writes the target format's template, so an overlapping or residual
+//! standard frame never duplicates or survives the migration; non-template paper
+//! lines are kept. For the three anchored title-block TEXT rows, the first row at
+//! the old format's anchor (else the first row already at the target anchor, else
+//! the first row at any standard anchor) becomes the field's one row at the
+//! target anchor, and every other row at a standard format's anchor for that
+//! field is deleted as stale.
+//!
+//! Every format's template geometry is generated from its exact paper width and
+//! height: the 10 mm sheet border, the view-region frame at `(30, 60)` to
+//! `(width - 20, height - 20)`, and a deterministic title block anchored to the
+//! lower-right corner with its left edge at `width - 130`, right edge
+//! `width - 10`, horizontal divisions at `y = 29` and `y = 48`, and vertical
+//! division at `x = width - 130 + 63`. The title block therefore stays 120 mm
+//! wide and 38 mm high on every format, including the ANSI formats. The ISO
+//! A4-A0 coordinates and diagnostics are unchanged; ANSI_A is 279.4 x 215.9 mm
+//! (distinct from A4's 297 x 210 mm), ANSI_B is 431.8 x 279.4 mm, ANSI_C is
+//! 558.8 x 431.8 mm, ANSI_D is 863.6 x 558.8 mm and ANSI_E is 1117.6 x 863.6 mm.
 //!
 //! Text content is preserved verbatim (a custom title, the maintained
 //! `SHEET n/N` page number, a custom scale). A field TEXT that no longer sits
@@ -144,7 +157,7 @@ fn has_standard_border(drawing: &DrawingDatabase, layout: LayoutId, format: Shee
 /// Whether the layout is already a clean `target` sheet: no standard-template
 /// line residue and no stale or duplicated standard-anchor title text.
 ///
-/// The 70 standard template segments (5 formats x 14) are pairwise distinct,
+/// The 140 standard template segments (10 formats x 14) are pairwise distinct,
 /// so an entity matches at most one of them. The drawn standard template line
 /// set is clean only when it has exactly 14 entities and every target segment
 /// is matched by exactly one of them: a missing target line, a duplicated
@@ -152,7 +165,7 @@ fn has_standard_border(drawing: &DrawingDatabase, layout: LayoutId, format: Shee
 /// lines (custom geometry) do not count.
 ///
 /// For each title field, the TEXT rows on that field's standard anchors (all
-/// five format widths, regardless of layer) must be zero (the field is absent,
+/// ten format widths, regardless of layer) must be zero (the field is absent,
 /// which is allowed) or exactly one at the target anchor. Duplicates and rows
 /// left on another format's anchor fail; text dragged off every standard
 /// anchor is not a field row and does not affect cleanliness.
@@ -219,7 +232,7 @@ fn sheet_format_is_clean(drawing: &DrawingDatabase, layout: LayoutId, target: Sh
 /// `drawing.sheet_frame_missing`. View-frame, title-block and arbitrary paper
 /// lines are not border template lines and never count.
 ///
-/// The twenty template border segments (5 formats x 4 edges) are pairwise
+/// The forty template border segments (10 formats x 4 edges) are pairwise
 /// distinct, so any single border edge uniquely identifies its format: the
 /// bottom and top edges have different widths or y, and the left and right
 /// edges have different heights or x.
@@ -264,7 +277,7 @@ pub fn current_sheet_format(drawing: &DrawingDatabase, layout: LayoutId) -> Opti
 }
 
 /// Plan the per-layout migration shared by `SHEETFORMAT <format> ALL`: delete
-/// every layer-0 paper LINE matching any of the 70 standard template segments,
+/// every layer-0 paper LINE matching any of the 140 standard template segments,
 /// keep or move each title field's source text to the target anchor and delete
 /// its stale standard-anchor texts, and allocate the target's 14 template lines
 /// from `candidate`. The planning reads the untouched `drawing`, so layouts are
@@ -353,9 +366,10 @@ fn plan_layout_sheet_format(
 }
 
 impl Application {
-    /// `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: migrate the active sheet's frame,
-    /// view frame, title block and anchored title texts to the target paper
-    /// format; `ALL` migrates every drawing layout instead.
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E> [ALL]`:
+    /// migrate the active sheet's frame, view frame, title block and anchored
+    /// title texts to the target paper format; `ALL` migrates every drawing
+    /// layout instead.
     pub(crate) fn sheet_format(
         &mut self,
         session: &mut SessionState,
@@ -366,7 +380,8 @@ impl Application {
             _ => {
                 return Err(invalid(
                     "drawing.sheet_format_payload",
-                    "SHEETFORMAT takes a required sheet format A4, A3, A2, A1 or A0 [ALL]",
+                    "SHEETFORMAT takes a required sheet format A4, A3, A2, A1 or A0 \
+                     or ANSI_A, ANSI_B, ANSI_C, ANSI_D or ANSI_E [ALL]",
                 ))
             }
         };
@@ -411,7 +426,7 @@ impl Application {
         // than one complete or residual standard frame (copied, hand-drawn or
         // left behind by earlier behaviour), and any template line left in
         // place would duplicate or bloat the target frame. Match the union of
-        // all five standard templates (70 segments); a custom layer-0 paper
+        // all ten standard templates (140 segments); a custom layer-0 paper
         // line is not any standard template line and stays.
         let mut old_segments: Vec<PaperSegment> = Vec::new();
         for format in SheetFormat::ALL {
@@ -569,11 +584,11 @@ impl Application {
         })
     }
 
-    /// `SHEETFORMAT <A4|A3|A2|A1|A0> ALL`: migrate every paper layout in the
-    /// document to the target format in one transaction. A layout without a
-    /// recognisable standard frame refuses the whole command before any write;
-    /// a layout already clean at the target is skipped. The active space is
-    /// never read or changed.
+    /// `SHEETFORMAT <A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E> ALL`:
+    /// migrate every paper layout in the document to the target format in one
+    /// transaction. A layout without a recognisable standard frame refuses the
+    /// whole command before any write; a layout already clean at the target is
+    /// skipped. The active space is never read or changed.
     fn sheet_format_all(
         &mut self,
         command: &Command,

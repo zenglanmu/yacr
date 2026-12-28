@@ -76,6 +76,20 @@ pub(crate) fn sheet_format_follows_sheetformat_between_a4_and_a3() {
 }
 
 #[test]
+pub(crate) fn sheet_format_projects_ansi_formats() {
+    let session = drawing_with_sheet();
+    for token in ["ANSI_A", "ANSI_B", "ANSI_C", "ANSI_D", "ANSI_E"] {
+        session
+            .command(&format!("SHEETFORMAT {token}"))
+            .expect("SHEETFORMAT migrates the active frame to an ANSI format");
+        let status = session.snapshot(None, None, 0);
+        assert_eq!(status.sheet_format.as_deref(), Some(token));
+        let wire = serde_json::to_value(&status).expect("the status serializes");
+        assert_eq!(wire["sheetFormat"], serde_json::json!(token));
+    }
+}
+
+#[test]
 pub(crate) fn sheet_format_is_absent_in_model_space_and_without_a_standard_frame() {
     let session = drawing_with_sheet();
     session

@@ -1,5 +1,7 @@
-// `MAKEDRAWING [A4|A3|A2|A1|A0]` / `NEWSHEET [A4|A3|A2|A1|A0]`: optional single
-// sheet-format token (never `ALL`). `SHEETFORMAT <A4|A3|A2|A1|A0> [ALL]`: the
+// `MAKEDRAWING [A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E]` /
+// `NEWSHEET [A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E]`: optional
+// single sheet-format token (never `ALL`).
+// `SHEETFORMAT <A4|A3|A2|A1|A0|ANSI_A|ANSI_B|ANSI_C|ANSI_D|ANSI_E> [ALL]`: the
 // same token, required by the host command, with an optional trailing `ALL`
 // keyword (case-insensitive) that migrates every drawing layout; the bare
 // spelling stays the name-only funnel and the host refuses the missing payload
@@ -7,7 +9,18 @@
 // Syntax only; the host owns sheet creation, the frame and title-block
 // geometry, the format migration and the `drawing.sheet_payload` /
 // `drawing.sheet_format_payload` refusals. Neither row sets `requiresArgument`.
-const SHEET_FORMATS = ['A4', 'A3', 'A2', 'A1', 'A0'];
+const SHEET_FORMATS = [
+  'A4',
+  'A3',
+  'A2',
+  'A1',
+  'A0',
+  'ANSI_A',
+  'ANSI_B',
+  'ANSI_C',
+  'ANSI_D',
+  'ANSI_E',
+];
 
 function isSheetFormatArgument(argument: string): boolean {
   const parts = argument.trim().split(/\s+/).filter(part => part !== '');

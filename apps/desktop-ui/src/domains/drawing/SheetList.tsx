@@ -6,10 +6,11 @@
 // `cad_status.activeSpace`.
 //
 // Sheet management uses only the commands the host already accepts: the toolbar
-// `+` sends `NEWSHEET` for A4 or `NEWSHEET <format>` for the selected A3/A2/
-// A1/A0, and each row can rename (`LAYOUT RENAME`), copy
-// (`LAYOUT COPY`) or delete (`LAYOUT DELETE`) itself. The format row's five
-// buttons send the host's `SHEETFORMAT <format>` for the active sheet; with the
+// `+` sends `NEWSHEET` for A4 or `NEWSHEET <format>` for any other selected
+// A3/A2/A1/A0/ANSI_A/ANSI_B/ANSI_C/ANSI_D/ANSI_E format, and each row can
+// rename (`LAYOUT RENAME`), copy (`LAYOUT COPY`) or delete (`LAYOUT DELETE`)
+// itself. The format row's ten buttons send the host's `SHEETFORMAT <format>`
+// for the active sheet; with the
 // "apply to all sheets" checkbox on they send `SHEETFORMAT <format> ALL`, which
 // migrates every drawing layout in one transaction (the select above only
 // chooses the format of the next `+`). The checkbox does not change the active
