@@ -1,6 +1,6 @@
 //! `HOLE ... THREAD M<major>x<pitch>` custom metric thread contracts.
 //!
-//! A custom metric designation outside the 58-name standard tables sets
+//! A custom metric designation outside the 67-name standard tables sets
 //! `thread_standard` (canonical `M<major>x<pitch>`) and `thread_nominal` (the
 //! major diameter). The host requires the main hole `diameter` to equal
 //! `major - pitch` within `1e-6` (`hole.thread_standard` otherwise), the

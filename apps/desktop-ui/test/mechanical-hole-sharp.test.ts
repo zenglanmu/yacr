@@ -25,7 +25,7 @@ test('the five numbered unified inch sizes mirror the host table', () => {
     ],
     'the numbered inch rows match the Rust host table',
   );
-  assert.equal(THREAD_STANDARDS.length, 58, '26 metric plus 23 unified inch plus 9 BSPP pipe');
+  assert.equal(THREAD_STANDARDS.length, 67, '26 metric plus 23 unified inch plus 9 BSPP plus 9 BSPT pipe');
   assert.equal(threadStandard('#4-40')?.name, '#4-40');
   assert.equal(threadStandard('#4-40')?.nominal, 2.8448);
   assert.equal(threadStandard('#4-40')?.tapDrill, 2.2606);

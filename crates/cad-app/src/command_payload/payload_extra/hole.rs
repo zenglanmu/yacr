@@ -64,12 +64,15 @@ pub struct HoleCountersink {
 /// `None` for a numeric `THREAD <nominal>` or no thread). When
 /// present, the host resolves the ISO metric coarse and fine
 /// table (`M3`..`M36x3`, 26 names), the unified inch UNC/UNF table
-/// (`#4-40`..`1-1/4-12`, 23 names) or the BSPP parallel pipe table
-/// (`G1/8`..`G2`, 9 names) and requires the main hole `diameter` to
+/// (`#4-40`..`1-1/4-12`, 23 names), the BSPP parallel pipe table
+/// (`G1/8`..`G2`, 9 names) or the BSPT taper pipe table (`R1/8`..`R2`,
+/// 9 names) and requires the main hole `diameter` to
 /// equal that standard's tap-drill diameter within `1e-6`
 /// (`hole.thread_standard` otherwise); `thread_nominal` carries the
 /// standard's nominal diameter so the cosmetic circle radius stays
-/// `nominal / 2`. A designation outside the standard tables may be a custom
+/// `nominal / 2`. The BSPP `G` and BSPT `R` tables stay separate (`G1/2`
+/// needs `19.0`, `R1/2` needs `18.5`), and neither enters custom parsing.
+/// A designation outside the standard tables may be a custom
 /// metric `M<major>x<pitch>` or a custom trapezoidal `Tr<major>x<pitch>`: its
 /// tap drill is `major - pitch` (same tolerance and refusal), and
 /// `thread_nominal` must equal the designation's major diameter within `1e-6`
@@ -101,9 +104,11 @@ pub struct HoleInput {
     /// names (`#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32`, `1/4-20`,
     /// `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`, `3/8-24`, `7/16-14`, `1/2-13`,
     /// `1/2-20`, `5/8-11`, `3/4-10`, `3/4-16`, `7/8-9`, `7/8-14`, `1-8`,
-    /// `1-12`, `1-1/4-7`, `1-1/4-12`) or one of the 9 BSPP parallel pipe names
+    /// `1-12`, `1-1/4-7`, `1-1/4-12`), one of the 9 BSPP parallel pipe names
     /// (`G1/8`, `G1/4`, `G3/8`, `G1/2`, `G3/4`, `G1`, `G1-1/4`, `G1-1/2`,
-    /// `G2`, canonical uppercase `G`), a custom metric `M<major>x<pitch>` or a
+    /// `G2`, canonical uppercase `G`) or one of the 9 BSPT taper pipe names
+    /// (`R1/8`, `R1/4`, `R3/8`, `R1/2`, `R3/4`, `R1`, `R1-1/4`, `R1-1/2`,
+    /// `R2`, canonical uppercase `R`), a custom metric `M<major>x<pitch>` or a
     /// custom trapezoidal `Tr<major>x<pitch>` (canonical `M`/`Tr` prefix and
     /// lowercase `x`); `None` for a numeric `THREAD <nominal>` or no thread.
     pub thread_standard: Option<String>,

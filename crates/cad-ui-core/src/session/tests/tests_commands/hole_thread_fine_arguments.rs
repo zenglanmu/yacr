@@ -4,8 +4,9 @@
 //! canonicalisation) and the r163 unified inch UNC/UNF names
 //! (`1/4-20`..`5/8-11`, extended by r184 to `1-1/4-12`; the name carries the
 //! nominal diameter, the host owns the tap-drill check), the r184 metric
-//! names `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`, and the r201 numbered
-//! unified inch sizes `#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32`.
+//! names `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`, the r201 numbered
+//! unified inch sizes `#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32`, and the
+//! r266 BSPP `G1/8`..`G2` plus r267 BSPT `R1/8`..`R2` pipe names.
 
 use super::super::super::*;
 use cad_app::{HoleCounterbore, HoleCountersink, HoleInput};
@@ -133,7 +134,8 @@ fn hole_thread_fine_refuses_unknown_designations_as_hole_thread() {
              #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
              5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, \
              3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel \
-             pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2"
+             pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2, a BSPT \
+             taper pipe thread R1/8, R1/4, R3/8, R1/2, R3/4, R1, R1-1/4, R1-1/2, R2"
         ),
         "{error}"
     );
@@ -322,7 +324,8 @@ fn hole_thread_inch_refuses_unknown_designations_as_hole_thread() {
              #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
              5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, \
              3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel \
-             pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2"
+             pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2, a BSPT \
+             taper pipe thread R1/8, R1/4, R3/8, R1/2, R3/4, R1, R1-1/4, R1-1/2, R2"
         ),
         "{error}"
     );
@@ -371,7 +374,7 @@ fn hole_thread_metric_extended_parses_all_six_designations_on_all_three_forms() 
 }
 
 #[test]
-fn hole_thread_accepts_all_fifty_eight_standard_names_with_their_nominal() {
+fn hole_thread_accepts_all_sixty_seven_standard_names_with_their_nominal() {
     let metric: [(&str, f64); 26] = [
         ("M3", 3.0),
         ("M3x0.35", 3.0),
@@ -436,8 +439,23 @@ fn hole_thread_accepts_all_fifty_eight_standard_names_with_their_nominal() {
         ("G1-1/2", 47.803),
         ("G2", 59.614),
     ];
-    assert_eq!(metric.len() + inch.len() + pipe.len(), 58);
-    for (name, nominal) in metric.into_iter().chain(inch).chain(pipe) {
+    let bspt: [(&str, f64); 9] = [
+        ("R1/8", 9.728),
+        ("R1/4", 13.157),
+        ("R3/8", 16.662),
+        ("R1/2", 20.955),
+        ("R3/4", 26.441),
+        ("R1", 33.249),
+        ("R1-1/4", 41.91),
+        ("R1-1/2", 47.803),
+        ("R2", 59.614),
+    ];
+    assert_eq!(metric.len(), 26);
+    assert_eq!(inch.len(), 23);
+    assert_eq!(pipe.len(), 9);
+    assert_eq!(bspt.len(), 9);
+    assert_eq!(metric.len() + inch.len() + pipe.len() + bspt.len(), 67);
+    for (name, nominal) in metric.into_iter().chain(inch).chain(pipe).chain(bspt) {
         let parsed = parse_hole_argument(&format!("1 2 20 12 THREAD {name}"))
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_eq!(parsed.thread_standard.as_deref(), Some(name), "{name}");
@@ -454,6 +472,9 @@ fn hole_thread_accepts_all_fifty_eight_standard_names_with_their_nominal() {
     let largest_pipe = parse_hole_argument("1 2 56 12 THREAD G2").expect("THREAD G2");
     assert_eq!(largest_pipe.thread_standard.as_deref(), Some("G2"));
     assert_eq!(largest_pipe.thread_nominal, Some(59.614));
+    let largest_bspt = parse_hole_argument("1 2 56.5 12 THREAD R2").expect("THREAD R2");
+    assert_eq!(largest_bspt.thread_standard.as_deref(), Some("R2"));
+    assert_eq!(largest_bspt.thread_nominal, Some(59.614));
 }
 
 #[test]

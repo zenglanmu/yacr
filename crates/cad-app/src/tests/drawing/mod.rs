@@ -627,6 +627,8 @@ mod hole_thread_custom;
 mod hole_thread_trapezoidal;
 // `HOLE ... THREAD G1/8|...|G2`: BSPP parallel pipe threads (tap drill table).
 mod hole_thread_pipe;
+// `HOLE ... THREAD R1/8|...|R2`: BSPT taper pipe threads (tap drill table).
+mod hole_thread_bspt;
 // `LOFT`: two parallel closed profiles joined into an exact solid.
 mod loft;
 mod loft_closed;

@@ -38,6 +38,12 @@ const PIPE_THREAD_NAMES = [
   'G1', 'G1-1/4', 'G1-1/2', 'G2',
 ];
 
+/** The BSPT (ISO 7-1 / BS 21) taper pipe thread designations (mirror of Rust). */
+const BSPT_THREAD_NAMES = [
+  'R1/8', 'R1/4', 'R3/8', 'R1/2', 'R3/4',
+  'R1', 'R1-1/4', 'R1-1/2', 'R2',
+];
+
 /** A custom thread `<prefix><major>x<pitch>`: positive finite decimals, pitch < major. */
 function isCustomPairThread(token: string, pattern: RegExp): boolean {
   const match = pattern.exec(token);
@@ -65,6 +71,7 @@ function isThreadValue(token: string): boolean {
   return METRIC_THREAD_NAMES.some(name => name.toUpperCase() === upper)
     || INCH_THREAD_NAMES.some(name => name.toUpperCase() === upper)
     || PIPE_THREAD_NAMES.some(name => name.toUpperCase() === upper)
+    || BSPT_THREAD_NAMES.some(name => name.toUpperCase() === upper)
     || isCustomMetricThread(token)
     || isCustomTrapezoidalThread(token)
     || isPositiveDecimal(token);
@@ -82,9 +89,11 @@ function isThreadValue(token: string): boolean {
  * M36, M36x3) or a unified inch UNC/UNF thread name (#4-40, #6-32, #8-32,
  * #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, 3/8-24, 7/16-14,
  * 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7,
- * 1-1/4-12) or a BSPP parallel pipe thread name (G1/8, G1/4, G3/8, G1/2,
- * G3/4, G1, G1-1/4, G1-1/2, G2, only the canonical spelling with an
- * upper/lowercase `G`), case-insensitive, a custom metric thread
+ * 1-1/4-12), a BSPP parallel pipe thread name (G1/8, G1/4, G3/8, G1/2,
+ * G3/4, G1, G1-1/4, G1-1/2, G2) or a BSPT taper pipe thread name (R1/8,
+ * R1/4, R3/8, R1/2, R3/4, R1, R1-1/4, R1-1/2, R2), only the canonical
+ * spelling with an upper/lowercase `G` or `R`; the two tables stay separate;
+ * case-insensitive, a custom metric thread
  * `M<major>x<pitch>` or a custom metric trapezoidal thread
  * `Tr<major>x<pitch>` (prefix and `x`/`X` case-insensitive, both numbers
  * finite positive plain decimals, pitch smaller than the major diameter, both

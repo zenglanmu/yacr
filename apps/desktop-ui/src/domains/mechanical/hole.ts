@@ -20,11 +20,13 @@
 // (or as the only option) and requires a finite positive nominal larger than
 // the main hole diameter; an empty/absent value leaves the old line untouched.
 // When `thread` names an ISO metric coarse or fine standard (`M3`..`M36x3`),
-// a unified inch UNC/UNF standard (`#4-40`..`1-1/4-12`) or a BSPP parallel
-// pipe standard (`G1/8`..`G2`), the builder writes the canonical name
+// a unified inch UNC/UNF standard (`#4-40`..`1-1/4-12`), a BSPP parallel
+// pipe standard (`G1/8`..`G2`) or a BSPT taper pipe standard (`R1/8`..`R2`),
+// the builder writes the canonical name
 // (`M` uppercase and `x` lowercase for metric; the number sign, slash and
-// hyphen kept for inch; `G` uppercase and the slash and hyphen kept for pipe)
-// and locally requires the main hole diameter to be that standard's tap-drill
+// hyphen kept for inch; `G`/`R` uppercase and the slash and hyphen kept for
+// pipe; the G and R tables stay separate) and locally requires the main hole
+// diameter to be that standard's tap-drill
 // diameter; the host repeats the check and owns the `hole.thread_standard`
 // refusal. A custom metric thread
 // `M<major>x<pitch>` or a custom metric trapezoidal thread `Tr<major>x<pitch>`
@@ -67,7 +69,7 @@ function canonicalNumber(value: number): string {
   return `${digits.slice(0, point)}.${digits.slice(point)}`;
 }
 
-/** One ISO metric coarse/fine, unified inch UNC/UNF or BSPP pipe thread standard. */
+/** One ISO metric coarse/fine, unified inch UNC/UNF, BSPP or BSPT pipe thread standard. */
 export interface ThreadStandard {
   /** Canonical designation (`M6`, `M8x1`, `1/4-20`, `1/4-28`). */
   readonly name: string;
@@ -167,11 +169,36 @@ export const PIPE_THREADS: readonly MetricThread[] = [
   { name: 'G2', nominal: 59.614, tapDrill: 56 },
 ];
 
-/** All 58 standard thread designations in table order (26 metric, then 23 inch, then 9 BSPP pipe). */
+/**
+ * Mirror of the Rust host table in `crates/cad-app/src/app_hole/thread.rs`
+ * (`BSPT_THREADS`): the 9 BSPT (ISO 7-1 / BS 21) taper pipe thread
+ * designations `R1/8`..`R2`, with the nominal (major outside) diameter and the
+ * standard tap-drill diameter in millimetres. The canonical `R` is uppercase;
+ * only the canonical slash/hyphen spelling is accepted. The BSPT `R` table
+ * stays separate from the BSPP `G` table because the tap drills differ
+ * (`G1/2` 19 vs `R1/2` 18.5). Keep the list in sync.
+ */
+export const BSPT_THREADS: readonly MetricThread[] = [
+  { name: 'R1/8', nominal: 9.728, tapDrill: 8.6 },
+  { name: 'R1/4', nominal: 13.157, tapDrill: 11.5 },
+  { name: 'R3/8', nominal: 16.662, tapDrill: 15 },
+  { name: 'R1/2', nominal: 20.955, tapDrill: 18.5 },
+  { name: 'R3/4', nominal: 26.441, tapDrill: 24 },
+  { name: 'R1', nominal: 33.249, tapDrill: 30.25 },
+  { name: 'R1-1/4', nominal: 41.91, tapDrill: 39 },
+  { name: 'R1-1/2', nominal: 47.803, tapDrill: 45 },
+  { name: 'R2', nominal: 59.614, tapDrill: 56.5 },
+];
+
+/**
+ * All 67 standard thread designations in table order (26 metric, then 23
+ * inch, then 9 BSPP `G` and 9 BSPT `R` pipe).
+ */
 export const THREAD_STANDARDS: readonly MetricThread[] = [
   ...METRIC_THREADS,
   ...INCH_THREADS,
   ...PIPE_THREADS,
+  ...BSPT_THREADS,
 ];
 
 /** Resolve one standard metric coarse or fine thread designation case-insensitively. */
@@ -192,8 +219,14 @@ export function pipeThread(value: string): MetricThread | null {
   return PIPE_THREADS.find(thread => thread.name.toUpperCase() === upper) ?? null;
 }
 
+/** Resolve one BSPT taper pipe designation (`R` case-insensitively). */
+export function bsptThread(value: string): MetricThread | null {
+  const upper = value.trim().toUpperCase();
+  return BSPT_THREADS.find(thread => thread.name.toUpperCase() === upper) ?? null;
+}
+
 /**
- * Resolve any of the 58 standard designations (metric, inch or BSPP pipe)
+ * Resolve any of the 67 standard designations (metric, inch, BSPP or BSPT pipe)
  * case-insensitively, falling back to a custom metric thread
  * `M<major>x<pitch>` or a custom metric trapezoidal thread `Tr<major>x<pitch>`
  * when no table row matches. The table is checked first, so a listed standard
@@ -265,8 +298,9 @@ export function customTrapezoidalThread(value: string): MetricThread | null {
  * returns `null`. An optional `thread` (empty/whitespace, `null` or `undefined`
  * means no thread) appends ` THREAD <nominal>` after any CBORE/CSINK suffix and
  * requires a finite positive nominal larger than the main hole diameter. A
- * standard thread name (metric, unified inch or BSPP pipe) is written as the
- * canonical designation (`THREAD M6`, `THREAD 1/4-20`, `THREAD G1/2`) and
+ * standard thread name (metric, unified inch, BSPP or BSPT pipe) is written as
+ * the canonical designation (`THREAD M6`, `THREAD 1/4-20`, `THREAD G1/2`,
+ * `THREAD R1/2`) and
  * requires the main diameter to equal that standard's tap-drill diameter
  * (within `1e-6`); otherwise it returns `null`. A custom metric designation
  * `M<major>x<pitch>` or custom metric trapezoidal designation

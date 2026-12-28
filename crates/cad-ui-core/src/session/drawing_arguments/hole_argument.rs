@@ -3,10 +3,13 @@
 //! and `HOLE FACE ...`: one simple hole cut with an optional counterbore or
 //! countersink and an optional cosmetic thread decoration. A standard thread
 //! name — an ISO metric coarse or fine name (`M3`..`M36x3`, 26 names), a
-//! unified inch UNC/UNF name (`#4-40`..`1-1/4-12`, 23 names) or a BSPP
-//! parallel pipe name (`G1/8`..`G2`, 9 names) — is parsed into
+//! unified inch UNC/UNF name (`#4-40`..`1-1/4-12`, 23 names), a BSPP
+//! parallel pipe name (`G1/8`..`G2`, 9 names) or a BSPT taper pipe name
+//! (`R1/8`..`R2`, 9 names) — is parsed into
 //! `thread_standard` (canonical form) plus its nominal diameter in
 //! `thread_nominal`; the host requires the matching tap-drill hole diameter.
+//! The BSPP `G` and BSPT `R` tables stay separate (`G1/2` needs `19.0`,
+//! `R1/2` needs `18.5`), and neither enters the custom M/Tr parsers.
 //! A custom metric designation `M<major>x<pitch>` or a custom trapezoidal
 //! designation `Tr<major>x<pitch>` (positive finite plain decimals, pitch
 //! smaller than the major diameter) is canonicalised the same way and uses
