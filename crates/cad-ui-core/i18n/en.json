@@ -3990,6 +3990,7 @@
   "drawing.balloon.shape.pentagon": "Pentagon",
   "drawing.balloon.shape.flag_triangle": "Flag - Triangle",
   "drawing.balloon.shape.circular_split_line": "Circular Split Line",
+  "drawing.balloon.shape.box": "Box",
   "drawing.symbols.datum_leader_x": "Datum leader target X (optional)",
   "drawing.symbols.datum_leader_y": "Datum leader target Y (optional)",
   "drawing.symbols.datum": "Insert datum",

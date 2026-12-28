@@ -39,12 +39,15 @@ pub enum BalloonShape {
     /// A 5 mm circle with one horizontal diameter `LINE` from `(x−R, y)` to
     /// `(x+R, y)`.
     CircularSplitLine,
+    /// A rectangle centred at `(x, y)` with half-width `R` and half-height
+    /// `R/2` (the official Box outline).
+    Box,
 }
 
 impl BalloonShape {
     /// The lowercase diagnostic token (`circle`, `square`, `triangle`,
     /// `hexagon`, `diamond`, `flag`, `pentagon`, `flag_triangle`,
-    /// `circular_split_line`).
+    /// `circular_split_line`, `box`).
     pub fn as_token(self) -> &'static str {
         match self {
             Self::Circle => "circle",
@@ -56,6 +59,7 @@ impl BalloonShape {
             Self::Pentagon => "pentagon",
             Self::FlagTriangle => "flag_triangle",
             Self::CircularSplitLine => "circular_split_line",
+            Self::Box => "box",
         }
     }
 
@@ -79,6 +83,8 @@ impl BalloonShape {
             Some(Self::FlagTriangle)
         } else if token.eq_ignore_ascii_case("CIRCULAR_SPLIT_LINE") {
             Some(Self::CircularSplitLine)
+        } else if token.eq_ignore_ascii_case("BOX") {
+            Some(Self::Box)
         } else {
             None
         }
@@ -86,7 +92,7 @@ impl BalloonShape {
 }
 
 /// The payload of one
-/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE]`
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX]`
 /// placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {

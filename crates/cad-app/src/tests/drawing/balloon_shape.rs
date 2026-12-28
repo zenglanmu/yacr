@@ -1,4 +1,4 @@
-//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE`:
+//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX`:
 //! the static paper outlines and the exact outline/leader-rim intersection.
 //! The default circle stays covered by `balloon_leader` and `symbols`.
 
@@ -328,6 +328,70 @@ fn flag_triangle_balloon_writes_three_closed_edges_and_centered_text() {
         "BALLOON: wrote item 7 as a 5 mm paper flag_triangle outline at (35 , 200); leaders, \
          associative BOM links and a symbol library are NOT IMPLEMENTED",
     );
+}
+
+#[test]
+fn box_balloon_writes_four_rectangle_edges_and_centered_text() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    assert_outline(
+        &mut app,
+        &mut session,
+        crate::BalloonShape::Box,
+        &[(30.0, 197.5), (40.0, 197.5), (40.0, 202.5), (30.0, 202.5)],
+        "BALLOON: wrote item 7 as a 5 mm paper box outline at (35 , 200); leaders, \
+         associative BOM links and a symbol library are NOT IMPLEMENTED",
+    );
+}
+
+#[test]
+fn box_leaders_start_on_the_rectangle_rim() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let cases = [
+        ([80.0, 200.0], (40.0, 200.0)),
+        ([35.0, 260.0], (35.0, 202.5)),
+        ([0.0, 200.0], (30.0, 200.0)),
+        ([35.0, 140.0], (35.0, 197.5)),
+        ([80.0, 220.0], (40.0, 200.0 + 20.0 / 9.0)),
+        ([80.0, 180.0], (40.0, 200.0 - 20.0 / 9.0)),
+    ];
+    for (target, rim) in cases {
+        let outcome = run_shape(
+            &mut app,
+            &mut session,
+            7,
+            35.0,
+            200.0,
+            Some(target),
+            crate::BalloonShape::Box,
+        )
+        .expect("leader balloon");
+        assert_eq!(
+            outcome.objects.len(),
+            8,
+            "four outline rows, text, leader LINE and two arrow legs"
+        );
+        let entities = created_entities(&app, &outcome);
+        let count = entities.len();
+        assert_eq!(entities[count - 3].draw_order, LEADER_ORDER);
+        assert_eq!(entities[count - 2].draw_order, ARROW_ORDER);
+        assert_eq!(entities[count - 1].draw_order, ARROW_ORDER + 1);
+        let (start, end) = line_points(&entities[count - 3]);
+        assert!(
+            close(start, rim),
+            "box leader starts on the rectangle: expected {rim:?}, got {start:?}"
+        );
+        assert!(close(end, (target[0], target[1])));
+        let message = &outcome.diagnostics[0].message;
+        assert!(
+            message.contains("mm paper box outline")
+                && message.contains("with a leader line and V arrow to"),
+            "{message}"
+        );
+        execute(&mut app, &mut session, CommandId::Undo);
+    }
+    assert_eq!(symbol_band_count(&app), 0);
 }
 
 #[test]
@@ -738,6 +802,7 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
             [35.0, 200.0],
             "centre",
         ),
+        (crate::BalloonShape::Box, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Square, [35.0 + half, 200.0], "rim"),
         (crate::BalloonShape::Triangle, [35.0, 205.0], "rim"),
         (crate::BalloonShape::Hexagon, [40.0, 200.0], "rim"),
@@ -752,6 +817,9 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::FlagTriangle, [35.0, 202.5], "rim"),
         (crate::BalloonShape::CircularSplitLine, [40.0, 200.0], "rim"),
         (crate::BalloonShape::CircularSplitLine, [35.0, 205.0], "rim"),
+        (crate::BalloonShape::Box, [40.0, 200.0], "rim"),
+        (crate::BalloonShape::Box, [35.0, 202.5], "rim"),
+        (crate::BalloonShape::Box, [30.0, 197.5], "rim"),
     ] {
         let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
             .expect_err("refused leader");
@@ -882,4 +950,19 @@ fn circle_shape_keeps_the_default_circle_geometry_and_message() {
         crate::BalloonShape::CircularSplitLine.as_token(),
         "circular_split_line"
     );
+    assert_eq!(
+        crate::BalloonShape::from_token("BOX"),
+        Some(crate::BalloonShape::Box)
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("box"),
+        Some(crate::BalloonShape::Box)
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("BoX"),
+        Some(crate::BalloonShape::Box)
+    );
+    assert_eq!(crate::BalloonShape::Box.as_token(), "box");
+    assert_eq!(crate::BalloonShape::from_token("BOXS"), None);
+    assert_eq!(crate::BalloonShape::from_token("BOXES"), None);
 }

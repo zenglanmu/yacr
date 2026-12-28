@@ -217,10 +217,10 @@ test('the ellipse section has mechanical-scoped fieldset CSS', async () => {
   assert.ok(css.includes(':root[data-domain="mechanical"] .drawing-detail__ellipse > legend {'));
 });
 
-test('both catalogs carry the ellipse keys with exact copy and the 11100-key set', () => {
+test('both catalogs carry the ellipse keys with exact copy and the 11101-key set', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11100);
-  assert.equal(Object.keys(en).length, 11100);
+  assert.equal(Object.keys(zh).length, 11101);
+  assert.equal(Object.keys(en).length, 11101);
   for (const key of ELLIPSE_KEYS) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
