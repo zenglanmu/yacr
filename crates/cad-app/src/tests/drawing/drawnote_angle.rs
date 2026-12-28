@@ -695,10 +695,24 @@ fn height_and_angle_work_in_either_order() {
     let second_revision = app.workspace.documents[&DocumentId(1)].drawing.revision();
     assert_eq!(first_revision, Revision(before.0 + 1));
     assert_eq!(second_revision, Revision(before.0 + 2));
-    assert_eq!(height_first.objects.len(), 1, "a height+angle note is one TEXT");
-    assert_eq!(angle_first.objects.len(), 1, "a height+angle note is one TEXT");
-    assert_eq!(height_first.diagnostics.len(), angle_first.diagnostics.len());
-    assert_eq!(height_first.diagnostics[0].code, angle_first.diagnostics[0].code);
+    assert_eq!(
+        height_first.objects.len(),
+        1,
+        "a height+angle note is one TEXT"
+    );
+    assert_eq!(
+        angle_first.objects.len(),
+        1,
+        "a height+angle note is one TEXT"
+    );
+    assert_eq!(
+        height_first.diagnostics.len(),
+        angle_first.diagnostics.len()
+    );
+    assert_eq!(
+        height_first.diagnostics[0].code,
+        angle_first.diagnostics[0].code
+    );
     assert_eq!(height_first.diagnostics[0].code, "drawing.note_created");
     assert_eq!(
         height_first.diagnostics[0].message,

@@ -581,11 +581,9 @@ fn drawnote_height_and_angle_keywords_work_in_either_order() {
             angle: Some(100.0),
         }
     );
-    let angle_only = parse_drawnote_argument(
-        "35 200 ANGLE 30 NOTE",
-        "DRAWNOTE 35 200 ANGLE 30 NOTE",
-    )
-    .expect("angle without height");
+    let angle_only =
+        parse_drawnote_argument("35 200 ANGLE 30 NOTE", "DRAWNOTE 35 200 ANGLE 30 NOTE")
+            .expect("angle without height");
     assert_eq!(angle_only.height, None);
     assert_eq!(angle_only.angle, Some(30.0));
     assert_eq!(angle_only.text, "NOTE");
@@ -635,7 +633,9 @@ fn drawnote_repeated_height_or_angle_keywords_are_refused() {
         "BORDER 35 200 LEADER 80 220 ANGLE 0 ANGLE 1 NOTE",
     ] {
         let text = format!("DRAWNOTE {argument}");
-        let error = session.drawnote_argument(argument, &text).expect_err("refused");
+        let error = session
+            .drawnote_argument(argument, &text)
+            .expect_err("refused");
         assert!(
             error.contains("drawing.note_argument"),
             "{argument:?}: {error}"

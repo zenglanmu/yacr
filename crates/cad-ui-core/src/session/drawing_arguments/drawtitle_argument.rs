@@ -845,10 +845,7 @@ pub(crate) fn parse_drawnote_argument(
     let mut height = None;
     let mut angle = None;
     let mut note_words = tail;
-    loop {
-        let Some(first) = note_words.first() else {
-            break;
-        };
+    while let Some(first) = note_words.first() {
         if first.eq_ignore_ascii_case("HEIGHT") {
             if height.is_some() {
                 return Err(format!(

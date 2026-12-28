@@ -229,3 +229,8 @@ cargo check --workspace --lib --target wasm32-unknown-unknown --locked
    未新增转义语法。
 4. **文本中关键字**：`NOTE HEIGHT 5` / `NOTE ANGLE 30` 仍为完整文本；若文本先出现关键字再出现另一个关键字，
    只有文本首词之前的连续关键字会被消耗（例如 `ANGLE 30 NOTE HEIGHT 5` 的 `HEIGHT 5` 仍在文本中）。
+
+## 主控验证修正（2026-12-29）
+
+- clippy `while_let_loop`：将 `loop { let Some(first)=... else break; }` 改为 `while let Some(first) = note_words.first() {...}`；首次改写时漏掉非关键字分支的 `break` 导致 `DRAWNOTE` 纯文本解析无限循环（测试挂起，已终止进程），补回 `break` 后测试通过。`cargo fmt --all`。
+- 主控验证：`cad-app --lib drawnote` 23 passed、`cad-ui-core --lib note` 13、`cad-app --lib` 5483 / 3 ignored、`cad-ui-core --lib` 1616 / 1 ignored、10-crate clippy、fmt、`npm test` 6763 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11105、file-size 7500、architecture 42）通过。
