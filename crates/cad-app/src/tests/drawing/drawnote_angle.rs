@@ -837,14 +837,24 @@ fn text_marker_allows_keyword_leading_notes() {
     // `DRAWNOTE 35 200 HEIGHT 5 ANGLE 30 TEXT ANGLE 2` and
     // `DRAWNOTE 35 200 TEXT TEXT foo` become these payloads (the session parser
     // is pinned by the cad-ui-core note grammar tests).
-    let cases = [
+    let cases: [(&str, Option<f64>, Option<f64>, &str, f64, f64); 3] = [
         ("HEIGHT 5", None, None, "HEIGHT 5", 3.5, 0.0),
         ("ANGLE 2", Some(5.0), Some(30.0), "ANGLE 2", 5.0, 30.0),
         ("TEXT foo", None, None, "TEXT foo", 3.5, 0.0),
     ];
     for (text, height, angle, expected_text, expected_height, expected_deg) in cases {
-        let outcome = note(&mut app, &mut session, 35.0, 200.0, text, None, false, height, angle)
-            .expect("literal text note");
+        let outcome = note(
+            &mut app,
+            &mut session,
+            35.0,
+            200.0,
+            text,
+            None,
+            false,
+            height,
+            angle,
+        )
+        .expect("literal text note");
         assert_eq!(outcome.objects.len(), 1, "{text}: one TEXT");
         let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
         let entities = created_entities(&drawing, &outcome);
@@ -859,7 +869,10 @@ fn text_marker_allows_keyword_leading_notes() {
         };
         assert_eq!(stored, expected_text, "{text}");
         assert!((stored_height - expected_height).abs() < 1e-9, "{text}");
-        assert!((rotation - expected_deg.to_radians()).abs() < 1e-12, "{text}");
+        assert!(
+            (rotation - expected_deg.to_radians()).abs() < 1e-12,
+            "{text}"
+        );
         assert_eq!(text_rotation(entities[0]), *rotation);
     }
     // BORDER + LEADER with a literal text keeps the eight-object order

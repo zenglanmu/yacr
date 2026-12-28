@@ -183,3 +183,9 @@ python3 scripts/check-file-naming.py && python3 scripts/test-check-file-naming.p
 - `drawtitle_argument.rs` 984 行，距 1000 上限 16 行；本轮 doc 注释已占较多行，后续改动
   应优先移到新文件或削减注释。
 - 未触及 `docs/compatibility.md` / `docs/mechanical-command-target.md`（主控更新）。
+
+## 主控验证修正（2026-12-29）
+
+- `TEXT` 标记改为**大小写敏感（仅大写 `TEXT`）**：避免旧文本 `text`/`Text`（如 `DRAWNOTE 0 0 leader 1 2 text`）被误当标记而拒绝，旧无标记行为保持；`drawtitle_argument.rs` 用 `*word == "TEXT"`、`argument-bom-grammar.ts` 用 `=== 'TEXT'`；更新 `note_arguments.rs` 小写用例为旧文本语义（`text HEIGHT 5` → 文本 `"text HEIGHT 5"`）；Note 面板 helper 仍对首词 HEIGHT/ANGLE/TEXT（大小写不敏感）自动加 `TEXT ` 前缀（语义保持）；修复新 `drawnote_angle.rs` 期望角度类型标注 `f64`。
+- `cargo fmt --all` 格式化 `argument-bom-grammar.ts`/`drawnote_angle.rs`/`drawtitle_argument.rs`/`note_arguments.rs`。
+- 主控验证：`cad-app --lib drawnote` 24 passed、`cad-ui-core --lib note` 15、`cad-app --lib` 5516 / 3 ignored、`cad-ui-core --lib` 1622 / 1 ignored、10-crate clippy、fmt、`npm test` 6773 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11106、file-size 7513、architecture 42）通过。

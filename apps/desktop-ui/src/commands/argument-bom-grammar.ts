@@ -441,7 +441,7 @@ export function isDetailViewArgument(argument: string): boolean {
  * target coordinates, optional case-insensitive `HEIGHT` and `ANGLE` keywords
  * in either order, each at most once (`HEIGHT` takes one finite height greater
  * than 0 and at most 1000 mm; `ANGLE` takes one finite number of degrees), plus
- * an optional case-insensitive `TEXT` marker after those keywords, and a
+ * an optional uppercase `TEXT` marker after those keywords, and a
  * non-empty text tail. A `TEXT` marker is consumed and every remaining token is
  * literal text (so the text may start with `HEIGHT`, `ANGLE` or `TEXT`; `TEXT`
  * with nothing after it is refused; without the marker the old parsing stays).
@@ -490,7 +490,7 @@ export function isDrawNoteArgument(argument: string): boolean {
     }
     break;
   }
-  if (rest[noteStart]?.toUpperCase() === 'TEXT') noteStart += 1;
+  if (rest[noteStart] === 'TEXT') noteStart += 1;
   return rest.slice(noteStart).join(' ').trim().length > 0;
 }
 

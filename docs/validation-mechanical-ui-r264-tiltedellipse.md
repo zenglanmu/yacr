@@ -173,3 +173,7 @@ app-android --exclude app-web --all-targets --locked -- -D warnings`.)
   guard that.
 - No tests/build were run in this lane (explicit instruction); all evidence
   above is source-level.
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all`（与 notetext lane 合并后）通过；`cad-app --lib model_items` 62 passed、`cad-app --lib` 5516 / 3 ignored、`cad-ui-core --lib` 1622 / 1 ignored、10-crate clippy、fmt、`npm test` 6773 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11106、file-size 7513、architecture 42）通过。

@@ -719,20 +719,19 @@ fn drawnote_text_marker_keeps_keyword_leading_notes_literal() {
             angle: Some(30.0),
         }
     );
-    let lower = parse_drawnote_argument(
-        "35 200 text HEIGHT 5",
-        "DRAWNOTE 35 200 text HEIGHT 5",
-    )
-    .expect("lower-case marker");
-    assert_eq!(lower.text, "HEIGHT 5");
+    let lower = parse_drawnote_argument("35 200 text HEIGHT 5", "DRAWNOTE 35 200 text HEIGHT 5")
+        .expect("lower-case text stays legacy text");
+    assert_eq!(lower.text, "text HEIGHT 5");
     assert_eq!(lower.height, None);
     assert_eq!(lower.angle, None);
     let doubled = parse_drawnote_argument("35 200 TEXT TEXT foo", "DRAWNOTE 35 200 TEXT TEXT foo")
         .expect("TEXT text");
     assert_eq!(doubled.text, "TEXT foo");
-    let only_word =
-        parse_drawnote_argument("35 200 HEIGHT 5 TEXT TEXT", "DRAWNOTE 35 200 HEIGHT 5 TEXT TEXT")
-            .expect("single TEXT word");
+    let only_word = parse_drawnote_argument(
+        "35 200 HEIGHT 5 TEXT TEXT",
+        "DRAWNOTE 35 200 HEIGHT 5 TEXT TEXT",
+    )
+    .expect("single TEXT word");
     assert_eq!(only_word.text, "TEXT");
     assert_eq!(only_word.height, Some(5.0));
     let inner = parse_drawnote_argument(
@@ -799,11 +798,8 @@ fn drawnote_text_marker_without_text_is_empty_and_legacy_forms_stay_unchanged() 
         .drawnote_argument("35 200 ANGLE 30", "DRAWNOTE 35 200 ANGLE 30")
         .expect_err("old angle form");
     assert!(error.contains("drawing.note_empty"), "{error}");
-    let legacy = parse_drawnote_argument(
-        "35 200 NOTE HEIGHT 5",
-        "DRAWNOTE 35 200 NOTE HEIGHT 5",
-    )
-    .expect("keywords after the text stay text");
+    let legacy = parse_drawnote_argument("35 200 NOTE HEIGHT 5", "DRAWNOTE 35 200 NOTE HEIGHT 5")
+        .expect("keywords after the text stay text");
     assert_eq!(legacy.text, "NOTE HEIGHT 5");
     assert_eq!(legacy.height, None);
     assert_eq!(legacy.angle, None);

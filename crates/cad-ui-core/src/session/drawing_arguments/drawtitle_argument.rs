@@ -794,7 +794,7 @@ impl super::super::CadSession {
 /// valid; a keyword anywhere else, including after the text has started, stays
 /// part of the text.
 ///
-/// After the keyword loop, a `TEXT` token (any case) is an optional literal
+/// After the keyword loop, an uppercase `TEXT` token is an optional literal
 /// marker: it is consumed and every remaining token is the note text exactly as
 /// written, so the text may safely start with `HEIGHT`, `ANGLE` or `TEXT`
 /// (`TEXT TEXT foo` is the text `TEXT foo`). `TEXT` after the marker and
@@ -909,10 +909,7 @@ pub(crate) fn parse_drawnote_argument(
         }
         break;
     }
-    let note_words = if note_words
-        .first()
-        .is_some_and(|word| word.eq_ignore_ascii_case("TEXT"))
-    {
+    let note_words = if note_words.first().is_some_and(|word| *word == "TEXT") {
         &note_words[1..]
     } else {
         note_words
