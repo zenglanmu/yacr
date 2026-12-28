@@ -338,8 +338,8 @@ mod make_unique;
 mod multisheet;
 // Automatic title-block page numbers (`SHEET i/N`) across sheet commands.
 mod note;
-mod paper_center_mark_line;
 mod paper_center_copy;
+mod paper_center_mark_line;
 mod section;
 // `SECTIONVIEW ... ANGLE <deg>`: selectable hatch direction.
 mod section_hatch_angle;

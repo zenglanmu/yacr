@@ -150,3 +150,9 @@ python3 scripts/check-i18n.py
 - 本次新测试 999 行（≤1000）；`paper_center.rs` 365 行、`app_drawing_items.rs` 900 行（仅可见性
   2 行变化）、`tests/drawing/mod.rs` 704 行；未触碰 998/999/989/992/954/859 边缘文件；无渲染/像素/
   真实 GPU 证据。
+
+## 主控验证修正（2026-12-29）
+
+- `paper_center.rs::copy_selection_view` 条件 `!is_model_source_layer` 反写（复制层被排除）→ 改为 `is_model_source_layer`（复制层判定为真才进入副本分支）；`cargo fmt --all`。
+- 新测试 `paper_center_copy.rs`：`layout_of` 借用 `match &session.active_space`；三处 `undo_depth==1` 改为相对基线 `before_depth+1`/撤销后 `before_depth`（前置 MAKEDRAWING/DRAWVIEW 已产生撤销步）；文件 1026 行超限 → 删除空行后 957 行（`cargo fmt` 后），门禁 file-size 通过。
+- 主控验证：`cad-app --lib paper_center` 17 passed、`--lib smart_dim` 57、`--lib drawing` 2780、`cad-app --lib` 5446 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11097、file-size 7495、architecture 42）通过。

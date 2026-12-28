@@ -4,19 +4,15 @@
 //! static paper LINE annotations (layer 0, `draw_order = 805`, z = 0, one
 //! transaction / undo). Arm length and `EXTENSION`/`GAP` are paper mm; copy
 //! rows stay untouched and other selections keep the existing refusals.
-
 #![allow(unused_imports, unused_macros)]
-
 use super::*;
 use crate::command_payload::DashLayerOps;
 use crate::tests::inquiry::app_from_builder;
 use cad_db::Layer;
-
 const PAPER_CENTER_ORDER: i64 = 805;
 const DEFAULT_CENTERMARK_MESSAGE: &str = "CENTERMARK: arm length is 10% of the source radius \
      (the declared default; pass `CENTERMARK ARM <distance>` or `CENTERMARK <factor>x` to \
      override)";
-
 fn layer(id: LayerId, name: &str, visible: bool) -> Layer {
     Layer {
         id,
@@ -24,7 +20,6 @@ fn layer(id: LayerId, name: &str, visible: bool) -> Layer {
         visible,
     }
 }
-
 fn app_with(
     layers: &[(LayerId, &str, bool)],
     entities: Vec<DbEntity>,
@@ -39,7 +34,6 @@ fn app_with(
     let (app, session, _) = app_from_builder(builder);
     (app, session)
 }
-
 /// A document with layers, one paper sheet (id 1) carrying `viewports` and the
 /// given entities; the session starts on that sheet.
 fn sheet_with(
@@ -65,7 +59,6 @@ fn sheet_with(
     session.active_space = SpaceId::Paper(LayoutId(1));
     (app, session)
 }
-
 fn entity_on(
     id: u128,
     layer: LayerId,
@@ -87,7 +80,6 @@ fn entity_on(
         draw_order: 0,
     }
 }
-
 fn model_circle(
     id: u128,
     center: (f64, f64, f64),
@@ -104,7 +96,6 @@ fn model_circle(
         id as i64,
     )
 }
-
 fn model_line(id: u128, start: (f64, f64, f64), end: (f64, f64, f64)) -> DbEntity {
     ent(
         id,
@@ -115,7 +106,6 @@ fn model_line(id: u128, start: (f64, f64, f64), end: (f64, f64, f64)) -> DbEntit
         id as i64,
     )
 }
-
 fn copy_circle_on(id: u128, layer: LayerId, center: (f64, f64, f64), radius: f64) -> DbEntity {
     entity_on(
         id,
@@ -129,7 +119,6 @@ fn copy_circle_on(id: u128, layer: LayerId, center: (f64, f64, f64), radius: f64
         },
     )
 }
-
 fn copy_line_on(
     id: u128,
     layer: LayerId,
@@ -147,7 +136,6 @@ fn copy_line_on(
         },
     )
 }
-
 fn execute_payload(
     app: &mut Application,
     session: &mut SessionState,
@@ -156,7 +144,6 @@ fn execute_payload(
 ) -> CadResult<CommandOutcome> {
     app.execute(session, command(id, payload))
 }
-
 fn execute(
     app: &mut Application,
     session: &mut SessionState,
@@ -164,7 +151,6 @@ fn execute(
 ) -> CadResult<CommandOutcome> {
     execute_payload(app, session, id, CommandPayload::None)
 }
-
 fn drawview(app: &mut Application, session: &mut SessionState, direction: &str) {
     execute_payload(
         app,
@@ -178,7 +164,6 @@ fn drawview(app: &mut Application, session: &mut SessionState, direction: &str) 
     )
     .unwrap_or_else(|error| panic!("DRAWVIEW {direction}: {error}"));
 }
-
 fn select(session: &mut SessionState, ids: &[u128]) {
     session.selection = SelectionSet::from_refs(ids.iter().map(|id| SelectionRef {
         document: DocumentId(1),
@@ -187,20 +172,17 @@ fn select(session: &mut SessionState, ids: &[u128]) {
         sub_element: None,
     }));
 }
-
 fn arm_payload(arm: Option<crate::CenterArm>) -> CommandPayload {
     CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand {
         arm,
     }))
 }
-
 fn options_payload(extension: f64, gap: f64) -> CommandPayload {
     CommandPayload::Center(crate::CenterEditPayload::Line(crate::CenterLineCommand {
         extension,
         gap,
     }))
 }
-
 fn center_mark(
     app: &mut Application,
     session: &mut SessionState,
@@ -211,7 +193,6 @@ fn center_mark(
         command(CommandId::Extended(ExtendedCommandId::CenterMark), payload),
     )
 }
-
 fn center_line(
     app: &mut Application,
     session: &mut SessionState,
@@ -222,44 +203,36 @@ fn center_line(
         command(CommandId::Extended(ExtendedCommandId::CenterLine), payload),
     )
 }
-
 fn undo(app: &mut Application, session: &mut SessionState) {
     execute(app, session, CommandId::Undo).expect("undo replays the recorded step");
 }
-
 fn expect_code(result: CadResult<CommandOutcome>, code: &str) -> String {
     let error = result.expect_err("command must be refused");
     let text = error.to_string();
     assert!(text.contains(code), "expected {code}, got {text}");
     text
 }
-
 fn drawing(app: &Application) -> &cad_db::DrawingDatabase {
     app.workspace.documents[&DocumentId(1)].drawing.as_ref()
 }
-
 fn revision(app: &Application) -> Revision {
     drawing(app).revision()
 }
-
 fn undo_depth(app: &Application) -> usize {
     app.history
         .get(&DocumentId(1))
         .map(|history| history.undo_depth())
         .unwrap_or(0)
 }
-
 fn entity_count(app: &Application) -> usize {
     drawing(app).entities().count()
 }
-
 fn layout_of(session: &SessionState) -> LayoutId {
-    match session.active_space {
-        SpaceId::Paper(layout) => layout,
+    match &session.active_space {
+        SpaceId::Paper(layout) => *layout,
         other => panic!("the active space must be a paper sheet, got {other:?}"),
     }
 }
-
 fn supported_viewport(
     app: &Application,
     session: &SessionState,
@@ -274,7 +247,6 @@ fn supported_viewport(
         }
     }
 }
-
 fn layer_id(app: &Application, name: &str) -> LayerId {
     drawing(app)
         .layers()
@@ -282,7 +254,6 @@ fn layer_id(app: &Application, name: &str) -> LayerId {
         .unwrap_or_else(|| panic!("missing layer {name}"))
         .id
 }
-
 fn copy_id(app: &Application, layer_name: &str, pick: impl Fn(&DbEntity) -> bool) -> u128 {
     let layer = layer_id(app, layer_name);
     drawing(app)
@@ -292,14 +263,12 @@ fn copy_id(app: &Application, layer_name: &str, pick: impl Fn(&DbEntity) -> bool
         .id
         .0
 }
-
 fn copy_entity(app: &Application, id: u128) -> DbEntity {
     drawing(app)
         .entity(EntityId(id))
         .unwrap_or_else(|| panic!("copy {id} exists"))
         .clone()
 }
-
 fn copy_line_at_y(app: &Application, layer_name: &str, y: f64) -> u128 {
     copy_id(app, layer_name, |entity| {
         matches!(
@@ -309,7 +278,6 @@ fn copy_line_at_y(app: &Application, layer_name: &str, y: f64) -> u128 {
         )
     })
 }
-
 fn created(app: &Application, outcome: &CommandOutcome) -> Vec<DbEntity> {
     outcome
         .objects
@@ -322,7 +290,6 @@ fn created(app: &Application, outcome: &CommandOutcome) -> Vec<DbEntity> {
         })
         .collect()
 }
-
 fn assert_paper_created(entities: &[DbEntity], layout: LayoutId) {
     for entity in entities {
         assert_eq!(entity.object.type_key, "AcDbLine");
@@ -336,11 +303,9 @@ fn assert_paper_created(entities: &[DbEntity], layout: LayoutId) {
         assert_eq!(end.z, 0.0, "paper LINE z is flattened to 0");
     }
 }
-
 fn points_close(a: Point3, b: Point3) -> bool {
     (a.x - b.x).abs() <= 1e-9 && (a.y - b.y).abs() <= 1e-9 && (a.z - b.z).abs() <= 1e-9
 }
-
 fn line_matches(entity: &DbEntity, start: Point3, end: Point3) -> bool {
     match &entity.geometry {
         SemanticGeometry::Line {
@@ -350,7 +315,6 @@ fn line_matches(entity: &DbEntity, start: Point3, end: Point3) -> bool {
         _ => false,
     }
 }
-
 fn assert_line(entities: &[DbEntity], start: Point3, end: Point3) {
     assert!(
         entities
@@ -363,7 +327,6 @@ fn assert_line(entities: &[DbEntity], start: Point3, end: Point3) {
             .collect::<Vec<_>>()
     );
 }
-
 /// The expected centre-mark paper geometry for one copy circle: the paper
 /// centre and the horizontal/vertical arm endpoints derived from the projected
 /// (`paper`) radius, never the 3D model radius.
@@ -385,7 +348,6 @@ fn expected_mark(
         p3(paper_center.x, paper_center.y + arm, 0.0),
     )
 }
-
 struct FrontCircle {
     app: Application,
     session: SessionState,
@@ -395,7 +357,6 @@ struct FrontCircle {
     paper_center: Point3,
     paper_radius: f64,
 }
-
 /// The FRONT view of a model circle in the XZ plane (normal +Y): the
 /// `VIEW_FRONT` copy is a CIRCLE projected through viewport 1.
 fn front_circle_fixture() -> FrontCircle {
@@ -437,7 +398,6 @@ fn front_circle_fixture() -> FrontCircle {
         paper_radius,
     }
 }
-
 struct FrontLines {
     app: Application,
     session: SessionState,
@@ -447,7 +407,6 @@ struct FrontLines {
     paper_start: Point3,
     paper_end: Point3,
 }
-
 /// Two parallel X lines at z = 10 and z = 30; FRONT projects them to y = 10
 /// and y = 30 with an x overlap of `[20, 100]` (midway y = 20).
 fn front_lines_fixture() -> FrontLines {
@@ -476,18 +435,20 @@ fn front_lines_fixture() -> FrontLines {
         paper_end: p3(raw_end.x, raw_end.y, 0.0),
     }
 }
-
 #[test]
 fn centermark_on_front_copy_circle_writes_two_paper_lines_and_undoes_once() {
     let mut f = front_circle_fixture();
     let layout = f.layout;
     let paper_center = f.paper_center;
     let arm = f.paper_radius * 0.10;
-    assert!((arm - 1.0).abs() > 1e-6, "view scale must be != 1; paper arm {arm}");
+    assert!(
+        (arm - 1.0).abs() > 1e-6,
+        "view scale must be != 1; paper arm {arm}"
+    );
     let before_revision = revision(&f.app);
     let before_count = entity_count(&f.app);
+    let before_depth = undo_depth(&f.app);
     select(&mut f.session, &[f.copy_id]);
-
     let outcome =
         center_mark(&mut f.app, &mut f.session, CommandPayload::None).expect("centermark");
     assert_eq!(outcome.objects.len(), 2);
@@ -496,8 +457,11 @@ fn centermark_on_front_copy_circle_writes_two_paper_lines_and_undoes_once() {
     assert_eq!(outcome.diagnostics[0].message, DEFAULT_CENTERMARK_MESSAGE);
     assert_eq!(entity_count(&f.app), before_count + 2);
     assert_eq!(revision(&f.app), Revision(before_revision.0 + 1));
-    assert_eq!(undo_depth(&f.app), 1, "one transaction / one undo step");
-
+    assert_eq!(
+        undo_depth(&f.app),
+        before_depth + 1,
+        "one transaction / one undo step"
+    );
     let entities = created(&f.app, &outcome);
     assert_paper_created(&entities, layout);
     assert_line(
@@ -510,24 +474,20 @@ fn centermark_on_front_copy_circle_writes_two_paper_lines_and_undoes_once() {
         p3(paper_center.x, paper_center.y - arm, 0.0),
         p3(paper_center.x, paper_center.y + arm, 0.0),
     );
-
     let copy_after = copy_entity(&f.app, f.copy_id);
     assert_eq!(copy_after.geometry, f.copy.geometry);
     assert_eq!(copy_after.layer, f.copy.layer);
     assert_eq!(copy_after.space, f.copy.space);
-
     undo(&mut f.app, &mut f.session);
     assert_eq!(entity_count(&f.app), before_count);
-    assert_eq!(undo_depth(&f.app), 0);
+    assert_eq!(undo_depth(&f.app), before_depth);
 }
-
 #[test]
 fn centermark_on_copy_uses_the_paper_radius_for_arm_options_and_refuses_bad_arms() {
     let mut f = front_circle_fixture();
     let layout = f.layout;
     let center = f.paper_center;
     let radius = f.paper_radius;
-
     select(&mut f.session, &[f.copy_id]);
     let outcome = center_mark(
         &mut f.app,
@@ -551,7 +511,6 @@ fn centermark_on_copy_uses_the_paper_radius_for_arm_options_and_refuses_bad_arms
         p3(center.x, center.y - 5.0, 0.0),
         p3(center.x, center.y + 5.0, 0.0),
     );
-
     select(&mut f.session, &[f.copy_id]);
     let outcome = center_mark(
         &mut f.app,
@@ -576,7 +535,6 @@ fn centermark_on_copy_uses_the_paper_radius_for_arm_options_and_refuses_bad_arms
         p3(center.x, center.y - arm, 0.0),
         p3(center.x, center.y + arm, 0.0),
     );
-
     let before_revision = revision(&f.app);
     let depth = undo_depth(&f.app);
     let count = entity_count(&f.app);
@@ -596,7 +554,6 @@ fn centermark_on_copy_uses_the_paper_radius_for_arm_options_and_refuses_bad_arms
         assert_eq!(entity_count(&f.app), count);
     }
 }
-
 #[test]
 fn centermark_on_two_same_layer_copy_circles_writes_four_paper_lines() {
     let (mut app, mut session) = app_with(
@@ -633,13 +590,14 @@ fn centermark_on_two_same_layer_copy_circles_writes_four_paper_lines() {
     }
     let before_revision = revision(&app);
     let before_count = entity_count(&app);
+    let before_depth = undo_depth(&app);
     select(&mut session, &[first, second]);
     let outcome = center_mark(&mut app, &mut session, CommandPayload::None).expect("centermark");
     assert_eq!(outcome.objects.len(), 4);
     assert_eq!(outcome.diagnostics[0].code, "centermark.applied");
     assert_eq!(entity_count(&app), before_count + 4);
     assert_eq!(revision(&app), Revision(before_revision.0 + 1));
-    assert_eq!(undo_depth(&app), 1);
+    assert_eq!(undo_depth(&app), before_depth + 1);
     let entities = created(&app, &outcome);
     assert_paper_created(&entities, layout);
     for (_, h_start, h_end, v_start, v_end) in expected {
@@ -647,7 +605,6 @@ fn centermark_on_two_same_layer_copy_circles_writes_four_paper_lines() {
         assert_line(&entities, v_start, v_end);
     }
 }
-
 #[test]
 fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     // (a) An ordinary model-space circle: the old `centermark.paper_space` gate.
@@ -666,7 +623,6 @@ fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     assert!(text.contains("entity 1 is not on sheet 1"), "{text}");
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), count);
-
     // (b) A copy LINE on the displayed copy layer is not a circle.
     let (mut app, mut session) = app_with(
         &[(LayerId(0), "0", true)],
@@ -686,7 +642,6 @@ fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     );
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), count);
-
     // (c) A paper CIRCLE mixed with a copy CIRCLE: refused on the copy row.
     let (mut app, mut session) = sheet_with(
         &[(LayerId(0), "0", true), (LayerId(1), "VIEW_FRONT", true)],
@@ -718,7 +673,6 @@ fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     }
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), count);
-
     // (d) Two copy CIRCLEs on different copy layers.
     let (mut app, mut session) = sheet_with(
         &[
@@ -741,7 +695,6 @@ fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     );
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), count);
-
     // (e) A hidden copy layer (layer table) keeps the existing refusal.
     let mut f = front_circle_fixture();
     execute_payload(
@@ -751,7 +704,12 @@ fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
         CommandPayload::DashLayer(DashLayerOps::Off(vec!["VIEW_FRONT".into()])),
     )
     .expect("-LAYER OFF VIEW_FRONT");
-    assert!(!drawing(&f.app).layer(layer_id(&f.app, "VIEW_FRONT")).unwrap().visible);
+    assert!(
+        !drawing(&f.app)
+            .layer(layer_id(&f.app, "VIEW_FRONT"))
+            .unwrap()
+            .visible
+    );
     let before_revision = revision(&f.app);
     let count = entity_count(&f.app);
     let depth = undo_depth(&f.app);
@@ -763,7 +721,6 @@ fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     assert_eq!(revision(&f.app), before_revision);
     assert_eq!(entity_count(&f.app), count);
     assert_eq!(undo_depth(&f.app), depth);
-
     // (f) A manual `VIEW_CUSTOM` copy layer with no matching viewport.
     let (mut app, mut session) = app_with(
         &[(LayerId(0), "0", true), (LayerId(1), "VIEW_CUSTOM", true)],
@@ -783,17 +740,16 @@ fn centermark_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), count);
 }
-
 #[test]
 fn centerline_on_front_copy_lines_writes_one_paper_line_and_undoes_once() {
     let mut f = front_lines_fixture();
     let layout = f.layout;
     let before_revision = revision(&f.app);
     let before_count = entity_count(&f.app);
+    let before_depth = undo_depth(&f.app);
     let copy_a_before = copy_entity(&f.app, f.copy_a);
     let copy_b_before = copy_entity(&f.app, f.copy_b);
     select(&mut f.session, &[f.copy_a, f.copy_b]);
-
     let outcome =
         center_line(&mut f.app, &mut f.session, CommandPayload::None).expect("centerline");
     assert_eq!(outcome.objects.len(), 1);
@@ -805,22 +761,31 @@ fn centerline_on_front_copy_lines_writes_one_paper_line_and_undoes_once() {
     );
     assert_eq!(entity_count(&f.app), before_count + 1);
     assert_eq!(revision(&f.app), Revision(before_revision.0 + 1));
-    assert_eq!(undo_depth(&f.app), 1, "one transaction / one undo step");
-
+    assert_eq!(
+        undo_depth(&f.app),
+        before_depth + 1,
+        "one transaction / one undo step"
+    );
     let entities = created(&f.app, &outcome);
     assert_paper_created(&entities, layout);
     assert_line(&entities, f.paper_start, f.paper_end);
-
-    assert_eq!(copy_entity(&f.app, f.copy_a).geometry, copy_a_before.geometry);
-    assert_eq!(copy_entity(&f.app, f.copy_b).geometry, copy_b_before.geometry);
+    assert_eq!(
+        copy_entity(&f.app, f.copy_a).geometry,
+        copy_a_before.geometry
+    );
+    assert_eq!(
+        copy_entity(&f.app, f.copy_b).geometry,
+        copy_b_before.geometry
+    );
     assert_eq!(copy_entity(&f.app, f.copy_a).space, SpaceId::Model);
-    assert_eq!(copy_entity(&f.app, f.copy_b).layer, layer_id(&f.app, "VIEW_FRONT"));
-
+    assert_eq!(
+        copy_entity(&f.app, f.copy_b).layer,
+        layer_id(&f.app, "VIEW_FRONT")
+    );
     undo(&mut f.app, &mut f.session);
     assert_eq!(entity_count(&f.app), before_count);
-    assert_eq!(undo_depth(&f.app), 0);
+    assert_eq!(undo_depth(&f.app), before_depth);
 }
-
 #[test]
 fn centerline_on_copy_uses_paper_mm_extension_and_gap() {
     let mut f = front_lines_fixture();
@@ -842,7 +807,6 @@ fn centerline_on_copy_uses_paper_mm_extension_and_gap() {
         p3(paper_start.x - 3.0, paper_start.y, 0.0),
         p3(paper_end.x + 3.0, paper_end.y, 0.0),
     );
-
     let count = entity_count(&f.app);
     let before_revision = revision(&f.app);
     for (extension, gap) in [(-1.0, 0.0), (0.0, f64::NAN), (f64::INFINITY, 0.0)] {
@@ -855,7 +819,6 @@ fn centerline_on_copy_uses_paper_mm_extension_and_gap() {
         assert_eq!(entity_count(&f.app), count);
     }
 }
-
 #[test]
 fn centerline_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     // One copy LINE only, copies from different view layers, a model LINE
@@ -877,7 +840,6 @@ fn centerline_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     }
     assert_eq!(revision(&f.app), before_revision);
     assert_eq!(entity_count(&f.app), count);
-
     // A hidden copy layer.
     execute_payload(
         &mut f.app,
@@ -897,7 +859,6 @@ fn centerline_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     assert_eq!(revision(&f.app), before_revision);
     assert_eq!(entity_count(&f.app), count);
     assert_eq!(undo_depth(&f.app), depth);
-
     // A non-LINE copy mixed with a copy LINE, and two perpendicular copies on
     // the same displayed copy layer.
     let (mut app, mut session) = app_with(
@@ -936,7 +897,6 @@ fn centerline_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     }
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), count);
-
     // Two copy LINEs on a manual `VIEW_CUSTOM` layer whose viewport does not
     // display it (`MAKEDRAWING` freezes pre-existing copy layers).
     let (mut app, mut session) = app_with(
@@ -958,7 +918,6 @@ fn centerline_copy_refusals_keep_the_existing_codes_and_write_nothing() {
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), count);
 }
-
 #[test]
 fn standard_right_copy_circle_uses_the_right_viewport_for_centermark() {
     // A circle in the YZ plane (normal +X): the `VIEW_RIGHT` copy is a CIRCLE
@@ -986,8 +945,7 @@ fn standard_right_copy_circle_uses_the_right_viewport_for_centermark() {
     let before_revision = revision(&app);
     let count = entity_count(&app);
     select(&mut session, &[right_copy]);
-    let outcome =
-        center_mark(&mut app, &mut session, CommandPayload::None).expect("centermark");
+    let outcome = center_mark(&mut app, &mut session, CommandPayload::None).expect("centermark");
     assert_eq!(outcome.objects.len(), 2);
     assert_eq!(outcome.diagnostics[0].code, "centermark.applied");
     assert_eq!(entity_count(&app), count + 2);

@@ -100,7 +100,7 @@ fn copy_selection_view<'a>(
     let layer = drawing.layer(first.layer)?;
     if !layer.visible
         || !is_dimension_copy_layer(&layer.name)
-        || !is_model_source_layer(drawing, layer.id)
+        || is_model_source_layer(drawing, layer.id)
     {
         return None;
     }
@@ -162,8 +162,7 @@ impl Application {
                         y: center.y,
                         z: center.z,
                     });
-                    let paper_radius =
-                        (edge.x - paper_center.x).hypot(edge.y - paper_center.y);
+                    let paper_radius = (edge.x - paper_center.x).hypot(edge.y - paper_center.y);
                     if !paper_radius.is_finite() || paper_radius <= 0.0 {
                         return Err(invalid(
                             "centermark",
