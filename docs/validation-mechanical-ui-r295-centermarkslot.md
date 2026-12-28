@@ -98,3 +98,8 @@ python3 scripts/check-i18n.py
 - 槽判定按任务列表执行，不校验 arc 起始角/凸向（`|sweep|=π` 且线端点匹配即可）；`SLOT` 命令生成的实际几何满足。
 - 视图副本成功路径依赖复制层几何仍为 2 LINE + 2 ARC（`DRAWVIEW BOTTOM` 等面视图）；`DRAWVIEW FRONT` 侧视退化按 `centermark.slot_selection` 拒绝。
 - `docs/compatibility.md`、`docs/mechanical-command-target.md` 由主控更新。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`centermark_slot.rs` 测试 `slot_entities` 闭包内 `SpaceId` 需 clone（编译错误）；`cad-ui-core` 语法测试 `typed_command_argument("CENTERMARK SLOT")` 实际返回 `Some(("CENTERMARK","SLOT"))`（解析拒绝由后续 annot_argument 处理），断言同步；`cargo fmt --all`。
+- 主控验证：`cad-app --lib centermark` 32 passed、`cad-ui-core --lib centermark` 1、`cad-ui-core --lib` 1662 / 1 ignored、`cad-app --lib` 5687 / 3 ignored、10-crate clippy、fmt、`npm test` 6853 / 0 failed、`npm run build` OK、门禁（i18n 11127、file-size 7598、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
