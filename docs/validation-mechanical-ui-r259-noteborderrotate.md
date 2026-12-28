@@ -81,3 +81,8 @@ cargo check --workspace --lib --target wasm32-unknown-unknown --locked
 3. **历史文档引用**：r255 验证文档仍引用旧测试名 `drawnote_border_stays_axis_aligned_when_the_text_is_rotated`；本轮只更新现行测试名，未改历史验证文档。
 4. **未检查其它依赖旧轴对齐边框断言的测试**：全仓 grep 确认只有 `drawnote_angle.rs` 旧测试 ④ 与 `note.rs`（无 ANGLE）涉及 BORDER 几何；`cad-ui-core` 解析测试仅断言 `DrawNoteInput` 字段/参数，不受影响；仍需主控全量/10-crate 验证确认无遗漏。
 5. 无持久化格式/诊断/schema 改动；边框旋转完全由写入时几何表达，`.ymodel` 仅存 TEXT 的 `rotation` 与 4 条 LINE 坐标，不兼容性风险低。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `app_drawing_note.rs`/`drawnote_angle.rs`；`cargo fmt --all -- --check` 通过。
+- 主控验证：`cad-app --lib drawnote` 22 passed、`cad-app --lib note` 26、`cad-app --lib` 5482 / 3 ignored、`cad-ui-core --lib` 1614 / 1 ignored、10-crate clippy、fmt、`npm test` 6763 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11105、file-size 7500、architecture 42）通过。

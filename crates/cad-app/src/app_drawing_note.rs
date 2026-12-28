@@ -288,10 +288,7 @@ impl Application {
                 corners.map(|(px, py)| {
                     let dx = px - input.x;
                     let dy = py - input.y;
-                    (
-                        input.x + dx * cos - dy * sin,
-                        input.y + dx * sin + dy * cos,
-                    )
+                    (input.x + dx * cos - dy * sin, input.y + dx * sin + dy * cos)
                 })
             };
             for (start, end) in [

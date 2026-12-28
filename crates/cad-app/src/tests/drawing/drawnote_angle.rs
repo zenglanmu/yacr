@@ -551,10 +551,8 @@ fn border_and_leader_rotate_only_the_border() {
         assert_eq!(rotated_entity.draw_order, 795);
         assert_eq!(rotated_entity.layer, LayerId(0));
         assert_eq!(rotated_entity.space, SpaceId::Paper(LayoutId(1)));
-        let ((plain_start, plain_end), (got_start, got_end)) = (
-            line_points(plain_entity),
-            line_points(rotated_entity),
-        );
+        let ((plain_start, plain_end), (got_start, got_end)) =
+            (line_points(plain_entity), line_points(rotated_entity));
         let expected_start = rotate_about(plain_start.0, plain_start.1, 35.0, 200.0, angle);
         let expected_end = rotate_about(plain_end.0, plain_end.1, 35.0, 200.0, angle);
         assert!((got_start.0 - expected_start.0).abs() < 1e-9);
