@@ -135,8 +135,7 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
 /// 3.0 mm high with a 0.7 width factor plus 1.0 mm padding on each side.
 pub(crate) fn text_box_half_extents(item: u32) -> (f64, f64) {
     let digits = item.to_string().len() as f64;
-    let half_w = (digits * SYMBOL_TEXT_HEIGHT * TEXT_DIGIT_WIDTH_FACTOR / 2.0
-        + TEXT_BOX_PADDING)
+    let half_w = (digits * SYMBOL_TEXT_HEIGHT * TEXT_DIGIT_WIDTH_FACTOR / 2.0 + TEXT_BOX_PADDING)
         .max(TEXT_BOX_MIN_HALF_WIDTH);
     let half_h = SYMBOL_TEXT_HEIGHT / 2.0 + TEXT_BOX_PADDING;
     (half_w, half_h)

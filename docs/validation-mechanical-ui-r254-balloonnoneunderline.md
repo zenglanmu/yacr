@@ -195,3 +195,8 @@ python3 scripts/check-fixture-manifest.py
 - 所有前端测试按 13 项形状 / 14 个 shape i18n 键（含父键）与 11104 总键数更新；
   若主控此前轮次有额外键数变动需以实际文件为准。
 - 未运行任何编译/测试，Rust 语法与 TS 可剥离语法仅按静态阅读确认；由主控运行验证。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `app_drawing_symbols.rs`/`app_drawing_symbols_balloon.rs`/`balloon_none_underline.rs`；`cargo fmt --all -- --check` 通过。
+- `cargo test -p cad-app --lib balloon` 36 passed、`cad-ui-core --lib balloon_argument` 2、`cad-app --lib` 5471 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、`npm test` 6761、`npm run build` OK、门禁（i18n 11104、file-size 7498、architecture 42）通过。

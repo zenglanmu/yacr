@@ -169,7 +169,10 @@ fn assert_centered_text(entity: &DbEntity, label: &str, at: (f64, f64)) {
         position.x,
         position.y
     );
-    assert!((height - 3.0).abs() < 1e-9, "3 mm text height, got {height}");
+    assert!(
+        (height - 3.0).abs() < 1e-9,
+        "3 mm text height, got {height}"
+    );
     assert_eq!(*h_align, cad_domain::TextAlignH::Center);
     assert_eq!(*v_align, cad_domain::TextAlignV::Middle);
 }
@@ -591,8 +594,8 @@ fn none_and_underline_keep_the_sheet_item_and_layer_gates() {
 
     let (mut app, mut session) = sheet_without_layer_zero();
     for shape in [crate::BalloonShape::None, crate::BalloonShape::Underline] {
-        let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, None, shape)
-            .expect_err("no layer 0");
+        let error =
+            run_shape(&mut app, &mut session, 7, 35.0, 200.0, None, shape).expect_err("no layer 0");
         assert!(
             format!("{error}").contains("drawing.missing_layer"),
             "{error}"
