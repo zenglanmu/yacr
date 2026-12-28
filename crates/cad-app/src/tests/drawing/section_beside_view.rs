@@ -593,7 +593,11 @@ fn undo_restores_the_two_viewport_layout_after_a_section_beside_a_side_view() {
         sheet.viewports, before_sheet.viewports,
         "undo restores the parent and projected side viewport clips/transforms/overrides"
     );
-    assert_eq!(after.revision(), revision);
+    assert_eq!(
+        after.revision(),
+        Revision(revision.0 + 2),
+        "the section command and its undo each bump the revision"
+    );
     assert_eq!(after.entities().count(), before.entities().count());
     assert!(!after
         .layers()

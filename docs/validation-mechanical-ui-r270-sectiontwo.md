@@ -148,3 +148,8 @@ python3 scripts/check-architecture.py
 - 未把 `SECTIONVIEW` 后的图纸接入 `DRAWVIEW` 追加路径：`app_drawing_view_more` 的
   `is_projected_view_layout` 要求每个 viewport 唯一可见层是 `VIEW_*`；含剖视 viewport 的图纸
   追加 `DRAWVIEW` 仍按旧 `drawing.view_limit` 拒绝（既有行为，本轮未改）。
+
+## 主控验证修正（2026-12-29）
+
+- 新 `undo_restores_the_two_viewport_layout_after_a_section_beside_a_side_view` 期望 undo 后 revision 与 section 前相等，与既有 section 契约（命令 + undo 各 bump 一次 revision，见 `section_hatch_scale`）不符；改为 `Revision(revision.0 + 2)` 并保留一段说明。
+- 主控验证：`cargo test -p cad-app --lib section` 108 passed、`cad-app --lib` 5541 / 3 ignored、`cad-ui-core --lib` 1637 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11115、file-size 7527、architecture 42）通过。
