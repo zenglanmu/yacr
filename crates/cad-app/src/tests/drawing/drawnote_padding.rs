@@ -79,6 +79,7 @@ fn padding_note(
                 angle,
                 justify,
                 padding,
+                border_shape: None,
             }),
         },
     )

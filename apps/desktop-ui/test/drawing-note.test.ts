@@ -394,6 +394,56 @@ test('drawNoteCommand prefixes literal TEXT for notes starting with PADDING', ()
   );
 });
 
+test('drawNoteCommand emits the optional BORDER style and refuses bad styles', () => {
+  for (const [shape, token] of [
+    ['circle', 'CIRCLE'],
+    ['triangle', 'TRIANGLE'],
+    ['hexagon', 'HEXAGON'],
+    ['diamond', 'DIAMOND'],
+    ['pentagon', 'PENTAGON'],
+  ]) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'NOTE', '', '', true, '', '', '', '', shape),
+      `DRAWNOTE BORDER ${token} 35 200 NOTE`,
+      shape,
+    );
+  }
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', true, '', '', '', '', '  Circle  '),
+    'DRAWNOTE BORDER CIRCLE 35 200 NOTE',
+  );
+  // Blank, BOX and the legacy no-shape form all keep the old output verbatim.
+  for (const shape of ['', '   ', 'box', 'BOX']) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'NOTE', '', '', true, '', '', '', '', shape),
+      'DRAWNOTE BORDER 35 200 NOTE',
+      JSON.stringify(shape),
+    );
+  }
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', 80, 220, true, '5', '-45', 'center', '2', 'hexagon'),
+    'DRAWNOTE BORDER HEXAGON 35 200 LEADER 80 220 HEIGHT 5 ANGLE -45 JUSTIFY CENTER PADDING 2 NOTE',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'HEIGHT 5', 80, 220, true, '', '', '', '', 'diamond'),
+    'DRAWNOTE BORDER DIAMOND 35 200 LEADER 80 220 TEXT HEIGHT 5',
+  );
+  for (const shape of ['square', 'CIRCLEX', 'flag', '0', 'circle triangle']) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'NOTE', '', '', true, '', '', '', '', shape),
+      null,
+      String(shape),
+    );
+  }
+  for (const shape of ['circle', 'box', 'pentagon']) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'NOTE', '', '', false, '', '', '', '', shape),
+      null,
+      `a style without a border is refused: ${shape}`,
+    );
+  }
+});
+
 test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);
@@ -402,7 +452,11 @@ test('the note panel exposes optional leader inputs and one cad_command funnel',
   assert.match(source, /const \[height, setHeight\] = useState\(''\);/);
   assert.match(source, /const \[angle, setAngle\] = useState\(''\);/);
   assert.match(source, /const \[justify, setJustify\] = useState\(''\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding\)/);
+  assert.match(source, /const \[borderShape, setBorderShape\] = useState\(''\);/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding, borderShape\)/);
+  assert.match(source, /drawing\.note_panel\.border_style/);
+  assert.match(source, /value=\{borderShape\}/);
+  assert.match(source, /setBorderShape\(event\.currentTarget\.value\)/);
   assert.match(source, /drawing\.note_panel\.leader_x/);
   assert.match(source, /drawing\.note_panel\.leader_y/);
   assert.match(source, /drawing\.note_panel\.height/);
@@ -416,11 +470,19 @@ test('the note panel exposes optional leader inputs and one cad_command funnel',
   for (const value of ['', 'left', 'center', 'right']) {
     assert.match(source, new RegExp(`<option value="${value}">`));
   }
-  assert.equal(source.match(/<option /g)?.length, 4, 'the justify select exposes four options');
+  assert.equal(
+    source.match(/<option /g)?.length,
+    11,
+    'the justify select exposes four options and the border-style select six styles plus Default',
+  );
+  for (const value of ['box', 'circle', 'triangle', 'hexagon', 'diamond', 'pentagon']) {
+    assert.match(source, new RegExp(`<option value="${value}">`));
+  }
   assert.match(source, /drawing\.note\.border/);
   assert.match(source, /type="checkbox"/);
   assert.match(source, /checked=\{border\}/);
-  assert.match(source, /setBorder\(event\.currentTarget\.checked\)/);
+  assert.match(source, /const next = event\.currentTarget\.checked;/);
+  assert.match(source, /if \(!next\) setBorderShape\(''\);/);
   assert.match(source, /t\('drawing\.note_panel\.invalid'\)/);
   assert.match(source, /role="alert"/);
   assert.equal(
@@ -455,6 +517,7 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
     'drawing.note_panel.justify_left',
     'drawing.note_panel.justify_center',
     'drawing.note_panel.justify_right',
+    'drawing.note_panel.border_style',
     'drawing.note.border',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
@@ -487,6 +550,10 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
   assert.equal(en['drawing.note_panel.justify_right'], 'Right');
   assert.equal(zh['drawing.note.border'], '边框');
   assert.equal(en['drawing.note.border'], 'Border');
+  assert.equal(zh['drawing.note_panel.border_style'], '边框样式');
+  assert.equal(en['drawing.note_panel.border_style'], 'Border style');
+  assert.equal(zh['drawing.balloon.shape.circle'], '圆形');
+  assert.equal(en['drawing.balloon.shape.circle'], 'Circle');
 });
 
 test('the note work stays within the code-file size gate', async () => {

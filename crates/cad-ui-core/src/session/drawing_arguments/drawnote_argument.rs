@@ -1,6 +1,12 @@
-//! `DRAWNOTE` typed-argument grammar: `[BORDER] <x> <y> [LEADER <tx> <ty>]
-//! [HEIGHT <mm>] [ANGLE <deg>] [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>]
-//! [TEXT] <text>`.
+//! `DRAWNOTE` typed-argument grammar: `[BORDER [BOX|CIRCLE|TRIANGLE|HEXAGON|
+//! DIAMOND|PENTAGON]] <x> <y> [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
+//! [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>] [TEXT] <text>`.
+//!
+//! A leading `BORDER` without a following known shape keeps the legacy
+//! rectangular border; a known shape token (case-insensitive) right after
+//! `BORDER` selects that outline and is consumed before the coordinates. A
+//! token that is neither a shape nor a valid coordinate keeps the legacy
+//! coordinate parsing and its `drawing.note_position` refusal.
 //!
 //! The note position, optional border and leader are followed by the optional
 //! `HEIGHT`, `ANGLE`, `JUSTIFY` and `PADDING` keywords in any order, each at
@@ -17,10 +23,11 @@
 use super::*;
 
 impl super::super::CadSession {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
-    /// [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>] [TEXT] <text>`: paper
-    /// coordinates plus the free-text remainder, an optional rectangular
-    /// border, an optional leader target, an optional text height and an
+    /// `DRAWNOTE [BORDER [SHAPE]] x y [LEADER <tx> <ty>] [HEIGHT <mm>]
+    /// [ANGLE <deg>] [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>] [TEXT] <text>`:
+    /// paper coordinates plus the free-text remainder, an optional border
+    /// with an optional `BOX|CIRCLE|TRIANGLE|HEXAGON|DIAMOND|PENTAGON` outline
+    /// style, an optional leader target, an optional text height and an
     /// optional text rotation in degrees, an optional horizontal text
     /// alignment, an optional border padding in millimetres, plus an optional
     /// literal `TEXT` marker. `HEIGHT`, `ANGLE`, `JUSTIFY` and `PADDING` may
@@ -42,9 +49,14 @@ impl super::super::CadSession {
 
 /// Parse the typed `DRAWNOTE` argument.
 ///
-/// A leading `BORDER` token (any case) requests the rectangular border around
-/// the annotation text; the remaining tokens are read exactly like the plain
-/// form. A `BORDER` anywhere else stays part of the text.
+/// A leading `BORDER` token (any case) requests a border around the annotation
+/// text; the remaining tokens are read exactly like the plain form. When the
+/// token right after `BORDER` is one of the shape names (`BOX`, `CIRCLE`,
+/// `TRIANGLE`, `HEXAGON`, `DIAMOND`, `PENTAGON`, case-insensitive) it is
+/// consumed as the outline style, and the tokens after it are the coordinates.
+/// Otherwise the token stays the first coordinate, so `BORDER 35 200 NOTE`
+/// keeps the legacy rectangular border. A `BORDER` anywhere else stays part of
+/// the text.
 ///
 /// The token `LEADER` (any case) after the two note coordinates starts the
 /// leader form and must be followed by two finite paper target numbers. A note
@@ -87,8 +99,13 @@ pub(crate) fn parse_drawnote_argument(
     let border = words
         .peek()
         .is_some_and(|word| word.eq_ignore_ascii_case("BORDER"));
+    let mut border_shape = None;
     if border {
         words.next();
+        if let Some(shape) = words.peek().copied().and_then(border_shape_of) {
+            border_shape = Some(shape);
+            words.next();
+        }
     }
     let (Some(x), Some(y)) = (words.next(), words.next()) else {
         return Err(format!(
@@ -258,9 +275,23 @@ pub(crate) fn parse_drawnote_argument(
         leader,
         text: note,
         border,
+        border_shape,
         height,
         angle,
         justify,
         padding,
     })
+}
+
+/// Map one case-insensitive `BORDER` style token to its outline style.
+fn border_shape_of(word: &str) -> Option<cad_app::BorderShape> {
+    match word.to_ascii_uppercase().as_str() {
+        "BOX" => Some(cad_app::BorderShape::Box),
+        "CIRCLE" => Some(cad_app::BorderShape::Circle),
+        "TRIANGLE" => Some(cad_app::BorderShape::Triangle),
+        "HEXAGON" => Some(cad_app::BorderShape::Hexagon),
+        "DIAMOND" => Some(cad_app::BorderShape::Diamond),
+        "PENTAGON" => Some(cad_app::BorderShape::Pentagon),
+        _ => None,
+    }
 }

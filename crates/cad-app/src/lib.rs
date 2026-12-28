@@ -223,7 +223,7 @@ pub use api::{
 };
 pub use app_drawing_bom_columns::BomColumnInput;
 pub use app_drawing_detail::DetailViewInput;
-pub use app_drawing_note::DrawNoteInput;
+pub use app_drawing_note::{BorderShape, DrawNoteInput};
 pub use app_drawing_revisions::{
     is_valid_revision_approved, is_valid_revision_date, is_valid_revision_description,
     is_valid_revision_label, next_revision_label, RevisionRow, REVISION_DETAIL_MAX_BYTES,

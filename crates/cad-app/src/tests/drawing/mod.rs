@@ -336,6 +336,7 @@ mod detail_scale;
 mod detail_source_filter;
 mod detail_spline_source;
 mod drawnote_angle;
+mod drawnote_border_style;
 mod drawnote_justify;
 mod drawnote_padding;
 mod make_unique;

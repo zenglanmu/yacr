@@ -12,11 +12,15 @@
 //! starts at the note origin. An optional leader adds
 //! a paper LINE from the note insertion point to a target point plus a two-leg
 //! V arrowhead whose tip sits on that target (all in the same transaction).
-//! An optional rectangular border adds four paper LINEs around the text box
-//! (also in the same transaction); its padding from the estimated text box is
-//! 1.0 mm unless `PADDING <mm>` overrides it (`PADDING 0` puts the border
-//! tight on the text box). There is no background mask, symbol or associative
-//! attachment: those stay explicit pending rows.
+//! An optional border adds an outline around the estimated text box (also in
+//! the same transaction): the default `BOX` is four paper LINEs, while
+//! `CIRCLE`, `TRIANGLE`, `HEXAGON`, `DIAMOND` and `PENTAGON` select the
+//! matching paper outline (one ELLIPSE for the circle, closed LINEs for the
+//! polygons). Its padding from the estimated text box is 1.0 mm unless
+//! `PADDING <mm>` overrides it (`PADDING 0` puts the border tight on the text
+//! box). The border shares the text rotation about `(x, y)`. There is no
+//! background mask, symbol or associative attachment: those stay explicit
+//! pending rows.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -60,6 +64,19 @@ const NOTE_MAX_PADDING: f64 = 1000.0;
 const NOTE_BORDER_WIDTH_FACTOR: f64 = 0.7;
 const NOTE_MAX_BYTES: usize = 256;
 
+/// Optional border outline style selected by
+/// `DRAWNOTE BORDER [BOX|CIRCLE|TRIANGLE|HEXAGON|DIAMOND|PENTAGON]`.
+/// The default/legacy `BORDER` form is [`BorderShape::Box`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BorderShape {
+    Box,
+    Circle,
+    Triangle,
+    Hexagon,
+    Diamond,
+    Pentagon,
+}
+
 /// The payload of one `DRAWNOTE` placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawNoteInput {
@@ -70,6 +87,10 @@ pub struct DrawNoteInput {
     pub text: String,
     /// `true` writes four paper LINEs around the estimated text box.
     pub border: bool,
+    /// Optional border outline style; `None` and `Some(BorderShape::Box)`
+    /// both keep the legacy four-LINE rectangular border. It has no effect
+    /// when `border` is `false`.
+    pub border_shape: Option<BorderShape>,
     /// Optional text height on paper (millimetres); `None` keeps the default
     /// 3.5 mm. It must be finite and `0 < height <= 1000`.
     pub height: Option<f64>,
@@ -127,16 +148,67 @@ fn paper_line(
     }
 }
 
+/// Rotate a point about `origin` by `rotation` (radians, counter-clockwise).
+fn rotate_point(point: (f64, f64), origin: (f64, f64), rotation: f64) -> (f64, f64) {
+    if rotation == 0.0 {
+        return point;
+    }
+    let (sin, cos) = rotation.sin_cos();
+    let dx = point.0 - origin.0;
+    let dy = point.1 - origin.1;
+    (
+        origin.0 + dx * cos - dy * sin,
+        origin.1 + dx * sin + dy * cos,
+    )
+}
+
+/// Rotate a direction vector by `rotation` (radians, counter-clockwise).
+fn rotate_vector(vector: (f64, f64), rotation: f64) -> (f64, f64) {
+    if rotation == 0.0 {
+        return vector;
+    }
+    let (sin, cos) = rotation.sin_cos();
+    (
+        vector.0 * cos - vector.1 * sin,
+        vector.0 * sin + vector.1 * cos,
+    )
+}
+
+/// Push the closed LINE loop through `vertices` (rotated about `origin` when
+/// the angle is non-zero) in vertex order.
+fn push_polygon(
+    entities: &mut Vec<DbEntity>,
+    candidate: &mut cad_db::DrawingDatabase,
+    layout: LayoutId,
+    vertices: &[(f64, f64)],
+    origin: (f64, f64),
+    rotation: f64,
+) {
+    for index in 0..vertices.len() {
+        let start = rotate_point(vertices[index], origin, rotation);
+        let end = rotate_point(vertices[(index + 1) % vertices.len()], origin, rotation);
+        entities.push(paper_line(
+            candidate.allocate_entity_id(),
+            layout,
+            start,
+            end,
+            NOTE_BORDER_ORDER,
+        ));
+    }
+}
+
 impl Application {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
-    /// [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>] [TEXT] <text>`:
+    /// `DRAWNOTE [BORDER [BOX|CIRCLE|TRIANGLE|HEXAGON|DIAMOND|PENTAGON]] x y
+    /// [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] [JUSTIFY LEFT|CENTER|RIGHT]
+    /// [PADDING <mm>] [TEXT] <text>`:
     /// write one paper TEXT annotation with an optional text height and an
     /// optional rotation (degrees, applied to the TEXT and the border), an
     /// optional horizontal alignment (stored on the TEXT `h_align` and used to
     /// place the border estimate), an optional border padding in millimetres
     /// (default 1.0), with a leader its LINE and V arrowhead, and with a
-    /// border four paper LINEs around the estimated (unrotated) text box,
-    /// rotated about the note origin when the angle is non-zero. The optional
+    /// border in the selected outline style around the estimated (unrotated)
+    /// text box, rotated about the note origin when the angle is non-zero.
+    /// The default/`BOX` style is the legacy four paper LINEs. The optional
     /// parse-time `TEXT` literal marker is already consumed: `input.text` is
     /// the literal text (which may start with `HEIGHT`, `ANGLE`, `JUSTIFY`,
     /// `PADDING` or `TEXT`).
@@ -149,8 +221,8 @@ impl Application {
             CommandPayload::DrawNote(input) => input.clone(),
             _ => return Err(invalid(
                 "drawing.note_payload",
-                "DRAWNOTE takes a DrawNote { x, y, leader, text, border, height, angle, justify, \
-                 padding } payload",
+                "DRAWNOTE takes a DrawNote { x, y, leader, text, border, border_shape, height, \
+                 angle, justify, padding } payload",
             )),
         };
         let SpaceId::Paper(layout) = session.active_space else {
@@ -305,6 +377,7 @@ impl Application {
                 ));
             }
         }
+        let border_shape = input.border_shape.unwrap_or(BorderShape::Box);
         if input.border {
             // The border is sized from the unrotated text box and rotated
             // about the note origin together with the TEXT when ANGLE is
@@ -322,30 +395,149 @@ impl Application {
             };
             let bottom = input.y - padding;
             let top = input.y + height + padding;
-            let corners = [(left, bottom), (right, bottom), (right, top), (left, top)];
-            let corners = if rotation == 0.0 {
-                corners
-            } else {
-                let (sin, cos) = rotation.sin_cos();
-                corners.map(|(px, py)| {
-                    let dx = px - input.x;
-                    let dy = py - input.y;
-                    (input.x + dx * cos - dy * sin, input.y + dx * sin + dy * cos)
-                })
-            };
-            for (start, end) in [
-                (corners[0], corners[1]),
-                (corners[1], corners[2]),
-                (corners[2], corners[3]),
-                (corners[3], corners[0]),
-            ] {
-                entities.push(paper_line(
-                    candidate.allocate_entity_id(),
-                    layout,
-                    start,
-                    end,
-                    NOTE_BORDER_ORDER,
-                ));
+            let origin = (input.x, input.y);
+            match border_shape {
+                BorderShape::Box => {
+                    let corners = [(left, bottom), (right, bottom), (right, top), (left, top)];
+                    let corners = if rotation == 0.0 {
+                        corners
+                    } else {
+                        corners.map(|corner| rotate_point(corner, origin, rotation))
+                    };
+                    for (start, end) in [
+                        (corners[0], corners[1]),
+                        (corners[1], corners[2]),
+                        (corners[2], corners[3]),
+                        (corners[3], corners[0]),
+                    ] {
+                        entities.push(paper_line(
+                            candidate.allocate_entity_id(),
+                            layout,
+                            start,
+                            end,
+                            NOTE_BORDER_ORDER,
+                        ));
+                    }
+                }
+                BorderShape::Circle => {
+                    // Keep the ellipse bounding box equal to the border
+                    // rectangle: the longer semi-axis is the major axis and
+                    // the ratio stays in `(0, 1]`.
+                    let box_height = top - bottom;
+                    let (center, major_axis, ratio) = if width >= box_height {
+                        (
+                            ((left + right) / 2.0, (bottom + top) / 2.0),
+                            (width / 2.0, 0.0),
+                            box_height / width,
+                        )
+                    } else {
+                        (
+                            ((left + right) / 2.0, (bottom + top) / 2.0),
+                            (0.0, box_height / 2.0),
+                            width / box_height,
+                        )
+                    };
+                    let center = rotate_point(center, origin, rotation);
+                    let major_axis = rotate_vector(major_axis, rotation);
+                    let id = candidate.allocate_entity_id();
+                    entities.push(DbEntity {
+                        object: cad_db::DbObject {
+                            id: ObjectId(id.0),
+                            type_key: "AcDbEllipse".into(),
+                            revision: Revision(0),
+                            source_handle: None,
+                        },
+                        id,
+                        layer: LayerId(0),
+                        space: SpaceId::Paper(layout),
+                        geometry: SemanticGeometry::Ellipse {
+                            center: Point3 {
+                                x: center.0,
+                                y: center.1,
+                                z: 0.0,
+                            },
+                            normal: Point3 {
+                                x: 0.0,
+                                y: 0.0,
+                                z: 1.0,
+                            },
+                            major_axis: Point3 {
+                                x: major_axis.0,
+                                y: major_axis.1,
+                                z: 0.0,
+                            },
+                            ratio,
+                            start: 0.0,
+                            sweep: std::f64::consts::TAU,
+                        },
+                        draw_order: NOTE_BORDER_ORDER,
+                    });
+                }
+                BorderShape::Triangle => {
+                    let cx = (left + right) / 2.0;
+                    let vertices = [(left, bottom), (right, bottom), (cx, top)];
+                    push_polygon(
+                        &mut entities,
+                        &mut candidate,
+                        layout,
+                        &vertices,
+                        origin,
+                        rotation,
+                    );
+                }
+                BorderShape::Diamond => {
+                    let cx = (left + right) / 2.0;
+                    let cy = (bottom + top) / 2.0;
+                    let vertices = [(cx, top), (right, cy), (cx, bottom), (left, cy)];
+                    push_polygon(
+                        &mut entities,
+                        &mut candidate,
+                        layout,
+                        &vertices,
+                        origin,
+                        rotation,
+                    );
+                }
+                BorderShape::Hexagon => {
+                    let w = right - left;
+                    let cy = (bottom + top) / 2.0;
+                    let vertices = [
+                        (left + 0.25 * w, bottom),
+                        (left + 0.75 * w, bottom),
+                        (right, cy),
+                        (left + 0.75 * w, top),
+                        (left + 0.25 * w, top),
+                        (left, cy),
+                    ];
+                    push_polygon(
+                        &mut entities,
+                        &mut candidate,
+                        layout,
+                        &vertices,
+                        origin,
+                        rotation,
+                    );
+                }
+                BorderShape::Pentagon => {
+                    let w = right - left;
+                    let h = top - bottom;
+                    let cx = (left + right) / 2.0;
+                    let vertices = [
+                        (cx, top),
+                        (right, top - 0.25 * h),
+                        (left + 0.8 * w, bottom),
+                        (left + 0.2 * w, bottom),
+                        (left, top - 0.25 * h),
+                    ];
+                    push_polygon(
+                        &mut entities,
+                        &mut candidate,
+                        layout,
+                        &vertices,
+                        origin,
+                        rotation,
+                    );
+                }
             }
         }
         let label = "drawnote";
@@ -379,10 +571,17 @@ impl Application {
             Some([tx, ty]) => format!(" with a leader line and arrow to ({tx} , {ty})"),
             None => String::new(),
         };
-        let border_detail = if input.border {
-            " with a rectangular border (4 paper lines)"
-        } else {
+        let border_detail = if !input.border {
             ""
+        } else {
+            match border_shape {
+                BorderShape::Box => " with a rectangular border (4 paper lines)",
+                BorderShape::Circle => " with a circular border (1 paper ellipse)",
+                BorderShape::Triangle => " with a triangular border (3 paper lines)",
+                BorderShape::Hexagon => " with a hexagonal border (6 paper lines)",
+                BorderShape::Diamond => " with a diamond border (4 paper lines)",
+                BorderShape::Pentagon => " with a pentagonal border (5 paper lines)",
+            }
         };
         Ok(CommandOutcome {
             objects,

@@ -3958,6 +3958,7 @@
   "drawing.note_panel.justify_center": "Center",
   "drawing.note_panel.justify_right": "Right",
   "drawing.note_panel.padding": "Border padding (mm, optional)",
+  "drawing.note_panel.border_style": "Border style",
   "drawing.note_panel.add": "Add note",
   "drawing.note_panel.leader_x": "Leader target X (optional)",
   "drawing.note_panel.leader_y": "Leader target Y (optional)",

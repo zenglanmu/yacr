@@ -79,6 +79,7 @@ fn justify_note(
                 angle,
                 justify,
                 padding,
+                border_shape: None,
             }),
         },
     )

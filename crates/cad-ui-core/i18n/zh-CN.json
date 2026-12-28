@@ -3958,6 +3958,7 @@
   "drawing.note_panel.justify_center": "居中",
   "drawing.note_panel.justify_right": "右",
   "drawing.note_panel.padding": "边框内边距（mm，可选）",
+  "drawing.note_panel.border_style": "边框样式",
   "drawing.note_panel.add": "添加注释",
   "drawing.note_panel.leader_x": "引线目标 X（可选）",
   "drawing.note_panel.leader_y": "引线目标 Y（可选）",

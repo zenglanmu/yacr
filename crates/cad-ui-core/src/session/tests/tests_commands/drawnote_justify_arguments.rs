@@ -66,6 +66,7 @@ fn drawnote_justify_reads_left_center_and_right_case_insensitively() {
                 angle: None,
                 justify: Some(expected),
                 padding: None,
+                border_shape: None,
             },
             "{value}"
         );
@@ -116,6 +117,7 @@ fn drawnote_justify_works_with_height_angle_and_text_in_any_order() {
         angle: Some(30.0),
         justify: Some(TextAlignH::Center),
         padding: None,
+        border_shape: None,
     };
     for argument in [
         "35 200 HEIGHT 5 JUSTIFY CENTER ANGLE 30 SEE DETAIL",
@@ -144,6 +146,7 @@ fn drawnote_justify_works_with_height_angle_and_text_in_any_order() {
             angle: None,
             justify: Some(TextAlignH::Right),
             padding: None,
+            border_shape: None,
         }
     );
     let doubled = parse_drawnote_argument(

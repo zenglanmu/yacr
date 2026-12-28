@@ -204,7 +204,7 @@ test('the hole hints mention the BSPT taper pipe names without new keys', async 
     ),
     'the Chinese hint lists all nine BSPT taper pipe names in table order',
   );
-  assert.equal(Object.keys(zh).length, 11121, 'the key count is 11121');
-  assert.equal(Object.keys(en).length, 11121, 'the key count is 11121');
+  assert.equal(Object.keys(zh).length, 11122, 'the key count is 11122');
+  assert.equal(Object.keys(en).length, 11122, 'the key count is 11122');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });

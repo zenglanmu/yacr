@@ -435,9 +435,11 @@ export function isDetailViewArgument(argument: string): boolean {
 }
 
 /**
- * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
+ * `DRAWNOTE [BORDER [SHAPE]] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
  * [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>] [TEXT] <text>`:
- * an optional case-insensitive leading `BORDER` keyword, two finite paper
+ * an optional case-insensitive leading `BORDER` keyword with an optional
+ * case-insensitive outline style `BOX`, `CIRCLE`, `TRIANGLE`, `HEXAGON`,
+ * `DIAMOND` or `PENTAGON` right after it, two finite paper
  * coordinates, an optional case-insensitive `LEADER` keyword with two finite
  * target coordinates, optional case-insensitive `HEIGHT`, `ANGLE` and
  * `JUSTIFY` and `PADDING` keywords in any order, each at most once (`HEIGHT` takes one
@@ -459,9 +461,16 @@ export function isDetailViewArgument(argument: string): boolean {
  */
 export function isDrawNoteArgument(argument: string): boolean {
   const parts = tokens(argument);
-  const body = parts.length > 0 && parts[0].toUpperCase() === 'BORDER'
-    ? parts.slice(1)
-    : parts;
+  let body = parts;
+  if (parts.length > 0 && parts[0].toUpperCase() === 'BORDER') {
+    body = parts.slice(1);
+    if (
+      body.length > 0
+      && ['BOX', 'CIRCLE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'PENTAGON'].includes(body[0].toUpperCase())
+    ) {
+      body = body.slice(1);
+    }
+  }
   if (body.length < 2) return false;
   if (!isFiniteDecimal(body[0]) || !isFiniteDecimal(body[1])) return false;
   const rest = body.slice(2);

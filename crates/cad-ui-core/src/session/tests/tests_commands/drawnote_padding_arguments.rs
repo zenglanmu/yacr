@@ -61,6 +61,7 @@ fn drawnote_padding_reads_zero_middle_and_upper_bound() {
                 angle: None,
                 justify: None,
                 padding: Some(expected),
+                border_shape: None,
             },
             "{argument}"
         );
@@ -107,6 +108,7 @@ fn drawnote_padding_works_with_height_angle_justify_and_text_in_any_order() {
         angle: Some(30.0),
         justify: Some(TextAlignH::Center),
         padding: Some(2.0),
+        border_shape: None,
     };
     for argument in [
         "BORDER 35 200 HEIGHT 5 PADDING 2 JUSTIFY CENTER ANGLE 30 SEE DETAIL",
@@ -136,6 +138,7 @@ fn drawnote_padding_works_with_height_angle_justify_and_text_in_any_order() {
             angle: None,
             justify: None,
             padding: Some(2.0),
+            border_shape: None,
         }
     );
     let doubled = parse_drawnote_argument(

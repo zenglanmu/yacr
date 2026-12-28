@@ -158,6 +158,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let bordered = parse_drawnote_argument("BORDER 35 200 NOTE", "DRAWNOTE BORDER 35 200 NOTE")
@@ -174,6 +175,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let lower = parse_drawnote_argument(
@@ -193,6 +195,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let leader = parse_drawnote_argument(
@@ -212,6 +215,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let text_border = parse_drawnote_argument("35 200 BORDER", "DRAWNOTE 35 200 BORDER")
@@ -228,6 +232,7 @@ fn drawnote_parses_a_leading_border_into_the_payload_flag() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
 }
@@ -289,6 +294,7 @@ fn drawnote_height_form_reads_one_positive_height_before_the_text() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let lower = parse_drawnote_argument(
@@ -308,6 +314,7 @@ fn drawnote_height_form_reads_one_positive_height_before_the_text() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let leader = parse_drawnote_argument(
@@ -327,6 +334,7 @@ fn drawnote_height_form_reads_one_positive_height_before_the_text() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let bordered = parse_drawnote_argument(
@@ -346,6 +354,7 @@ fn drawnote_height_form_reads_one_positive_height_before_the_text() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let text_height =
@@ -363,6 +372,7 @@ fn drawnote_height_form_reads_one_positive_height_before_the_text() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
 }
@@ -435,6 +445,7 @@ fn drawnote_angle_form_reads_one_finite_angle_before_the_text() {
             angle: Some(30.0),
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let height = parse_drawnote_argument(
@@ -454,6 +465,7 @@ fn drawnote_angle_form_reads_one_finite_angle_before_the_text() {
             angle: Some(-45.0),
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let leader = parse_drawnote_argument(
@@ -481,6 +493,7 @@ fn drawnote_angle_form_reads_one_finite_angle_before_the_text() {
             angle: Some(0.0),
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let after_text =
@@ -581,6 +594,7 @@ fn drawnote_height_and_angle_keywords_work_in_either_order() {
             angle: Some(30.0),
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     assert_eq!(fixed, reversed, "keyword order does not change the payload");
@@ -609,6 +623,7 @@ fn drawnote_height_and_angle_keywords_work_in_either_order() {
             angle: Some(100.0),
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let angle_only =
@@ -732,6 +747,7 @@ fn drawnote_text_marker_keeps_keyword_leading_notes_literal() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let keyword_text = parse_drawnote_argument(
@@ -751,6 +767,7 @@ fn drawnote_text_marker_keeps_keyword_leading_notes_literal() {
             angle: Some(30.0),
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let lower = parse_drawnote_argument("35 200 text HEIGHT 5", "DRAWNOTE 35 200 text HEIGHT 5")
@@ -792,6 +809,7 @@ fn drawnote_text_marker_keeps_keyword_leading_notes_literal() {
             angle: None,
             justify: None,
             padding: None,
+            border_shape: None,
         }
     );
     let session = blank_session();
