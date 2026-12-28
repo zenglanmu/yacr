@@ -336,6 +336,7 @@ mod detail_scale;
 mod detail_source_filter;
 mod detail_spline_source;
 mod drawnote_angle;
+mod drawnote_justify;
 mod make_unique;
 mod multisheet;
 // Automatic title-block page numbers (`SHEET i/N`) across sheet commands.

@@ -14,13 +14,14 @@ export function DrawingNoteBody() {
   const [border, setBorder] = useState(false);
   const [height, setHeight] = useState('');
   const [angle, setAngle] = useState('');
+  const [justify, setJustify] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const apply = async () => {
     setError('');
     setNotice('');
-    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border, height, angle);
+    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border, height, angle, justify);
     if (command === null) {
       setError(t('drawing.note_panel.invalid'));
       return;
@@ -78,6 +79,15 @@ export function DrawingNoteBody() {
       <label className="drawing-fields__field">
         <span>{t('drawing.note_panel.angle')}</span>
         <input type="number" step="any" value={angle} onChange={event => setAngle(event.currentTarget.value)} />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.note_panel.justify')}</span>
+        <select value={justify} onChange={event => setJustify(event.currentTarget.value)}>
+          <option value="">{t('drawing.note_panel.justify_default')}</option>
+          <option value="left">{t('drawing.note_panel.justify_left')}</option>
+          <option value="center">{t('drawing.note_panel.justify_center')}</option>
+          <option value="right">{t('drawing.note_panel.justify_right')}</option>
+        </select>
       </label>
       <label className="drawing-fields__field">
         <span>{t('drawing.note.border')}</span>

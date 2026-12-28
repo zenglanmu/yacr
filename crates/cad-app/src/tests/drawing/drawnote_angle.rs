@@ -73,6 +73,7 @@ fn note(
                 border,
                 height,
                 angle,
+                justify: None,
             }),
         },
     )

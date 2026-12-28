@@ -238,6 +238,11 @@ const CASES = [
       '10 20 LEADER 1 2 ANGLE 30 Note',
       'BORDER 10 20 LEADER 1 2 HEIGHT 5 ANGLE 30 Note',
       '10 20 NOTE ANGLE 30', '10 20 HEIGHT 5 NOTE ANGLE 30',
+      '10 20 JUSTIFY LEFT Note', '10 20 justify center Note',
+      '10 20 Justify Right Note', '10 20 JUSTIFY CENTER TEXT JUSTIFY LEFT',
+      '10 20 TEXT JUSTIFY CENTER',
+      '10 20 HEIGHT 5 JUSTIFY RIGHT ANGLE 30 Note',
+      'BORDER 10 20 LEADER 1 2 JUSTIFY CENTER HEIGHT 5 ANGLE 30 Note',
     ],
     refused: [
       '', '10', '10 20', 'x 20 Note', '10 y Note', '10 20 LEADER',
@@ -257,6 +262,11 @@ const CASES = [
       '10 20 HEIGHT 5 ANGLE', '10 20 HEIGHT 5 ANGLE x Note',
       'BORDER 10 20 ANGLE', '10 20 LEADER 1 2 ANGLE',
       '10 20 LEADER 1 2 ANGLE x Note',
+      '10 20 JUSTIFY', '10 20 JUSTIFY LEFT', '10 20 JUSTIFY MIDDLE Note',
+      '10 20 JUSTIFY x Note', '10 20 JUSTIFY CENTERX Note',
+      '10 20 JUSTIFY LEFT JUSTIFY RIGHT Note',
+      '10 20 HEIGHT 5 JUSTIFY', '10 20 JUSTIFY CENTER TEXT',
+      'BORDER 10 20 JUSTIFY',
     ],
   },
   {

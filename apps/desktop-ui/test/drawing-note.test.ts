@@ -266,6 +266,68 @@ test('drawNoteCommand prefixes literal TEXT when the note starts with HEIGHT, AN
   assert.equal(drawNoteCommand(35, 200, 'HEIGHT5'), 'DRAWNOTE 35 200 HEIGHT5');
 });
 
+test('drawNoteCommand emits JUSTIFY after ANGLE and before the text', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', 'left'),
+    'DRAWNOTE 35 200 JUSTIFY LEFT TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', 'center'),
+    'DRAWNOTE 35 200 JUSTIFY CENTER TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', 'RIGHT'),
+    'DRAWNOTE 35 200 JUSTIFY RIGHT TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '  Center  '),
+    'DRAWNOTE 35 200 JUSTIFY CENTER TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', 80, 220, true, '5', '-45', 'center'),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 ANGLE -45 JUSTIFY CENTER TXT',
+  );
+  // Blank or omitted justification keeps every legacy output verbatim.
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', ''),
+    'DRAWNOTE 35 200 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '   '),
+    'DRAWNOTE 35 200 TXT',
+  );
+  for (const justify of ['middle', 'x', 'centerx', 'left right', '0', 'LEFT;']) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', justify),
+      null,
+      String(justify),
+    );
+  }
+});
+
+test('drawNoteCommand prefixes literal TEXT for notes starting with JUSTIFY', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'JUSTIFY CENTER'),
+    'DRAWNOTE 35 200 TEXT JUSTIFY CENTER',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'justify right'),
+    'DRAWNOTE 35 200 TEXT justify right',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'JUSTIFY'),
+    'DRAWNOTE 35 200 TEXT JUSTIFY',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'JUSTIFY CENTER', 80, 220, true, '5', '30', 'right'),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 ANGLE 30 JUSTIFY RIGHT TEXT JUSTIFY CENTER',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE JUSTIFY CENTER'),
+    'DRAWNOTE 35 200 NOTE JUSTIFY CENTER',
+  );
+});
+
 test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);
@@ -273,11 +335,22 @@ test('the note panel exposes optional leader inputs and one cad_command funnel',
   assert.match(source, /const \[border, setBorder\] = useState\(false\);/);
   assert.match(source, /const \[height, setHeight\] = useState\(''\);/);
   assert.match(source, /const \[angle, setAngle\] = useState\(''\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle\)/);
+  assert.match(source, /const \[justify, setJustify\] = useState\(''\);/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify\)/);
   assert.match(source, /drawing\.note_panel\.leader_x/);
   assert.match(source, /drawing\.note_panel\.leader_y/);
   assert.match(source, /drawing\.note_panel\.height/);
   assert.match(source, /drawing\.note_panel\.angle/);
+  assert.match(source, /drawing\.note_panel\.justify/);
+  assert.match(source, /drawing\.note_panel\.justify_default/);
+  assert.match(source, /drawing\.note_panel\.justify_left/);
+  assert.match(source, /drawing\.note_panel\.justify_center/);
+  assert.match(source, /drawing\.note_panel\.justify_right/);
+  assert.match(source, /<select value=\{justify\} onChange=\{event => setJustify\(event\.currentTarget\.value\)\}>/);
+  for (const value of ['', 'left', 'center', 'right']) {
+    assert.match(source, new RegExp(`<option value="${value}">`));
+  }
+  assert.equal(source.match(/<option /g)?.length, 4, 'the justify select exposes four options');
   assert.match(source, /drawing\.note\.border/);
   assert.match(source, /type="checkbox"/);
   assert.match(source, /checked=\{border\}/);
@@ -311,6 +384,11 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
     'drawing.note_panel.leader_y',
     'drawing.note_panel.height',
     'drawing.note_panel.angle',
+    'drawing.note_panel.justify',
+    'drawing.note_panel.justify_default',
+    'drawing.note_panel.justify_left',
+    'drawing.note_panel.justify_center',
+    'drawing.note_panel.justify_right',
     'drawing.note.border',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
@@ -331,6 +409,16 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
   assert.match(en['drawing.note_panel.invalid'], /height/i);
   assert.match(zh['drawing.note_panel.invalid'], /角度/);
   assert.match(en['drawing.note_panel.invalid'], /angle/i);
+  assert.equal(zh['drawing.note_panel.justify'], '文本对齐');
+  assert.equal(en['drawing.note_panel.justify'], 'Text alignment');
+  assert.equal(zh['drawing.note_panel.justify_default'], '默认');
+  assert.equal(en['drawing.note_panel.justify_default'], 'Default');
+  assert.equal(zh['drawing.note_panel.justify_left'], '左');
+  assert.equal(en['drawing.note_panel.justify_left'], 'Left');
+  assert.equal(zh['drawing.note_panel.justify_center'], '居中');
+  assert.equal(en['drawing.note_panel.justify_center'], 'Center');
+  assert.equal(zh['drawing.note_panel.justify_right'], '右');
+  assert.equal(en['drawing.note_panel.justify_right'], 'Right');
   assert.equal(zh['drawing.note.border'], '边框');
   assert.equal(en['drawing.note.border'], 'Border');
 });

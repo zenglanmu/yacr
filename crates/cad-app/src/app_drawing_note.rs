@@ -6,7 +6,10 @@
 //! rotates the TEXT entity and, when present, the border rectangle about the
 //! note insertion point (paper degrees, stored as radians); the border is still
 //! sized from the unrotated text box. The leader line/arrowhead stay
-//! axis-aligned in paper coordinates. An optional leader adds
+//! axis-aligned in paper coordinates. An optional `JUSTIFY` aligns the TEXT
+//! horizontally (`LEFT` is the legacy default): `CENTER` centers the border
+//! estimate on `x`, `RIGHT` ends the border estimate at `x`; the leader still
+//! starts at the note origin. An optional leader adds
 //! a paper LINE from the note insertion point to a target point plus a two-leg
 //! V arrowhead whose tip sits on that target (all in the same transaction).
 //! An optional rectangular border adds four paper LINEs around the text box
@@ -70,6 +73,11 @@ pub struct DrawNoteInput {
     /// on the border (four corners rotated about `(x, y)`), never on the
     /// leader geometry.
     pub angle: Option<f64>,
+    /// Optional horizontal text alignment (`JUSTIFY LEFT|CENTER|RIGHT`);
+    /// `None` and `Some(TextAlignH::Left)` both keep the legacy left-aligned
+    /// geometry. It is stored as the TEXT `h_align` and anchors the border
+    /// estimate: `CENTER` centers it on `x`, `RIGHT` ends it at `x`.
+    pub justify: Option<TextAlignH>,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -111,14 +119,17 @@ fn paper_line(
 }
 
 impl Application {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] [TEXT] <text>`:
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
+    /// [JUSTIFY LEFT|CENTER|RIGHT] [TEXT] <text>`:
     /// write one paper TEXT annotation with an optional text height and an
-    /// optional rotation (degrees, applied to the TEXT and the border), with a
-    /// leader its LINE and V arrowhead, and with a border four paper LINEs
-    /// around the estimated (unrotated) text box, rotated about the note
-    /// origin when the angle is non-zero. The optional parse-time `TEXT`
-    /// literal marker is already consumed: `input.text` is the literal text
-    /// (which may start with `HEIGHT`, `ANGLE` or `TEXT`).
+    /// optional rotation (degrees, applied to the TEXT and the border), an
+    /// optional horizontal alignment (stored on the TEXT `h_align` and used to
+    /// place the border estimate), with a leader its LINE and V arrowhead, and
+    /// with a border four paper LINEs around the estimated (unrotated) text
+    /// box, rotated about the note origin when the angle is non-zero. The
+    /// optional parse-time `TEXT` literal marker is already consumed:
+    /// `input.text` is the literal text (which may start with `HEIGHT`,
+    /// `ANGLE`, `JUSTIFY` or `TEXT`).
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,
@@ -193,6 +204,7 @@ impl Application {
                 format!("DRAWNOTE ANGLE must be a finite number of degrees; got {angle}"),
             ));
         }
+        let justify = input.justify.unwrap_or(TextAlignH::Left);
         let rotation = if angle == 0.0 {
             0.0
         } else {
@@ -237,7 +249,7 @@ impl Application {
                 height,
                 rotation,
                 font: None,
-                h_align: TextAlignH::Left,
+                h_align: justify,
                 v_align: TextAlignV::Bottom,
                 wrap_width: None,
                 width_factor: DEFAULT_TEXT_WIDTH_FACTOR,
@@ -277,10 +289,24 @@ impl Application {
             // The border is sized from the unrotated text box and rotated
             // about the note origin together with the TEXT when ANGLE is
             // non-zero; ANGLE 0 keeps the legacy axis-aligned corners exactly.
+            // The horizontal estimate follows JUSTIFY: LEFT starts at x,
+            // CENTER is centered on x and RIGHT ends at x.
             let width = text.chars().count() as f64 * height * NOTE_BORDER_WIDTH_FACTOR;
-            let left = input.x - NOTE_BORDER_PADDING;
+            let (left, right) = match justify {
+                TextAlignH::Left => (
+                    input.x - NOTE_BORDER_PADDING,
+                    input.x + width + NOTE_BORDER_PADDING,
+                ),
+                TextAlignH::Center => (
+                    input.x - width / 2.0 - NOTE_BORDER_PADDING,
+                    input.x + width / 2.0 + NOTE_BORDER_PADDING,
+                ),
+                TextAlignH::Right => (
+                    input.x - width - NOTE_BORDER_PADDING,
+                    input.x + NOTE_BORDER_PADDING,
+                ),
+            };
             let bottom = input.y - NOTE_BORDER_PADDING;
-            let right = input.x + width + NOTE_BORDER_PADDING;
             let top = input.y + height + NOTE_BORDER_PADDING;
             let corners = [(left, bottom), (right, bottom), (right, top), (left, top)];
             let corners = if rotation == 0.0 {
