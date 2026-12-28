@@ -204,8 +204,7 @@ fn bspt_threads_never_enter_the_custom_parsers_and_stay_separate_from_bspp() {
 #[test]
 fn unknown_and_non_canonical_bspt_names_are_hole_thread_refusals() {
     for refused in [
-        "R1/16", "R1/2x", "R", "R1.1/4", "R1/2-14", "r1/16", "Rx1", "R1/2x1", "R21/2",
-        "R-1/2",
+        "R1/16", "R1/2x", "R", "R1.1/4", "R1/2-14", "r1/16", "Rx1", "R1/2x1", "R21/2", "R-1/2",
     ] {
         let error = parse_hole_argument(&format!("1 2 18.5 12 THREAD {refused}"))
             .expect_err("an unlisted taper pipe designation");

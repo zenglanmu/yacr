@@ -175,3 +175,8 @@ python3 scripts/check-architecture.py
 - 错误消息两处（host `thread.rs` 与 grammar `hole_grammar.rs`）已同步追加 R 名单；测试断言
   保持旧 M/Tr/G 子串并追加 R，避免遗漏任一处的文案偏差。
 - 本轮未运行任何验证命令；`cargo fmt --check` 的最终格式与 `clippy -D warnings` 由主控确认。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `hole_thread_bspt.rs`/`hole_bspt_thread_arguments.rs`；`cargo fmt --all -- --check` 通过。
+- 主控验证：`cad-app --lib hole` 224 passed、`cad-ui-core --lib hole` 52、`cad-app --lib` 5530 / 3 ignored、`cad-ui-core --lib` 1632 / 1 ignored、10-crate clippy、fmt、`npm test` 6785 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11106、file-size 7521、architecture 42）通过。

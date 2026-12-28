@@ -292,8 +292,7 @@ fn bspp_g1_2_keeps_19_mm_and_bspt_r1_2_keeps_18_5_mm() {
     // G1/2 (BSPP) still needs 19.0 and keeps its own table entry.
     let (mut app, mut session, _calls) = hole_fixture();
     select(&mut session, vec![ref_of(BODY)]);
-    run_hole(&mut app, &mut session, standard_hole(19.0, 20.955, "G1/2"))
-        .expect("G1/2 at 19.0");
+    run_hole(&mut app, &mut session, standard_hole(19.0, 20.955, "G1/2")).expect("G1/2 at 19.0");
     expect_thread_circle(&app, 20.955 / 2.0);
 
     // R1/2 (BSPT) needs 18.5; the G tap drill is refused with the R message.
@@ -310,7 +309,6 @@ fn bspp_g1_2_keeps_19_mm_and_bspt_r1_2_keeps_18_5_mm() {
 
     let (mut app, mut session, _calls) = hole_fixture();
     select(&mut session, vec![ref_of(BODY)]);
-    run_hole(&mut app, &mut session, standard_hole(18.5, 20.955, "R1/2"))
-        .expect("R1/2 at 18.5");
+    run_hole(&mut app, &mut session, standard_hole(18.5, 20.955, "R1/2")).expect("R1/2 at 18.5");
     expect_thread_circle(&app, 20.955 / 2.0);
 }
