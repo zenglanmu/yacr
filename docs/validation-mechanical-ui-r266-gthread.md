@@ -166,3 +166,8 @@ python3 scripts/check-architecture.py
   M/Tr 标准路径行为），只在 grammar/前端填充时取表内 `nominal`；直接构造错误 payload 时
   `thread_nominal` 仍按通用 finite/positive/≤1e6/大于主孔规则校验。
 - 尚未运行：本 lane 的全部 cargo/npm/tsc/门禁/截图；证据边界由主控验证后回填。
+
+## 主控验证修正（2026-12-29）
+
+- `hole_pipe_thread_arguments.rs` 首个 G1/2 explicit 期望遗漏 `diameter: 19.0`（`..base()` 提供 7.0），补 `diameter: 19.0`；`cargo fmt --all` 格式化 `hole_thread_pipe.rs`/`tests_commands.rs`/`hole_pipe_thread_arguments.rs`。
+- 主控验证：`cad-app --lib hole` 218 passed、`cad-ui-core --lib hole` 47、`cad-app --lib` 5524 / 3 ignored、`cad-ui-core --lib` 1627 / 1 ignored、10-crate clippy、fmt、`npm test` 6779 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11106、file-size 7518、architecture 42）通过。

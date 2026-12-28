@@ -257,14 +257,7 @@ fn bspp_pipe_tap_drill_tolerance_is_one_micrometre() {
 #[test]
 fn bspp_pipe_unknown_names_are_hole_thread_refusals_and_never_enter_custom_parsers() {
     for name in [
-        "G1/16",
-        "G1/2x",
-        "G",
-        "G1.1/4",
-        "G1/2-14",
-        "g1/16",
-        "Gx1",
-        "G1/2x1",
+        "G1/16", "G1/2x", "G", "G1.1/4", "G1/2-14", "g1/16", "Gx1", "G1/2x1",
     ] {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);

@@ -30,6 +30,7 @@ fn pipe_threads_parse_on_all_three_forms_with_canonical_case() {
     let explicit = HoleInput {
         x: 1.0,
         y: 2.0,
+        diameter: 19.0,
         depth: Some(12.0),
         thread_nominal: Some(20.955),
         thread_standard: Some("G1/2".into()),
@@ -68,10 +69,7 @@ fn pipe_threads_parse_on_all_three_forms_with_canonical_case() {
         center_from_point: true,
         ..explicit.clone()
     };
-    assert_eq!(
-        parse_hole_argument("POINT 19 12 THREAD G1/2"),
-        Ok(point)
-    );
+    assert_eq!(parse_hole_argument("POINT 19 12 THREAD G1/2"), Ok(point));
 
     let face = HoleInput {
         x: 0.0,
@@ -80,10 +78,7 @@ fn pipe_threads_parse_on_all_three_forms_with_canonical_case() {
         center_from_face: true,
         ..explicit.clone()
     };
-    assert_eq!(
-        parse_hole_argument("FACE 19 THROUGH THREAD G1/2"),
-        Ok(face)
-    );
+    assert_eq!(parse_hole_argument("FACE 19 THROUGH THREAD G1/2"), Ok(face));
 }
 
 #[test]
@@ -103,7 +98,10 @@ fn all_nine_bspp_pipe_names_parse_with_their_nominal_and_form_flags() {
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_eq!(explicit.thread_standard.as_deref(), Some(name), "{name}");
         assert_eq!(explicit.thread_nominal, Some(nominal), "{name}");
-        assert_eq!(explicit.counterbore, None, "{name}: explicit keeps no counterbore");
+        assert_eq!(
+            explicit.counterbore, None,
+            "{name}: explicit keeps no counterbore"
+        );
         assert!(
             !explicit.center_from_point && !explicit.center_from_face,
             "{name}: explicit form"
@@ -126,8 +124,8 @@ fn all_nine_bspp_pipe_names_parse_with_their_nominal_and_form_flags() {
     }
 
     // A pipe name works with a CSINK pair and keeps the canonical name.
-    let with_csink = parse_hole_argument("1 2 19 12 CSINK 24 90 THREAD g1/2")
-        .expect("pipe name with CSINK");
+    let with_csink =
+        parse_hole_argument("1 2 19 12 CSINK 24 90 THREAD g1/2").expect("pipe name with CSINK");
     assert_eq!(with_csink.thread_standard.as_deref(), Some("G1/2"));
     assert_eq!(with_csink.thread_nominal, Some(20.955));
     assert_eq!(
@@ -192,15 +190,7 @@ fn pipe_threads_never_enter_the_custom_metric_or_trapezoidal_parsers() {
 #[test]
 fn unknown_and_non_canonical_pipe_names_are_hole_thread_refusals() {
     for refused in [
-        "G1/16",
-        "G1/2x",
-        "G",
-        "G1.1/4",
-        "G1/2-14",
-        "g1/16",
-        "Gx1",
-        "G1/2x1",
-        "G21/2",
+        "G1/16", "G1/2x", "G", "G1.1/4", "G1/2-14", "g1/16", "Gx1", "G1/2x1", "G21/2",
     ] {
         let error = parse_hole_argument(&format!("1 2 19 12 THREAD {refused}"))
             .expect_err("an unlisted pipe designation");
@@ -215,6 +205,9 @@ fn unknown_and_non_canonical_pipe_names_are_hole_thread_refusals() {
 
         let point = parse_hole_argument(&format!("POINT 19 12 THREAD {refused}"))
             .expect_err("POINT unlisted pipe designation");
-        assert!(point.starts_with("hole.thread:"), "POINT {refused}: {point}");
+        assert!(
+            point.starts_with("hole.thread:"),
+            "POINT {refused}: {point}"
+        );
     }
 }
