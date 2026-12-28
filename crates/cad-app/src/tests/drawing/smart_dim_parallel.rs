@@ -528,7 +528,7 @@ fn smart_dim_parallel_refuses_a_perpendicular_foot_outside_the_view() {
 }
 
 #[test]
-fn smart_dim_parallel_refuses_lines_on_hidden_or_frozen_layers() {
+fn smart_dim_parallel_refuses_lines_on_a_hidden_layer_and_keeps_a_viewport_frozen_layer() {
     // Globally hidden layer.
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
@@ -581,12 +581,14 @@ fn smart_dim_parallel_refuses_lines_on_hidden_or_frozen_layers() {
     )
     .expect("LAYVPI freezes the viewport layer");
     select_refs(&mut session, &[30, 31]);
-    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("lines on a frozen viewport layer are not in view");
-    assert!(
-        format!("{error}").contains("drawsmartdim.not_in_view"),
-        "{error}"
-    );
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect("model lines on a viewport-frozen layer are still dimensioned");
+    let viewport = paper_viewport(&app, &session);
+    let layout = active_layout(&session);
+    let a = paper(&viewport, 10.0, 10.0);
+    let b = paper(&viewport, 10.0, 20.0);
+    assert_linear_dimension(&app, &outcome, layout, a, b, "10.00");
+    assert!(paper_texts(&app).iter().any(|text| text == "10.00"));
 }
 
 #[test]

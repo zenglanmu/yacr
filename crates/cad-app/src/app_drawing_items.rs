@@ -27,7 +27,9 @@ pub(crate) fn normal_faces_view(normal: &Point3) -> bool {
         && (normal.y / length).abs() <= 1e-9
 }
 
-/// The first viewport this build can project, with its layer freeze map.
+/// The first viewport this build can project, with its layer freeze map. The
+/// freeze map only controls what the sheet displays; model-source visibility
+/// is decided by the layer table and `is_model_source_layer` instead.
 pub(crate) type SupportedView<'a> = (
     Box<cad_representation::layout::ViewportTransform>,
     &'a std::collections::BTreeMap<cad_domain::LayerId, bool>,
@@ -172,7 +174,9 @@ impl Application {
     /// parallel).
     ///
     /// The selected row must be a model-space `LINE`, `CIRCLE`, `ARC` or
-    /// `ELLIPSE` visible in the active sheet's first supported projected view.
+    /// `ELLIPSE` on a visible non-copy model layer; viewport layer freezes
+    /// (`layer_overrides`) only control sheet display and never hide a model
+    /// source from this command.
     /// A `LINE` is
     /// projected by its endpoints and reuses the `DRAWDIM` paper annotation
     /// writer; a `CIRCLE` must lie in the view's XY plane (normal parallel to
@@ -235,7 +239,7 @@ impl Application {
                 format!("layout {} is not in this document", layout.0),
             )
         })?;
-        let (viewport, frozen) = first_supported_view(layout_row).ok_or_else(|| {
+        let (viewport, _) = first_supported_view(layout_row).ok_or_else(|| {
             invalid(
                 "drawing.no_view",
                 format!("layout {} has no supported projected view", layout.0),
@@ -269,7 +273,9 @@ impl Application {
         let layer_visible = drawing
             .layers()
             .any(|layer| layer.id == entity.layer && layer.visible);
-        if !layer_visible || frozen.get(&entity.layer).copied().unwrap_or(false) {
+        if !layer_visible
+            || !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
+        {
             return Err(invalid(
                 "drawsmartdim.not_in_view",
                 "the selected LINE, CIRCLE or ARC is not visible in the active view",
@@ -602,7 +608,7 @@ impl Application {
                 format!("layout {} is not in this document", layout.0),
             )
         })?;
-        let (viewport, frozen) = first_supported_view(layout_row).ok_or_else(|| {
+        let (viewport, _) = first_supported_view(layout_row).ok_or_else(|| {
             invalid(
                 "drawing.no_view",
                 format!("layout {} has no supported projected view", layout.0),
@@ -651,7 +657,9 @@ impl Application {
             let layer_visible = drawing
                 .layers()
                 .any(|layer| layer.id == entity.layer && layer.visible);
-            if !layer_visible || frozen.get(&entity.layer).copied().unwrap_or(false) {
+            if !layer_visible
+                || !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
+            {
                 return Err(invalid(
                     "drawsmartdim.not_in_view",
                     "the selected geometry is not visible in the active view",

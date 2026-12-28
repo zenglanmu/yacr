@@ -675,7 +675,7 @@ fn model_items_skips_off_plane_outside_and_degenerate_curves_but_keeps_the_line(
 }
 
 #[test]
-fn model_items_skips_circles_on_hidden_and_frozen_layers() {
+fn model_items_skips_circles_on_hidden_layers_and_keeps_viewport_frozen_layers() {
     // Hidden layer: layer 1 is invisible, so only the layer-0 line is annotated.
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
@@ -723,8 +723,9 @@ fn model_items_skips_circles_on_hidden_and_frozen_layers() {
     assert!(texts.iter().any(|text| text == "100.00"), "{texts:?}");
     assert!(!texts.iter().any(|text| text == "Ø10.00"), "{texts:?}");
 
-    // Frozen viewport layer: layer 1 stays visible in the layer table but is
-    // frozen in the first viewport, so only layer 0 is annotated.
+    // Viewport-frozen model layer: layer 1 stays visible in the layer table,
+    // and a viewport freeze only controls sheet display. Model-source
+    // visibility ignores it, so the circle is still annotated.
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name) in [(LayerId(0), "0"), (LayerId(1), "1")] {
         builder
@@ -764,17 +765,17 @@ fn model_items_skips_circles_on_hidden_and_frozen_layers() {
         .drawing
         .entity_count();
     let outcome = execute(&mut app, &mut session, CommandId::DrawModelItems)
-        .expect("DRAWMODELITEMS ignores a viewport-frozen circle");
-    assert_eq!(outcome.objects.len(), 4, "only the line dimension");
+        .expect("DRAWMODELITEMS keeps a viewport-frozen model layer");
+    assert_eq!(outcome.objects.len(), 6, "line (4) + circle (2)");
     assert_eq!(
         app.workspace.documents[&DocumentId(1)]
             .drawing
             .entity_count(),
-        before_frozen + 4
+        before_frozen + 6
     );
     let texts = paper_texts(&app);
     assert!(texts.iter().any(|text| text == "100.00"), "{texts:?}");
-    assert!(!texts.iter().any(|text| text == "Ø10.00"), "{texts:?}");
+    assert!(texts.iter().any(|text| text == "Ø10.00"), "{texts:?}");
 }
 
 #[test]

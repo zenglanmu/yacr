@@ -358,7 +358,7 @@ fn smart_dim_refuses_an_ellipse_off_the_view_plane_and_accepts_the_opposite_norm
 }
 
 #[test]
-fn smart_dim_refuses_an_ellipse_on_a_hidden_or_frozen_layer() {
+fn smart_dim_refuses_an_ellipse_on_a_hidden_layer_and_keeps_a_viewport_frozen_layer() {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -421,11 +421,17 @@ fn smart_dim_refuses_an_ellipse_on_a_hidden_or_frozen_layer() {
     )
     .expect("LAYVPI freezes the viewport layer");
     select(&mut session, 20);
-    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("an ellipse on a frozen viewport layer is not in view");
-    assert!(
-        format!("{error}").contains("drawsmartdim.not_in_view"),
-        "{error}"
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect("a model ellipse on a viewport-frozen layer is still dimensioned");
+    let viewport = paper_viewport(&app, &session);
+    let center = viewport.model_to_paper(p3(60.0, 35.0, 0.0));
+    let major_end = viewport.model_to_paper(p3(90.0, 35.0, 0.0));
+    check_major_dimension(
+        &app,
+        &outcome,
+        (center.x, center.y),
+        (major_end.x, major_end.y),
+        "Ø60.00",
     );
 }
 

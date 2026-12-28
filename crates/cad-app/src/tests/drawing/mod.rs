@@ -630,6 +630,9 @@ mod model_items_curves;
 // `DRAWMODELITEMS`: top-model source-layer filtering (copy layers) and the
 // on-sheet check for generated curve dimension paper entities.
 mod model_items_filter;
+// `DRAWMODELITEMS`/`DRAWSMARTDIM` after `DRAWVIEW`: the top viewport's
+// display-only layer freeze no longer hides model sources.
+mod model_items_after_view;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).

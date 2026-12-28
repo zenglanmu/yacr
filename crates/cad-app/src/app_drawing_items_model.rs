@@ -13,12 +13,15 @@
 //! Only top-level model sources are annotated: model geometry on the
 //! application-owned drawing-copy layers (`VIEW_*`, `SECTION_*`, `DETAIL_*`,
 //! `DETAILMARK_*`, `CUTMARK_*`, compared ASCII case-insensitively) is skipped
-//! via the shared `is_model_source_layer` rule. Identical projected geometry is
-//! deduplicated across the model rows, and the same `MODEL_ITEM_CAP` applies to
-//! every supported type. Curves use the fixed `DRAWSMARTDIM` leader/text
-//! anchor; a curve dimension whose generated paper entities fall outside the
-//! sheet is skipped as a whole (lines keep the existing `on_sheet` offset
-//! fallback) and overlapping leaders are not resolved.
+//! via the shared `is_model_source_layer` rule. Model-source visibility is the
+//! layer-table visibility plus that source-layer rule; a viewport's
+//! `layer_overrides` only control sheet display, so a model layer frozen by a
+//! `DRAWVIEW` top viewport still yields dimensions. Identical projected
+//! geometry is deduplicated across the model rows, and the same
+//! `MODEL_ITEM_CAP` applies to every supported type. Curves use the fixed
+//! `DRAWSMARTDIM` leader/text anchor; a curve dimension whose generated paper
+//! entities fall outside the sheet is skipped as a whole (lines keep the
+//! existing `on_sheet` offset fallback) and overlapping leaders are not resolved.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_items::{first_supported_view, normal_faces_view};
@@ -147,7 +150,7 @@ impl Application {
                 format!("layout {} is not in this document", layout.0),
             )
         })?;
-        let (viewport, frozen) = first_supported_view(layout_row).ok_or_else(|| {
+        let (viewport, _) = first_supported_view(layout_row).ok_or_else(|| {
             invalid(
                 "drawing.no_view",
                 format!("layout {} has no supported projected view", layout.0),
@@ -188,9 +191,6 @@ impl Application {
                 || !visible_layers.contains(&entity.layer)
                 || !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
             {
-                continue;
-            }
-            if frozen.get(&entity.layer).copied().unwrap_or(false) {
                 continue;
             }
             match &entity.geometry {

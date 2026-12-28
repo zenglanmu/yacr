@@ -482,7 +482,7 @@ fn smart_dim_refuses_a_degenerate_arc() {
 }
 
 #[test]
-fn smart_dim_refuses_an_arc_on_a_hidden_or_frozen_layer() {
+fn smart_dim_refuses_an_arc_on_a_hidden_layer_and_keeps_a_viewport_frozen_layer() {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -529,12 +529,10 @@ fn smart_dim_refuses_an_arc_on_a_hidden_or_frozen_layer() {
     )
     .expect("LAYVPI freezes the viewport layer");
     select(&mut session, 20);
-    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("an arc on a frozen viewport layer is not in view");
-    assert!(
-        format!("{error}").contains("drawsmartdim.not_in_view"),
-        "{error}"
-    );
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect("a model arc on a viewport-frozen layer is still dimensioned");
+    assert_eq!(outcome.objects.len(), 2, "leader line and radius text");
+    assert!(paper_texts(&app).iter().any(|text| text == "R20.00"));
 }
 
 #[test]
@@ -625,7 +623,7 @@ fn smart_dim_refuses_a_degenerate_circle() {
 }
 
 #[test]
-fn smart_dim_refuses_a_circle_on_a_hidden_or_frozen_layer() {
+fn smart_dim_refuses_a_circle_on_a_hidden_layer_and_keeps_a_viewport_frozen_layer() {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -672,12 +670,10 @@ fn smart_dim_refuses_a_circle_on_a_hidden_or_frozen_layer() {
     )
     .expect("LAYVPI freezes the viewport layer");
     select(&mut session, 20);
-    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("a circle on a frozen viewport layer is not in view");
-    assert!(
-        format!("{error}").contains("drawsmartdim.not_in_view"),
-        "{error}"
-    );
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect("a model circle on a viewport-frozen layer is still dimensioned");
+    assert_eq!(outcome.objects.len(), 2, "leader line and diameter text");
+    assert!(paper_texts(&app).iter().any(|text| text == "Ø40.00"));
 }
 
 #[test]

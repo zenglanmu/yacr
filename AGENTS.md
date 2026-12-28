@@ -353,9 +353,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
   按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
   `DRAWSMARTDIM`；仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
-  曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，
+  模型源可见性只看模型图层可见性与非复制层，不受纸面视口 `layer_overrides`（如 `DRAWVIEW` 顶部视图冻结模型层）
+  影响；曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，
   >64 条/项按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型 LINE
-  投影后写一条线性尺寸（非 LINE/未选/不在视图按名拒绝）、`CENTERMARK`/`CENTERLINE` 在模型空间或激活图纸（Paper）均可：
+  （同样只看模型图层可见性与非复制层，不受视口图层冻结影响）投影后写一条线性尺寸（非 LINE/未选/不在视图按名拒绝）、
+  `CENTERMARK`/`CENTERLINE` 在模型空间或激活图纸（Paper）均可：
   模型分支规则不变；图纸中选中纸面 CIRCLE/ARC（CENTERMARK，默认臂长 10% 半径，`ARM <distance>`/`<factor>x`）
   或两条平行纸面 LINE（CENTERLINE，可选 `EXTENSION`/`GAP`）时写入纸面 LINE 标注（layer 0、
   draw_order 805、z=0、一步事务/撤销），错空间选择按名拒绝（`centermark.paper_space`/`centerline.paper_space`），
