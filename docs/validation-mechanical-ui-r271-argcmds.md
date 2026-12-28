@@ -63,3 +63,7 @@ python3 scripts/check-architecture.py
   `export type { ArgumentSpec } from './argument-spec.ts'`，外部类型导入路径不变。
 - 若主控 `tsc` 或测试因 import 迁移报错，只需核对新模块 import 列表与主文件未使用
   import 的差异；运行时/导出表未变。
+
+## 主控验证（2026-12-29）
+
+- 三条 lane 均在 main 合并后通过：`npm test` 6801 passed / 0 failed（含 tsc）、`npm run build` OK、`cargo check -p cad-app --all-targets --locked`、`cargo test -p cad-app --lib detail` 113 passed、`cad-app --lib` 5541 / 3 ignored、10-crate clippy、`cargo fmt --all -- --check`、门禁（i18n 11115、file-size 7534、architecture 42、file-naming、command-docs 0 mismatches）通过。

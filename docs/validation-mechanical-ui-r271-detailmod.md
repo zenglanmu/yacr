@@ -95,3 +95,7 @@ python3 scripts/check-architecture.py
 - 行为不变依赖“函数体逐字复制 + 未改 `detail_view` 主体”；主控 `cargo test -p cad-app --lib detail`
   与全量 `cad-app --lib` 验证。
 - 文档中历史轮次仍记载 `app_drawing_detail.rs` 998 行（历史记录不追改）。
+
+## 主控验证（2026-12-29）
+
+- 三条 lane 均在 main 合并后通过：`npm test` 6801 passed / 0 failed（含 tsc）、`npm run build` OK、`cargo check -p cad-app --all-targets --locked`、`cargo test -p cad-app --lib detail` 113 passed、`cad-app --lib` 5541 / 3 ignored、10-crate clippy、`cargo fmt --all -- --check`、门禁（i18n 11115、file-size 7534、architecture 42、file-naming、command-docs 0 mismatches）通过。

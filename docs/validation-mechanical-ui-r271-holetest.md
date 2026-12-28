@@ -50,3 +50,7 @@ python3 scripts/check-architecture.py
 - 新测试文件由 `node --test test/*.test.ts` 自动纳入，不参与 `tsc`；导入均带显式 `.ts`，使用可剥离语法，无类型注解。
 - `mechanical-hole.test.ts` 的顶部 `items` 与 `physicalLines` 仍被保留的面板/行数测试使用；被迁走的 3 个测试不依赖它们。
 - 仅移动测试，无源码变化；如主控 `npm test` 出现失败，应优先检查新文件导入路径或行号引用是否遗漏。
+
+## 主控验证（2026-12-29）
+
+- 三条 lane 均在 main 合并后通过：`npm test` 6801 passed / 0 failed（含 tsc）、`npm run build` OK、`cargo check -p cad-app --all-targets --locked`、`cargo test -p cad-app --lib detail` 113 passed、`cad-app --lib` 5541 / 3 ignored、10-crate clippy、`cargo fmt --all -- --check`、门禁（i18n 11115、file-size 7534、architecture 42、file-naming、command-docs 0 mismatches）通过。
