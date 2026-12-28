@@ -39,4 +39,4 @@ python3 scripts/check-architecture.py                PASS 42 packages
 
 本轮“通过”为 Linux 主开发宿主的前端测试（含 tsc）、桌面 UI 构建与真实宿主截图的布局/DOM 证据；不能推广为真实 GPU、真机、物理输入或其它平台验收。本轮无 Rust 改动，未运行 `cargo check/test/clippy`（沿用上一轮 `cad-app --lib` 5433 / `cad-ui-core --lib` 1612 等基线）；未运行 `cargo build -p app-linux`（`capture-full.sh` 内部 `cargo run` 完成调试二进制构建/运行）；未运行 web/wasm 构建、其它平台交叉编译、`cargo test --workspace --locked` 全量、全量 clippy。无新增命令名（新命令 ID 计数保持 **36/100**；能力计数保持 **249**）；`.ymodel` minor 保持 **98**；无 schema 变更。
 
-边界：截图仅证明 View Palette 面板中两个标签单行、旋转输入存在并可填 90、点击前视后宿主未报错；不证明旋转后视图几何的像素效果（旋转几何由 r238 的 `view_rotate.rs` 测试钉住；本轮点击时当前夹具可能已有额外视图，`drawing.view_limit` 之类结果未在探针中进一步读取）；CSS 规则只作用于 View Palette 的 `.drawing-view-palette__scale > span`；`drawing-view-palette.css` 156 行、`drawing-view-palette.test.ts` 334 行?（读实际）、`ViewPalette.tsx` 208 行；无渲染/像素/性能结论。
+边界：截图仅证明 View Palette 面板中两个标签单行、旋转输入存在并可填 90、点击前视后宿主未报错；不证明旋转后视图几何的像素效果（旋转几何由 r238 的 `view_rotate.rs` 测试钉住；本轮点击时当前夹具可能已有额外视图，`drawing.view_limit` 之类结果未在探针中进一步读取）；CSS 规则只作用于 View Palette 的 `.drawing-view-palette__scale > span`；`drawing-view-palette.css` 161 行、`drawing-view-palette.test.ts` 338 行、`ViewPalette.tsx` 208 行；无渲染/像素/性能结论。
