@@ -102,6 +102,8 @@ fn history(target: u128) -> FeatureHistoryRow {
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }
 }
 
@@ -401,4 +403,95 @@ fn a_loft_closed_flag_saves_and_reloads_and_legacy_rows_omit_it() {
         format!("{error}").contains("feature_history.loft_closed"),
         "{error}"
     );
+}
+
+#[test]
+fn sweep_twist_settings_save_and_reload_and_legacy_rows_omit_them() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database(false));
+    let mut row = history(2);
+    row.operation = FeatureOperation::Sweep;
+    row.inputs = vec![EntityId(1)];
+    row.value = Some(5.0);
+    row.sweep_twist = Some(90.0);
+    row.sweep_twist_law = Some(2.0);
+    controller.session.feature_history = vec![row];
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    assert!(
+        snapshot.has_feature_history_sweep_settings(),
+        "recorded sweep twist settings raise the minor-101 tier"
+    );
+    let rows = snapshot
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert_eq!(rows[0]["operation"], "sweep");
+    assert_eq!(rows[0]["value"], serde_json::json!(5.0));
+    assert_eq!(rows[0]["sweep_twist"], serde_json::json!(90.0));
+    assert_eq!(rows[0]["sweep_twist_law"], serde_json::json!(2.0));
+
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(&snapshot, PersistenceState::untitled(), Some("sweep".into()))
+        .expect("install");
+    assert_eq!(reopened.session.feature_history.len(), 1);
+    let reloaded = &reopened.session.feature_history[0];
+    assert_eq!(reloaded.operation, FeatureOperation::Sweep);
+    assert_eq!(reloaded.sweep_twist, Some(90.0));
+    assert_eq!(reloaded.sweep_twist_law, Some(2.0));
+    assert_eq!(reloaded.value, Some(5.0));
+    assert_eq!(reloaded.inputs, vec![EntityId(1)]);
+
+    // A legacy sweep row without the settings still installs as `None`; the
+    // rebuild chain (not the open path) refuses it with
+    // `feature.sweep_settings_missing`.
+    let mut legacy = controller.session.feature_history[0].clone();
+    legacy.sweep_twist = None;
+    legacy.sweep_twist_law = None;
+    controller.session.feature_history = vec![legacy];
+    let plain = controller.snapshot_document().expect("snapshot");
+    assert!(!plain.has_feature_history_sweep_settings());
+    let rows = plain
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert_eq!(rows[0]["operation"], "sweep");
+    assert!(rows[0].get("sweep_twist").is_none());
+    assert!(rows[0].get("sweep_twist_law").is_none());
+    let mut old = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    old.install_snapshot(&plain, PersistenceState::untitled(), Some("old".into()))
+        .expect("install legacy sweep");
+    assert_eq!(old.session.feature_history[0].sweep_twist, None);
+    assert_eq!(old.session.feature_history[0].sweep_twist_law, None);
+
+    // A non-sweep row carrying either key is rejected by the strict decoder.
+    for key in ["sweep_twist", "sweep_twist_law"] {
+        let mut stale = controller.snapshot_document().expect("snapshot");
+        let mut bad = serde_json::json!({
+            "order": 0,
+            "operation": "extrude",
+            "target": 2,
+            "inputs": [1],
+            "value": 5.0,
+        });
+        bad[key] = serde_json::json!(1.0);
+        stale
+            .tables
+            .set(cad_db::TableKind::FeatureHistory, vec![bad]);
+        let mut invalid = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+        let error = invalid
+            .install_snapshot(&stale, PersistenceState::untitled(), Some("bad".into()))
+            .expect_err("a non-sweep setting is refused");
+        assert!(
+            format!("{error}").contains(&format!("feature_history.{key}")),
+            "{key}: {error}"
+        );
+    }
 }

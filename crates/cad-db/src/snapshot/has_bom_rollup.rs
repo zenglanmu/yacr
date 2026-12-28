@@ -84,6 +84,20 @@ impl DocumentSnapshot {
             .is_some_and(|rows| rows.iter().any(|row| row.get("loft_closed").is_some()))
     }
 
+    /// Whether any applied feature-history row records sweep twist settings
+    /// (`sweep_twist` or `sweep_twist_law`, minor 101). The writer emits both
+    /// keys for every recorded sweep row and omits them for legacy sweep rows
+    /// and every non-sweep row, so a present key is the only evidence.
+    pub fn has_feature_history_sweep_settings(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureHistory)
+            .is_some_and(|rows| {
+                rows.iter().any(|row| {
+                    row.get("sweep_twist").is_some() || row.get("sweep_twist_law").is_some()
+                })
+            })
+    }
+
     /// Whether this document carries construction guides (`tables/guides.json`,
     /// minor 26).
     pub fn has_guides(&self) -> bool {

@@ -1,7 +1,7 @@
 //! Dependency-aware rebuild of one applied-body feature chain.
 //!
 //! The target body's applied history is a small ordered program: one base
-//! EXTRUDE, REVOLVE or LOFT, then EXTRUDECUT/SHELL operations on the same body.
+//! EXTRUDE, REVOLVE, LOFT or SWEEP, then EXTRUDECUT/SHELL operations on the same body.
 //! Editing any row re-runs the program from the base with the new value and
 //! replays the downstream rows. A base REVOLVE row replays its recorded inputs
 //! (profile geometry plus an optional construction-line axis) and angle through
@@ -14,7 +14,17 @@
 //! `feature.loft_closed_missing` instead of guessing. `FEATUREEDIT` on a loft
 //! row is refused (`feature.edit_unsupported`) because a loft has no distance
 //! or angle to edit; the chain edit commands (suppress/delete/reorder/rollback)
-//! still replay it. A `BooleanSubtract` row with `value = Some(depth)` and
+//! still replay it. A base SWEEP row replays its recorded whole-entity
+//! profile/path/guide inputs through the same `app_sweep_geom::place` path the
+//! `SWEEP` command uses with the row's `sweep_twist` and `sweep_twist_law`
+//! settings; a legacy sweep row missing either setting refuses with
+//! `feature.sweep_settings_missing` instead of guessing the twist. A single
+//! straight untwisted, unguided path extrudes through the kernel and needs the
+//! modeler; multi-point, twisted, guided or sampled paths build analytically.
+//! A face sub-element profile cannot be restored from a whole-entity id and
+//! refuses with the shared plan's own stable `sweep.*` error. `FEATUREEDIT` on
+//! a sweep row is refused (`feature.edit_unsupported: sweep has no editable
+//! distance or angle`). A `BooleanSubtract` row with `value = Some(depth)` and
 //! `symmetric = false` is a blind cut: the recorded depth is kept and the
 //! direction follows the current rebuilt body's centroid relative to the
 //! profile plane. A row with `value = None` is through-all and recomputes its
@@ -28,10 +38,9 @@
 //!
 //! This is deliberately **not** a general parametric evaluator: it understands
 //! exactly the two downstream operations this build records, refuses a second
-//! base (extrude, revolve or loft)/unknown row by name, and refuses a shell
-//! whose current body is no longer an axis-aligned box. A SWEEP base stays
-//! unsupported: a chain with no extrude, revolve or loft base refuses with
-//! `feature.rebuild_missing_base`.
+//! base (extrude, revolve, loft or sweep)/unknown row by name, and refuses a
+//! shell whose current body is no longer an axis-aligned box. A chain with no
+//! extrude, revolve, loft or sweep base refuses with `feature.rebuild_missing_base`.
 
 use crate::app_extrude::{
     resolve_cut_scope, translate_curves_z, validate_extrude_cut_depth, validate_extrude_distance,
@@ -252,13 +261,14 @@ impl Application {
                     cad_db::FeatureOperation::Extrude
                         | cad_db::FeatureOperation::Revolve
                         | cad_db::FeatureOperation::Loft
+                        | cad_db::FeatureOperation::Sweep
                 )
             })
             .ok_or_else(|| {
                 invalid(
                     "feature.rebuild_missing_base",
                     format!(
-                        "body {} has no applied extrude, revolve or loft base",
+                        "body {} has no applied extrude, revolve, loft or sweep base",
                         target.0
                     ),
                 )
@@ -269,11 +279,12 @@ impl Application {
                 cad_db::FeatureOperation::Extrude
                     | cad_db::FeatureOperation::Revolve
                     | cad_db::FeatureOperation::Loft
+                    | cad_db::FeatureOperation::Sweep
             )
         }) {
             return Err(CadError::Unsupported(
-                "feature.rebuild_unsupported: rows before the base extrude, revolve or loft \
-                 cannot be rebuilt"
+                "feature.rebuild_unsupported: rows before the base extrude, revolve, loft or \
+                 sweep cannot be rebuilt"
                     .into(),
             ));
         }
@@ -298,6 +309,29 @@ impl Application {
             if edit.is_some_and(|(order, _)| order == base_row.order) {
                 return Err(CadError::Unsupported(
                     "feature.edit_unsupported: loft has no editable distance or angle".into(),
+                ));
+            }
+        }
+        if base_row.operation == cad_db::FeatureOperation::Sweep {
+            if base_row.sweep_twist.is_none() || base_row.sweep_twist_law.is_none() {
+                return Err(invalid(
+                    "feature.sweep_settings_missing",
+                    format!(
+                        "the sweep base row {} has no sweep_twist and sweep_twist_law settings; \
+                         refusing to guess the sweep twist",
+                        base_row.order
+                    ),
+                ));
+            }
+            if base_row.symmetric {
+                return Err(invalid(
+                    "feature.rebuild_value",
+                    "the sweep base row cannot be symmetric",
+                ));
+            }
+            if edit.is_some_and(|(order, _)| order == base_row.order) {
+                return Err(CadError::Unsupported(
+                    "feature.edit_unsupported: sweep has no editable distance or angle".into(),
                 ));
             }
         }
@@ -334,13 +368,21 @@ impl Application {
                 Some(validate_revolve_angle(base_value)?)
             }
             cad_db::FeatureOperation::Loft => None,
-            _ => unreachable!("the base row was found as an extrude, revolve or loft row"),
+            cad_db::FeatureOperation::Sweep => None,
+            _ => unreachable!(
+                "the base row was found as an extrude, revolve, loft or sweep row"
+            ),
         };
         let modeler = self.solid_modeler.clone();
-        // The loft base builds its B-rep analytically and needs no modeler; an
-        // extrude/revolve base and every downstream cut/shell keep the old
-        // eager refusal when no modeler is injected.
-        if base_row.operation != cad_db::FeatureOperation::Loft && modeler.is_none() {
+        // The loft base and the multi-station sweep base build their B-reps
+        // analytically and need no modeler; an extrude/revolve base, a
+        // single-segment sweep base (handled in its dispatch below) and every
+        // downstream cut/shell keep the old eager refusal where they need one.
+        if !matches!(
+            base_row.operation,
+            cad_db::FeatureOperation::Loft | cad_db::FeatureOperation::Sweep
+        ) && modeler.is_none()
+        {
             return Err(CadError::Unsupported(
                 crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into(),
             ));
@@ -394,9 +436,50 @@ impl Application {
                 let drawing = self.drawing(document)?;
                 crate::app_loft_geom::rebuild_loft_brep(drawing, &base_row.inputs, closed)?
             }
-            _ => unreachable!("the base row was found as an extrude, revolve or loft row"),
+            cad_db::FeatureOperation::Sweep => {
+                let twist_degrees = base_row.sweep_twist.ok_or_else(|| {
+                    invalid(
+                        "feature.sweep_settings_missing",
+                        format!(
+                            "the sweep base row {} has no sweep_twist setting; refusing to \
+                             guess the sweep twist",
+                            base_row.order
+                        ),
+                    )
+                })?;
+                let law_number = base_row.sweep_twist_law.ok_or_else(|| {
+                    invalid(
+                        "feature.sweep_settings_missing",
+                        format!(
+                            "the sweep base row {} has no sweep_twist_law setting; refusing to \
+                             guess the sweep twist law",
+                            base_row.order
+                        ),
+                    )
+                })?;
+                let drawing = self.drawing(document)?;
+                let placed = crate::app_sweep_geom::place(
+                    drawing,
+                    document,
+                    &refs_for(document, &base_row.inputs),
+                    twist_degrees,
+                    law_number,
+                )?;
+                if placed.is_multi() {
+                    placed.multi_brep()?.0
+                } else {
+                    let modeler = require_modeler(&modeler)?;
+                    placed.single_brep(modeler.as_ref(), stamp.clone())?.0
+                }
+            }
+            _ => unreachable!(
+                "the base row was found as an extrude, revolve, loft or sweep row"
+            ),
         };
-        let mut values = if base_row.operation == cad_db::FeatureOperation::Loft {
+        let mut values = if matches!(
+            base_row.operation,
+            cad_db::FeatureOperation::Loft | cad_db::FeatureOperation::Sweep
+        ) {
             Vec::new()
         } else {
             vec![(base_row.order, base_value)]
@@ -408,7 +491,8 @@ impl Application {
             match row.operation {
                 cad_db::FeatureOperation::Extrude
                 | cad_db::FeatureOperation::Revolve
-                | cad_db::FeatureOperation::Loft => {
+                | cad_db::FeatureOperation::Loft
+                | cad_db::FeatureOperation::Sweep => {
                     return Err(CadError::Unsupported(
                         "feature.rebuild_unsupported: a target with more than one base feature is not modelled"
                             .into(),

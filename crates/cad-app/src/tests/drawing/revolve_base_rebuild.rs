@@ -218,6 +218,8 @@ fn row(
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }
 }
 
@@ -232,6 +234,8 @@ fn shell_row(order: u32, opening: Option<&str>) -> crate::FeatureHistoryRow {
         symmetric: false,
         opening: opening.map(str::to_owned),
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }
 }
 
@@ -449,7 +453,9 @@ fn editing_a_revolve_base_validates_the_angle_before_the_kernel() {
 }
 
 #[test]
-fn a_sweep_base_chain_refuses_by_name() {
+fn a_chain_without_a_base_or_a_sweep_base_without_settings_refuses_by_name() {
+    // A sweep base row from an old archive carries no twist settings and
+    // refuses before any modeler call instead of guessing the twist.
     let (mut app, mut session) = app_with(app_entities(), &[]);
     let calls = with_modeler(&mut app);
     session.feature_history = vec![
@@ -468,11 +474,32 @@ fn a_sweep_base_chain_refuses_by_name() {
     ];
     let before = revision(&app);
     let error = run_edit(&mut app, &mut session, 1, 3.0)
-        .expect_err("a sweep base has no rebuild evaluator");
+        .expect_err("a sweep base without settings is refused");
+    let text = refusal_text(error);
+    assert!(
+        text.starts_with("feature.sweep_settings_missing:"),
+        "{text}"
+    );
+    assert_eq!(revision(&app), before);
+    assert!(calls.lock().unwrap().is_empty());
+
+    // A chain with no base at all still reports the missing-base error with
+    // the extended base list (extrude, revolve, loft or sweep).
+    let (mut app, mut session) = app_with(app_entities(), &[]);
+    let calls = with_modeler(&mut app);
+    session.feature_history = vec![row(
+        0,
+        FeatureOperation::BooleanSubtract,
+        profile_inputs(false),
+        Some(2.0),
+    )];
+    let before = revision(&app);
+    let error = run_edit(&mut app, &mut session, 0, 3.0)
+        .expect_err("a chain with no base is refused");
     let text = refusal_text(error);
     assert!(text.starts_with("feature.rebuild_missing_base:"), "{text}");
     assert!(
-        text.contains("no applied extrude, revolve or loft base"),
+        text.contains("no applied extrude, revolve, loft or sweep base"),
         "{text}"
     );
     assert_eq!(revision(&app), before);
@@ -740,7 +767,10 @@ fn reordering_downstream_rows_on_a_revolve_chain_replays_the_chain() {
     .expect_err("the revolve base is the chain anchor");
     let text = refusal_text(base);
     assert!(text.starts_with("feature.reorder_base:"), "{text}");
-    assert!(text.contains("base extrude, revolve or loft row"), "{text}");
+    assert!(
+        text.contains("base extrude, revolve, loft or sweep row"),
+        "{text}"
+    );
     assert!(calls.lock().unwrap().is_empty());
 
     let outcome = execute(

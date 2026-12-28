@@ -19,6 +19,8 @@ pub(crate) fn a_suppressed_feature_hides_its_body_and_filters_downstream_rows() 
                 symmetric: false,
                 opening: None,
                 loft_closed: None,
+                sweep_twist: None,
+                sweep_twist_law: None,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -30,6 +32,8 @@ pub(crate) fn a_suppressed_feature_hides_its_body_and_filters_downstream_rows() 
                 symmetric: false,
                 opening: None,
                 loft_closed: None,
+                sweep_twist: None,
+                sweep_twist_law: None,
             },
         ];
     }
@@ -78,6 +82,8 @@ pub(crate) fn a_rollback_marker_marks_downstream_applied_rows() {
                 symmetric: false,
                 opening: None,
                 loft_closed: None,
+                sweep_twist: None,
+                sweep_twist_law: None,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -89,6 +95,8 @@ pub(crate) fn a_rollback_marker_marks_downstream_applied_rows() {
                 symmetric: false,
                 opening: None,
                 loft_closed: None,
+                sweep_twist: None,
+                sweep_twist_law: None,
             },
         ];
         controller.session.feature_rollback = vec![cad_app::FeatureRollbackMark {
@@ -371,6 +379,8 @@ pub(crate) fn a_multi_body_rollback_marks_only_the_matching_targets() {
                 symmetric: false,
                 opening: None,
                 loft_closed: None,
+                sweep_twist: None,
+                sweep_twist_law: None,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -382,6 +392,8 @@ pub(crate) fn a_multi_body_rollback_marks_only_the_matching_targets() {
                 symmetric: false,
                 opening: None,
                 loft_closed: None,
+                sweep_twist: None,
+                sweep_twist_law: None,
             },
         ];
         controller.session.feature_rollback = vec![cad_app::FeatureRollbackMark {

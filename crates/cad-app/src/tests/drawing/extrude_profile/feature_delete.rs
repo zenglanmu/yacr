@@ -20,6 +20,8 @@ fn row(order: u32, operation: cad_db::FeatureOperation, value: f64) -> crate::Fe
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }
 }
 
@@ -201,6 +203,8 @@ fn deleting_missing_orders_stale_targets_or_without_a_modeler_writes_nothing() {
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     });
     let stale = execute(
         &mut app,

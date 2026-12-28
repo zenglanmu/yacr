@@ -435,6 +435,8 @@ fn history_chain(profile_z: f64, cut: Option<f64>) -> (HostController, Arc<Mutex
             symmetric: false,
             opening: None,
             loft_closed: None,
+            sweep_twist: None,
+            sweep_twist_law: None,
         },
         FeatureHistoryRow {
             order: 1,
@@ -446,6 +448,8 @@ fn history_chain(profile_z: f64, cut: Option<f64>) -> (HostController, Arc<Mutex
             symmetric: false,
             opening: None,
             loft_closed: None,
+            sweep_twist: None,
+            sweep_twist_law: None,
         },
     ];
     (controller, calls)
@@ -466,6 +470,8 @@ fn shell_chain(profile_z: f64, wall: Option<f64>) -> (HostController, Arc<Mutex<
             symmetric: false,
             opening: None,
             loft_closed: None,
+            sweep_twist: None,
+            sweep_twist_law: None,
         },
         FeatureHistoryRow {
             order: 1,
@@ -477,6 +483,8 @@ fn shell_chain(profile_z: f64, wall: Option<f64>) -> (HostController, Arc<Mutex<
             symmetric: false,
             opening: None,
             loft_closed: None,
+            sweep_twist: None,
+            sweep_twist_law: None,
         },
     ];
     (controller, calls)

@@ -316,6 +316,17 @@ pub(crate) const FORMAT_MINOR_DRAWING_VIEW_ROTATIONS: u32 = 99;
 /// an old archive with a legacy loft row still opens, and its rebuild refuses
 /// with `feature.loft_closed_missing` rather than guessing the mode.
 pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED: u32 = 100;
+/// An applied feature-history `sweep` row records its twist settings in the
+/// optional `sweep_twist` (total degrees) and `sweep_twist_law` (`0` linear,
+/// `1` per segment, `2` eased) keys (minor 101). The writer emits both keys for
+/// every sweep row the command records, so a document with a new sweep row
+/// takes this tier; a legacy sweep row without the keys (and every non-sweep
+/// row) keeps its lower minor. A pre-101 reader cannot replay the twist and
+/// would drop the keys or guess the geometry, so the read gate refuses a
+/// lower-minor archive carrying either key; an old archive with a legacy sweep
+/// row still opens, and its rebuild refuses with
+/// `feature.sweep_settings_missing` rather than guessing the twist settings.
+pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS: u32 = 101;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -378,6 +389,9 @@ const _: () =
     assert!(FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING + 1 == FORMAT_MINOR_DRAWING_VIEW_ROTATIONS);
 const _: () =
     assert!(FORMAT_MINOR_DRAWING_VIEW_ROTATIONS + 1 == FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED);
+const _: () = assert!(
+    FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED + 1 == FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS
+);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -423,6 +437,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Sweep feature-history twist settings are the newest tier (101): a
+    // pre-101 reader cannot replay the sweep twist and would drop the keys or
+    // guess the geometry. Legacy sweep rows without the keys and non-sweep
+    // rows keep their lower minor.
+    if snapshot.has_feature_history_sweep_settings() {
+        return FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS;
+    }
     // A loft feature-history row recording its open/closed mode is the newest
     // tier (100): a pre-100 reader cannot replay a loft base, so refuse instead
     // of dropping the flag or guessing the geometry. Legacy loft rows without

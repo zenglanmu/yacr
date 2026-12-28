@@ -320,6 +320,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         manifest.format.minor,
         &snapshot,
     )?;
+    // A lower-minor archive carrying a sweep row's `sweep_twist` or
+    // `sweep_twist_law` setting came from a writer that stamped a higher minor
+    // than it understood. Accepting it would silently drop the twist settings
+    // or guess the geometry, so refuse instead (ADR-0037 D11/D13).
+    super::feature_history_sweep_settings_gate::reject_sweep_settings_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive whose `symmetric` constraint row names three
     // LINEs came from a writer that did not model the mirrored-line form:
     // keeping it would let a pre-92 reader refuse or mis-solve the three-LINE

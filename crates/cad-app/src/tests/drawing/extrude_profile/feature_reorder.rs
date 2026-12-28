@@ -25,6 +25,8 @@ fn row(
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }
 }
 

@@ -244,6 +244,8 @@ fn cut_row(order: u32, target: EntityId) -> crate::FeatureHistoryRow {
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }
 }
 
@@ -258,6 +260,8 @@ fn shell_row(order: u32, target: EntityId) -> crate::FeatureHistoryRow {
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }
 }
 
@@ -462,7 +466,10 @@ fn reordering_downstream_rows_on_a_loft_chain_replays_the_chain() {
     .expect_err("the loft base is the chain anchor");
     let text = refusal_text(error);
     assert!(text.starts_with("feature.reorder_base:"), "{text}");
-    assert!(text.contains("base extrude, revolve or loft row"), "{text}");
+    assert!(
+        text.contains("base extrude, revolve, loft or sweep row"),
+        "{text}"
+    );
     assert!(calls.lock().unwrap().is_empty());
 
     let before = revision(&app);
@@ -584,7 +591,8 @@ fn feature_edit_refuses_a_loft_row_and_keeps_sweep_unsupported_without_writing()
     assert_eq!(session.feature_history[0].loft_closed, Some(false));
     assert_eq!(exact_brep(&app, body), base_brep);
 
-    // A SWEEP base remains unsupported with the existing generic refusal.
+    // A SWEEP row has no editable distance or angle either; the explicit
+    // refusal names the sweep and leaves the chain untouched.
     let (mut sweep_app, mut sweep_session) = app_with(vec![exact_target(TARGET_BODY)]);
     let sweep_calls = with_modeler(&mut sweep_app);
     sweep_session.feature_history = vec![crate::FeatureHistoryRow {
@@ -597,6 +605,8 @@ fn feature_edit_refuses_a_loft_row_and_keeps_sweep_unsupported_without_writing()
         symmetric: false,
         opening: None,
         loft_closed: None,
+        sweep_twist: None,
+        sweep_twist_law: None,
     }];
     let sweep_before = revision(&sweep_app);
     let error = execute(

@@ -541,7 +541,17 @@ pub const FORMAT_WRITE: u32 = 2;
 /// gate refuses a lower-minor archive carrying the key; a legacy loft row
 /// without it still opens, and its rebuild refuses with
 /// `feature.loft_closed_missing` instead of guessing open or closed.
-pub const FORMAT_MINOR: u32 = 100;
+///
+/// `101` adds the optional `sweep_twist` (total twist in degrees) and
+/// `sweep_twist_law` (`0` linear, `1` per segment, `2` eased) keys to an
+/// applied feature-history `sweep` row. The writer emits both keys for every
+/// new sweep row and omits them for legacy sweep rows and every non-sweep row,
+/// so an archive with no new sweep row keeps its lower minor. A pre-101 reader
+/// cannot replay the sweep twist, so the read gate refuses a lower-minor
+/// archive carrying either key; a legacy sweep row without them still opens,
+/// and its rebuild refuses with `feature.sweep_settings_missing` instead of
+/// guessing the twist settings.
+pub const FORMAT_MINOR: u32 = 101;
 
 /// Stable failure markers.
 ///

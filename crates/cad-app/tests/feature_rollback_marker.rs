@@ -75,6 +75,8 @@ fn a_rollback_marker_survives_save_and_reinstall() {
             symmetric: false,
             opening: None,
             loft_closed: None,
+            sweep_twist: None,
+            sweep_twist_law: None,
         },
         FeatureHistoryRow {
             order: 1,
@@ -86,6 +88,8 @@ fn a_rollback_marker_survives_save_and_reinstall() {
             symmetric: false,
             opening: None,
             loft_closed: None,
+            sweep_twist: None,
+            sweep_twist_law: None,
         },
     ];
     source.session.feature_rollback = vec![cad_app::FeatureRollbackMark {

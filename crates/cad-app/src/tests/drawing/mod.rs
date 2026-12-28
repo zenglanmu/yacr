@@ -659,6 +659,11 @@ mod revolve_base_rebuild;
 // suppress/delete/reorder/rollback replay the recorded whole-entity profiles
 // and downstream cut/shell rows, and FEATUREEDIT refuses a loft row.
 mod feature_loft_rebuild;
+// `SWEEP` base feature-history rebuild: the applied row records the twist
+// settings (`sweep_twist`/`sweep_twist_law`), suppress/delete/reorder/rollback
+// replay the recorded profile/path/guide inputs and downstream cut/shell rows,
+// and FEATUREEDIT refuses a sweep row.
+mod feature_sweep_rebuild;
 // `SWEEP`: single and multi-segment straight paths.
 mod sweep;
 // `DRAWMODELITEMS`: derived drawing dimensions from visible model lines.

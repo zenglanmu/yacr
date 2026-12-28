@@ -70,6 +70,7 @@
 //! | applied feature-history shell `opening` face (`tables/feature-history.json`) | `98` | the removed face of an applied shell (non-default opening) |
 //! | persisted `DRAWVIEW` rotation records (`tables/drawing-view-rotations.json`) | `99` | the angle/centre replayed for `DRAWMODELITEMS` on a reopened rotated view |
 //! | applied feature-history loft open/closed flag (`loft_closed` in `tables/feature-history.json`) | `100` | the `LOFT` versus `LOFT CLOSED` replay mode of an applied loft base |
+//! | applied feature-history sweep twist settings (`sweep_twist`/`sweep_twist_law` in `tables/feature-history.json`) | `101` | the twist degrees and distribution law of an applied sweep base |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -131,8 +132,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
+            FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
+            FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS - 1
         );
         assert_eq!(
             FORMAT_MINOR_DRAWING_VIEW_ROTATIONS,
@@ -397,7 +402,8 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_DRAWING_VIEW_ROTATIONS,
     FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC,
     FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
-    FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_ROLLBACK,
+    FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
+    FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS, FORMAT_MINOR_FIX_CONSTRAINT,
     FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
     FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYER_SETTINGS,

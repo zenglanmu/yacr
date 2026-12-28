@@ -1,6 +1,6 @@
 //! `FEATUREDELETE <order>`: remove one applied feature from the history.
 //!
-//! Deleting the target's base `EXTRUDE`, `REVOLVE` or `LOFT` removes the body
+//! Deleting the target's base `EXTRUDE`, `REVOLVE`, `LOFT` or `SWEEP` removes the body
 //! entity and every applied row for that target in one transaction. Deleting a downstream
 //! `EXTRUDECUT`/`SHELL` row rebuilds the remaining chain on the same body and
 //! replaces it in place, so the geometry matches a history that never ran the
@@ -71,6 +71,7 @@ impl Application {
             cad_db::FeatureOperation::Extrude
                 | cad_db::FeatureOperation::Revolve
                 | cad_db::FeatureOperation::Loft
+                | cad_db::FeatureOperation::Sweep
         ) {
             return self.feature_delete_base(session, command, &drawing, &target, row.target);
         }
@@ -156,7 +157,7 @@ impl Application {
         })
     }
 
-    /// Delete the target's base extrude/revolve/loft: drop the body and every row
+    /// Delete the target's base extrude/revolve/loft/sweep: drop the body and every row
     /// for it.
     fn feature_delete_base(
         &mut self,

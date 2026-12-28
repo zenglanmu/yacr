@@ -110,6 +110,15 @@ impl Application {
                     "feature.edit_unsupported: loft has no editable distance or angle".into(),
                 ))
             }
+            // A sweep has no distance or angle to edit either: the chain edit
+            // commands replay it from its recorded inputs and twist settings,
+            // but FEATUREEDIT has no scalar to replace and refuses without
+            // touching the chain.
+            cad_db::FeatureOperation::Sweep => {
+                return Err(CadError::Unsupported(
+                    "feature.edit_unsupported: sweep has no editable distance or angle".into(),
+                ))
+            }
             other => {
                 return Err(CadError::Unsupported(format!(
                     "feature.edit_unsupported: {} has no rebuild evaluator",
