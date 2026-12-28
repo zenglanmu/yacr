@@ -652,3 +652,165 @@ fn drawnote_rejects_non_finite_angles_with_zero_writes() {
         before_count
     );
 }
+
+#[test]
+fn height_and_angle_work_in_either_order() {
+    let (mut app, mut session) = note_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let before_count = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .entities()
+        .count();
+    let text = "SEE DETAIL";
+    // The command lines `DRAWNOTE 35 200 HEIGHT 5 ANGLE 30 SEE DETAIL` and
+    // `DRAWNOTE 35 200 ANGLE 30 HEIGHT 5 SEE DETAIL` parse to the same
+    // `DrawNoteInput` (pinned by the `cad-ui-core` note grammar tests), so the
+    // host writes the same entities for either keyword order.
+    let height_first = note(
+        &mut app,
+        &mut session,
+        35.0,
+        200.0,
+        text,
+        None,
+        false,
+        Some(5.0),
+        Some(30.0),
+    )
+    .expect("height then angle");
+    let first_revision = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let angle_first = note(
+        &mut app,
+        &mut session,
+        35.0,
+        200.0,
+        text,
+        None,
+        false,
+        Some(5.0),
+        Some(30.0),
+    )
+    .expect("angle then height");
+    let second_revision = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    assert_eq!(first_revision, Revision(before.0 + 1));
+    assert_eq!(second_revision, Revision(before.0 + 2));
+    assert_eq!(height_first.objects.len(), 1, "a height+angle note is one TEXT");
+    assert_eq!(angle_first.objects.len(), 1, "a height+angle note is one TEXT");
+    assert_eq!(height_first.diagnostics.len(), angle_first.diagnostics.len());
+    assert_eq!(height_first.diagnostics[0].code, angle_first.diagnostics[0].code);
+    assert_eq!(height_first.diagnostics[0].code, "drawing.note_created");
+    assert_eq!(
+        height_first.diagnostics[0].message,
+        angle_first.diagnostics[0].message
+    );
+    assert_eq!(
+        height_first.diagnostics[0].message,
+        "DRAWNOTE: wrote a 5 mm paper annotation at (35 , 200); background masks, \
+         symbols and associative attachment are NOT IMPLEMENTED"
+    );
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let first_entities = created_entities(&drawing, &height_first);
+    let second_entities = created_entities(&drawing, &angle_first);
+    assert_eq!(first_entities.len(), second_entities.len());
+    for (first, second) in first_entities.iter().zip(&second_entities) {
+        assert_eq!(first.object.type_key, second.object.type_key);
+        assert_eq!(first.layer, second.layer);
+        assert_eq!(first.space, second.space);
+        assert_eq!(first.draw_order, second.draw_order);
+        assert_eq!(first.geometry, second.geometry);
+    }
+    let SemanticGeometry::Text {
+        text: stored,
+        height,
+        rotation,
+        ..
+    } = &first_entities[0].geometry
+    else {
+        panic!("a note is TEXT: {:?}", first_entities[0]);
+    };
+    assert_eq!(stored, text);
+    assert!((height - 5.0).abs() < 1e-9);
+    assert!((rotation - 30.0_f64.to_radians()).abs() < 1e-12);
+    assert_eq!(text_rotation(second_entities[0]), *rotation);
+    // BORDER + LEADER: eight objects in the same order for either keyword
+    // order (TEXT, leader, two arrow legs, four border LINEs).
+    let bordered_height_first = note(
+        &mut app,
+        &mut session,
+        35.0,
+        200.0,
+        text,
+        Some([80.0, 220.0]),
+        true,
+        Some(5.0),
+        Some(30.0),
+    )
+    .expect("border leader height then angle");
+    let bordered_angle_first = note(
+        &mut app,
+        &mut session,
+        35.0,
+        200.0,
+        text,
+        Some([80.0, 220.0]),
+        true,
+        Some(5.0),
+        Some(30.0),
+    )
+    .expect("border leader angle then height");
+    assert_eq!(
+        bordered_height_first.objects.len(),
+        8,
+        "TEXT + leader + two arrow legs + four border LINEs"
+    );
+    assert_eq!(
+        bordered_angle_first.objects.len(),
+        8,
+        "TEXT + leader + two arrow legs + four border LINEs"
+    );
+    assert_eq!(
+        bordered_height_first.diagnostics[0].message,
+        bordered_angle_first.diagnostics[0].message
+    );
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    let first_bordered = created_entities(&drawing, &bordered_height_first);
+    let second_bordered = created_entities(&drawing, &bordered_angle_first);
+    for (first, second) in first_bordered.iter().zip(&second_bordered) {
+        assert_eq!(first.object.type_key, second.object.type_key);
+        assert_eq!(first.layer, second.layer);
+        assert_eq!(first.space, second.space);
+        assert_eq!(first.draw_order, second.draw_order);
+        assert_eq!(first.geometry, second.geometry);
+    }
+    let orders: Vec<i64> = first_bordered
+        .iter()
+        .map(|entity| entity.draw_order)
+        .collect();
+    assert_eq!(orders, vec![800, 790, 791, 792, 795, 795, 795, 795]);
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 4)
+    );
+    for _ in 0..4 {
+        execute(&mut app, &mut session, CommandId::Undo);
+    }
+    let drawing = app.workspace.documents[&DocumentId(1)].drawing.clone();
+    assert_eq!(
+        drawing.entities().count(),
+        before_count,
+        "undo removes both keyword-order writes"
+    );
+    for id in height_first
+        .objects
+        .iter()
+        .chain(&angle_first.objects)
+        .chain(&bordered_height_first.objects)
+        .chain(&bordered_angle_first.objects)
+    {
+        assert!(
+            drawing.entity(EntityId(id.0)).is_none(),
+            "undo removes note object {id:?}"
+        );
+    }
+}

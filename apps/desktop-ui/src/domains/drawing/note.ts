@@ -2,9 +2,11 @@
 //
 // Paper coordinates plus free text, with an optional leader target
 // (`LEADER <tx> <ty>`), an optional rectangular border (`BORDER` after the
-// selector) and an optional text height (`HEIGHT <mm>` after the leader and
-// before the text) plus an optional text rotation (`ANGLE <deg>` after the
-// height and before the text). The host owns the layer/style defaults, the
+// selector) plus an optional text height (`HEIGHT <mm>`) and an optional text
+// rotation (`ANGLE <deg>`), both after the leader and before the text; the
+// command line accepts the two keywords in either order, each at most once,
+// while this helper emits the canonical height-then-angle order. The host owns
+// the layer/style defaults, the
 // leader geometry and the border rectangle; the panel rejects empty or
 // oversized text, non-finite coordinates, half-filled or non-numeric leader
 // targets, a height outside (0, 1000] or non-finite, and an angle that is not

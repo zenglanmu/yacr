@@ -751,7 +751,8 @@ impl super::super::CadSession {
     /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
     /// paper coordinates plus the free-text remainder, an optional rectangular
     /// border, an optional leader target, an optional text height and an
-    /// optional text rotation in degrees.
+    /// optional text rotation in degrees. `HEIGHT` and `ANGLE` may appear in
+    /// either order, each at most once.
     ///
     /// The grammar lives in [`parse_drawnote_argument`].
     pub(crate) fn drawnote_argument(&self, argument: &str, text: &str) -> Result<(), String> {
@@ -779,18 +780,18 @@ impl super::super::CadSession {
 /// two numbers it becomes a leader note, and without them the line is refused
 /// rather than written as plain text.
 ///
-/// The token `HEIGHT` (any case) after the coordinates and optional leader
-/// starts the height form and must be followed by one finite paper height in
-/// millimetres, greater than 0 and at most 1000. A note whose text begins with
-/// that keyword therefore enters the height form and is refused unless the next
-/// token is a valid height; `HEIGHT` anywhere else stays part of the text.
-///
-/// The token `ANGLE` (any case) after the coordinates, optional leader and
-/// optional height starts the rotation form and must be followed by one finite
-/// number of degrees (any finite value; `0` matches the default). A note whose
-/// text begins with that keyword after those optional clauses enters the angle
-/// form and is refused unless the next token is a finite number; `ANGLE`
-/// anywhere else stays part of the text.
+/// After the coordinates and optional leader, `HEIGHT` and `ANGLE` (any case)
+/// may appear in either order, each at most once; the first word that is
+/// neither keyword starts the free text. A repeated keyword is refused with
+/// `drawing.note_argument` (a missing or invalid value is reported first when
+/// the keyword has not been seen yet). `HEIGHT` must be followed by one finite
+/// paper height in millimetres, greater than 0 and at most 1000
+/// (`drawing.note_height`); `ANGLE` must be followed by one finite number of
+/// degrees, any finite value, where `0` matches the default
+/// (`drawing.note_angle`). A note whose text begins with either keyword
+/// therefore enters that keyword form and is refused unless the next token is
+/// valid; a keyword anywhere else, including after the text has started, stays
+/// part of the text.
 pub(crate) fn parse_drawnote_argument(
     argument: &str,
     text: &str,
@@ -842,54 +843,66 @@ pub(crate) fn parse_drawnote_argument(
         &rest[..]
     };
     let mut height = None;
-    let note_words = if tail
-        .first()
-        .is_some_and(|word| word.eq_ignore_ascii_case("HEIGHT"))
-    {
-        let height_error = || {
-            format!(
-                "drawing.note_height: DRAWNOTE HEIGHT must be finite, greater than 0 and at most \
-                 1000; got {text}"
-            )
-        };
-        let Some(value_word) = tail.get(1).copied() else {
-            return Err(height_error());
-        };
-        let Ok(value) = value_word.parse::<f64>() else {
-            return Err(height_error());
-        };
-        if !(value.is_finite() && value > 0.0 && value <= 1000.0) {
-            return Err(height_error());
-        }
-        height = Some(value);
-        &tail[2..]
-    } else {
-        tail
-    };
     let mut angle = None;
-    let note_words = if note_words
-        .first()
-        .is_some_and(|word| word.eq_ignore_ascii_case("ANGLE"))
-    {
-        let angle_error = || {
-            format!(
-                "drawing.note_angle: DRAWNOTE ANGLE must be a finite number of degrees; got {text}"
-            )
+    let mut note_words = tail;
+    loop {
+        let Some(first) = note_words.first() else {
+            break;
         };
-        let Some(value_word) = note_words.get(1).copied() else {
-            return Err(angle_error());
-        };
-        let Ok(value) = value_word.parse::<f64>() else {
-            return Err(angle_error());
-        };
-        if !value.is_finite() {
-            return Err(angle_error());
+        if first.eq_ignore_ascii_case("HEIGHT") {
+            if height.is_some() {
+                return Err(format!(
+                    "drawing.note_argument: DRAWNOTE accepts HEIGHT and ANGLE at most once each; \
+                     got {text}"
+                ));
+            }
+            let height_error = || {
+                format!(
+                    "drawing.note_height: DRAWNOTE HEIGHT must be finite, greater than 0 and at \
+                     most 1000; got {text}"
+                )
+            };
+            let Some(value_word) = note_words.get(1).copied() else {
+                return Err(height_error());
+            };
+            let Ok(value) = value_word.parse::<f64>() else {
+                return Err(height_error());
+            };
+            if !(value.is_finite() && value > 0.0 && value <= 1000.0) {
+                return Err(height_error());
+            }
+            height = Some(value);
+            note_words = &note_words[2..];
+            continue;
         }
-        angle = Some(value);
-        &note_words[2..]
-    } else {
-        note_words
-    };
+        if first.eq_ignore_ascii_case("ANGLE") {
+            if angle.is_some() {
+                return Err(format!(
+                    "drawing.note_argument: DRAWNOTE accepts HEIGHT and ANGLE at most once each; \
+                     got {text}"
+                ));
+            }
+            let angle_error = || {
+                format!(
+                    "drawing.note_angle: DRAWNOTE ANGLE must be a finite number of degrees; got \
+                     {text}"
+                )
+            };
+            let Some(value_word) = note_words.get(1).copied() else {
+                return Err(angle_error());
+            };
+            let Ok(value) = value_word.parse::<f64>() else {
+                return Err(angle_error());
+            };
+            if !value.is_finite() {
+                return Err(angle_error());
+            }
+            angle = Some(value);
+            note_words = &note_words[2..];
+            continue;
+        }
+        break;
+    }
     let note = note_words.join(" ");
     if note.trim().is_empty() {
         return Err("drawing.note_empty: DRAWNOTE needs annotation text".to_string());

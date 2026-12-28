@@ -438,14 +438,15 @@ export function isDetailViewArgument(argument: string): boolean {
  * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
  * an optional case-insensitive leading `BORDER` keyword, two finite paper
  * coordinates, an optional case-insensitive `LEADER` keyword with two finite
- * target coordinates, an optional case-insensitive `HEIGHT` keyword with one
- * finite height greater than 0 and at most 1000 mm, an optional
- * case-insensitive `ANGLE` keyword with one finite number of degrees, and a
- * non-empty text tail. Mirrors `drawtitle_argument.rs::parse_drawnote_argument`
- * (a text whose first word is `LEADER` enters the leader form, one whose first
- * word after that is `HEIGHT` enters the height form and one whose first word
- * after those is `ANGLE` enters the angle form; `BORDER` anywhere else and
- * keywords after the text stay text).
+ * target coordinates, optional case-insensitive `HEIGHT` and `ANGLE` keywords
+ * in either order, each at most once (`HEIGHT` takes one finite height greater
+ * than 0 and at most 1000 mm; `ANGLE` takes one finite number of degrees),
+ * and a non-empty text tail. Mirrors
+ * `drawtitle_argument.rs::parse_drawnote_argument` (a text whose first word is
+ * `LEADER` enters the leader form, the first keyword word after that enters
+ * its keyword form, a repeated keyword is refused, and the first non-keyword
+ * word starts the text; `BORDER` anywhere else and keywords after the text
+ * stay text).
  */
 export function isDrawNoteArgument(argument: string): boolean {
   const parts = tokens(argument);
@@ -461,17 +462,29 @@ export function isDrawNoteArgument(argument: string): boolean {
     if (!isFiniteDecimal(rest[1]) || !isFiniteDecimal(rest[2])) return false;
     noteStart = 3;
   }
-  if (rest.length > noteStart && rest[noteStart].toUpperCase() === 'HEIGHT') {
-    if (rest.length < noteStart + 2) return false;
-    if (!isFiniteDecimal(rest[noteStart + 1])) return false;
-    const height = Number(rest[noteStart + 1]);
-    if (height <= 0 || height > 1000) return false;
-    noteStart += 2;
-  }
-  if (rest.length > noteStart && rest[noteStart].toUpperCase() === 'ANGLE') {
-    if (rest.length < noteStart + 2) return false;
-    if (!isFiniteDecimal(rest[noteStart + 1])) return false;
-    noteStart += 2;
+  let seenHeight = false;
+  let seenAngle = false;
+  for (;;) {
+    const keyword = rest[noteStart]?.toUpperCase();
+    if (keyword === 'HEIGHT') {
+      if (seenHeight) return false;
+      seenHeight = true;
+      if (rest.length < noteStart + 2) return false;
+      if (!isFiniteDecimal(rest[noteStart + 1])) return false;
+      const height = Number(rest[noteStart + 1]);
+      if (height <= 0 || height > 1000) return false;
+      noteStart += 2;
+      continue;
+    }
+    if (keyword === 'ANGLE') {
+      if (seenAngle) return false;
+      seenAngle = true;
+      if (rest.length < noteStart + 2) return false;
+      if (!isFiniteDecimal(rest[noteStart + 1])) return false;
+      noteStart += 2;
+      continue;
+    }
+    break;
   }
   return rest.slice(noteStart).join(' ').trim().length > 0;
 }
