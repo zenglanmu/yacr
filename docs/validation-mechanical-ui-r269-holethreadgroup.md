@@ -145,3 +145,8 @@ python3 scripts/check-architecture.py
 - 无 Rust/后端改动，故无 cargo 测试变更；`THREAD_STANDARDS` 保持显式拼接而非由
   `THREAD_GROUPS` flatMap 生成，若未来新增标准表需同时更新两处（注释已说明其等价关系）。
 - 面板选项总数仍为 76 + 1 自定义首项；`mechanical-hole.test.ts` 保持 998 行未越 1000 行门禁。
+
+## 主控合并验证（2026-12-29）
+
+- 与 `ribbonmarkup` lane 合并后 i18n 最终 11115 键：`mechanical-hole-thread-groups.test.ts` 11111 → 11115；其余 11111/11110 总计断言统一 11115（见 ribbon lane 修正节）。
+- 主控验证：`npm test` 6801 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11115、file-size 7526、architecture 42）通过、`cad-ui-core --lib` 1637 / 1 ignored。

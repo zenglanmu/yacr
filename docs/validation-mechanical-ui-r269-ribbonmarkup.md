@@ -172,3 +172,8 @@ python3 scripts/check-architecture.py
 - Help Center 的 7 个新增条目使 168→175、缺失候选 124→130、visible 44→45 等派生计数同步变化；
   若主控运行后出现帮助分类相关断言失败，请按 §3.2 的首次出现规则核对。
 - 机械域 ribbon.ts 行数仍在 1000 行门禁内（本轮新增 ~60 行）；测试文件均 ≤1000 行。
+
+## 主控合并验证（2026-12-29）
+
+- 与 `holethreadgroup` lane 合并后 i18n 最终 11115 键：`detail-ellipse-panel.test.ts`/`detail-scale.test.ts`/`mechanical-hole-bspt-thread.test.ts`/`mechanical-hole-npt-thread.test.ts`/`pending-copy.test.ts`/`revision-table-export.test.ts`/`table-list-exports.test.ts` 总计断言 11110/11111 → 11115；`mechanical-help-center.test.ts` 同步 candidates 133→140、backed 9→10、visible 44→45、新增 `command:LAYOUT LIST` 与 `draw.kind.layout.hint` 顺序；`mechanical-markup-layout-tabs.test.ts` 行/面板唯一性按 ribbon 与 menu 分开断言（menu 有意复用 ribbon panel 对象）且新增行 id 不再与自身集合比较。
+- 主控验证：`npm test` 6801 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11115、file-size 7526、architecture 42）通过、`cad-ui-core --lib` 1637 / 1 ignored。

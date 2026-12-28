@@ -373,12 +373,12 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
   assert.equal(explicit.length, 35, '35 first rows carry their own hintKey');
-  assert.equal(candidates.length, 133, '133 first rows without a hintKey yield a naming candidate');
-  assert.equal(backed.length, 9, 'the catalog actually carries nine of those candidates');
+  assert.equal(candidates.length, 140, '140 first rows without a hintKey yield a naming candidate');
+  assert.equal(backed.length, 10, 'the catalog actually carries ten of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
-    44,
-    'the visible hint rows grow from 35 explicit hints to 44 (35 + 9 fallback)',
+    45,
+    'the visible hint rows grow from 35 explicit hints to 45 (35 + 10 fallback)',
   );
   assert.equal(
     source.filter(entry => entry.labelKey.endsWith('.hint')).length,
@@ -402,7 +402,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     'command:XLINE', 'action:transform3d', 'command:INTERFERENCECHECK',
     'command:EXPLODEASSEMBLY', 'command:DRAWVIEW STANDARD', 'command:VPORTS',
     'command:QLEADER', 'command:DRAWSMARTDIM', 'command:DRAWMODELITEMS', 'command:WELDSYMBOL',
-    'command:MASSPROP', 'command:SECTIONPROPS', 'command:MEASUREGEOM', 'command:DRAFTCHECK',
+    'command:LAYOUT LIST', 'command:MASSPROP', 'command:SECTIONPROPS', 'command:MEASUREGEOM', 'command:DRAFTCHECK',
     'command:VIEWBACK', 'command:DIMSTYLE', 'command:STATUS', 'command:RECOVER',
     'command:DWGPROPS', 'command:TOOLBAR',
   ], 'the exact visible hint rows under the real catalog');
@@ -410,7 +410,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     backed.map(entry => entry.hintKey),
     [
       'draw.kind.xline.hint', 'draw.kind.mirror3d.hint', 'draw.kind.qleader.hint',
-      'measure.kind.measuregeom.hint', 'toolbar.zoom_previous.hint', 'draw.kind.dimstyle.hint',
+      'draw.kind.layout.hint', 'measure.kind.measuregeom.hint', 'toolbar.zoom_previous.hint', 'draw.kind.dimstyle.hint',
       'draw.kind.status.hint', 'draw.kind.recover.hint', 'draw.kind.toolbar.hint',
     ],
     'only these naming candidates are backed by the real catalog',

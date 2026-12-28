@@ -263,16 +263,23 @@ test('every Markup and Layout command is a real mechanical-admitted command and 
   const ribbonsAndMenu = [...MECHANICAL_RIBBON_TABS, ...MECHANICAL_MENU];
   const tabIds = ribbonsAndMenu.map(tab => tab.id);
   assert.equal(new Set(tabIds).size, tabIds.length, 'tab ids are unique across the ribbon and menu');
-  const panelIds = allPanels(ribbonsAndMenu).map(panel => panel.id);
-  assert.equal(new Set(panelIds).size, panelIds.length, 'panel ids are unique across the ribbon and menu');
+  for (const [label, tabs] of [
+    ['ribbon', MECHANICAL_RIBBON_TABS],
+    ['menu', MECHANICAL_MENU],
+  ] as const) {
+    const panelIds = allPanels(tabs).map(panel => panel.id);
+    assert.equal(new Set(panelIds).size, panelIds.length, `${label} panel ids are unique`);
+    const singleRowIds = allItems(tabs).map(item => item.id);
+    assert.equal(new Set(singleRowIds).size, singleRowIds.length, `${label} row ids are unique`);
+  }
   const rowIds = allItems(ribbonsAndMenu).map(item => item.id);
-  assert.equal(new Set(rowIds).size, rowIds.length, 'row ids are unique across the ribbon and menu');
   const simplifiedIds = (['part', 'assembly', 'drawing'] as const)
     .flatMap(kind => MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND[kind])
     .flatMap(tab => tab.panels)
     .flatMap(panel => panel.items)
     .map(item => item.id);
-  const otherIds = new Set([...rowIds, ...simplifiedIds]);
+  const additionIds = new Set(additions.map(([id]) => id));
+  const otherIds = new Set([...rowIds.filter(id => !additionIds.has(id)), ...simplifiedIds]);
   for (const [id] of additions) {
     assert.equal(otherIds.has(id), false, `${id} does not collide with any existing row id`);
   }

@@ -107,12 +107,12 @@ test('THREAD_STANDARDS stays the flat 76-row merge of THREAD_GROUPS in order', (
   }
 });
 
-test('both catalogs carry the five thread-group keys and the 11111-key set', async () => {
+test('both catalogs carry the five thread-group keys and the 11115-key set', async () => {
   const zh = await readCatalog('zh-CN') as Record<string, string>;
   const en = await readCatalog('en') as Record<string, string>;
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11111);
-  assert.equal(Object.keys(en).length, 11111);
+  assert.equal(Object.keys(zh).length, 11115);
+  assert.equal(Object.keys(en).length, 11115);
   for (const [key, copy] of Object.entries(GROUP_COPY)) {
     assert.equal(zh[key], copy.zh, `zh-CN ${key} is the exact group label`);
     assert.equal(en[key], copy.en, `en ${key} is the exact group label`);
