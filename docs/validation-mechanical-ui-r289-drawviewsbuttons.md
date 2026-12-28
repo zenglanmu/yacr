@@ -147,3 +147,7 @@ python3 scripts/check-architecture.py
   无新 i18n 键（11127）、无新命令 ID/schema/minor/后端/插件/依赖。
 - 只写验证文档（NOT RUN）；`docs/compatibility.md` 与 `docs/mechanical-command-target.md`
   由主控更新。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`npm test` 6849 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11127、file-size 7587、architecture 42、file-naming、command-docs 0 mismatches）通过；无 Rust 改动，未跑 cargo。
