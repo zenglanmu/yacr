@@ -2,12 +2,13 @@
 //!
 //! Omitted `pattern` and explicit `ANSI31` keep the historical single-family
 //! hatch geometry, row order and diagnostics bit-for-bit. `ANSI32` draws two
-//! parallel families in the hatch direction (normal spacing `3 * step`, the
-//! second family shifted along the normal by `sqrt(2) * step`); `ANSI37` draws
-//! the historical family 1 first and the crossing family at `angle + 90°`
-//! second. Both extra patterns share the 40-line cap and truncate family 2
-//! first; the outline, label, cut marker, viewports, revision and single-step
-//! undo stay unchanged.
+//! parallel dashed families in the hatch direction (normal spacing `3 * step`,
+//! the second family shifted along the normal by `sqrt(2) * step`; each
+//! candidate line splits into dashes of `step` with gaps of `step / 2`);
+//! `ANSI37` draws the historical family 1 first and the crossing family at
+//! `angle + 90°` second. Both extra patterns share the 40-candidate-line cap
+//! and truncate family 2 first; the outline, label, cut marker, viewports,
+//! revision and single-step undo stay unchanged.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -284,14 +285,21 @@ fn omitted_and_explicit_ansi31_keep_the_historical_hatch_geometry_and_diagnostic
 }
 
 #[test]
-fn ansi32_draws_two_parallel_families_at_three_times_step_with_sqrt2_phase() {
+fn ansi32_draws_two_parallel_dashed_families_at_three_times_step_with_sqrt2_phase() {
     let (app, _, outcome) = make_section(None, None, None, Some(SectionPattern::Ansi32));
     assert_eq!(outcome.diagnostics.len(), 1, "under the cap");
     assert_eq!(outcome.diagnostics[0].code, "drawing.section_created");
     let hatch = hatch_segments(&app);
+    let step = 12.5 / std::f64::consts::SQRT_2;
+    let dash = step;
+    let gap = step / 2.0;
+    let period = dash + gap;
     // step = 12.5 / sqrt(2); family spacing = 3 * step (c step 37.5); family 2
     // is shifted by sqrt(2) * step (c shift 12.5 * sqrt(2)). Family 1's first
     // corner line (c = -100) is degenerate and skipped; family 2 has 4 lines.
+    // Each candidate line is dashed at `step` / `step / 2`; the global phase
+    // t = (x + y) / sqrt(2) anchors the dashes, and the rectangle clips the
+    // first/last dash where needed.
     let expected_c = [
         -62.5_f64,
         -25.0,
@@ -301,21 +309,59 @@ fn ansi32_draws_two_parallel_families_at_three_times_step_with_sqrt2_phase() {
         -25.0 + 12.5 * std::f64::consts::SQRT_2,
         12.5 + 12.5 * std::f64::consts::SQRT_2,
     ];
-    assert_eq!(hatch.len(), expected_c.len(), "3 + 4 parallel lines");
-    for (index, &((x1, y1), (x2, y2))) in hatch.iter().enumerate() {
-        // Both families run in the hatch direction (45°, slope +1): ANSI32 is
-        // parallel, never crossing.
-        assert!(
-            (y2 - x2 - (y1 - x1)).abs() < 1e-9,
-            "line {index} is parallel to 45°: ({x1},{y1})->({x2},{y2})"
-        );
-        assert!(x2 > x1, "line {index} runs left to right");
-        assert_close(y1 - x1, expected_c[index], &format!("line {index} c"));
-        for (x, y) in [(x1, y1), (x2, y2)] {
+    let counts = [5usize, 5, 3, 3, 5, 5, 2];
+    assert_eq!(
+        hatch.len(),
+        counts.iter().sum::<usize>(),
+        "7 candidate lines split into 28 dashes"
+    );
+    let mut index = 0;
+    for (line, (&c, &count)) in expected_c.iter().zip(counts.iter()).enumerate() {
+        let mut previous_end: Option<f64> = None;
+        for j in 0..count {
+            let ((x1, y1), (x2, y2)) = hatch[index];
+            index += 1;
+            // Both families run in the hatch direction (45°, slope +1): ANSI32
+            // is parallel, never crossing.
             assert!(
-                (-1e-9..=100.0 + 1e-9).contains(&x) && (-1e-9..=40.0 + 1e-9).contains(&y),
-                "endpoint ({x}, {y}) outside the section rectangle"
+                (y2 - x2 - (y1 - x1)).abs() < 1e-9,
+                "line {line} dash {j} is parallel to 45°: ({x1},{y1})->({x2},{y2})"
             );
+            assert!(x2 > x1, "line {line} dash {j} runs left to right");
+            assert_close(y1 - x1, c, &format!("line {line} dash {j} c"));
+            for (x, y) in [(x1, y1), (x2, y2)] {
+                assert!(
+                    (-1e-9..=100.0 + 1e-9).contains(&x) && (-1e-9..=40.0 + 1e-9).contains(&y),
+                    "endpoint ({x}, {y}) outside the section rectangle"
+                );
+            }
+            let t1 = (x1 + y1) / std::f64::consts::SQRT_2;
+            let t2 = (x2 + y2) / std::f64::consts::SQRT_2;
+            // The dash start lands exactly on `k * period` in the
+            // implementation; the projection back to `t` can round a few
+            // ulps below it, so tolerate that when picking the slot.
+            let k = (t1 / period + 1e-9).floor();
+            assert!(
+                t1 >= k * period - 1e-9 && t2 <= k * period + dash + 1e-9,
+                "line {line} dash {j} [{t1}, {t2}] outside dash [{}, {}]",
+                k * period,
+                k * period + dash
+            );
+            assert!(t2 - t1 > 1e-9, "line {line} dash {j} has positive length");
+            assert!(t2 - t1 <= dash + 1e-9, "line {line} dash {j} is at most step");
+            let on_boundary = |(x, y): (f64, f64)| {
+                x.abs() < 1e-9
+                    || (x - 100.0).abs() < 1e-9
+                    || y.abs() < 1e-9
+                    || (y - 40.0).abs() < 1e-9
+            };
+            if !on_boundary((x1, y1)) && !on_boundary((x2, y2)) {
+                assert_close(t2 - t1, dash, &format!("line {line} dash {j} length"));
+            }
+            if let Some(previous) = previous_end {
+                assert_close(t1 - previous, gap, &format!("line {line} dash {j} gap"));
+            }
+            previous_end = Some(t2);
         }
     }
     // The first three lines are family 1 at c step 37.5; the next four are
@@ -353,7 +399,11 @@ fn ansi32_composes_with_angle_scale_and_viewscale_without_touching_the_view() {
     assert_eq!(viewports(&base_app), viewports(&pattern_app));
     // Only the hatch changes: every ANSI32 line follows the 30° hatch angle.
     let hatch = hatch_segments(&pattern_app);
-    assert_eq!(hatch.len(), 3, "1 family-1 + 2 family-2 lines");
+    assert_eq!(
+        hatch.len(),
+        8,
+        "3 candidate lines split into 3 + 3 + 2 dashes"
+    );
     assert_ne!(
         hatch_segments(&base_app),
         hatch,
@@ -490,40 +540,87 @@ fn ansi37_caps_both_families_at_forty_lines_and_appends_the_truncated_diagnostic
 }
 
 #[test]
-fn ansi32_caps_the_second_family_at_forty_lines_and_appends_the_truncated_diagnostic() {
+fn ansi32_caps_forty_candidate_lines_and_keeps_every_dash_segment() {
     let (app, _, outcome) = make_section(Some(0.0), Some(0.05), None, Some(SectionPattern::Ansi32));
     let step = 12.5_f64 / std::f64::consts::SQRT_2 * 0.05;
     let family_step = 3.0 * step;
     let phase = std::f64::consts::SQRT_2 * step;
+    let period = 1.5 * step;
     let hatch = hatch_segments(&app);
-    assert_eq!(hatch.len(), 40, "the two families share the 40-line cap");
-    // Family 1 (angle 0) fills 31 horizontal lines at y = k * 3 * step.
-    let family1 = 31;
-    for (k, &((x1, y1), (x2, y2))) in hatch[..family1].iter().enumerate() {
-        assert_close(y1, k as f64 * family_step, "family 1 y");
-        assert_close(y2, k as f64 * family_step, "family 1 y");
-        assert_close(x1, 0.0, "family 1 left");
-        assert_close(x2, 100.0, "family 1 right");
+    // 40 candidate lines share the cap; every candidate line is split into
+    // 151 dashes (dash=step, gap=step/2, all full inside [0, 100]).
+    assert_eq!(
+        hatch.len(),
+        40 * 151,
+        "40 candidate lines with 151 dashes each"
+    );
+    let mut groups: Vec<(f64, Vec<((f64, f64), (f64, f64))>)> = Vec::new();
+    for segment in hatch {
+        let ((_, y1), (_, y2)) = segment;
+        assert_close(y1, y2, "horizontal dash");
+        if groups
+            .last()
+            .is_some_and(|(group_y, _)| (y1 - *group_y).abs() < 1e-9)
+        {
+            groups.last_mut().unwrap().1.push(segment);
+        } else {
+            groups.push((y1, vec![segment]));
+        }
     }
-    // Family 2 is parallel (still angle 0), shifted by sqrt(2) * step along
-    // the normal; only its first 9 lines fit before the cap.
-    for (k, &((x1, y1), (x2, y2))) in hatch[family1..].iter().enumerate() {
-        assert_close(y1, phase + k as f64 * family_step, "family 2 y");
-        assert_close(y2, phase + k as f64 * family_step, "family 2 y");
-        assert_close(x1, 0.0, "family 2 left");
-        assert_close(x2, 100.0, "family 2 right");
+    assert_eq!(
+        groups.len(),
+        crate::app_drawing_section_hatch::HATCH_CAP,
+        "exactly 40 candidate lines are emitted"
+    );
+    // Family 1 (angle 0) fills 31 horizontal lines at y = k * 3 * step;
+    // family 2 is parallel, shifted by sqrt(2) * step along the normal, and
+    // only its first 9 lines fit before the cap.
+    let family1 = 31;
+    for (index, (group_y, dashes)) in groups.iter().enumerate() {
+        let expected_y = if index < family1 {
+            index as f64 * family_step
+        } else {
+            phase + (index - family1) as f64 * family_step
+        };
+        assert_close(*group_y, expected_y, &format!("candidate line {index} y"));
+        assert_eq!(dashes.len(), 151, "line {index} dash count");
+        for (j, &((x1, y1), (x2, y2))) in dashes.iter().enumerate() {
+            assert_close(y1, *group_y, "dash y1");
+            assert_close(y2, *group_y, "dash y2");
+            assert_close(
+                x1,
+                j as f64 * period,
+                &format!("line {index} dash {j} start"),
+            );
+            assert_close(
+                x2,
+                j as f64 * period + step,
+                &format!("line {index} dash {j} end"),
+            );
+        }
     }
     assert_eq!(outcome.diagnostics.len(), 2);
+    assert_eq!(outcome.diagnostics[0].code, "drawing.section_created");
+    assert!(
+        outcome.diagnostics[0]
+            .message
+            .contains("(6045 rows, hatch 0 deg, scale 0.05)"),
+        "{}",
+        outcome.diagnostics[0].message
+    );
     assert_eq!(
         outcome.diagnostics[1].code,
         "drawing.section_hatch_truncated"
     );
-    let truncated = &outcome.diagnostics[1].message;
-    assert!(truncated.contains("capped at 40"), "{truncated}");
-    assert!(truncated.contains("angle 0 deg, scale 0.05"), "{truncated}");
+    assert_eq!(
+        outcome.diagnostics[1].message,
+        "SECTIONVIEW: the hatch was capped at 40 lines (angle 0 deg, scale 0.05); \
+         increase SCALE to draw fewer, longer-spaced lines"
+    );
     // The next family-2 candidate still lies inside the rectangle.
     let next = phase + 9.0 * family_step;
     assert!(next > 0.0 && next < 40.0, "next family-2 y={next}");
+    assert_eq!(section_rows(&app).len(), 4 + 40 * 151);
 }
 
 #[test]
@@ -560,7 +657,7 @@ fn pattern_sections_undo_in_one_step_and_keep_viewports_markers_and_labels() {
             .count()
             - 4;
         match pattern {
-            SectionPattern::Ansi32 => assert_eq!(hatch_count, 7, "ANSI32 default hatch"),
+            SectionPattern::Ansi32 => assert_eq!(hatch_count, 28, "ANSI32 default dashes"),
             SectionPattern::Ansi37 => assert_eq!(hatch_count, 22, "ANSI37 default hatch"),
             SectionPattern::Ansi31 => unreachable!("ANSI31 covered elsewhere"),
         }

@@ -359,6 +359,8 @@ mod section_hatch_scale;
 mod section_hatch_cap;
 // `SECTIONVIEW ... PATTERN ANSI31|ANSI32|ANSI37`: hatch pattern families.
 mod section_patterns;
+// `SECTIONVIEW ... PATTERN ANSI32`: dashed steel hatch (dash=step, gap=step/2).
+mod section_ansi32_dash;
 // `SECTIONVIEW` letters: document-wide A-Z labels (`SECTION A-A`, `SECTION B-B`).
 mod section_letters;
 // `SECTIONVIEW ... VIEWSCALE <factor>`: optional section view scale.

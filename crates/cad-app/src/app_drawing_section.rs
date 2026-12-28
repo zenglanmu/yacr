@@ -19,10 +19,12 @@
 //! only the section viewport's `model_to_paper` transform, never the section
 //! rectangle, hatch, label or parent cut marker. The optional
 //! `PATTERN ANSI31|ANSI32|ANSI37` selects the hatch pattern: omitted or
-//! `ANSI31` is the historical single family at the hatch angle, `ANSI32` adds
-//! a second parallel family at `3 * step` spacing shifted by `sqrt(2) * step`
-//! along the normal, and `ANSI37` adds the crossing family at angle + 90°;
-//! the families share the 40-line cap and are emitted family 1 first. The
+//! `ANSI31` is the historical single family at the hatch angle, `ANSI32` is two
+//! parallel dashed families at `3 * step` spacing (family 2 shifted by
+//! `sqrt(2) * step` along the normal; dash = `step`, gap = `step / 2` aligned
+//! to the global `t = p · direction` phase), and `ANSI37` adds the crossing
+//! family at angle + 90°; the families share the 40-candidate-line cap and are
+//! emitted family 1 first. The
 //! rectangle and hatch
 //! are ordinary model entities on a `SECTION_<n>` layer plus a second paper
 //! viewport, so they persist and undo like any drawing geometry. The parent
@@ -40,9 +42,11 @@
 //!
 //! Explicit boundaries: stepped/offset and partial sections, hollow-cavity
 //! sections, and associative updates are not implemented; the hatch is a fixed
-//! line pattern capped at `HATCH_CAP` lines, not a hatch object. When more
-//! hatch lines remain than the cap allows, the first `HATCH_CAP` lines are
-//! drawn and the command adds a `drawing.section_hatch_truncated` diagnostic
+//! line pattern capped at `HATCH_CAP` candidate lines (each ANSI32 candidate
+//! line counts once regardless of its dash segments), not a hatch object. When
+//! more candidate lines remain than the cap allows, the first `HATCH_CAP`
+//! candidate lines are drawn and the command adds a
+//! `drawing.section_hatch_truncated` diagnostic
 //! after the `drawing.section_created` one.
 //!
 //! On a sheet that already carries one projected view (top + side), the
@@ -87,8 +91,9 @@ const CUTMARK_MODEL_ORDER: i64 = 6100;
 const CUTMARK_LABEL_ORDER: i64 = 6110;
 
 /// The hatch line pattern of a section view. `Ansi31` is the historical single
-/// family at the hatch angle (also what `pattern: None` means); `Ansi32` is a
-/// second parallel family offset along the normal; `Ansi37` is a crossing
+/// family at the hatch angle (also what `pattern: None` means); `Ansi32` is two
+/// parallel dashed families at `3 * step` normal spacing (family 2 shifted by
+/// `sqrt(2) * step`, dash = `step`, gap = `step / 2`); `Ansi37` is a crossing
 /// family at the hatch angle + 90°.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SectionPattern {
