@@ -184,6 +184,7 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::BomTemplates => "tables/bom-templates.json",
         TableKind::Fields => "tables/fields.json",
         TableKind::DrawingRevisions => "tables/drawing-revisions.json",
+        TableKind::DrawingViewRotations => "tables/drawing-view-rotations.json",
     }
 }
 /// The archive entry carrying model metadata.

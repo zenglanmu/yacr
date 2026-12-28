@@ -299,6 +299,14 @@ pub(crate) const FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT: u32 = 97;
 /// refuses a lower-minor archive carrying the key instead of silently rebuilding
 /// the wrong geometry.
 pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING: u32 = 98;
+/// Persisted `DRAWVIEW ... ROTATE <deg>` records
+/// (`tables/drawing-view-rotations.json`, minor 99): one row per rotated
+/// projected copy layer with the angle and pre-rotation projected bounds
+/// centre. The writer emits the table only for a non-empty record set, so a
+/// document without rotated views keeps its lower minor. A pre-99 reader would
+/// drop the table and reopen the view unrotated, so the read gate refuses a
+/// lower-minor archive carrying the table.
+pub(crate) const FORMAT_MINOR_DRAWING_VIEW_ROTATIONS: u32 = 99;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -357,6 +365,8 @@ const _: () = assert!(FORMAT_MINOR_MIDPOINT_ARC + 1 == FORMAT_MINOR_PIERCE_ARC);
 const _: () = assert!(FORMAT_MINOR_PIERCE_ARC + 1 == FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT);
 const _: () =
     assert!(FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT + 1 == FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING);
+const _: () =
+    assert!(FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING + 1 == FORMAT_MINOR_DRAWING_VIEW_ROTATIONS);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -402,6 +412,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Persisted DRAWVIEW rotation rows are the newest tier (99): a pre-99
+    // reader would drop the table and reopen the rotated view unrotated, so
+    // refuse instead. A document without rotation records omits the table and
+    // keeps its lower minor.
+    if snapshot.has_drawing_view_rotations() {
+        return FORMAT_MINOR_DRAWING_VIEW_ROTATIONS;
+    }
     // A shell feature-history row recording its removed opening face is the
     // newest tier (98): a pre-98 rebuild replays the shell with the default +Z
     // opening and would silently produce wrong geometry. Rows without

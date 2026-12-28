@@ -524,7 +524,14 @@ pub const FORMAT_WRITE: u32 = 2;
 /// rows keep minor 38. A pre-98 rebuild replays the shell with the default `+Z`
 /// opening, so the read gate refuses a lower-minor archive carrying the key
 /// instead of silently rebuilding the wrong geometry.
-pub const FORMAT_MINOR: u32 = 98;
+///
+/// `99` adds `tables/drawing-view-rotations.json` for persisted `DRAWVIEW ...
+/// ROTATE <deg>` records (layout/layer/degrees/center rows). The writer emits
+/// the table only when the document has at least one rotation record, so a
+/// document without rotated views keeps its lower minor. A pre-99 reader would
+/// drop the table and fall back to the unrotated projection, so the read gate
+/// refuses a lower-minor archive carrying the table.
+pub const FORMAT_MINOR: u32 = 99;
 
 /// Stable failure markers.
 ///

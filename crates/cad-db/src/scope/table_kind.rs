@@ -226,6 +226,12 @@ pub enum TableKind {
     /// session metadata written only when the document has at least one row;
     /// contributes the minor-80 tier.
     DrawingRevisions,
+    /// Persisted `DRAWVIEW ... ROTATE <deg>` records
+    /// (`tables/drawing-view-rotations.json`): one row per rotated projected
+    /// copy layer with the angle and pre-rotation projected bounds centre.
+    /// Host/session metadata written only when the document has at least one
+    /// record; contributes the minor-99 tier.
+    DrawingViewRotations,
 }
 /// The set of persisted rows one commit made stale.
 ///

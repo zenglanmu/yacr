@@ -112,8 +112,8 @@ An element row is a `cad:Element` envelope plus a `geometry` sub-object:
 1. **Definitions and indexes**: layers, blocks, layouts, styles, dimstyles,
    mleaderstyles, linetypes, scales, plot-settings, xrefs.
 2. **Document content**: groups, views, materials, scenes, display, guides,
-   sections, constraints, mates, feature-history, the drawing-bom family, the
-   weldment family.
+   sections, constraints, mates, feature-history, drawing-view-rotations, the
+   drawing-bom family, the weldment family.
 3. **BIM and parametric data**: bim-definitions, bim-relations, parameters,
    configurations, features, relations, vendor.
 4. **Host metadata**: sources (import provenance), compat (object-level

@@ -309,7 +309,7 @@ By purpose:
 | Group | Tables |
 |---|---|
 | Definitions and indexes | `layers`, `blocks`, `layouts`, `styles`, `dimstyles`, `mleaderstyles`, `linetypes`, `scales`, `plot-settings`, `xrefs` |
-| Document content | `groups`, `views`, `materials`, `scenes`, `display`, `guides`, `sections`, `constraints`, `mates`, `feature-history`, the `drawing-bom` family, the `weldment` family |
+| Document content | `groups`, `views`, `materials`, `scenes`, `display`, `guides`, `sections`, `constraints`, `mates`, `feature-history`, `drawing-view-rotations`, the `drawing-bom` family, the `weldment` family |
 | BIM/parametric | `bim-definitions`, `bim-relations`, `parameters`, `configurations`, `features`, `relations`, `vendor` |
 | Host metadata | `sources`, `compat`, `resources` |
 

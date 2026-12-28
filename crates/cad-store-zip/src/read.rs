@@ -138,6 +138,7 @@ mod tests {
             TableKind::BomTemplates,
             TableKind::Fields,
             TableKind::DrawingRevisions,
+            TableKind::DrawingViewRotations,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -192,6 +193,7 @@ mod tests {
                 TableKind::BomTemplates => "BomTemplates",
                 TableKind::Fields => "Fields",
                 TableKind::DrawingRevisions => "DrawingRevisions",
+                TableKind::DrawingViewRotations => "DrawingViewRotations",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -253,6 +255,7 @@ mod tests {
     }
 }
 mod feature_history_opening_gate;
+mod drawing_view_rotations_gate;
 mod max_entry_bytes;
 mod midpoint_arc_gate;
 mod pierce_arc_gate;

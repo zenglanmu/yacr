@@ -402,6 +402,17 @@ impl HostController {
                 .map_err(CadError::Unsupported)?;
             tables.push((cad_db::TableKind::Constraints, table.to_json()));
         }
+        // Persisted DRAWVIEW ... ROTATE records (minor 99): host/session
+        // metadata for the current document only, written only when at least
+        // one rotated projected view exists.
+        let rotation_rows =
+            crate::app_drawing_view_rotations::rows_to_json(&self.application, document.id)
+                .map_err(|error| {
+                    CadError::Unsupported(format!("drawing.view_rotation_row: {error}"))
+                })?;
+        if !rotation_rows.is_empty() {
+            tables.push((cad_db::TableKind::DrawingViewRotations, rotation_rows));
+        }
         Ok(tables)
     }
 }

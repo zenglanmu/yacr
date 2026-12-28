@@ -95,7 +95,7 @@ unzip -p my-drawing.ymodel 'elements/351843720888320-0.json' | zstd -d | jq '.[0
 1. **定义与索引**：layers、blocks、layouts、styles、dimstyles、mleaderstyles、linetypes、scales、
    plot-settings、xrefs。
 2. **文档内容**：groups、views、materials、scenes、display、guides、sections、constraints、mates、
-   feature-history、drawing-bom 系列、weldment 系列。
+   feature-history、drawing-view-rotations、drawing-bom 系列、weldment 系列。
 3. **BIM 与参数化**：bim-definitions、bim-relations、parameters、configurations、features、
    relations、vendor。
 4. **宿主元数据**：sources（导入溯源）、compat（对象级兼容性报告）、resources（逻辑资源名与

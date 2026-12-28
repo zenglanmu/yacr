@@ -86,6 +86,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // A lower-minor archive carrying view-rotation rows came from a writer that
+    // did not model the table: keeping it would silently drop the persisted
+    // DRAWVIEW rotations, and dropping it would reopen the view unrotated.
+    // Refuse instead (ADR-0037 D11/D13).
+    super::drawing_view_rotations_gate::reject_view_rotations_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive that asks for cast shadows came from a writer that
     // did not model the flag: keeping it would silently accept a document no
     // reader of that minor could have produced, and dropping it would lose the
@@ -892,7 +900,7 @@ pub(crate) fn parse_tables(
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 47] = [
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 48] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -983,4 +991,8 @@ pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 47] = [
     // owns the row shape, template/span strictness and the host-text check.
     (TableKind::Fields, "tables/fields.json"),
     (TableKind::DrawingRevisions, "tables/drawing-revisions.json"),
+    (
+        TableKind::DrawingViewRotations,
+        "tables/drawing-view-rotations.json",
+    ),
 ];

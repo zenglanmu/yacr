@@ -11,7 +11,7 @@
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | 同上 |
 | `FORMAT_WRITE` | `2` | 同上 |
-| `FORMAT_MINOR` | `65` | 同上 |
+| `FORMAT_MINOR` | `99` | 同上 |
 | `SEQ_BITS` | `45` | 同上 |
 | `MAX_SEQ` | `2^45 - 1` | 同上 |
 | `MAX_ID` | `2^53 - 1` | 同上 |
@@ -91,6 +91,7 @@
 | DrawingBomDerived | `tables/drawing-bom-derived.json` | `cad-app` | 50 |
 | WeldmentSymbols | `tables/weldment-symbols.json` | `cad-app` | 53 |
 | BomTemplates | `tables/bom-templates.json` | `cad-app` | 54 |
+| DrawingViewRotations | `tables/drawing-view-rotations.json` | `cad-app` | 99 |
 
 "拥有者"表示行内容的权威位置："`cad-db`" 的行由数据库快照产生；"`cad-app`" 的行是宿主拥有的
 文档元数据，`cad-db` 仅作为不透明 JSON 携带。

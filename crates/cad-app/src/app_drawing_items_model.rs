@@ -37,9 +37,11 @@
 //! `VIEW_<dir>` layer was written by `DRAWVIEW ... ROTATE <deg>`, the model
 //! points, curve normals and axes are also spun in the paper plane about the
 //! view's pre-rotation projected bounds centre (the same angle and centre the
-//! committed copy used) before the viewport mapping; that record lives only in
-//! `Application::drawing_view_rotations` for the session, so a reopened
-//! `.ymodel` falls back to the unrotated projection. The first-view fallback
+//! committed copy used) before the viewport mapping; that record lives in
+//! `Application::drawing_view_rotations` and is persisted in
+//! `tables/drawing-view-rotations.json` (minor 99), so a reopened `.ymodel`
+//! replays it; an older archive without the table falls back to the unrotated
+//! projection. The first-view fallback
 //! also uses the identity rotation. Model measurements stay true 3D values
 //! (line length, circle diameter, arc radius, ellipse major diameter). A
 //! rotated CIRCLE/ARC whose plane is edge-on to the view (its normal has no

@@ -266,7 +266,7 @@ Code 当前没有独立的持久化行（也没有 `IdKind::Code`）。设计目
 | 组 | 表 |
 |---|---|
 | 定义与索引 | `layers`、`blocks`、`layouts`、`styles`、`dimstyles`、`mleaderstyles`、`linetypes`、`scales`、`plot-settings`、`xrefs` |
-| 文档内容 | `groups`、`views`、`materials`、`scenes`、`display`、`guides`、`sections`、`constraints`、`mates`、`feature-history`、`drawing-bom` 系列、`weldment` 系列 |
+| 文档内容 | `groups`、`views`、`materials`、`scenes`、`display`、`guides`、`sections`、`constraints`、`mates`、`feature-history`、`drawing-view-rotations`、`drawing-bom` 系列、`weldment` 系列 |
 | BIM/参数化 | `bim-definitions`、`bim-relations`、`parameters`、`configurations`、`features`、`relations`、`vendor` |
 | 宿主元数据 | `sources`、`compat`、`resources` |
 

@@ -105,6 +105,7 @@ wins.
 | 63 | Objectified layout viewport fields on a `PaperViewport` row: its `AcDbViewport` frame link (`frame`), imported `source_handle`, `locked` and `hide_plot` flags (each omitted at its legacy default) | The frame link and plot/lock flags; older readers refuse the unknown viewport field instead of dropping the link or flag |
 | 64 | Hatch boundary association: the optional `assoc` block on `cad:Hatch` (`paths`: per-loop `loop_index` + source entity `boundaries`) | The recorded source entity ids; older readers refuse the unknown field (omitted = non-associative, the pre-64 field set) |
 | 65 | Table cell data format and state: an optional `format` object (`data_type`/`unit_type`/`format_string`) and an optional `state` integer (`0..=255` bitmask) on a `cad:Table` cell row | The cell format triple and lock/read-only/linked state bits; each key is omitted at its default (General format / `0`), keeping the pre-65 field set byte-identical, and older readers refuse the unknown fields |
+| 99 | Persisted `DRAWVIEW ... ROTATE <deg>` records: `tables/drawing-view-rotations.json` rows `{ layout, layer, degrees, center: [x, y] }` (written only when the document has at least one rotation; older readers refuse a lower-minor archive carrying the table) | The angle and pre-rotation projected bounds centre replayed by `DRAWMODELITEMS` after reopening a rotated view |
 
 Rules:
 

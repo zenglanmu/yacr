@@ -32,7 +32,7 @@ impl Application {
             point_cloud_attach_jobs: crate::tasks::PointCloudAttachManager::new(
                 cad_domain::DocumentId(0),
             ),
-            // Session-only DRAWVIEW ROTATE records for DRAWMODELITEMS.
+            // DRAWVIEW ROTATE records for DRAWMODELITEMS (persisted table).
             drawing_view_rotations: BTreeMap::new(),
         }
     }

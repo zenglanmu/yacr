@@ -12,7 +12,7 @@ kinds and stable markers. Semantics are explained on the other pages.
 | `FORMAT_NAME` | `"ymodel"` | `cad-domain::ymodel` |
 | `FORMAT_READ` | `2` | same |
 | `FORMAT_WRITE` | `2` | same |
-| `FORMAT_MINOR` | `65` | same |
+| `FORMAT_MINOR` | `99` | same |
 | `SEQ_BITS` | `45` | same |
 | `MAX_SEQ` | `2^45 - 1` | same |
 | `MAX_ID` | `2^53 - 1` | same |
@@ -93,6 +93,7 @@ with the `elements/` entries.
 | DrawingBomDerived | `tables/drawing-bom-derived.json` | `cad-app` | 50 |
 | WeldmentSymbols | `tables/weldment-symbols.json` | `cad-app` | 53 |
 | BomTemplates | `tables/bom-templates.json` | `cad-app` | 54 |
+| DrawingViewRotations | `tables/drawing-view-rotations.json` | `cad-app` | 99 |
 
 "Owner" is where the row content is authoritative: rows owned by `cad-db` are
 produced by the database snapshot; rows owned by `cad-app` are host-owned document

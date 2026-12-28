@@ -317,9 +317,11 @@ pub struct Application {
     /// angle in degrees and the pre-rotation projected bounds centre the
     /// `DRAWVIEW` copy was spun about. `DRAWMODELITEMS` replays this extra
     /// paper-plane rotation on model points before mapping through the selected
-    /// viewport. Session state only: never saved in `.ymodel`, cleared when the
-    /// document is replaced or reopened; an unrotated view or `ROTATE 0`
-    /// records nothing and removes any stale entry for that layer.
+    /// viewport. The records are saved in `tables/drawing-view-rotations.json`
+    /// (`.ymodel` minor 99) for the current document and restored on archive
+    /// install; they are cleared when the document is replaced or closed. An
+    /// unrotated view or `ROTATE 0` records nothing and removes any stale entry
+    /// for that layer.
     pub(crate) drawing_view_rotations:
         BTreeMap<(DocumentId, cad_domain::LayoutId, cad_domain::LayerId), (f64, (f64, f64))>,
 }

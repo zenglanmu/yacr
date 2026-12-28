@@ -68,6 +68,7 @@
 //! | 2D constraint `pierce` on an ARC (`tables/constraints.json`) | `96` | the point-on-arc-segment relation (sweep clamped) |
 //! | 2D constraint `pierce` on an ELLIPSE arc segment (`tables/constraints.json`) | `97` | the point-on-ellipse-arc-segment relation (start/sweep clamped) |
 //! | applied feature-history shell `opening` face (`tables/feature-history.json`) | `98` | the removed face of an applied shell (non-default opening) |
+//! | persisted `DRAWVIEW` rotation records (`tables/drawing-view-rotations.json`) | `99` | the angle/centre replayed for `DRAWMODELITEMS` on a reopened rotated view |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -129,8 +130,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING,
+            FORMAT_MINOR_DRAWING_VIEW_ROTATIONS,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING,
+            FORMAT_MINOR_DRAWING_VIEW_ROTATIONS - 1
         );
         assert_eq!(
             FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT,
@@ -384,7 +389,8 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3,
     FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS,
     FORMAT_MINOR_DRAWING_BOM_DERIVED, FORMAT_MINOR_DRAWING_BOM_TEMPLATE,
-    FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS,
+    FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_DRAWING_VIEW_ROTATIONS,
+    FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS,
     FORMAT_MINOR_EXTRUDE_SYMMETRIC, FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY,
     FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_ROLLBACK,
     FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS, FORMAT_MINOR_FIX_CONSTRAINT,
