@@ -266,3 +266,8 @@ python3 scripts/check-architecture.py
   的新集成测试覆盖，仍需主控运行确认。
 - `mate_tangent.rs` 本文件已到 1000 行上限，本轮仅原地改文档注释（无新增行）；后续若要加代码需
   先拆分，不得把当前文件推到 1001 行。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo test -p cad-app --lib tangent` 77 passed / 1 ignored；`assembly_tangent_flip` 7、`assembly_tangent_cone` 6、`assembly_tangent_cone_sphere` 7、`assembly_tangent_cylinder` 7；`cad-app --lib` 5611 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored；10-crate clippy、fmt、门禁（i18n 11123、file-size 7564、architecture 42、file-naming、command-docs 0 mismatches）全部通过；`cargo fmt --all` 已格式化。
+- 本轮无截图（相切配合几何为 Rust 单元/集成测试级验证）。
