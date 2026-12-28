@@ -202,6 +202,7 @@ A new command counts only when all of these are true:
 | 166 (2026-12-28) | DRAWNOTE optional ANGLE <deg>: fixed after optional HEIGHT before text; finite degrees any value (negative/0/large; 0=omitted); rotation=deg.to_radians() on TEXT only (border/leader unchanged axis-aligned); non-finite/parse drawing.note_angle; default geometry/messages verbatim; frontend grammar/argument-bom matrix; i18n hint text update (keys 11104); 6 host tests + ui-core parse tests; DrawNoteInput.angle field; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/drawnote_angle.rs`, `apps/desktop-ui/test/argument-bom.test.ts`, `docs/validation-mechanical-ui-r255-drawnoteangle.md` |
 | 167 (2026-12-28) | Note panel rotation input: optional angle field (deg, empty/0 omitted) composed after HEIGHT before text (DRAWNOTE ... [HEIGHT] [ANGLE] <text>); separate generic invalid error; +1 i18n key drawing.note_panel.angle (11104→11105); hint/invalid copy update; edge reword to pass retired-limit scan; no Rust/ID/schema/minor | 0 | 0 | `apps/desktop-ui/src/domains/drawing/NotePanel.tsx`, `apps/desktop-ui/test/drawing-note.test.ts`, `docs/validation-mechanical-ui-r256-notepanelangle.md` |
 | 168 (2026-12-28) | Real-host Note panel probe (evidence only): opens drawing sheet + Drawing tab + More → 图纸 drawing manager panel; reads `.drawing-note` fields X/Y/leader/text/height/旋转角度（度，可选）/边框, sets rotation 30, dispatches 添加注释 → panel notice `DRAWNOTE 35 200 ANGLE 30 ROUGH MACHINED FINISH`, cad_status.error no error; screenshot capture refused fullCapture.snapshot_stalled in drawing-panels tray view (honestly recorded; no PNG); no code/ID/schema/minor/i18n change; capability stays 260 | 0 | 0 | `docs/evidence/mechanical-ui-r257-2026-12-28/`, `docs/validation-mechanical-ui-r257-2026-12-28.md` |
+| 169 (2026-12-28) | INTERFERENCECHECK empty selection auto-collects model-space top-level Body3d/Mesh sorted by entity id (no layer filter; Paper/non-body excluded; same 2..=8 limit and message); explicit selection unchanged; frontend gating count 2→0; new fake tests (auto objects/order/identical diagnostics to explicit 3-body; <2 refusal) + real solidcore zero-selection three-box test; hint copy updated; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/interference_multi.rs`, `crates/cad-cli-tools/tests/interference_check.rs`, `apps/desktop-ui/test/mechanical-domain.test.ts`, `docs/validation-mechanical-ui-r258-interferenceauto.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -632,6 +633,9 @@ and one capability (Note panel rotation angle input; capability count 259 → 26
 `.ymodel` minor stays **98**.
 Tranche 168 (2026-12-28, round 257) adds no new command ID (new-ID count stays 36 / 100)
 and no new capability (real-host Note panel DOM probe evidence; capability count stays 260);
+`.ymodel` minor stays **98**.
+Tranche 169 (2026-12-28, round 258) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (INTERFERENCECHECK empty-selection auto-collect; capability count 260 → 261);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
