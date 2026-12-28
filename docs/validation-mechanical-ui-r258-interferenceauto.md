@@ -70,3 +70,9 @@ cargo check -p cad-app -p cad-cli-tools --all-targets --locked
 - 未做图层可见性过滤是有意选择（与显式选择校验一致）：隐藏层上的体/网格也会进入自动检查，数量超过 8 时会按 `interference.selection` 拒绝整条命令。
 - 空选择时先读文档再校验数量：若空选择且 `command.document` 无效，返回文档查找错误而不是 `interference.selection`；显式选择（1/9 等）保持原“数量先于文档”的错误顺序。
 - 自动收集复用显式路径的逐实体/逐对评估与 4 对精确预算；体/网格超过 8 个时不做分批或截断，直接按名拒绝。
+
+## 主控验证修正（2026-12-29）
+
+- 两个新 fake 测试插入 `SpaceId::Paper(LayoutId(1))` Mesh 但 fixture 缺 layout 1（数据库校验 `entity EntityId(40) references missing layout LayoutId(1)`）：`interference.rs::app_with` 与 `interference_multi.rs::empty_selection_checks_all_top_level_model_bodies` 的 builder 增加 `LayoutId(1)` 空 viewports Sheet1（`cad_db::Layout`）。
+- 前端 gating `INTERFERENCECHECK` 由 `count: 2` 改为 `count: 0`（注释更新为 2..=8 或空选自动收集；host 负责数量上限）；`mechanical-domain.test.ts` 增加断言 `SELECTION_REQUIREMENTS.INTERFERENCECHECK.count === 0`（并 import）。
+- 主控验证：`cad-app --lib interference` 20 passed、`cad-app --lib` 5479 / 3 ignored、`cad-ui-core --lib` 1614 / 1 ignored、`cad-cli-tools --test interference_check` 4 passed、10-crate clippy、fmt、`npm test` 6763 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11105、file-size 7500、architecture 42）通过。

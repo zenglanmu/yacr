@@ -427,11 +427,15 @@ fn empty_selection_checks_all_top_level_model_bodies() {
         })
         .unwrap();
     // Insert out of id order: auto-collection must report ascending entity ids.
+    builder
+        .insert_layout(cad_db::Layout {
+            id: LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
     for entity in [
-        on_layer(
-            exact_body(30, p3(12.0, 0.0, 0.0), p3(22.0, 10.0, 10.0)),
-            1,
-        ),
+        on_layer(exact_body(30, p3(12.0, 0.0, 0.0), p3(22.0, 10.0, 10.0)), 1),
         exact_body(10, p3(0.0, 0.0, 0.0), p3(10.0, 10.0, 10.0)),
         exact_body(20, p3(5.0, 0.0, 0.0), p3(15.0, 10.0, 10.0)),
         in_space(cube(40, 100.0, 110.0), SpaceId::Paper(LayoutId(1))),
@@ -522,8 +526,8 @@ fn empty_selection_checks_all_top_level_model_bodies() {
     // The explicit selection of the same three rows produces the same report;
     // only an explicit selection keeps pick order.
     select(&mut session, &[10, 20, 30]);
-    let explicit = run(&mut app, &mut session, CommandPayload::None)
-        .expect("explicit INTERFERENCECHECK");
+    let explicit =
+        run(&mut app, &mut session, CommandPayload::None).expect("explicit INTERFERENCECHECK");
     assert_eq!(auto.objects, explicit.objects);
     assert_eq!(auto.diagnostics.len(), explicit.diagnostics.len());
     for (auto_row, explicit_row) in auto.diagnostics.iter().zip(&explicit.diagnostics) {

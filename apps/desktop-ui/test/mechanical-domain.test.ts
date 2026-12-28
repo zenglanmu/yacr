@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog } from './helpers.ts';
+import { SELECTION_REQUIREMENTS } from '../src/commands/gating.ts';
 import {
   MECHANICAL_RIBBON_TABS,
   MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
@@ -370,6 +371,8 @@ test('the mechanical Section Properties entry dispatches SECTIONPROPS', () => {
 });
 
 test('the mechanical Interference entry dispatches INTERFERENCECHECK', () => {
+  // An empty selection is allowed: the host auto-collects every model body/mesh.
+  assert.equal(SELECTION_REQUIREMENTS.INTERFERENCECHECK.count, 0);
   const items = [...allItems(MECHANICAL_RIBBON_TABS), ...allItems(MECHANICAL_MENU)];
   const found = items.filter(entry => entry.command === 'INTERFERENCECHECK');
   assert.ok(found.length >= 3, 'assembly tab, evaluate tab and menu expose the check');

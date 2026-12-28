@@ -157,8 +157,9 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // SECTIONPROPS measures the selected closed planar profiles, so at least one
   // profile must be selected before the entry is enabled.
   SECTIONPROPS: Object.freeze({ count: 1, reasonKey: 'mechanical.item.section_props.hint' }),
-  // INTERFERENCECHECK screens exactly two selected bodies/meshes.
-  INTERFERENCECHECK: Object.freeze({ count: 2, reasonKey: 'mechanical.item.interference.hint' }),
+  // INTERFERENCECHECK screens 2..=8 selected bodies/meshes, or every top-level
+  // model body/mesh when nothing is selected (the host enforces the 2..=8 limit).
+  INTERFERENCECHECK: Object.freeze({ count: 0, reasonKey: 'mechanical.item.interference.hint' }),
   // DRAFTCHECK analyses exactly one selected exact body.
   DRAFTCHECK: Object.freeze({ count: 1, reasonKey: 'mechanical.item.draft_check.hint' }),
   // THICKEN converts exactly one selected sheet body into a solid.

@@ -106,6 +106,13 @@ pub(super) fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
             visible: true,
         })
         .unwrap();
+    builder
+        .insert_layout(cad_db::Layout {
+            id: LayoutId(1),
+            name: "Sheet1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
     for entity in entities {
         builder.insert_entity(entity).unwrap();
     }
