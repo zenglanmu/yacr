@@ -241,7 +241,20 @@ fn drawview_right_rotate_30_turns_a_projected_edge_on_circle_line() {
     let drawing_ref = drawing(&app);
     let top = layer_entities(drawing_ref, "VIEW_TOP");
     assert_eq!(top.len(), 1);
-    assert_eq!(top[0].geometry, circle, "the top circle is not rotated");
+    match &top[0].geometry {
+        cad_domain::SemanticGeometry::Circle {
+            center,
+            normal,
+            radius,
+        } => {
+            assert_eq!(center.x, 10.0, "the top circle is not rotated");
+            assert_eq!(center.y, 20.0, "the top circle is not rotated");
+            assert_eq!(center.z, 0.0, "the projection flattens the top circle");
+            assert_eq!(normal.z, 1.0);
+            assert_eq!(*radius, 5.0);
+        }
+        other => panic!("the top copy is not a circle: {other:?}"),
+    }
     let right = layer_entities(drawing_ref, "VIEW_RIGHT");
     assert_eq!(right.len(), 1);
     assert_eq!(right[0].object.type_key, "AcDbLine");
@@ -266,7 +279,10 @@ fn drawview_iso_rotate_45_turns_the_projected_ellipse_and_refits_its_bounds() {
     let drawing_ref = drawing(&app);
     let top = layer_entities(drawing_ref, "VIEW_TOP");
     assert_eq!(top.len(), 1);
-    assert_eq!(top[0].geometry, circle, "the top circle is not rotated");
+    assert_eq!(
+        top[0].geometry, circle.geometry,
+        "the top circle is not rotated"
+    );
 
     let iso = layer_entities(drawing_ref, "VIEW_ISO");
     assert_eq!(iso.len(), 1);

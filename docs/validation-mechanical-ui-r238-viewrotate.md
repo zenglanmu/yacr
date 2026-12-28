@@ -48,3 +48,8 @@ python3 scripts/check-i18n.py
 ## 4. 证据边界（NOT RUN）
 
 本 lane 按约束**只编辑文件、未运行**任何 cargo test/build/check、clippy、fmt、npm test/build/tsc、截图或门禁；以上验证均为 **NOT RUN**，需主控执行。所有断言基于源码阅读与手工公式推导，未经实际编译/测试结果确认。
+
+## 主控验证修正（2026-12-28）
+
+- 新测试 `view_right_rotate_30_turns_a_projected_edge_on_circle_line`：`top[0].geometry` 与 `DbEntity` 比较类型错误 → 改为匹配 `SemanticGeometry::Circle` 并断言 x/y 未旋转、z 被投影压平为 0、normal +Z、radius 5；`drawview_iso_rotate_45...` 的顶视圆 z=0 比较保留。`cargo fmt --all`。
+- 主控验证：`cad-ui-core --lib draw` 82 passed；`cad-app --lib view` 601 passed；`cad-app --lib` 5403 / 3 ignored；`cad-ui-core --lib` 1612 / 1 ignored；10-crate clippy、fmt、`npm test` 6758、门禁（i18n 11095、file-size 7487、architecture 42）通过。
