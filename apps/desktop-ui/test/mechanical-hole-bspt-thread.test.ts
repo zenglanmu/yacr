@@ -1,5 +1,5 @@
 // BSPT (ISO 7-1 / BS 21) taper pipe `HOLE ... THREAD R1/8..R2` support (r267):
-// the host-mirrored table (9 rows, 67 standards total), case-insensitive
+// the host-mirrored table (9 rows, 76 standards total), case-insensitive
 // canonical lookup, the local builder's tap-drill check, the command-line
 // syntax gate and the unchanged standard-table panel options.
 import test from 'node:test';
@@ -32,18 +32,18 @@ const HOST_BSPT = [
   ['R2', 59.614, 56.5],
 ] as const;
 
-test('the nine BSPT pipe rows mirror the host table and total 67 standards', () => {
+test('the nine BSPT pipe rows mirror the host table and total 76 standards', () => {
   assert.deepEqual(
     BSPT_THREADS.map(thread => [thread.name, thread.nominal, thread.tapDrill]),
     HOST_BSPT,
     'the taper pipe rows match the Rust host table',
   );
   assert.equal(BSPT_THREADS.length, 9);
-  assert.equal(THREAD_STANDARDS.length, 67, '26 metric + 23 inch + 9 BSPP G + 9 BSPT R');
+  assert.equal(THREAD_STANDARDS.length, 76, '26 metric + 23 inch + 9 BSPP G + 9 BSPT R + 9 NPT');
   assert.deepEqual(
-    THREAD_STANDARDS.slice(-9).map(thread => thread.name),
+    THREAD_STANDARDS.slice(-18, -9).map(thread => thread.name),
     BSPT_THREADS.map(thread => thread.name),
-    'the BSPT R names are appended after metric, inch and BSPP G',
+    'the BSPT R names are appended after metric, inch and BSPP G and ahead of NPT',
   );
   assert.equal(threadStandard('R1/2')?.name, 'R1/2');
   assert.equal(threadStandard('R1/2')?.nominal, 20.955);
@@ -179,14 +179,14 @@ test('the hole argument grammar admits bspt names and refuses damaged ones', () 
   }
 });
 
-test('the hole tray panel select covers 67 names and fills the tap drill', async () => {
+test('the hole tray panel select covers 76 names and fills the tap drill', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the 67-name table');
+  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the 76-name table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.match(source, /setThread\(standard\.name\);/, 'choosing a standard fills the thread field');
   assert.match(source, /setDiameter\(String\(standard\.tapDrill\)\);/, 'choosing a standard fills the tap drill');
   assert.doesNotMatch(source, /BSPT_THREADS/, 'the panel uses the combined table');
-  assert.equal(THREAD_STANDARDS.length, 67);
+  assert.equal(THREAD_STANDARDS.length, 76);
 });
 
 test('the hole hints mention the BSPT taper pipe names without new keys', async () => {

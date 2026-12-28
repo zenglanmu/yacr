@@ -12,11 +12,13 @@
 //! `1/4-20`, `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`, `3/8-24`, `7/16-14`,
 //! `1/2-13`, `1/2-20`, `5/8-11`, `3/4-10`, `3/4-16`, `7/8-9`, `7/8-14`, `1-8`,
 //! `1-12`, `1-1/4-7`, `1-1/4-12`), one BSPP parallel pipe thread name
-//! (`G1/8`, `G1/4`, `G3/8`, `G1/2`, `G3/4`, `G1`, `G1-1/4`, `G1-1/2`, `G2`)
-//! or one BSPT taper pipe thread name (`R1/8`, `R1/4`, `R3/8`, `R1/2`,
-//! `R3/4`, `R1`, `R1-1/4`, `R1-1/2`, `R2`). The BSPP `G` and BSPT `R`
-//! tables stay separate; only the canonical slash/hyphen spelling is
-//! accepted (`R`/`r` case-insensitive), and neither enters custom M/Tr parsing.
+//! (`G1/8`, `G1/4`, `G3/8`, `G1/2`, `G3/4`, `G1`, `G1-1/4`, `G1-1/2`, `G2`),
+//! one BSPT taper pipe thread name (`R1/8`, `R1/4`, `R3/8`, `R1/2`,
+//! `R3/4`, `R1`, `R1-1/4`, `R1-1/2`, `R2`) or one NPT taper pipe thread name
+//! (`NPT1/8`, `NPT1/4`, `NPT3/8`, `NPT1/2`, `NPT3/4`, `NPT1`, `NPT1-1/4`,
+//! `NPT1-1/2`, `NPT2`). The BSPP `G`, BSPT `R` and NPT tables stay separate;
+//! only the canonical slash/hyphen spelling is accepted (`R`/`r` and
+//! `NPT`/`npt` case-insensitive), and none enters custom M/Tr parsing.
 //! A custom metric thread `M<major>x<pitch>` (case-insensitive `M`/`m` and
 //! `x`/`X`) or a custom metric trapezoidal thread `Tr<major>x<pitch>`
 //! (case-insensitive `Tr`/`TR`/`tr` and `x`/`X`) is accepted when both numbers
@@ -29,7 +31,8 @@
 //! Standard names are matched case-insensitively; the canonical metric name
 //! (uppercase `M`, lowercase `x`), the canonical inch name (number sign,
 //! slash and hyphen kept), the canonical BSPP pipe name (uppercase `G`,
-//! slash and hyphen kept) or the canonical BSPT pipe name (uppercase `R`,
+//! slash and hyphen kept), the canonical BSPT pipe name (uppercase `R`,
+//! slash and hyphen kept) or the canonical NPT pipe name (uppercase `NPT`,
 //! slash and hyphen kept) is stored in `thread_standard` and its nominal
 //! diameter in `thread_nominal`.
 //!
@@ -172,6 +175,25 @@ const BSPT_THREAD_NAMES: [(&str, f64); 9] = [
     ("R2", 59.614),
 ];
 
+/// NPT (ASME B1.20.1) taper pipe thread names and nominal (major outside)
+/// diameters in millimetres (9). The host's authoritative table (with
+/// tap-drill diameter) is `NPT_THREADS` in
+/// `crates/cad-app/src/app_hole/thread.rs`; the front-end `NPT_THREADS`
+/// mirrors it for the panel. The table stays separate from BSPP `G` and BSPT
+/// `R` because the nominal sizes and tap drills differ (`NPT1/2` needs 18.259
+/// while `G1/2` needs 19.0 and `R1/2` needs 18.5).
+const NPT_THREAD_NAMES: [(&str, f64); 9] = [
+    ("NPT1/8", 10.287),
+    ("NPT1/4", 13.716),
+    ("NPT3/8", 17.145),
+    ("NPT1/2", 21.336),
+    ("NPT3/4", 26.670),
+    ("NPT1", 33.401),
+    ("NPT1-1/4", 42.164),
+    ("NPT1-1/2", 48.260),
+    ("NPT2", 60.325),
+];
+
 /// Resolve one standard metric coarse or fine thread name case-insensitively.
 fn metric_thread_name(token: &str) -> Option<(&'static str, f64)> {
     METRIC_THREAD_NAMES
@@ -204,14 +226,23 @@ fn bspt_thread_name(token: &str) -> Option<(&'static str, f64)> {
         .copied()
 }
 
+/// Resolve one NPT taper pipe thread name case-insensitively (`NPT`/`npt`).
+fn npt_thread_name(token: &str) -> Option<(&'static str, f64)> {
+    NPT_THREAD_NAMES
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(token))
+        .copied()
+}
+
 /// Resolve one standard thread name (ISO metric coarse/fine, unified inch
-/// UNC/UNF, BSPP parallel pipe or BSPT taper pipe) case-insensitively to its
-/// canonical name and nominal diameter.
+/// UNC/UNF, BSPP parallel pipe, BSPT taper pipe or NPT taper pipe)
+/// case-insensitively to its canonical name and nominal diameter.
 fn thread_standard_name(token: &str) -> Option<(&'static str, f64)> {
     metric_thread_name(token)
         .or_else(|| inch_thread_name(token))
         .or_else(|| pipe_thread_name(token))
         .or_else(|| bspt_thread_name(token))
+        .or_else(|| npt_thread_name(token))
 }
 
 /// Parse the `<major>x<pitch>` tail shared by the custom metric and custom
@@ -341,8 +372,10 @@ fn parse_thread(nominal: &str) -> Result<(f64, Option<String>), String> {
              5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, \
              7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel pipe thread \
              G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2, a BSPT taper pipe \
-             thread R1/8, R1/4, R3/8, R1/2, R3/4, R1, R1-1/4, R1-1/2, R2, or a custom \
-             metric thread M<major>x<pitch> (positive finite major and pitch, pitch < \
+             thread R1/8, R1/4, R3/8, R1/2, R3/4, R1, R1-1/4, R1-1/2, R2, an NPT taper \
+             pipe thread NPT1/8, NPT1/4, NPT3/8, NPT1/2, NPT3/4, NPT1, NPT1-1/4, \
+             NPT1-1/2, NPT2, or a custom metric thread M<major>x<pitch> (positive finite \
+             major and pitch, pitch < \
              major, both at most {HOLE_MAX_DEPTH}), or a custom trapezoidal thread \
              Tr<major>x<pitch> (positive finite major and pitch, pitch < major, both at \
              most {HOLE_MAX_DEPTH}); got {nominal}"
@@ -461,9 +494,10 @@ fn parse_values(
 /// finite positive numeric length at most `HOLE_MAX_DEPTH` or a standard
 /// thread name: an ISO metric coarse or fine name (`M3`..`M36x3`), a unified
 /// inch UNC/UNF name (`#4-40`..`1-1/4-12`), a BSPP parallel pipe name
-/// (`G1/8`..`G2`) or a BSPT taper pipe name (`R1/8`..`R2`), case-insensitive
-/// (the `G`/`R` pipe names match only their canonical spelling: uppercase/
-/// lowercase `G` or `R`, slash and hyphen kept; the two tables stay separate);
+/// (`G1/8`..`G2`), a BSPT taper pipe name (`R1/8`..`R2`) or an NPT taper pipe
+/// name (`NPT1/8`..`NPT2`), case-insensitive (the `G`/`R`/`NPT` pipe names
+/// match only their canonical spelling: uppercase/lowercase `G`, `R` or `NPT`,
+/// slash and hyphen kept; the three tables stay separate);
 /// stored in its canonical form in `thread_standard` with its nominal in
 /// `thread_nominal`. A custom metric `M<major>x<pitch>` or custom trapezoidal
 /// `Tr<major>x<pitch>` (positive finite numbers, pitch smaller than the major

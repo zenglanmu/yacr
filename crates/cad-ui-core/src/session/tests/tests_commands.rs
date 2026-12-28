@@ -49,6 +49,7 @@ mod header_arguments;
 mod hole_arguments;
 mod hole_bspt_thread_arguments;
 mod hole_custom_thread_arguments;
+mod hole_npt_thread_arguments;
 mod hole_pipe_thread_arguments;
 mod hole_thread_arguments;
 mod hole_thread_fine_arguments;

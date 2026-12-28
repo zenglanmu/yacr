@@ -17,14 +17,16 @@
 //! designations in [`METRIC_THREADS`] (`M3`..`M36x3`), one of the 23
 //! unified inch UNC/UNF designations in [`INCH_THREADS`] (`#4-40`..`1-1/4-12`),
 //! one of the 9 BSPP (ISO 228) parallel pipe designations in
-//! [`PIPE_THREADS`] (`G1/8`..`G2`), or one of the 9 BSPT (ISO 7-1 / BS 21)
-//! taper pipe designations in [`BSPT_THREADS`] (`R1/8`..`R2`) — the name is
-//! resolved case-insensitively by [`thread_standard`] (unknown or damaged
-//! strings are `hole.thread`) and the main hole `diameter` must equal that
-//! standard's tap-drill diameter within `1e-6` (`hole.thread_standard`). The
-//! BSPP `G` and BSPT `R` tables stay separate: `G1/2` needs `19.0` while
-//! `R1/2` needs `18.5`. Only the canonical slash/hyphen spelling is accepted,
-//! and `R`/`r` matches case-insensitively.
+//! [`PIPE_THREADS`] (`G1/8`..`G2`), one of the 9 BSPT (ISO 7-1 / BS 21)
+//! taper pipe designations in [`BSPT_THREADS`] (`R1/8`..`R2`), or one of the
+//! 9 NPT (ASME B1.20.1) taper pipe designations in [`NPT_THREADS`]
+//! (`NPT1/8`..`NPT2`) — the name is resolved case-insensitively by
+//! [`thread_standard`] (unknown or damaged strings are `hole.thread`) and the
+//! main hole `diameter` must equal that standard's tap-drill diameter within
+//! `1e-6` (`hole.thread_standard`). The BSPP `G`, BSPT `R` and NPT tables stay
+//! separate: `G1/2` needs `19.0`, `R1/2` needs `18.5` and `NPT1/2` needs
+//! `18.259`. Only the canonical slash/hyphen spelling is accepted, and
+//! `R`/`r` and `NPT`/`npt` match case-insensitively.
 //! Only then does the existing nominal validation run: a non-finite or
 //! non-positive nominal (or one above [`HOLE_MAX_THREAD_NOMINAL`]) is
 //! `hole.thread`; a nominal not larger than the main hole diameter is
@@ -422,11 +424,12 @@ pub(super) const INCH_THREADS: [InchThread; 23] = [
     },
 ];
 
-/// One pipe thread (BSPP parallel `G` or BSPT taper `R`): the designation,
-/// nominal (major outside) diameter and tap-drill diameter, in millimetres. The
-/// designation keeps the uppercase `G` or `R` prefix, slash and hyphen
-/// (`G1/8`, `G1/2`, `G1-1/4`, `R1/8`, `R1/2`, `R1-1/4`); only the canonical
-/// spelling (case-insensitive `G`/`g` or `R`/`r`) is accepted.
+/// One pipe thread (BSPP parallel `G`, BSPT taper `R` or NPT taper `NPT`): the
+/// designation, nominal (major outside) diameter and tap-drill diameter, in
+/// millimetres. The designation keeps the `G`, `R` or `NPT` prefix, slash and
+/// hyphen (`G1/8`, `G1/2`, `G1-1/4`, `R1/8`, `R1/2`, `R1-1/4`, `NPT1/8`,
+/// `NPT1/2`, `NPT1-1/4`); only the canonical spelling (case-insensitive
+/// `G`/`g`, `R`/`r` or `NPT`/`npt`) is accepted.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct PipeThread {
     /// Canonical designation such as `G1/8`, `G1/2` or `G1-1/4`.
@@ -546,6 +549,62 @@ pub(super) const BSPT_THREADS: [PipeThread; 9] = [
     },
 ];
 
+/// The supported NPT (ASME B1.20.1) taper pipe thread table (the single Rust
+/// source; the front-end `NPT_THREADS` in
+/// `apps/desktop-ui/src/domains/mechanical/hole.ts` mirrors it for the panel
+/// and the grammar resolves only the nominal). Every `tap_drill` is the common
+/// NPT tap-drill diameter in millimetres. These rows keep their own table
+/// separate from [`PIPE_THREADS`] and [`BSPT_THREADS`] because the NPT nominal
+/// sizes and tap drills differ (`NPT1/2` needs 18.259 while `G1/2` needs 19.0
+/// and `R1/2` needs 18.5).
+pub(super) const NPT_THREADS: [PipeThread; 9] = [
+    PipeThread {
+        name: "NPT1/8",
+        nominal: 10.287,
+        tap_drill: 8.334,
+    },
+    PipeThread {
+        name: "NPT1/4",
+        nominal: 13.716,
+        tap_drill: 11.113,
+    },
+    PipeThread {
+        name: "NPT3/8",
+        nominal: 17.145,
+        tap_drill: 14.684,
+    },
+    PipeThread {
+        name: "NPT1/2",
+        nominal: 21.336,
+        tap_drill: 18.259,
+    },
+    PipeThread {
+        name: "NPT3/4",
+        nominal: 26.670,
+        tap_drill: 23.416,
+    },
+    PipeThread {
+        name: "NPT1",
+        nominal: 33.401,
+        tap_drill: 29.369,
+    },
+    PipeThread {
+        name: "NPT1-1/4",
+        nominal: 42.164,
+        tap_drill: 38.1,
+    },
+    PipeThread {
+        name: "NPT1-1/2",
+        nominal: 48.260,
+        tap_drill: 44.45,
+    },
+    PipeThread {
+        name: "NPT2",
+        nominal: 60.325,
+        tap_drill: 56.356,
+    },
+];
+
 /// Largest accepted tap-drill diameter difference: `5` vs `5.0` and parsed
 /// decimals such as `6.8` compare within this tolerance.
 const TAP_DRILL_TOLERANCE: f64 = 1e-6;
@@ -585,11 +644,21 @@ fn bspt_thread(name: &str) -> Option<&'static PipeThread> {
         .find(|thread| thread.name.eq_ignore_ascii_case(name.trim()))
 }
 
+/// Resolve one NPT taper pipe designation case-insensitively (`NPT`/`npt`; the
+/// digits, `/` and `-` of the canonical names carry no case; the canonical
+/// name is returned).
+fn npt_thread(name: &str) -> Option<&'static PipeThread> {
+    NPT_THREADS
+        .iter()
+        .find(|thread| thread.name.eq_ignore_ascii_case(name.trim()))
+}
+
 /// Resolve a standard designation (ISO metric coarse/fine, unified inch
-/// UNC/UNF, BSPP parallel pipe or BSPT taper pipe) case-insensitively to its
-/// canonical name, nominal (major) diameter and tap-drill diameter, in
-/// millimetres. The host validates the main hole diameter against the tap
-/// drill; the grammar mirrors only the name and nominal.
+/// UNC/UNF, BSPP parallel pipe, BSPT taper pipe or NPT taper pipe)
+/// case-insensitively to its canonical name, nominal (major) diameter and
+/// tap-drill diameter, in millimetres. The host validates the main hole
+/// diameter against the tap drill; the grammar mirrors only the name and
+/// nominal.
 pub(super) fn thread_standard(name: &str) -> Option<(&'static str, f64, f64)> {
     if let Some(thread) = metric_thread(name) {
         return Some((thread.name, thread.nominal, thread.tap_drill));
@@ -599,6 +668,7 @@ pub(super) fn thread_standard(name: &str) -> Option<(&'static str, f64, f64)> {
     }
     pipe_thread(name)
         .or_else(|| bspt_thread(name))
+        .or_else(|| npt_thread(name))
         .map(|thread| (thread.name, thread.nominal, thread.tap_drill))
 }
 
@@ -716,7 +786,9 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
                                  7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel \
                                  pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, \
                                  G1-1/2, G2, a BSPT taper pipe thread R1/8, R1/4, R3/8, \
-                                 R1/2, R3/4, R1, R1-1/4, R1-1/2, R2, or a custom metric \
+                                 R1/2, R3/4, R1, R1-1/4, R1-1/2, R2, an NPT taper pipe \
+                                 thread NPT1/8, NPT1/4, NPT3/8, NPT1/2, NPT3/4, NPT1, \
+                                 NPT1-1/4, NPT1-1/2, NPT2, or a custom metric \
                                  thread M<major>x<pitch> (positive finite major and pitch, \
                                  pitch < major), or a custom trapezoidal thread \
                                  Tr<major>x<pitch> (positive finite major and pitch, pitch < \

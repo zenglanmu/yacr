@@ -1,15 +1,16 @@
 //! `HOLE ... THREAD <standard>` extended standard-thread table contracts (r184,
-//! extended by r201, r266, r267): all 67 standard designations (26 ISO metric
-//! coarse/fine, 23 unified inch UNC/UNF, 9 BSPP parallel pipe and 9 BSPT
-//! taper pipe) resolve case-insensitively, require the main hole diameter to
-//! equal their tap-drill diameter within `1e-6` (`hole.thread_standard`
-//! otherwise, zero writes, no kernel call), and append the cosmetic
-//! construction circle of radius `nominal / 2`. The r184 additions
+//! extended by r201, r266, r267, r268): all 76 standard designations (26 ISO
+//! metric coarse/fine, 23 unified inch UNC/UNF, 9 BSPP parallel pipe, 9 BSPT
+//! taper pipe and 9 NPT taper pipe) resolve case-insensitively, require the
+//! main hole diameter to equal their tap-drill diameter within `1e-6`
+//! (`hole.thread_standard` otherwise, zero writes, no kernel call), and append
+//! the cosmetic construction circle of radius `nominal / 2`. The r184 additions
 //! are `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`, `3/4-10`, `3/4-16`,
 //! `7/8-9`, `7/8-14`, `1-8`, `1-12`, `1-1/4-7` and `1-1/4-12`; the r201
 //! additions are the numbered `#4-40`, `#6-32`, `#8-32`, `#10-24` and `#10-32`;
-//! the r266 additions are the BSPP parallel pipe `G1/8`..`G2`, and the r267
-//! additions are the BSPT taper pipe `R1/8`..`R2`.
+//! the r266 additions are the BSPP parallel pipe `G1/8`..`G2`, the r267
+//! additions are the BSPT taper pipe `R1/8`..`R2`, and the r268 additions are
+//! the NPT taper pipe `NPT1/8`..`NPT2`.
 //! The real kernel is not linked here (fake modeler).
 
 use super::*;
@@ -102,6 +103,19 @@ const BSPT: [(&str, f64, f64); 9] = [
     ("R2", 59.614, 56.5),
 ];
 
+/// The 9 NPT (ASME B1.20.1) taper pipe designations in table order.
+const NPT: [(&str, f64, f64); 9] = [
+    ("NPT1/8", 10.287, 8.334),
+    ("NPT1/4", 13.716, 11.113),
+    ("NPT3/8", 17.145, 14.684),
+    ("NPT1/2", 21.336, 18.259),
+    ("NPT3/4", 26.670, 23.416),
+    ("NPT1", 33.401, 29.369),
+    ("NPT1-1/4", 42.164, 38.1),
+    ("NPT1-1/2", 48.260, 44.45),
+    ("NPT2", 60.325, 56.356),
+];
+
 const NEW_METRIC: [(&str, f64, f64); 6] = [
     ("M24", 24.0, 21.0),
     ("M24x2", 24.0, 22.0),
@@ -191,8 +205,14 @@ fn expect_thread_circle(app: &Application, radius: f64) -> EntityId {
 }
 
 #[test]
-fn all_sixty_seven_standard_threads_accept_their_tap_drill_and_append_the_nominal_circle() {
-    for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH).chain(PIPE).chain(BSPT) {
+fn all_seventy_six_standard_threads_accept_their_tap_drill_and_append_the_nominal_circle() {
+    for (name, nominal, tap_drill) in METRIC
+        .into_iter()
+        .chain(INCH)
+        .chain(PIPE)
+        .chain(BSPT)
+        .chain(NPT)
+    {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
         let before_revision = revision(&app);
@@ -230,8 +250,14 @@ fn all_sixty_seven_standard_threads_accept_their_tap_drill_and_append_the_nomina
 }
 
 #[test]
-fn all_sixty_seven_standard_threads_refuse_a_wrong_tap_drill_outside_the_tolerance() {
-    for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH).chain(PIPE).chain(BSPT) {
+fn all_seventy_six_standard_threads_refuse_a_wrong_tap_drill_outside_the_tolerance() {
+    for (name, nominal, tap_drill) in METRIC
+        .into_iter()
+        .chain(INCH)
+        .chain(PIPE)
+        .chain(BSPT)
+        .chain(NPT)
+    {
         let wrong = tap_drill + 1e-5;
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -292,6 +318,15 @@ fn new_standards_are_case_insensitive_and_report_the_canonical_name() {
         ("R1-1/4", "R1-1/4", 41.91, 39.0),
         ("r1-1/2", "R1-1/2", 47.803, 45.0),
         ("R2", "R2", 59.614, 56.5),
+        (" npt1/8 ", "NPT1/8", 10.287, 8.334),
+        ("NPT1/4", "NPT1/4", 13.716, 11.113),
+        ("npt3/8", "NPT3/8", 17.145, 14.684),
+        ("npT1/2", "NPT1/2", 21.336, 18.259),
+        ("Npt3/4", "NPT3/4", 26.670, 23.416),
+        ("npt1", "NPT1", 33.401, 29.369),
+        ("NPT1-1/4", "NPT1-1/4", 42.164, 38.1),
+        ("npt1-1/2", "NPT1-1/2", 48.260, 44.45),
+        ("NPT2", "NPT2", 60.325, 56.356),
     ] {
         let (mut app, mut session, _calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -359,11 +394,22 @@ fn the_tables_cover_every_listed_addition_with_its_exact_tap_drill() {
             .unwrap_or_else(|| panic!("{name} missing from the taper pipe mirror"));
         assert_eq!((entry.1, entry.2), (nominal, tap_drill), "{name}");
     }
+    for (name, nominal, tap_drill) in NPT {
+        let entry = NPT
+            .iter()
+            .find(|(listed, _, _)| *listed == name)
+            .unwrap_or_else(|| panic!("{name} missing from the NPT mirror"));
+        assert_eq!((entry.1, entry.2), (nominal, tap_drill), "{name}");
+    }
     assert_eq!(METRIC.len(), 26);
     assert_eq!(INCH.len(), 23);
     assert_eq!(PIPE.len(), 9);
     assert_eq!(BSPT.len(), 9);
-    assert_eq!(METRIC.len() + INCH.len() + PIPE.len() + BSPT.len(), 67);
+    assert_eq!(NPT.len(), 9);
+    assert_eq!(
+        METRIC.len() + INCH.len() + PIPE.len() + BSPT.len() + NPT.len(),
+        76
+    );
 }
 
 #[test]
@@ -414,8 +460,8 @@ fn m24_exact_tap_drill_boundary_and_unknown_extended_names() {
     assert!(calls.lock().unwrap().is_empty());
     assert!(thread_circles(&app).is_empty());
 
-    // Designations absent from all three tables stay `hole.thread`; the message
-    // lists the r184 metric and inch names and the r266 pipe names.
+    // Designations absent from all five tables stay `hole.thread`; the message
+    // lists the metric, inch, BSPP, BSPT and NPT names.
     for (name, nominal) in [
         ("M22", 22.0),
         ("1-1/2-6", 38.1),
@@ -426,6 +472,9 @@ fn m24_exact_tap_drill_boundary_and_unknown_extended_names() {
         ("R1/16", 9.0),
         ("R1.1/4", 41.91),
         ("R1/2-14", 20.955),
+        ("NPT1/16", 10.0),
+        ("NPT1.1/4", 42.164),
+        ("NPT1/2-14", 21.336),
     ] {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -439,6 +488,8 @@ fn m24_exact_tap_drill_boundary_and_unknown_extended_names() {
         assert!(text.contains("G1-1/2"), "{name}: {text}");
         assert!(text.contains("R1-1/2"), "{name}: {text}");
         assert!(text.contains("R2"), "{name}: {text}");
+        assert!(text.contains("NPT1-1/2"), "{name}: {text}");
+        assert!(text.contains("NPT2"), "{name}: {text}");
         assert_eq!(revision(&app), before, "{name}: no revision");
         assert!(calls.lock().unwrap().is_empty(), "{name}: no kernel call");
         assert!(thread_circles(&app).is_empty(), "{name}: no circle");

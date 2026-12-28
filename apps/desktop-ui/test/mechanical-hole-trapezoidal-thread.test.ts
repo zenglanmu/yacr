@@ -15,10 +15,10 @@ import {
 } from '../src/domains/mechanical/hole.ts';
 import { isHoleArgument } from '../src/commands/argument-hole-grammar.ts';
 
-test('the standard tables stay 67 names and trapezoidal threads do not enter them', () => {
+test('the standard tables stay 76 names and trapezoidal threads do not enter them', () => {
   assert.equal(METRIC_THREADS.length, 26);
   assert.equal(INCH_THREADS.length, 23);
-  assert.equal(THREAD_STANDARDS.length, 67, '26 metric plus 23 unified inch plus 9 BSPP plus 9 BSPT pipe');
+  assert.equal(THREAD_STANDARDS.length, 76, '26 metric plus 23 unified inch plus 9 BSPP plus 9 BSPT plus 9 NPT pipe');
   assert.equal(
     THREAD_STANDARDS.some(thread => thread.name.startsWith('Tr')),
     false,
@@ -202,7 +202,7 @@ test('the command-line syntax gate admits trapezoidal thread tokens', () => {
   }
 });
 
-test('the hole tray panel keeps its 67-name standard select and takes Tr as text', async () => {
+test('the hole tray panel keeps its 76-name standard select and takes Tr as text', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
   assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
