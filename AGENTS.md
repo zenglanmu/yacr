@@ -415,8 +415,8 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   缺省 3.5 mm 时几何/诊断逐字同旧；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
   两段 V 箭头，tip 落在目标点，draw_order 790/791/792，箭头长度 3.0 mm 不随 h 缩放；首词 `BORDER` 时在同事务写 4 条纸面矩形边框 LINE
   （layer 0、draw_order 795）；`HEIGHT` 与 `ANGLE` 均在坐标/LEADER 后、文本前作关键字，两者任意顺序、各至多一次（关键字大小写不敏感）；首个非关键字词开始文本，文本中的 `HEIGHT`/`ANGLE` 保持文本（文本以 `HEIGHT` 或 `ANGLE` 开头仍无法直接表达，与旧歧义一致）；`HEIGHT` 后必须为合法数值（有限且 `0 < h <= 1000`）否则 `drawing.note_height`，`ANGLE` 后必须为任意有限度数值（含负/0/大数，`0` 等同未给）否则 `drawing.note_angle`；重复关键字按 `drawing.note_argument` 拒绝；存 `rotation = deg.to_radians()`，不做归一化；TEXT 与 `BORDER` 边框共用该角度：边框仍按未旋转文字框估算（字符数 × h × 0.7 mm 宽、top = y + h + 1.0、1.0 mm padding），四角点 `[(left,bottom),(right,bottom),(right,top),(left,top)]` 在 `angle != 0` 时逐点相对注释起点 `(x,y)` 旋转 `angle.to_radians()` 后按底边左→右、右边下→上、顶边右→左、左边上→下顺序连成 4 条 LINE（layer 0、draw_order 795、同事务同对象顺序），`ANGLE 0`/未给时保持原轴对齐几何与诊断逐字不变；LEADER LINE/两段 V 箭头保持轴对齐、纸面坐标不变；诊断消息不因 ANGLE 改变（`DRAWNOTE: wrote a {height} mm paper annotation ...`，默认仍 `3.5 mm`）；Drawing 托盘的 Note 面板新增“旋转角度（度，可选）”输入（默认空，空/0 等同不旋转，任意有限角度经 `ANGLE <deg>` 同时旋转文字与边框；非法角度本地按通用 `drawing.note_panel.invalid` 提示且不派发）；遮罩/符号/关联仍未实现）；
-  `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE]`
-  写静态纸张气泡（`SHAPE` 共 13 项；默认半径 5 mm 圆；方形 4 条、三角形 3 条、六边形 6 条、菱形 4 条 LINE 轮廓，顶点均在半径 5 mm 圆上，
+  `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]`
+  写静态纸张气泡（`SHAPE` 共 14 项；默认半径 5 mm 圆；方形 4 条、三角形 3 条、六边形 6 条、菱形 4 条 LINE 轮廓，顶点均在半径 5 mm 圆上，
   菱形顶点 `(x+R,y)/(x,y+R)/(x−R,y)/(x,y−R)`；旗形 5 条 LINE 轮廓，顶点
   `(x−R,y−R)→(x+R,y−R)→(x+0.55R,y)→(x+R,y+R)→(x−R,y+R)` 闭合，右侧燕尾内凹；
   五边形 5 条 LINE 轮廓，顶点依次为 `(x,y+R)`（90°）、162°、234°、306°、18°（正五边形、尖顶向上、半径 5 mm）；
@@ -425,10 +425,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （无 leader 共 1 圆 + 1 直径线 + 居中文字 3 个对象，有 leader 时再加 LINE 811/两段 V 箭头 812/813 共 6 个；圆与直径线、文字同为 layer 0/Paper/draw_order 810）；
   方框（Box）4 条 LINE 轮廓，顶点 `(x−R,y−R/2)→(x+R,y−R/2)→(x+R,y+R/2)→(x−R,y+R/2)` 闭合（矩形：中心 `(x, y)`、半宽 R=5 mm、半高 R/2=2.5 mm；无 leader 共 4 线 + 居中文字 5 个对象，有 leader 时再加 LINE 811/两段 V 箭头 812/813 共 8 个；轮廓与文字同为 layer 0/Paper/draw_order 810）；
   方形分线（Square Split Line）与方形同几何（轴对齐、半边长 R/√2，R=5 mm），写 4 条闭合 LINE 轮廓 + 一条穿过中心的水平分割 LINE `(x−R/√2,y)→(x+R/√2,y)`（无 leader 共 4 轮廓线 + 1 分割线 + 居中文字 6 个对象，有 leader 时再加 LINE 811/两段 V 箭头 812/813 共 9 个；全部 layer 0/Paper/draw_order 810；leader rim 同方形）；
+  方形圆检验（Square Circle Inspection）与方形同几何（轴对齐、半边长 R/√2，R=5 mm），写 4 条闭合 LINE 轮廓 + 圆心 `(x,y)`、半径 R/√2 的内切圆 `AcDbCircle` + 居中文字（对象顺序 4 轮廓 LINE→圆→TEXT；无 leader 共 4 轮廓线 + 1 圆 + 居中文字 6 个对象，有 leader 时再加 LINE 811/两段 V 箭头 812/813 共 9 个；全部 layer 0/Paper/draw_order 810；leader rim 为内切圆半径 R/√2，`(x+R/√2·ux, y+R/√2·uy)`）；
   无边框（None）只写居中 item TEXT（height 3.0 mm，layer 0/Paper/draw_order 810），无 leader 共 1 个对象、有 leader 再加 LINE 811/两段 V 箭头 812/813 共 4 个；
   下划线（Underline）先写一条文本下方水平下划线 LINE `(x−half_w,y−half_h)→(x+half_w,y−half_h)` 再写居中 TEXT（LINE→TEXT 顺序，全部 layer 0/Paper/draw_order 810），无 leader 共 2 个对象、有 leader 时再加 LINE 811/两段 V 箭头 812/813 共 5 个；
   None/Underline 的 leader rim 为不可见文本外接框 `half_w = max(1.0, digits×3.0×0.7/2 + 1.0)`、`half_h = 3.0/2 + 1.0 = 2.5`（digits = item 十进制位数），框顶点 `(x±half_w,y±half_h)` 逐边求交取最近正交点；
-  方形轴对齐、三角形尖顶向上、六边形平顶；文字居中不变；leader 仍为 LINE + 两段 V 箭头，起点落在轮廓边界（圆形分线取半径 R=5 的圆 rim），
+  方形轴对齐、三角形尖顶向上、六边形平顶；文字居中不变；leader 仍为 LINE + 两段 V 箭头，起点落在轮廓边界（圆形分线取半径 R=5 的圆 rim，方形圆检验取半径 R/√2 的内切圆 rim），
   正多边形（含方形分线）取射线与轮廓边的精确公式、旗形/三角旗形/方框/文本外接框逐边求交取最近正交点；`SHAPE CIRCLE` 等同默认；关联 BOM 与符号库仍未实现）；
   `WELDCUTLIST x y` /
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含

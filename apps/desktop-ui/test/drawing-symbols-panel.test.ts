@@ -51,7 +51,7 @@ test('a balloon item must be a positive integer', () => {
   }
 });
 
-test('a balloon line can name one of thirteen static paper shapes', () => {
+test('a balloon line can name one of fourteen static paper shapes', () => {
   assert.equal(balloonCommand(1, 35, 200, '', '', 'CIRCLE'), 'BALLOON 1 35 200');
   assert.equal(balloonCommand(1, 35, 200, '', '', 'SQUARE'), 'BALLOON 1 35 200 SHAPE SQUARE');
   assert.equal(balloonCommand(1, 35, 200, '', '', 'TRIANGLE'), 'BALLOON 1 35 200 SHAPE TRIANGLE');
@@ -76,7 +76,9 @@ test('a balloon line can name one of thirteen static paper shapes', () => {
   assert.equal(balloonCommand(1, 35, 200, '', '', 'UNDERLINE'), 'BALLOON 1 35 200 SHAPE UNDERLINE');
   assert.equal(balloonCommand('7', '35', '200', ' 80.5 ', '-12.25', 'none'), 'BALLOON 7 35 200 LEADER 80.5 -12.25 SHAPE NONE');
   assert.equal(balloonCommand('7', '35', '200', ' 80.5 ', '-12.25', 'underline'), 'BALLOON 7 35 200 LEADER 80.5 -12.25 SHAPE UNDERLINE');
-  for (const shape of ['', 'OCTAGON', 'CIRCLE SQUARE', 'SHAPE', 'DIAMONDS', 'FLAGGY', 'FLAG_TRIANGLES', 'CIRCULAR_SPLIT_LINES', 'BOXS', 'BOXES', 'SQUARE_SPLIT_LINES', 'SQUARE_SPLITS', 'NONES', 'UNDERLINES'] as const) {
+  assert.equal(balloonCommand(1, 35, 200, '', '', 'SQUARE_CIRCLE_INSPECTION'), 'BALLOON 1 35 200 SHAPE SQUARE_CIRCLE_INSPECTION');
+  assert.equal(balloonCommand('7', '35', '200', ' 80.5 ', '-12.25', 'square_circle_inspection'), 'BALLOON 7 35 200 LEADER 80.5 -12.25 SHAPE SQUARE_CIRCLE_INSPECTION');
+  for (const shape of ['', 'OCTAGON', 'CIRCLE SQUARE', 'SHAPE', 'DIAMONDS', 'FLAGGY', 'FLAG_TRIANGLES', 'CIRCULAR_SPLIT_LINES', 'BOXS', 'BOXES', 'SQUARE_SPLIT_LINES', 'SQUARE_SPLITS', 'NONES', 'UNDERLINES', 'SQUARE_CIRCLE_INSPECTIONS', 'SQUARECIRCLEINSPECTION'] as const) {
     assert.equal(balloonCommand(1, 35, 200, '', '', shape), null, `shape ${shape}`);
   }
 });
@@ -486,6 +488,7 @@ test('the Symbols panel exposes all six typed writers, stays paper-only and show
     'drawing.balloon.shape.square_split_line',
     'drawing.balloon.shape.none',
     'drawing.balloon.shape.underline',
+    'drawing.balloon.shape.square_circle_inspection',
     'drawing.symbols.datum',
     'drawing.symbols.datum_leader_x',
     'drawing.symbols.datum_leader_y',
@@ -737,6 +740,7 @@ test('the balloon shape copy is bilingual and the options come from the shared s
     'drawing.balloon.shape.square_split_line': ['方形分线', 'Square Split Line'],
     'drawing.balloon.shape.none': ['无', 'None'],
     'drawing.balloon.shape.underline': ['下划线', 'Underline'],
+    'drawing.balloon.shape.square_circle_inspection': ['方形圆检验', 'Square Circle Inspection'],
   };
   for (const [key, [zhValue, enValue]] of Object.entries(expected)) {
     assert.equal(zh[key], zhValue, `zh ${key}`);
@@ -745,11 +749,11 @@ test('the balloon shape copy is bilingual and the options come from the shared s
   const zhKeys = Object.keys(zh).filter(key => key.startsWith('drawing.balloon.shape')).sort();
   const enKeys = Object.keys(en).filter(key => key.startsWith('drawing.balloon.shape')).sort();
   assert.deepEqual(zhKeys, enKeys);
-  assert.equal(zhKeys.length, 14);
+  assert.equal(zhKeys.length, 15);
   assert.deepEqual(
     [...BALLOON_SHAPES],
-    ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG', 'PENTAGON', 'FLAG_TRIANGLE', 'CIRCULAR_SPLIT_LINE', 'BOX', 'SQUARE_SPLIT_LINE', 'NONE', 'UNDERLINE'],
-    'the shared shape list carries all thirteen styles in SHAPE token order',
+    ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG', 'PENTAGON', 'FLAG_TRIANGLE', 'CIRCULAR_SPLIT_LINE', 'BOX', 'SQUARE_SPLIT_LINE', 'NONE', 'UNDERLINE', 'SQUARE_CIRCLE_INSPECTION'],
+    'the shared shape list carries all fourteen styles in SHAPE token order',
   );
 });
 

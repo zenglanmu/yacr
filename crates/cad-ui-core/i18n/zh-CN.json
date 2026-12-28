@@ -3995,6 +3995,7 @@
   "drawing.balloon.shape.square_split_line": "方形分线",
   "drawing.balloon.shape.none": "无",
   "drawing.balloon.shape.underline": "下划线",
+  "drawing.balloon.shape.square_circle_inspection": "方形圆检验",
   "drawing.symbols.datum_leader_x": "基准引线目标 X（可选）",
   "drawing.symbols.datum_leader_y": "基准引线目标 Y（可选）",
   "drawing.symbols.datum": "插入基准要素",

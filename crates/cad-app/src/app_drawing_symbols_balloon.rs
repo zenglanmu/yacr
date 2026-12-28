@@ -19,6 +19,10 @@
 //! The square split line keeps the axis-aligned square (half-extent
 //! `R/√2`) and adds one horizontal `LINE` across its centre; its rim is the
 //! same regular-square rim as `Square`.
+//! The square circle inspection keeps that axis-aligned square outline and
+//! adds its inscribed circle (centre `(x, y)`, radius `R/√2`); its rows are
+//! the four outline `LINE` rows, then the circle, then the item `TEXT`, and
+//! its leader rim is that inscribed circle.
 //! `None` draws only the centred item `TEXT`; `Underline` draws that text plus
 //! one horizontal `LINE` along the bottom of the text box. Their leader rim
 //! is the invisible text box around the digits: half-width
@@ -54,7 +58,7 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
         | BalloonShape::SquareSplitLine
         | BalloonShape::None
         | BalloonShape::Underline => Vec::new(),
-        BalloonShape::Square => {
+        BalloonShape::Square | BalloonShape::SquareCircleInspection => {
             let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
             vec![
                 (x - half, y - half),
@@ -273,6 +277,14 @@ pub(crate) fn write_balloon_shape(
             ));
             entities.push(centered_text(text_id, layout, x, y, label));
         }
+        BalloonShape::SquareCircleInspection => {
+            push_balloon_polygon(candidate, layout, entities, shape, x, y, SYMBOL_ORDER);
+            let circle_id = candidate.allocate_entity_id();
+            let text_id = candidate.allocate_entity_id();
+            let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
+            entities.push(circle(circle_id, layout, x, y, half));
+            entities.push(centered_text(text_id, layout, x, y, label));
+        }
         shape => {
             push_balloon_polygon(candidate, layout, entities, shape, x, y, SYMBOL_ORDER);
             let text_id = candidate.allocate_entity_id();
@@ -302,6 +314,7 @@ pub(crate) fn balloon_rim(
     }
     let reach = match shape {
         BalloonShape::Circle | BalloonShape::CircularSplitLine => BALLOON_RADIUS,
+        BalloonShape::SquareCircleInspection => BALLOON_RADIUS / std::f64::consts::SQRT_2,
         BalloonShape::Flag
         | BalloonShape::FlagTriangle
         | BalloonShape::Box
@@ -320,7 +333,8 @@ pub(crate) fn balloon_rim(
                 | BalloonShape::CircularSplitLine
                 | BalloonShape::Box
                 | BalloonShape::None
-                | BalloonShape::Underline => unreachable!(),
+                | BalloonShape::Underline
+                | BalloonShape::SquareCircleInspection => unreachable!(),
             };
             let vertex_offset = match shape {
                 BalloonShape::Square | BalloonShape::SquareSplitLine => std::f64::consts::FRAC_PI_4,
@@ -334,7 +348,8 @@ pub(crate) fn balloon_rim(
                 | BalloonShape::CircularSplitLine
                 | BalloonShape::Box
                 | BalloonShape::None
-                | BalloonShape::Underline => 0.0,
+                | BalloonShape::Underline
+                | BalloonShape::SquareCircleInspection => 0.0,
             };
             let step = std::f64::consts::TAU / sides;
             let theta = uy.atan2(ux);

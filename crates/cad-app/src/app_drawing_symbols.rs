@@ -157,7 +157,8 @@ impl Application {
     /// LINE outlines. The circular split line writes an `AcDbCircle` plus one
     /// horizontal diameter paper LINE through the centre; the square split line
     /// writes the four axis-aligned square edges plus one horizontal split
-    /// LINE. `None` writes only the centred item text (its leader rim is the
+    /// LINE; the square circle inspection writes the square edges plus its
+    /// inscribed circle. `None` writes only the centred item text (its leader rim is the
     /// invisible text box) and `Underline` adds one horizontal LINE along the
     /// bottom edge of that box. The shape rows themselves come from
     /// `write_balloon_shape`.

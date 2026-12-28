@@ -308,6 +308,11 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   assert.equal(balloon('3 35 200 Shape SqUaRe_SpLiT_LiNe'), true);
   assert.equal(balloon('3 35 200 LEADER 80 220 SHAPE SQUARE_SPLIT_LINE'), true);
   assert.equal(balloon('3 35 200 SHAPE SQUARE_SPLIT_LINE LEADER 80 220'), true);
+  assert.equal(balloon('3 35 200 SHAPE SQUARE_CIRCLE_INSPECTION'), true);
+  assert.equal(balloon('3 35 200 shape square_circle_inspection'), true);
+  assert.equal(balloon('3 35 200 Shape SqUaRe_CiRcLe_InSpEcTiOn'), true);
+  assert.equal(balloon('3 35 200 LEADER 80 220 SHAPE SQUARE_CIRCLE_INSPECTION'), true);
+  assert.equal(balloon('3 35 200 SHAPE SQUARE_CIRCLE_INSPECTION LEADER 80 220'), true);
   assert.equal(balloon('3 35 200 SHAPE NONE'), true);
   assert.equal(balloon('3 35 200 shape none'), true);
   assert.equal(balloon('3 35 200 Shape NoNe'), true);
@@ -332,6 +337,9 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   assert.equal(balloon('3 35 200 SHAPE SQUARE_SPLIT_LINE SHAPE SQUARE_SPLIT_LINE'), false);
   assert.equal(balloon('3 35 200 SHAPE SQUARE_SPLIT_LINES'), false);
   assert.equal(balloon('3 35 200 SHAPE SQUARE_SPLITS'), false);
+  assert.equal(balloon('3 35 200 SHAPE SQUARE_CIRCLE_INSPECTION SHAPE SQUARE_CIRCLE_INSPECTION'), false);
+  assert.equal(balloon('3 35 200 SHAPE SQUARE_CIRCLE_INSPECTIONS'), false);
+  assert.equal(balloon('3 35 200 SHAPE SQUARECIRCLEINSPECTION'), false);
   assert.equal(balloon('3 35 200 SHAPE NONE SHAPE NONE'), false);
   assert.equal(balloon('3 35 200 SHAPE NONES'), false);
   assert.equal(balloon('3 35 200 SHAPE UNDERLINE SHAPE UNDERLINE'), false);

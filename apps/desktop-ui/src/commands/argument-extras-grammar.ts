@@ -323,13 +323,14 @@ const BALLOON_SHAPES = new Set([
   'SQUARE_SPLIT_LINE',
   'NONE',
   'UNDERLINE',
+  'SQUARE_CIRCLE_INSPECTION',
 ]);
 
 /**
- * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE]`:
+ * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]`:
  * one positive BOM item, two finite paper coordinates, and optional
  * case-insensitive `LEADER` (two finite paper coordinates) and `SHAPE` (one of
- * the thirteen style words) tails in either order, each at most once. Mirrors
+ * the fourteen style words) tails in either order, each at most once. Mirrors
  * `drawing_arguments/symbols_argument.rs`; the host owns the
  * no-sheet/layer/no-write refusals.
  */

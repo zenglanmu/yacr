@@ -80,7 +80,7 @@ fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
             .expect_err("refused");
         assert!(
             error.contains(
-                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE]"
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]"
             ),
             "the balloon_argument refusal names the new syntax: {error}"
         );
@@ -138,6 +138,11 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         "3 35 200 Shape UnDeRlInE",
         "3 35 200 LEADER 80 220 SHAPE UNDERLINE",
         "3 35 200 SHAPE UNDERLINE LEADER 80 220",
+        "3 35 200 SHAPE SQUARE_CIRCLE_INSPECTION",
+        "3 35 200 shape square_circle_inspection",
+        "3 35 200 Shape SqUaRe_CiRcLe_InSpEcTiOn",
+        "3 35 200 LEADER 80 220 SHAPE SQUARE_CIRCLE_INSPECTION",
+        "3 35 200 SHAPE SQUARE_CIRCLE_INSPECTION LEADER 80 220",
         "1 -10 2.5 leader -5 3.25 shape hexagon",
         "1 -10 2.5 shape hexagon leader -5 3.25",
         "12 0 0 shape circle",
@@ -175,6 +180,10 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         "3 35 200 SHAPE UNDERLINE SHAPE UNDERLINE",
         "3 35 200 SHAPE UNDERLINES",
         "3 35 200 SHAPE UNDERLINED",
+        "3 35 200 SHAPE SQUARE_CIRCLE_INSPECTION SHAPE SQUARE_CIRCLE_INSPECTION",
+        "3 35 200 SHAPE SQUARE_CIRCLE_INSPECTIONS",
+        "3 35 200 SHAPE SQUARECIRCLEINSPECTION",
+        "3 35 200 SHAPE SQUARE_CIRCLE_INSPECT",
         "3 35 200 SHAPE SQUARE 1",
         "3 35 200 SHAPE SQUARE SHAPE",
         "3 35 200 SHAPE DIAMOND SHAPE FLAG",
@@ -195,7 +204,7 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         );
         assert!(
             error.contains(
-                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE]"
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]"
             ),
             "{argument} names the full syntax: {error}"
         );

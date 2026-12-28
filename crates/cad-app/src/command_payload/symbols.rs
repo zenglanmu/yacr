@@ -18,6 +18,8 @@
 /// axis-aligned square outline and adds one horizontal `LINE` through its
 /// centre. `None` draws only the centred item `TEXT` with no border and
 /// `Underline` draws the same text plus one horizontal `LINE` under it.
+/// `SquareCircleInspection` draws the axis-aligned square outline plus its
+/// inscribed `AcDbCircle` and the centred item `TEXT`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BalloonShape {
     /// The default 5 mm paper circle.
@@ -58,13 +60,17 @@ pub enum BalloonShape {
     /// bottom edge of the same text box, from `(x−half_w, y−half_h)` to
     /// `(x+half_w, y−half_h)`.
     Underline,
+    /// The axis-aligned square outline (same half-extent `R/√2` as `Square`)
+    /// plus its inscribed circle of radius `R/√2` centred at `(x, y)` and the
+    /// centred item `TEXT`.
+    SquareCircleInspection,
 }
 
 impl BalloonShape {
     /// The lowercase diagnostic token (`circle`, `square`, `triangle`,
     /// `hexagon`, `diamond`, `flag`, `pentagon`, `flag_triangle`,
     /// `circular_split_line`, `box`, `square_split_line`, `none`,
-    /// `underline`).
+    /// `underline`, `square_circle_inspection`).
     pub fn as_token(self) -> &'static str {
         match self {
             Self::Circle => "circle",
@@ -80,6 +86,7 @@ impl BalloonShape {
             Self::SquareSplitLine => "square_split_line",
             Self::None => "none",
             Self::Underline => "underline",
+            Self::SquareCircleInspection => "square_circle_inspection",
         }
     }
 
@@ -111,6 +118,8 @@ impl BalloonShape {
             Some(Self::None)
         } else if token.eq_ignore_ascii_case("UNDERLINE") {
             Some(Self::Underline)
+        } else if token.eq_ignore_ascii_case("SQUARE_CIRCLE_INSPECTION") {
+            Some(Self::SquareCircleInspection)
         } else {
             None
         }
@@ -118,7 +127,7 @@ impl BalloonShape {
 }
 
 /// The payload of one
-/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE]`
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION]`
 /// placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {
