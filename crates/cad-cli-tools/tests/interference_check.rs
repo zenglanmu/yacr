@@ -1,7 +1,7 @@
 //! `INTERFERENCECHECK` through the public host controller: disjoint AABBs are a
-//! no-interference proof; overlapping meshes are only a candidate; two real
-//! exact boxes report the known intersection volume through the injected
-//! `solidcore` modeler.
+//! no-interference proof; overlapping meshes are only a candidate; two or more
+//! real exact boxes report the known per-pair intersection volumes through the
+//! injected `solidcore` modeler.
 
 use std::sync::Arc;
 
@@ -39,7 +39,7 @@ fn cube(id: u128, min: f64, max: f64) -> DbEntity {
     }
 }
 
-fn check(controller: &mut HostController, ids: [u128; 2]) -> cad_app::CommandOutcome {
+fn check(controller: &mut HostController, ids: &[u128]) -> cad_app::CommandOutcome {
     controller.session.selection.replace(
         ids.iter()
             .map(|id| SelectionRef {
@@ -87,13 +87,13 @@ fn disjoint_boxes_prove_no_interference_and_overlap_meshes_are_only_a_candidate(
         .get_mut(&document)
         .expect("document")
         .drawing = Arc::new(builder.finish().unwrap());
-    let disjoint = check(&mut controller, [10, 20]);
+    let disjoint = check(&mut controller, &[10, 20]);
     assert!(disjoint.changes.is_none());
     assert!(disjoint
         .diagnostics
         .iter()
         .any(|diagnostic| diagnostic.code == "interference.none"));
-    let overlap = check(&mut controller, [10, 30]);
+    let overlap = check(&mut controller, &[10, 30]);
     let candidate = overlap
         .diagnostics
         .iter()
@@ -154,7 +154,7 @@ fn real_overlapping_boxes_report_the_known_exact_intersection_volume_read_only()
         .drawing
         .entities()
         .count();
-    let outcome = check(&mut controller, [first, second]);
+    let outcome = check(&mut controller, &[first, second]);
     assert!(outcome.changes.is_none());
     assert!(outcome.measurement.is_none());
     assert_eq!(
@@ -208,6 +208,123 @@ fn real_overlapping_boxes_report_the_known_exact_intersection_volume_read_only()
         volume.message.contains("no temporary entity"),
         "{}",
         volume.message
+    );
+    assert!(!outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "interference.candidate"));
+}
+
+#[test]
+fn three_real_boxes_report_each_pair_exactly_and_read_only() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let modeler: Arc<dyn SolidModeler> = Arc::new(SolidCoreModeler::new());
+    controller.application.set_solid_modeler(Some(modeler));
+    controller
+        .application
+        .set_solid_tessellator(Some(Arc::new(SolidCoreTessellator::new())));
+    let p = |x: f64, y: f64, z: f64| Point3 { x, y, z };
+    let first = create_box(&mut controller, p(0.0, 0.0, 0.0), p(10.0, 10.0, 10.0));
+    let second = create_box(&mut controller, p(5.0, 0.0, 0.0), p(15.0, 10.0, 10.0));
+    let third = create_box(&mut controller, p(12.0, 0.0, 0.0), p(22.0, 10.0, 10.0));
+    let document = controller.document_id;
+    let revision_before = controller.application.workspace.documents[&document]
+        .drawing
+        .revision();
+    let entities_before = controller.application.workspace.documents[&document]
+        .drawing
+        .entities()
+        .count();
+    let outcome = check(&mut controller, &[first, second, third]);
+    assert!(outcome.changes.is_none(), "the multi check writes nothing");
+    assert!(outcome.measurement.is_none());
+    assert_eq!(
+        outcome.objects,
+        vec![ObjectId(first), ObjectId(second), ObjectId(third)]
+    );
+    assert_eq!(
+        controller.application.workspace.documents[&document]
+            .drawing
+            .revision(),
+        revision_before,
+        "the check must not bump the revision"
+    );
+    assert_eq!(
+        controller.application.workspace.documents[&document]
+            .drawing
+            .entities()
+            .count(),
+        entities_before,
+        "the check creates no temporary entity"
+    );
+    let codes: Vec<&str> = outcome
+        .diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.code.as_str())
+        .collect();
+    assert_eq!(
+        codes,
+        vec![
+            "interference.bounds",
+            "interference.bounds",
+            "interference.bounds",
+            "interference.volume",
+            "interference.none",
+            "interference.volume",
+        ],
+        "bounds for A/B/C, then pairs (A,B), (A,C), (B,C)"
+    );
+    let volumes: Vec<_> = outcome
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code == "interference.volume")
+        .collect();
+    assert!(
+        volumes[0]
+            .message
+            .contains(&format!("entities {} and {} intersect", first, second)),
+        "{}",
+        volumes[0].message
+    );
+    assert!(
+        volumes[0].message.contains("volume=500.000000"),
+        "{}",
+        volumes[0].message
+    );
+    assert!(
+        volumes[1]
+            .message
+            .contains(&format!("entities {} and {} intersect", second, third)),
+        "{}",
+        volumes[1].message
+    );
+    assert!(
+        volumes[1].message.contains("volume=300.000000"),
+        "{}",
+        volumes[1].message
+    );
+    for volume in &volumes {
+        assert!(
+            volume.message.contains("no temporary entity"),
+            "{}",
+            volume.message
+        );
+        assert!(
+            volume.message.contains("not a proved bound"),
+            "{}",
+            volume.message
+        );
+    }
+    let none = outcome
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code == "interference.none")
+        .expect("the AABB-disjoint pair");
+    assert!(
+        none.message
+            .contains(&format!("entities {} and {} are AABB-disjoint", first, third)),
+        "{}",
+        none.message
     );
     assert!(!outcome
         .diagnostics

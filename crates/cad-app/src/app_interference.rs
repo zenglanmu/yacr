@@ -1,23 +1,26 @@
-//! `INTERFERENCECHECK`: bounded, read-only interference evaluation of two
-//! selected whole bodies or meshes.
+//! `INTERFERENCECHECK`: bounded, read-only interference evaluation of between
+//! two and eight selected whole bodies or meshes, checked pairwise.
 //!
-//! Axis-aligned display boxes are the first filter: disjoint boxes **prove** the
-//! two objects cannot interfere, so the kernel is never called. Overlapping
-//! boxes are then routed:
+//! One `interference.bounds` diagnostic is emitted per selected row first, then
+//! every pair is screened in selection order. Axis-aligned display boxes are the
+//! first filter: disjoint boxes **prove** the pair cannot interfere, so the
+//! kernel is never called for it. Overlapping boxes are then routed:
 //!
 //! * when both operands are exact closed `Body3d` solids and the carrier
 //!   injected a [`cad_kernel_adapter::SolidModeler`], the modeler computes the
 //!   real `Boolean { op: Intersect }` and its `MassProperties`. The report
 //!   (`interference.volume`) carries the intersection volume, surface area and
 //!   centroid at the kernel's **requested** relative accuracy — an estimate,
-//!   never a proved bound;
+//!   never a proved bound. At most four overlapping pairs per command take
+//!   this exact path; any further eligible overlapping pair is reported as
+//!   `interference.candidate` with `interference.pair_budget`;
 //! * an empty kernel intersection or a zero-volume result is reported as
 //!   `interference.none` (contact or no penetration), never as a 0-volume
 //!   candidate;
 //! * a mesh, a body without an exact closed B-rep, a carrier without a modeler,
 //!   a busy background boolean, or a kernel refusal/failure keeps the
 //!   `interference.candidate` diagnostic with a named reason; no volume is
-//!   fabricated.
+//!   fabricated. These non-exact outcomes never consume the exact-pair budget.
 //!
 //! # Synchronous carve-out (iron rule 10)
 //!
@@ -25,8 +28,9 @@
 //! called synchronously on the command thread with an always-`false`
 //! cancellation probe. While a background solid boolean owns the kernel mutex
 //! the command refuses by name (`interference.kernel_busy`) instead of blocking
-//! behind it. There is no batch progress and no mid-kernel cancellation; one
-//! two-body intersection is the declared budget. The command is read-only: it
+//! behind it. There is no batch progress and no mid-kernel cancellation; at most
+//! four two-body intersections (one boolean plus one mass-properties
+//! integration each) are the declared budget. The command is read-only: it
 //! never writes the drawing, creates no temporary entity and adds no undo entry.
 
 #![allow(unused_imports, unused_macros)]
@@ -46,6 +50,13 @@ const VOLUME_TOLERANCE: f64 = 1e-9;
 /// unitless, and volume/area/centroid are geometric anyway.
 const INTERSECTION_DENSITY: f64 = 1.0;
 
+/// Maximum number of whole bodies/meshes one selection may carry.
+const INTERFERENCE_MAX_ENTITIES: usize = 8;
+
+/// Maximum number of overlapping pairs that take the exact boolean path in one
+/// command; further eligible overlapping pairs report `interference.pair_budget`.
+const INTERFERENCE_MAX_EXACT_PAIRS: usize = 4;
+
 /// Stable kernel code for an empty boolean result (both `Ok(None)` and an empty
 /// upstream error map here).
 const KERNEL_EMPTY_RESULT: &str = "solid.empty_result";
@@ -63,6 +74,7 @@ const REASON_MASS_REFUSED: &str = "interference.mass_refused";
 const REASON_MASS_FAILED: &str = "interference.mass_failed";
 const REASON_MASS_UNEXPECTED: &str = "interference.mass_unexpected_product";
 const REASON_MASS_INVALID: &str = "interference.mass_invalid";
+const REASON_PAIR_BUDGET: &str = "interference.pair_budget";
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
@@ -186,7 +198,7 @@ fn candidate(
     }
 }
 
-/// The read-only result for the selected pair. `objects` is the pair's entity
+/// The read-only result for the selected rows. `objects` is the selected entity
 /// ids (unchanged from the original screening), never a temporary entity.
 fn selected_outcome(
     rows: &[(EntityId, Point3, Point3)],
@@ -201,9 +213,19 @@ fn selected_outcome(
     }
 }
 
+/// The working state shared by every pair evaluated in one `INTERFERENCECHECK`:
+/// the cloned drawing, the request stamp, the exact-pair budget already spent
+/// and the diagnostic sink returned to the caller.
+struct PairContext<'a> {
+    drawing: &'a DrawingDatabase,
+    stamp: TaskStamp,
+    exact_pairs_used: usize,
+    diagnostics: &'a mut Vec<Diagnostic>,
+}
+
 impl Application {
-    /// `INTERFERENCECHECK`: read-only interference evaluation of exactly two
-    /// selected bodies/meshes.
+    /// `INTERFERENCECHECK`: read-only interference evaluation of two to eight
+    /// selected bodies/meshes, pairwise in selection order.
     pub(crate) fn interference_check(
         &mut self,
         session: &SessionState,
@@ -212,21 +234,22 @@ impl Application {
         if !matches!(command.payload, CommandPayload::None) {
             return Err(invalid(
                 "interference.invalid_payload",
-                "INTERFERENCECHECK takes no payload; select two bodies/meshes",
+                "INTERFERENCECHECK takes no payload; select 2 to 8 bodies/meshes",
             ));
         }
         let references = session.selection.refs().to_vec();
-        if references.len() != 2 {
+        if references.len() < 2 || references.len() > INTERFERENCE_MAX_ENTITIES {
             return Err(invalid(
                 "interference.selection",
                 format!(
-                    "INTERFERENCECHECK needs exactly two selected bodies or meshes, got {}",
+                    "INTERFERENCECHECK needs between 2 and {} selected bodies or meshes, got {}",
+                    INTERFERENCE_MAX_ENTITIES,
                     references.len()
                 ),
             ));
         }
         let drawing = self.drawing(command.document)?.clone();
-        let mut rows = Vec::with_capacity(2);
+        let mut rows = Vec::with_capacity(references.len());
         for reference in &references {
             if reference.document != command.document {
                 return Err(invalid(
@@ -257,23 +280,21 @@ impl Application {
             })?;
             rows.push((entity.id, min, max));
         }
-        if rows[0].0 == rows[1].0 {
-            return Err(invalid(
-                "interference.same_entity",
-                "select two different bodies/meshes",
-            ));
+        for (i, row) in rows.iter().enumerate() {
+            for other in &rows[i + 1..] {
+                if row.0 == other.0 {
+                    // Two-body selections keep the original wording; a larger
+                    // selection names the per-row rule.
+                    let message = if rows.len() == 2 {
+                        "select two different bodies/meshes"
+                    } else {
+                        "select each body or mesh once"
+                    };
+                    return Err(invalid("interference.same_entity", message));
+                }
+            }
         }
-        let tolerance = 1e-9;
-        let (a, b) = (&rows[0], &rows[1]);
-        let id_a = rows[0].0 .0;
-        let id_b = rows[1].0 .0;
-        let separated = a.1.x > b.2.x + tolerance
-            || b.1.x > a.2.x + tolerance
-            || a.1.y > b.2.y + tolerance
-            || b.1.y > a.2.y + tolerance
-            || a.1.z > b.2.z + tolerance
-            || b.1.z > a.2.z + tolerance;
-        let mut diagnostics = Vec::with_capacity(4);
+        let mut diagnostics = Vec::with_capacity(rows.len() + 8);
         for (id, min, max) in &rows {
             diagnostics.push(Diagnostic {
                 object: Some(ObjectId(id.0)),
@@ -285,8 +306,40 @@ impl Application {
                 ),
             });
         }
+        let mut context = PairContext {
+            drawing: &drawing,
+            stamp: TaskStamp::new(command.document, session.generation),
+            exact_pairs_used: 0,
+            diagnostics: &mut diagnostics,
+        };
+        for (i, a) in rows.iter().enumerate() {
+            for b in &rows[i + 1..] {
+                self.check_interference_pair(&mut context, a, b)?;
+            }
+        }
+        Ok(selected_outcome(&rows, diagnostics))
+    }
+
+    /// Evaluate one selected pair `a, b` in selection order and append its
+    /// diagnostics. Only an `execute_solid` transport error propagates; every
+    /// geometric outcome is a diagnostic.
+    fn check_interference_pair(
+        &mut self,
+        context: &mut PairContext<'_>,
+        a: &(EntityId, Point3, Point3),
+        b: &(EntityId, Point3, Point3),
+    ) -> CadResult<()> {
+        let tolerance = 1e-9;
+        let id_a = a.0 .0;
+        let id_b = b.0 .0;
+        let separated = a.1.x > b.2.x + tolerance
+            || b.1.x > a.2.x + tolerance
+            || a.1.y > b.2.y + tolerance
+            || b.1.y > a.2.y + tolerance
+            || a.1.z > b.2.z + tolerance
+            || b.1.z > a.2.z + tolerance;
         if separated {
-            diagnostics.push(Diagnostic {
+            context.diagnostics.push(Diagnostic {
                 object: None,
                 code: "interference.none".into(),
                 message: format!(
@@ -295,7 +348,7 @@ impl Application {
                     id_a, id_b
                 ),
             });
-            return Ok(selected_outcome(&rows, diagnostics));
+            return Ok(());
         }
         let overlap_min = Point3 {
             x: a.1.x.max(b.1.x),
@@ -309,13 +362,15 @@ impl Application {
         };
 
         // Route the pair. Mesh / non-exact operands keep the candidate report
-        // with a named reason; no kernel is asked to approximate them.
-        let first = exact_solid(drawing.entity(rows[0].0).expect("validated above"));
-        let second = exact_solid(drawing.entity(rows[1].0).expect("validated above"));
+        // with a named reason; no kernel is asked to approximate them and the
+        // exact-pair budget is not consumed.
+        let drawing = context.drawing;
+        let first = exact_solid(drawing.entity(a.0).expect("validated above"));
+        let second = exact_solid(drawing.entity(b.0).expect("validated above"));
         let (brep_a, brep_b) = match (first, second) {
             (Ok(brep_a), Ok(brep_b)) => (brep_a, brep_b),
             (Err((code, detail)), _) | (_, Err((code, detail))) => {
-                diagnostics.push(candidate(
+                context.diagnostics.push(candidate(
                     id_a,
                     id_b,
                     overlap_min,
@@ -323,14 +378,14 @@ impl Application {
                     code,
                     &detail,
                 ));
-                return Ok(selected_outcome(&rows, diagnostics));
+                return Ok(());
             }
         };
 
         // The exact path shares the process-global kernel mutex with background
         // booleans: fail fast by name instead of blocking the command thread.
         if self.solid_boolean_running() {
-            diagnostics.push(Diagnostic {
+            context.diagnostics.push(Diagnostic {
                 object: None,
                 code: "interference.kernel_busy".into(),
                 message: format!(
@@ -340,7 +395,7 @@ impl Application {
                     id_a, id_b
                 ),
             });
-            diagnostics.push(candidate(
+            context.diagnostics.push(candidate(
                 id_a,
                 id_b,
                 overlap_min,
@@ -348,10 +403,10 @@ impl Application {
                 REASON_KERNEL_BUSY,
                 "a solid boolean is running; wait for it to settle",
             ));
-            return Ok(selected_outcome(&rows, diagnostics));
+            return Ok(());
         }
         let Some(modeler) = self.solid_modeler.clone() else {
-            diagnostics.push(candidate(
+            context.diagnostics.push(candidate(
                 id_a,
                 id_b,
                 overlap_min,
@@ -359,13 +414,26 @@ impl Application {
                 REASON_NO_MODELER,
                 "no exact B-rep kernel in this carrier; the display meshes are never substituted",
             ));
-            return Ok(selected_outcome(&rows, diagnostics));
+            return Ok(());
         };
+        if context.exact_pairs_used >= INTERFERENCE_MAX_EXACT_PAIRS {
+            context.diagnostics.push(candidate(
+                id_a,
+                id_b,
+                overlap_min,
+                overlap_max,
+                REASON_PAIR_BUDGET,
+                "the exact intersection budget of 4 pairs is exhausted; rerun with a smaller \
+                 selection",
+            ));
+            return Ok(());
+        }
+        context.exact_pairs_used += 1;
 
-        // One read-only intersection followed by one integration. The stamp is
-        // the current document/generation because the seam is synchronous: there
-        // is no late result to reject.
-        let stamp = TaskStamp::new(command.document, session.generation);
+        // One read-only intersection followed by one integration per exact pair.
+        // The stamp is the current document/generation because the seam is
+        // synchronous: there is no late result to reject.
+        let stamp = context.stamp.clone();
         let intersect = execute_solid(
             modeler.as_ref(),
             &SolidRequest {
@@ -381,7 +449,7 @@ impl Application {
         let intersection = match intersect.outcome {
             SolidOutcome::Success(SolidProduct::Body { brep, .. }) => brep,
             SolidOutcome::Success(SolidProduct::Mass(_)) => {
-                diagnostics.push(candidate(
+                context.diagnostics.push(candidate(
                     id_a,
                     id_b,
                     overlap_min,
@@ -389,11 +457,11 @@ impl Application {
                     REASON_KERNEL_UNEXPECTED,
                     "the modeler answered the intersection with mass properties instead of a body",
                 ));
-                return Ok(selected_outcome(&rows, diagnostics));
+                return Ok(());
             }
             SolidOutcome::Unsupported { reason } => {
                 let detail = format!("{}: {}", reason.code, reason.detail);
-                diagnostics.push(candidate(
+                context.diagnostics.push(candidate(
                     id_a,
                     id_b,
                     overlap_min,
@@ -401,7 +469,7 @@ impl Application {
                     REASON_KERNEL_REFUSED,
                     &detail,
                 ));
-                return Ok(selected_outcome(&rows, diagnostics));
+                return Ok(());
             }
             SolidOutcome::Failed {
                 diagnostics: kernel,
@@ -413,7 +481,7 @@ impl Application {
                     .first()
                     .is_some_and(|diagnostic| diagnostic.code == KERNEL_EMPTY_RESULT)
                 {
-                    diagnostics.push(Diagnostic {
+                    context.diagnostics.push(Diagnostic {
                         object: None,
                         code: "interference.none".into(),
                         message: format!(
@@ -424,10 +492,10 @@ impl Application {
                             id_a, id_b
                         ),
                     });
-                    return Ok(selected_outcome(&rows, diagnostics));
+                    return Ok(());
                 }
                 let detail = kernel_detail(&kernel);
-                diagnostics.push(candidate(
+                context.diagnostics.push(candidate(
                     id_a,
                     id_b,
                     overlap_min,
@@ -435,7 +503,7 @@ impl Application {
                     REASON_KERNEL_FAILED,
                     &detail,
                 ));
-                return Ok(selected_outcome(&rows, diagnostics));
+                return Ok(());
             }
         };
 
@@ -453,7 +521,7 @@ impl Application {
         let mass: SolidMassProperties = match mass_result.outcome {
             SolidOutcome::Success(SolidProduct::Mass(mass)) => mass,
             SolidOutcome::Success(SolidProduct::Body { .. }) => {
-                diagnostics.push(candidate(
+                context.diagnostics.push(candidate(
                     id_a,
                     id_b,
                     overlap_min,
@@ -461,11 +529,11 @@ impl Application {
                     REASON_MASS_UNEXPECTED,
                     "the modeler answered the intersection mass-properties request with a body",
                 ));
-                return Ok(selected_outcome(&rows, diagnostics));
+                return Ok(());
             }
             SolidOutcome::Unsupported { reason } => {
                 let detail = format!("{}: {}", reason.code, reason.detail);
-                diagnostics.push(candidate(
+                context.diagnostics.push(candidate(
                     id_a,
                     id_b,
                     overlap_min,
@@ -473,13 +541,13 @@ impl Application {
                     REASON_MASS_REFUSED,
                     &detail,
                 ));
-                return Ok(selected_outcome(&rows, diagnostics));
+                return Ok(());
             }
             SolidOutcome::Failed {
                 diagnostics: kernel,
             } => {
                 let detail = kernel_detail(&kernel);
-                diagnostics.push(candidate(
+                context.diagnostics.push(candidate(
                     id_a,
                     id_b,
                     overlap_min,
@@ -487,7 +555,7 @@ impl Application {
                     REASON_MASS_FAILED,
                     &detail,
                 ));
-                return Ok(selected_outcome(&rows, diagnostics));
+                return Ok(());
             }
         };
         let centroid = mass.centroid;
@@ -499,7 +567,7 @@ impl Application {
             || !centroid_finite
             || mass.volume < 0.0
         {
-            diagnostics.push(candidate(
+            context.diagnostics.push(candidate(
                 id_a,
                 id_b,
                 overlap_min,
@@ -511,10 +579,10 @@ impl Application {
                     mass.volume, mass.surface_area
                 ),
             ));
-            return Ok(selected_outcome(&rows, diagnostics));
+            return Ok(());
         }
         if mass.volume <= VOLUME_TOLERANCE {
-            diagnostics.push(Diagnostic {
+            context.diagnostics.push(Diagnostic {
                 object: None,
                 code: "interference.none".into(),
                 message: format!(
@@ -524,14 +592,14 @@ impl Application {
                     id_a, id_b, mass.volume
                 ),
             });
-            return Ok(selected_outcome(&rows, diagnostics));
+            return Ok(());
         }
         let accuracy = match mass.accuracy {
             MassAccuracy::Requested { relative } => format!(
                 "kernel estimate at requested relative accuracy {relative:e}, not a proved bound"
             ),
         };
-        diagnostics.push(Diagnostic {
+        context.diagnostics.push(Diagnostic {
             object: None,
             code: "interference.volume".into(),
             message: format!(
@@ -546,6 +614,6 @@ impl Application {
                 crate::app_massprop::format_point(centroid),
             ),
         });
-        Ok(selected_outcome(&rows, diagnostics))
+        Ok(())
     }
 }

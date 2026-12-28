@@ -564,6 +564,8 @@ mod section_props;
 mod section_props_hatch_spline;
 // `INTERFERENCECHECK`: read-only AABB screening plus exact B-Rep intersection volume.
 mod interference;
+// `INTERFERENCECHECK` multi-body contracts: pairwise screening, exact pair budget.
+mod interference_multi;
 // `DRAFTCHECK`: read-only draft analysis of one exact body.
 mod draft_check;
 // `THICKEN`: one planar sheet body offset into a closed solid.

@@ -1,8 +1,9 @@
-//! `INTERFERENCECHECK`: bounded read-only interference evaluation of two
-//! bodies/meshes. The exact contracts use a fake [`SolidModeler`] so the command
-//! layer is pinned independently of the kernel; the known overlapping boxes are
-//! exercised against the real `solidcore` modeler by the `cad-cli-tools`
-//! integration contract.
+//! `INTERFERENCECHECK`: bounded read-only interference evaluation of two or
+//! more bodies/meshes (the multi-row and pair-budget contracts live in the
+//! sibling `interference_multi` module). The exact contracts use a fake
+//! [`SolidModeler`] so the command layer is pinned independently of the kernel;
+//! the known overlapping boxes are exercised against the real `solidcore`
+//! modeler by the `cad-cli-tools` integration contract.
 
 #![allow(unused_imports, unused_macros)]
 use super::solids::unit_box;
@@ -18,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// A mesh cube `[min, max]³` (display-only, never an exact solid).
-fn cube(id: u128, min: f64, max: f64) -> DbEntity {
+pub(super) fn cube(id: u128, min: f64, max: f64) -> DbEntity {
     let mut mesh = Mesh::default();
     for z in [min, max] {
         for y in [min, max] {
@@ -43,7 +44,7 @@ fn box_mesh(min: Point3, max: Point3) -> Mesh {
 }
 
 /// An exact closed solid whose display cache covers the given world box.
-fn exact_body(id: u128, min: Point3, max: Point3) -> DbEntity {
+pub(super) fn exact_body(id: u128, min: Point3, max: Point3) -> DbEntity {
     exact_body_with(
         id,
         min,
@@ -96,7 +97,7 @@ fn disjoint_box(id: u128) -> DbEntity {
     exact_body(id, p3(2.0, 0.0, 0.0), p3(3.0, 1.0, 1.0))
 }
 
-fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
+pub(super) fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -112,7 +113,7 @@ fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
     (app, session)
 }
 
-fn select(session: &mut SessionState, ids: &[u128]) {
+pub(super) fn select(session: &mut SessionState, ids: &[u128]) {
     let refs: Vec<SelectionRef> = ids
         .iter()
         .map(|id| SelectionRef {
@@ -125,7 +126,7 @@ fn select(session: &mut SessionState, ids: &[u128]) {
     session.selection.replace(refs);
 }
 
-fn run(
+pub(super) fn run(
     app: &mut Application,
     session: &mut SessionState,
     payload: CommandPayload,
@@ -145,7 +146,7 @@ fn run(
 // ---- the fake modeler -----------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Answer {
+pub(super) enum Answer {
     /// Intersection succeeds and integrates to the known `[0.5,1]³` cube.
     Overlap,
     /// Intersection body integrates to zero enclosed volume (contact).
@@ -164,7 +165,7 @@ enum Answer {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Call {
+pub(super) enum Call {
     Boolean(BooleanOp),
     Mass { density: f64 },
 }
@@ -316,7 +317,7 @@ impl SolidModeler for FakeInterferenceModeler {
     }
 }
 
-fn with_modeler(app: &mut Application, answer: Answer) -> Arc<Mutex<Vec<Call>>> {
+pub(super) fn with_modeler(app: &mut Application, answer: Answer) -> Arc<Mutex<Vec<Call>>> {
     let calls = Arc::new(Mutex::new(Vec::new()));
     app.set_solid_modeler(Some(Arc::new(FakeInterferenceModeler {
         answer,
@@ -334,7 +335,7 @@ fn calls_for(answer: Answer, entities: Vec<DbEntity>) -> (CommandOutcome, Vec<Ca
     (outcome, log)
 }
 
-fn candidate<'a>(outcome: &'a CommandOutcome, reason: &str) -> &'a Diagnostic {
+pub(super) fn candidate<'a>(outcome: &'a CommandOutcome, reason: &str) -> &'a Diagnostic {
     outcome
         .diagnostics
         .iter()
