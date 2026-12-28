@@ -212,6 +212,7 @@ A new command counts only when all of these are true:
 | 176 (2026-12-28) | DRAWVIEW multiple projected side views per sheet: first call unchanged; append distinct directions writes only new VIEW_<dir> layer + viewport (no duplicate VIEW_TOP), up to 3 side views (4 viewports); deterministic bands (2/3/4 viewport layouts), existing views refit preserving scale; new viewport layer_overrides freeze all other copy layers, old viewports freeze new layer; ROTATE/SCALE work on appended views; duplicate direction view_exists; >3 side views view_limit new message; STANDARD/SECTION/DETAIL limits unchanged; downstream copy_layer_viewport unchanged; new app_drawing_view_more + projected_view_clips; tests 3 new + 1 old updated; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/drawview_multiple.rs`, `crates/cad-app/tests/drawing_projected_view.rs`, `docs/validation-mechanical-ui-r265-multiview.md` |
 | 177 (2026-12-28) | HOLE THREAD nine BSPP pipe standards: G1/8..G2 with major/tap-drill values (9.728/8.8 ... 59.614/56.0), case-insensitive G/g canonical spelling, tap drill=major tolerance 1e-6, cosmetic radius=nominal/2; standards table 49→58; host thread.rs 764, hole_grammar 593, frontend hole.ts 341, argument-hole-grammar 122, HolePanel 282; i18n hint update keys 11106; new host 5 + ui-core 5 + frontend 6 tests; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_pipe.rs`, `apps/desktop-ui/test/mechanical-hole-pipe-thread.test.ts`, `docs/validation-mechanical-ui-r266-gthread.md` |
 | 178 (2026-12-28) | HOLE THREAD nine BSPT R pipe thread standards: R1/8..R2 with major/tap-drill (9.728/8.6 ... 59.614/56.5), case-insensitive R/r canonical spelling, G/R separate tables (G1/2 tap 19.0 vs R1/2 18.5), tap drill=major tolerance 1e-6, cosmetic radius=nominal/2; standards 58→67; host thread.rs 836, hole_grammar 627, hole.ts 375, argument-hole-grammar 131, HolePanel 283; i18n hint update keys 11106; new host 6 + ui-core 5 + frontend 6 tests; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_bspt.rs`, `apps/desktop-ui/test/mechanical-hole-bspt-thread.test.ts`, `docs/validation-mechanical-ui-r267-rthread.md` |
+| 179 (2026-12-28) | HOLE THREAD nine NPT taper pipe standards: NPT1/8..NPT2 with nominal/tap-drill (10.287/8.334 ... 60.325/56.356), case-insensitive NPT/npt canonical spelling, G/R/NPT separate tables, tap drill=major tolerance 1e-6, cosmetic radius=nominal/2; standards 67→76; host thread.rs 908, hole_grammar 661, hole.ts 405, argument-hole-grammar 140, HolePanel 284; i18n hint update keys 11106; new host 6 + ui-core 5 + frontend 6 tests; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/hole_thread_npt.rs`, `apps/desktop-ui/test/mechanical-hole-npt-thread.test.ts`, `docs/validation-mechanical-ui-r268-npt.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -672,6 +673,9 @@ and one capability (BSPP G pipe thread standards for HOLE THREAD; capability cou
 `.ymodel` minor stays **99**.
 Tranche 178 (2026-12-28, round 267) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (BSPT R pipe thread standards for HOLE THREAD; capability count 272 → 273);
+`.ymodel` minor stays **99**.
+Tranche 179 (2026-12-28, round 268) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (NPT taper pipe thread standards for HOLE THREAD; capability count 273 → 274);
 `.ymodel` minor stays **99**.
 Round 98 also
 added the Insert Component
