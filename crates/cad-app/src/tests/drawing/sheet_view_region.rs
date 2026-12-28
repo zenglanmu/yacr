@@ -198,6 +198,7 @@ fn drawview(direction: &str) -> CommandPayload {
     CommandPayload::DrawingView(crate::DrawingViewInput {
         direction: direction.into(),
         scale: 1.0,
+        rotate: None,
     })
 }
 

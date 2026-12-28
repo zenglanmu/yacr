@@ -55,6 +55,7 @@ fn drawview_scaled(direction: &str, scale: f64) -> CommandPayload {
     CommandPayload::DrawingView(crate::DrawingViewInput {
         direction: direction.into(),
         scale,
+        rotate: None,
     })
 }
 

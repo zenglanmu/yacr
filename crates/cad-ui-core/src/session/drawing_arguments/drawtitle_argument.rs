@@ -139,9 +139,12 @@ impl super::super::CadSession {
 }
 impl super::super::CadSession {
     /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD
-    /// [SCALE <factor>]`: one projected orthographic or axonometric view on
-    /// the sheet. `SCALE` (case-insensitive) is optional; an omitted scale is
-    /// `1.0`, and the accepted range is `(0, 1000]`.
+    /// [SCALE <factor>] [ROTATE <deg>]`: one projected orthographic or
+    /// axonometric view on the sheet. `SCALE` and `ROTATE` (case-insensitive,
+    /// either order, each at most once) are optional; an omitted scale is
+    /// `1.0`, the accepted scale range is `(0, 1000]`, and `ROTATE` takes any
+    /// finite number of degrees. `STANDARD` with `ROTATE` is syntactically
+    /// accepted here and refused by the host's `drawing.view_rotate` check.
     pub(crate) fn drawview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
         let direction = parts
@@ -165,33 +168,74 @@ impl super::super::CadSession {
                  ISO, DIMETRIC, TRIMETRIC and STANDARD; got {text}"
             ));
         }
-        let scale = match parts.as_slice() {
-            [_] => 1.0,
-            [_, keyword, factor] if keyword.eq_ignore_ascii_case("SCALE") => {
-                let Ok(scale) = factor.parse::<f64>() else {
+        let mut scale = 1.0;
+        let mut rotate: Option<f64> = None;
+        let mut seen_scale = false;
+        let mut index = 1;
+        while index < parts.len() {
+            let keyword = parts[index];
+            let Some(value) = parts.get(index + 1).copied() else {
+                return self.refuse_argument(format!(
+                    "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>] \
+                     [ROTATE <deg>]; got {text}"
+                ));
+            };
+            if keyword.eq_ignore_ascii_case("SCALE") {
+                if seen_scale {
                     return self.refuse_argument(format!(
-                        "drawing.view_scale: the view scale must be a number; got {factor:?}"
-                    ));
-                };
-                if !(scale.is_finite() && scale > 0.0 && scale <= 1000.0) {
-                    return self.refuse_argument(format!(
-                        "drawing.view_scale: the view scale must be finite, greater than 0 and \
-                         at most 1000; got {scale}"
+                        "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>] \
+                         [ROTATE <deg>]; got {text}"
                     ));
                 }
-                scale
-            }
-            _ => {
+                seen_scale = true;
+                let Ok(factor) = value.parse::<f64>() else {
+                    return self.refuse_argument(format!(
+                        "drawing.view_scale: the view scale must be a number; got {value:?}"
+                    ));
+                };
+                if !(factor.is_finite() && factor > 0.0 && factor <= 1000.0) {
+                    return self.refuse_argument(format!(
+                        "drawing.view_scale: the view scale must be finite, greater than 0 and \
+                         at most 1000; got {factor}"
+                    ));
+                }
+                scale = factor;
+            } else if keyword.eq_ignore_ascii_case("ROTATE") {
+                if rotate.is_some() {
+                    return self.refuse_argument(format!(
+                        "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>] \
+                         [ROTATE <deg>]; got {text}"
+                    ));
+                }
+                let Ok(angle) = value.parse::<f64>() else {
+                    return self.refuse_argument(format!(
+                        "drawing.view_rotate: the view rotation must be a finite number of \
+                         degrees; got {value:?}"
+                    ));
+                };
+                if !angle.is_finite() {
+                    return self.refuse_argument(format!(
+                        "drawing.view_rotate: the view rotation must be a finite number of \
+                         degrees; got {value:?}"
+                    ));
+                }
+                rotate = Some(angle);
+            } else {
                 return self.refuse_argument(format!(
-                    "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>]; got \
-                     {text}"
-                ))
+                    "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>] \
+                     [ROTATE <deg>]; got {text}"
+                ));
             }
-        };
+            index += 2;
+        }
         self.dispatch_typed_argument(
             "DRAWVIEW",
             cad_app::CommandId::DrawView,
-            cad_app::CommandPayload::DrawingView(cad_app::DrawingViewInput { direction, scale }),
+            cad_app::CommandPayload::DrawingView(cad_app::DrawingViewInput {
+                direction,
+                scale,
+                rotate,
+            }),
         )
     }
 }

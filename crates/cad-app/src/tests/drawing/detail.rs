@@ -168,6 +168,7 @@ fn detailview_after_a_side_view_shrinks_it_and_adds_a_third_viewport() {
             payload: CommandPayload::DrawingView(crate::DrawingViewInput {
                 direction: "FRONT".into(),
                 scale: 1.0,
+                rotate: None,
             }),
         },
     )
@@ -225,6 +226,7 @@ fn detailview_refuses_bad_circles_empty_areas_and_a_fourth_view() {
                 payload: CommandPayload::DrawingView(crate::DrawingViewInput {
                     direction: "FRONT".into(),
                     scale: 1.0,
+                    rotate: None,
                 }),
             },
         )
@@ -336,6 +338,7 @@ fn detailview_hides_the_marker_in_other_views_and_keeps_the_requested_circle() {
             payload: CommandPayload::DrawingView(crate::DrawingViewInput {
                 direction: "FRONT".into(),
                 scale: 1.0,
+                rotate: None,
             }),
         },
     )

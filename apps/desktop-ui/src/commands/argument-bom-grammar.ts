@@ -315,10 +315,12 @@ export function isDrawDimArgument(argument: string): boolean {
 }
 
 /**
- * `DRAWVIEW <DIRECTION> [SCALE <factor>]`: one of the nine supported direction
- * words (`FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD`) and
- * an optional finite scale in `(0, 1000]`. Mirrors
- * `drawtitle_argument.rs::drawview_argument`.
+ * `DRAWVIEW <DIRECTION> [SCALE <factor>] [ROTATE <deg>]`: one of the nine
+ * supported direction words (`FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD`)
+ * followed by at most one finite scale in `(0, 1000]` and at most one finite
+ * rotation in degrees, in either order. `STANDARD` with `ROTATE` stays
+ * syntactically accepted here; the host refuses it by `drawing.view_rotate`.
+ * Mirrors `drawtitle_argument.rs::drawview_argument`.
  */
 export function isDrawViewArgument(argument: string): boolean {
   const parts = tokens(argument);
@@ -336,11 +338,25 @@ export function isDrawViewArgument(argument: string): boolean {
     'STANDARD',
   ];
   if (!directions.includes(direction)) return false;
-  if (parts.length === 1) return true;
-  if (parts.length !== 3 || parts[1].toUpperCase() !== 'SCALE') return false;
-  if (!isFiniteDecimal(parts[2])) return false;
-  const scale = Number(parts[2]);
-  return scale > 0 && scale <= 1000;
+  let seenScale = false;
+  let seenRotate = false;
+  for (let index = 1; index < parts.length; index += 2) {
+    if (index + 1 >= parts.length) return false;
+    const keyword = parts[index].toUpperCase();
+    const valueText = parts[index + 1];
+    if (keyword === 'SCALE') {
+      if (seenScale || !isFiniteDecimal(valueText)) return false;
+      seenScale = true;
+      const scale = Number(valueText);
+      if (!(scale > 0 && scale <= 1000)) return false;
+    } else if (keyword === 'ROTATE') {
+      if (seenRotate || !isFiniteDecimal(valueText)) return false;
+      seenRotate = true;
+    } else {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**

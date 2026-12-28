@@ -322,6 +322,7 @@ fn a_detail_after_a_projected_view_survives_save_and_reinstall_without_copy_dupl
         CommandPayload::DrawingView(cad_app::DrawingViewInput {
             direction: "FRONT".into(),
             scale: 1.0,
+            rotate: None,
         }),
     );
     run(

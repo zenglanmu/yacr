@@ -443,6 +443,11 @@ mod view_iso;
 // VIEW_TOP/VIEW_DIMETRIC/VIEW_TRIMETRIC copies, second viewport and exact
 // conic/body projection.
 mod view_dimetric_trimetric;
+// DRAWVIEW ROTATE: the requested projected copy spins in the paper plane about
+// its pre-rotation bounds centre, the top copy stays fixed, the right viewport
+// re-fits the rotated bounds, SCALE still scales only the right viewport and
+// STANDARD refuses ROTATE by `drawing.view_rotate`.
+mod view_rotate;
 // DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
 // Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported
 // edges are skipped (no display-edge fallback, no hidden-line removal).

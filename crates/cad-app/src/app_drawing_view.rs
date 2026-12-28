@@ -41,13 +41,18 @@ use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, Drawin
 /// Largest accepted `DRAWVIEW ... SCALE <factor>`.
 pub(crate) const VIEW_SCALE_MAX: f64 = 1000.0;
 
-/// A `DRAWVIEW` request: the direction token plus the paper scale applied to the
-/// view's fit (default `1.0`).
+/// A `DRAWVIEW` request: the direction token, the paper scale applied to the
+/// view's fit (default `1.0`) and an optional in-paper rotation of the requested
+/// projected copy in degrees (default none; `Some(0.0)` is the same as none).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawingViewInput {
     pub direction: String,
     /// Paper-per-model multiplier for the viewport (`(0, 1000]`).
     pub scale: f64,
+    /// In-paper rotation of the requested projected copy, in degrees about the
+    /// copy's own pre-rotation projected bounds centre. Any finite value is
+    /// accepted; it only applies to a single projected view, not `STANDARD`.
+    pub rotate: Option<f64>,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -294,10 +299,11 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let (direction, scale) = match &command.payload {
+        let (direction, scale, rotate) = match &command.payload {
             CommandPayload::DrawingView(input) => (
                 input.direction.to_ascii_uppercase(),
                 view_scale(input.scale)?,
+                input.rotate,
             ),
             _ => {
                 return Err(invalid(
@@ -306,9 +312,26 @@ impl Application {
                 ))
             }
         };
+        if direction == "STANDARD" && rotate.is_some() {
+            return Err(invalid(
+                "drawing.view_rotate",
+                "DRAWVIEW STANDARD does not take ROTATE; rotate one projected view instead",
+            ));
+        }
         if direction == "STANDARD" {
             return self.draw_standard_views(session, command, scale);
         }
+        if let Some(angle) = rotate {
+            if !angle.is_finite() {
+                return Err(invalid(
+                    "drawing.view_rotate",
+                    format!("the view rotation must be a finite number of degrees; got {angle}"),
+                ));
+            }
+        }
+        // `ROTATE 0` is the no-rotation default: identical copies, fit and
+        // diagnostic to an omitted rotation.
+        let rotate_angle = rotate.filter(|angle| *angle != 0.0);
         let Some(rotation) = crate::app_drawing_view_rotation::projection_rotation(&direction)
         else {
             return Err(CadError::Unsupported(format!(
@@ -437,6 +460,41 @@ impl Application {
                 "the projected copy has no drawable geometry",
             )
         })?;
+        // `ROTATE` spins the requested projected copy in the paper plane about
+        // its own pre-rotation bounds centre. Only the front/side copies move;
+        // the `VIEW_TOP` copies keep their coordinates.
+        let (front_min, front_max) = match rotate_angle {
+            None => (front_min, front_max),
+            Some(degrees) => {
+                let center_x = (front_min.x + front_max.x) * 0.5;
+                let center_y = (front_min.y + front_max.y) * 0.5;
+                let (sin, cos) = degrees.to_radians().sin_cos();
+                let mut matrix = Transform3::identity().matrix;
+                matrix[0][0] = cos;
+                matrix[0][1] = -sin;
+                matrix[0][3] = center_x - cos * center_x + sin * center_y;
+                matrix[1][0] = sin;
+                matrix[1][1] = cos;
+                matrix[1][3] = center_y - sin * center_x - cos * center_y;
+                let rotation = Transform3 { matrix };
+                for entity in &mut copies {
+                    if entity.layer == front_layer {
+                        entity.geometry = cad_db::transform_geometry(&entity.geometry, &rotation)?;
+                    }
+                }
+                let rotated: Vec<DbEntity> = copies
+                    .iter()
+                    .filter(|entity| entity.layer == front_layer)
+                    .cloned()
+                    .collect();
+                bounds_of(&rotated).ok_or_else(|| {
+                    invalid(
+                        "drawing.view_empty",
+                        "the projected copy has no drawable geometry",
+                    )
+                })?
+            }
+        };
         let mut viewports = layout.viewports.clone();
         let mut top_overrides = std::collections::BTreeMap::new();
         let mut front_overrides = std::collections::BTreeMap::new();
@@ -539,15 +597,21 @@ impl Application {
                 merge_key: None,
             },
         )?;
+        let mut message = format!(
+            "DRAWVIEW: added top/front views on layers {top_layer_name}/{front_layer_name} \
+             ({} copied rows); the copies do not update with the model, and section/\
+             detail views are NOT IMPLEMENTED",
+            copies.len()
+        );
+        if let Some(degrees) = rotate_angle {
+            message.push_str(&format!(
+                "; {front_layer_name} rotated {degrees} deg about its projected bounds centre"
+            ));
+        }
         let mut diagnostics = vec![Diagnostic {
             object: None,
             code: "drawing.view_created".into(),
-            message: format!(
-                "DRAWVIEW: added top/front views on layers {top_layer_name}/{front_layer_name} \
-                 ({} copied rows); the copies do not update with the model, and section/\
-                 detail views are NOT IMPLEMENTED",
-                copies.len()
-            ),
+            message,
         }];
         push_source_expansion_diagnostics(&mut diagnostics, "DRAWVIEW", stats);
         Ok(CommandOutcome {

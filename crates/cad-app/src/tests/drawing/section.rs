@@ -263,6 +263,7 @@ fn sectionview_refuses_a_second_section_or_a_side_view_sheet() {
             payload: CommandPayload::DrawingView(crate::DrawingViewInput {
                 direction: "FRONT".into(),
                 scale: 1.0,
+                rotate: None,
             }),
         },
     )

@@ -573,6 +573,98 @@ pub(crate) fn drawview_scale_argument_accepts_the_optional_scale_and_refuses_bad
 }
 
 #[test]
+pub(crate) fn drawview_rotate_argument_accepts_finite_degrees_and_refuses_bad_forms() {
+    let session = session(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    // A finite ROTATE, alone or paired with SCALE in either order, parses and
+    // reaches the drawing command (a blank session stops at the sheet gate).
+    for (argument, text) in [
+        ("FRONT ROTATE 90", "DRAWVIEW FRONT ROTATE 90"),
+        ("front rotate 90", "DRAWVIEW front rotate 90"),
+        (
+            "RIGHT ROTATE -30 SCALE 0.5",
+            "DRAWVIEW RIGHT ROTATE -30 SCALE 0.5",
+        ),
+        ("ISO SCALE 2 ROTATE 45", "DRAWVIEW ISO SCALE 2 ROTATE 45"),
+        (
+            "DIMETRIC rotate 12.5 scale 1000",
+            "DRAWVIEW DIMETRIC rotate 12.5 scale 1000",
+        ),
+        ("TRIMETRIC ROTATE -0", "DRAWVIEW TRIMETRIC ROTATE -0"),
+        ("BOTTOM ROTATE 0", "DRAWVIEW BOTTOM ROTATE 0"),
+        ("BACK ROTATE 1e3", "DRAWVIEW BACK ROTATE 1e3"),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            !error.contains("drawing.view_rotate") && !error.contains("drawing.view_argument"),
+            "{text}: ROTATE parses: {error}"
+        );
+        assert!(
+            error.contains("drawing.no_sheet") || error.contains("drawing.no_view"),
+            "{text}: reached the drawing command's sheet gate: {error}"
+        );
+    }
+    // STANDARD with ROTATE is syntactically accepted and refused by the host's
+    // stable `drawing.view_rotate` code (including ROTATE 0).
+    for (argument, text) in [
+        ("STANDARD ROTATE 30", "DRAWVIEW STANDARD ROTATE 30"),
+        ("STANDARD ROTATE 0", "DRAWVIEW STANDARD ROTATE 0"),
+        (
+            "STANDARD SCALE 2 ROTATE 45",
+            "DRAWVIEW STANDARD SCALE 2 ROTATE 45",
+        ),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            error.contains("drawing.view_rotate")
+                && error.contains("DRAWVIEW STANDARD does not take ROTATE"),
+            "{text}: STANDARD refuses ROTATE at the host: {error}"
+        );
+    }
+    // A missing, non-numeric or non-finite degree value is refused by name.
+    for (argument, text) in [
+        ("FRONT ROTATE abc", "DRAWVIEW FRONT ROTATE abc"),
+        ("FRONT ROTATE NaN", "DRAWVIEW FRONT ROTATE NaN"),
+        ("FRONT ROTATE inf", "DRAWVIEW FRONT ROTATE inf"),
+        ("FRONT ROTATE -inf", "DRAWVIEW FRONT ROTATE -inf"),
+        ("FRONT ROTATE 1e999", "DRAWVIEW FRONT ROTATE 1e999"),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            error.contains("drawing.view_rotate") && error.contains("finite number of degrees"),
+            "{text}: expected drawing.view_rotate, got {error}"
+        );
+    }
+    // Missing operands, duplicate keywords and unknown/extra tokens keep the
+    // argument-form refusal with the updated syntax wording.
+    for (argument, text) in [
+        ("FRONT ROTATE", "DRAWVIEW FRONT ROTATE"),
+        (
+            "FRONT ROTATE 1 ROTATE 2",
+            "DRAWVIEW FRONT ROTATE 1 ROTATE 2",
+        ),
+        ("FRONT ROTATE 90 SCALE", "DRAWVIEW FRONT ROTATE 90 SCALE"),
+        (
+            "FRONT ROTATE 90 EXTRA 1",
+            "DRAWVIEW FRONT ROTATE 90 EXTRA 1",
+        ),
+        ("FRONT ROTATE 90 EXTRA", "DRAWVIEW FRONT ROTATE 90 EXTRA"),
+        (
+            "FRONT SCALE 2 ROTATE 90 SCALE 3",
+            "DRAWVIEW FRONT SCALE 2 ROTATE 90 SCALE 3",
+        ),
+        ("FRONT BOGUS 2", "DRAWVIEW FRONT BOGUS 2"),
+    ] {
+        let error = session.drawview_argument(argument, text).unwrap_err();
+        assert!(
+            error.contains("drawing.view_argument") && error.contains("[ROTATE <deg>]"),
+            "{text}: expected drawing.view_argument with ROTATE syntax, got {error}"
+        );
+    }
+}
+
+#[test]
 pub(crate) fn make2d_accepts_the_six_views_and_refuses_a_bad_form() {
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),

@@ -14,6 +14,7 @@ fn drawview(direction: &str, scale: f64) -> CommandPayload {
     CommandPayload::DrawingView(DrawingViewInput {
         direction: direction.into(),
         scale,
+        rotate: None,
     })
 }
 

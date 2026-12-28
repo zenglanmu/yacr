@@ -544,6 +544,7 @@ fn sheetformat_migrates_a_sheet_whose_border_is_incomplete() {
         CommandPayload::DrawingView(crate::DrawingViewInput {
             direction: "FRONT".into(),
             scale: 1.0,
+            rotate: None,
         }),
     )
     .expect("DRAWVIEW FRONT");
