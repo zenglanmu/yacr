@@ -169,7 +169,7 @@ Rust 表结构（`app_hole/thread.rs`）：
      圆心取点 XY/body top、半径 3.175；`CBORE` 大口径不替代英制底孔校验、构造圆仍用 6.35
      公称。
 
-### 前端（`apps/desktop-ui/test/mechanical-hole.test.ts`）
+### 前端（`apps/desktop-ui/test/mechanical-hole.test.ts`；第 271 轮拆分后英制表用例移至 `mechanical-hole-thread.test.ts`、命令行 admission 用例移至 `mechanical-hole-command.test.ts`）
 
 - 导入增加 `INCH_THREADS`、`THREAD_STANDARDS`、`threadStandard`。
 - 新增 `the unified inch thread table mirrors the host and the builder fills its tap drill`：

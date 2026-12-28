@@ -7,7 +7,7 @@
 | 提交 | 内容 |
 |---|---|
 | `36f6cc007` | **拉伸切除专用参数面板**（lane `extrudecutpanel`，22 文件）：宿主 `EXTRUDECUT` 为全部贯通（`extrude_cut_selected.rs:20` `require_none_payload`，深度由目标包围盒+轮廓平面计算，无深度参数；`EXTRUDECUT <depth>` 以 `extrudecut.payload` 拒绝）；新增 `ExtrudeCutPanel.tsx`（hint + 无文档提示 + 执行按钮，`invoke('cad_command',{command:'EXTRUDECUT'})`、拒绝原文、busy/error，无深度输入/fieldset）；`extrude-cut.ts` helper `extrudeCutCommand()` 返回 `'EXTRUDECUT'`；接线：ribbon `mechanical.extrude_cut`/menu `mechanical.menu.extrudecut` → `SHELL_ACTIONS.extrudeCut` → `panel-actions.ts` focusTrayPanel → `tray.ts` `feature.extrudeCut`/kind `extrudeCut`（末尾）→ `tray-body.tsx` case + `slots.ts` TrayPanelKind + `registry.ts` known kinds + `ribbon/actions.ts`；i18n 新增 4 键（`extrudecut.panel.title`/`extrudecut.hint`/`extrudecut.apply`/`extrudecut.no_document`，10997→11001）；测试同步：`pending-copy.test.ts` TOTAL_KEYS、`mechanical-help-center.test.ts`（`action:extrudeCut` 计数不变）、托盘末尾偏移（insert/weldment/fillet/chamfer/mirror 断言）、`fixtures/mechanical-2024.json` tray 末尾追加、新 `extrude-cut.test.ts`（helper、接线、面板源扫描、i18n、行数）；未改 Rust/命令清单/CSS。 |
-| `fix` | 主控修复：`mechanical-hole.test.ts:623` registry kind 顺序断言 `/ 'sketchSlot', 'hole', 'transform3d' /` → 加 `'extrudeCut'`（lane 未同步该既有测试；`npm test` 首次失败后修复）。 |
+| `fix` | 主控修复：`mechanical-hole.test.ts:310` registry kind 顺序断言 `/ 'sketchSlot', 'hole', 'transform3d' /` → 加 `'extrudeCut'`（lane 未同步该既有测试；`npm test` 首次失败后修复；第 271 轮拆分后行号由 623 更新为 310）。 |
 | 本轮验证 | 本文件 + `docs/validation-mechanical-ui-r152-extrudecutpanel.md`；本轮无布局/命令语法变化，未新增截图探针；`npm run build` 通过（vite 构建成功，仅既有 chunk 大小提示）。 |
 
 ## 2. 本轮用户可见变化
