@@ -10,9 +10,11 @@
 //! on the boundary are copied as POINT entities. The clipped paper copies go
 //! on a `DETAIL_<id>` layer with a
 //! circle border, a second/third paper viewport and a `DETAIL <letter>` sheet
-//! label. Labels increment per sheet: the first visible `DETAIL_` layer on the
-//! sheet (none yet) gets `A`, the second gets `B`, and so on at most through
-//! `Z`. The parent-view marker label carries the same letter.
+//! label. Labels increment per sheet: the first `DETAIL_` copy layer a detail
+//! viewport owns on the sheet (none yet) gets `A`, the second gets `B`, and so
+//! on at most through `Z`; user-created layers that merely share the
+//! `DETAIL_` prefix never count (see `app_drawing_view_letter_scope`). The
+//! parent-view marker label carries the same letter.
 //! `DETAILVIEW RECT x1 y1 x2 y2` does the same with
 //! an axis-aligned rectangular boundary: the border is four LINEs closing the
 //! rectangle. `DETAILVIEW POLY x1 y1 x2 y2 ...` takes a simple closed polygon in
@@ -55,15 +57,14 @@ use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
 use crate::app_drawing_view::{clip, fit_transform};
 use crate::app_drawing_view_body::push_source_expansion_diagnostics as push_body_diag;
+use crate::app_drawing_view_letter_scope::next_detail_letter;
 use crate::*;
 
 use crate::app_drawing_detail_geom::{circle, clip_to_rect, line};
 pub(crate) use crate::app_drawing_detail_geom::{clip_to_disc, label, point_at};
 use crate::app_drawing_detail_layout::{bounds_of, own_layers};
 
-use cad_db::{
-    DbEntity, DrawingDatabase, Layer, LayerAttributes, LayerRow, Layout, LayoutRow, PaperViewport,
-};
+use cad_db::{DbEntity, Layer, LayerAttributes, LayerRow, Layout, LayoutRow, PaperViewport};
 use cad_domain::{EntityId, LayerId, ObjectId, Point3, SpaceId};
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
@@ -124,30 +125,6 @@ enum DetailShape {
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
-}
-
-/// The next free detail label letter on this sheet: count the `DETAIL_<id>`
-/// copy layers that are visible (not frozen by every viewport) on the sheet.
-/// None visible = `A` (the historical first detail), one = `B`, and so on up to
-/// `Z`; a sheet with all 26 letters already used is a named error.
-fn next_detail_letter(drawing: &DrawingDatabase, layout: &Layout) -> CadResult<char> {
-    let count = drawing
-        .layers()
-        .filter(|layer| layer.name.to_ascii_uppercase().starts_with("DETAIL_"))
-        .filter(|layer| {
-            layout
-                .viewports
-                .iter()
-                .any(|viewport| !viewport.layer_overrides.contains_key(&layer.id))
-        })
-        .count();
-    if count > 25 {
-        return Err(invalid(
-            "drawing.detail_letter",
-            "this sheet already has 26 detail labels; the detail letter limit is A-Z",
-        ));
-    }
-    Ok((b'A' + count as u8) as char)
 }
 
 /// The detail boundary the top-model geometry is clipped against.

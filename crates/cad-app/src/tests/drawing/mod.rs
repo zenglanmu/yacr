@@ -361,6 +361,9 @@ mod section_patterns;
 mod section_letters;
 // `SECTIONVIEW ... VIEWSCALE <factor>`: optional section view scale.
 mod section_view_scale;
+// View-letter scope: only viewport-owned `DETAIL_`/`SECTION_` copy layers
+// consume the next label letter; same-prefix user layers never do.
+mod view_letter_scope;
 // `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's paper format.
 mod sheet_format;
 // `current_sheet_format`/`SHEETFORMAT` on a sheet with an incomplete border.

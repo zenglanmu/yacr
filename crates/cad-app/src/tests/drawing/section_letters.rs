@@ -1,9 +1,10 @@
 //! `SECTIONVIEW` section letters: the `SECTION <L>-<L>` label and the two
 //! parent cut-marker labels use the next free letter of the whole document.
-//! Every `SECTION_<n>` layer on any sheet counts, so the first section is
-//! `SECTION A-A`, the first section on a later sheet is `SECTION B-B`, undo
-//! gives the letter back, and a document with all 26 letters A-Z already used
-//! refuses a new section with `drawing.section_letter` and zero writes.
+//! Every `SECTION_<n>` copy layer owned by a section viewport on any sheet
+//! counts, so the first section is `SECTION A-A`, the first section on a later
+//! sheet is `SECTION B-B`, undo gives the letter back, and a document with all
+//! 26 letters A-Z already used refuses a new section with
+//! `drawing.section_letter` and zero writes.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;

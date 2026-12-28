@@ -30,11 +30,13 @@
 //! extended cut line, two V arrowheads that point in the viewing direction,
 //! and two paper labels projected from the cut ends. Both the `SECTION <L>-<L>`
 //! label and the two cut-end labels use the next free section letter: every
-//! `SECTION_<n>` layer in the document (all sheets) counts as one existing
-//! section, so the first section is `SECTION A-A` and a later sheet does not
-//! restart the sequence (`SECTION B-B`). A document whose 26 letters A-Z are
-//! already used is refused with `drawing.section_letter`. The marker is plain
-//! geometry and never moves with the model.
+//! `SECTION_<n>` copy layer a section viewport owns in the document (all
+//! sheets) counts as one existing section, so the first section is
+//! `SECTION A-A` and a later sheet does not restart the sequence (`SECTION
+//! B-B`). User-created layers that merely share the `SECTION_` prefix never
+//! count (see `app_drawing_view_letter_scope`). A document whose 26 letters
+//! A-Z are already used is refused with `drawing.section_letter`. The marker is
+//! plain geometry and never moves with the model.
 //!
 //! Explicit boundaries: stepped/offset and partial sections, hollow-cavity
 //! sections, and associative updates are not implemented; the hatch is a fixed
@@ -54,6 +56,7 @@ use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_section_hatch::{section_hatch, HATCH_CAP};
 use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
 use crate::app_drawing_view::{clip, fit_transform};
+use crate::app_drawing_view_letter_scope::{is_section_view_copy, next_section_letter};
 use crate::*;
 
 use cad_db::{
@@ -123,25 +126,6 @@ pub(crate) fn normalized_hatch_angle(angle: f64) -> f64 {
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
-}
-
-/// The next free section label letter for this document: every `SECTION_<n>`
-/// copy layer in every layout counts as one existing section view (new sheets
-/// do not restart the sequence). None = `A` (the historical first section),
-/// one = `B`, and so on up to `Z`; a document with all 26 letters already used
-/// is a named error.
-fn next_section_letter(drawing: &DrawingDatabase) -> CadResult<char> {
-    let count = drawing
-        .layers()
-        .filter(|layer| layer.name.to_ascii_uppercase().starts_with("SECTION_"))
-        .count();
-    if count > 25 {
-        return Err(invalid(
-            "drawing.section_letter",
-            "this document already has 26 section labels; the section letter limit is A-Z",
-        ));
-    }
-    Ok((b'A' + count as u8) as char)
 }
 
 fn line(id: EntityId, layer: LayerId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
@@ -505,13 +489,8 @@ impl Application {
         // sheet's views and does not block a new one here.
         let has_section = drawing
             .layers()
-            .filter(|layer| layer.name.to_ascii_uppercase().starts_with("SECTION_"))
-            .any(|layer| {
-                layout
-                    .viewports
-                    .iter()
-                    .any(|viewport| !viewport.layer_overrides.contains_key(&layer.id))
-            });
+            .filter(|layer| layer.name.starts_with("SECTION_"))
+            .any(|layer| is_section_view_copy(&drawing, &layout, layer));
         if has_section {
             return Err(invalid(
                 "drawing.section_exists",
@@ -524,8 +503,9 @@ impl Application {
                 "this build places a section view beside at most one projected view",
             ));
         }
-        // Sections are lettered document-wide: `SECTION_` layers on any sheet
-        // count, so a new sheet continues the sequence instead of restarting.
+        // Sections are lettered document-wide: viewport-owned `SECTION_` copy
+        // layers on any sheet count, so a new sheet continues the sequence
+        // instead of restarting (same-prefix user layers do not count).
         let letter = next_section_letter(&drawing)?;
         let bodies: Vec<(Point3, Point3)> = drawing
             .entities()

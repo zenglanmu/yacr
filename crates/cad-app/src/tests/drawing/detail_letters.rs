@@ -1,8 +1,8 @@
 //! Multiple `DETAILVIEW` runs on one sheet get incrementing labels: the first
-//! detail keeps `DETAIL A` / marker `A`, the second visible detail on the same
-//! sheet gets `DETAIL B` / marker `B`, another sheet restarts at `A`, and the
-//! shared three-viewport limit still refuses a third detail. The creation
-//! diagnostic also names the active letter (`A label` / `B label`).
+//! detail keeps `DETAIL A` / marker `A`, the second viewport-owned detail on
+//! the same sheet gets `DETAIL B` / marker `B`, another sheet restarts at `A`,
+//! and the shared three-viewport limit still refuses a third detail. The
+//! creation diagnostic also names the active letter (`A label` / `B label`).
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
