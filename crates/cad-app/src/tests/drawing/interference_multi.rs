@@ -108,16 +108,12 @@ fn three_overlapping_bodies_report_bounds_then_each_pair_in_selection_order() {
         .collect();
     assert_eq!(volumes.len(), 2);
     assert!(
-        volumes[0]
-            .message
-            .contains("entities 10 and 20 intersect"),
+        volumes[0].message.contains("entities 10 and 20 intersect"),
         "{}",
         volumes[0].message
     );
     assert!(
-        volumes[1]
-            .message
-            .contains("entities 20 and 30 intersect"),
+        volumes[1].message.contains("entities 20 and 30 intersect"),
         "{}",
         volumes[1].message
     );
@@ -183,7 +179,9 @@ fn five_overlapping_bodies_use_four_exact_pairs_and_report_the_rest_as_pair_budg
             diagnostic.message
         );
         assert!(
-            diagnostic.message.contains("rerun with a smaller selection"),
+            diagnostic
+                .message
+                .contains("rerun with a smaller selection"),
             "{}",
             diagnostic.message
         );
@@ -193,7 +191,11 @@ fn five_overlapping_bodies_use_four_exact_pairs_and_report_the_rest_as_pair_budg
             diagnostic.message
         );
     }
-    assert_eq!(outcome.diagnostics.len(), 15, "5 bounds + 4 volumes + 6 budget candidates");
+    assert_eq!(
+        outcome.diagnostics.len(),
+        15,
+        "5 bounds + 4 volumes + 6 budget candidates"
+    );
     assert_eq!(
         outcome
             .diagnostics
@@ -357,7 +359,10 @@ fn multi_selections_still_refuse_non_solid_foreign_and_missing_refs_without_writ
     select(&mut session, &[1, 2, 3]);
     let error =
         run(&mut app, &mut session, CommandPayload::None).expect_err("a LINE is not a body");
-    assert!(format!("{error}").contains("interference.not_solid"), "{error}");
+    assert!(
+        format!("{error}").contains("interference.not_solid"),
+        "{error}"
+    );
 
     // A third ref that belongs to another document is foreign even in a
     // multi-row selection.

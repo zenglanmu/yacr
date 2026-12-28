@@ -321,8 +321,10 @@ fn three_real_boxes_report_each_pair_exactly_and_read_only() {
         .find(|diagnostic| diagnostic.code == "interference.none")
         .expect("the AABB-disjoint pair");
     assert!(
-        none.message
-            .contains(&format!("entities {} and {} are AABB-disjoint", first, third)),
+        none.message.contains(&format!(
+            "entities {} and {} are AABB-disjoint",
+            first, third
+        )),
         "{}",
         none.message
     );

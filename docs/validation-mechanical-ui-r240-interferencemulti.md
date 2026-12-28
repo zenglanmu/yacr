@@ -144,3 +144,8 @@ python3 scripts/check-architecture.py
   （按 lane 分工由主控更新）；`docs/mechanical-command-target.md` 未动。
 - 两体 `interference.same_entity` 经 `SelectionSet` 去重实际上不可达（`[10,10]` 变成 1 ref 走 arity）；
   多体重复检查同样主要作为防御性分支，测试未直接覆盖重复（需绕过 selection 去重才能触发）。
+
+## 主控验证修正（2026-12-28）
+
+- `cargo fmt --all` 格式化 `interference_multi.rs` / `interference_check.rs`。
+- 主控验证：`cargo check -p cad-app -p cad-cli-tools --all-targets --locked` 通过；`cad-app --lib interference` 18 passed；`cad-cli-tools --test interference_check` 3 passed（含真实 solidcore 三体测试：volume=500.000000/300.000000、A-C AABB-disjoint）；`cad-cli-tools --locked` 全部测试二进制均 ok（41 个 test result: ok）；`cad-app --lib` 5408 / 3 ignored；10-crate clippy、fmt、`npm test` 6761、门禁（i18n 11097、file-size 7488、architecture 42）通过。
