@@ -23,7 +23,7 @@ cargo test -p cad-app --lib feature_loft --locked                               
 cargo test -p cad-app --lib feature_sweep --locked                              PASS 12 passed
 cargo test -p cad-ui-core --lib feature --locked                                PASS 6 passed
 cargo test -p cad-app --lib --locked                                            PASS 5693 passed / 0 failed / 3 ignored
-cargo test -p cad-ui-core --lib --locked                                        PASS 1662 passed / 0 failed / 1 ignored
+cargo test -p cad-ui-core --lib --locked                                        PASS 1664 passed / 0 failed / 1 ignored
 cargo clippy -p cad-domain -p cad-db -p cad-store-zip -p cad-app -p cad-ui-core -p cad-host -p cad-constraint -p cad-connector-acadrust -p cad-kernel-solidcore -p cad-cli-tools --all-targets --locked -- -D warnings PASS
 cargo fmt --all -- --check                                                      PASS
 (cd apps/desktop-ui && npm test)                                                PASS 6853 passed / 0 failed（含 tsc）

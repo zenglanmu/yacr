@@ -150,4 +150,4 @@ python3 scripts/check-i18n.py
 
 ## 主控验证（2026-12-29）
 
-- 主控验证：`cad-app --lib feature_edit_loft_sweep` 6 passed、`--lib feature_edit` 15、`--lib feature_loft` 9、`--lib feature_sweep` 12、`cad-ui-core --lib feature` 6、`cad-app --lib` 5693 / 3 ignored、`cad-ui-core --lib` 1662 / 1 ignored、10-crate clippy、fmt、`npm test` 6853 / 0 failed、`npm run build` OK、门禁（i18n 11127、file-size 7599、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
+- 主控验证：`cad-app --lib feature_edit_loft_sweep` 6 passed、`--lib feature_edit` 15、`--lib feature_loft` 9、`--lib feature_sweep` 12、`cad-ui-core --lib feature` 6、`cad-app --lib` 5693 / 3 ignored、`cad-ui-core --lib` 1664 / 1 ignored、10-crate clippy、fmt、`npm test` 6853 / 0 failed、`npm run build` OK、门禁（i18n 11127、file-size 7599、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
