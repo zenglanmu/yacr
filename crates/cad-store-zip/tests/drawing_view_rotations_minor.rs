@@ -71,9 +71,7 @@ fn rotation(layout: u64, layer: u64, degrees: f64, center: [f64; 2]) -> Value {
 
 fn snapshot(rows: Vec<Value>) -> DocumentSnapshot {
     let mut document = empty_snapshot();
-    document
-        .tables
-        .set(TableKind::DrawingViewRotations, rows);
+    document.tables.set(TableKind::DrawingViewRotations, rows);
     document
 }
 

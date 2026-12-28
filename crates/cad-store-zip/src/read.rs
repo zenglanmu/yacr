@@ -254,8 +254,8 @@ mod tests {
         }
     }
 }
-mod feature_history_opening_gate;
 mod drawing_view_rotations_gate;
+mod feature_history_opening_gate;
 mod max_entry_bytes;
 mod midpoint_arc_gate;
 mod pierce_arc_gate;

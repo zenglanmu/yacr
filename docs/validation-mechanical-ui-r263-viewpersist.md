@@ -192,3 +192,8 @@ python3 scripts/check-i18n.py
 - `docs/ymodel` `FORMAT_MINOR` reference values were stale (65) before this
   lane and were set to 99; versioning table rows 66-98 were already absent and
   were not backfilled.
+
+## 主控验证修正（2026-12-29）
+
+- `cargo fmt --all` 格式化 `app_drawing_view_rotations.rs`/`balloon_square_circle.rs`/`model_items_rotated_persist.rs`/`minor.rs`/`read.rs`/`drawing_view_rotations_minor.rs`；`cargo fmt --all -- --check` 通过。
+- 主控验证：`cad-store-zip --test drawing_view_rotations_minor` 6 passed、`cad-store-zip` 全测试通过（test result ok）、`cad-domain --lib` 403、`cad-db --lib` 608、`cad-app --lib model_items` 55、`cad-app --lib` 5508 / 3 ignored、`cad-ui-core --lib` 1620 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11106、file-size 7511、architecture 42）通过。

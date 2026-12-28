@@ -230,10 +230,7 @@ fn square_circle_inspection_leaders_start_on_the_inscribed_circle_rim() {
         ),
         (
             [80.0, 220.0],
-            (
-                35.0 + half * 45.0 / skew,
-                200.0 + half * 20.0 / skew,
-            ),
+            (35.0 + half * 45.0 / skew, 200.0 + half * 20.0 / skew),
         ),
     ];
     for (target, rim) in cases {

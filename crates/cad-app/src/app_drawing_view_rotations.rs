@@ -102,9 +102,7 @@ pub(crate) fn row_from_json(
 }
 
 /// Decode the whole table, refusing duplicate `(layout, layer)` keys.
-pub(crate) fn rows_from_json(
-    rows: &[serde_json::Value],
-) -> Result<Vec<ViewRotationRow>, String> {
+pub(crate) fn rows_from_json(rows: &[serde_json::Value]) -> Result<Vec<ViewRotationRow>, String> {
     let mut parsed = Vec::with_capacity(rows.len());
     let mut seen: BTreeSet<(LayoutId, LayerId)> = BTreeSet::new();
     for row in rows {

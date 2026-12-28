@@ -176,3 +176,7 @@ python3 scripts/check-file-naming.py && python3 scripts/test-check-file-naming.p
 - `BALLOON_SHAPES` 顺序与宿主 14 项一致；`app_drawing_symbols.rs` 951 行、新测试 348 行、
   `mod.rs` 722 行均在 1000 行预算内。
 - 未触及 `docs/compatibility.md`/`docs/mechanical-command-target.md`（主控更新）。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all`（与 viewpersist lane 合并后）通过；`cad-app --lib balloon` 40 passed、`cad-ui-core --lib balloon_argument` 2、`npm test` 6772 / 0 failed（含 tsc）、`npm run build` OK、`cad-app --lib` 5508 / 3 ignored、`cad-ui-core --lib` 1620 / 1 ignored、10-crate clippy、门禁（i18n 11106、file-size 7511、architecture 42）通过。

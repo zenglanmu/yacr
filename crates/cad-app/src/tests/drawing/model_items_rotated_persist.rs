@@ -189,8 +189,7 @@ fn rotated_view_record_survives_snapshot_and_reinstall() {
 
     let before_save = run_draw_model_items(&mut source_host, layout, copy);
 
-    let mut reopened =
-        HostController::with_blank_document([800.0, 600.0]).expect("blank reopened");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank reopened");
     reopened
         .install_snapshot(
             &snapshot,
@@ -247,7 +246,10 @@ fn without_rotation_records_no_table_is_written() {
     other_document_only
         .application
         .drawing_view_rotations
-        .insert((DocumentId(99), LayoutId(0), LayerId(0)), (30.0, (1.0, 2.0)));
+        .insert(
+            (DocumentId(99), LayoutId(0), LayerId(0)),
+            (30.0, (1.0, 2.0)),
+        );
     let snapshot = other_document_only.snapshot_document().expect("snapshot");
     assert!(
         snapshot
@@ -311,9 +313,7 @@ fn malformed_rotation_rows_are_refused_on_install() {
         ),
         (
             "center is one number",
-            vec![
-                serde_json::json!({"layout": 1, "layer": 2, "degrees": 90.0, "center": [0.0]}),
-            ],
+            vec![serde_json::json!({"layout": 1, "layer": 2, "degrees": 90.0, "center": [0.0]})],
             "center",
         ),
         (
@@ -325,15 +325,13 @@ fn malformed_rotation_rows_are_refused_on_install() {
         ),
         (
             "unknown key",
-            vec![
-                serde_json::json!({
-                    "layout": 1,
-                    "layer": 2,
-                    "degrees": 90.0,
-                    "center": [0.0, 0.0],
-                    "extra": 1
-                }),
-            ],
+            vec![serde_json::json!({
+                "layout": 1,
+                "layer": 2,
+                "degrees": 90.0,
+                "center": [0.0, 0.0],
+                "extra": 1
+            })],
             "unknown key",
         ),
         (
@@ -400,7 +398,11 @@ fn close_and_new_clear_persisted_view_rotations() {
 
     let mut closed = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     closed
-        .install_snapshot(&snapshot, PersistenceState::untitled(), Some("close".into()))
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("close".into()),
+        )
         .expect("install");
     assert_eq!(closed.application.drawing_view_rotations.len(), 1);
     closed.close_document().expect("close");
