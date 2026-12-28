@@ -180,6 +180,7 @@ A new command counts only when all of these are true:
 | 144 (2026-12-28) | DRAWNOTE HEIGHT option: optional HEIGHT <mm> after LEADER before text; finite 0<h<=1000; DrawNoteInput.height Option (None=3.5); TEXT height, border width chars*h*0.7/top y+h+1, leader unchanged; default geometry/messages unchanged; NotePanel height input + drawing.note_panel.height key + invalid copy (11090→11091); no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/note.rs`, `apps/desktop-ui/test/drawing-note.test.ts`, `docs/validation-mechanical-ui-r233-noteheight.md` |
 | 145 (2026-12-28) | mechanical domain ownership completed: BOMINSERT/BOMCOPY/BOMMOVEUP/BOMMOVEDOWN/BOMSORT/BOMCLEAR/BOMRENUMBER/THICKEN/MATLISTEXPORT/SHEETLISTEXPORT/REVISIONTABLEEXPORT are mechanical-only (frontend command-domains.ts 83 commands == ai-agent submodule 08e4f68, gitlink 5a954f723; plugin pushed to GitHub); ownership/domain tests updated; no new ID | 0 | 0 | `apps/desktop-ui/test/command-domains.test.ts`, `plugins/ai-agent/src/domains/command-ownership.ts`, `docs/validation-mechanical-ui-r234-ownership.md` |
 | 146 (2026-12-28) | BALLOON DIAMOND/FLAG shapes: BalloonShape + Diamond/Flag tokens; diamond 4 vertices cardinal radius 5, flag 5-vertex swallowtail (x-R,y-R)->(x+R,y-R)->(x+0.55R,y)->(x+R,y+R)->(x-R,y+R); generic ray-polygon rim for flag (existing shapes unchanged); SymbolsPanel 6 options; +2 i18n keys (11091→11093); no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r235-balloonshape2.md` |
+| 147 (2026-12-28) | paper-space CENTERMARK/CENTERLINE: active Paper sheet writes paper LINE annotations (layer 0, draw_order 805, z=0, one undo) from paper CIRCLE/ARC or two parallel paper LINEs with the model rules/options; new errors centermark.paper_space/centerline.paper_space; Drawing ribbon adds two buttons + 2 i18n keys (11093→11095); hint copy updated; model branch unchanged | 0 | 0 | `crates/cad-app/src/tests/drawing/paper_center_mark_line.rs`, `crates/cad-app/src/app_extended_edit4/paper_center.rs`, `docs/validation-mechanical-ui-r236-papercentermark.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -544,6 +545,9 @@ and one capability (complete mechanical-domain ownership for BOM edits, THICKEN 
 `.ymodel` minor stays **98**.
 Tranche 146 (2026-12-28, round 235) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (BALLOON diamond and flag shapes; capability count 240 → 241);
+`.ymodel` minor stays **98**.
+Tranche 147 (2026-12-28, round 236) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (paper-space CENTERMARK/CENTERLINE + ribbon entries; capability count 241 → 242);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
