@@ -489,23 +489,23 @@ test('the Help Center lists both new tab categories and the new real rows', () =
       'draw.kind.balloon', 'draw.kind.balloon.hint',
     ],
     [
-      SHELL_ACTIONS.drawingDatumFeature, 'mechanical.markup.datum_feature', 'mechanical.tab.markup',
+      SHELL_ACTIONS.drawingDatumFeature, 'mechanical.drawing_datum_feature', 'mechanical.tab.drawing',
       'draw.kind.datumfeature', 'draw.kind.datumfeature.hint',
     ],
     [
-      SHELL_ACTIONS.drawingGeomTol, 'mechanical.markup.geom_tol', 'mechanical.tab.markup',
+      SHELL_ACTIONS.drawingGeomTol, 'mechanical.drawing_geom_tol', 'mechanical.tab.drawing',
       'draw.kind.geomtol', 'draw.kind.geomtol.hint',
     ],
     [
-      SHELL_ACTIONS.drawingSurfaceFinish, 'mechanical.markup.surface_finish', 'mechanical.tab.markup',
+      SHELL_ACTIONS.drawingSurfaceFinish, 'mechanical.drawing_surface_finish', 'mechanical.tab.drawing',
       'draw.kind.surfacefinish', 'draw.kind.surfacefinish.hint',
     ],
     [
-      SHELL_ACTIONS.drawingHoleCallout, 'mechanical.markup.hole_callout', 'mechanical.tab.markup',
+      SHELL_ACTIONS.drawingHoleCallout, 'mechanical.drawing_hole_callout', 'mechanical.tab.drawing',
       'draw.kind.holecallout', 'draw.kind.holecallout.hint',
     ],
     [
-      SHELL_ACTIONS.drawingWeldSymbol, 'mechanical.markup.weld_symbol', 'mechanical.tab.markup',
+      SHELL_ACTIONS.drawingWeldSymbol, 'mechanical.drawing_weld_symbol', 'mechanical.tab.drawing',
       'drawing.item.weld_symbol', 'drawing.item.weld_symbol.hint',
     ],
   ] as const) {
