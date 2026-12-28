@@ -160,7 +160,7 @@ test('the hole argument grammar admits pipe names and refuses damaged ones', () 
 
 test('the hole tray panel select covers 76 names and fills the tap drill', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the 76-name table');
+  assert.match(source, /THREAD_GROUPS\.map\(group =>/, 'the options come from the 76-name grouped table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.match(source, /setThread\(standard\.name\);/, 'choosing a standard fills the thread field');
   assert.match(source, /setDiameter\(String\(standard\.tapDrill\)\);/, 'choosing a standard fills the tap drill');

@@ -118,6 +118,6 @@ test('the command line admits numbered size tokens in HOLE THREAD', () => {
 
 test('the hole tray panel exposes the numbered sizes through the combined table', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the combined table');
+  assert.match(source, /THREAD_GROUPS\.map\(group =>/, 'the options come from the grouped table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
 });

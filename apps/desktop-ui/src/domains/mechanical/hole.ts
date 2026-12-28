@@ -213,9 +213,32 @@ export const NPT_THREADS: readonly MetricThread[] = [
   { name: 'NPT2', nominal: 60.325, tapDrill: 56.356 },
 ];
 
+/** One labelled group of standard thread designations in the hole panel selector. */
+export interface ThreadGroup {
+  /** i18n key naming the group (`hole.thread_group.metric`, ...). */
+  readonly labelKey: string;
+  /** The standards in this group, in table order (shared with `THREAD_STANDARDS`). */
+  readonly standards: readonly MetricThread[];
+}
+
+/**
+ * The 76 standard thread designations split into the five selector groups in
+ * table order: 26 metric, 23 unified inch, 9 BSPP `G`, 9 BSPT `R` and 9 NPT
+ * pipe. Each group reuses the exported table array; the hole panel renders one
+ * `<optgroup>` per group while `THREAD_STANDARDS` stays the flat 76-row list.
+ */
+export const THREAD_GROUPS: readonly ThreadGroup[] = [
+  { labelKey: 'hole.thread_group.metric', standards: METRIC_THREADS },
+  { labelKey: 'hole.thread_group.inch', standards: INCH_THREADS },
+  { labelKey: 'hole.thread_group.bspp', standards: PIPE_THREADS },
+  { labelKey: 'hole.thread_group.bspt', standards: BSPT_THREADS },
+  { labelKey: 'hole.thread_group.npt', standards: NPT_THREADS },
+];
+
 /**
  * All 76 standard thread designations in table order (26 metric, then 23
- * inch, then 9 BSPP `G`, 9 BSPT `R` and 9 NPT pipe).
+ * inch, then 9 BSPP `G`, 9 BSPT `R` and 9 NPT pipe); the flat merge of
+ * `THREAD_GROUPS`, kept as an explicit concatenation for existing importers.
  */
 export const THREAD_STANDARDS: readonly MetricThread[] = [
   ...METRIC_THREADS,

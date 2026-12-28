@@ -204,7 +204,7 @@ test('the command-line syntax gate admits trapezoidal thread tokens', () => {
 
 test('the hole tray panel keeps its 76-name standard select and takes Tr as text', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the table');
+  assert.match(source, /THREAD_GROUPS\.map\(group =>/, 'the options come from the grouped table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.doesNotMatch(source, /customTrapezoidalThread/, 'the panel has no separate trapezoidal picker');
 });

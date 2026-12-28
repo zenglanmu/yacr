@@ -842,7 +842,7 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /t\('hole\.standard_thread_label'\)/, 'the standard thread label is translated');
   assert.match(source, /t\('hole\.standard_thread_custom'\)/, 'the custom option is translated');
   assert.match(source, /<select/, 'the standard thread selector is a select');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the combined 76-name table');
+  assert.match(source, /THREAD_GROUPS\.map\(group =>/, 'the five optgroups come from the 76-name group table');
   assert.doesNotMatch(source, /METRIC_THREADS/, 'the panel uses the combined metric and inch table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.match(source, /setStandardThread\(value\);/, 'the selector writes its own state');

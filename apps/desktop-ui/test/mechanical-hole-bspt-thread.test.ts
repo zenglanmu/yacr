@@ -181,7 +181,7 @@ test('the hole argument grammar admits bspt names and refuses damaged ones', () 
 
 test('the hole tray panel select covers 76 names and fills the tap drill', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the 76-name table');
+  assert.match(source, /THREAD_GROUPS\.map\(group =>/, 'the options come from the 76-name grouped table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.match(source, /setThread\(standard\.name\);/, 'choosing a standard fills the thread field');
   assert.match(source, /setDiameter\(String\(standard\.tapDrill\)\);/, 'choosing a standard fills the tap drill');
@@ -204,7 +204,7 @@ test('the hole hints mention the BSPT taper pipe names without new keys', async 
     ),
     'the Chinese hint lists all nine BSPT taper pipe names in table order',
   );
-  assert.equal(Object.keys(zh).length, 11106, 'the key count stays 11106');
-  assert.equal(Object.keys(en).length, 11106, 'the key count stays 11106');
+  assert.equal(Object.keys(zh).length, 11111, 'the key count is 11111');
+  assert.equal(Object.keys(en).length, 11111, 'the key count is 11111');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });

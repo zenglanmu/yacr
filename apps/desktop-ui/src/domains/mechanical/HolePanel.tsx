@@ -11,7 +11,8 @@
 // unified inch UNC/UNF names `#4-40`..`1-1/4-12`, the 9 BSPP parallel pipe
 // names `G1/8`..`G2`, the 9 BSPT taper pipe names `R1/8`..`R2` and the 9 NPT
 // taper pipe names `NPT1/8`..`NPT2`; 76 in
-// total) fills the hole diameter with that standard's tap-drill
+// total, shown in five `<optgroup>` sections Metric, Inch, BSPP, BSPT and
+// NPT via `THREAD_GROUPS`) fills the hole diameter with that standard's tap-drill
 // diameter and the thread field with the designation; the user may still edit
 // both freely, and the builder requires the diameter to match the tap drill.
 // A custom metric `M<major>x<pitch>` or custom metric trapezoidal
@@ -25,7 +26,7 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
-import { holeCommand, THREAD_STANDARDS, threadStandard } from './hole.ts';
+import { holeCommand, THREAD_GROUPS, threadStandard } from './hole.ts';
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
 function refusalText(answer: unknown, command: string): string {
@@ -255,8 +256,12 @@ export function HolePanel() {
           }}
         >
           <option value="">{t('hole.standard_thread_custom')}</option>
-          {THREAD_STANDARDS.map(entry => (
-            <option key={entry.name} value={entry.name}>{entry.name}</option>
+          {THREAD_GROUPS.map(group => (
+            <optgroup key={group.labelKey} label={t(group.labelKey)}>
+              {group.standards.map(entry => (
+                <option key={entry.name} value={entry.name}>{entry.name}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </label>
