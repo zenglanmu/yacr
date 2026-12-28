@@ -173,6 +173,7 @@ fn two_sheets_keep_their_own_bom_template_and_notes_across_reopen() {
             height: None,
             angle: None,
             justify: None,
+            padding: None,
         }),
     );
     let snapshot = source.snapshot_document().expect("snapshot");

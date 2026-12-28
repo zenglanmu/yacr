@@ -13,8 +13,10 @@
 //! a paper LINE from the note insertion point to a target point plus a two-leg
 //! V arrowhead whose tip sits on that target (all in the same transaction).
 //! An optional rectangular border adds four paper LINEs around the text box
-//! (also in the same transaction). There is no background mask, symbol or
-//! associative attachment: those stay explicit pending rows.
+//! (also in the same transaction); its padding from the estimated text box is
+//! 1.0 mm unless `PADDING <mm>` overrides it (`PADDING 0` puts the border
+//! tight on the text box). There is no background mask, symbol or associative
+//! attachment: those stay explicit pending rows.
 
 use crate::app_drawing::next_transaction_id;
 use crate::*;
@@ -47,8 +49,11 @@ const NOTE_ORDER: i64 = 800;
 /// leader band (`790..=792`), below the note TEXT (`800`) and the symbol band
 /// (`810`).
 const NOTE_BORDER_ORDER: i64 = 795;
-/// Padding between the estimated text box and the border (paper millimetres).
+/// Default padding between the estimated text box and the border (paper
+/// millimetres); an explicit `PADDING` overrides it.
 const NOTE_BORDER_PADDING: f64 = 1.0;
+/// Largest accepted explicit border padding on paper (millimetres).
+const NOTE_MAX_PADDING: f64 = 1000.0;
 /// Declared advance of one character in the border width estimate: every
 /// character counts `0.7 × NOTE_HEIGHT`. There are no font metrics, so this is
 /// a deterministic estimate, never a measured advance.
@@ -78,6 +83,10 @@ pub struct DrawNoteInput {
     /// geometry. It is stored as the TEXT `h_align` and anchors the border
     /// estimate: `CENTER` centers it on `x`, `RIGHT` ends it at `x`.
     pub justify: Option<TextAlignH>,
+    /// Optional border padding on paper (millimetres); `None` keeps the
+    /// default 1.0 mm. It must be finite and `0 <= padding <= 1000`; it only
+    /// changes the four border LINEs (no border means it has no effect).
+    pub padding: Option<f64>,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -120,16 +129,17 @@ fn paper_line(
 
 impl Application {
     /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
-    /// [JUSTIFY LEFT|CENTER|RIGHT] [TEXT] <text>`:
+    /// [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>] [TEXT] <text>`:
     /// write one paper TEXT annotation with an optional text height and an
     /// optional rotation (degrees, applied to the TEXT and the border), an
     /// optional horizontal alignment (stored on the TEXT `h_align` and used to
-    /// place the border estimate), with a leader its LINE and V arrowhead, and
-    /// with a border four paper LINEs around the estimated (unrotated) text
-    /// box, rotated about the note origin when the angle is non-zero. The
-    /// optional parse-time `TEXT` literal marker is already consumed:
-    /// `input.text` is the literal text (which may start with `HEIGHT`,
-    /// `ANGLE`, `JUSTIFY` or `TEXT`).
+    /// place the border estimate), an optional border padding in millimetres
+    /// (default 1.0), with a leader its LINE and V arrowhead, and with a
+    /// border four paper LINEs around the estimated (unrotated) text box,
+    /// rotated about the note origin when the angle is non-zero. The optional
+    /// parse-time `TEXT` literal marker is already consumed: `input.text` is
+    /// the literal text (which may start with `HEIGHT`, `ANGLE`, `JUSTIFY`,
+    /// `PADDING` or `TEXT`).
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,
@@ -139,7 +149,8 @@ impl Application {
             CommandPayload::DrawNote(input) => input.clone(),
             _ => return Err(invalid(
                 "drawing.note_payload",
-                "DRAWNOTE takes a DrawNote { x, y, leader, text, border, height, angle } payload",
+                "DRAWNOTE takes a DrawNote { x, y, leader, text, border, height, angle, justify, \
+                 padding } payload",
             )),
         };
         let SpaceId::Paper(layout) = session.active_space else {
@@ -205,6 +216,15 @@ impl Application {
             ));
         }
         let justify = input.justify.unwrap_or(TextAlignH::Left);
+        let padding = input.padding.unwrap_or(NOTE_BORDER_PADDING);
+        if !(padding.is_finite() && padding >= 0.0 && padding <= NOTE_MAX_PADDING) {
+            return Err(invalid(
+                "drawing.note_padding",
+                format!(
+                    "DRAWNOTE PADDING must be finite, at least 0 and at most 1000; got {padding}"
+                ),
+            ));
+        }
         let rotation = if angle == 0.0 {
             0.0
         } else {
@@ -293,21 +313,15 @@ impl Application {
             // CENTER is centered on x and RIGHT ends at x.
             let width = text.chars().count() as f64 * height * NOTE_BORDER_WIDTH_FACTOR;
             let (left, right) = match justify {
-                TextAlignH::Left => (
-                    input.x - NOTE_BORDER_PADDING,
-                    input.x + width + NOTE_BORDER_PADDING,
-                ),
+                TextAlignH::Left => (input.x - padding, input.x + width + padding),
                 TextAlignH::Center => (
-                    input.x - width / 2.0 - NOTE_BORDER_PADDING,
-                    input.x + width / 2.0 + NOTE_BORDER_PADDING,
+                    input.x - width / 2.0 - padding,
+                    input.x + width / 2.0 + padding,
                 ),
-                TextAlignH::Right => (
-                    input.x - width - NOTE_BORDER_PADDING,
-                    input.x + NOTE_BORDER_PADDING,
-                ),
+                TextAlignH::Right => (input.x - width - padding, input.x + padding),
             };
-            let bottom = input.y - NOTE_BORDER_PADDING;
-            let top = input.y + height + NOTE_BORDER_PADDING;
+            let bottom = input.y - padding;
+            let top = input.y + height + padding;
             let corners = [(left, bottom), (right, bottom), (right, top), (left, top)];
             let corners = if rotation == 0.0 {
                 corners

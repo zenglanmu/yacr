@@ -328,6 +328,72 @@ test('drawNoteCommand prefixes literal TEXT for notes starting with JUSTIFY', ()
   );
 });
 
+test('drawNoteCommand emits PADDING after JUSTIFY and before the text', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', '2'),
+    'DRAWNOTE 35 200 PADDING 2 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', 0),
+    'DRAWNOTE 35 200 PADDING 0 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', '1000'),
+    'DRAWNOTE 35 200 PADDING 1000 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', ' 2.50 '),
+    'DRAWNOTE 35 200 PADDING 2.5 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', '-0'),
+    'DRAWNOTE 35 200 PADDING 0 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', 80, 220, true, '5', '-45', 'center', '2'),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 ANGLE -45 JUSTIFY CENTER PADDING 2 TXT',
+  );
+  // Blank or omitted padding keeps every legacy output verbatim.
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', ''),
+    'DRAWNOTE 35 200 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', '   '),
+    'DRAWNOTE 35 200 TXT',
+  );
+  for (const padding of ['-1', '-0.5', '1000.1', 'NaN', 'Infinity', 'x', '1 2', 1001, -1, NaN, Infinity]) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'TXT', '', '', false, '', '', '', padding),
+      null,
+      String(padding),
+    );
+  }
+});
+
+test('drawNoteCommand prefixes literal TEXT for notes starting with PADDING', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'PADDING 2'),
+    'DRAWNOTE 35 200 TEXT PADDING 2',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'padding 0'),
+    'DRAWNOTE 35 200 TEXT padding 0',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'PADDING'),
+    'DRAWNOTE 35 200 TEXT PADDING',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'PADDING 2', 80, 220, true, '5', '30', 'right', '2'),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 ANGLE 30 JUSTIFY RIGHT PADDING 2 TEXT PADDING 2',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE PADDING 2'),
+    'DRAWNOTE 35 200 NOTE PADDING 2',
+  );
+});
+
 test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);
@@ -336,7 +402,7 @@ test('the note panel exposes optional leader inputs and one cad_command funnel',
   assert.match(source, /const \[height, setHeight\] = useState\(''\);/);
   assert.match(source, /const \[angle, setAngle\] = useState\(''\);/);
   assert.match(source, /const \[justify, setJustify\] = useState\(''\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify\)/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding\)/);
   assert.match(source, /drawing\.note_panel\.leader_x/);
   assert.match(source, /drawing\.note_panel\.leader_y/);
   assert.match(source, /drawing\.note_panel\.height/);

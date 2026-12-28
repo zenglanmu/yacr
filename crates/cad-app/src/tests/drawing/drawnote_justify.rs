@@ -60,6 +60,7 @@ fn justify_note(
     height: Option<f64>,
     angle: Option<f64>,
     justify: Option<TextAlignH>,
+    padding: None,
 ) -> CadResult<CommandOutcome> {
     app.execute(
         session,

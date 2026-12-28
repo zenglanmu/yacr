@@ -436,19 +436,20 @@ export function isDetailViewArgument(argument: string): boolean {
 
 /**
  * `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
- * [JUSTIFY LEFT|CENTER|RIGHT] [TEXT] <text>`:
+ * [JUSTIFY LEFT|CENTER|RIGHT] [PADDING <mm>] [TEXT] <text>`:
  * an optional case-insensitive leading `BORDER` keyword, two finite paper
  * coordinates, an optional case-insensitive `LEADER` keyword with two finite
  * target coordinates, optional case-insensitive `HEIGHT`, `ANGLE` and
- * `JUSTIFY` keywords in any order, each at most once (`HEIGHT` takes one
+ * `JUSTIFY` and `PADDING` keywords in any order, each at most once (`HEIGHT` takes one
  * finite height greater than 0 and at most 1000 mm; `ANGLE` takes one finite
  * number of degrees; `JUSTIFY` takes `LEFT`, `CENTER` or `RIGHT`,
- * case-insensitively), plus
+ * case-insensitively; `PADDING` takes one finite millimetre value at least 0
+ * and at most 1000), plus
  * an optional uppercase `TEXT` marker after those keywords, and a
  * non-empty text tail. A `TEXT` marker is consumed and every remaining token is
- * literal text (so the text may start with `HEIGHT`, `ANGLE`, `JUSTIFY` or
- * `TEXT`; `TEXT` with nothing after it is refused; without the marker the old
- * parsing stays).
+ * literal text (so the text may start with `HEIGHT`, `ANGLE`, `JUSTIFY`,
+ * `PADDING` or `TEXT`; `TEXT` with nothing after it is refused; without the
+ * marker the old parsing stays).
  * Mirrors
  * `drawnote_argument.rs::parse_drawnote_argument` (a text whose first word is
  * `LEADER` enters the leader form, the first keyword word after that enters
@@ -473,6 +474,7 @@ export function isDrawNoteArgument(argument: string): boolean {
   let seenHeight = false;
   let seenAngle = false;
   let seenJustify = false;
+  let seenPadding = false;
   for (;;) {
     const keyword = rest[noteStart]?.toUpperCase();
     if (keyword === 'HEIGHT') {
@@ -499,6 +501,16 @@ export function isDrawNoteArgument(argument: string): boolean {
       if (rest.length < noteStart + 2) return false;
       const alignment = rest[noteStart + 1].toUpperCase();
       if (alignment !== 'LEFT' && alignment !== 'CENTER' && alignment !== 'RIGHT') return false;
+      noteStart += 2;
+      continue;
+    }
+    if (keyword === 'PADDING') {
+      if (seenPadding) return false;
+      seenPadding = true;
+      if (rest.length < noteStart + 2) return false;
+      if (!isFiniteDecimal(rest[noteStart + 1])) return false;
+      const padding = Number(rest[noteStart + 1]);
+      if (padding < 0 || padding > 1000) return false;
       noteStart += 2;
       continue;
     }

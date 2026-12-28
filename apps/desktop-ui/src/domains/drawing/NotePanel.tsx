@@ -15,13 +15,14 @@ export function DrawingNoteBody() {
   const [height, setHeight] = useState('');
   const [angle, setAngle] = useState('');
   const [justify, setJustify] = useState('');
+  const [padding, setPadding] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const apply = async () => {
     setError('');
     setNotice('');
-    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border, height, angle, justify);
+    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border, height, angle, justify, padding);
     if (command === null) {
       setError(t('drawing.note_panel.invalid'));
       return;
@@ -88,6 +89,10 @@ export function DrawingNoteBody() {
           <option value="center">{t('drawing.note_panel.justify_center')}</option>
           <option value="right">{t('drawing.note_panel.justify_right')}</option>
         </select>
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.note_panel.padding')}</span>
+        <input type="number" step="any" value={padding} onChange={event => setPadding(event.currentTarget.value)} />
       </label>
       <label className="drawing-fields__field">
         <span>{t('drawing.note.border')}</span>

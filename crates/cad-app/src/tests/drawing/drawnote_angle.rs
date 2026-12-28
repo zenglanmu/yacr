@@ -74,6 +74,7 @@ fn note(
                 height,
                 angle,
                 justify: None,
+                padding: None,
             }),
         },
     )

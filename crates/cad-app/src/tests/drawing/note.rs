@@ -68,6 +68,7 @@ pub(crate) fn note(
                 height: None,
                 angle: None,
                 justify: None,
+                padding: None,
             }),
         },
     )
@@ -98,6 +99,7 @@ fn note_with_leader(
                 height: None,
                 angle: None,
                 justify: None,
+                padding: None,
             }),
         },
     )
@@ -128,6 +130,7 @@ fn note_with_border(
                 height: None,
                 angle: None,
                 justify: None,
+                padding: None,
             }),
         },
     )
@@ -595,6 +598,7 @@ fn note_with_height(
                 height: Some(height),
                 angle: None,
                 justify: None,
+                padding: None,
             }),
         },
     )

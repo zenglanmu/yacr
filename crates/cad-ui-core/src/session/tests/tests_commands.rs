@@ -35,6 +35,7 @@ mod draw2_arguments;
 mod draw3_arguments;
 mod drawing_symbol_arguments;
 mod drawnote_justify_arguments;
+mod drawnote_padding_arguments;
 mod dyn_input_settings;
 mod export_arguments;
 mod exportpdf;

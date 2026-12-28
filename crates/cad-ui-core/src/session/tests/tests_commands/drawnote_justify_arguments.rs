@@ -27,6 +27,7 @@ fn assert_parsed(result: Result<(), String>) {
             "drawing.note_height",
             "drawing.note_angle",
             "drawing.note_justify",
+            "drawing.note_padding",
         ] {
             assert!(
                 !error.contains(code),
@@ -64,6 +65,7 @@ fn drawnote_justify_reads_left_center_and_right_case_insensitively() {
                 height: None,
                 angle: None,
                 justify: Some(expected),
+                padding: None,
             },
             "{value}"
         );
@@ -113,6 +115,7 @@ fn drawnote_justify_works_with_height_angle_and_text_in_any_order() {
         height: Some(5.0),
         angle: Some(30.0),
         justify: Some(TextAlignH::Center),
+        padding: None,
     };
     for argument in [
         "35 200 HEIGHT 5 JUSTIFY CENTER ANGLE 30 SEE DETAIL",
@@ -140,6 +143,7 @@ fn drawnote_justify_works_with_height_angle_and_text_in_any_order() {
             height: None,
             angle: None,
             justify: Some(TextAlignH::Right),
+            padding: None,
         }
     );
     let doubled = parse_drawnote_argument(
