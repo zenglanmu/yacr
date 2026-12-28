@@ -156,3 +156,8 @@ python3 scripts/check-command-docs.py
 - 未运行任何构建/测试/截图；上述“预期”需主控实际运行确认，尤其 `symbols_argument.rs`
   长错误文案行经 `cargo fmt` 后的换行与测试字符串是否保持匹配（本 lane 已按原样单行修改，
   若 fmt 重排字符串内容不变）。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all -- --check` 通过（lane 已 rustfmt）；`cargo check -p cad-app -p cad-ui-core --all-targets --locked` 通过。
+- `cargo test -p cad-app --lib balloon` 16 passed；`cad-ui-core --lib balloon_argument` 2 passed；`cad-app --lib` 5451 / 3 ignored；`cad-ui-core --lib` 1612 / 1 ignored；10-crate clippy、fmt、`npm test` 6761 passed、`npm run build` OK、门禁（i18n 11098、file-size 7496、architecture 42）通过。

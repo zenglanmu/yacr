@@ -193,6 +193,7 @@ A new command counts only when all of these are true:
 | 157 (2026-12-28) | DRAWSMARTDIM two-copy-line angle/parallel: two copies on the same copy layer/viewport use that viewport for angle (paper angle) and parallel distance (copy geometry distance); two model lines unchanged; mixed model+copy or different copy layers refused drawsmartdim.not_in_view (zero write); two detail copies use detail viewport; copy selection refusal test updated; hint copy; no new ID/schema/minor/i18n key | 0 | 0 | `crates/cad-app/src/app_drawing_items.rs`, `crates/cad-app/src/tests/drawing/smart_dim_copy_angle.rs`, `docs/validation-mechanical-ui-r246-smartdimcopyangle.md` |
 | 158 (2026-12-28) | CENTERMARK/CENTERLINE accept same-view copy selections: Model-space whole copies on one visible VIEW_/SECTION_/DETAIL_ layer that is the sole unfrozen copy layer of a supported viewport map through that viewport to paper; centermark paper centre/paper radius (arm paper-mm / paper-radius factor), centerline paper endpoints + paper-mm EXTENSION/GAP; paper path unchanged; mixed/different/hidden/unmapped copies keep paper_space refusal; 8 new tests including STANDARD right viewport/undo/refusals; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/paper_center_copy.rs`, `crates/cad-app/src/app_extended_edit4/paper_center.rs`, `docs/validation-mechanical-ui-r247-centercopy.md` |
 | 159 (2026-12-28) | DRAWMODELITEMS selected DETAIL_/SECTION_ copies: view_layer_rotation maps DETAIL_*/SECTION_* to identity (top-view XY) and selected_view_viewport uses is_dimension_copy_layer + copy_layer_viewport; selected detail/section copy uses its viewport clip/transform to project model sources; DETAIL 16 objects vs baseline 36, SECTION 16 vs baseline 20, fallback/mixed unchanged; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_copy_views.rs`, `crates/cad-app/src/app_drawing_items_model.rs`, `docs/validation-mechanical-ui-r248-modelitemscopyviews.md` |
+| 160 (2026-12-28) | BALLOON PENTAGON shape: official pentagon balloon (regular pentagon R=5, vertices 90/162/234/306/18 deg, top point up, 5 LINE outline, centered text, exact polygon leader rim); SHAPE PENTAGON grammar/UI select 7 options; +1 i18n key drawing.balloon.shape.pentagon (11097→11098); new tests pentagon outline/leader rim 9 objects; syntax accept/refuse updated; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r249-balloonpentagon.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -596,6 +597,9 @@ and one capability (CENTERMARK/CENTERLINE on view/section/detail copies; capabil
 `.ymodel` minor stays **98**.
 Tranche 159 (2026-12-28, round 248) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (DRAWMODELITEMS selected detail/section views; capability count 251 → 252);
+`.ymodel` minor stays **98**.
+Tranche 160 (2026-12-28, round 249) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (BALLOON PENTAGON shape; capability count 252 → 253);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
