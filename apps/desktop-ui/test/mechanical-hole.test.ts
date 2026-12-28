@@ -20,6 +20,7 @@ import {
   INCH_THREADS,
   METRIC_THREADS,
   metricThread,
+  PIPE_THREADS,
   THREAD_STANDARDS,
   threadStandard,
 } from '../src/domains/mechanical/hole.ts';
@@ -412,14 +413,15 @@ test('the unified inch thread table mirrors the host and the builder fills its t
     ],
     'the inch panel mirror matches the Rust host table',
   );
-  assert.equal(THREAD_STANDARDS.length, 49, '26 metric plus 23 unified inch');
+  assert.equal(THREAD_STANDARDS.length, 58, '26 metric plus 23 unified inch plus 9 BSPP pipe');
   assert.deepEqual(
     THREAD_STANDARDS.map(thread => thread.name),
     [
       ...METRIC_THREADS.map(thread => thread.name),
       ...INCH_THREADS.map(thread => thread.name),
+      ...PIPE_THREADS.map(thread => thread.name),
     ],
-    'metric names stay first in table order, inch names appended',
+    'metric names stay first in table order, then inch and BSPP pipe names',
   );
   assert.equal(metricThread('1/4-20'), null, 'the metric lookup ignores inch names');
   assert.equal(threadStandard(' 1/4-20 ')?.name, '1/4-20');
@@ -836,7 +838,7 @@ test('the panel builds the typed line through holeCommand and shows host refusal
   assert.match(source, /t\('hole\.standard_thread_label'\)/, 'the standard thread label is translated');
   assert.match(source, /t\('hole\.standard_thread_custom'\)/, 'the custom option is translated');
   assert.match(source, /<select/, 'the standard thread selector is a select');
-  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the combined 49-name table');
+  assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the combined 58-name table');
   assert.doesNotMatch(source, /METRIC_THREADS/, 'the panel uses the combined metric and inch table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);
   assert.match(source, /setStandardThread\(value\);/, 'the selector writes its own state');
@@ -964,7 +966,7 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
       + '3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, 7/8-9, '
       + '7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12',
     ),
-    'the English hint lists all 49 standards in table order',
+    'the English hint lists all 58 standards in table order',
   );
   assert.ok(
     zh['hole.hint'].includes(
@@ -975,7 +977,7 @@ test('the HOLE keys exist in both i18n catalogs and the key sets stay equal', as
       + '3/8-16、3/8-24、7/16-14、1/2-13、1/2-20、5/8-11、3/4-10、3/4-16、7/8-9、'
       + '7/8-14、1-8、1-12、1-1/4-7、1-1/4-12',
     ),
-    'the Chinese hint lists all 49 standards in table order',
+    'the Chinese hint lists all 58 standards in table order',
   );
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });

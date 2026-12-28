@@ -1,12 +1,14 @@
 //! `HOLE ... THREAD <standard>` extended standard-thread table contracts (r184,
-//! extended by r201): all 49 standard designations (26 ISO metric coarse/fine
-//! plus 23 unified inch UNC/UNF) resolve case-insensitively, require the main
-//! hole diameter to equal their tap-drill diameter within `1e-6`
-//! (`hole.thread_standard` otherwise, zero writes, no kernel call), and append
-//! the cosmetic construction circle of radius `nominal / 2`. The r184 additions
+//! extended by r201, r266): all 58 standard designations (26 ISO metric
+//! coarse/fine, 23 unified inch UNC/UNF and 9 BSPP parallel pipe) resolve
+//! case-insensitively, require the main hole diameter to equal their tap-drill
+//! diameter within `1e-6` (`hole.thread_standard` otherwise, zero writes, no
+//! kernel call), and append the cosmetic construction circle of radius
+//! `nominal / 2`. The r184 additions
 //! are `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`, `3/4-10`, `3/4-16`,
 //! `7/8-9`, `7/8-14`, `1-8`, `1-12`, `1-1/4-7` and `1-1/4-12`; the r201
-//! additions are the numbered `#4-40`, `#6-32`, `#8-32`, `#10-24` and `#10-32`.
+//! additions are the numbered `#4-40`, `#6-32`, `#8-32`, `#10-24` and `#10-32`;
+//! the r266 additions are the BSPP parallel pipe `G1/8`..`G2`.
 //! The real kernel is not linked here (fake modeler).
 
 use super::*;
@@ -71,6 +73,19 @@ const INCH: [(&str, f64, f64); 23] = [
     ("1-12", 25.4, 23.415625),
     ("1-1/4-7", 31.75, 28.178125),
     ("1-1/4-12", 31.75, 29.765625),
+];
+
+/// The 9 BSPP (ISO 228) parallel pipe designations in table order.
+const PIPE: [(&str, f64, f64); 9] = [
+    ("G1/8", 9.728, 8.8),
+    ("G1/4", 13.157, 11.8),
+    ("G3/8", 16.662, 15.25),
+    ("G1/2", 20.955, 19.0),
+    ("G3/4", 26.441, 24.5),
+    ("G1", 33.249, 30.75),
+    ("G1-1/4", 41.91, 39.0),
+    ("G1-1/2", 47.803, 44.0),
+    ("G2", 59.614, 56.0),
 ];
 
 const NEW_METRIC: [(&str, f64, f64); 6] = [
@@ -162,8 +177,8 @@ fn expect_thread_circle(app: &Application, radius: f64) -> EntityId {
 }
 
 #[test]
-fn all_forty_nine_standard_threads_accept_their_tap_drill_and_append_the_nominal_circle() {
-    for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH) {
+fn all_fifty_eight_standard_threads_accept_their_tap_drill_and_append_the_nominal_circle() {
+    for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH).chain(PIPE) {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
         let before_revision = revision(&app);
@@ -201,8 +216,8 @@ fn all_forty_nine_standard_threads_accept_their_tap_drill_and_append_the_nominal
 }
 
 #[test]
-fn all_forty_nine_standard_threads_refuse_a_wrong_tap_drill_outside_the_tolerance() {
-    for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH) {
+fn all_fifty_eight_standard_threads_refuse_a_wrong_tap_drill_outside_the_tolerance() {
+    for (name, nominal, tap_drill) in METRIC.into_iter().chain(INCH).chain(PIPE) {
         let wrong = tap_drill + 1e-5;
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -245,6 +260,15 @@ fn new_standards_are_case_insensitive_and_report_the_canonical_name() {
         ("1-12", "1-12", 25.4, 23.415625),
         ("1-1/4-7", "1-1/4-7", 31.75, 28.178125),
         ("1-1/4-12", "1-1/4-12", 31.75, 29.765625),
+        (" g1/8 ", "G1/8", 9.728, 8.8),
+        ("G1/4", "G1/4", 13.157, 11.8),
+        ("g3/8", "G3/8", 16.662, 15.25),
+        ("g1/2", "G1/2", 20.955, 19.0),
+        ("G3/4", "G3/4", 26.441, 24.5),
+        ("g1", "G1", 33.249, 30.75),
+        ("G1-1/4", "G1-1/4", 41.91, 39.0),
+        ("g1-1/2", "G1-1/2", 47.803, 44.0),
+        ("G2", "G2", 59.614, 56.0),
     ] {
         let (mut app, mut session, _calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -283,7 +307,7 @@ fn new_standards_are_case_insensitive_and_report_the_canonical_name() {
 }
 
 #[test]
-fn the_new_tables_cover_every_r184_addition_with_its_exact_tap_drill() {
+fn the_tables_cover_every_listed_addition_with_its_exact_tap_drill() {
     for (name, nominal, tap_drill) in NEW_METRIC {
         let entry = METRIC
             .iter()
@@ -298,9 +322,17 @@ fn the_new_tables_cover_every_r184_addition_with_its_exact_tap_drill() {
             .unwrap_or_else(|| panic!("{name} missing from the inch mirror"));
         assert_eq!((entry.1, entry.2), (nominal, tap_drill), "{name}");
     }
+    for (name, nominal, tap_drill) in PIPE {
+        let entry = PIPE
+            .iter()
+            .find(|(listed, _, _)| *listed == name)
+            .unwrap_or_else(|| panic!("{name} missing from the pipe mirror"));
+        assert_eq!((entry.1, entry.2), (nominal, tap_drill), "{name}");
+    }
     assert_eq!(METRIC.len(), 26);
     assert_eq!(INCH.len(), 23);
-    assert_eq!(METRIC.len() + INCH.len(), 49);
+    assert_eq!(PIPE.len(), 9);
+    assert_eq!(METRIC.len() + INCH.len() + PIPE.len(), 58);
 }
 
 #[test]
@@ -351,13 +383,15 @@ fn m24_exact_tap_drill_boundary_and_unknown_extended_names() {
     assert!(calls.lock().unwrap().is_empty());
     assert!(thread_circles(&app).is_empty());
 
-    // Designations absent from both tables stay `hole.thread`; the message
-    // lists the r184 metric and inch names.
+    // Designations absent from all three tables stay `hole.thread`; the message
+    // lists the r184 metric and inch names and the r266 pipe names.
     for (name, nominal) in [
         ("M22", 22.0),
         ("1-1/2-6", 38.1),
         ("3/4-8", 19.05),
         ("1-1/4-8", 31.75),
+        ("G1/16", 9.0),
+        ("G1.1/4", 41.91),
     ] {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -368,6 +402,7 @@ fn m24_exact_tap_drill_boundary_and_unknown_extended_names() {
         assert!(text.starts_with("hole.thread:"), "{name}: {text}");
         assert!(text.contains("M36x3"), "{name}: {text}");
         assert!(text.contains("1-1/4-12"), "{name}: {text}");
+        assert!(text.contains("G1-1/2"), "{name}: {text}");
         assert_eq!(revision(&app), before, "{name}: no revision");
         assert!(calls.lock().unwrap().is_empty(), "{name}: no kernel call");
         assert!(thread_circles(&app).is_empty(), "{name}: no circle");

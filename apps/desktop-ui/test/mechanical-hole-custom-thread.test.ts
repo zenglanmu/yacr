@@ -14,10 +14,10 @@ import {
 } from '../src/domains/mechanical/hole.ts';
 import { isHoleArgument } from '../src/commands/argument-hole-grammar.ts';
 
-test('the standard tables stay 49 names and custom threads do not enter them', () => {
+test('the standard tables stay 58 names and custom threads do not enter them', () => {
   assert.equal(METRIC_THREADS.length, 26);
   assert.equal(INCH_THREADS.length, 23);
-  assert.equal(THREAD_STANDARDS.length, 49, '26 metric plus 23 unified inch');
+  assert.equal(THREAD_STANDARDS.length, 58, '26 metric plus 23 unified inch plus 9 BSPP pipe');
   assert.equal(
     THREAD_STANDARDS.some(thread => thread.name === 'M7x1'),
     false,
@@ -182,7 +182,7 @@ test('the command-line syntax gate admits custom metric thread tokens', () => {
   }
 });
 
-test('the hole tray panel keeps its 49-name standard select', async () => {
+test('the hole tray panel keeps its 58-name standard select', async () => {
   const source = await readModule('domains/mechanical/HolePanel.tsx');
   assert.match(source, /THREAD_STANDARDS\.map\(entry =>/, 'the options come from the table');
   assert.match(source, /<option key=\{entry\.name\} value=\{entry\.name\}>\{entry\.name\}<\/option>/);

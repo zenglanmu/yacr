@@ -7,11 +7,12 @@
 //! coarse or fine thread name (`M3`, `M3x0.35`, `M4`, `M4x0.5`, `M5`,
 //! `M5x0.5`, `M6`, `M6x0.75`, `M8`, `M8x1`, `M10`, `M10x1.25`, `M12`,
 //! `M12x1.25`, `M14x1.5`, `M16`, `M16x1.5`, `M18x1.5`, `M20`, `M20x1.5`,
-//! `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`) or one unified inch
+//! `M24`, `M24x2`, `M30`, `M30x2`, `M36`, `M36x3`), one unified inch
 //! UNC/UNF thread name (`#4-40`, `#6-32`, `#8-32`, `#10-24`, `#10-32`,
 //! `1/4-20`, `1/4-28`, `5/16-18`, `5/16-24`, `3/8-16`, `3/8-24`, `7/16-14`,
 //! `1/2-13`, `1/2-20`, `5/8-11`, `3/4-10`, `3/4-16`, `7/8-9`, `7/8-14`, `1-8`,
-//! `1-12`, `1-1/4-7`, `1-1/4-12`).
+//! `1-12`, `1-1/4-7`, `1-1/4-12`) or one BSPP parallel pipe thread name
+//! (`G1/8`, `G1/4`, `G3/8`, `G1/2`, `G3/4`, `G1`, `G1-1/4`, `G1-1/2`, `G2`).
 //! A custom metric thread `M<major>x<pitch>` (case-insensitive `M`/`m` and
 //! `x`/`X`) or a custom metric trapezoidal thread `Tr<major>x<pitch>`
 //! (case-insensitive `Tr`/`TR`/`tr` and `x`/`X`) is accepted when both numbers
@@ -22,7 +23,8 @@
 //! standard keeps its table nominal. The host derives the custom tap-drill
 //! diameter as `major - pitch`.
 //! Standard names are matched case-insensitively; the canonical metric name
-//! (uppercase `M`, lowercase `x`) or the canonical inch name (number sign,
+//! (uppercase `M`, lowercase `x`), the canonical inch name (number sign,
+//! slash and hyphen kept) or the canonical BSPP pipe name (uppercase `G`,
 //! slash and hyphen kept) is stored in `thread_standard` and its nominal
 //! diameter in `thread_nominal`.
 //!
@@ -130,6 +132,23 @@ const INCH_THREAD_NAMES: [(&str, f64); 23] = [
     ("1-1/4-12", 31.75),
 ];
 
+/// BSPP (ISO 228) parallel pipe thread names and nominal (major outside)
+/// diameters in millimetres (9). The host's authoritative table (with
+/// tap-drill diameter) is `PIPE_THREADS` in
+/// `crates/cad-app/src/app_hole/thread.rs`; the front-end `PIPE_THREADS`
+/// mirrors it for the panel.
+const PIPE_THREAD_NAMES: [(&str, f64); 9] = [
+    ("G1/8", 9.728),
+    ("G1/4", 13.157),
+    ("G3/8", 16.662),
+    ("G1/2", 20.955),
+    ("G3/4", 26.441),
+    ("G1", 33.249),
+    ("G1-1/4", 41.910),
+    ("G1-1/2", 47.803),
+    ("G2", 59.614),
+];
+
 /// Resolve one standard metric coarse or fine thread name case-insensitively.
 fn metric_thread_name(token: &str) -> Option<(&'static str, f64)> {
     METRIC_THREAD_NAMES
@@ -146,10 +165,21 @@ fn inch_thread_name(token: &str) -> Option<(&'static str, f64)> {
         .copied()
 }
 
-/// Resolve one standard thread name (ISO metric coarse/fine or unified inch
-/// UNC/UNF) case-insensitively to its canonical name and nominal diameter.
+/// Resolve one BSPP parallel pipe thread name case-insensitively (`G`/`g`).
+fn pipe_thread_name(token: &str) -> Option<(&'static str, f64)> {
+    PIPE_THREAD_NAMES
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(token))
+        .copied()
+}
+
+/// Resolve one standard thread name (ISO metric coarse/fine, unified inch
+/// UNC/UNF or BSPP parallel pipe) case-insensitively to its canonical name and
+/// nominal diameter.
 fn thread_standard_name(token: &str) -> Option<(&'static str, f64)> {
-    metric_thread_name(token).or_else(|| inch_thread_name(token))
+    metric_thread_name(token)
+        .or_else(|| inch_thread_name(token))
+        .or_else(|| pipe_thread_name(token))
 }
 
 /// Parse the `<major>x<pitch>` tail shared by the custom metric and custom
@@ -274,14 +304,15 @@ fn parse_thread(nominal: &str) -> Result<(f64, Option<String>), String> {
             "hole.thread: HOLE THREAD takes a positive finite nominal diameter, an ISO metric \
              coarse or fine thread M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, \
              M8x1, M10, M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, \
-             M20x1.5, M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF \
+             M20x1.5, M24, M24x2, M30, M30x2, M36, M36x3, a unified inch UNC/UNF \
              thread #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
              5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, \
-             7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, or a custom metric thread \
-             M<major>x<pitch> (positive finite major and pitch, pitch < major, both at \
-             most {HOLE_MAX_DEPTH}), or a custom trapezoidal thread Tr<major>x<pitch> \
-             (positive finite major and pitch, pitch < major, both at most \
-             {HOLE_MAX_DEPTH}); got {nominal}"
+             7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel pipe thread \
+             G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2, or a custom metric \
+             thread M<major>x<pitch> (positive finite major and pitch, pitch < major, \
+             both at most {HOLE_MAX_DEPTH}), or a custom trapezoidal thread \
+             Tr<major>x<pitch> (positive finite major and pitch, pitch < major, both at \
+             most {HOLE_MAX_DEPTH}); got {nominal}"
         )
     })?;
     if !(value.is_finite() && value > 0.0) {
@@ -395,9 +426,11 @@ fn parse_values(
 /// countersink takes a finite positive diameter and a finite positive angle
 /// (the `(0, 180)` range is enforced by the host). `THREAD` takes either a
 /// finite positive numeric length at most `HOLE_MAX_DEPTH` or a standard
-/// thread name: an ISO metric coarse or fine name (`M3`..`M36x3`) or a
-/// unified inch UNC/UNF name (`#4-40`..`1-1/4-12`), case-insensitive; stored in
-/// its canonical form in `thread_standard` with its nominal in
+/// thread name: an ISO metric coarse or fine name (`M3`..`M36x3`), a unified
+/// inch UNC/UNF name (`#4-40`..`1-1/4-12`) or a BSPP parallel pipe name
+/// (`G1/8`..`G2`), case-insensitive (the `G` pipe names match only their
+/// canonical spelling: uppercase/lowercase `G`, slash and hyphen kept); stored
+/// in its canonical form in `thread_standard` with its nominal in
 /// `thread_nominal`. A custom metric `M<major>x<pitch>` or custom trapezoidal
 /// `Tr<major>x<pitch>` (positive finite numbers, pitch smaller than the major
 /// diameter, both at most `HOLE_MAX_DEPTH`) is also accepted and canonicalised

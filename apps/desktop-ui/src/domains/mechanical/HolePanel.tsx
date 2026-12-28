@@ -7,13 +7,14 @@
 // cuts one hole, preceded by an optional counterbore cylinder or countersink
 // cone in every form, and optionally appends `THREAD <nominal>` (a cosmetic
 // construction circle on the host; empty means no thread). A standard thread
-// `<select>` (the 26 ISO metric coarse/fine names `M3`..`M36x3` plus the 23
-// unified inch UNC/UNF names `#4-40`..`1-1/4-12`) fills the hole diameter with
-// that standard's tap-drill diameter and the thread field with the designation;
-// the user may still edit both freely, and the builder requires the diameter to
-// match the tap drill. A custom metric `M<major>x<pitch>` or custom metric
-// trapezoidal `Tr<major>x<pitch>` can be typed into the thread field directly
-// (neither joins the standard select; the builder requires `major - pitch`).
+// `<select>` (the 26 ISO metric coarse/fine names `M3`..`M36x3`, the 23
+// unified inch UNC/UNF names `#4-40`..`1-1/4-12` and the 9 BSPP parallel pipe
+// names `G1/8`..`G2`) fills the hole diameter with that standard's tap-drill
+// diameter and the thread field with the designation; the user may still edit
+// both freely, and the builder requires the diameter to match the tap drill.
+// A custom metric `M<major>x<pitch>` or custom metric trapezoidal
+// `Tr<major>x<pitch>` can be typed into the thread field directly (neither
+// joins the standard select; the builder requires `major - pitch`).
 // This panel only builds the line through
 // `holeCommand` and dispatches it on the one `cad_command` funnel. A host
 // refusal is shown verbatim; an unusable input is named locally before IPC.

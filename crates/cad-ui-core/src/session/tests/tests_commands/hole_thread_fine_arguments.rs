@@ -129,10 +129,11 @@ fn hole_thread_fine_refuses_unknown_designations_as_hole_thread() {
         error.contains(
             "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
              M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, \
-             M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF thread \
+             M24, M24x2, M30, M30x2, M36, M36x3, a unified inch UNC/UNF thread \
              #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
              5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, \
-             3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12"
+             3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel \
+             pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2"
         ),
         "{error}"
     );
@@ -317,10 +318,11 @@ fn hole_thread_inch_refuses_unknown_designations_as_hole_thread() {
         error.contains(
             "M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, M6x0.75, M8, M8x1, M10, \
              M10x1.25, M12, M12x1.25, M14x1.5, M16, M16x1.5, M18x1.5, M20, M20x1.5, \
-             M24, M24x2, M30, M30x2, M36, M36x3, or a unified inch UNC/UNF thread \
+             M24, M24x2, M30, M30x2, M36, M36x3, a unified inch UNC/UNF thread \
              #4-40, #6-32, #8-32, #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, \
              5/16-24, 3/8-16, 3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, \
-             3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12"
+             3/4-16, 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel \
+             pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, G1-1/2, G2"
         ),
         "{error}"
     );
@@ -369,7 +371,7 @@ fn hole_thread_metric_extended_parses_all_six_designations_on_all_three_forms() 
 }
 
 #[test]
-fn hole_thread_accepts_all_forty_nine_standard_names_with_their_nominal() {
+fn hole_thread_accepts_all_fifty_eight_standard_names_with_their_nominal() {
     let metric: [(&str, f64); 26] = [
         ("M3", 3.0),
         ("M3x0.35", 3.0),
@@ -423,8 +425,19 @@ fn hole_thread_accepts_all_forty_nine_standard_names_with_their_nominal() {
         ("1-1/4-7", 31.75),
         ("1-1/4-12", 31.75),
     ];
-    assert_eq!(metric.len() + inch.len(), 49);
-    for (name, nominal) in metric.into_iter().chain(inch) {
+    let pipe: [(&str, f64); 9] = [
+        ("G1/8", 9.728),
+        ("G1/4", 13.157),
+        ("G3/8", 16.662),
+        ("G1/2", 20.955),
+        ("G3/4", 26.441),
+        ("G1", 33.249),
+        ("G1-1/4", 41.91),
+        ("G1-1/2", 47.803),
+        ("G2", 59.614),
+    ];
+    assert_eq!(metric.len() + inch.len() + pipe.len(), 58);
+    for (name, nominal) in metric.into_iter().chain(inch).chain(pipe) {
         let parsed = parse_hole_argument(&format!("1 2 20 12 THREAD {name}"))
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_eq!(parsed.thread_standard.as_deref(), Some(name), "{name}");
@@ -438,6 +451,9 @@ fn hole_thread_accepts_all_forty_nine_standard_names_with_their_nominal() {
         parse_hole_argument("1 2 29.765625 12 THREAD 1-1/4-12").expect("THREAD 1-1/4-12");
     assert_eq!(largest_inch.thread_standard.as_deref(), Some("1-1/4-12"));
     assert_eq!(largest_inch.thread_nominal, Some(31.75));
+    let largest_pipe = parse_hole_argument("1 2 56 12 THREAD G2").expect("THREAD G2");
+    assert_eq!(largest_pipe.thread_standard.as_deref(), Some("G2"));
+    assert_eq!(largest_pipe.thread_nominal, Some(59.614));
 }
 
 #[test]

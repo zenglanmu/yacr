@@ -14,11 +14,13 @@
 //!
 //! Validation runs before selection or any kernel work. When `thread_standard`
 //! names a standard thread — one of the 26 ISO metric coarse or fine
-//! designations in [`METRIC_THREADS`] (`M3`..`M36x3`) or one of the 23
-//! unified inch UNC/UNF designations in [`INCH_THREADS`] (`#4-40`..`1-1/4-12`) —
-//! the name is resolved case-insensitively by [`thread_standard`] (unknown or
-//! damaged strings are `hole.thread`) and the main hole `diameter` must equal
-//! that standard's tap-drill diameter within `1e-6` (`hole.thread_standard`).
+//! designations in [`METRIC_THREADS`] (`M3`..`M36x3`), one of the 23
+//! unified inch UNC/UNF designations in [`INCH_THREADS`] (`#4-40`..`1-1/4-12`),
+//! or one of the 9 BSPP (ISO 228) parallel pipe designations in
+//! [`PIPE_THREADS`] (`G1/8`..`G2`) — the name is resolved case-insensitively by
+//! [`thread_standard`] (unknown or damaged strings are `hole.thread`) and the
+//! main hole `diameter` must equal that standard's tap-drill diameter within
+//! `1e-6` (`hole.thread_standard`).
 //! Only then does the existing nominal validation run: a non-finite or
 //! non-positive nominal (or one above [`HOLE_MAX_THREAD_NOMINAL`]) is
 //! `hole.thread`; a nominal not larger than the main hole diameter is
@@ -416,6 +418,75 @@ pub(super) const INCH_THREADS: [InchThread; 23] = [
     },
 ];
 
+/// One BSPP (ISO 228) parallel pipe thread: the designation, nominal (major
+/// outside) diameter and tap-drill diameter, in millimetres. The designation
+/// keeps the uppercase `G` prefix, slash and hyphen (`G1/8`, `G1/2`,
+/// `G1-1/4`); only the canonical spelling (case-insensitive `G`/`g`) is
+/// accepted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct PipeThread {
+    /// Canonical designation such as `G1/8`, `G1/2` or `G1-1/4`.
+    pub(super) name: &'static str,
+    /// Nominal (major outside) diameter: also the cosmetic circle diameter.
+    #[allow(dead_code)]
+    pub(super) nominal: f64,
+    /// Tap-drill hole diameter required for this standard.
+    pub(super) tap_drill: f64,
+}
+
+/// The supported BSPP (ISO 228) parallel pipe thread table (the single Rust
+/// source; the front-end `PIPE_THREADS` in
+/// `apps/desktop-ui/src/domains/mechanical/hole.ts` mirrors it for the panel
+/// and the grammar resolves only the nominal). Every `tap_drill` is the common
+/// BSPP tap-drill diameter in millimetres.
+pub(super) const PIPE_THREADS: [PipeThread; 9] = [
+    PipeThread {
+        name: "G1/8",
+        nominal: 9.728,
+        tap_drill: 8.8,
+    },
+    PipeThread {
+        name: "G1/4",
+        nominal: 13.157,
+        tap_drill: 11.8,
+    },
+    PipeThread {
+        name: "G3/8",
+        nominal: 16.662,
+        tap_drill: 15.25,
+    },
+    PipeThread {
+        name: "G1/2",
+        nominal: 20.955,
+        tap_drill: 19.0,
+    },
+    PipeThread {
+        name: "G3/4",
+        nominal: 26.441,
+        tap_drill: 24.5,
+    },
+    PipeThread {
+        name: "G1",
+        nominal: 33.249,
+        tap_drill: 30.75,
+    },
+    PipeThread {
+        name: "G1-1/4",
+        nominal: 41.910,
+        tap_drill: 39.0,
+    },
+    PipeThread {
+        name: "G1-1/2",
+        nominal: 47.803,
+        tap_drill: 44.0,
+    },
+    PipeThread {
+        name: "G2",
+        nominal: 59.614,
+        tap_drill: 56.0,
+    },
+];
+
 /// Largest accepted tap-drill diameter difference: `5` vs `5.0` and parsed
 /// decimals such as `6.8` compare within this tolerance.
 const TAP_DRILL_TOLERANCE: f64 = 1e-6;
@@ -437,16 +508,28 @@ fn inch_thread(name: &str) -> Option<&'static InchThread> {
         .find(|thread| thread.name.eq_ignore_ascii_case(name.trim()))
 }
 
-/// Resolve a standard designation (ISO metric coarse/fine or unified inch
-/// UNC/UNF) case-insensitively to its canonical name, nominal (major) diameter
-/// and tap-drill diameter, in millimetres. The host validates the main hole
-/// diameter against the tap drill; the grammar mirrors only the name and
-/// nominal.
+/// Resolve one BSPP parallel pipe designation case-insensitively (`G`/`g`; the
+/// digits, `/` and `-` of the canonical names carry no case; the canonical
+/// name is returned).
+fn pipe_thread(name: &str) -> Option<&'static PipeThread> {
+    PIPE_THREADS
+        .iter()
+        .find(|thread| thread.name.eq_ignore_ascii_case(name.trim()))
+}
+
+/// Resolve a standard designation (ISO metric coarse/fine, unified inch
+/// UNC/UNF or BSPP parallel pipe) case-insensitively to its canonical name,
+/// nominal (major) diameter and tap-drill diameter, in millimetres. The host
+/// validates the main hole diameter against the tap drill; the grammar mirrors
+/// only the name and nominal.
 pub(super) fn thread_standard(name: &str) -> Option<(&'static str, f64, f64)> {
     if let Some(thread) = metric_thread(name) {
         return Some((thread.name, thread.nominal, thread.tap_drill));
     }
-    inch_thread(name).map(|thread| (thread.name, thread.nominal, thread.tap_drill))
+    if let Some(thread) = inch_thread(name) {
+        return Some((thread.name, thread.nominal, thread.tap_drill));
+    }
+    pipe_thread(name).map(|thread| (thread.name, thread.nominal, thread.tap_drill))
 }
 
 /// Parse one plain decimal (`[+-]digits[.digits]`) the same narrow way the
@@ -557,14 +640,15 @@ pub(super) fn validate_thread(input: &HoleInput) -> CadResult<Option<f64>> {
                                  coarse or fine thread M3, M3x0.35, M4, M4x0.5, M5, M5x0.5, M6, \
                                  M6x0.75, M8, M8x1, M10, M10x1.25, M12, M12x1.25, M14x1.5, M16, \
                                  M16x1.5, M18x1.5, M20, M20x1.5, M24, M24x2, M30, M30x2, M36, \
-                                 M36x3, or a unified inch UNC/UNF thread #4-40, #6-32, #8-32, \
+                                 M36x3, a unified inch UNC/UNF thread #4-40, #6-32, #8-32, \
                                  #10-24, #10-32, 1/4-20, 1/4-28, 5/16-18, 5/16-24, 3/8-16, \
                                  3/8-24, 7/16-14, 1/2-13, 1/2-20, 5/8-11, 3/4-10, 3/4-16, \
-                                 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, or a custom \
-                                 metric thread M<major>x<pitch> (positive finite major and \
-                                 pitch, pitch < major), or a custom trapezoidal thread \
-                                 Tr<major>x<pitch> (positive finite major and pitch, pitch \
-                                 < major)"
+                                 7/8-9, 7/8-14, 1-8, 1-12, 1-1/4-7, 1-1/4-12, a BSPP parallel \
+                                 pipe thread G1/8, G1/4, G3/8, G1/2, G3/4, G1, G1-1/4, \
+                                 G1-1/2, G2, or a custom metric thread M<major>x<pitch> \
+                                 (positive finite major and pitch, pitch < major), or a \
+                                 custom trapezoidal thread Tr<major>x<pitch> (positive \
+                                 finite major and pitch, pitch < major)"
                             ),
                         )
                     })?;

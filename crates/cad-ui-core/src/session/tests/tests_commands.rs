@@ -51,6 +51,7 @@ mod hole_custom_thread_arguments;
 mod hole_thread_arguments;
 mod hole_thread_fine_arguments;
 mod hole_trapezoidal_thread_arguments;
+mod hole_pipe_thread_arguments;
 mod ibl_environment;
 mod image_arguments;
 mod import_accounting;
