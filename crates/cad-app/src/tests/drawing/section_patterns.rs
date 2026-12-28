@@ -348,7 +348,10 @@ fn ansi32_draws_two_parallel_dashed_families_at_three_times_step_with_sqrt2_phas
                 k * period + dash
             );
             assert!(t2 - t1 > 1e-9, "line {line} dash {j} has positive length");
-            assert!(t2 - t1 <= dash + 1e-9, "line {line} dash {j} is at most step");
+            assert!(
+                t2 - t1 <= dash + 1e-9,
+                "line {line} dash {j} is at most step"
+            );
             let on_boundary = |(x, y): (f64, f64)| {
                 x.abs() < 1e-9
                     || (x - 100.0).abs() < 1e-9

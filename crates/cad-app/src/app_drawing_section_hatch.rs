@@ -180,9 +180,9 @@ fn append_family(
         if let Some((a, b)) = clip_hatch_segment(x0, x1, y0, y1, direction, normal, offset) {
             match dash_spec {
                 None => segments.push((a, b)),
-                Some((dash, gap)) => append_dashed_span(
-                    segments, a, b, direction, normal, offset, dash, gap,
-                ),
+                Some((dash, gap)) => {
+                    append_dashed_span(segments, a, b, direction, normal, offset, dash, gap)
+                }
             }
             *lines_emitted += 1;
         }
@@ -237,11 +237,7 @@ fn append_dashed_span(
         let lo = t_start.max(dash_start);
         let hi = t_end.min(dash_end);
         if hi - lo > 1e-9 {
-            let start = if lo == t_start {
-                span_start
-            } else {
-                point(lo)
-            };
+            let start = if lo == t_start { span_start } else { point(lo) };
             let end = if hi == t_end { span_end } else { point(hi) };
             segments.push((start, end));
         }
