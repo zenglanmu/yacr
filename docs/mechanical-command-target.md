@@ -189,6 +189,7 @@ A new command counts only when all of these are true:
 | 153 (2026-12-28) | DRAWMODELITEMS uses selected projected view: when selection is whole entities on one VIEW_* copy layer matching an unfrozen VIEW layer of a supported viewport, project with that viewport (right band etc); default/mixed/unmappable fall back to first view; new tests 6 (FRONT right band, TOP/model/mixed fallback, same-layer multi, unmapped/other sheet, STANDARD FRONT 2nd/RIGHT 3rd); hint copy update; no new ID/schema/minor/i18n key | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_view.rs`, `crates/cad-app/src/app_drawing_items_model.rs`, `docs/validation-mechanical-ui-r242-modelitemsview.md` |
 | 154 (2026-12-28) | DRAWMODELITEMS true directional projection for selected views: view_layer_rotation(VIEW_TOP identity, VIEW_<DIR> uses DRAWVIEW projection_rotation); LINE/CIRCLE/ARC/ELLIPSE points, normals, major axes rotated and flattened before viewport.model_to_paper; model measurements unchanged; rotated normals not facing view skipped; identity default/fallback unchanged; new tests 7 (rotation mapping, 3D FRONT/RIGHT/ISO lines, FRONT XZ circle/arc/ellipse vs XY skipped, RIGHT YZ circle, ISO XY circle skipped + Z line) plus r242 planar fixtures recalculated 16→4 objects; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_projection.rs`, `crates/cad-app/src/tests/drawing/model_items_view.rs`, `crates/cad-app/src/app_drawing_items_model.rs`, `docs/validation-mechanical-ui-r243-modelitemsprojection.md` |
 | 155 (2026-12-28) | DRAWSMARTDIM dimensions selected view/section/detail copy geometry: copy layer prefixes VIEW_/SECTION_/DETAIL_, unique unfrozen copy layer of a supported viewport, value = displayed copy length/2r/r/2*major; hidden/unmapped/ambiguous copy layers keep refusals; model selection + two-line angle unchanged; new tests 10 (FRONT copy line/circle/arc, ISO copy ellipse projected length, TOP/STANDARD RIGHT viewports, hidden/unmapped refusals, Paper/angle refusals, SECTION/DETAIL copy lines); old r241 copy refusal updated; hint copy update; no new ID/schema/minor/i18n key | 0 | 0 | `crates/cad-app/src/tests/drawing/smart_dim_copy.rs`, `crates/cad-app/src/app_drawing_items.rs`, `docs/validation-mechanical-ui-r244-smartdimcopy.md` |
+| 156 (2026-12-28) | View Palette field-label polish + real-host evidence: label spans `flex:0 0 auto; white-space:nowrap` so 视图比例/旋转角度（度，可选） stay on one line in 250px tray (screenshot r245); CSS assertion in drawing-view-palette.test.ts; probe fills rotation 90 and clicks 前视 (no error; fields reported); no new ID/schema/minor/i18n; capability stays 249 | 0 | 0 | `docs/evidence/mechanical-ui-r245-2026-12-28/`, `apps/desktop-ui/src/domains/drawing/drawing-view-palette.css`, `docs/validation-mechanical-ui-r245-2026-12-28.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -580,6 +581,9 @@ and one capability (directional model-items projection for selected views; capab
 `.ymodel` minor stays **98**.
 Tranche 155 (2026-12-28, round 244) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (DRAWSMARTDIM on view/section/detail copy geometry; capability count 248 → 249);
+`.ymodel` minor stays **98**.
+Tranche 156 (2026-12-28, round 245) adds no new command ID (new-ID count stays 36 / 100)
+and no new capability (View Palette label polish + real-host evidence; capability count stays 249);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component

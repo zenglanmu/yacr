@@ -288,6 +288,10 @@ test('the rotation field keeps its own error element and local style', async () 
   );
   assert.ok(rule.includes('margin: 0;'));
   assert.ok(rule.includes('color: var(--danger);'));
+
+  const labelRule = blockFor(css, `${ROOT} .drawing-view-palette__scale > span`);
+  assert.ok(labelRule.includes('flex: 0 0 auto;'));
+  assert.ok(labelRule.includes('white-space: nowrap;'));
 });
 
 test('the palette uses only its shipped catalog keys and the existing command seam', async () => {
