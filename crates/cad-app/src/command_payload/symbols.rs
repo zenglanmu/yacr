@@ -29,11 +29,13 @@ pub enum BalloonShape {
     /// A swallowtail flag: a rectangle with a concave notch on the right
     /// midpoint.
     Flag,
+    /// A regular pentagon point up, vertices at 90°, 162°, 234°, 306°, 18°.
+    Pentagon,
 }
 
 impl BalloonShape {
     /// The lowercase diagnostic token (`circle`, `square`, `triangle`,
-    /// `hexagon`, `diamond`, `flag`).
+    /// `hexagon`, `diamond`, `flag`, `pentagon`).
     pub fn as_token(self) -> &'static str {
         match self {
             Self::Circle => "circle",
@@ -42,6 +44,7 @@ impl BalloonShape {
             Self::Hexagon => "hexagon",
             Self::Diamond => "diamond",
             Self::Flag => "flag",
+            Self::Pentagon => "pentagon",
         }
     }
 
@@ -59,6 +62,8 @@ impl BalloonShape {
             Some(Self::Diamond)
         } else if token.eq_ignore_ascii_case("FLAG") {
             Some(Self::Flag)
+        } else if token.eq_ignore_ascii_case("PENTAGON") {
+            Some(Self::Pentagon)
         } else {
             None
         }
@@ -66,7 +71,7 @@ impl BalloonShape {
 }
 
 /// The payload of one
-/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG]`
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON]`
 /// placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {

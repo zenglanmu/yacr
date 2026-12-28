@@ -3,7 +3,8 @@
 //! Every shape is a static paper outline in the same 5 mm half-extent as the
 //! default circle. Square vertices sit at 45° + k·90° (axis aligned), triangle
 //! vertices at 90° + k·120° (apex up), hexagon vertices at k·60° (flat top)
-//! and diamond vertices at k·90°. The swallowtail flag spans `±R` in both
+//! diamond vertices at k·90°, and pentagon vertices at 90° + k·72° (regular
+//! pentagon, point up). The swallowtail flag spans `±R` in both
 //! axes with a concave notch at `(x + 0.55·R, y)`. Polygon outlines are closed
 //! paper `LINE` cycles on layer 0 in the symbol band. A leader starts where
 //! the ray from the centre to the target meets the outline: the regular
@@ -73,6 +74,19 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
                 (x - BALLOON_RADIUS, y + BALLOON_RADIUS),
             ]
         }
+        BalloonShape::Pentagon => {
+            let first = std::f64::consts::FRAC_PI_2;
+            let step = std::f64::consts::TAU / 5.0;
+            (0..5)
+                .map(|index| {
+                    let angle = first + index as f64 * step;
+                    (
+                        x + BALLOON_RADIUS * angle.cos(),
+                        y + BALLOON_RADIUS * angle.sin(),
+                    )
+                })
+                .collect()
+        }
     }
 }
 
@@ -116,11 +130,13 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 BalloonShape::Triangle => 3.0,
                 BalloonShape::Hexagon => 6.0,
                 BalloonShape::Diamond => 4.0,
+                BalloonShape::Pentagon => 5.0,
                 BalloonShape::Circle | BalloonShape::Flag => unreachable!(),
             };
             let vertex_offset = match shape {
                 BalloonShape::Square => std::f64::consts::FRAC_PI_4,
                 BalloonShape::Triangle => std::f64::consts::FRAC_PI_2,
+                BalloonShape::Pentagon => std::f64::consts::FRAC_PI_2,
                 BalloonShape::Hexagon
                 | BalloonShape::Diamond
                 | BalloonShape::Circle

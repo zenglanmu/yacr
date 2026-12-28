@@ -1,4 +1,4 @@
-//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG`: the
+//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON`: the
 //! static paper outlines and the exact outline/leader-rim intersection. The
 //! default circle stays covered by `balloon_leader` and `symbols`.
 
@@ -292,6 +292,31 @@ fn flag_balloon_writes_a_five_edge_swallowtail_outline_with_centered_text() {
 }
 
 #[test]
+fn pentagon_balloon_writes_five_closed_edges_and_centered_text() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let radius = 5.0_f64;
+    let vertex = |degrees: f64| {
+        let angle = degrees.to_radians();
+        (35.0 + radius * angle.cos(), 200.0 + radius * angle.sin())
+    };
+    assert_outline(
+        &mut app,
+        &mut session,
+        crate::BalloonShape::Pentagon,
+        &[
+            vertex(90.0),
+            vertex(162.0),
+            vertex(234.0),
+            vertex(306.0),
+            vertex(18.0),
+        ],
+        "BALLOON: wrote item 7 as a 5 mm paper pentagon outline at (35 , 200); leaders, \
+         associative BOM links and a symbol library are NOT IMPLEMENTED",
+    );
+}
+
+#[test]
 fn polygon_leaders_start_at_the_exact_outline_rim() {
     let (mut app, mut session) = balloon_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
@@ -332,6 +357,34 @@ fn polygon_leaders_start_at_the_exact_outline_rim() {
             [80.0, 200.0],
             (40.0, 200.0),
             10,
+        ),
+        (
+            crate::BalloonShape::Pentagon,
+            [35.0, 260.0],
+            (35.0, 205.0),
+            9,
+        ),
+        (
+            crate::BalloonShape::Pentagon,
+            [
+                35.0 + 10.0 * 162.0_f64.to_radians().cos(),
+                200.0 + 10.0 * 162.0_f64.to_radians().sin(),
+            ],
+            (
+                35.0 + 5.0 * 162.0_f64.to_radians().cos(),
+                200.0 + 5.0 * 162.0_f64.to_radians().sin(),
+            ),
+            9,
+        ),
+        (
+            crate::BalloonShape::Pentagon,
+            [80.0, 200.0],
+            (
+                35.0 + 5.0 * (std::f64::consts::PI / 5.0).cos()
+                    / (std::f64::consts::PI / 10.0).cos(),
+                200.0,
+            ),
+            9,
         ),
     ];
     for (shape, target, rim, expected_rows) in cases {
@@ -447,6 +500,7 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::Hexagon, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Diamond, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Flag, [35.0, 200.0], "centre"),
+        (crate::BalloonShape::Pentagon, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Square, [35.0 + half, 200.0], "rim"),
         (crate::BalloonShape::Triangle, [35.0, 205.0], "rim"),
         (crate::BalloonShape::Hexagon, [40.0, 200.0], "rim"),
@@ -455,6 +509,7 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::Flag, [30.0, 200.0], "rim"),
         (crate::BalloonShape::Flag, [37.75, 200.0], "rim"),
         (crate::BalloonShape::Flag, [35.0, 205.0], "rim"),
+        (crate::BalloonShape::Pentagon, [35.0, 205.0], "rim"),
     ] {
         let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
             .expect_err("refused leader");
@@ -536,7 +591,14 @@ fn circle_shape_keeps_the_default_circle_geometry_and_message() {
         crate::BalloonShape::from_token("HEXAGON"),
         Some(crate::BalloonShape::Hexagon)
     );
-    assert_eq!(crate::BalloonShape::from_token("pentagon"), None);
+    assert_eq!(
+        crate::BalloonShape::from_token("pentagon"),
+        Some(crate::BalloonShape::Pentagon)
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("PENTAGON"),
+        Some(crate::BalloonShape::Pentagon)
+    );
     assert_eq!(crate::BalloonShape::default(), crate::BalloonShape::Circle);
     assert_eq!(crate::BalloonShape::Triangle.as_token(), "triangle");
     assert_eq!(
@@ -549,4 +611,5 @@ fn circle_shape_keeps_the_default_circle_geometry_and_message() {
     );
     assert_eq!(crate::BalloonShape::Diamond.as_token(), "diamond");
     assert_eq!(crate::BalloonShape::Flag.as_token(), "flag");
+    assert_eq!(crate::BalloonShape::Pentagon.as_token(), "pentagon");
 }

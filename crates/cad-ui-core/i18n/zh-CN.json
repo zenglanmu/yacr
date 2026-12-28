@@ -3987,6 +3987,7 @@
   "drawing.balloon.shape.hexagon": "六边形",
   "drawing.balloon.shape.diamond": "菱形",
   "drawing.balloon.shape.flag": "旗形",
+  "drawing.balloon.shape.pentagon": "五边形",
   "drawing.symbols.datum_leader_x": "基准引线目标 X（可选）",
   "drawing.symbols.datum_leader_y": "基准引线目标 Y（可选）",
   "drawing.symbols.datum": "插入基准要素",

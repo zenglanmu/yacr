@@ -80,7 +80,7 @@ fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
             .expect_err("refused");
         assert!(
             error.contains(
-                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG]"
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON]"
             ),
             "the balloon_argument refusal names the new syntax: {error}"
         );
@@ -103,6 +103,11 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         "3 35 200 SHAPE TRIANGLE LEADER 80 220",
         "3 35 200 LEADER 80 220 SHAPE DIAMOND",
         "3 35 200 SHAPE FLAG LEADER 80 220",
+        "3 35 200 SHAPE PENTAGON",
+        "3 35 200 shape pentagon",
+        "3 35 200 Shape PeNtAgOn",
+        "3 35 200 LEADER 80 220 SHAPE PENTAGON",
+        "3 35 200 SHAPE PENTAGON LEADER 80 220",
         "1 -10 2.5 leader -5 3.25 shape hexagon",
         "1 -10 2.5 shape hexagon leader -5 3.25",
         "12 0 0 shape circle",
@@ -124,7 +129,8 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
     for argument in [
         "3 35 200 SHAPE",
         "3 35 200 SHAPE SQUARE SHAPE HEXAGON",
-        "3 35 200 SHAPE PENTAGON",
+        "3 35 200 SHAPE OCTAGON",
+        "3 35 200 SHAPE PENTAGON SHAPE PENTAGON",
         "3 35 200 SHAPE SQUARE 1",
         "3 35 200 SHAPE SQUARE SHAPE",
         "3 35 200 SHAPE DIAMOND SHAPE FLAG",
@@ -145,7 +151,7 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         );
         assert!(
             error.contains(
-                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG]"
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON]"
             ),
             "{argument} names the full syntax: {error}"
         );
