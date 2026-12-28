@@ -168,3 +168,8 @@ python3 scripts/check-architecture.py
 - 新测试是合成几何单元测试，未新增真实 B-rep fixture 的 `MATE TANGENT` 端到端测试；
   创建路径经既有 `tangent_pair_supported` 委托，集成测试需主控按 §5 运行确认。
 - 本 lane 未运行编译/测试；若 Rust 类型或格式细节有误，由主控在 §5 命令中修正/确认。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo test -p cad-app --lib tangent` 70 passed / 1 ignored、`assembly_tangent_flip` 6、`assembly_tangent_cone` 5、`assembly_tangent_cone_sphere` 7、`assembly_tangent_cylinder` 7、`cad-app --lib` 5604 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11123、file-size 7562、architecture 42、file-naming、command-docs 0 mismatches）全部通过；`cargo fmt --all` 已格式化。
+- 本轮无截图（相切配合几何为 Rust 单元/集成测试级验证）。
