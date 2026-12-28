@@ -184,3 +184,8 @@ cargo check --workspace --lib --target wasm32-unknown-unknown --locked
 4. **测试几何/纸面适配**：旋转 90 的 LINE 与混合曲线 fixture 依赖生成的尺寸实体落在 A4 图纸内；
    若主控运行发现 `drawitem.nothing` 或对象数变化，应检查视口 fit/偏移翻向（已完成期望 helper 与 writer
    同式复算，但未运行验证）。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `lib_document.rs`/`model_items_rotated.rs`；`cargo fmt --all -- --check` 通过。
+- 主控验证：`cad-app --lib model_items` 45 passed、`cad-app --lib` 5488 / 3 ignored、`cad-ui-core --lib` 1616 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11105、file-size 7501、architecture 42）通过；本轮无前端改动（沿用 `npm test` 6763 基线）。

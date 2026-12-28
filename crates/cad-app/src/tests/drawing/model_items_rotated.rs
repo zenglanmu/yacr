@@ -99,10 +99,7 @@ fn rotation_record(
 ) -> Option<(f64, (f64, f64))> {
     let layout = active_layout(session);
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
-    let layer = drawing
-        .layers()
-        .find(|layer| layer.name == layer_name)?
-        .id;
+    let layer = drawing.layers().find(|layer| layer.name == layer_name)?.id;
     app.drawing_view_rotations
         .get(&(DocumentId(1), layout, layer))
         .copied()
@@ -323,10 +320,8 @@ fn expected_arc_leader(
     extra: Option<(f64, (f64, f64))>,
 ) -> ((f64, f64), (f64, f64)) {
     let mid = crate::app_extended_w9_draw::arc_point(center, normal, radius, start + sweep / 2.0);
-    let paper_mid = transform.model_to_paper(rotate_view_point(
-        view_frame_point(direction, mid),
-        extra,
-    ));
+    let paper_mid =
+        transform.model_to_paper(rotate_view_point(view_frame_point(direction, mid), extra));
     (
         (paper_mid.x, paper_mid.y),
         (paper_mid.x + 4.0, paper_mid.y + 4.0),
@@ -361,10 +356,7 @@ fn expected_ellipse_leader(
     let dx = paper_plus.x - paper_center.x;
     let dy = paper_plus.y - paper_center.y;
     let length = dx.hypot(dy);
-    assert!(
-        length > 1e-9,
-        "the fixture ellipse major axis must project"
-    );
+    assert!(length > 1e-9, "the fixture ellipse major axis must project");
     let anchor = (
         paper_plus.x + dx / length * 4.0,
         paper_plus.y + dy / length * 4.0,
@@ -418,13 +410,8 @@ fn unrotated_and_rotate_zero_views_match_and_record_nothing() {
         let written = written_entities(&app, &outcome);
         assert_eq!(written_texts(&written), vec!["10.00".to_string()]);
         let front = viewport_transform(&app, &session, 1);
-        let ((ax, ay), (bx, by), (tx, ty)) = expected_dimension_line(
-            "FRONT",
-            &front,
-            p3(0.0, 0.0, 0.0),
-            p3(10.0, 0.0, 0.0),
-            None,
-        );
+        let ((ax, ay), (bx, by), (tx, ty)) =
+            expected_dimension_line("FRONT", &front, p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0), None);
         assert_has_line(&written, (ax, ay), (bx, by), "unrotated front X line");
         assert_has_text(&written, "10.00", (tx, ty), "unrotated front X value");
         snapshots.push(written_geometries(&written));
@@ -474,15 +461,12 @@ fn front_rotate_90_moves_the_line_dimension_to_the_rotated_copy() {
     assert_has_line(&rotated, (ax, ay), (bx, by), "rotated front X line");
     assert_has_text(&rotated, "10.00", (tx, ty), "rotated front X value");
     // The same fixture without the extra rotation would land elsewhere.
-    let ((ux, uy), (vx, vy), _) = expected_dimension_line(
-        "FRONT",
-        &front,
-        p3(0.0, 0.0, 0.0),
-        p3(10.0, 0.0, 0.0),
-        None,
-    );
+    let ((ux, uy), (vx, vy), _) =
+        expected_dimension_line("FRONT", &front, p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0), None);
     assert!(
-        !rotated.iter().any(|entity| line_matches(entity, (ux, uy), (vx, vy))),
+        !rotated
+            .iter()
+            .any(|entity| line_matches(entity, (ux, uy), (vx, vy))),
         "the rotated output must not use the unrotated projection"
     );
 }
@@ -565,13 +549,7 @@ fn front_rotate_90_rotates_line_circle_arc_and_ellipse_dimensions() {
     );
     assert_has_line(&written, (ax, ay), (bx, by), "rotated front X line");
     assert_has_text(&written, "10.00", (tx, ty), "rotated front X value");
-    let (rim, anchor) = expected_diameter_leader(
-        "FRONT",
-        &front,
-        p3(0.0, 0.0, 10.0),
-        10.0,
-        extra,
-    );
+    let (rim, anchor) = expected_diameter_leader("FRONT", &front, p3(0.0, 0.0, 10.0), 10.0, extra);
     assert_has_line(&written, rim, anchor, "rotated front circle leader");
     assert_has_text(&written, "Ø20.00", anchor, "rotated front circle value");
     let (mid, arc_anchor) = expected_arc_leader(
@@ -665,13 +643,8 @@ fn redrawing_a_view_without_rotation_clears_the_rotation_record() {
         let written = written_entities(&app, &outcome);
         assert_eq!(written_texts(&written), vec!["10.00".to_string()]);
         let front = viewport_transform(&app, &session, 1);
-        let ((ax, ay), (bx, by), (tx, ty)) = expected_dimension_line(
-            "FRONT",
-            &front,
-            p3(0.0, 0.0, 0.0),
-            p3(10.0, 0.0, 0.0),
-            None,
-        );
+        let ((ax, ay), (bx, by), (tx, ty)) =
+            expected_dimension_line("FRONT", &front, p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0), None);
         assert_has_line(&written, (ax, ay), (bx, by), "redrawn front line");
         assert_has_text(&written, "10.00", (tx, ty), "redrawn front value");
     }
@@ -693,11 +666,8 @@ fn unselected_first_view_fallback_ignores_the_front_rotation_record() {
     let written = written_entities(&app, &outcome);
     assert_eq!(written_texts(&written), vec!["10.00".to_string()]);
     let top = viewport_transform(&app, &session, 0);
-    let ((ax, ay), (bx, by), (tx, ty)) = expected_dimension_line_from_points(
-        &top,
-        p3(0.0, 0.0, 0.0),
-        p3(10.0, 0.0, 0.0),
-    );
+    let ((ax, ay), (bx, by), (tx, ty)) =
+        expected_dimension_line_from_points(&top, p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0));
     assert_has_line(&written, (ax, ay), (bx, by), "fallback top line");
     assert_has_text(&written, "10.00", (tx, ty), "fallback top value");
 }

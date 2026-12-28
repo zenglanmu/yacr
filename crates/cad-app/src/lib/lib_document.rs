@@ -320,10 +320,8 @@ pub struct Application {
     /// viewport. Session state only: never saved in `.ymodel`, cleared when the
     /// document is replaced or reopened; an unrotated view or `ROTATE 0`
     /// records nothing and removes any stale entry for that layer.
-    pub(crate) drawing_view_rotations: BTreeMap<
-        (DocumentId, cad_domain::LayoutId, cad_domain::LayerId),
-        (f64, (f64, f64)),
-    >,
+    pub(crate) drawing_view_rotations:
+        BTreeMap<(DocumentId, cad_domain::LayoutId, cad_domain::LayerId), (f64, (f64, f64))>,
 }
 impl Default for Application {
     fn default() -> Self {
