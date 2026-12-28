@@ -161,6 +161,14 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // coordinates, text, border, alignment, padding and style; it dispatches the
   // typed `DRAWNOTE …` line.
   drawingNote: () => focusTrayPanel('drawing.note_panel'),
+  // The drawing Section View row: show the tray and open the panel that owns
+  // the cut-line coordinates, hatch angle/scale, view scale and hatch pattern;
+  // it dispatches the typed `SECTIONVIEW …` line.
+  drawingSection: () => focusTrayPanel('drawing.section_panel'),
+  // The drawing Detail View row: show the tray and open the panel that owns the
+  // circular/rectangular/polygonal/elliptical boundary and scale; it dispatches
+  // the typed `DETAILVIEW …` line.
+  drawingDetail: () => focusTrayPanel('drawing.detail_panel'),
   // The drawing View Palette (Insert > Model View and the Drawing tab): show the
   // tray and open the standard-view panel, which dispatches `DRAWVIEW`.
   viewPalette: () => focusTrayPanel('drawing.view_palette'),

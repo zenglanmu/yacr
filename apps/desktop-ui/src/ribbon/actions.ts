@@ -298,6 +298,20 @@ export const SHELL_ACTIONS = Object.freeze({
    * fire a value-less command.
    */
   drawingNote: 'drawingNote',
+  /**
+   * Opens the drawing Section View tray panel. Chrome-local like the Symbols
+   * panel: the panel owns the cut-line coordinates, hatch angle/scale, view
+   * scale and hatch pattern and sends the typed `SECTIONVIEW …` line, so the
+   * ribbon row must not fire a value-less command.
+   */
+  drawingSection: 'drawingSection',
+  /**
+   * Opens the drawing Detail View tray panel. Chrome-local like the Symbols
+   * panel: the panel owns the circular, rectangular, polygonal or elliptical
+   * boundary and the optional scale and sends the typed `DETAILVIEW …` line,
+   * so the ribbon row must not fire a value-less command.
+   */
+  drawingDetail: 'drawingDetail',
   // Opens the drawing View Palette tray panel. Chrome-local like the mates list:
   // the panel inserts a view through the existing `DRAWVIEW` spellings, so there
   // is no panel command of its own and no router token.

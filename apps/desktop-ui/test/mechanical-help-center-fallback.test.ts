@@ -171,7 +171,7 @@ test('the real catalog backs more hint rows through the naming fallback', async 
   const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
   const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
   assert.equal(explicit.length, 38, '38 first rows carry their own hintKey');
-  assert.equal(candidates.length, 140, '140 first rows without a hintKey yield a naming candidate');
+  assert.equal(candidates.length, 142, '142 first rows without a hintKey yield a naming candidate');
   assert.equal(backed.length, 10, 'the catalog actually carries ten of those candidates');
   assert.equal(
     MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
@@ -231,10 +231,10 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     MECHANICAL_HELP_ENTRIES.filter(
       entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
     ).length,
-    130,
-    '130 naming candidates are absent from the catalog and stay hidden',
+    132,
+    '132 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 178, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 180, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);

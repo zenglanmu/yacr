@@ -226,6 +226,12 @@ const DRAWING_VIEWS = panel('mechanical.drawing.views', 'mechanical.panel.drawin
   { id: 'mechanical.projected_bottom', labelKey: 'drawing.item.view_bottom', icon: 'viewBottom', command: 'DRAWVIEW BOTTOM' },
   { id: 'mechanical.projected_iso', labelKey: 'view.standard.isometric', icon: 'viewIsometric', command: 'DRAWVIEW ISO' },
   { id: 'mechanical.standard_3_view', labelKey: 'mechanical.item.standard_3_view', icon: 'viewTop', command: 'DRAWVIEW STANDARD', hintKey: 'mechanical.item.standard_3_view.hint' },
+  // Section and Detail views open the existing Section/Detail tray panels:
+  // the panels own the cut-line/boundary coordinates and the hatch/scale
+  // options and dispatch the real `SECTIONVIEW`/`DETAILVIEW` lines, so these
+  // rows carry a shell action instead of a value-less command.
+  { id: 'mechanical.section_view', labelKey: 'draw.kind.sectionview', icon: 'cut', action: SHELL_ACTIONS.drawingSection },
+  { id: 'mechanical.detail_view', labelKey: 'draw.kind.detailview', icon: 'zoomIn', action: SHELL_ACTIONS.drawingDetail },
   { id: 'mechanical.view_palette', labelKey: 'drawing.panel.view_palette', icon: 'drawing', action: SHELL_ACTIONS.viewPalette },
   { id: 'mechanical.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', hintKey: 'draw.kind.vports.hint' },
 ]);
