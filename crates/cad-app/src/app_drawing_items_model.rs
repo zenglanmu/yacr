@@ -1,5 +1,6 @@
 //! `DRAWMODELITEMS`: derive one dimension per visible model LINE, CIRCLE, ARC
-//! or full ELLIPSE on the active sheet's first supported projected view.
+//! or full ELLIPSE on the active sheet's first supported projected view, or on
+//! the viewport of the projected-view copy layer selected on the sheet.
 //!
 //! This is the bounded "Model Items" import. A LINE becomes a linear dimension
 //! between its projected endpoints (dimension line, two end ticks, value text);
@@ -22,9 +23,17 @@
 //! `DRAWSMARTDIM` leader/text anchor; a curve dimension whose generated paper
 //! entities fall outside the sheet is skipped as a whole (lines keep the
 //! existing `on_sheet` offset fallback) and overlapping leaders are not resolved.
+//!
+//! When the current selection consists entirely of whole entities on one
+//! `VIEW_*` copy layer of the active sheet and that layer is the viewport's
+//! only unfrozen `VIEW_*` layer, the dimensions are projected through that
+//! viewport's transform and clip (for example the right band of a `DRAWVIEW
+//! FRONT` sheet). Any other selection — model geometry, mixed layers, a
+//! sub-element, a foreign document or an unmapped `VIEW_*` layer — falls back
+//! to the first supported viewport. `DRAWSMARTDIM` still uses the first view.
 
 use crate::app_drawing::next_transaction_id;
-use crate::app_drawing_items::{first_supported_view, normal_faces_view};
+use crate::app_drawing_items::{first_supported_view, normal_faces_view, SupportedView};
 use crate::app_drawing_sheet::{
     diameter_dimension_entities, ellipse_major_dimension_entities, invalid, line_entity,
     plan_ellipse_major_dimension, radius_dimension_entities, EllipseMajorPlanned,
@@ -128,6 +137,73 @@ fn generated_on_sheet(entities: &[DbEntity], on_sheet: &impl Fn(f64, f64) -> boo
     })
 }
 
+/// The viewport named by the projected-view copy layer the current selection
+/// sits on, when the selection is exactly one whole-entity layer match.
+///
+/// `DRAWVIEW` and `DRAWVIEW STANDARD` write their projected copies as
+/// model-space rows on `VIEW_*` layers. A viewport shows one such copy layer
+/// (its only unfrozen `VIEW_*` layer in `layer_overrides`); the default
+/// `MAKEDRAWING` viewport freezes any existing `VIEW_*` layer, so it never
+/// matches and the caller falls back to the first supported view. Whole
+/// entities only: block members, sub-elements, rows from another document and
+/// selections mixing layers all decline.
+fn selected_view_viewport<'a>(
+    session: &SessionState,
+    drawing: &DrawingDatabase,
+    command: &Command,
+    layout: cad_domain::LayoutId,
+    layout_row: &'a cad_db::Layout,
+) -> Option<SupportedView<'a>> {
+    let refs = session.selection.refs();
+    if refs.is_empty() {
+        return None;
+    }
+    let mut selected_layer: Option<cad_domain::LayerId> = None;
+    for reference in refs {
+        if reference.document != command.document
+            || !reference.instance.0.is_empty()
+            || reference.sub_element.is_some()
+        {
+            return None;
+        }
+        let entity = drawing.entity(reference.entity)?;
+        if entity.space != SpaceId::Model && entity.space != SpaceId::Paper(layout) {
+            return None;
+        }
+        let layer = drawing.layer(entity.layer)?;
+        if !layer.name.to_ascii_uppercase().starts_with("VIEW_") {
+            return None;
+        }
+        match selected_layer {
+            Some(existing) if existing != entity.layer => return None,
+            Some(_) => {}
+            None => selected_layer = Some(entity.layer),
+        }
+    }
+    let selected_layer = selected_layer?;
+    layout_row.viewports.iter().find_map(|viewport| {
+        let cad_representation::layout::ViewportState::Supported(transform) =
+            cad_representation::layout::viewport_transform(viewport)
+        else {
+            return None;
+        };
+        let unfrozen = |layer: cad_domain::LayerId| {
+            !viewport.layer_overrides.get(&layer).copied().unwrap_or(false)
+        };
+        if !unfrozen(selected_layer) {
+            return None;
+        }
+        let mut view_layers = drawing.layers().filter(|layer| {
+            layer.name.to_ascii_uppercase().starts_with("VIEW_") && unfrozen(layer.id)
+        });
+        let only = view_layers.next()?;
+        if only.id != selected_layer || view_layers.next().is_some() {
+            return None;
+        }
+        Some((transform, &viewport.layer_overrides))
+    })
+}
+
 impl Application {
     /// `DRAWMODELITEMS`: one derived dimension per visible model item.
     pub(crate) fn draw_model_items(
@@ -150,12 +226,15 @@ impl Application {
                 format!("layout {} is not in this document", layout.0),
             )
         })?;
-        let (viewport, _) = first_supported_view(layout_row).ok_or_else(|| {
-            invalid(
-                "drawing.no_view",
-                format!("layout {} has no supported projected view", layout.0),
-            )
-        })?;
+        let selected = selected_view_viewport(session, &drawing, command, layout, layout_row);
+        let (viewport, _) = selected
+            .or_else(|| first_supported_view(layout_row))
+            .ok_or_else(|| {
+                invalid(
+                    "drawing.no_view",
+                    format!("layout {} has no supported projected view", layout.0),
+                )
+            })?;
         let visible_layers: std::collections::BTreeSet<cad_domain::LayerId> = drawing
             .layers()
             .filter(|layer| layer.visible)

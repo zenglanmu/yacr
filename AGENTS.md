@@ -350,7 +350,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   距离/角度都按行 `value` 持久化；托盘/配合类型按类型列重合/平行/垂直/距离/角度/锁定/同轴心/相切/对称九种已实现配合，选择数为 2（对称配合为 3）时启用、否则禁用并提示，配合列表可逐行删除；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性）与工程图选项卡/托盘
   （`MAKEDRAWING`
   建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
-  显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
+  显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图（当前选择恰为活动图纸某投影视图副本层
+  `VIEW_*` 上的整实体副本时改用该视图 viewport 的变换/裁剪区；未选、多视图图层、不可映射或无效选择
+  仍回退到第一个受支持视图）的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
   按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
   `DRAWSMARTDIM`；仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
   模型源可见性只看模型图层可见性与非复制层，不受纸面视口 `layer_overrides`（如 `DRAWVIEW` 顶部视图冻结模型层）

@@ -633,6 +633,10 @@ mod model_items_filter;
 // `DRAWMODELITEMS`/`DRAWSMARTDIM` after `DRAWVIEW`: the top viewport's
 // display-only layer freeze no longer hides model sources.
 mod model_items_after_view;
+// `DRAWMODELITEMS`: selecting a projected-view copy layer (`VIEW_*`) projects
+// the model items through that view's viewport; other selections fall back to
+// the first supported view.
+mod model_items_view;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).
