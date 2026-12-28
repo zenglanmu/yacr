@@ -237,6 +237,8 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   { id: 'mechanical.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
   { id: 'mechanical.drawing_smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimlinear', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint' },
   { id: 'mechanical.model_items', labelKey: 'drawing.item.model_items', icon: 'list', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
+  { id: 'mechanical.center_mark', labelKey: 'drawing.item.center_mark', icon: 'circle', command: 'CENTERMARK' },
+  { id: 'mechanical.center_line', labelKey: 'drawing.item.center_line', icon: 'line', command: 'CENTERLINE' },
   // The paper symbols: the row opens the Symbols panel, which owns the paper
   // coordinates/text and dispatches `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/
   // `SURFACEFINISH`/`HOLECALLOUT`.

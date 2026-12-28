@@ -4,7 +4,10 @@
 //! existing planners and write paths — there is no second geometry engine here:
 //!
 //! * `CENTERMARK` / `CENTERLINE` create plain LINEs through the shared creation
-//!   funnel (one transaction / one undo step per command).
+//!   funnel (one transaction / one undo step per command). On an active paper
+//!   sheet they write paper-space LINEs (layer 0, `draw_order = 805`, z = 0)
+//!   from paper CIRCLE/ARC or two parallel paper LINE selections; the model
+//!   branch is unchanged and a selection that crosses spaces is refused.
 //! * `NCOPY` copies the members of a selected block reference into model space
 //!   with the placement transform baked in (the same walk EXPLODE uses, without
 //!   deleting the source).
@@ -46,9 +49,10 @@ mod xplode;
 mod cdorder;
 mod extend_centerline;
 mod insert_similarity_tolerance;
+mod paper_center;
 pub(crate) use cdorder::{midway_parallel_line, point_add, require_none_payload, resolve_direct};
 pub(crate) use extend_centerline::{color_index, extend_centerline};
 pub(crate) use insert_similarity_tolerance::{
-    invalid, unsupported, NewProduct, FLAT_TOLERANCE, INSERT_SIMILARITY_TOLERANCE,
-    PARALLEL_TOLERANCE,
+    centerline_applied_message, centermark_applied_message, invalid, unsupported, NewProduct,
+    FLAT_TOLERANCE, INSERT_SIMILARITY_TOLERANCE, PARALLEL_TOLERANCE,
 };

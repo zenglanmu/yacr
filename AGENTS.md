@@ -352,7 +352,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `DRAWSMARTDIM`；仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
   曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，
   >64 条/项按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型 LINE
-  投影后写一条线性尺寸（非 LINE/未选/不在视图按名拒绝）、`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 或 `BOMSET <item> <KEY> [<value>]`（文档级额外列值；空值或省略 `<value>` 的两段式 `BOMSET <item> <KEY>` 清除该列覆盖）改行、
+  投影后写一条线性尺寸（非 LINE/未选/不在视图按名拒绝）、`CENTERMARK`/`CENTERLINE` 在模型空间或激活图纸（Paper）均可：
+  模型分支规则不变；图纸中选中纸面 CIRCLE/ARC（CENTERMARK，默认臂长 10% 半径，`ARM <distance>`/`<factor>x`）
+  或两条平行纸面 LINE（CENTERLINE，可选 `EXTENSION`/`GAP`）时写入纸面 LINE 标注（layer 0、
+  draw_order 805、z=0、一步事务/撤销），错空间选择按名拒绝（`centermark.paper_space`/`centerline.paper_space`），
+  静态、不关联更新；`DRAWBOM` 按 INSERT 块名计数写 ITEM/PART/QTY 表，插入后 `BOMSET <item> QTY|PART <value>` 或 `BOMSET <item> <KEY> [<value>]`（文档级额外列值；空值或省略 `<value>` 的两段式 `BOMSET <item> <KEY>` 清除该列覆盖）改行、
   `BOMDELETE <item>` 删行并重编号（行集随 `tables/drawing-bom.json`/minor 39 保存），`BOMTEMPLATE HEADER|WIDTH|HEIGHT|RESET` 改三个表头、列宽与字高（非默认模板存
   `tables/drawing-bom-template.json`/minor 40），`BOMCOLUMN ADD|DELETE` 定义文档级额外列
   （`tables/drawing-bom-columns.json`/minor 41；行值走 `BOMSET`，列变化重排所有图纸）、`BOMROLLUP`

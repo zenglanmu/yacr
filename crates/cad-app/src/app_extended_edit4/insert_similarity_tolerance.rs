@@ -10,6 +10,31 @@ pub(crate) fn invalid(prefix: &str, code: &str, detail: impl std::fmt::Display) 
 pub(crate) fn unsupported(prefix: &str, code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::Unsupported(format!("{prefix}.{code}: {detail}"))
 }
+/// The `centermark.applied` message: the model-space and paper-space branches
+/// share this exact text (no model/sheet wording difference).
+pub(crate) fn centermark_applied_message(arm: Option<crate::CenterArm>) -> String {
+    match arm {
+        None => "CENTERMARK: arm length is 10% of the source radius (the declared \
+                  default; pass `CENTERMARK ARM <distance>` or `CENTERMARK <factor>x` \
+                  to override)"
+            .into(),
+        Some(crate::CenterArm::Absolute(value)) => {
+            format!("CENTERMARK: arm length {value} drawing units")
+        }
+        Some(crate::CenterArm::Factor(factor)) => {
+            format!("CENTERMARK: arm length is {factor} x the source radius")
+        }
+    }
+}
+/// The `centerline.applied` message shared by the model-space and paper-space
+/// branches.
+pub(crate) fn centerline_applied_message(extension: f64, gap: f64) -> String {
+    format!(
+        "CENTERLINE: one midway LINE across the projection overlap with extension {} \
+         and gap {}",
+        extension, gap
+    )
+}
 /// One new top-level model-space entity a Wave 4 command will insert.
 pub(crate) struct NewProduct {
     pub(crate) layer: LayerId,
@@ -86,6 +111,9 @@ impl Application {
             .ok_or_else(|| invalid("centermark", "not_addressable", "document not open"))?
             .drawing
             .clone();
+        if let SpaceId::Paper(layout) = session.active_space {
+            return self.paper_center_mark(session, command, layout, &drawing, options);
+        }
         let entities = resolve_direct(session, &drawing, command, "centermark", true)?;
 
         let mut geometries = Vec::with_capacity(entities.len() * 2);
@@ -157,18 +185,7 @@ impl Application {
         outcome.diagnostics.push(Diagnostic {
             object: None,
             code: "centermark.applied".into(),
-            message: match options.arm {
-                None => "CENTERMARK: arm length is 10% of the source radius (the declared \
-                          default; pass `CENTERMARK ARM <distance>` or `CENTERMARK <factor>x` \
-                          to override)"
-                    .into(),
-                Some(crate::CenterArm::Absolute(value)) => {
-                    format!("CENTERMARK: arm length {value} drawing units")
-                }
-                Some(crate::CenterArm::Factor(factor)) => {
-                    format!("CENTERMARK: arm length is {factor} x the source radius")
-                }
-            },
+            message: centermark_applied_message(options.arm),
         });
         Ok(outcome)
     }
@@ -229,6 +246,9 @@ impl Application {
             .ok_or_else(|| invalid("centerline", "not_addressable", "document not open"))?
             .drawing
             .clone();
+        if let SpaceId::Paper(layout) = session.active_space {
+            return self.paper_center_line(session, command, layout, &drawing, options);
+        }
         let entities = resolve_direct(session, &drawing, command, "centerline", true)?;
         if entities.len() != 2 {
             return Err(invalid(
@@ -258,11 +278,7 @@ impl Application {
         outcome.diagnostics.push(Diagnostic {
             object: None,
             code: "centerline.applied".into(),
-            message: format!(
-                "CENTERLINE: one midway LINE across the projection overlap with extension {} \
-                 and gap {}",
-                options.extension, options.gap
-            ),
+            message: centerline_applied_message(options.extension, options.gap),
         });
         Ok(outcome)
     }
