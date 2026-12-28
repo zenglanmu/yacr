@@ -158,3 +158,9 @@ python3 scripts/check-i18n.py
   模型线仍为真实模型尺寸/距离（旧行为）。
 - 两选仍只接受 LINE；副本 CIRCLE/ARC/ELLIPSE 两选（如一条 LINE + 一条副本 CIRCLE）→ `angle_lines`。
 - 未运行 cargo/npm/门禁/截图；无渲染/像素/真实 GPU 证据。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all -- --check` 通过（lane 已 rustfmt）；`cargo check -p cad-app --all-targets --locked` 通过。
+- `cargo test -p cad-app --lib smart_dim` 57 passed；`--lib drawing` 2772 passed；`cad-app --lib` 5438 / 3 ignored；`cad-ui-core --lib` 1612 / 1 ignored；10-crate clippy（-D warnings）、fmt、`npm test` 6761 passed、门禁（i18n 11097、file-size 7494、architecture 42）通过。
+- 未修改测试断言以放宽；旧测试同步按 r246 实现：`smart_dim_copy.rs` 两条 `VIEW_FRONT` 副本由 `not_in_view` 改为角度成功（`90.00°` 2 objects、Undo），Paper 行保持 `not_model`。
