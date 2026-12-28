@@ -93,3 +93,7 @@ python3 scripts/check-architecture.py
 - `REVCLOUDPROPERTIES` 是 document-scoped 命令（无文档按 `plot.no_document` 拒绝），裸运行报告
   会话弧长令牌（既有行为）。
 - 无 fixture 行级改动；未运行任何前端测试/构建/门禁/截图，所有运行结果由主控补齐。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`npm test` 6833 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11123、file-size 7560、architecture 42、file-naming、command-docs 0 mismatches）通过；无 Rust 改动，未跑 cargo。
