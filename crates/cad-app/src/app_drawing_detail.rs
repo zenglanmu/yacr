@@ -9,7 +9,10 @@
 //! `drawing.detail_approx`), and POINTs inside or
 //! on the boundary are copied as POINT entities. The clipped paper copies go
 //! on a `DETAIL_<id>` layer with a
-//! circle border, a second/third paper viewport and a `DETAIL A` sheet label.
+//! circle border, a second/third paper viewport and a `DETAIL <letter>` sheet
+//! label. Labels increment per sheet: the first visible `DETAIL_` layer on the
+//! sheet (none yet) gets `A`, the second gets `B`, and so on at most through
+//! `Z`. The parent-view marker label carries the same letter.
 //! `DETAILVIEW RECT x1 y1 x2 y2` does the same with
 //! an axis-aligned rectangular boundary: the border is four LINEs closing the
 //! rectangle. `DETAILVIEW POLY x1 y1 x2 y2 ...` takes a simple closed polygon in
@@ -32,11 +35,11 @@
 //!
 //! The parent view gets the static detail marker on a separate
 //! `DETAILMARK_<n>` layer: for a circle, the boundary CIRCLE at the model center
-//! and one paper `A` label just outside the 45° point on its rim; for a
-//! rectangle, the four boundary LINEs and the paper `A` label just outside the
-//! top-right corner; for an ellipse, the boundary ELLIPSE and the paper `A`
-//! label just outside its rotated 45° parameter point. The marker is plain
-//! geometry and never moves with the model.
+//! and one paper letter label just outside the 45° point on its rim; for a
+//! rectangle, the four boundary LINEs and the paper letter label just outside
+//! the top-right corner; for an ellipse, the boundary ELLIPSE and the paper
+//! letter label just outside its rotated 45° parameter point. The marker is
+//! plain geometry and never moves with the model.
 //!
 //! Explicit boundaries: rotated rectangles/polygons, rounded, arc, spline and
 //! self-intersecting boundaries, associative updates, and detail views taken
@@ -58,7 +61,9 @@ use crate::app_drawing_detail_geom::{circle, clip_to_rect, line};
 pub(crate) use crate::app_drawing_detail_geom::{clip_to_disc, label, point_at};
 use crate::app_drawing_detail_layout::{bounds_of, own_layers};
 
-use cad_db::{DbEntity, Layer, LayerAttributes, LayerRow, Layout, LayoutRow, PaperViewport};
+use cad_db::{
+    DbEntity, DrawingDatabase, Layer, LayerAttributes, LayerRow, Layout, LayoutRow, PaperViewport,
+};
 use cad_domain::{EntityId, LayerId, ObjectId, Point3, SpaceId};
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
@@ -119,6 +124,30 @@ enum DetailShape {
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// The next free detail label letter on this sheet: count the `DETAIL_<id>`
+/// copy layers that are visible (not frozen by every viewport) on the sheet.
+/// None visible = `A` (the historical first detail), one = `B`, and so on up to
+/// `Z`; a sheet with all 26 letters already used is a named error.
+fn next_detail_letter(drawing: &DrawingDatabase, layout: &Layout) -> CadResult<char> {
+    let count = drawing
+        .layers()
+        .filter(|layer| layer.name.to_ascii_uppercase().starts_with("DETAIL_"))
+        .filter(|layer| {
+            layout
+                .viewports
+                .iter()
+                .any(|viewport| !viewport.layer_overrides.contains_key(&layer.id))
+        })
+        .count();
+    if count > 25 {
+        return Err(invalid(
+            "drawing.detail_letter",
+            "this sheet already has 26 detail labels; the detail letter limit is A-Z",
+        ));
+    }
+    Ok((b'A' + count as u8) as char)
 }
 
 /// The detail boundary the top-model geometry is clipped against.
@@ -374,6 +403,9 @@ impl Application {
                 "this sheet already has three views; one detail view is the limit",
             ));
         }
+        let letter = next_detail_letter(&drawing, &layout)?;
+        let detail_label = format!("DETAIL {letter}");
+        let marker_label = letter.to_string();
         let mut copies = crate::app_drawing_detail_curves::Copies::default();
         let expansion_stats =
             crate::app_drawing_detail_body::add_model_sources(&drawing, &boundary, &mut copies);
@@ -502,7 +534,7 @@ impl Application {
         }
         let label_id = candidate.allocate_entity_id();
         let label_pos = (left_max + 14.0, min_y - 8.0);
-        entities.push(label(label_id, layout_id, label_pos, "DETAIL A"));
+        entities.push(label(label_id, layout_id, label_pos, &detail_label));
         for (index, entity) in entities.iter_mut().enumerate() {
             entity.draw_order = 8000 + index as i64;
         }
@@ -625,7 +657,7 @@ impl Application {
                 mapped.y + DETAILMARK_LABEL_OFFSET * diagonal,
             );
             let id = candidate.allocate_entity_id();
-            let mut text = label(id, layout_id, position, "A");
+            let mut text = label(id, layout_id, position, &marker_label);
             text.layer = mark_layer;
             text.draw_order = DETAILMARK_LABEL_ORDER;
             entities.push(text);

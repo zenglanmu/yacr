@@ -412,8 +412,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   省略=自动适配、与 `SCALE 1` 同为历史变换；因子乘到详情视口 model→paper 变换并围绕该视口纸张中心缩放，
   只改 `viewports[1].model_to_paper`，不改变裁剪边界/标记/副本几何）用模型坐标边界（圆、轴对齐矩形、简单闭合多边形、可旋转椭圆）裁剪顶部模型几何副本
   （仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；LINE/POLYLINE 线段；圆或整段圆弧完全位于边界内的 CIRCLE/ARC 直接复制为精确实体（弧按弧段判定，圆按整圆；椭圆/多边形边界按弧采样保守判定），其余 CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；源 ELLIPSE（仅模型 XY 平面）完全位于边界内 → 精确 ELLIPSE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 SPLINE（XY 平面）完全位于边界内 → 精确 SPLINE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 Body3d 取精确 B-rep 去重边（同 DRAWVIEW 展开：placement、Line/Circle/Arc、Unsupported/Unavailable 不复制、无 display 回退，并追加 `drawing.view_body_unavailable`/`drawing.view_body_edges_skipped` 诊断（`DETAILVIEW:` 前缀））后按现有边界裁剪/精确复制/近似规则处理——体边 CIRCLE/ARC 在模型 XY 平面（法向 ±Z，−Z 弧换到 +Z 帧）照旧精确/采样；其它平面的体边 CIRCLE/ARC 按模型 XY 投影采样为折线段裁剪并计入 `drawing.detail_approx`（每条曲线计 1）；体 LINE 按 XY 投影裁剪，竖直边退化成零长度不复制；边界内 POINT；
-  旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL A`
-  标签）并加 paper viewport，父视图在 `DETAILMARK_<n>` 图层写静态边界与 `A` 标签（圆弧/样条/自由手绘与
+  旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL <letter>`
+  标签：字母按本 sheet 上可见（至少一个 viewport 未冻结）的 `DETAIL_` 图层数递增，0 个已有 detail 图层→
+  `DETAIL A`/父标记 `A`（首个 detail 逐字保持旧行为），1 个→`DETAIL B`/`B`，最多 26 个字母，用尽按
+  `drawing.detail_letter` 拒绝且零写入；视图上限仍为 3 个 viewport，即本 sheet 最多 2 个 detail）并加 paper viewport，
+  父视图在 `DETAILMARK_<n>` 图层写静态边界与同一字母 `A`/`B` 标签（圆弧/样条/自由手绘与
   自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] [TEXT] <text>`
   写默认 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `HEIGHT <mm>` 有限且 `0 < h <= 1000`，
   文字 TEXT `height` 取该值，边框估宽 = 字符数 × h × 0.7 mm、top = y + h + 1.0，bottom/left/right 与 1.0 mm padding 不变；
