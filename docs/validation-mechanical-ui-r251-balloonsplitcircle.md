@@ -121,3 +121,8 @@ python3 scripts/check-architecture.py
 - 圆形分线几何为确定性定义（半径 5 mm 圆 + 水平直径线 + 居中文字），未从官方帮助/截图逐像素比对轮廓；无填充、无关联 BOM/符号库；官方其它形状仍未实现。
 - `app_drawing_symbols.rs` 975 行（接近 1000 行上限，后续再加分支需抽出 helper）；`balloon_shape.rs` 876 行（≤1000）。
 - 诊断消息为通用非 Circle 模板的 `circular_split_line outline` 措辞；若主控期望专门的“circle + split line”文案，需要另行调整（当前按 `as_token` 通用模板实现）。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `balloon_shape.rs`；`cargo check -p cad-app -p cad-ui-core --all-targets --locked` 通过。
+- 主控验证：`cad-app --lib balloon` 20 passed、`cad-ui-core --lib balloon_argument` 2、`cad-app --lib` 5455 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、`npm test` 6761、`npm run build` OK、门禁（i18n 11100、file-size 7496、architecture 42）通过。

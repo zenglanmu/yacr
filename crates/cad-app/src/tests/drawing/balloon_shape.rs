@@ -357,7 +357,12 @@ fn circular_split_line_balloon_writes_circle_line_and_centered_text() {
         assert_eq!(row.draw_order, SYMBOL_ORDER);
     }
     assert_eq!(entities[0].object.type_key, "AcDbCircle");
-    let SemanticGeometry::Circle { center, normal, radius } = &entities[0].geometry else {
+    let SemanticGeometry::Circle {
+        center,
+        normal,
+        radius,
+    } = &entities[0].geometry
+    else {
         panic!("the outline row is a CIRCLE: {:?}", entities[0]);
     };
     assert!(close((center.x, center.y), (35.0, 200.0)));
@@ -728,7 +733,11 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::Flag, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Pentagon, [35.0, 200.0], "centre"),
         (crate::BalloonShape::FlagTriangle, [35.0, 200.0], "centre"),
-        (crate::BalloonShape::CircularSplitLine, [35.0, 200.0], "centre"),
+        (
+            crate::BalloonShape::CircularSplitLine,
+            [35.0, 200.0],
+            "centre",
+        ),
         (crate::BalloonShape::Square, [35.0 + half, 200.0], "rim"),
         (crate::BalloonShape::Triangle, [35.0, 205.0], "rim"),
         (crate::BalloonShape::Hexagon, [40.0, 200.0], "rim"),
