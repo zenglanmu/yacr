@@ -83,3 +83,8 @@ python3 scripts/check-architecture.py
 - 全部前端执行验证 NOT RUN：新测试与旧测试的计数/顺序按源码推导（Help 172→178 等），需主控 `npm test` 实测确认。
 - `SymbolsPanel` 用 `<section hidden>` + `style.css` 的 `display: contents`/`[hidden] { display: none; }` 过滤；新增样式须保持 `[hidden]` 规则优先。
 - 工具过滤是会话级 store：通过总 Symbols 按钮（Drawing 页签与 Markup 页签两处 `drawingSymbols`）均会清空；直接点托盘列表进入 Symbols 面板时保留上次过滤（非本轮要求，未处理）。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`npm test` 6840 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11123、file-size 7571、architecture 42、file-naming、command-docs 0 mismatches）通过；无 Rust 改动，未跑 cargo。
+- 主控真实宿主证据：重建 debug host 嵌入 r284 dist 后，用 `scripts/capture-full.sh --no-build` + Weston headless 打开 `drawing-mechanical.ymodel`，probe 点 Markup → 零件序号；读回 `balloonButton=true`、sections 六项中 `balloon.hidden=false`、其余五项 hidden=true、可见标签仅序号项目/形状/序号引线目标X/Y/气泡大小、error=no error；产出 `docs/evidence/mechanical-ui-r284-2026-12-29/r284-balloon-tool.png`（1600×931，152898 bytes）与日志；截图确认只显示零件序号工具区。
