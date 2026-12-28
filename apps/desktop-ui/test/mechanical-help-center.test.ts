@@ -8,10 +8,12 @@
 // Round 25 added the `draw.kind.*` hintKey naming fallback; round 26 extends
 // the same `labelKey + '.hint'` candidate to every row while still hiding a
 // candidate the real catalog does not carry.
+// Round 272 moved the hint-fallback and dialog/F1/stylesheet tests to sibling
+// suites without changing any test name or assertion.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { readAppSource, readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readModule } from './helpers.ts';
 import {
   MECHANICAL_RIBBON_TABS,
   MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND,
@@ -26,7 +28,6 @@ import {
   mechanicalHelpEntryEnabled,
   mechanicalHelpEntryFor,
   mechanicalHelpEntryMatches,
-  mechanicalHelpHintKey,
   mechanicalHelpHintText,
 } from '../src/domains/mechanical/mechanical-help.ts';
 import {
@@ -37,7 +38,6 @@ import {
   subscribeHelpCenter,
   toggleHelpCenter,
 } from '../src/domains/mechanical/help-center-store.ts';
-import { mechanicalHelpShortcut } from '../src/domains/mechanical/help-shortcut.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
 const HELP_KEYS = [
@@ -295,160 +295,6 @@ test('help entries are exactly the real deduplicated command and action rows', (
   assert.equal(mechanicalHelpEntryFor('action', null), null);
 });
 
-test('hint keys prefer the source row, fall back for every label and hide missing keys', async () => {
-  assert.equal(mechanicalHelpHintKey({ labelKey: 'draw.kind.sample' }), 'draw.kind.sample.hint');
-  assert.equal(
-    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample', hintKey: 'mechanical.item.sample.hint' }),
-    'mechanical.item.sample.hint',
-    'an existing source hintKey wins over the naming fallback',
-  );
-  assert.equal(
-    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample', hintKey: '   ' }),
-    'draw.kind.sample.hint',
-    'a blank source hintKey falls back',
-  );
-  assert.equal(
-    mechanicalHelpHintKey({ labelKey: 'mechanical.item.sample' }),
-    'mechanical.item.sample.hint',
-    'non-draw.kind labels use the same naming candidate',
-  );
-  assert.equal(mechanicalHelpHintKey({ labelKey: 'file.about' }), 'file.about.hint');
-  assert.equal(
-    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample.hint' }),
-    'draw.kind.sample.hint',
-    'a label that already ends in .hint is not suffixed twice',
-  );
-  assert.equal(
-    mechanicalHelpHintKey({ labelKey: 'draw.kind.sample.hint', hintKey: 'mechanical.item.sample.hint' }),
-    'mechanical.item.sample.hint',
-    'an explicit hintKey still wins on a .hint label',
-  );
-
-  const { en, zh } = await catalogs();
-  const tEn = localizer(en);
-  const tZh = localizer(zh);
-  const missing = mechanicalHelpEntryFor('command', 'LINE');
-  assert.ok(missing);
-  assert.equal(missing.hintKey, 'draw.kind.line.hint');
-  assert.equal(en['draw.kind.line.hint'], undefined, 'the LINE catalog has no hint text');
-  assert.equal(mechanicalHelpHintText(tEn, missing), null, 'a missing key is hidden, not shown raw');
-  assert.equal(mechanicalHelpHintText(tZh, missing), null);
-  assert.equal(
-    mechanicalHelpHintText(key => key, missing),
-    null,
-    'the identity localizer is the missing-key signal',
-  );
-
-  const xline = mechanicalHelpEntryFor('command', 'XLINE');
-  assert.ok(xline);
-  assert.equal(xline.labelKey, 'draw.kind.xline');
-  assert.equal(xline.hintKey, 'draw.kind.xline.hint');
-  assert.equal(typeof en['draw.kind.xline.hint'], 'string');
-  assert.equal(mechanicalHelpHintText(tEn, xline), en['draw.kind.xline.hint']);
-  assert.equal(mechanicalHelpHintText(tZh, xline), zh['draw.kind.xline.hint']);
-
-  const extrude = mechanicalHelpEntryFor('command', 'EXTRUDE');
-  assert.ok(extrude);
-  assert.equal(extrude.hintKey, 'draw.kind.extrude.hint');
-  assert.equal(mechanicalHelpHintText(tEn, extrude), en['draw.kind.extrude.hint']);
-
-  const missingCandidate = mechanicalHelpEntryFor('action', 'about');
-  assert.ok(missingCandidate);
-  assert.equal(missingCandidate.hintKey, 'file.about.hint');
-  assert.equal(en['file.about.hint'], undefined, 'the About row has no hint text in the catalog');
-  assert.equal(
-    mechanicalHelpHintText(tEn, missingCandidate),
-    null,
-    'a missing naming candidate is hidden rather than shown raw',
-  );
-  assert.equal(mechanicalHelpHintText(tZh, missingCandidate), null);
-});
-
-test('the real catalog backs more hint rows through the naming fallback', async () => {
-  const { en, zh } = await catalogs();
-  const tEn = localizer(en);
-  const tZh = localizer(zh);
-  const source = expectedEntries();
-  const explicit = source.filter(entry => entry.explicitHint);
-  const candidates = source.filter(entry => !entry.explicitHint && entry.hintKey !== null);
-  const backed = candidates.filter(entry => typeof en[entry.hintKey as string] === 'string');
-  assert.equal(explicit.length, 35, '35 first rows carry their own hintKey');
-  assert.equal(candidates.length, 140, '140 first rows without a hintKey yield a naming candidate');
-  assert.equal(backed.length, 10, 'the catalog actually carries ten of those candidates');
-  assert.equal(
-    MECHANICAL_HELP_ENTRIES.filter(entry => mechanicalHelpHintText(tEn, entry) !== null).length,
-    45,
-    'the visible hint rows grow from 35 explicit hints to 45 (35 + 10 fallback)',
-  );
-  assert.equal(
-    source.filter(entry => entry.labelKey.endsWith('.hint')).length,
-    0,
-    'no real row label ends in .hint; the no-double-suffix guard is defensive',
-  );
-  const visibleEn = MECHANICAL_HELP_ENTRIES
-    .filter(entry => mechanicalHelpHintText(tEn, entry) !== null)
-    .map(entry => `${entry.kind}:${entry.kind === 'command' ? entry.command : entry.action}`);
-  const visibleZh = MECHANICAL_HELP_ENTRIES
-    .filter(entry => mechanicalHelpHintText(tZh, entry) !== null)
-    .map(entry => `${entry.kind}:${entry.kind === 'command' ? entry.command : entry.action}`);
-  assert.deepEqual(visibleZh, visibleEn, 'both locales hide the same missing candidates');
-  assert.deepEqual(visibleEn, [
-    'command:EXTRUDE', 'command:REVOLVE', 'command:SWEEP', 'command:LOFT', 'command:LOFT CLOSED', 'command:THICKEN',
-    'command:BOX', 'command:CONE', 'command:CYLINDER', 'command:SPHERE', 'command:TORUS',
-    'command:WEDGE', 'command:PYRAMID', 'command:SUBTRACT', 'command:UNION',
-    'command:INTERSECT', 'command:PRESSPULL', 'action:extrudeCut', 'action:hole',
-    'command:CHAMFEREDGE',
-    'command:SHELLBOX', 'command:FILLETEDGE', 'command:DATUMPLANE', 'command:DATUMAXIS',
-    'command:XLINE', 'action:transform3d', 'command:INTERFERENCECHECK',
-    'command:EXPLODEASSEMBLY', 'command:DRAWVIEW STANDARD', 'command:VPORTS',
-    'command:QLEADER', 'command:DRAWSMARTDIM', 'command:DRAWMODELITEMS', 'command:WELDSYMBOL',
-    'command:LAYOUT LIST', 'command:MASSPROP', 'command:SECTIONPROPS', 'command:MEASUREGEOM', 'command:DRAFTCHECK',
-    'command:VIEWBACK', 'command:DIMSTYLE', 'command:STATUS', 'command:RECOVER',
-    'command:DWGPROPS', 'command:TOOLBAR',
-  ], 'the exact visible hint rows under the real catalog');
-  assert.deepEqual(
-    backed.map(entry => entry.hintKey),
-    [
-      'draw.kind.xline.hint', 'draw.kind.mirror3d.hint', 'draw.kind.qleader.hint',
-      'draw.kind.layout.hint', 'measure.kind.measuregeom.hint', 'toolbar.zoom_previous.hint', 'draw.kind.dimstyle.hint',
-      'draw.kind.status.hint', 'draw.kind.recover.hint', 'draw.kind.toolbar.hint',
-    ],
-    'only these naming candidates are backed by the real catalog',
-  );
-  assert.ok(visibleEn.includes('command:XLINE'),
-    'a formerly hintless draw.kind command gains its real hint');
-  assert.ok(visibleEn.includes('command:MEASUREGEOM'),
-    'MEASUREGEOM gains its real measure.kind.measuregeom hint');
-  assert.ok(visibleEn.includes('command:VIEWBACK'),
-    'VIEWBACK gains the real toolbar.zoom_previous hint');
-  // The two new candidates outside draw.kind are genuine hint sentences for
-  // those rows (MEASUREGEOM options and the previous-view limit), not another
-  // item's label or a label collision: `measure.kind.measuregeom.hint` and
-  // `toolbar.zoom_previous.hint` are the real catalog hints for these labels.
-  assert.match(en['measure.kind.measuregeom.hint'], /DISTANCE \/ ANGLE \/ AREA \/ POLYLINE/);
-  assert.match(en['toolbar.zoom_previous.hint'], /last recorded view/);
-  assert.equal(visibleEn.includes('command:LINE'), false, 'a missing candidate stays hidden');
-  assert.equal(
-    MECHANICAL_HELP_ENTRIES.filter(
-      entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
-    ).length,
-    130,
-    '130 naming candidates are absent from the catalog and stay hidden',
-  );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 175, 'the fallback adds no row');
-
-  for (const entry of MECHANICAL_HELP_ENTRIES) {
-    const text = mechanicalHelpHintText(tEn, entry);
-    if (text !== null) {
-      assert.notEqual(text, entry.hintKey, 'a visible hint is never the raw catalog key');
-      assert.notEqual(text, en[entry.labelKey], 'a hint sentence is not the label text again');
-      assert.ok(text.trim().length > 0, `${entry.hintKey} is non-empty`);
-    } else if (entry.hintKey !== null) {
-      assert.equal(tEn(entry.hintKey), entry.hintKey, `${entry.hintKey} is genuinely absent`);
-    }
-  }
-});
-
 test('categories follow the first-use tab/menu label keys and filter the real rows', async () => {
   const expected = expectedEntries();
   const seen = new Set<string>();
@@ -686,223 +532,6 @@ test('the mechanical Help menu adds Search commands, keeps Help Center and About
   assert.ok(infoCenter.includes('input.select();'));
 });
 
-test('the Help Center window is mounted once and gated by profile, carrier and open state', async () => {
-  const workspace = await readModule('components/Workspace.tsx');
-  assert.ok(workspace.includes(
-    "import { MechanicalHelpCenter } from '../domains/mechanical/MechanicalHelpCenter.tsx';",
-  ));
-  assert.equal((workspace.match(/<MechanicalHelpCenter\s*\/>/g) ?? []).length, 1);
-  const app = await readAppSource();
-  assert.equal(
-    (app.match(/<MechanicalHelpCenter\s*\/>/g) ?? []).length,
-    1,
-    'the dialog is mounted at exactly one point in the shipped tree',
-  );
-
-  const dialog = await readModule('domains/mechanical/MechanicalHelpCenter.tsx');
-  for (const marker of [
-    'role="dialog"',
-    'aria-modal="true"',
-    'aria-labelledby="mechanical-help-title"',
-    "t('mechanical.help.title')",
-    "t('layers.close')",
-    'type="search"',
-    "t('mechanical.help.search')",
-    "t('mechanical.help.search_placeholder')",
-    "t('mechanical.help.categories')",
-    "t('mechanical.help.results')",
-    "t('mechanical.help.empty')",
-    "t('mechanical.help.run')",
-    'sw-help-center__row-text',
-    'sw-help-center__row-hint',
-    'mechanicalHelpHintText',
-    'const hint = mechanicalHelpHintText(t, entry);',
-    'title={hint}',
-    'filterMechanicalHelpEntries(MECHANICAL_HELP_ENTRIES, category, query, t)',
-    'mechanicalHelpCategoryGroups(MECHANICAL_HELP_CATEGORIES, t)',
-    'categories.map',
-    'shell.runCommand(entry.command)',
-    'shell.runAction(entry.action)',
-    'mechanicalHelpEntryEnabled(entry, shell.canCommand)',
-    'disabled={!enabled}',
-    'useSyncExternalStore(',
-    'helpCenterSnapshot',
-    'subscribeHelpCenter',
-    "renderedDomain(shell.status) !== 'mechanical'",
-    'shell.viewerMode',
-    'shell.mobile',
-    'createPortal(',
-    'document.body',
-    'searchRef.current?.focus',
-    'document.activeElement',
-    'previous instanceof HTMLElement',
-    'previous.focus({ preventScroll: true })',
-    "event.key === 'Escape'",
-    "window.addEventListener('keydown', onKeyDown, true)",
-    'event.target === event.currentTarget',
-  ]) {
-    assert.ok(dialog.includes(marker), `the dialog carries ${marker}`);
-  }
-
-  const hintStart = dialog.indexOf('{hint === null ? null : (');
-  const hintEnd = dialog.indexOf(')}', hintStart);
-  assert.ok(hintStart > 0 && hintEnd > hintStart, 'the hint renders behind its null guard');
-  const hintBranch = dialog.slice(hintStart, hintEnd);
-  assert.ok(hintBranch.includes('className="sw-help-center__row-hint"'));
-  assert.ok(hintBranch.includes('title={hint}'), 'the hint carries the same text as its title');
-  assert.ok(hintBranch.includes('{hint}'), 'the hint is the localized catalog text');
-  assert.equal(
-    (dialog.match(/sw-help-center__row-hint/g) ?? []).length,
-    1,
-    'hintless rows render no hint placeholder and hinted rows render exactly one hint',
-  );
-  assert.equal(
-    dialog.includes('entry.hintKey'),
-    false,
-    'the dialog delegates missing-key visibility to the helper instead of rendering the raw key',
-  );
-  assert.equal(
-    /['"][A-Za-z0-9_.]+\.hint['"]/.test(dialog),
-    false,
-    'hints are never hard-coded in the dialog; every key comes from a real source row',
-  );
-
-  const runStart = dialog.indexOf('function runEntry');
-  const runEnd = dialog.indexOf('return createPortal');
-  assert.ok(runStart > 0 && runEnd > runStart, 'the run handler exists before the portal');
-  const runBody = dialog.slice(runStart, runEnd);
-  const guardAt = runBody.indexOf('if (!mechanicalHelpEntryEnabled(entry, shell.canCommand)) return;');
-  const commandAt = runBody.indexOf("entry.kind === 'command'");
-  const runCommandAt = runBody.indexOf('shell.runCommand(entry.command)');
-  const runActionAt = runBody.indexOf('shell.runAction(entry.action)');
-  const closeAt = runBody.indexOf('closeHelpCenter();');
-  assert.ok(guardAt >= 0, 'the shared admission gates the dispatch');
-  assert.ok(commandAt > guardAt && runCommandAt > commandAt, 'commands use the shared command funnel');
-  assert.ok(runActionAt > runCommandAt, 'actions use the shared action funnel');
-  assert.ok(closeAt > runActionAt, 'the window closes after the shared dispatch');
-  assert.equal(dialog.includes("runCommand('"), false, 'no hard-coded command token');
-  assert.equal(dialog.includes("runAction('"), false, 'no hard-coded action token');
-
-  for (const source of [
-    dialog,
-    await readModule('domains/mechanical/mechanical-help.ts'),
-    await readModule('domains/mechanical/help-shortcut.ts'),
-    await readModule('domains/mechanical/menu.ts'),
-  ]) {
-    assert.equal(source.includes('invoke('), false, 'no second host call');
-    assert.equal(source.includes("'cad_command'"), false, 'no direct router command');
-    assert.equal(source.includes('localStorage'), false, 'no browser storage');
-    assert.equal(source.includes('sessionStorage'), false, 'no browser storage');
-    assert.equal(source.includes('indexedDB'), false, 'no browser storage');
-    assert.equal(source.includes('fetch('), false, 'no network call');
-    assert.equal(source.includes('WebSocket'), false, 'no network call');
-  }
-});
-
-test('F1 opens the mechanical Help Center in the desktop profile and declines viewer, mobile, text, popup and other modals', () => {
-  const base = {
-    domain: 'mechanical',
-    viewer: false,
-    mobile: false,
-    typing: false,
-    popupOpen: false,
-    modalOpen: false,
-    helpCenterOpen: false,
-  };
-  const none = { kind: 'none', preventDefault: false };
-  const open = { kind: 'open', preventDefault: true };
-  const keep = { kind: 'keep-open', preventDefault: true };
-  const f1 = { key: 'F1' };
-
-  assert.deepEqual(mechanicalHelpShortcut(f1, base), open);
-  assert.deepEqual(mechanicalHelpShortcut({ ...f1, shiftKey: true }, base), open,
-    'Shift is irrelevant on a function key');
-  assert.deepEqual(mechanicalHelpShortcut({ ...f1, key: 'F2' }, base), none);
-  for (const modifier of ['ctrlKey', 'metaKey', 'altKey'] as const) {
-    assert.deepEqual(mechanicalHelpShortcut({ ...f1, [modifier]: true }, base), none,
-      `${modifier} declines`);
-  }
-  assert.deepEqual(mechanicalHelpShortcut({ ...f1, isComposing: true }, base), none);
-  assert.deepEqual(mechanicalHelpShortcut({ ...f1, keyCode: 229 }, base), none);
-  assert.deepEqual(mechanicalHelpShortcut({ ...f1, defaultPrevented: true }, base), none);
-
-  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, domain: 'concept' }), none);
-  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, viewer: true }), none);
-  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, mobile: true }), none);
-  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, typing: true }), none);
-  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, popupOpen: true }), none);
-  assert.deepEqual(mechanicalHelpShortcut(f1, { ...base, modalOpen: true }), none,
-    'another modal owns the keyboard');
-
-  assert.deepEqual(
-    mechanicalHelpShortcut(f1, { ...base, helpCenterOpen: true, modalOpen: true }),
-    keep,
-    'F1 while open consumes the WebView default and keeps the window open',
-  );
-  assert.deepEqual(
-    mechanicalHelpShortcut(f1, { ...base, helpCenterOpen: true, modalOpen: true, typing: true }),
-    none,
-    'the Help Center search field keeps its own key',
-  );
-
-  resetHelpCenter();
-  try {
-    openHelpCenter();
-    const outcome = mechanicalHelpShortcut(f1, {
-      ...base,
-      helpCenterOpen: helpCenterSnapshot().open,
-      modalOpen: true,
-    });
-    assert.equal(outcome.kind, 'keep-open');
-    assert.deepEqual(helpCenterSnapshot(), { open: true },
-      'the keep-open outcome never toggles the real store');
-  } finally {
-    closeHelpCenter();
-  }
-  assert.deepEqual(helpCenterSnapshot(), { open: false });
-});
-
-test('the Help Center F1 listener is gated to the mechanical desktop profile and cleans up', async () => {
-  const dialog = await readModule('domains/mechanical/MechanicalHelpCenter.tsx');
-  for (const marker of [
-    "import { isTextEntryTarget } from '../../defaults.ts';",
-    "import { mechanicalHelpShortcut } from './help-shortcut.ts';",
-    "const enabled = renderedDomain(shell.status) === 'mechanical'",
-    '&& !shell.viewerMode',
-    '&& !shell.mobile',
-    'if (!enabled) return undefined;',
-    'const onHelpKeyDown = (event: KeyboardEvent) => {',
-    'const outcome = mechanicalHelpShortcut(event, {',
-    'domain: renderedDomain(current.status),',
-    'viewer: current.viewerMode,',
-    'mobile: current.mobile,',
-    'typing: typingTarget(event.target)',
-    '&& typingTarget(document.activeElement)',
-    'popupOpen: current.popupOpen,',
-    "document.querySelector('[aria-modal=\"true\"]')",
-    'helpCenterOpen: helpCenterSnapshot().open,',
-    'event.preventDefault();',
-    'event.stopPropagation();',
-    "if (outcome.kind === 'open') openHelpCenter();",
-    "window.addEventListener('keydown', onHelpKeyDown, true);",
-    "window.removeEventListener('keydown', onHelpKeyDown, true);",
-    '}, [enabled]);',
-  ]) {
-    assert.ok(dialog.includes(marker), `the F1 listener carries ${marker}`);
-  }
-  const start = dialog.indexOf('const onHelpKeyDown');
-  const removeAt = dialog.indexOf(
-    "window.removeEventListener('keydown', onHelpKeyDown, true);",
-    start,
-  );
-  assert.ok(start > 0 && removeAt > start, 'the effect removes the listener it added');
-  const handler = dialog.slice(start, removeAt);
-  assert.equal(handler.includes('toggleHelpCenter'), false, 'F1 never toggles the window');
-  assert.equal(handler.includes('closeHelpCenter'), false, 'F1 never closes the window');
-  assert.equal(handler.includes('runCommand'), false, 'F1 never enters the command funnel');
-  assert.equal(handler.includes('invoke('), false, 'F1 never calls the host');
-});
-
 test('the Help Center copy is bilingual, catalog-backed and resolves every row label', async () => {
   const { en, zh } = await catalogs();
   for (const [locale, catalog] of [['en', en], ['zh-CN', zh]] as const) {
@@ -936,40 +565,6 @@ test('the Help Center copy is bilingual, catalog-backed and resolves every row l
   assert.equal(zh['mechanical.help.empty'], '没有匹配的命令。');
   assert.equal(en['mechanical.help.run'], 'Run');
   assert.equal(zh['mechanical.help.run'], '运行');
-});
-
-test('the Help Center stylesheet is mechanical-scoped, scrollable and keyboard-visible', async () => {
-  const css = await readModule('domains/mechanical/mechanical-help-center.css');
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(clean, /\.sw-help-center__backdrop\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?z-index:\s*74;/);
-  assert.match(clean, /\.sw-help-center__list\s*\{[\s\S]*?overflow-y:\s*auto;/);
-  assert.match(clean, /\.sw-help-center__search-input/);
-  assert.match(clean, /\.sw-help-center__run:disabled/);
-  assert.match(clean, /:focus-visible/);
-  assert.match(
-    clean,
-    /\.sw-help-center__row-text\s*\{[\s\S]*?display:\s*flex;[\s\S]*?flex-direction:\s*column;[\s\S]*?min-width:\s*0;/,
-  );
-  assert.match(
-    clean,
-    /\.sw-help-center__row-hint\s*\{[\s\S]*?display:\s*-webkit-box;[\s\S]*?overflow:\s*hidden;[\s\S]*?color:\s*var\(--text-muted\);[\s\S]*?font-size:\s*11px;[\s\S]*?text-overflow:\s*ellipsis;[\s\S]*?-webkit-line-clamp:\s*2;/,
-  );
-  assert.match(
-    clean,
-    /\.sw-help-center__run\s*\{[\s\S]*?align-self:\s*center;/,
-    'the Run button stays vertically aligned beside a two-line label/hint column',
-  );
-  assert.doesNotMatch(clean, /https?:|@import|url\(|data:image/);
-  for (const match of clean.matchAll(/([^{}]+)\{/g)) {
-    for (const part of match[1].split(',')) {
-      const selector = part.trim();
-      if (selector === '') continue;
-      assert.ok(
-        selector.startsWith(':root[data-domain="mechanical"]'),
-        `unscoped selector: ${selector}`,
-      );
-    }
-  }
 });
 
 test('the new Help Center files stay under the 1000-line code ceiling', async () => {
