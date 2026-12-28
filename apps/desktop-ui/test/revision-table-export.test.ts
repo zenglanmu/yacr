@@ -1,9 +1,9 @@
 // `REVISIONTABLEEXPORT <path.csv>`: the Drawing Tables panel's revision-table
 // CSV export.
 //
-// The typed line mirrors the host path grammar, stays on the shared base, keeps
-// the typed path tail and dispatches through the one `cad_command` funnel. The
-// rows are the same derivation the paper `REVISIONTABLE` table prints and stay
+// The typed line mirrors the host path grammar, is mechanical-only, keeps the
+// typed path tail and dispatches through the one `cad_command` funnel. The rows
+// are the same derivation the paper `REVISIONTABLE` table prints and stay
 // host-owned.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -80,14 +80,21 @@ test('the selector is an admitted argument command with the .csv path grammar', 
   assert.equal(bare.command, ID);
 });
 
-test('the selector stays on the shared base and admits in every domain', () => {
-  assert.deepEqual(commandOwnerDomains(ID), []);
-  for (const domain of ['mechanical', 'concept', 'bim', 'cad2d']) {
-    assert.equal(commandAllowedInDomain(ID, domain), true, `${ID} in ${domain}`);
-    assert.equal(commandAllowedInDomain(ID.toLowerCase(), domain), true, `${ID.toLowerCase()} in ${domain}`);
-    const admitted = admitCommandText(`${ID.toLowerCase()} out.csv`, { status: loaded, domain });
-    assert.equal(admitted.kind, 'admitted', `${ID} in ${domain}`);
-    assert.equal(admitted.reasonKey, null, `${ID} in ${domain}`);
+test('the selector is mechanical-only and admits only from the mechanical domain', () => {
+  assert.deepEqual(commandOwnerDomains(ID), ['mechanical']);
+  assert.deepEqual(commandOwnerDomains(`${ID} out.csv`), ['mechanical'], 'selector form');
+  assert.equal(commandAllowedInDomain(ID, 'mechanical'), true);
+  assert.equal(commandAllowedInDomain(ID.toLowerCase(), 'mechanical'), true, 'case-insensitive');
+  assert.equal(commandAllowedInDomain(ID, null), true, 'without a domain');
+  const admitted = admitCommandText(`${ID.toLowerCase()} out.csv`, { status: loaded, domain: 'mechanical' });
+  assert.equal(admitted.kind, 'admitted');
+  assert.equal(admitted.reasonKey, null);
+  for (const domain of ['concept', 'bim', 'cad2d']) {
+    assert.equal(commandAllowedInDomain(ID, domain), false, domain);
+    assert.equal(commandAllowedInDomain(ID.toLowerCase(), domain), false, domain);
+    const refusal = admitCommandText(`${ID.toLowerCase()} out.csv`, { status: loaded, domain });
+    assert.equal(refusal.kind, 'unsupported', domain);
+    assert.equal(refusal.reasonKey, 'command.domain', domain);
   }
 });
 

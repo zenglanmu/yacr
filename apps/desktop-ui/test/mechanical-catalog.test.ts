@@ -3,8 +3,8 @@
 //
 // The catalog is a display table over real router commands: every row must
 // resolve in both translation catalogs and name a real glyph. The BOM row
-// edits and THICKEN stay on the shared base (the plugin command-ownership
-// mirror is unchanged), so they remain admitted in every domain.
+// edits, THICKEN and the drawing-table CSV exports are mechanical-only (the
+// plugin command-ownership mirror pins the same sets).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -79,6 +79,9 @@ const NEW_OWNERS = [
   ['BOMCLEAR', 'BOMCLEAR'],
   ['BOMRENUMBER', 'BOMRENUMBER'],
   ['THICKEN', 'THICKEN 10'],
+  ['MATLISTEXPORT', 'MATLISTEXPORT out.csv'],
+  ['SHEETLISTEXPORT', 'SHEETLISTEXPORT out.csv'],
+  ['REVISIONTABLEEXPORT', 'REVISIONTABLEEXPORT out.csv'],
 ] as const;
 
 const GROUPS = new Set(['annotate', 'draw', 'file', 'measure', 'modify', 'properties', 'view']);
@@ -140,11 +143,13 @@ test('the new mechanical commands are searchable in the command palette', () => 
   }
 });
 
-test('the BOM row edits and THICKEN stay on the shared base and admit from the command line', () => {
+test('the BOM row edits, THICKEN and table CSV exports are mechanical-only and admit from the command line', () => {
   for (const [id] of NEW_OWNERS) {
-    assert.deepEqual([...commandOwnerDomains(id)], [], `${id} stays on the shared base`);
-    for (const domain of ['mechanical', 'bim', 'concept', 'cad2d']) {
-      assert.equal(commandAllowedInDomain(id, domain), true, `${id} in ${domain}`);
+    assert.deepEqual([...commandOwnerDomains(id)], ['mechanical'], `${id} is mechanical-only`);
+    assert.equal(commandAllowedInDomain(id, 'mechanical'), true, `${id} in mechanical`);
+    assert.equal(commandAllowedInDomain(id.toLowerCase(), 'mechanical'), true, `${id} in mechanical, case-insensitive`);
+    for (const domain of ['bim', 'concept', 'cad2d']) {
+      assert.equal(commandAllowedInDomain(id, domain), false, `${id} in ${domain}`);
     }
   }
   setCommandCatalog([...HOST_NAMES, ...NEW_OWNERS.map(([id]) => id)]);
@@ -153,6 +158,11 @@ test('the BOM row edits and THICKEN stay on the shared base and admit from the c
       const admitted = admitCommandText(line, { status: DOC, domain: 'mechanical' });
       assert.equal(admitted.kind, 'admitted', line);
       assert.equal(admitted.reasonKey, null, line);
+      for (const domain of ['bim', 'concept', 'cad2d']) {
+        const refused = admitCommandText(line, { status: DOC, domain });
+        assert.equal(refused.kind, 'unsupported', `${line} in ${domain}`);
+        assert.equal(refused.reasonKey, 'command.domain', `${line} in ${domain}`);
+      }
     }
   } finally {
     setCommandCatalog(HOST_NAMES);

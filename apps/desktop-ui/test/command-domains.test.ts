@@ -123,6 +123,31 @@ test('OPENING is a BIM-only hosted-opening command', () => {
   }
 });
 
+test('the mechanical BOM row edits, THICKEN and table CSV exports are mechanical-only', () => {
+  const mechanicalOnly = [
+    'BOMINSERT', 'BOMCOPY', 'BOMMOVEUP', 'BOMMOVEDOWN', 'BOMSORT', 'BOMCLEAR', 'BOMRENUMBER',
+    'THICKEN', 'MATLISTEXPORT', 'SHEETLISTEXPORT', 'REVISIONTABLEEXPORT',
+  ];
+  for (const command of mechanicalOnly) {
+    assert.ok(DOMAIN_COMMANDS.mechanical.has(command), command);
+    assert.deepEqual(commandOwnerDomains(command), ['mechanical'], command);
+    assert.equal(commandAllowedInDomain(command, 'mechanical'), true, command);
+    assert.equal(commandAllowedInDomain(command.toLowerCase(), 'mechanical'), true, `${command} case-insensitive`);
+    for (const other of ['cad2d', 'bim', 'concept']) {
+      assert.equal(commandAllowedInDomain(command, other), false, `${command} must not run in ${other}`);
+    }
+    assert.equal(commandAllowedInDomain(command, null), true, `${command} without a domain`);
+    assert.equal(commandAllowedInDomain(command, undefined), true, `${command} with an undefined domain`);
+  }
+  // Selector forms resolve by their base name to the same mechanical owner.
+  for (const line of [
+    'BOMINSERT PART_A 3', 'BOMCOPY 2', 'BOMMOVEUP 1', 'BOMMOVEDOWN 2', 'BOMSORT QTY',
+    'THICKEN 10', 'MATLISTEXPORT out.csv', 'SHEETLISTEXPORT out.csv', 'REVISIONTABLEEXPORT out.csv',
+  ]) {
+    assert.deepEqual(commandOwnerDomains(line), ['mechanical'], line);
+  }
+});
+
 test('every concept-owned selector is concept-only (WALK, REPLACECOMPONENT, SCENE, SHADOWS and FOG are the overlaps)', () => {  // The table itself is the list; iterating it means a newly appended concept
   // command cannot ship without the domain gate noticing. `WALK` (BIM's
   // walkthrough and SketchUp's Walk are the same selector) and

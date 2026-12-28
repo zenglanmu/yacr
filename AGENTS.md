@@ -312,7 +312,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   四个域都渲染同一条可键入命令行，profile 只决定 ribbon/托盘/主题，不再有 `commandLine: false`。
   **命令名按应用域过滤**（前端准入，`commands/command-domains.ts`）：BIM/concept/mechanical 的专属命令
   只在各自域可执行，未列入三张表的名称是共享 AutoCAD 基座；跨域命令在命令行补全、ribbon、快捷键与
-  唯一 IPC 入口按 `command.domain` 拒绝。宿主仍保留全量词表（用户指定的前端范围），插件命令不受此表过滤。
+  唯一 IPC 入口按 `command.domain` 拒绝。工程图 BOM 行编辑命令（`BOMINSERT`/`BOMCOPY`/`BOMMOVEUP`/
+  `BOMMOVEDOWN`/`BOMSORT`/`BOMCLEAR`/`BOMRENUMBER`）、`THICKEN` 以及表格 CSV 导出
+  （`MATLISTEXPORT`/`SHEETLISTEXPORT`/`REVISIONTABLEEXPORT`）为 mechanical 专属
+  （插件侧镜像 `plugins/ai-agent` 的 `src/domains/command-ownership.ts` 同步，commit `08e4f68`）。
+  宿主仍保留全量词表（用户指定的前端范围），插件命令不受此表过滤。
   **机械设计是一个域**：零件/装配体/工程图是同一 ribbon
   的选项卡和同一托盘的面板，不是三个可切换的应用域（`assembly`/`drawing` 不再是域 token）。零件
   选项卡的“扫掠”按钮分派 `SWEEP`（闭合轮廓 + 一条可多段的**直线**开放路径 → 精确实体；单段走
