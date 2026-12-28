@@ -25,21 +25,24 @@
 //! existing `on_sheet` offset fallback) and overlapping leaders are not resolved.
 //!
 //! When the current selection consists entirely of whole entities on one
-//! `VIEW_*` copy layer of the active sheet and that layer is the viewport's
-//! only unfrozen `VIEW_*` layer, the dimensions are projected through that
-//! viewport's transform and clip (for example the right band of a `DRAWVIEW
-//! FRONT` sheet). Model points, curve normals and axes are first rotated into
-//! the selected view's frame with the same `projection_rotation` the
-//! `DRAWVIEW` copy uses (flattening the depth to zero) and then mapped by the
-//! viewport; `VIEW_TOP` and the first-view fallback use the identity rotation.
-//! Model measurements stay true 3D values (line length, circle diameter, arc
-//! radius, ellipse major diameter). A curve whose rotated normal no longer
-//! faces the view (an edge-on projected circle or an oblique axonometric one)
-//! is skipped, matching the shared `normal_faces_view` rule. Any other
-//! selection — model geometry, mixed layers, a sub-element, a foreign document
-//! or an unmapped `VIEW_*` layer — falls back to the first supported viewport
-//! with the identity rotation. `DRAWSMARTDIM` uses the first view for model
-//! sources and the copy layer's view for a selected copy row.
+//! copy-geometry layer (`VIEW_*`, `SECTION_*` or `DETAIL_*`) of the active
+//! sheet and that layer is the viewport's only unfrozen copy layer, the
+//! dimensions are projected through that viewport's transform and clip (for
+//! example the right band of a `DRAWVIEW FRONT` sheet or the detail/section
+//! band). Model points, curve normals and axes are first rotated into the
+//! selected view's frame with the same `projection_rotation` the `DRAWVIEW`
+//! copy uses (flattening the depth to zero) and then mapped by the viewport;
+//! `VIEW_TOP`, `SECTION_*` and `DETAIL_*` use the identity rotation because
+//! their copies are top-view (model XY) projections. The first-view fallback
+//! also uses the identity rotation. Model measurements stay true 3D values
+//! (line length, circle diameter, arc radius, ellipse major diameter). A curve
+//! whose rotated normal no longer faces the view (an edge-on projected circle
+//! or an oblique axonometric one) is skipped, matching the shared
+//! `normal_faces_view` rule. Any other selection — model geometry, mixed
+//! layers, a sub-element, a foreign document or an unmapped copy layer — falls
+//! back to the first supported viewport with the identity rotation.
+//! `DRAWSMARTDIM` uses the first view for model sources and the copy layer's
+//! view for a selected copy row.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_items::{first_supported_view, normal_faces_view, SupportedView};
@@ -62,17 +65,24 @@ fn rounded(value: f64) -> i64 {
     (value * 1e6).round() as i64
 }
 
-/// The rotation of one `VIEW_<direction>` copy layer: `VIEW_TOP` keeps the
-/// identity frame the top copies were written in, every other token reuses the
-/// `DRAWVIEW` projection rotation for the same direction. Unknown tokens
-/// decline so the caller falls back to the first view with the identity.
+/// The rotation of one copy-geometry layer: `VIEW_TOP` keeps the identity
+/// frame the top copies were written in, and `SECTION_*`/`DETAIL_*` copies are
+/// top-view (model XY) projections with the same identity frame. Every other
+/// `VIEW_<direction>` token reuses the `DRAWVIEW` projection rotation for the
+/// same direction. Unknown tokens decline so the caller falls back to the
+/// first view with the identity.
 pub(crate) fn view_layer_rotation(layer_name: &str) -> Option<Transform3> {
     let upper = layer_name.to_ascii_uppercase();
-    let direction = upper.strip_prefix("VIEW_")?;
-    if direction == "TOP" {
+    if let Some(direction) = upper.strip_prefix("VIEW_") {
+        if direction == "TOP" {
+            return Some(Transform3::identity());
+        }
+        return crate::app_drawing_view_rotation::projection_rotation(direction);
+    }
+    if upper.starts_with("SECTION_") || upper.starts_with("DETAIL_") {
         return Some(Transform3::identity());
     }
-    crate::app_drawing_view_rotation::projection_rotation(direction)
+    None
 }
 
 /// Rotate a model point into the selected view's frame and drop the depth,
@@ -170,17 +180,19 @@ fn generated_on_sheet(entities: &[DbEntity], on_sheet: &impl Fn(f64, f64) -> boo
     })
 }
 
-/// The viewport named by the projected-view copy layer the current selection
-/// sits on, when the selection is exactly one whole-entity layer match.
+/// The viewport named by the copy-geometry layer the current selection sits
+/// on, when the selection is exactly one whole-entity layer match.
 ///
 /// `DRAWVIEW` and `DRAWVIEW STANDARD` write their projected copies as
-/// model-space rows on `VIEW_*` layers. A viewport shows one such copy layer
-/// (its only unfrozen `VIEW_*` layer in `layer_overrides`); the default
-/// `MAKEDRAWING` viewport freezes any existing `VIEW_*` layer, so it never
-/// matches and the caller falls back to the first supported view. Whole
-/// entities only: block members, sub-elements, rows from another document and
-/// selections mixing layers all decline. On success the returned rotation is
-/// the selected layer's `DRAWVIEW` projection rotation (`VIEW_TOP` identity).
+/// model-space rows on `VIEW_*` layers; `SECTIONVIEW` and `DETAILVIEW` write
+/// them on `SECTION_*`/`DETAIL_*` layers. A viewport shows one such copy layer
+/// (its only unfrozen copy layer in `layer_overrides`); the default
+/// `MAKEDRAWING` viewport freezes any existing copy layer, so it never matches
+/// and the caller falls back to the first supported view. Whole entities only:
+/// block members, sub-elements, rows from another document and selections
+/// mixing layers all decline. On success the returned rotation is the selected
+/// layer's projection rotation (`VIEW_TOP`, `SECTION_*` and `DETAIL_*`
+/// identity; other `VIEW_<direction>` tokens the `DRAWVIEW` rotation).
 fn selected_view_viewport<'a>(
     session: &SessionState,
     drawing: &DrawingDatabase,
@@ -205,7 +217,7 @@ fn selected_view_viewport<'a>(
             return None;
         }
         let layer = drawing.layer(entity.layer)?;
-        if !layer.name.to_ascii_uppercase().starts_with("VIEW_") {
+        if !crate::app_drawing_items::is_dimension_copy_layer(&layer.name) {
             return None;
         }
         match selected_layer {
@@ -216,31 +228,8 @@ fn selected_view_viewport<'a>(
     }
     let selected_layer = selected_layer?;
     let rotation = view_layer_rotation(&drawing.layer(selected_layer)?.name)?;
-    layout_row.viewports.iter().find_map(|viewport| {
-        let cad_representation::layout::ViewportState::Supported(transform) =
-            cad_representation::layout::viewport_transform(viewport)
-        else {
-            return None;
-        };
-        let unfrozen = |layer: cad_domain::LayerId| {
-            !viewport
-                .layer_overrides
-                .get(&layer)
-                .copied()
-                .unwrap_or(false)
-        };
-        if !unfrozen(selected_layer) {
-            return None;
-        }
-        let mut view_layers = drawing.layers().filter(|layer| {
-            layer.name.to_ascii_uppercase().starts_with("VIEW_") && unfrozen(layer.id)
-        });
-        let only = view_layers.next()?;
-        if only.id != selected_layer || view_layers.next().is_some() {
-            return None;
-        }
-        Some(((transform, &viewport.layer_overrides), rotation))
-    })
+    let view = crate::app_drawing_items::copy_layer_viewport(drawing, layout_row, selected_layer)?;
+    Some((view, rotation))
 }
 
 impl Application {

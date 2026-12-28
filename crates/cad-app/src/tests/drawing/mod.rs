@@ -642,6 +642,9 @@ mod model_items_view;
 // points, normals and axes by the `DRAWVIEW` projection rotation before the
 // viewport mapping; model measurements stay true 3D values.
 mod model_items_projection;
+// `DRAWMODELITEMS`: selecting a `DETAIL_*`/`SECTION_*` copy layer projects
+// model items through that view's viewport with the identity (model XY) frame.
+mod model_items_copy_views;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).

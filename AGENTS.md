@@ -350,10 +350,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   距离/角度都按行 `value` 持久化；托盘/配合类型按类型列重合/平行/垂直/距离/角度/锁定/同轴心/相切/对称九种已实现配合，选择数为 2（对称配合为 3）时启用、否则禁用并提示，配合列表可逐行删除；`REPLACECOMPONENT <name>` 替换选中组件的块定义并保留变换/属性）与工程图选项卡/托盘
   （`MAKEDRAWING`
   建 A4 图纸/14 线+3 标题栏 TEXT/一个投影视图；`DRAWTITLE` 改标题字段、`DRAWDIM` 写按模型距离
-  显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图（当前选择恰为活动图纸某投影视图副本层
-  `VIEW_*` 上的整实体副本时改用该视图 viewport 的变换/裁剪区，并把模型点/曲线法向/轴先按 `DRAWVIEW`
-  同款 `projection_rotation(<方向>)` 旋转（模型点去除深度；`VIEW_TOP` 为 identity）再送入该 viewport，与副本投影一致；
-  未选、多视图图层、不可映射或无效选择仍回退到第一个受支持视图/identity）的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
+  显示的线性尺寸、`DRAWMODELITEMS` 为活动图纸第一个受支持视图（当前选择恰为活动图纸某一复制几何层
+  `VIEW_*`/`SECTION_*`/`DETAIL_*` 上的整实体副本且该层是某个受支持 viewport 的唯一未冻结复制层时改用
+  该 viewport 的变换/裁剪区：`VIEW_*` 把模型点/曲线法向/轴先按 `DRAWVIEW` 同款
+  `projection_rotation(<方向>)` 旋转（模型点去除深度；`VIEW_TOP` 为 identity），`SECTION_*`/`DETAIL_*`
+  按模型 XY 顶视（identity）投影，再送入该 viewport，与副本投影一致；未选、多视图图层、不可映射或无效选择
+  仍回退到第一个受支持视图/identity）的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
   按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
   `DRAWSMARTDIM`；模型测量值仍为真实模型尺寸，旋转后法向不面向视图的圆/弧/椭圆跳过（如侧视 XY 圆、ISO 倾斜圆）；
   仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
