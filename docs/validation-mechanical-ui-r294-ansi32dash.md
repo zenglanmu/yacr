@@ -105,3 +105,9 @@ python3 scripts/check-i18n.py
 - 既有 `if !append_family(family1) { truncated = append_family(family2) }` 控制流在**族 1 自身**触 cap 时
   不会把 `truncated` 置 true（本轮按指示沿用未改）；本轮超限测试选择族 1 38 候选后由族 2 第 3 个候选
   触发 cap，因此 `truncated=true` 与诊断均覆盖。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`cargo fmt --all` 格式化（无行为改动）；`cargo fmt --all -- --check`。
+- 主控验证：`cad-app --lib section` 130 passed、`--lib ansi32` 11、`cad-app --lib` 5678 / 3 ignored、`cad-ui-core --lib` 1662 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11127、file-size 7595、architecture 42、file-naming、command-docs 0 mismatches）全部通过。
+- 主控真实宿主证据：重建 debug host 嵌入 r293 dist 后，用 `scripts/capture-full.sh --no-build` + Weston headless 打开 `drawing-mechanical.ymodel`，probe 点 Sheet1 布局页签后点工程图页签；读回 hasNote/hasBalloon/hasDatum/hasGeomTol/hasSurface/hasHole/hasWeld 全为 true、error=no error；产出 `docs/evidence/mechanical-ui-r294-2026-12-29/r294-drawing-annotate.png`（1600×931，127729 bytes）与日志。截图显示 Drawing 页签注释面板包含图纸注释/零件序号/基准要素/几何公差/表面粗糙度/孔标注/焊接符号/工程图符号按钮；仅布局/DOM 证据。
