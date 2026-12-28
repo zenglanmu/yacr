@@ -136,3 +136,9 @@ python3 scripts/check-i18n.py
   若主控后续给按钮加 hintKey，需要再同步这些常量。
 - 纸面 `CENTERLINE` 输入端点强制压平 z=0；若纸面实体带非零 z，平行/重叠判定按 XY 投影（纸面几何为二维）。
 - 新错误码 `centermark.paper_space` / `centerline.paper_space` 未新增 i18n 文案（错误码为 Rust 诊断字符串，非 UI 目录键）。
+
+## 主控验证修正（2026-12-28）
+
+- `cargo fmt --all` 格式化 `paper_center.rs` / `paper_center_mark_line.rs`。
+- 原 `paper_center_commands_require_layer_zero_on_the_sheet` 测试夹具用 builder 构造无 layer 0 的文档，`DrawingDatabaseBuilder::finish()` 的导入校验（`entity ... references missing layer LayerId(0)`）在夹具构建时即 panic——**有效文档不可能缺 layer 0**，`drawing.missing_layer` 分支为防御性不可达门。已移除该测试与 `sheet_without_layer_zero` 夹具（`drawing.missing_layer` 代码仍在，仿 symbols/note 风格）；其余 9 项纸面测试通过。测试文件 709→约 650 行。
+- 其余主控验证：`cargo check -p cad-app -p cad-ui-core --all-targets --locked` 通过；`cad-app --lib centermark` 18、`--lib centerline` 18、`--lib paper_center` 9；`cad-app --lib` 5394 / 3 ignored；`cad-ui-core --lib` 1611 / 1 ignored；10-crate clippy、fmt、`npm test` 6758、`npm run build`、门禁（i18n 11095、file-size 7484）通过。

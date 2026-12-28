@@ -58,12 +58,7 @@ fn arc(id: u128, center: Point3, radius: f64, space: SpaceId) -> DbEntity {
 }
 
 fn line_ent(id: u128, start: Point3, end: Point3, space: SpaceId) -> DbEntity {
-    paper_ent(
-        id,
-        "AcDbLine",
-        SemanticGeometry::Line { start, end },
-        space,
-    )
+    paper_ent(id, "AcDbLine", SemanticGeometry::Line { start, end }, space)
 }
 
 /// A document with layers 0, two A4-style layouts and the given entities; the
@@ -92,29 +87,6 @@ fn fixture(entities: Vec<DbEntity>) -> (Application, SessionState) {
     (app, session)
 }
 
-/// A fixture whose document deliberately has no layer 0.
-fn sheet_without_layer_zero(entities: Vec<DbEntity>) -> (Application, SessionState) {
-    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
-    b.insert_layer(Layer {
-        id: LayerId(1),
-        name: "NOTES".into(),
-        visible: true,
-    })
-    .unwrap();
-    b.insert_layout(Layout {
-        id: LayoutId(1),
-        name: "Sheet1".into(),
-        viewports: Vec::new(),
-    })
-    .unwrap();
-    for entity in entities {
-        b.insert_entity(entity).unwrap();
-    }
-    let (app, mut session, _) = app_from_builder(b);
-    session.active_space = SpaceId::Paper(LayoutId(1));
-    (app, session)
-}
-
 fn select(session: &mut SessionState, ids: &[u128]) {
     session.selection = SelectionSet::from_refs(ids.iter().map(|id| SelectionRef {
         document: DocumentId(1),
@@ -125,7 +97,9 @@ fn select(session: &mut SessionState, ids: &[u128]) {
 }
 
 fn arm_payload(arm: Option<crate::CenterArm>) -> CommandPayload {
-    CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand { arm }))
+    CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand {
+        arm,
+    }))
 }
 
 fn options_payload(extension: f64, gap: f64) -> CommandPayload {
@@ -142,10 +116,7 @@ fn center_mark(
 ) -> CadResult<CommandOutcome> {
     app.execute(
         session,
-        command(
-            CommandId::Extended(ExtendedCommandId::CenterMark),
-            payload,
-        ),
+        command(CommandId::Extended(ExtendedCommandId::CenterMark), payload),
     )
 }
 
@@ -156,10 +127,7 @@ fn center_line(
 ) -> CadResult<CommandOutcome> {
     app.execute(
         session,
-        command(
-            CommandId::Extended(ExtendedCommandId::CenterLine),
-            payload,
-        ),
+        command(CommandId::Extended(ExtendedCommandId::CenterLine), payload),
     )
 }
 
@@ -288,14 +256,8 @@ fn paper_centermark_accepts_a_paper_arc_at_its_center_and_radius() {
     let entities = created(&app, &outcome);
     assert_paper_created(&entities, LayoutId(1));
     let lines = paper_geometry_lines(&entities);
-    assert!(lines.contains(&geometry_line(
-        p3(49.0, 100.0, 0.0),
-        p3(51.0, 100.0, 0.0)
-    )));
-    assert!(lines.contains(&geometry_line(
-        p3(50.0, 99.0, 0.0),
-        p3(50.0, 101.0, 0.0)
-    )));
+    assert!(lines.contains(&geometry_line(p3(49.0, 100.0, 0.0), p3(51.0, 100.0, 0.0))));
+    assert!(lines.contains(&geometry_line(p3(50.0, 99.0, 0.0), p3(50.0, 101.0, 0.0))));
 }
 
 #[test]
@@ -321,14 +283,8 @@ fn paper_centermark_arm_options_match_the_model_branch() {
     let entities = created(&app, &outcome);
     assert_paper_created(&entities, LayoutId(1));
     let lines = paper_geometry_lines(&entities);
-    assert!(lines.contains(&geometry_line(
-        p3(45.0, 100.0, 0.0),
-        p3(55.0, 100.0, 0.0)
-    )));
-    assert!(lines.contains(&geometry_line(
-        p3(50.0, 95.0, 0.0),
-        p3(50.0, 105.0, 0.0)
-    )));
+    assert!(lines.contains(&geometry_line(p3(45.0, 100.0, 0.0), p3(55.0, 100.0, 0.0))));
+    assert!(lines.contains(&geometry_line(p3(50.0, 95.0, 0.0), p3(50.0, 105.0, 0.0))));
 
     select(&mut session, &[1]);
     let outcome = center_mark(
@@ -344,14 +300,8 @@ fn paper_centermark_arm_options_match_the_model_branch() {
     let entities = created(&app, &outcome);
     assert_paper_created(&entities, LayoutId(1));
     let lines = paper_geometry_lines(&entities);
-    assert!(lines.contains(&geometry_line(
-        p3(45.0, 100.0, 0.0),
-        p3(55.0, 100.0, 0.0)
-    )));
-    assert!(lines.contains(&geometry_line(
-        p3(50.0, 95.0, 0.0),
-        p3(50.0, 105.0, 0.0)
-    )));
+    assert!(lines.contains(&geometry_line(p3(45.0, 100.0, 0.0), p3(55.0, 100.0, 0.0))));
+    assert!(lines.contains(&geometry_line(p3(50.0, 95.0, 0.0), p3(50.0, 105.0, 0.0))));
 }
 
 #[test]
@@ -376,8 +326,8 @@ fn paper_centermark_refuses_invalid_arms_without_writing() {
         crate::CenterArm::Factor(f64::NAN),
         crate::CenterArm::Factor(f64::INFINITY),
     ] {
-        let error = center_mark(&mut app, &mut session, arm_payload(Some(arm)))
-            .expect_err("invalid arm");
+        let error =
+            center_mark(&mut app, &mut session, arm_payload(Some(arm))).expect_err("invalid arm");
         assert!(
             error.to_string().contains("centermark.invalid_arm"),
             "{error}"
@@ -403,8 +353,8 @@ fn paper_centermark_refuses_a_model_or_other_sheet_selection_by_name() {
         (vec![3], "entity 3 is not on sheet 1"),
     ] {
         select(&mut session, &ids);
-        let error = center_mark(&mut app, &mut session, CommandPayload::None)
-            .expect_err("wrong sheet");
+        let error =
+            center_mark(&mut app, &mut session, CommandPayload::None).expect_err("wrong sheet");
         let text = error.to_string();
         assert!(text.contains("centermark.paper_space"), "{text}");
         assert!(text.contains(subject), "{text}");
@@ -445,7 +395,11 @@ fn paper_centerline_creates_one_midway_paper_line_spanning_the_overlap() {
         outcome.diagnostics[0].message,
         "CENTERLINE: one midway LINE across the projection overlap with extension 0 and gap 0"
     );
-    assert_eq!(entity_count(&app), 3, "one midway line plus the two sources");
+    assert_eq!(
+        entity_count(&app),
+        3,
+        "one midway line plus the two sources"
+    );
     assert_eq!(revision_of(&app), Revision(before.0 + 1));
     assert_eq!(undo_depth(&app), 1, "one transaction / one undo step");
 
@@ -457,7 +411,11 @@ fn paper_centerline_creates_one_midway_paper_line_spanning_the_overlap() {
     );
 
     undo(&mut app, &mut session);
-    assert_eq!(entity_count(&app), 2, "one undo removes the paper centreline");
+    assert_eq!(
+        entity_count(&app),
+        2,
+        "one undo removes the paper centreline"
+    );
     assert_eq!(undo_depth(&app), 0);
 }
 
@@ -533,18 +491,8 @@ fn paper_centerline_refuses_bad_selections_and_wrong_spaces_by_name() {
             SpaceId::Paper(LayoutId(1)),
         ),
         circle(4, p3(5.0, 5.0, 0.0), 2.0, SpaceId::Paper(LayoutId(1))),
-        line_ent(
-            5,
-            p3(0.0, 0.0, 0.0),
-            p3(10.0, 0.0, 0.0),
-            SpaceId::Model,
-        ),
-        line_ent(
-            6,
-            p3(0.0, 4.0, 0.0),
-            p3(10.0, 4.0, 0.0),
-            SpaceId::Model,
-        ),
+        line_ent(5, p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0), SpaceId::Model),
+        line_ent(6, p3(0.0, 4.0, 0.0), p3(10.0, 4.0, 0.0), SpaceId::Model),
         line_ent(
             7,
             p3(0.0, 50.0, 0.0),
@@ -596,8 +544,8 @@ fn paper_centerline_refuses_bad_selections_and_wrong_spaces_by_name() {
         (vec![1, 7], "entity 7 is not on sheet 1"),
     ] {
         select(&mut session, &ids);
-        let error = center_line(&mut app, &mut session, CommandPayload::None)
-            .expect_err("wrong sheet");
+        let error =
+            center_line(&mut app, &mut session, CommandPayload::None).expect_err("wrong sheet");
         let text = error.to_string();
         assert!(text.contains("centerline.paper_space"), "{text}");
         assert!(text.contains(subject), "{text}");
@@ -608,66 +556,11 @@ fn paper_centerline_refuses_bad_selections_and_wrong_spaces_by_name() {
 }
 
 #[test]
-fn paper_center_commands_require_layer_zero_on_the_sheet() {
-    let (mut app, mut session) = sheet_without_layer_zero(vec![
-        circle(1, p3(50.0, 100.0, 0.0), 10.0, SpaceId::Paper(LayoutId(1))),
-        line_ent(
-            2,
-            p3(0.0, 90.0, 0.0),
-            p3(100.0, 90.0, 0.0),
-            SpaceId::Paper(LayoutId(1)),
-        ),
-        line_ent(
-            3,
-            p3(20.0, 110.0, 0.0),
-            p3(120.0, 110.0, 0.0),
-            SpaceId::Paper(LayoutId(1)),
-        ),
-    ]);
-    let before = revision_of(&app);
-    select(&mut session, &[1]);
-    let error = center_mark(&mut app, &mut session, CommandPayload::None)
-        .expect_err("no layer 0 for centermark");
-    assert!(
-        error.to_string().contains("drawing.missing_layer"),
-        "{error}"
-    );
-    assert!(
-        error.to_string().contains("CENTERMARK writes on layer 0"),
-        "{error}"
-    );
-    select(&mut session, &[2, 3]);
-    let error = center_line(&mut app, &mut session, CommandPayload::None)
-        .expect_err("no layer 0 for centerline");
-    assert!(
-        error.to_string().contains("drawing.missing_layer"),
-        "{error}"
-    );
-    assert!(
-        error.to_string().contains("CENTERLINE writes on layer 0"),
-        "{error}"
-    );
-    assert_eq!(revision_of(&app), before);
-    assert_eq!(undo_depth(&app), 0);
-    assert_eq!(entity_count(&app), 3);
-}
-
-#[test]
 fn center_mark_and_center_line_keep_the_model_space_branch_unchanged() {
     let (mut app, mut session) = fixture(vec![
         circle(1, p3(5.0, 5.0, 2.0), 10.0, SpaceId::Model),
-        line_ent(
-            2,
-            p3(0.0, 0.0, 0.0),
-            p3(10.0, 0.0, 0.0),
-            SpaceId::Model,
-        ),
-        line_ent(
-            3,
-            p3(2.0, 4.0, 0.0),
-            p3(8.0, 4.0, 0.0),
-            SpaceId::Model,
-        ),
+        line_ent(2, p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0), SpaceId::Model),
+        line_ent(3, p3(2.0, 4.0, 0.0), p3(8.0, 4.0, 0.0), SpaceId::Model),
     ]);
     session.active_space = SpaceId::Model;
 
@@ -680,17 +573,15 @@ fn center_mark_and_center_line_keep_the_model_space_branch_unchanged() {
     for entity in &entities {
         assert_eq!(entity.object.type_key, "AcDbLine");
         assert_eq!(entity.layer, LayerId(0));
-        assert_eq!(entity.space, SpaceId::Model, "model branch writes model rows");
+        assert_eq!(
+            entity.space,
+            SpaceId::Model,
+            "model branch writes model rows"
+        );
     }
     let lines = paper_geometry_lines(&entities);
-    assert!(lines.contains(&geometry_line(
-        p3(4.0, 5.0, 2.0),
-        p3(6.0, 5.0, 2.0)
-    )));
-    assert!(lines.contains(&geometry_line(
-        p3(5.0, 4.0, 2.0),
-        p3(5.0, 6.0, 2.0)
-    )));
+    assert!(lines.contains(&geometry_line(p3(4.0, 5.0, 2.0), p3(6.0, 5.0, 2.0))));
+    assert!(lines.contains(&geometry_line(p3(5.0, 4.0, 2.0), p3(5.0, 6.0, 2.0))));
 
     select(&mut session, &[2, 3]);
     let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("centerline");

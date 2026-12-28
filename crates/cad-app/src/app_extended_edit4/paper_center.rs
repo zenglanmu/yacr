@@ -153,13 +153,8 @@ impl Application {
             });
         }
         require_paper_sheet(drawing, layout, "CENTERMARK")?;
-        let mut outcome = self.commit_paper_center_entities(
-            command,
-            "centermark",
-            drawing,
-            layout,
-            geometries,
-        )?;
+        let mut outcome =
+            self.commit_paper_center_entities(command, "centermark", drawing, layout, geometries)?;
         outcome.diagnostics.push(Diagnostic {
             object: None,
             code: "centermark.applied".into(),
@@ -196,32 +191,26 @@ impl Application {
                 ),
             ));
         }
-        let (a, b) = match (&entities[0].geometry, &entities[1].geometry) {
-            (
-                SemanticGeometry::Line { start: a0, end: a1 },
-                SemanticGeometry::Line { start: b0, end: b1 },
-            ) => (
-                (paper_point(*a0), paper_point(*a1)),
-                (paper_point(*b0), paper_point(*b1)),
-            ),
-            _ => {
-                return Err(unsupported(
+        let (a, b) =
+            match (&entities[0].geometry, &entities[1].geometry) {
+                (
+                    SemanticGeometry::Line { start: a0, end: a1 },
+                    SemanticGeometry::Line { start: b0, end: b1 },
+                ) => (
+                    (paper_point(*a0), paper_point(*a1)),
+                    (paper_point(*b0), paper_point(*b1)),
+                ),
+                _ => return Err(unsupported(
                     "centerline",
                     "unsupported",
                     "CENTERLINE supports exactly two LINEs; mixed or non-LINE selection refused",
-                ))
-            }
-        };
+                )),
+            };
         let mut line = midway_parallel_line(a, b)?;
         extend_centerline(&mut line, options.extension, options.gap)?;
         require_paper_sheet(drawing, layout, "CENTERLINE")?;
-        let mut outcome = self.commit_paper_center_entities(
-            command,
-            "centerline",
-            drawing,
-            layout,
-            vec![line],
-        )?;
+        let mut outcome =
+            self.commit_paper_center_entities(command, "centerline", drawing, layout, vec![line])?;
         outcome.diagnostics.push(Diagnostic {
             object: None,
             code: "centerline.applied".into(),
