@@ -144,13 +144,7 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
 /// vertex to the first). The ray is tested against every edge; the smallest
 /// positive `t` wins, so a ray through a concave notch still stops at the
 /// outline.
-fn polygon_ray_rim(
-    vertices: &[(f64, f64)],
-    x: f64,
-    y: f64,
-    ux: f64,
-    uy: f64,
-) -> (f64, f64) {
+fn polygon_ray_rim(vertices: &[(f64, f64)], x: f64, y: f64, ux: f64, uy: f64) -> (f64, f64) {
     const EPSILON: f64 = 1e-12;
     let mut best: Option<f64> = None;
     for (index, &(ax, ay)) in vertices.iter().enumerate() {
@@ -165,10 +159,11 @@ fn polygon_ray_rim(
         let dy = ay - y;
         let t = (dx * ey - dy * ex) / denom;
         let s = (dx * uy - dy * ux) / denom;
-        if t > EPSILON && s >= -EPSILON && s <= 1.0 + EPSILON {
-            if best.is_none_or(|current| t < current) {
-                best = Some(t);
-            }
+        if t > EPSILON
+            && (-EPSILON..=1.0 + EPSILON).contains(&s)
+            && best.is_none_or(|current| t < current)
+        {
+            best = Some(t);
         }
     }
     let t = best.expect("the ray from the centre meets the closed balloon outline");

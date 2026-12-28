@@ -265,12 +265,7 @@ fn diamond_balloon_writes_a_four_edge_outline_with_centered_text() {
         &mut app,
         &mut session,
         crate::BalloonShape::Diamond,
-        &[
-            (40.0, 200.0),
-            (35.0, 205.0),
-            (30.0, 200.0),
-            (35.0, 195.0),
-        ],
+        &[(40.0, 200.0), (35.0, 205.0), (30.0, 200.0), (35.0, 195.0)],
         "BALLOON: wrote item 7 as a 5 mm paper diamond outline at (35 , 200); leaders, \
          associative BOM links and a symbol library are NOT IMPLEMENTED",
     );
@@ -395,42 +390,17 @@ fn diamond_and_flag_leaders_start_at_the_exact_outline_rim() {
             (35.0 + 45.0 / 13.0, 200.0 + 20.0 / 13.0),
             8,
         ),
-        (
-            crate::BalloonShape::Flag,
-            [80.0, 200.0],
-            (37.75, 200.0),
-            9,
-        ),
-        (
-            crate::BalloonShape::Flag,
-            [35.0, 260.0],
-            (35.0, 205.0),
-            9,
-        ),
-        (
-            crate::BalloonShape::Flag,
-            [0.0, 200.0],
-            (30.0, 200.0),
-            9,
-        ),
-        (
-            crate::BalloonShape::Flag,
-            [35.0, 140.0],
-            (35.0, 195.0),
-            9,
-        ),
+        (crate::BalloonShape::Flag, [80.0, 200.0], (37.75, 200.0), 9),
+        (crate::BalloonShape::Flag, [35.0, 260.0], (35.0, 205.0), 9),
+        (crate::BalloonShape::Flag, [0.0, 200.0], (30.0, 200.0), 9),
+        (crate::BalloonShape::Flag, [35.0, 140.0], (35.0, 195.0), 9),
         (
             crate::BalloonShape::Flag,
             [75.0, 220.0],
             (35.0 + 110.0 / 31.0, 200.0 + 55.0 / 31.0),
             9,
         ),
-        (
-            crate::BalloonShape::Flag,
-            [55.0, 240.0],
-            (37.5, 205.0),
-            9,
-        ),
+        (crate::BalloonShape::Flag, [55.0, 240.0], (37.5, 205.0), 9),
     ];
     for (shape, target, rim, expected_rows) in cases {
         let outcome = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
