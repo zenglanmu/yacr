@@ -244,8 +244,12 @@ fn npt_threads_refuse_the_wrong_tap_drill_with_zero_writes() {
     // The canonical NPT1/2 refusal names the exact 18.26 (18.259) tap drill.
     let (mut app, mut session, calls) = hole_fixture();
     select(&mut session, vec![ref_of(BODY)]);
-    let error = run_hole(&mut app, &mut session, standard_hole(19.0, 21.336, "NPT1/2"))
-        .expect_err("NPT1/2 at diameter 19.0");
+    let error = run_hole(
+        &mut app,
+        &mut session,
+        standard_hole(19.0, 21.336, "NPT1/2"),
+    )
+    .expect_err("NPT1/2 at diameter 19.0");
     assert_eq!(
         refusal_text(error),
         "hole.thread_standard: NPT1/2 needs the 18.26 tap-drill hole diameter, got 19.00"
@@ -332,8 +336,16 @@ fn npt_pipe_names_are_case_insensitive_and_report_the_canonical_name() {
 #[test]
 fn npt_unknown_names_are_hole_thread_refusals_and_never_enter_custom_parsers() {
     for name in [
-        "NPT1/16", "NPT1/2x", "NPT", "NPT1.1/4", "NPT1.1/2", "NPT1/2-14", "npt1/16", "NPTx1",
-        "NPT1/2x1", "NPT-1/2",
+        "NPT1/16",
+        "NPT1/2x",
+        "NPT",
+        "NPT1.1/4",
+        "NPT1.1/2",
+        "NPT1/2-14",
+        "npt1/16",
+        "NPTx1",
+        "NPT1/2x1",
+        "NPT-1/2",
     ] {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
@@ -391,8 +403,12 @@ fn bspp_bspt_and_npt_keep_their_own_tap_drills() {
     for wrong in [19.0, 18.5] {
         let (mut app, mut session, calls) = hole_fixture();
         select(&mut session, vec![ref_of(BODY)]);
-        let error = run_hole(&mut app, &mut session, standard_hole(wrong, 21.336, "NPT1/2"))
-            .expect_err("NPT1/2 at another pipe table's tap drill");
+        let error = run_hole(
+            &mut app,
+            &mut session,
+            standard_hole(wrong, 21.336, "NPT1/2"),
+        )
+        .expect_err("NPT1/2 at another pipe table's tap drill");
         assert_eq!(
             refusal_text(error),
             format!(
@@ -407,8 +423,12 @@ fn bspp_bspt_and_npt_keep_their_own_tap_drills() {
     // R1/2 refuses the NPT1/2 tap drill with its own 18.50 message.
     let (mut app, mut session, calls) = hole_fixture();
     select(&mut session, vec![ref_of(BODY)]);
-    let error = run_hole(&mut app, &mut session, standard_hole(18.259, 20.955, "R1/2"))
-        .expect_err("R1/2 at the NPT1/2 tap drill");
+    let error = run_hole(
+        &mut app,
+        &mut session,
+        standard_hole(18.259, 20.955, "R1/2"),
+    )
+    .expect_err("R1/2 at the NPT1/2 tap drill");
     assert_eq!(
         refusal_text(error),
         "hole.thread_standard: R1/2 needs the 18.50 tap-drill hole diameter, got 18.26"

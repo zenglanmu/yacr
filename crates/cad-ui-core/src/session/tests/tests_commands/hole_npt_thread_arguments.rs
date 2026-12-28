@@ -216,8 +216,16 @@ fn npt_threads_never_enter_the_custom_parsers_and_stay_separate_from_bspp_and_bs
 #[test]
 fn unknown_and_non_canonical_npt_names_are_hole_thread_refusals() {
     for refused in [
-        "NPT1/16", "NPT1/2x", "NPT", "NPT1.1/4", "NPT1.1/2", "NPT1/2-14", "npt1/16", "NPTx1",
-        "NPT1/2x1", "NPT-1/2",
+        "NPT1/16",
+        "NPT1/2x",
+        "NPT",
+        "NPT1.1/4",
+        "NPT1.1/2",
+        "NPT1/2-14",
+        "npt1/16",
+        "NPTx1",
+        "NPT1/2x1",
+        "NPT-1/2",
     ] {
         let error = parse_hole_argument(&format!("1 2 18.259 12 THREAD {refused}"))
             .expect_err("an unlisted NPT designation");

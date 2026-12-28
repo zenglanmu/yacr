@@ -200,3 +200,8 @@ python3 scripts/check-architecture.py
   无空格的未知拼写 `NPT`/`NPT1/16` 等为 `hole.thread`。
 - Host 对标准名仍不校验 `thread_nominal` 是否与表内公称一致（沿用既有标准路径；语法/前端
   填表内公称）；`NPT` 名字仅接受规范斜杠/连字符拼写与 `NPT`/`npt` 大小写变体。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `hole_thread_npt.rs`/`hole_npt_thread_arguments.rs`；`cargo fmt --all -- --check` 通过。
+- 主控验证：`cad-app --lib hole` 230 passed、`cad-ui-core --lib hole` 57、`cad-app --lib` 5536 / 3 ignored、`cad-ui-core --lib` 1637 / 1 ignored、10-crate clippy、fmt、`npm test` 6791 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11106、file-size 7524、architecture 42）通过。
