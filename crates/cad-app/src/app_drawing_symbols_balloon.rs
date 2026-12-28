@@ -34,9 +34,9 @@ pub(crate) const BALLOON_RADIUS: f64 = 5.0;
 /// vertex; a circle has none because it is written as an `AcDbCircle`.
 pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64, f64)> {
     match shape {
-        BalloonShape::Circle
-        | BalloonShape::CircularSplitLine
-        | BalloonShape::SquareSplitLine => Vec::new(),
+        BalloonShape::Circle | BalloonShape::CircularSplitLine | BalloonShape::SquareSplitLine => {
+            Vec::new()
+        }
         BalloonShape::Square => {
             let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
             vec![
