@@ -215,7 +215,7 @@ pub(crate) fn flatten(mut geometry: SemanticGeometry) -> SemanticGeometry {
 /// The paper-plane bounds of `entities` (called on the projected copies).
 /// A SPLINE uses its flattened control polygon as a conservative axis-aligned
 /// box (the control hull contains the curve; this is not the exact curve AABB).
-fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
+pub(crate) fn bounds_of(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
     let mut min = Point3 {
         x: f64::INFINITY,
         y: f64::INFINITY,
@@ -360,6 +360,16 @@ impl Application {
             ));
         }
         if layout.viewports.len() >= 2 {
+            if crate::app_drawing_view_more::is_projected_view_layout(&drawing, &layout) {
+                return self.draw_view_more(
+                    document_id,
+                    layout_id,
+                    &direction,
+                    scale,
+                    rotate_angle,
+                    &rotation,
+                );
+            }
             return Err(invalid(
                 "drawing.view_limit",
                 "this build supports one projected side view per sheet",

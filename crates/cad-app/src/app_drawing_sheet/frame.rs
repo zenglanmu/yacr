@@ -178,6 +178,35 @@ pub(crate) fn standard_view_clips(
     ]
 }
 
+/// The clips of a sheet with the `top` view plus two or three projected side
+/// views (`views` is the total viewport count: 3 or 4).
+///
+/// The first three bands are the `DRAWVIEW STANDARD` layout (top upper-left,
+/// front lower-left, right full-height). When a third side view is appended,
+/// the right column splits at its vertical midpoint with an A4 `8 mm` gutter
+/// (scaled to the sheet): the second side view takes the upper band and the
+/// third the lower band. A4 gives `((30,118)-(150,190))`,
+/// `((30,60)-(150,110))`, `((160,129)-(277,190))` and
+/// `((160,60)-(277,121))`.
+pub(crate) fn projected_view_clips(
+    region: ((f64, f64), (f64, f64)),
+    views: usize,
+) -> Vec<((f64, f64), (f64, f64))> {
+    let [top, front, right] = standard_view_clips(region);
+    if views <= 3 {
+        return vec![top, front, right];
+    }
+    let ((right_min, min_y), (max_x, max_y)) = right;
+    let middle = (min_y + max_y) * 0.5;
+    let half_gutter = ((max_y - min_y) * A4_STANDARD_GAP / A4_REGION.1) * 0.5;
+    vec![
+        top,
+        front,
+        ((right_min, middle + half_gutter), (max_x, max_y)),
+        ((right_min, min_y), (max_x, middle - half_gutter)),
+    ]
+}
+
 /// Vertical split `(lower_max_y, upper_min_y)` of the right column when a
 /// `DETAILVIEW` shares it with an existing second view: the second view keeps
 /// the upper band and the detail takes the lower band, separated by the A4

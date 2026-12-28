@@ -42,8 +42,8 @@ pub(crate) use ellipse_dimension::{
     plan_ellipse_major_dimension_with_diameter, EllipseMajorPlanned,
 };
 pub(crate) use frame::{
-    detail_band_split, layout_view_region, sheet_size, standard_view_clips, two_band_split,
-    view_region,
+    detail_band_split, layout_view_region, projected_view_clips, sheet_size, standard_view_clips,
+    two_band_split, view_region,
 };
 pub(crate) use parallel_dimension::{plan_parallel_line_dimension, ParallelLinesPlanned};
 pub use sheet_format::current_sheet_format;

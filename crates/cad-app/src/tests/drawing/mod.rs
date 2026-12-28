@@ -453,6 +453,12 @@ mod view_dimetric_trimetric;
 // re-fits the rotated bounds, SCALE still scales only the right viewport and
 // STANDARD refuses ROTATE by `drawing.view_rotate`.
 mod view_rotate;
+// DRAWVIEW multi-view: extra different-direction side views append their own
+// `VIEW_<direction>` layer and viewport (top + up to 3 side views), re-fit the
+// deterministic 4-band layout, keep each viewport's sole unfrozen copy layer,
+// keep ROTATE/SCALE and DRAWMODELITEMS/DRAWSMARTDIM selection per view, and
+// refuse repeats/standards by their old names.
+mod drawview_multiple;
 // DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
 // Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported
 // edges are skipped (no display-edge fallback, no hidden-line removal).

@@ -208,7 +208,7 @@ fn drawview_front_adds_a_second_viewport_and_projected_layer_and_survives_reopen
 }
 
 #[test]
-fn a_second_projected_view_is_refused_by_name() {
+fn a_duplicate_projected_direction_is_refused_by_name() {
     let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
     let document = controller.document_id;
     controller
@@ -233,11 +233,11 @@ fn a_second_projected_view_is_refused_by_name() {
                 id: CommandId::DrawView,
                 document,
                 viewport: controller.viewport_id,
-                payload: drawview("RIGHT", 1.0),
+                payload: drawview("FRONT", 1.0),
             },
         )
-        .expect_err("only one projected view");
-    assert!(format!("{error}").contains("drawing.view_limit"), "{error}");
+        .expect_err("a repeated projected direction is refused");
+    assert!(format!("{error}").contains("drawing.view_exists"), "{error}");
 }
 
 /// The `VIEW_<direction>` copies' paper-space extent (width, height).
