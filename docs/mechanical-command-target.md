@@ -203,6 +203,7 @@ A new command counts only when all of these are true:
 | 167 (2026-12-28) | Note panel rotation input: optional angle field (deg, empty/0 omitted) composed after HEIGHT before text (DRAWNOTE ... [HEIGHT] [ANGLE] <text>); separate generic invalid error; +1 i18n key drawing.note_panel.angle (11104→11105); hint/invalid copy update; edge reword to pass retired-limit scan; no Rust/ID/schema/minor | 0 | 0 | `apps/desktop-ui/src/domains/drawing/NotePanel.tsx`, `apps/desktop-ui/test/drawing-note.test.ts`, `docs/validation-mechanical-ui-r256-notepanelangle.md` |
 | 168 (2026-12-28) | Real-host Note panel probe (evidence only): opens drawing sheet + Drawing tab + More → 图纸 drawing manager panel; reads `.drawing-note` fields X/Y/leader/text/height/旋转角度（度，可选）/边框, sets rotation 30, dispatches 添加注释 → panel notice `DRAWNOTE 35 200 ANGLE 30 ROUGH MACHINED FINISH`, cad_status.error no error; screenshot capture refused fullCapture.snapshot_stalled in drawing-panels tray view (honestly recorded; no PNG); no code/ID/schema/minor/i18n change; capability stays 260 | 0 | 0 | `docs/evidence/mechanical-ui-r257-2026-12-28/`, `docs/validation-mechanical-ui-r257-2026-12-28.md` |
 | 169 (2026-12-28) | INTERFERENCECHECK empty selection auto-collects model-space top-level Body3d/Mesh sorted by entity id (no layer filter; Paper/non-body excluded; same 2..=8 limit and message); explicit selection unchanged; frontend gating count 2→0; new fake tests (auto objects/order/identical diagnostics to explicit 3-body; <2 refusal) + real solidcore zero-selection three-box test; hint copy updated; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/interference_multi.rs`, `crates/cad-cli-tools/tests/interference_check.rs`, `apps/desktop-ui/test/mechanical-domain.test.ts`, `docs/validation-mechanical-ui-r258-interferenceauto.md` |
+| 170 (2026-12-28) | DRAWNOTE BORDER rotates with ANGLE: 4 estimated corners rotated about note origin (x,y) by angle.to_radians(), same edge order and draw_order 795; ANGLE 0/omitted keeps legacy axis-aligned geometry verbatim; LEADER line/arrows stay unrotated; hint copy updated (border rotates, leader not); drawnote_angle tests 3 new + 1 updated (SEE DETAIL 90° coords); +i18n no key change; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/drawnote_angle.rs`, `docs/validation-mechanical-ui-r259-noteborderrotate.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -636,6 +637,9 @@ and no new capability (real-host Note panel DOM probe evidence; capability count
 `.ymodel` minor stays **98**.
 Tranche 169 (2026-12-28, round 258) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (INTERFERENCECHECK empty-selection auto-collect; capability count 260 → 261);
+`.ymodel` minor stays **98**.
+Tranche 170 (2026-12-28, round 259) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (DRAWNOTE border rotation with ANGLE; capability count 261 → 262);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
