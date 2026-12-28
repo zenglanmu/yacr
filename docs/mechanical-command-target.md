@@ -195,6 +195,7 @@ A new command counts only when all of these are true:
 | 159 (2026-12-28) | DRAWMODELITEMS selected DETAIL_/SECTION_ copies: view_layer_rotation maps DETAIL_*/SECTION_* to identity (top-view XY) and selected_view_viewport uses is_dimension_copy_layer + copy_layer_viewport; selected detail/section copy uses its viewport clip/transform to project model sources; DETAIL 16 objects vs baseline 36, SECTION 16 vs baseline 20, fallback/mixed unchanged; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_copy_views.rs`, `crates/cad-app/src/app_drawing_items_model.rs`, `docs/validation-mechanical-ui-r248-modelitemscopyviews.md` |
 | 160 (2026-12-28) | BALLOON PENTAGON shape: official pentagon balloon (regular pentagon R=5, vertices 90/162/234/306/18 deg, top point up, 5 LINE outline, centered text, exact polygon leader rim); SHAPE PENTAGON grammar/UI select 7 options; +1 i18n key drawing.balloon.shape.pentagon (11097→11098); new tests pentagon outline/leader rim 9 objects; syntax accept/refuse updated; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r249-balloonpentagon.md` |
 | 161 (2026-12-28) | BALLOON FLAG_TRIANGLE shape: official Flag - Triangle balloon (3 LINE outline (x−R,y−R)→(x+R,y)→(x−R,y+R), R=5, right-pointing; centered text; generic polygon leader rim); SHAPE FLAG_TRIANGLE grammar/UI select 8 options; +1 i18n key drawing.balloon.shape.flag_triangle (11098→11099); new tests 3 closed edges/9 leader rim directions/refusals 7 objects; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r250-balloonflagtriangle.md` |
+| 162 (2026-12-28) | BALLOON CIRCULAR_SPLIT_LINE shape: official Circular Split Line (R=5 AcDbCircle + horizontal diameter line (x−R,y)→(x+R,y) + centered text, all layer0/Paper/810; leader rim = radius 5 circle; 3 objects no leader / 6 with leader); SHAPE CIRCULAR_SPLIT_LINE grammar/UI select 9 options; +1 i18n key (11099→11100); tests circle+line+text order/rim 4 directions; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r251-balloonsplitcircle.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -604,6 +605,9 @@ and one capability (BALLOON PENTAGON shape; capability count 252 → 253);
 `.ymodel` minor stays **98**.
 Tranche 161 (2026-12-28, round 250) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (BALLOON FLAG_TRIANGLE shape; capability count 253 → 254);
+`.ymodel` minor stays **98**.
+Tranche 162 (2026-12-28, round 251) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (BALLOON CIRCULAR_SPLIT_LINE shape; capability count 254 → 255);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
