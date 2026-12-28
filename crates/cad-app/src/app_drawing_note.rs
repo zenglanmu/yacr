@@ -423,18 +423,19 @@ impl Application {
                     // Keep the ellipse bounding box equal to the border
                     // rectangle: the longer semi-axis is the major axis and
                     // the ratio stays in `(0, 1]`.
+                    let box_width = right - left;
                     let box_height = top - bottom;
-                    let (center, major_axis, ratio) = if width >= box_height {
+                    let (center, major_axis, ratio) = if box_width >= box_height {
                         (
                             ((left + right) / 2.0, (bottom + top) / 2.0),
-                            (width / 2.0, 0.0),
-                            box_height / width,
+                            (box_width / 2.0, 0.0),
+                            box_height / box_width,
                         )
                     } else {
                         (
                             ((left + right) / 2.0, (bottom + top) / 2.0),
                             (0.0, box_height / 2.0),
-                            width / box_height,
+                            box_width / box_height,
                         )
                     };
                     let center = rotate_point(center, origin, rotation);

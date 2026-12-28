@@ -122,7 +122,7 @@ test('the note panel exposes the border-style select and links it to the border 
   );
   assert.match(source, /t\('drawing\.note_panel\.border_style'\)/);
   assert.match(source, /<select\s+value=\{borderShape\}/);
-  assert.match(source, /setBorderShape\(event\.currentTarget\.value\)/);
+  assert.match(source, /setBorderShape\(next\)/);
   assert.match(source, /if \(next !== ''\) setBorder\(true\)/);
   assert.match(source, /if \(!next\) setBorderShape\(''\)/);
   for (const value of ['', 'box', 'circle', 'triangle', 'hexagon', 'diamond', 'pentagon']) {

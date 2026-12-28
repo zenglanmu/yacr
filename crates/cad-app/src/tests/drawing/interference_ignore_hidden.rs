@@ -155,10 +155,7 @@ fn auto_bare_keeps_hidden_layer_rows_and_ignorehidden_skips_them() {
 fn auto_ignorehidden_with_one_visible_body_is_the_old_arity_refusal() {
     let (mut app, mut session) = app_with_hidden_layer(vec![
         exact_body(10, p3(0.0, 0.0, 0.0), p3(1.0, 1.0, 1.0)),
-        on_layer(
-            exact_body(20, p3(0.5, 0.5, 0.5), p3(1.5, 1.5, 1.5)),
-            1,
-        ),
+        on_layer(exact_body(20, p3(0.5, 0.5, 0.5), p3(1.5, 1.5, 1.5)), 1),
     ]);
     let calls = with_modeler(&mut app, Answer::Overlap);
     select(&mut session, &[]);
@@ -258,9 +255,8 @@ fn explicit_bare_keeps_all_three_and_ignorehidden_filters_the_hidden_row() {
             "interference.bounds",
             "interference.bounds",
             "interference.volume",
-            "interference.volume",
         ],
-        "two bounds rows then pairs (20, 10)"
+        "two bounds rows then one pair (20, 10)"
     );
 }
 
@@ -342,11 +338,9 @@ fn hidden_non_body_and_bad_references_keep_the_old_errors_with_ignorehidden() {
     assert!(text.contains("interference.not_solid"), "{text}");
 
     // A foreign reference is refused before filtering.
-    session.selection.replace(vec![
-        reference(1, 10),
-        reference(1, 30),
-        reference(2, 20),
-    ]);
+    session
+        .selection
+        .replace(vec![reference(1, 10), reference(1, 30), reference(2, 20)]);
     let error = run(&mut app, &mut session, ignore()).expect_err("foreign ref");
     let text = format!("{error}");
     assert!(text.contains("interference.foreign_document"), "{text}");
@@ -460,7 +454,10 @@ fn ignorehidden_writes_nothing_and_adds_no_undo_entry() {
         .count();
 
     let outcome = run(&mut app, &mut session, ignore()).expect("IGNOREHIDDEN");
-    assert!(outcome.changes.is_none(), "the filtered check writes nothing");
+    assert!(
+        outcome.changes.is_none(),
+        "the filtered check writes nothing"
+    );
     assert!(outcome.measurement.is_none());
     assert!(outcome.point_report.is_none());
     assert_eq!(outcome.objects, vec![ObjectId(10), ObjectId(20)]);

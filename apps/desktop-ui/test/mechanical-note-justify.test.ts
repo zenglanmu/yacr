@@ -85,7 +85,7 @@ test('isDrawNoteArgument admits JUSTIFY and refuses bad values and duplicates', 
 test('the note panel exposes the justify select and keeps one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[justify, setJustify\] = useState\(''\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding\)/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding, borderShape\)/);
   assert.match(source, /<select value=\{justify\} onChange=\{event => setJustify\(event\.currentTarget\.value\)\}>/);
   for (const value of ['', 'left', 'center', 'right']) {
     assert.match(source, new RegExp(`<option value="${value}">`));

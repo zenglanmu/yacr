@@ -39,7 +39,12 @@ fn interference_check_accepts_only_the_optional_ignorehidden_keyword() {
         typed_command_argument("  interferencECHECK\tignorehidden "),
         Some(("INTERFERENCECHECK", "ignorehidden"))
     );
-    for token in ["IGNOREHIDDEN", "ignorehidden", "IgnoreHidden", "  ignorehidden  "] {
+    for token in [
+        "IGNOREHIDDEN",
+        "ignorehidden",
+        "IgnoreHidden",
+        "  ignorehidden  ",
+    ] {
         assert_eq!(
             parse_interference_hidden_argument(token),
             Ok(true),

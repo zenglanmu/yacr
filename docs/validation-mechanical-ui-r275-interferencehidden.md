@@ -101,3 +101,8 @@ cargo test -p cad-cli-tools --test interference_check
 - **前端键表顺序**：`INTERFERENCECHECK` 追加在 `ARGUMENT_COMMANDS` 最后，改变了 `.at(-1)` 期望（6 个前端测试已同步）；如主控后续追加新 argument 行，这些 pin 需再次同步。
 - **command_payload.rs 行数**：以合并两处注释换行保持 1000 行；若主控 `cargo fmt` 对非 `#[rustfmt::skip]` 区域重排不影响该枚举，但新增变体若再加行会突破门禁。
 - 未运行编译：手写 payload 变体、新测试的字段/类型（如 `InstancePath(vec![EntityId(1)])`、`Call::Mass { density }`、`CommandOutcome` 导入）需主控 `cargo check --all-targets` 与 `npm test`（tsc）验证。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复：`interference_argument.rs` `interferencecheck_argument` 改 `pub(crate)`（被 `point_style/argument_command.rs` 调用）；`app_drawing_note.rs` CIRCLE 边框椭圆改用边框矩形 `box_width=right-left`/`box_height=top-bottom` 计算长半轴与 ratio（原误用不含 padding 的文字 width）；`interference_ignore_hidden.rs` 两体过滤诊断期望改为 2 bounds + 1 volume；前端旧断言同步（Note 面板调用 11 参含 `borderShape`、`setBorderShape(next)`；interference 键数 11121→11122）；`snap_grid` argument selector 期望列表补 `INTERFERENCECHECK`；`cargo fmt --all`。
+- 主控验证：`cad-app --lib interference` 28 passed、`cad-ui-core --lib interference` 3、`cad-app --lib drawnote` 44、`cad-ui-core --lib note` 28、`cad-app --lib` 5579 / 3 ignored、`cad-ui-core --lib` 1653 / 1 ignored、10-crate clippy、fmt、`npm test` 6825 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11122、file-size 7554、architecture 42）通过。

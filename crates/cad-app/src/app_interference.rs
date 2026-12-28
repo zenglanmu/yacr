@@ -323,8 +323,7 @@ impl Application {
         // Bare checks keep the original arity-first order. With IGNOREHIDDEN
         // the 2..=8 limit applies to the surviving visible rows, so it is
         // checked after per-reference validation and filtering below.
-        if !ignore_hidden
-            && (references.len() < 2 || references.len() > INTERFERENCE_MAX_ENTITIES)
+        if !ignore_hidden && (references.len() < 2 || references.len() > INTERFERENCE_MAX_ENTITIES)
         {
             return Err(selection_error(references.len()));
         }
@@ -361,9 +360,7 @@ impl Application {
                     ),
                 )
             })?;
-            if ignore_hidden
-                && reference_is_hidden(session, &drawing, command.document, entity)
-            {
+            if ignore_hidden && reference_is_hidden(session, &drawing, command.document, entity) {
                 continue;
             }
             rows.push((entity.id, min, max));

@@ -26,7 +26,7 @@ pub(crate) fn parse_interference_hidden_argument(argument: &str) -> Result<bool,
 impl super::super::CadSession {
     /// `INTERFERENCECHECK IGNOREHIDDEN`: skip hidden bodies/meshes before the
     /// 2..=8 selection limit.
-    pub(super) fn interferencecheck_argument(
+    pub(crate) fn interferencecheck_argument(
         &self,
         argument: &str,
         text: &str,

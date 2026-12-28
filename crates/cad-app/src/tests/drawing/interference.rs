@@ -337,7 +337,14 @@ fn calls_for(answer: Answer, entities: Vec<DbEntity>) -> (CommandOutcome, Vec<Ca
     let (mut app, mut session) = app_with(entities);
     let calls = with_modeler(&mut app, answer);
     select(&mut session, &[10, 20]);
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("INTERFERENCECHECK");
     let log = calls.lock().expect("call log").clone();
     (outcome, log)
 }
@@ -364,7 +371,14 @@ fn disjoint_mesh_aabbs_are_reported_as_proof_of_no_interference() {
     let (mut app, mut session) = app_with(vec![cube(10, 0.0, 1.0), cube(20, 2.0, 3.0)]);
     let calls = with_modeler(&mut app, Answer::Overlap);
     select(&mut session, &[10, 20]);
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("INTERFERENCECHECK");
     assert!(outcome.changes.is_none(), "the check writes nothing");
     assert!(outcome
         .diagnostics
@@ -385,7 +399,14 @@ fn disjoint_exact_bodies_never_reach_the_modeler() {
     let (mut app, mut session) = app_with(vec![first_box(10), disjoint_box(20)]);
     let calls = with_modeler(&mut app, Answer::Overlap);
     select(&mut session, &[10, 20]);
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("INTERFERENCECHECK");
     assert!(outcome.changes.is_none());
     assert!(outcome
         .diagnostics
@@ -407,7 +428,14 @@ fn overlapping_exact_solids_report_the_known_intersection_volume() {
     select(&mut session, &[10, 20]);
     let revision_before = app.workspace.documents[&DocumentId(1)].drawing.revision();
     let undo_before = app.can_undo(&DocumentId(1));
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("INTERFERENCECHECK");
 
     assert!(outcome.changes.is_none(), "the check writes nothing");
     assert!(
@@ -551,7 +579,14 @@ fn overlapping_meshes_stay_a_named_candidate_and_never_reach_the_kernel() {
     let (mut app, mut session) = app_with(vec![cube(10, 0.0, 1.0), cube(20, 0.5, 1.5)]);
     let calls = with_modeler(&mut app, Answer::Overlap);
     select(&mut session, &[10, 20]);
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("INTERFERENCECHECK");
     let candidate = candidate(&outcome, "interference.mesh_not_supported");
     assert!(
         candidate
@@ -579,7 +614,14 @@ fn overlapping_meshes_stay_a_named_candidate_and_never_reach_the_kernel() {
 fn a_carrier_without_a_modeler_falls_back_to_a_named_candidate() {
     let (mut app, mut session) = app_with(vec![first_box(10), overlap_box(20)]);
     select(&mut session, &[10, 20]);
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("INTERFERENCECHECK");
     assert!(outcome.changes.is_none());
     let candidate = candidate(&outcome, "interference.no_modeler");
     assert!(
@@ -726,7 +768,14 @@ fn a_running_solid_boolean_makes_the_check_refuse_by_name_without_calling_the_ke
     assert!(app.solid_boolean_running(), "the kernel slot is held");
 
     select(&mut session, &[10, 20]);
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("busy check reports");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("busy check reports");
     assert!(outcome.changes.is_none());
     assert!(outcome
         .diagnostics
@@ -774,15 +823,28 @@ fn the_check_refuses_bad_selections_and_a_payload() {
     // An empty selection now auto-collects the top-level model-space meshes
     // (10 and 20); the LINE 30 is not a body or mesh and stays out. No modeler
     // is injected, but the two meshes are AABB-disjoint so the check succeeds.
-    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false })
-        .expect("an empty selection auto-checks the model-space meshes");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect("an empty selection auto-checks the model-space meshes");
     assert_eq!(
         outcome.objects,
         vec![ObjectId(10), ObjectId(20)],
         "only the two meshes are auto-collected, never the LINE"
     );
     select(&mut session, &[10]);
-    let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("one entity");
+    let error = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect_err("one entity");
     assert!(
         format!("{error}").contains("interference.selection"),
         "{error}"
@@ -790,13 +852,27 @@ fn the_check_refuses_bad_selections_and_a_payload() {
     // The selection set dedupes, so naming the same row twice arrives as one
     // reference and is refused by the arity rule.
     select(&mut session, &[10, 10]);
-    let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("deduped selection");
+    let error = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect_err("deduped selection");
     assert!(
         format!("{error}").contains("interference.selection"),
         "{error}"
     );
     select(&mut session, &[10, 30]);
-    let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("a LINE is not solid");
+    let error = run(
+        &mut app,
+        &mut session,
+        CommandPayload::InterferenceCheck {
+            ignore_hidden: false,
+        },
+    )
+    .expect_err("a LINE is not solid");
     assert!(
         format!("{error}").contains("interference.not_solid"),
         "{error}"

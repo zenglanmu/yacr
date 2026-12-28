@@ -456,7 +456,7 @@ test('the note panel exposes optional leader inputs and one cad_command funnel',
   assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding, borderShape\)/);
   assert.match(source, /drawing\.note_panel\.border_style/);
   assert.match(source, /value=\{borderShape\}/);
-  assert.match(source, /setBorderShape\(event\.currentTarget\.value\)/);
+  assert.match(source, /setBorderShape\(next\)/);
   assert.match(source, /drawing\.note_panel\.leader_x/);
   assert.match(source, /drawing\.note_panel\.leader_y/);
   assert.match(source, /drawing\.note_panel\.height/);

@@ -162,3 +162,8 @@ python3 scripts/check-command-docs.py
 - 样式与边框的联动在面板是“选样式自动勾选边框、取消边框清空样式”；若后续需要保留已选
   样式但关闭边框，需调整测试与 helper 规则（当前 helper 对无边框的样式返回 null）。
 - `docs/compatibility.md` / `docs/mechanical-command-target.md` 未改（由主控负责）。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复：`interference_argument.rs` `interferencecheck_argument` 改 `pub(crate)`（被 `point_style/argument_command.rs` 调用）；`app_drawing_note.rs` CIRCLE 边框椭圆改用边框矩形 `box_width=right-left`/`box_height=top-bottom` 计算长半轴与 ratio（原误用不含 padding 的文字 width）；`interference_ignore_hidden.rs` 两体过滤诊断期望改为 2 bounds + 1 volume；前端旧断言同步（Note 面板调用 11 参含 `borderShape`、`setBorderShape(next)`；interference 键数 11121→11122）；`snap_grid` argument selector 期望列表补 `INTERFERENCECHECK`；`cargo fmt --all`。
+- 主控验证：`cad-app --lib interference` 28 passed、`cad-ui-core --lib interference` 3、`cad-app --lib drawnote` 44、`cad-ui-core --lib note` 28、`cad-app --lib` 5579 / 3 ignored、`cad-ui-core --lib` 1653 / 1 ignored、10-crate clippy、fmt、`npm test` 6825 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11122、file-size 7554、architecture 42）通过。

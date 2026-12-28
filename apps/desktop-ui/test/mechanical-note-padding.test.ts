@@ -99,7 +99,7 @@ test('isDrawNoteArgument admits PADDING and refuses bad values and duplicates', 
 test('the note panel exposes the padding input and keeps one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[padding, setPadding\] = useState\(''\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding\)/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle, justify, padding, borderShape\)/);
   assert.match(source, /t\('drawing\.note_panel\.padding'\)/);
   assert.match(source, /type="number" step="any" value=\{padding\}/);
   assert.match(source, /setPadding\(event\.currentTarget\.value\)/);
