@@ -12,7 +12,8 @@
 //! polygons use the ray direction `theta` and the nearest edge normal `phi`,
 //! with reach `r = R·cos(π/n) / cos(theta - phi)` (the circle keeps `R`), and
 //! the flag and flag triangle intersect the ray with each edge, keeping the
-//! nearest positive hit.
+//! nearest positive hit. The circular split line is a circle with one
+//! horizontal diameter `LINE` through the centre and keeps the same `R` rim.
 
 use cad_db::DbEntity;
 use cad_domain::{CadError, CadResult, LayoutId};
@@ -28,7 +29,7 @@ pub(crate) const BALLOON_RADIUS: f64 = 5.0;
 /// vertex; a circle has none because it is written as an `AcDbCircle`.
 pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64, f64)> {
     match shape {
-        BalloonShape::Circle => Vec::new(),
+        BalloonShape::Circle | BalloonShape::CircularSplitLine => Vec::new(),
         BalloonShape::Square => {
             let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
             vec![
@@ -128,7 +129,7 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
         return polygon_ray_rim(&outline_vertices(shape, x, y), x, y, ux, uy);
     }
     let reach = match shape {
-        BalloonShape::Circle => BALLOON_RADIUS,
+        BalloonShape::Circle | BalloonShape::CircularSplitLine => BALLOON_RADIUS,
         BalloonShape::Flag | BalloonShape::FlagTriangle => unreachable!(),
         _ => {
             let sides = match shape {
@@ -137,9 +138,10 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 BalloonShape::Hexagon => 6.0,
                 BalloonShape::Diamond => 4.0,
                 BalloonShape::Pentagon => 5.0,
-                BalloonShape::Circle | BalloonShape::Flag | BalloonShape::FlagTriangle => {
-                    unreachable!()
-                }
+                BalloonShape::Circle
+                | BalloonShape::Flag
+                | BalloonShape::FlagTriangle
+                | BalloonShape::CircularSplitLine => unreachable!(),
             };
             let vertex_offset = match shape {
                 BalloonShape::Square => std::f64::consts::FRAC_PI_4,
@@ -149,7 +151,8 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 | BalloonShape::Diamond
                 | BalloonShape::Circle
                 | BalloonShape::Flag
-                | BalloonShape::FlagTriangle => 0.0,
+                | BalloonShape::FlagTriangle
+                | BalloonShape::CircularSplitLine => 0.0,
             };
             let step = std::f64::consts::TAU / sides;
             let theta = uy.atan2(ux);

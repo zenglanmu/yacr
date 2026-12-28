@@ -1,4 +1,4 @@
-//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE`:
+//! `BALLOON ... SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE`:
 //! the static paper outlines and the exact outline/leader-rim intersection.
 //! The default circle stays covered by `balloon_leader` and `symbols`.
 
@@ -331,6 +331,68 @@ fn flag_triangle_balloon_writes_three_closed_edges_and_centered_text() {
 }
 
 #[test]
+fn circular_split_line_balloon_writes_circle_line_and_centered_text() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let before = app.workspace.documents[&DocumentId(1)].drawing.revision();
+    let outcome = run_shape(
+        &mut app,
+        &mut session,
+        7,
+        35.0,
+        200.0,
+        None,
+        crate::BalloonShape::CircularSplitLine,
+    )
+    .expect("circular split line balloon");
+    assert_eq!(
+        outcome.objects.len(),
+        3,
+        "the circle, its diameter line and one item text"
+    );
+    let entities = created_entities(&app, &outcome);
+    for row in &entities {
+        assert_eq!(row.space, SpaceId::Paper(LayoutId(1)));
+        assert_eq!(row.layer, LayerId(0));
+        assert_eq!(row.draw_order, SYMBOL_ORDER);
+    }
+    assert_eq!(entities[0].object.type_key, "AcDbCircle");
+    let SemanticGeometry::Circle { center, normal, radius } = &entities[0].geometry else {
+        panic!("the outline row is a CIRCLE: {:?}", entities[0]);
+    };
+    assert!(close((center.x, center.y), (35.0, 200.0)));
+    assert!(center.z.abs() < 1e-9);
+    assert!(close((normal.x, normal.y), (0.0, 0.0)));
+    assert!((normal.z - 1.0).abs() < 1e-9);
+    assert!((radius - 5.0).abs() < 1e-9);
+    assert_eq!(entities[1].object.type_key, "AcDbLine");
+    let (start, end) = line_points(&entities[1]);
+    assert!(close(start, (30.0, 200.0)), "{start:?}");
+    assert!(close(end, (40.0, 200.0)), "{end:?}");
+    assert_eq!(entities[2].object.type_key, "AcDbText");
+    let (label, position, height) = text_row(&entities[2]);
+    assert_eq!(label, "7");
+    assert!(
+        close(position, (35.0, 200.0)),
+        "the item text stays centered"
+    );
+    assert!((height - 3.0).abs() < 1e-9);
+    assert_eq!(outcome.diagnostics.len(), 1);
+    assert_eq!(outcome.diagnostics[0].code, "drawing.balloon_created");
+    assert_eq!(
+        outcome.diagnostics[0].message,
+        "BALLOON: wrote item 7 as a 5 mm paper circular_split_line outline at (35 , 200); \
+         leaders, associative BOM links and a symbol library are NOT IMPLEMENTED"
+    );
+    assert_eq!(
+        app.workspace.documents[&DocumentId(1)].drawing.revision(),
+        Revision(before.0 + 1)
+    );
+    execute(&mut app, &mut session, CommandId::Undo);
+    assert_eq!(symbol_band_count(&app), 0, "one undo removes the outline");
+}
+
+#[test]
 fn polygon_leaders_start_at_the_exact_outline_rim() {
     let (mut app, mut session) = balloon_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
@@ -596,6 +658,63 @@ fn flag_triangle_leaders_start_at_the_exact_outline_rim() {
 }
 
 #[test]
+fn circular_split_line_leaders_start_on_the_circle_rim() {
+    let (mut app, mut session) = balloon_app();
+    execute(&mut app, &mut session, CommandId::MakeDrawing);
+    let cases = [
+        ([80.0, 200.0], "(80 , 200)"),
+        ([35.0, 260.0], "(35 , 260)"),
+        ([80.0, 220.0], "(80 , 220)"),
+        ([0.0, 200.0], "(0 , 200)"),
+    ];
+    for (target, target_text) in cases {
+        let outcome = run_shape(
+            &mut app,
+            &mut session,
+            7,
+            35.0,
+            200.0,
+            Some(target),
+            crate::BalloonShape::CircularSplitLine,
+        )
+        .expect("leader balloon");
+        assert_eq!(
+            outcome.objects.len(),
+            6,
+            "circle, diameter, text, leader LINE and two arrow legs"
+        );
+        let entities = created_entities(&app, &outcome);
+        assert_eq!(entities[0].object.type_key, "AcDbCircle");
+        assert_eq!(entities[1].object.type_key, "AcDbLine");
+        assert_eq!(entities[2].object.type_key, "AcDbText");
+        assert_eq!(entities[3].draw_order, LEADER_ORDER);
+        assert_eq!(entities[4].draw_order, ARROW_ORDER);
+        assert_eq!(entities[5].draw_order, ARROW_ORDER + 1);
+        let (start, end) = line_points(&entities[3]);
+        let distance = (target[0] - 35.0).hypot(target[1] - 200.0);
+        let rim = (
+            35.0 + 5.0 * (target[0] - 35.0) / distance,
+            200.0 + 5.0 * (target[1] - 200.0) / distance,
+        );
+        assert!(
+            close(start, rim),
+            "leader starts on the circle rim: expected {rim:?}, got {start:?}"
+        );
+        assert!(close(end, (target[0], target[1])));
+        assert_eq!(
+            outcome.diagnostics[0].message,
+            format!(
+                "BALLOON: wrote item 7 as a 5 mm paper circular_split_line outline at \
+                 (35 , 200) with a leader line and V arrow to {target_text}; associative \
+                 BOM links and a symbol library are NOT IMPLEMENTED"
+            )
+        );
+        execute(&mut app, &mut session, CommandId::Undo);
+    }
+    assert_eq!(symbol_band_count(&app), 0);
+}
+
+#[test]
 fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
     let (mut app, mut session) = balloon_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
@@ -609,6 +728,7 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::Flag, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Pentagon, [35.0, 200.0], "centre"),
         (crate::BalloonShape::FlagTriangle, [35.0, 200.0], "centre"),
+        (crate::BalloonShape::CircularSplitLine, [35.0, 200.0], "centre"),
         (crate::BalloonShape::Square, [35.0 + half, 200.0], "rim"),
         (crate::BalloonShape::Triangle, [35.0, 205.0], "rim"),
         (crate::BalloonShape::Hexagon, [40.0, 200.0], "rim"),
@@ -621,6 +741,8 @@ fn polygon_leader_targets_on_the_centre_or_rim_are_refused_without_writing() {
         (crate::BalloonShape::FlagTriangle, [40.0, 200.0], "rim"),
         (crate::BalloonShape::FlagTriangle, [30.0, 200.0], "rim"),
         (crate::BalloonShape::FlagTriangle, [35.0, 202.5], "rim"),
+        (crate::BalloonShape::CircularSplitLine, [40.0, 200.0], "rim"),
+        (crate::BalloonShape::CircularSplitLine, [35.0, 205.0], "rim"),
     ] {
         let error = run_shape(&mut app, &mut session, 7, 35.0, 200.0, Some(target), shape)
             .expect_err("refused leader");
@@ -734,5 +856,21 @@ fn circle_shape_keeps_the_default_circle_geometry_and_message() {
     assert_eq!(
         crate::BalloonShape::FlagTriangle.as_token(),
         "flag_triangle"
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("CIRCULAR_SPLIT_LINE"),
+        Some(crate::BalloonShape::CircularSplitLine)
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("circular_split_line"),
+        Some(crate::BalloonShape::CircularSplitLine)
+    );
+    assert_eq!(
+        crate::BalloonShape::from_token("CiRcUlAr_SpLiT_LiNe"),
+        Some(crate::BalloonShape::CircularSplitLine)
+    );
+    assert_eq!(
+        crate::BalloonShape::CircularSplitLine.as_token(),
+        "circular_split_line"
     );
 }

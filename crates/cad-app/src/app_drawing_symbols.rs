@@ -148,6 +148,8 @@ impl Application {
     /// paper LINE from the outline rim to that target plus a two-leg V
     /// arrowhead. The default circle keeps its `AcDbCircle`; square, triangle,
     /// hexagon, diamond, flag, pentagon and flag triangle are closed paper LINE outlines.
+    /// The circular split line writes an `AcDbCircle` plus one horizontal
+    /// diameter paper LINE through the centre.
     pub(crate) fn draw_balloon(
         &mut self,
         session: &SessionState,
@@ -206,6 +208,25 @@ impl Application {
                 let circle_id = candidate.allocate_entity_id();
                 let text_id = candidate.allocate_entity_id();
                 entities.push(circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS));
+                entities.push(centered_text(
+                    text_id,
+                    layout,
+                    input.x,
+                    input.y,
+                    input.item.to_string(),
+                ));
+            }
+            BalloonShape::CircularSplitLine => {
+                let circle_id = candidate.allocate_entity_id();
+                let line_id = candidate.allocate_entity_id();
+                let text_id = candidate.allocate_entity_id();
+                entities.push(circle(circle_id, layout, input.x, input.y, BALLOON_RADIUS));
+                entities.push(line(
+                    line_id,
+                    layout,
+                    (input.x - BALLOON_RADIUS, input.y),
+                    (input.x + BALLOON_RADIUS, input.y),
+                ));
                 entities.push(centered_text(
                     text_id,
                     layout,

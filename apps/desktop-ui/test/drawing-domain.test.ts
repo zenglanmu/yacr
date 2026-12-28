@@ -288,6 +288,11 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   assert.equal(balloon('3 35 200 Shape FlAg_TrIaNgLe'), true);
   assert.equal(balloon('3 35 200 LEADER 80 220 SHAPE FLAG_TRIANGLE'), true);
   assert.equal(balloon('3 35 200 SHAPE FLAG_TRIANGLE LEADER 80 220'), true);
+  assert.equal(balloon('3 35 200 SHAPE CIRCULAR_SPLIT_LINE'), true);
+  assert.equal(balloon('3 35 200 shape circular_split_line'), true);
+  assert.equal(balloon('3 35 200 Shape CiRcUlAr_SpLiT_LiNe'), true);
+  assert.equal(balloon('3 35 200 LEADER 80 220 SHAPE CIRCULAR_SPLIT_LINE'), true);
+  assert.equal(balloon('3 35 200 SHAPE CIRCULAR_SPLIT_LINE LEADER 80 220'), true);
   assert.equal(balloon('3 35 200 SHAPE'), false);
   assert.equal(balloon('3 35 200 SHAPE OCTAGON'), false);
   assert.equal(balloon('3 35 200 SHAPE SQUARE SHAPE HEXAGON'), false);
@@ -295,6 +300,8 @@ test('BALLOON/DATUMFEATURE/GEOMTOL argument shapes mirror the host grammar', () 
   assert.equal(balloon('3 35 200 SHAPE PENTAGON SHAPE PENTAGON'), false);
   assert.equal(balloon('3 35 200 SHAPE FLAG_TRIANGLE SHAPE FLAG_TRIANGLE'), false);
   assert.equal(balloon('3 35 200 SHAPE FLAG_TRIANGLES'), false);
+  assert.equal(balloon('3 35 200 SHAPE CIRCULAR_SPLIT_LINE SHAPE CIRCULAR_SPLIT_LINE'), false);
+  assert.equal(balloon('3 35 200 SHAPE CIRCULAR_SPLIT_LINES'), false);
   assert.equal(balloon('3 35 200 SHAPE DIAMONDS'), false);
   assert.equal(balloon('3 35 200 SHAPE FLAGGY'), false);
   assert.equal(balloon('3 35 200 SHAPE SQUARE 1'), false);
