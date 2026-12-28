@@ -257,6 +257,8 @@ mod tests {
 mod drawing_view_rotations_gate;
 mod feature_history_opening_gate;
 mod max_entry_bytes;
+mod max_entry_bytes_gate;
+mod max_entry_bytes_table;
 mod midpoint_arc_gate;
 mod pierce_arc_gate;
 mod pierce_ellipse_segment_gate;

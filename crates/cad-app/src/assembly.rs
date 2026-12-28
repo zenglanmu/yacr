@@ -32,6 +32,8 @@ mod mate_tangent_cone_cylinder;
 mod mate_tangent_cone_pair;
 #[cfg(test)]
 mod mate_tangent_cone_pair_tests;
+#[cfg(test)]
+mod mate_tangent_tests;
 mod transform_is_noop;
 pub(crate) use assembly_mate::{
     canonical_sub_element, coincident_translation, component_insertion, cross, decode_mesh_edge,
