@@ -41,9 +41,11 @@
 //! `Application::drawing_view_rotations` for the session, so a reopened
 //! `.ymodel` falls back to the unrotated projection. The first-view fallback
 //! also uses the identity rotation. Model measurements stay true 3D values
-//! (line length, circle diameter, arc radius, ellipse major diameter). A curve
-//! whose rotated normal no longer faces the view (an edge-on projected circle
-//! or an oblique axonometric one) is skipped, matching the shared
+//! (line length, circle diameter, arc radius, ellipse major diameter). A
+//! rotated CIRCLE/ARC whose plane is edge-on to the view (its normal has no
+//! view-depth component) is skipped; a tilted one is dimensioned at its
+//! projected ellipse/elliptical-arc position while keeping the true model
+//! diameter/radius. Source ELLIPSEs still follow the shared
 //! `normal_faces_view` rule. Any other selection — model geometry, mixed
 //! layers, a sub-element, a foreign document or an unmapped copy layer — falls
 //! back to the first supported viewport with the identity rotation.
@@ -428,7 +430,73 @@ impl Application {
                     if !(diameter.is_finite() && diameter > 0.0) {
                         continue;
                     }
-                    if !normal_faces_view(&rotation.apply_vector(normal)) {
+                    let view_normal = rotation.apply_vector(normal);
+                    let normal_len = view_normal.x.hypot(view_normal.y).hypot(view_normal.z);
+                    if !(normal_len.is_finite() && normal_len > 1e-12) {
+                        continue;
+                    }
+                    let (nx, ny, nz) = (
+                        view_normal.x / normal_len,
+                        view_normal.y / normal_len,
+                        view_normal.z / normal_len,
+                    );
+                    // Edge-on plane: the projected image is a line segment.
+                    if nz.abs() <= 1e-9 {
+                        continue;
+                    }
+                    if !normal_faces_view(&view_normal) {
+                        // Tilted circle: the projection is an ellipse whose
+                        // major semi-axis is the true radius `r` in the paper
+                        // plane, perpendicular to the paper projection of the
+                        // normal, with minor/major ratio `|nz|`.
+                        let normal_xy = nx.hypot(ny);
+                        if !(normal_xy.is_finite() && normal_xy > 1e-9) {
+                            continue;
+                        }
+                        let major_view = Point3 {
+                            x: -radius * ny / normal_xy,
+                            y: radius * nx / normal_xy,
+                            z: 0.0,
+                        };
+                        let view_center = flatten_view_point(&rotation, center);
+                        let view_center = rotate_view_point(view_center, extra_rotation);
+                        let view_major = rotate_view_vector(major_view, extra_rotation);
+                        let ratio = nz.abs();
+                        // The projected ellipse lies in the paper plane; its
+                        // own unit normal is ±Z (the sign follows `nz`), while
+                        // `ratio` and `major_view` carry the circle's tilt.
+                        let paper_normal = Point3 {
+                            x: 0.0,
+                            y: 0.0,
+                            z: if nz < 0.0 { -1.0 } else { 1.0 },
+                        };
+                        let Ok(planned) = plan_ellipse_major_dimension(
+                            &view_center,
+                            &paper_normal,
+                            &view_major,
+                            ratio,
+                            0.0,
+                            std::f64::consts::TAU,
+                            viewport.as_ref(),
+                        ) else {
+                            continue;
+                        };
+                        let paper_center = viewport.model_to_paper(view_center);
+                        let key = ItemKey::Ellipse(
+                            rounded(paper_center.x),
+                            rounded(paper_center.y),
+                            rounded(planned.paper_major.0),
+                            rounded(planned.paper_major.1),
+                            rounded(planned.diameter),
+                            rounded(ratio),
+                        );
+                        if !seen.insert(key) {
+                            continue;
+                        }
+                        if plans.len() >= MODEL_ITEM_CAP {
+                            return Err(cap_error(saw_curve));
+                        }
+                        plans.push(ModelItem::Ellipse(planned));
                         continue;
                     }
                     let view_center = flatten_view_point(&rotation, center);
@@ -486,7 +554,13 @@ impl Application {
                     if !mid_angle.is_finite() {
                         continue;
                     }
-                    if !normal_faces_view(&rotation.apply_vector(normal)) {
+                    let view_normal = rotation.apply_vector(normal);
+                    let normal_len = view_normal.x.hypot(view_normal.y).hypot(view_normal.z);
+                    if !(normal_len.is_finite() && normal_len > 1e-12) {
+                        continue;
+                    }
+                    // Edge-on plane: the projected image is a line segment.
+                    if (view_normal.z / normal_len).abs() <= 1e-9 {
                         continue;
                     }
                     let view_center = flatten_view_point(&rotation, center);

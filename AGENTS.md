@@ -363,7 +363,9 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   回退到未加额外旋转的旧投影（限制）；未选、多视图图层、不可映射或无效选择
   仍回退到第一个受支持视图/identity）的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
   按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
-  `DRAWSMARTDIM`；模型测量值仍为真实模型尺寸，旋转后法向不面向视图的圆/弧/椭圆跳过（如侧视 XY 圆、ISO 倾斜圆）；
+  `DRAWSMARTDIM`；模型测量值仍为真实模型尺寸，旋转后法向侧视（投影退化为线段）的圆/弧仍跳过（如 FRONT 对 XY 圆），
+  法向倾斜且非侧视的圆/弧按投影后的椭圆/椭圆弧位置生成尺寸（圆仍为真实直径 Ø、弧仍为真实半径 R，如
+  ISO/DIMETRIC/TRIMETRIC 中的 XY 圆；源码 ELLIPSE 行为不变）；
   仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
   模型源可见性只看模型图层可见性与非复制层，不受纸面视口 `layer_overrides`（如 `DRAWVIEW` 顶部视图冻结模型层）
   影响；曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，

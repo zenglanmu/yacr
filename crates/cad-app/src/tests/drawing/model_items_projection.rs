@@ -1,8 +1,9 @@
 //! `DRAWMODELITEMS` with a selected `VIEW_<direction>` copy layer rotates the
 //! model points, normals and axes by the same `DRAWVIEW` projection rotation
 //! the copy used before mapping them through the selected viewport. Model
-//! measurements stay true 3D values; curves whose rotated normal no longer
-//! faces the view are skipped.
+//! measurements stay true 3D values; curves whose rotated normal is edge-on to
+//! the view are skipped, while tilted circles and arcs are dimensioned at
+//! their projected ellipse/elliptical-arc positions.
 
 use super::*;
 use crate::tests::inquiry::app_from_builder;
@@ -264,6 +265,54 @@ fn expected_diameter_leader(
     );
     let anchor = (rim.0 + 4.0, rim.1 + 4.0);
     (rim, anchor)
+}
+
+/// The paper leader and value-text anchor of one tilted circle's
+/// projected-ellipse major-diameter dimension: the projected positive major
+/// endpoint and its 4 mm text offset along the paper major direction.
+fn expected_tilted_circle_leader(
+    direction: &str,
+    transform: &cad_representation::layout::ViewportTransform,
+    model_center: Point3,
+    normal: Point3,
+    radius: f64,
+) -> ((f64, f64), (f64, f64)) {
+    let rotation = crate::app_drawing_view_rotation::projection_rotation(direction)
+        .expect("known DRAWVIEW direction");
+    let view_normal = rotation.apply_vector(normal);
+    let length = view_normal.x.hypot(view_normal.y).hypot(view_normal.z);
+    let (nx, ny, nz) = (
+        view_normal.x / length,
+        view_normal.y / length,
+        view_normal.z / length,
+    );
+    assert!(
+        nz.abs() > 1e-9 && nz.abs() < 1.0 - 1e-9,
+        "the fixture circle must be tilted, not facing or edge-on"
+    );
+    let normal_xy = nx.hypot(ny);
+    assert!(normal_xy > 1e-9, "the fixture normal must project off-axis");
+    let major = Point3 {
+        x: -radius * ny / normal_xy,
+        y: radius * nx / normal_xy,
+        z: 0.0,
+    };
+    let view_center = view_frame_point(direction, model_center);
+    let paper_center = transform.model_to_paper(view_center);
+    let paper_plus = transform.model_to_paper(Point3 {
+        x: view_center.x + major.x,
+        y: view_center.y + major.y,
+        z: view_center.z + major.z,
+    });
+    let dx = paper_plus.x - paper_center.x;
+    let dy = paper_plus.y - paper_center.y;
+    let length = dx.hypot(dy);
+    assert!(length > 1e-9, "the fixture major axis must project");
+    let anchor = (
+        paper_plus.x + dx / length * 4.0,
+        paper_plus.y + dy / length * 4.0,
+    );
+    ((paper_plus.x, paper_plus.y), anchor)
 }
 
 #[test]
@@ -675,7 +724,7 @@ fn right_selection_skips_the_xy_circle_and_dimensions_a_yz_circle() {
 }
 
 #[test]
-fn iso_selection_skips_the_tilted_xy_circle_and_dimensions_the_z_line() {
+fn iso_selection_dimensions_the_tilted_xy_circle_and_the_z_line() {
     let entities = vec![
         ent(
             10,
@@ -698,19 +747,32 @@ fn iso_selection_skips_the_tilted_xy_circle_and_dimensions_the_z_line() {
     let (app, session, outcome) = run_selected("ISO", entities);
     assert_eq!(
         outcome.objects.len(),
-        4,
-        "the Z line survives the isometric rotation; the tilted circle is skipped"
+        6,
+        "the Z line plus the tilted circle's projected ellipse leader and text"
     );
     let written = written_entities(&app, &outcome);
-    assert_eq!(written_texts(&written), vec!["20.00".to_string()]);
+    assert_eq!(
+        written_texts(&written),
+        vec!["20.00".to_string(), "Ø20.00".to_string()],
+        "the tilted circle keeps its true model diameter"
+    );
     let iso = viewport_transform(&app, &session, 1);
     let ((ax, ay), (bx, by), (tx, ty)) =
         expected_dimension_line("ISO", &iso, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 20.0));
     assert_has_line(&written, (ax, ay), (bx, by), "iso Z edge");
     assert_has_text(&written, "20.00", (tx, ty), "iso Z edge value");
+    let (rim, anchor) = expected_tilted_circle_leader(
+        "ISO",
+        &iso,
+        p3(0.0, 0.0, 5.0),
+        p3(0.0, 0.0, 1.0),
+        10.0,
+    );
+    assert_has_line(&written, rim, anchor, "iso tilted XY circle leader");
+    assert_has_text(&written, "Ø20.00", anchor, "iso tilted XY circle value");
     let diagnostic = &outcome.diagnostics[0];
     assert!(
-        diagnostic.message.contains("wrote 1 dimension(s)"),
+        diagnostic.message.contains("wrote 2 dimension(s)"),
         "{}",
         diagnostic.message
     );

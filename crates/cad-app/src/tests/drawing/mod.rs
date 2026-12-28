@@ -655,6 +655,10 @@ mod model_items_copy_views;
 // rotation before the viewport mapping; unrotated/`ROTATE 0` views record
 // nothing and a redraw without rotation clears any stale record.
 mod model_items_rotated;
+// `DRAWMODELITEMS`: tilted CIRCLE/ARC rows are dimensioned at their projected
+// ellipse/elliptical-arc positions (true model diameter/radius); facing curves
+// keep the circular path and edge-on curves are still skipped.
+mod model_items_tilted_curves;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).
