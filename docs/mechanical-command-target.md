@@ -197,6 +197,7 @@ A new command counts only when all of these are true:
 | 161 (2026-12-28) | BALLOON FLAG_TRIANGLE shape: official Flag - Triangle balloon (3 LINE outline (x−R,y−R)→(x+R,y)→(x−R,y+R), R=5, right-pointing; centered text; generic polygon leader rim); SHAPE FLAG_TRIANGLE grammar/UI select 8 options; +1 i18n key drawing.balloon.shape.flag_triangle (11098→11099); new tests 3 closed edges/9 leader rim directions/refusals 7 objects; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r250-balloonflagtriangle.md` |
 | 162 (2026-12-28) | BALLOON CIRCULAR_SPLIT_LINE shape: official Circular Split Line (R=5 AcDbCircle + horizontal diameter line (x−R,y)→(x+R,y) + centered text, all layer0/Paper/810; leader rim = radius 5 circle; 3 objects no leader / 6 with leader); SHAPE CIRCULAR_SPLIT_LINE grammar/UI select 9 options; +1 i18n key (11099→11100); tests circle+line+text order/rim 4 directions; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r251-balloonsplitcircle.md` |
 | 163 (2026-12-28) | BALLOON BOX shape: official Box rectangle (half-width R=5, half-height R/2=2.5; vertices (x−R,y−R/2)→(x+R,y−R/2)→(x+R,y+R/2)→(x−R,y+R/2); 4 LINEs + centered text = 5 objects, 8 with leader; polygon leader rim exact); SHAPE BOX grammar/UI select 10 options; +1 i18n key drawing.balloon.shape.box (11100→11101); new tests rectangle edges/6 leader rim directions/refusals; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r252-balloonbox.md` |
+| 164 (2026-12-28) | BALLOON SQUARE_SPLIT_LINE shape: square outline (half=R/√2) + horizontal centre split line + centered text (6 objects, 9 with leader; leader rim same as square regular polygon); SHAPE SQUARE_SPLIT_LINE grammar/UI select 11 options; +1 i18n key (11101→11102); new test file 4 tests; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_square_split.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r253-balloonsplitsquare.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -612,6 +613,9 @@ and one capability (BALLOON CIRCULAR_SPLIT_LINE shape; capability count 254 → 
 `.ymodel` minor stays **98**.
 Tranche 163 (2026-12-28, round 252) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (BALLOON BOX shape; capability count 255 → 256);
+`.ymodel` minor stays **98**.
+Tranche 164 (2026-12-28, round 253) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (BALLOON SQUARE_SPLIT_LINE shape; capability count 256 → 257);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
