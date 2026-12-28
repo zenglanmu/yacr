@@ -365,7 +365,10 @@ fn centermark_grammar_is_an_absolute_arm_or_a_radius_factor() {
         typed_command_argument("CENTERMARK SLOT ENDS 2x"),
         Some(("CENTERMARK", "SLOT ENDS 2x"))
     );
-    assert_eq!(typed_command_argument("CENTERMARK SLOT"), None);
+    assert_eq!(
+        typed_command_argument("CENTERMARK SLOT"),
+        Some(("CENTERMARK", "SLOT"))
+    );
     assert_eq!(typed_command_argument("CENTERMARK"), None);
 }
 

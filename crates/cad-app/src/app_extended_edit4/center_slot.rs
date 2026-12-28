@@ -144,9 +144,7 @@ pub(crate) fn slot_shape(items: &[(u128, SemanticGeometry)]) -> CadResult<SlotSh
     let mut sides: Vec<i8> = Vec::with_capacity(2);
     for (id, start, end) in &lines {
         if !finite(*start) || !finite(*end) {
-            return Err(slot_refusal(format!(
-                "LINE {id} has a non-finite endpoint"
-            )));
+            return Err(slot_refusal(format!("LINE {id} has a non-finite endpoint")));
         }
         let (lx, ly, lz) = (end.x - start.x, end.y - start.y, end.z - start.z);
         let length = lx.hypot(ly).hypot(lz);

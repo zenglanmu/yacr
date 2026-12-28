@@ -135,7 +135,7 @@ fn slot_entities(
             entity(
                 first_id + index as u128,
                 layer,
-                space,
+                space.clone(),
                 type_key,
                 geometry,
                 index as i64,
@@ -223,10 +223,7 @@ fn undo(app: &mut Application, session: &mut SessionState) {
     execute(app, session, CommandId::Undo).expect("undo replays the recorded step");
 }
 
-fn slot_payload(
-    mode: crate::SlotCenterMode,
-    arm: Option<crate::CenterArm>,
-) -> CommandPayload {
+fn slot_payload(mode: crate::SlotCenterMode, arm: Option<crate::CenterArm>) -> CommandPayload {
     CommandPayload::Center(crate::CenterEditPayload::Mark(crate::CenterMarkCommand {
         arm,
         slot: Some(mode),
@@ -523,7 +520,10 @@ fn slot_center_and_arm_options_follow_the_slot_radius() {
             slot_payload(crate::SlotCenterMode::Ends, Some(arm)),
         )
         .expect_err("bad slot arm");
-        assert!(error.to_string().contains("centermark.invalid_arm"), "{error}");
+        assert!(
+            error.to_string().contains("centermark.invalid_arm"),
+            "{error}"
+        );
         assert_eq!(revision(&app), before_revision);
         assert_eq!(undo_depth(&app), before_depth);
         assert_eq!(model_count(&app), before_count);
@@ -541,8 +541,7 @@ fn slot_marks_on_a_sheet_write_paper_lines_with_layer_zero_order_805_and_z_zero(
         1,
     );
     let ids: Vec<u128> = paper.iter().map(|entity| entity.id.0).collect();
-    let (mut app, mut session) =
-        fixture(&[(LayerId(0), "0", true)], Some(LayoutId(1)), paper);
+    let (mut app, mut session) = fixture(&[(LayerId(0), "0", true)], Some(LayoutId(1)), paper);
     let layout = LayoutId(1);
     let before_revision = revision(&app);
     let before_depth = undo_depth(&app);
@@ -619,13 +618,8 @@ fn slot_marks_on_projected_copy_geometry_write_paper_and_leave_copies_untouched(
         if let SemanticGeometry::Arc { center, radius, .. } = &copy.geometry {
             let raw_center = transform.model_to_paper(*center);
             let paper_center = p3(raw_center.x, raw_center.y, 0.0);
-            let edge = transform.model_to_paper(p3(
-                center.x + *radius,
-                center.y,
-                center.z,
-            ));
-            let paper_radius =
-                (edge.x - paper_center.x).hypot(edge.y - paper_center.y);
+            let edge = transform.model_to_paper(p3(center.x + *radius, center.y, center.z));
+            let paper_radius = (edge.x - paper_center.x).hypot(edge.y - paper_center.y);
             expected_centers.push(paper_center);
             expected_radius = paper_radius;
         }
@@ -760,7 +754,10 @@ fn slot_mode_refuses_a_hidden_copy_layer_with_the_existing_paper_space_gate() {
         slot_payload(crate::SlotCenterMode::Ends, None),
     )
     .expect_err("hidden copy layer");
-    assert!(error.to_string().contains("centermark.paper_space"), "{error}");
+    assert!(
+        error.to_string().contains("centermark.paper_space"),
+        "{error}"
+    );
     assert_eq!(revision(&app), before_revision);
     assert_eq!(undo_depth(&app), before_depth);
     assert_eq!(entity_count(&app), before_count);
@@ -874,8 +871,7 @@ fn slot_mode_keeps_the_paper_space_gate_for_a_cross_space_selection() {
         p3(1.0, 0.0, 0.0),
         SpaceId::Model,
     ));
-    let (mut app, mut session) =
-        fixture(&[(LayerId(0), "0", true)], Some(LayoutId(1)), entities);
+    let (mut app, mut session) = fixture(&[(LayerId(0), "0", true)], Some(LayoutId(1)), entities);
     let before_revision = revision(&app);
     let before_depth = undo_depth(&app);
     let before_count = entity_count(&app);
@@ -927,7 +923,10 @@ fn old_centermark_keeps_circle_semantics_and_never_auto_detects_a_slot() {
     select(&mut session, &[1, 2, 3, 4]);
     let error = run_mark(&mut app, &mut session, CommandPayload::None)
         .expect_err("old CENTERMARK without SLOT must refuse the slot rows");
-    assert!(error.to_string().contains("centermark.unsupported"), "{error}");
+    assert!(
+        error.to_string().contains("centermark.unsupported"),
+        "{error}"
+    );
     assert_eq!(revision(&app), before_revision);
     assert_eq!(undo_depth(&app), before_depth);
     assert_eq!(entity_count(&app), before_count);
