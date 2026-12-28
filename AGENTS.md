@@ -322,7 +322,10 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   工程图上下文的 CommandManager 还带 Markup（标记）与 Layout（布局）两个页签（只在 drawing 上下文
   出现，Simplified Interface 的固定四页集不变），行只复用既有真实命令/面板动作；Markup 页签的
   修订云（`REVCLOUD`）与修订云特性（`REVCLOUDPROPERTIES`）两行复用共享基座命令及其既有 catalog
-  标签/图标/提示。零件
+  标签/图标/提示，智能尺寸（`DRAWSMARTDIM`）/模型项目（`DRAWMODELITEMS`）/中心标记（`CENTERMARK`）/
+  中心线（`CENTERLINE`）仍直接派发真实命令；图纸注释按钮打开 Note 面板（X/Y/文本/边框/对齐/内边距/
+  样式，面板派发 `DRAWNOTE`），零件序号/基准要素/几何公差/表面粗糙度/孔标注/焊接符号按钮打开
+  Symbols 面板（面板提供各工具坐标/文本/类型并派发真实命令）。零件
   选项卡的“扫掠”按钮分派 `SWEEP`（闭合轮廓 + 一条可多段的**直线**开放路径 → 精确实体；单段走
   内核 `ExtrudeProfile`，多段按段平移并缝合成一个 B-Rep，轮廓不在拐点旋转；`ARC`/`SPLINE`/带 bulge 的开放多段线
   路径采样成短段后走同一链并标注 `sweep.approx_path` 多边形近似；会话参数 `sweepTwist`（度）

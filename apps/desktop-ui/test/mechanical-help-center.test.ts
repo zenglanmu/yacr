@@ -135,8 +135,8 @@ function expectedEntries() {
 test('help entries are exactly the real deduplicated command and action rows', () => {
   const expected = expectedEntries();
   assert.ok(expected.length >= 80, `expected the real mechanical catalog, got ${expected.length}`);
-  assert.equal(expected.length, 177, 'the real catalog stays at 177 rows');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 177, 'the exported catalog keeps all 177 rows');
+  assert.equal(expected.length, 172, 'the real catalog stays at 172 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 172, 'the exported catalog keeps all 172 rows');
   const projected = MECHANICAL_HELP_ENTRIES.map(entry => ({
     id: entry.id,
     labelKey: entry.labelKey,

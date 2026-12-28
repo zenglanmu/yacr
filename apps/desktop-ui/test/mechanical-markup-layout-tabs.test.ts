@@ -19,7 +19,11 @@ import { MECHANICAL_MENU } from '../src/domains/mechanical/menu.ts';
 import {
   MECHANICAL_HELP_CATEGORIES,
   MECHANICAL_HELP_ENTRIES,
+  mechanicalHelpEntryFor,
 } from '../src/domains/mechanical/mechanical-help.ts';
+import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
+import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
+import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { commandAllowedInDomain, commandOwnerDomains } from '../src/commands/command-domains.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
@@ -31,17 +35,13 @@ const MARKUP_PANEL_ID = 'mechanical.markup.panel';
 const LAYOUT_TAB_ID = 'mechanical.layout';
 const LAYOUT_PANEL_ID = 'mechanical.layout.panel';
 
-// [row id, command, labelKey, icon] — the exact existing command spellings.
+// [row id, command, labelKey, icon] — the exact existing command spellings that
+// still dispatch bare/omitted-option commands. The Note and Symbol buttons are
+// panel actions (listed in MARKUP_ACTIONS) because the panels own the required
+// paper coordinates/text.
 const MARKUP_COMMANDS = [
   ['mechanical.markup.revcloud', 'REVCLOUD', 'draw.kind.revcloud', 'polyline'],
   ['mechanical.markup.revcloud_properties', 'REVCLOUDPROPERTIES', 'draw.kind.revcloudproperties', 'properties'],
-  ['mechanical.markup.note', 'DRAWNOTE', 'draw.kind.drawnote', 'pencil'],
-  ['mechanical.markup.balloon', 'BALLOON', 'draw.kind.balloon', 'circle'],
-  ['mechanical.markup.datum_feature', 'DATUMFEATURE', 'draw.kind.datumfeature', 'axes'],
-  ['mechanical.markup.geom_tol', 'GEOMTOL', 'draw.kind.geomtol', 'check'],
-  ['mechanical.markup.surface_finish', 'SURFACEFINISH', 'draw.kind.surfacefinish', 'check'],
-  ['mechanical.markup.hole_callout', 'HOLECALLOUT', 'draw.kind.holecallout', 'pencil'],
-  ['mechanical.markup.weld_symbol', 'WELDSYMBOL', 'drawing.item.weld_symbol', 'hatch'],
   ['mechanical.markup.smart_dimension', 'DRAWSMARTDIM', 'drawing.item.smart_dimension', 'dimlinear'],
   ['mechanical.markup.model_items', 'DRAWMODELITEMS', 'drawing.item.model_items', 'list'],
   ['mechanical.markup.center_mark', 'CENTERMARK', 'drawing.item.center_mark', 'circle'],
@@ -55,12 +55,25 @@ const LAYOUT_COMMANDS = [
   ['mechanical.layout.standard_3_view', 'DRAWVIEW STANDARD', 'mechanical.item.standard_3_view', 'viewTop'],
 ] as const;
 
-// [row id, action, labelKey, icon] — existing shell actions only.
-const ACTION_ROWS = [
+// [row id, action, labelKey, icon] — existing shell actions only. The Note and
+// Symbol buttons open the tray panels that own the typed placement payloads.
+const MARKUP_ACTIONS = [
   ['mechanical.markup.symbols', SHELL_ACTIONS.drawingSymbols, 'drawing.panel.symbols', 'check'],
+  ['mechanical.markup.note', SHELL_ACTIONS.drawingNote, 'draw.kind.drawnote', 'pencil'],
+  ['mechanical.markup.balloon', SHELL_ACTIONS.drawingSymbols, 'draw.kind.balloon', 'circle'],
+  ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingSymbols, 'draw.kind.datumfeature', 'axes'],
+  ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingSymbols, 'draw.kind.geomtol', 'check'],
+  ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSymbols, 'draw.kind.surfacefinish', 'check'],
+  ['mechanical.markup.hole_callout', SHELL_ACTIONS.drawingSymbols, 'draw.kind.holecallout', 'pencil'],
+  ['mechanical.markup.weld_symbol', SHELL_ACTIONS.drawingSymbols, 'drawing.item.weld_symbol', 'hatch'],
+] as const;
+
+const LAYOUT_ACTIONS = [
   ['mechanical.layout.drawing_tables', SHELL_ACTIONS.drawingTables, 'drawing.panel.tables', 'table'],
   ['mechanical.layout.view_palette', SHELL_ACTIONS.viewPalette, 'drawing.panel.view_palette', 'drawing'],
 ] as const;
+
+const ACTION_ROWS = [...MARKUP_ACTIONS, ...LAYOUT_ACTIONS] as const;
 
 const EXPLICIT_HINTS = [
   ['mechanical.markup.revcloud', 'draw.kind.revcloud.hint'],
@@ -145,7 +158,7 @@ test('the Markup and Layout tabs declare one panel each with real existing rows 
   assert.deepEqual(markupTab.panels.map(panel => panel.id), [MARKUP_PANEL_ID]);
   const markupPanel = markupTab.panels[0];
   assert.equal(markupPanel.titleKey, 'mechanical.panel.markup');
-  assert.equal(markupPanel.items.length, MARKUP_COMMANDS.length + 1);
+  assert.equal(markupPanel.items.length, MARKUP_COMMANDS.length + MARKUP_ACTIONS.length);
 
   const layoutTab = tabById(MECHANICAL_RIBBON_TABS, LAYOUT_TAB_ID);
   assert.equal(layoutTab.labelKey, 'mechanical.tab.layout');
@@ -153,16 +166,10 @@ test('the Markup and Layout tabs declare one panel each with real existing rows 
   assert.deepEqual(layoutTab.panels.map(panel => panel.id), [LAYOUT_PANEL_ID]);
   const layoutPanel = layoutTab.panels[0];
   assert.equal(layoutPanel.titleKey, 'mechanical.panel.layout');
-  assert.equal(layoutPanel.items.length, LAYOUT_COMMANDS.length + 2);
+  assert.equal(layoutPanel.items.length, LAYOUT_COMMANDS.length + LAYOUT_ACTIONS.length);
 
   const markupItems = [...markupPanel.items];
   const layoutItems = [...layoutPanel.items];
-  const symbols = markupItems.find(item => item.id === 'mechanical.markup.symbols');
-  assert.ok(symbols, 'the Symbols panel row exists');
-  assert.equal(symbols.action, SHELL_ACTIONS.drawingSymbols);
-  assert.equal(symbols.labelKey, 'drawing.panel.symbols');
-  assert.equal(symbols.icon, 'check');
-  assert.equal(symbols.command, undefined);
 
   for (const [id, command, labelKey, icon] of MARKUP_COMMANDS) {
     const item = markupItems.find(entry => entry.id === id);
@@ -182,7 +189,16 @@ test('the Markup and Layout tabs declare one panel each with real existing rows 
     assert.equal(item.action, undefined);
     assert.equal(item.pendingKey, undefined, `${id} is not pending`);
   }
-  for (const [id, action, labelKey, icon] of ACTION_ROWS.filter(row => row[0].startsWith('mechanical.layout.'))) {
+  for (const [id, action, labelKey, icon] of MARKUP_ACTIONS) {
+    const item = markupItems.find(entry => entry.id === id);
+    assert.ok(item, `${id} exists`);
+    assert.equal(item.action, action);
+    assert.equal(item.labelKey, labelKey);
+    assert.equal(item.icon, icon);
+    assert.equal(item.command, undefined);
+    assert.equal(item.pendingKey, undefined, `${id} is not pending`);
+  }
+  for (const [id, action, labelKey, icon] of LAYOUT_ACTIONS) {
     const item = layoutItems.find(entry => entry.id === id);
     assert.ok(item, `${id} exists`);
     assert.equal(item.action, action);
@@ -203,6 +219,84 @@ test('the Markup and Layout tabs declare one panel each with real existing rows 
     assert.equal(tokens.length, 1, `${item.id} carries exactly one dispatch token`);
     assert.equal(item.pendingKey, undefined, `${item.id} is never a pending row`);
   }
+});
+
+test('the Markup Note and Symbol buttons open the real tray panels instead of firing bare commands', () => {
+  const markupTab = tabById(MECHANICAL_RIBBON_TABS, MARKUP_TAB_ID);
+  const items = [...markupTab.panels[0].items];
+  assert.equal(items.length, 14, 'the Markup panel keeps its fourteen rows');
+  const commandRows = items.filter(item => typeof item.command === 'string');
+  const actionRows = items.filter(item => typeof item.action === 'string');
+  assert.deepEqual(
+    commandRows.map(item => item.id),
+    [
+      'mechanical.markup.revcloud',
+      'mechanical.markup.revcloud_properties',
+      'mechanical.markup.smart_dimension',
+      'mechanical.markup.model_items',
+      'mechanical.markup.center_mark',
+      'mechanical.markup.center_line',
+    ],
+    'only the six rows that can run bare keep a command token',
+  );
+  assert.equal(actionRows.length, 8, 'the Symbols row plus Note and the six symbol tools are actions');
+  const expected = [
+    ['mechanical.markup.symbols', SHELL_ACTIONS.drawingSymbols, 'drawing.panel.symbols', 'check'],
+    ['mechanical.markup.note', SHELL_ACTIONS.drawingNote, 'draw.kind.drawnote', 'pencil'],
+    ['mechanical.markup.balloon', SHELL_ACTIONS.drawingSymbols, 'draw.kind.balloon', 'circle'],
+    ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingSymbols, 'draw.kind.datumfeature', 'axes'],
+    ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingSymbols, 'draw.kind.geomtol', 'check'],
+    ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSymbols, 'draw.kind.surfacefinish', 'check'],
+    ['mechanical.markup.hole_callout', SHELL_ACTIONS.drawingSymbols, 'draw.kind.holecallout', 'pencil'],
+    ['mechanical.markup.weld_symbol', SHELL_ACTIONS.drawingSymbols, 'drawing.item.weld_symbol', 'hatch'],
+  ] as const;
+  for (const [id, action, labelKey, icon] of expected) {
+    const item = items.find(entry => entry.id === id);
+    assert.ok(item, `${id} exists`);
+    assert.equal(item.action, action, `${id} opens its tray panel`);
+    assert.equal(item.labelKey, labelKey);
+    assert.equal(item.icon, icon);
+    assert.equal(item.command, undefined, `${id} fires no value-less command`);
+    assert.equal(item.pendingKey, undefined, `${id} is not pending`);
+  }
+  assert.equal(
+    items.find(item => item.id === 'mechanical.markup.weld_symbol')?.hintKey,
+    'drawing.item.weld_symbol.hint',
+    'the weld-symbol action keeps its existing hint',
+  );
+  assert.equal(
+    items.find(item => item.id === 'mechanical.markup.note')?.hintKey,
+    undefined,
+    'the Note action adds no new i18n key',
+  );
+  assert.equal(
+    new Set(items.map(item => item.id)).size,
+    items.length,
+    'the Markup row ids stay unique',
+  );
+
+  assert.equal(SHELL_ACTIONS.drawingNote, 'drawingNote');
+  assert.equal(SHELL_ACTIONS.drawingSymbols, 'drawingSymbols');
+  assert.equal(typeof PANEL_ACTIONS.drawingNote, 'function');
+  assert.equal(typeof PANEL_ACTIONS.drawingSymbols, 'function');
+  const notePanel = MECHANICAL_TRAY.find(panel => panel.id === 'drawing.note_panel');
+  assert.ok(notePanel, 'the Note tray panel exists');
+  assert.equal(notePanel.kind, 'drawingNote');
+  assert.equal(notePanel.titleKey, 'drawing.panel.note');
+  const symbolsPanel = MECHANICAL_TRAY.find(panel => panel.id === 'drawing.symbols');
+  assert.ok(symbolsPanel, 'the Symbols tray panel exists');
+  assert.equal(symbolsPanel.kind, 'drawingSymbols');
+  assert.equal(symbolsPanel.titleKey, 'drawing.panel.symbols');
+
+  resetDomainStore();
+  PANEL_ACTIONS.drawingNote();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'drawing.note_panel');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+  PANEL_ACTIONS.drawingSymbols();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'drawing.symbols');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
 });
 
 test('every Markup and Layout command is a real mechanical-admitted command and the rows are unique', () => {
@@ -331,12 +425,6 @@ test('the Help Center lists both new tab categories and the new real rows', () =
   const expected = [
     ['REVCLOUD', 'mechanical.markup.revcloud', 'mechanical.tab.markup'],
     ['REVCLOUDPROPERTIES', 'mechanical.markup.revcloud_properties', 'mechanical.tab.markup'],
-    ['DRAWNOTE', 'mechanical.markup.note', 'mechanical.tab.markup'],
-    ['BALLOON', 'mechanical.markup.balloon', 'mechanical.tab.markup'],
-    ['DATUMFEATURE', 'mechanical.markup.datum_feature', 'mechanical.tab.markup'],
-    ['GEOMTOL', 'mechanical.markup.geom_tol', 'mechanical.tab.markup'],
-    ['SURFACEFINISH', 'mechanical.markup.surface_finish', 'mechanical.tab.markup'],
-    ['HOLECALLOUT', 'mechanical.markup.hole_callout', 'mechanical.tab.markup'],
     ['LAYOUT LIST', 'mechanical.layout.layout_list', 'mechanical.tab.layout'],
   ] as const;
   for (const [command, id, category] of expected) {
@@ -345,6 +433,39 @@ test('the Help Center lists both new tab categories and the new real rows', () =
     assert.equal(entry.id, id, `${command} keeps its first ribbon row id`);
     assert.equal(entry.category, category, `${command} names its new source tab`);
   }
+  // The Note and Symbol buttons now open their tray panels, so the Help Center
+  // carries actions (not value-less commands) for them.
+  for (const [action, id, category, labelKey, hintKey] of [
+    [
+      SHELL_ACTIONS.drawingSymbols, 'mechanical.drawing_symbols', 'mechanical.tab.drawing',
+      'drawing.panel.symbols', 'drawing.panel.symbols.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingNote, 'mechanical.markup.note', 'mechanical.tab.markup',
+      'draw.kind.drawnote', 'draw.kind.drawnote.hint',
+    ],
+  ] as const) {
+    const entry = mechanicalHelpEntryFor('action', action);
+    assert.ok(entry && entry.kind === 'action', `${action} is a Help Center action row`);
+    assert.equal(entry.id, id, `${action} keeps its first ribbon row id`);
+    assert.equal(entry.category, category, `${action} names its source tab`);
+    assert.equal(entry.labelKey, labelKey);
+    assert.equal(entry.hintKey, hintKey, `${action} keeps its naming fallback candidate`);
+  }
+  for (const command of [
+    'DRAWNOTE', 'BALLOON', 'DATUMFEATURE', 'GEOMTOL', 'SURFACEFINISH', 'HOLECALLOUT',
+  ] as const) {
+    assert.equal(
+      mechanicalHelpEntryFor('command', command),
+      null,
+      `${command} is no longer a ribbon command row`,
+    );
+  }
+  const weld = mechanicalHelpEntryFor('command', 'WELDSYMBOL');
+  assert.ok(weld && weld.kind === 'command', 'the Drawing BOM weld-symbol row still dispatches WELDSYMBOL');
+  assert.equal(weld.id, 'mechanical.weld_symbol', 'the first WELDSYMBOL row stays in the Drawing tab');
+  assert.equal(weld.category, 'mechanical.tab.drawing');
+  assert.equal(weld.hintKey, 'drawing.item.weld_symbol.hint');
   for (const [, command] of [...MARKUP_COMMANDS, ...LAYOUT_COMMANDS]) {
     assert.ok(
       MECHANICAL_HELP_ENTRIES.some(row => row.kind === 'command' && row.command === command),

@@ -124,6 +124,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // paper coordinates and text; it dispatches `BALLOON`/`DATUMFEATURE`/
   // `GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`.
   drawingSymbols: () => focusTrayPanel('drawing.symbols'),
+  // The drawing note row: show the tray and open the panel that owns the paper
+  // coordinates, text, border, alignment, padding and style; it dispatches the
+  // typed `DRAWNOTE …` line.
+  drawingNote: () => focusTrayPanel('drawing.note_panel'),
   // The drawing View Palette (Insert > Model View and the Drawing tab): show the
   // tray and open the standard-view panel, which dispatches `DRAWVIEW`.
   viewPalette: () => focusTrayPanel('drawing.view_palette'),

@@ -279,6 +279,13 @@ export const SHELL_ACTIONS = Object.freeze({
    * the ribbon rows must not fire a value-less command.
    */
   drawingSymbols: 'drawingSymbols',
+  /**
+   * Opens the drawing Note tray panel. Chrome-local like the Symbols panel:
+   * the panel owns the paper coordinates, text, border, alignment, padding and
+   * style and sends the typed `DRAWNOTE …` line, so the ribbon rows must not
+   * fire a value-less command.
+   */
+  drawingNote: 'drawingNote',
   // Opens the drawing View Palette tray panel. Chrome-local like the mates list:
   // the panel inserts a view through the existing `DRAWVIEW` spellings, so there
   // is no panel command of its own and no router token.
