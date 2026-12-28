@@ -135,8 +135,8 @@ function expectedEntries() {
 test('help entries are exactly the real deduplicated command and action rows', () => {
   const expected = expectedEntries();
   assert.ok(expected.length >= 80, `expected the real mechanical catalog, got ${expected.length}`);
-  assert.equal(expected.length, 168, 'the real catalog stays at 168 rows');
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 168, 'the exported catalog keeps all 168 rows');
+  assert.equal(expected.length, 175, 'the real catalog stays at 175 rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 175, 'the exported catalog keeps all 175 rows');
   const projected = MECHANICAL_HELP_ENTRIES.map(entry => ({
     id: entry.id,
     labelKey: entry.labelKey,
@@ -432,10 +432,10 @@ test('the real catalog backs more hint rows through the naming fallback', async 
     MECHANICAL_HELP_ENTRIES.filter(
       entry => entry.hintKey !== null && mechanicalHelpHintText(tEn, entry) === null,
     ).length,
-    124,
-    '124 naming candidates are absent from the catalog and stay hidden',
+    130,
+    '130 naming candidates are absent from the catalog and stay hidden',
   );
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 168, 'the fallback adds no row');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 175, 'the fallback adds no row');
 
   for (const entry of MECHANICAL_HELP_ENTRIES) {
     const text = mechanicalHelpHintText(tEn, entry);

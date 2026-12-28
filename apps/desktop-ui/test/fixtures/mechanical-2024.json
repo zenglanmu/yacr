@@ -6,6 +6,8 @@
     "mechanical.sketch",
     "mechanical.assembly",
     "mechanical.drawing",
+    "mechanical.markup",
+    "mechanical.layout",
     "mechanical.evaluate",
     "mechanical.view",
     "mechanical.options"
@@ -33,6 +35,12 @@
       "mechanical.drawing.views",
       "mechanical.drawing.annotate",
       "mechanical.drawing.bom"
+    ],
+    "mechanical.markup": [
+      "mechanical.markup.panel"
+    ],
+    "mechanical.layout": [
+      "mechanical.layout.panel"
     ],
     "mechanical.evaluate": [
       "mechanical.evaluate.mass",

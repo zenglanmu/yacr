@@ -294,7 +294,7 @@ test('each mechanical document kind selects its simplified CommandManager tab se
     false,
     'the drawing set does not show the Assembly tab',
   );
-  assert.equal(MECHANICAL_RIBBON_TABS.length, 7, 'the normal CommandManager keeps its seven tabs');
+  assert.equal(MECHANICAL_RIBBON_TABS.length, 9, 'the normal CommandManager keeps its nine tabs');
   assert.deepEqual(
     MECHANICAL_RIBBON_TABS.map(tab => tab.id),
     [
@@ -302,6 +302,8 @@ test('each mechanical document kind selects its simplified CommandManager tab se
       'mechanical.sketch',
       'mechanical.assembly',
       'mechanical.drawing',
+      'mechanical.markup',
+      'mechanical.layout',
       'mechanical.evaluate',
       'mechanical.view',
       'mechanical.options',
@@ -323,16 +325,24 @@ test('each mechanical document kind selects its ordinary CommandManager tab set 
     {
       kind: 'part' as const,
       ids: ['mechanical.features', 'mechanical.sketch', 'mechanical.evaluate', 'mechanical.view', 'mechanical.options'],
-      absent: ['mechanical.assembly', 'mechanical.drawing'],
+      absent: ['mechanical.assembly', 'mechanical.drawing', 'mechanical.markup', 'mechanical.layout'],
     },
     {
       kind: 'assembly' as const,
       ids: ['mechanical.assembly', 'mechanical.sketch', 'mechanical.evaluate', 'mechanical.view', 'mechanical.options'],
-      absent: ['mechanical.features', 'mechanical.drawing'],
+      absent: ['mechanical.features', 'mechanical.drawing', 'mechanical.markup', 'mechanical.layout'],
     },
     {
       kind: 'drawing' as const,
-      ids: ['mechanical.drawing', 'mechanical.sketch', 'mechanical.evaluate', 'mechanical.view', 'mechanical.options'],
+      ids: [
+        'mechanical.drawing',
+        'mechanical.markup',
+        'mechanical.layout',
+        'mechanical.sketch',
+        'mechanical.evaluate',
+        'mechanical.view',
+        'mechanical.options',
+      ],
       absent: ['mechanical.features', 'mechanical.assembly'],
     },
   ];
@@ -346,8 +356,8 @@ test('each mechanical document kind selects its ordinary CommandManager tab set 
     const tabs = MECHANICAL_RIBBON_TABS_BY_KIND[kind];
     assert.equal(Object.isFrozen(tabs), true, `${kind}: the ordinary tab list is frozen`);
     assert.deepEqual(tabs.map(tab => tab.id), ids, `${kind}: ordinary tab order`);
-    assert.equal(tabs.length, 5, `${kind}: five ordinary tabs`);
-    assert.equal(new Set(tabs.map(tab => tab.id)).size, 5, `${kind}: distinct tab ids`);
+    assert.equal(tabs.length, ids.length, `${kind}: ordinary tab count`);
+    assert.equal(new Set(tabs.map(tab => tab.id)).size, ids.length, `${kind}: distinct tab ids`);
     assert.equal(tabs[0].accent, undefined, `${kind}: no accented File tab`);
     assert.equal(
       tabs.find(tab => !tab.accent)?.id,
@@ -366,14 +376,14 @@ test('each mechanical document kind selects its ordinary CommandManager tab set 
   }
   assert.equal(
     MECHANICAL_RIBBON_TABS.length,
-    7,
-    'the full seven-tab list stays the registration/Help Center/legacy-host set',
+    9,
+    'the full nine-tab list stays the registration/Help Center/legacy-host set',
   );
   const kinds = ['part', 'assembly', 'drawing'] as const;
   assert.deepEqual(
     new Set(kinds.flatMap(kind => MECHANICAL_RIBBON_TABS_BY_KIND[kind].map(tab => tab.id))),
     new Set(MECHANICAL_RIBBON_TABS.map(tab => tab.id)),
-    'the three ordinary sets together cover exactly the seven registered tabs',
+    'the three ordinary sets together cover exactly the nine registered tabs',
   );
 });
 
@@ -563,7 +573,7 @@ test('the reference names reuse existing labels and the Help Center adds only th
     'draw.kind.sketch is an existing catalog key, not an added normal-ribbon row',
   );
 
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 168, 'the Help Center keeps the real SKETCH and menu TOOLBAR rows');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 175, 'the Help Center keeps the real SKETCH and menu TOOLBAR rows');
   const sketchHelp = MECHANICAL_HELP_ENTRIES.find(
     entry => entry.kind === 'command' && entry.command === 'SKETCH',
   );
@@ -686,10 +696,12 @@ test('the simplified tabs keep the shared hidden and order semantics without res
         'mechanical.features',
         'mechanical.assembly',
         'mechanical.drawing',
+        'mechanical.markup',
+        'mechanical.layout',
         'mechanical.view',
         'mechanical.options',
       ],
-      'turning simplified off returns the original seven tabs with the same saved order (Basic ignored)',
+      'turning simplified off returns the original nine tabs with the same saved order (Basic ignored)',
     );
   } finally {
     unsubscribeSimplified();
@@ -756,7 +768,7 @@ test('the mechanical chrome selects the simplified tabs only while the mode is o
   assert.match(
     chrome,
     /const normalTabs = mechanical && ordinaryKind !== null\s*\?\s*MECHANICAL_RIBBON_TABS_BY_KIND\[ordinaryKind\]\s*:\s*registered;/,
-    'mechanical with a known document kind selects the ordinary per-kind set; absent/unknown kinds and every other domain keep the registered seven tabs',
+    'mechanical with a known document kind selects the ordinary per-kind set; absent/unknown kinds and every other domain keep the registered nine tabs',
   );
   assert.match(
     chrome,

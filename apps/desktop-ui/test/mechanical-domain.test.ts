@@ -73,7 +73,7 @@ function allItems(tabs: readonly RibbonTab[]): readonly RibbonItem[] {
   return allPanels(tabs).flatMap(panel => [...panel.items]);
 }
 
-test('the seven CommandManager tabs and their panel order follow the fixture', async () => {
+test('the nine CommandManager tabs and their panel order follow the fixture', async () => {
   const expected = await fixture();
   assert.deepEqual(MECHANICAL_RIBBON_TABS.map(tab => tab.id), expected.ribbonOrder);
   for (const tab of MECHANICAL_RIBBON_TABS) {
@@ -83,7 +83,7 @@ test('the seven CommandManager tabs and their panel order follow the fixture', a
 
 test('the CommandManager opens on Features and has no File or accented application-menu tab', async () => {
   const expected = await fixture();
-  assert.equal(MECHANICAL_RIBBON_TABS.length, 7);
+  assert.equal(MECHANICAL_RIBBON_TABS.length, 9);
   assert.equal(MECHANICAL_RIBBON_TABS[0].id, 'mechanical.features');
   assert.equal(MECHANICAL_RIBBON_TABS.some(tab => tab.id === 'mechanical.file'), false);
   assert.equal(MECHANICAL_RIBBON_TABS.some(tab => tab.accent), false);

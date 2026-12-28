@@ -4,10 +4,12 @@
 // tabs on this band rather than separate switchable domains. The tab set is a
 // **preliminary, fixed** subset: the part/assembly/drawing surfaces this kernel
 // can actually reach, in workflow order — Features, Sketch, Assembly, Drawing,
-// Evaluate, View, Options. File is **not** a CommandManager tab: the domain keeps
-// File on the menu bar (`menu.ts`) and the top quick-access paths, matching the
-// reference structure. The fixture in `test/fixtures/mechanical-2024.json` is
-// the contract for that subset.
+// Markup, Layout, Evaluate, View, Options. Markup and Layout are **drawing
+// context only** (they are registered for the full band and the drawing tab
+// set, never for part/assembly); File is **not** a CommandManager tab: the
+// domain keeps File on the menu bar (`menu.ts`) and the top quick-access paths,
+// matching the reference structure. The fixture in
+// `test/fixtures/mechanical-2024.json` is the contract for that subset.
 //
 // A tool is wired only when the kernel has it:
 //
@@ -256,6 +258,46 @@ const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
   { id: 'mechanical.matlist', labelKey: 'draw.kind.matlist', icon: 'table', action: SHELL_ACTIONS.drawingTables },
 ]);
 
+// --- Markup (drawing context only) ---------------------------------------
+//
+// The official drawing band's Markup tab. Every row reuses an existing real
+// paper-annotation command token and its catalog label/glyph (the symbols and
+// smart-dimension rows reuse the exact Drawing-tab/command-catalog spellings);
+// the Symbols row opens the tray panel that owns the paper coordinates and
+// text for the typed placement commands (`BALLOON`, `DATUMFEATURE`, `GEOMTOL`,
+// `SURFACEFINISH`, `HOLECALLOUT`). No command id, schema or pending row is
+// added.
+const MARKUP_ANNOTATE = panel('mechanical.markup.panel', 'mechanical.panel.markup', [
+  { id: 'mechanical.markup.symbols', labelKey: 'drawing.panel.symbols', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
+  { id: 'mechanical.markup.note', labelKey: 'draw.kind.drawnote', icon: 'pencil', command: 'DRAWNOTE' },
+  { id: 'mechanical.markup.balloon', labelKey: 'draw.kind.balloon', icon: 'circle', command: 'BALLOON' },
+  { id: 'mechanical.markup.datum_feature', labelKey: 'draw.kind.datumfeature', icon: 'axes', command: 'DATUMFEATURE' },
+  { id: 'mechanical.markup.geom_tol', labelKey: 'draw.kind.geomtol', icon: 'check', command: 'GEOMTOL' },
+  { id: 'mechanical.markup.surface_finish', labelKey: 'draw.kind.surfacefinish', icon: 'check', command: 'SURFACEFINISH' },
+  { id: 'mechanical.markup.hole_callout', labelKey: 'draw.kind.holecallout', icon: 'pencil', command: 'HOLECALLOUT' },
+  { id: 'mechanical.markup.weld_symbol', labelKey: 'drawing.item.weld_symbol', icon: 'hatch', command: 'WELDSYMBOL', hintKey: 'drawing.item.weld_symbol.hint' },
+  { id: 'mechanical.markup.smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimlinear', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint' },
+  { id: 'mechanical.markup.model_items', labelKey: 'drawing.item.model_items', icon: 'list', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
+  { id: 'mechanical.markup.center_mark', labelKey: 'drawing.item.center_mark', icon: 'circle', command: 'CENTERMARK' },
+  { id: 'mechanical.markup.center_line', labelKey: 'drawing.item.center_line', icon: 'line', command: 'CENTERLINE' },
+]);
+
+// --- Layout (drawing context only) ---------------------------------------
+//
+// The official drawing band's Layout tab. Rows are real sheet/layout commands
+// (`NEWSHEET`, the `LAYOUT LIST` selector form, `DRAWBOM`, `DRAWVIEW STANDARD`)
+// plus the existing drawing-tables and view-palette panel actions; bare
+// `SHEETFORMAT` has no payload-free form (the Sheets panel owns the format
+// token) and is deliberately not a row.
+const LAYOUT_SHEET = panel('mechanical.layout.panel', 'mechanical.panel.layout', [
+  { id: 'mechanical.layout.new_sheet', labelKey: 'drawing.item.new_sheet', icon: 'plus', command: 'NEWSHEET', large: true },
+  { id: 'mechanical.layout.layout_list', labelKey: 'draw.kind.layout', icon: 'drawing', command: 'LAYOUT LIST' },
+  { id: 'mechanical.layout.bom', labelKey: 'drawing.item.bom', icon: 'table', command: 'DRAWBOM' },
+  { id: 'mechanical.layout.standard_3_view', labelKey: 'mechanical.item.standard_3_view', icon: 'viewTop', command: 'DRAWVIEW STANDARD', hintKey: 'mechanical.item.standard_3_view.hint' },
+  { id: 'mechanical.layout.drawing_tables', labelKey: 'drawing.panel.tables', icon: 'table', action: SHELL_ACTIONS.drawingTables },
+  { id: 'mechanical.layout.view_palette', labelKey: 'drawing.panel.view_palette', icon: 'drawing', action: SHELL_ACTIONS.viewPalette },
+]);
+
 // --- Evaluate -------------------------------------------------------------
 
 const EVALUATE_MASS = panel('mechanical.evaluate.mass', 'mechanical.panel.evaluate_mass', [
@@ -377,6 +419,8 @@ const FEATURES_TAB = tab('mechanical.features', 'mechanical.tab.features', [FEAT
 const SKETCH_TAB = tab('mechanical.sketch', 'mechanical.tab.sketch', [SKETCH_DRAW, SKETCH_MODIFY, SKETCH_RELATIONS], 'pencil');
 const ASSEMBLY_TAB = tab('mechanical.assembly', 'mechanical.tab.assembly', [ASSEMBLY_COMPONENTS, ASSEMBLY_MATES, ASSEMBLY_MOVE], 'copy');
 const DRAWING_TAB = tab('mechanical.drawing', 'mechanical.tab.drawing', [DRAWING_VIEWS, DRAWING_ANNOTATE, DRAWING_BOM], 'drawing');
+const MARKUP_TAB = tab('mechanical.markup', 'mechanical.tab.markup', [MARKUP_ANNOTATE], 'pencil');
+const LAYOUT_TAB = tab('mechanical.layout', 'mechanical.tab.layout', [LAYOUT_SHEET], 'layers');
 const EVALUATE_TAB = tab('mechanical.evaluate', 'mechanical.tab.evaluate', [EVALUATE_MASS, EVALUATE_MEASURE, EVALUATE_CHECK], 'properties');
 const VIEW_TAB = tab('mechanical.view', 'mechanical.tab.view', [VIEW_DISPLAY, VIEW_STANDARD, VIEW_WINDOW], 'view');
 const OPTIONS_TAB = tab('mechanical.options', 'mechanical.tab.options', [OPTIONS_APP, OPTIONS_REFERENCES, OPTIONS_INQUIRY], 'settings');
@@ -384,7 +428,7 @@ const OPTIONS_TAB = tab('mechanical.options', 'mechanical.tab.options', [OPTIONS
 /** The mechanical document contexts the CommandManager switches on. */
 export type MechanicalDocumentKind = 'part' | 'assembly' | 'drawing';
 
-/** The seven fixed CommandManager tabs, in workflow order (File is on the menu bar). */
+/** The nine fixed CommandManager tabs, in workflow order (File is on the menu bar). */
 export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   // A part opens on Features, not Sketch: the first working tab is the feature
   // history. The rest follows the part → assembly → drawing workflow.
@@ -392,6 +436,8 @@ export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   SKETCH_TAB,
   ASSEMBLY_TAB,
   DRAWING_TAB,
+  MARKUP_TAB,
+  LAYOUT_TAB,
   EVALUATE_TAB,
   VIEW_TAB,
   OPTIONS_TAB,
@@ -400,8 +446,9 @@ export const MECHANICAL_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
 // The ordinary CommandManager is document-context-sensitive too: the reference
 // band updates its tab strip for the active document. Each set reuses the exact
 // registered tab objects above (same ids, labels, panels and rows), so no
-// command, label key or pending row is added. The full seven-tab list stays the
-// registration/Help Center source and the legacy-host fallback.
+// command, label key or pending row is added. Markup and Layout belong to the
+// drawing context only. The full nine-tab list stays the registration/Help
+// Center source and the legacy-host fallback.
 const PART_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   FEATURES_TAB,
   SKETCH_TAB,
@@ -420,6 +467,8 @@ const ASSEMBLY_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
 
 const DRAWING_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
   DRAWING_TAB,
+  MARKUP_TAB,
+  LAYOUT_TAB,
   SKETCH_TAB,
   EVALUATE_TAB,
   VIEW_TAB,
@@ -430,10 +479,11 @@ const DRAWING_RIBBON_TABS: readonly RibbonTab[] = Object.freeze([
  * The ordinary CommandManager tab set per mechanical document context.
  *
  * `part` leads with Features, `assembly` with Assembly and `drawing` with
- * Drawing; Sketch, Evaluate, View and Options stay shared. The host derives the
- * context (`cad_status.documentKind`) from the authoritative document; there is
- * no standalone document-type switch in this build. Chrome keeps the full
- * seven-tab registered set for an absent or unknown token (older hosts).
+ * Drawing plus the Markup and Layout tabs; Sketch, Evaluate, View and Options
+ * stay shared. The host derives the context (`cad_status.documentKind`) from
+ * the authoritative document; there is no standalone document-type switch in
+ * this build. Chrome keeps the full nine-tab registered set for an absent or
+ * unknown token (older hosts).
  */
 export const MECHANICAL_RIBBON_TABS_BY_KIND: Readonly<
   Record<MechanicalDocumentKind, readonly RibbonTab[]>
@@ -466,7 +516,7 @@ const BASIC_DRAWING_TAB = tab(
  * Basic Modeling Tools is first and has no accent, so the band opens on it by
  * its normal first-non-accent rule. The other three are the same registered
  * tab objects as the full CommandManager; switching the mode off therefore
- * restores the ordinary seven tabs unchanged. Hidden/order choices stay in
+ * restores the ordinary nine tabs unchanged. Hidden/order choices stay in
  * the shared `ribbon-display-store`: ids of tabs absent from the simplified
  * set are ignored, an unlisted Basic tab is appended in registration order,
  * and hiding works through the same helper.
@@ -502,6 +552,10 @@ const SIMPLIFIED_DRAWING_TABS: readonly RibbonTab[] = Object.freeze([
  * change only swaps the Basic tab and its relevant full tab. The host derives
  * the context (`cad_status.documentKind`) from the authoritative document; the
  * chrome falls back to `part` for an absent or unknown token.
+ *
+ * The drawing simplified set keeps its fixed four tabs (Basic Drawing Tools,
+ * Drawing, Sketch, Evaluate); the drawing-context Markup and Layout tabs are
+ * full-band tabs only and are intentionally absent here.
  */
 export const MECHANICAL_SIMPLIFIED_RIBBON_TABS_BY_KIND: Readonly<
   Record<MechanicalDocumentKind, readonly RibbonTab[]>
