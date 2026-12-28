@@ -312,6 +312,18 @@ pub struct Application {
     /// the host embeds the resource and creates the entity only when that
     /// identity is still current.
     pub(crate) point_cloud_attach_jobs: crate::tasks::PointCloudAttachManager,
+    /// In-session `DRAWVIEW ... ROTATE <deg>` records keyed by
+    /// `(document, layout, projected VIEW_<dir> copy layer)`: the rotation
+    /// angle in degrees and the pre-rotation projected bounds centre the
+    /// `DRAWVIEW` copy was spun about. `DRAWMODELITEMS` replays this extra
+    /// paper-plane rotation on model points before mapping through the selected
+    /// viewport. Session state only: never saved in `.ymodel`, cleared when the
+    /// document is replaced or reopened; an unrotated view or `ROTATE 0`
+    /// records nothing and removes any stale entry for that layer.
+    pub(crate) drawing_view_rotations: BTreeMap<
+        (DocumentId, cad_domain::LayoutId, cad_domain::LayerId),
+        (f64, (f64, f64)),
+    >,
 }
 impl Default for Application {
     fn default() -> Self {

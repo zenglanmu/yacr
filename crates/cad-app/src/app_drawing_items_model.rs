@@ -33,7 +33,13 @@
 //! selected view's frame with the same `projection_rotation` the `DRAWVIEW`
 //! copy uses (flattening the depth to zero) and then mapped by the viewport;
 //! `VIEW_TOP`, `SECTION_*` and `DETAIL_*` use the identity rotation because
-//! their copies are top-view (model XY) projections. The first-view fallback
+//! their copies are top-view (model XY) projections. When the selected
+//! `VIEW_<dir>` layer was written by `DRAWVIEW ... ROTATE <deg>`, the model
+//! points, curve normals and axes are also spun in the paper plane about the
+//! view's pre-rotation projected bounds centre (the same angle and centre the
+//! committed copy used) before the viewport mapping; that record lives only in
+//! `Application::drawing_view_rotations` for the session, so a reopened
+//! `.ymodel` falls back to the unrotated projection. The first-view fallback
 //! also uses the identity rotation. Model measurements stay true 3D values
 //! (line length, circle diameter, arc radius, ellipse major diameter). A curve
 //! whose rotated normal no longer faces the view (an edge-on projected circle
@@ -94,6 +100,56 @@ fn flatten_view_point(rotation: &Transform3, point: Point3) -> Point3 {
         y: rotated.y,
         z: 0.0,
     }
+}
+
+/// Apply the extra in-paper rotation recorded for a `DRAWVIEW ... ROTATE`
+/// copy to a projected paper-plane point: the same angle and pre-rotation
+/// projected bounds centre the `DRAWVIEW` copy used, in degrees and without
+/// any normalisation. `None` returns the point unchanged.
+fn rotate_view_point(point: Point3, extra: Option<(f64, (f64, f64))>) -> Point3 {
+    let Some((degrees, (center_x, center_y))) = extra else {
+        return point;
+    };
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let dx = point.x - center_x;
+    let dy = point.y - center_y;
+    Point3 {
+        x: center_x + cos * dx - sin * dy,
+        y: center_y + sin * dx + cos * dy,
+        z: point.z,
+    }
+}
+
+/// Apply an extra in-paper rotation to a projected direction vector (no
+/// centre translation); the z component is preserved.
+fn rotate_view_vector(vector: Point3, extra: Option<(f64, (f64, f64))>) -> Point3 {
+    let Some((degrees, _)) = extra else {
+        return vector;
+    };
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    Point3 {
+        x: cos * vector.x - sin * vector.y,
+        y: sin * vector.x + cos * vector.y,
+        z: vector.z,
+    }
+}
+
+/// The unique copy-geometry layer a viewport shows (its only unfrozen
+/// `VIEW_*`/`SECTION_*`/`DETAIL_*` layer), if any. Used to find a rotation
+/// record for the first-view fallback.
+fn displayed_copy_layer(
+    drawing: &DrawingDatabase,
+    overrides: &std::collections::BTreeMap<cad_domain::LayerId, bool>,
+) -> Option<cad_domain::LayerId> {
+    let unfrozen = |layer: cad_domain::LayerId| !overrides.get(&layer).copied().unwrap_or(false);
+    let mut copies = drawing.layers().filter(|layer| {
+        crate::app_drawing_items::is_dimension_copy_layer(&layer.name) && unfrozen(layer.id)
+    });
+    let only = copies.next()?;
+    if copies.next().is_some() {
+        return None;
+    }
+    Some(only.id)
 }
 
 /// One planned dimension in model-entity order.
@@ -199,7 +255,7 @@ fn selected_view_viewport<'a>(
     command: &Command,
     layout: cad_domain::LayoutId,
     layout_row: &'a cad_db::Layout,
-) -> Option<(SupportedView<'a>, Transform3)> {
+) -> Option<(SupportedView<'a>, Transform3, cad_domain::LayerId)> {
     let refs = session.selection.refs();
     if refs.is_empty() {
         return None;
@@ -229,7 +285,7 @@ fn selected_view_viewport<'a>(
     let selected_layer = selected_layer?;
     let rotation = view_layer_rotation(&drawing.layer(selected_layer)?.name)?;
     let view = crate::app_drawing_items::copy_layer_viewport(drawing, layout_row, selected_layer)?;
-    Some((view, rotation))
+    Some((view, rotation, selected_layer))
 }
 
 impl Application {
@@ -255,14 +311,33 @@ impl Application {
             )
         })?;
         let selected = selected_view_viewport(session, &drawing, command, layout, layout_row);
-        let ((viewport, _), rotation) = selected
-            .or_else(|| first_supported_view(layout_row).map(|view| (view, Transform3::identity())))
+        let ((viewport, _), rotation, extra_rotation) = selected
+            .map(|(view, rotation, layer)| {
+                let extra = self
+                    .drawing_view_rotations
+                    .get(&(document_id, layout, layer))
+                    .copied();
+                (view, rotation, extra)
+            })
+            .or_else(|| {
+                first_supported_view(layout_row).map(|view| {
+                    let extra = displayed_copy_layer(&drawing, view.1).and_then(|layer| {
+                        self.drawing_view_rotations
+                            .get(&(document_id, layout, layer))
+                            .copied()
+                    });
+                    (view, Transform3::identity(), extra)
+                })
+            })
             .ok_or_else(|| {
                 invalid(
                     "drawing.no_view",
                     format!("layout {} has no supported projected view", layout.0),
                 )
             })?;
+        let to_paper = |view_point: Point3| {
+            viewport.model_to_paper(rotate_view_point(view_point, extra_rotation))
+        };
         let visible_layers: std::collections::BTreeSet<cad_domain::LayerId> = drawing
             .layers()
             .filter(|layer| layer.visible)
@@ -308,8 +383,8 @@ impl Application {
                     if !(distance.is_finite() && distance > 1e-9) {
                         continue;
                     }
-                    let a = viewport.model_to_paper(flatten_view_point(&rotation, *start));
-                    let b = viewport.model_to_paper(flatten_view_point(&rotation, *end));
+                    let a = to_paper(flatten_view_point(&rotation, *start));
+                    let b = to_paper(flatten_view_point(&rotation, *end));
                     if !inside(&a) || !inside(&b) {
                         continue;
                     }
@@ -357,11 +432,11 @@ impl Application {
                         continue;
                     }
                     let view_center = flatten_view_point(&rotation, center);
-                    let paper_center = viewport.model_to_paper(view_center);
+                    let paper_center = to_paper(view_center);
                     if !inside(&paper_center) {
                         continue;
                     }
-                    let radius_edge = viewport.model_to_paper(Point3 {
+                    let radius_edge = to_paper(Point3 {
                         x: view_center.x + radius,
                         y: view_center.y,
                         z: 0.0,
@@ -415,13 +490,13 @@ impl Application {
                         continue;
                     }
                     let view_center = flatten_view_point(&rotation, center);
-                    let paper_center = viewport.model_to_paper(view_center);
+                    let paper_center = to_paper(view_center);
                     if !inside(&paper_center) {
                         continue;
                     }
                     let mid =
                         crate::app_extended_w9_draw::arc_point(center, normal, radius, mid_angle);
-                    let paper_mid = viewport.model_to_paper(flatten_view_point(&rotation, mid));
+                    let paper_mid = to_paper(flatten_view_point(&rotation, mid));
                     if !inside(&paper_mid) {
                         continue;
                     }
@@ -459,11 +534,14 @@ impl Application {
                 } => {
                     saw_curve = true;
                     let view_center = flatten_view_point(&rotation, *center);
-                    let view_normal = rotation.apply_vector(*normal);
+                    let view_normal =
+                        rotate_view_vector(rotation.apply_vector(*normal), extra_rotation);
                     // A facing ellipse's rotated major axis lies in the view
                     // plane; keeping its z component preserves the true 3D
                     // major diameter (the viewport projection ignores paper z).
-                    let view_major = rotation.apply_vector(*major_axis);
+                    let view_major =
+                        rotate_view_vector(rotation.apply_vector(*major_axis), extra_rotation);
+                    let view_center = rotate_view_point(view_center, extra_rotation);
                     let Ok(planned) = plan_ellipse_major_dimension(
                         &view_center,
                         &view_normal,

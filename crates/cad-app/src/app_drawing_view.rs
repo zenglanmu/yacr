@@ -409,6 +409,12 @@ impl Application {
             },
             attributes: LayerAttributes::default(),
         };
+        // Drop any stale DRAWMODELITEMS replay record for this copy layer as
+        // soon as the layer ids are fixed: failures leave no record, an
+        // unrotated/`ROTATE 0` success leaves none, and the rotation is
+        // recorded only after the copies commit.
+        let rotation_key = (document_id, layout_id, front_layer);
+        self.drawing_view_rotations.remove(&rotation_key);
         let (source, stats) = view_source_entities_with_stats(&candidate);
         let mut copies: Vec<DbEntity> = Vec::new();
         for (layer, rotation) in [(top_layer, Transform3::identity()), (front_layer, rotation)] {
@@ -463,8 +469,8 @@ impl Application {
         // `ROTATE` spins the requested projected copy in the paper plane about
         // its own pre-rotation bounds centre. Only the front/side copies move;
         // the `VIEW_TOP` copies keep their coordinates.
-        let (front_min, front_max) = match rotate_angle {
-            None => (front_min, front_max),
+        let (front_min, front_max, rotation_center) = match rotate_angle {
+            None => (front_min, front_max, None),
             Some(degrees) => {
                 let center_x = (front_min.x + front_max.x) * 0.5;
                 let center_y = (front_min.y + front_max.y) * 0.5;
@@ -487,12 +493,13 @@ impl Application {
                     .filter(|entity| entity.layer == front_layer)
                     .cloned()
                     .collect();
-                bounds_of(&rotated).ok_or_else(|| {
+                let (rotated_min, rotated_max) = bounds_of(&rotated).ok_or_else(|| {
                     invalid(
                         "drawing.view_empty",
                         "the projected copy has no drawable geometry",
                     )
-                })?
+                })?;
+                (rotated_min, rotated_max, Some((center_x, center_y)))
             }
         };
         let mut viewports = layout.viewports.clone();
@@ -597,6 +604,10 @@ impl Application {
                 merge_key: None,
             },
         )?;
+        if let (Some(degrees), Some(center)) = (rotate_angle, rotation_center) {
+            self.drawing_view_rotations
+                .insert(rotation_key, (degrees, center));
+        }
         let mut message = format!(
             "DRAWVIEW: added top/front views on layers {top_layer_name}/{front_layer_name} \
              ({} copied rows); the copies do not update with the model, and section/\
@@ -898,6 +909,12 @@ impl Application {
                 merge_key: None,
             },
         )?;
+        // `STANDARD` never rotates: clear any stale session record that might
+        // have reused one of these layer ids after an undo.
+        for layer in [top_layer, front_layer, right_layer] {
+            self.drawing_view_rotations
+                .remove(&(document_id, layout_id, layer));
+        }
         let mut diagnostics = vec![Diagnostic {
             object: None,
             code: "drawing.view_created".into(),

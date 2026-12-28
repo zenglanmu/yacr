@@ -117,6 +117,9 @@ impl HostController {
         self.application.abort_point_cloud_attach();
         let tool_generation = self.session.tool_generation.saturating_add(1);
         self.application.history.remove(&self.document_id);
+        // DRAWVIEW ROTATE records are session state for the replaced drawing;
+        // they must never carry over to a reopened/replaced document.
+        self.application.drawing_view_rotations.clear();
         self.application.query = cad_query::QueryService::new();
         // The accumulated dirty set described edits to the **replaced** content;
         // it must never narrow the next save of a different document (Open/New/

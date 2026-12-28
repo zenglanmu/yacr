@@ -648,6 +648,11 @@ mod model_items_projection;
 // `DRAWMODELITEMS`: selecting a `DETAIL_*`/`SECTION_*` copy layer projects
 // model items through that view's viewport with the identity (model XY) frame.
 mod model_items_copy_views;
+// `DRAWMODELITEMS`: selecting a `VIEW_<direction>` copy layer created with
+// `DRAWVIEW ... ROTATE <deg>` replays the session-recorded extra paper-plane
+// rotation before the viewport mapping; unrotated/`ROTATE 0` views record
+// nothing and a redraw without rotation clears any stale record.
+mod model_items_rotated;
 // `DRAWSMARTDIM`: an auto-typed dimension on the selected model line.
 mod smart_dim;
 // `DRAWSMARTDIM`: the two-line acute angle dimension (arc + text).

@@ -355,7 +355,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `VIEW_*`/`SECTION_*`/`DETAIL_*` 上的整实体副本且该层是某个受支持 viewport 的唯一未冻结复制层时改用
   该 viewport 的变换/裁剪区：`VIEW_*` 把模型点/曲线法向/轴先按 `DRAWVIEW` 同款
   `projection_rotation(<方向>)` 旋转（模型点去除深度；`VIEW_TOP` 为 identity），`SECTION_*`/`DETAIL_*`
-  按模型 XY 顶视（identity）投影，再送入该 viewport，与副本投影一致；未选、多视图图层、不可映射或无效选择
+  按模型 XY 顶视（identity）投影，再送入该 viewport，与副本投影一致；若该 `VIEW_*` 层由会话内记录的
+  `DRAWVIEW ... ROTATE <deg>` 生成（`Application::drawing_view_rotations`，键 `(document, layout, 复制层)`，
+  值 `(角度, 旋转前投影包围盒中心)`，仅内存、不随 `.ymodel` 保存），再在送入 viewport 前按同角度/中心对模型
+  投影点与曲线法向/轴做纸面内旋转（与 `DRAWVIEW` 副本 `transform_geometry` 同公式，模型测量值仍为真实尺寸）；
+  `ROTATE 0`/未旋转/`DRAWVIEW STANDARD`/提交失败/重画无旋转视图清除该记录；文件重开后无记录，选中旋转视图
+  回退到未加额外旋转的旧投影（限制）；未选、多视图图层、不可映射或无效选择
   仍回退到第一个受支持视图/identity）的每条可见模型 LINE/CIRCLE/ARC/ELLIPSE
   按类型写尺寸（LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø，投影与尺寸实体规则同
   `DRAWSMARTDIM`；模型测量值仍为真实模型尺寸，旋转后法向不面向视图的圆/弧/椭圆跳过（如侧视 XY 圆、ISO 倾斜圆）；
