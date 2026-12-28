@@ -171,3 +171,8 @@ NOT RUN。
 - 未运行编译/测试：新增测试里的数值（apex→(0,0,1)、axis→(0,−0.8,−0.6)、face origin→
   (0,−3.2,−1.4)、n=(0,0,−1)、`n·d'=0.6`）由手算与公式推导，若 Rust 浮点或类型细节有误由
   主控在 §5 命令中确认/修正。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo test -p cad-app --lib tangent` 77 passed / 1 ignored；`assembly_tangent_flip` 8、`assembly_tangent_cone` 6、`assembly_tangent_cylinder` 7；`cad-app --lib` 5611 / 3 ignored、`cad-ui-core --lib` 1657 / 1 ignored；10-crate clippy、fmt、门禁（i18n 11123、file-size 7569、architecture 42、file-naming、command-docs 0 mismatches）全部通过；`cargo fmt --all` 已格式化。
+- 主控审查：首版 cone-first `v'=-v` 物理上只是 s 标号反转、两无向切平面族相同，MATEFLIP 会“applied 但恒等”，已退回并修正为仅 cylinder-first flipped 固定法向真实第二族；cone-first flipped 恢复明确拒绝且零写入（测试名/断言恢复基线）；已复核分支最终 commit `d53f36b93`。本轮无截图。
