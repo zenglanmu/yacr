@@ -178,8 +178,8 @@ pub(crate) fn standard_view_clips(
     ]
 }
 
-/// The clips of a sheet with the `top` view plus two or three projected side
-/// views (`views` is the total viewport count: 3 or 4).
+/// The clips of a sheet with the `top` view plus projected side views (`views`
+/// is the total viewport count: 3, 4 or 5).
 ///
 /// The first three bands are the `DRAWVIEW STANDARD` layout (top upper-left,
 /// front lower-left, right full-height). When a third side view is appended,
@@ -188,6 +188,14 @@ pub(crate) fn standard_view_clips(
 /// third the lower band. A4 gives `((30,118)-(150,190))`,
 /// `((30,60)-(150,110))`, `((160,129)-(277,190))` and
 /// `((160,60)-(277,121))`.
+///
+/// When a fourth side view is appended the right column splits into three
+/// equal bands separated by two A4 `8 mm` gutters (scaled to the sheet): the
+/// second side view keeps the top band, the third takes the middle band and
+/// the fourth the bottom band. A4 gives `((30,118)-(150,190))`,
+/// `((30,60)-(150,110))`, `((160,152)-(277,190))`,
+/// `((160,106)-(277,144))` and `((160,60)-(277,98))`. The earlier two-, three-
+/// and four-view bands are unchanged.
 pub(crate) fn projected_view_clips(
     region: ((f64, f64), (f64, f64)),
     views: usize,
@@ -197,13 +205,29 @@ pub(crate) fn projected_view_clips(
         return vec![top, front, right];
     }
     let ((right_min, min_y), (max_x, max_y)) = right;
-    let middle = (min_y + max_y) * 0.5;
-    let half_gutter = ((max_y - min_y) * A4_STANDARD_GAP / A4_REGION.1) * 0.5;
+    if views == 4 {
+        let middle = (min_y + max_y) * 0.5;
+        let half_gutter = ((max_y - min_y) * A4_STANDARD_GAP / A4_REGION.1) * 0.5;
+        return vec![
+            top,
+            front,
+            ((right_min, middle + half_gutter), (max_x, max_y)),
+            ((right_min, min_y), (max_x, middle - half_gutter)),
+        ];
+    }
+    let height = max_y - min_y;
+    let gutter = height * A4_STANDARD_GAP / A4_REGION.1;
+    let band = (height - 2.0 * gutter) / 3.0;
+    let lower_max = min_y + band;
+    let middle_min = lower_max + gutter;
+    let middle_max = middle_min + band;
+    let upper_min = middle_max + gutter;
     vec![
         top,
         front,
-        ((right_min, middle + half_gutter), (max_x, max_y)),
-        ((right_min, min_y), (max_x, middle - half_gutter)),
+        ((right_min, upper_min), (max_x, max_y)),
+        ((right_min, middle_min), (max_x, middle_max)),
+        ((right_min, min_y), (max_x, lower_max)),
     ]
 }
 
@@ -352,6 +376,25 @@ mod tests {
             ]
         );
         assert_eq!(detail_band_split(region), (120.0, 128.0));
+        assert_eq!(
+            projected_view_clips(region, 4),
+            [
+                ((30.0, 118.0), (150.0, 190.0)),
+                ((30.0, 60.0), (150.0, 110.0)),
+                ((160.0, 129.0), (277.0, 190.0)),
+                ((160.0, 60.0), (277.0, 121.0)),
+            ]
+        );
+        assert_eq!(
+            projected_view_clips(region, 5),
+            [
+                ((30.0, 118.0), (150.0, 190.0)),
+                ((30.0, 60.0), (150.0, 110.0)),
+                ((160.0, 152.0), (277.0, 190.0)),
+                ((160.0, 106.0), (277.0, 144.0)),
+                ((160.0, 60.0), (277.0, 98.0)),
+            ]
+        );
     }
 
     #[test]

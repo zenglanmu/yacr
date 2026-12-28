@@ -1,8 +1,8 @@
 //! `DRAWVIEW` on a sheet that already has a projected view: further
 //! directions append their own `VIEW_<direction>` copy layer and paper
-//! viewport up to three side views (`top + 3`). `VIEW_TOP` is never duplicated;
+//! viewport up to four side views (`top + 4`). `VIEW_TOP` is never duplicated;
 //! each viewport only leaves its own copy layer unfrozen; a repeated direction
-//! stays `drawing.view_exists` and a fourth side view is `drawing.view_limit`.
+//! stays `drawing.view_exists` and a fifth side view is `drawing.view_limit`.
 //! A later side view can also be rotated (`DRAWVIEW ... ROTATE`) without
 //! touching the top or the earlier side view, and its layer stays selectable
 //! for `DRAWMODELITEMS`/`DRAWSMARTDIM`.
@@ -323,8 +323,9 @@ fn second_and_third_side_views_share_the_sheet_without_duplicating_top() {
         );
     }
 
-    // A repeated direction stays refused; a fourth side view names the cap;
-    // STANDARD keeps its own single-extra-view limit.
+    // A repeated direction stays refused; a fourth side view still fits, and
+    // the fifth names the new cap; STANDARD keeps its own single-extra-view
+    // limit.
     let revision = drawing(&app).revision();
     let error = run_view(&mut app, &mut session, "RIGHT", None)
         .expect_err("duplicate direction is refused");
@@ -333,14 +334,42 @@ fn second_and_third_side_views_share_the_sheet_without_duplicating_top() {
         "{error}"
     );
     assert_eq!(drawing(&app).revision(), revision, "refusals write nothing");
-    let error =
-        run_view(&mut app, &mut session, "LEFT", None).expect_err("a fourth side view is refused");
+    let left = run_view(&mut app, &mut session, "LEFT", None).expect("fourth side view fits");
+    assert_eq!(left.diagnostics[0].code, "drawing.view_created");
+    assert!(
+        left.diagnostics[0].message.contains("VIEW_LEFT"),
+        "{}",
+        left.diagnostics[0].message
+    );
+    let drawing_ref = drawing(&app);
+    let layout = drawing_ref.layout(layout_id).expect("sheet");
+    assert_eq!(layout.viewports.len(), 5, "top + four side views");
+    let five_bands: Vec<_> = layout
+        .viewports
+        .iter()
+        .map(|viewport| clip_bounds(&viewport.clip))
+        .collect();
+    assert_eq!(
+        five_bands,
+        [
+            ((30.0, 118.0), (150.0, 190.0)),
+            ((30.0, 60.0), (150.0, 110.0)),
+            ((160.0, 152.0), (277.0, 190.0)),
+            ((160.0, 106.0), (277.0, 144.0)),
+            ((160.0, 60.0), (277.0, 98.0)),
+        ],
+        "five projected views split the right column into three equal bands"
+    );
+    let revision = drawing(&app).revision();
+    let error = run_view(&mut app, &mut session, "BOTTOM", None)
+        .expect_err("a fifth side view is refused");
     let text = format!("{error}");
     assert!(text.contains("drawing.view_limit"), "{text}");
     assert!(
-        text.contains("at most three projected side views per sheet"),
+        text.contains("at most four projected side views per sheet"),
         "{text}"
     );
+    assert_eq!(drawing(&app).revision(), revision, "refusals write nothing");
     let error = run_view(&mut app, &mut session, "STANDARD", None)
         .expect_err("STANDARD after extra views keeps the old limit");
     assert!(format!("{error}").contains("drawing.view_limit"), "{error}");
@@ -350,10 +379,28 @@ fn second_and_third_side_views_share_the_sheet_without_duplicating_top() {
             .expect("sheet")
             .viewports
             .len(),
-        4
+        5
     );
 
     // Each appended view is its own undo step.
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo LEFT");
+    let drawing_ref = drawing(&app);
+    assert_eq!(
+        drawing_ref
+            .layout(layout_id)
+            .expect("sheet")
+            .viewports
+            .len(),
+        4
+    );
+    assert!(!drawing_ref.layers().any(|layer| layer.name == "VIEW_LEFT"));
+    assert!(drawing_ref.layers().any(|layer| layer.name == "VIEW_ISO"));
     run(
         &mut app,
         &mut session,

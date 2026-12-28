@@ -1,15 +1,16 @@
 //! Additional `DRAWVIEW` side views on one sheet: after the first `DRAWVIEW`
 //! has created `VIEW_TOP` + `VIEW_<direction>` and two viewports, each further
 //! `DRAWVIEW <direction>` call appends one `VIEW_<direction>` copy layer and
-//! one paper viewport, up to three projected side views (`top + 3`).
+//! one paper viewport, up to four projected side views (`top + 4`).
 //!
 //! The first call keeps the historical two-band layout. Appended views re-fit
-//! every projected viewport into a deterministic 4-band layout (top/front on
-//! the left, the first side view full-height on the right for three views, and
-//! the two later side views in the right upper/lower bands for four views).
+//! every projected viewport into a deterministic 5-band layout (top/front on
+//! the left, the first side view full-height on the right for three views, the
+//! two later side views in the right upper/lower bands for four views, and the
+//! three later side views in three equal right-column bands for five views).
 //! `SCALE` applies to the new viewport's fit; existing projected viewports
 //! keep their own scale factor when re-fitted. Same-direction repeats stay
-//! `drawing.view_exists`; a fourth side view is refused by name.
+//! `drawing.view_exists`; a fifth side view is refused by name.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_sheet::{invalid, layout_view_region, model_bounds, projected_view_clips};
@@ -28,9 +29,9 @@ use cad_db::{
 use cad_domain::{EntityId, LayerId, LayoutId, ObjectId, Point3, Revision, SpaceId, Transform3};
 use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
 
-/// Maximum total paper viewports on one sheet (the top view plus three
+/// Maximum total paper viewports on one sheet (the top view plus four
 /// projected side views).
-const MAX_VIEWPORTS: usize = 4;
+const MAX_VIEWPORTS: usize = 5;
 
 /// True when the layout consists entirely of `DRAWVIEW`-created projected
 /// views: `VIEW_TOP` exists and every viewport shows exactly one `VIEW_*` copy
@@ -123,7 +124,7 @@ fn refit_existing_viewport(
 
 impl Application {
     /// Append one projected side view to a sheet that already has `VIEW_TOP`
-    /// and one or two `VIEW_<direction>` views.
+    /// and one to three `VIEW_<direction>` views.
     pub(crate) fn draw_view_more(
         &mut self,
         document_id: crate::DocumentId,
@@ -153,7 +154,7 @@ impl Application {
         if layout.viewports.len() >= MAX_VIEWPORTS {
             return Err(invalid(
                 "drawing.view_limit",
-                "this build supports at most three projected side views per sheet",
+                "this build supports at most four projected side views per sheet",
             ));
         }
         if model_bounds(&drawing).is_none() {
