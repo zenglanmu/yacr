@@ -170,12 +170,7 @@ fn assert_line_geometry(geometry: &SemanticGeometry, start: Point3, end: Point3,
     }
 }
 
-fn assert_no_write(
-    app: &Application,
-    revision_before: Revision,
-    count: usize,
-    depth: usize,
-) {
+fn assert_no_write(app: &Application, revision_before: Revision, count: usize, depth: usize) {
     assert_eq!(revision(app), revision_before);
     assert_eq!(entity_count(app), count);
     assert_eq!(undo_depth(app), depth);
@@ -218,8 +213,8 @@ fn non_parallel_model_centerline_is_the_angle_bisector() {
     );
     let before = revision(&app);
     select(&mut session, &[1, 2]);
-    let outcome = center_line(&mut app, &mut session, CommandPayload::None)
-        .expect("non-parallel centerline");
+    let outcome =
+        center_line(&mut app, &mut session, CommandPayload::None).expect("non-parallel centerline");
     assert_eq!(outcome.objects.len(), 1);
     assert_eq!(outcome.diagnostics.len(), 1);
     assert_eq!(outcome.diagnostics[0].code, "centerline.applied");
@@ -233,12 +228,22 @@ fn non_parallel_model_centerline_is_the_angle_bisector() {
     // t_min = 4·cos22.5°, t_max = 14·cos22.5°.
     assert_model_created(
         &entities[0],
-        p3(-0.5857864376269049, 1.4142135623730951, 0.0),
+        p3(
+            std::f64::consts::SQRT_2 - 2.0,
+            std::f64::consts::SQRT_2,
+            0.0,
+        ),
         p3(7.949747468305833, 4.949747468305833, 0.0),
         1e-9,
     );
 
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert_eq!(undo_depth(&app), 0);
     assert_eq!(entity_count(&app), 2);
 }
@@ -257,18 +262,13 @@ fn non_parallel_model_centerline_uses_the_same_extension_gap_semantics() {
     select(&mut session, &[1, 2]);
     let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("base angle");
     let entities = created(&app, &outcome);
-    assert_model_created(
-        &entities[0],
-        p3(0.0, 0.0, 0.0),
-        p3(5.0, 5.0, 0.0),
-        1e-9,
-    );
+    assert_model_created(&entities[0], p3(0.0, 0.0, 0.0), p3(5.0, 5.0, 0.0), 1e-9);
 
     // NET = EXTENSION - GAP = 1 - 0.5 = 0.5 moves both ends outward by 0.5
     // along the bisector: span 10/√2 + 1.
     select(&mut session, &[1, 2]);
-    let outcome = center_line(&mut app, &mut session, options_payload(1.0, 0.5))
-        .expect("extension and gap");
+    let outcome =
+        center_line(&mut app, &mut session, options_payload(1.0, 0.5)).expect("extension and gap");
     assert_eq!(outcome.diagnostics[0].code, "centerline.applied");
     assert_eq!(
         outcome.diagnostics[0].message,
@@ -290,7 +290,10 @@ fn non_parallel_model_centerline_uses_the_same_extension_gap_semantics() {
     select(&mut session, &[1, 2]);
     let error = center_line(&mut app, &mut session, options_payload(0.0, 4.0))
         .expect_err("gap consumes the angle bisector");
-    assert!(error.to_string().contains("centerline.degenerate"), "{error}");
+    assert!(
+        error.to_string().contains("centerline.degenerate"),
+        "{error}"
+    );
     assert_no_write(&app, before, count, depth);
 }
 
@@ -307,12 +310,7 @@ fn selection_order_and_direction_reversal_pick_the_ordered_bisector() {
     select(&mut session, &[2, 1]);
     let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("swapped order");
     let entities = created(&app, &outcome);
-    assert_model_created(
-        &entities[0],
-        p3(0.0, 0.0, 0.0),
-        p3(5.0, 5.0, 0.0),
-        1e-9,
-    );
+    assert_model_created(&entities[0], p3(0.0, 0.0, 0.0), p3(5.0, 5.0, 0.0), 1e-9);
 
     // Reversing the second LINE's stored start→end direction swaps to the
     // other angle bisector: normalize((1,0) + (0,-1)) = 45° down-right.
@@ -326,12 +324,7 @@ fn selection_order_and_direction_reversal_pick_the_ordered_bisector() {
     select(&mut session, &[1, 2]);
     let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("reversed line");
     let entities = created(&app, &outcome);
-    assert_model_created(
-        &entities[0],
-        p3(-5.0, 5.0, 0.0),
-        p3(5.0, -5.0, 0.0),
-        1e-9,
-    );
+    assert_model_created(&entities[0], p3(-5.0, 5.0, 0.0), p3(5.0, -5.0, 0.0), 1e-9);
 }
 
 #[test]
@@ -347,12 +340,7 @@ fn parallel_pairs_keep_the_old_midway_geometry_and_near_parallel_threshold() {
     select(&mut session, &[1, 2]);
     let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("parallel");
     let entities = created(&app, &outcome);
-    assert_model_created(
-        &entities[0],
-        p3(2.0, 2.0, 0.0),
-        p3(8.0, 2.0, 0.0),
-        1e-9,
-    );
+    assert_model_created(&entities[0], p3(2.0, 2.0, 0.0), p3(8.0, 2.0, 0.0), 1e-9);
     assert_eq!(outcome.diagnostics[0].message, CENTERLINE_MESSAGE);
 
     // Anti-parallel second line: old sign flip yields the same midway LINE.
@@ -364,15 +352,9 @@ fn parallel_pairs_keep_the_old_midway_geometry_and_near_parallel_threshold() {
         SpaceId::Model,
     );
     select(&mut session, &[1, 2]);
-    let outcome = center_line(&mut app, &mut session, CommandPayload::None)
-        .expect("anti-parallel");
+    let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("anti-parallel");
     let entities = created(&app, &outcome);
-    assert_model_created(
-        &entities[0],
-        p3(2.0, 2.0, 0.0),
-        p3(8.0, 2.0, 0.0),
-        1e-9,
-    );
+    assert_model_created(&entities[0], p3(2.0, 2.0, 0.0), p3(8.0, 2.0, 0.0), 1e-9);
 
     // Collinear lines: old path keeps the projection overlap on line A.
     let (mut app, mut session) = fixture(
@@ -385,12 +367,7 @@ fn parallel_pairs_keep_the_old_midway_geometry_and_near_parallel_threshold() {
     select(&mut session, &[1, 2]);
     let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("collinear");
     let entities = created(&app, &outcome);
-    assert_model_created(
-        &entities[0],
-        p3(2.0, 0.0, 0.0),
-        p3(8.0, 0.0, 0.0),
-        1e-9,
-    );
+    assert_model_created(&entities[0], p3(2.0, 0.0, 0.0), p3(8.0, 0.0, 0.0), 1e-9);
 
     // Within the old PARALLEL_TOLERANCE (|u1 × u2| = 1e-11): the pair stays on
     // the old midway path instead of becoming an angle bisector.
@@ -404,12 +381,7 @@ fn parallel_pairs_keep_the_old_midway_geometry_and_near_parallel_threshold() {
     select(&mut session, &[1, 2]);
     let outcome = center_line(&mut app, &mut session, CommandPayload::None).expect("near parallel");
     let entities = created(&app, &outcome);
-    assert_model_created(
-        &entities[0],
-        p3(0.0, 0.0, 0.0),
-        p3(10.0, 0.0, 0.0),
-        1e-9,
-    );
+    assert_model_created(&entities[0], p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0), 1e-9);
 
     // Parallel lines with no overlapping projection still refuse by name.
     let (mut app, mut session) = fixture(
@@ -424,7 +396,10 @@ fn parallel_pairs_keep_the_old_midway_geometry_and_near_parallel_threshold() {
     let depth = undo_depth(&app);
     select(&mut session, &[1, 2]);
     let error = center_line(&mut app, &mut session, CommandPayload::None).expect_err("no overlap");
-    assert!(error.to_string().contains("centerline.no_overlap"), "{error}");
+    assert!(
+        error.to_string().contains("centerline.no_overlap"),
+        "{error}"
+    );
     assert_no_write(&app, before, count, depth);
 }
 
@@ -435,13 +410,18 @@ fn just_above_the_parallel_threshold_takes_a_finite_far_bisector() {
     let (mut app, mut session) = fixture(
         vec![
             paper_ent(1, p3(0.0, 0.0, 0.0), p3(10.0, 0.0, 0.0), SpaceId::Model),
-            paper_ent(2, p3(0.0, 10.0, 0.0), p3(10.0, 10.0 + 2e-8, 0.0), SpaceId::Model),
+            paper_ent(
+                2,
+                p3(0.0, 10.0, 0.0),
+                p3(10.0, 10.0 + 2e-8, 0.0),
+                SpaceId::Model,
+            ),
         ],
         SpaceId::Model,
     );
     select(&mut session, &[1, 2]);
-    let outcome = center_line(&mut app, &mut session, CommandPayload::None)
-        .expect("far finite intersection");
+    let outcome =
+        center_line(&mut app, &mut session, CommandPayload::None).expect("far finite intersection");
     let entities = created(&app, &outcome);
     assert_eq!(outcome.objects.len(), 1);
     let SemanticGeometry::Line { start, end } = &entities[0].geometry else {
@@ -523,7 +503,11 @@ fn paper_non_parallel_centerline_matches_the_model_geometry_and_paper_rules() {
     assert_paper_created(
         &entities[0],
         LayoutId(1),
-        p3(-0.5857864376269049, 1.4142135623730951, 0.0),
+        p3(
+            std::f64::consts::SQRT_2 - 2.0,
+            std::f64::consts::SQRT_2,
+            0.0,
+        ),
         p3(7.949747468305833, 4.949747468305833, 0.0),
     );
 
@@ -537,8 +521,8 @@ fn paper_non_parallel_centerline_matches_the_model_geometry_and_paper_rules() {
         &entities[0],
         LayoutId(1),
         p3(
-            -0.5857864376269049 - 0.5 * direction.x,
-            1.4142135623730951 - 0.5 * direction.y,
+            std::f64::consts::SQRT_2 - 2.0 - 0.5 * direction.x,
+            std::f64::consts::SQRT_2 - 0.5 * direction.y,
             0.0,
         ),
         p3(
@@ -548,8 +532,20 @@ fn paper_non_parallel_centerline_matches_the_model_geometry_and_paper_rules() {
         ),
     );
 
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert_eq!(undo_depth(&app), 0);
     assert_eq!(entity_count(&app), 2);
 }
@@ -581,23 +577,18 @@ fn copy_line(
 fn front_copy_non_parallel_lines_write_the_paper_angle_bisector() {
     let (mut app, mut session) = fixture(
         vec![
-            paper_ent(
-                1,
-                p3(0.0, 0.0, 10.0),
-                p3(100.0, 0.0, 10.0),
-                SpaceId::Model,
-            ),
-            paper_ent(
-                2,
-                p3(0.0, 0.0, 0.0),
-                p3(0.0, 0.0, 50.0),
-                SpaceId::Model,
-            ),
+            paper_ent(1, p3(0.0, 0.0, 10.0), p3(100.0, 0.0, 10.0), SpaceId::Model),
+            paper_ent(2, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 50.0), SpaceId::Model),
         ],
         SpaceId::Model,
     );
-    execute(&mut app, &mut session, CommandId::MakeDrawing, CommandPayload::None)
-        .expect("MAKEDRAWING");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    )
+    .expect("MAKEDRAWING");
     execute(
         &mut app,
         &mut session,
@@ -679,7 +670,13 @@ fn front_copy_non_parallel_lines_write_the_paper_angle_bisector() {
         copy_b_before.geometry
     );
 
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert_eq!(entity_count(&app), count);
     assert_eq!(undo_depth(&app), depth);
 }

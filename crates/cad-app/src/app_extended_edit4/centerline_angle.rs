@@ -41,10 +41,7 @@ pub(crate) fn centerline_between(
 /// plane (and the paper plane, z = 0) is preserved. Directions are the LINEs'
 /// 3D start→end unit vectors; for planar LINEs the construction is the plain
 /// 2D angle bisector.
-fn angle_bisector_line(
-    a: (Point3, Point3),
-    b: (Point3, Point3),
-) -> CadResult<SemanticGeometry> {
+fn angle_bisector_line(a: (Point3, Point3), b: (Point3, Point3)) -> CadResult<SemanticGeometry> {
     let (a0, a1) = a;
     let (b0, b1) = b;
     let da = sub(a1, a0);

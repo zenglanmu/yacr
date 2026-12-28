@@ -124,3 +124,9 @@ python3 scripts/check-i18n.py
 - 无新命令文档/兼容性表改动（主控负责 `docs/compatibility.md`/`docs/mechanical-command-target.md`）。
 - 新文件行数：`centerline_angle.rs`（实现）115 行、`tests/drawing/centerline_angle.rs` 685 行；
   `paper_center_copy.rs` 957→978 行，均 ≤1000。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`centerline_angle.rs` 与 `p3.rs` 中的 sqrt2 近似字面量改为 `std::f64::consts::SQRT_2` 表达式（clippy approx_constant）；`cargo fmt --all`。
+- 主控验证：`cad-app --lib centerline` 29 passed、`--lib extended_edit4` 38、`cad-app --lib` 5671 / 3 ignored、`cad-ui-core --lib` 1662 / 1 ignored、10-crate clippy、fmt、`npm test` 6849 / 0 failed、门禁（i18n 11127、file-size 7592、architecture 42、file-naming、command-docs 0 mismatches）全部通过。
+- 主控真实宿主证据：重建 debug host 嵌入 r289 dist 后，用 `scripts/capture-full.sh --no-build` + Weston headless 打开 `drawing-mechanical.ymodel`，probe 点 Drawing → 局部视图按钮；读回 `detailButton=true`、error=no error；产出 `docs/evidence/mechanical-ui-r291-2026-12-29/r291-detail-panel.png`（1600×931，179652 bytes）与日志。截图显示局部视图面板（比例、CX/CY/R、创建局部视图、矩形局部视图、多边形局部视图）；仅布局/DOM 证据。

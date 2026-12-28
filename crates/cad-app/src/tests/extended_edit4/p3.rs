@@ -231,12 +231,15 @@ pub(crate) fn centerline_creates_the_angle_bisector_for_non_parallel_lines() {
         panic!("CENTERLINE must write a LINE");
     };
     for (actual, expected) in [
-        (start.x, -0.5857864376269049),
-        (start.y, 1.4142135623730951),
+        (start.x, std::f64::consts::SQRT_2 - 2.0),
+        (start.y, std::f64::consts::SQRT_2),
         (end.x, 7.949747468305833),
         (end.y, 4.949747468305833),
     ] {
-        assert!((actual - expected).abs() <= 1e-9, "got {actual}, expected {expected}");
+        assert!(
+            (actual - expected).abs() <= 1e-9,
+            "got {actual}, expected {expected}"
+        );
     }
     assert_eq!(start.z, 0.0);
     assert_eq!(end.z, 0.0);
