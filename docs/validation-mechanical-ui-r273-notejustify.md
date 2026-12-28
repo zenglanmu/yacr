@@ -210,3 +210,8 @@ python3 scripts/check-command-docs.py && python3 scripts/test-check-command-docs
 - `docs/compatibility.md` / `docs/mechanical-command-target.md` 由主控同步；历史轮次文档不追改。
 - 前端测试未运行（未执行 npm test / tsc）；新增测试的 `readCatalog`/`readModule` 路径与
   正则转义按既有 `drawing-note.test.ts` 模式手工核对，仍由主控 npm test 确认。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复新测试编译错误：`drawnote_justify.rs` `let right: f64 = 35.0 + 1.0;` 显式类型；`section_letters.rs` `current_drawing` 返回 `(*app.workspace.documents[&DocumentId(1)].drawing).clone()`（`Arc<DrawingDatabase>` 解引用克隆）；`cargo fmt --all` 格式化。
+- 主控验证：`cad-app --lib drawnote` 29 passed、`cad-app --lib section` 114、`cad-ui-core --lib note` 19、`cad-app --lib` 5556 / 3 ignored、`cad-ui-core --lib` 1641 / 1 ignored、10-crate clippy、fmt、`npm test` 6808 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11120、file-size 7543、architecture 42）通过。

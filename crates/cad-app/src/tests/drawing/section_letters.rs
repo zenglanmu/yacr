@@ -137,7 +137,7 @@ fn cut_middle(app: &mut Application, session: &mut SessionState) -> CadResult<Co
 }
 
 fn current_drawing(app: &Application) -> DrawingDatabase {
-    app.workspace.documents[&DocumentId(1)].drawing.clone()
+    (*app.workspace.documents[&DocumentId(1)].drawing).clone()
 }
 
 fn layout_by_name(app: &Application, name: &str) -> LayoutId {

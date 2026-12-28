@@ -226,7 +226,7 @@ fn justify_right_aligns_the_text_and_ends_the_border_at_the_origin() {
     assert!((position.y - 200.0).abs() < 1e-9);
     let width = text.chars().count() as f64 * 3.5 * 0.7;
     let left = 35.0 - width - 1.0;
-    let right = 35.0 + 1.0;
+    let right: f64 = 35.0 + 1.0;
     let bottom = 200.0 - 1.0;
     let top = 200.0 + 3.5 + 1.0;
     assert!((left - 9.5).abs() < 1e-9);

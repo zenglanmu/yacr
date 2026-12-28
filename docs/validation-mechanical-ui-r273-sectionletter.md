@@ -129,3 +129,8 @@ python3 scripts/check-architecture.py
   `drawing.section_limit` / `drawing.section_exists` 先返回；仅在本 sheet 可剖视时才报
   `drawing.section_letter`（零写入）。
 - `docs/compatibility.md` / `docs/mechanical-command-target.md` 由主控同步；历史轮次文档不追改。
+
+## 主控验证修正（2026-12-29）
+
+- 主控修复新测试编译错误：`drawnote_justify.rs` `let right: f64 = 35.0 + 1.0;` 显式类型；`section_letters.rs` `current_drawing` 返回 `(*app.workspace.documents[&DocumentId(1)].drawing).clone()`（`Arc<DrawingDatabase>` 解引用克隆）；`cargo fmt --all` 格式化。
+- 主控验证：`cad-app --lib drawnote` 29 passed、`cad-app --lib section` 114、`cad-ui-core --lib note` 19、`cad-app --lib` 5556 / 3 ignored、`cad-ui-core --lib` 1641 / 1 ignored、10-crate clippy、fmt、`npm test` 6808 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11120、file-size 7543、architecture 42）通过。
