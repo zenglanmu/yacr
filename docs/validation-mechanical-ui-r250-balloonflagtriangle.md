@@ -172,3 +172,8 @@ python3 scripts/check-command-docs.py
   长错误文案行经 `cargo fmt` 后的换行与测试字符串是否保持匹配（本 lane 已按原样单行修改，
   若 fmt 重排字符串内容不变）。
 - 未新增命令 ID（保持 36/100）、能力计数/`.ymodel` minor（保持 98）不变；无新插件/依赖。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all -- --check` 通过（lane 已 rustfmt）；`cargo check -p cad-app -p cad-ui-core --all-targets --locked` 通过。
+- `cargo test -p cad-app --lib balloon` 18 passed；`cad-ui-core --lib balloon_argument` 2 passed；`cad-app --lib` 5453 / 3 ignored；`cad-ui-core --lib` 1612 / 1 ignored；10-crate clippy、fmt、`npm test` 6761 passed、`npm run build` OK、门禁（i18n 11099、file-size 7496、architecture 42）通过。
