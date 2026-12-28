@@ -139,3 +139,7 @@ python3 scripts/check-architecture.py
 - `hole.thread` 未知螺纹消息文案追加了 Tr 子句（M 旧测试依赖的子串保留），依赖整句精确匹配的
   外部消费者（本仓库内无）可能需同步；宿主集成中的自定义 M 精确消息未变。
 - 未触及 `docs/compatibility.md`/`docs/mechanical-command-target.md`（主控更新）。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all`（与另一并行 lane 合并后）通过；`cad-app --lib hole` 213 passed、`cad-ui-core --lib hole` 42 passed、`npm test` 6772 / 0 failed（含 tsc）、`npm run build` OK、`cad-app --lib` 5498 / 3 ignored、`cad-ui-core --lib` 1620 / 1 ignored、10-crate clippy、门禁（i18n 11105、file-size 7505、architecture 42）通过。

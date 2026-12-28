@@ -160,3 +160,8 @@ python3 scripts/check-i18n.py
   倾斜跳过行为保持。
 - 新测试未运行；`app_drawing_items_model.rs` 826 行、`model_items_tilted_curves.rs` 617 行（<1000），
   未触碰 998/999/989/986/970/968/957/900/859 边缘文件。
+
+## 主控验证修正（2026-12-29）
+
+- `cargo fmt --all` 格式化 `model_items_projection.rs`/`model_items_tilted_curves.rs`/`tests_commands.rs`。
+- 主控验证：`cad-app --lib model_items` 49 passed、`cad-app --lib` 5498 / 3 ignored、`cad-ui-core --lib` 1620 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11105、file-size 7505、architecture 42）通过。

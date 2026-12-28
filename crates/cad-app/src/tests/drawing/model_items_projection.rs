@@ -761,13 +761,8 @@ fn iso_selection_dimensions_the_tilted_xy_circle_and_the_z_line() {
         expected_dimension_line("ISO", &iso, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 20.0));
     assert_has_line(&written, (ax, ay), (bx, by), "iso Z edge");
     assert_has_text(&written, "20.00", (tx, ty), "iso Z edge value");
-    let (rim, anchor) = expected_tilted_circle_leader(
-        "ISO",
-        &iso,
-        p3(0.0, 0.0, 5.0),
-        p3(0.0, 0.0, 1.0),
-        10.0,
-    );
+    let (rim, anchor) =
+        expected_tilted_circle_leader("ISO", &iso, p3(0.0, 0.0, 5.0), p3(0.0, 0.0, 1.0), 10.0);
     assert_has_line(&written, rim, anchor, "iso tilted XY circle leader");
     assert_has_text(&written, "Ø20.00", anchor, "iso tilted XY circle value");
     let diagnostic = &outcome.diagnostics[0];

@@ -334,14 +334,7 @@ fn circle(id: u128, center: Point3, normal: Point3, radius: f64) -> DbEntity {
     )
 }
 
-fn arc(
-    id: u128,
-    center: Point3,
-    normal: Point3,
-    radius: f64,
-    start: f64,
-    sweep: f64,
-) -> DbEntity {
+fn arc(id: u128, center: Point3, normal: Point3, radius: f64, start: f64, sweep: f64) -> DbEntity {
     ent(
         id,
         SemanticGeometry::Arc {
@@ -395,14 +388,8 @@ fn iso_tilted_circle_and_arc_write_true_size_dimensions_at_projected_positions()
         "the projected ellipse/arc still shows the true model radius and diameter"
     );
     let iso = viewport_transform(&app, &session, 1);
-    let (rim, anchor) = expected_tilted_circle_leader(
-        "ISO",
-        &iso,
-        p3(0.0, 0.0, 0.0),
-        p3(0.0, 0.0, 1.0),
-        5.0,
-        None,
-    );
+    let (rim, anchor) =
+        expected_tilted_circle_leader("ISO", &iso, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 1.0), 5.0, None);
     assert_has_line(&written, rim, anchor, "iso tilted circle leader");
     assert_has_text(&written, "Ø10.00", anchor, "iso tilted circle value");
     let (mid, arc_anchor) = expected_arc_leader(
@@ -575,7 +562,12 @@ fn iso_tilted_curves_with_extra_view_rotation_align() {
         Some(extra),
     );
     assert_has_line(&written, rim, anchor, "rotated iso tilted circle leader");
-    assert_has_text(&written, "Ø10.00", anchor, "rotated iso tilted circle value");
+    assert_has_text(
+        &written,
+        "Ø10.00",
+        anchor,
+        "rotated iso tilted circle value",
+    );
     let (mid, arc_anchor) = expected_arc_leader(
         "ISO",
         &iso,
@@ -593,14 +585,8 @@ fn iso_tilted_curves_with_extra_view_rotation_align() {
         arc_anchor,
         "rotated iso tilted arc value",
     );
-    let (unrotated_rim, unrotated_anchor) = expected_tilted_circle_leader(
-        "ISO",
-        &iso,
-        p3(0.0, 0.0, 0.0),
-        p3(0.0, 0.0, 1.0),
-        5.0,
-        None,
-    );
+    let (unrotated_rim, unrotated_anchor) =
+        expected_tilted_circle_leader("ISO", &iso, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 1.0), 5.0, None);
     assert!(
         !written
             .iter()
