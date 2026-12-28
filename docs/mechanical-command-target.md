@@ -191,6 +191,7 @@ A new command counts only when all of these are true:
 | 155 (2026-12-28) | DRAWSMARTDIM dimensions selected view/section/detail copy geometry: copy layer prefixes VIEW_/SECTION_/DETAIL_, unique unfrozen copy layer of a supported viewport, value = displayed copy length/2r/r/2*major; hidden/unmapped/ambiguous copy layers keep refusals; model selection + two-line angle unchanged; new tests 10 (FRONT copy line/circle/arc, ISO copy ellipse projected length, TOP/STANDARD RIGHT viewports, hidden/unmapped refusals, Paper/angle refusals, SECTION/DETAIL copy lines); old r241 copy refusal updated; hint copy update; no new ID/schema/minor/i18n key | 0 | 0 | `crates/cad-app/src/tests/drawing/smart_dim_copy.rs`, `crates/cad-app/src/app_drawing_items.rs`, `docs/validation-mechanical-ui-r244-smartdimcopy.md` |
 | 156 (2026-12-28) | View Palette field-label polish + real-host evidence: label spans `flex:0 0 auto; white-space:nowrap` so 视图比例/旋转角度（度，可选） stay on one line in 250px tray (screenshot r245); CSS assertion in drawing-view-palette.test.ts; probe fills rotation 90 and clicks 前视 (no error; fields reported); no new ID/schema/minor/i18n; capability stays 249 | 0 | 0 | `docs/evidence/mechanical-ui-r245-2026-12-28/`, `apps/desktop-ui/src/domains/drawing/drawing-view-palette.css`, `docs/validation-mechanical-ui-r245-2026-12-28.md` |
 | 157 (2026-12-28) | DRAWSMARTDIM two-copy-line angle/parallel: two copies on the same copy layer/viewport use that viewport for angle (paper angle) and parallel distance (copy geometry distance); two model lines unchanged; mixed model+copy or different copy layers refused drawsmartdim.not_in_view (zero write); two detail copies use detail viewport; copy selection refusal test updated; hint copy; no new ID/schema/minor/i18n key | 0 | 0 | `crates/cad-app/src/app_drawing_items.rs`, `crates/cad-app/src/tests/drawing/smart_dim_copy_angle.rs`, `docs/validation-mechanical-ui-r246-smartdimcopyangle.md` |
+| 158 (2026-12-28) | CENTERMARK/CENTERLINE accept same-view copy selections: Model-space whole copies on one visible VIEW_/SECTION_/DETAIL_ layer that is the sole unfrozen copy layer of a supported viewport map through that viewport to paper; centermark paper centre/paper radius (arm paper-mm / paper-radius factor), centerline paper endpoints + paper-mm EXTENSION/GAP; paper path unchanged; mixed/different/hidden/unmapped copies keep paper_space refusal; 8 new tests including STANDARD right viewport/undo/refusals; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/paper_center_copy.rs`, `crates/cad-app/src/app_extended_edit4/paper_center.rs`, `docs/validation-mechanical-ui-r247-centercopy.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -588,6 +589,9 @@ and no new capability (View Palette label polish + real-host evidence; capabilit
 `.ymodel` minor stays **98**.
 Tranche 157 (2026-12-28, round 246) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (two-copy-line angle/parallel DRAWSMARTDIM; capability count 249 → 250);
+`.ymodel` minor stays **98**.
+Tranche 158 (2026-12-28, round 247) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (CENTERMARK/CENTERLINE on view/section/detail copies; capability count 250 → 251);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
