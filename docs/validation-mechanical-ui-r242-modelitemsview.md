@@ -171,3 +171,8 @@ python3 scripts/check-fixture-manifest.py
 5. **测试几何**：front/standard 测试的几何中心与尺寸刻意选在能通过所选 viewport fit 包络的范围内，
    使测试成立；这依赖 r242 前的 `fit_transform_scaled` / band 布局不变。若后续改 band 布局，测试 1/5/6
    的坐标断言可能需要同步。
+
+## 主控验证修正（2026-12-28）
+
+- `model_items_view.rs` 纸面边界访问由 tuple 索引 `left[1][0]` 改为字段索引 `left.1[0]`（`front.1[0]`/`right.0[0]`/`front.1[1]`/`top.0[1]`/`front.0[1]` 同）；`wrote 4 dimension(s)`/`visible model geometry` 断言按实际仅线几何消息改为 `wrote 4 linear dimension(s)`/`visible model lines`。`cargo fmt --all`。
+- 主控验证：`cad-app --lib model_items` 29 passed、`--lib drawing` 2750、`--lib view` 615、`cad-app --lib` 5416 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、`npm test` 6761、门禁（i18n 11097、file-size 7490、architecture 42）通过。

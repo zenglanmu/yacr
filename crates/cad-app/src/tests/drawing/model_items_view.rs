@@ -231,23 +231,14 @@ fn line_matches(entity: &DbEntity, a: (f64, f64), b: (f64, f64)) -> bool {
     let SemanticGeometry::Line { start, end } = &entity.geometry else {
         return false;
     };
-    let forward = close(start.x, a.0)
-        && close(start.y, a.1)
-        && close(end.x, b.0)
-        && close(end.y, b.1);
-    let reverse = close(start.x, b.0)
-        && close(start.y, b.1)
-        && close(end.x, a.0)
-        && close(end.y, a.1);
+    let forward =
+        close(start.x, a.0) && close(start.y, a.1) && close(end.x, b.0) && close(end.y, b.1);
+    let reverse =
+        close(start.x, b.0) && close(start.y, b.1) && close(end.x, a.0) && close(end.y, a.1);
     forward || reverse
 }
 
-fn assert_dimension_line(
-    entities: &[DbEntity],
-    a: (f64, f64),
-    b: (f64, f64),
-    context: &str,
-) {
+fn assert_dimension_line(entities: &[DbEntity], a: (f64, f64), b: (f64, f64), context: &str) {
     assert!(
         entities.iter().any(|entity| line_matches(entity, a, b)),
         "{context}: expected dimension line ({a:?})-({b:?})"
@@ -335,17 +326,14 @@ fn model_items_with_a_selected_front_view_copy_use_the_right_band_viewport() {
     let ([rx0, ry0], [rx1, ry1]) = front.paper_bounds();
     for (x, y) in &points {
         assert!(
-            *x >= rx0 - 1e-6
-                && *x <= rx1 + 1e-6
-                && *y >= ry0 - 1e-6
-                && *y <= ry1 + 1e-6,
+            *x >= rx0 - 1e-6 && *x <= rx1 + 1e-6 && *y >= ry0 - 1e-6 && *y <= ry1 + 1e-6,
             "written point ({x}, {y}) must stay inside the front viewport clip"
         );
     }
     let left = active_transform(&app, &session, 0).paper_bounds();
     for (x, _) in &points {
         assert!(
-            *x > left[1][0],
+            *x > left.1[0],
             "written x {x} must be right of the first view's clip"
         );
     }
@@ -364,12 +352,12 @@ fn model_items_with_a_selected_front_view_copy_use_the_right_band_viewport() {
     let diagnostic = &outcome.diagnostics[0];
     assert_eq!(diagnostic.code, "drawing.model_items");
     assert!(
-        diagnostic.message.contains("wrote 4 dimension(s)"),
+        diagnostic.message.contains("wrote 4 linear dimension(s)"),
         "{}",
         diagnostic.message
     );
     assert!(
-        diagnostic.message.contains("visible model geometry"),
+        diagnostic.message.contains("visible model lines"),
         "{}",
         diagnostic.message
     );
@@ -419,12 +407,11 @@ fn top_view_model_and_mixed_view_layer_selections_fall_back_to_the_first_view() 
     );
 
     // A block-member instance path is not a whole entity reference.
-    let (instance_app, instance_outcome) =
-        run_front_items_with_refs(baseline_entities, |app| {
-            let mut reference = ref_of(copy_id(app, "VIEW_FRONT"));
-            reference.instance = InstancePath(vec![EntityId(10)]);
-            vec![reference]
-        });
+    let (instance_app, instance_outcome) = run_front_items_with_refs(baseline_entities, |app| {
+        let mut reference = ref_of(copy_id(app, "VIEW_FRONT"));
+        reference.instance = InstancePath(vec![EntityId(10)]);
+        vec![reference]
+    });
     assert_eq!(paper_rows(&instance_app), baseline_rows);
     assert_eq!(
         instance_outcome.objects.len(),
@@ -457,10 +444,7 @@ fn two_copies_on_the_same_view_layer_still_use_that_view_viewport() {
     let ([rx0, ry0], [rx1, ry1]) = front.paper_bounds();
     for (x, y) in &points {
         assert!(
-            *x >= rx0 - 1e-6
-                && *x <= rx1 + 1e-6
-                && *y >= ry0 - 1e-6
-                && *y <= ry1 + 1e-6,
+            *x >= rx0 - 1e-6 && *x <= rx1 + 1e-6 && *y >= ry0 - 1e-6 && *y <= ry1 + 1e-6,
             "written point ({x}, {y}) must stay inside the front viewport clip"
         );
     }
@@ -501,8 +485,12 @@ fn view_layers_without_a_matching_viewport_fall_back_to_the_first_view() {
     assert_eq!(outcome.objects.len(), 16, "only the layer-0 rectangle");
 
     let (mut baseline_app, mut baseline_session) = app_with(&layers, manual_entities);
-    execute(&mut baseline_app, &mut baseline_session, CommandId::MakeDrawing)
-        .expect("MAKEDRAWING");
+    execute(
+        &mut baseline_app,
+        &mut baseline_session,
+        CommandId::MakeDrawing,
+    )
+    .expect("MAKEDRAWING");
     select(&mut baseline_session, &[]);
     let baseline = execute(
         &mut baseline_app,
@@ -511,12 +499,14 @@ fn view_layers_without_a_matching_viewport_fall_back_to_the_first_view() {
     )
     .expect("DRAWMODELITEMS");
     assert_eq!(paper_rows(&app), paper_rows(&baseline_app));
-    assert_eq!(outcome.diagnostics[0].message, baseline.diagnostics[0].message);
+    assert_eq!(
+        outcome.diagnostics[0].message,
+        baseline.diagnostics[0].message
+    );
 
     // A VIEW_* copy from another sheet: its creating sheet's viewport is not
     // in the active layout, and the new sheet's default viewport freezes it.
-    let (mut cross_app, mut cross_session) =
-        app_with(&[(LayerId(0), "0", true)], wide_rectangle());
+    let (mut cross_app, mut cross_session) = app_with(&[(LayerId(0), "0", true)], wide_rectangle());
     execute(&mut cross_app, &mut cross_session, CommandId::MakeDrawing).expect("MAKEDRAWING");
     drawview(&mut cross_app, &mut cross_session, "FRONT");
     let sheet_one_top = copy_id(&cross_app, "VIEW_TOP");
@@ -553,10 +543,7 @@ fn view_layers_without_a_matching_viewport_fall_back_to_the_first_view() {
     let ([vx0, vy0], [vx1, vy1]) = view.paper_bounds();
     for (x, y) in &points {
         assert!(
-            *x >= vx0 - 1e-6
-                && *x <= vx1 + 1e-6
-                && *y >= vy0 - 1e-6
-                && *y <= vy1 + 1e-6,
+            *x >= vx0 - 1e-6 && *x <= vx1 + 1e-6 && *y >= vy0 - 1e-6 && *y <= vy1 + 1e-6,
             "written point ({x}, {y}) must stay inside the second sheet's viewport"
         );
     }
@@ -593,19 +580,19 @@ fn standard_front_selection_uses_the_second_viewport() {
     let right = active_transform(&app, &session, 2).paper_bounds();
     for (x, y) in &points {
         assert!(
-            *x <= front[1][0] + 2.0,
+            *x <= front.1[0] + 2.0,
             "front-view item x {x} must stay in the lower-left band, not the side band"
         );
         assert!(
-            *x < right[0][0],
+            *x < right.0[0],
             "front-view item x {x} must not reach the right viewport"
         );
         assert!(
-            *y <= front[1][1] + 2.0 && *y < top[0][1],
+            *y <= front.1[1] + 2.0 && *y < top.0[1],
             "front-view item y {y} must stay out of the upper-left top viewport"
         );
         assert!(
-            *y >= front[0][1] - 2.0,
+            *y >= front.0[1] - 2.0,
             "front-view item y {y} must stay in the lower-left band"
         );
     }
@@ -637,10 +624,7 @@ fn standard_right_selection_uses_the_third_viewport() {
     let ([rx0, ry0], [rx1, ry1]) = right.paper_bounds();
     for (x, y) in &points {
         assert!(
-            *x >= rx0 - 1e-6
-                && *x <= rx1 + 1e-6
-                && *y >= ry0 - 1e-6
-                && *y <= ry1 + 1e-6,
+            *x >= rx0 - 1e-6 && *x <= rx1 + 1e-6 && *y >= ry0 - 1e-6 && *y <= ry1 + 1e-6,
             "written point ({x}, {y}) must stay inside the right viewport clip"
         );
     }

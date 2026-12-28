@@ -188,7 +188,11 @@ fn selected_view_viewport<'a>(
             return None;
         };
         let unfrozen = |layer: cad_domain::LayerId| {
-            !viewport.layer_overrides.get(&layer).copied().unwrap_or(false)
+            !viewport
+                .layer_overrides
+                .get(&layer)
+                .copied()
+                .unwrap_or(false)
         };
         if !unfrozen(selected_layer) {
             return None;
