@@ -113,3 +113,8 @@ python3 scripts/check-architecture.py
 - `drawingNote` 为新 action token，已同时加入 `SHELL_ACTIONS`（行校验/Help）与 `PANEL_ACTIONS`（实际聚焦）；未新增任何命令 ID、i18n 键、schema/minor。
 - Markup 页签的 Note/Symbols 行复用既有面板：面板内的命令派发语法不变（`DRAWNOTE …`、`BALLOON …` 等），仅按钮改为聚焦面板；`drawingSymbols` 六符号工具都打开同一 Symbols 面板，用户需在面板内选择对应工具（与 Drawing 页签既有行为一致）。
 - `mechanical-markup-layout-tabs.test.ts` 592 行、`ribbon.ts` 580 行、Help tests 584/308/249/869 行，均低于 1000 行门限；未触及接近 1000 行的文件。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`npm test` 6834 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11123、file-size 7564、architecture 42、file-naming、command-docs 0 mismatches）通过；无 Rust 改动，未跑 cargo。
+- 主控真实宿主证据：重建 debug host 嵌入 r281 dist 后，用 `scripts/capture-full.sh --no-build` + Weston headless 打开 `drawing-mechanical.ymodel`，probe 点 Markup → 图纸注释；读回 `noteButton=true`、`notePanel=true`、`borderChecked=true`、`justifyValue="center"`、`paddingValue="2.5"`、`shapeValue="circle"`、`error=no error`；产出 `docs/evidence/mechanical-ui-r281-2026-12-29/r281-note-panel.png`（1600×931，161828 bytes）与日志。截图显示 Note 面板（X/Y/引线/文本/高度/旋转角度/文本对齐=居中/内边距=2.5）；边框样式在可见区下方，由读回值确认已联动勾选边框。仅布局/DOM 证据。
