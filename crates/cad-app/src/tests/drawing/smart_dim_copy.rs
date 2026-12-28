@@ -3,8 +3,9 @@
 //! the measured value is the copy's displayed geometry (projected line length,
 //! copy circle diameter, copy arc radius, copy ellipse major diameter), not the
 //! original 3D model measurement. Copy layers without a matching viewport or
-//! hidden copy layers keep the existing refusals; the model-entity path and
-//! the two-line angle path are unchanged.
+//! hidden copy layers keep the existing refusals; the model-entity path is
+//! unchanged, and two copy LINEs on the same displayed copy layer take the
+//! existing angle/parallel-distance path through that layer's viewport.
 
 use super::*;
 use crate::command_payload::DashLayerOps;
@@ -246,6 +247,23 @@ fn assert_inside_viewport(
                 vec![(start.x, start.y), (end.x, end.y)]
             }
             SemanticGeometry::Text { position, .. } => vec![(position.x, position.y)],
+            SemanticGeometry::Arc {
+                center,
+                radius,
+                start,
+                sweep,
+                ..
+            } => {
+                let mut points = vec![(center.x, center.y)];
+                for step in 0..=8 {
+                    let angle = *start + *sweep * f64::from(step) / 8.0;
+                    points.push((
+                        center.x + *radius * angle.cos(),
+                        center.y + *radius * angle.sin(),
+                    ));
+                }
+                points
+            }
             other => panic!("unexpected written geometry: {other:?}"),
         };
         for (x, y) in points {
@@ -528,7 +546,7 @@ fn hidden_or_unmapped_copy_layers_keep_the_existing_refusals() {
 }
 
 #[test]
-fn paper_rows_and_two_copy_lines_keep_the_existing_refusals() {
+fn paper_rows_keep_the_existing_refusals_and_two_copy_lines_are_dimensioned() {
     // A plain paper row is still not a model row.
     let (mut app, mut session) = app_with(&[(LayerId(0), "0", true)], model_lines());
     execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
@@ -550,8 +568,10 @@ fn paper_rows_and_two_copy_lines_keep_the_existing_refusals() {
     assert_eq!(revision(&app), before_revision);
     assert_eq!(entity_count(&app), before_entities);
 
-    // Two selected copy lines take the unchanged angle path, which requires
-    // top-level model sources and refuses copy layers.
+    // Two selected copy lines on the same displayed `VIEW_FRONT` layer take
+    // the angle/parallel path through that layer's viewport: the X copy is
+    // horizontal and the Z copy is vertical in the front view, so the acute
+    // angle is 90 degrees and the result is one arc plus the angle text.
     let (mut app, mut session) = app_with(&[(LayerId(0), "0", true)], model_lines());
     execute(&mut app, &mut session, CommandId::MakeDrawing).expect("MAKEDRAWING");
     drawview(&mut app, &mut session, "FRONT");
@@ -560,13 +580,25 @@ fn paper_rows_and_two_copy_lines_keep_the_existing_refusals() {
     let before_revision = revision(&app);
     let before_entities = entity_count(&app);
     select_many(&mut session, &[first, second]);
-    let error = execute(&mut app, &mut session, CommandId::DrawSmartDim)
-        .expect_err("two copy lines do not take the angle path");
+    let outcome = execute(&mut app, &mut session, CommandId::DrawSmartDim)
+        .expect("two copy lines on the same view layer take the angle path");
+    assert_eq!(outcome.objects.len(), 2, "angle arc and angle text");
+    assert_eq!(revision(&app), Revision(before_revision.0 + 1));
+    assert_eq!(entity_count(&app), before_entities + 2);
+    let texts = paper_texts(&app);
     assert!(
-        format!("{error}").contains("drawsmartdim.not_in_view"),
-        "{error}"
+        texts.iter().any(|text| text == "90.00°"),
+        "expected 90.00° in {texts:?}"
     );
-    assert_eq!(revision(&app), before_revision);
+    let diagnostic = &outcome.diagnostics[0];
+    assert_eq!(diagnostic.code, "drawing.smart_dimension");
+    assert!(
+        diagnostic.message.contains("measured angle 90.00 degrees"),
+        "{}",
+        diagnostic.message
+    );
+    assert_inside_viewport(&app, &session, &outcome, 1);
+    execute(&mut app, &mut session, CommandId::Undo).expect("undo");
     assert_eq!(entity_count(&app), before_entities);
 }
 

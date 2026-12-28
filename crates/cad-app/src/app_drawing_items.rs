@@ -6,7 +6,10 @@
 //! when the model changes. A single selected model LINE/CIRCLE/ARC/ELLIPSE is
 //! projected through the first supported view; a single selected copy row on
 //! the viewport's displayed `VIEW_*`/`SECTION_*`/`DETAIL_*` layer is projected
-//! through that copy layer's viewport and measured as the displayed copy.
+//! through that copy layer's viewport and measured as the displayed copy. Two
+//! selected LINEs are either two model lines (first supported view) or two
+//! copies on the same displayed copy layer (that layer's viewport); mixed
+//! model/copy pairs and copies from different layers are refused.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_sheet::{
@@ -252,8 +255,12 @@ impl Application {
     /// as an `R` radius text with one leader line. Two selected model `LINE`s
     /// are projected by their endpoints, intersect on paper, and write one
     /// paper-space ARC (radius 12 mm, centered at the intersection) plus an
-    /// acute `{angle:.2}°` value text. A full `ELLIPSE` on that plane is
-    /// written as a major-axis diameter `Ø` text with one leader line.
+    /// acute `{angle:.2}°` value text; two selected copy `LINE`s on the same
+    /// displayed copy layer take the same angle/distance path through that
+    /// layer's viewport (the value is the copy's displayed geometry), while a
+    /// mixed model/copy pair or copies from different layers are refused. A
+    /// full `ELLIPSE` on that plane is written as a major-axis diameter `Ø`
+    /// text with one leader line.
     pub(crate) fn draw_smart_dim(
         &mut self,
         session: &SessionState,
@@ -667,11 +674,16 @@ impl Application {
         })
     }
 
-    /// `DRAWSMARTDIM` on two selected model `LINE`s: validate both rows exactly
-    /// like the single-entity path (addressability, existence, model space,
-    /// LINE geometry, layer visibility, view bounds, non-degenerate paper
-    /// length), then write one paper-space ARC + acute angle TEXT, or a linear
-    /// distance dimension when the lines are parallel; one transaction/undo step.
+    /// `DRAWSMARTDIM` on two selected `LINE`s: either two model lines (first
+    /// supported view) or two copies on the same displayed
+    /// `VIEW_*`/`SECTION_*`/`DETAIL_*` layer (that layer's viewport, measured
+    /// from the copy's displayed geometry). Validate both rows like the
+    /// single-entity path (addressability, existence, model space unless a
+    /// displayed copy, LINE geometry, layer visibility), resolve the shared
+    /// viewport (refusing mixed model/copy pairs and copies from different
+    /// layers), then check view bounds and non-degenerate paper length and
+    /// write one paper-space ARC + acute angle TEXT, or a linear distance
+    /// dimension when the lines are parallel; one transaction/undo step.
     fn draw_smart_angle_dim(
         &mut self,
         _session: &SessionState,
@@ -687,21 +699,22 @@ impl Application {
                 format!("layout {} is not in this document", layout.0),
             )
         })?;
-        let (viewport, _) = first_supported_view(layout_row).ok_or_else(|| {
-            invalid(
-                "drawing.no_view",
-                format!("layout {} has no supported projected view", layout.0),
-            )
-        })?;
-        let ([min_x, min_y], [max_x, max_y]) = viewport.paper_bounds();
-        let inside = |point: &Point3| {
-            point.x >= min_x - 1e-9
-                && point.x <= max_x + 1e-9
-                && point.y >= min_y - 1e-9
-                && point.y <= max_y + 1e-9
-        };
-        let mut lines: Vec<((f64, f64), (f64, f64))> = Vec::with_capacity(2);
-        let mut model_lines: Vec<(Point3, Point3)> = Vec::with_capacity(2);
+        let default_viewport = first_supported_view(layout_row)
+            .map(|(transform, _)| transform)
+            .ok_or_else(|| {
+                invalid(
+                    "drawing.no_view",
+                    format!("layout {} has no supported projected view", layout.0),
+                )
+            })?;
+        // First pass: validate every selected row and classify its geometry
+        // source (model-source row or row on a displayed copy layer).
+        struct LineRow {
+            copy_layer: Option<cad_domain::LayerId>,
+            start: Point3,
+            end: Point3,
+        }
+        let mut rows: Vec<LineRow> = Vec::with_capacity(2);
         for reference in refs {
             if reference.document != command.document {
                 return Err(invalid(
@@ -712,7 +725,7 @@ impl Application {
             if !reference.instance.0.is_empty() || reference.sub_element.is_some() {
                 return Err(invalid(
                     "drawsmartdim.not_addressable",
-                    "DRAWSMARTDIM reads whole model LINEs, never a block member or sub-element",
+                    "DRAWSMARTDIM reads whole LINEs, never a block member or sub-element",
                 ));
             }
             let entity = drawing.entity(reference.entity).ok_or_else(|| {
@@ -721,7 +734,15 @@ impl Application {
                     format!("entity {} does not exist any more", reference.entity.0),
                 )
             })?;
-            if entity.space != SpaceId::Model {
+            let copy_layer = drawing.layer(entity.layer).and_then(|layer| {
+                (is_dimension_copy_layer(&layer.name)
+                    && !crate::app_drawing_detail_curves::is_model_source_layer(
+                        &drawing,
+                        entity.layer,
+                    ))
+                .then_some(layer.id)
+            });
+            if copy_layer.is_none() && entity.space != SpaceId::Model {
                 return Err(invalid(
                     "drawsmartdim.not_model",
                     format!("entity {} is not a model-space row", entity.id.0),
@@ -730,22 +751,66 @@ impl Application {
             let SemanticGeometry::Line { start, end } = &entity.geometry else {
                 return Err(invalid(
                     "drawsmartdim.angle_lines",
-                    "DRAWSMARTDIM needs two model LINEs for an angle dimension",
+                    "DRAWSMARTDIM needs two LINEs for an angle or parallel distance dimension: \
+                     two model LINEs or two copies on the same view layer",
                 ));
             };
             let layer_visible = drawing
                 .layers()
                 .any(|layer| layer.id == entity.layer && layer.visible);
             if !layer_visible
-                || !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
+                || (copy_layer.is_none()
+                    && !crate::app_drawing_detail_curves::is_model_source_layer(
+                        &drawing,
+                        entity.layer,
+                    ))
             {
                 return Err(invalid(
                     "drawsmartdim.not_in_view",
                     "the selected geometry is not visible in the active view",
                 ));
             }
-            let a = viewport.model_to_paper(*start);
-            let b = viewport.model_to_paper(*end);
+            rows.push(LineRow {
+                copy_layer,
+                start: *start,
+                end: *end,
+            });
+        }
+        // Resolve the shared viewport: two model rows keep the first supported
+        // view, two copies on the same layer use that layer's viewport.
+        let viewport: Box<cad_representation::layout::ViewportTransform> =
+            match (rows[0].copy_layer, rows[1].copy_layer) {
+                (None, None) => default_viewport,
+                (Some(first), Some(second)) if first == second => {
+                    copy_layer_viewport(&drawing, layout_row, first)
+                        .map(|(transform, _)| transform)
+                        .ok_or_else(|| {
+                            invalid(
+                                "drawsmartdim.not_in_view",
+                                "the copy layer is not displayed by a single supported viewport",
+                            )
+                        })?
+                }
+                _ => {
+                    return Err(invalid(
+                        "drawsmartdim.not_in_view",
+                        "mixed model and copy geometry, or copies from different views, are not \
+                     dimensioned together",
+                    ));
+                }
+            };
+        let ([min_x, min_y], [max_x, max_y]) = viewport.paper_bounds();
+        let inside = |point: &Point3| {
+            point.x >= min_x - 1e-9
+                && point.x <= max_x + 1e-9
+                && point.y >= min_y - 1e-9
+                && point.y <= max_y + 1e-9
+        };
+        let mut lines: Vec<((f64, f64), (f64, f64))> = Vec::with_capacity(2);
+        let mut model_lines: Vec<(Point3, Point3)> = Vec::with_capacity(2);
+        for row in &rows {
+            let a = viewport.model_to_paper(row.start);
+            let b = viewport.model_to_paper(row.end);
             if !inside(&a) || !inside(&b) {
                 return Err(invalid(
                     "drawsmartdim.outside_view",
@@ -760,7 +825,7 @@ impl Application {
                 ));
             }
             lines.push(((a.x, a.y), (b.x, b.y)));
-            model_lines.push((*start, *end));
+            model_lines.push((row.start, row.end));
         }
         let parallel: Option<ParallelLinesPlanned> =
             plan_parallel_line_dimension(model_lines[0], model_lines[1], viewport.as_ref())?;

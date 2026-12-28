@@ -653,6 +653,10 @@ mod smart_dim_parallel;
 // `DETAIL_*`) is dimensioned through the viewport that displays that copy
 // layer, measured from the copy's displayed geometry.
 mod smart_dim_copy;
+// `DRAWSMARTDIM`: two copy LINEs on the same displayed copy layer take the
+// angle/parallel-distance path through that layer's viewport; mixed
+// model/copy pairs and copies from different layers are refused.
+mod smart_dim_copy_angle;
 // ADR-0036 phase C1: the seven primitive create commands (fake modeler).
 mod mesh_edit;
 mod mesh_solids;
