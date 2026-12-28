@@ -87,7 +87,10 @@ fn sectionview_pattern_parses_in_any_order_with_angle_scale_and_viewscale() {
     }
     // PATTERN composes with every subset of the numeric options.
     for (argument, pattern) in [
-        ("0 30 100 30 PATTERN ANSI32 ANGLE 45", SectionPattern::Ansi32),
+        (
+            "0 30 100 30 PATTERN ANSI32 ANGLE 45",
+            SectionPattern::Ansi32,
+        ),
         ("0 30 100 30 SCALE 2 PATTERN ANSI32", SectionPattern::Ansi32),
         (
             "0 30 100 30 VIEWSCALE 1.5 pattern ansi31",
@@ -103,10 +106,22 @@ fn sectionview_pattern_parses_in_any_order_with_angle_scale_and_viewscale() {
 #[test]
 fn sectionview_refuses_unknown_pattern_values_with_the_section_pattern_code() {
     for (argument, text) in [
-        ("0 30 100 30 PATTERN ANSI30", "SECTIONVIEW 0 30 100 30 PATTERN ANSI30"),
-        ("0 30 100 30 pattern ANSI33", "SECTIONVIEW 0 30 100 30 pattern ANSI33"),
-        ("0 30 100 30 PATTERN foo", "SECTIONVIEW 0 30 100 30 PATTERN foo"),
-        ("0 30 100 30 PATTERN 31", "SECTIONVIEW 0 30 100 30 PATTERN 31"),
+        (
+            "0 30 100 30 PATTERN ANSI30",
+            "SECTIONVIEW 0 30 100 30 PATTERN ANSI30",
+        ),
+        (
+            "0 30 100 30 pattern ANSI33",
+            "SECTIONVIEW 0 30 100 30 pattern ANSI33",
+        ),
+        (
+            "0 30 100 30 PATTERN foo",
+            "SECTIONVIEW 0 30 100 30 PATTERN foo",
+        ),
+        (
+            "0 30 100 30 PATTERN 31",
+            "SECTIONVIEW 0 30 100 30 PATTERN 31",
+        ),
         (
             "0 30 100 30 ANGLE 30 PATTERN ANSI99",
             "SECTIONVIEW 0 30 100 30 ANGLE 30 PATTERN ANSI99",

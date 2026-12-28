@@ -230,3 +230,7 @@ python3 scripts/check-i18n.py
   `SectionPanel.tsx` 129 行，均 ≤1000；`AGENTS.md` 仅更新 SECTIONVIEW 句。
 - 只写验证文档（NOT RUN）；`docs/compatibility.md` 与
   `docs/mechanical-command-target.md` 由主控更新。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`cargo test -p cad-app --lib section` 121 passed、`cargo test -p cad-ui-core --lib section` 14 passed、`cad-app --lib` 5647 / 3 ignored、`cad-ui-core --lib` 1662 / 1 ignored、`cad-host --lib mechanical` 17、10-crate clippy、fmt、`npm test` 6844 / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11127、file-size 7585、architecture 42、file-naming、command-docs 0 mismatches）全部通过；`cargo fmt --all` 已格式化 2 个测试文件。本轮无截图。

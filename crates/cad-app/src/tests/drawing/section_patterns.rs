@@ -147,8 +147,8 @@ fn make_section(
 ) -> (Application, SessionState, CommandOutcome) {
     let (mut app, mut session) = section_app();
     execute(&mut app, &mut session, CommandId::MakeDrawing);
-    let outcome = cut_with(&mut app, &mut session, angle, scale, view_scale, pattern)
-        .expect("section");
+    let outcome =
+        cut_with(&mut app, &mut session, angle, scale, view_scale, pattern).expect("section");
     (app, session, outcome)
 }
 
@@ -235,7 +235,8 @@ fn assert_close(actual: f64, expected: f64, what: &str) {
 #[test]
 fn omitted_and_explicit_ansi31_keep_the_historical_hatch_geometry_and_diagnostics() {
     let (default_app, _, default_outcome) = make_section(None, None, None, None);
-    let (explicit_app, _, explicit_outcome) = make_section(None, None, None, Some(SectionPattern::Ansi31));
+    let (explicit_app, _, explicit_outcome) =
+        make_section(None, None, None, Some(SectionPattern::Ansi31));
     assert_eq!(
         section_rows(&default_app),
         section_rows(&explicit_app),
@@ -246,20 +247,23 @@ fn omitted_and_explicit_ansi31_keep_the_historical_hatch_geometry_and_diagnostic
         "omitted pattern and PATTERN ANSI31 keep the same diagnostics"
     );
     assert_eq!(default_outcome.diagnostics.len(), 1);
-    assert_eq!(default_outcome.diagnostics[0].code, "drawing.section_created");
+    assert_eq!(
+        default_outcome.diagnostics[0].code,
+        "drawing.section_created"
+    );
     // Historical default: 11 hatch lines (the c = -100 corner line is
     // degenerate and skipped), first c = -87.5, last c = 37.5.
     let hatch = hatch_segments(&default_app);
     assert_eq!(hatch.len(), 11, "100x40 rectangle at spacing 12.5");
-    assert_close(hatch[0].0.0, 87.5, "first hatch start x");
-    assert_close(hatch[0].0.1, 0.0, "first hatch start y");
-    assert_close(hatch[0].1.0, 100.0, "first hatch end x");
-    assert_close(hatch[0].1.1, 12.5, "first hatch end y");
+    assert_close(hatch[0].0 .0, 87.5, "first hatch start x");
+    assert_close(hatch[0].0 .1, 0.0, "first hatch start y");
+    assert_close(hatch[0].1 .0, 100.0, "first hatch end x");
+    assert_close(hatch[0].1 .1, 12.5, "first hatch end y");
     let last = hatch[10];
-    assert_close(last.0.0, 0.0, "last hatch start x");
-    assert_close(last.0.1, 37.5, "last hatch start y");
-    assert_close(last.1.0, 2.5, "last hatch end x");
-    assert_close(last.1.1, 40.0, "last hatch end y");
+    assert_close(last.0 .0, 0.0, "last hatch start x");
+    assert_close(last.0 .1, 37.5, "last hatch start y");
+    assert_close(last.1 .0, 2.5, "last hatch end x");
+    assert_close(last.1 .1, 40.0, "last hatch end y");
     for &((x1, y1), (x2, y2)) in &hatch {
         assert!((y2 - x2 - (y1 - x1)).abs() < 1e-9, "slope +1");
     }
@@ -318,11 +322,7 @@ fn ansi32_draws_two_parallel_families_at_three_times_step_with_sqrt2_phase() {
     // family 2, also at c step 37.5, shifted by 12.5 * sqrt(2).
     assert_close(expected_c[1] - expected_c[0], 37.5, "family 1 c step");
     assert_close(expected_c[2] - expected_c[1], 37.5, "family 1 c step");
-    assert_close(
-        expected_c[4] - expected_c[3],
-        37.5,
-        "family 2 c step",
-    );
+    assert_close(expected_c[4] - expected_c[3], 37.5, "family 2 c step");
     // The family 1 corner line at c = -100 was skipped, so compare the
     // family 2 origin against that rectangle-normal start.
     assert_close(
@@ -354,7 +354,11 @@ fn ansi32_composes_with_angle_scale_and_viewscale_without_touching_the_view() {
     // Only the hatch changes: every ANSI32 line follows the 30° hatch angle.
     let hatch = hatch_segments(&pattern_app);
     assert_eq!(hatch.len(), 3, "1 family-1 + 2 family-2 lines");
-    assert_ne!(hatch_segments(&base_app), hatch, "the pattern changed the hatch");
+    assert_ne!(
+        hatch_segments(&base_app),
+        hatch,
+        "the pattern changed the hatch"
+    );
     let expected = 30.0_f64.to_radians();
     for &((x1, y1), (x2, y2)) in &hatch {
         let angle = (y2 - y1).atan2(x2 - x1);
@@ -370,7 +374,9 @@ fn ansi32_composes_with_angle_scale_and_viewscale_without_touching_the_view() {
         }
     }
     assert!(
-        outcome.diagnostics[0].message.contains("hatch 30 deg, scale 2"),
+        outcome.diagnostics[0]
+            .message
+            .contains("hatch 30 deg, scale 2"),
         "{}",
         outcome.diagnostics[0].message
     );
@@ -424,7 +430,11 @@ fn ansi37_draws_the_single_family_then_the_crossing_family_at_angle_plus_90() {
     // 4 outline + 22 hatch model rows, one contiguous order band (the paper
     // label follows at the next order).
     let rows = section_rows(&app);
-    assert_eq!(rows.len(), 4 + 22, "section layer rows excluding the paper label");
+    assert_eq!(
+        rows.len(),
+        4 + 22,
+        "section layer rows excluding the paper label"
+    );
     let expected_orders: Vec<i64> = (6000..6000 + rows.len() as i64).collect();
     assert_eq!(
         rows.iter().map(|row| row.4).collect::<Vec<_>>(),
@@ -435,12 +445,7 @@ fn ansi37_draws_the_single_family_then_the_crossing_family_at_angle_plus_90() {
 
 #[test]
 fn ansi37_caps_both_families_at_forty_lines_and_appends_the_truncated_diagnostic() {
-    let (app, _, outcome) = make_section(
-        Some(0.0),
-        Some(0.25),
-        None,
-        Some(SectionPattern::Ansi37),
-    );
+    let (app, _, outcome) = make_section(Some(0.0), Some(0.25), None, Some(SectionPattern::Ansi37));
     let step = 12.5_f64 / std::f64::consts::SQRT_2 * 0.25;
     let hatch = hatch_segments(&app);
     assert_eq!(hatch.len(), 40, "the two families share the 40-line cap");
@@ -462,13 +467,13 @@ fn ansi37_caps_both_families_at_forty_lines_and_appends_the_truncated_diagnostic
     }
     assert_eq!(outcome.diagnostics.len(), 2);
     assert_eq!(outcome.diagnostics[0].code, "drawing.section_created");
-    assert_eq!(outcome.diagnostics[1].code, "drawing.section_hatch_truncated");
+    assert_eq!(
+        outcome.diagnostics[1].code,
+        "drawing.section_hatch_truncated"
+    );
     let truncated = &outcome.diagnostics[1].message;
     assert!(truncated.contains("capped at 40"), "{truncated}");
-    assert!(
-        truncated.contains("angle 0 deg, scale 0.25"),
-        "{truncated}"
-    );
+    assert!(truncated.contains("angle 0 deg, scale 0.25"), "{truncated}");
     assert!(truncated.contains("increase SCALE"), "{truncated}");
     assert!(
         outcome.diagnostics[0]
@@ -486,12 +491,7 @@ fn ansi37_caps_both_families_at_forty_lines_and_appends_the_truncated_diagnostic
 
 #[test]
 fn ansi32_caps_the_second_family_at_forty_lines_and_appends_the_truncated_diagnostic() {
-    let (app, _, outcome) = make_section(
-        Some(0.0),
-        Some(0.05),
-        None,
-        Some(SectionPattern::Ansi32),
-    );
+    let (app, _, outcome) = make_section(Some(0.0), Some(0.05), None, Some(SectionPattern::Ansi32));
     let step = 12.5_f64 / std::f64::consts::SQRT_2 * 0.05;
     let family_step = 3.0 * step;
     let phase = std::f64::consts::SQRT_2 * step;
@@ -514,13 +514,13 @@ fn ansi32_caps_the_second_family_at_forty_lines_and_appends_the_truncated_diagno
         assert_close(x2, 100.0, "family 2 right");
     }
     assert_eq!(outcome.diagnostics.len(), 2);
-    assert_eq!(outcome.diagnostics[1].code, "drawing.section_hatch_truncated");
+    assert_eq!(
+        outcome.diagnostics[1].code,
+        "drawing.section_hatch_truncated"
+    );
     let truncated = &outcome.diagnostics[1].message;
     assert!(truncated.contains("capped at 40"), "{truncated}");
-    assert!(
-        truncated.contains("angle 0 deg, scale 0.05"),
-        "{truncated}"
-    );
+    assert!(truncated.contains("angle 0 deg, scale 0.05"), "{truncated}");
     // The next family-2 candidate still lies inside the rectangle.
     let next = phase + 9.0 * family_step;
     assert!(next > 0.0 && next < 40.0, "next family-2 y={next}");
