@@ -3,7 +3,10 @@
 //!
 //! Each smart dimension is an ordinary paper-space annotation written in one
 //! transaction / one undo step; it is **not associative** and does not update
-//! when the model changes.
+//! when the model changes. A single selected model LINE/CIRCLE/ARC/ELLIPSE is
+//! projected through the first supported view; a single selected copy row on
+//! the viewport's displayed `VIEW_*`/`SECTION_*`/`DETAIL_*` layer is projected
+//! through that copy layer's viewport and measured as the displayed copy.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_sheet::{
@@ -43,6 +46,61 @@ pub(crate) fn first_supported_view(layout_row: &cad_db::Layout) -> Option<Suppor
             }
             _ => None,
         }
+    })
+}
+
+/// Copy-geometry layer prefixes whose rows `DRAWSMARTDIM` can annotate through
+/// the viewport that displays them: `DRAWVIEW` writes `VIEW_*`, `SECTIONVIEW`
+/// `SECTION_*` and `DETAILVIEW` `DETAIL_*`. The parent-view marker layers
+/// (`DETAILMARK_*`, `CUTMARK_*`) carry no view geometry of their own.
+const DIMENSION_COPY_LAYER_PREFIXES: [&str; 3] = ["VIEW_", "SECTION_", "DETAIL_"];
+
+/// True when a layer name starts with a copy-geometry prefix (ASCII
+/// case-insensitive), matching the application-owned copy-layer rule.
+fn is_dimension_copy_layer(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    DIMENSION_COPY_LAYER_PREFIXES
+        .iter()
+        .any(|prefix| upper.starts_with(prefix))
+}
+
+/// The supported viewport that displays exactly `selected` as its only
+/// unfrozen copy-geometry layer (`VIEW_*`/`SECTION_*`/`DETAIL_*`).
+///
+/// A viewport shows its own copy layer and freezes the other views' copies in
+/// `layer_overrides` (an absent key is visible). The selected layer must be
+/// unfrozen and be the sole unfrozen copy layer of that viewport; ambiguous
+/// (more than one) or unmapped copy layers decline so the caller keeps the
+/// existing refusals.
+fn copy_layer_viewport<'a>(
+    drawing: &DrawingDatabase,
+    layout_row: &'a cad_db::Layout,
+    selected: cad_domain::LayerId,
+) -> Option<SupportedView<'a>> {
+    layout_row.viewports.iter().find_map(|viewport| {
+        let cad_representation::layout::ViewportState::Supported(transform) =
+            cad_representation::layout::viewport_transform(viewport)
+        else {
+            return None;
+        };
+        let unfrozen = |layer: cad_domain::LayerId| {
+            !viewport
+                .layer_overrides
+                .get(&layer)
+                .copied()
+                .unwrap_or(false)
+        };
+        if !unfrozen(selected) {
+            return None;
+        }
+        let mut copies = drawing.layers().filter(|layer| {
+            is_dimension_copy_layer(&layer.name) && unfrozen(layer.id)
+        });
+        let only = copies.next()?;
+        if only.id != selected || copies.next().is_some() {
+            return None;
+        }
+        Some((transform, &viewport.layer_overrides))
     })
 }
 
@@ -177,6 +235,13 @@ impl Application {
     /// `ELLIPSE` on a visible non-copy model layer; viewport layer freezes
     /// (`layer_overrides`) only control sheet display and never hide a model
     /// source from this command.
+    /// A selected copy row on a `VIEW_*`, `SECTION_*` or `DETAIL_*` layer is
+    /// instead annotated through the viewport that displays that copy layer
+    /// (its only unfrozen copy layer); the measurement is the copy's displayed
+    /// geometry (projected line length, copy circle diameter, copy arc radius
+    /// or copy ellipse major diameter) and the layer must be visible. A copy
+    /// layer no viewport displays, or one that leaves several copy layers
+    /// visible, keeps the existing not-in-view / not-a-model-row refusals.
     /// A `LINE` is
     /// projected by its endpoints and reuses the `DRAWDIM` paper annotation
     /// writer; a `CIRCLE` must lie in the view's XY plane (normal parallel to
@@ -239,19 +304,35 @@ impl Application {
                 format!("layout {} is not in this document", layout.0),
             )
         })?;
-        let (viewport, _) = first_supported_view(layout_row).ok_or_else(|| {
-            invalid(
-                "drawing.no_view",
-                format!("layout {} has no supported projected view", layout.0),
-            )
-        })?;
         let entity = drawing.entity(reference.entity).ok_or_else(|| {
             invalid(
                 "drawsmartdim.missing",
                 format!("entity {} does not exist any more", reference.entity.0),
             )
         })?;
-        if entity.space != SpaceId::Model {
+        let copy_layer = drawing.layer(entity.layer).and_then(|layer| {
+            (is_dimension_copy_layer(&layer.name)
+                && !crate::app_drawing_detail_curves::is_model_source_layer(
+                    &drawing,
+                    entity.layer,
+                ))
+            .then_some(layer.id)
+        });
+        let copy_view =
+            copy_layer.and_then(|layer| copy_layer_viewport(&drawing, layout_row, layer));
+        let (viewport, from_copy) = match copy_view {
+            Some(view) => (view, true),
+            None => (
+                first_supported_view(layout_row).ok_or_else(|| {
+                    invalid(
+                        "drawing.no_view",
+                        format!("layout {} has no supported projected view", layout.0),
+                    )
+                })?,
+                false,
+            ),
+        };
+        if !from_copy && entity.space != SpaceId::Model {
             return Err(invalid(
                 "drawsmartdim.not_model",
                 format!("entity {} is not a model-space row", entity.id.0),
@@ -274,7 +355,11 @@ impl Application {
             .layers()
             .any(|layer| layer.id == entity.layer && layer.visible);
         if !layer_visible
-            || !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer)
+            || (!from_copy
+                && !crate::app_drawing_detail_curves::is_model_source_layer(
+                    &drawing,
+                    entity.layer,
+                ))
         {
             return Err(invalid(
                 "drawsmartdim.not_in_view",

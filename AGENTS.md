@@ -359,8 +359,14 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   仅顶层模型源，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；
   模型源可见性只看模型图层可见性与非复制层，不受纸面视口 `layer_overrides`（如 `DRAWVIEW` 顶部视图冻结模型层）
   影响；曲线尺寸生成后若纸面实体越出图纸则跳过该项，全部跳过按 `drawitem.nothing` 拒绝零写入；同几何去重，
-  >64 条/项按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型 LINE
-  （同样只看模型图层可见性与非复制层，不受视口图层冻结影响）投影后写一条线性尺寸（非 LINE/未选/不在视图按名拒绝）、
+  >64 条/项按 `drawitem.cap` 拒绝，注释静态不关联）、`DRAWSMARTDIM` 为当前选中的一条可见模型
+  LINE/CIRCLE/ARC/ELLIPSE（同样只看模型图层可见性与非复制层，不受视口图层冻结影响）投影后按类型写尺寸
+  （LINE 线性、CIRCLE 直径 Ø、ARC 半径 R、ELLIPSE 长轴直径 Ø；两条模型 LINE 写夹角/平行距离；
+  非支持几何/未选/不在视图按名拒绝）；若单选的是 `VIEW_*`/`SECTION_*`/`DETAIL_*` 复制层上的几何副本，
+  且该层是某个受支持 viewport 的 `layer_overrides` 中唯一未冻结的复制几何层，则改用该 viewport 投影并按
+  副本自身显示/投影后的几何测量（副本直线长度、副本圆直径、副本弧半径、副本椭圆长轴直径），模型选择与
+  两线角度路径不变；副本层隐藏、无匹配 viewport 或多副本层歧义仍按既有 `drawsmartdim.not_in_view`
+  （Model 行）或 `drawsmartdim.not_model`（Paper 行）拒绝、
   `CENTERMARK`/`CENTERLINE` 在模型空间或激活图纸（Paper）均可：
   模型分支规则不变；图纸中选中纸面 CIRCLE/ARC（CENTERMARK，默认臂长 10% 半径，`ARM <distance>`/`<factor>x`）
   或两条平行纸面 LINE（CENTERLINE，可选 `EXTENSION`/`GAP`）时写入纸面 LINE 标注（layer 0、

@@ -649,6 +649,10 @@ mod smart_dim_angle;
 mod smart_dim_ellipse;
 // `DRAWSMARTDIM`: the two-line distance dimension (parallel model LINEs).
 mod smart_dim_parallel;
+// `DRAWSMARTDIM`: a selected drawing-copy geometry row (`VIEW_*`/`SECTION_*`/
+// `DETAIL_*`) is dimensioned through the viewport that displays that copy
+// layer, measured from the copy's displayed geometry.
+mod smart_dim_copy;
 // ADR-0036 phase C1: the seven primitive create commands (fake modeler).
 mod mesh_edit;
 mod mesh_solids;
