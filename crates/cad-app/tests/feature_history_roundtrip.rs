@@ -101,6 +101,7 @@ fn history(target: u128) -> FeatureHistoryRow {
         suppressed: false,
         symmetric: false,
         opening: None,
+        loft_closed: None,
     }
 }
 
@@ -314,5 +315,90 @@ fn a_shell_opening_saves_and_reloads_and_default_rows_omit_it() {
     assert!(
         rows[0].get("opening").is_none(),
         "the default +Z opening must not write the key"
+    );
+}
+
+#[test]
+fn a_loft_closed_flag_saves_and_reloads_and_legacy_rows_omit_it() {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database(false));
+    let mut row = history(2);
+    row.operation = FeatureOperation::Loft;
+    row.inputs = vec![EntityId(1)];
+    row.value = None;
+    row.loft_closed = Some(true);
+    controller.session.feature_history = vec![row];
+    let snapshot = controller.snapshot_document().expect("snapshot");
+    assert!(
+        snapshot.has_feature_history_loft_closed(),
+        "a recorded loft_closed flag raises the minor-100 tier"
+    );
+    let rows = snapshot
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert_eq!(rows[0]["operation"], "loft");
+    assert_eq!(rows[0]["loft_closed"], serde_json::json!(true));
+    assert!(rows[0].get("value").is_none());
+
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(&snapshot, PersistenceState::untitled(), Some("loft".into()))
+        .expect("install");
+    assert_eq!(reopened.session.feature_history.len(), 1);
+    let reloaded = &reopened.session.feature_history[0];
+    assert_eq!(reloaded.operation, FeatureOperation::Loft);
+    assert_eq!(reloaded.loft_closed, Some(true));
+    assert_eq!(reloaded.inputs, vec![EntityId(1)]);
+    assert!(reloaded.value.is_none());
+
+    // An old loft row without the key still installs as `None`; the rebuild
+    // chain (not the open path) refuses it with `feature.loft_closed_missing`.
+    let mut legacy = controller.session.feature_history[0].clone();
+    legacy.loft_closed = None;
+    controller.session.feature_history = vec![legacy];
+    let plain = controller.snapshot_document().expect("snapshot");
+    assert!(!plain.has_feature_history_loft_closed());
+    let rows = plain
+        .tables
+        .get(cad_db::TableKind::FeatureHistory)
+        .expect("history table");
+    assert_eq!(rows[0]["operation"], "loft");
+    assert!(
+        rows[0].get("loft_closed").is_none(),
+        "a legacy loft row must not invent the key"
+    );
+    let mut old = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    old.install_snapshot(&plain, PersistenceState::untitled(), Some("old".into()))
+        .expect("install legacy loft");
+    assert_eq!(old.session.feature_history[0].loft_closed, None);
+
+    // A non-loft row carrying the key is rejected by the strict decoder.
+    let mut stale = controller.snapshot_document().expect("snapshot");
+    stale.tables.set(
+        cad_db::TableKind::FeatureHistory,
+        vec![serde_json::json!({
+            "order": 0,
+            "operation": "extrude",
+            "target": 2,
+            "inputs": [1],
+            "value": 5.0,
+            "loft_closed": true,
+        })],
+    );
+    let mut invalid = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let error = invalid
+        .install_snapshot(&stale, PersistenceState::untitled(), Some("bad".into()))
+        .expect_err("a non-loft loft_closed is refused");
+    assert!(
+        format!("{error}").contains("feature_history.loft_closed"),
+        "{error}"
     );
 }

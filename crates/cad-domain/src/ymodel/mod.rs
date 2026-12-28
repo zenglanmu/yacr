@@ -531,7 +531,17 @@ pub const FORMAT_WRITE: u32 = 2;
 /// document without rotated views keeps its lower minor. A pre-99 reader would
 /// drop the table and fall back to the unrotated projection, so the read gate
 /// refuses a lower-minor archive carrying the table.
-pub const FORMAT_MINOR: u32 = 99;
+///
+/// `100` adds the optional `loft_closed` boolean key to an applied
+/// feature-history `loft` row: `true` is `LOFT CLOSED` (last section joined
+/// back to the first, no end caps), `false` is the open loft. The writer emits
+/// the key for every loft row it records (both modes) and omits it for legacy
+/// loft rows and every non-loft row, so an archive with no loft row keeps its
+/// lower minor. A pre-100 reader cannot rebuild a loft base at all, so the read
+/// gate refuses a lower-minor archive carrying the key; a legacy loft row
+/// without it still opens, and its rebuild refuses with
+/// `feature.loft_closed_missing` instead of guessing open or closed.
+pub const FORMAT_MINOR: u32 = 100;
 
 /// Stable failure markers.
 ///

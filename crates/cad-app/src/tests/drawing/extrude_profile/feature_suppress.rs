@@ -118,6 +118,7 @@ fn chain_with_cut() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
             suppressed: false,
             symmetric: false,
             opening: None,
+            loft_closed: None,
         },
         crate::FeatureHistoryRow {
             order: 1,
@@ -131,6 +132,7 @@ fn chain_with_cut() -> (Application, SessionState, Arc<Mutex<Vec<CutCall>>>) {
             suppressed: false,
             symmetric: false,
             opening: None,
+            loft_closed: None,
         },
     ];
     (app, session, calls)

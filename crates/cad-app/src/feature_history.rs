@@ -53,6 +53,14 @@ pub struct FeatureHistoryRow {
     /// for a shell row (the form every earlier archive carried) and is never
     /// set for a non-shell row.
     pub opening: Option<String>,
+    /// Whether an applied LOFT row was built as a closed loft (the last section
+    /// joined back to the first with no end caps), i.e. `LOFT CLOSED`. Only a
+    /// loft row can carry it; the writer emits the additive `loft_closed` boolean
+    /// key for a loft row with a recorded state (minor 100) and omits it for a
+    /// legacy loft row (`None`) and for every non-loft row. A legacy loft row
+    /// still opens, but the rebuild chain refuses it with
+    /// `feature.loft_closed_missing` instead of guessing open or closed.
+    pub loft_closed: Option<bool>,
 }
 
 /// Append one applied feature, assigning the next order after the current rows.
@@ -68,9 +76,10 @@ pub(crate) fn record(
 
 /// Append one applied feature with an explicit mid-plane flag.
 ///
-/// Extra extrinsic features (REVOLVE/SWEEP/LOFT) keep using [`record`], which
-/// passes `false`; only EXTRUDE/EXTRUDECUT pass their session flag here. SHELL
-/// uses [`record_shell`] so it can carry the opening face.
+/// Extra extrinsic features (REVOLVE/SWEEP) keep using [`record`], which
+/// passes `false`; only EXTRUDE/EXTRUDECUT pass their session flag here. LOFT
+/// uses [`record_loft`] so it can carry the closed-loft flag, and SHELL uses
+/// [`record_shell`] so it can carry the opening face.
 pub(crate) fn record_symmetric(
     rows: &mut Vec<FeatureHistoryRow>,
     operation: FeatureOperation,
@@ -99,7 +108,27 @@ pub(crate) fn record_symmetric(
         suppressed: false,
         symmetric,
         opening: None,
+        loft_closed: None,
     });
+}
+
+/// Append one applied LOFT feature with its closed-loft flag.
+///
+/// `closed` is the `LOFT CLOSED` mode: `true` joins the last section back to
+/// the first with no end caps, `false` is the open loft between the sections.
+/// It is stored verbatim (`Some(closed)`) so the rebuild chain replays exactly
+/// the same geometry; a loft row never carries an operation scalar (`value` is
+/// `None`) and never carries a shell opening.
+pub(crate) fn record_loft(
+    rows: &mut Vec<FeatureHistoryRow>,
+    target: EntityId,
+    inputs: Vec<EntityId>,
+    closed: bool,
+) {
+    record(rows, FeatureOperation::Loft, target, inputs, None);
+    if let Some(row) = rows.last_mut() {
+        row.loft_closed = Some(closed);
+    }
 }
 
 /// Append one applied shell feature with its removed opening face label.
@@ -192,6 +221,7 @@ pub(crate) fn live_rows(
             suppressed: row.suppressed,
             symmetric: row.symmetric,
             opening: row.opening.clone(),
+            loft_closed: row.loft_closed,
         });
     }
     live.sort_by_key(|row| row.order);
@@ -217,6 +247,7 @@ pub(crate) fn to_json(rows: &[FeatureHistoryRow], drawing: &DrawingDatabase) -> 
             suppressed: row.suppressed,
             symmetric: row.symmetric,
             opening: row.opening.clone(),
+            loft_closed: row.loft_closed,
         })
         .collect();
     ordered.sort_by_key(|row| row.order);
@@ -250,6 +281,12 @@ pub(crate) fn to_json(rows: &[FeatureHistoryRow], drawing: &DrawingDatabase) -> 
                     serde_json::Value::String(opening.to_owned()),
                 );
             }
+            if let Some(closed) = row
+                .loft_closed
+                .filter(|_| row.operation == FeatureOperation::Loft)
+            {
+                object.insert("loft_closed".into(), serde_json::Value::Bool(closed));
+            }
             Value::Object(object)
         })
         .collect()
@@ -280,6 +317,7 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
                     | "suppressed"
                     | "symmetric"
                     | "opening"
+                    | "loft_closed"
             ) {
                 return Err(format!(
                     "feature_history.row: row {index} has unknown key {key:?}"
@@ -387,6 +425,24 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
             }
             None => None,
         };
+        let loft_closed = match object.get("loft_closed") {
+            Some(serde_json::Value::Bool(closed)) => {
+                if operation != FeatureOperation::Loft {
+                    return Err(format!(
+                        "feature_history.loft_closed: row {index} names a loft_closed on a {} row; \
+                         only a loft row can carry one",
+                        operation.as_token()
+                    ));
+                }
+                Some(*closed)
+            }
+            Some(_) => {
+                return Err(format!(
+                    "feature_history.loft_closed: row {index} is not a boolean"
+                ))
+            }
+            None => None,
+        };
         decoded.push(FeatureHistoryRow {
             order,
             operation,
@@ -396,6 +452,7 @@ pub(crate) fn from_json(rows: &[Value]) -> Result<Vec<FeatureHistoryRow>, String
             suppressed,
             symmetric,
             opening,
+            loft_closed,
         });
     }
     decoded.sort_by_key(|row| row.order);
@@ -530,6 +587,7 @@ mod tests {
             suppressed: false,
             symmetric: false,
             opening: None,
+            loft_closed: None,
         }];
         reconcile_extrude_values(&mut rows, &drawing);
         assert_eq!(rows[0].value, Some(5.0));
@@ -558,6 +616,7 @@ mod tests {
             suppressed: false,
             symmetric: false,
             opening: opening.map(str::to_owned),
+            loft_closed: None,
         }
     }
 
@@ -688,5 +747,120 @@ mod tests {
         assert!(decoded[0].opening.is_none());
         assert_eq!(decoded[0].operation, FeatureOperation::Shell);
         assert_eq!(decoded[0].value, Some(2.0));
+    }
+
+    fn loft_row(target: u128, closed: Option<bool>) -> FeatureHistoryRow {
+        FeatureHistoryRow {
+            order: 0,
+            operation: FeatureOperation::Loft,
+            target: EntityId(target),
+            inputs: Vec::new(),
+            value: None,
+            suppressed: false,
+            symmetric: false,
+            opening: None,
+            loft_closed: closed,
+        }
+    }
+
+    #[test]
+    fn record_loft_stores_the_closed_flag_and_no_value() {
+        let mut rows = Vec::new();
+        record_loft(
+            &mut rows,
+            EntityId(9),
+            vec![EntityId(1), EntityId(2)],
+            false,
+        );
+        record_loft(&mut rows, EntityId(9), vec![EntityId(1), EntityId(2)], true);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].operation, FeatureOperation::Loft);
+        assert!(rows[0].value.is_none());
+        assert_eq!(rows[0].loft_closed, Some(false));
+        assert_eq!(rows[1].loft_closed, Some(true));
+        assert_eq!(rows[0].order, 0);
+        assert_eq!(rows[1].order, 1);
+    }
+
+    #[test]
+    fn a_loft_closed_key_is_written_only_for_a_loft_row_that_carries_one() {
+        let drawing = drawing_with_body();
+        for closed in [false, true] {
+            let rows = vec![loft_row(9, Some(closed))];
+            let encoded = to_json(&rows, &drawing);
+            assert_eq!(encoded.len(), 1);
+            assert_eq!(encoded[0]["operation"], "loft");
+            assert_eq!(encoded[0]["loft_closed"], serde_json::json!(closed));
+            assert!(encoded[0].get("value").is_none());
+            let decoded = from_json(&encoded).expect("decode loft_closed");
+            assert_eq!(decoded[0].loft_closed, Some(closed));
+            assert_eq!(decoded[0].operation, FeatureOperation::Loft);
+            let live = live_rows(&rows, &drawing);
+            assert_eq!(live[0].loft_closed, Some(closed));
+        }
+
+        let legacy = vec![loft_row(9, None)];
+        let encoded = to_json(&legacy, &drawing);
+        assert!(
+            encoded[0].get("loft_closed").is_none(),
+            "a legacy loft row omits the key"
+        );
+        let decoded = from_json(&encoded).expect("decode legacy loft row");
+        assert_eq!(decoded[0].loft_closed, None);
+
+        let mut extrude = loft_row(9, Some(true));
+        extrude.operation = FeatureOperation::Extrude;
+        let encoded = to_json(&[extrude], &drawing);
+        assert!(
+            encoded[0].get("loft_closed").is_none(),
+            "a non-loft row never writes loft_closed"
+        );
+    }
+
+    #[test]
+    fn from_json_rejects_a_non_loft_or_non_boolean_loft_closed() {
+        let non_loft = vec![serde_json::json!({
+            "order": 0,
+            "operation": "extrude",
+            "target": 9,
+            "inputs": [1],
+            "value": 5.0,
+            "loft_closed": true,
+        })];
+        let error = from_json(&non_loft).expect_err("a non-loft loft_closed is refused");
+        assert!(error.starts_with("feature_history.loft_closed:"), "{error}");
+        for bad in [
+            serde_json::json!(1),
+            serde_json::json!("true"),
+            serde_json::json!(null),
+        ] {
+            let encoded = vec![serde_json::json!({
+                "order": 0,
+                "operation": "loft",
+                "target": 9,
+                "inputs": [1, 2],
+                "loft_closed": bad,
+            })];
+            let error = from_json(&encoded).expect_err("a non-boolean loft_closed is refused");
+            assert!(
+                error.starts_with("feature_history.loft_closed:"),
+                "{bad}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_old_loft_row_without_loft_closed_decodes_as_none() {
+        let encoded = vec![serde_json::json!({
+            "order": 0,
+            "operation": "loft",
+            "target": 9,
+            "inputs": [1, 2],
+        })];
+        let decoded = from_json(&encoded).expect("decode legacy loft row");
+        assert_eq!(decoded.len(), 1);
+        assert_eq!(decoded[0].operation, FeatureOperation::Loft);
+        assert_eq!(decoded[0].loft_closed, None);
+        assert!(decoded[0].value.is_none());
     }
 }

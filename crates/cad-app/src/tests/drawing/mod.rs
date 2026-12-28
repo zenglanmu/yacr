@@ -655,6 +655,10 @@ mod revolve;
 // `REVOLVE` base feature-history rebuild: FEATUREEDIT angle, suppress/delete/
 // reorder/rollback replay the recorded inputs and downstream cut/shell rows.
 mod revolve_base_rebuild;
+// `LOFT` base feature-history rebuild: the applied row records `loft_closed`,
+// suppress/delete/reorder/rollback replay the recorded whole-entity profiles
+// and downstream cut/shell rows, and FEATUREEDIT refuses a loft row.
+mod feature_loft_rebuild;
 // `SWEEP`: single and multi-segment straight paths.
 mod sweep;
 // `DRAWMODELITEMS`: derived drawing dimensions from visible model lines.

@@ -24,6 +24,7 @@ fn row(
         suppressed: false,
         symmetric: false,
         opening: None,
+        loft_closed: None,
     }
 }
 

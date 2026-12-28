@@ -1,13 +1,20 @@
 //! Dependency-aware rebuild of one applied-body feature chain.
 //!
 //! The target body's applied history is a small ordered program: one base
-//! EXTRUDE or REVOLVE, then EXTRUDECUT/SHELL operations on the same body.
+//! EXTRUDE, REVOLVE or LOFT, then EXTRUDECUT/SHELL operations on the same body.
 //! Editing any row re-runs the program from the base with the new value and
 //! replays the downstream rows. A base REVOLVE row replays its recorded inputs
 //! (profile geometry plus an optional construction-line axis) and angle through
 //! the same `revolve_setup`/`revolve_brep` path the `REVOLVE` command uses; when
 //! no construction line is among the inputs it uses the command's default world
-//! X axis. A `BooleanSubtract` row with `value = Some(depth)` and
+//! X axis. A base LOFT row replays its recorded whole-entity profile inputs
+//! through the same `app_loft_geom::loft_geometry` path the `LOFT` command uses
+//! with the row's `loft_closed` flag (open or closed); the loft base needs no
+//! solid modeler, and a legacy loft row without `loft_closed` refuses with
+//! `feature.loft_closed_missing` instead of guessing. `FEATUREEDIT` on a loft
+//! row is refused (`feature.edit_unsupported`) because a loft has no distance
+//! or angle to edit; the chain edit commands (suppress/delete/reorder/rollback)
+//! still replay it. A `BooleanSubtract` row with `value = Some(depth)` and
 //! `symmetric = false` is a blind cut: the recorded depth is kept and the
 //! direction follows the current rebuilt body's centroid relative to the
 //! profile plane. A row with `value = None` is through-all and recomputes its
@@ -20,10 +27,10 @@
 //! updates the row values with [`RebuildOutcome::values`].
 //!
 //! This is deliberately **not** a general parametric evaluator: it understands
-//! exactly the three downstream operations this build records, refuses a second
-//! base (extrude or revolve)/unknown row by name, and refuses a shell whose
-//! current body is no longer an axis-aligned box. SWEEP/LOFT bases stay
-//! unsupported: a chain with no extrude/revolve base refuses with
+//! exactly the two downstream operations this build records, refuses a second
+//! base (extrude, revolve or loft)/unknown row by name, and refuses a shell
+//! whose current body is no longer an axis-aligned box. A SWEEP base stays
+//! unsupported: a chain with no extrude, revolve or loft base refuses with
 //! `feature.rebuild_missing_base`.
 
 use crate::app_extrude::{
@@ -242,64 +249,102 @@ impl Application {
             .position(|row| {
                 matches!(
                     row.operation,
-                    cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+                    cad_db::FeatureOperation::Extrude
+                        | cad_db::FeatureOperation::Revolve
+                        | cad_db::FeatureOperation::Loft
                 )
             })
             .ok_or_else(|| {
                 invalid(
                     "feature.rebuild_missing_base",
-                    format!("body {} has no applied extrude or revolve base", target.0),
+                    format!(
+                        "body {} has no applied extrude, revolve or loft base",
+                        target.0
+                    ),
                 )
             })?;
         if rows[..base].iter().any(|row| {
             !matches!(
                 row.operation,
-                cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+                cad_db::FeatureOperation::Extrude
+                    | cad_db::FeatureOperation::Revolve
+                    | cad_db::FeatureOperation::Loft
             )
         }) {
             return Err(CadError::Unsupported(
-                "feature.rebuild_unsupported: rows before the base extrude or revolve cannot \
-                 be rebuilt"
+                "feature.rebuild_unsupported: rows before the base extrude, revolve or loft \
+                 cannot be rebuilt"
                     .into(),
             ));
         }
         let base_row = rows[base].clone();
-        let base_value = match edit {
-            Some((order, value)) if order == base_row.order => value,
-            _ => base_row.value.ok_or_else(|| {
-                invalid(
+        if base_row.operation == cad_db::FeatureOperation::Loft {
+            if base_row.loft_closed.is_none() {
+                return Err(invalid(
+                    "feature.loft_closed_missing",
+                    format!(
+                        "the loft base row {} has no loft_closed flag; refusing to guess \
+                         whether the profiles were lofted open or closed",
+                        base_row.order
+                    ),
+                ));
+            }
+            if base_row.symmetric {
+                return Err(invalid(
                     "feature.rebuild_value",
-                    match base_row.operation {
-                        cad_db::FeatureOperation::Extrude => "the extrude row has no distance",
-                        cad_db::FeatureOperation::Revolve => "the revolve row has no angle",
-                        _ => "the base row has no value",
-                    },
-                )
-            })?,
-        };
-        let base_value = match base_row.operation {
+                    "the loft base row cannot be symmetric",
+                ));
+            }
+            if edit.is_some_and(|(order, _)| order == base_row.order) {
+                return Err(CadError::Unsupported(
+                    "feature.edit_unsupported: loft has no editable distance or angle".into(),
+                ));
+            }
+        }
+        let edited_base =
+            edit.and_then(|(order, value)| (order == base_row.order).then_some(value));
+        let base_value: Option<f64> = match base_row.operation {
             cad_db::FeatureOperation::Extrude => {
+                let base_value = match edited_base {
+                    Some(value) => value,
+                    None => base_row.value.ok_or_else(|| {
+                        invalid("feature.rebuild_value", "the extrude row has no distance")
+                    })?,
+                };
                 let value = validate_extrude_distance(base_value)?;
-                if base_row.symmetric {
+                Some(if base_row.symmetric {
                     value.abs()
                 } else {
                     value
-                }
+                })
             }
             cad_db::FeatureOperation::Revolve => {
+                let base_value = match edited_base {
+                    Some(value) => value,
+                    None => base_row.value.ok_or_else(|| {
+                        invalid("feature.rebuild_value", "the revolve row has no angle")
+                    })?,
+                };
                 if base_row.symmetric {
                     return Err(invalid(
                         "feature.rebuild_value",
                         "the revolve base row cannot be symmetric",
                     ));
                 }
-                validate_revolve_angle(base_value)?
+                Some(validate_revolve_angle(base_value)?)
             }
-            _ => unreachable!("the base row was found as an extrude or revolve row"),
+            cad_db::FeatureOperation::Loft => None,
+            _ => unreachable!("the base row was found as an extrude, revolve or loft row"),
         };
-        let modeler = self.solid_modeler.clone().ok_or_else(|| {
-            CadError::Unsupported(crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into())
-        })?;
+        let modeler = self.solid_modeler.clone();
+        // The loft base builds its B-rep analytically and needs no modeler; an
+        // extrude/revolve base and every downstream cut/shell keep the old
+        // eager refusal when no modeler is injected.
+        if base_row.operation != cad_db::FeatureOperation::Loft && modeler.is_none() {
+            return Err(CadError::Unsupported(
+                crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into(),
+            ));
+        }
         if self.solid_boolean_running() {
             return Err(CadError::Unsupported(
                 "feature.rebuild_kernel_busy: a solid boolean is running".into(),
@@ -308,40 +353,69 @@ impl Application {
         let stamp = TaskStamp::new(document, generation);
         let mut brep = match base_row.operation {
             cad_db::FeatureOperation::Extrude => {
+                let modeler = require_modeler(&modeler)?;
+                let distance = base_value.ok_or_else(|| {
+                    invalid("feature.rebuild_value", "the extrude row has no distance")
+                })?;
                 let profile =
                     self.profile_from_refs(document, &refs_for(document, &base_row.inputs))?;
                 extrude_brep(
                     modeler.as_ref(),
                     &stamp,
                     &profile,
-                    base_value,
+                    distance,
                     base_row.symmetric,
                 )?
             }
             cad_db::FeatureOperation::Revolve => {
+                let modeler = require_modeler(&modeler)?;
+                let angle = base_value.ok_or_else(|| {
+                    invalid("feature.rebuild_value", "the revolve row has no angle")
+                })?;
                 let setup = self.revolve_setup(
                     document,
                     &refs_for(document, &base_row.inputs),
                     DEFAULT_REVOLVE_AXIS_CODE,
                 )?;
-                let (brep, _) = revolve_brep(modeler.as_ref(), &stamp, &setup, base_value)?;
+                let (brep, _) = revolve_brep(modeler.as_ref(), &stamp, &setup, angle)?;
                 brep
             }
-            _ => unreachable!("the base row was found as an extrude or revolve row"),
+            cad_db::FeatureOperation::Loft => {
+                let closed = base_row.loft_closed.ok_or_else(|| {
+                    invalid(
+                        "feature.loft_closed_missing",
+                        format!(
+                            "the loft base row {} has no loft_closed flag; refusing to guess \
+                             whether the profiles were lofted open or closed",
+                            base_row.order
+                        ),
+                    )
+                })?;
+                let drawing = self.drawing(document)?;
+                crate::app_loft_geom::rebuild_loft_brep(drawing, &base_row.inputs, closed)?
+            }
+            _ => unreachable!("the base row was found as an extrude, revolve or loft row"),
         };
-        let mut values = vec![(base_row.order, Some(base_value))];
+        let mut values = if base_row.operation == cad_db::FeatureOperation::Loft {
+            Vec::new()
+        } else {
+            vec![(base_row.order, base_value)]
+        };
         for row in rows.iter().skip(base + 1) {
             let edited = edit
                 .filter(|(order, _)| *order == row.order)
                 .map(|(_, value)| value);
             match row.operation {
-                cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve => {
+                cad_db::FeatureOperation::Extrude
+                | cad_db::FeatureOperation::Revolve
+                | cad_db::FeatureOperation::Loft => {
                     return Err(CadError::Unsupported(
                         "feature.rebuild_unsupported: a target with more than one base feature is not modelled"
                             .into(),
                     ))
                 }
                 cad_db::FeatureOperation::BooleanSubtract => {
+                    let modeler = require_modeler(&modeler)?;
                     let profile = self.profile_from_refs(document, &refs_for(document, &row.inputs))?;
                     // A non-symmetric row's recorded value is the blind depth;
                     // a symmetric row's value is its mid-plane total width.
@@ -371,6 +445,7 @@ impl Application {
                     values.push((row.order, stored));
                 }
                 cad_db::FeatureOperation::Shell => {
+                    let modeler = require_modeler(&modeler)?;
                     let wall = edited.or(row.value).ok_or_else(|| {
                         invalid("feature.rebuild_value", "the shell row has no wall value")
                     })?;
@@ -410,6 +485,12 @@ impl Application {
         }
         Ok(RebuildOutcome { brep, values })
     }
+}
+
+fn require_modeler(modeler: &Option<Arc<dyn SolidModeler>>) -> CadResult<Arc<dyn SolidModeler>> {
+    modeler.clone().ok_or_else(|| {
+        CadError::Unsupported(crate::app_drawing::solids::SOLID_MODELER_UNSUPPORTED.into())
+    })
 }
 
 fn refs_for(document: DocumentId, ids: &[EntityId]) -> Vec<SelectionRef> {

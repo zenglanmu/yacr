@@ -255,6 +255,7 @@ mod tests {
     }
 }
 mod drawing_view_rotations_gate;
+mod feature_history_loft_closed_gate;
 mod feature_history_opening_gate;
 mod max_entry_bytes;
 mod max_entry_bytes_gate;

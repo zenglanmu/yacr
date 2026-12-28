@@ -307,6 +307,15 @@ pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING: u32 = 98;
 /// drop the table and reopen the view unrotated, so the read gate refuses a
 /// lower-minor archive carrying the table.
 pub(crate) const FORMAT_MINOR_DRAWING_VIEW_ROTATIONS: u32 = 99;
+/// An applied feature-history `loft` row records its open/closed mode in the
+/// optional `loft_closed` boolean key (minor 100). The writer emits the key for
+/// every loft row the command records (both `false` and `true`), so a document
+/// with a new loft row takes this tier; a legacy loft row without the key (and
+/// every non-loft row) keeps its lower minor. A pre-100 reader cannot rebuild a
+/// loft base, so the read gate refuses a lower-minor archive carrying the key;
+/// an old archive with a legacy loft row still opens, and its rebuild refuses
+/// with `feature.loft_closed_missing` rather than guessing the mode.
+pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED: u32 = 100;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -367,6 +376,8 @@ const _: () =
     assert!(FORMAT_MINOR_PIERCE_ELLIPSE_SEGMENT + 1 == FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING);
 const _: () =
     assert!(FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING + 1 == FORMAT_MINOR_DRAWING_VIEW_ROTATIONS);
+const _: () =
+    assert!(FORMAT_MINOR_DRAWING_VIEW_ROTATIONS + 1 == FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -412,6 +423,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // A loft feature-history row recording its open/closed mode is the newest
+    // tier (100): a pre-100 reader cannot replay a loft base, so refuse instead
+    // of dropping the flag or guessing the geometry. Legacy loft rows without
+    // the key and non-loft rows keep their lower minor.
+    if snapshot.has_feature_history_loft_closed() {
+        return FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED;
+    }
     // Persisted DRAWVIEW rotation rows are the newest tier (99): a pre-99
     // reader would drop the table and reopen the rotated view unrotated, so
     // refuse instead. A document without rotation records omits the table and

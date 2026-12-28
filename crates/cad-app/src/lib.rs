@@ -543,6 +543,7 @@ mod app_draft_check;
 mod app_drawing;
 mod app_interference;
 mod app_loft;
+mod app_loft_geom;
 mod app_section_props;
 mod app_section_props_arc;
 mod app_section_props_geom;

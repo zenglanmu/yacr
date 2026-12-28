@@ -271,6 +271,7 @@ fn feature_edit_replays_a_symmetric_cut_about_its_profile_plane() {
             suppressed: false,
             symmetric: false,
             opening: None,
+            loft_closed: None,
         },
         crate::FeatureHistoryRow {
             order: 1,
@@ -284,6 +285,7 @@ fn feature_edit_replays_a_symmetric_cut_about_its_profile_plane() {
             suppressed: false,
             symmetric: true,
             opening: None,
+            loft_closed: None,
         },
     ];
     execute(

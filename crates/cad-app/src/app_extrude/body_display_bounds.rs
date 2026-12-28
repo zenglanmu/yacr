@@ -102,6 +102,14 @@ impl Application {
             }
             cad_db::FeatureOperation::BooleanSubtract => validate_cut_edit_value(input.value)?,
             cad_db::FeatureOperation::Shell => validate_shell_edit_value(input.value)?,
+            // A loft has no distance or angle to edit: the chain edit commands
+            // replay its recorded profiles/closed flag, but FEATUREEDIT has no
+            // scalar to replace and refuses without touching the chain.
+            cad_db::FeatureOperation::Loft => {
+                return Err(CadError::Unsupported(
+                    "feature.edit_unsupported: loft has no editable distance or angle".into(),
+                ))
+            }
             other => {
                 return Err(CadError::Unsupported(format!(
                     "feature.edit_unsupported: {} has no rebuild evaluator",

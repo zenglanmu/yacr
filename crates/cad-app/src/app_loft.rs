@@ -15,6 +15,10 @@
 //! one ordinary `AcDb3dSolid` in one transaction / one undo.
 //! `LOFT CLOSED` additionally joins the last section back to the first with no
 //! end caps; it needs at least three sections (`loft.closed_sections`).
+//! The applied-history row records the whole-entity inputs and the
+//! `loft_closed` flag; sub-element and block-member selections are refused as
+//! `loft.not_addressable` before recording, and the rebuild chain replays the
+//! same geometry through `app_loft_geom::rebuild_loft_brep`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -30,22 +34,8 @@ use cad_domain::{
 };
 use cad_geometry::arbitrary_axis;
 
-/// How close two normals must be to count as parallel.
-const PARALLEL_TOLERANCE: f64 = 1e-6;
-/// Relative tolerance for the side-quad coplanarity check.
-const PLANAR_TOLERANCE: f64 = 1e-7;
-
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
-}
-
-fn reframe(error: CadError) -> CadError {
-    match error {
-        CadError::InvalidInput(message) => {
-            CadError::InvalidInput(message.replacen("followme.", "loft.", 1))
-        }
-        other => other,
-    }
 }
 
 fn cross(a: Point3, b: Point3) -> Point3 {
@@ -312,196 +302,234 @@ fn loops_from_refs(
             continue;
         }
         seen.push(reference.entity);
-        let entity = drawing.entity(reference.entity).ok_or_else(|| {
-            invalid(
-                "loft.missing",
-                format!("entity {} does not exist any more", reference.entity.0),
-            )
-        })?;
-        if entity.space != cad_domain::SpaceId::Model {
-            return Err(invalid(
-                "loft.not_model_space",
-                format!("entity {} is not in model space", entity.id.0),
-            ));
-        }
-        // Construction geometry is not a loft section/edge: skip it so a
-        // construction curve inside a section selection cannot join the ring.
-        if drawing.entity_render_attributes(entity.id).construction {
+        push_loops_from_entity(drawing, reference.entity, &mut loops, &mut edges)?;
+    }
+    finish_loops(loops, &mut edges)
+}
+
+/// Parse the recorded whole-entity inputs of an applied LOFT row in order.
+///
+/// This mirrors [`loops_from_refs`] for the history path, where only entity ids
+/// (no document/instance/sub-element) are persisted: duplicates are ignored and
+/// construction entities are skipped exactly like the command selection.
+pub(crate) fn loft_loops_from_entities(
+    drawing: &cad_db::DrawingDatabase,
+    ids: &[EntityId],
+) -> CadResult<Vec<(Vec<Point3>, bool)>> {
+    let mut loops: Vec<(Vec<Point3>, bool)> = Vec::new();
+    let mut edges: Vec<ProfileEdge> = Vec::new();
+    let mut seen: Vec<EntityId> = Vec::new();
+    for id in ids {
+        if seen.contains(id) {
             continue;
         }
-        match &entity.geometry {
-            SemanticGeometry::Polyline {
-                points,
-                bulges,
-                closed,
-                ..
-            } => {
-                if !*closed {
-                    return Err(invalid(
-                        "loft.profile_open",
-                        format!("polyline {} is not closed", entity.id.0),
-                    ));
-                }
-                if bulges.iter().any(|bulge| bulge.abs() > 1e-12) {
-                    return Err(invalid(
-                        "loft.profile_unsupported",
-                        format!(
-                            "polyline {} has arc segments; LOFT accepts straight polygons only",
-                            entity.id.0
-                        ),
-                    ));
-                }
-                if points.len() < 3 {
-                    return Err(invalid(
-                        "loft.profile_degenerate",
-                        format!("polyline {} has fewer than three vertices", entity.id.0),
-                    ));
-                }
-                loops.push((points.clone(), false));
+        seen.push(*id);
+        push_loops_from_entity(drawing, *id, &mut loops, &mut edges)?;
+    }
+    finish_loops(loops, &mut edges)
+}
+
+fn push_loops_from_entity(
+    drawing: &cad_db::DrawingDatabase,
+    id: EntityId,
+    loops: &mut Vec<(Vec<Point3>, bool)>,
+    edges: &mut Vec<ProfileEdge>,
+) -> CadResult<()> {
+    let entity = drawing.entity(id).ok_or_else(|| {
+        invalid(
+            "loft.missing",
+            format!("entity {} does not exist any more", id.0),
+        )
+    })?;
+    if entity.space != cad_domain::SpaceId::Model {
+        return Err(invalid(
+            "loft.not_model_space",
+            format!("entity {} is not in model space", entity.id.0),
+        ));
+    }
+    // Construction geometry is not a loft section/edge: skip it so a
+    // construction curve inside a section selection cannot join the ring.
+    if drawing.entity_render_attributes(entity.id).construction {
+        return Ok(());
+    }
+    match &entity.geometry {
+        SemanticGeometry::Polyline {
+            points,
+            bulges,
+            closed,
+            ..
+        } => {
+            if !*closed {
+                return Err(invalid(
+                    "loft.profile_open",
+                    format!("polyline {} is not closed", entity.id.0),
+                ));
             }
-            SemanticGeometry::Line { start, end } => edges.push(ProfileEdge::Line {
-                start: *start,
-                end: *end,
-            }),
-            SemanticGeometry::Circle {
-                center,
-                normal,
-                radius,
-            } => {
-                if !(radius.is_finite() && *radius > 0.0) {
-                    return Err(invalid(
-                        "loft.profile_degenerate",
-                        "a circle profile has no positive radius",
-                    ));
-                }
-                loops.push((sample_circle(*center, *normal, *radius), true));
-            }
-            SemanticGeometry::Ellipse {
-                center,
-                normal,
-                major_axis,
-                ratio,
-                start,
-                sweep,
-                ..
-            } => {
-                let major = length(*major_axis);
-                if !(major.is_finite() && major > 0.0) || !(ratio.is_finite() && *ratio > 0.0) {
-                    return Err(invalid(
-                        "loft.profile_degenerate",
-                        "an ellipse profile has a non-positive axis or ratio",
-                    ));
-                }
-                let major_unit = normalized(*major_axis).ok_or_else(|| {
-                    invalid(
-                        "loft.profile_degenerate",
-                        "the ellipse major axis has no direction",
-                    )
-                })?;
-                let minor_unit = normalized(cross(*normal, major_unit)).ok_or_else(|| {
-                    invalid(
-                        "loft.profile_degenerate",
-                        "the ellipse normal and major axis do not define a plane",
-                    )
-                })?;
-                let minor = major * *ratio;
-                let point_at = |angle: f64| {
-                    add(
-                        *center,
-                        add(
-                            mul(major_unit, major * angle.cos()),
-                            mul(minor_unit, minor * angle.sin()),
-                        ),
-                    )
-                };
-                if sweep.abs() >= std::f64::consts::TAU - 1e-9 {
-                    let mut points = Vec::with_capacity(48);
-                    for index in 0..48 {
-                        points.push(point_at(
-                            *start + std::f64::consts::TAU * index as f64 / 48.0,
-                        ));
-                    }
-                    loops.push((points, true));
-                } else {
-                    if sweep.abs() <= 1e-9 {
-                        return Err(invalid(
-                            "loft.profile_degenerate",
-                            "a partial ellipse has zero sweep",
-                        ));
-                    }
-                    let start_point = point_at(*start);
-                    let end_point = point_at(*start + *sweep);
-                    edges.push(ProfileEdge::EllipseArc {
-                        start: start_point,
-                        end: end_point,
-                        center: *center,
-                        major_unit,
-                        minor_unit,
-                        major,
-                        minor,
-                        start_angle: *start,
-                        sweep: *sweep,
-                    });
-                }
-            }
-            SemanticGeometry::Arc {
-                center,
-                normal,
-                radius,
-                start,
-                sweep,
-            } => {
-                if !(radius.is_finite() && *radius > 0.0) {
-                    return Err(invalid(
-                        "loft.profile_degenerate",
-                        "an arc profile has no positive radius",
-                    ));
-                }
-                let axis = normalize(*normal).ok_or_else(|| {
-                    invalid("loft.profile_degenerate", "an arc profile has no plane")
-                })?;
-                let (u, v, _) = arbitrary_axis(axis);
-                let point_at = |angle: f64| {
-                    add(
-                        *center,
-                        add(mul(u, *radius * angle.cos()), mul(v, *radius * angle.sin())),
-                    )
-                };
-                if sweep.abs() >= std::f64::consts::TAU - 1e-9 {
-                    loops.push((sample_circle(*center, axis, *radius), true));
-                } else {
-                    if sweep.abs() <= 1e-9 {
-                        return Err(invalid(
-                            "loft.profile_degenerate",
-                            "an arc profile has zero sweep",
-                        ));
-                    }
-                    let start_point = point_at(*start);
-                    let end_point = point_at(*start + *sweep);
-                    edges.push(ProfileEdge::Arc {
-                        start: start_point,
-                        end: end_point,
-                        center: *center,
-                        u,
-                        v,
-                        radius: *radius,
-                        start_angle: *start,
-                        sweep: *sweep,
-                    });
-                }
-            }
-            _ => {
+            if bulges.iter().any(|bulge| bulge.abs() > 1e-12) {
                 return Err(invalid(
                     "loft.profile_unsupported",
                     format!(
-                        "entity {} is not a closed straight-line profile",
+                        "polyline {} has arc segments; LOFT accepts straight polygons only",
                         entity.id.0
                     ),
-                ))
+                ));
+            }
+            if points.len() < 3 {
+                return Err(invalid(
+                    "loft.profile_degenerate",
+                    format!("polyline {} has fewer than three vertices", entity.id.0),
+                ));
+            }
+            loops.push((points.clone(), false));
+        }
+        SemanticGeometry::Line { start, end } => edges.push(ProfileEdge::Line {
+            start: *start,
+            end: *end,
+        }),
+        SemanticGeometry::Circle {
+            center,
+            normal,
+            radius,
+        } => {
+            if !(radius.is_finite() && *radius > 0.0) {
+                return Err(invalid(
+                    "loft.profile_degenerate",
+                    "a circle profile has no positive radius",
+                ));
+            }
+            loops.push((sample_circle(*center, *normal, *radius), true));
+        }
+        SemanticGeometry::Ellipse {
+            center,
+            normal,
+            major_axis,
+            ratio,
+            start,
+            sweep,
+            ..
+        } => {
+            let major = length(*major_axis);
+            if !(major.is_finite() && major > 0.0) || !(ratio.is_finite() && *ratio > 0.0) {
+                return Err(invalid(
+                    "loft.profile_degenerate",
+                    "an ellipse profile has a non-positive axis or ratio",
+                ));
+            }
+            let major_unit = normalized(*major_axis).ok_or_else(|| {
+                invalid(
+                    "loft.profile_degenerate",
+                    "the ellipse major axis has no direction",
+                )
+            })?;
+            let minor_unit = normalized(cross(*normal, major_unit)).ok_or_else(|| {
+                invalid(
+                    "loft.profile_degenerate",
+                    "the ellipse normal and major axis do not define a plane",
+                )
+            })?;
+            let minor = major * *ratio;
+            let point_at = |angle: f64| {
+                add(
+                    *center,
+                    add(
+                        mul(major_unit, major * angle.cos()),
+                        mul(minor_unit, minor * angle.sin()),
+                    ),
+                )
+            };
+            if sweep.abs() >= std::f64::consts::TAU - 1e-9 {
+                let mut points = Vec::with_capacity(48);
+                for index in 0..48 {
+                    points.push(point_at(
+                        *start + std::f64::consts::TAU * index as f64 / 48.0,
+                    ));
+                }
+                loops.push((points, true));
+            } else {
+                if sweep.abs() <= 1e-9 {
+                    return Err(invalid(
+                        "loft.profile_degenerate",
+                        "a partial ellipse has zero sweep",
+                    ));
+                }
+                let start_point = point_at(*start);
+                let end_point = point_at(*start + *sweep);
+                edges.push(ProfileEdge::EllipseArc {
+                    start: start_point,
+                    end: end_point,
+                    center: *center,
+                    major_unit,
+                    minor_unit,
+                    major,
+                    minor,
+                    start_angle: *start,
+                    sweep: *sweep,
+                });
             }
         }
+        SemanticGeometry::Arc {
+            center,
+            normal,
+            radius,
+            start,
+            sweep,
+        } => {
+            if !(radius.is_finite() && *radius > 0.0) {
+                return Err(invalid(
+                    "loft.profile_degenerate",
+                    "an arc profile has no positive radius",
+                ));
+            }
+            let axis = normalize(*normal)
+                .ok_or_else(|| invalid("loft.profile_degenerate", "an arc profile has no plane"))?;
+            let (u, v, _) = arbitrary_axis(axis);
+            let point_at = |angle: f64| {
+                add(
+                    *center,
+                    add(mul(u, *radius * angle.cos()), mul(v, *radius * angle.sin())),
+                )
+            };
+            if sweep.abs() >= std::f64::consts::TAU - 1e-9 {
+                loops.push((sample_circle(*center, axis, *radius), true));
+            } else {
+                if sweep.abs() <= 1e-9 {
+                    return Err(invalid(
+                        "loft.profile_degenerate",
+                        "an arc profile has zero sweep",
+                    ));
+                }
+                let start_point = point_at(*start);
+                let end_point = point_at(*start + *sweep);
+                edges.push(ProfileEdge::Arc {
+                    start: start_point,
+                    end: end_point,
+                    center: *center,
+                    u,
+                    v,
+                    radius: *radius,
+                    start_angle: *start,
+                    sweep: *sweep,
+                });
+            }
+        }
+        _ => {
+            return Err(invalid(
+                "loft.profile_unsupported",
+                format!(
+                    "entity {} is not a closed straight-line profile",
+                    entity.id.0
+                ),
+            ))
+        }
     }
-    for component in edge_components(&edges) {
+    Ok(())
+}
+
+fn finish_loops(
+    mut loops: Vec<(Vec<Point3>, bool)>,
+    edges: &mut Vec<ProfileEdge>,
+) -> CadResult<Vec<(Vec<Point3>, bool)>> {
+    for component in edge_components(edges.as_slice()) {
         loops.push(ring_from_edges(&component)?);
     }
     if loops.len() < 2 {
@@ -514,250 +542,6 @@ fn loops_from_refs(
         ));
     }
     Ok(loops)
-}
-
-/// One planar polygon ready for the loft.
-struct Section {
-    points: Vec<Point3>,
-    normal: Point3,
-    origin: Point3,
-    /// Whether the section is a sampled circle/ellipse rather than a polygon.
-    sampled: bool,
-}
-
-fn section(points: Vec<Point3>, sampled: bool) -> CadResult<Section> {
-    if points.len() < 3 {
-        return Err(invalid(
-            "loft.profile_degenerate",
-            "a profile has fewer than three vertices",
-        ));
-    }
-    let (normal, origin) = profile_plane(&points).map_err(reframe)?;
-    check_planar(&points, normal, origin).map_err(reframe)?;
-    check_simple(&points).map_err(reframe)?;
-    Ok(Section {
-        points,
-        normal,
-        origin,
-        sampled,
-    })
-}
-
-fn plane_face(id: u32, cycle: &[Point3]) -> CadResult<BrepFace> {
-    let origin = cycle[0];
-    let u_dir = normalized(sub(cycle[1], origin))
-        .ok_or_else(|| invalid("loft.degenerate", "a face edge has zero length"))?;
-    let normal = normalized(cross(sub(cycle[1], origin), sub(cycle[2], origin)))
-        .ok_or_else(|| invalid("loft.degenerate", "a face cycle is collinear or degenerate"))?;
-    Ok(BrepFace {
-        id,
-        surface: BrepSurface::Plane {
-            origin,
-            normal,
-            u_dir,
-        },
-        reversed: false,
-        loops: vec![BrepLoop {
-            edges: (0..cycle.len())
-                .map(|index| BrepCurve::Line {
-                    start: cycle[index],
-                    end: cycle[(index + 1) % cycle.len()],
-                })
-                .collect(),
-        }],
-        tolerance: None,
-        domain: None,
-    })
-}
-
-/// Rotate `top` so its vertex `offset` lines up with `bottom[0]`.
-fn rotated_ring(top: &[Point3], offset: usize) -> Vec<Point3> {
-    (0..top.len())
-        .map(|index| top[(index + offset) % top.len()])
-        .collect()
-}
-
-/// The offset that minimises the squared distance between corresponding vertices.
-fn best_offset(bottom: &[Point3], top: &[Point3]) -> usize {
-    let mut best = 0usize;
-    let mut best_cost = f64::INFINITY;
-    for offset in 0..top.len() {
-        let cost: f64 = (0..bottom.len())
-            .map(|index| {
-                let d = sub(bottom[index], top[(index + offset) % top.len()]);
-                d.x * d.x + d.y * d.y + d.z * d.z
-            })
-            .sum();
-        if cost < best_cost {
-            best_cost = cost;
-            best = offset;
-        }
-    }
-    best
-}
-
-/// Append one side band between two aligned section rings: each corresponding
-/// edge pair becomes one planar quad, or two planar triangles when twisted.
-#[allow(clippy::too_many_arguments)]
-fn push_side_band(
-    lower: &[Point3],
-    upper: &[Point3],
-    count: usize,
-    faces: &mut Vec<BrepFace>,
-    face_id: &mut u32,
-    split_sides: &mut bool,
-    scale: &mut f64,
-) -> CadResult<()> {
-    for index in 0..count {
-        let next = (index + 1) % count;
-        let quad = [lower[index], lower[next], upper[next], upper[index]];
-        let normal = normalized(cross(sub(quad[1], quad[0]), sub(quad[2], quad[0])))
-            .ok_or_else(|| invalid("loft.degenerate", "a side quad is degenerate"))?;
-        let height = dot(sub(quad[3], quad[0]), normal).abs();
-        *scale = (*scale).max(dot(sub(quad[1], quad[0]), sub(quad[1], quad[0])).sqrt());
-        if height > PLANAR_TOLERANCE * (1.0 + *scale) {
-            // A twisted band has no planar quad; split it into two planar
-            // triangles and label the band as a faceted approximation.
-            faces.push(plane_face(*face_id, &[quad[0], quad[1], quad[2]])?);
-            *face_id += 1;
-            faces.push(plane_face(*face_id, &[quad[0], quad[2], quad[3]])?);
-            *face_id += 1;
-            *split_sides = true;
-        } else {
-            faces.push(plane_face(*face_id, &quad)?);
-            *face_id += 1;
-        }
-    }
-    Ok(())
-}
-
-fn loft_solid(mut sections: Vec<Section>, closed: bool) -> CadResult<(BrepData, Mesh, bool, bool)> {
-    if sections.len() < 2 {
-        return Err(invalid(
-            "loft.profile_count",
-            "LOFT needs at least two closed profiles",
-        ));
-    }
-    let up = sections[0].normal;
-    let mut skewed = false;
-    for section in &mut sections {
-        let alignment = dot(up, section.normal);
-        if alignment.abs() < 1.0 - PARALLEL_TOLERANCE {
-            skewed = true;
-        }
-        if alignment < 0.0 {
-            section.points.reverse();
-            section.normal = Point3 {
-                x: -section.normal.x,
-                y: -section.normal.y,
-                z: -section.normal.z,
-            };
-        }
-    }
-    let anchor = sections[0].origin;
-    sections
-        .sort_by(|a, b| dot(sub(a.origin, anchor), up).total_cmp(&dot(sub(b.origin, anchor), up)));
-    for pair in sections.windows(2) {
-        if dot(sub(pair[1].origin, pair[0].origin), up).abs() <= 1e-9 {
-            return Err(invalid(
-                "loft.section_order",
-                "two sections project to the same station along the loft axis, so their order is                  ambiguous",
-            ));
-        }
-    }
-    let count = sections[0].points.len();
-    if sections.iter().any(|section| section.points.len() != count) {
-        return Err(invalid(
-            "loft.vertex_count",
-            "the profiles do not all have the same vertex count",
-        ));
-    }
-    let first_points = sections[0].points.clone();
-    for section in sections.iter_mut().skip(1) {
-        let offset = best_offset(&first_points, &section.points);
-        section.points = rotated_ring(&section.points, offset);
-    }
-
-    let mut split_sides = false;
-    let mut scale: f64 = 0.0;
-    // A closed loft joins the last ring back to the first and leaves out both
-    // end caps, so every section ring is shared by two side bands.
-    let band_count = if closed {
-        sections.len()
-    } else {
-        sections.len() - 1
-    };
-    let mut faces = Vec::with_capacity(if closed {
-        band_count * count
-    } else {
-        2 + band_count * count
-    });
-    let mut face_id = 0u32;
-    if !closed {
-        let mut bottom = sections[0].points.clone();
-        bottom.reverse();
-        faces.push(plane_face(0, &bottom)?);
-        faces.push(plane_face(1, &sections[sections.len() - 1].points)?);
-        face_id = 2;
-    }
-    for band in 0..band_count {
-        let lower = &sections[band];
-        let upper = &sections[(band + 1) % sections.len()];
-        push_side_band(
-            &lower.points,
-            &upper.points,
-            count,
-            &mut faces,
-            &mut face_id,
-            &mut split_sides,
-            &mut scale,
-        )?;
-    }
-
-    let mut vertices = Vec::with_capacity(sections.len() * count);
-    for section in &sections {
-        vertices.extend(section.points.iter().copied());
-    }
-    let mut triangles =
-        Vec::with_capacity(if closed { 0 } else { 2 * (count - 2) } + 2 * count * band_count);
-    if !closed {
-        for index in 1..count - 1 {
-            triangles.push([0, (index + 1) as u32, index as u32]);
-        }
-        let top_base = ((sections.len() - 1) * count) as u32;
-        for index in 1..count - 1 {
-            triangles.push([
-                top_base,
-                top_base + index as u32,
-                top_base + (index + 1) as u32,
-            ]);
-        }
-    }
-    for band in 0..band_count {
-        let lower = (band * count) as u32;
-        let upper = (((band + 1) % sections.len()) * count) as u32;
-        for index in 0..count {
-            let next = ((index + 1) % count) as u32;
-            triangles.push([lower + index as u32, lower + next, upper + next]);
-            triangles.push([lower + index as u32, upper + next, upper + index as u32]);
-        }
-    }
-    let mesh = Mesh {
-        vertices,
-        triangles,
-        ..Mesh::default()
-    };
-    Ok((
-        BrepData {
-            shells: vec![BrepShell { id: 0, faces }],
-            placement: None,
-            tolerance: None,
-            kernel_record: None,
-        },
-        mesh,
-        split_sides,
-        skewed,
-    ))
 }
 
 impl Application {
@@ -786,23 +570,15 @@ impl Application {
         };
         let drawing = self.drawing(command.document)?.clone();
         let loops = loops_from_refs(&drawing, command.document, refs)?;
-        if closed && loops.len() < 3 {
-            return Err(invalid(
-                "loft.closed_sections",
-                format!(
-                    "a closed loft needs at least three sections, got {}",
-                    loops.len()
-                ),
-            ));
-        }
-        let sections = loops
-            .into_iter()
-            .map(|(points, sampled)| section(points, sampled))
-            .collect::<CadResult<Vec<_>>>()?;
-        let vertex_count = sections[0].points.len();
-        let section_count = sections.len();
-        let sampled = sections.iter().any(|section| section.sampled);
-        let (brep, mesh, split_sides, skewed) = loft_solid(sections, closed)?;
+        let crate::app_loft_geom::LoftGeometry {
+            brep,
+            mesh,
+            split_sides,
+            skewed,
+            sampled,
+            vertex_count,
+            section_count,
+        } = crate::app_loft_geom::loft_geometry(loops, closed)?;
         let body = Body3d {
             kind: BodyKind::Solid,
             exact: BodyExact::Exact(Box::new(brep)),
@@ -823,12 +599,11 @@ impl Application {
         )?;
         if let Some(object) = outcome.objects.first() {
             let inputs: Vec<EntityId> = refs.iter().map(|reference| reference.entity).collect();
-            crate::feature_history::record(
+            crate::feature_history::record_loft(
                 &mut session.feature_history,
-                cad_db::FeatureOperation::Loft,
                 cad_domain::EntityId(object.0),
                 inputs,
-                None,
+                closed,
             );
         }
         if sampled {

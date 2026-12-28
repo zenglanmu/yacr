@@ -74,6 +74,16 @@ impl DocumentSnapshot {
             })
     }
 
+    /// Whether any applied feature-history row records an open/closed loft
+    /// (`loft_closed`, minor 100). The writer emits the key for every recorded
+    /// loft row (both `false` and `true`) and omits it for legacy loft rows and
+    /// every non-loft row, so a present key is the only evidence of the tier.
+    pub fn has_feature_history_loft_closed(&self) -> bool {
+        self.tables
+            .get(TableKind::FeatureHistory)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("loft_closed").is_some()))
+    }
+
     /// Whether this document carries construction guides (`tables/guides.json`,
     /// minor 26).
     pub fn has_guides(&self) -> bool {

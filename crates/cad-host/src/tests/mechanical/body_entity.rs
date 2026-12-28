@@ -371,6 +371,7 @@ pub(crate) fn applied_feature_history_projects_before_schema_features_with_appli
                 suppressed: false,
                 symmetric: false,
                 opening: None,
+                loft_closed: None,
             },
             FeatureHistoryRow {
                 order: 1,
@@ -381,6 +382,7 @@ pub(crate) fn applied_feature_history_projects_before_schema_features_with_appli
                 suppressed: false,
                 symmetric: false,
                 opening: None,
+                loft_closed: None,
             },
             FeatureHistoryRow {
                 order: 2,
@@ -391,6 +393,7 @@ pub(crate) fn applied_feature_history_projects_before_schema_features_with_appli
                 suppressed: false,
                 symmetric: false,
                 opening: None,
+                loft_closed: None,
             },
         ];
     }

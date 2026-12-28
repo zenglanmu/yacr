@@ -1,7 +1,7 @@
 //! `ROLLBACK <order>` / `ROLLFORWARD`: per-target applied-history markers.
 //!
 //! Rolling back re-runs **every live target body's** chain only up to the marker:
-//! each body's base extrude/revolve and its rows at or below `order` are rebuilt,
+//! each body's base extrude/revolve/loft and its rows at or below `order` are rebuilt,
 //! downstream rows stay in the history but are not evaluated, so every body
 //! really shows the rolled-back state. `ROLLFORWARD` clears all markers and
 //! rebuilds the full chains. Both are one transaction / one undo step.
@@ -80,7 +80,9 @@ impl Application {
                 .find(|row| {
                     matches!(
                         row.operation,
-                        cad_db::FeatureOperation::Extrude | cad_db::FeatureOperation::Revolve
+                        cad_db::FeatureOperation::Extrude
+                            | cad_db::FeatureOperation::Revolve
+                            | cad_db::FeatureOperation::Loft
                     )
                 })
                 .map(|row| row.order)

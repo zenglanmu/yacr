@@ -20,6 +20,11 @@
 //! instead of inventing a rebuild. A feature whose row or target body is gone
 //! is refused (`feature.edit_missing`) rather than silently skipped.
 //!
+//! A `loft` row has no distance or angle: the chain edit commands replay it
+//! from its recorded profiles and `loft_closed` flag, but `FEATUREEDIT` refuses
+//! it with `feature.edit_unsupported` (and a legacy row missing `loft_closed`
+//! refuses rebuild with `feature.loft_closed_missing`) with zero writes.
+//!
 //! An edited `extrude` value uses the `EXTRUDE` distance rule. An edited
 //! `boolean_subtract` value is the blind depth (or the mid-plane total width
 //! for a symmetric row) and must be finite, positive and at most the same
