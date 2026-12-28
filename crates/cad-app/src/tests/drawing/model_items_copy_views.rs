@@ -75,12 +75,7 @@ fn detail_view(app: &mut Application, session: &mut SessionState, cx: f64, cy: f
     .unwrap_or_else(|error| panic!("DETAILVIEW {cx} {cy} {r}: {error}"));
 }
 
-fn section_view(
-    app: &mut Application,
-    session: &mut SessionState,
-    start: [f64; 2],
-    end: [f64; 2],
-) {
+fn section_view(app: &mut Application, session: &mut SessionState, start: [f64; 2], end: [f64; 2]) {
     run(
         app,
         session,
@@ -206,7 +201,10 @@ fn written_rows(app: &Application, outcome: &CommandOutcome) -> Vec<String> {
 }
 
 fn count_text(texts: &[String], expected: &str) -> usize {
-    texts.iter().filter(|text| text.as_str() == expected).count()
+    texts
+        .iter()
+        .filter(|text| text.as_str() == expected)
+        .count()
 }
 
 fn close(a: f64, b: f64) -> bool {
@@ -263,7 +261,10 @@ fn expected_dimension_line(
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     let length = dx.hypot(dy);
-    assert!(length > 1e-9, "the projected fixture line must not be degenerate");
+    assert!(
+        length > 1e-9,
+        "the projected fixture line must not be degenerate"
+    );
     let (tx, ty) = (-dy / length, dx / length);
     let mut nx = tx * 6.0;
     let mut ny = ty * 6.0;
@@ -473,11 +474,8 @@ fn model_items_with_a_selected_detail_copy_use_the_detail_viewport_clip() {
             "written x {x} must be right of the parent view's clip"
         );
     }
-    let ((ax, ay), (bx, by), (tx, ty)) = expected_dimension_line(
-        &detail,
-        p3(70.0, 35.0, 0.0),
-        p3(80.0, 35.0, 0.0),
-    );
+    let ((ax, ay), (bx, by), (tx, ty)) =
+        expected_dimension_line(&detail, p3(70.0, 35.0, 0.0), p3(80.0, 35.0, 0.0));
     assert_has_line(
         &written,
         (ax, ay),
@@ -503,12 +501,8 @@ fn model_items_with_a_selected_detail_copy_use_the_detail_viewport_clip() {
     // the outer rectangle, the inner rectangle and the crossing line all fit
     // its left band, so nine lines are dimensioned.
     let (mut base_app, mut base_session) = detail_sheet(entities);
-    let baseline = execute(
-        &mut base_app,
-        &mut base_session,
-        CommandId::DrawModelItems,
-    )
-    .expect("baseline DRAWMODELITEMS");
+    let baseline = execute(&mut base_app, &mut base_session, CommandId::DrawModelItems)
+        .expect("baseline DRAWMODELITEMS");
     assert_eq!(
         baseline.objects.len(),
         36,
@@ -620,12 +614,8 @@ fn model_items_with_a_selected_section_copy_use_the_section_viewport_projection(
     // Without a selection the default first viewport fits the whole model
     // bounds, including the y = 120 line: all five lines are dimensioned.
     let (mut base_app, mut base_session) = section_sheet(entities);
-    let baseline = execute(
-        &mut base_app,
-        &mut base_session,
-        CommandId::DrawModelItems,
-    )
-    .expect("baseline DRAWMODELITEMS");
+    let baseline = execute(&mut base_app, &mut base_session, CommandId::DrawModelItems)
+        .expect("baseline DRAWMODELITEMS");
     assert_eq!(
         baseline.objects.len(),
         20,
@@ -649,12 +639,8 @@ fn model_items_with_a_selected_section_copy_use_the_section_viewport_projection(
 fn detail_copy_selection_falls_back_for_model_or_mixed_selection() {
     let entities = detail_fixture_entities();
     let (mut base_app, mut base_session) = detail_sheet(entities.clone());
-    let baseline = execute(
-        &mut base_app,
-        &mut base_session,
-        CommandId::DrawModelItems,
-    )
-    .expect("baseline DRAWMODELITEMS");
+    let baseline = execute(&mut base_app, &mut base_session, CommandId::DrawModelItems)
+        .expect("baseline DRAWMODELITEMS");
     assert_eq!(baseline.objects.len(), 36);
     let baseline_rows = written_rows(&base_app, &baseline);
 

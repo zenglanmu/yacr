@@ -124,3 +124,8 @@ python3 scripts/check-architecture.py
 - 本 lane 的预期对象数/坐标基于源码 transforms 推导，尚未经运行验证；若主控运行发现 fixture 细节
   （例如 `fit_transform` 的 0.9 边距导致裁剪边界端点归属）与推导不一致，应以实际运行结果为准并
   精确调整 fixture 或断言，不放宽行为断言。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `model_items_copy_views.rs`；`cargo check -p cad-app --all-targets --locked` 通过。
+- 主控验证：`cad-app --lib model_items` 40 passed、`--lib drawing` 2784、`cad-app --lib` 5450 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11097、file-size 7496、architecture 42）通过；旧 `model_items_view.rs`/`model_items_projection.rs`/`model_items_after_view.rs` 断言未改且通过。
