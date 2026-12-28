@@ -1,5 +1,8 @@
 //! `INTERFERENCECHECK`: bounded, read-only interference evaluation of between
-//! two and eight selected whole bodies or meshes, checked pairwise.
+//! two and eight selected whole bodies or meshes, checked pairwise. An empty
+//! selection is not an arity refusal: it auto-collects every top-level
+//! `Body3d`/`Mesh` row in the current document's model space (ascending entity
+//! id order, no layer-visibility filter) and applies the same 2..=8 limit.
 //!
 //! One `interference.bounds` diagnostic is emitted per selected row first, then
 //! every pair is screened in selection order. Axis-aligned display boxes are the
@@ -225,7 +228,10 @@ struct PairContext<'a> {
 
 impl Application {
     /// `INTERFERENCECHECK`: read-only interference evaluation of two to eight
-    /// selected bodies/meshes, pairwise in selection order.
+    /// selected bodies/meshes, pairwise in selection order. With no selection
+    /// the model-space top-level `Body3d`/`Mesh` rows are collected
+    /// automatically in ascending entity id order; an explicit selection keeps
+    /// its pick order and is validated byte-for-byte as before.
     pub(crate) fn interference_check(
         &mut self,
         session: &SessionState,
@@ -237,7 +243,33 @@ impl Application {
                 "INTERFERENCECHECK takes no payload; select 2 to 8 bodies/meshes",
             ));
         }
-        let references = session.selection.refs().to_vec();
+        let mut references = session.selection.refs().to_vec();
+        let mut auto_drawing = None;
+        if references.is_empty() {
+            // No selection means "check the whole model": collect only the
+            // top-level bodies/meshes of the model space, never block members
+            // or paper/drawing-copy entities. Layer visibility is deliberately
+            // not filtered, matching the explicit-selection validation below.
+            let drawing = self.drawing(command.document)?.clone();
+            references = drawing
+                .entities()
+                .filter(|entity| entity.space == SpaceId::Model)
+                .filter(|entity| {
+                    matches!(
+                        &entity.geometry,
+                        SemanticGeometry::Body3d(_) | SemanticGeometry::Mesh(_)
+                    )
+                })
+                .map(|entity| SelectionRef {
+                    document: command.document,
+                    entity: entity.id,
+                    instance: InstancePath::default(),
+                    sub_element: None,
+                })
+                .collect();
+            references.sort_by_key(|reference| reference.entity.0);
+            auto_drawing = Some(drawing);
+        }
         if references.len() < 2 || references.len() > INTERFERENCE_MAX_ENTITIES {
             return Err(invalid(
                 "interference.selection",
@@ -248,7 +280,10 @@ impl Application {
                 ),
             ));
         }
-        let drawing = self.drawing(command.document)?.clone();
+        let drawing = match auto_drawing {
+            Some(drawing) => drawing,
+            None => self.drawing(command.document)?.clone(),
+        };
         let mut rows = Vec::with_capacity(references.len());
         for reference in &references {
             if reference.document != command.document {

@@ -764,10 +764,15 @@ fn the_check_refuses_bad_selections_and_a_payload() {
             30,
         ),
     ]);
-    let error = run(&mut app, &mut session, CommandPayload::None).expect_err("no selection");
-    assert!(
-        format!("{error}").contains("interference.selection"),
-        "{error}"
+    // An empty selection now auto-collects the top-level model-space meshes
+    // (10 and 20); the LINE 30 is not a body or mesh and stays out. No modeler
+    // is injected, but the two meshes are AABB-disjoint so the check succeeds.
+    let outcome = run(&mut app, &mut session, CommandPayload::None)
+        .expect("an empty selection auto-checks the model-space meshes");
+    assert_eq!(
+        outcome.objects,
+        vec![ObjectId(10), ObjectId(20)],
+        "only the two meshes are auto-collected, never the LINE"
     );
     select(&mut session, &[10]);
     let error = run(&mut app, &mut session, CommandPayload::None).expect_err("one entity");
