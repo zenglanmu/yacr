@@ -281,7 +281,7 @@ fn drawnote_border_stays_axis_aligned_when_the_text_is_rotated() {
     ];
     assert_eq!(text_rotation(plain_entities[0]), 0.0);
     assert_eq!(text_rotation(rotated_entities[0]), 90.0_f64.to_radians());
-    for (plain_entity, rotated_entity, (start, end)) in plain_entities[1..]
+    for ((plain_entity, rotated_entity), (start, end)) in plain_entities[1..]
         .iter()
         .zip(&rotated_entities[1..])
         .zip(expected)

@@ -158,3 +158,8 @@ python3 scripts/check-i18n.py
   （`app_drawing_detail.rs` 等）。
 - 无渲染/像素/真实宿主验证；保存/重开持久化由既有 TEXT `rotation` 字段路径覆盖（未新增持久化测试）。
 - 本 lane 未运行任何命令验证，以上均为静态编辑结果。
+
+## 主控验证修正（2026-12-29）
+
+- `drawnote_angle.rs` BORDER 测试循环 zip 嵌套解构改为 `for ((plain_entity, rotated_entity), (start, end))`；`cargo fmt --all`。
+- 主控验证：`cad-app --lib drawnote_angle` 6 passed、`cad-app --lib note` 23、`cad-ui-core --lib note` 11、`cad-app --lib` 5477 / 3 ignored、`cad-ui-core --lib` 1614 / 1 ignored、10-crate clippy、fmt、`npm test` 6761、`npm run build` OK、门禁（i18n 11104、file-size 7499、architecture 42）通过。
