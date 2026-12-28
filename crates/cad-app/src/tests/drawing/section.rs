@@ -241,7 +241,7 @@ fn sectionview_refuses_diagonal_lines_outside_cuts_and_missing_bodies() {
 }
 
 #[test]
-fn sectionview_refuses_a_second_section_or_a_side_view_sheet() {
+fn sectionview_refuses_a_second_section_or_a_three_view_sheet() {
     let (mut app, mut session) = section_app(true);
     execute(&mut app, &mut session, CommandId::MakeDrawing);
     cut(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0]).expect("first section");
@@ -261,17 +261,19 @@ fn sectionview_refuses_a_second_section_or_a_side_view_sheet() {
             document: DocumentId(1),
             viewport: ViewportId(1),
             payload: CommandPayload::DrawingView(crate::DrawingViewInput {
-                direction: "FRONT".into(),
+                direction: "STANDARD".into(),
                 scale: 1.0,
                 rotate: None,
             }),
         },
     )
-    .expect("side view");
+    .expect("standard three-view sheet");
     let error = cut(&mut app, &mut session, [0.0, 30.0], [100.0, 30.0]).expect_err("no space");
+    let message = format!("{error}");
+    assert!(message.contains("drawing.section_limit"), "{message}");
     assert!(
-        format!("{error}").contains("drawing.section_limit"),
-        "{error}"
+        message.contains("this build places a section view beside at most one projected view"),
+        "{message}"
     );
 }
 

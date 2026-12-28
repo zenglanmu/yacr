@@ -30,13 +30,22 @@
 //! hatch lines remain than the cap allows, the first `HATCH_CAP` lines are
 //! drawn and the command adds a `drawing.section_hatch_truncated` diagnostic
 //! after the `drawing.section_created` one.
+//!
+//! On a sheet that already carries one projected view (top + side), the
+//! section joins the right column as a third viewport: the existing second
+//! viewport keeps the right-top band, re-fitted from its own visible layers,
+//! and the section takes the right-bottom band. A sheet with three or more
+//! existing viewports is refused with `drawing.section_limit`; the historical
+//! single-viewport layout (top + the full right band) is unchanged.
 
 use crate::app_drawing::{layout_row, next_transaction_id};
-use crate::app_drawing_sheet::{layout_view_region, two_band_split};
+use crate::app_drawing_sheet::{detail_band_split, layout_view_region, two_band_split};
 use crate::app_drawing_view::{clip, fit_transform};
 use crate::*;
 
-use cad_db::{DbEntity, Layer, LayerAttributes, LayerRow, Layout, LayoutRow, PaperViewport};
+use cad_db::{
+    DbEntity, DrawingDatabase, Layer, LayerAttributes, LayerRow, Layout, LayoutRow, PaperViewport,
+};
 use cad_domain::{
     EntityId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, TextAlignH, TextAlignV,
     TextLineSpacing, DEFAULT_TEXT_WIDTH_FACTOR,
@@ -169,6 +178,62 @@ fn body_bounds(entity: &DbEntity) -> Option<(Point3, Point3)> {
         max.z = max.z.max(vertex.z);
     }
     Some((min, max))
+}
+
+/// The layers one viewport shows (its `layer_overrides` freeze everything else).
+fn own_layers(drawing: &DrawingDatabase, viewport: &PaperViewport) -> Vec<LayerId> {
+    drawing
+        .layers()
+        .filter(|layer| !viewport.layer_overrides.contains_key(&layer.id))
+        .map(|layer| layer.id)
+        .collect()
+}
+
+/// The model-space box of the copy geometry on one existing viewport's own
+/// layers, used to re-fit it into the right-top band. Mirrors the second-view
+/// refit of `DETAILVIEW` (lines, polylines, circles/arcs and points).
+fn viewport_bounds(entities: &[DbEntity]) -> Option<(Point3, Point3)> {
+    let mut min = Point3 {
+        x: f64::INFINITY,
+        y: f64::INFINITY,
+        z: 0.0,
+    };
+    let mut max = Point3 {
+        x: f64::NEG_INFINITY,
+        y: f64::NEG_INFINITY,
+        z: 0.0,
+    };
+    let mut grew = false;
+    let mut include = |x: f64, y: f64| {
+        if x.is_finite() && y.is_finite() {
+            min.x = min.x.min(x);
+            min.y = min.y.min(y);
+            max.x = max.x.max(x);
+            max.y = max.y.max(y);
+            grew = true;
+        }
+    };
+    for entity in entities {
+        match &entity.geometry {
+            SemanticGeometry::Line { start, end } => {
+                include(start.x, start.y);
+                include(end.x, end.y);
+            }
+            SemanticGeometry::Polyline { points, .. } => {
+                for point in points {
+                    include(point.x, point.y);
+                }
+            }
+            SemanticGeometry::Circle { center, radius, .. }
+            | SemanticGeometry::Arc { center, radius, .. } => {
+                include(center.x - radius, center.y - radius);
+                include(center.x + radius, center.y + radius);
+            }
+            SemanticGeometry::Point(point) => include(point.x, point.y),
+            _ => {}
+        }
+    }
+    grew.then_some((min, max))
 }
 
 /// The section rectangle in view coordinates: `(horizontal span, vertical span)`.
@@ -520,10 +585,10 @@ impl Application {
                 "this sheet already has a section view",
             ));
         }
-        if layout.viewports.len() > 1 {
+        if layout.viewports.len() > 2 {
             return Err(invalid(
                 "drawing.section_limit",
-                "this build places one extra view per sheet; a projected side view already exists",
+                "this build places a section view beside at most one projected view",
             ));
         }
         let bodies: Vec<(Point3, Point3)> = drawing
@@ -558,6 +623,16 @@ impl Application {
         let region = layout_view_region(&drawing, layout_id);
         let ((min_x, min_y), (max_x, max_y)) = region;
         let (left_max, right_min) = two_band_split(region);
+        // The top of the section band: the region top in the historical
+        // single-viewport layout, or the right-bottom band when an existing
+        // second viewport keeps the right-top band. `second_top` is that upper
+        // band's lower edge; `None` leaves the historical layout untouched.
+        let (section_band_top, second_top) = if layout.viewports.len() == 2 {
+            let (lower_max_y, upper_min_y) = detail_band_split(region);
+            (lower_max_y, Some(upper_min_y))
+        } else {
+            (max_y, None)
+        };
         let mut candidate = drawing;
         let transaction = next_transaction_id();
         let section_layer = candidate.next_layer_id();
@@ -601,7 +676,7 @@ impl Application {
         entities.push(label(
             label_id,
             layout_id,
-            (left_max + 14.0, max_y + 3.0),
+            (left_max + 14.0, section_band_top + 3.0),
             "SECTION A-A",
         ));
         for (index, entity) in entities.iter_mut().enumerate() {
@@ -615,6 +690,31 @@ impl Application {
         viewports[0].model_to_paper =
             fit_transform(model_min, model_max, (min_x, min_y), (left_max, max_y));
         viewports[0].layer_overrides.insert(section_layer, true);
+        if let Some(second_top) = second_top {
+            // The existing second viewport keeps the right-top band, re-fitted
+            // from its own visible copy geometry; the section takes the lower
+            // band. Its layer overrides are preserved and freeze the new
+            // section and cut-marker layers.
+            let second = &viewports[1];
+            let own = own_layers(&candidate, second);
+            let second_entities: Vec<DbEntity> = own
+                .iter()
+                .flat_map(|layer| {
+                    candidate
+                        .entities()
+                        .filter(|entity| entity.layer == *layer)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            if let Some((min, max)) = viewport_bounds(&second_entities) {
+                viewports[1].clip = clip((right_min, second_top), (max_x, max_y));
+                viewports[1].model_to_paper =
+                    fit_transform(min, max, (right_min, second_top), (max_x, max_y));
+            }
+            viewports[1].layer_overrides.insert(section_layer, true);
+            viewports[1].layer_overrides.insert(mark_layer, true);
+        }
         // The parent viewport keeps `mark_layer` visible: it is not inserted in
         // `viewports[0].layer_overrides`. The marker is model geometry (cut line
         // + arrows) plus paper labels, all added to this one transaction.
@@ -672,16 +772,16 @@ impl Application {
                 z: 0.0,
             },
             (right_min, min_y),
-            (max_x, max_y),
+            (max_x, section_band_top),
         );
-        let view_center = ((right_min + max_x) * 0.5, (min_y + max_y) * 0.5);
+        let view_center = ((right_min + max_x) * 0.5, (min_y + section_band_top) * 0.5);
         let section_transform = crate::app_drawing_detail_curves::scale_detail_transform(
             section_transform,
             view_scale,
             view_center,
         );
         viewports.push(PaperViewport {
-            clip: clip((right_min, min_y), (max_x, max_y)),
+            clip: clip((right_min, min_y), (max_x, section_band_top)),
             model_to_paper: section_transform,
             completeness: cad_domain::Completeness::Complete,
             layer_overrides: section_overrides,

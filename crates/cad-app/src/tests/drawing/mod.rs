@@ -342,6 +342,9 @@ mod note;
 mod paper_center_copy;
 mod paper_center_mark_line;
 mod section;
+// `SECTIONVIEW` beside a projected side view: three viewports sharing the
+// right column (existing side view right-top, section right-bottom).
+mod section_beside_view;
 // `SECTIONVIEW ... ANGLE <deg>`: selectable hatch direction.
 mod section_hatch_angle;
 // `SECTIONVIEW ... SCALE <factor>`: selectable hatch spacing scale.
