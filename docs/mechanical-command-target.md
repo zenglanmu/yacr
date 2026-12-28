@@ -182,6 +182,7 @@ A new command counts only when all of these are true:
 | 146 (2026-12-28) | BALLOON DIAMOND/FLAG shapes: BalloonShape + Diamond/Flag tokens; diamond 4 vertices cardinal radius 5, flag 5-vertex swallowtail (x-R,y-R)->(x+R,y-R)->(x+0.55R,y)->(x+R,y+R)->(x-R,y+R); generic ray-polygon rim for flag (existing shapes unchanged); SymbolsPanel 6 options; +2 i18n keys (11091→11093); no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/balloon_shape.rs`, `apps/desktop-ui/test/drawing-symbols-panel.test.ts`, `docs/validation-mechanical-ui-r235-balloonshape2.md` |
 | 147 (2026-12-28) | paper-space CENTERMARK/CENTERLINE: active Paper sheet writes paper LINE annotations (layer 0, draw_order 805, z=0, one undo) from paper CIRCLE/ARC or two parallel paper LINEs with the model rules/options; new errors centermark.paper_space/centerline.paper_space; Drawing ribbon adds two buttons + 2 i18n keys (11093→11095); hint copy updated; model branch unchanged | 0 | 0 | `crates/cad-app/src/tests/drawing/paper_center_mark_line.rs`, `crates/cad-app/src/app_extended_edit4/paper_center.rs`, `docs/validation-mechanical-ui-r236-papercentermark.md` |
 | 148 (2026-12-28) | UI evidence probe (no code change): real host Drawing tab shows new 中心标记/中心线 ribbon buttons; View Palette shows 9 tiles (前/右/左/后/仰/等轴测/二轴测/三轴测/标准三视图); Symbols panel shape select lists 6 shapes; screenshots/logs in docs/evidence/mechanical-ui-r237-2026-12-28/ | 0 | 0 | `docs/evidence/mechanical-ui-r237-2026-12-28/`, `docs/validation-mechanical-ui-r237-2026-12-28.md` |
+| 149 (2026-12-28) | DRAWVIEW ROTATE option: optional ROTATE <deg> (any order with SCALE, once each); rotates only the requested VIEW_<dir> projected copies in paper plane about pre-rotation bounds centre; top view/left viewport unchanged; right viewport refit after rotation; STANDARD+ROTATE refused drawing.view_rotate; ROTATE 0 == omitted; finite angle check; DrawingViewInput.rotate field; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/view_rotate.rs`, `apps/desktop-ui/test/argument-bom.test.ts`, `docs/validation-mechanical-ui-r238-viewrotate.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -552,6 +553,9 @@ and one capability (paper-space CENTERMARK/CENTERLINE + ribbon entries; capabili
 `.ymodel` minor stays **98**.
 Tranche 148 (2026-12-28, round 237) adds no new command ID (new-ID count stays 36 / 100)
 and no new capability (UI evidence probe only; capability count stays 242);
+`.ymodel` minor stays **98**.
+Tranche 149 (2026-12-28, round 238) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (DRAWVIEW ROTATE option; capability count 242 → 243);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
