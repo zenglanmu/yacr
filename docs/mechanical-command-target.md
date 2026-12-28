@@ -185,6 +185,7 @@ A new command counts only when all of these are true:
 | 149 (2026-12-28) | DRAWVIEW ROTATE option: optional ROTATE <deg> (any order with SCALE, once each); rotates only the requested VIEW_<dir> projected copies in paper plane about pre-rotation bounds centre; top view/left viewport unchanged; right viewport refit after rotation; STANDARD+ROTATE refused drawing.view_rotate; ROTATE 0 == omitted; finite angle check; DrawingViewInput.rotate field; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/view_rotate.rs`, `apps/desktop-ui/test/argument-bom.test.ts`, `docs/validation-mechanical-ui-r238-viewrotate.md` |
 | 150 (2026-12-28) | View Palette rotation input: optional rotation angle (deg, any finite, empty/0 = omitted) composed after scale into DRAWVIEW <DIR> [SCALE k] [ROTATE deg]; separate local errors for scale/rotation; +2 i18n keys (11095→11097); STANDARD+rotation left to host drawing.view_rotate; no new ID | 0 | 0 | `apps/desktop-ui/src/domains/drawing/ViewPalette.tsx`, `apps/desktop-ui/test/view-palette.test.ts`, `docs/validation-mechanical-ui-r239-viewpaletterotate.md` |
 | 151 (2026-12-28) | INTERFERENCECHECK 2..=8 selected bodies pairwise: per-entity bounds + per-pair AABB screening then exact boolean volume for up to 4 overlapping exact pairs (pair_budget thereafter); two-body diagnostics unchanged; new tests fake 5 + real solidcore 3-body 500/300 volumes; i18n hint copy update; no new ID/schema/minor | 0 | 0 | `crates/cad-app/src/tests/drawing/interference_multi.rs`, `crates/cad-cli-tools/tests/interference_check.rs`, `docs/validation-mechanical-ui-r240-interferencemulti.md` |
+| 152 (2026-12-28) | fix DRAWMODELITEMS/DRAWSMARTDIM model-source visibility after DRAWVIEW: no longer consult viewport layer_overrides/frozen for model-space entities (only layer.visible + is_model_source_layer); hidden layers/copy layers still excluded; DRAWVIEW page isolation unchanged; new regression tests after DRAWVIEW FRONT (frozen model layer precondition, model items 12 objects, smart dim line/circle/arc/two-line angle); 6 existing frozen-half tests updated; no new ID/schema/minor/i18n | 0 | 0 | `crates/cad-app/src/tests/drawing/model_items_after_view.rs`, `docs/validation-mechanical-ui-r241-modelitemsafterview.md` |
 
 **Cumulative new command IDs:** 24 / 100.
 
@@ -564,6 +565,9 @@ and one capability (View Palette rotation input; capability count 243 → 244);
 `.ymodel` minor stays **98**.
 Tranche 151 (2026-12-28, round 240) adds no new command ID (new-ID count stays 36 / 100)
 and one capability (multi-body pairwise INTERFERENCECHECK; capability count 244 → 245);
+`.ymodel` minor stays **98**.
+Tranche 152 (2026-12-28, round 241) adds no new command ID (new-ID count stays 36 / 100)
+and one capability (model items/smart dimension work after adding a projected view; capability count 245 → 246);
 `.ymodel` minor stays **98**.
 Round 98 also
 added the Insert Component
