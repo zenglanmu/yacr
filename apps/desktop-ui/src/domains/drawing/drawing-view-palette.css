@@ -62,6 +62,11 @@
   color: var(--danger);
 }
 
+.drawing-view-palette .drawing-view-palette__section .drawing-view-palette__rotation-error {
+  margin: 0;
+  color: var(--danger);
+}
+
 .drawing-view-palette .drawing-view-palette__views {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

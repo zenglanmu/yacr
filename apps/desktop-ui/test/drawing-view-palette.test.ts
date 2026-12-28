@@ -20,6 +20,8 @@ const ROOT = '.drawing-view-palette';
 const CATALOG_KEYS = [
   'drawing.view_palette.hint',
   'drawing.view_palette.no_sheet',
+  'drawing.view_palette.rotation_invalid',
+  'drawing.view_palette.rotation_label',
   'drawing.view_palette.scale_invalid',
   'drawing.view_palette.scale_label',
   'drawing.view_palette.source_empty',
@@ -180,7 +182,7 @@ test('source views keep the existing rows, commands and empty state', async () =
   assert.ok(text.includes("const label = row.name !== '' ? row.name : `#${row.id}`;"));
 });
 
-test('the scale field validates locally and does not dispatch on bad text', async () => {
+test('the scale and rotation fields validate locally and do not dispatch on bad text', async () => {
   const source = await readModule(SOURCE);
   const text = compact(source);
   assert.ok(
@@ -191,26 +193,101 @@ test('the scale field validates locally and does not dispatch on bad text', asyn
     text.includes("const [scaleError, setScaleError] = useState('');"),
     'the field error starts empty',
   );
+  assert.ok(
+    text.includes("const [rotateText, setRotateText] = useState('');"),
+    'the rotation field starts empty (optional)',
+  );
+  assert.ok(
+    text.includes("const [rotateError, setRotateError] = useState('');"),
+    'the rotation error starts empty',
+  );
   assert.ok(text.includes('type="number"'), 'the scale field is numeric');
   assert.ok(text.includes('step="any"'), 'fractional scales are allowed');
   assert.ok(text.includes("{t('drawing.view_palette.scale_label')}"), 'the field has a catalog label');
   assert.ok(
-    text.includes('const command = viewPaletteCommand(direction, scaleText);'),
+    text.includes("{t('drawing.view_palette.rotation_label')}"),
+    'the rotation field has a catalog label',
+  );
+  assert.ok(text.includes('value={scaleText}'), 'the scale input is controlled');
+  assert.ok(text.includes('value={rotateText}'), 'the rotation input is controlled');
+  assert.ok(
+    text.includes(
+      "const scaleOk = scaleTrimmed === '' || (Number.isFinite(scale) && scale > 0 && scale <= 1000);",
+    ),
+    'the scale check stays positive finite and at most 1000',
+  );
+  assert.ok(
+    text.includes("const rotateOk = rotateTrimmed === '' || Number.isFinite(rotate);"),
+    'the rotation check accepts any finite number',
+  );
+  assert.ok(
+    text.includes("setScaleError(scaleOk ? '' : t('drawing.view_palette.scale_invalid'));"),
+    'invalid scale text names the scale field error',
+  );
+  assert.ok(
+    text.includes("setRotateError(rotateOk ? '' : t('drawing.view_palette.rotation_invalid'));"),
+    'invalid rotation text names the rotation field error',
+  );
+  assert.ok(
+    text.includes("setScaleText(event.target.value); setScaleError('');"),
+    'editing the scale clears only the scale error',
+  );
+  assert.ok(
+    text.includes("setRotateText(event.target.value); setRotateError('');"),
+    'editing the rotation clears only the rotation error',
+  );
+  assert.ok(
+    text.includes('if (!scaleOk || !rotateOk) return;'),
+    'either invalid field stops the insert before the helper call',
+  );
+  assert.ok(
+    text.includes('const command = viewPaletteCommand(direction, scaleText, rotateText);'),
     'the component composes the command through the model helper',
   );
   assert.ok(text.includes('if (command === null) {'), 'a null command stops the insert');
-  assert.ok(
-    text.includes("setScaleError(t('drawing.view_palette.scale_invalid'));"),
-    'invalid scale text names the field error',
-  );
   assert.ok(text.includes('role="alert"'), 'the local error is announced');
   assert.ok(text.includes('aria-invalid={scaleError !== \'\'}'), 'the input marks its invalid state');
+  assert.ok(
+    text.includes('aria-invalid={rotateError !== \'\'}'),
+    'the rotation input marks its invalid state',
+  );
 
-  // The null guard returns before `run` is called: bad text dispatches nothing.
+  // The field guard and the null guard return before `run` is called: bad text
+  // dispatches nothing.
+  const fieldGuard = source.indexOf('if (!scaleOk || !rotateOk) return;');
   const guard = source.indexOf('if (command === null) {');
   const ret = source.indexOf('return;', guard);
   const dispatch = source.indexOf('void run(command);', guard);
-  assert.ok(guard !== -1 && ret !== -1 && dispatch !== -1 && ret < dispatch);
+  assert.ok(
+    fieldGuard !== -1 && guard !== -1 && ret !== -1 && dispatch !== -1,
+    'the field guard, null guard, return and dispatch all exist',
+  );
+  assert.ok(fieldGuard < guard, 'the field guard runs before the helper null guard');
+  assert.ok(ret < dispatch, 'both guards return before the dispatch');
+});
+
+test('the rotation field keeps its own error element and local style', async () => {
+  const source = await readModule(SOURCE);
+  const text = compact(source);
+  assert.ok(
+    text.includes(
+      'className="concept-panel__hint drawing-view-palette__rotation-error" role="alert"',
+    ),
+    'rotation errors keep their own local error class and alert role',
+  );
+  assert.ok(text.includes('{rotateError}'), 'the rotation error copy is rendered');
+  assert.ok(
+    text.includes('className="concept-panel__hint drawing-view-palette__scale-error" role="alert"'),
+    'the existing scale error element is unchanged',
+  );
+
+  const css = await readModule(CSS);
+  const rule = blockFor(
+    css,
+    `${ROOT} .drawing-view-palette__section .drawing-view-palette__rotation-error`,
+  );
+  assert.ok(rule.includes('margin: 0;'));
+  assert.ok(rule.includes('color: var(--danger);'));
 });
 
 test('the palette uses only its shipped catalog keys and the existing command seam', async () => {

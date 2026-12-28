@@ -55,23 +55,41 @@ export const VIEW_PALETTE_ITEMS: readonly ViewPaletteItem[] = Object.freeze<View
 ]);
 
 /**
- * The command one palette row dispatches for the given scale text.
+ * The command one palette row dispatches for the given scale and rotation text.
  *
  * An empty/omitted scale keeps the plain `DRAWVIEW <DIRECTION>` default; a
  * positive finite scale at most 1000 composes `DRAWVIEW <DIRECTION> SCALE <k>`
- * with the number canonicalised by `Number`. Non-numeric, non-finite,
- * non-positive or out-of-range text returns `null` so the caller can refuse
- * locally without dispatching.
+ * with the number canonicalised by `Number`. An empty/omitted rotation adds
+ * nothing; any finite rotation (including 0 and negative values) is appended
+ * after the scale as ` ROTATE <deg>`, also canonicalised by `Number`, so the
+ * canonical order is always `SCALE` before `ROTATE`. Non-numeric, non-finite,
+ * non-positive or out-of-range scale text and non-numeric/non-finite rotation
+ * text return `null` so the caller can refuse locally without dispatching.
+ * The helper stays a syntax layer: a rotation on `STANDARD` is composed here
+ * and left to the host to refuse (`drawing.view_rotate`).
  */
-export function viewPaletteCommand(direction: string, scaleText = ''): string | null {
+export function viewPaletteCommand(
+  direction: string,
+  scaleText = '',
+  rotateText = '',
+): string | null {
   const normalized = direction.trim().toUpperCase();
   if (normalized === '') return null;
   const base = `DRAWVIEW ${normalized}`;
-  const text = scaleText.trim();
-  if (text === '') return base;
-  const scale = Number(text);
-  if (!Number.isFinite(scale) || scale <= 0 || scale > 1000) return null;
-  return `${base} SCALE ${String(scale)}`;
+  let command = base;
+  const scaleTrimmed = scaleText.trim();
+  if (scaleTrimmed !== '') {
+    const scale = Number(scaleTrimmed);
+    if (!Number.isFinite(scale) || scale <= 0 || scale > 1000) return null;
+    command = `${base} SCALE ${String(scale)}`;
+  }
+  const rotateTrimmed = rotateText.trim();
+  if (rotateTrimmed !== '') {
+    const rotate = Number(rotateTrimmed);
+    if (!Number.isFinite(rotate)) return null;
+    command = `${command} ROTATE ${String(rotate)}`;
+  }
+  return command;
 }
 
 /**

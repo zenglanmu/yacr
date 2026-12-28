@@ -47,6 +47,8 @@ export function ViewPaletteBody() {
   const [error, setError] = useState('');
   const [scaleText, setScaleText] = useState('1');
   const [scaleError, setScaleError] = useState('');
+  const [rotateText, setRotateText] = useState('');
+  const [rotateError, setRotateError] = useState('');
 
   const run = async (command: string) => {
     setError('');
@@ -60,16 +62,26 @@ export function ViewPaletteBody() {
     }
   };
 
-  // A tile composes `DRAWVIEW <direction> [SCALE <k>]` with the current scale.
-  // Invalid scale text is refused locally: it names the field error and does
-  // not dispatch a command the host would refuse.
+  // A tile composes `DRAWVIEW <direction> [SCALE <k>] [ROTATE <deg>]` with the
+  // current scale and rotation text. Invalid scale or rotation text is refused
+  // locally: each field names its own error and nothing is dispatched. A
+  // non-empty rotation on STANDARD is not blocked here: the host refuses it
+  // with `drawing.view_rotate` and that refusal lands in the error area.
   const insert = (direction: string) => {
-    const command = viewPaletteCommand(direction, scaleText);
+    const scaleTrimmed = scaleText.trim();
+    const scale = Number(scaleTrimmed);
+    const scaleOk =
+      scaleTrimmed === '' || (Number.isFinite(scale) && scale > 0 && scale <= 1000);
+    const rotateTrimmed = rotateText.trim();
+    const rotate = Number(rotateTrimmed);
+    const rotateOk = rotateTrimmed === '' || Number.isFinite(rotate);
+    setScaleError(scaleOk ? '' : t('drawing.view_palette.scale_invalid'));
+    setRotateError(rotateOk ? '' : t('drawing.view_palette.rotation_invalid'));
+    if (!scaleOk || !rotateOk) return;
+    const command = viewPaletteCommand(direction, scaleText, rotateText);
     if (command === null) {
-      setScaleError(t('drawing.view_palette.scale_invalid'));
       return;
     }
-    setScaleError('');
     void run(command);
   };
 
@@ -100,6 +112,28 @@ export function ViewPaletteBody() {
             role="alert"
           >
             {scaleError}
+          </p>
+        ) : null}
+        <label className="drawing-view-palette__scale">
+          <span>{t('drawing.view_palette.rotation_label')}</span>
+          <input
+            type="number"
+            step="any"
+            className="drawing-view-palette__scale-input"
+            value={rotateText}
+            aria-invalid={rotateError !== ''}
+            onChange={event => {
+              setRotateText(event.target.value);
+              setRotateError('');
+            }}
+          />
+        </label>
+        {rotateError !== '' ? (
+          <p
+            className="concept-panel__hint drawing-view-palette__rotation-error"
+            role="alert"
+          >
+            {rotateError}
           </p>
         ) : null}
         <ul

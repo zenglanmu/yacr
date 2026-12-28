@@ -409,7 +409,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD`（`view.iso`/`view.dimetric`/
   `view.trimetric` tile 复用 `viewIsometric` 图标与 `view.standard.isometric`/`view.standard.dimetric`/
   `view.standard.trimetric` 键；ribbon 只保留既有 `mechanical.projected_iso` 按钮，不加二轴测/三轴测按钮），导入源视图按
-  `VIEW RESTORE`/`VIEWSOURCE` 打开；**没有拖放定位**，视图落位仍是宿主固定布局。FeatureManager
+  `VIEW RESTORE`/`VIEWSOURCE` 打开；**没有拖放定位**，视图落位仍是宿主固定布局。View Palette 托盘有
+  “视图比例”（默认 1，有限且 `0 < k <= 1000`）与“旋转角度（度，可选）”（任意有限数字，空/0 等同未给）两个输入；
+  非法比例/旋转分别本地提示且不派发；按钮据此分派 `DRAWVIEW <方向> [SCALE <k>] [ROTATE <deg>]`
+  （空/未给不输出对应选项；canonical 顺序 SCALE 先、ROTATE 后）；`STANDARD` + 非空旋转不在前端拦截，
+  由宿主按 `drawing.view_rotate` 拒绝（`ROTATE 0` 等同未给）；旋转仅作用于请求方向的投影副本、`VIEW_TOP`
+  与左侧 viewport 不动。FeatureManager
   特征行右键菜单提供
   编辑特征（载入 order/当前值到编辑条，仍由 Rebuild 提交 `FEATUREEDIT`）、抑制/解除抑制/回滚/恢复
   （真实 `FEATURESUPPRESS`/`FEATUREUNSUPPRESS`/`ROLLBACK`/`ROLLFORWARD`）以及删除特征

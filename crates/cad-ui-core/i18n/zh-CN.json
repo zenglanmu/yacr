@@ -4091,6 +4091,8 @@
   "drawing.item.weld_symbol.hint": "为当前选中的一条焊缝写焊接符号并在首张图纸写纸面标注；符号种类/长度/角度来自状态栏参数（种类 0=FILLET、1=SQUARE、2=V、3=BEVEL、4=U、5=J）。",
   "drawing.view_palette.hint": "单击视图，将其放到当前图纸的默认位置。",
   "drawing.view_palette.no_sheet": "请先切换到工程图图纸（新建工程图或新图纸），再插入视图。",
+  "drawing.view_palette.rotation_invalid": "旋转角度必须是有限数字。",
+  "drawing.view_palette.rotation_label": "旋转角度（度，可选）",
   "drawing.view_palette.scale_invalid": "视图比例必须是大于 0 且不超过 1000 的有限数字。",
   "drawing.view_palette.scale_label": "视图比例",
   "drawing.view_palette.standard_views": "标准视图",

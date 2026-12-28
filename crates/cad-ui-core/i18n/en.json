@@ -4091,6 +4091,8 @@
   "drawing.item.weld_symbol.hint": "Write one weld symbol on the selected weld bead and print its paper annotation on the first sheet; the kind/length/angle come from the status-bar parameters (kind 0=FILLET, 1=SQUARE, 2=V, 3=BEVEL, 4=U, 5=J).",
   "drawing.view_palette.hint": "Click a view to place it on the active sheet at its default position.",
   "drawing.view_palette.no_sheet": "Switch to a drawing sheet first (Make drawing or New sheet), then insert a view.",
+  "drawing.view_palette.rotation_invalid": "Rotation angle must be a finite number.",
+  "drawing.view_palette.rotation_label": "Rotation angle (deg, optional)",
   "drawing.view_palette.scale_invalid": "View scale must be a finite number greater than 0 and at most 1000.",
   "drawing.view_palette.scale_label": "View scale",
   "drawing.view_palette.standard_views": "Standard views",

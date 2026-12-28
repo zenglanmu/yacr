@@ -117,6 +117,49 @@ test('viewPaletteCommand composes the default and scaled DRAWVIEW lines', () => 
   assert.equal(viewPaletteCommand('', '2'), null, 'an empty direction has no command');
 });
 
+test('viewPaletteCommand appends a finite rotation after the scale', () => {
+  assert.equal(
+    viewPaletteCommand('FRONT', '', '90'),
+    'DRAWVIEW FRONT ROTATE 90',
+    'a rotation without a scale follows the direction directly',
+  );
+  assert.equal(
+    viewPaletteCommand('FRONT', '2', '30'),
+    'DRAWVIEW FRONT SCALE 2 ROTATE 30',
+    'canonical order is SCALE before ROTATE',
+  );
+  assert.equal(viewPaletteCommand('ISO', '', '-30'), 'DRAWVIEW ISO ROTATE -30');
+  assert.equal(
+    viewPaletteCommand('FRONT', '2.50', ' 2.50 '),
+    'DRAWVIEW FRONT SCALE 2.5 ROTATE 2.5',
+    'both numbers are canonicalised through Number',
+  );
+  assert.equal(viewPaletteCommand('FRONT', '', '0'), 'DRAWVIEW FRONT ROTATE 0');
+  assert.equal(viewPaletteCommand('FRONT', '', '-0'), 'DRAWVIEW FRONT ROTATE 0');
+  assert.equal(
+    viewPaletteCommand('STANDARD', '', '30'),
+    'DRAWVIEW STANDARD ROTATE 30',
+    'the helper is a syntax layer; STANDARD rotation is refused by the host',
+  );
+  assert.equal(viewPaletteCommand(' iso ', '0.5', ' 1e2 '), 'DRAWVIEW ISO SCALE 0.5 ROTATE 100');
+  // Empty or whitespace-only rotation adds nothing: the old outputs are unchanged.
+  assert.equal(viewPaletteCommand('FRONT', '', ''), 'DRAWVIEW FRONT');
+  assert.equal(viewPaletteCommand('FRONT', '2', ''), 'DRAWVIEW FRONT SCALE 2');
+  assert.equal(viewPaletteCommand('FRONT', '2', '   '), 'DRAWVIEW FRONT SCALE 2');
+  assert.equal(viewPaletteCommand('FRONT'), 'DRAWVIEW FRONT');
+});
+
+test('viewPaletteCommand refuses non-finite rotation text', () => {
+  for (const bad of ['abc', 'NaN', 'Infinity', '-Infinity', '1e999', '90x']) {
+    assert.equal(viewPaletteCommand('FRONT', '', bad), null, `rotation only: ${bad}`);
+    assert.equal(viewPaletteCommand('FRONT', '2', bad), null, `scale + rotation: ${bad}`);
+  }
+  // A bad scale still refuses even when the rotation is valid.
+  assert.equal(viewPaletteCommand('FRONT', '0', '30'), null);
+  assert.equal(viewPaletteCommand('FRONT', 'abc', '30'), null);
+  assert.equal(viewPaletteCommand('', '', '30'), null, 'an empty direction has no command');
+});
+
 test('every palette row carries the direction its command is composed from', () => {
   for (const item of VIEW_PALETTE_ITEMS) {
     assert.equal(
