@@ -133,3 +133,8 @@ python3 scripts/check-i18n.py
 - 标题块在所有格式固定为 120×38 mm（本实现确定性模板），不是 ANSI 标准的独立标题栏尺寸；已在源码模块文档与 `AGENTS.md` 写明。
 - `crates/cad-ui-core/src/session/status/cad_status.rs` 当前恰好 1000 行（`check-file-size.py` 上限边界）；后续该文件再增行需先压缩。
 - 视图区/带宽在 ANSI 下按 `view_region(width,height)` 比例生成，未做真实渲染/打印/PDF 验证。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`cargo fmt --all` 格式化 3 个测试文件（无行为改动）；`cargo fmt --all -- --check`。
+- 主控验证：`cad-app --lib sheet_format` 64 passed、`--lib sheet` 153、`cad-ui-core --lib sheet` 30、`cad-app --lib` 5701 / 3 ignored、`cad-ui-core --lib` 1666 / 1 ignored、10-crate clippy、fmt、`npm test` 6853 / 0 failed、`npm run build` OK、门禁（i18n 11127、file-size 7600、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
