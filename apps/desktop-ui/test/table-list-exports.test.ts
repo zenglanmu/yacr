@@ -70,8 +70,8 @@ test('the list-export builders keep the typed path and mirror the host .csv gram
 });
 
 test('both selectors are admitted argument commands with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 327);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'WELDSYMBOL');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 328);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'INTERFERENCECHECK');
   for (const { id } of COMMANDS) {
     assert.ok(id in ARGUMENT_COMMANDS, id);
     assert.equal(ARGUMENT_COMMANDS[id].parse('out.csv'), true, id);

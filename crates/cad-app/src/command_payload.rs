@@ -797,6 +797,8 @@ pub enum CommandPayload {
     DatumAxis(crate::DatumAxisInput),
     Architecture(crate::ArchCommand),
     DraftCheck(crate::DraftCheckInput),
+    /// `INTERFERENCECHECK [IGNOREHIDDEN]`: the optional hidden body/mesh filter; bare keeps `ignore_hidden: false` (or the legacy `None` payload).
+    InterferenceCheck { ignore_hidden: bool },
     Thicken(f64),
     Hole(HoleInput),
     BomDerived(crate::BomDerivedInput),
@@ -898,8 +900,7 @@ pub enum CommandPayload {
     /// `FSMODE ON|OFF`: the session `FS` chain mode (bare form reports it; session state only).
     FsMode(bool),
     /// `COLOR <aci>`: the session current-colour ACI the create funnel stamps
-    /// (`0` = ByBlock, `1..=255` = ACI, `256` = ByLayer); the bare selector keeps
-    /// its report. Out of domain and Viewer are refused by the handler.
+    /// (`0` = ByBlock, `1..=255` = ACI, `256` = ByLayer); the bare selector keeps its report. Out of domain and Viewer are refused by the handler.
     CurrentColor(i16),
     /// `LINETYPE`: `LIST` or `SET <name>`.
     Linetype(crate::LinetypeCommand),
@@ -907,8 +908,7 @@ pub enum CommandPayload {
     ImageAttach(Box<ImageAttachCommand>),
     /// `IMAGECLIP <minx> <miny> <maxx> <maxy>` / `OFF`: the selected image's clip (Work-only).
     ImageClip(Box<ImageClipCommand>),
-    /// `IMAGEADJUST <b> <c> <f> [MONO|COLOR]` / `RESET`: the display transfer of
-    /// the one selected image (Work-only); see [`crate::app_drawing::image_edit`].
+    /// `IMAGEADJUST <b> <c> <f> [MONO|COLOR]` / `RESET`: the display transfer of the one selected image (Work-only); see [`crate::app_drawing::image_edit`].
     ImageAdjust(Box<ImageAdjustCommand>),
     /// `POINTCLOUDATTACH <path> [<x> <y> <z>] [<scale>]`: one real `AcDbPointCloud` row + resource (Work-only).
     PointCloudAttach(Box<PointCloudAttachCommand>),

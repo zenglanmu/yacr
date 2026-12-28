@@ -338,9 +338,11 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   形心/`Ix`/`Iy`/`Ixy`/`J`/主轴矩/回转半径/截面模量 `Sx`/`Sy`/`S1`/`S2` 与塑性模量 `Zx`/`Zy`/`Z1`/`Z2`（只读；圆/完整椭圆、闭合 bulge 多段线与直线/圆弧边界 HATCH 可在同一选择中混合、走同一解析闭式、
   无近似标注（解析来源边（直线/圆弧/椭圆弧，可混合、部分或整圈）按边界积分精确；闭合非有理多项式样条
   （degree 2..7）按精确曲线积分（等面积/极值求根）；有理 2..7 次圆/椭圆样条拟合验证后用 conic 闭式；
-  非圆/椭圆的有理自由曲线与样条来源边仍近似），其余采样轮廓标注近似，孔环按嵌套奇偶减除）；`INTERFERENCECHECK` 对选中 2–8 个
-  整实体/网格做只读两两检查（未选择时自动收集当前文档模型空间所有顶层 `Body3d`/`Mesh`，按 entity id 升序，不做图层可见性过滤，
-  2–8 上限与显式选择相同；显式选择的顺序与规则不变）：先对每个选中/自动收集的实体报告 AABB，再按选择顺序逐对筛查（AABB 不相交即该对分离、证明无干涉）；
+  非圆/椭圆的有理自由曲线与样条来源边仍近似），其余采样轮廓标注近似，孔环按嵌套奇偶减除）；`INTERFERENCECHECK [IGNOREHIDDEN]` 对选中 2–8 个
+  整实体/网格做只读两两检查（未选择时自动收集当前文档模型空间所有顶层 `Body3d`/`Mesh`，按 entity id 升序；裸命令不做图层可见性过滤，
+  2–8 上限与显式选择相同，显式选择的顺序与规则不变；可选关键字 `IGNOREHIDDEN`（大小写不敏感，未知/重复 token 按 `interference.argument` 拒绝）先按旧规则校验每个自动收集/显式选择引用
+  （foreign/not_addressable/missing/not_solid 等旧错误优先），再跳过隐藏本体/网格——隐藏指图层在图纸图层表中不可见或会话 `hidden_entities`（HIDEOBJECTS/ISOLATEOBJECTS）包含该引用——
+  并对剩余可见项应用 2–8 上限（不足/超过按既有 `interference.selection` got N 拒绝）；裸命令行为逐字不变）：先对每个选中/自动收集的实体报告 AABB，再按选择顺序逐对筛查（AABB 不相交即该对分离、证明无干涉）；
   重叠对在两者均为精确闭合体、内核未忙且有 modeler 时调用精确布尔求交并报告交集体积/表面积/形心（每命令最多 4 个精确对，
   其余重叠对按 `interference.candidate` + `interference.pair_budget` 报告；mesh/非闭合/无精确 B-Rep/无 modeler/内核忙等
   按既有具名候选原因，不伪造体积）；只读不建实体、不改图/撤销；

@@ -2,7 +2,12 @@
 //! two and eight selected whole bodies or meshes, checked pairwise. An empty
 //! selection is not an arity refusal: it auto-collects every top-level
 //! `Body3d`/`Mesh` row in the current document's model space (ascending entity
-//! id order, no layer-visibility filter) and applies the same 2..=8 limit.
+//! id order) and applies the same 2..=8 limit. The optional `IGNOREHIDDEN`
+//! keyword (payload `ignore_hidden: true`) drops rows whose layer is not
+//! visible in the drawing's layer table or that the session `hidden_entities`
+//! set names, before the 2..=8 limit is applied. Bare `INTERFERENCECHECK`
+//! (payload `None` or `ignore_hidden: false`) keeps the original unfiltered
+//! collection, selection order and error precedence exactly.
 //!
 //! One `interference.bounds` diagnostic is emitted per selected row first, then
 //! every pair is screened in selection order. Axis-aligned display boxes are the
@@ -226,30 +231,75 @@ struct PairContext<'a> {
     diagnostics: &'a mut Vec<Diagnostic>,
 }
 
+/// The legacy arity refusal, worded the same for the bare and filtered forms.
+fn selection_error(count: usize) -> CadError {
+    invalid(
+        "interference.selection",
+        format!(
+            "INTERFERENCECHECK needs between 2 and {} selected bodies or meshes, got {}",
+            INTERFERENCE_MAX_ENTITIES, count
+        ),
+    )
+}
+
+/// Whether one validated body/mesh row is hidden for `IGNOREHIDDEN`: its layer
+/// is not visible in the drawing's layer table, or the session's
+/// `hidden_entities` set (`HIDEOBJECTS`/`ISOLATEOBJECTS`) names it. Temporary
+/// layer overrides and assembly-component visibility are outside this
+/// command's declared hidden definition.
+fn reference_is_hidden(
+    session: &SessionState,
+    drawing: &DrawingDatabase,
+    document: DocumentId,
+    entity: &DbEntity,
+) -> bool {
+    if drawing
+        .layer(entity.layer)
+        .is_some_and(|layer| !layer.visible)
+    {
+        return true;
+    }
+    session.hidden_entities.contains(&SelectionRef {
+        document,
+        entity: entity.id,
+        instance: InstancePath::default(),
+        sub_element: None,
+    })
+}
+
 impl Application {
     /// `INTERFERENCECHECK`: read-only interference evaluation of two to eight
     /// selected bodies/meshes, pairwise in selection order. With no selection
     /// the model-space top-level `Body3d`/`Mesh` rows are collected
     /// automatically in ascending entity id order; an explicit selection keeps
-    /// its pick order and is validated byte-for-byte as before.
+    /// its pick order and is validated byte-for-byte as before. With
+    /// `ignore_hidden` the validated rows whose layer is not visible or that the
+    /// session `hidden_entities` set names are dropped, and the 2..=8 limit is
+    /// applied to the surviving rows; a hidden non-body still reports its old
+    /// validation error first.
     pub(crate) fn interference_check(
         &mut self,
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        if !matches!(command.payload, CommandPayload::None) {
-            return Err(invalid(
-                "interference.invalid_payload",
-                "INTERFERENCECHECK takes no payload; select 2 to 8 bodies/meshes",
-            ));
-        }
+        let ignore_hidden = match &command.payload {
+            CommandPayload::None => false,
+            CommandPayload::InterferenceCheck { ignore_hidden } => *ignore_hidden,
+            _ => {
+                return Err(invalid(
+                    "interference.invalid_payload",
+                    "INTERFERENCECHECK takes no payload; select 2 to 8 bodies/meshes",
+                ))
+            }
+        };
         let mut references = session.selection.refs().to_vec();
         let mut auto_drawing = None;
         if references.is_empty() {
             // No selection means "check the whole model": collect only the
             // top-level bodies/meshes of the model space, never block members
-            // or paper/drawing-copy entities. Layer visibility is deliberately
-            // not filtered, matching the explicit-selection validation below.
+            // or paper/drawing-copy entities. Without IGNOREHIDDEN layer
+            // visibility is deliberately not filtered, matching the
+            // explicit-selection validation below.
             let drawing = self.drawing(command.document)?.clone();
             references = drawing
                 .entities()
@@ -270,15 +320,13 @@ impl Application {
             references.sort_by_key(|reference| reference.entity.0);
             auto_drawing = Some(drawing);
         }
-        if references.len() < 2 || references.len() > INTERFERENCE_MAX_ENTITIES {
-            return Err(invalid(
-                "interference.selection",
-                format!(
-                    "INTERFERENCECHECK needs between 2 and {} selected bodies or meshes, got {}",
-                    INTERFERENCE_MAX_ENTITIES,
-                    references.len()
-                ),
-            ));
+        // Bare checks keep the original arity-first order. With IGNOREHIDDEN
+        // the 2..=8 limit applies to the surviving visible rows, so it is
+        // checked after per-reference validation and filtering below.
+        if !ignore_hidden
+            && (references.len() < 2 || references.len() > INTERFERENCE_MAX_ENTITIES)
+        {
+            return Err(selection_error(references.len()));
         }
         let drawing = match auto_drawing {
             Some(drawing) => drawing,
@@ -313,7 +361,15 @@ impl Application {
                     ),
                 )
             })?;
+            if ignore_hidden
+                && reference_is_hidden(session, &drawing, command.document, entity)
+            {
+                continue;
+            }
             rows.push((entity.id, min, max));
+        }
+        if ignore_hidden && (rows.len() < 2 || rows.len() > INTERFERENCE_MAX_ENTITIES) {
+            return Err(selection_error(rows.len()));
         }
         for (i, row) in rows.iter().enumerate() {
             for other in &rows[i + 1..] {

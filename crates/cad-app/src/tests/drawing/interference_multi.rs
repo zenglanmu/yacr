@@ -47,7 +47,7 @@ fn three_overlapping_bodies_report_bounds_then_each_pair_in_selection_order() {
         .drawing
         .entities()
         .count();
-    let outcome = run(&mut app, &mut session, CommandPayload::None).expect("INTERFERENCECHECK");
+    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
 
     assert!(outcome.changes.is_none(), "the check writes nothing");
     assert!(outcome.measurement.is_none());
@@ -153,7 +153,7 @@ fn five_overlapping_bodies_use_four_exact_pairs_and_report_the_rest_as_pair_budg
     let (mut app, mut session) = app_with(entities);
     let calls = with_modeler(&mut app, Answer::Overlap);
     select(&mut session, &[1, 2, 3, 4, 5]);
-    let outcome = run(&mut app, &mut session, CommandPayload::None).expect("INTERFERENCECHECK");
+    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
 
     assert_eq!(
         outcome
@@ -264,7 +264,7 @@ fn non_exact_pairs_do_not_consume_the_exact_pair_budget() {
     let (mut app, mut session) = app_with(entities);
     let calls = with_modeler(&mut app, Answer::Overlap);
     select(&mut session, &[10, 20, 30, 40, 50]);
-    let outcome = run(&mut app, &mut session, CommandPayload::None).expect("INTERFERENCECHECK");
+    let outcome = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("INTERFERENCECHECK");
 
     // Pair order: (10,20) mesh; (10,30) (10,40) (10,50) exact;
     // (20,30) (20,40) (20,50) mesh; (30,40) exact; (30,50) (40,50) budget.
@@ -337,7 +337,7 @@ fn the_check_accepts_two_to_eight_and_refuses_other_arities() {
     for (count, expected_count) in [(0usize, "got 9"), (1, "got 1"), (9, "got 9")] {
         let ids: Vec<u128> = (1..=count as u128).collect();
         select(&mut session, &ids);
-        let error = run(&mut app, &mut session, CommandPayload::None)
+        let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false })
             .expect_err("an arity outside 2..=8 is refused");
         let text = format!("{error}");
         assert!(text.contains("interference.selection"), "{text}");
@@ -372,7 +372,7 @@ fn multi_selections_still_refuse_non_solid_foreign_and_missing_refs_without_writ
 
     select(&mut session, &[1, 2, 3]);
     let error =
-        run(&mut app, &mut session, CommandPayload::None).expect_err("a LINE is not a body");
+        run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("a LINE is not a body");
     assert!(
         format!("{error}").contains("interference.not_solid"),
         "{error}"
@@ -383,7 +383,7 @@ fn multi_selections_still_refuse_non_solid_foreign_and_missing_refs_without_writ
     let mut foreign = refs(&[1, 2], 1);
     foreign.extend(refs(&[3], 2));
     session.selection.replace(foreign);
-    let error = run(&mut app, &mut session, CommandPayload::None).expect_err("a foreign ref");
+    let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("a foreign ref");
     assert!(
         format!("{error}").contains("interference.foreign_document"),
         "{error}"
@@ -392,7 +392,7 @@ fn multi_selections_still_refuse_non_solid_foreign_and_missing_refs_without_writ
     let mut missing = refs(&[1, 2], 1);
     missing.extend(refs(&[999], 1));
     session.selection.replace(missing);
-    let error = run(&mut app, &mut session, CommandPayload::None).expect_err("a missing ref");
+    let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("a missing ref");
     assert!(
         format!("{error}").contains("interference.missing"),
         "{error}"
@@ -469,7 +469,7 @@ fn empty_selection_checks_all_top_level_model_bodies() {
         .drawing
         .entities()
         .count();
-    let auto = run(&mut app, &mut session, CommandPayload::None)
+    let auto = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false })
         .expect("an empty selection auto-checks the model bodies");
 
     assert!(auto.changes.is_none(), "the check writes nothing");
@@ -527,7 +527,7 @@ fn empty_selection_checks_all_top_level_model_bodies() {
     // only an explicit selection keeps pick order.
     select(&mut session, &[10, 20, 30]);
     let explicit =
-        run(&mut app, &mut session, CommandPayload::None).expect("explicit INTERFERENCECHECK");
+        run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect("explicit INTERFERENCECHECK");
     assert_eq!(auto.objects, explicit.objects);
     assert_eq!(auto.diagnostics.len(), explicit.diagnostics.len());
     for (auto_row, explicit_row) in auto.diagnostics.iter().zip(&explicit.diagnostics) {
@@ -554,7 +554,7 @@ fn empty_selection_with_fewer_than_two_bodies_is_refused() {
     let calls = with_modeler(&mut app, Answer::Overlap);
     let revision_before = app.workspace.documents[&DocumentId(1)].drawing.revision();
     select(&mut session, &[]);
-    let error = run(&mut app, &mut session, CommandPayload::None).expect_err("one model body");
+    let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("one model body");
     let text = format!("{error}");
     assert!(text.contains("interference.selection"), "{text}");
     assert!(
@@ -594,7 +594,7 @@ fn empty_selection_with_fewer_than_two_bodies_is_refused() {
     ]);
     let calls = with_modeler(&mut app, Answer::Overlap);
     select(&mut session, &[]);
-    let error = run(&mut app, &mut session, CommandPayload::None).expect_err("no model body");
+    let error = run(&mut app, &mut session, CommandPayload::InterferenceCheck { ignore_hidden: false }).expect_err("no model body");
     let text = format!("{error}");
     assert!(text.contains("interference.selection"), "{text}");
     assert!(

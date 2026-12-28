@@ -60,7 +60,9 @@ fn check(controller: &mut HostController, ids: &[u128]) -> cad_app::CommandOutco
                 id: CommandId::InterferenceCheck,
                 document: controller.document_id,
                 viewport: controller.viewport_id,
-                payload: CommandPayload::None,
+                payload: CommandPayload::InterferenceCheck {
+                    ignore_hidden: false,
+                },
             },
         )
         .expect("INTERFERENCECHECK")
@@ -77,7 +79,9 @@ fn check_empty_selection(controller: &mut HostController) -> cad_app::CommandOut
                 id: CommandId::InterferenceCheck,
                 document: controller.document_id,
                 viewport: controller.viewport_id,
-                payload: CommandPayload::None,
+                payload: CommandPayload::InterferenceCheck {
+                    ignore_hidden: false,
+                },
             },
         )
         .expect("INTERFERENCECHECK")

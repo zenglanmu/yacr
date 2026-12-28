@@ -585,6 +585,8 @@ mod section_props_hatch_spline;
 mod interference;
 // `INTERFERENCECHECK` multi-body contracts: pairwise screening, exact pair budget.
 mod interference_multi;
+// `INTERFERENCECHECK [IGNOREHIDDEN]`: hidden layer / session-hidden filtering.
+mod interference_ignore_hidden;
 // `DRAFTCHECK`: read-only draft analysis of one exact body.
 mod draft_check;
 // `THICKEN`: one planar sheet body offset into a closed solid.

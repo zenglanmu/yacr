@@ -25,6 +25,7 @@ import {
 } from './argument-clip-grammar.ts';
 import { isHoleArgument } from './argument-hole-grammar.ts';
 import { isLoftArgument } from './argument-loft-grammar.ts';
+import { isInterferenceCheckArgument } from './argument-interference-grammar.ts';
 import { isExtrudeCutArgument } from './argument-extrudecut-grammar.ts';
 import {
   isMLeaderAlignArgument, isMLeaderStyleArgument, isMLeaderEditArgument, isMlEditArgument, isToleranceArgument,
@@ -527,4 +528,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // command line used to refuse locally. Appended last so no shipped row moves.
   ...BOM_ARGUMENT_COMMANDS,
   ...MECHANICAL_DRAWING_ARGUMENT_COMMANDS,
+  /**
+   * `INTERFERENCECHECK [IGNOREHIDDEN]`: bare keeps the original unfiltered
+   * check; the typed form takes the one case-insensitive `IGNOREHIDDEN`
+   * keyword. Selection, hidden filtering and the filtered 2..=8 limit stay in
+   * the host (`interference.selection`). Appended last so no shipped row moves.
+   */
+  INTERFERENCECHECK: Object.freeze({ parse: isInterferenceCheckArgument }),
 });

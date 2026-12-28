@@ -316,6 +316,9 @@ impl CadSession {
             super::super::commands::BIMAREA_SELECTOR => self.bim_area_argument(argument, text),
             super::super::commands::BIMSPACE_SELECTOR => self.bim_space_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
+            super::super::commands::INTERFERENCECHECK_SELECTOR => {
+                self.interferencecheck_argument(argument, text)
+            }
             super::super::commands::THICKEN_SELECTOR => self.thicken_argument(argument, text),
             super::super::commands::HOLE_SELECTOR => self.hole_argument(argument, text),
             super::super::commands::EXTRUDECUT_SELECTOR => self.extrudecut_argument(argument, text),

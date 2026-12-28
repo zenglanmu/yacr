@@ -5702,7 +5702,7 @@
   "mechanical.item.new_part": "新建零件",
   "mechanical.item.mate": "配合",
   "mechanical.item.interference": "干涉检查",
-  "mechanical.item.interference.hint": "只读干涉检查所选 2 至 8 个整实体或网格，按选择顺序逐一成对检查（未选择时自动检查当前文档模型空间所有顶层实体或网格，按实体 id 升序，2 至 8 个上限与显式选择相同）：轴对齐包围盒不相交即证明该对无干涉，跳过内核；重叠对的两者均为精确闭合实体且载体已注入实体内核时，调用精确布尔求交并报告相交体积、表面积与形心（内核请求精度估计，非证明界），不创建临时实体、不改图也不进撤销。每条命令最多 4 个重叠对走精确布尔路径，其余重叠对报告为具名候选并附原因 interference.pair_budget，不伪造体积；网格、缺少精确 B-Rep、未注入内核、内核拒绝或不支持、后台布尔占用内核时回落为具名候选并附原因，不伪造体积；精确求解是受限同步读，内核忙时按名拒绝且不提供批处理进度。",
+  "mechanical.item.interference.hint": "只读干涉检查所选 2 至 8 个整实体或网格，按选择顺序逐一成对检查（未选择时自动检查当前文档模型空间所有顶层实体或网格，按实体 id 升序，2 至 8 个上限与显式选择相同）：轴对齐包围盒不相交即证明该对无干涉，跳过内核；重叠对的两者均为精确闭合实体且载体已注入实体内核时，调用精确布尔求交并报告相交体积、表面积与形心（内核请求精度估计，非证明界），不创建临时实体、不改图也不进撤销。每条命令最多 4 个重叠对走精确布尔路径，其余重叠对报告为具名候选并附原因 interference.pair_budget，不伪造体积；网格、缺少精确 B-Rep、未注入内核、内核拒绝或不支持、后台布尔占用内核时回落为具名候选并附原因，不伪造体积；精确求解是受限同步读，内核忙时按名拒绝且不提供批处理进度；可选关键字 IGNOREHIDDEN 让自动收集和显式选择先按旧规则校验，再跳过图层不可见或会话隐藏实体集（session.hidden_entities）中的本体/网格，并对剩余可见项应用 2 至 8 上限（过滤后不足或超过按 interference.selection 拒绝）；裸 INTERFERENCECHECK 的旧行为不变。",
   "mechanical.item.explode": "爆炸视图",
   "status.tool_parameter.explode_distance.hint": "大于 0 的世界单位距离；0 会被命令按 explode.distance_invalid 拒绝。",
   "status.tool_parameter.weld_symbol_angle.hint": "有限且位于 [0, 90] 度；越界按参数名拒绝。",

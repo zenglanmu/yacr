@@ -26,6 +26,8 @@ pub const DATUMPLANE_SELECTOR: &str = "DATUMPLANE";
 pub const DATUMAXIS_SELECTOR: &str = "DATUMAXIS";
 /// `DRAFTCHECK <X|Y|Z> [<min-deg>]`: the typed draft analysis.
 pub const DRAFTCHECK_SELECTOR: &str = "DRAFTCHECK";
+/// `INTERFERENCECHECK [IGNOREHIDDEN]`: the optional hidden body/mesh filter.
+pub const INTERFERENCECHECK_SELECTOR: &str = "INTERFERENCECHECK";
 /// `WALL <x1> <y1> <x2> <y2> <thickness> <height> [name]`: one exact wall.
 pub const WALL_SELECTOR: &str = "WALL";
 /// `LEVEL <elevation> [name]`: one named horizontal datum.
@@ -562,6 +564,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     DATUMPLANE_SELECTOR,
     DATUMAXIS_SELECTOR,
     DRAFTCHECK_SELECTOR,
+    INTERFERENCECHECK_SELECTOR,
     THICKEN_SELECTOR,
     HOLE_SELECTOR,
     EXTRUDECUT_SELECTOR,
