@@ -3,15 +3,16 @@
 //! Every shape is a static paper outline in the same 5 mm half-extent as the
 //! default circle. Square vertices sit at 45° + k·90° (axis aligned), triangle
 //! vertices at 90° + k·120° (apex up), hexagon vertices at k·60° (flat top)
-//! diamond vertices at k·90°, and pentagon vertices at 90° + k·72° (regular
-//! pentagon, point up). The swallowtail flag spans `±R` in both
-//! axes with a concave notch at `(x + 0.55·R, y)`. Polygon outlines are closed
-//! paper `LINE` cycles on layer 0 in the symbol band. A leader starts where
-//! the ray from the centre to the target meets the outline: the regular
+//! diamond vertices at k·90°, pentagon vertices at 90° + k·72° (regular
+//! pentagon, point up), and the right-pointing flag triangle has vertices
+//! `(x−R, y−R) → (x+R, y) → (x−R, y+R)`. The swallowtail flag spans `±R` in
+//! both axes with a concave notch at `(x + 0.55·R, y)`. Polygon outlines are
+//! closed paper `LINE` cycles on layer 0 in the symbol band. A leader starts
+//! where the ray from the centre to the target meets the outline: the regular
 //! polygons use the ray direction `theta` and the nearest edge normal `phi`,
 //! with reach `r = R·cos(π/n) / cos(theta - phi)` (the circle keeps `R`), and
-//! the flag intersects the ray with each edge, keeping the nearest positive
-//! hit.
+//! the flag and flag triangle intersect the ray with each edge, keeping the
+//! nearest positive hit.
 
 use cad_db::DbEntity;
 use cad_domain::{CadError, CadResult, LayoutId};
@@ -87,6 +88,11 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
                 })
                 .collect()
         }
+        BalloonShape::FlagTriangle => vec![
+            (x - BALLOON_RADIUS, y - BALLOON_RADIUS),
+            (x + BALLOON_RADIUS, y),
+            (x - BALLOON_RADIUS, y + BALLOON_RADIUS),
+        ],
     }
 }
 
@@ -118,12 +124,12 @@ pub(crate) fn push_balloon_polygon(
 /// The exact point where the ray from `(x, y)` in the unit direction
 /// `(ux, uy)` leaves the outline of `shape`.
 pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64) -> (f64, f64) {
-    if shape == BalloonShape::Flag {
+    if matches!(shape, BalloonShape::Flag | BalloonShape::FlagTriangle) {
         return polygon_ray_rim(&outline_vertices(shape, x, y), x, y, ux, uy);
     }
     let reach = match shape {
         BalloonShape::Circle => BALLOON_RADIUS,
-        BalloonShape::Flag => unreachable!(),
+        BalloonShape::Flag | BalloonShape::FlagTriangle => unreachable!(),
         _ => {
             let sides = match shape {
                 BalloonShape::Square => 4.0,
@@ -131,7 +137,9 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 BalloonShape::Hexagon => 6.0,
                 BalloonShape::Diamond => 4.0,
                 BalloonShape::Pentagon => 5.0,
-                BalloonShape::Circle | BalloonShape::Flag => unreachable!(),
+                BalloonShape::Circle | BalloonShape::Flag | BalloonShape::FlagTriangle => {
+                    unreachable!()
+                }
             };
             let vertex_offset = match shape {
                 BalloonShape::Square => std::f64::consts::FRAC_PI_4,
@@ -140,7 +148,8 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 BalloonShape::Hexagon
                 | BalloonShape::Diamond
                 | BalloonShape::Circle
-                | BalloonShape::Flag => 0.0,
+                | BalloonShape::Flag
+                | BalloonShape::FlagTriangle => 0.0,
             };
             let step = std::f64::consts::TAU / sides;
             let theta = uy.atan2(ux);

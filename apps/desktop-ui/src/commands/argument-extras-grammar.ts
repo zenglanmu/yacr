@@ -317,13 +317,14 @@ const BALLOON_SHAPES = new Set([
   'DIAMOND',
   'FLAG',
   'PENTAGON',
+  'FLAG_TRIANGLE',
 ]);
 
 /**
- * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON]`:
+ * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE]`:
  * one positive BOM item, two finite paper coordinates, and optional
  * case-insensitive `LEADER` (two finite paper coordinates) and `SHAPE` (one of
- * the seven outline words) tails in either order, each at most once. Mirrors
+ * the eight outline words) tails in either order, each at most once. Mirrors
  * `drawing_arguments/symbols_argument.rs`; the host owns the
  * no-sheet/layer/no-write refusals.
  */

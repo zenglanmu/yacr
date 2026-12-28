@@ -147,7 +147,7 @@ impl Application {
     /// paper outline plus the decimal item text and, with a leader target, a
     /// paper LINE from the outline rim to that target plus a two-leg V
     /// arrowhead. The default circle keeps its `AcDbCircle`; square, triangle,
-    /// hexagon, diamond, flag and pentagon are closed paper LINE outlines.
+    /// hexagon, diamond, flag, pentagon and flag triangle are closed paper LINE outlines.
     pub(crate) fn draw_balloon(
         &mut self,
         session: &SessionState,

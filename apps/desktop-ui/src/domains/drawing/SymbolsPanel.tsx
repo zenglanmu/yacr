@@ -1,7 +1,7 @@
 // The drawing Symbols tray panel.
 //
 // Five already-implemented typed commands place static paper annotations:
-// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON]`,
+// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE]`,
 // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`,
 // `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`,
 // `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>` and
@@ -43,6 +43,7 @@ const BALLOON_SHAPE_OPTIONS: ReadonlyArray<{ token: BalloonShape; labelKey: stri
   { token: 'DIAMOND', labelKey: 'drawing.balloon.shape.diamond' },
   { token: 'FLAG', labelKey: 'drawing.balloon.shape.flag' },
   { token: 'PENTAGON', labelKey: 'drawing.balloon.shape.pentagon' },
+  { token: 'FLAG_TRIANGLE', labelKey: 'drawing.balloon.shape.flag_triangle' },
 ];
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
