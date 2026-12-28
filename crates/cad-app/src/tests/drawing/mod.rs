@@ -352,6 +352,8 @@ mod section_hatch_angle;
 mod section_hatch_scale;
 // `SECTIONVIEW` hatch cap: `drawing.section_hatch_truncated` when 40 lines are exceeded.
 mod section_hatch_cap;
+// `SECTIONVIEW` letters: document-wide A-Z labels (`SECTION A-A`, `SECTION B-B`).
+mod section_letters;
 // `SECTIONVIEW ... VIEWSCALE <factor>`: optional section view scale.
 mod section_view_scale;
 // `SHEETFORMAT <A4|A3|A2|A1|A0>`: migrate the active sheet's paper format.

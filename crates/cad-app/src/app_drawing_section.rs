@@ -21,7 +21,12 @@
 //! viewport, so they persist and undo like any drawing geometry. The parent
 //! view gets the static cut marker on a separate `CUTMARK_<n>` layer: the
 //! extended cut line, two V arrowheads that point in the viewing direction,
-//! and two paper `A` labels projected from the cut ends. The marker is plain
+//! and two paper labels projected from the cut ends. Both the `SECTION <L>-<L>`
+//! label and the two cut-end labels use the next free section letter: every
+//! `SECTION_<n>` layer in the document (all sheets) counts as one existing
+//! section, so the first section is `SECTION A-A` and a later sheet does not
+//! restart the sequence (`SECTION B-B`). A document whose 26 letters A-Z are
+//! already used is refused with `drawing.section_letter`. The marker is plain
 //! geometry and never moves with the model.
 //!
 //! Explicit boundaries: stepped/offset and partial sections, hollow-cavity
@@ -64,7 +69,7 @@ const CUT_EXTEND: f64 = 6.0;
 const CUT_ARROW_LENGTH: f64 = 6.0;
 /// Half of the V arrowhead opening (15°, so the two legs span 30°).
 const CUT_ARROW_HALF_ANGLE: f64 = std::f64::consts::PI / 12.0;
-/// Paper offset of each `A` label past the projected cut-line end (mm).
+/// Paper offset of each section-letter label past the projected cut-line end (mm).
 const CUT_LABEL_OFFSET: f64 = 2.0;
 /// Draw-order band of the parent cut marker: model rows `6100..=6104`, paper
 /// labels `6110..=6111` (clear of the section rows at `6000+index`).
@@ -98,6 +103,25 @@ pub(crate) fn normalized_hatch_angle(angle: f64) -> f64 {
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
+}
+
+/// The next free section label letter for this document: every `SECTION_<n>`
+/// copy layer in every layout counts as one existing section view (new sheets
+/// do not restart the sequence). None = `A` (the historical first section),
+/// one = `B`, and so on up to `Z`; a document with all 26 letters already used
+/// is a named error.
+fn next_section_letter(drawing: &DrawingDatabase) -> CadResult<char> {
+    let count = drawing
+        .layers()
+        .filter(|layer| layer.name.to_ascii_uppercase().starts_with("SECTION_"))
+        .count();
+    if count > 25 {
+        return Err(invalid(
+            "drawing.section_letter",
+            "this document already has 26 section labels; the section letter limit is A-Z",
+        ));
+    }
+    Ok((b'A' + count as u8) as char)
 }
 
 fn line(id: EntityId, layer: LayerId, a: (f64, f64), b: (f64, f64), order: i64) -> DbEntity {
@@ -591,6 +615,9 @@ impl Application {
                 "this build places a section view beside at most one projected view",
             ));
         }
+        // Sections are lettered document-wide: `SECTION_` layers on any sheet
+        // count, so a new sheet continues the sequence instead of restarting.
+        let letter = next_section_letter(&drawing)?;
         let bodies: Vec<(Point3, Point3)> = drawing
             .entities()
             .filter(|entity| entity.space == SpaceId::Model)
@@ -673,11 +700,12 @@ impl Application {
             hatch_scale,
         );
         let label_id = candidate.allocate_entity_id();
+        let section_label = format!("SECTION {letter}-{letter}");
         entities.push(label(
             label_id,
             layout_id,
             (left_max + 14.0, section_band_top + 3.0),
-            "SECTION A-A",
+            &section_label,
         ));
         for (index, entity) in entities.iter_mut().enumerate() {
             entity.id = candidate.allocate_entity_id();
@@ -729,6 +757,7 @@ impl Application {
             ));
         }
         if let Some(paper) = viewports[0].model_to_paper.inverse() {
+            let marker_label = letter.to_string();
             for (index, end) in marker.ends.into_iter().enumerate() {
                 let mapped = paper.apply_point(Point3 {
                     x: end.0,
@@ -746,7 +775,7 @@ impl Application {
                     (mapped.x, mapped.y + outward)
                 };
                 let id = candidate.allocate_entity_id();
-                let mut text = label(id, layout_id, position, "A");
+                let mut text = label(id, layout_id, position, &marker_label);
                 text.layer = mark_layer;
                 text.draw_order = CUTMARK_LABEL_ORDER + index as i64;
                 entities.push(text);
@@ -867,7 +896,7 @@ impl Application {
                 "SECTIONVIEW: added a {layer_name} section view ({section_rows} rows, hatch \
                  {hatch_angle} deg, scale {hatch_scale}) from the display bounds of one \
                  body and a {mark_name} \
-                 parent cut marker ({} rows: cut line, two view arrows, two A labels); \
+                 parent cut marker ({} rows: cut line, two view arrows, two {letter} labels); \
                  stepped/partial sections, hollow cavities and associative updates are NOT \
                  IMPLEMENTED",
                 entities.len() - section_rows
