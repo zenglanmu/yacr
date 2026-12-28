@@ -20,6 +20,10 @@ import { openConceptSectionPlaneDialog } from '../domains/concept/section-plane-
 import { CONCEPT_TRAY } from '../domains/concept/tray.ts';
 import { conceptTrayPanelAction } from '../domains/concept/tray-menu.ts';
 import { toggleConceptTrayPanel } from '../domains/concept/tray-layout.ts';
+import {
+  clearDrawingSymbolTool,
+  requestDrawingSymbolTool,
+} from '../domains/drawing/symbol-tool.ts';
 import { openFindReplace, openSqlConsole, openTableCellFormatDialog } from './surfaces.ts';
 
 /** One real action entry per concept Default Tray panel row. */
@@ -122,8 +126,37 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   drawingTables: () => focusTrayPanel('drawing.tables'),
   // The drawing symbol rows: show the tray and open the panel that owns the
   // paper coordinates and text; it dispatches `BALLOON`/`DATUMFEATURE`/
-  // `GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`.
-  drawingSymbols: () => focusTrayPanel('drawing.symbols'),
+  // `GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`/`WELDSYMBOL`. The per-tool entries
+  // ask the panel to show one section only; the general Symbols entry clears
+  // that filter and shows all six.
+  drawingSymbols: () => {
+    clearDrawingSymbolTool();
+    focusTrayPanel('drawing.symbols');
+  },
+  drawingBalloon: () => {
+    requestDrawingSymbolTool('balloon');
+    focusTrayPanel('drawing.symbols');
+  },
+  drawingDatumFeature: () => {
+    requestDrawingSymbolTool('datum_feature');
+    focusTrayPanel('drawing.symbols');
+  },
+  drawingGeomTol: () => {
+    requestDrawingSymbolTool('geom_tol');
+    focusTrayPanel('drawing.symbols');
+  },
+  drawingSurfaceFinish: () => {
+    requestDrawingSymbolTool('surface_finish');
+    focusTrayPanel('drawing.symbols');
+  },
+  drawingHoleCallout: () => {
+    requestDrawingSymbolTool('hole_callout');
+    focusTrayPanel('drawing.symbols');
+  },
+  drawingWeldSymbol: () => {
+    requestDrawingSymbolTool('weld_symbol');
+    focusTrayPanel('drawing.symbols');
+  },
   // The drawing note row: show the tray and open the panel that owns the paper
   // coordinates, text, border, alignment, padding and style; it dispatches the
   // typed `DRAWNOTE …` line.

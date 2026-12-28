@@ -5536,6 +5536,11 @@ button, input, select { font: inherit; color: inherit; }
   font-size: 10px;
 }
 .drawing-fields { display: flex; flex-direction: column; gap: 5px; }
+/* Each Symbols tool section keeps its fields as direct flex items of the shared
+   column (so the all-tools view spaces exactly as before); `hidden` still
+   removes the other sections when one tool is requested. */
+.drawing-symbols__tool { display: contents; }
+.drawing-symbols__tool[hidden] { display: none; }
 .drawing-fields__field { display: flex; flex-direction: column; gap: 2px; color: var(--text-muted); font-size: 10.5px; }
 .drawing-fields__row { display: flex; gap: 4px; }
 .drawing-fields__row input { flex: 1; min-width: 0; height: 22px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px; background: var(--field); color: var(--text); font: inherit; }

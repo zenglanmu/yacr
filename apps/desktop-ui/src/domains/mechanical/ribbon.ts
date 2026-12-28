@@ -269,18 +269,20 @@ const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
 // paper coordinates/text/border/alignment/padding/style for `DRAWNOTE` and the
 // typed placement commands (`BALLOON`, `DATUMFEATURE`, `GEOMTOL`,
 // `SURFACEFINISH`, `HOLECALLOUT`) plus `WELDSYMBOL`, so the buttons never fire
-// a value-less command. No command id, schema or pending row is added.
+// a value-less command. The six individual symbol rows ask the Symbols panel
+// to show only their own tool section; the general Symbols row shows all six.
+// No command id, schema or pending row is added.
 const MARKUP_ANNOTATE = panel('mechanical.markup.panel', 'mechanical.panel.markup', [
   { id: 'mechanical.markup.symbols', labelKey: 'drawing.panel.symbols', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
   { id: 'mechanical.markup.revcloud', labelKey: 'draw.kind.revcloud', icon: 'polyline', command: 'REVCLOUD', hintKey: 'draw.kind.revcloud.hint' },
   { id: 'mechanical.markup.revcloud_properties', labelKey: 'draw.kind.revcloudproperties', icon: 'properties', command: 'REVCLOUDPROPERTIES', hintKey: 'draw.kind.revcloudproperties.hint' },
   { id: 'mechanical.markup.note', labelKey: 'draw.kind.drawnote', icon: 'pencil', action: SHELL_ACTIONS.drawingNote },
-  { id: 'mechanical.markup.balloon', labelKey: 'draw.kind.balloon', icon: 'circle', action: SHELL_ACTIONS.drawingSymbols },
-  { id: 'mechanical.markup.datum_feature', labelKey: 'draw.kind.datumfeature', icon: 'axes', action: SHELL_ACTIONS.drawingSymbols },
-  { id: 'mechanical.markup.geom_tol', labelKey: 'draw.kind.geomtol', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
-  { id: 'mechanical.markup.surface_finish', labelKey: 'draw.kind.surfacefinish', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
-  { id: 'mechanical.markup.hole_callout', labelKey: 'draw.kind.holecallout', icon: 'pencil', action: SHELL_ACTIONS.drawingSymbols },
-  { id: 'mechanical.markup.weld_symbol', labelKey: 'drawing.item.weld_symbol', icon: 'hatch', action: SHELL_ACTIONS.drawingSymbols, hintKey: 'drawing.item.weld_symbol.hint' },
+  { id: 'mechanical.markup.balloon', labelKey: 'draw.kind.balloon', icon: 'circle', action: SHELL_ACTIONS.drawingBalloon },
+  { id: 'mechanical.markup.datum_feature', labelKey: 'draw.kind.datumfeature', icon: 'axes', action: SHELL_ACTIONS.drawingDatumFeature },
+  { id: 'mechanical.markup.geom_tol', labelKey: 'draw.kind.geomtol', icon: 'check', action: SHELL_ACTIONS.drawingGeomTol },
+  { id: 'mechanical.markup.surface_finish', labelKey: 'draw.kind.surfacefinish', icon: 'check', action: SHELL_ACTIONS.drawingSurfaceFinish },
+  { id: 'mechanical.markup.hole_callout', labelKey: 'draw.kind.holecallout', icon: 'pencil', action: SHELL_ACTIONS.drawingHoleCallout },
+  { id: 'mechanical.markup.weld_symbol', labelKey: 'drawing.item.weld_symbol', icon: 'hatch', action: SHELL_ACTIONS.drawingWeldSymbol, hintKey: 'drawing.item.weld_symbol.hint' },
   { id: 'mechanical.markup.smart_dimension', labelKey: 'drawing.item.smart_dimension', icon: 'dimlinear', command: 'DRAWSMARTDIM', hintKey: 'drawing.item.smart_dimension.hint' },
   { id: 'mechanical.markup.model_items', labelKey: 'drawing.item.model_items', icon: 'list', command: 'DRAWMODELITEMS', hintKey: 'drawing.item.model_items.hint' },
   { id: 'mechanical.markup.center_mark', labelKey: 'drawing.item.center_mark', icon: 'circle', command: 'CENTERMARK' },

@@ -20,7 +20,12 @@
 // library or hole chart, SURFACEFINISH just adds an 8 mm underline and
 // HOLECALLOUT adds one short fixed leader unless an explicit leader target is
 // given; the hint says so once.
-import React, { useState } from 'react';
+//
+// A Markup-tab symbol button can ask for one tool only: the session store in
+// `symbol-tool.ts` names the requested section and the six sections render
+// with `hidden` when it is another tool. `null` (a fresh session or the
+// general Symbols button) shows every section, as before.
+import React, { useState, useSyncExternalStore } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf } from '../../cad/cad-status.ts';
@@ -33,6 +38,10 @@ import {
   surfaceFinishCommand,
   weldSymbolCommand,
 } from './symbols.ts';
+import {
+  currentDrawingSymbolTool,
+  subscribeDrawingSymbolToolStore,
+} from './symbol-tool.ts';
 import type { BalloonShape } from './symbols.ts';
 
 const BALLOON_SHAPE_OPTIONS: ReadonlyArray<{ token: BalloonShape; labelKey: string }> = [
@@ -93,6 +102,7 @@ export function SymbolsPanelBody() {
   const [weldLeaderX, setWeldLeaderX] = useState('');
   const [weldLeaderY, setWeldLeaderY] = useState('');
   const [error, setError] = useState('');
+  const activeTool = useSyncExternalStore(subscribeDrawingSymbolToolStore, currentDrawingSymbolTool);
 
   const run = async (command: string | null, invalidKey = 'drawing.symbols.invalid') => {
     setError('');
@@ -128,6 +138,11 @@ export function SymbolsPanelBody() {
         ))}
       </div>
 
+      <section
+        className="drawing-symbols__tool"
+        data-symbol-tool="balloon"
+        hidden={activeTool !== null && activeTool !== 'balloon'}
+      >
       <label className="drawing-fields__field">
         <span>{t('drawing.symbols.item')}</span>
         <input
@@ -175,7 +190,13 @@ export function SymbolsPanelBody() {
       >
         {t('drawing.symbols.balloon')}
       </button>
+      </section>
 
+      <section
+        className="drawing-symbols__tool"
+        data-symbol-tool="datum_feature"
+        hidden={activeTool !== null && activeTool !== 'datum_feature'}
+      >
       <label className="drawing-fields__field">
         <span>{t('drawing.symbols.letter')}</span>
         <input
@@ -203,7 +224,13 @@ export function SymbolsPanelBody() {
       >
         {t('drawing.symbols.datum')}
       </button>
+      </section>
 
+      <section
+        className="drawing-symbols__tool"
+        data-symbol-tool="geom_tol"
+        hidden={activeTool !== null && activeTool !== 'geom_tol'}
+      >
       <label className="drawing-fields__field">
         <span>{t('drawing.symbols.text')}</span>
         <input
@@ -231,7 +258,13 @@ export function SymbolsPanelBody() {
       >
         {t('drawing.symbols.geomtol')}
       </button>
+      </section>
 
+      <section
+        className="drawing-symbols__tool"
+        data-symbol-tool="surface_finish"
+        hidden={activeTool !== null && activeTool !== 'surface_finish'}
+      >
       <label className="drawing-fields__field">
         <span>{t('drawing.symbols.surface_text')}</span>
         <input
@@ -259,7 +292,13 @@ export function SymbolsPanelBody() {
       >
         {t('drawing.symbols.surface')}
       </button>
+      </section>
 
+      <section
+        className="drawing-symbols__tool"
+        data-symbol-tool="hole_callout"
+        hidden={activeTool !== null && activeTool !== 'hole_callout'}
+      >
       <label className="drawing-fields__field">
         <span>{t('drawing.symbols.hole_text')}</span>
         <input
@@ -287,7 +326,13 @@ export function SymbolsPanelBody() {
       >
         {t('drawing.symbols.hole')}
       </button>
+      </section>
 
+      <section
+        className="drawing-symbols__tool"
+        data-symbol-tool="weld_symbol"
+        hidden={activeTool !== null && activeTool !== 'weld_symbol'}
+      >
       <p className="concept-panel__hint">{t('drawing.symbols.weld_title')}</p>
       <p className="concept-panel__hint">{t('drawing.symbols.weld_hint')}</p>
 
@@ -342,6 +387,7 @@ export function SymbolsPanelBody() {
       >
         {t('drawing.symbols.weld')}
       </button>
+      </section>
     </div>
   );
 }

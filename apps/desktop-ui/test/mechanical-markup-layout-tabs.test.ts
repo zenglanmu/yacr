@@ -24,6 +24,10 @@ import {
 import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
 import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
 import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
+import {
+  currentDrawingSymbolTool,
+  resetDrawingSymbolToolStore,
+} from '../src/domains/drawing/symbol-tool.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { commandAllowedInDomain, commandOwnerDomains } from '../src/commands/command-domains.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
@@ -60,12 +64,12 @@ const LAYOUT_COMMANDS = [
 const MARKUP_ACTIONS = [
   ['mechanical.markup.symbols', SHELL_ACTIONS.drawingSymbols, 'drawing.panel.symbols', 'check'],
   ['mechanical.markup.note', SHELL_ACTIONS.drawingNote, 'draw.kind.drawnote', 'pencil'],
-  ['mechanical.markup.balloon', SHELL_ACTIONS.drawingSymbols, 'draw.kind.balloon', 'circle'],
-  ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingSymbols, 'draw.kind.datumfeature', 'axes'],
-  ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingSymbols, 'draw.kind.geomtol', 'check'],
-  ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSymbols, 'draw.kind.surfacefinish', 'check'],
-  ['mechanical.markup.hole_callout', SHELL_ACTIONS.drawingSymbols, 'draw.kind.holecallout', 'pencil'],
-  ['mechanical.markup.weld_symbol', SHELL_ACTIONS.drawingSymbols, 'drawing.item.weld_symbol', 'hatch'],
+  ['mechanical.markup.balloon', SHELL_ACTIONS.drawingBalloon, 'draw.kind.balloon', 'circle'],
+  ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingDatumFeature, 'draw.kind.datumfeature', 'axes'],
+  ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingGeomTol, 'draw.kind.geomtol', 'check'],
+  ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSurfaceFinish, 'draw.kind.surfacefinish', 'check'],
+  ['mechanical.markup.hole_callout', SHELL_ACTIONS.drawingHoleCallout, 'draw.kind.holecallout', 'pencil'],
+  ['mechanical.markup.weld_symbol', SHELL_ACTIONS.drawingWeldSymbol, 'drawing.item.weld_symbol', 'hatch'],
 ] as const;
 
 const LAYOUT_ACTIONS = [
@@ -243,12 +247,12 @@ test('the Markup Note and Symbol buttons open the real tray panels instead of fi
   const expected = [
     ['mechanical.markup.symbols', SHELL_ACTIONS.drawingSymbols, 'drawing.panel.symbols', 'check'],
     ['mechanical.markup.note', SHELL_ACTIONS.drawingNote, 'draw.kind.drawnote', 'pencil'],
-    ['mechanical.markup.balloon', SHELL_ACTIONS.drawingSymbols, 'draw.kind.balloon', 'circle'],
-    ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingSymbols, 'draw.kind.datumfeature', 'axes'],
-    ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingSymbols, 'draw.kind.geomtol', 'check'],
-    ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSymbols, 'draw.kind.surfacefinish', 'check'],
-    ['mechanical.markup.hole_callout', SHELL_ACTIONS.drawingSymbols, 'draw.kind.holecallout', 'pencil'],
-    ['mechanical.markup.weld_symbol', SHELL_ACTIONS.drawingSymbols, 'drawing.item.weld_symbol', 'hatch'],
+    ['mechanical.markup.balloon', SHELL_ACTIONS.drawingBalloon, 'draw.kind.balloon', 'circle'],
+    ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingDatumFeature, 'draw.kind.datumfeature', 'axes'],
+    ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingGeomTol, 'draw.kind.geomtol', 'check'],
+    ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSurfaceFinish, 'draw.kind.surfacefinish', 'check'],
+    ['mechanical.markup.hole_callout', SHELL_ACTIONS.drawingHoleCallout, 'draw.kind.holecallout', 'pencil'],
+    ['mechanical.markup.weld_symbol', SHELL_ACTIONS.drawingWeldSymbol, 'drawing.item.weld_symbol', 'hatch'],
   ] as const;
   for (const [id, action, labelKey, icon] of expected) {
     const item = items.find(entry => entry.id === id);
@@ -277,8 +281,24 @@ test('the Markup Note and Symbol buttons open the real tray panels instead of fi
 
   assert.equal(SHELL_ACTIONS.drawingNote, 'drawingNote');
   assert.equal(SHELL_ACTIONS.drawingSymbols, 'drawingSymbols');
+  assert.equal(SHELL_ACTIONS.drawingBalloon, 'drawingBalloon');
+  assert.equal(SHELL_ACTIONS.drawingDatumFeature, 'drawingDatumFeature');
+  assert.equal(SHELL_ACTIONS.drawingGeomTol, 'drawingGeomTol');
+  assert.equal(SHELL_ACTIONS.drawingSurfaceFinish, 'drawingSurfaceFinish');
+  assert.equal(SHELL_ACTIONS.drawingHoleCallout, 'drawingHoleCallout');
+  assert.equal(SHELL_ACTIONS.drawingWeldSymbol, 'drawingWeldSymbol');
   assert.equal(typeof PANEL_ACTIONS.drawingNote, 'function');
   assert.equal(typeof PANEL_ACTIONS.drawingSymbols, 'function');
+  for (const token of [
+    'drawingBalloon',
+    'drawingDatumFeature',
+    'drawingGeomTol',
+    'drawingSurfaceFinish',
+    'drawingHoleCallout',
+    'drawingWeldSymbol',
+  ] as const) {
+    assert.equal(typeof PANEL_ACTIONS[token], 'function', `${token} has a panel action`);
+  }
   const notePanel = MECHANICAL_TRAY.find(panel => panel.id === 'drawing.note_panel');
   assert.ok(notePanel, 'the Note tray panel exists');
   assert.equal(notePanel.kind, 'drawingNote');
@@ -296,6 +316,26 @@ test('the Markup Note and Symbol buttons open the real tray panels instead of fi
   PANEL_ACTIONS.drawingSymbols();
   assert.equal(domainStoreSnapshot().focusedPanel, 'drawing.symbols');
   assert.equal(domainStoreSnapshot().trayHidden, false);
+  assert.equal(currentDrawingSymbolTool(), null, 'the general Symbols button shows all six tool sections');
+  for (const [token, tool] of [
+    ['drawingBalloon', 'balloon'],
+    ['drawingDatumFeature', 'datum_feature'],
+    ['drawingGeomTol', 'geom_tol'],
+    ['drawingSurfaceFinish', 'surface_finish'],
+    ['drawingHoleCallout', 'hole_callout'],
+    ['drawingWeldSymbol', 'weld_symbol'],
+  ] as const) {
+    resetDomainStore();
+    resetDrawingSymbolToolStore();
+    PANEL_ACTIONS[token]();
+    assert.equal(domainStoreSnapshot().focusedPanel, 'drawing.symbols', `${token} focuses the Symbols panel`);
+    assert.equal(domainStoreSnapshot().trayHidden, false, `${token} shows the tray`);
+    assert.equal(currentDrawingSymbolTool(), tool, `${token} requests its own tool section`);
+  }
+  resetDomainStore();
+  resetDrawingSymbolToolStore();
+  PANEL_ACTIONS.drawingSymbols();
+  assert.equal(currentDrawingSymbolTool(), null, 'the general Symbols button clears a previous tool filter');
   resetDomainStore();
 });
 
@@ -443,6 +483,30 @@ test('the Help Center lists both new tab categories and the new real rows', () =
     [
       SHELL_ACTIONS.drawingNote, 'mechanical.markup.note', 'mechanical.tab.markup',
       'draw.kind.drawnote', 'draw.kind.drawnote.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingBalloon, 'mechanical.markup.balloon', 'mechanical.tab.markup',
+      'draw.kind.balloon', 'draw.kind.balloon.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingDatumFeature, 'mechanical.markup.datum_feature', 'mechanical.tab.markup',
+      'draw.kind.datumfeature', 'draw.kind.datumfeature.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingGeomTol, 'mechanical.markup.geom_tol', 'mechanical.tab.markup',
+      'draw.kind.geomtol', 'draw.kind.geomtol.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingSurfaceFinish, 'mechanical.markup.surface_finish', 'mechanical.tab.markup',
+      'draw.kind.surfacefinish', 'draw.kind.surfacefinish.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingHoleCallout, 'mechanical.markup.hole_callout', 'mechanical.tab.markup',
+      'draw.kind.holecallout', 'draw.kind.holecallout.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingWeldSymbol, 'mechanical.markup.weld_symbol', 'mechanical.tab.markup',
+      'drawing.item.weld_symbol', 'drawing.item.weld_symbol.hint',
     ],
   ] as const) {
     const entry = mechanicalHelpEntryFor('action', action);

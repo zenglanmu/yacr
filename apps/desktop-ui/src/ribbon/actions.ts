@@ -280,6 +280,18 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   drawingSymbols: 'drawingSymbols',
   /**
+   * The Markup tab's six symbol buttons. Each opens the same `drawing.symbols`
+   * tray panel and asks it to show only that tool's section: balloon, datum
+   * feature, geometric tolerance, surface finish, hole callout or weld symbol.
+   * The general `drawingSymbols` entry clears the filter and shows all six.
+   */
+  drawingBalloon: 'drawingBalloon',
+  drawingDatumFeature: 'drawingDatumFeature',
+  drawingGeomTol: 'drawingGeomTol',
+  drawingSurfaceFinish: 'drawingSurfaceFinish',
+  drawingHoleCallout: 'drawingHoleCallout',
+  drawingWeldSymbol: 'drawingWeldSymbol',
+  /**
    * Opens the drawing Note tray panel. Chrome-local like the Symbols panel:
    * the panel owns the paper coordinates, text, border, alignment, padding and
    * style and sends the typed `DRAWNOTE …` line, so the ribbon rows must not
