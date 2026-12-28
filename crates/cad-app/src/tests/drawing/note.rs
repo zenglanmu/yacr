@@ -66,6 +66,7 @@ pub(crate) fn note(
                 text: text.into(),
                 border: false,
                 height: None,
+                angle: None,
             }),
         },
     )
@@ -94,6 +95,7 @@ fn note_with_leader(
                 text: text.into(),
                 border: false,
                 height: None,
+                angle: None,
             }),
         },
     )
@@ -122,6 +124,7 @@ fn note_with_border(
                 text: text.into(),
                 border: true,
                 height: None,
+                angle: None,
             }),
         },
     )
@@ -554,7 +557,7 @@ fn drawnote_payload_mismatch_names_the_border_field() {
     let text = format!("{error}");
     assert!(text.contains("drawing.note_payload"), "{text}");
     assert!(
-        text.contains("DrawNote { x, y, leader, text, border, height }"),
+        text.contains("DrawNote { x, y, leader, text, border, height, angle }"),
         "{text}"
     );
     assert_eq!(
@@ -587,6 +590,7 @@ fn note_with_height(
                 text: text.into(),
                 border,
                 height: Some(height),
+                angle: None,
             }),
         },
     )

@@ -748,9 +748,10 @@ pub(crate) fn parse_detailview_argument(
     })
 }
 impl super::super::CadSession {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>`: paper
-    /// coordinates plus the free-text remainder, an optional rectangular
-    /// border, an optional leader target and an optional text height.
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
+    /// paper coordinates plus the free-text remainder, an optional rectangular
+    /// border, an optional leader target, an optional text height and an
+    /// optional text rotation in degrees.
     ///
     /// The grammar lives in [`parse_drawnote_argument`].
     pub(crate) fn drawnote_argument(&self, argument: &str, text: &str) -> Result<(), String> {
@@ -783,6 +784,13 @@ impl super::super::CadSession {
 /// millimetres, greater than 0 and at most 1000. A note whose text begins with
 /// that keyword therefore enters the height form and is refused unless the next
 /// token is a valid height; `HEIGHT` anywhere else stays part of the text.
+///
+/// The token `ANGLE` (any case) after the coordinates, optional leader and
+/// optional height starts the rotation form and must be followed by one finite
+/// number of degrees (any finite value; `0` matches the default). A note whose
+/// text begins with that keyword after those optional clauses enters the angle
+/// form and is refused unless the next token is a finite number; `ANGLE`
+/// anywhere else stays part of the text.
 pub(crate) fn parse_drawnote_argument(
     argument: &str,
     text: &str,
@@ -797,7 +805,7 @@ pub(crate) fn parse_drawnote_argument(
     let (Some(x), Some(y)) = (words.next(), words.next()) else {
         return Err(format!(
             "drawing.note_argument: DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] \
-             [HEIGHT <mm>] <text>; got {text}"
+             [HEIGHT <mm>] [ANGLE <deg>] <text>; got {text}"
         ));
     };
     let (Ok(x), Ok(y)) = (x.parse::<f64>(), y.parse::<f64>()) else {
@@ -815,7 +823,7 @@ pub(crate) fn parse_drawnote_argument(
         let (Some(tx), Some(ty)) = (rest.get(1).copied(), rest.get(2).copied()) else {
             return Err(format!(
                 "drawing.note_argument: DRAWNOTE takes [BORDER] <x> <y> [LEADER <tx> <ty>] \
-                 [HEIGHT <mm>] <text>; got {text}"
+                 [HEIGHT <mm>] [ANGLE <deg>] <text>; got {text}"
             ));
         };
         let (Ok(tx), Ok(ty)) = (tx.parse::<f64>(), ty.parse::<f64>()) else {
@@ -858,6 +866,30 @@ pub(crate) fn parse_drawnote_argument(
     } else {
         tail
     };
+    let mut angle = None;
+    let note_words = if note_words
+        .first()
+        .is_some_and(|word| word.eq_ignore_ascii_case("ANGLE"))
+    {
+        let angle_error = || {
+            format!(
+                "drawing.note_angle: DRAWNOTE ANGLE must be a finite number of degrees; got {text}"
+            )
+        };
+        let Some(value_word) = note_words.get(1).copied() else {
+            return Err(angle_error());
+        };
+        let Ok(value) = value_word.parse::<f64>() else {
+            return Err(angle_error());
+        };
+        if !value.is_finite() {
+            return Err(angle_error());
+        }
+        angle = Some(value);
+        &note_words[2..]
+    } else {
+        note_words
+    };
     let note = note_words.join(" ");
     if note.trim().is_empty() {
         return Err("drawing.note_empty: DRAWNOTE needs annotation text".to_string());
@@ -869,6 +901,7 @@ pub(crate) fn parse_drawnote_argument(
         text: note,
         border,
         height,
+        angle,
     })
 }
 impl super::super::CadSession {

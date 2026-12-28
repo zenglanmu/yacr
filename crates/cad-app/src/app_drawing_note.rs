@@ -2,7 +2,10 @@
 //!
 //! The note is an ordinary paper-space TEXT entity on layer 0 (paper
 //! millimetres, 3.5 mm text unless a `HEIGHT` is given), so it persists in the
-//! `.ymodel`, undoes like any drawing entity and renders without a second model. An optional leader adds
+//! `.ymodel`, undoes like any drawing entity and renders without a second model. An optional `ANGLE`
+//! rotates only the TEXT entity itself (paper degrees, stored as radians);
+//! the border rectangle and the leader line/arrowhead stay axis-aligned in
+//! paper coordinates. An optional leader adds
 //! a paper LINE from the note insertion point to a target point plus a two-leg
 //! V arrowhead whose tip sits on that target (all in the same transaction).
 //! An optional rectangular border adds four paper LINEs around the text box
@@ -61,6 +64,10 @@ pub struct DrawNoteInput {
     /// Optional text height on paper (millimetres); `None` keeps the default
     /// 3.5 mm. It must be finite and `0 < height <= 1000`.
     pub height: Option<f64>,
+    /// Optional text rotation on paper (degrees); `None` keeps the default
+    /// 0.0. It must be finite; stored as `angle.to_radians()` on the TEXT
+    /// only, never on the border or leader geometry.
+    pub angle: Option<f64>,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -102,10 +109,11 @@ fn paper_line(
 }
 
 impl Application {
-    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>`: write
-    /// one paper TEXT annotation with an optional text height, with a leader
-    /// its LINE and V arrowhead, and with a border four paper LINEs around the
-    /// estimated text box.
+    /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
+    /// write one paper TEXT annotation with an optional text height and an
+    /// optional text rotation (degrees, TEXT only), with a leader its LINE and
+    /// V arrowhead, and with a border four paper LINEs around the estimated
+    /// (unrotated) text box.
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,
@@ -113,12 +121,10 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let input = match &command.payload {
             CommandPayload::DrawNote(input) => input.clone(),
-            _ => {
-                return Err(invalid(
-                    "drawing.note_payload",
-                    "DRAWNOTE takes a DrawNote { x, y, leader, text, border, height } payload",
-                ))
-            }
+            _ => return Err(invalid(
+                "drawing.note_payload",
+                "DRAWNOTE takes a DrawNote { x, y, leader, text, border, height, angle } payload",
+            )),
         };
         let SpaceId::Paper(layout) = session.active_space else {
             return Err(invalid(
@@ -175,6 +181,18 @@ impl Application {
                 ),
             ));
         }
+        let angle = input.angle.unwrap_or(0.0);
+        if !angle.is_finite() {
+            return Err(invalid(
+                "drawing.note_angle",
+                format!("DRAWNOTE ANGLE must be a finite number of degrees; got {angle}"),
+            ));
+        }
+        let rotation = if angle == 0.0 {
+            0.0
+        } else {
+            angle.to_radians()
+        };
         let document_id = command.document;
         let drawing = self.drawing(document_id)?.clone();
         if drawing.layout(layout).is_none() {
@@ -212,7 +230,7 @@ impl Application {
                 },
                 style: StyleId(0),
                 height,
-                rotation: 0.0,
+                rotation,
                 font: None,
                 h_align: TextAlignH::Left,
                 v_align: TextAlignV::Bottom,
@@ -251,6 +269,7 @@ impl Application {
             }
         }
         if input.border {
+            // The border stays axis-aligned around the unrotated text box.
             let width = text.chars().count() as f64 * height * NOTE_BORDER_WIDTH_FACTOR;
             let left = input.x - NOTE_BORDER_PADDING;
             let bottom = input.y - NOTE_BORDER_PADDING;

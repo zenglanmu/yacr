@@ -401,12 +401,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   （仅顶层模型几何，排除 `VIEW_`/`SECTION_`/`DETAIL_`/`DETAILMARK_`/`CUTMARK_` 等图纸复制图层；LINE/POLYLINE 线段；圆或整段圆弧完全位于边界内的 CIRCLE/ARC 直接复制为精确实体（弧按弧段判定，圆按整圆；椭圆/多边形边界按弧采样保守判定），其余 CIRCLE/ARC 采样为 64 弦线段近似并报 `drawing.detail_approx`；源 ELLIPSE（仅模型 XY 平面）完全位于边界内 → 精确 ELLIPSE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 SPLINE（XY 平面）完全位于边界内 → 精确 SPLINE，其余采样线段近似并计 `drawing.detail_approx`（非 XY 平面跳过）；源 Body3d 取精确 B-rep 去重边（同 DRAWVIEW 展开：placement、Line/Circle/Arc、Unsupported/Unavailable 不复制、无 display 回退，并追加 `drawing.view_body_unavailable`/`drawing.view_body_edges_skipped` 诊断（`DETAILVIEW:` 前缀））后按现有边界裁剪/精确复制/近似规则处理——体边 CIRCLE/ARC 在模型 XY 平面（法向 ±Z，−Z 弧换到 +Z 帧）照旧精确/采样；其它平面的体边 CIRCLE/ARC 按模型 XY 投影采样为折线段裁剪并计入 `drawing.detail_approx`（每条曲线计 1）；体 LINE 按 XY 投影裁剪，竖直边退化成零长度不复制；边界内 POINT；
   旋转矩形可用 POLY 表达），写 `DETAIL_<id>` 图层（边界 CIRCLE/四 LINE/逐边 LINE/精确 ELLIPSE + `DETAIL A`
   标签）并加 paper viewport，父视图在 `DETAILMARK_<n>` 图层写静态边界与 `A` 标签（圆弧/样条/自由手绘与
-  自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] <text>`
+  自交边界、从侧视/剖视取局部、关联更新未实现）；`DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`
   写默认 3.5 mm 纸张 TEXT（layer 0、draw_order 800、一步撤销；可选 `HEIGHT <mm>` 有限且 `0 < h <= 1000`，
   文字 TEXT `height` 取该值，边框估宽 = 字符数 × h × 0.7 mm、top = y + h + 1.0，bottom/left/right 与 1.0 mm padding 不变；
   缺省 3.5 mm 时几何/诊断逐字同旧；可选 `LEADER <tx> <ty>` 在同事务写纸张 LINE 与
   两段 V 箭头，tip 落在目标点，draw_order 790/791/792，箭头长度 3.0 mm 不随 h 缩放；首词 `BORDER` 时在同事务写 4 条纸面矩形边框 LINE
-  （layer 0、draw_order 795）；`HEIGHT` 仅在坐标/LEADER 后、文本前作关键字，首词为 `HEIGHT` 时其后必须为合法数值否则 `drawing.note_height`（文本以 `HEIGHT` 开头无法直接表达）；诊断 `DRAWNOTE: wrote a {height} mm paper annotation ...`（默认仍 `3.5 mm`）；遮罩/符号/关联仍未实现）；
+  （layer 0、draw_order 795）；`HEIGHT` 仅在坐标/LEADER 后、文本前作关键字，首词为 `HEIGHT` 时其后必须为合法数值否则 `drawing.note_height`（文本以 `HEIGHT` 开头无法直接表达）；可选 `ANGLE <deg>` 只在 `HEIGHT` 之后、文本之前的固定位置生效（关键字大小写不敏感，`<deg>` 为任意有限度数值，含负/0/大数，`0` 等同未给；存 `rotation = deg.to_radians()`，不做归一化），只旋转 TEXT 实体本身，边框矩形（按未旋转估宽/高度）与 LEADER LINE/箭头保持轴对齐、纸面坐标不变；`ANGLE` 首词歧义与 `HEIGHT` 同规则（其后必须为有限数否则 `drawing.note_angle`，文本以 `ANGLE` 开头无法直接表达，`ANGLE` 在文本中保持文本）；诊断消息不因 ANGLE 改变（`DRAWNOTE: wrote a {height} mm paper annotation ...`，默认仍 `3.5 mm`）；遮罩/符号/关联仍未实现）；
   `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE]`
   写静态纸张气泡（`SHAPE` 共 13 项；默认半径 5 mm 圆；方形 4 条、三角形 3 条、六边形 6 条、菱形 4 条 LINE 轮廓，顶点均在半径 5 mm 圆上，
   菱形顶点 `(x+R,y)/(x,y+R)/(x−R,y)/(x,y−R)`；旗形 5 条 LINE 轮廓，顶点
