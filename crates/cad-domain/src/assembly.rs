@@ -135,13 +135,13 @@ pub enum MateKind {
     /// component; two spheres keep their centre-to-centre line and translate
     /// until the centre distance is `r1 + r2`, without rotating either
     /// component. A flipped plane/cylinder, plane/cone, plane/sphere,
-    /// cone/cone or cone/sphere row moves to the opposite side/family, and a
-    /// flipped pair of cylinders becomes
+    /// cone/cone, cylinder-first cone/cylinder or cone/sphere row solves the
+    /// `flipped` family, and a flipped pair of cylinders becomes
     /// internally tangent (axis distance `|r1 - r2|`) while a flipped pair of
     /// spheres becomes internally tangent (centre distance `|r1 - r2|`); equal
     /// radii have no internal tangency and `MATEFLIP` refuses them. A
-    /// sphere/cylinder or cone/cylinder pair has no other side: `MATEFLIP`
-    /// refuses it, and the steady-state solver keeps the current side. Carries
+    /// sphere/cylinder pair has no other side: `MATEFLIP` refuses it, and the
+    /// steady-state solver keeps the current side. Carries
     /// no scalar and
     /// needs two cylindrical face references, a cylindrical face reference and
     /// a planar face reference, a conical face reference and a planar face

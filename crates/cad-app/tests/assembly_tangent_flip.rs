@@ -4,9 +4,10 @@
 //! external `r1 + r2` and internal `|r1 - r2|` tangency on the same radial
 //! side, the flipped flag persists and re-solves after reopen, undo restores
 //! the geometry but keeps the session flag, and a tangent with no flipped
-//! solution (a cone against a cylinder reference, equal-radius cylinders,
+//! solution (a cone first against a cylinder second, equal-radius cylinders,
 //! unresolvable or non-tangent references) is refused before any write; two
-//! conical faces flip between the two common tangent-plane families.
+//! conical faces and a cylinder/cone pair (cylinder first) flip to a second
+//! steady tangent-plane family.
 
 use std::sync::Arc;
 
@@ -268,7 +269,7 @@ fn equal_radius_database() -> DrawingDatabase {
 }
 
 /// Two cones (face 0 and planar face 1 each), a box and a cylinder for the
-/// cone/cone flip and the cone/cylinder refusal fixtures.
+/// cone/cone and cylinder/cone flip fixtures and the cone/cylinder refusal.
 fn cone_database() -> DrawingDatabase {
     database_with(vec![
         cone_body(100, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
@@ -897,53 +898,93 @@ fn cone_against_a_cone_reference_flips_to_the_other_tangent_plane_family() {
 
 #[test]
 fn cone_against_a_cylinder_reference_refuses_the_flip_without_writing() {
-    type TangentRefsCase = (Vec<EntityId>, Vec<Option<String>>);
-    let cases: Vec<TangentRefsCase> = vec![
-        // cone face + cylinder face
-        (
-            vec![EntityId(100), EntityId(102)],
-            vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
-        ),
-        // cylinder face + cone face
-        (
-            vec![EntityId(102), EntityId(100)],
-            vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
-        ),
-    ];
-    for (components, sub_elements) in cases {
-        let mut controller = controller_with(cone_database());
-        controller.session.assembly_mates = vec![AssemblyMate {
-            kind: MateKind::Tangent,
-            components,
-            value: None,
-            sub_elements,
-            flipped: false,
-        }];
-        let before_cone = cone_axis(&controller, 100);
-        let before_cone_second = cone_axis(&controller, 103);
-        let before_box = box_plane(&controller, 101, 4);
-        let before_cylinder = cylinder_axis(&controller, 102);
-        let depth_before = undo_depth(&controller);
+    let mut controller = controller_with(cone_database());
+    controller.session.assembly_mates = vec![AssemblyMate {
+        kind: MateKind::Tangent,
+        components: vec![EntityId(100), EntityId(102)],
+        value: None,
+        sub_elements: vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
+        flipped: false,
+    }];
+    let before_cone = cone_axis(&controller, 100);
+    let before_cone_second = cone_axis(&controller, 103);
+    let before_box = box_plane(&controller, 101, 4);
+    let before_cylinder = cylinder_axis(&controller, 102);
+    let depth_before = undo_depth(&controller);
 
-        let error = mateflip(&mut controller).expect_err("no flipped solution");
-        assert!(
-            matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.tangent_unsupported")),
-            "{error}"
-        );
-        assert_eq!(controller.session.assembly_mates.len(), 1);
-        assert!(!controller.session.assembly_mates[0].flipped);
-        assert_eq!(undo_depth(&controller), depth_before);
-        let after_cone = cone_axis(&controller, 100);
-        let after_cone_second = cone_axis(&controller, 103);
-        let after_box = box_plane(&controller, 101, 4);
-        let after_cylinder = cylinder_axis(&controller, 102);
-        assert!(length(sub(after_cone.0, before_cone.0)) < 1e-9);
-        assert!(length(sub(after_cone.1, before_cone.1)) < 1e-9);
-        assert!(length(sub(after_cone_second.0, before_cone_second.0)) < 1e-9);
-        assert!(length(sub(after_cone_second.1, before_cone_second.1)) < 1e-9);
-        assert!(length(sub(after_box.0, before_box.0)) < 1e-9);
-        assert!(length(sub(after_box.1, before_box.1)) < 1e-9);
-        assert!(length(sub(after_cylinder.0, before_cylinder.0)) < 1e-9);
-        assert!(length(sub(after_cylinder.1, before_cylinder.1)) < 1e-9);
-    }
+    let error = mateflip(&mut controller).expect_err("cone first has no flipped solution");
+    assert!(
+        matches!(error, CadError::InvalidInput(ref message) if message.contains("mateflip.tangent_unsupported")),
+        "{error}"
+    );
+    assert_eq!(controller.session.assembly_mates.len(), 1);
+    assert!(!controller.session.assembly_mates[0].flipped);
+    assert_eq!(undo_depth(&controller), depth_before);
+    let after_cone = cone_axis(&controller, 100);
+    let after_cone_second = cone_axis(&controller, 103);
+    let after_box = box_plane(&controller, 101, 4);
+    let after_cylinder = cylinder_axis(&controller, 102);
+    assert!(length(sub(after_cone.0, before_cone.0)) < 1e-9);
+    assert!(length(sub(after_cone.1, before_cone.1)) < 1e-9);
+    assert!(length(sub(after_cone_second.0, before_cone_second.0)) < 1e-9);
+    assert!(length(sub(after_cone_second.1, before_cone_second.1)) < 1e-9);
+    assert!(length(sub(after_box.0, before_box.0)) < 1e-9);
+    assert!(length(sub(after_box.1, before_box.1)) < 1e-9);
+    assert!(length(sub(after_cylinder.0, before_cylinder.0)) < 1e-9);
+    assert!(length(sub(after_cylinder.1, before_cylinder.1)) < 1e-9);
+}
+
+#[test]
+fn cylinder_against_a_cone_reference_flips_to_the_fixed_perpendicular_plane() {
+    // Cylinder face 102 first, cone face 100 second: the fixed perpendicular
+    // n = perpendicular_to((0, 1, 0)) = (0, 0, -1) is the plane z = 1; the cone
+    // axis rotates to (0, -0.8, -0.6), the apex moves to (0, 0, 1) and face 0's
+    // origin (apex + 4 axis) lands at (0, -3.2, -1.4).
+    let mut controller = controller_with(cone_database());
+    controller.session.assembly_mates = vec![AssemblyMate {
+        kind: MateKind::Tangent,
+        components: vec![EntityId(102), EntityId(100)],
+        value: None,
+        sub_elements: vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
+        flipped: false,
+    }];
+    let before_cone_second = cone_axis(&controller, 103);
+    let before_box = box_plane(&controller, 101, 4);
+    let before_cylinder = cylinder_axis(&controller, 102);
+    let depth_before = undo_depth(&controller);
+
+    let outcome = mateflip(&mut controller).expect("cylinder first has a flipped solution");
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "mateflip.applied"));
+    assert_eq!(controller.session.assembly_mates.len(), 1);
+    assert!(controller.session.assembly_mates[0].flipped);
+    assert_eq!(undo_depth(&controller), depth_before + 1);
+
+    let after_cylinder = cylinder_axis(&controller, 102);
+    assert!(length(sub(after_cylinder.0, before_cylinder.0)) < 1e-9);
+    assert!(length(sub(after_cylinder.1, before_cylinder.1)) < 1e-9);
+    let after_cone = cone_axis(&controller, 100);
+    assert!(
+        length(sub(after_cone.0, p(0.0, -3.2, -1.4))) < 1e-9,
+        "{:?}",
+        after_cone.0
+    );
+    assert!(
+        length(sub(after_cone.1, p(0.0, -0.8, -0.6))) < 1e-9,
+        "{:?}",
+        after_cone.1
+    );
+    let normal = p(0.0, 0.0, -1.0);
+    let apex = p(0.0, 0.0, 1.0);
+    assert!((dot(normal, sub(apex, p(20.0, 8.0, 4.0))) - 3.0).abs() < 1e-9);
+    assert!((dot(normal, after_cone.1) - 0.6).abs() < 1e-9);
+    assert!(dot(normal, sub(p(20.0, 8.0, 4.0), apex)) < 0.0);
+    let after_cone_second = cone_axis(&controller, 103);
+    assert!(length(sub(after_cone_second.0, before_cone_second.0)) < 1e-9);
+    assert!(length(sub(after_cone_second.1, before_cone_second.1)) < 1e-9);
+    let after_box = box_plane(&controller, 101, 4);
+    assert!(length(sub(after_box.0, before_box.0)) < 1e-9);
+    assert!(length(sub(after_box.1, before_box.1)) < 1e-9);
 }

@@ -642,17 +642,17 @@ impl Application {
     /// origin or face/edge/axis `PARALLEL`, a face/edge `COINCIDENT`, a
     /// cylindrical-or-conical-face `CONCENTRIC` (a `CONCENTRIC` that names a
     /// spherical face has no direction to reverse and is refused with
-    /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder, a
-    /// cone or a sphere and a plane, a cone and a sphere, two cylinders of
-    /// different radii, or two spheres of different radii, an
+    /// `mateflip.unsupported_reference`), a `TANGENT` between a cylinder, a cone
+    /// or a sphere and a plane, a cylinder and a cone (cylinder first), a cone and
+    /// a sphere, two cylinders of different radii, or two spheres of different radii, an
     /// origin, face/edge or axis-pair `ANGLE`, origin, face/edge or axis-pair
     /// `PERPENDICULAR`, or an origin, face/face, axis/axis, edge/edge,
     /// planar-face/parallel-axis or planar-face/parallel-edge `DISTANCE`;
     /// origin `COINCIDENT`, `LOCK`, `LOCKROTATION` and `SYMMETRIC` are refused
     /// by kind token (`mateflip.unsupported_kind`). A `TANGENT` that has no flipped
     /// solution (a conical axis with no known half angle, a tangency point
-    /// below the apex, a cone and a cylinder, a sphere and a cylinder, two equal-radius
-    /// cylinders or spheres whose internal tangency is degenerate, or an unresolvable reference) is
+    /// below the apex, a cone first and a cylinder second, a sphere and a cylinder,
+    /// two equal-radius cylinders or spheres whose internal tangency is degenerate, or an unresolvable reference) is
     /// refused with `mateflip.tangent_unsupported`; an `ANGLE`/`PERPENDICULAR`/
     /// `DISTANCE` with no flipped solution (unresolvable references, a 0°/180°
     /// angle whose mirror is the same direction, or a zero distance with no
@@ -660,11 +660,11 @@ impl Application {
     /// and the spherical-face concentric check, run before anything is toggled
     /// and write nothing. A plane/cylinder, plane/cone, plane/sphere or cone/sphere
     /// tangent moves to the opposite side/family once (the steady-state solver
-    /// keeps the side it is on); two cylinders or two spheres switch between external
-    /// (`r1 + r2`) and internal (`|r1 - r2|`) tangency (the centre line of two
-    /// spheres is kept). An angle/perpendicular mirror and a distance's
-    /// opposite side are one-shot side moves (their mirror has no fixed point,
-    /// so the solver keeps the stored side).
+    /// keeps the side it is on); two cylinders (`r1 + r2`/`|r1 - r2|`), two
+    /// spheres (centre line kept) or a cylinder-first cone/cylinder pair keep `flipped` as a
+    /// steady choice (other side or other tangent plane). An
+    /// angle/perpendicular mirror and a distance's opposite side are one-shot
+    /// side moves (their mirror has no fixed point, so the solver keeps the stored side).
     /// The toggled `flipped` flag stays in the session mate table (the next
     /// save writes it); every mate is re-solved and the geometry change commits
     /// as one transaction / one undo step. Matching `MATE`/`DELMATE`, the
@@ -749,7 +749,7 @@ impl Application {
             };
             if crate::assembly::tangent_delta(first_ref, second_ref, true).is_none() {
                 return Err(CadError::InvalidInput(
-                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder, a cone or a sphere and a plane, a cone and a sphere, two cones, two cylinders of different radii, or two spheres of different radii (a sphere and a cylinder has no other side)"
+                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder, a cone or a sphere and a plane, a cone and a cylinder, a cone and a sphere, two cones, two cylinders of different radii, or two spheres of different radii (a sphere and a cylinder has no other side)"
                         .into(),
                 ));
             }
@@ -831,8 +831,8 @@ impl Application {
         // of its own: the opposite-current target the flip uses is one-shot, so
         // apply it here and let the steady-state solver (which keeps the
         // current side for this pair) settle every other mate on the result.
-        // Two cylinders and two spheres use the flipped flag inside the solver
-        // (the internal radius difference).
+        // Two cylinders, two spheres, cone/cone and cylinder-first cone/cylinder
+        // use the flipped flag inside the solver (internal radius difference or other family).
         let original = &*document.drawing;
         let mut working = (*original).clone();
         let mut pre_moved: Vec<EntityId> = Vec::new();

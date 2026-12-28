@@ -509,7 +509,9 @@ fn old_plane_cone_sphere_cone_and_cone_cylinder_rules_are_unchanged() {
         .expect("cone/sphere is handled")
         .is_some());
 
-    // Cone/cylinder: both orders solved unflipped; flipped still refused.
+    // Cone/cylinder: both orders solved unflipped; cylinder first (cylinder,
+    // cone) is solved flipped (the fixed perpendicular plane family), while
+    // cone first (cone, cylinder) refuses the flip.
     let cylinder = MateRef::Axis {
         anchor: p(0.0, 0.0, 5.0),
         direction: p(1.0, 0.0, 0.0),
@@ -528,9 +530,9 @@ fn old_plane_cone_sphere_cone_and_cone_cylinder_rules_are_unchanged() {
         .is_none());
     assert!(tangent_delta_cone(cylinder, cone_at_origin, true)
         .expect("cylinder/cone is handled")
-        .is_none());
+        .is_some());
     assert!(tangent_delta(cone_at_origin, cylinder, true).is_none());
-    assert!(tangent_delta(cylinder, cone_at_origin, true).is_none());
+    assert!(tangent_delta(cylinder, cone_at_origin, true).is_some());
 
     // Sphere/cylinder: the old external radial side is unchanged; flipped is
     // still refused.

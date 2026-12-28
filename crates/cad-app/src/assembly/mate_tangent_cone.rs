@@ -42,7 +42,9 @@
 //! Cone/cylinder pairs are solved in `mate_tangent_cone_cylinder.rs`: the
 //! unflipped external family translates the cylinder (cone first) or rotates
 //! the cone about its apex and translates it onto the common tangent plane
-//! (cylinder first); `flipped` is refused (no flipped family in this slice).
+//! (cylinder first); `flipped` is supported only for cylinder first (a fixed
+//! perpendicular to the cylinder axis, idempotent), while cone first refuses
+//! it because its two `v` sign choices are the same two unoriented planes.
 //!
 //! Cone/cone pairs are solved in `mate_tangent_cone_pair.rs`: the first cone
 //! fixes the common tangent plane and contact ruling, and the second cone
@@ -379,12 +381,14 @@ pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option
 /// when the cone/sphere is degenerate (missing/invalid half angle,
 /// missing/non-finite apex, a cylinder-style radius, a non-positive/non-finite
 /// sphere radius, or a tangency point below the apex), when a cone/cylinder
-/// pair is invalid, unsolvable (`h <= 1e-12` or `h < sin(theta)`), or
-/// `flipped`, when a cone/cone pair has a reference invalid for that pair (a
-/// right-angle or larger cone half angle, a radius-bearing axis, non-finite
-/// apex or non-normalizable direction), and `Some(Some(delta))` otherwise. For
-/// plane/cone and sphere/cone, `flipped` selects the opposite tangent family;
-/// for cone/cone both families are solved.
+/// pair is invalid or unsolvable (`h <= 1e-12` or `h < sin(theta)`), or
+/// cone-first with `flipped`, when a cone/cone pair has a reference invalid
+/// for that pair (a right-angle or larger cone half angle, a radius-bearing
+/// axis, non-finite apex or non-normalizable direction), and `Some(Some(delta))`
+/// otherwise. For plane/cone and sphere/cone, `flipped` selects the opposite
+/// tangent family; for cone/cylinder, `flipped` is solved only with the
+/// cylinder first (cone first refuses it); for cone/cone both families are
+/// solved.
 pub(crate) fn tangent_delta_cone(
     first: MateRef,
     second: MateRef,

@@ -30,18 +30,29 @@
 //!   `translation * rotated_about(apex)`, and re-solving the settled pair is
 //!   the identity (`n` and `u` are unchanged).
 //!
-//! `flipped` is not supported for cone/cylinder pairs:
-//! `tangent_delta_cone_cylinder` returns `Some(None)` for `flipped = true` in
-//! either order, so the other family/side is not exposed and `MATEFLIP` refuses
-//! the pair without writing. Only the external unflipped family above is solved.
+//! `flipped` is supported only for the cylinder-first order:
+//!
+//! * Cylinder first, `flipped`: the plane normal is the deterministic
+//!   `perpendicular_to(e)` (independent of the apex, so it does not move when
+//!   the cone is placed), the plane stays `dot(n, x - C) = R`, the cone rotates
+//!   to `d' = sin(theta) n + cos(theta) u` as above, and the apex translates
+//!   onto the plane at `dot(n, A' - C) = R`. Because `n` is fixed, re-solving
+//!   is the identity and the repeated solve is bitwise identical. When the
+//!   apex lies on the cylinder axis the unflipped fallback already uses
+//!   `perpendicular_to(e)`, so both spellings coincide there.
+//! * Cone first, `flipped` is refused (`Some(None)`): reversing `v` gives
+//!   `n'(s) = -n(-s)`, the same two unoriented tangent planes with the opposite
+//!   normal orientation, so there is no independent flipped solution (a
+//!   `MATEFLIP` would be a no-op or merely a tie-break artifact). Only the
+//!   unflipped cone-first family above is solved.
 //!
 //! Invalid references are refused before any geometry is used: a cone needs
 //! `radius: None`, a finite half angle in `(0, 90 degrees]`, a finite apex and a
 //! normalizable axis direction; a cylinder needs `radius: Some(R)` with finite
 //! `R > 0`, no half angle or apex, a finite anchor and a normalizable axis
-//! direction. `Some(None)` marks a handled pair that cannot be solved
-//! (`flipped`, an invalid reference, `h <= 1e-12`, or `h < sin(theta)`) and
-//! `None` marks a pair that is not a cone/cylinder reference pair at all.
+//! direction. `Some(None)` marks a handled pair that cannot be solved (an
+//! invalid reference, `h <= 1e-12`, or `h < sin(theta)`) and `None` marks a
+//! pair that is not a cone/cylinder reference pair at all.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -201,8 +212,9 @@ fn cone_then_cylinder_delta(cone: &Cone, cylinder: &Cylinder) -> Option<Transfor
 /// radial direction from the cylinder axis to the apex (a deterministic
 /// perpendicular to the axis when the apex lies on it) and the plane side
 /// `s = +1` (`dot(n, x - C) = R`, cylinder on the negative side, cone on the
-/// positive side).
-fn cylinder_cone_plane(cylinder: &Cylinder, cone: &Cone) -> Option<(Point3, f64)> {
+/// positive side). `flipped` uses a fixed `perpendicular_to(e)` instead of the
+/// radial direction, so the normal does not change when the apex moves.
+fn cylinder_cone_plane(cylinder: &Cylinder, cone: &Cone, flipped: bool) -> Option<(Point3, f64)> {
     let separation = sub(cone.apex, cylinder.anchor);
     let along = dot(separation, cylinder.axis);
     let radial = sub(separation, scale(cylinder.axis, along));
@@ -210,7 +222,9 @@ fn cylinder_cone_plane(cylinder: &Cylinder, cone: &Cone) -> Option<(Point3, f64)
     if !rho.is_finite() {
         return None;
     }
-    let normal = if rho > 1e-12 {
+    let normal = if flipped {
+        perpendicular_to(cylinder.axis)?
+    } else if rho > 1e-12 {
         scale(radial, 1.0 / rho)
     } else {
         perpendicular_to(cylinder.axis)?
@@ -221,8 +235,8 @@ fn cylinder_cone_plane(cylinder: &Cylinder, cone: &Cone) -> Option<(Point3, f64)
 /// The placement delta for a cylinder-first pair: rotate the second (cone)
 /// component about its apex so `dot(n, d') = sin(theta)`, then translate the
 /// apex onto the plane `dot(n, x - C) = R`.
-fn cylinder_then_cone_delta(cylinder: &Cylinder, cone: &Cone) -> Option<Transform3> {
-    let (normal, side) = cylinder_cone_plane(cylinder, cone)?;
+fn cylinder_then_cone_delta(cylinder: &Cylinder, cone: &Cone, flipped: bool) -> Option<Transform3> {
+    let (normal, side) = cylinder_cone_plane(cylinder, cone, flipped)?;
     let along = dot(cone.axis, normal);
     let perpendicular = sub(cone.axis, scale(normal, along));
     let u = normalized(perpendicular).or_else(|| perpendicular_to(normal))?;
@@ -244,8 +258,10 @@ fn cylinder_then_cone_delta(cylinder: &Cylinder, cone: &Cone) -> Option<Transfor
 /// The placement delta for a cone axis/cylinder axis tangent pair in either
 /// selection order. The **second** reference's component moves. Returns `None`
 /// when the two references are not a cone axis and a cylinder axis; returns
-/// `Some(None)` for a handled pair that is invalid, unsolvable, or `flipped`
-/// (the flipped family is not exposed); `Some(Some(delta))` otherwise.
+/// `Some(None)` for a handled pair that is invalid, unsolvable, or cone-first
+/// with `flipped` (the cone-first plane families are the same pair of
+/// unoriented planes); `Some(Some(delta))` otherwise, including the
+/// cylinder-first `flipped` plane.
 pub(super) fn tangent_delta_cone_cylinder(
     first: MateRef,
     second: MateRef,
@@ -300,16 +316,14 @@ pub(super) fn tangent_delta_cone_cylinder(
                 apex: cone_apex,
                 ..
             },
-        ) => Some(if flipped {
-            None
-        } else {
+        ) => {
             let cylinder = validate_cylinder(anchor, direction, radius, half_angle, apex);
             let cone = validate_cone(cone_half_angle, cone_apex, cone_direction);
-            match (cylinder, cone) {
-                (Some(cylinder), Some(cone)) => cylinder_then_cone_delta(&cylinder, &cone),
+            Some(match (cylinder, cone) {
+                (Some(cylinder), Some(cone)) => cylinder_then_cone_delta(&cylinder, &cone, flipped),
                 _ => None,
-            }
-        }),
+            })
+        }
         _ => None,
     }
 }
@@ -317,7 +331,8 @@ pub(super) fn tangent_delta_cone_cylinder(
 /// Whether `first`/`second` is a cone/cylinder reference pair whose unflipped
 /// tangent placement is solvable (valid cone and cylinder references, and for
 /// cone-first a normalizable common tangent plane: `h > 1e-12` and
-/// `h >= sin(theta)`).
+/// `h >= sin(theta)`). The cylinder-first flipped spelling accepts the same
+/// valid references; cone-first flipped is always refused.
 pub(super) fn tangent_pair_supported_cone_cylinder(
     first: Option<MateRef>,
     second: Option<MateRef>,
@@ -491,7 +506,7 @@ mod tests {
             validate_cylinder(cylinder_anchor, cylinder_direction, radius, None, None)
                 .expect("cylinder");
         let (normal, side) =
-            cylinder_cone_plane(&cylinder_geometry, &cone_geometry).expect("plane");
+            cylinder_cone_plane(&cylinder_geometry, &cone_geometry, false).expect("plane");
         assert!(near(length(normal), 1.0), "{normal:?}");
         assert!(near(dot(normal, cylinder_direction), 0.0));
         assert!(near(side, 1.0));
@@ -529,15 +544,89 @@ mod tests {
     }
 
     #[test]
-    fn cylinder_first_cone_flipped_is_refused() {
-        let cylinder_ref = cylinder(p(0.0, 0.0, 0.0), p(0.0, 0.0, 1.0), 1.0);
-        let cone_ref = cone(p(2.0, 0.0, 0.0), p(0.0, 1.0, 0.0), 20.0f64.to_radians());
+    fn cylinder_first_cone_flipped_uses_the_fixed_perpendicular_normal() {
+        let cylinder_anchor = p(0.0, 0.0, 0.0);
+        let cylinder_direction = p(0.0, 0.0, 1.0);
+        let radius = 1.0;
+        let apex = p(2.0, 0.0, 0.0);
+        let cone_direction = p(0.0, 1.0, 0.0);
+        let half_angle = 20.0f64.to_radians();
+        let cone_ref = cone(apex, cone_direction, half_angle);
+        let cylinder_ref = cylinder(cylinder_anchor, cylinder_direction, radius);
+
+        let delta = tangent_delta(cylinder_ref, cone_ref, true).expect("flipped delta");
+        assert!(!is_pure_translation(&delta), "{:?}", delta.matrix);
+        assert!(!is_identity(&delta), "the initial pair is not solved");
         assert!(tangent_delta_cone(cylinder_ref, cone_ref, true)
             .expect("handled pair")
-            .is_none());
-        assert!(tangent_delta(cylinder_ref, cone_ref, true).is_none());
-        assert!(tangent_delta(cylinder_ref, cone_ref, false).is_some());
+            .is_some());
         assert!(!tangent_is_plane_cylinder(cylinder_ref, cone_ref));
+
+        let cone_geometry =
+            validate_cone(Some(half_angle), Some(apex), cone_direction).expect("cone");
+        let cylinder_geometry =
+            validate_cylinder(cylinder_anchor, cylinder_direction, radius, None, None)
+                .expect("cylinder");
+        let (normal, side) =
+            cylinder_cone_plane(&cylinder_geometry, &cone_geometry, true).expect("plane");
+        assert!(near(length(normal), 1.0), "{normal:?}");
+        assert!(near(dot(normal, cylinder_direction), 0.0));
+        assert!(near(side, 1.0));
+        assert!(
+            near(normal.x, 0.0) && near(normal.y, 1.0) && near(normal.z, 0.0),
+            "the fixed perpendicular to the cylinder axis: {normal:?}"
+        );
+
+        let moved_apex = apply_point(&delta, apex);
+        let moved_direction = apply_direction(&delta, cone_direction);
+        assert!(near(dot(normal, sub(moved_apex, cylinder_anchor)), radius));
+        assert!(near(dot(normal, moved_direction), side * half_angle.sin()));
+        assert!(near(length(moved_direction), 1.0));
+        assert!(
+            near(moved_apex.x, 2.0) && near(moved_apex.y, 1.0) && near(moved_apex.z, 0.0),
+            "{moved_apex:?}"
+        );
+        assert!(
+            near(moved_direction.x, 0.0)
+                && near(moved_direction.y, half_angle.sin())
+                && near(moved_direction.z, -half_angle.cos()),
+            "{moved_direction:?}"
+        );
+        assert!(
+            dot(normal, moved_direction) > 0.0
+                && dot(normal, sub(cylinder_anchor, moved_apex)) < 0.0,
+            "the cone and the cylinder stay on opposite sides"
+        );
+
+        // Re-solving the settled pair is the identity.
+        let settled = cone(moved_apex, moved_direction, half_angle);
+        let again = tangent_delta(cylinder_ref, settled, true).expect("settled flipped delta");
+        assert!(is_identity(&again), "{again:?}");
+
+        // The delta is deterministic for the same inputs.
+        let repeat = tangent_delta(cylinder_ref, cone_ref, true).expect("repeat flipped delta");
+        assert_eq!(repeat.matrix, delta.matrix);
+
+        // The unflipped radial family and the flipped fixed-perpendicular
+        // family differ for this off-axis apex.
+        let unflipped = tangent_delta(cylinder_ref, cone_ref, false).expect("unflipped delta");
+        assert_ne!(unflipped.matrix, delta.matrix);
+        let (radial, radial_side) =
+            cylinder_cone_plane(&cylinder_geometry, &cone_geometry, false).expect("plane");
+        assert!(near(radial_side, 1.0));
+        assert!(
+            near(radial.x, 1.0) && near(radial.y, 0.0) && near(radial.z, 0.0),
+            "{radial:?}"
+        );
+
+        // When the apex lies on the cylinder axis the unflipped fallback already
+        // uses perpendicular_to(e), so both spellings coincide (degenerate).
+        let on_axis = cone(p(0.0, 0.0, 2.0), cone_direction, half_angle);
+        let unflipped_on_axis =
+            tangent_delta(cylinder_ref, on_axis, false).expect("on-axis unflipped delta");
+        let flipped_on_axis =
+            tangent_delta(cylinder_ref, on_axis, true).expect("on-axis flipped delta");
+        assert_eq!(unflipped_on_axis.matrix, flipped_on_axis.matrix);
     }
 
     #[test]
