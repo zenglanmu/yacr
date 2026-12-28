@@ -3,9 +3,10 @@
 //! The note is an ordinary paper-space TEXT entity on layer 0 (paper
 //! millimetres, 3.5 mm text unless a `HEIGHT` is given), so it persists in the
 //! `.ymodel`, undoes like any drawing entity and renders without a second model. An optional `ANGLE`
-//! rotates only the TEXT entity itself (paper degrees, stored as radians);
-//! the border rectangle and the leader line/arrowhead stay axis-aligned in
-//! paper coordinates. An optional leader adds
+//! rotates the TEXT entity and, when present, the border rectangle about the
+//! note insertion point (paper degrees, stored as radians); the border is still
+//! sized from the unrotated text box. The leader line/arrowhead stay
+//! axis-aligned in paper coordinates. An optional leader adds
 //! a paper LINE from the note insertion point to a target point plus a two-leg
 //! V arrowhead whose tip sits on that target (all in the same transaction).
 //! An optional rectangular border adds four paper LINEs around the text box
@@ -65,8 +66,9 @@ pub struct DrawNoteInput {
     /// 3.5 mm. It must be finite and `0 < height <= 1000`.
     pub height: Option<f64>,
     /// Optional text rotation on paper (degrees); `None` keeps the default
-    /// 0.0. It must be finite; stored as `angle.to_radians()` on the TEXT
-    /// only, never on the border or leader geometry.
+    /// 0.0. It must be finite; stored as `angle.to_radians()` on the TEXT and
+    /// on the border (four corners rotated about `(x, y)`), never on the
+    /// leader geometry.
     pub angle: Option<f64>,
 }
 
@@ -111,9 +113,10 @@ fn paper_line(
 impl Application {
     /// `DRAWNOTE [BORDER] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>] <text>`:
     /// write one paper TEXT annotation with an optional text height and an
-    /// optional text rotation (degrees, TEXT only), with a leader its LINE and
-    /// V arrowhead, and with a border four paper LINEs around the estimated
-    /// (unrotated) text box.
+    /// optional rotation (degrees, applied to the TEXT and the border), with a
+    /// leader its LINE and V arrowhead, and with a border four paper LINEs
+    /// around the estimated (unrotated) text box, rotated about the note
+    /// origin when the angle is non-zero.
     pub(crate) fn draw_note(
         &mut self,
         session: &SessionState,
@@ -269,17 +272,33 @@ impl Application {
             }
         }
         if input.border {
-            // The border stays axis-aligned around the unrotated text box.
+            // The border is sized from the unrotated text box and rotated
+            // about the note origin together with the TEXT when ANGLE is
+            // non-zero; ANGLE 0 keeps the legacy axis-aligned corners exactly.
             let width = text.chars().count() as f64 * height * NOTE_BORDER_WIDTH_FACTOR;
             let left = input.x - NOTE_BORDER_PADDING;
             let bottom = input.y - NOTE_BORDER_PADDING;
             let right = input.x + width + NOTE_BORDER_PADDING;
             let top = input.y + height + NOTE_BORDER_PADDING;
+            let corners = [(left, bottom), (right, bottom), (right, top), (left, top)];
+            let corners = if rotation == 0.0 {
+                corners
+            } else {
+                let (sin, cos) = rotation.sin_cos();
+                corners.map(|(px, py)| {
+                    let dx = px - input.x;
+                    let dy = py - input.y;
+                    (
+                        input.x + dx * cos - dy * sin,
+                        input.y + dx * sin + dy * cos,
+                    )
+                })
+            };
             for (start, end) in [
-                ((left, bottom), (right, bottom)),
-                ((right, bottom), (right, top)),
-                ((right, top), (left, top)),
-                ((left, top), (left, bottom)),
+                (corners[0], corners[1]),
+                (corners[1], corners[2]),
+                (corners[2], corners[3]),
+                (corners[3], corners[0]),
             ] {
                 entities.push(paper_line(
                     candidate.allocate_entity_id(),
