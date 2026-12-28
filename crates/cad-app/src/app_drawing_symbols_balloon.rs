@@ -136,7 +136,10 @@ pub(crate) fn push_balloon_polygon(
 /// The exact point where the ray from `(x, y)` in the unit direction
 /// `(ux, uy)` leaves the outline of `shape`.
 pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64) -> (f64, f64) {
-    if matches!(shape, BalloonShape::Flag | BalloonShape::FlagTriangle | BalloonShape::Box) {
+    if matches!(
+        shape,
+        BalloonShape::Flag | BalloonShape::FlagTriangle | BalloonShape::Box
+    ) {
         return polygon_ray_rim(&outline_vertices(shape, x, y), x, y, ux, uy);
     }
     let reach = match shape {

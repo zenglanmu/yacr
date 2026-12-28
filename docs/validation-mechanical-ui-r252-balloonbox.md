@@ -122,3 +122,8 @@ python3 scripts/check-architecture.py
 - `app_drawing_symbols.rs` 975 行（接近 1000 行上限，本轮未增行；后续再加形状分支需抽出 helper）；`balloon_shape.rs` 968 行（≤1000，余 32 行）；`symbols.rs` 176 行、`app_drawing_symbols_balloon.rs` 295 行。
 - 诊断消息沿用通用非 Circle 模板的 `box outline` 措辞；矩形宽高比 2:1 为本轮确定性约定（官方 Box 的纵横比未逐像素核对）。
 - 未做渲染/像素验证；`Box` 与既有 `Square` 的语义差异仅在形状 token、顶点几何（矩形 vs 正方形）和 i18n 文案上体现。
+
+## 主控验证（2026-12-29）
+
+- `cargo fmt --all` 格式化 `app_drawing_symbols_balloon.rs`；`cargo fmt --all -- --check` 通过。
+- `cargo test -p cad-app --lib balloon` 22 passed、`cad-ui-core --lib balloon_argument` 2、`cad-app --lib` 5457 / 3 ignored、`cad-ui-core --lib` 1612 / 1 ignored、10-crate clippy、fmt、`npm test` 6761、`npm run build` OK、门禁（i18n 11101、file-size 7496、architecture 42）通过。
