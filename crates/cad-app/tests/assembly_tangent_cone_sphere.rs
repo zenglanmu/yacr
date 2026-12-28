@@ -3,8 +3,8 @@
 //! `side * r_s` (`+1` outside, `-1` inside; the current `f` sign picks the
 //! family and `MATEFLIP` switches once). `MATE TANGENT` translates the second
 //! component by the gradient `g = cos(theta) e - sin(theta) d`; the tangency
-//! point `T = C - side r_s g` must stay on the positive nappe. Cone/cone and
-//! cone/edge stay refused.
+//! point `T = C - side r_s g` must stay on the positive nappe. Cone/edge stays
+//! refused; two conical faces are solved by `mate_tangent_cone_pair.rs`.
 
 use std::sync::Arc;
 
@@ -933,7 +933,7 @@ fn tangent_refuses_a_cone_sphere_pair_with_the_tangency_point_below_the_apex() {
 }
 
 #[test]
-fn tangent_still_refuses_cone_cone_and_cone_edge_pairs() {
+fn tangent_still_refuses_cone_edge_pairs() {
     let mut controller = controller_with(database([10.0, 0.0, 2.0], 2.0));
     let bodies = [100u128, 101, 102];
     let placements = |controller: &HostController| -> Vec<BodyPlacement> {
@@ -946,8 +946,7 @@ fn tangent_still_refuses_cone_cone_and_cone_edge_pairs() {
     let depth_before = undo_depth(&controller);
     let edge = "mesh:edge-vertices:0:1";
     #[allow(clippy::type_complexity)]
-    let cases: [([(u128, Option<&str>); 2], &str); 3] = [
-        ([(101, Some(FACE)), (102, Some(FACE))], "cone-cone"),
+    let cases: [([(u128, Option<&str>); 2], &str); 2] = [
         ([(101, Some(FACE)), (101, Some(edge))], "cone-edge"),
         ([(101, Some(edge)), (101, Some(FACE))], "edge-cone"),
     ];

@@ -4,8 +4,9 @@
 //! external `r1 + r2` and internal `|r1 - r2|` tangency on the same radial
 //! side, the flipped flag persists and re-solves after reopen, undo restores
 //! the geometry but keeps the session flag, and a tangent with no flipped
-//! solution (a cone against a cone or cylinder reference, equal-radius cylinders,
-//! unresolvable or non-tangent references) is refused before any write.
+//! solution (a cone against a cylinder reference, equal-radius cylinders,
+//! unresolvable or non-tangent references) is refused before any write; two
+//! conical faces flip between the two common tangent-plane families.
 
 use std::sync::Arc;
 
@@ -266,8 +267,8 @@ fn equal_radius_database() -> DrawingDatabase {
     ])
 }
 
-/// A cone (face 0 and planar face 1), a box and a cylinder for fabricated
-/// tangent rows that have no flipped solution.
+/// Two cones (face 0 and planar face 1 each), a box and a cylinder for the
+/// cone/cone flip and the cone/cylinder refusal fixtures.
 fn cone_database() -> DrawingDatabase {
     database_with(vec![
         cone_body(100, [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
@@ -385,7 +386,7 @@ fn cylinder_axis(controller: &HostController, id: u128) -> (Point3, Point3, f64)
     )
 }
 
-/// The world anchor and unit axis of face 0 (a cone, for the refusal fixture).
+/// The world anchor and unit axis of face 0 (a cone face).
 fn cone_axis(controller: &HostController, id: u128) -> (Point3, Point3) {
     let drawing = controller.drawing().expect("drawing");
     let entity = drawing.entity(EntityId(id)).expect("body");
@@ -836,14 +837,68 @@ fn equal_radius_cylinders_refuse_the_internal_flip_without_writing() {
 }
 
 #[test]
-fn cone_against_a_cone_or_cylinder_reference_refuses_the_flip_without_writing() {
+fn cone_against_a_cone_reference_flips_to_the_other_tangent_plane_family() {
+    let mut controller = controller_with(cone_database());
+    controller.session.assembly_mates = vec![AssemblyMate {
+        kind: MateKind::Tangent,
+        components: vec![EntityId(100), EntityId(103)],
+        value: None,
+        sub_elements: vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
+        flipped: false,
+    }];
+    let before_first = cone_axis(&controller, 100);
+    let before_second = cone_axis(&controller, 103);
+    let depth_before = undo_depth(&controller);
+
+    let outcome = mateflip(&mut controller).expect("the second cone moves to the flipped family");
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "mateflip.applied"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(controller.session.assembly_mates.len(), 1);
+    assert!(controller.session.assembly_mates[0].flipped);
+    assert_eq!(undo_depth(&controller), depth_before + 1);
+
+    // The first cone stays fixed. Both cones have half angle atan2(0.6, 0.8)
+    // (sin 0.6, cos 0.8) and apexes (0, 0, -4) and (5, 0, -4). The flipped
+    // family (s = -1) has n = (0, 0.8, -0.6), contact ruling
+    // r = (0, 0.6, 0.8), target axis d2' = -s sin(theta2) n + cos(theta2) r
+    // = (0, 0.96, 0.28), and the projection t = (A2 - A1) . r = 0 falls back
+    // to t = 1, so A2' = A1 + r = (0, 0.6, -3.2). Face 0's reference-section
+    // origin is apex + 4 * axis = (5, 0, 0), landing at A2' + 4 d2'
+    // = (0, 4.44, -2.08).
+    let after_first = cone_axis(&controller, 100);
+    assert!(length(sub(after_first.0, before_first.0)) < 1e-9);
+    assert!(length(sub(after_first.1, before_first.1)) < 1e-9);
+    let after_second = cone_axis(&controller, 103);
+    assert!(
+        length(sub(after_second.0, p(0.0, 4.44, -2.08))) < 1e-9,
+        "{:?}",
+        after_second.0
+    );
+    assert!(
+        length(sub(after_second.1, p(0.0, 0.96, 0.28))) < 1e-9,
+        "{:?}",
+        after_second.1
+    );
+    assert!(
+        length(sub(after_second.0, before_second.0)) > 1e-6,
+        "the second cone moved onto the common ruling"
+    );
+    assert!(
+        length(sub(after_second.1, before_second.1)) > 1e-6,
+        "the second cone axis rotated onto P's other side"
+    );
+}
+
+#[test]
+fn cone_against_a_cylinder_reference_refuses_the_flip_without_writing() {
     type TangentRefsCase = (Vec<EntityId>, Vec<Option<String>>);
     let cases: Vec<TangentRefsCase> = vec![
-        // cone face + cone face
-        (
-            vec![EntityId(100), EntityId(103)],
-            vec![Some("brep:face:0/0".into()), Some("brep:face:0/0".into())],
-        ),
         // cone face + cylinder face
         (
             vec![EntityId(100), EntityId(102)],

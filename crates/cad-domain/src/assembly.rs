@@ -134,22 +134,24 @@ pub enum MateKind {
     /// axis distance is `r_sphere + r_cylinder`, without rotating either
     /// component; two spheres keep their centre-to-centre line and translate
     /// until the centre distance is `r1 + r2`, without rotating either
-    /// component. A flipped plane/cylinder, plane/cone, plane/sphere or
-    /// cone/sphere row moves to the opposite side/family, and a flipped pair of
-    /// cylinders becomes
+    /// component. A flipped plane/cylinder, plane/cone, plane/sphere,
+    /// cone/cone or cone/sphere row moves to the opposite side/family, and a
+    /// flipped pair of cylinders becomes
     /// internally tangent (axis distance `|r1 - r2|`) while a flipped pair of
     /// spheres becomes internally tangent (centre distance `|r1 - r2|`); equal
     /// radii have no internal tangency and `MATEFLIP` refuses them. A
-    /// sphere/cylinder pair has no other side: `MATEFLIP` refuses it, and the
-    /// steady-state solver keeps the current radial side. Carries no scalar and
+    /// sphere/cylinder or cone/cylinder pair has no other side: `MATEFLIP`
+    /// refuses it, and the steady-state solver keeps the current side. Carries
+    /// no scalar and
     /// needs two cylindrical face references, a cylindrical face reference and
     /// a planar face reference, a conical face reference and a planar face
-    /// reference, a conical face reference and a spherical face reference, a
-    /// spherical face reference and a planar face reference, a
+    /// reference, a conical face reference and a cylindrical face reference, a
+    /// conical face reference and a spherical face reference, two conical face
+    /// references, a spherical face reference and a planar face reference, a
     /// spherical face reference and a cylindrical face reference, or two
-    /// spherical face references (a cone against another cone or a cylinder, a
-    /// cone with an unknown/degenerate half angle, a tangency point below the
-    /// apex, component-origin and edge references are refused) by name
+    /// spherical face references (a cone with an unknown/degenerate half
+    /// angle, a tangency point below the apex, component-origin and edge
+    /// references are refused) by name
     /// (`assembly.mate.tangent_reference`).
     Tangent,
     /// Mirrors two references across a third planar B-rep face: either two

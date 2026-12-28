@@ -6,8 +6,10 @@
 //! the plane, a second plane rotates about its anchor and translates through
 //! the apex. `MATEFLIP` moves to the mirror tangent family and back; the
 //! steady-state solver keeps the current family, the row survives reopen and
-//! one mate is one undo record. A cone against a cone or edge, and a cone with
-//! an invalid half angle, are refused by name without writing.
+//! one mate is one undo record. A cone against an edge, and a cone with an
+//! invalid half angle, are refused by name without writing; two valid cones are
+//! solved in either order by the common tangent-plane family of
+//! `mate_tangent_cone_pair.rs`.
 
 use std::sync::Arc;
 
@@ -768,11 +770,7 @@ fn tangent_refuses_cone_pairs_without_a_valid_plane_pair_without_writing() {
     let depth_before = undo_depth(&controller);
     let edge_key = "mesh:edge-vertices:0:1";
     #[allow(clippy::type_complexity)]
-    let cases: [([(u128, Option<&str>); 2], &str); 6] = [
-        (
-            [(100, Some("brep:face:0/0")), (103, Some("brep:face:0/0"))],
-            "cone-cone",
-        ),
+    let cases: [([(u128, Option<&str>); 2], &str); 5] = [
         (
             [(100, Some("brep:face:0/0")), (100, Some(edge_key))],
             "cone-edge",
@@ -818,5 +816,150 @@ fn tangent_refuses_cone_pairs_without_a_valid_plane_pair_without_writing() {
                 &format!("{label}: body {id} stays put"),
             );
         }
+    }
+}
+
+/// Check a solved cone/cone tangent pair whose first reference is `first_id`
+/// and moved second reference is `second_id`. Both fixture cones have a
+/// 30-degree half angle and an axis of +Z, so the unflipped common tangent
+/// plane has normal `n = (0, sqrt(3)/2, 0.5)` (the deterministic
+/// perpendicular of +Z is +Y) and the first cone's contact ruling is
+/// `r1 = (0, -0.5, sqrt(3)/2)`. The moved cone sits on the opposite side of
+/// the plane, its apex lies on that ruling ahead of the fixed apex, and its
+/// axis points along the ruling (`dot(r1, d2') = cos(half angle)`).
+fn assert_cone_cone_tangent(controller: &HostController, first_id: u128, second_id: u128) {
+    let (first_apex, first_axis, sin_first, cos_first) = cone_face(controller, first_id);
+    let (second_apex, second_axis, sin_second, cos_second) = cone_face(controller, second_id);
+    assert!((sin_first - 0.5).abs() < 1e-9 && (cos_first - 3.0f64.sqrt() / 2.0).abs() < 1e-9);
+    assert!((sin_second - 0.5).abs() < 1e-9 && (cos_second - 3.0f64.sqrt() / 2.0).abs() < 1e-9);
+    assert!(
+        length(sub(first_axis, p(0.0, 0.0, 1.0))) < 1e-9,
+        "the fixed cone axis stays +Z: {first_axis:?}"
+    );
+
+    let normal = p(0.0, 3.0f64.sqrt() / 2.0, 0.5);
+    let ruling = p(0.0, -0.5, 3.0f64.sqrt() / 2.0);
+    assert!((dot(normal, first_axis) - 0.5).abs() < 1e-9);
+    assert!(
+        (dot(normal, second_axis) + 0.5).abs() < 1e-9,
+        "the moved cone sits on the opposite side of P: {second_axis:?}"
+    );
+    let offset = sub(second_apex, first_apex);
+    assert!(
+        dot(normal, offset).abs() < 1e-9,
+        "both apexes sit in the common tangent plane: {offset:?}"
+    );
+    let t = dot(offset, ruling);
+    assert!(
+        t > 1e-9,
+        "the moved apex is ahead on the positive ruling: {t}"
+    );
+    assert!(
+        offset.x.abs() < 1e-9
+            && (offset.y + 0.5 * t).abs() < 1e-9
+            && (offset.z - 3.0f64.sqrt() / 2.0 * t).abs() < 1e-9,
+        "the moved apex lies on the contact ruling: {offset:?} at t = {t}"
+    );
+    assert!(
+        (dot(ruling, second_axis) - 3.0f64.sqrt() / 2.0).abs() < 1e-9,
+        "the moved cone shares the positive ruling direction: {second_axis:?}"
+    );
+}
+
+#[test]
+fn cone_against_cone_tangent_creates_a_mate_in_either_order() {
+    for (first_id, second_id) in [(100u128, 103u128), (103, 100)] {
+        let mut controller = controller_with(database());
+        let first_before = cone_face(&controller, first_id);
+        let second_before = cone_face(&controller, second_id);
+        let first_placement = body_placement(&controller, first_id);
+        let second_placement = body_placement(&controller, second_id);
+        let depth_before = undo_depth(&controller);
+
+        select(
+            &mut controller,
+            &[
+                (first_id, Some("brep:face:0/0")),
+                (second_id, Some("brep:face:0/0")),
+            ],
+        );
+        let outcome = tangent(&mut controller).expect("the cone/cone tangent mate is created");
+        assert!(
+            outcome
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == "assembly.mate.applied"),
+            "{:?}",
+            outcome.diagnostics
+        );
+        assert_eq!(controller.session.assembly_mates.len(), 1);
+        let mate = &controller.session.assembly_mates[0];
+        assert_eq!(mate.kind, MateKind::Tangent);
+        assert_eq!(mate.value, None);
+        assert_eq!(
+            mate.components,
+            vec![EntityId(first_id), EntityId(second_id)]
+        );
+        assert!(!mate.flipped);
+        assert_eq!(undo_depth(&controller), depth_before + 1, "one undo step");
+
+        assert_same_placement(
+            &first_placement,
+            &body_placement(&controller, first_id),
+            "the first cone stays put",
+        );
+        assert!(
+            body_placement(&controller, second_id) != second_placement,
+            "the second cone actually moves"
+        );
+        let first_after = cone_face(&controller, first_id);
+        assert!(length(sub(first_after.0, first_before.0)) < 1e-9);
+        assert!(length(sub(first_after.1, first_before.1)) < 1e-9);
+        let second_after = cone_face(&controller, second_id);
+        assert!(
+            length(sub(second_after.0, second_before.0)) > 1e-6,
+            "the second cone apex moves onto the common ruling"
+        );
+        assert!(
+            length(sub(second_after.1, second_before.1)) > 1e-6,
+            "the second cone axis rotates onto the common plane"
+        );
+        assert_cone_cone_tangent(&controller, first_id, second_id);
+
+        // Re-solving the settled pair writes nothing and dedupes.
+        select(
+            &mut controller,
+            &[
+                (first_id, Some("brep:face:0/0")),
+                (second_id, Some("brep:face:0/0")),
+            ],
+        );
+        let again = tangent(&mut controller).expect("repeat cone/cone tangent");
+        assert_eq!(controller.session.assembly_mates.len(), 1);
+        assert!(
+            again.objects.is_empty(),
+            "a settled cone/cone tangent writes nothing"
+        );
+        assert_eq!(undo_depth(&controller), depth_before + 1);
+        let settled = cone_face(&controller, second_id);
+        assert!(length(sub(settled.0, second_after.0)) < 1e-9);
+        assert!(length(sub(settled.1, second_after.1)) < 1e-9);
+
+        // Undo restores the moved cone; the session mate row stays.
+        execute(&mut controller, CommandId::Undo, CommandPayload::None).expect("UNDO");
+        let undone = cone_face(&controller, second_id);
+        assert!(
+            length(sub(undone.0, second_before.0)) < 1e-9,
+            "undo restores the pre-mate apex: {undone:?}"
+        );
+        assert!(
+            length(sub(undone.1, second_before.1)) < 1e-9,
+            "undo restores the pre-mate axis: {undone:?}"
+        );
+        assert_eq!(
+            controller.session.assembly_mates.len(),
+            1,
+            "the session mate row is not part of the undo record"
+        );
     }
 }

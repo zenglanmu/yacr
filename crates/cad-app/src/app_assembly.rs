@@ -202,7 +202,7 @@ impl Application {
                         }
                         if kind == MateKind::Tangent {
                             return Err(CadError::InvalidInput(
-                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a conical face reference and a cylindrical face reference, a conical face reference and a spherical face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
+                                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a conical face reference and a cylindrical face reference, a conical face reference and a spherical face reference, two conical face references, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                                     .into(),
                             ));
                         }
@@ -257,7 +257,7 @@ impl Application {
         }
         if kind == MateKind::Tangent && (!sub_mode || selected[1].2.is_some() != sub_mode) {
             return Err(CadError::InvalidInput(
-                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a conical face reference and a cylindrical face reference, a conical face reference and a spherical face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
+                "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a conical face reference and a cylindrical face reference, a conical face reference and a spherical face reference, two conical face references, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                     .into(),
             ));
         }
@@ -356,7 +356,7 @@ impl Application {
             } else if kind == MateKind::Tangent {
                 if !crate::assembly::tangent_pair_supported(first_ref, second_ref) {
                     return Err(CadError::InvalidInput(
-                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a conical face reference and a cylindrical face reference, a conical face reference and a spherical face reference, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
+                        "assembly.mate.tangent_reference: a tangent mate needs two cylindrical face references, a cylindrical face reference and a planar face reference, a conical face reference and a planar face reference, a conical face reference and a cylindrical face reference, a conical face reference and a spherical face reference, two conical face references, a spherical face reference and a planar face reference, a spherical face reference and a cylindrical face reference, or two spherical face references"
                             .into(),
                     ));
                 }
@@ -749,7 +749,7 @@ impl Application {
             };
             if crate::assembly::tangent_delta(first_ref, second_ref, true).is_none() {
                 return Err(CadError::InvalidInput(
-                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder, a cone or a sphere and a plane, a cone and a sphere, two cylinders of different radii, or two spheres of different radii (a sphere and a cylinder has no other side)"
+                    "mateflip.tangent_unsupported: a tangent flip needs a cylinder, a cone or a sphere and a plane, a cone and a sphere, two cones, two cylinders of different radii, or two spheres of different radii (a sphere and a cylinder has no other side)"
                         .into(),
                 ));
             }

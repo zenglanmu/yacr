@@ -2,7 +2,7 @@
 //! faces against planes, spheres and cylinders (either order): two cylinders
 //! or spheres flip between external/internal tangency; a sphere/cylinder has
 //! one external side; a cone is tangent to a plane along a ruling and to a
-//! sphere on its lateral surface (`mate_tangent_cone.rs`), or to a cylinder (`mate_tangent_cone_cylinder.rs`); other pairs refuse.
+//! sphere on its lateral surface (`mate_tangent_cone.rs`), or to a cylinder (`mate_tangent_cone_cylinder.rs`) or another cone (`mate_tangent_cone_pair.rs`); other pairs refuse.
 
 use super::assembly_mate::{cross, dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -110,10 +110,10 @@ pub(crate) fn tangent_is_plane_cylinder(first: MateRef, second: MateRef) -> bool
 
 /// Whether a resolved tangent reference pair is accepted by `MATE TANGENT`:
 /// two cylinder axes, a cylinder axis and a plane, a conical axis with a known
-/// half angle and apex against a plane, a sphere or a cylinder, a sphere centre
-/// and a plane, another sphere centre or a cylinder axis, in either order. An
-/// unknown/degenerate cone half angle, a degenerate sphere or a tangency point
-/// below the apex, a cone against an unsupported shape or another cone, two
+/// half angle and apex against a plane, a sphere, a cylinder or another cone,
+/// a sphere centre and a plane, another sphere centre or a cylinder axis, in
+/// either order. An unknown/degenerate cone half angle, a degenerate sphere or
+/// a tangency point below the apex, a cone against an unsupported shape, two
 /// planes, edges and whole bodies are refused.
 pub(crate) fn tangent_pair_supported(first: Option<MateRef>, second: Option<MateRef>) -> bool {
     if super::mate_tangent_cone::tangent_pair_supported_cone(first, second) {
@@ -207,16 +207,16 @@ fn sphere_axis_geometry(
 }
 
 /// The placement delta for a `Tangent` mate: a plane with a cylinder, cone or
-/// sphere; a cone with a sphere; a sphere with a cylinder; or two cylinders
-/// or two spheres (the first three in either selection order). The **second**
-/// reference's component moves.
+/// sphere; a cone with a sphere or another cone; a sphere with a cylinder; or
+/// two cylinders or two spheres (the first four work in either order). The **second** reference's component moves.
 ///
 /// * A plane/cylinder, plane/cone, plane/sphere or cone/sphere pair keeps the
 ///   current side/family when `flipped` is false and targets the opposite one
-///   when `flipped` is true. Plane/cone and cone/sphere are solved by
-///   `mate_tangent_cone.rs` (the cone/sphere pair moves the sphere by
-///   `(side r_s - f) g` or the cone by `(f - side r_s) g` and requires the
-///   tangency point on the positive nappe).
+///   when `flipped` is true; cone/cone pairs solve both families (`s = -1` for
+///   `flipped`, `+1` otherwise) in `mate_tangent_cone_pair.rs`. Plane/cone and
+///   cone/sphere are solved by `mate_tangent_cone.rs` (the cone/sphere pair
+///   moves the sphere by `(side r_s - f) g` or the cone by `(f - side r_s) g`;
+///   the tangency point must lie on the positive nappe).
 /// * A plane/sphere pair is a pure translation of the second component along
 ///   the plane normal so the signed centre-to-plane distance is the radius.
 /// * Two cylinders use `r1 + r2` when not flipped and `|r1 - r2|` when flipped

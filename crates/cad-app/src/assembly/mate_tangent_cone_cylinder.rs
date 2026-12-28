@@ -749,10 +749,13 @@ mod tests {
         assert!(tangent_delta_cone_cylinder(cylinder_ref, sphere, false).is_none());
         assert!(tangent_delta_cone_cylinder(sphere, cylinder_ref, false).is_none());
 
-        // Cone/cone is still not a cone-first/cylinder-second pair.
+        // Cone/cone is still not a cone-first/cylinder-second pair, but the
+        // cone/cone module now solves it.
         let other_cone = cone(p(5.0, 0.0, 0.0), p(0.0, 0.0, 1.0), THIRTY_DEGREES);
         assert!(tangent_delta_cone_cylinder(cone_ref, other_cone, false).is_none());
-        assert!(tangent_delta_cone(cone_ref, other_cone, false).is_none());
-        assert!(!tangent_pair_supported(Some(cone_ref), Some(other_cone)));
+        assert!(tangent_delta_cone(cone_ref, other_cone, false)
+            .expect("handled cone/cone pair")
+            .is_some());
+        assert!(tangent_pair_supported(Some(cone_ref), Some(other_cone)));
     }
 }

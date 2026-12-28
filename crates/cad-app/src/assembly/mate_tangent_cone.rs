@@ -43,6 +43,14 @@
 //! unflipped external family translates the cylinder (cone first) or rotates
 //! the cone about its apex and translates it onto the common tangent plane
 //! (cylinder first); `flipped` is refused (no flipped family in this slice).
+//!
+//! Cone/cone pairs are solved in `mate_tangent_cone_pair.rs`: the first cone
+//! fixes the common tangent plane and contact ruling, and the second cone
+//! rotates about its apex onto the plane's other side and moves its apex onto
+//! that ruling. `flipped` selects the mirror tangent-plane family (`s = -1`);
+//! both families are steady state and idempotent. Both half angles must be
+//! strictly inside `(0, 90 degrees)` with `cos(theta) > 1e-12`; the plane/cone
+//! and sphere/cone rules above keep accepting `theta = 90 degrees`.
 
 use super::assembly_mate::{dot, normalized, rotated_about, rotation_between, MateRef};
 use cad_domain::{Point3, Transform3};
@@ -281,13 +289,14 @@ fn cone_plane_delta(
     Some(translation.matrix_mul(&rotated))
 }
 
-/// Whether a resolved tangent reference pair is a plane/cone, sphere/cone or
-/// cone/cylinder pair (either selection order) with a valid conical axis and,
-/// for a sphere, a valid positive radius and a tangency point on the positive
-/// nappe. Cone/cylinder validity and solvability (common tangent plane) are
-/// checked in `mate_tangent_cone_cylinder.rs`. A conical axis with no half
-/// angle/apex is refused; cone/cone, cone/edge and other pairs are not handled
-/// here.
+/// Whether a resolved tangent reference pair is a plane/cone, sphere/cone,
+/// cone/cylinder or cone/cone pair (either selection order) with a valid
+/// conical axis and, for a sphere, a valid positive radius and a tangency
+/// point on the positive nappe. Cone/cylinder and cone/cone validity and
+/// solvability (common tangent plane) are checked in
+/// `mate_tangent_cone_cylinder.rs` and `mate_tangent_cone_pair.rs`. A conical
+/// axis with no half angle/apex is refused; cone/edge and other pairs are not
+/// handled here.
 fn valid_cone_ref(half_angle: f64, apex: Point3) -> bool {
     half_angle.is_finite()
         && half_angle > 0.0
@@ -299,6 +308,9 @@ fn valid_cone_ref(half_angle: f64, apex: Point3) -> bool {
 
 pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option<MateRef>) -> bool {
     if super::mate_tangent_cone_cylinder::tangent_pair_supported_cone_cylinder(first, second) {
+        return true;
+    }
+    if super::mate_tangent_cone_pair::tangent_pair_supported_cone_pair(first, second) {
         return true;
     }
     match (first, second) {
@@ -362,14 +374,17 @@ pub(crate) fn tangent_pair_supported_cone(first: Option<MateRef>, second: Option
     }
 }
 
-/// The placement delta for a plane/cone, sphere/cone or cone/cylinder tangent
-/// pair. Returns `None` when the pair is neither; `Some(None)` when the
-/// cone/sphere is degenerate (missing/invalid half angle, missing/non-finite
-/// apex, a cylinder-style radius, a non-positive/non-finite sphere radius, or a
-/// tangency point below the apex), when a cone/cylinder pair is invalid,
-/// unsolvable (`h <= 1e-12` or `h < sin(theta)`), or `flipped`, and
-/// `Some(Some(delta))` otherwise. For plane/cone and sphere/cone, `flipped`
-/// selects the opposite tangent family.
+/// The placement delta for a plane/cone, sphere/cone, cone/cylinder or
+/// cone/cone tangent pair. Returns `None` when the pair is neither; `Some(None)`
+/// when the cone/sphere is degenerate (missing/invalid half angle,
+/// missing/non-finite apex, a cylinder-style radius, a non-positive/non-finite
+/// sphere radius, or a tangency point below the apex), when a cone/cylinder
+/// pair is invalid, unsolvable (`h <= 1e-12` or `h < sin(theta)`), or
+/// `flipped`, when a cone/cone pair has a reference invalid for that pair (a
+/// right-angle or larger cone half angle, a radius-bearing axis, non-finite
+/// apex or non-normalizable direction), and `Some(Some(delta))` otherwise. For
+/// plane/cone and sphere/cone, `flipped` selects the opposite tangent family;
+/// for cone/cone both families are solved.
 pub(crate) fn tangent_delta_cone(
     first: MateRef,
     second: MateRef,
@@ -377,6 +392,11 @@ pub(crate) fn tangent_delta_cone(
 ) -> Option<Option<Transform3>> {
     if let Some(result) =
         super::mate_tangent_cone_cylinder::tangent_delta_cone_cylinder(first, second, flipped)
+    {
+        return Some(result);
+    }
+    if let Some(result) =
+        super::mate_tangent_cone_pair::tangent_delta_cone_pair(first, second, flipped)
     {
         return Some(result);
     }
@@ -680,14 +700,21 @@ mod tests {
             .is_none());
         assert!(!tangent_pair_supported_cone(Some(plane), Some(with_radius)));
 
-        // A valid cone/plane pair is supported in either order; other shapes
-        // are not handled here.
+        // A valid cone/plane pair is supported in either order; two valid
+        // cones are handled by the cone/cone module; plane/plane,
+        // plane/center and cone/edge stay unhandled by these branches.
         let cone = cone_axis_ref(apex, p(0.0, 0.0, 1.0), std::f64::consts::FRAC_PI_6);
         assert!(tangent_pair_supported_cone(Some(plane), Some(cone)));
         assert!(tangent_pair_supported_cone(Some(cone), Some(plane)));
         let other_plane = face(p(0.0, 0.0, 0.0), p(1.0, 0.0, 0.0));
         assert!(tangent_delta_cone(plane, other_plane, false).is_none());
-        assert!(tangent_delta_cone(cone, cone, false).is_none());
+        // Two valid cones are now a handled cone/cone pair in
+        // `mate_tangent_cone_pair.rs` (identical inputs still produce a
+        // deterministic delta, which moves the second apex one ruling unit).
+        assert!(tangent_delta_cone(cone, cone, false)
+            .expect("handled pair")
+            .is_some());
+        assert!(tangent_pair_supported_cone(Some(cone), Some(cone)));
         let center = MateRef::Center {
             anchor: apex,
             radius: 2.0,
@@ -937,7 +964,8 @@ mod tests {
             .expect("handled pair")
             .is_some());
 
-        // Cylinder-radius axes, cone/cone and cone/edge stay unhandled here.
+        // Cylinder-radius axes and cone/edge stay unhandled here; two valid
+        // cones are handled by the cone/cone module.
         let cylinder = MateRef::Axis {
             anchor: apex,
             direction,
@@ -951,10 +979,12 @@ mod tests {
             direction: unit(p(1.0, 0.0, 0.0)),
         };
         assert!(tangent_delta_cone(valid, cylinder, false).is_none());
-        assert!(tangent_delta_cone(cone, other_cone, false).is_none());
+        assert!(tangent_delta_cone(cone, other_cone, false)
+            .expect("handled pair")
+            .is_some());
         assert!(tangent_delta_cone(cone, edge, false).is_none());
         assert!(!tangent_pair_supported_cone(Some(valid), Some(cylinder)));
-        assert!(!tangent_pair_supported_cone(Some(cone), Some(other_cone)));
+        assert!(tangent_pair_supported_cone(Some(cone), Some(other_cone)));
         assert!(!tangent_pair_supported_cone(Some(cone), Some(edge)));
     }
 }
