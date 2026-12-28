@@ -13,13 +13,14 @@ export function DrawingNoteBody() {
   const [text, setText] = useState('ROUGH MACHINED FINISH');
   const [border, setBorder] = useState(false);
   const [height, setHeight] = useState('');
+  const [angle, setAngle] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const apply = async () => {
     setError('');
     setNotice('');
-    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border, height);
+    const command = drawNoteCommand(x, y, text, leaderX, leaderY, border, height, angle);
     if (command === null) {
       setError(t('drawing.note_panel.invalid'));
       return;
@@ -73,6 +74,10 @@ export function DrawingNoteBody() {
       <label className="drawing-fields__field">
         <span>{t('drawing.note_panel.height')}</span>
         <input type="number" step="any" value={height} onChange={event => setHeight(event.currentTarget.value)} />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.note_panel.angle')}</span>
+        <input type="number" step="any" value={angle} onChange={event => setAngle(event.currentTarget.value)} />
       </label>
       <label className="drawing-fields__field">
         <span>{t('drawing.note.border')}</span>

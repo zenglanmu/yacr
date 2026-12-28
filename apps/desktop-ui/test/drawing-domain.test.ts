@@ -181,6 +181,10 @@ test('note write line keeps free text and rejects bad input', () => {
     drawNoteCommand(35, 200, 'NOTE', 80, 220, true, '5.5'),
     'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5.5 NOTE',
   );
+  assert.equal(
+    drawNoteCommand(35, 200, 'NOTE', '', '', false, '5', '-45'),
+    'DRAWNOTE 35 200 HEIGHT 5 ANGLE -45 NOTE',
+  );
   assert.equal(drawNoteCommand(35, 200, '   '), null);
   assert.equal(drawNoteCommand(35, 200, 'x'.repeat(257)), null);
   assert.equal(drawNoteCommand(35, 200, 'BAD\nLINE'), null);
@@ -188,6 +192,7 @@ test('note write line keeps free text and rejects bad input', () => {
   assert.equal(drawNoteCommand(35, 200, 'NOTE', '', '', false, '0'), null);
   assert.equal(drawNoteCommand(35, 200, 'NOTE', '', '', false, '1000.1'), null);
   assert.equal(drawNoteCommand(35, 200, 'NOTE', '', '', false, 'x'), null);
+  assert.equal(drawNoteCommand(35, 200, 'NOTE', '', '', false, '', 'x'), null);
 });
 
 test('extra BOM column write lines are exact and bounded', () => {

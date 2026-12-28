@@ -161,16 +161,85 @@ test('drawNoteCommand refuses heights outside (0, 1000] and non-numeric heights'
   assert.equal(drawNoteCommand(35, 200, 'NOTE', 80, 220, true, '0'), null);
 });
 
+test('drawNoteCommand emits ANGLE deg after the height and before the text', () => {
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '30'),
+    'DRAWNOTE 35 200 ANGLE 30 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '5', '-45'),
+    'DRAWNOTE 35 200 HEIGHT 5 ANGLE -45 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', 80, 220, false, '', '1e2'),
+    'DRAWNOTE 35 200 LEADER 80 220 ANGLE 100 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', 80, 220, true, '5', '-45'),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 ANGLE -45 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', 0),
+    'DRAWNOTE 35 200 ANGLE 0 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', -30),
+    'DRAWNOTE 35 200 ANGLE -30 TXT',
+  );
+  // Number(...) canonicalisation: trailing zeros, whitespace, scientific
+  // notation and negative zero.
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '2.50'),
+    'DRAWNOTE 35 200 ANGLE 2.5 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', ' 30 '),
+    'DRAWNOTE 35 200 ANGLE 30 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '-0'),
+    'DRAWNOTE 35 200 ANGLE 0 TXT',
+  );
+  // A blank angle keeps the legacy output verbatim.
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', ''),
+    'DRAWNOTE 35 200 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', '', '', false, '', '   '),
+    'DRAWNOTE 35 200 TXT',
+  );
+  assert.equal(
+    drawNoteCommand(35, 200, 'TXT', 80, 220, true, '5', ''),
+    'DRAWNOTE BORDER 35 200 LEADER 80 220 HEIGHT 5 TXT',
+  );
+});
+
+test('drawNoteCommand refuses non-finite angles', () => {
+  for (const angle of ['abc', 'NaN', 'Infinity', '-Infinity', '1e999', '30x', NaN, Infinity]) {
+    assert.equal(
+      drawNoteCommand(35, 200, 'TXT', '', '', false, '', angle),
+      null,
+      String(angle),
+    );
+  }
+  assert.equal(drawNoteCommand(35, 200, 'TXT', '', '', false, '0', '30'), null);
+  assert.equal(drawNoteCommand(35, 200, 'TXT', 80, '', false, '', '30'), null);
+  assert.equal(drawNoteCommand(35, 200, '   ', '', '', false, '', '30'), null);
+});
+
 test('the note panel exposes optional leader inputs and one cad_command funnel', async () => {
   const source = await readModule(PANEL_PATH);
   assert.match(source, /const \[leaderX, setLeaderX\] = useState\(''\);/);
   assert.match(source, /const \[leaderY, setLeaderY\] = useState\(''\);/);
   assert.match(source, /const \[border, setBorder\] = useState\(false\);/);
   assert.match(source, /const \[height, setHeight\] = useState\(''\);/);
-  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height\)/);
+  assert.match(source, /const \[angle, setAngle\] = useState\(''\);/);
+  assert.match(source, /drawNoteCommand\(x, y, text, leaderX, leaderY, border, height, angle\)/);
   assert.match(source, /drawing\.note_panel\.leader_x/);
   assert.match(source, /drawing\.note_panel\.leader_y/);
   assert.match(source, /drawing\.note_panel\.height/);
+  assert.match(source, /drawing\.note_panel\.angle/);
   assert.match(source, /drawing\.note\.border/);
   assert.match(source, /type="checkbox"/);
   assert.match(source, /checked=\{border\}/);
@@ -185,6 +254,7 @@ test('the note panel exposes optional leader inputs and one cad_command funnel',
   assert.match(source, /type="number" step="any" value=\{leaderX\}/);
   assert.match(source, /type="number" step="any" value=\{leaderY\}/);
   assert.match(source, /type="number" step="any" value=\{height\}/);
+  assert.match(source, /type="number" step="any" value=\{angle\}/);
 
   const applyAt = source.indexOf('const apply = async () =>');
   const guardAt = source.indexOf('if (command === null)');
@@ -202,6 +272,7 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
     'drawing.note_panel.leader_x',
     'drawing.note_panel.leader_y',
     'drawing.note_panel.height',
+    'drawing.note_panel.angle',
     'drawing.note.border',
   ]) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
@@ -216,8 +287,12 @@ test('both catalogs carry the same note-panel keys with leader copy', () => {
   assert.match(en['drawing.note_panel.leader_x'], /Leader/);
   assert.match(zh['drawing.note_panel.height'], /高度/);
   assert.match(en['drawing.note_panel.height'], /height/i);
+  assert.equal(zh['drawing.note_panel.angle'], '旋转角度（度，可选）');
+  assert.equal(en['drawing.note_panel.angle'], 'Rotation angle (deg, optional)');
   assert.match(zh['drawing.note_panel.invalid'], /高度/);
   assert.match(en['drawing.note_panel.invalid'], /height/i);
+  assert.match(zh['drawing.note_panel.invalid'], /角度/);
+  assert.match(en['drawing.note_panel.invalid'], /angle/i);
   assert.equal(zh['drawing.note.border'], '边框');
   assert.equal(en['drawing.note.border'], 'Border');
 });
