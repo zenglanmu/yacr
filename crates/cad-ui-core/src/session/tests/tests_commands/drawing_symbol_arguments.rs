@@ -80,7 +80,7 @@ fn balloon_argument_parses_a_positive_item_and_two_finite_coordinates() {
             .expect_err("refused");
         assert!(
             error.contains(
-                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX]"
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE]"
             ),
             "the balloon_argument refusal names the new syntax: {error}"
         );
@@ -123,6 +123,11 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         "3 35 200 Shape BoX",
         "3 35 200 LEADER 80 220 SHAPE BOX",
         "3 35 200 SHAPE BOX LEADER 80 220",
+        "3 35 200 SHAPE SQUARE_SPLIT_LINE",
+        "3 35 200 shape square_split_line",
+        "3 35 200 Shape SqUaRe_SpLiT_LiNe",
+        "3 35 200 LEADER 80 220 SHAPE SQUARE_SPLIT_LINE",
+        "3 35 200 SHAPE SQUARE_SPLIT_LINE LEADER 80 220",
         "1 -10 2.5 leader -5 3.25 shape hexagon",
         "1 -10 2.5 shape hexagon leader -5 3.25",
         "12 0 0 shape circle",
@@ -152,6 +157,9 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         "3 35 200 SHAPE BOX SHAPE BOX",
         "3 35 200 SHAPE BOXS",
         "3 35 200 SHAPE BOXES",
+        "3 35 200 SHAPE SQUARE_SPLIT_LINE SHAPE SQUARE_SPLIT_LINE",
+        "3 35 200 SHAPE SQUARE_SPLIT_LINES",
+        "3 35 200 SHAPE SQUARE_SPLITS",
         "3 35 200 SHAPE SQUARE 1",
         "3 35 200 SHAPE SQUARE SHAPE",
         "3 35 200 SHAPE DIAMOND SHAPE FLAG",
@@ -172,7 +180,7 @@ fn balloon_argument_accepts_one_optional_shape_tail_in_any_order() {
         );
         assert!(
             error.contains(
-                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX]"
+                "BALLOON takes <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE]"
             ),
             "{argument} names the full syntax: {error}"
         );

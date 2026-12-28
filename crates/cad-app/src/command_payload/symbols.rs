@@ -14,7 +14,8 @@
 /// triangle span the same 5 mm half-extent; `Circle` is the default and keeps
 /// the original `AcDbCircle` row, the other shapes are closed paper `LINE`
 /// outlines; `CircularSplitLine` keeps the 5 mm circle and adds one horizontal
-/// diameter `LINE` through its centre.
+/// diameter `LINE` through its centre; `SquareSplitLine` keeps the axis-aligned
+/// square outline and adds one horizontal `LINE` through its centre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BalloonShape {
     /// The default 5 mm paper circle.
@@ -42,12 +43,16 @@ pub enum BalloonShape {
     /// A rectangle centred at `(x, y)` with half-width `R` and half-height
     /// `R/2` (the official Box outline).
     Box,
+    /// The axis-aligned square (same half-extent `R/√2` as `Square`) with one
+    /// horizontal `LINE` through the centre from `(x−R/√2, y)` to
+    /// `(x+R/√2, y)`.
+    SquareSplitLine,
 }
 
 impl BalloonShape {
     /// The lowercase diagnostic token (`circle`, `square`, `triangle`,
     /// `hexagon`, `diamond`, `flag`, `pentagon`, `flag_triangle`,
-    /// `circular_split_line`, `box`).
+    /// `circular_split_line`, `box`, `square_split_line`).
     pub fn as_token(self) -> &'static str {
         match self {
             Self::Circle => "circle",
@@ -60,6 +65,7 @@ impl BalloonShape {
             Self::FlagTriangle => "flag_triangle",
             Self::CircularSplitLine => "circular_split_line",
             Self::Box => "box",
+            Self::SquareSplitLine => "square_split_line",
         }
     }
 
@@ -85,6 +91,8 @@ impl BalloonShape {
             Some(Self::CircularSplitLine)
         } else if token.eq_ignore_ascii_case("BOX") {
             Some(Self::Box)
+        } else if token.eq_ignore_ascii_case("SQUARE_SPLIT_LINE") {
+            Some(Self::SquareSplitLine)
         } else {
             None
         }
@@ -92,7 +100,7 @@ impl BalloonShape {
 }
 
 /// The payload of one
-/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX]`
+/// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE]`
 /// placement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalloonInput {

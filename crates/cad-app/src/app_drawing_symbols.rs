@@ -21,7 +21,8 @@ use cad_domain::{
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
 use crate::app_drawing_symbols_balloon::{
-    balloon_leader_rim, balloon_message, push_balloon_polygon, BALLOON_RADIUS,
+    balloon_leader_rim, balloon_message, push_balloon_polygon, push_square_split_line,
+    BALLOON_RADIUS,
 };
 use crate::app_drawing_symbols_leader::{paper_line_at, push_leader, SYMBOL_LEADER_MIN_DISTANCE};
 
@@ -149,7 +150,8 @@ impl Application {
     /// arrowhead. The default circle keeps its `AcDbCircle`; square, triangle,
     /// hexagon, diamond, flag, pentagon, flag triangle and box are closed paper LINE outlines.
     /// The circular split line writes an `AcDbCircle` plus one horizontal
-    /// diameter paper LINE through the centre.
+    /// diameter paper LINE through the centre; the square split line writes
+    /// the four axis-aligned square edges plus one horizontal split LINE.
     pub(crate) fn draw_balloon(
         &mut self,
         session: &SessionState,
@@ -227,6 +229,24 @@ impl Application {
                     (input.x - BALLOON_RADIUS, input.y),
                     (input.x + BALLOON_RADIUS, input.y),
                 ));
+                entities.push(centered_text(
+                    text_id,
+                    layout,
+                    input.x,
+                    input.y,
+                    input.item.to_string(),
+                ));
+            }
+            BalloonShape::SquareSplitLine => {
+                push_square_split_line(
+                    &mut candidate,
+                    layout,
+                    &mut entities,
+                    input.x,
+                    input.y,
+                    SYMBOL_ORDER,
+                );
+                let text_id = candidate.allocate_entity_id();
                 entities.push(centered_text(
                     text_id,
                     layout,

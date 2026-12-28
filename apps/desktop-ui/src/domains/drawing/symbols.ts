@@ -58,8 +58,8 @@ function annotationText(text: string, maxBytes: number): string | null {
   return label;
 }
 
-/** The ten static balloon outline tokens, in `SHAPE` token order. */
-export const BALLOON_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG', 'PENTAGON', 'FLAG_TRIANGLE', 'CIRCULAR_SPLIT_LINE', 'BOX'] as const;
+/** The eleven static balloon outline tokens, in `SHAPE` token order. */
+export const BALLOON_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG', 'PENTAGON', 'FLAG_TRIANGLE', 'CIRCULAR_SPLIT_LINE', 'BOX', 'SQUARE_SPLIT_LINE'] as const;
 
 /** One static paper balloon outline; `CIRCLE` is the default. */
 export type BalloonShape = (typeof BALLOON_SHAPES)[number];

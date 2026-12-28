@@ -16,6 +16,9 @@
 //! horizontal diameter `LINE` through the centre and keeps the same `R` rim.
 //! The box is a rectangle centred at `(x, y)` with half-width `R` and
 //! half-height `R/2` that also intersects every edge with the same ray test.
+//! The square split line keeps the axis-aligned square (half-extent
+//! `R/√2`) and adds one horizontal `LINE` across its centre; its rim is the
+//! same regular-square rim as `Square`.
 
 use cad_db::DbEntity;
 use cad_domain::{CadError, CadResult, LayoutId};
@@ -31,7 +34,9 @@ pub(crate) const BALLOON_RADIUS: f64 = 5.0;
 /// vertex; a circle has none because it is written as an `AcDbCircle`.
 pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64, f64)> {
     match shape {
-        BalloonShape::Circle | BalloonShape::CircularSplitLine => Vec::new(),
+        BalloonShape::Circle
+        | BalloonShape::CircularSplitLine
+        | BalloonShape::SquareSplitLine => Vec::new(),
         BalloonShape::Square => {
             let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
             vec![
@@ -108,6 +113,45 @@ pub(crate) fn outline_vertices(shape: BalloonShape, x: f64, y: f64) -> Vec<(f64,
     }
 }
 
+/// Write the `SquareSplitLine` outline: the four closed axis-aligned square
+/// edges (the same half-extent `R/√2` and vertex order as `Square`) followed
+/// by one horizontal split `LINE` through the centre from
+/// `(x−R/√2, y)` to `(x+R/√2, y)`. All five rows sit on layer 0 in the
+/// symbol band.
+pub(crate) fn push_square_split_line(
+    candidate: &mut cad_db::DrawingDatabase,
+    layout: LayoutId,
+    entities: &mut Vec<DbEntity>,
+    x: f64,
+    y: f64,
+    order: i64,
+) {
+    let half = BALLOON_RADIUS / std::f64::consts::SQRT_2;
+    let vertices = [
+        (x - half, y - half),
+        (x + half, y - half),
+        (x + half, y + half),
+        (x - half, y + half),
+    ];
+    for (index, start) in vertices.iter().enumerate() {
+        let end = vertices[(index + 1) % vertices.len()];
+        entities.push(paper_line_at(
+            candidate.allocate_entity_id(),
+            layout,
+            *start,
+            end,
+            order,
+        ));
+    }
+    entities.push(paper_line_at(
+        candidate.allocate_entity_id(),
+        layout,
+        (x - half, y),
+        (x + half, y),
+        order,
+    ));
+}
+
 /// Push the closed outline of one polygon onto layer 0 in the symbol band,
 /// consuming fresh entity ids in vertex order. A circle writes no outline row
 /// here (the caller writes its `AcDbCircle`).
@@ -147,7 +191,7 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
         BalloonShape::Flag | BalloonShape::FlagTriangle | BalloonShape::Box => unreachable!(),
         _ => {
             let sides = match shape {
-                BalloonShape::Square => 4.0,
+                BalloonShape::Square | BalloonShape::SquareSplitLine => 4.0,
                 BalloonShape::Triangle => 3.0,
                 BalloonShape::Hexagon => 6.0,
                 BalloonShape::Diamond => 4.0,
@@ -159,7 +203,7 @@ pub(crate) fn balloon_rim(shape: BalloonShape, x: f64, y: f64, ux: f64, uy: f64)
                 | BalloonShape::Box => unreachable!(),
             };
             let vertex_offset = match shape {
-                BalloonShape::Square => std::f64::consts::FRAC_PI_4,
+                BalloonShape::Square | BalloonShape::SquareSplitLine => std::f64::consts::FRAC_PI_4,
                 BalloonShape::Triangle => std::f64::consts::FRAC_PI_2,
                 BalloonShape::Pentagon => std::f64::consts::FRAC_PI_2,
                 BalloonShape::Hexagon
