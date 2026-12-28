@@ -90,3 +90,7 @@ python3 scripts/check-file-naming.py
 python3 scripts/check-command-docs.py
 python3 scripts/check-architecture.py
 ```
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`mechanical-help-center-fallback.test.ts` 可见 hint 行精确列表同步（`action:drawingWeldSymbol` 首现移到 `command:DRAWMODELITEMS` 后、`command:WELDSYMBOL` 前）；`npm test` 6853 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11127、file-size 7594、architecture 42、file-naming、command-docs 0 mismatches）通过；无 Rust 改动，未跑 cargo。
