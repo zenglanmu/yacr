@@ -186,6 +186,12 @@
   全屏/属性/文件信息/诊断/选项），由 `DomainStatusBar` 渲染；其它域未注册该槽，仍是制图
   `StatusBar`。插件 `api.ui.register({ statusBar })` 与域注册走同一 registry，spec 整体替换（后注册
   者胜），见 [`domain-ui-slots.md`](domain-ui-slots.md)。
+- **选项栏**：BIM 通过 `optionsBar` 槽注册 `BIM_OPTIONS_BAR`（`bimContext`），由
+  `BimOptionsBar` 渲染在功能区带正下方（默认）或状态栏上方（会话内右键“固定在底部”切换）。
+  `修改 | <真实类别/类型>` 取自 `cad_status.selection` 的真实行，属性按钮走
+  `SHELL_ACTIONS.properties`；活动工具显示 `cad_status.tool.key` 的真实名称并提供真实
+  `CANCEL`；无选中且无工具时保持固定高度的空栏，不伪造选项。位置不写文档、不落盘；紧凑布局
+  不渲染。见 [`domain-ui-slots.md`](domain-ui-slots.md)。
 - **未变**：域切换仍走 `cad_set_application_domain`；命令派发仍只有 `runItem` 一条通路；没有
   停靠/浮动/拖动重排。
 

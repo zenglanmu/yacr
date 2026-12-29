@@ -22,7 +22,7 @@ import type { RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
 import type { DomainId } from '../domains.ts';
 
 /** The slots a domain (or plugin) can fill today. */
-export type DomainSlot = 'ribbon' | 'menu' | 'toolbar' | 'tray' | 'statusBar';
+export type DomainSlot = 'ribbon' | 'menu' | 'toolbar' | 'tray' | 'statusBar' | 'optionsBar';
 
 /**
  * A live status-bar readout the host knows how to bind.
@@ -73,6 +73,30 @@ export interface StatusBarSpec {
   readonly ariaLabel?: string;
   readonly readouts?: readonly StatusBarReadout[];
   readonly items?: readonly StatusBarItem[];
+}
+
+/**
+ * The built-in body an options-bar contribution renders.
+ *
+ * `bimContext` is the BIM contextual strip: it reads the real selection/tool
+ * state from `cad_status` (it carries no static option rows of its own) and
+ * offers the matching real actions. The set is closed: a plugin cannot inject
+ * JSX through this slot.
+ */
+export type OptionsBarKind = 'bimContext';
+
+/**
+ * A domain's options bar, rendered below its ribbon and above the drawing (or
+ * above the status bar after the session's "Dock at Bottom" toggle).
+ *
+ * Replacing the strip is a **profile** choice, like `statusBar`: the domain
+ * registers a spec here, and the mounted region renders it. A later registry
+ * registration (or plugin patch) replaces the spec wholesale.
+ */
+export interface OptionsBarSpec {
+  readonly id: string;
+  readonly ariaLabelKey: string;
+  readonly kind: OptionsBarKind;
 }
 
 
@@ -168,6 +192,11 @@ export interface DomainUiLayout {
    * domain's value wholesale (the later registration wins).
    */
   readonly statusBar?: StatusBarSpec;
+  /**
+   * The profile's own options bar (context strip below the ribbon). Absent
+   * means nothing renders and the row takes no space.
+   */
+  readonly optionsBar?: OptionsBarSpec;
 }
 
 /**

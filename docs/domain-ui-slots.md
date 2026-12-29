@@ -4,9 +4,9 @@
 > [`docs/application-domains.md`](application-domains.md)。本文件只描述**实现契约**，
 > 不重复平台证据表。
 
-## 1. 五个槽
+## 1. 六个槽
 
-`apps/desktop-ui/src/domains/ui/` 把域界面拆成五个**数据槽**。React 树只有一棵，槽只决定
+`apps/desktop-ui/src/domains/ui/` 把域界面拆成六个**数据槽**。React 树只有一棵，槽只决定
 “这一块渲染什么”，不 fork 组件、不新增第二套 UI。
 
 | 槽 | 数据 | 渲染位置 |
@@ -16,6 +16,7 @@
 | `toolbar` | `RibbonPanel[]`（一个 panel = 一个工具组） | 左侧 `DomainToolbar`（`concept` 的 Large Tool Set） |
 | `tray` | `TrayPanel[]`（内置 body 的声明式面板） | `DomainTray`，侧别由 profile 的 `traySide` 决定（`bim` 左 / `concept` 右）；`SHELL_ACTIONS.domainTray` 显示/隐藏整列，托盘标题行的关闭按钮走同一转换 |
 | `statusBar` | `StatusBarSpec`（`readouts` + 声明式 items） | 底部 `DomainStatusBar`；未注册时仍是制图 `StatusBar`。`bim` 注册 Revit 风格条 |
+| `optionsBar` | `OptionsBarSpec`（`id` + 闭合 `kind` + `ariaLabelKey`） | 功能区带正下方（默认）或状态栏上方的 `BimOptionsBar`；`bim` 注册 `bimContext` 上下文条，其它域未注册时不渲染、不占空间 |
 
 `ribbon` 与 `menu` 的数据形状相同（都是 `RibbonTab[]`），但渲染器不同：`ribbon` 是保留固定
 面板带的真实功能区（制图 92px，BIM 110px），`menu` 是下拉菜单栏。`cad2d` 的 profile 用内建 `Ribbon`，不读取槽；
@@ -34,6 +35,21 @@ profile 的表现事实（`DomainProfile.traySide`，`bim` 左 / `concept` 右�
 `domains/bim/statusbar.ts`（Revit 风格：左侧当前步骤/选择/视图/空间，右侧全屏、属性、文件信息、
 诊断、选项）。
 
+`optionsBar` 与 `statusBar` 一样是**替换式**槽（后注册/后 patch 者胜）。`kind` 是闭合的
+渲染器词表，当前只有 `bimContext`：BIM 的选项栏只从真实宿主状态生成内容——有选中图元时显示
+`修改 | <真实类别/类型>`（优先 `selection.rows` 的 `bim_category`，其次 `bim_type`，再次
+用既有 Quick Properties 目录本地化的 `type`；未知 `type` 原样显示；多选全 mixed 时显示
+“多个选择”）并提供走 `SHELL_ACTIONS.properties` 的真实属性按钮；有活动工具
+（`cad_status.tool.key`）时显示真实工具名并提供真实 `CANCEL` 按钮；两者都没有时渲染
+**固定高度的空栏**，不塞假选项。本轮选项栏不承载工具参数控件（`tool.params`）：活动工具
+只显示真实工具名与真实 `CANCEL`，不重复、不伪造参数。位置是**会话内** UI 偏好：栏上右键打开共享 `ContextMenu` 的
+`role="menuitemcheckbox"` 行“固定在底部”（`aria-checked` 对应底部位置），点击在“功能区
+下方（默认）”与“窗口底部、状态栏上方”之间切换，点击外部/Escape 关闭菜单；不写文档、不落盘、
+不发 IPC。紧凑布局（`shell.mobile`）、洁净屏幕与只读查看器不渲染选项栏，功能区隐藏时上下
+两个挂载点一起隐藏。实现见 `domains/bim/options-bar-model.ts`、
+`domains/bim/options-bar-placement.ts`、`domains/bim/BimOptionsBar.tsx`，由
+`domains/chrome.tsx` 的 `DomainOptionsBar` 按渲染域与槽是否存在挂载。
+
 槽不引入新的派发通路：每个可点项仍是 `RibbonItem`，经
 `itemEnabled` / `unavailable` / `runItem` → `shell.canCommand` → `cad_command` 或
 `shell.runStandardView` / `shell.runSetView` 或 `runAction`。`viewPreset` 是
@@ -49,6 +65,7 @@ registerDomainUi('bim', {
   ribbon: BIM_RIBBON_TABS,
   tray: BIM_TRAY,
   statusBar: BIM_STATUS_BAR,
+  optionsBar: BIM_OPTIONS_BAR,
 });
 
 registerDomainUi('concept', {

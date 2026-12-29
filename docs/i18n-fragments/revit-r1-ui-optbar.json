@@ -1,0 +1,14 @@
+{
+  "zh-CN": {
+    "bim.optionsbar.label": "选项栏",
+    "bim.optionsbar.modify": "修改",
+    "bim.optionsbar.multiple": "多个选择",
+    "bim.optionsbar.pin_bottom": "固定在底部"
+  },
+  "en": {
+    "bim.optionsbar.label": "Options Bar",
+    "bim.optionsbar.modify": "Modify",
+    "bim.optionsbar.multiple": "Multiple Selection",
+    "bim.optionsbar.pin_bottom": "Dock at Bottom"
+  }
+}
