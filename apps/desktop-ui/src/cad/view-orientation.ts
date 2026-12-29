@@ -142,7 +142,9 @@ export function parseCadUcs(value: unknown): CadUcs {
     || !isWorldPoint(ucs.xAxis)
     || !isWorldPoint(ucs.yAxis)
     || !isWorldPoint(ucs.zAxis)
-    || typeof ucs.iconVisible !== 'boolean') {
+    || typeof ucs.iconVisible !== 'boolean'
+    || (ucs.workPlaneVisible !== undefined
+      && typeof ucs.workPlaneVisible !== 'boolean')) {
     throw Error('CAD_STATUS_INVALID');
   }
   return value as CadUcs;

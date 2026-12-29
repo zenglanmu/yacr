@@ -44,6 +44,12 @@ export interface CadUcs {
   readonly yAxis: WorldPoint;
   readonly zAxis: WorldPoint;
   readonly iconVisible: boolean;
+  /**
+   * `WORKPLANESHOW` session flag: whether the UI draws the work-plane grid
+   * overlay projected from this same plane and the live camera. Optional for
+   * an older host, which reads as hidden.
+   */
+  readonly workPlaneVisible?: boolean;
 }
 
 /** One durable runtime command alias (`cad_status.runtimeAliases[]`). */

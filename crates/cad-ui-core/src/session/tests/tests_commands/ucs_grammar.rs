@@ -425,6 +425,7 @@ fn cad_status_ucs_serializes_camel_case_and_is_absent_without_a_document() {
         y_axis: [-1.0, 0.0, 0.0],
         z_axis: [0.0, 0.0, 1.0],
         icon_visible: true,
+        work_plane_visible: false,
     };
     let value = serde_json::to_value(&ucs).expect("CadUcs serializes");
     assert_eq!(value["name"], "Wall");
@@ -433,6 +434,7 @@ fn cad_status_ucs_serializes_camel_case_and_is_absent_without_a_document() {
     assert_eq!(value["yAxis"], serde_json::json!([-1.0, 0.0, 0.0]));
     assert_eq!(value["zAxis"], serde_json::json!([0.0, 0.0, 1.0]));
     assert_eq!(value["iconVisible"], serde_json::json!(true));
+    assert_eq!(value["workPlaneVisible"], serde_json::json!(false));
 
     let session = fresh_session();
     let status = session.snapshot(None, None, 0);
@@ -443,6 +445,7 @@ fn cad_status_ucs_serializes_camel_case_and_is_absent_without_a_document() {
     assert_eq!(value["ucs"]["yAxis"], serde_json::json!([0.0, 1.0, 0.0]));
     assert_eq!(value["ucs"]["zAxis"], serde_json::json!([0.0, 0.0, 1.0]));
     assert_eq!(value["ucs"]["iconVisible"], serde_json::json!(false));
+    assert_eq!(value["ucs"]["workPlaneVisible"], serde_json::json!(false));
 
     session.command("CLOSE").expect("CLOSE is admitted");
     let closed = session.snapshot(None, None, 0);
