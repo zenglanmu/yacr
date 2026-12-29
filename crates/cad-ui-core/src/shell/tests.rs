@@ -86,6 +86,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         application_domain: Some("cad2d".into()),
         document_kind: Some("part".into()),
         sheet_format: None,
+        active_workset: None,
         visual_style: Some("SHADED".into()),
         msaa_mode: None,
         guide_style: None,

@@ -12,6 +12,7 @@ mod dyn_input_projection;
 mod grip_session_projection;
 mod grips_projection;
 mod sheet_format_projection;
+mod workset_projection;
 pub(crate) use advertised_capabilities::{
     a_recovery_snapshot_offer_reaches_the_user_but_ordinary_status_does_not,
     advertised_capabilities, blank_status_reports_no_document_capabilities,
@@ -57,4 +58,9 @@ pub(crate) use sheet_format_projection::{
     sheet_format_is_absent_without_a_document,
     sheet_format_is_the_drawn_standard_frame_of_the_active_sheet,
     sheet_format_projects_ansi_formats,
+};
+pub(crate) use workset_projection::{
+    active_workset_is_absent_without_a_document,
+    active_workset_is_absent_without_a_worksets_record,
+    active_workset_projects_the_documents_active_record,
 };

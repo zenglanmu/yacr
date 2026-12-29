@@ -19,7 +19,7 @@ import {
   unregisterPluginUi,
 } from '../src/domains/ui/registry.ts';
 
-const READOUTS = ['toolStep', 'selection', 'viewMode', 'space'];
+const READOUTS = ['toolStep', 'selection', 'viewMode', 'space', 'workset'];
 
 test('the BIM bar is a quiet Revit-style strip with live readouts and real actions', () => {
   assert.equal(BIM_STATUS_BAR.id, 'bim.statusbar');

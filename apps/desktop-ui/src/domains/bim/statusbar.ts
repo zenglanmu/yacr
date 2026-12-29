@@ -15,7 +15,7 @@ import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 export const BIM_STATUS_BAR: StatusBarSpec = Object.freeze({
   id: 'bim.statusbar',
   ariaLabelKey: 'bim.status.aria',
-  readouts: ['toolStep', 'selection', 'viewMode', 'space'] as const,
+  readouts: ['toolStep', 'selection', 'viewMode', 'space', 'workset'] as const,
   items: Object.freeze([
     // Revit's status bar exposes view/chrome state rather than drafting aids.
     { id: 'bim.status.filter', labelKey: 'selection_filter.group.select', icon: 'filter', command: 'FILTER', hintKey: 'selection_filter.title' },

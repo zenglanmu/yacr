@@ -39,6 +39,9 @@ pub(super) struct DrawingStatus {
     pub(super) scales: Vec<CadScaleStatus>,
     /// The drawing's active annotation scale (`CANNOSCALE`), when set.
     pub(super) active_scale: Option<CadActiveScaleStatus>,
+    /// The drawing's active project workset (`tables/worksets.json` active
+    /// name), or `None` without a worksets record/document.
+    pub(super) active_workset: Option<String>,
     /// The session-only multiline style store rows, with the current flag.
     pub(super) multiline_styles: Vec<CadMultilineStyleStatus>,
     /// The durable runtime command aliases (`ALIASEDIT ADD`).
@@ -338,6 +341,10 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.active_annotation_scale())
             .and_then(CadActiveScaleStatus::from_active);
+        let active_workset = drawing
+            .as_deref()
+            .and_then(|database| database.worksets())
+            .map(|worksets| worksets.active);
         let multiline_styles = if drawing.is_some() {
             let current = c.session.ml_styles.current_name().to_string();
             c.session
@@ -487,6 +494,7 @@ impl CadSession {
             named_ucs,
             scales,
             active_scale,
+            active_workset,
             multiline_styles,
             runtime_aliases,
             system_variables,

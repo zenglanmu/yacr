@@ -89,6 +89,8 @@ export interface CadStatus {
   readonly documentKind?: 'part' | 'assembly' | 'drawing' | null;
   /** Active drawing sheet format (`A4`..`A0` or `ANSI_A`..`ANSI_E`) from the drawn frame; absent otherwise. */
   readonly sheetFormat?: string | null;
+  /** Document active workset (`tables/worksets.json` active name); absent without a worksets record/document or on an older host. */
+  readonly activeWorkset?: string | null;
   readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
   readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */
