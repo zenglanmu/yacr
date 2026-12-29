@@ -224,5 +224,16 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'PIPEFITTING', labelKey: 'bim.item.pipe_fitting', icon: 'align', group: 'draw' },
   { id: 'TAG', labelKey: 'bim.item.tag', icon: 'filter', group: 'draw' },
   { id: 'SYMBOL', labelKey: 'bim.item.symbol', icon: 'filter', group: 'draw' },
+  // Round-2 BIM elements: callout, duplicate view, toposurface, building pad,
+  // zones, in-place mass, material tag and color-fill legend.
+  { id: 'CALLOUT', labelKey: 'bim.item.callout', icon: 'rectang', group: 'draw' },
+  { id: 'DUPLICATEVIEW', labelKey: 'bim.item.duplicate_view', icon: 'copy', group: 'draw' },
+  { id: 'TOPOSURFACE', labelKey: 'bim.item.toposurface', icon: 'drawing', group: 'draw' },
+  { id: 'BUILDINGPAD', labelKey: 'bim.item.building_pad', icon: 'rectang', group: 'draw' },
+  { id: 'BIMZONE', labelKey: 'bim.item.zone', icon: 'filter', group: 'draw' },
+  { id: 'HVACZONE', labelKey: 'bim.item.hvac_zone', icon: 'area', group: 'draw' },
+  { id: 'MASSINSITU', labelKey: 'bim.item.mass_insitu', icon: 'bim', group: 'draw' },
+  { id: 'MATERIALTAG', labelKey: 'bim.item.material_tag', icon: 'hatch', group: 'draw' },
+  { id: 'COLORFILLLEGEND', labelKey: 'bim.item.color_fill_legend', icon: 'palette', group: 'draw' },
 
 ]);

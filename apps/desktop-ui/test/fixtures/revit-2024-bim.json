@@ -118,10 +118,7 @@
   "pendingTools": [
     "bim.addin_manifest",
     "bim.bolts",
-    "bim.building_pad",
-    "bim.callout",
     "bim.check_systems",
-    "bim.color_fill_legend",
     "bim.color_scheme",
     "bim.connection",
     "bim.coordination_review",
@@ -130,16 +127,12 @@
     "bim.corner_cut",
     "bim.cover",
     "bim.curtain_by_face",
-    "bim.duplicate_view",
-    "bim.hvac_zone",
     "bim.link_ifc",
     "bim.link_ifc_model",
     "bim.link_revit",
     "bim.link_revit_model",
     "bim.load_family",
     "bim.load_family_type",
-    "bim.mass_insitu",
-    "bim.material_tag",
     "bim.material_takeoff",
     "bim.miter",
     "bim.modify_connection",
@@ -157,12 +150,10 @@
     "bim.structural_connection",
     "bim.sync",
     "bim.system_browser",
-    "bim.toposurface",
     "bim.wall_by_face",
     "bim.welds",
     "bim.work_plane_set",
     "bim.work_plane_show",
-    "bim.worksets",
-    "bim.zone"
+    "bim.worksets"
   ]
 }

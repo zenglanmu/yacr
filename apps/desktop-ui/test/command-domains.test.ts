@@ -101,6 +101,8 @@ test('the BIM expansion selectors are BIM-owned while AREA/SPACE stay shared', (
     'RAILING', 'TRUSS', 'WALLFOUNDATION', 'PILEFOUNDATION', 'REBAR', 'REBARSET',
     'MECHANICALEQUIPMENT', 'PLUMBINGFIXTURE', 'ELECTRICALEQUIPMENT', 'LIGHTINGFIXTURE',
     'DUCTFITTING', 'PIPEFITTING', 'TAG', 'SYMBOL',
+    'CALLOUT', 'DUPLICATEVIEW', 'TOPOSURFACE', 'BUILDINGPAD', 'BIMZONE',
+    'HVACZONE', 'MASSINSITU', 'MATERIALTAG', 'COLORFILLLEGEND',
   ];
   for (const command of bim) {
     assert.deepEqual(commandOwnerDomains(command), ['bim'], command);

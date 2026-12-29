@@ -49,6 +49,10 @@ const BIM_COMMANDS = set([
   'RAILING', 'TRUSS', 'WALLFOUNDATION', 'PILEFOUNDATION', 'REBAR', 'REBARSET',
   'MECHANICALEQUIPMENT', 'PLUMBINGFIXTURE', 'ELECTRICALEQUIPMENT', 'LIGHTINGFIXTURE',
   'DUCTFITTING', 'PIPEFITTING', 'TAG', 'SYMBOL',
+  // Round-2 BIM elements: callout, duplicate view, toposurface, building pad,
+  // zones, in-place mass, material tag and color-fill legend.
+  'CALLOUT', 'DUPLICATEVIEW', 'TOPOSURFACE', 'BUILDINGPAD', 'BIMZONE',
+  'HVACZONE', 'MASSINSITU', 'MATERIALTAG', 'COLORFILLLEGEND',
   // The BIM plan view's cut plane (view state, not a CAD geometry command).
   'VIEWRANGE',
   // Revit-style walkthrough; the concept profile exposes the same selector.

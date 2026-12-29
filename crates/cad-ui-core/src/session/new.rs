@@ -246,12 +246,11 @@ impl CadSession {
             }
             return Err(unsupported_command_reason(text));
         };
-        // A bare `TAG` still carries the typed `TagInput { position: None }`
-        // payload (the host places it from the current selection), so it must
-        // not fall through to the payload-free `CommandPayload::None` path.
-        // `tag_argument` records the admitted selector like `dispatch_command`.
-        if name == "TAG" {
-            return self.tag_argument("", text);
+        // Bare selectors with a typed empty-argument form (`TAG`, `TOPOSURFACE`
+        // and `MATERIALTAG`) still carry their typed payload and must not fall
+        // through to the payload-free `CommandPayload::None` path.
+        if let Some(result) = self.bare_typed_argument(name, text) {
+            return result;
         }
         // The router admitted a stable selector: echo it in the command log.
         // The host appends the `Result`/`Error` entry from the actual outcome;

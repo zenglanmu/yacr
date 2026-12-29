@@ -22,6 +22,8 @@ use cad_domain::Point3;
 use crate::camera::{add, cross, dot3, length3, normalize3, scale3, sub};
 use crate::{CommandPayload, VPointInput, ViewCommand, ViewSnapshot};
 
+mod callout;
+mod duplicate_view;
 mod elevation;
 mod redraw;
 mod view_range;
@@ -31,3 +33,8 @@ pub(crate) use vpoint::{
     camera_refusal, checked_view_name, payload_free, rotate_about, unknown_view, up_for,
     view_outcome,
 };
+
+/// A `<code>: <detail>` invalid-input refusal (same shape as `app_arch`).
+pub(crate) fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
+    CadError::InvalidInput(format!("{code}: {detail}"))
+}

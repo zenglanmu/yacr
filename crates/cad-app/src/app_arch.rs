@@ -34,13 +34,17 @@ use cad_kernel_adapter::{
     execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
 
+mod building_pad;
 mod circulation;
+mod color_fill_legend;
 mod equipment;
 mod fitting;
 mod footing;
 mod foundation;
 mod framing;
 mod level_edit;
+mod mass;
+mod material_tag;
 mod mep;
 mod opening;
 mod opening_slab;
@@ -49,6 +53,7 @@ mod rebar;
 mod region;
 mod slab;
 mod tag;
+mod toposurface;
 mod translate;
 include!("native_connector.rs");
 

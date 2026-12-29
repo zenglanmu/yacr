@@ -347,6 +347,26 @@ impl CadSession {
             }
             super::super::commands::TAG_SELECTOR => self.tag_argument(argument, text),
             super::super::commands::SYMBOL_SELECTOR => self.symbol_argument(argument, text),
+            // The round-2 BIM element typed lines.
+            super::super::commands::CALLOUT_SELECTOR => self.callout_argument(argument, text),
+            super::super::commands::DUPLICATEVIEW_SELECTOR => {
+                self.duplicate_view_argument(argument, text)
+            }
+            super::super::commands::TOPOSURFACE_SELECTOR => {
+                self.toposurface_argument(argument, text)
+            }
+            super::super::commands::BUILDINGPAD_SELECTOR => {
+                self.building_pad_argument(argument, text)
+            }
+            super::super::commands::BIMZONE_SELECTOR => self.bim_zone_argument(argument, text),
+            super::super::commands::HVACZONE_SELECTOR => self.hvac_zone_argument(argument, text),
+            super::super::commands::MASSINSITU_SELECTOR => self.mass_argument(argument, text),
+            super::super::commands::MATERIALTAG_SELECTOR => {
+                self.material_tag_argument(argument, text)
+            }
+            super::super::commands::COLORFILLLEGEND_SELECTOR => {
+                self.color_fill_legend_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

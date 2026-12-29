@@ -198,3 +198,38 @@ test('TAG takes no coordinates or two, and SYMBOL takes two plus a label', () =>
   assert.equal(parse('SYMBOL', '1'), false);
   assert.equal(parse('SYMBOL', '1 two'), false);
 });
+
+test('the round-2 BIM selectors take their documented shapes', () => {
+  assert.equal(parse('CALLOUT', '0 0 4 2'), true);
+  assert.equal(parse('CALLOUT', '0 0 4 2 Callout A'), true);
+  assert.equal(parse('CALLOUT', '0 0 4'), false);
+  assert.equal(parse('CALLOUT', '0 0 4 wide'), false);
+  assert.equal(parse('DUPLICATEVIEW', 'Level1 Copy1'), true);
+  assert.equal(parse('DUPLICATEVIEW', 'Level 1'), true);
+  assert.equal(parse('DUPLICATEVIEW', 'Level1'), false);
+  assert.equal(parse('DUPLICATEVIEW', 'Level 1 Copy1'), false);
+  assert.equal(parse('TOPOSURFACE', ''), true, 'a bare surface auto-names');
+  assert.equal(parse('TOPOSURFACE', 'Site Surface A'), true);
+  assert.equal(parse('BUILDINGPAD', '0 0 8 6 0.5'), true);
+  assert.equal(parse('BUILDINGPAD', '0 0 8 6 0.5 Pad A'), true);
+  assert.equal(parse('BUILDINGPAD', '0 0 8 6'), false);
+  assert.equal(parse('BUILDINGPAD', '0 0 8 6 thick'), false);
+  assert.equal(parse('BIMZONE', 'Zone A'), true);
+  assert.equal(parse('BIMZONE', ''), false);
+  assert.equal(parse('BIMZONE', '   '), false);
+  assert.equal(parse('HVACZONE', 'HVAC Zone A'), true);
+  assert.equal(parse('HVACZONE', ''), false);
+  assert.equal(parse('MASSINSITU', '12.5'), true);
+  assert.equal(parse('MASSINSITU', '12.5 Mass A'), true);
+  assert.equal(parse('MASSINSITU', '-2'), true);
+  assert.equal(parse('MASSINSITU', ''), false);
+  assert.equal(parse('MASSINSITU', 'tall'), false);
+  assert.equal(parse('MATERIALTAG', ''), true);
+  assert.equal(parse('MATERIALTAG', '1.5 -2'), true);
+  assert.equal(parse('MATERIALTAG', '1'), false);
+  assert.equal(parse('MATERIALTAG', '1 2 3'), false);
+  assert.equal(parse('COLORFILLLEGEND', '0 0'), true);
+  assert.equal(parse('COLORFILLLEGEND', '0 0 Legend A'), true);
+  assert.equal(parse('COLORFILLLEGEND', '0'), false);
+  assert.equal(parse('COLORFILLLEGEND', 'x 2'), false);
+});

@@ -108,6 +108,19 @@ impl Application {
             CommandId::PipeFitting => self.build_pipe_fitting(session, command),
             CommandId::Tag => self.build_tag(session, command),
             CommandId::Symbol => self.build_symbol(session, command),
+            CommandId::Callout => self.build_callout(session, command),
+            CommandId::DuplicateView => self.build_duplicate_view(session, command),
+            CommandId::Toposurface => self.build_toposurface(session, command),
+            CommandId::BuildingPad => self.build_building_pad(session, command),
+            CommandId::BimZone => {
+                self.build_region(session, command, crate::app_arch::RegionKind::Zone)
+            }
+            CommandId::HvacZone => {
+                self.build_region(session, command, crate::app_arch::RegionKind::HvacZone)
+            }
+            CommandId::Mass => self.build_mass(session, command),
+            CommandId::MaterialTag => self.build_material_tag(session, command),
+            CommandId::ColorFillLegend => self.build_color_fill_legend(session, command),
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),

@@ -109,6 +109,7 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     ['bim.plumbing_fixture', 'PLUMBINGFIXTURE'],
     ['bim.electrical_equipment', 'ELECTRICALEQUIPMENT'],
     ['bim.lighting_fixture', 'LIGHTINGFIXTURE'],
+    ['bim.hvac_zone', 'HVACZONE'],
   ];
   for (const [id, command] of liveSystems) {
     const item = systemsItems.find(entry => entry.id === id);
@@ -117,7 +118,7 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     assert.equal(item.pendingKey, undefined, `${id} is live, not pending`);
   }
   const pendingSystems = systemsItems.filter(item => item.command === undefined);
-  assert.ok(pendingSystems.length > 0, 'zones and system checks stay pending');
+  assert.ok(pendingSystems.length > 0, 'system browser/checks stay pending');
   assert.ok(pendingSystems.every(item => item.pendingKey === 'bim.pending.mep'),
     'every remaining pending MEP tool names the missing MEP pieces');
   const pendingTabs: readonly (readonly [string, string])[] = [
@@ -319,6 +320,15 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.pipe_fitting', 'PIPEFITTING'],
     ['bim.tag', 'TAG'],
     ['bim.symbol', 'SYMBOL'],
+    ['bim.callout', 'CALLOUT'],
+    ['bim.duplicate_view', 'DUPLICATEVIEW'],
+    ['bim.toposurface', 'TOPOSURFACE'],
+    ['bim.building_pad', 'BUILDINGPAD'],
+    ['bim.zone', 'BIMZONE'],
+    ['bim.hvac_zone', 'HVACZONE'],
+    ['bim.mass_insitu', 'MASSINSITU'],
+    ['bim.material_tag', 'MATERIALTAG'],
+    ['bim.color_fill_legend', 'COLORFILLLEGEND'],
   ];
   const items = allItems(BIM_RIBBON_TABS);
   for (const [id, command] of live) {
