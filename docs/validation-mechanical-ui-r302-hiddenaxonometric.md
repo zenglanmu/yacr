@@ -191,3 +191,8 @@ python3 scripts/check-i18n.py
 - 历史 r298/r301 验证文档中的“ISO/DIMETRIC/TRIMETRIC HIDDEN 拒绝”描述是当时
   事实，未改；`docs/compatibility.md`/`docs/mechanical-command-target.md` 由主控
   更新。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`parallel_pair` helper 增加沿共同方向投影重叠检查（CENTERLINE 需要重叠投影否则 `centerline.no_overlap`）；重开快照 viewport[0] 的 VIEW_ISO 冻结断言纠正为 frozen；clippy 未使用变量；`cargo fmt --all`。
+- 主控验证：`cad-app --lib hidden_axonometric` 10 passed、`--lib view_hidden` 8、`--lib hidden_view_rotation` 14、`--lib drawview` 85、`--lib make2d` 10、`cad-ui-core --lib command_normalization` 17、`cad-app --lib` 5749 / 3 ignored、`cad-ui-core --lib` 1667 / 1 ignored、10-crate clippy、fmt、`npm test` 6853 / 0 failed、`npm run build` OK、门禁（i18n 11127、file-size 7611、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
