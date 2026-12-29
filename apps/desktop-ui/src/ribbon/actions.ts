@@ -178,6 +178,12 @@ export const SHELL_ACTIONS = Object.freeze({
   /** Opens the BIM tray's phasing panel (`PHASING <name>`). */
   phasing: 'phasing',
   /**
+   * Opens the BIM tray's load-family panel. Chrome-local: the panel owns the
+   * family path and optional type name and sends `LOADFAMILY`/`LOADFAMILYTYPE`,
+   * so the ribbon rows must not fire a value-less command.
+   */
+  loadFamily: 'loadFamily',
+  /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.
    */

@@ -248,8 +248,8 @@ const FAMILY = panel('bim.family', 'bim.panel.family', [
 ]);
 
 const LIBRARY = panel('bim.library', 'bim.panel.library', [
-  pending('bim.load_family', 'bim.item.load_family', 'open', true),
-  pending('bim.load_family_type', 'bim.item.load_family_type', 'copy'),
+  { id: 'bim.load_family', labelKey: 'bim.item.load_family', icon: 'open', action: SHELL_ACTIONS.loadFamily, large: true },
+  { id: 'bim.load_family_type', labelKey: 'bim.item.load_family_type', icon: 'copy', action: SHELL_ACTIONS.loadFamily },
 ]);
 
 // --- Annotate -------------------------------------------------------------

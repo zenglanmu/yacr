@@ -94,6 +94,12 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.doesNotMatch(enUnavailable, /phasing/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /按面建墙\/屋顶/);
   assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
+  // Family metadata loading (LOADFAMILY/LOADFAMILYTYPE) is live now: the
+  // pending sentence may only list family type editing and geometry loading.
+  assert.match(zh['bim.pending.kernel'], /族类型编辑\/族几何加载/);
+  assert.match(en['bim.pending.kernel'], /family type editing and family geometry loading/i);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /族加载/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /family loading/i);
   assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
   assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /tags\/legends\/schedules/i);
