@@ -159,12 +159,8 @@ pub(crate) fn an_xray_scene_round_trips_the_xray_style_token() {
         .view_extras
         .set_visual_style("SHADED")
         .expect("SHADED is admitted");
-    scene(
-        &mut app,
-        &mut session,
-        SceneCommand::Restore("xray".into()),
-    )
-    .expect("restore resolves the saved X-Ray scene");
+    scene(&mut app, &mut session, SceneCommand::Restore("xray".into()))
+        .expect("restore resolves the saved X-Ray scene");
     assert_eq!(
         session.view_extras.visual_style,
         VisualStyleToken::XRay,

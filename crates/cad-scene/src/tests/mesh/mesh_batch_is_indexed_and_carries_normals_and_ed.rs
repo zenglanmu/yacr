@@ -422,9 +422,8 @@ pub(crate) fn body_xray_splits_a_translucent_mesh_batch_and_an_opaque_edge_batch
         pt(1.0, 1.0, 0.0),
     ];
     let mut edges = line_representation(25, overlay.clone());
-    edges.fragments[0].primitive = DisplayPrimitive::LineSegments(Arc::from(
-        overlay.into_boxed_slice(),
-    ));
+    edges.fragments[0].primitive =
+        DisplayPrimitive::LineSegments(Arc::from(overlay.into_boxed_slice()));
     representation.fragments.push(edges.fragments.remove(0));
 
     let delta = SceneCache::default()
