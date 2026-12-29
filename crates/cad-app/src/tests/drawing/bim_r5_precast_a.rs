@@ -322,12 +322,7 @@ fn precast_rebar_creates_one_round_bar_with_identity_and_undo() {
         assert_eq!(calls[0].curves, 1, "one circular section");
         assert_eq!(calls[0].direction, p(1.0, 0.0, 0.0));
         assert_eq!(calls[0].distance, 2.0);
-        assert_circle(
-            &calls[0].profile[0],
-            p(0.0, 0.0, 0.0),
-            p(1.0, 0.0, 0.0),
-            0.1,
-        );
+        assert_circle(&calls[0].profile, p(0.0, 0.0, 0.0), 0.1, p(1.0, 0.0, 0.0));
     }
     let element = drawing(&app)
         .bim_element(id)
@@ -408,12 +403,7 @@ fn precast_rebar_auto_names_and_uses_the_ground_level() {
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[1].direction, p(0.0, 1.0, 0.0));
         assert_eq!(calls[1].distance, 3.0);
-        assert_circle(
-            &calls[1].profile[0],
-            p(0.0, 0.0, 0.0),
-            p(0.0, 1.0, 0.0),
-            0.05,
-        );
+        assert_circle(&calls[1].profile, p(0.0, 0.0, 0.0), 0.05, p(0.0, 1.0, 0.0));
     }
     let second_element = drawing(&app)
         .bim_element(EntityId(second.objects[0].0))
