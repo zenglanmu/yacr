@@ -22,12 +22,12 @@ use cad_db::{
 };
 use cad_domain::{
     Body3d, BodyDisplay, BodyExact, BodyKind, BrepData, BrepShell, Completeness, DocumentId,
-    EntityId, InstancePath, LayerId, Mesh, ObjectId, Point3, Precision, Revision, SelectionRef,
-    SemanticGeometry, SpaceId, SubElementId,
+    EntityId, InstancePath, LayerId, Mesh, ObjectId, Point3, Precision, Registration, Revision,
+    SelectionRef, SemanticGeometry, SpaceId, SubElementId,
 };
 use cad_kernel_adapter::{
-    brep_bounds, BooleanOp, ModelerCapabilities, ModelerPrimitives, Registration, SolidModeler,
-    SolidOperation, SolidOutcome, SolidProduct, SolidRequest, SolidResult,
+    brep_bounds, BooleanOp, ModelerCapabilities, ModelerPrimitives, SolidModeler, SolidOperation,
+    SolidOutcome, SolidProduct, SolidRequest, SolidResult,
 };
 use std::sync::{Arc, Mutex};
 

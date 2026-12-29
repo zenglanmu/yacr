@@ -254,7 +254,7 @@ impl Application {
                     ),
                 ));
             };
-            let mut updated: BimDefinition = definition.clone();
+            let updated: BimDefinition = definition.clone();
             let id = updated.id().to_string();
             let BimDefinition::Type { psets, .. } = &updated else {
                 unreachable!("the find filter accepts only Type rows");
