@@ -1,0 +1,454 @@
+use cad_domain::{
+    Body3d, BodyDisplay, BodyExact, BodyKind, BrepData, BrepFace, BrepPlacement, BrepShell,
+    BrepSurface, CadError, Completeness, DatabaseId, EntityId, InstancePath, LayerId, Mesh,
+    ObjectId, Point3, Precision, Revision, SelectionRef, SemanticGeometry, SpaceId, SubElementId,
+};
+
+type BodyPlacement = ([[f64; 3]; 3], Point3, f64);
+
+const FACE: &str = "brep:face:0/0";
+
+fn p(x: f64, y: f64, z: f64) -> Point3 {
+    Point3 { x, y, z }
+}
+
+fn sub(a: Point3, b: Point3) -> Point3 {
+    p(a.x - b.x, a.y - b.y, a.z - b.z)
+}
+
+fn length(v: Point3) -> f64 {
+    v.x.hypot(v.y).hypot(v.z)
+}
+
+fn approx(actual: f64, expected: f64, label: &str) {
+    assert!(
+        (actual - expected).abs() < 1e-9,
+        "{label}: got {actual}, wanted {expected}"
+    );
+}
+
+fn approx_point(actual: Point3, expected: Point3, label: &str) {
+    approx(actual.x, expected.x, label);
+    approx(actual.y, expected.y, label);
+    approx(actual.z, expected.z, label);
+}
+
+fn body(id: u128, faces: Vec<BrepFace>, vertices: Vec<Point3>) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDb3dSolid".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Body3d(Box::new(Body3d {
+            kind: BodyKind::Solid,
+            exact: BodyExact::Exact(Box::new(BrepData {
+                shells: vec![BrepShell { id: 0, faces }],
+                placement: None,
+                tolerance: None,
+                kernel_record: None,
+            })),
+            display: BodyDisplay {
+                mesh: Mesh {
+                    vertices,
+                    triangles: vec![[0, 1, 2]],
+                    normals: Vec::new(),
+                    face_sources: Vec::new(),
+                    colors: Vec::new(),
+                    uvs: Vec::new(),
+                    texture: None,
+                    pbr: None,
+                },
+                edges: Vec::new(),
+                tolerance: None,
+                precision: Precision::Analytic,
+                completeness: Completeness::Complete,
+            },
+        })),
+        draw_order: id as i64,
+    }
+}
+
+/// One solid body whose face 0 is a sphere centred at `center` with `radius`.
+fn sphere_body(id: u128, center: [f64; 3], radius: f64) -> DbEntity {
+    let c = p(center[0], center[1], center[2]);
+    let faces = vec![BrepFace {
+        id: 0,
+        surface: BrepSurface::Sphere {
+            center: c,
+            radius,
+            u_dir: p(1.0, 0.0, 0.0),
+            pole: p(0.0, 0.0, 1.0),
+        },
+        reversed: false,
+        loops: Vec::new(),
+        tolerance: None,
+        domain: None,
+    }];
+    let vertices = vec![c, p(c.x + radius, c.y, c.z), p(c.x, c.y + radius, c.z)];
+    body(id, faces, vertices)
+}
+
+/// Two sphere bodies (ids 100 and 101) at the requested centres and radii.
+fn sphere_pair_database(
+    first_center: [f64; 3],
+    first_radius: f64,
+    second_center: [f64; 3],
+    second_radius: f64,
+) -> DrawingDatabase {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .expect("layer");
+    builder
+        .insert_entity(sphere_body(100, first_center, first_radius))
+        .expect("sphere A");
+    builder
+        .insert_entity(sphere_body(101, second_center, second_radius))
+        .expect("sphere B");
+    builder.finish().expect("database")
+}
+
+fn install(controller: &mut HostController, drawing: DrawingDatabase) {
+    let document = controller.document_id;
+    controller
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(drawing);
+}
+
+fn controller_with(drawing: DrawingDatabase) -> HostController {
+    let mut controller = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    install(&mut controller, drawing);
+    controller
+}
+
+fn select(controller: &mut HostController, refs: &[(u128, Option<&str>)]) {
+    let document = controller.document_id;
+    controller.session.selection =
+        SelectionSet::from_refs(refs.iter().map(|(entity, key)| SelectionRef {
+            document,
+            entity: EntityId(*entity),
+            instance: InstancePath::default(),
+            sub_element: key.map(|key| SubElementId {
+                source_key: key.to_string(),
+                topology_revision: Revision(0),
+            }),
+        }));
+}
+
+fn execute(
+    controller: &mut HostController,
+    id: CommandId,
+    payload: CommandPayload,
+) -> Result<CommandOutcome, CadError> {
+    let document = controller.document_id;
+    let viewport = controller.viewport_id;
+    controller.application.execute(
+        &mut controller.session,
+        Command {
+            schema_version: 1,
+            id,
+            document,
+            viewport,
+            payload,
+        },
+    )
+}
+
+fn mate(
+    controller: &mut HostController,
+    kind: MateKind,
+    value: Option<f64>,
+) -> Result<CommandOutcome, CadError> {
+    execute(
+        controller,
+        CommandId::Mate,
+        CommandPayload::Mate(AssemblyMateSpec { kind, value }),
+    )
+}
+
+fn distance(controller: &mut HostController, value: f64) -> Result<CommandOutcome, CadError> {
+    mate(controller, MateKind::Distance, Some(value))
+}
+
+fn mateflip(controller: &mut HostController) -> Result<CommandOutcome, CadError> {
+    execute(controller, CommandId::MateFlip, CommandPayload::None)
+}
+
+fn undo(controller: &mut HostController) -> Result<CommandOutcome, CadError> {
+    execute(controller, CommandId::Undo, CommandPayload::None)
+}
+
+fn undo_depth(controller: &HostController) -> usize {
+    let document = controller.document_id;
+    controller
+        .application
+        .history
+        .get(&document)
+        .map(|history| history.undo_depth())
+        .unwrap_or(0)
+}
+
+fn has_diagnostic(outcome: &CommandOutcome, code: &str) -> bool {
+    outcome
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == code)
+}
+
+/// The world centre and placement-scaled radius of face 0's sphere.
+fn sphere_face(controller: &HostController, id: u128) -> (Point3, f64) {
+    let drawing = controller.drawing().expect("drawing");
+    let entity = drawing.entity(EntityId(id)).expect("body");
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        panic!("not a body");
+    };
+    let BodyExact::Exact(brep) = &body.exact else {
+        panic!("not an exact body");
+    };
+    let face = brep
+        .shells
+        .iter()
+        .flat_map(|shell| &shell.faces)
+        .find(|face| face.id == 0)
+        .expect("sphere face");
+    let BrepSurface::Sphere { center, radius, .. } = &face.surface else {
+        panic!("face 0 is not a sphere");
+    };
+    let placement = brep.placement.unwrap_or_else(BrepPlacement::identity);
+    (
+        placement.apply(*center),
+        radius.abs() * placement.scale.abs(),
+    )
+}
+
+/// The exact B-rep placement matrix, translation and scale of a body.
+fn body_placement(controller: &HostController, id: u128) -> BodyPlacement {
+    let drawing = controller.drawing().expect("drawing");
+    let entity = drawing.entity(EntityId(id)).expect("body");
+    let SemanticGeometry::Body3d(body) = &entity.geometry else {
+        panic!("not a body");
+    };
+    let BodyExact::Exact(brep) = &body.exact else {
+        panic!("not an exact body");
+    };
+    let placement = brep.placement.unwrap_or_else(BrepPlacement::identity);
+    (placement.matrix, placement.translation, placement.scale)
+}
+
+fn assert_same_matrix(before: &[[f64; 3]; 3], after: &[[f64; 3]; 3], label: &str) {
+    for row in 0..3 {
+        for column in 0..3 {
+            approx(before[row][column], after[row][column], label);
+        }
+    }
+}
+
+fn assert_same_placement(before: &BodyPlacement, after: &BodyPlacement, label: &str) {
+    assert_same_matrix(&before.0, &after.0, label);
+    approx_point(before.1, after.1, label);
+    approx(before.2, after.2, label);
+}
+
+fn centre_distance(controller: &HostController, first: u128, second: u128) -> f64 {
+    let (first_center, _) = sphere_face(controller, first);
+    let (second_center, _) = sphere_face(controller, second);
+    length(sub(second_center, first_center))
+}
+
+#[test]
+fn two_sphere_centres_become_the_requested_distance_and_refuse_mateflip_and_undo() {
+    let mut controller = controller_with(sphere_pair_database(
+        [0.0, 0.0, 0.0],
+        3.0,
+        [0.0, 0.0, 8.0],
+        2.0,
+    ));
+    let first_before = body_placement(&controller, 100);
+    let second_before = body_placement(&controller, 101);
+    let depth_before = undo_depth(&controller);
+    approx_point(
+        sphere_face(&controller, 100).0,
+        p(0.0, 0.0, 0.0),
+        "initial A",
+    );
+    approx_point(
+        sphere_face(&controller, 101).0,
+        p(0.0, 0.0, 8.0),
+        "initial B",
+    );
+    approx(
+        centre_distance(&controller, 100, 101),
+        8.0,
+        "initial centre distance",
+    );
+
+    select(&mut controller, &[(100, Some(FACE)), (101, Some(FACE))]);
+    let outcome = distance(&mut controller, 5.0).expect("MATE DISTANCE 5");
+    assert!(has_diagnostic(&outcome, "assembly.mate.applied"));
+    assert_eq!(controller.session.assembly_mates.len(), 1);
+    let row = &controller.session.assembly_mates[0];
+    assert_eq!(row.kind, MateKind::Distance);
+    assert_eq!(row.value, Some(5.0));
+    assert!(!row.flipped);
+    assert_eq!(row.components, vec![EntityId(100), EntityId(101)]);
+    assert_eq!(
+        row.sub_elements,
+        vec![Some(FACE.to_string()), Some(FACE.to_string())]
+    );
+
+    // The second centre moves along the centre line (-Z) from z = 8 to z = 5;
+    // the first sphere stays put and only translation is applied.
+    approx_point(
+        sphere_face(&controller, 101).0,
+        p(0.0, 0.0, 5.0),
+        "B centre moves to z = 5",
+    );
+    approx(
+        centre_distance(&controller, 100, 101),
+        5.0,
+        "centre distance = 5",
+    );
+    assert_same_placement(
+        &first_before,
+        &body_placement(&controller, 100),
+        "the first component stays put",
+    );
+    let second_after = body_placement(&controller, 101);
+    assert_same_matrix(
+        &second_before.0,
+        &second_after.0,
+        "a centre distance only translates the second component",
+    );
+    assert_same_matrix(
+        &second_before.0,
+        &body_placement(&controller, 101).0,
+        "the orientation is unchanged",
+    );
+    approx_point(
+        sub(second_after.1, second_before.1),
+        p(0.0, 0.0, -3.0),
+        "the second placement moves by (0, 0, -3)",
+    );
+    approx(second_after.2, second_before.2, "the scale is unchanged");
+    assert_eq!(undo_depth(&controller), depth_before + 1, "one undo step");
+
+    // Re-solving the settled pair writes nothing.
+    let settled = distance(&mut controller, 5.0).expect("settled distance");
+    assert!(
+        settled.objects.is_empty(),
+        "a settled centre/centre distance is a no-op"
+    );
+    assert_eq!(controller.session.assembly_mates.len(), 1);
+    assert_eq!(undo_depth(&controller), depth_before + 1);
+
+    // A point-point distance has no other side: MATEFLIP refuses the row
+    // without toggling its flag or writing.
+    let before_flip = body_placement(&controller, 101);
+    let error = mateflip(&mut controller).expect_err("two centres have no other side");
+    assert!(
+        matches!(
+            error,
+            CadError::InvalidInput(ref message)
+                if message.contains(
+                    "mateflip.unsupported_reference: the last distance mate has no flipped solution"
+                )
+        ),
+        "{error}"
+    );
+    assert!(!controller.session.assembly_mates[0].flipped);
+    assert_eq!(
+        undo_depth(&controller),
+        depth_before + 1,
+        "refused flip writes nothing"
+    );
+    assert_same_placement(
+        &before_flip,
+        &body_placement(&controller, 101),
+        "the second component is unchanged by the refused flip",
+    );
+    approx(
+        centre_distance(&controller, 100, 101),
+        5.0,
+        "the centre distance is still 5",
+    );
+
+    // Undo restores the geometry; the session mate row is not part of the undo
+    // record (matching MATE/DELMATE).
+    undo(&mut controller).expect("UNDO");
+    assert_eq!(undo_depth(&controller), depth_before);
+    approx_point(
+        sphere_face(&controller, 101).0,
+        p(0.0, 0.0, 8.0),
+        "undo restores B to z = 8",
+    );
+    assert_same_placement(
+        &second_before,
+        &body_placement(&controller, 101),
+        "undo restores the placement",
+    );
+    assert_eq!(controller.session.assembly_mates.len(), 1);
+}
+
+#[test]
+fn a_centre_distance_along_an_arbitrary_direction_keeps_the_line() {
+    let mut controller = controller_with(sphere_pair_database(
+        [0.0, 0.0, 0.0],
+        1.0,
+        [6.0, 0.0, 8.0],
+        2.0,
+    ));
+    let first_before = body_placement(&controller, 100);
+    let second_before = body_placement(&controller, 101);
+    approx(centre_distance(&controller, 100, 101), 10.0, "initial 10");
+
+    select(&mut controller, &[(100, Some(FACE)), (101, Some(FACE))]);
+    let outcome = distance(&mut controller, 4.0).expect("MATE DISTANCE 4");
+    assert!(has_diagnostic(&outcome, "assembly.mate.applied"));
+
+    // The separation direction (0.6, 0, 0.8) is kept; B stops at 4 from A.
+    approx_point(
+        sphere_face(&controller, 101).0,
+        p(2.4, 0.0, 3.2),
+        "B moves along the centre line to distance 4",
+    );
+    approx(
+        centre_distance(&controller, 100, 101),
+        4.0,
+        "centre distance = 4",
+    );
+    assert_same_placement(
+        &first_before,
+        &body_placement(&controller, 100),
+        "the first component stays put",
+    );
+    let second_after = body_placement(&controller, 101);
+    assert_same_matrix(
+        &second_before.0,
+        &second_after.0,
+        "only translation, no rotation",
+    );
+    approx_point(
+        sub(second_after.1, second_before.1),
+        p(-3.6, 0.0, -4.8),
+        "the second placement moves by (-3.6, 0, -4.8)",
+    );
+    approx(second_after.2, second_before.2, "the scale is unchanged");
+    let settled = distance(&mut controller, 4.0).expect("settled distance");
+    assert!(
+        settled.objects.is_empty(),
+        "the settled pair writes nothing"
+    );
+}

@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // One layer row of the layers palette, split out of `LayersPalette.tsx` so that
 // file stays under the code-file ceiling. The row is the table line: every
 // AutoCAD-style column is a real cell (Status, Name, On, Freeze, Lock, Plot,

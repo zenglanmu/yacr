@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Dimension Style Manager (bare DIMSTYLE) with the official layout: styles list, List filter, Xrefs checkbox, Preview of, Description,
 // Set Current / New / Modify / Override / Compare, and the seven-tab Modify
 // form plus the read-only Compare Dimension Styles dialog.

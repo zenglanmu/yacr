@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // AutoCAD-style Alias Editor dialog (bare ALIASEDIT).
 //
 // Official 2024 structure: `Command Aliases` and `Shell Commands` tabs with

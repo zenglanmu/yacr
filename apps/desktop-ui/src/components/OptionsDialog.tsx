@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Options dialog: the official 2024-style settings dialog (ADR 0021 D1 shape).
 // Rendered inside `PopupOverlay` for `kind: 'options'`; the shared overlay chrome
 // owns the title, the close button and Escape.

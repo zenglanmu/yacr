@@ -9,6 +9,16 @@ bound. The in-scope extensions are ``.rs``, ``.js``, ``.jsx``, ``.mjs``,
 ``.cjs``, ``.ts``, ``.tsx`` and ``.py``. Markdown and every other extension are
 explicitly out of scope (long docs are intentional logs/backlogs).
 
+A file that genuinely cannot be split (for example a single enum definition
+whose variants cannot live in another file) is exempted by an explicit comment
+in its first three lines::
+
+    // file-size-exempt: <reason>
+
+The marker must carry a non-empty reason. It is never inferred from the shape
+of the file, and a marker further down the file does not count; every exemption
+is visible in the source itself.
+
 Discovery and counting:
 
   * only **tracked** files count (``git ls-files``), so build output and vendored
@@ -20,7 +30,7 @@ Discovery and counting:
   * a file with exactly ``limit`` lines passes; ``limit + 1`` fails.
 
 ``--root DIR`` selects the tree to scan (default: the repository the script lives
-in) and ``--limit N`` overrides the default 1000-line ceiling. When the selected
+in) and ``--limit N`` overrides the default 500-line ceiling. When the selected
 root has no ``.git`` entry the script **falls back to walking the directory** —
 this is what makes ``scripts/test-check-file-size.py`` able to point the gate at
 a temporary fixture tree without a Git checkout.
@@ -31,11 +41,12 @@ output is deterministic (offenders sorted by descending size, then path).
 from __future__ import annotations
 
 import pathlib
+import re
 import subprocess
 import sys
 
 DEFAULT_ROOT = pathlib.Path(__file__).resolve().parents[1]
-DEFAULT_LIMIT = 1000
+DEFAULT_LIMIT = 500
 
 # File extensions in scope. Doc `.md` (and everything else) is intentionally out.
 EXTENSIONS = (".rs", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py")
@@ -77,6 +88,19 @@ def code_file_paths(root: pathlib.Path) -> list[pathlib.Path]:
     )
 
 
+# A file-size exemption marker in the first three lines (`// file-size-exempt:
+# reason` in Rust/TS/JS, `# file-size-exempt: reason` in Python).
+EXEMPT_MARKER = 3
+EXEMPT_PATTERN = re.compile(r"^\s*(?://|#)\s*file-size-exempt:\s*\S")
+
+
+def is_exempt(text: str) -> bool:
+    """Whether ``text`` starts with a reasoned ``file-size-exempt`` comment."""
+    return any(
+        EXEMPT_PATTERN.match(line) for line in text.splitlines()[:EXEMPT_MARKER]
+    )
+
+
 def check(root: pathlib.Path, limit: int) -> int:
     code_files = code_file_paths(root)
     offenders: list[tuple[str, int]] = []
@@ -89,7 +113,7 @@ def check(root: pathlib.Path, limit: int) -> int:
             errors.append(f"{rel}: cannot be read as UTF-8: {error}")
             continue
         lines = len(text.splitlines())
-        if lines > limit:
+        if lines > limit and not is_exempt(text):
             offenders.append((rel, lines))
 
     if offenders or errors:

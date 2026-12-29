@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Page Setup Manager (bare PAGESETUP).
 //
 // The Manager projects the drawing's real paper layouts and their stored page

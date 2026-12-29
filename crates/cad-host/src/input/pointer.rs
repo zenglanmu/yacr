@@ -79,7 +79,7 @@ mod orbit_rate_tests {
 mod begin_box_gesture;
 mod box_dash_logical_px;
 mod left_drag_pans;
-mod pointer_2;
+mod pointer_logical;
 pub(crate) use box_dash_logical_px::{
     BOX_DASH_LOGICAL_PX, BOX_GAP_LOGICAL_PX, BOX_MAX_SEGMENTS, ZOOM_WINDOW_MIN_DRAG_LOGICAL_PX,
 };

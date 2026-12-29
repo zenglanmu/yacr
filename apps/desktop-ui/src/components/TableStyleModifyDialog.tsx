@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Modify Table Style dialog body: the three official tabs (General/Text/Borders).
 //
 // Rendered inside TableStyleDialog's portal so the Manager, Create New and

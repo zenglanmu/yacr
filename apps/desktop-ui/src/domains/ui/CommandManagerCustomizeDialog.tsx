@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Customize CommandManager dialog (mechanical CommandManager tab shortcut menu).
 //
 // The band offers "Customize CommandManager..." in its tab context menu. The

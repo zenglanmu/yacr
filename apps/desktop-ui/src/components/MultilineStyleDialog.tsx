@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Multiline Style manager, Create New form and New/Modify dialog (bare MLSTYLE).
 //
 // Reads the session-only store from `cad_status.multilineStyles[]` and

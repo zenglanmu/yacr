@@ -1,3 +1,4 @@
+// file-size-exempt: single enum definition cannot be split across files
 //! The [`CommandPayload`] enum: one typed payload variant per [`crate::CommandId`].
 //!
 //! Split out of `command_payload.rs` so the module entry point stays small;

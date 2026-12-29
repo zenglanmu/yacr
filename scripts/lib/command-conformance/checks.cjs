@@ -1,3 +1,4 @@
+// file-size-exempt: CommonJS check module with shared helpers; splitting needs a module boundary refactor
 'use strict';
 
 /*

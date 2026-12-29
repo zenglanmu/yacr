@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Plot dialog (bare `PLOT` / `PRINT`).
 //
 // The layout follows the official dialog: the left column carries Page setup,

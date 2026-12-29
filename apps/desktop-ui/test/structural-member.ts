@@ -1,0 +1,487 @@
+// Split out of `mechanical-weldment-panel.test.ts` (piece 2) to keep both files within the 500-line gate.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { readCatalog, readModule } from './helpers.ts';
+import { createTranslator } from '../src/i18n.ts';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
+import { weldProfilesOf } from '../src/cad/cad-status-shape.ts';
+import {
+  endCapCommand,
+  endTrimCommand,
+  gussetCommand,
+  structuralMemberCommand,
+  weldBeadCommand,
+  weldCutListExportCommand,
+  weldProfileAddCommand,
+  weldProfileDeleteCommand,
+  weldProfileRenameCommand,
+  weldProfileSummary,
+  weldmentPanelInvalidKey,
+} from '../src/domains/mechanical/weldment.ts';
+import { MECHANICAL_TRAY } from '../src/domains/mechanical/tray.ts';
+import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import {
+  MECHANICAL_HELP_ENTRIES,
+  mechanicalHelpEntryFor,
+} from '../src/domains/mechanical/mechanical-help.ts';
+
+
+const items = MECHANICAL_RIBBON_TABS.flatMap(tab => tab.panels)
+  .flatMap(panel => [...panel.items]);
+
+function physicalLines(text: string): number {
+  return text.endsWith('\n') ? text.slice(0, -1).split('\n').length : text.split('\n').length;
+}
+
+test('structural-member, end-cap, gusset and weld-bead builders are exact and host-bounded', () => {
+  assert.equal(structuralMemberCommand(5), 'STRUCTURALMEMBER 5');
+  assert.equal(structuralMemberCommand('12.5'), 'STRUCTURALMEMBER 12.5');
+  assert.equal(structuralMemberCommand(' 12.5 '), 'STRUCTURALMEMBER 12.5');
+  assert.equal(structuralMemberCommand(1), 'STRUCTURALMEMBER 1');
+  assert.equal(structuralMemberCommand(200), 'STRUCTURALMEMBER 200');
+  for (const size of [0, 0.5, 201, -1, NaN, Infinity, -Infinity, 'x', '']) {
+    assert.equal(structuralMemberCommand(size), null, `size=${String(size)}`);
+  }
+
+  assert.equal(endCapCommand(3), 'ENDCAP 3');
+  assert.equal(endCapCommand('0.5'), 'ENDCAP 0.5');
+  assert.equal(endCapCommand(50), 'ENDCAP 50');
+  for (const thickness of [0, 0.4, 51, -1, NaN, Infinity, 'x', '']) {
+    assert.equal(endCapCommand(thickness), null, `thickness=${String(thickness)}`);
+  }
+
+  assert.equal(gussetCommand(40, 4), 'GUSSET 40 4');
+  assert.equal(gussetCommand('40', '0.5'), 'GUSSET 40 0.5');
+  assert.equal(gussetCommand(1, 50), 'GUSSET 1 50');
+  assert.equal(gussetCommand(500, 0.5), 'GUSSET 500 0.5');
+  for (const height of [0, 0.5, 501, -1, NaN, Infinity, 'x', '']) {
+    assert.equal(gussetCommand(height, 4), null, `height=${String(height)}`);
+  }
+  for (const thickness of [0, 0.4, 51, -1, NaN, Infinity, 'x', '']) {
+    assert.equal(gussetCommand(40, thickness), null, `thickness=${String(thickness)}`);
+  }
+
+  assert.equal(weldBeadCommand(6, 40), 'WELDBEAD 6 40');
+  assert.equal(weldBeadCommand('1', '0.1'), 'WELDBEAD 1 0.1');
+  assert.equal(weldBeadCommand(50, 1000), 'WELDBEAD 50 1000');
+  for (const leg of [0, 0.5, 51, -1, NaN, Infinity, 'x', '']) {
+    assert.equal(weldBeadCommand(leg, 40), null, `leg=${String(leg)}`);
+  }
+  for (const length of [0, -1, NaN, Infinity, 'x', '']) {
+    assert.equal(weldBeadCommand(6, length), null, `length=${String(length)}`);
+  }
+});
+
+test('the end-trim builder follows the syntax layer and leaves the 1..=60 range to the host', () => {
+  assert.equal(endTrimCommand(20), 'ENDTRIM 20');
+  assert.equal(endTrimCommand('1'), 'ENDTRIM 1');
+  assert.equal(endTrimCommand('0.5'), 'ENDTRIM 0.5');
+  assert.equal(endTrimCommand(61), 'ENDTRIM 61');
+  for (const angle of [0, -1, NaN, Infinity, -Infinity, 'x', '']) {
+    assert.equal(endTrimCommand(angle), null, `angle=${String(angle)}`);
+  }
+});
+
+test('weld-profile ADD normalizes RECT/TUBE and enforces the host name and size rules', () => {
+  assert.equal(
+    weldProfileAddCommand('R20x30', 'RECT', 20, 30),
+    'WELDPROFILE ADD R20x30 RECT 20 30',
+  );
+  assert.equal(
+    weldProfileAddCommand('  R20x30  ', 'rect', '20', '30'),
+    'WELDPROFILE ADD R20x30 RECT 20 30',
+    'the name is trimmed and the kind is normalized to uppercase',
+  );
+  assert.equal(
+    weldProfileAddCommand('T40x4', 'Tube', 40, 4),
+    'WELDPROFILE ADD T40x4 TUBE 40 4',
+  );
+  assert.equal(
+    weldProfileAddCommand('T40x4', ' TUBE ', 40, 19.9),
+    'WELDPROFILE ADD T40x4 TUBE 40 19.9',
+  );
+  for (const kind of ['PLATE', '', 'R', 'TUBE2', 'RECTX']) {
+    assert.equal(weldProfileAddCommand('P1', kind, 20, 30), null, `kind=${kind}`);
+  }
+  for (const name of [
+    '', ' ', 'bad name', 'bad\tname', 'bad\nname', 'bad\u0000name', 'é', 'A/B', 'A+B',
+    'A'.repeat(33),
+  ]) {
+    assert.equal(weldProfileAddCommand(name, 'RECT', 20, 30), null, `name=${JSON.stringify(name)}`);
+  }
+  assert.equal(
+    weldProfileAddCommand('A'.repeat(32), 'RECT', 20, 30),
+    `WELDPROFILE ADD ${'A'.repeat(32)} RECT 20 30`,
+    'the host cap is 32 characters',
+  );
+  assert.equal(
+    weldProfileAddCommand('A_B-C.1', 'RECT', 20, 30),
+    'WELDPROFILE ADD A_B-C.1 RECT 20 30',
+  );
+  for (const [first, second] of [
+    [0, 30], [501, 30], [NaN, 30], [Infinity, 30], ['', 30],
+    [20, 0], [20, 501], [20, NaN], [20, Infinity], [20, ''],
+  ] as const) {
+    assert.equal(
+      weldProfileAddCommand('R1', 'RECT', first, second),
+      null,
+      `RECT ${String(first)} ${String(second)}`,
+    );
+  }
+  for (const [size, wall] of [
+    [0, 4], [501, 4], [NaN, 4], [40, 0], [40, -1], [40, NaN],
+    [40, 20], [40, 21],
+  ] as const) {
+    assert.equal(
+      weldProfileAddCommand('T1', 'TUBE', size, wall),
+      null,
+      `TUBE ${String(size)} ${String(wall)}`,
+    );
+  }
+});
+
+test('weld-profile rename and delete use the same single-token name rule', () => {
+  assert.equal(weldProfileRenameCommand('A', 'B'), 'WELDPROFILE RENAME A B');
+  assert.equal(
+    weldProfileRenameCommand('  old  ', ' new_1 '),
+    'WELDPROFILE RENAME old new_1',
+  );
+  assert.equal(
+    weldProfileRenameCommand('A'.repeat(32), 'B'),
+    `WELDPROFILE RENAME ${'A'.repeat(32)} B`,
+  );
+  for (const [from, to] of [
+    ['', 'B'], ['A', ''], ['bad name', 'B'], ['A', 'bad name'],
+    ['bad\nname', 'B'], ['A', 'bad\tname'], ['é', 'B'], ['A', 'B/C'],
+    ['A'.repeat(33), 'B'], ['A', 'B'.repeat(33)],
+  ]) {
+    assert.equal(
+      weldProfileRenameCommand(from, to),
+      null,
+      `${JSON.stringify(from)} -> ${JSON.stringify(to)}`,
+    );
+  }
+  assert.equal(weldProfileDeleteCommand('A'), 'WELDPROFILE DELETE A');
+  assert.equal(weldProfileDeleteCommand('  T40x4  '), 'WELDPROFILE DELETE T40x4');
+  for (const name of ['', ' ', 'bad name', 'bad\nname', 'bad\u0000name', 'é', 'A/B', 'A'.repeat(33)]) {
+    assert.equal(weldProfileDeleteCommand(name), null, JSON.stringify(name));
+  }
+});
+
+test('weldCutListExportCommand keeps the typed path and mirrors the host .csv grammar', () => {
+  assert.equal(
+    weldCutListExportCommand('/tmp/Cut List.csv'),
+    'WELDCUTLISTEXPORT /tmp/Cut List.csv',
+  );
+  assert.equal(
+    weldCutListExportCommand('  C:\\Work\\Plan.CSV  '),
+    'WELDCUTLISTEXPORT C:\\Work\\Plan.CSV',
+  );
+  assert.equal(weldCutListExportCommand('cut.csv'), 'WELDCUTLISTEXPORT cut.csv');
+  for (const bad of [
+    '', '   ', 'cut.txt', 'cut', '.csv.bak', 'cut.csv.bak',
+    'a\nb.csv', 'a\u0000.csv', 'a.csv\u0007',
+  ]) {
+    assert.equal(weldCutListExportCommand(bad), null, JSON.stringify(bad));
+  }
+});
+
+test('cad_status.weldProfiles is optional, defaults to empty and rejects malformed rows', () => {
+  const base = {
+    documentLabel: null, entityCount: null, loading: false, importProgress: null,
+    error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+    snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: false, canPlot: false,
+    canFit: false, backend: null, adapter: null, camera: null, importCount: 0,
+    frameCount: 0, cursorWorld: null,
+    selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+  };
+  const older = { ...base };
+  assert.equal(parseCadStatus(older), older, 'an older host payload parses unchanged');
+  assert.deepEqual(weldProfilesOf(parseCadStatus(older)), []);
+  assert.deepEqual(weldProfilesOf(null), []);
+  assert.deepEqual(weldProfilesOf(undefined), []);
+
+  const rows = [
+    { name: 'R40x60', kind: 'rect', width: 40, height: 60 },
+    { name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 },
+  ];
+  const withRows = { ...base, weldProfiles: rows };
+  assert.deepEqual(parseCadStatus(withRows).weldProfiles, rows);
+  assert.deepEqual(weldProfilesOf(parseCadStatus(withRows)), rows);
+
+  for (const bad of [
+    {},
+    { name: '', kind: 'rect', width: 10, height: 10 },
+    { name: 'X', kind: 'circle', width: 10, height: 10 },
+    { name: 'X', kind: 'rect', width: 0, height: 10 },
+    { name: 'X', kind: 'rect', width: 10, height: -1 },
+    { name: 'X', kind: 'rect', width: '10', height: 10 },
+    { name: 'X', kind: 'tube', width: 10, height: 10 },
+    { name: 'X', kind: 'tube', width: 10, height: 20, wall: 2 },
+    { name: 'X', kind: 'tube', width: 10, height: 10, wall: 0 },
+    { name: 'X', kind: 'rect', width: 10, height: 10, wall: -2 },
+  ]) {
+    assert.throws(
+      () => parseCadStatus({ ...base, weldProfiles: [bad] }),
+      /CAD_STATUS_INVALID/,
+      JSON.stringify(bad),
+    );
+  }
+  assert.throws(
+    () => parseCadStatus({ ...base, weldProfiles: 'none' }),
+    /CAD_STATUS_INVALID/,
+  );
+});
+
+test('weldProfileSummary renders the stored kind and real dimensions from the catalogs', async () => {
+  const en = await readCatalog('en') as Record<string, string>;
+  const zh = await readCatalog('zh-CN') as Record<string, string>;
+  const tEn = createTranslator({ en }, 'en');
+  const tZh = createTranslator({ 'zh-CN': zh, en }, 'zh-CN');
+  assert.equal(
+    weldProfileSummary({ name: 'R40x60', kind: 'rect', width: 40, height: 60 }, tEn),
+    'Rectangle (RECT) 40×60',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 }, tEn),
+    'Square tube (TUBE) 40×40×4',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'R40x60', kind: 'rect', width: 40, height: 60 }, tZh),
+    '矩形（RECT） 40×60',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'T40x4', kind: 'tube', width: 40, height: 40, wall: 4 }, tZh),
+    '方管（TUBE） 40×40×4',
+  );
+  assert.equal(
+    weldProfileSummary({ name: 'T40', kind: 'tube', width: 40, height: 40, wall: null }, tEn),
+    'Square tube (TUBE) 40×40',
+    'a hand-built tube row without a wall invents no thickness',
+  );
+});
+
+test('the panel invalid-key mapping names each builder family', () => {
+  assert.equal(weldmentPanelInvalidKey('member'), 'weldment.panel.invalid.member');
+  assert.equal(weldmentPanelInvalidKey('endCap'), 'weldment.panel.invalid.endcap');
+  assert.equal(weldmentPanelInvalidKey('gusset'), 'weldment.panel.invalid.gusset');
+  assert.equal(weldmentPanelInvalidKey('weldBead'), 'weldment.panel.invalid.weld');
+  assert.equal(weldmentPanelInvalidKey('endTrim'), 'weldment.panel.invalid.trim');
+  assert.equal(weldmentPanelInvalidKey('profileAdd'), 'weldment.panel.invalid.profile');
+  assert.equal(weldmentPanelInvalidKey('profileName'), 'weldment.panel.invalid.profile_name');
+});
+
+test('the weldment tray panel is a real weldmentPanel body appended before the sketch-fillet, sketch-chamfer and mirror-component rows', () => {
+  const panel = MECHANICAL_TRAY.find(entry => entry.id === 'assembly.weldment');
+  assert.ok(panel, 'the weldment panel is in the mechanical tray');
+  assert.equal(panel.kind, 'weldmentPanel');
+  assert.equal(panel.titleKey, 'weldment.panel.title');
+  assert.equal(panel.pendingKey, undefined, 'the panel is a real body, not a pending row');
+  assert.equal(MECHANICAL_TRAY[MECHANICAL_TRAY.length - 5]?.id, 'assembly.weldment');
+});
+
+test('the Features row opens the weldment panel through the shell action', () => {
+  assert.equal(SHELL_ACTIONS.weldmentPanel, 'weldmentPanel');
+  const item = items.find(entry => entry.id === 'mechanical.weldment');
+  assert.ok(item, 'the weldment row exists');
+  assert.equal(item.action, SHELL_ACTIONS.weldmentPanel);
+  assert.equal(item.labelKey, 'weldment.item.tab');
+  assert.equal(item.icon, 'hatch');
+  assert.equal(item.command, undefined, 'the panel owns every typed command');
+  assert.equal(item.pendingKey, undefined);
+  assert.equal(item.hintKey, undefined, 'the row adds no explicit hint');
+  const help = mechanicalHelpEntryFor('action', SHELL_ACTIONS.weldmentPanel);
+  assert.ok(help && help.kind === 'action');
+  assert.equal(help.id, 'mechanical.weldment');
+  assert.equal(help.labelKey, 'weldment.item.tab');
+  assert.equal(help.icon, 'hatch');
+  assert.equal(help.category, 'mechanical.tab.features');
+  assert.equal(help.hintKey, 'weldment.item.tab.hint');
+  assert.equal(
+    MECHANICAL_HELP_ENTRIES.filter(
+      entry => entry.kind === 'action' && entry.action === SHELL_ACTIONS.weldmentPanel,
+    ).length,
+    1,
+    'the action appears once in the real Help Center catalog',
+  );
+});
+
+test('the action table, tray body, slots and registry register the weldmentPanel kind', async () => {
+  const actions = await readModule('chrome/panel-actions.ts');
+  assert.match(actions, /weldmentPanel: \(\) => focusTrayPanel\('assembly\.weldment'\)/);
+  const body = await readModule('domains/ui/tray-body.tsx');
+  assert.match(body, /import \{ WeldmentPanel \} from '\.\.\/mechanical\/WeldmentPanel\.tsx';/);
+  assert.match(body, /case 'weldmentPanel': return <WeldmentPanel \/>;/);
+  const slots = await readModule('domains/ui/slots.ts');
+  assert.match(slots, /\| 'weldmentPanel'/);
+  const registry = await readModule('domains/ui/registry.ts');
+  assert.match(registry, /'assemblyInsert', 'weldmentPanel', 'configurations'/);
+  const shell = await readModule('shell/shell-value.ts');
+  assert.ok(shell.includes('else if (PANEL_ACTIONS[action]) PANEL_ACTIONS[action]();'));
+});
+
+test('the panel builds every line through the weldment helpers on one cad_command funnel', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  assert.ok(source.includes('useI18n'));
+  assert.ok(source.includes('useShell'));
+  assert.ok(source.includes('const hasDocument = (shell.status?.documentLabel ?? null) !== null;'));
+  assert.ok(source.includes("import { weldProfilesOf } from '../../cad/cad-status-shape.ts';"));
+  assert.ok(source.includes('const profiles = weldProfilesOf(shell.status);'));
+  assert.ok(source.includes('weldProfileSummary,'));
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one cad_command IPC');
+  assert.match(source, /invoke\('cad_command', \{ command \}\)/);
+  assert.match(source, /\.accepted !== true/);
+  assert.match(source, /throw new Error\(refusalText\(answer, command\)\)/);
+  assert.match(source, /role="alert"/);
+  assert.ok(source.includes('function refusalText(answer: unknown, command: string): string {'));
+  assert.ok(source.includes('setError(reason instanceof Error ? reason.message : String(reason));'));
+
+  for (const builderCall of [
+    'structuralMemberCommand(memberSize)',
+    'endCapCommand(capThickness)',
+    'gussetCommand(gussetHeight, gussetThickness)',
+    'weldBeadCommand(weldLeg, weldLength)',
+    'endTrimCommand(trimAngle)',
+    'weldProfileAddCommand(profileName, profileKind, profileFirst, profileSecond)',
+    'weldProfileRenameCommand(renameFrom, renameTo)',
+    'weldProfileDeleteCommand(deleteName)',
+    'weldProfileDeleteCommand(profile.name)',
+    'weldCutListExportCommand(exportPath)',
+  ]) {
+    assert.ok(source.includes(builderCall), `missing ${builderCall}`);
+  }
+  assert.equal((source.match(/weldmentPanelInvalidKey\(/g) ?? []).length, 9);
+  for (const [commandVar, field] of [
+    ['member', 'member'], ['cap', 'endCap'], ['gusset', 'gusset'], ['weld', 'weldBead'],
+    ['trim', 'endTrim'], ['profileAdd', 'profileAdd'],
+  ] as const) {
+    assert.ok(source.includes(`run(${commandVar}, weldmentPanelInvalidKey('${field}'))`));
+  }
+  assert.ok(source.includes("run(cutExport, 'weldment.panel.cutexport.invalid')"));
+  assert.equal(
+    (source.match(/weldmentPanelInvalidKey\('profileName'\)/g) ?? []).length,
+    3,
+    'rename, the delete form and the inline row confirm share the same key',
+  );
+
+  assert.ok(source.includes("const run = async (command: string | null, invalidKey = 'weldment.panel.invalid') => {"));
+  assert.ok(source.includes('if (!hasDocument) {'));
+  assert.ok(source.includes("setError(t('weldment.panel.no_document'));"));
+  assert.ok(source.includes('if (command === null) {'));
+  assert.ok(source.includes('setError(t(invalidKey));'));
+  const runAt = source.indexOf('const run = async');
+  const guardAt = source.indexOf('if (command === null)');
+  const invokeAt = source.indexOf("invoke('cad_command'");
+  assert.ok(runAt > 0 && guardAt > runAt && invokeAt > guardAt, 'local validation precedes IPC');
+
+  for (const [state, setter] of [
+    ['memberSize', 'setMemberSize'], ['capThickness', 'setCapThickness'],
+    ['gussetHeight', 'setGussetHeight'], ['gussetThickness', 'setGussetThickness'],
+    ['weldLeg', 'setWeldLeg'], ['weldLength', 'setWeldLength'],
+    ['trimAngle', 'setTrimAngle'], ['profileName', 'setProfileName'],
+    ['profileFirst', 'setProfileFirst'], ['profileSecond', 'setProfileSecond'],
+    ['renameFrom', 'setRenameFrom'], ['renameTo', 'setRenameTo'],
+    ['deleteName', 'setDeleteName'],
+    ['exportPath', 'setExportPath'],
+  ]) {
+    assert.ok(
+      source.includes(`const [${state}, ${setter}] = useState('');`),
+      `${state} has no prefilled fabricated value`,
+    );
+  }
+  assert.ok(source.includes("const [profileKind, setProfileKind] = useState<WeldProfileKind>('RECT');"));
+  assert.ok(source.includes('const locked = !hasDocument || busy;'));
+  assert.equal((source.match(/disabled=\{locked\}/g) ?? []).length, 7, 'seven disabled sections');
+  assert.match(source, /role="status">\{t\('weldment\.panel\.no_document'\)\}/);
+});
+
+test('the panel sections carry selection hints and switch the profile-size labels by kind', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  for (const section of ['member', 'endcap', 'gusset', 'weld', 'trim', 'profile', 'cutexport']) {
+    assert.ok(source.includes(`<legend>{t('weldment.panel.${section}.heading')}</legend>`));
+    assert.ok(source.includes(`{t('weldment.panel.${section}.hint')}`));
+  }
+  assert.ok(source.includes("? 'weldment.panel.profile.width'"));
+  assert.ok(source.includes(": 'weldment.panel.profile.side';"));
+  assert.ok(source.includes("? 'weldment.panel.profile.height'"));
+  assert.ok(source.includes(": 'weldment.panel.profile.wall';"));
+  assert.ok(source.includes("{t(profileFirstLabel)}"));
+  assert.ok(source.includes("{t(profileSecondLabel)}"));
+  assert.ok(source.includes('<option value="RECT">{t(\'weldment.panel.profile.kind.rect\')}</option>'));
+  assert.ok(source.includes('<option value="TUBE">{t(\'weldment.panel.profile.kind.tube\')}</option>'));
+  assert.ok(source.includes("event.currentTarget.value === 'TUBE' ? 'TUBE' : 'RECT'"));
+  for (const key of [
+    'weldment.panel.member.apply', 'weldment.panel.endcap.apply',
+    'weldment.panel.gusset.apply', 'weldment.panel.weld.apply',
+    'weldment.panel.trim.apply', 'weldment.panel.profile.add',
+    'weldment.panel.profile.rename', 'weldment.panel.profile.delete',
+  ]) {
+    assert.ok(source.includes(`{t('${key}')}`), key);
+  }
+});
+
+test('the cut-list export section validates the path locally before the one command funnel', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  assert.ok(source.includes('const cutExport = weldCutListExportCommand(exportPath);'));
+  assert.ok(source.includes("const [exportPath, setExportPath] = useState('');"));
+  assert.ok(source.includes('<span>{t(\'weldment.panel.cutexport.path\')}</span>'));
+  assert.ok(source.includes("placeholder={t('weldment.panel.cutexport.placeholder')}"));
+  assert.ok(source.includes("aria-label={t('weldment.panel.cutexport.path')}"));
+  assert.ok(source.includes("{t('weldment.panel.cutexport.apply')}"));
+  assert.ok(source.includes("onClick={() => void run(cutExport, 'weldment.panel.cutexport.invalid')}"));
+  assert.ok(source.includes("run(cutExport, 'weldment.panel.cutexport.invalid')"));
+  const computedAt = source.indexOf('const cutExport = weldCutListExportCommand(exportPath);');
+  const guardAt = source.indexOf('if (command === null)');
+  const invokeAt = source.indexOf("invoke('cad_command'");
+  assert.ok(
+    computedAt > 0 && guardAt > computedAt && invokeAt > guardAt,
+    'path validation runs locally before the single IPC funnel',
+  );
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'the export reuses the one cad_command IPC');
+  assert.doesNotMatch(
+    source,
+    /type="file"|showOpenFilePicker|showSaveFilePicker/,
+    'no file picker is opened; the destination is a typed line',
+  );
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|@tauri-apps/);
+  assert.equal(
+    (source.match(/disabled=\{locked\}/g) ?? []).length,
+    7,
+    'the export section follows the document lock',
+  );
+
+  const model = await readModule('domains/mechanical/weldment.ts');
+  assert.equal(model.includes('invoke('), false, 'the path builder stays pure');
+  assert.equal(/[\u4e00-\u9fff]/.test(model), false, 'no hard-coded CJK in the weldment helpers');
+});
+
+test('the panel lists the status profiles, keeps no local copy and fabricates no result', async () => {
+  const source = await readModule('domains/mechanical/WeldmentPanel.tsx');
+  assert.ok(source.includes('<ul className="weldment-panel__profile-list">'));
+  assert.ok(source.includes('profiles.map(profile => {'));
+  assert.ok(source.includes('<li key={profile.name} className="weldment-panel__profile-row">'));
+  assert.ok(source.includes('const summary = weldProfileSummary(profile, t);'));
+  assert.ok(source.includes('title={profile.name}'));
+  assert.ok(source.includes('title={summary}'));
+  assert.equal((source.match(/weldProfilesOf\(/g) ?? []).length, 1, 'one real status read');
+  assert.equal(source.includes('setProfiles'), false, 'no local list state mirrors the catalog');
+  assert.equal(source.includes('setResult'), false);
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|@tauri-apps/);
+  assert.doesNotMatch(source, /<style/);
+  assert.ok(source.includes("import './mechanical-weldment-panel.css';"));
+  const css = await readModule('domains/mechanical/mechanical-weldment-panel.css');
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const match of clean.matchAll(/([^{}]+)\{/g)) {
+    for (const part of match[1].split(',')) {
+      const selector = part.trim();
+      if (selector === '') continue;
+      assert.ok(
+        selector.startsWith(':root[data-domain="mechanical"]'),
+        `unscoped selector: ${selector}`,
+      );
+    }
+  }
+});
+export { items, physicalLines };

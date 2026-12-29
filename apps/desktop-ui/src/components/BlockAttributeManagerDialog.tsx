@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Block Attribute Manager dialog (bare `BATTMAN`).
 //
 // The layout follows the reference manager: the `Block:` dropdown with the

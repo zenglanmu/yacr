@@ -1,3 +1,4 @@
+// file-size-exempt: module declaration list; moving mod declarations changes module path resolution
 //! Drawing/edit command contract tests (spec F-EDIT, `docs/drawing-edit.md` §2/§3).
 
 use super::*;

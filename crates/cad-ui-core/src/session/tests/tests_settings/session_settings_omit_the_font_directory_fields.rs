@@ -204,21 +204,21 @@ pub(crate) fn session_orbit_pole_mode_round_trips_and_reads_the_startup_preferen
     assert_eq!(seeded.settings().orbit_pole_mode, "roll");
 }
 /// The policy reaches the **real** camera through `CadSession::orbit`: from the
-/// exact top-down 3D view, a `-PI` pitch crosses the pole under `free` and stops
-/// at it under `clamp`.
+/// standard isometric 3D entry, a `-PI` pitch crosses the pole under `free` and
+/// stops at it under `clamp`.
 #[test]
 pub(crate) fn session_orbit_pole_mode_reaches_the_camera() {
     let pi = std::f64::consts::PI;
 
     let free = plain_session();
     free.command("SWITCH2D3D").expect("SWITCH2D3D is admitted");
-    let top_down = viewport_camera(&free)
+    let entry = viewport_camera(&free)
         .view_basis()
         .expect("a valid view basis")
         .forward;
     assert!(
-        top_down.z < -0.999,
-        "the 3D entry is exact top-down: {top_down:?}"
+        (entry.z + 0.5773502691896257).abs() < 1e-9,
+        "the 3D entry is the standard isometric observation: {entry:?}"
     );
     free.apply_setting(
         CadSettingKey::OrbitPoleMode,

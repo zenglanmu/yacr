@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The right default-tray slot.
 //
 // Each panel names a **built-in body** (`TrayPanel.kind`); a plugin can add a

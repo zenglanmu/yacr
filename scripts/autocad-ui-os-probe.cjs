@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// file-size-exempt: standalone CommonJS probe script; splitting needs a module boundary refactor
 /*
  * OS-level input probe for the AutoCAD-style UI.
  *

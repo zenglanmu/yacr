@@ -104,5 +104,5 @@ mod typed_dimensions;
 pub(crate) use tool_authorization::authorizing_commands;
 mod begin_pan;
 pub(crate) mod new;
-mod session_state_2;
-pub use session_state_2::{BackendChoice, SessionState};
+mod session_state;
+pub use session_state::{BackendChoice, SessionState};

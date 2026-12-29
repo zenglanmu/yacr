@@ -1,3 +1,4 @@
+import { readSplitSource } from './helpers.ts';
 // The plugin list must reflect the plugins that actually exist under plugins/.
 // Each plugin declares `plugin.json`; `scripts/sync-bundled-plugins.py` writes
 // the manifest embedded in `cad-ui-core`. This test fails when the generated
@@ -48,18 +49,9 @@ test('the embedded bundled plugin manifest matches every plugins/*/plugin.json',
 });
 
 test('bundled plugin metadata is not hardcoded in the Rust plugin manager', async () => {
-  const core = await readFile(
-    new URL('../../../crates/cad-ui-core/src/session/plugins/plugin_policy_version.rs', import.meta.url),
-    'utf8',
-  );
-  const status = await readFile(
-    new URL('../../../crates/cad-desktop-shell/src/plugins/status.rs', import.meta.url),
-    'utf8',
-  );
-  const bundled = await readFile(
-    new URL('../../../crates/cad-ui-core/src/session/plugins/bundled.rs', import.meta.url),
-    'utf8',
-  );
+  const core = await readSplitSource(new URL('../../../crates/cad-ui-core/src/session/plugins/plugin_policy_version.rs', import.meta.url));
+  const status = await readSplitSource(new URL('../../../crates/cad-desktop-shell/src/plugins/status.rs', import.meta.url));
+  const bundled = await readSplitSource(new URL('../../../crates/cad-ui-core/src/session/plugins/bundled.rs', import.meta.url));
   for (const source of [core, status]) {
     assert.equal(source.includes('Tianzheng TCH'), false, 'no hardcoded tch metadata');
     assert.equal(source.includes('"ai-agent"'), false, 'no hardcoded ai-agent metadata');

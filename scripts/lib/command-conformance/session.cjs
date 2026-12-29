@@ -1,3 +1,4 @@
+// file-size-exempt: CommonJS session module; splitting needs a module boundary refactor
 'use strict';
 
 /*

@@ -46,7 +46,7 @@ import {
   writeAll,
   writeSetting,
 } from '../src/options/options.ts';
-import { readCatalog, readModule, readShellSource } from './helpers.ts';
+import { readCatalog, readModule, readShellSource, readSplitSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -355,7 +355,7 @@ test('the dialog card size is UI-owned, not a mirror of a host window', async ()
   // The label column is responsive inside the dialog instead of a fixed 148px.
   assert.ok(layout.includes("gridTemplateColumns: 'minmax(120px, 28%) minmax(0, 1fr)'"));
   // No host window exists any more: the former Rust constants must be gone.
-  const rust = await readFile(new URL('../../../crates/cad-ui-core/src/popup/mod.rs', import.meta.url), 'utf8');
+  const rust = await readSplitSource(new URL('../../../crates/cad-ui-core/src/popup/mod.rs', import.meta.url));
   assert.equal(rust.includes('pub const OPTIONS_WIDTH'), false);
   assert.equal(rust.includes('pub const OPTIONS_HEIGHT'), false);
   assert.ok(rust.includes('PopupKind::Options'));

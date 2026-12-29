@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Modify Dimension Style: official seven-tab form. Each tab follows the
 // official group order; stored host fields stay editable, unmodeled official
 // fields render disabled with `data-pending="true"` and a short neutral title.

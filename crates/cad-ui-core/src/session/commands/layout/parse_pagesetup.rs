@@ -1,0 +1,368 @@
+
+/// Parse one `PAGESETUP <layout> <paper> <width> <height> [<num>:<den>]
+/// [0|90|180|270] [AREA <kind>]` argument.
+///
+/// `<layout>` and `<paper>` are names: one token, or a double-quoted name when
+/// it contains spaces (a printed paper name such as
+/// `"ISO A4 (210.00 x 297.00 MM)"` round-trips through this form). Width and
+/// height are millimetres and must be finite and `> 0`. The optional scale is
+/// `<num>:<den>` with two finite positive components; omitted means the `1:1`
+/// default (`None`). The optional rotation is one of the four typed quarter
+/// turns; omitted means [`PlotRotation::None`]. The optional trailing
+/// `AREA <kind>` names the plot area (`display`, `extents`, `limits`, `view`,
+/// `window` or `layout`, case-insensitive) and must be the last option; a
+/// missing/invalid/duplicated `AREA` is the stable `pagesetup.invalid_area`
+/// grammar refusal.
+pub fn parse_pagesetup_argument(argument: &str) -> Result<LayoutPayload, String> {
+    // A **library** operation is spelled as the first word of the same selector,
+    // so the named page-setup library needs no second command id:
+    //
+    //   PAGESETUP APPLY <name> <layout>
+    //   PAGESETUP MODIFY <name> <paper> <width> <height> [<num>:<den>] [0|90|180|270]
+    //   PAGESETUP SAVE <name> <layout>
+    //   PAGESETUP RENAME <old> <new>
+    //   PAGESETUP DELETE <name>
+    //
+    // `APPLY`/`MODIFY`/`SAVE`/`RENAME`/`DELETE` are therefore reserved as an
+    // unquoted first word; a layout literally named one of them is addressed as
+    // `"SAVE"` (quoted), the same "quote it" boundary the paper-name and
+    // layout-name grammar already documents.
+    let (verb_text, verb_rest) = split_name(argument);
+    if !verb_text.starts_with('"') {
+        if let Some(verb) = PAGE_SETUP_LIBRARY_VERBS
+            .iter()
+            .find(|verb| verb.eq_ignore_ascii_case(verb_text))
+        {
+            return parse_page_setup_library_argument(verb, verb_rest);
+        }
+    }
+    let (layout_text, rest) = split_name(argument);
+    let layout = parse_name(layout_text).ok_or_else(|| {
+        invalid(
+            "pagesetup",
+            "PAGESETUP needs a layout name first (quote a name that contains spaces)",
+        )
+    })?;
+    let (paper_text, rest) = split_name(rest);
+    let paper = parse_name(paper_text).ok_or_else(|| {
+        invalid(
+            "pagesetup",
+            "PAGESETUP needs a paper name after the layout (quote a name that contains spaces)",
+        )
+    })?;
+    let tokens: Vec<&str> = rest.split_whitespace().collect();
+    if tokens.len() < 2 {
+        return Err(invalid(
+            "pagesetup",
+            "PAGESETUP needs <layout> <paper> <width> <height> [<num>:<den>] [0|90|180|270] \
+             [AREA <layout|extents|limits|view|window|display>]",
+        ));
+    }
+    let number = |text: &str| {
+        text.parse::<f64>().map_err(|_| {
+            invalid(
+                "pagesetup",
+                "PAGESETUP paper width and height must be finite numbers > 0",
+            )
+        })
+    };
+    let width = number(tokens[0])?;
+    let height = number(tokens[1])?;
+    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
+        return Err(invalid(
+            "pagesetup",
+            "PAGESETUP paper width and height must be finite numbers > 0",
+        ));
+    }
+    let mut scale = None;
+    let mut rotation: Option<PlotRotation> = None;
+    let mut plot_type: Option<PlotType> = None;
+    let mut index = 2;
+    while index < tokens.len() {
+        let token = tokens[index];
+        if token.eq_ignore_ascii_case("AREA") {
+            if plot_type.is_some() {
+                return Err(
+                    "pagesetup.invalid_area: PAGESETUP takes at most one AREA <kind> option".into(),
+                );
+            }
+            let Some(kind) = tokens.get(index + 1) else {
+                return Err(
+                    "pagesetup.invalid_area: PAGESETUP AREA needs one of layout, extents, \
+                     limits, view, window or display"
+                        .into(),
+                );
+            };
+            if index + 2 != tokens.len() {
+                return Err(
+                    "pagesetup.invalid_area: PAGESETUP AREA takes one kind and must be the \
+                     last option"
+                        .into(),
+                );
+            }
+            plot_type = Some(parse_pagesetup_area(kind)?);
+            index += 2;
+            continue;
+        }
+        if token.contains(':') {
+            if scale.is_some() {
+                return Err(invalid(
+                    "pagesetup",
+                    "PAGESETUP takes at most one <num>:<den> scale",
+                ));
+            }
+            scale = Some(parse_pagesetup_scale(token)?);
+        } else {
+            if rotation.is_some() {
+                return Err(invalid(
+                    "pagesetup",
+                    "PAGESETUP takes at most one rotation (0, 90, 180 or 270)",
+                ));
+            }
+            rotation = Some(parse_pagesetup_rotation(token)?);
+        }
+        index += 1;
+    }
+    Ok(LayoutPayload::PageSetup {
+        layout,
+        paper: PaperSetup {
+            name: paper,
+            width,
+            height,
+        },
+        scale,
+        rotation: rotation.unwrap_or(PlotRotation::None),
+        plot_type,
+    })
+}
+/// Parse one `PAGESETUP AREA <kind>` value, case-insensitively.
+pub(crate) fn parse_pagesetup_area(text: &str) -> Result<PlotType, String> {
+    match text.to_ascii_lowercase().as_str() {
+        "display" => Ok(PlotType::LastScreenDisplay),
+        "extents" => Ok(PlotType::Extents),
+        "limits" => Ok(PlotType::Limits),
+        "view" => Ok(PlotType::View),
+        "window" => Ok(PlotType::Window),
+        "layout" => Ok(PlotType::Layout),
+        _ => Err(format!(
+            "pagesetup.invalid_area: {:?} is not a PAGESETUP plot area; expected layout, \
+             extents, limits, view, window or display",
+            text
+        )),
+    }
+}
+/// Parse the optional `PAGESETUP <num>:<den>` scale: two finite positive parts.
+pub(crate) fn parse_pagesetup_scale(text: &str) -> Result<(f64, f64), String> {
+    let Some((numerator, denominator)) = text.split_once(':') else {
+        return Err("pagesetup.invalid_scale: PAGESETUP scale needs <num>:<den>".into());
+    };
+    let number = |value: &str| {
+        value.parse::<f64>().map_err(|_| {
+            "pagesetup.invalid_scale: PAGESETUP scale needs two finite numbers > 0".to_string()
+        })
+    };
+    let numerator = number(numerator)?;
+    let denominator = number(denominator)?;
+    if !numerator.is_finite() || !denominator.is_finite() || numerator <= 0.0 || denominator <= 0.0
+    {
+        return Err("pagesetup.invalid_scale: PAGESETUP scale needs two finite numbers > 0".into());
+    }
+    Ok((numerator, denominator))
+}
+/// Parse the optional `PAGESETUP` rotation: exactly `0`, `90`, `180` or `270`.
+pub(crate) fn parse_pagesetup_rotation(text: &str) -> Result<PlotRotation, String> {
+    match text {
+        "0" => Ok(PlotRotation::None),
+        "90" => Ok(PlotRotation::Degrees90),
+        "180" => Ok(PlotRotation::Degrees180),
+        "270" => Ok(PlotRotation::Degrees270),
+        _ => Err("pagesetup.invalid_rotation: PAGESETUP rotation must be 0, 90, 180 or 270".into()),
+    }
+}
+/// `PSETUPIN`'s cross-drawing grammar summary (also mirrored by the frontend).
+pub(crate) const PSETUPIN_GRAMMAR: &str = "PSETUPIN <source-layout> <target-layout> | \
+     PSETUPIN LIST <path> | PSETUPIN FROM <path> <name>... [REDEFINE]";
+
+/// Split one `PSETUPIN` argument into `(text, quoted)` tokens.
+///
+/// A double-quoted token may contain spaces and keeps its quoted flag so a
+/// quoted `"LIST"`/`"FROM"`/`"REDEFINE"` is a name, never a keyword. Unclosed
+/// quotes, empty quoted tokens, quotes inside an unquoted token and control
+/// characters are refused.
+fn split_psetupin_tokens(text: &str) -> Option<Vec<(String, bool)>> {
+    let mut tokens = Vec::new();
+    let mut chars = text.trim().chars().peekable();
+    while let Some(&first) = chars.peek() {
+        if first.is_whitespace() {
+            chars.next();
+            continue;
+        }
+        if first == '"' {
+            chars.next();
+            let mut value = String::new();
+            let mut closed = false;
+            for ch in chars.by_ref() {
+                if ch == '"' {
+                    closed = true;
+                    break;
+                }
+                value.push(ch);
+            }
+            if !closed || value.trim().is_empty() {
+                return None;
+            }
+            if chars.peek().is_some_and(|ch| !ch.is_whitespace()) {
+                return None;
+            }
+            let value = value.trim();
+            if value.chars().any(char::is_control) {
+                return None;
+            }
+            tokens.push((value.to_string(), true));
+        } else {
+            let mut value = String::new();
+            while let Some(&ch) = chars.peek() {
+                if ch.is_whitespace() {
+                    break;
+                }
+                if ch == '"' {
+                    return None;
+                }
+                value.push(ch);
+                chars.next();
+            }
+            if value.is_empty() || value.chars().any(char::is_control) {
+                return None;
+            }
+            tokens.push((value, false));
+        }
+    }
+    Some(tokens)
+}
+
+/// Parse one `PSETUPIN` argument.
+///
+/// Three exact forms share the selector:
+///
+/// * `PSETUPIN <source-layout> <target-layout>` — same-drawing copy of a stored
+///   layout page setup (the existing compatibility path; two names);
+/// * `PSETUPIN LIST <path>` — host-owned read of a source `.ymodel` archive's
+///   named page-setup library (no change to the drawing);
+/// * `PSETUPIN FROM <path> <name>... [REDEFINE]` — host-owned cross-drawing
+///   import of the named page setups (`*` selects every source entry, and
+///   `REDEFINE` allows replacing an existing name).
+///
+/// `LIST`/`FROM`/`REDEFINE` are keywords only when unquoted; a name that
+/// literally equals one of them is addressed as `"LIST"` etc. The path and
+/// names are double-quoted when they contain spaces.
+pub fn parse_psetupin_argument(argument: &str) -> Result<LayoutPayload, String> {
+    let Some(tokens) = split_psetupin_tokens(argument) else {
+        return Err(invalid("psetupin", PSETUPIN_GRAMMAR));
+    };
+    let first = tokens
+        .first()
+        .map(|(text, quoted)| (text.as_str(), *quoted));
+    if let Some((word, false)) = first {
+        if word.eq_ignore_ascii_case("LIST") {
+            let [(_, _), (path, _)] = tokens.as_slice() else {
+                return Err(invalid(
+                    "psetupin",
+                    "PSETUPIN LIST needs one <path> to a .ymodel file",
+                ));
+            };
+            return Ok(LayoutPayload::PageSetupImportList {
+                source: path.to_string(),
+            });
+        }
+        if word.eq_ignore_ascii_case("FROM") {
+            if tokens.len() < 3 {
+                return Err(invalid(
+                    "psetupin",
+                    "PSETUPIN FROM needs <path> <name>... [REDEFINE]",
+                ));
+            }
+            let source = tokens[1].0.to_string();
+            let mut rest = &tokens[2..];
+            let mut redefine = false;
+            if let Some((last, false)) = rest.last() {
+                if last.eq_ignore_ascii_case("REDEFINE") {
+                    redefine = true;
+                    rest = &rest[..rest.len() - 1];
+                }
+            }
+            if rest.is_empty() {
+                return Err(invalid(
+                    "psetupin",
+                    "PSETUPIN FROM needs <path> <name>... [REDEFINE]",
+                ));
+            }
+            let names = rest.iter().map(|(name, _)| name.to_string()).collect();
+            return Ok(LayoutPayload::PageSetupImport {
+                source,
+                names,
+                redefine,
+            });
+        }
+    }
+    let [(source, _), (target, _)] = tokens.as_slice() else {
+        return Err(invalid("psetupin", PSETUPIN_GRAMMAR));
+    };
+    Ok(LayoutPayload::PageSetupIn {
+        source: source.to_string(),
+        target: target.to_string(),
+    })
+}
+/// Parse one `ALIGNSPACE <model_a> <paper_a> <model_b> <paper_b>` argument.
+///
+/// Eight decimals: the four 2D points [`cad_app::CommandPayload::Points`] carries,
+/// in the handler's documented order —
+///
+/// * `model_a` (x, y) — the model-space point that must land on `paper_a`;
+/// * `paper_a` (x, y) — its paper-space position;
+/// * `model_b` (x, y) — the second model-space point (fixes the scale);
+/// * `paper_b` (x, y) — its paper-space position.
+///
+/// The first pair places the viewport and the ratio of the two pair distances is
+/// the uniform paper-per-model scale. A plan viewport cannot rotate, so a
+/// non-parallel pair is not a grammar error: the handler applies the pan+zoom and
+/// reports the named `alignspace.rotation_ignored` diagnostic (the rotation has no
+/// field to live in). `z` is not part of the grammar — paper alignment is planar.
+///
+/// Wrong arity, a non-decimal token or a non-finite value is `alignspace.argument`
+/// and changes nothing. The semantic refusals (paper space required, degenerate
+/// pair, no viewport, Work mode) stay in the handler.
+pub fn parse_alignspace_argument(argument: &str) -> Result<Vec<Point3>, String> {
+    let tokens: Vec<&str> = argument.split_whitespace().collect();
+    let expected = "alignspace.argument: ALIGNSPACE needs eight decimals — \
+                    <model_ax> <model_ay> <paper_ax> <paper_ay> <model_bx> <model_by> \
+                    <paper_bx> <paper_by> — and nothing was changed";
+    let [model_ax, model_ay, paper_ax, paper_ay, model_bx, model_by, paper_bx, paper_by] =
+        tokens.as_slice()
+    else {
+        return Err(expected.to_string());
+    };
+    let value = |text: &str| {
+        text.parse::<f64>()
+            .ok()
+            .filter(|value| value.is_finite())
+            .ok_or_else(|| {
+                format!(
+                    "alignspace.argument: ALIGNSPACE needs finite decimals, got '{text}'; nothing \
+                     was changed"
+                )
+            })
+    };
+    let point = |x: &str, y: &str| -> Result<Point3, String> {
+        Ok(Point3 {
+            x: value(x)?,
+            y: value(y)?,
+            z: 0.0,
+        })
+    };
+    Ok(vec![
+        point(model_ax, model_ay)?,
+        point(paper_ax, paper_ay)?,
+        point(model_bx, model_by)?,
+        point(paper_bx, paper_by)?,
+    ])
+}

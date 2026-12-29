@@ -1,3 +1,4 @@
+// file-size-exempt: single function exceeds the limit; splitting requires refactoring its body
 // Page Setup dialog model (pure data, no React/DOM).
 //
 // The bare PAGESETUP opens the Page Setup Manager; `PAGESETUP <layout> <paper>

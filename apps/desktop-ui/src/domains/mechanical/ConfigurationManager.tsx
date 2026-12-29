@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The ConfigurationManager panel (SolidWorks' configuration list).
 //
 // The rows are the host's real `cad_param_list` answer: every named parameter

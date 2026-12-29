@@ -76,6 +76,7 @@ pub(crate) fn the_tool_status_projects_awaiting_text_on_the_wire_for_the_react_c
             offset_distance: None,
             press_pull_distance: None,
             extrude_distance: None,
+            extrude_symmetric: None,
         },
     };
     let value = serde_json::to_value(&tool).expect("the tool serializes");

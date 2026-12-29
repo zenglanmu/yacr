@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // UCS dialog (bare UCSMAN): title `UCS`, three tabs (`Named UCSs`,
 // `Orthographic UCSs`, `Settings`) and the OK / Cancel / Help footer.
 //

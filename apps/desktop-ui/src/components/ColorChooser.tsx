@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // ColorChooser / ColorField: the in-DOM colour chooser both palettes open.
 //
 // One overlay inside this same React tree — no second Tauri window (superseded by

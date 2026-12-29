@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Table Cell Format dialog (contextual Table > Cell Format > Data Format).
 //
 // The host is the authority for the write: the fields are seeded from the real

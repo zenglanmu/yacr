@@ -39,10 +39,10 @@ mod body;
 
 mod bulged_ring_perimeter;
 mod mass_region;
-mod mass_region_2;
+mod mass_region_normal;
 pub(crate) use bulged_ring_perimeter::{
     angle_in_sweep, bulged_ring_bounds, bulged_ring_centroid, bulged_ring_perimeter, format_point,
     mass_degenerate, mass_inertia_degenerate, mass_polyline_refusal, max_point, min_point,
 };
 pub(crate) use mass_region::MassRegion;
-pub(crate) use mass_region_2::{axis_extents, plane_basis, selection_frame};
+pub(crate) use mass_region_normal::{axis_extents, plane_basis, selection_frame};

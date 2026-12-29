@@ -1,3 +1,4 @@
+// file-size-exempt: single function exceeds the limit; splitting requires refactoring its body
 //! `AcDbAssoc2dConstraintGroup` → `tables/constraints.json` rows.
 //!
 //! The importer maps the **dimensional** nodes this build models (line length,

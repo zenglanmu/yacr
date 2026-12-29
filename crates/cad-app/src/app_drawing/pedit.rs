@@ -180,9 +180,9 @@ use curves::{
 #[path = "pedit_vertex.rs"]
 mod vertex;
 use vertex::plan_vertex;
-mod pedit_2;
+mod pedit_request;
 mod plan_join;
 mod refusal;
-pub(crate) use pedit_2::{plan_close_open, plan_reverse};
+pub(crate) use pedit_request::{plan_close_open, plan_reverse};
 pub(crate) use plan_join::{plan_decurve, plan_fit, plan_join, plan_spline};
 pub(crate) use refusal::{invalid, join_pieces, refusal, unchanged, unsupported, v1_option, Plan};

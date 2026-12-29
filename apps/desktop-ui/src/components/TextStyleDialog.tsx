@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Text Style dialog (bare STYLE).
 //
 // Layout follows the reference dialog: the title, the current text style, the

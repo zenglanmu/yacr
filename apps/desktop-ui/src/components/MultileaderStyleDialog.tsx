@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Multileader Style Manager + Modify Multileader Style.
 //
 // Reads the stored `cad_status.mleaderStyles[]` rows and dispatches the existing

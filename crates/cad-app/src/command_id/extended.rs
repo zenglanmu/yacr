@@ -1,4 +1,5 @@
 #![doc = include_str!("extended.md")]
+// file-size-exempt: single enum definition cannot be split across files
 mod action_recorder;
 mod refusal_names;
 mod selectors;

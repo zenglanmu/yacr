@@ -218,55 +218,7 @@ mod space;
 mod view_persist;
 pub mod view_states;
 
-pub use api::{
-    ApiOutcome, ApiRequest, ApiTarget, EntityEdit, NewEntity, RawCommandTrace, TracedCommandOutcome,
-};
-pub use app_drawing_bom_columns::BomColumnInput;
-pub use app_drawing_detail::DetailViewInput;
-pub use app_drawing_note::{BorderShape, DrawNoteInput};
-pub use app_drawing_revisions::{
-    is_valid_revision_approved, is_valid_revision_date, is_valid_revision_description,
-    is_valid_revision_label, next_revision_label, RevisionRow, REVISION_DETAIL_MAX_BYTES,
-    REVISION_ROW_CAP,
-};
-pub use app_drawing_section::{SectionPattern, SectionViewInput, SECTION_HATCH_SCALE_MAX};
-pub use app_drawing_view::DrawingViewInput;
-pub use app_extended_scale_list::ScaleListCommand;
-pub use app_make2d::Make2DInput;
-pub use app_make2d::{Make2DPhase, Make2DProgressSnapshot};
-pub use app_weldment::{
-    weldment_cut_rows, WeldProfile, WeldProfileInput, WeldSymbol, WeldmentCutRow, WeldmentEndCap,
-    WeldmentGusset, WeldmentMember, WeldmentWeld,
-};
-pub use assembly::{AssemblyMate, AssemblyMateSpec};
-pub use command_payload::{
-    ArchCommand, AssemblyInsertComponent, ColumnInput, DatumAxisInput, DatumPlaneInput,
-    DraftCheckInput, DuctInput, ElevationInput, FootingInput, GridInput, HostedOpeningInput,
-    LevelEditInput, LevelInput, MemberInput, PipeInput, RampInput, ReplaceComponentInput,
-    RoomInput, SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput, WallInput,
-    WeldSymbolInput,
-};
-pub use command_payload::{
-    BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,
-    DatumFeatureInput, DesignCenterFileError, DesignCenterFileSource, DesignCenterInsertCommand,
-    DesignTableImportCommand, DesignTableImportRow, FeatureOrderInput, FeatureReorderInput,
-    GeomTolInput, HoleCalloutInput, PaperTableInput, PaperTablePayload, RevisionInput,
-    SurfaceFinishInput, BALLOON_STACK_DEFAULT_SPACING, BALLOON_STACK_MAX_ITEMS,
-    BALLOON_STACK_MAX_SPACING, DESIGN_CENTER_INSERT_MAX_BYTES,
-};
-pub use constraint::{ConstraintRelation, SketchConstraint};
-pub use drawing_bom::{
-    BomColumn, BomCopyInput, BomDerivedColumn, BomDerivedInput, BomInsertInput, BomMoveInput,
-    BomRow, BomSetInput, BomSortField, BomSortInput, BomTemplate, BomTemplateInput,
-    BomTemplatePreset, BomTemplatePresetInput, DrawingBomTable, DEFAULT_DERIVED_WIDTH,
-    DEFAULT_EXTRA_WIDTH,
-};
-pub use drawing_title::{
-    title_fields as drawing_title_fields, DrawingTitleInput, DrawingTitleValue,
-};
-pub use feature_edit::{FeatureEditInput, FeatureEditMode};
-pub use feature_history::{live_feature_history, FeatureHistoryRow, FeatureRollbackMark};
-pub(crate) use feature_history::{reconcile_extrude_values, reconcile_suppression};
+include!("lib_reexports.rs");
 
 pub use app_extended_w9_reports::install_outline_fonts;
 pub use app_measure_object::FULL_TURN_TOLERANCE_RADIANS;
@@ -385,95 +337,7 @@ pub use zoom_history::{ViewSnapshot, ZoomHistory, ZOOM_HISTORY_CAP};
 use interaction::SelectionMode;
 
 mod session_state;
-
-pub use session_state::{
-    parse_dyn_input_setting, BackendChoice, ChamferMethod, ClipboardEntry, DynInputSetting,
-    DynInputSettings, IsoPlane, LayerDrawingSettings, LayoutViewportRef, ModifyOptions,
-    MultipleRepeat, MultipleTarget, PbrEnvironment, RefEditActive, RefEditMember, RefEditSession,
-    SessionState, ViewExtras, VisualStyleToken, WipeoutFrames, MULTIPLE_MAX_REPEATS,
-};
-
-#[cfg(test)]
-mod p2_interaction_tests {
-    use super::*;
-
-    pub(crate) fn point(x: f64, y: f64) -> Point3 {
-        Point3 { x, y, z: 0.0 }
-    }
-
-    #[test]
-    fn set_measurement_kind_does_not_start_or_replace_capture() {
-        let mut session = SessionState::new(DocumentId(1), AppMode::Work);
-        session
-            .set_measurement_kind(MeasurementToolKind::Area)
-            .unwrap();
-        assert_eq!(
-            session.selected_measurement_kind(),
-            MeasurementToolKind::Area
-        );
-        assert!(session.measurement_preview().is_none());
-        assert_eq!(session.tool_generation, 0);
-
-        session
-            .begin_measurement(MeasurementToolKind::Distance)
-            .unwrap();
-        session.capture_point(point(1.0, 2.0)).unwrap();
-        let generation = session.tool_generation;
-        session
-            .set_measurement_kind(MeasurementToolKind::Area)
-            .unwrap();
-        let preview = session.measurement_preview().unwrap();
-        assert_eq!(preview.kind, MeasurementToolKind::Distance);
-        assert_eq!(preview.points, vec![point(1.0, 2.0)]);
-        assert_eq!(
-            session.selected_measurement_kind(),
-            MeasurementToolKind::Area
-        );
-        assert_eq!(session.tool_generation, generation);
-    }
-
-    #[test]
-    fn begin_pan_replaces_capture_and_advances_tool_generation() {
-        let mut session = SessionState::new(DocumentId(1), AppMode::Work);
-        session
-            .begin_measurement(MeasurementToolKind::Distance)
-            .unwrap();
-        session.capture_point(point(1.0, 2.0)).unwrap();
-        let generation = session.tool_generation;
-        session.begin_pan();
-        assert!(matches!(session.tool_snapshot(), ToolSnapshot::Panning));
-        assert!(session.measurement_preview().is_none());
-        assert_eq!(session.tool_generation, generation + 1);
-    }
-
-    #[test]
-    fn clear_cursor_preserves_captured_points_and_tool_generation() {
-        let mut session = SessionState::new(DocumentId(1), AppMode::Work);
-        session
-            .begin_measurement(MeasurementToolKind::Distance)
-            .unwrap();
-        session.capture_point(point(1.0, 2.0)).unwrap();
-        session.move_cursor(point(3.0, 4.0)).unwrap();
-        let generation = session.tool_generation;
-        session.clear_cursor();
-        let preview = session.measurement_preview().unwrap();
-        assert_eq!(preview.points, vec![point(1.0, 2.0)]);
-        assert_eq!(preview.cursor, None);
-        assert_eq!(session.tool_generation, generation);
-
-        session.begin_draw(DrawToolKind::Line).unwrap();
-        session.capture_point(point(5.0, 6.0)).unwrap();
-        session.move_cursor(point(7.0, 8.0)).unwrap();
-        let generation = session.tool_generation;
-        session.clear_cursor();
-        let ToolSnapshot::Drawing(preview) = session.tool_snapshot() else {
-            panic!("draw capture must remain active");
-        };
-        assert_eq!(preview.points, vec![point(5.0, 6.0)]);
-        assert_eq!(preview.cursor, None);
-        assert_eq!(session.tool_generation, generation);
-    }
-}
+include!("set_measurement.rs");
 
 mod command_payload;
 mod draw2_payload;

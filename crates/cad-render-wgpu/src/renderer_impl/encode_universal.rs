@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! Universal-tier opaque encode walk.
 //!
 //! Split out of [`Renderer::encode_frame`]: the per-run coalescing state

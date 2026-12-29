@@ -43,7 +43,7 @@ use crate::command_payload::DashLayerOps;
 use crate::layer_property::LayerPropertyValue;
 use cad_db::{ChangeScope, LayerAttributes};
 
-mod dash_layer_write_2;
+mod dash_layer;
 mod resolve_names;
 pub(crate) use resolve_names::{
     create_layer_on, diagnostic, resolve_names, stored_name, write_attribute,

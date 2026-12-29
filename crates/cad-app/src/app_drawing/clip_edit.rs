@@ -99,7 +99,7 @@ use cad_domain::SpaceId;
 use cad_geometry::bulge_arc_geometry;
 
 mod clip_arc_chords;
-mod clip_edit_2;
+mod clip_edit;
 mod clip_refusal;
 pub(crate) use clip_arc_chords::CLIP_ARC_CHORDS;
 pub(crate) use clip_refusal::{

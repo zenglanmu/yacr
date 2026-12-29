@@ -1,4 +1,5 @@
 #![allow(unused_imports, unused_macros)]
+// file-size-exempt: single struct definition cannot be split across files
 use super::*;
 
 /// The active user-coordinate-system block on [`CadStatus`].

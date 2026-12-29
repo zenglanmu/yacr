@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Status bar, left to right: the state word, the drawing-coordinate readout,
 // the drafting-aid toggles (only the ones this build really has — unavailable
 // aids stay visibly off), the active tool's chip and parameter rows, and the

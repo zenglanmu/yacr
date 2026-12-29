@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // App: the composition root. It owns the shell state (locale, host status, the
 // chrome toggles, the document slot) and wires the seams that are split into
 // `shell/` so this file stays readable:

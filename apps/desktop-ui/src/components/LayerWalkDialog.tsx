@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // AutoCAD Layer Walk dialog (bare LAYWALK).
 //
 // Reads the shared host-backed layer store (`cad_layers`) and writes through

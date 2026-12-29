@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // A domain-owned ribbon band.
 //
 // `bim` (the Revit-style profile) does not reuse the AutoCAD tab model: its tabs

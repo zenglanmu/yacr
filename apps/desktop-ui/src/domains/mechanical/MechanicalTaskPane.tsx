@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The mechanical Task Pane: a real docked column on the right side of the
 // workspace row, ordered left to right as icon rail then content drawer.
 //

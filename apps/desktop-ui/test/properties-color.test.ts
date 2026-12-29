@@ -33,7 +33,7 @@ import { nextFocusIndex } from '../src/layers/layers.ts';
 import { PROPERTY_ERRORS, propertyCommit, validatePropertyValue } from '../src/properties/properties.ts';
 import { colorPayload } from '../src/layers/layer-attributes.ts';
 import { createTranslator } from '../src/i18n.ts';
-import { readCatalog, readCss, readModule } from './helpers.ts';
+import { readCatalog, readCss, readModule, readSplitSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -45,10 +45,7 @@ test('the ACI table is the host table, triple for triple', async () => {
   // `crates/cad-app/src/property_value/aci.rs` is the one table the colour grammar
   // resolves (`aci:N`), so the picker may not carry a second opinion about what a
   // swatch looks like. Read the Rust source and compare every entry.
-  const rust = await readFile(
-    new URL('../../../crates/cad-app/src/property_value/aci.rs', import.meta.url),
-    'utf8',
-  );
+  const rust = await readSplitSource(new URL('../../../crates/cad-app/src/property_value/aci.rs', import.meta.url));
   const tuples = [...rust.matchAll(/\((\d+),\s*(\d+),\s*(\d+)\)/g)]
     .map(match => match.slice(1).map(Number));
   assert.equal(tuples.length, 256, 'the host table has one triple per index');
@@ -128,10 +125,7 @@ test('the entity chooser offers exactly the symbols the entity grammar accepts',
   // The host's own grammar table names both tokens, and it does **not** name
   // `ByObject` — AutoCAD's display label for ByBlock. Offering that literal string
   // would offer a guaranteed refusal, so it is not offered.
-  const grammar = await readFile(
-    new URL('../../../crates/cad-app/src/property_value/mod.rs', import.meta.url),
-    'utf8',
-  );
+  const grammar = await readSplitSource(new URL('../../../crates/cad-app/src/property_value/mod.rs', import.meta.url));
   assert.match(grammar, /`color` \| `ByLayer`, `ByBlock`/);
   assert.equal(ENTITY_COLOR_SYMBOLS.includes('ByObject'), false);
 });
@@ -140,10 +134,7 @@ test('the layer chooser offers no symbol, because the layer grammar refuses both
   assert.deepEqual([...LAYER_COLOR_SYMBOLS], []);
   // The layer write path refuses a symbolic colour by name (a layer has no layer
   // above it), so an entry for one would be a guaranteed refusal.
-  const grammar = await readFile(
-    new URL('../../../crates/cad-app/src/layer_property.rs', import.meta.url),
-    'utf8',
-  );
+  const grammar = await readSplitSource(new URL('../../../crates/cad-app/src/layer_property.rs', import.meta.url));
   assert.match(grammar, /refused \*\*by name\*\*/);
   for (const symbol of ENTITY_COLOR_SYMBOLS) {
     assert.equal(colorPayload(symbol), '', `${symbol} never reaches the layer wire`);

@@ -16,7 +16,7 @@ use super::hatch::{
 };
 
 mod an_open_chain_is_refused_by_name_without_writing;
-mod frac_pi_2;
+mod four_lines;
 pub(crate) use an_open_chain_is_refused_by_name_without_writing::{
     a_branch_node_is_refused_by_name_and_never_paired,
     a_degenerate_line_or_arc_is_refused_before_stitching,
@@ -25,7 +25,7 @@ pub(crate) use an_open_chain_is_refused_by_name_without_writing::{
     an_open_chain_is_refused_by_name_without_writing,
     an_outward_spur_at_a_boundary_corner_is_pruned, run_point,
 };
-pub(crate) use frac_pi_2::{
+pub(crate) use four_lines::{
     a_full_turn_arc_is_split_into_four_exact_quarter_edges,
     a_gap_below_the_tolerance_closes_and_a_larger_gap_is_refused,
     a_line_and_arc_capsule_stitches_with_exact_bulges_and_area,

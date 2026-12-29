@@ -1,0 +1,465 @@
+
+use cad_domain::{
+    Point3, SourceSurface, SourceSurfaceKind, SourceSurfaceTable, SourceSurfaceView, ViewCamera,
+    ViewProjection, WorkPlane, SOURCE_SURFACE_CAP,
+};
+
+/// Informational code: source rows were stored.
+pub const DIAG_SOURCE_VIEWS_STORED: &str = "import.rvt.views.stored";
+/// Informational code: `rvt` could not read the source view catalog.
+pub const DIAG_SOURCE_VIEWS_UNAVAILABLE: &str = "import.rvt.views.unavailable";
+/// Partial reason: the source catalog exceeded the source-row cap.
+pub const DIAG_SOURCE_VIEWS_BUDGET: &str = "import.rvt.views.budget_exceeded";
+/// Informational: camera-bearing source views were turned into Yacr named views.
+pub const DIAG_SOURCE_VIEWS_NAMED: &str = "import.rvt.views.named";
+/// Informational: plan/section/drafting source views got a derived 2D camera.
+pub const DIAG_SOURCE_VIEWS_DERIVED: &str = "import.rvt.views.derived";
+
+const MAX_TEXT: usize = 256;
+/// The logical-pixel width the derived orthographic scale is fitted to.
+///
+/// The source record does not store a viewport size, so the importer uses the
+/// same 800-logical-pixel reference as the saved-plan fallback for 3D cameras.
+/// This is a fitted scale, not a Revit-authored zoom.
+const DERIVED_FIT_PIXELS: f64 = 800.0;
+/// Longest eye-to-target distance used for an orthographic derived view.
+const DERIVED_MAX_DISTANCE_M: f64 = 1.0e6;
+
+/// Sanitize one source string: drop control characters and cap the length.
+fn text(value: &str) -> String {
+    value
+        .chars()
+        .filter(|ch| !ch.is_control())
+        .take(MAX_TEXT)
+        .collect()
+}
+
+fn named(value: &str, fallback: impl FnOnce() -> String) -> String {
+    let trimmed = text(value).trim().to_string();
+    if trimmed.is_empty() {
+        fallback()
+    } else {
+        trimmed
+    }
+}
+
+/// One source 3D camera that can become a Yacr named view.
+///
+/// Coordinates are converted from Revit feet to metres here; the projection is
+/// not stored because `rvt` 0.29.0 exposes only `m_projMethodType`/`m_projDist`,
+/// not a field of view. The importer uses a documented default FOV and records
+/// that fact in a diagnostic.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceViewCamera {
+    pub id: u64,
+    pub name: String,
+    pub eye: Point3,
+    pub target: Point3,
+    pub up: Point3,
+}
+
+/// A plan/section/drafting view whose crop region is off.
+///
+/// The view has a real plane but no crop extent, so its derived camera is fitted
+/// to the document bounds after the geometry is decoded. The entry carries the
+/// source plane and drawing scale only; no camera is invented here.
+#[derive(Debug, Clone)]
+pub(crate) struct SourceViewPending {
+    pub(crate) id: u64,
+    pub(crate) plane: rvt::research::views::ViewPlane,
+    pub(crate) scale: Option<f64>,
+}
+
+impl PartialEq for SourceViewPending {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.plane.origin == other.plane.origin
+            && self.plane.right == other.plane.right
+            && self.plane.up == other.plane.up
+            && self.plane.look == other.plane.look
+            && self.scale == other.scale
+    }
+}
+
+/// The source table plus the camera-bearing 3D views that can be restored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MappedSourceViews {
+    pub table: SourceSurfaceTable,
+    pub cameras: Vec<SourceViewCamera>,
+    /// Crop-less view planes that need the decoded document bounds.
+    pub(crate) pending: Vec<SourceViewPending>,
+}
+
+/// Map a `rvt` view catalog into the document's source-surface table.
+///
+/// Every view/sheet/viewport is recorded when it has a usable name; a sheet
+/// without a number, or a row that would exceed the cap, is a refusal from
+/// [`SourceSurfaceTable::from_rows`] rather than a silent truncation. A 3D view
+/// with a readable camera **and** target also contributes a `SourceViewCamera`;
+/// a camera without a target stays informational. A plan/section/drafting view
+/// with a readable plane contributes a derived 2D camera (or a pending entry
+/// when its crop is off and the document bounds are not known yet).
+pub fn map_catalog(catalog: &ViewCatalog) -> Result<MappedSourceViews, String> {
+    let mut rows = Vec::new();
+    let mut cameras = Vec::new();
+    let mut pending = Vec::new();
+    let mut used_names = std::collections::BTreeSet::new();
+    for view in &catalog.views {
+        // Sheets are emitted from `catalog.sheets`, which always carries the
+        // sheet number; the same `DBViewDrafting` record also appears here.
+        if matches!(view.kind, ViewKind::Sheet) {
+            continue;
+        }
+        let camera = view
+            .viewer
+            .as_ref()
+            .and_then(|viewer| viewer.camera.as_ref());
+        let has_camera = camera.is_some();
+        let base_name = named(&view.name, || format!("view {}", view.id));
+        let mut restore = None;
+        if matches!(view.kind, ViewKind::ThreeD) {
+            if let Some(target) = camera.and_then(|camera| camera.target) {
+                let camera = camera.expect("checked above");
+                let name = unique_name(&format!("RVT · {base_name}"), view.id, &mut used_names);
+                let eye = metres(camera.eye);
+                let target = metres(target);
+                let up = direction(camera.up);
+                cameras.push(SourceViewCamera {
+                    id: view.id,
+                    name: name.clone(),
+                    eye,
+                    target,
+                    up,
+                });
+                restore = Some(name);
+            }
+        }
+        // Only a canonical world-XY plan can use the 2D render path. Sections,
+        // elevations and drafting views need an orthographic 3D projection this
+        // renderer does not have (the 3D path is perspective-only), so they stay
+        // informational rather than opening as a wrong plan.
+        let mut derived = None;
+        if is_canonical_plan(view) {
+            derived = derived_view(view);
+            let crop_off = view
+                .viewer
+                .as_ref()
+                .and_then(|viewer| viewer.crop)
+                .is_none();
+            if derived.is_none() && crop_off {
+                if let Some(plane) = view.plane {
+                    pending.push(SourceViewPending {
+                        id: view.id,
+                        plane,
+                        scale: view.scale,
+                    });
+                }
+            }
+        }
+        rows.push(SourceSurface {
+            id: view.id,
+            kind: SourceSurfaceKind::View,
+            name: base_name,
+            number: None,
+            parent: None,
+            class: Some(text(&view.class)),
+            is_3d: Some(matches!(view.kind, ViewKind::ThreeD)),
+            has_camera,
+            source: "rvt".into(),
+            restore,
+            view: derived,
+        });
+    }
+    for sheet in &catalog.sheets {
+        rows.push(SourceSurface {
+            id: sheet.id,
+            kind: SourceSurfaceKind::Sheet,
+            name: named(&sheet.name, || format!("sheet {}", sheet.id)),
+            number: Some(text(sheet.number.trim())),
+            parent: None,
+            class: Some("Sheet".into()),
+            is_3d: None,
+            has_camera: false,
+            source: "rvt".into(),
+            restore: None,
+            view: None,
+        });
+    }
+    for viewport in &catalog.viewports {
+        // Every view carries an internal viewport with no sheet; only a placed
+        // viewport (a real `m_ownerDBViewId` sheet) belongs in the sheet tree.
+        let Some(sheet_id) = viewport.sheet_id else {
+            continue;
+        };
+        let view_name = viewport
+            .view_id
+            .and_then(|id| catalog.view(id))
+            .map(|view| view.name.as_str())
+            .unwrap_or("");
+        let name = if viewport.detail_number.trim().is_empty() {
+            named(view_name, || format!("Viewport {}", viewport.id))
+        } else {
+            text(viewport.detail_number.trim())
+        };
+        rows.push(SourceSurface {
+            id: viewport.id,
+            kind: SourceSurfaceKind::Viewport,
+            name,
+            number: None,
+            parent: Some(sheet_id),
+            class: Some("Viewport".into()),
+            is_3d: None,
+            has_camera: false,
+            source: "rvt".into(),
+            restore: None,
+            view: None,
+        });
+    }
+    rows.sort_by_key(|row| row.id);
+    cameras.sort_by_key(|camera| camera.id);
+    if rows.len() > SOURCE_SURFACE_CAP {
+        return Err(format!(
+            "{DIAG_SOURCE_VIEWS_BUDGET}: the source view tree has {} rows, over the \
+             {SOURCE_SURFACE_CAP}-row cap",
+            rows.len()
+        ));
+    }
+    let table = SourceSurfaceTable::from_rows(rows).map_err(|error| error.to_string())?;
+    Ok(MappedSourceViews {
+        table,
+        cameras,
+        pending,
+    })
+}
+
+fn metres(value: [f64; 3]) -> Point3 {
+    Point3 {
+        x: value[0] * 0.3048,
+        y: value[1] * 0.3048,
+        z: value[2] * 0.3048,
+    }
+}
+
+fn direction(value: [f64; 3]) -> Point3 {
+    Point3 {
+        x: value[0],
+        y: value[1],
+        z: value[2],
+    }
+}
+
+fn unit(value: [f64; 3]) -> Option<Point3> {
+    let length = (value[0] * value[0] + value[1] * value[1] + value[2] * value[2]).sqrt();
+    if !length.is_finite() || length <= 1e-12 {
+        return None;
+    }
+    Some(Point3 {
+        x: value[0] / length,
+        y: value[1] / length,
+        z: value[2] / length,
+    })
+}
+
+/// The camera looking direction from a view plane's `m_viewDir`.
+///
+/// `View.plane.look` is `m_viewDir`, which points **toward the viewer** (the
+/// rvt reader calls it "the stored looking direction is reversed"). A camera's
+/// looking direction is its negation, so a floor plan (`m_viewDir = +Z`) is
+/// rendered top-down rather than from below.
+fn camera_look(value: [f64; 3]) -> Option<Point3> {
+    let look = unit(value)?;
+    Some(Point3 {
+        x: -look.x,
+        y: -look.y,
+        z: -look.z,
+    })
+}
+
+fn dot(a: Point3, b: Point3) -> f64 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+/// Whether this source view is a canonical world-XY plan.
+///
+/// The 2D render path is an axis-aligned `Camera2d` that looks down `-Z`; it
+/// cannot rotate, mirror or tilt the view. Therefore only a `DBViewPlan` whose
+/// plane is the canonical world basis (`right = +X`, `up = +Y`,
+/// `m_viewDir = +Z`) can be opened exactly. A reflected ceiling plan (which the
+/// 2D path cannot flip) and every section/elevation/drafting view stay
+/// informational: the 3D path is perspective-only, and a perspective or
+/// finite-distance orthographic approximation would deform edges relative to a
+/// true 2D drawing.
+fn is_canonical_plan(view: &rvt::research::views::View) -> bool {
+    if !matches!(view.kind, ViewKind::Plan) {
+        return false;
+    }
+    if view.viewer.as_ref().and_then(|viewer| viewer.reflected) == Some(true) {
+        return false;
+    }
+    let Some(plane) = view.plane.as_ref() else {
+        return false;
+    };
+    const EPS: f64 = 1e-6;
+    let close = |value: f64, expected: f64| (value - expected).abs() <= EPS;
+    close(plane.right[0], 1.0)
+        && close(plane.right[1], 0.0)
+        && close(plane.right[2], 0.0)
+        && close(plane.up[0], 0.0)
+        && close(plane.up[1], 1.0)
+        && close(plane.up[2], 0.0)
+        && close(plane.look[0], 0.0)
+        && close(plane.look[1], 0.0)
+        && close(plane.look[2], 1.0)
+}
+
+/// Derive a 2D orthographic camera and work plane from a source view's own
+/// plane and active crop region.
+///
+/// The target is the crop centre on the view plane; the orthographic scale is
+/// fitted to an 800-logical-pixel reference because the source record carries
+/// no viewport size. A view without a readable plane or an active crop box is
+/// left informational rather than given an invented extent. This is a derived
+/// view: the source view range, crop clipping, V/G overrides and sheet content
+/// are **not** applied.
+fn derived_view(view: &rvt::research::views::View) -> Option<SourceSurfaceView> {
+    let plane = view.plane.as_ref()?;
+    let crop = view.viewer.as_ref().and_then(|viewer| viewer.crop)?;
+    let right = unit(plane.right)?;
+    let up = unit(plane.up)?;
+    let look = camera_look(plane.look)?;
+    if dot(up, look).abs() > 0.999 {
+        return None;
+    }
+    let [cx, cy] = crop.center();
+    let origin = metres(plane.origin);
+    // The crop box is in view coordinates relative to the view plane origin.
+    let target = Point3 {
+        x: origin.x + right.x * cx * 0.3048 + up.x * cy * 0.3048,
+        y: origin.y + right.y * cx * 0.3048 + up.y * cy * 0.3048,
+        z: origin.z + right.z * cx * 0.3048 + up.z * cy * 0.3048,
+    };
+    let width = (crop.x_max - crop.x_min).abs();
+    let height = (crop.y_max - crop.y_min).abs();
+    let extent = width.max(height) * 0.3048;
+    if !extent.is_finite() || extent <= 1e-9 {
+        return None;
+    }
+    let scale = extent / DERIVED_FIT_PIXELS;
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    let distance = (extent * 10.0).clamp(1.0, DERIVED_MAX_DISTANCE_M);
+    let camera = ViewCamera {
+        eye: Point3 {
+            x: target.x - look.x * distance,
+            y: target.y - look.y * distance,
+            z: target.z - look.z * distance,
+        },
+        target,
+        up,
+        projection: ViewProjection::Orthographic { scale },
+    };
+    Some(SourceSurfaceView {
+        camera,
+        work_plane: WorkPlane {
+            origin: target,
+            u: right,
+            v: up,
+        },
+    })
+}
+
+/// Derive a 2D camera for a crop-less source view from the decoded bounds.
+///
+/// The bounds centre is projected onto the source view's plane (so a plan keeps
+/// the level's z and a section stays on its vertical plane) and the orthographic
+/// scale fits the model into the same 800-logical-pixel reference. Without
+/// bounds the view falls back to its own origin and the drawing scale at a
+/// 96-DPI reference. This is a fitted fallback, not a Revit-authored zoom.
+pub(crate) fn derived_view_without_crop(
+    pending: &SourceViewPending,
+    bounds: Option<(Point3, Point3)>,
+) -> Option<SourceSurfaceView> {
+    let right = unit(pending.plane.right)?;
+    let up = unit(pending.plane.up)?;
+    let look = camera_look(pending.plane.look)?;
+    if dot(up, look).abs() > 0.999 {
+        return None;
+    }
+    let origin = metres(pending.plane.origin);
+    let (target, extent) = match bounds {
+        Some((min, max)) => {
+            let center = Point3 {
+                x: (min.x + max.x) * 0.5,
+                y: (min.y + max.y) * 0.5,
+                z: (min.z + max.z) * 0.5,
+            };
+            // Project the bounds centre onto the view plane.
+            let offset = dot(
+                Point3 {
+                    x: center.x - origin.x,
+                    y: center.y - origin.y,
+                    z: center.z - origin.z,
+                },
+                look,
+            );
+            let target = Point3 {
+                x: center.x - look.x * offset,
+                y: center.y - look.y * offset,
+                z: center.z - look.z * offset,
+            };
+            let extent = (max.x - min.x)
+                .abs()
+                .max((max.y - min.y).abs())
+                .max((max.z - min.z).abs());
+            (target, extent)
+        }
+        None => (origin, 0.0),
+    };
+    let scale = if extent.is_finite() && extent > 1e-9 {
+        extent / DERIVED_FIT_PIXELS
+    } else {
+        // The drawing scale's reciprocal at a 96-DPI reference.
+        let reciprocal = pending
+            .scale
+            .filter(|scale| scale.is_finite() && *scale > 0.0)
+            .unwrap_or(0.01);
+        (0.0254 / 96.0) / reciprocal
+    };
+    if !scale.is_finite() || scale <= 0.0 {
+        return None;
+    }
+    let distance = (extent.max(1.0) * 10.0).clamp(1.0, DERIVED_MAX_DISTANCE_M);
+    let camera = ViewCamera {
+        eye: Point3 {
+            x: target.x - look.x * distance,
+            y: target.y - look.y * distance,
+            z: target.z - look.z * distance,
+        },
+        target,
+        up,
+        projection: ViewProjection::Orthographic { scale },
+    };
+    Some(SourceSurfaceView {
+        camera,
+        work_plane: WorkPlane {
+            origin: target,
+            u: right,
+            v: up,
+        },
+    })
+}
+
+/// A named-view name unique within this import. A duplicate source name gets
+/// its source id appended; the display row keeps the source name.
+fn unique_name(base: &str, id: u64, used: &mut std::collections::BTreeSet<String>) -> String {
+    let mut name = base.to_string();
+    if used.contains(&name) {
+        name = format!("{base} [{id}]");
+    }
+    while used.contains(&name) {
+        name.push('\'');
+    }
+    used.insert(name.clone());
+    name
+}

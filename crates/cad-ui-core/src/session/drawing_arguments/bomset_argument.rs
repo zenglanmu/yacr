@@ -1,0 +1,480 @@
+impl super::super::CadSession {
+    /// `BOMSET <item> QTY <n>` / `BOMSET <item> PART <name>` /
+    /// `BOMSET <item> <KEY> [<value>]` for a document-defined extra column;
+    /// omitting `<value>` (or an empty value) clears that column's override.
+    pub(crate) fn bomset_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = match parse_bomset_argument(argument, text) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(reason),
+        };
+        self.dispatch_typed_argument(
+            "BOMSET",
+            cad_app::CommandId::BomSet,
+            cad_app::CommandPayload::BomSet(input),
+        )
+    }
+
+    /// `BOMDELETE <item>`.
+    pub(crate) fn bomdelete_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let item = argument.trim().parse::<u32>().ok().filter(|item| *item > 0);
+        let Some(item) = item else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMDELETE takes one positive item; got {text}"
+            ));
+        };
+        self.dispatch_typed_argument(
+            "BOMDELETE",
+            cad_app::CommandId::BomDelete,
+            cad_app::CommandPayload::BomDelete(item),
+        )
+    }
+
+    /// `BOMINSERT <part> [<qty>]`: one quoted or bare part token plus an
+    /// optional unsigned quantity (default 1).
+    pub(crate) fn bominsert_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMINSERT takes a quoted <part> and an optional <qty>; got {text}"
+            ));
+        };
+        if tokens.is_empty() || tokens.len() > 2 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMINSERT takes <part> [<qty>]; got {text}"
+            ));
+        }
+        let part = tokens[0].clone();
+        if part.trim().is_empty() || part.len() > 128 || part.chars().any(char::is_control) {
+            return self.refuse_argument(
+                "drawing.bom_part: the part name must be non-empty, at most 128 bytes and printable"
+                    .to_string(),
+            );
+        }
+        let quantity = match tokens.get(1) {
+            Some(token) => match token.parse::<u64>() {
+                Ok(quantity) => quantity,
+                Err(_) => {
+                    return self.refuse_argument(
+                        "drawing.bom_quantity: QTY needs an unsigned integer".to_string(),
+                    )
+                }
+            },
+            None => 1,
+        };
+        self.dispatch_typed_argument(
+            "BOMINSERT",
+            cad_app::CommandId::BomInsert,
+            cad_app::CommandPayload::BomInsert(cad_app::BomInsertInput { part, quantity }),
+        )
+    }
+
+    /// `BOMCOPY <item> [<qty>]`: one positive item and an optional quantity
+    /// override.
+    pub(crate) fn bomcopy_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMCOPY takes <item> [<qty>]; got {text}"
+            ));
+        };
+        if tokens.is_empty() || tokens.len() > 2 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMCOPY takes <item> [<qty>]; got {text}"
+            ));
+        }
+        let Some(item) = tokens[0].parse::<u32>().ok().filter(|item| *item > 0) else {
+            return self.refuse_argument(
+                "drawing.bom_argument: the item must be a positive integer".to_string(),
+            );
+        };
+        let quantity = match tokens.get(1) {
+            Some(token) => match token.parse::<u64>() {
+                Ok(quantity) => Some(quantity),
+                Err(_) => {
+                    return self.refuse_argument(
+                        "drawing.bom_quantity: QTY needs an unsigned integer".to_string(),
+                    )
+                }
+            },
+            None => None,
+        };
+        self.dispatch_typed_argument(
+            "BOMCOPY",
+            cad_app::CommandId::BomCopy,
+            cad_app::CommandPayload::BomCopy(cad_app::BomCopyInput { item, quantity }),
+        )
+    }
+
+    /// `BOMMOVEUP <item>` / `BOMMOVEDOWN <item>`: one positive item.
+    pub(crate) fn bommove_argument(
+        &self,
+        argument: &str,
+        text: &str,
+        up: bool,
+    ) -> Result<(), String> {
+        let selector = if up { "BOMMOVEUP" } else { "BOMMOVEDOWN" };
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: {selector} takes one positive item; got {text}"
+            ));
+        };
+        if tokens.len() != 1 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: {selector} takes one positive item; got {text}"
+            ));
+        }
+        let Some(item) = tokens[0].parse::<u32>().ok().filter(|item| *item > 0) else {
+            return self.refuse_argument(
+                "drawing.bom_argument: the item must be a positive integer".to_string(),
+            );
+        };
+        self.dispatch_typed_argument(
+            selector,
+            if up {
+                cad_app::CommandId::BomMoveUp
+            } else {
+                cad_app::CommandId::BomMoveDown
+            },
+            cad_app::CommandPayload::BomMove(cad_app::BomMoveInput { item }),
+        )
+    }
+
+    /// `BOMSORT PART|QTY`: the two order keys, parsed case-insensitively.
+    pub(crate) fn bomsort_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let Some(tokens) = split_quoted_tokens(argument.trim()) else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMSORT takes PART or QTY; got {text}"
+            ));
+        };
+        if tokens.len() != 1 {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMSORT takes PART or QTY; got {text}"
+            ));
+        }
+        let field = match tokens[0].to_ascii_uppercase().as_str() {
+            "PART" => cad_app::BomSortField::Part,
+            "QTY" => cad_app::BomSortField::Quantity,
+            other => {
+                return self.refuse_argument(format!(
+                    "drawing.bom_sort: expected PART or QTY; got {other}"
+                ))
+            }
+        };
+        self.dispatch_typed_argument(
+            "BOMSORT",
+            cad_app::CommandId::BomSort,
+            cad_app::CommandPayload::BomSort(cad_app::BomSortInput { field }),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `BOMTEMPLATE HEADER <slot> <text>` / `WIDTH <slot> <mm>` / `HEIGHT <mm>` /
+    /// `RESET`.
+    pub(crate) fn bomtemplate_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let parts: Vec<&str> = argument.split_whitespace().collect();
+        let Some(field) = parts.first() else {
+            return self.refuse_argument(format!(
+                "drawing.bom_argument: BOMTEMPLATE takes HEADER/WIDTH/HEIGHT/RESET; got {text}"
+            ));
+        };
+        let field = field.to_ascii_uppercase();
+        let (slot, value) = match field.as_str() {
+            "RESET" => {
+                if parts.len() != 1 {
+                    return self.refuse_argument(
+                        "drawing.bom_argument: RESET takes no further words".to_string(),
+                    );
+                }
+                (None, String::new())
+            }
+            "HEADER" | "WIDTH" => {
+                if parts.len() < 3 {
+                    return self.refuse_argument(format!(
+                        "drawing.bom_argument: {field} takes <ITEM|PART|QTY> <value>; got {text}"
+                    ));
+                }
+                let slot = parts[1].to_ascii_uppercase();
+                if !matches!(slot.as_str(), "ITEM" | "PART" | "QTY") {
+                    return self.refuse_argument(format!(
+                        "drawing.bom_slot: expected ITEM, PART or QTY; got {slot}"
+                    ));
+                }
+                let value = parts[2..].join(" ");
+                (Some(slot), value)
+            }
+            "HEIGHT" => {
+                if parts.len() < 2 {
+                    return self
+                        .refuse_argument("drawing.bom_argument: HEIGHT takes <mm>".to_string());
+                }
+                (None, parts[1].to_string())
+            }
+            other => {
+                return self.refuse_argument(format!(
+                "drawing.bom_template_field: expected HEADER, WIDTH, HEIGHT or RESET; got {other}"
+            ))
+            }
+        };
+        self.dispatch_typed_argument(
+            "BOMTEMPLATE",
+            cad_app::CommandId::BomTemplate,
+            cad_app::CommandPayload::BomTemplate(cad_app::BomTemplateInput { field, slot, value }),
+        )
+    }
+}
+/// Parse the typed `SECTIONVIEW` argument: `x1 y1 x2 y2`, optionally followed
+/// by `ANGLE <degrees>`, `SCALE <factor>`, `VIEWSCALE <factor>` and/or
+/// `PATTERN ANSI31|ANSI32|ANSI37` in any order, each keyword at most once
+/// (case-insensitive). The four coordinates and the angle must be finite.
+/// Omitted angle = `None`, which the host renders as the historical 45° hatch;
+/// any finite angle is accepted here and normalized modulo 180 by the host.
+/// Omitted `SCALE` = `None` (1.0) and an omitted `VIEWSCALE` = `None` (the
+/// automatic fit); each factor must be finite, greater than 0 and at most
+/// `SECTION_HATCH_SCALE_MAX` (1000). The pattern keyword/value is
+/// case-insensitive; omitted = `None` (the historical ANSI31 single family),
+/// an unknown pattern value is refused with `drawing.section_pattern`, while
+/// a missing or repeated PATTERN reuses the `drawing.section_argument`
+/// refusal.
+pub(crate) fn parse_sectionview_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::SectionViewInput, String> {
+    let tokens: Vec<&str> = argument.split_whitespace().collect();
+    let refused = || {
+        format!(
+            "drawing.section_argument: SECTIONVIEW takes four finite model coordinates \
+             (x1 y1 x2 y2), optionally followed by ANGLE <degrees>, SCALE <factor> \
+             and/or VIEWSCALE <factor>; got {text}"
+        )
+    };
+    let coordinates = |words: &[&str]| -> Option<[f64; 4]> {
+        if words.len() != 4 {
+            return None;
+        }
+        let mut values = [0.0; 4];
+        for (slot, word) in values.iter_mut().zip(words) {
+            let value = word.parse::<f64>().ok()?;
+            if !value.is_finite() {
+                return None;
+            }
+            *slot = value;
+        }
+        Some(values)
+    };
+    if tokens.len() < 4 || !tokens.len().is_multiple_of(2) {
+        return Err(refused());
+    }
+    let Some(values) = coordinates(&tokens[..4]) else {
+        return Err(refused());
+    };
+    let mut hatch_angle_deg = None;
+    let mut hatch_scale = None;
+    let mut view_scale = None;
+    let mut pattern = None;
+    let mut index = 4;
+    while index < tokens.len() {
+        let keyword = tokens[index];
+        let word = tokens[index + 1];
+        if keyword.eq_ignore_ascii_case("ANGLE") {
+            if hatch_angle_deg.is_some() {
+                return Err(refused());
+            }
+            let Ok(angle) = word.parse::<f64>() else {
+                return Err(refused());
+            };
+            if !angle.is_finite() {
+                return Err(refused());
+            }
+            hatch_angle_deg = Some(angle);
+        } else if keyword.eq_ignore_ascii_case("SCALE") {
+            if hatch_scale.is_some() {
+                return Err(refused());
+            }
+            let Ok(scale) = word.parse::<f64>() else {
+                return Err(refused());
+            };
+            if !(scale.is_finite() && scale > 0.0 && scale <= cad_app::SECTION_HATCH_SCALE_MAX) {
+                return Err(refused());
+            }
+            hatch_scale = Some(scale);
+        } else if keyword.eq_ignore_ascii_case("VIEWSCALE") {
+            if view_scale.is_some() {
+                return Err(refused());
+            }
+            let Ok(scale) = word.parse::<f64>() else {
+                return Err(refused());
+            };
+            if !(scale.is_finite() && scale > 0.0 && scale <= cad_app::SECTION_HATCH_SCALE_MAX) {
+                return Err(refused());
+            }
+            view_scale = Some(scale);
+        } else if keyword.eq_ignore_ascii_case("PATTERN") {
+            if pattern.is_some() {
+                return Err(refused());
+            }
+            pattern = Some(match word.to_ascii_uppercase().as_str() {
+                "ANSI31" => cad_app::SectionPattern::Ansi31,
+                "ANSI32" => cad_app::SectionPattern::Ansi32,
+                "ANSI37" => cad_app::SectionPattern::Ansi37,
+                _ => {
+                    return Err(format!(
+                        "drawing.section_pattern: SECTIONVIEW PATTERN must be ANSI31, ANSI32 \
+                         or ANSI37; got {word}"
+                    ))
+                }
+            });
+        } else {
+            return Err(refused());
+        }
+        index += 2;
+    }
+    Ok(cad_app::SectionViewInput {
+        start: [values[0], values[1]],
+        end: [values[2], values[3]],
+        hatch_angle_deg,
+        hatch_scale,
+        view_scale,
+        pattern,
+    })
+}
+impl super::super::CadSession {
+    /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
+    /// `[PATTERN ANSI31|ANSI32|ANSI37]`: a straight model-space cut line with
+    /// an optional hatch angle, hatch spacing scale factor, section view scale
+    /// factor and hatch pattern.
+    pub(crate) fn sectionview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = match parse_sectionview_argument(argument, text) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(reason),
+        };
+        self.dispatch_typed_argument(
+            "SECTIONVIEW",
+            cad_app::CommandId::SectionView,
+            cad_app::CommandPayload::SectionView(input),
+        )
+    }
+}
+impl super::super::CadSession {
+    /// `DETAILVIEW cx cy r`: a circular detail boundary in model coordinates.
+    /// `DETAILVIEW RECT x1 y1 x2 y2`: an axis-aligned rectangular boundary
+    /// (the `RECT` keyword is case-insensitive).
+    pub(crate) fn detailview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let input = match parse_detailview_argument(argument, text) {
+            Ok(input) => input,
+            Err(reason) => return self.refuse_argument(reason),
+        };
+        self.dispatch_typed_argument(
+            "DETAILVIEW",
+            cad_app::CommandId::DetailView,
+            cad_app::CommandPayload::DetailView(input),
+        )
+    }
+}
+
+/// The largest accepted `DETAILVIEW ... SCALE <factor>`.
+const DETAIL_SCALE_MAX: f64 = cad_app::DetailViewInput::SCALE_MAX;
+
+/// Split the optional trailing `SCALE <factor>` from the detail boundary words.
+/// The keyword is case-insensitive and may appear only once, followed by one
+/// finite factor in `(0, DETAIL_SCALE_MAX]`. An unknown trailing keyword is
+/// left in the boundary words for the boundary parser to refuse.
+fn split_detail_scale<'a>(
+    words: &'a [&'a str],
+    text: &str,
+) -> Result<(&'a [&'a str], Option<f64>), String> {
+    let Some(position) = words
+        .iter()
+        .position(|word| word.eq_ignore_ascii_case("SCALE"))
+    else {
+        return Ok((words, None));
+    };
+    let refused = || {
+        format!(
+            "drawing.detail_argument: DETAILVIEW takes an optional SCALE <factor> with one \
+             finite factor greater than 0 and at most {DETAIL_SCALE_MAX}; got {text}"
+        )
+    };
+    let tail = &words[position + 1..];
+    if tail.len() != 1 {
+        return Err(refused());
+    }
+    let Ok(scale) = tail[0].parse::<f64>() else {
+        return Err(refused());
+    };
+    if !(scale.is_finite() && scale > 0.0 && scale <= DETAIL_SCALE_MAX) {
+        return Err(refused());
+    }
+    Ok((&words[..position], Some(scale)))
+}
+
+/// Parse the typed `DETAILVIEW` argument: `cx cy r` for a circle,
+/// `RECT x1 y1 x2 y2` for an axis-aligned rectangle, `POLY x1 y1 x2 y2 ...`
+/// for a simple polygon (an even list of at least six finite values), or
+/// `ELLIPSE cx cy rx ry [angle-deg]` for an ellipse (four finite values with
+/// positive semi-axes and an optional finite rotation angle in degrees;
+/// omitted = 0, axis-aligned). Any boundary form may be followed by
+/// `SCALE <factor>` (case-insensitive keyword, one finite factor in
+/// `(0, 1000]`; omitted = `None`, the automatic fit). Keywords are
+/// case-insensitive; the rectangle form takes exactly four finite numbers, the
+/// ellipse form four or five, and the circle form keeps its historical
+/// three-number grammar.
+pub(crate) fn parse_detailview_argument(
+    argument: &str,
+    text: &str,
+) -> Result<cad_app::DetailViewInput, String> {
+    let words: Vec<&str> = argument.split_whitespace().collect();
+    if words
+        .first()
+        .is_some_and(|word| word.eq_ignore_ascii_case("POLY"))
+    {
+        let (boundary, scale) = split_detail_scale(&words, text)?;
+        return super::detail_poly_argument::parse_detail_poly_argument(boundary, text, scale);
+    }
+    if words
+        .first()
+        .is_some_and(|word| word.eq_ignore_ascii_case("ELLIPSE"))
+    {
+        let (boundary, scale) = split_detail_scale(&words, text)?;
+        return super::detail_ellipse_argument::parse_detail_ellipse_argument(
+            boundary, text, scale,
+        );
+    }
+    if words
+        .first()
+        .is_some_and(|word| word.eq_ignore_ascii_case("RECT"))
+    {
+        let (boundary, scale) = split_detail_scale(&words, text)?;
+        let numbers: Vec<f64> = boundary[1..]
+            .iter()
+            .filter_map(|word| word.parse::<f64>().ok())
+            .collect();
+        if boundary.len() != 5
+            || numbers.len() != 4
+            || !numbers.iter().all(|value| value.is_finite())
+        {
+            return Err(format!(
+                "drawing.detail_argument: DETAILVIEW RECT takes four finite model values \
+                 (x1 y1 x2 y2), optionally followed by SCALE <factor>; got {text}"
+            ));
+        }
+        return Ok(cad_app::DetailViewInput::Rect {
+            min: [numbers[0], numbers[1]],
+            max: [numbers[2], numbers[3]],
+            scale,
+        });
+    }
+    let (boundary, scale) = split_detail_scale(&words, text)?;
+    let numbers: Vec<f64> = boundary
+        .iter()
+        .filter_map(|word| word.parse::<f64>().ok())
+        .collect();
+    if boundary.len() != 3 || numbers.len() != 3 || !numbers.iter().all(|value| value.is_finite()) {
+        return Err(format!(
+            "drawing.detail_argument: DETAILVIEW takes three finite model values \
+             (cx cy r), optionally followed by SCALE <factor>; got {text}"
+        ));
+    }
+    Ok(cad_app::DetailViewInput::Circle {
+        center: [numbers[0], numbers[1]],
+        radius: numbers[2],
+        scale,
+    })
+}

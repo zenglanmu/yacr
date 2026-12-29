@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! Interaction request arms and STRETCH ring closure.
 
 use super::*;

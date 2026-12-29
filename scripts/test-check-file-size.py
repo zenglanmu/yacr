@@ -48,8 +48,8 @@ class FileSizeGateContracts(unittest.TestCase):
         self.assertIn("falls back to walking the directory", text)
 
     def test_default_limit_reports_exactly_the_offenders(self) -> None:
-        write_lines(self.root / "at_limit.rs", 1000)
-        write_lines(self.root / "over.rs", 1001)
+        write_lines(self.root / "at_limit.rs", 500)
+        write_lines(self.root / "over.rs", 501)
         write_lines(self.root / "node_modules" / "skip.rs", 1500)
         write_lines(self.root / "dist" / "skip.js", 1200)
         write_lines(self.root / "vendor" / "skip.ts", 1200)
@@ -60,24 +60,24 @@ class FileSizeGateContracts(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(
             result.stdout,
-            "over.rs: 1001 lines (limit 1000)\n"
-            "file-size FAILED: 1 file(s) exceed the limit (1000 lines)\n",
+            "over.rs: 501 lines (limit 500)\n"
+            "file-size FAILED: 1 file(s) exceed the limit (500 lines)\n",
         )
 
     def test_offenders_are_sorted_by_descending_size_then_path(self) -> None:
-        write_lines(self.root / "small.rs", 1002)
+        write_lines(self.root / "small.rs", 502)
         write_lines(self.root / "wide.rs", 1500)
-        write_lines(self.root / "also.rs", 1002)
+        write_lines(self.root / "also.rs", 502)
 
         result = self.run_check()
 
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(
             result.stdout,
-            "wide.rs: 1500 lines (limit 1000)\n"
-            "also.rs: 1002 lines (limit 1000)\n"
-            "small.rs: 1002 lines (limit 1000)\n"
-            "file-size FAILED: 3 file(s) exceed the limit (1000 lines)\n",
+            "wide.rs: 1500 lines (limit 500)\n"
+            "also.rs: 502 lines (limit 500)\n"
+            "small.rs: 502 lines (limit 500)\n"
+            "file-size FAILED: 3 file(s) exceed the limit (500 lines)\n",
         )
 
     def test_limit_override_with_exact_boundary(self) -> None:
@@ -99,7 +99,51 @@ class FileSizeGateContracts(unittest.TestCase):
         result = self.run_check()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, "file-size OK: 1 code file(s), limit 1000 lines\n")
+        self.assertEqual(result.stdout, "file-size OK: 1 code file(s), limit 500 lines\n")
+
+    def test_exemption_marker_in_first_three_lines_is_ignored(self) -> None:
+        big = self.root / "enum_only.rs"
+        big.write_text(
+            "// file-size-exempt: one enum cannot be split across files\n"
+            + "".join(f"line {index}\n" for index in range(600)),
+            encoding="utf-8",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout, "file-size OK: 1 code file(s), limit 500 lines\n")
+
+    def test_exemption_marker_requires_a_reason_and_a_header_position(self) -> None:
+        no_reason = self.root / "a.rs"
+        no_reason.write_text(
+            "// file-size-exempt:\n" + "".join(f"x {i}\n" for i in range(600)),
+            encoding="utf-8",
+        )
+        late = self.root / "b.ts"
+        late.write_text(
+            "// header\n// header\n// header\n// file-size-exempt: too late\n"
+            + "".join(f"x {i}\n" for i in range(600)),
+            encoding="utf-8",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("a.rs: 601 lines (limit 500)", result.stdout)
+        self.assertIn("b.ts: 604 lines (limit 500)", result.stdout)
+
+    def test_python_hash_exemption_marker_is_accepted(self) -> None:
+        big = self.root / "generated.py"
+        big.write_text(
+            "# file-size-exempt: generated constant table\n"
+            + "".join(f"x = {index}\n" for index in range(600)),
+            encoding="utf-8",
+        )
+
+        result = self.run_check()
+
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_undecodable_file_is_a_hard_failure(self) -> None:
         path = self.root / "broken.rs"

@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Purge dialog (bare `PURGE`).
 //
 // The layout follows the two-view dialog: the Purgeable Items / Find

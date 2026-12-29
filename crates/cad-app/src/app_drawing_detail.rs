@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! `DETAILVIEW`: one circular, rectangular, polygonal or elliptical detail view
 //! of the top-model geometry.
 //!

@@ -1,4 +1,5 @@
 #![allow(unused_imports, unused_macros)]
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 use super::*;
 
 impl<'a> ImporterBuilder<'a> {

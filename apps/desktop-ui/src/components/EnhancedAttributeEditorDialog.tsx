@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Enhanced Attribute Editor dialog (bare `EATTEDIT`).
 //
 // The layout follows the reference editor: `Block:`/`Tag:` at the top with the

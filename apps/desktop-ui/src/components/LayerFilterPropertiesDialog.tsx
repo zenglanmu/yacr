@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Layer Filter Properties dialog: AutoCAD 2024's Layer Properties Manager
 // property-filter editor reached from the Filters pane's `New Property Filter`
 // button and the Filter List shortcut menu's `New Properties Filter` /

@@ -1,0 +1,421 @@
+
+#[test]
+fn a_detail_view_copies_clipped_curves_and_points_across_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(curves_database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
+            center: [50.0, 30.0],
+            radius: 15.0,
+            scale: None,
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-curves".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + detail viewports");
+    let detail = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAIL_"))
+        .expect("detail layer");
+    let rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == detail.id)
+        .collect();
+    // The r=10 circle and the r=5 arc lie wholly inside the r=15 boundary, so
+    // they are copied as exact CIRCLE/ARC entities; only the clipped y=30 line
+    // (35,30)-(65,30) stays a LINE entity.
+    let lines: Vec<&DbEntity> = rows
+        .iter()
+        .copied()
+        .filter(|entity| matches!(entity.geometry, SemanticGeometry::Line { .. }))
+        .collect();
+    assert_eq!(lines.len(), 1, "1 clipped line");
+    for entity in &lines {
+        if let SemanticGeometry::Line { start, end } = &entity.geometry {
+            for point in [start, end] {
+                let distance = ((point.x - 50.0).powi(2) + (point.y - 30.0).powi(2)).sqrt();
+                assert!(
+                    distance <= 15.0 + 1e-6,
+                    "clipped point outside the disc: {distance}"
+                );
+            }
+        }
+    }
+    assert!(
+        lines.iter().any(|entity| match &entity.geometry {
+            SemanticGeometry::Line { start, end } => {
+                (start.x - 35.0).abs() < 1e-9
+                    && (start.y - 30.0).abs() < 1e-9
+                    && (end.x - 65.0).abs() < 1e-9
+                    && (end.y - 30.0).abs() < 1e-9
+            }
+            _ => false,
+        }),
+        "the clipped model line persists"
+    );
+    let points: Vec<(f64, f64)> = rows
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Point(position) => Some((position.x, position.y)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(points, vec![(50.0, 30.0)], "the inside POINT copy persists");
+    let mut circles: Vec<(f64, f64, f64)> = rows
+        .iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle { center, radius, .. } => Some((center.x, center.y, *radius)),
+            _ => None,
+        })
+        .collect();
+    circles.sort_by(|left, right| left.2.total_cmp(&right.2));
+    assert_eq!(
+        circles,
+        vec![(50.0, 30.0, 10.0), (50.0, 30.0, 15.0)],
+        "the exact model CIRCLE copy and the boundary CIRCLE persist"
+    );
+    let exact_circle = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Circle {
+                center,
+                normal,
+                radius,
+            } if (*radius - 10.0).abs() < 1e-12 => Some((entity, *center, *normal, *radius)),
+            _ => None,
+        })
+        .expect("the exact CIRCLE copy persists");
+    assert_eq!(exact_circle.0.object.type_key, "AcDbCircle");
+    assert_eq!(exact_circle.0.layer, detail.id);
+    assert_eq!(exact_circle.0.space, SpaceId::Model);
+    assert_eq!(
+        (exact_circle.1.x, exact_circle.1.y, exact_circle.1.z),
+        (50.0, 30.0, 0.0)
+    );
+    assert_eq!(
+        (exact_circle.2.x, exact_circle.2.y, exact_circle.2.z),
+        (0.0, 0.0, 1.0)
+    );
+    assert_eq!(exact_circle.3, 10.0);
+    let exact_arc = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Arc {
+                center,
+                normal,
+                radius,
+                start,
+                sweep,
+            } => Some((entity, *center, *normal, *radius, *start, *sweep)),
+            _ => None,
+        })
+        .expect("the exact ARC copy persists");
+    assert_eq!(exact_arc.0.object.type_key, "AcDbArc");
+    assert_eq!(exact_arc.0.layer, detail.id);
+    assert_eq!(exact_arc.0.space, SpaceId::Model);
+    assert_eq!(
+        (exact_arc.1.x, exact_arc.1.y, exact_arc.1.z),
+        (50.0, 30.0, 0.0)
+    );
+    assert_eq!(
+        (exact_arc.2.x, exact_arc.2.y, exact_arc.2.z),
+        (0.0, 0.0, 1.0)
+    );
+    assert_eq!(exact_arc.3, 5.0);
+    assert_eq!(exact_arc.4, 0.0);
+    assert_eq!(exact_arc.5, std::f64::consts::FRAC_PI_2);
+    assert!(drawing.entities().any(|entity| matches!(
+        &entity.geometry,
+        SemanticGeometry::Text { text, .. } if text == "DETAIL A"
+    )));
+}
+
+#[test]
+fn an_ellipse_detail_view_survives_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Ellipse {
+            center: [50.0, 30.0],
+            rx: 30.0,
+            ry: 20.0,
+            angle_deg: 0.0,
+            scale: None,
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-ellipse".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + detail viewports");
+    let detail = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAIL_"))
+        .expect("detail layer");
+    let rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == detail.id)
+        .collect();
+    // The exact boundary ELLIPSE persists with its center, plane, axes,
+    // ratio and full sweep.
+    let border = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Ellipse {
+                center,
+                normal,
+                major_axis,
+                ratio,
+                start,
+                sweep,
+            } => Some((center, normal, major_axis, ratio, start, sweep)),
+            _ => None,
+        })
+        .expect("the detail border ellipse persists");
+    assert_eq!((border.0.x, border.0.y, border.0.z), (50.0, 30.0, 0.0));
+    assert_eq!((border.1.x, border.1.y, border.1.z), (0.0, 0.0, 1.0));
+    assert_eq!((border.2.x, border.2.y, border.2.z), (30.0, 0.0, 0.0));
+    assert!((*border.3 - 20.0 / 30.0).abs() < 1e-12);
+    assert_eq!(*border.4, 0.0);
+    assert_eq!(*border.5, std::f64::consts::TAU);
+    for entity in &rows {
+        if let SemanticGeometry::Line { start, end } = &entity.geometry {
+            for point in [start, end] {
+                let u = (point.x - 50.0) / 30.0;
+                let v = (point.y - 30.0) / 20.0;
+                assert!(
+                    u * u + v * v <= 1.0 + 1e-6,
+                    "clipped point outside the ellipse"
+                );
+            }
+        }
+    }
+    assert!(drawing.entities().any(|entity| matches!(
+        &entity.geometry,
+        SemanticGeometry::Text { text, .. } if text == "DETAIL A"
+    )));
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAILMARK_"))
+        .expect("detail marker layer");
+    let mark_rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .collect();
+    assert_eq!(mark_rows.len(), 2, "boundary ellipse + A label");
+    assert!(
+        mark_rows
+            .iter()
+            .any(|entity| matches!(entity.geometry, SemanticGeometry::Ellipse { .. })),
+        "the parent detail ellipse persists"
+    );
+    assert_eq!(sheet.viewports[0].layer_overrides.get(&mark.id), None);
+    assert_eq!(
+        sheet.viewports[1].layer_overrides.get(&mark.id),
+        Some(&true),
+        "the detail viewport persists the hidden parent marker"
+    );
+}
+
+#[test]
+fn a_rotated_ellipse_detail_view_survives_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Ellipse {
+            center: [50.0, 30.0],
+            rx: 30.0,
+            ry: 20.0,
+            angle_deg: 45.0,
+            scale: None,
+        }),
+    );
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-ellipse-rotated".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + detail viewports");
+    let detail = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAIL_"))
+        .expect("detail layer");
+    let rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == detail.id)
+        .collect();
+    // The exact boundary ELLIPSE persists with its rotated major axis
+    // (30 cos 45, 30 sin 45, 0), ratio 20/30 and full sweep.
+    let border = rows
+        .iter()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Ellipse {
+                center,
+                normal,
+                major_axis,
+                ratio,
+                start,
+                sweep,
+            } => Some((center, normal, major_axis, ratio, start, sweep)),
+            _ => None,
+        })
+        .expect("the rotated detail border ellipse persists");
+    assert_eq!((border.0.x, border.0.y, border.0.z), (50.0, 30.0, 0.0));
+    assert_eq!((border.1.x, border.1.y, border.1.z), (0.0, 0.0, 1.0));
+    let axis = 30.0 * std::f64::consts::FRAC_1_SQRT_2;
+    assert!((border.2.x - axis).abs() < 1e-9, "{:?}", border.2);
+    assert!((border.2.y - axis).abs() < 1e-9, "{:?}", border.2);
+    assert_eq!(border.2.z, 0.0);
+    assert!((*border.3 - 20.0 / 30.0).abs() < 1e-12);
+    assert_eq!(*border.4, 0.0);
+    assert_eq!(*border.5, std::f64::consts::TAU);
+    let angle = 45.0_f64.to_radians();
+    let (sin, cos) = angle.sin_cos();
+    for entity in &rows {
+        if let SemanticGeometry::Line { start, end } = &entity.geometry {
+            for point in [start, end] {
+                let dx = point.x - 50.0;
+                let dy = point.y - 30.0;
+                let u = (dx * cos + dy * sin) / 30.0;
+                let v = (-dx * sin + dy * cos) / 20.0;
+                assert!(
+                    u * u + v * v <= 1.0 + 1e-6,
+                    "clipped point outside the rotated ellipse"
+                );
+            }
+        }
+    }
+    assert!(drawing.entities().any(|entity| matches!(
+        &entity.geometry,
+        SemanticGeometry::Text { text, .. } if text == "DETAIL A"
+    )));
+    let mark = drawing
+        .layers()
+        .find(|layer| layer.name.starts_with("DETAILMARK_"))
+        .expect("detail marker layer");
+    let mark_rows: Vec<&DbEntity> = drawing
+        .entities()
+        .filter(|entity| entity.layer == mark.id)
+        .collect();
+    assert_eq!(mark_rows.len(), 2, "boundary ellipse + A label");
+    let mark_border = mark_rows
+        .iter()
+        .find(|entity| matches!(entity.geometry, SemanticGeometry::Ellipse { .. }))
+        .expect("the parent rotated detail ellipse persists");
+    match &mark_border.geometry {
+        SemanticGeometry::Ellipse {
+            major_axis, ratio, ..
+        } => {
+            assert!((major_axis.x - axis).abs() < 1e-9, "{major_axis:?}");
+            assert!((major_axis.y - axis).abs() < 1e-9, "{major_axis:?}");
+            assert!((*ratio - 20.0 / 30.0).abs() < 1e-12);
+        }
+        other => panic!("expected the marker ELLIPSE, got {other:?}"),
+    }
+    assert_eq!(sheet.viewports[0].layer_overrides.get(&mark.id), None);
+    assert_eq!(
+        sheet.viewports[1].layer_overrides.get(&mark.id),
+        Some(&true),
+        "the detail viewport persists the hidden parent marker"
+    );
+}
+
+#[test]
+fn a_scaled_detail_view_transform_survives_save_and_reinstall() {
+    let mut source = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = source.document_id;
+    source
+        .application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(database());
+    run(&mut source, CommandId::MakeDrawing, CommandPayload::None);
+    run(
+        &mut source,
+        CommandId::DetailView,
+        CommandPayload::DetailView(cad_app::DetailViewInput::Circle {
+            center: [75.0, 40.0],
+            radius: 10.0,
+            scale: Some(2.0),
+        }),
+    );
+    let before_matrix = source
+        .drawing()
+        .expect("drawing")
+        .layouts()
+        .next()
+        .expect("sheet")
+        .viewports[1]
+        .model_to_paper
+        .matrix;
+    let snapshot = source.snapshot_document().expect("snapshot");
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("detail-scale".into()),
+        )
+        .expect("install");
+    let drawing = reopened.drawing().expect("drawing");
+    let sheet = drawing.layouts().next().expect("sheet");
+    assert_eq!(sheet.viewports.len(), 2, "base + detail viewports");
+    assert_eq!(
+        sheet.viewports[1].model_to_paper.matrix, before_matrix,
+        "the scaled detail viewport transform persists through save and reopen"
+    );
+}

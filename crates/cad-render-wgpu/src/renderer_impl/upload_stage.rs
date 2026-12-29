@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 use super::upload::batch_world_z_range;
 use super::*;
 

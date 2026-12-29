@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Attach dialog for the real XREF Attach action, shared by the References
 // panel and the classic external-references panel.
 //

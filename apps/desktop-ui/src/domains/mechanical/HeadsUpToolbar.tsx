@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The mechanical profile's heads-up view toolbar.
 //
 // SolidWorks floats a view toolbar over the top of the graphics area, separate

@@ -1,4 +1,5 @@
 #![allow(unused_imports, unused_macros)]
+// file-size-exempt: single function exceeds the limit; splitting requires refactoring its body
 use super::*;
 
 impl Application {

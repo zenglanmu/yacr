@@ -278,7 +278,7 @@ test('the shell dispatches the mapped name through submitCommand and prevents th
   assert.ok(app.includes('[status, pending, catalogNames, domain]'), 'canCommand stays the shared admission');
   // The dependency list is the re-install contract: every input the handler
   // closes over is listed, including the grip drag/session flags it reads.
-  assert.ok(app.includes('}, [popupOpen, submitCommand, toolActive, gripDragActive, gripSessionActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);'),
+  assert.ok(app.includes('}, [popupOpen, submitCommand, toolActive, gripDragActive, gripSessionActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces, propertiesOpen, openProperties]);'),
     'the listener re-installs when the accelerator, prompt or layout inputs change');
   assert.ok(app.includes('const textStep = awaitingToolText(status);'));
 });
@@ -290,7 +290,9 @@ test('the four chrome chords are routed per layout, and the drafting/tool branch
   assert.ok(app.includes("if (event.ctrlKey && event.key === '9')"));
   assert.ok(app.includes("if (runShortcut('commandLine')) event.preventDefault();"));
   assert.ok(app.includes("if (event.ctrlKey && event.key === '1')"));
-  assert.ok(app.includes("if (runShortcut('properties')) event.preventDefault();"));
+  assert.ok(app.includes("if (shortcutAction(layout, 'properties') === 'toggle-properties')"));
+  assert.ok(app.includes('if (propertiesOpen) setPropertiesOpen(false);'));
+  assert.ok(app.includes('else openProperties();'));
   assert.ok(app.includes("if (event.key === 'F2')"));
   assert.ok(app.includes("if (runShortcut('history')) event.preventDefault();"));
   assert.ok(app.includes('const draftingCommand = draftingAcceleratorCommand(event.key);'));

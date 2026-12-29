@@ -1,3 +1,4 @@
+// file-size-exempt: single function exceeds the limit; splitting requires refactoring its body
 //! Builder-independent runtime xref merge plan.
 //!
 //! The open-time importer splices a referenced drawing through

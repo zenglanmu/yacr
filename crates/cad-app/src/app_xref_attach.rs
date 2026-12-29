@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! `-XREF ATTACH <name> <path> [ATTACH|OVERLAY] [SCALE s | SCALE sx sy sz]
 //! [ROTATE deg] [INSERT x y [z]]`: create a new external reference at runtime.
 //!

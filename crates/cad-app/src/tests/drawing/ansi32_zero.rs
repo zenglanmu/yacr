@@ -1,0 +1,500 @@
+
+const EPS: f64 = 1e-9;
+
+fn assert_close(actual: f64, expected: f64, what: &str) {
+    assert!(
+        (actual - expected).abs() < EPS,
+        "{what}: {actual} vs {expected}"
+    );
+}
+
+fn ansi32_hatch(x0: f64, x1: f64, y0: f64, y1: f64, angle_deg: f64, scale: f64) -> HatchGeometry {
+    section_hatch(
+        (x0, x1),
+        (y0, y1),
+        angle_deg,
+        scale,
+        Some(SectionPattern::Ansi32),
+    )
+}
+
+fn outline(x0: f64, x1: f64, y0: f64, y1: f64) -> [HatchSegment; 4] {
+    [
+        ((x0, y0), (x1, y0)),
+        ((x1, y0), (x1, y1)),
+        ((x1, y1), (x0, y1)),
+        ((x0, y1), (x0, y0)),
+    ]
+}
+
+fn grouped_lines(hatch: &[HatchSegment]) -> Vec<(f64, Vec<HatchSegment>)> {
+    let mut groups: Vec<(f64, Vec<HatchSegment>)> = Vec::new();
+    for &segment in hatch {
+        let y = segment.0 .1;
+        if let Some((last_y, segments)) = groups.last_mut() {
+            if (y - *last_y).abs() < EPS {
+                segments.push(segment);
+                continue;
+            }
+        }
+        groups.push((y, vec![segment]));
+    }
+    groups
+}
+
+#[test]
+fn ansi32_zero_angle_dashes_use_step_and_half_step_gap_with_family_phase() {
+    let geometry = ansi32_hatch(0.0, 100.0, 0.0, 40.0, 0.0, 1.0);
+    assert!(!geometry.truncated);
+    assert_eq!(geometry.segments[..4], outline(0.0, 100.0, 0.0, 40.0));
+    let step = 12.5 / std::f64::consts::SQRT_2;
+    let dash = step;
+    let gap = step / 2.0;
+    let period = dash + gap;
+    let expected_y = [
+        0.0,
+        3.0 * step,
+        std::f64::consts::SQRT_2 * step,
+        std::f64::consts::SQRT_2 * step + 3.0 * step,
+    ];
+    let hatch = &geometry.segments[4..];
+    assert_eq!(hatch.len(), 4 * 8, "4 candidate lines x 8 dashes");
+    for (line, &y) in expected_y.iter().enumerate() {
+        let dashes = &hatch[line * 8..(line + 1) * 8];
+        for (j, &((x1, y1), (x2, y2))) in dashes.iter().enumerate() {
+            assert_close(y1, y, &format!("line {line} dash {j} y1"));
+            assert_close(y2, y, &format!("line {line} dash {j} y2"));
+            assert!(x2 > x1 + EPS, "line {line} dash {j} has positive length");
+            assert!(
+                (-EPS..=100.0 + EPS).contains(&x1) && (-EPS..=100.0 + EPS).contains(&x2),
+                "line {line} dash {j} inside the rectangle"
+            );
+            assert_close(
+                x1,
+                j as f64 * period,
+                &format!("line {line} dash {j} start"),
+            );
+            let expected_end = if j == 7 {
+                100.0
+            } else {
+                j as f64 * period + dash
+            };
+            assert_close(x2, expected_end, &format!("line {line} dash {j} end"));
+            if j == 0 {
+                assert_close(x2 - x1, dash, &format!("line {line} first dash length"));
+            } else if j == 7 {
+                assert_close(
+                    x2 - x1,
+                    100.0 - 7.0 * period,
+                    &format!("line {line} clipped last dash length"),
+                );
+            } else {
+                assert_close(x2 - x1, dash, &format!("line {line} dash {j} length"));
+            }
+        }
+        for pair in dashes.windows(2) {
+            assert_close(
+                pair[1].0 .0 - pair[0].1 .0,
+                gap,
+                &format!("line {line} dash gap"),
+            );
+        }
+    }
+    assert_close(
+        expected_y[1] - expected_y[0],
+        3.0 * step,
+        "family 1 spacing",
+    );
+    assert_close(
+        expected_y[3] - expected_y[2],
+        3.0 * step,
+        "family 2 spacing",
+    );
+    assert_close(
+        expected_y[2] - expected_y[0],
+        std::f64::consts::SQRT_2 * step,
+        "family 2 phase from offset_low",
+    );
+    assert_eq!(geometry.segments.len(), 4 + 32);
+}
+
+#[test]
+fn ansi32_angle_and_scale_keep_the_dash_and_gap_ratio() {
+    let angle = 45.0_f64;
+    let scale = 2.0_f64;
+    let geometry = ansi32_hatch(0.0, 100.0, 0.0, 40.0, angle, scale);
+    assert!(!geometry.truncated);
+    let step = 12.5 / std::f64::consts::SQRT_2 * scale;
+    let dash = step;
+    let gap = step / 2.0;
+    let period = dash + gap;
+    let theta = angle.to_radians();
+    let direction = (theta.cos(), theta.sin());
+    let normal = (-direction.1, direction.0);
+    let offset_low = [(0.0, 0.0), (100.0, 0.0), (100.0, 40.0), (0.0, 40.0)]
+        .iter()
+        .map(|&(x, y)| normal.0 * x + normal.1 * y)
+        .fold(f64::INFINITY, f64::min);
+    let expected_offsets = [
+        offset_low + 3.0 * step,
+        offset_low + std::f64::consts::SQRT_2 * step,
+        offset_low + std::f64::consts::SQRT_2 * step + 3.0 * step,
+    ];
+    let counts = [2usize, 2, 2];
+    let hatch = &geometry.segments[4..];
+    assert_eq!(
+        hatch.len(),
+        6,
+        "3 candidate lines split into 2 + 2 + 2 dashes"
+    );
+    let mut index = 0;
+    for (line, (&line_offset, &count)) in expected_offsets.iter().zip(counts.iter()).enumerate() {
+        let mut previous_end: Option<f64> = None;
+        for j in 0..count {
+            let ((x1, y1), (x2, y2)) = hatch[index];
+            index += 1;
+            for (x, y) in [(x1, y1), (x2, y2)] {
+                assert_close(
+                    normal.0 * x + normal.1 * y,
+                    line_offset,
+                    &format!("line {line} dash {j} normal offset"),
+                );
+                assert!(
+                    (-EPS..=100.0 + EPS).contains(&x) && (-EPS..=40.0 + EPS).contains(&y),
+                    "endpoint ({x}, {y}) outside the section rectangle"
+                );
+            }
+            let dx = x2 - x1;
+            let dy = y2 - y1;
+            let length = (dx * dx + dy * dy).sqrt();
+            assert!(length > EPS, "line {line} dash {j} has positive length");
+            assert_close(
+                dx * direction.0 + dy * direction.1,
+                length,
+                &format!("line {line} dash {j} direction"),
+            );
+            let t1 = x1 * direction.0 + y1 * direction.1;
+            let t2 = x2 * direction.0 + y2 * direction.1;
+            assert!(t2 > t1 + EPS, "line {line} dash {j} ascends in t");
+            // The dash start lands exactly on `k * period` in the
+            // implementation; the projection back to `t` can round a few
+            // ulps below it, so tolerate that when picking the slot.
+            let k = (t1 / period + 1e-9).floor();
+            assert!(
+                t1 >= k * period - EPS && t2 <= k * period + dash + EPS,
+                "line {line} dash {j} [{t1}, {t2}] outside dash [{}, {}]",
+                k * period,
+                k * period + dash
+            );
+            assert!(
+                t2 - t1 <= dash + EPS,
+                "line {line} dash {j} is at most step"
+            );
+            let on_boundary = |(x, y): (f64, f64)| {
+                x.abs() < EPS || (x - 100.0).abs() < EPS || y.abs() < EPS || (y - 40.0).abs() < EPS
+            };
+            if !on_boundary((x1, y1)) && !on_boundary((x2, y2)) {
+                assert_close(t2 - t1, dash, &format!("line {line} dash {j} length"));
+            }
+            if let Some(previous) = previous_end {
+                assert_close(t1 - previous, gap, &format!("line {line} dash {j} gap"));
+            }
+            previous_end = Some(t2);
+        }
+    }
+}
+
+#[test]
+fn ansi32_clips_first_and_last_dashes_to_the_rectangle_without_zero_length_segments() {
+    let geometry = ansi32_hatch(1.0, 100.0, 0.0, 40.0, 0.0, 1.0);
+    assert!(!geometry.truncated);
+    let spacing = 99.0 / 8.0;
+    let step = spacing / std::f64::consts::SQRT_2;
+    let gap = step / 2.0;
+    let period = step + gap;
+    let expected_y = [
+        0.0,
+        3.0 * step,
+        std::f64::consts::SQRT_2 * step,
+        std::f64::consts::SQRT_2 * step + 3.0 * step,
+    ];
+    let hatch = &geometry.segments[4..];
+    assert_eq!(hatch.len(), 32);
+    for (line, &y) in expected_y.iter().enumerate() {
+        let dashes = &hatch[line * 8..(line + 1) * 8];
+        for (j, &((x1, y1), (x2, y2))) in dashes.iter().enumerate() {
+            assert_close(y1, y, &format!("line {line} dash {j} y1"));
+            assert_close(y2, y, &format!("line {line} dash {j} y2"));
+            assert!(x2 > x1 + EPS, "line {line} dash {j} has positive length");
+            assert!(
+                (1.0 - EPS..=100.0 + EPS).contains(&x1) && (1.0 - EPS..=100.0 + EPS).contains(&x2),
+                "line {line} dash {j} stays inside the clipped rectangle"
+            );
+            let expected_start = if j == 0 { 1.0 } else { j as f64 * period };
+            let expected_end = if j == 7 {
+                100.0
+            } else {
+                j as f64 * period + step
+            };
+            assert_close(x1, expected_start, &format!("line {line} dash {j} start"));
+            assert_close(x2, expected_end, &format!("line {line} dash {j} end"));
+            if j == 0 {
+                assert_close(
+                    x2 - x1,
+                    step - 1.0,
+                    &format!("line {line} clipped first dash length"),
+                );
+                assert!(x2 - x1 < step, "first dash is shorter than step");
+            } else if j == 7 {
+                assert_close(
+                    x2 - x1,
+                    100.0 - 7.0 * period,
+                    &format!("line {line} clipped last dash length"),
+                );
+                assert!(x2 - x1 < step, "last dash is shorter than step");
+            } else {
+                assert_close(x2 - x1, step, &format!("line {line} dash {j} length"));
+            }
+        }
+        for pair in dashes.windows(2) {
+            assert_close(
+                pair[1].0 .0 - pair[0].1 .0,
+                gap,
+                &format!("line {line} dash gap"),
+            );
+            assert!(
+                pair[0].0 .0 < pair[1].0 .0,
+                "line {line} dashes stay in ascending order"
+            );
+        }
+    }
+}
+
+#[test]
+fn ansi32_anchors_the_dash_phase_at_the_origin_for_negative_t() {
+    let geometry = ansi32_hatch(-50.0, 50.0, 0.0, 40.0, 0.0, 1.0);
+    assert!(!geometry.truncated);
+    let step = 12.5 / std::f64::consts::SQRT_2;
+    let gap = step / 2.0;
+    let period = step + gap;
+    let expected_y = [
+        0.0,
+        3.0 * step,
+        std::f64::consts::SQRT_2 * step,
+        std::f64::consts::SQRT_2 * step + 3.0 * step,
+    ];
+    let hatch = &geometry.segments[4..];
+    assert_eq!(hatch.len(), 32);
+    for (line, &y) in expected_y.iter().enumerate() {
+        let dashes = &hatch[line * 8..(line + 1) * 8];
+        // floor(-50 / period) = -4: dash slots k = -4..=3.
+        assert_close(
+            dashes[0].0 .0,
+            -50.0,
+            &format!("line {line} clipped first dash start"),
+        );
+        assert_close(
+            dashes[0].1 .0,
+            -4.0 * period + step,
+            &format!("line {line} clipped first dash end"),
+        );
+        assert_close(
+            dashes[0].1 .0 - dashes[0].0 .0,
+            (-4.0 * period + step) - (-50.0),
+            &format!("line {line} clipped first dash length"),
+        );
+        for (j, &((x1, y1), (x2, y2))) in dashes.iter().enumerate().skip(1) {
+            let k = j as i64 - 4;
+            assert_close(y1, y, &format!("line {line} dash {j} y1"));
+            assert_close(y2, y, &format!("line {line} dash {j} y2"));
+            assert_close(
+                x1,
+                k as f64 * period,
+                &format!("line {line} dash {j} start at k*period"),
+            );
+            assert_close(
+                x2,
+                k as f64 * period + step,
+                &format!("line {line} dash {j} end at k*period+step"),
+            );
+            assert_close(x2 - x1, step, &format!("line {line} dash {j} length"));
+        }
+        // The k = 0 dash starts exactly at the pattern origin t = 0.
+        assert_close(
+            dashes[4].0 .0,
+            0.0,
+            &format!("line {line} dash k=0 starts at the origin"),
+        );
+        assert_close(
+            dashes[4].1 .0,
+            step,
+            &format!("line {line} dash k=0 ends at step"),
+        );
+        for pair in dashes.windows(2) {
+            assert_close(
+                pair[1].0 .0 - pair[0].1 .0,
+                gap,
+                &format!("line {line} dash gap"),
+            );
+        }
+    }
+}
+
+#[test]
+fn ansi32_cap_counts_candidate_lines_not_dash_segments() {
+    assert_eq!(HATCH_CAP, 40);
+    // Under the cap: 7 candidate lines x 16 dashes = 112 segments.
+    let under = ansi32_hatch(0.0, 100.0, 0.0, 40.0, 0.0, 0.5);
+    assert!(!under.truncated);
+    let step = 12.5 / std::f64::consts::SQRT_2 * 0.5;
+    let family_step = 3.0 * step;
+    let phase = std::f64::consts::SQRT_2 * step;
+    let period = step * 1.5;
+    let hatch = &under.segments[4..];
+    assert_eq!(hatch.len(), 7 * 16);
+    assert!(hatch.len() > HATCH_CAP, "dash segments may exceed the cap");
+    let expected_y = [
+        0.0,
+        family_step,
+        2.0 * family_step,
+        3.0 * family_step,
+        phase,
+        phase + family_step,
+        phase + 2.0 * family_step,
+    ];
+    for (line, &y) in expected_y.iter().enumerate() {
+        let dashes = &hatch[line * 16..(line + 1) * 16];
+        for (j, &((x1, y1), (x2, y2))) in dashes.iter().enumerate() {
+            assert_close(y1, y, &format!("line {line} dash {j} y1"));
+            assert_close(y2, y, &format!("line {line} dash {j} y2"));
+            assert_close(
+                x1,
+                j as f64 * period,
+                &format!("line {line} dash {j} start"),
+            );
+            let expected_end = if j == 15 {
+                100.0
+            } else {
+                j as f64 * period + step
+            };
+            assert_close(x2, expected_end, &format!("line {line} dash {j} end"));
+        }
+    }
+    // Over the cap: family 1 fills 38 candidates, family 2 emits 2 more and
+    // then hits the cap (40 candidate lines x 8 dashes = 320 segments).
+    let over = ansi32_hatch(0.0, 10.0, 0.0, 100.0, 0.0, 0.1);
+    assert!(over.truncated);
+    let step = 12.5 / std::f64::consts::SQRT_2 * 0.1;
+    let family_step = 3.0 * step;
+    let phase = std::f64::consts::SQRT_2 * step;
+    let period = step * 1.5;
+    let hatch = &over.segments[4..];
+    assert_eq!(hatch.len(), 40 * 8);
+    let groups = grouped_lines(hatch);
+    assert_eq!(groups.len(), HATCH_CAP, "40 candidate lines emitted");
+    for (line, (y, dashes)) in groups.iter().enumerate() {
+        let expected_y = if line < 38 {
+            line as f64 * family_step
+        } else {
+            phase + (line - 38) as f64 * family_step
+        };
+        assert_close(*y, expected_y, &format!("candidate line {line} y"));
+        assert_eq!(dashes.len(), 8, "line {line} dash count");
+        for (j, &((x1, y1), (x2, y2))) in dashes.iter().enumerate() {
+            assert_close(y1, *y, &format!("line {line} dash {j} y1"));
+            assert_close(y2, *y, &format!("line {line} dash {j} y2"));
+            assert_close(
+                x1,
+                j as f64 * period,
+                &format!("line {line} dash {j} start"),
+            );
+            let expected_end = if j == 7 {
+                10.0
+            } else {
+                j as f64 * period + step
+            };
+            assert_close(x2, expected_end, &format!("line {line} dash {j} end"));
+        }
+    }
+    let next = phase + 2.0 * family_step;
+    assert!(next < 100.0, "next candidate y={next}");
+}
+
+fn box_body(id: u128, max: [f64; 3]) -> DbEntity {
+    let mut mesh = Mesh::default();
+    for x in [0.0, max[0]] {
+        for y in [0.0, max[1]] {
+            for z in [0.0, max[2]] {
+                mesh.vertices.push(p3(x, y, z));
+            }
+        }
+    }
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "AcDb3dSolid".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Body3d(Box::new(Body3d {
+            kind: BodyKind::Unknown,
+            exact: BodyExact::Unavailable {
+                reason: "display-only section fixture".into(),
+            },
+            display: BodyDisplay {
+                mesh,
+                edges: Vec::new(),
+                tolerance: None,
+                precision: Precision::Approximate { error_bound: None },
+                completeness: Completeness::Partial(vec!["display-only section fixture".into()]),
+            },
+        })),
+        draw_order: id as i64,
+    }
+}
+
+fn section_app(max: [f64; 3]) -> (Application, SessionState) {
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    for (id, start, end, order) in [
+        (1u128, (0.0, 0.0), (max[0], 0.0), 1i64),
+        (2, (max[0], 0.0), (max[0], max[1]), 2),
+        (3, (max[0], max[1]), (0.0, max[1]), 3),
+        (4, (0.0, max[1]), (0.0, 0.0), 4),
+    ] {
+        b.insert_entity(ent(
+            id,
+            SemanticGeometry::Line {
+                start: point(start.0, start.1),
+                end: point(end.0, end.1),
+            },
+            order,
+        ))
+        .unwrap();
+    }
+    b.insert_entity(box_body(10, max)).unwrap();
+    let (app, session, _) = app_from_builder(b);
+    (app, session)
+}
+
+fn execute(app: &mut Application, session: &mut SessionState, id: CommandId) {
+    app.execute(
+        session,
+        Command {
+            schema_version: 1,
+            id,
+            document: DocumentId(1),
+            viewport: ViewportId(1),
+            payload: CommandPayload::None,
+        },
+    )
+    .expect("command");
+}

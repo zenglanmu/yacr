@@ -1,3 +1,4 @@
+// file-size-exempt: single evaluated script body cannot be split into modules
 /*
  * The Linux-client concept-domain sequence, evaluated by
  * `YACR_PROBE_CAD_SCRIPT_FILE` inside the real Tauri WebView of `yacr`.

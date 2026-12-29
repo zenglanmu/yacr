@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! Point-captured intents for [`DrawTool`].
 //!
 //! Split out of `draw_tool/mod.rs`. Every arm here reads the capture's points

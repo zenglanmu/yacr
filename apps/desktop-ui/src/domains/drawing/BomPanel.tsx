@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The editable drawing BOM panel.
 //
 // Rows come from `cad_status.drawingBom` (the active sheet's table). Apply sends

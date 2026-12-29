@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Layer States Manager: reads `cad_layer_states` and writes through the shared
 // `LAYERSTATE` command funnel. New/Update, Rename, Delete, Restore and
 // Import/Export are real host writes; Restore applies only the checked

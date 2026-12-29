@@ -37,7 +37,7 @@ use crate::command_payload::{ImageAdjustCommand, ImageAttachCommand, ImageClipCo
 use cad_domain::{DocumentId, ImageAdjust};
 
 mod image_adjust;
-mod image_edit_2;
+mod image_edit;
 mod polygon_self_intersects;
 pub(crate) use image_adjust::{
     cross, dot, image_basis, image_refusal, length, polygon_clip, same_point,

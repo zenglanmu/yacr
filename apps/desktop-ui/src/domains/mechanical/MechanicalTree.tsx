@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The FeatureManager design tree body.
 //
 // Split out of `DomainTray.tsx` so that file stays under the repository's

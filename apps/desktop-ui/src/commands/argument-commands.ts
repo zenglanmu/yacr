@@ -1,3 +1,4 @@
+// file-size-exempt: single const data table exceeds the limit; splitting requires restructuring the table
 // The typed-argument grammar `gating.ts` exposes as `ARGUMENT_COMMANDS`, split
 // verbatim into a sibling module when the batch tables pushed the parent past the
 // 1000-line code gate. Nothing here decides anything by itself: every predicate

@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! `DRAWMODELITEMS`: derive one dimension per visible model LINE, CIRCLE, ARC
 //! or full ELLIPSE on the active sheet's first supported projected view, or on
 //! the viewport of the projected-view copy layer selected on the sheet.

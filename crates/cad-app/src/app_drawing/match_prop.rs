@@ -94,9 +94,9 @@ use cad_db::{
     sanitize_linetype_scale, DbEntity, DrawingDatabase, EntityLineType, EntityRenderAttributes,
 };
 
-mod match_prop_2;
+mod match_prop;
 mod special_report;
-pub(crate) use match_prop_2::{
+pub(crate) use match_prop::{
     apply_special_groups, dimension_ref, enabled, hatch_ref, locked_layer_refusal,
     match_prop_settings, refuse_locked_changes, source_targets, text_style_ref, TextStyleRef,
 };

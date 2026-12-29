@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Command line, docked bottom-left above the status bar. It owns the full
 // command prompt: a row above the field (AutoCAD's command window habit) shows
 // the active tool's or plugin's whole sentence, wrapped to at most two lines, so

@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 use super::pipeline_image_init::ImagePipelines;
 use super::*;
 

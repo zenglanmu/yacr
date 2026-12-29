@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The Outliner tray body, split out of `tray-panels.tsx` so that file stays under
 // the code-file ceiling. Presentation lives in `outliner-row.tsx`, the row menu
 // overlay in `outliner-row-menu.tsx`, the search/bulk toolbar in

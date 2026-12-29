@@ -15,17 +15,17 @@ use super::image::{visible_image, ImageRegion};
 use super::selection::{ClipRefusal, ViewportState};
 use super::view::viewport_transform;
 
-#[path = "build/build_fragment_like_4.rs"]
-mod build_fragment_like_4;
-#[path = "build/build_merge_4.rs"]
-mod build_merge_4;
-#[path = "build/build_paper_space_3.rs"]
-mod build_paper_space_3;
-pub(crate) use build_fragment_like_4::{
-    fragment_like, push_unique_diagnostic, report_body_edges_derived, report_clip_degradation,
-};
-pub(crate) use build_merge_4::{merge, weaker};
-pub use build_paper_space_3::{
+#[path = "build/build_paper.rs"]
+mod build_paper;
+#[path = "build/fragment_like.rs"]
+mod fragment_like;
+#[path = "build/merge_weaker.rs"]
+mod merge_weaker;
+pub use build_paper::{
     build_paper_space, build_paper_space_plot, build_paper_space_plot_with_viewport_overrides,
     build_paper_space_with_viewport_overrides,
 };
+pub(crate) use fragment_like::{
+    fragment_like, push_unique_diagnostic, report_body_edges_derived, report_clip_degradation,
+};
+pub(crate) use merge_weaker::{merge, weaker};

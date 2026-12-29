@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Drafting Settings dialog (bare DSETTINGS).
 //
 // Chrome-local modal: the host reports the drafting switches in `cad_status`

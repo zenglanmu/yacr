@@ -23,7 +23,7 @@ import {
 } from '../src/domains/concept/entity-info.ts';
 import { createTranslator } from '../src/i18n.ts';
 import { PROPERTY_WRITE_COMMAND } from '../src/properties/properties.ts';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readModule, readSplitSource } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
 const en = await readCatalog('en');
@@ -354,19 +354,13 @@ test('the property write channel, shell value and host layer semantics stay the 
   assert.ok(properties.includes("export const PROPERTY_WRITE_COMMAND = 'cad_set_selected_property';"));
   const shellValue = await readModule('shell/shell-value.ts');
   assert.ok(shellValue.includes('applySelectedProperty: (key, value) => setSelectedProperty(invoke, key, value)'));
-  const rustProperty = await readFile(
-    new URL('../../../crates/cad-app/src/property_value/mod.rs', import.meta.url),
-    'utf8',
-  );
+  const rustProperty = await readSplitSource(new URL('../../../crates/cad-app/src/property_value/mod.rs', import.meta.url));
   assert.match(
     rustProperty,
     /SUPPORTED_KEYS: \[&str; 5\] = \["layer", "color", "linetype", "lineweight", "transparency"\];/,
   );
   assert.ok(rustProperty.includes('"layer" => Ok(PropertyValue::Layer(layer_by_name(database, value)?))'));
-  const rustSelection = await readFile(
-    new URL('../../../crates/cad-app/src/selection/extract.rs', import.meta.url),
-    'utf8',
-  );
+  const rustSelection = await readSplitSource(new URL('../../../crates/cad-app/src/selection/extract.rs', import.meta.url));
   assert.ok(rustSelection.includes('format!("{} ({})", l.name, layer.0)'));
   assert.ok(rustSelection.includes('"layer" => database.layers().map(|layer| layer.name.clone()).collect()'));
   assert.ok(rustSelection.includes('row.options = enum_options(database, "layer");'));

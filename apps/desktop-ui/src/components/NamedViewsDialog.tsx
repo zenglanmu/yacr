@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // View Manager (the bare VIEW command dialog).
 //
 // The layout follows the reference View Manager: a `Current View:` line, a

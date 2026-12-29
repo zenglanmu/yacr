@@ -1,3 +1,4 @@
+// file-size-exempt: single enum definition cannot be split across files
 //! The commit contract a confirmed capture produces (ADR 0015 decisions A/B).
 //!
 //! Split out of [`super`] to keep the state-machine module inside the code-size

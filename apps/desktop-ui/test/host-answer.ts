@@ -1,0 +1,451 @@
+// Split out of `layer-states.test.ts` (piece 2) to keep both files within the 500-line gate.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readCatalog } from './helpers.ts';
+import {
+  LAYER_STATES_COMMAND,
+  LAYER_STATE_MANAGER_ACTIONS,
+  LAYER_STATE_MASK_ALL,
+  LAYER_STATE_PROPERTY_BITS,
+  LAYER_STATE_PROPERTY_COUNT,
+  LAYER_STATE_PROPERTY_LABEL_KEYS,
+  LAYER_STATE_RESTORE_OPTION_LABEL_KEYS,
+  LAYERSTATE_COMMAND,
+  confirmLayerStateExportStatus,
+  confirmLayerStateImport,
+  confirmLayerStateImportStatus,
+  confirmLayerStateRename,
+  confirmLayerStateRestore,
+  confirmLayerStateUpdate,
+  findLayerStateRow,
+  isLayerStateError,
+  layerStateExportCommand,
+  layerStateImportCommand,
+  layerStateMaskHasBit,
+  layerStateMaskUnknownBits,
+  layerStateRenameCommand,
+  layerStateRestoreCommand,
+  layerStateRowReportsMask,
+  layerStateSaveCommand,
+  layerStateCommand,
+  layerStateUpdateCommand,
+  normalizeLayerStateDescription,
+  parseLayerStateFileStatus,
+  parseLayerStatesAnswer,
+  toggleLayerStateMaskBit,
+} from '../src/layers/layer-states.ts';
+import { isLayerStateArgument } from '../src/commands/argument-3d-and-leader-grammar.ts';
+import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
+import {
+  LAYER_STATE_EMPTY_CELL,
+  LAYER_STATE_LIST_COLUMN_KEYS,
+  layerStateSpaceLabelKey,
+} from '../src/layers/layer-states-view.ts';
+
+
+const zh = await readCatalog('zh-CN');
+const en = await readCatalog('en');
+
+const layerRow = (overrides = {}) => ({
+  layerId: 3,
+  name: 'WALLS',
+  off: true,
+  frozen: false,
+  frozenInNewViewport: false,
+  locked: true,
+  xrefDependent: false,
+  plottable: true,
+  colorAci: 1,
+  colorRgb: [255, 0, 0],
+  linetype: 'Continuous',
+  lineweight: -1,
+  opacity: 1,
+  plotStyle: null,
+  ...overrides,
+});
+
+test('the host answer normalises metadata, layers and legacy defaults', () => {
+  assert.equal(LAYER_STATES_COMMAND, 'cad_layer_states');
+  const answer = parseLayerStatesAnswer({
+    states: [
+      {
+        name: 'Plan A',
+        layerCount: 1,
+        description: 'note one',
+        restoreMask: 5,
+        spaceRaw: 1,
+        layers: [layerRow()],
+      },
+      { name: 'Legacy', layerCount: 0 },
+      { name: '  Plan C  ', layerCount: 3 },
+      { name: 'Plan A', layerCount: 9 },
+      { name: '', layerCount: 2 },
+      { name: 'Bad count', layerCount: -1 },
+      { name: 'Bad desc', layerCount: 1, description: 7 },
+      { name: 'Bad mask', layerCount: 1, restoreMask: Number.NaN },
+      { name: 'Bad space', layerCount: 1, spaceRaw: 2 },
+      { name: 'Bad layers', layerCount: 1, layers: 'x' },
+      { name: 'Bad layer row', layerCount: 1, layers: [{ layerId: -1 }] },
+      { layerCount: 2 },
+      'not-a-row',
+    ],
+    cap: 32,
+  });
+  assert.deepEqual(answer.states, [
+    {
+      name: 'Plan A',
+      layerCount: 1,
+      description: 'note one',
+      restoreMask: 5,
+      spaceRaw: 1,
+      layers: [layerRow()],
+    },
+    // A legacy answer without a mask field normalises to the full mask; the
+    // presence tracker tells the dialog not to send it the RESTORE MASK form.
+    { name: 'Legacy', layerCount: 0, description: '', restoreMask: LAYER_STATE_MASK_ALL, spaceRaw: 0, layers: [] },
+    { name: 'Plan C', layerCount: 3, description: '', restoreMask: LAYER_STATE_MASK_ALL, spaceRaw: 0, layers: [] },
+  ]);
+  assert.equal(answer.cap, 32);
+  assert.equal(layerStateRowReportsMask(answer.states[0]), true);
+  assert.equal(layerStateRowReportsMask(answer.states[1]), false);
+  assert.equal(layerStateRowReportsMask(answer.states[2]), false);
+  assert.equal(answer.states[1]?.restoreMask, LAYER_STATE_MASK_ALL);
+  // Malformed/absent answers never invent a state or cap.
+  assert.deepEqual(parseLayerStatesAnswer(null), { states: [], cap: 0 });
+  assert.deepEqual(parseLayerStatesAnswer({ states: 'x', cap: -1 }), { states: [], cap: 0 });
+});
+
+test('LAYERSTATE plain lines trim names, preserve spaces and refuse bad names', () => {
+  assert.equal(LAYERSTATE_COMMAND, 'LAYERSTATE');
+  assert.equal(layerStateCommand('save', '  Plan A  '), 'LAYERSTATE SAVE Plan A');
+  assert.equal(layerStateCommand('restore', 'Plan A'), 'LAYERSTATE RESTORE Plan A');
+  assert.equal(layerStateCommand('delete', 'Plan B'), 'LAYERSTATE DELETE Plan B');
+  for (const bad of ['', '   ', '\n', 'A\nB', 'A\tB', null, undefined, 42, {}]) {
+    assert.equal(layerStateCommand('save', bad), null, String(bad));
+  }
+  assert.equal(layerStateCommand('save', 'A B'), 'LAYERSTATE SAVE A B');
+});
+
+test('New/Update/Rename build the quoted metadata and rename lines', () => {
+  assert.equal(
+    layerStateSaveCommand('  Plan A  ', '  note one  ', 5),
+    'LAYERSTATE SAVE "Plan A" DESCRIPTION "note one" MASK 5',
+  );
+  assert.equal(
+    layerStateSaveCommand('Plan A', '', LAYER_STATE_MASK_ALL),
+    'LAYERSTATE SAVE "Plan A" DESCRIPTION "" MASK 2047',
+  );
+  assert.equal(
+    layerStateUpdateCommand('Plan A', 'note one', 0),
+    'LAYERSTATE UPDATE "Plan A" DESCRIPTION "note one" MASK 0',
+  );
+  assert.equal(
+    layerStateRenameCommand('  Plan A  ', 'Plan B'),
+    'LAYERSTATE RENAME "Plan A" "Plan B"',
+  );
+  for (const bad of ['', '   ', 'A\nB', 'A\tB', 'A"B', null, undefined, 42, {}]) {
+    assert.equal(layerStateSaveCommand(bad, 'note', 1), null, String(bad));
+    assert.equal(layerStateUpdateCommand(bad, 'note', 1), null, String(bad));
+    assert.equal(layerStateRenameCommand(bad, 'Plan B'), null, String(bad));
+    assert.equal(layerStateRenameCommand('Plan A', bad), null, String(bad));
+  }
+  assert.equal(layerStateSaveCommand('Plan A', 'A"B', 1), null);
+  assert.equal(layerStateUpdateCommand('Plan A', 'A\nB', 1), null);
+  // The mask is any signed 32-bit integer (an imported raw mask may carry
+  // bits outside the 11 exposed properties and must round-trip).
+  assert.equal(
+    layerStateUpdateCommand('Plan A', 'note', -2147483648),
+    'LAYERSTATE UPDATE "Plan A" DESCRIPTION "note" MASK -2147483648',
+  );
+  for (const bad of [1.5, Number.NaN, 2147483648, '5', null]) {
+    assert.equal(layerStateUpdateCommand('Plan A', 'note', bad), null, String(bad));
+  }
+});
+
+test('descriptions trim and reject control characters and quotes', () => {
+  assert.equal(normalizeLayerStateDescription('  note one  '), 'note one');
+  assert.equal(normalizeLayerStateDescription('   '), '');
+  assert.equal(normalizeLayerStateDescription(''), '');
+  for (const bad of ['a\nb', 'a\tb', 'a"b', null, undefined, 42]) {
+    assert.equal(normalizeLayerStateDescription(bad), null, String(bad));
+  }
+});
+
+test('the restore-mask helpers use the official bits and preserve unknown bits', () => {
+  assert.equal(LAYER_STATE_MASK_ALL, 0x7ff);
+  assert.equal(LAYER_STATE_PROPERTY_COUNT, 11);
+  assert.equal(LAYER_STATE_PROPERTY_LABEL_KEYS.length, 11);
+  assert.deepEqual(
+    LAYER_STATE_PROPERTY_BITS,
+    [0x001, 0x002, 0x200, 0x004, 0x008, 0x020, 0x040, 0x080, 0x400, 0x100, 0x010],
+  );
+  assert.equal(
+    LAYER_STATE_PROPERTY_BITS.reduce((all, bit) => all | bit, 0),
+    LAYER_STATE_MASK_ALL,
+    'the 11 bits cover the whole mask',
+  );
+  assert.equal(layerStateMaskHasBit(LAYER_STATE_MASK_ALL, 0), true);
+  assert.equal(layerStateMaskHasBit(LAYER_STATE_MASK_ALL, 10), true);
+  assert.equal(layerStateMaskHasBit(0, 0), false);
+  // 5 = 0x001 On/Off + 0x004 Locked; display index 2 (current-VP 0x200) is off.
+  assert.equal(layerStateMaskHasBit(5, 0), true);
+  assert.equal(layerStateMaskHasBit(5, 1), false);
+  assert.equal(layerStateMaskHasBit(5, 2), false);
+  assert.equal(layerStateMaskHasBit(5, 3), true);
+  assert.equal(layerStateMaskHasBit(5, 11), false);
+  assert.equal(layerStateMaskHasBit(5, -1), false);
+  assert.equal(toggleLayerStateMaskBit(5, 1), 7);
+  assert.equal(toggleLayerStateMaskBit(7, 1), 5);
+  assert.equal(toggleLayerStateMaskBit(0, 10), 0x010, 'New VP Frozen is bit 4');
+  assert.equal(toggleLayerStateMaskBit(0, 2), 0x200, 'Current VP visibility is bit 9');
+  assert.equal(toggleLayerStateMaskBit(0, 9), 0x100, 'Plot Style is bit 8');
+  assert.equal(toggleLayerStateMaskBit(0, 8), 0x400, 'Transparency is bit 10');
+  // Unknown upper bits survive a toggle and are reported as such.
+  assert.equal(layerStateMaskUnknownBits(LAYER_STATE_MASK_ALL), 0);
+  assert.equal(layerStateMaskUnknownBits(0x800), 0x800);
+  assert.equal(toggleLayerStateMaskBit(0x800 | 5, 1), 0x800 | 7);
+  assert.equal(layerStateMaskUnknownBits(toggleLayerStateMaskBit(0x800 | 5, 1)), 0x800);
+  assert.equal(toggleLayerStateMaskBit(5, 11), 5, 'out-of-range index is unchanged');
+  assert.equal(toggleLayerStateMaskBit(5.5, 1), 5.5, 'non-integer mask is unchanged');
+});
+
+test('RESTORE MASK builds the quoted mask line and refuses bad names or masks', () => {
+  assert.equal(
+    layerStateRestoreCommand('  Plan A  ', 32),
+    'LAYERSTATE RESTORE "Plan A" MASK 32',
+  );
+  assert.equal(
+    layerStateRestoreCommand('Plan A', LAYER_STATE_MASK_ALL),
+    'LAYERSTATE RESTORE "Plan A" MASK 2047',
+  );
+  assert.equal(
+    layerStateRestoreCommand('Plan A', -2147483648),
+    'LAYERSTATE RESTORE "Plan A" MASK -2147483648',
+  );
+  for (const bad of ['', '   ', 'A\nB', 'A"B', null, undefined, 42, {}]) {
+    assert.equal(layerStateRestoreCommand(bad, 1), null, String(bad));
+  }
+  for (const bad of [1.5, Number.NaN, 2147483648, '32', null]) {
+    assert.equal(layerStateRestoreCommand('Plan A', bad), null, String(bad));
+  }
+  // The local grammar admits the new RESTORE form and keeps its text.
+  const line = 'LAYERSTATE RESTORE "Plan A" MASK 32';
+  assert.equal(isLayerStateArgument('RESTORE "Plan A" MASK 32'), true);
+  assert.equal(commandTextForHost(splitCommandText(line), line), line);
+});
+
+const liveLayerRow = (overrides = {}) => ({
+  name: 'WALLS',
+  off: true,
+  frozen: false,
+  locked: true,
+  plottable: true,
+  color: { aci: 1, rgb: '#ff0000' },
+  linetype: 'Continuous',
+  lineweight: 'ByLayer',
+  transparency: '0',
+  ...overrides,
+});
+
+const savedStateRow = (overrides = {}) => ({
+  name: 'Plan A',
+  layerCount: 1,
+  description: '',
+  restoreMask: LAYER_STATE_MASK_ALL,
+  spaceRaw: 0,
+  layers: [layerRow()],
+  ...overrides,
+});
+
+test('confirmLayerStateRestore verifies only the checked live properties', () => {
+  // Matches every checked, live-readable property: On/Off, Frozen, Locked,
+  // Plot, Color, Linetype, Lineweight and Transparency (8 of 11).
+  assert.deepEqual(
+    confirmLayerStateRestore(savedStateRow(), [liveLayerRow()], LAYER_STATE_MASK_ALL),
+    { kind: 'ok', checked: 8, layers: 1 },
+  );
+  // Only the color bit: a different locked value is unchecked and must not fail.
+  assert.deepEqual(
+    confirmLayerStateRestore(
+      savedStateRow({ restoreMask: 0x020 }),
+      [liveLayerRow({ locked: false })],
+      0x020,
+    ),
+    { kind: 'ok', checked: 1, layers: 1 },
+  );
+  // Checked color mismatch is reported with the layer and property label key.
+  assert.deepEqual(
+    confirmLayerStateRestore(
+      savedStateRow(),
+      [liveLayerRow({ color: { aci: 4, rgb: '#00ff00' } })],
+      0x020,
+    ),
+    {
+      kind: 'property_mismatch',
+      layer: 'WALLS',
+      propertyKey: 'layers.states.prop.color',
+      expected: '1:#ff0000',
+      actual: '4:#00ff00',
+    },
+  );
+  // Lineweight and transparency compare in the live read's own vocabulary.
+  assert.deepEqual(
+    confirmLayerStateRestore(
+      savedStateRow({ layers: [layerRow({ lineweight: -3, opacity: 1 })] }),
+      [liveLayerRow({ lineweight: 'Default', transparency: '0' })],
+      LAYER_STATE_MASK_ALL,
+    ),
+    { kind: 'ok', checked: 8, layers: 1 },
+  );
+  assert.deepEqual(
+    confirmLayerStateRestore(
+      savedStateRow({ layers: [layerRow({ opacity: 0.5 })] }),
+      [liveLayerRow({ transparency: '0' })],
+      0x400,
+    ),
+    {
+      kind: 'property_mismatch',
+      layer: 'WALLS',
+      propertyKey: 'layers.states.prop.transparency',
+      expected: '50',
+      actual: '0',
+    },
+  );
+  // A saved row whose layer is gone (name null) is skipped like the host does.
+  assert.deepEqual(
+    confirmLayerStateRestore(
+      savedStateRow({
+        layers: [layerRow({ layerId: 9, name: null }), layerRow()],
+      }),
+      [liveLayerRow()],
+      LAYER_STATE_MASK_ALL,
+    ),
+    { kind: 'ok', checked: 8, layers: 1 },
+  );
+  // No checkable property (current-VP visibility, plot style or New VP only)
+  // is never an assumed success.
+  for (const mask of [0x200, 0x100, 0x010]) {
+    assert.deepEqual(
+      confirmLayerStateRestore(savedStateRow({ restoreMask: mask }), [liveLayerRow()], mask),
+      { kind: 'unverified', checked: 0, reason: 'no_checkable_property' },
+    );
+  }
+  assert.deepEqual(
+    confirmLayerStateRestore(savedStateRow({ layers: [] }), [liveLayerRow()], LAYER_STATE_MASK_ALL),
+    { kind: 'unverified', checked: 0, reason: 'no_layers' },
+  );
+  assert.deepEqual(
+    confirmLayerStateRestore(
+      savedStateRow({ layers: [layerRow({ layerId: 9, name: null })] }),
+      [liveLayerRow()],
+      LAYER_STATE_MASK_ALL,
+    ),
+    { kind: 'unverified', checked: 8, reason: 'no_layers' },
+  );
+  // A saved row still named but absent from the live read is an honest failure.
+  assert.deepEqual(
+    confirmLayerStateRestore(savedStateRow(), [], LAYER_STATE_MASK_ALL),
+    { kind: 'missing_layer', layer: 'WALLS' },
+  );
+});
+
+test('only layer-state host reasons are treated as dialog errors', () => {
+  assert.equal(isLayerStateError('layerstate.unknown_name: no named layer state is called X'), true);
+  assert.equal(isLayerStateError('layerstate.name_conflict: ...'), true);
+  assert.equal(isLayerStateError('layerstate.description_control: ...'), true);
+  assert.equal(isLayerStateError('layerstate.dangling_layer: ...'), true);
+  assert.equal(isLayerStateError('unsupported-runtime: layerStates'), true);
+  assert.equal(isLayerStateError('unsupported-runtime: layerstate-export ...'), true);
+  assert.equal(isLayerStateError('unsupported-runtime: layerstate-import ...'), true);
+  assert.equal(isLayerStateError('layerstate.exported: {"name":"A","path":"/x.las","bytes":3}'), false);
+  assert.equal(isLayerStateError('layerstate.imported: {"name":"A","path":"/x.las","replace":false}'), false);
+  assert.equal(isLayerStateError('layer.in_use: ...'), false);
+  assert.equal(isLayerStateError(''), false);
+  assert.equal(isLayerStateError(null), false);
+});
+
+test('the manager lists the official buttons in order and marks real and read-only entries', () => {
+  assert.deepEqual(
+    LAYER_STATE_MANAGER_ACTIONS.map(action => action.id),
+    ['new', 'update', 'edit', 'rename', 'delete', 'import', 'export'],
+  );
+  assert.deepEqual(
+    LAYER_STATE_MANAGER_ACTIONS.map(action => en[action.labelKey]),
+    ['New...', 'Update', 'Edit...', 'Rename', 'Delete', 'Import...', 'Export...'],
+  );
+  // Rename is real now; Edit opens the read-only captured-layer dialog (shell);
+  // no list-side action stays pending.
+  assert.deepEqual(
+    LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'real').map(action => action.id),
+    ['new', 'update', 'rename', 'delete', 'import', 'export'],
+  );
+  assert.deepEqual(
+    LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'shell').map(action => action.id),
+    ['edit'],
+  );
+  assert.deepEqual(
+    LAYER_STATE_MANAGER_ACTIONS.filter(action => action.kind === 'pending').map(action => action.id),
+    [],
+  );
+  for (const action of LAYER_STATE_MANAGER_ACTIONS) {
+    assert.ok(zh[action.labelKey]?.trim(), `zh label ${action.labelKey}`);
+    assert.ok(en[action.labelKey]?.trim(), `en label ${action.labelKey}`);
+    assert.equal(action.real, undefined, `${action.id} carries no stale boolean`);
+    assert.equal(action.pendingKey, null, `${action.id} has no pending sentence`);
+  }
+});
+
+test('Update read-back checks newest position, layer count, description and mask', () => {
+  const answer = (states, cap = 32) => ({ states, cap });
+  const row = (name, extra = {}) => ({ name, layerCount: 6, ...extra });
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([row('Plan B', { layerCount: 3 }), row('Plan A')])),
+    { kind: 'ok', layerCount: 6 },
+  );
+  assert.deepEqual(
+    confirmLayerStateUpdate(
+      'Plan A',
+      null,
+      answer([row('Plan A', { description: 'note', restoreMask: 5 })]),
+      'note',
+      5,
+    ),
+    { kind: 'ok', layerCount: 6 },
+  );
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([row('Plan B', { layerCount: 3 })])),
+    { kind: 'missing' },
+  );
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([row('Plan A'), row('Plan B', { layerCount: 3 })])),
+    { kind: 'not_newest', layerCount: 6 },
+  );
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([row('Plan A', { layerCount: 5 })])),
+    { kind: 'count_mismatch', layerCount: 5, expected: 6 },
+  );
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', 6, answer([row('Plan A', { description: 'old' })]), 'new'),
+    { kind: 'description_mismatch', layerCount: 6, description: 'old', expected: 'new' },
+  );
+  assert.deepEqual(
+    confirmLayerStateUpdate(
+      'Plan A',
+      6,
+      answer([row('Plan A', { description: 'note', restoreMask: 5 })]),
+      'note',
+      7,
+    ),
+    { kind: 'mask_mismatch', layerCount: 6, mask: 5, expected: 7 },
+  );
+  // Non-integer expected count / absent metadata on old answers are tolerated.
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', Number.NaN, answer([row('Plan A', { layerCount: 5 })])),
+    { kind: 'ok', layerCount: 5 },
+  );
+  assert.deepEqual(
+    confirmLayerStateUpdate('Plan A', null, answer([row('Plan A')]), '', LAYER_STATE_MASK_ALL),
+    { kind: 'ok', layerCount: 6 },
+  );
+});
+export { en, layerRow, liveLayerRow, savedStateRow, zh };

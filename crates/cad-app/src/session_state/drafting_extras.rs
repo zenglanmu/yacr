@@ -28,6 +28,6 @@
 
 #![allow(unused_imports, unused_macros)]
 mod explode_mode;
-mod explode_mode_2;
+mod explode_mode_set;
 mod wipeout_frames;
 pub use wipeout_frames::{ChamferMethod, CornerModes, DraftingExtras, IsoPlane, WipeoutFrames};

@@ -62,7 +62,7 @@ use compare::{
 };
 
 mod counts;
-mod overkill_2;
+mod overkill;
 mod overkill_settings;
 pub(crate) use counts::{overkill_settings, Counts};
 pub use overkill_settings::OverkillSettings;

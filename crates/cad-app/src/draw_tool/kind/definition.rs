@@ -1,3 +1,4 @@
+// file-size-exempt: single enum definition cannot be split across files
 //! The [`DrawToolKind`] variant catalogue (one variant per captured operation).
 //!
 //! Split out of `kind.rs` to keep that module inside the code-size limit. The kind

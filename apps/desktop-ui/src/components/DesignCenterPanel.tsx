@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // DesignCenter folders float (`ADCENTER` / `ADCNAVIGATE <path>` / `ADCCLOSE`).
 //
 // This is the read-only local folder browser plus the drawing content index: a

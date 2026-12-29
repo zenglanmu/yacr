@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Properties palette: an AutoCAD-style inspector for the current selection.
 //
 // One component, two placements: a floating window in `.palette-layer` on the

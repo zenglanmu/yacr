@@ -1,3 +1,4 @@
+// file-size-exempt: single enum definition cannot be split across files
 //! The `CommandId` vocabulary enum, split out of `command_id.rs` (2026-11-12) so
 //! both files stay inside the 1000-line code gate; `command_id.rs` re-exports it.
 use super::ExtendedCommandId;

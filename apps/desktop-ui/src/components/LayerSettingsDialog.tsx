@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Layer Settings dialog: two-column layout matching the reference dialog.
 //
 // Left column: `New Layer Notification`, `Isolate Layer Settings`.

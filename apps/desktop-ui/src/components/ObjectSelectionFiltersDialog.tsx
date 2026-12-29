@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Object Selection Filters: AutoCAD's filter-by-property dialog (bare `FILTER`).
 //
 // Layout follows the AutoCAD 2024 Object Selection Filters dialog: the filter

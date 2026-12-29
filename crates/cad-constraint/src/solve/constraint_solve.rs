@@ -1,0 +1,484 @@
+
+/// One constraint over point indices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Constraint {
+    /// Two points share the same location.
+    Coincident { a: usize, b: usize },
+    /// The segment `a -> b` is parallel to the X axis.
+    Horizontal { a: usize, b: usize },
+    /// The segment `a -> b` is parallel to the Y axis.
+    Vertical { a: usize, b: usize },
+    /// `a1 -> b1` and `a2 -> b2` have parallel directions.
+    Parallel {
+        a1: usize,
+        b1: usize,
+        a2: usize,
+        b2: usize,
+    },
+    /// `a1 -> b1` and `a2 -> b2` are perpendicular.
+    Perpendicular {
+        a1: usize,
+        b1: usize,
+        a2: usize,
+        b2: usize,
+    },
+    /// Two segments have equal length.
+    EqualLength {
+        a1: usize,
+        b1: usize,
+        a2: usize,
+        b2: usize,
+    },
+    /// The distance between two points is the driving value.
+    Distance { a: usize, b: usize, value: f64 },
+    /// The angle between `a1 -> b1` and `a2 -> b2` is the driving value, in
+    /// radians in `(0, pi)` (an angle dimension is never a reflex angle).
+    Angle {
+        a1: usize,
+        b1: usize,
+        a2: usize,
+        b2: usize,
+        value: f64,
+    },
+    /// A circle/arc radius variable is the driving value.
+    Radius { radius: usize, value: f64 },
+    /// A circle/arc diameter variable is the driving value (`2 * radius`).
+    Diameter { radius: usize, value: f64 },
+    /// The signed horizontal (`axis = 0`) or vertical (`axis = 1`) separation of
+    /// two points is the driving value. The application chooses the sign from
+    /// the current geometry, so the persisted dimension stays positive.
+    AxisDistance {
+        a: usize,
+        b: usize,
+        axis: usize,
+        value: f64,
+    },
+    /// One point's X (`axis = 0`) or Y (`axis = 1`) coordinate is the driving
+    /// value relative to the world origin.
+    Coordinate {
+        point: usize,
+        axis: usize,
+        value: f64,
+    },
+    /// The segment `a -> b` is tangent to the circle/arc whose center is point
+    /// `center` and whose radius is the radius variable `radius`.
+    ///
+    /// The signed distance of the center from the infinite line `a -> b` is
+    /// `cross(b - a, center - a) / |b - a|` (positive on the left of
+    /// `a -> b`). `side` is `Some(+1)` or `Some(-1)` and picks which of the two
+    /// symmetric tangent placements the residual asks for:
+    /// `signed_distance - side * radius`. `None` is the legacy form: the side
+    /// is derived from the current geometry (`signed_distance < 0` → `-1`,
+    /// otherwise `+1`) so the center stays on the side it currently occupies.
+    Tangent {
+        a: usize,
+        b: usize,
+        center: usize,
+        radius: usize,
+        side: Option<f64>,
+    },
+    /// The segment `a -> b` is tangent to the fixed ellipse with center
+    /// `center` (model XY), unit major direction `e1`, unit minor direction
+    /// `e2`, semi-major `major` and semi-minor `minor`.
+    ///
+    /// The ellipse is an entity constant, not a solver variable: only the line
+    /// endpoints move. With `u = (b - a) / |b - a|` and the unit left normal
+    /// `n = (-u.y, u.x)`, the signed distance of the center from the line is
+    /// `dot(n, center - a)` (positive on the left of `a -> b`, the same
+    /// convention as `Constraint::Tangent`). The support half-width of the
+    /// ellipse along `n` is
+    /// `h = sqrt((major * dot(n, e1))^2 + (minor * dot(n, e2))^2)`, always
+    /// positive. The single residual is `signed - side * h`: `Some(+1)` or
+    /// `Some(-1)` picks the tangent placement, and `None` derives the side from
+    /// the current geometry (`signed < 0` -> `-1`, otherwise `+1`). A
+    /// zero-length line is `SolveError::Degenerate`; non-finite/non-positive
+    /// semi-axes or a non-finite frame are `SolveError::InvalidEllipse`; a
+    /// side other than `+1`/`-1` is `SolveError::InvalidTangentSide`. The
+    /// tangency point along the line is not constrained.
+    TangentEllipse {
+        a: usize,
+        b: usize,
+        center: [f64; 2],
+        e1: [f64; 2],
+        e2: [f64; 2],
+        major: f64,
+        minor: f64,
+        side: Option<f64>,
+    },
+    /// The POINT `point` is the midpoint of the segment `a -> b`.
+    ///
+    /// The two residuals are `point - (a + b) / 2` in X and Y, so no side or
+    /// direction is stored: the point stays between the two endpoints.
+    Midpoint { point: usize, a: usize, b: usize },
+    /// The POINT `point` is the mid-sweep point of the ARC whose center is
+    /// point `center`, whose radius variable is `radius` and whose unit
+    /// direction from the center to the mid-sweep point is the constant `e`
+    /// in the solver plane.
+    ///
+    /// The application computes `e = (cos(start + sweep / 2), sin(start +
+    /// sweep / 2))` from the ARC entity's stored angles (model XY, the same
+    /// convention as the arc tessellation) when it builds the constraint; the
+    /// arc sweep itself is not a solver variable. The two residuals are
+    /// `p.x - (center.x + radius * e[0])` and
+    /// `p.y - (center.y + radius * e[1])`, so the point lands on the arc's
+    /// mid-sweep point. Center and radius are solver variables: a free arc may
+    /// move and resize. A non-finite direction is
+    /// `SolveError::InvalidMidpointArc`.
+    MidpointArc {
+        point: usize,
+        center: usize,
+        radius: usize,
+        e: [f64; 2],
+    },
+    /// Points `p1` and `p2` are mirror images about the infinite line `a -> b`.
+    ///
+    /// With `u = (b - a) / |b - a|` (the same unit direction the other
+    /// direction constraints use) and `m = (p1 + p2) / 2`, the two residuals
+    /// are the signed distance of the midpoint from the line
+    /// `cross(u, m - a)` (positive on the left of `a -> b`) and the component
+    /// of `p2 - p1` along the line `dot(u, p2 - p1)`. Both zero mean the
+    /// midpoint lies on the axis and the pair is perpendicular to it — the
+    /// definition of a reflection. A zero-length axis is `SolveError::Degenerate`.
+    SymmetricAboutLine {
+        p1: usize,
+        p2: usize,
+        a: usize,
+        b: usize,
+    },
+    /// Two CIRCLE/ARC entities are mirror images about the infinite line
+    /// `a -> b`, including their centers and radii.
+    ///
+    /// `c1`/`c2` are the center point variables and `r1`/`r2` the radius
+    /// variables. With `u = (b - a) / |b - a|` and
+    /// `m = (c1 + c2) / 2`, the three residuals are the signed distance of the
+    /// midpoint from the line `cross(u, m - a)`, the component of `c2 - c1`
+    /// along the line `dot(u, c2 - c1)` (both zero mean the centers are
+    /// reflections of each other) and `r1 - r2` (equal radii). A zero-length
+    /// axis is `SolveError::Degenerate`.
+    SymmetricRadials {
+        c1: usize,
+        c2: usize,
+        r1: usize,
+        r2: usize,
+        a: usize,
+        b: usize,
+    },
+    /// One point is pinned to the target `(x, y)`.
+    ///
+    /// The two residuals are `p.x - x` and `p.y - y`. A `FIX` relation is
+    /// rebuilt as one `FixedPoint` per LINE endpoint, one for a POINT entity,
+    /// and one for a CIRCLE/ARC center plus the existing `Radius` primitive
+    /// for the radius.
+    FixedPoint { point: usize, x: f64, y: f64 },
+    /// The point `point` lies on the infinite line through `a` and `b`.
+    ///
+    /// With `u = (b - a) / |b - a|` (the same unit direction the other
+    /// direction constraints use), the single residual is
+    /// `cross(u, p - a)` — the signed distance of the point from the line,
+    /// positive on the left of `a -> b`. A zero-length line is
+    /// `SolveError::Degenerate`.
+    PointOnLine { point: usize, a: usize, b: usize },
+    /// The point `point` lies on the circle whose center is point `center`
+    /// and whose radius variable is `radius`.
+    ///
+    /// The single residual is `|p - c| - r`. `r` is a solver variable, so the
+    /// projection may move the point, the center and/or the radius; the
+    /// radius value is not validated here (a non-positive radius still
+    /// produces `|p - c| - r`, and the caller refuses an invalid final
+    /// radius when writing back).
+    PointOnCircle {
+        point: usize,
+        center: usize,
+        radius: usize,
+    },
+    /// The point `point` lies on the ARC segment whose center is point
+    /// `center`, whose radius variable is `radius`, and whose constant sweep
+    /// runs from `start` by `sweep` radians (signed; the same model-XY
+    /// angle convention as the arc tessellation, `start`/`sweep` are not
+    /// solver variables).
+    ///
+    /// The two residuals are `p - q` in X and Y, where `q` is the point of
+    /// the arc segment nearest to `p`. Let `v = p - c`, `dist = |v|`,
+    /// `phi = atan2(v.y, v.x)` and `wrap(x)` reduce an angle to `[0, 2*pi)`:
+    ///
+    /// * `dist <= 1e-12` (the point coincides with the center): the direction
+    ///   is undefined, so `q = c + r * dir(start + sweep / 2)` (the arc's
+    ///   mid-sweep direction).
+    /// * Otherwise the angle is inside the sweep when, for `sweep >= 0`,
+    ///   `wrap(phi - start) <= sweep` (a full turn `sweep = 2*pi` contains
+    ///   every angle), or, for `sweep < 0`, `wrap(start - phi) <= |sweep|`.
+    ///   Both endpoints are included (`delta == sweep` / `delta == |sweep|`).
+    ///   Inside: `q = c + r * (v / dist)` (radial projection; the residual is
+    ///   the radial vector `(dist - r) * (v / dist)`, so its component along
+    ///   the tangent is zero). Outside: with `E0 = c + r * dir(start)` and
+    ///   `E1 = c + r * dir(start + sweep)`, `q` is whichever endpoint is
+    ///   nearer to `p` (ties keep `E0`).
+    ///
+    /// `center` and `radius` are solver variables, so a free arc may move
+    /// and resize; the arc's `start`/`sweep` are preserved by the write-back.
+    /// A zero radius makes the arc degenerate to its center: every branch
+    /// then yields `q = c` and the residual is `p - c` (no special case is
+    /// needed). A non-finite `start`/`sweep`, or a non-finite radius value,
+    /// is `SolveError::InvalidArc`. A non-positive radius is not validated
+    /// here (the application refuses an invalid final radius on write-back).
+    PointOnArc {
+        point: usize,
+        center: usize,
+        radius: usize,
+        start: f64,
+        sweep: f64,
+    },
+    /// The point `point` lies on the fixed ellipse with center `center`, unit
+    /// major direction `e1`, unit minor direction `e2`, semi-major `a` and
+    /// semi-minor `b`.
+    ///
+    /// The ellipse is an entity constant, not a solver variable: only the
+    /// POINT's XY coordinates move. With `d = p - center`, the single residual
+    /// is `(dot(d, e1) / a)^2 + (dot(d, e2) / b)^2 - 1`; it is zero on the
+    /// supporting ellipse. `a`/`b` must be finite and greater than `1e-9` and
+    /// `e1`/`e2` finite, otherwise the solve fails with
+    /// `SolveError::InvalidEllipse` (the application refuses a degenerate or
+    /// non-XY-parallel ellipse before building the constraint).
+    PointOnEllipse {
+        point: usize,
+        center: [f64; 2],
+        e1: [f64; 2],
+        e2: [f64; 2],
+        a: f64,
+        b: f64,
+    },
+    /// The point `point` lies on the ELLIPSE ARC segment of the fixed ellipse
+    /// (`center`, unit `e1`/`e2`, semi-axes `major`/`minor`), where
+    /// `E(theta) = center + major*cos(theta)*e1 + minor*sin(theta)*e2` covers
+    /// the closed interval between `start` and `start + sweep` (the sign of
+    /// `sweep` only orders the endpoints; `|sweep| >= 2*pi` is the whole
+    /// ellipse). The ellipse and its sweep are constants; only the POINT XY
+    /// moves.
+    ///
+    /// The two residuals are `p - q`, `q = E(theta*)` nearest to `p`. With
+    /// `px = dot(p - center, e1)`, `py = dot(p - center, e2)`, the stationary
+    /// equation is `f(theta) = (major^2 - minor^2)*sin(theta)*cos(theta) -
+    /// major*px*sin(theta) + minor*py*cos(theta) = 0` (`f = -g'/2`). The
+    /// solver scans 32 equal subintervals, bisects 40 times on sign changes,
+    /// treats a sampled `|f| <= 1e-9` as a root, and picks the nearest of the
+    /// roots and endpoints `E(lo)`/`E(hi)` (ties keep the earlier candidate:
+    /// roots in angle order, then `lo`, then `hi`). A tiny/zero sweep reduces
+    /// to its endpoint(s); `major == minor` uses the `PointOnArc` circle rule.
+    /// Non-finite frame/angle/semi-axis or a non-positive semi-axis is
+    /// `SolveError::InvalidEllipse`.
+    PointOnEllipseArc {
+        point: usize,
+        center: [f64; 2],
+        e1: [f64; 2],
+        e2: [f64; 2],
+        major: f64,
+        minor: f64,
+        start: f64,
+        sweep: f64,
+    },
+}
+/// Solver limits. The defaults are small on purpose: a sketch edit must not
+/// become an unbounded background job.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SolveOptions {
+    pub tolerance: f64,
+    pub max_iterations: usize,
+}
+impl Default for SolveOptions {
+    fn default() -> Self {
+        Self {
+            tolerance: 1e-9,
+            max_iterations: 60,
+        }
+    }
+}
+/// Why a solve could not even be attempted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SolveError {
+    /// A constraint names a point outside the supplied vector.
+    IndexOutOfRange { index: usize, points: usize },
+    /// A direction constraint was given a zero-length segment.
+    Degenerate { a: usize, b: usize },
+    /// A driving distance is negative or non-finite.
+    InvalidDistance,
+    /// A driving angle is outside `(0, pi)` or non-finite.
+    InvalidAngle,
+    /// A radius/diameter variable index is outside the supplied vector.
+    RadiusIndexOutOfRange { index: usize, radii: usize },
+    /// A driving radius/diameter is non-positive or non-finite.
+    InvalidRadius,
+    /// An axis is not 0/1, or a driving coordinate is non-finite.
+    InvalidCoordinate,
+    /// A tangent constraint's side is neither `+1` nor `-1`.
+    InvalidTangentSide,
+    /// A point-on-ellipse (arc) constraint has a non-positive/non-finite
+    /// semi-axis, a non-finite axis direction or a non-finite start/sweep.
+    InvalidEllipse,
+    /// A midpoint-on-arc constraint has a non-finite direction.
+    InvalidMidpointArc,
+    /// A point-on-arc constraint has a non-finite start, sweep or radius.
+    InvalidArc,
+}
+/// The solver verdict.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SolveStatus {
+    Solved,
+    UnderConstrained,
+    Conflict,
+    NotConverged,
+}
+/// One solved (or attempted) configuration.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Solution {
+    pub points: Vec<Point>,
+    /// Final radius values, one per supplied radius variable.
+    pub radii: Vec<f64>,
+    /// Root-mean-square residual of the final configuration.
+    pub residual: f64,
+    pub iterations: usize,
+    /// Rank of the final Jacobian (finite differences).
+    pub rank: usize,
+    /// Number of scalar variables (two per point).
+    pub variables: usize,
+    pub status: SolveStatus,
+}
+impl Solution {
+    /// Remaining degrees of freedom (`variables - rank`), zero for a fully
+    /// constrained sketch.
+    pub fn degrees_of_freedom(&self) -> usize {
+        self.variables.saturating_sub(self.rank)
+    }
+}
+pub(crate) const FD_STEP: f64 = 1e-7;
+pub(crate) const RANK_TOLERANCE: f64 = 1e-9;
+/// Project `points` onto `constraints` from the supplied starting geometry.
+///
+/// A point-only sketch has no radius variables; use [`solve_with_radii`] when a
+/// circle/arc radius is part of the model.
+pub fn solve(
+    points: &[Point],
+    constraints: &[Constraint],
+    options: SolveOptions,
+) -> Result<Solution, SolveError> {
+    solve_with_radii(points, &[], constraints, options)
+}
+/// Project points **and** radius variables onto `constraints`.
+pub fn solve_with_radii(
+    points: &[Point],
+    radii: &[f64],
+    constraints: &[Constraint],
+    options: SolveOptions,
+) -> Result<Solution, SolveError> {
+    let variables = points.len() * 2 + radii.len();
+    let mut state = points.to_vec();
+    let mut state_radii = radii.to_vec();
+    let mut lambda = 1e-9_f64;
+    let mut iterations = 0usize;
+    let mut residual = residual_norm(&state, &state_radii, constraints)?;
+
+    while iterations < options.max_iterations && residual > options.tolerance {
+        let jacobian = jacobian(&state, &state_radii, constraints, variables)?;
+        let residual_vector = residuals(&state, &state_radii, constraints)?;
+        let m = residual_vector.len();
+        if m == 0 {
+            break;
+        }
+        // Normal equations (J^T J + lambda I) dx = -J^T r.
+        let mut normal = vec![vec![0.0; variables]; variables];
+        let mut rhs = vec![0.0; variables];
+        for row in 0..m {
+            for i in 0..variables {
+                if jacobian[row][i] == 0.0 {
+                    continue;
+                }
+                rhs[i] -= jacobian[row][i] * residual_vector[row];
+                for j in 0..variables {
+                    normal[i][j] += jacobian[row][i] * jacobian[row][j];
+                }
+            }
+        }
+        for (i, row) in normal.iter_mut().enumerate() {
+            row[i] += lambda;
+        }
+        let Some(delta) = solve_linear(&normal, &rhs) else {
+            lambda *= 100.0;
+            if lambda > 1e12 {
+                break;
+            }
+            continue;
+        };
+        let mut candidate = state.clone();
+        let mut candidate_radii = state_radii.clone();
+        for (index, value) in delta.iter().enumerate() {
+            if index < state.len() * 2 {
+                candidate[index / 2][index % 2] += value;
+            } else {
+                candidate_radii[index - state.len() * 2] += value;
+            }
+        }
+        let next = residual_norm(&candidate, &candidate_radii, constraints)?;
+        if next < residual {
+            state = candidate;
+            state_radii = candidate_radii;
+            residual = next;
+            lambda = (lambda * 0.25).max(1e-12);
+        } else {
+            lambda *= 10.0;
+            if lambda > 1e12 {
+                break;
+            }
+        }
+        iterations += 1;
+    }
+
+    let jacobian = jacobian(&state, &state_radii, constraints, variables)?;
+    let rank = matrix_rank(&jacobian, variables);
+    let status = if residual > options.tolerance {
+        if iterations >= options.max_iterations {
+            SolveStatus::NotConverged
+        } else {
+            SolveStatus::Conflict
+        }
+    } else if rank < variables {
+        SolveStatus::UnderConstrained
+    } else {
+        SolveStatus::Solved
+    };
+    Ok(Solution {
+        points: state,
+        radii: state_radii,
+        residual,
+        iterations,
+        rank,
+        variables,
+        status,
+    })
+}
+pub(crate) fn point(state: &[Point], index: usize) -> Result<Point, SolveError> {
+    state
+        .get(index)
+        .copied()
+        .ok_or(SolveError::IndexOutOfRange {
+            index,
+            points: state.len(),
+        })
+}
+pub(crate) fn direction(state: &[Point], a: usize, b: usize) -> Result<[f64; 2], SolveError> {
+    let first = point(state, a)?;
+    let second = point(state, b)?;
+    let direction = [second[0] - first[0], second[1] - first[1]];
+    let length = direction[0].hypot(direction[1]);
+    if length <= 1e-12 {
+        return Err(SolveError::Degenerate { a, b });
+    }
+    Ok([direction[0] / length, direction[1] / length])
+}
+pub(crate) fn radius_value(radii: &[f64], index: usize) -> Result<f64, SolveError> {
+    radii
+        .get(index)
+        .copied()
+        .ok_or(SolveError::RadiusIndexOutOfRange {
+            index,
+            radii: radii.len(),
+        })
+}

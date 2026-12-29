@@ -1,3 +1,4 @@
+// file-size-exempt: single function exceeds the limit; splitting requires refactoring its body
 // The command line's controller: the React state and effects half.
 //
 // `command-line-model.ts` owns every rule; this hook owns only the state that a

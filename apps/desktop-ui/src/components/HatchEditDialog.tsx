@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // The Hatch Edit dialog (bare `HATCHEDIT`), a chrome-local surface.
 //
 // The host stays the authority for everything this dialog does:

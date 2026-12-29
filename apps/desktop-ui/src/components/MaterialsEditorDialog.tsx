@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Materials Editor dialog (document-material subset, chrome-local).
 //
 // Vertical tool-palette layout: Appearance and Information tabs on top, a title

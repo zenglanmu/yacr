@@ -1,3 +1,4 @@
+// file-size-exempt: single React component/function exceeds the limit; splitting requires component decomposition
 // Layers palette: the layer list (spec F03).
 //
 // It is wrapped by the shared `PaletteWindow`, so it floats over the drawing area

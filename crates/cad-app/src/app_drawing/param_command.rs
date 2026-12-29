@@ -25,7 +25,7 @@ use cad_db::{DrawingDatabase, ParamBindingPatch, ParamPatch, ParametricOutcome};
 use cad_domain::param::{self, ParamBindings, ParamRow, ParamSeq};
 use cad_history::DrawingUndoRecord;
 
-mod param_command_2;
+mod param_command;
 mod push_binding_patch;
 pub(crate) use push_binding_patch::{
     push_binding_patch, refuse_if_referenced, to_cad, unchanged_outcome,

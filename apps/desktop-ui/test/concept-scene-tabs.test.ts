@@ -10,7 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { readCatalog, readModule } from './helpers.ts';
+import { readCatalog, readModule, readSplitSource } from './helpers.ts';
 import { createTranslator } from '../src/i18n.ts';
 import { SCENES_COMMAND, readScenes } from '../src/domains/concept/scenes.ts';
 import {
@@ -51,10 +51,7 @@ test('the Scene command builders follow the host trimmed-remainder grammar', asy
 
   // Pin the host grammar this matches: SAVE/RESTORE keep the trimmed remainder
   // as one name (spaces included) and require it to be non-empty.
-  const grammar = await readFile(
-    new URL('../../../crates/cad-ui-core/src/session/commands/scene_grammar.rs', import.meta.url),
-    'utf8',
-  );
+  const grammar = await readSplitSource(new URL('../../../crates/cad-ui-core/src/session/commands/scene_grammar.rs', import.meta.url));
   assert.ok(grammar.includes('"SAVE" if !rest.is_empty() => Some(SceneCommand::Save(rest.to_string()))'));
   assert.ok(grammar.includes('"RESTORE" if !rest.is_empty() => Some(SceneCommand::Restore(rest.to_string()))'));
   assert.ok(grammar.includes('"DELETE" if !rest.is_empty() => Some(SceneCommand::Delete(rest.to_string()))'));

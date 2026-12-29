@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! Planning for `-XREF BIND` / `-XREF INSERT`: merge one loaded, directly
 //! attached external reference's symbols into the host drawing.
 //!

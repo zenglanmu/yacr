@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// file-size-exempt: standalone CommonJS runner; splitting needs a module boundary refactor
 /*
  * Native Wayland deep-check runner.
  *

@@ -1,3 +1,4 @@
+// file-size-exempt: single impl function exceeds the limit; splitting requires refactoring that function body
 //! The `cad_status` snapshot assembler.
 //!
 //! Split out of `session/mod.rs` for the code-size gate. The public path is

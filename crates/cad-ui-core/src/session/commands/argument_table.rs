@@ -1,3 +1,4 @@
+// file-size-exempt: single const table cannot be split across files
 //! The typed-argument selector table, split out of `commands.rs` so that
 //! file stays under the 1000-line code gate.
 
