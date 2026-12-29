@@ -486,4 +486,11 @@
 /// archive carrying either key; a legacy sweep row without them still opens,
 /// and its rebuild refuses with `feature.sweep_settings_missing` instead of
 /// guessing the twist settings.
-pub const FORMAT_MINOR: u32 = 101;
+///
+/// `102` adds `tables/rebar-cover.json`: one singleton row
+/// `{ "distance": <f64>, "name": <String> }` holding the document's default
+/// concrete cover thickness and name. The writer emits the table only when a
+/// row exists, so a document without cover settings keeps its lower minor. A
+/// pre-102 reader does not model the table and would drop the setting, so the
+/// read gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 102;

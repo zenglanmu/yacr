@@ -36,6 +36,7 @@ mod pbr;
 mod plot;
 mod point_cloud;
 mod point_style;
+mod rebar_cover;
 mod resources;
 mod scale;
 mod scale_edit;

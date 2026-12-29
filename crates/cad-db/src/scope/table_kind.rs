@@ -232,6 +232,11 @@ pub enum TableKind {
     /// Host/session metadata written only when the document has at least one
     /// record; contributes the minor-99 tier.
     DrawingViewRotations,
+    /// Document-level rebar cover settings (`tables/rebar-cover.json`): one
+    /// singleton row `{ distance, name }` holding the default concrete cover
+    /// thickness and name. Document content like [`TableKind::Sections`];
+    /// contributes the minor-102 tier and is written only when a row exists.
+    RebarCover,
 }
 /// The set of persisted rows one commit made stale.
 ///

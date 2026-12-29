@@ -55,6 +55,7 @@ impl DrawingDatabase {
         let scenes = super::super::scene::decode_scenes(&snapshot.tables)?;
         let display = super::super::display::decode_display(&snapshot.tables)?;
         let section = super::super::section::decode_section(&snapshot.tables)?;
+        let rebar_cover = super::super::rebar_cover::decode_rebar_cover(&snapshot.tables)?;
         let guides = super::super::guide::decode_guides(&snapshot.tables)?;
         if !parameters.is_empty() {
             checked(
@@ -120,6 +121,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_section_plane(Some(plane)),
                 table_entry(TableKind::Sections),
+            )?;
+        }
+        if let Some(cover) = rebar_cover {
+            checked(
+                builder.set_rebar_cover(Some(cover)),
+                table_entry(TableKind::RebarCover),
             )?;
         }
         for layer in tables.layers.values() {

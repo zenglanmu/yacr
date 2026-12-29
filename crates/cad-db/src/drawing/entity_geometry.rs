@@ -448,6 +448,9 @@ pub struct DrawingDatabase {
     pub(crate) display: cad_domain::display::DisplaySettings,
     /// The optional section plane (`tables/sections.json`, minor 32).
     pub(crate) section: Option<cad_domain::section::SectionPlane>,
+    /// Document-level rebar cover settings (`tables/rebar-cover.json`, minor
+    /// 102). `None` when the document has no cover row.
+    pub(crate) rebar_cover: Option<RebarCover>,
     /// Persisted construction guides (`tables/guides.json`, minor 26). Empty for
     /// a document without guides.
     pub(crate) guides: cad_domain::guide::GuideTable,

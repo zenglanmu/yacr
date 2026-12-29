@@ -11,7 +11,7 @@ use super::*;
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 48] = [
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 49] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -106,4 +106,7 @@ pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 48] = [
         TableKind::DrawingViewRotations,
         "tables/drawing-view-rotations.json",
     ),
+    // Document-level rebar cover settings (minor 102). Opaque rows here:
+    // `cad-db` owns the `{ distance, name }` row shape and validation.
+    (TableKind::RebarCover, "tables/rebar-cover.json"),
 ];

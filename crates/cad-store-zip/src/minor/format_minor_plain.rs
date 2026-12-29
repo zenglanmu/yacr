@@ -328,6 +328,13 @@ pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED: u32 = 100;
 /// row still opens, and its rebuild refuses with
 /// `feature.sweep_settings_missing` rather than guessing the twist settings.
 pub(crate) const FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS: u32 = 101;
+/// Document-level rebar cover settings (`tables/rebar-cover.json`, minor 102):
+/// one singleton row `{ distance, name }` holding the default concrete cover
+/// thickness and name. The writer emits the table only when a row exists, so a
+/// document without cover settings keeps its lower minor. A pre-102 reader does
+/// not model the table and would silently drop the setting, so the read gate
+/// refuses a lower-minor archive carrying it.
+pub(crate) const FORMAT_MINOR_REBAR_COVER: u32 = 102;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -393,6 +400,7 @@ const _: () =
 const _: () = assert!(
     FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED + 1 == FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS
 );
+const _: () = assert!(FORMAT_MINOR_REBAR_COVER == FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -438,6 +446,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Rebar cover settings are the newest tier (102): a pre-102 reader does
+    // not model `tables/rebar-cover.json` and would drop the document's cover
+    // setting. A document without the table keeps its lower minor.
+    if snapshot.has_rebar_cover() {
+        return FORMAT_MINOR_REBAR_COVER;
+    }
     // Sweep feature-history twist settings are the newest tier (101): a
     // pre-101 reader cannot replay the sweep twist and would drop the keys or
     // guess the geometry. Legacy sweep rows without the keys and non-sweep

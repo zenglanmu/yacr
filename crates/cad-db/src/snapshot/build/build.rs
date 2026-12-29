@@ -144,6 +144,13 @@ impl DrawingDatabase {
         if !section.is_empty() {
             tables.set(TableKind::Sections, section);
         }
+        // Document-level rebar cover settings (minor 102). Written only when
+        // a row exists, so a document without cover settings keeps its lower
+        // minor.
+        let rebar_cover = super::super::rebar_cover::encode_rebar_cover(self);
+        if !rebar_cover.is_empty() {
+            tables.set(TableKind::RebarCover, rebar_cover);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

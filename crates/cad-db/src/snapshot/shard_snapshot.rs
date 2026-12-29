@@ -185,6 +185,8 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::Fields => "tables/fields.json",
         TableKind::DrawingRevisions => "tables/drawing-revisions.json",
         TableKind::DrawingViewRotations => "tables/drawing-view-rotations.json",
+        // Document-level rebar cover settings (minor 102).
+        TableKind::RebarCover => "tables/rebar-cover.json",
     }
 }
 /// The archive entry carrying model metadata.
