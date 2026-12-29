@@ -1,13 +1,14 @@
-// Project Browser 2026: cross-tab search, expansion restoration, keyboard
+// Project Browser 2026: single-tree search, expansion restoration, keyboard
 // traversal over search results and context-menu viewport clamping.
 //
 // Pure-model contract tests only: no React, no DOM and no host calls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { browserTreeForQuery } from '../src/domains/bim/dock-model.ts';
 import {
   browserEdgeActiveRow,
   browserNodeIsActionable,
-  browserSectionsForView,
+  browserVisibleNodeCount,
   clampMenuPosition,
   flattenVisibleRows,
   stepBrowserActiveRow,
@@ -17,10 +18,16 @@ function fakeTranslate(key, params) {
   const table = {
     'fake.views': 'Views',
     'fake.legends': 'Legends',
+    'fake.schedules': 'Schedules',
+    'fake.sheets': 'Sheets',
+    'fake.families': 'Families',
     'fake.groups': 'Groups',
     'fake.links': 'Links',
     'fake.views.empty': 'No views.',
     'fake.legends.empty': 'No legends.',
+    'fake.schedules.empty': 'No schedules.',
+    'fake.sheets.empty': 'No sheets.',
+    'fake.families.empty': 'No families.',
     'fake.groups.empty': 'No groups.',
     'fake.links.empty': 'No links.',
   };
@@ -31,9 +38,9 @@ function fakeTranslate(key, params) {
   return out;
 }
 
-// Every fixed category with a hit for "plan" except the honestly empty Legends
-// category, so the fixed category order and the "only hit categories" rule are
-// both visible.
+// Every fixed group with a hit for "plan" except the honestly empty Legends
+// group, so the canonical group order and the "only hit groups" rule are both
+// visible.
 const PLAN_SECTIONS = [
   {
     key: 'views',
@@ -131,14 +138,14 @@ const TREE_SECTIONS = [
   },
 ];
 
-test('a query searches every category in fixed order and keeps only hit categories', () => {
-  const fromLegends = browserSectionsForView(PLAN_SECTIONS, 'legends', 'plan', fakeTranslate);
-  assert.deepEqual(fromLegends.map(section => section.key), [
+test('a query searches every group in canonical order and keeps only hit groups', () => {
+  const found = browserTreeForQuery(PLAN_SECTIONS, 'plan', fakeTranslate);
+  assert.deepEqual(found.map(section => section.key), [
     'views', 'schedules', 'sheets', 'families', 'groups', 'links',
   ]);
-  assert.equal(fromLegends.some(section => section.key === 'legends'), false,
-    'the empty Legends category never renders a hit of its own');
-  assert.deepEqual(fromLegends.map(section => section.nodes.map(node => node.label)), [
+  assert.equal(found.some(section => section.key === 'legends'), false,
+    'the empty Legends group never renders a hit of its own');
+  assert.deepEqual(found.map(section => section.nodes.map(node => node.label)), [
     ['Plan View'],
     ['Plan Schedule'],
     ['Plan Sheet'],
@@ -146,83 +153,90 @@ test('a query searches every category in fixed order and keeps only hit categori
     ['Plan Group'],
     ['Plan Link'],
   ]);
+  assert.deepEqual(found.map(section => section.nodes.length), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(found.map(section => section.nodes[0].key), [
+    'view:plan', 'schedule:plan', 'sheet:plan', 'family:plan', 'group:plan', 'link:plan',
+  ]);
 
-  // The query wins over the active tab: every tab sees the same result set.
-  for (const tab of ['all', 'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links']) {
-    assert.deepEqual(
-      browserSectionsForView(PLAN_SECTIONS, tab, 'plan', fakeTranslate).map(section => section.key),
-      fromLegends.map(section => section.key),
-      tab,
-    );
-  }
-
-  assert.deepEqual(browserSectionsForView(PLAN_SECTIONS, 'views', 'nothing', fakeTranslate), []);
-  assert.deepEqual(browserSectionsForView(PLAN_SECTIONS, 'legends', 'legend', fakeTranslate), [],
+  assert.deepEqual(browserTreeForQuery(PLAN_SECTIONS, 'nothing', fakeTranslate), []);
+  assert.deepEqual(browserTreeForQuery(PLAN_SECTIONS, 'legend', fakeTranslate), [],
     'Legends has no host rows to match');
 });
 
-test('clearing the query returns to the active tab and restores the stored expansion', () => {
+test('clearing the query restores the complete tree and the stored expansion', () => {
   const collapsedSections = new Set(['views', 'groups', 'links']);
   const expandedNodes = new Set();
 
-  const found = browserSectionsForView(TREE_SECTIONS, 'views', 'plan', fakeTranslate);
+  const found = browserTreeForQuery(TREE_SECTIONS, 'plan', fakeTranslate);
   assert.deepEqual(found.map(section => section.key), ['views', 'links']);
   const searchRows = flattenVisibleRows(found, collapsedSections, expandedNodes, true);
   assert.deepEqual(searchRows.map(row => [row.key, row.depth]), [
-    ['view:a', 0],
-    ['view:a:child', 1],
-    ['link:1', 0],
+    ['views', 0],
+    ['view:a', 1],
+    ['view:a:child', 2],
+    ['links', 0],
+    ['link:1', 1],
   ], 'search results are forced open regardless of the stored collapse set');
 
   // The stored sets were read, never mutated.
   assert.deepEqual([...collapsedSections], ['views', 'groups', 'links']);
   assert.deepEqual([...expandedNodes], []);
 
-  const cleared = browserSectionsForView(TREE_SECTIONS, 'views', '', fakeTranslate);
-  assert.deepEqual(cleared.map(section => section.key), ['views'],
-    'clearing the query restores the active tab view');
+  const cleared = browserTreeForQuery(TREE_SECTIONS, '', fakeTranslate);
+  assert.deepEqual(cleared.map(section => section.key), [
+    'views', 'legends', 'groups', 'links',
+  ], 'clearing the query restores the complete canonical tree');
   assert.deepEqual(
     flattenVisibleRows(cleared, collapsedSections, expandedNodes, false).map(row => row.key),
-    [],
+    ['views', 'legends', 'groups', 'links'],
     'the stored collapse state applies again after the query is cleared',
   );
-  const clearedOtherTab = browserSectionsForView(TREE_SECTIONS, 'groups', '  ', fakeTranslate);
-  assert.deepEqual(clearedOtherTab.map(section => section.key), ['groups']);
+  assert.deepEqual(
+    browserTreeForQuery(TREE_SECTIONS, '  ', fakeTranslate).map(section => section.key),
+    ['views', 'legends', 'groups', 'links'],
+  );
 });
 
 test('search results keep parents and children for keyboard traversal and Enter', () => {
-  const visible = browserSectionsForView(TREE_SECTIONS, 'views', 'member', fakeTranslate);
+  const visible = browserTreeForQuery(TREE_SECTIONS, 'member', fakeTranslate);
   assert.deepEqual(visible.map(section => section.key), ['groups']);
   assert.equal(visible[0].nodes[0].label, 'Walls');
   assert.deepEqual(visible[0].nodes[0].children?.map(node => node.label), ['Member 1', 'Member 2']);
 
   const rows = flattenVisibleRows(visible, new Set(['groups']), new Set(), true);
-  assert.deepEqual(rows.map(row => row.key), ['group:1', 'group:1:m1', 'group:1:m2']);
+  assert.deepEqual(rows.map(row => row.key), [
+    'groups', 'group:1', 'group:1:m1', 'group:1:m2',
+  ]);
+  assert.equal(rows[0].kind, 'group');
+  assert.equal(browserVisibleNodeCount(rows), 3, 'the root group header is not an item');
 
-  assert.equal(stepBrowserActiveRow(rows, null, 'down'), 'group:1');
+  assert.equal(stepBrowserActiveRow(rows, null, 'down'), 'groups');
+  assert.equal(stepBrowserActiveRow(rows, 'groups', 'down'), 'group:1');
   assert.equal(stepBrowserActiveRow(rows, 'group:1', 'down'), 'group:1:m1');
   assert.equal(stepBrowserActiveRow(rows, 'group:1:m1', 'down'), 'group:1:m2');
   assert.equal(stepBrowserActiveRow(rows, 'group:1:m2', 'down'), 'group:1:m2');
   assert.equal(stepBrowserActiveRow(rows, 'group:1:m2', 'up'), 'group:1:m1');
-  assert.equal(browserEdgeActiveRow(rows, 'first'), 'group:1');
+  assert.equal(browserEdgeActiveRow(rows, 'first'), 'groups');
   assert.equal(browserEdgeActiveRow(rows, 'last'), 'group:1:m2');
   assert.equal(browserEdgeActiveRow([], 'first'), null);
   assert.equal(browserEdgeActiveRow([], 'last'), null);
 
   // Enter targets are judged on the same filtered rows: Member 1 has real
   // entity ids, Member 2 has none, and the parent group has no target.
-  assert.equal(browserNodeIsActionable(rows[0].node), false);
-  assert.equal(browserNodeIsActionable(rows[1].node), true);
-  assert.equal(browserNodeIsActionable(rows[2].node), false);
+  const nodeRows = rows.filter(row => row.kind === 'node');
+  assert.equal(browserNodeIsActionable(nodeRows[0].node), false);
+  assert.equal(browserNodeIsActionable(nodeRows[1].node), true);
+  assert.equal(browserNodeIsActionable(nodeRows[2].node), false);
 
   const planRows = flattenVisibleRows(
-    browserSectionsForView(TREE_SECTIONS, 'views', 'plan', fakeTranslate),
+    browserTreeForQuery(TREE_SECTIONS, 'plan', fakeTranslate),
     new Set(),
     new Set(),
     true,
   );
-  assert.equal(planRows.find(row => row.key === 'view:a:child')?.node.command,
-    'VIEW RESTORE Plan Child');
+  const planChild = planRows.find(row => row.key === 'view:a:child');
+  assert.equal(planChild?.kind, 'node');
+  assert.equal(planChild?.node.command, 'VIEW RESTORE Plan Child');
   assert.equal(browserNodeIsActionable({ key: 'x', kind: 'view', label: 'x' }), false);
 });
 

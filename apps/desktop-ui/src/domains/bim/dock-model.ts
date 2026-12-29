@@ -89,6 +89,72 @@ export type BrowserTranslate = (
   params?: Readonly<Record<string, unknown>> | null,
 ) => string;
 
+/**
+ * Canonical top-level group order of the single project-browser tree.
+ *
+ * The groups map one-to-one onto the host status blocks below; `legends` has
+ * no host field and therefore always stays present as an honestly empty
+ * group. Unknown future groups keep their input order after these.
+ */
+export const BROWSER_SECTION_ORDER = Object.freeze([
+  'views',
+  'legends',
+  'schedules',
+  'sheets',
+  'families',
+  'groups',
+  'links',
+] as const);
+
+/**
+ * Reorder top-level groups into the canonical order.
+ *
+ * Known keys come first in `BROWSER_SECTION_ORDER`; any section whose key is
+ * not in the list follows in its original input order. The input is never
+ * mutated, so callers can keep the host-derived tree untouched.
+ */
+export function sortBrowserSections(
+  sections: readonly BrowserSection[],
+): readonly BrowserSection[] {
+  const byKey = new Map<string, BrowserSection>();
+  for (const section of sections) byKey.set(section.key, section);
+  const ordered: BrowserSection[] = [];
+  for (const key of BROWSER_SECTION_ORDER) {
+    const section = byKey.get(key);
+    if (section !== undefined) ordered.push(section);
+  }
+  const known = new Set<string>(BROWSER_SECTION_ORDER);
+  for (const section of sections) {
+    if (!known.has(section.key)) ordered.push(section);
+  }
+  return ordered;
+}
+
+/**
+ * The count shown beside a root group: the number of direct host rows.
+ *
+ * Nested children (group members, family types, sheet viewports) belong to
+ * their parent row, so the group count matches the rows one level below it.
+ */
+export function browserSectionCount(section: BrowserSection): number {
+  return section.nodes.length;
+}
+
+/**
+ * The single-tree view for one query.
+ *
+ * Groups are always rendered in the canonical order; a non-empty query then
+ * filters every group by node label, keeping parent chains and dropping
+ * groups without a hit. An empty query returns the full ordered tree.
+ */
+export function browserTreeForQuery(
+  sections: readonly BrowserSection[],
+  query: string,
+  t: BrowserTranslate = key => key,
+): readonly BrowserSection[] {
+  return filterBrowserTree(sortBrowserSections(sections), query, t);
+}
+
 /** One selection group (the host's `row.group`, in first-seen order). */
 export interface SelectionGroup {
   readonly group: string;
@@ -150,7 +216,7 @@ function layoutNode(layout: CadLayoutTab, kind: 'layout' | 'view'): BrowserNode 
 /**
  * Build the project-browser tree from the host's own status blocks.
  *
- * The category order follows the Project Browser's fixed 2026 tab order (views,
+ * The category order follows the Project Browser's fixed 2026 group order (views,
  * legends, schedules, sheets, families, groups, links). Views show model space
  * plus the real layout tabs; Sheets repeats the layout tabs because this build
  * has no separate sheet model; Families are block definitions (their member
@@ -320,7 +386,7 @@ export function buildBrowserTree(
     }]
     : [];
 
-  return [
+  return sortBrowserSections([
     {
       key: 'views',
       titleKey: 'bim.dock.tree.views',
@@ -365,7 +431,7 @@ export function buildBrowserTree(
       emptyKey: 'bim.dock.tree.links.empty',
       nodes: links,
     },
-  ];
+  ]);
 }
 
 /** The catalog key of one reference state (the host's closed status set). */

@@ -1,16 +1,19 @@
-// Rows and categories of the BIM Project Browser tree.
+// Rows and root groups of the BIM Project Browser single tree.
 //
 // Split out of `project-browser.tsx` (moved below the 500-line gate) so the
 // palette body keeps the interaction state while these components stay pure
-// presentation over the model helpers in `project-browser-model.ts`. Every row
-// gets its DOM id from the flattened visible-row list so `aria-activedescendant`
-// always names the row the keyboard currently highlights.
+// presentation over the model helpers in `project-browser-model.ts`. Every
+// treeitem gets its DOM id from the flattened visible-row list so
+// `aria-activedescendant` always names the row the keyboard currently
+// highlights. A root group is a treeitem whose nested `<ul role="group">`
+// holds its item rows; the item rows indent under it one level per hierarchy
+// step.
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useI18n } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import type { IconName } from '../../icons.tsx';
 import type { Translator } from '../../i18n.ts';
-import { browserNodeLabel } from './dock-model.ts';
+import { browserNodeLabel, browserSectionCount } from './dock-model.ts';
 import type { BrowserNode, BrowserNodeKind, BrowserSection } from './dock-model.ts';
 import {
   browserNodeIsActionable,
@@ -21,12 +24,12 @@ import {
 function sectionIcon(key: string): IconName {
   switch (key) {
     case 'views': return 'view';
-    case 'legends': return 'list';
+    case 'legends': return 'bimColorScheme';
+    case 'schedules': return 'properties';
     case 'sheets': return 'drawing';
     case 'families': return 'layers';
     case 'groups': return 'bim';
-    case 'links': return 'open';
-    case 'schedules': return 'properties';
+    case 'links': return 'bimLinkIfc';
     default: return 'dot';
   }
 }
@@ -39,7 +42,7 @@ function nodeIcon(kind: BrowserNodeKind): IconName {
     case 'family': return 'layers';
     case 'group': return 'bim';
     case 'member': return 'dot';
-    case 'link': return 'open';
+    case 'link': return 'bimLinkIfc';
     case 'schedule': return 'properties';
     case 'source': return 'reference';
     default: return 'dot';
@@ -98,16 +101,18 @@ export function BrowserNodeRow({
   const active = activeKey === node.key;
   const toggleLabel = t(open ? 'bim.dock.tree.collapse' : 'bim.dock.tree.expand');
   return (
-    <li className="bim-dock__node">
+    <li
+      id={rowIds.get(node.key)}
+      className={['bim-dock__node-row', active ? 'is-active' : ''].filter(Boolean).join(' ')}
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-expanded={hasChildren ? open : undefined}
+      aria-selected={active}
+      onContextMenu={event => onMenu(event, node)}
+    >
       <div
-        id={rowIds.get(node.key)}
-        className={['bim-dock__node-row', active ? 'is-active' : ''].filter(Boolean).join(' ')}
+        className="bim-dock__node-line"
         style={{ paddingInlineStart: `${depth * 16}px` }}
-        role="treeitem"
-        aria-level={depth + 1}
-        aria-expanded={hasChildren ? open : undefined}
-        aria-selected={active}
-        onContextMenu={event => onMenu(event, node)}
       >
         {hasChildren ? (
           <button
@@ -193,21 +198,39 @@ export function BrowserSectionView({
 }: SectionViewProps) {
   const { t } = useI18n();
   const toggleLabel = t(open ? 'bim.dock.tree.collapse' : 'bim.dock.tree.expand');
+  const active = activeKey === section.key;
+  const count = browserSectionCount(section);
   return (
-    <div className="bim-dock__section" role="group">
-      <button
-        type="button"
-        className="bim-dock__section-head"
-        aria-expanded={open}
-        onClick={() => onToggleSection(section.key)}
-        onContextMenu={event => onMenuSection(event, section)}
-      >
-        <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
-        <Icon className="bim-dock__section-icon" name={sectionIcon(section.key)} size={13} />
-        <span className="bim-dock__section-label">{t(section.titleKey)}</span>
-        <span className="bim-dock__section-count">{section.nodes.length}</span>
-        <span className="bim-dock__visually-hidden">{toggleLabel}</span>
-      </button>
+    <li
+      id={rowIds.get(section.key)}
+      className={['bim-dock__group-row', active ? 'is-active' : ''].filter(Boolean).join(' ')}
+      role="treeitem"
+      aria-level={1}
+      aria-expanded={open}
+      aria-selected={active}
+      onContextMenu={event => onMenuSection(event, section)}
+    >
+      <div className="bim-dock__group-line">
+        <button
+          type="button"
+          className="bim-dock__chevron"
+          aria-expanded={open}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => onToggleSection(section.key)}
+        >
+          <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
+        </button>
+        <Icon className="bim-dock__group-icon" name={sectionIcon(section.key)} size={13} />
+        <button
+          type="button"
+          className="bim-dock__group-name"
+          onClick={() => onToggleSection(section.key)}
+        >
+          {t(section.titleKey)}
+        </button>
+        <span className="bim-dock__group-count">{count}</span>
+      </div>
       {open ? (
         section.nodes.length === 0 ? (
           <p className="bim-dock__empty">{t(section.emptyKey)}</p>
@@ -217,7 +240,7 @@ export function BrowserSectionView({
               <BrowserNodeRow
                 key={node.key}
                 node={node}
-                depth={0}
+                depth={1}
                 expanded={expanded}
                 searching={searching}
                 query={query}
@@ -231,7 +254,7 @@ export function BrowserSectionView({
           </ul>
         )
       ) : null}
-    </div>
+    </li>
   );
 }
 

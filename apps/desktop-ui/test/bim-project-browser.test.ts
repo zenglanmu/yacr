@@ -1,34 +1,38 @@
-// Project Browser 2026 interactions: the pure model + source contracts.
+// Project Browser single-tree interactions: the pure model + source contracts.
 //
-// Covers the eight fixed tabs and their section mapping, the honestly empty
-// Legends category, the cross-tab search scope, match highlighting, the
-// flattened visible-row order used by keyboard navigation, active-row stepping,
-// the real-target check for Enter, expand/collapse-all state, the right-click
-// menu rows, Ctrl+wheel zoom bounds and the i18n fragment keys. The detailed
-// cross-tab search, menu clamping and Home/End contracts live in
-// `bim-project-browser-search.test.ts`.
+// Covers the seven root groups in canonical order, the honestly empty Legends
+// group, search across the whole single tree, match highlighting, the
+// flattened visible-row order (group headers included) used by keyboard
+// navigation, active-row stepping, the real-target check for Enter,
+// expand/collapse-all state, the right-click menu rows, Ctrl+wheel zoom bounds
+// and the i18n fragment keys. The detailed search, menu clamping and Home/End
+// contracts live in `bim-project-browser-search.test.ts`; the single-tree
+// structure and icon contracts live in `bim-project-browser-tree.test.ts`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog } from './helpers.ts';
-import { buildBrowserTree, filterBrowserTree } from '../src/domains/bim/dock-model.ts';
+import {
+  BROWSER_SECTION_ORDER,
+  browserSectionCount,
+  browserTreeForQuery,
+  buildBrowserTree,
+  filterBrowserTree,
+} from '../src/domains/bim/dock-model.ts';
 import {
   BROWSER_FONT_DEFAULT,
   BROWSER_FONT_MAX,
   BROWSER_FONT_MIN,
-  BROWSER_TABS,
-  DEFAULT_BROWSER_TAB,
   browserMenuItems,
   browserNodeIsActionable,
   browserNodeOpen,
   browserSectionOpen,
-  browserSectionsForView,
+  browserVisibleNodeCount,
   browserZoomMetrics,
   clampBrowserFont,
   collapseAllBrowser,
   expandAllBrowser,
   flattenVisibleRows,
-  sectionsForTab,
   splitBrowserHighlight,
   stepBrowserActiveRow,
   stepBrowserFont,
@@ -132,17 +136,25 @@ function fixtureSections() {
 }
 
 const NEW_KEYS = [
-  'bim.dock.tabs.label',
-  'bim.dock.tabs.all',
-  'bim.dock.tabs.views',
-  'bim.dock.tabs.legends',
-  'bim.dock.tabs.schedules',
-  'bim.dock.tabs.sheets',
-  'bim.dock.tabs.families',
-  'bim.dock.tabs.groups',
-  'bim.dock.tabs.links',
+  'bim.dock.tree.views',
+  'bim.dock.tree.views.empty',
   'bim.dock.tree.legends',
   'bim.dock.tree.legends.empty',
+  'bim.dock.tree.schedules',
+  'bim.dock.tree.schedules.empty',
+  'bim.dock.tree.sheets',
+  'bim.dock.tree.sheets.empty',
+  'bim.dock.tree.families',
+  'bim.dock.tree.families.empty',
+  'bim.dock.tree.groups',
+  'bim.dock.tree.groups.empty',
+  'bim.dock.tree.links',
+  'bim.dock.tree.links.empty',
+  'bim.dock.tree.expand',
+  'bim.dock.tree.collapse',
+  'bim.dock.browser.search',
+  'bim.dock.browser.no_document',
+  'bim.dock.browser.no_match',
   'bim.dock.browser.menu',
   'bim.dock.browser.expand_selected',
   'bim.dock.browser.collapse_selected',
@@ -151,47 +163,31 @@ const NEW_KEYS = [
   'bim.dock.browser.search_results',
 ];
 
-test('the eight fixed tabs keep the 2026 order, stable ids and catalog labels', () => {
-  assert.deepEqual(BROWSER_TABS.map(tab => tab.id), [
-    'all', 'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links',
+test('the single tree keeps the seven root groups in the canonical order', () => {
+  assert.deepEqual([...BROWSER_SECTION_ORDER], [
+    'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links',
   ]);
-  assert.deepEqual(BROWSER_TABS.map(tab => tab.labelKey), [
-    'bim.dock.tabs.all',
-    'bim.dock.tabs.views',
-    'bim.dock.tabs.legends',
-    'bim.dock.tabs.schedules',
-    'bim.dock.tabs.sheets',
-    'bim.dock.tabs.families',
-    'bim.dock.tabs.groups',
-    'bim.dock.tabs.links',
-  ]);
-  assert.equal(DEFAULT_BROWSER_TAB, 'all', 'All is first and is the default tab');
-  assert.equal(Object.isFrozen(BROWSER_TABS), true);
-});
-
-test('each tab maps onto its category and All shows every category', () => {
   const tree = buildBrowserTree(TREE_STATUS);
-  assert.deepEqual(tree.map(section => section.key), [
-    'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links',
-  ]);
-  assert.deepEqual(sectionsForTab(tree, 'all').map(section => section.key), [
-    'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links',
-  ]);
-  const mapping = [
-    ['views', ['views']],
-    ['legends', ['legends']],
-    ['schedules', ['schedules']],
-    ['sheets', ['sheets']],
-    ['families', ['families']],
-    ['groups', ['groups']],
-    ['links', ['links']],
-  ];
-  for (const [tab, keys] of mapping) {
-    assert.deepEqual(sectionsForTab(tree, tab).map(section => section.key), keys, tab);
-  }
+  assert.deepEqual(tree.map(section => section.key), [...BROWSER_SECTION_ORDER]);
 });
 
-test('the Legends category is always present and honestly empty', () => {
+test('the group counts match the direct host rows', () => {
+  const tree = buildBrowserTree(TREE_STATUS);
+  assert.deepEqual(
+    tree.map(section => [section.key, browserSectionCount(section)]),
+    [
+      ['views', 3],
+      ['legends', 0],
+      ['schedules', 1],
+      ['sheets', 2],
+      ['families', 1],
+      ['groups', 1],
+      ['links', 1],
+    ],
+  );
+});
+
+test('the Legends group is always present and honestly empty', () => {
   for (const status of [TREE_STATUS, { documentLabel: null }]) {
     const tree = buildBrowserTree(status);
     const legends = tree.find(section => section.key === 'legends');
@@ -199,49 +195,34 @@ test('the Legends category is always present and honestly empty', () => {
     assert.equal(legends.titleKey, 'bim.dock.tree.legends');
     assert.equal(legends.emptyKey, 'bim.dock.tree.legends.empty');
     assert.deepEqual(legends.nodes, [], 'no invented legend rows');
-    assert.deepEqual(sectionsForTab(tree, 'legends'), [legends]);
+    assert.equal(browserSectionCount(legends), 0);
   }
 });
 
-test('search spans every category regardless of the active tab', () => {
+test('search spans every root group and keeps the canonical order', () => {
   const tree = buildBrowserTree(TREE_STATUS);
-  const all = browserSectionsForView(tree, 'all', 'mechanical', fakeTranslate);
-  assert.deepEqual(all.map(section => section.key), ['sheets']);
-  assert.deepEqual(all[0].nodes.map(node => node.label), ['M100 · Mechanical']);
+  const mechanical = browserTreeForQuery(tree, 'mechanical', fakeTranslate);
+  assert.deepEqual(mechanical.map(section => section.key), ['sheets']);
+  assert.deepEqual(mechanical[0].nodes.map(node => node.label), ['M100 · Mechanical']);
 
-  const viewsTab = browserSectionsForView(tree, 'views', 'mechanical', fakeTranslate);
-  assert.deepEqual(viewsTab.map(section => section.key), ['sheets']);
-  assert.deepEqual(viewsTab[0].nodes.map(node => node.label), ['M100 · Mechanical'],
-    'a sheet hit is found while the Views tab is active');
+  const base = browserTreeForQuery(tree, 'BASE', fakeTranslate);
+  assert.deepEqual(base.map(section => section.key), ['links']);
 
-  const sheetsTab = browserSectionsForView(tree, 'sheets', 'mechanical', fakeTranslate);
-  assert.deepEqual(sheetsTab.map(section => section.key), ['sheets']);
-  assert.deepEqual(sheetsTab[0].nodes.map(node => node.label), ['M100 · Mechanical']);
+  const groupMember = browserTreeForQuery(tree, 'member 10', fakeTranslate);
+  assert.deepEqual(groupMember.map(section => section.key), ['groups']);
+  assert.equal(groupMember[0].nodes[0].label, 'Walls');
+  assert.deepEqual(groupMember[0].nodes[0].children?.map(node => node.entityIds), [[10]]);
 
-  const legendsTab = browserSectionsForView(tree, 'legends', 'mechanical', fakeTranslate);
-  assert.deepEqual(legendsTab.map(section => section.key), ['sheets'],
-    'the Legends tab still finds matching rows in other categories');
-  assert.equal(legendsTab.some(section => section.key === 'legends'), false,
-    'the honestly empty Legends category has no hit of its own');
-
-  const groupsTab = browserSectionsForView(tree, 'groups', 'member 10', fakeTranslate);
-  assert.deepEqual(groupsTab.map(section => section.key), ['groups']);
-  assert.equal(groupsTab[0].nodes[0].label, 'Walls');
-  assert.deepEqual(groupsTab[0].nodes[0].children?.map(node => node.entityIds), [[10]]);
-
-  // Clearing the query falls back to the active tab's categories.
+  // Clearing the query returns the complete tree in canonical order.
   assert.deepEqual(
-    browserSectionsForView(tree, 'views', '   ', fakeTranslate).map(section => section.key),
-    ['views'],
+    browserTreeForQuery(tree, '   ', fakeTranslate).map(section => section.key),
+    [...BROWSER_SECTION_ORDER],
   );
-  assert.deepEqual(
-    browserSectionsForView(tree, 'legends', '', fakeTranslate).map(section => section.key),
-    ['legends'],
-  );
+  assert.deepEqual(browserTreeForQuery(tree, 'not-present', fakeTranslate), []);
 
-  // The round-1 helpers stay compatible: filterBrowserTree filters only the
-  // sections it is handed, and the tab mapping is unchanged.
-  assert.deepEqual(filterBrowserTree(sectionsForTab(tree, 'views'), 'mechanical', fakeTranslate), []);
+  // The round-1 helper stays compatible: filterBrowserTree filters only the
+  // sections it is handed.
+  assert.deepEqual(filterBrowserTree(tree, 'mechanical', fakeTranslate).map(section => section.key), ['sheets']);
 });
 
 test('match highlighting splits the label case-insensitively into all occurrences', () => {
@@ -267,32 +248,42 @@ test('match highlighting splits the label case-insensitively into all occurrence
 test('flattenVisibleRows mirrors the painted hierarchy and search expansion', () => {
   const sections = fixtureSections();
   const collapsed = flattenVisibleRows(sections, new Set(), new Set(), false);
-  assert.deepEqual(collapsed.map(row => [row.key, row.depth, row.hasChildren]), [
-    ['view:model', 0, false],
-    ['view:a', 0, true],
-    ['group:1', 0, true],
+  assert.deepEqual(collapsed.map(row => [row.kind, row.key, row.depth, row.hasChildren]), [
+    ['group', 'views', 0, true],
+    ['node', 'view:model', 1, false],
+    ['node', 'view:a', 1, true],
+    ['group', 'legends', 0, false],
+    ['group', 'groups', 0, true],
+    ['node', 'group:1', 1, true],
   ]);
 
   const expanded = flattenVisibleRows(sections, new Set(), new Set(['view:a', 'group:1']), false);
   assert.deepEqual(expanded.map(row => [row.key, row.depth]), [
-    ['view:model', 0],
-    ['view:a', 0],
-    ['view:a:child', 1],
-    ['group:1', 0],
-    ['group:1:m1', 1],
-    ['group:1:m2', 1],
+    ['views', 0],
+    ['view:model', 1],
+    ['view:a', 1],
+    ['view:a:child', 2],
+    ['legends', 0],
+    ['groups', 0],
+    ['group:1', 1],
+    ['group:1:m1', 2],
+    ['group:1:m2', 2],
   ]);
+  assert.equal(browserVisibleNodeCount(expanded), 6, 'group headers are not item rows');
 
   const hiddenViews = flattenVisibleRows(sections, new Set(['views']), new Set(), false);
-  assert.deepEqual(hiddenViews.map(row => row.key), ['group:1']);
+  assert.deepEqual(hiddenViews.map(row => row.key), [
+    'views', 'legends', 'groups', 'group:1',
+  ], 'a collapsed group keeps its header row and hides only its children');
 
   // Searching shows every matching branch expanded, ignoring the stored sets
   // but not mutating them.
   const hiddenSet = new Set(['views', 'groups']);
   const searching = flattenVisibleRows(sections, hiddenSet, new Set(), true);
   assert.deepEqual(searching.map(row => row.key), [
-    'view:model', 'view:a', 'view:a:child',
-    'group:1', 'group:1:m1', 'group:1:m2',
+    'views', 'view:model', 'view:a', 'view:a:child',
+    'legends',
+    'groups', 'group:1', 'group:1:m1', 'group:1:m2',
   ]);
   assert.deepEqual([...hiddenSet], ['views', 'groups']);
   assert.equal(browserSectionOpen('views', hiddenSet, true), true);
@@ -333,7 +324,7 @@ test('Enter only activates a row with a real host target', () => {
   }), false);
 });
 
-test('expand all opens every branch and collapse all stores every section', () => {
+test('expand all opens every branch and collapse all stores every group', () => {
   const sections = fixtureSections();
   const expanded = expandAllBrowser(sections);
   assert.deepEqual([...expanded.collapsedSections], []);
@@ -386,7 +377,7 @@ test('Ctrl+wheel zoom clamps the list font and derives the row height', () => {
   assert.equal(browserZoomMetrics(20).rowHeight, '36px');
 });
 
-test('the browser source wires tabs, search, keyboard, menu and Ctrl+wheel', async () => {
+test('the browser source wires the single tree, search, keyboard, menu and Ctrl+wheel', async () => {
   const body = await readFile(
     new URL('../src/domains/bim/project-browser.tsx', import.meta.url),
     'utf8',
@@ -399,11 +390,14 @@ test('the browser source wires tabs, search, keyboard, menu and Ctrl+wheel', asy
     new URL('../src/domains/bim/dock.css', import.meta.url),
     'utf8',
   );
-  assert.ok(body.includes('role="tablist"'));
-  assert.ok(body.includes('BROWSER_TABS.map'));
-  assert.ok(body.includes('browserSectionsForView(sections, tab, query, t)'));
-  assert.equal(body.includes('filterBrowserTree('), false,
-    'search no longer filters only the active tab');
+  assert.equal(body.includes('role="tablist"'), false, 'no text tab strip remains');
+  assert.equal(body.includes('role="tabpanel"'), false);
+  assert.equal(body.includes('BROWSER_TABS'), false);
+  assert.equal(body.includes('bim-dock__tabs'), false);
+  assert.equal(css.includes('.bim-dock__tab'), false, 'the tab stylesheet is gone');
+  assert.ok(body.includes('role="tree"'));
+  assert.ok(body.includes('browserTreeForQuery(sections, query, t)'));
+  assert.ok(body.includes('flattenVisibleRows('));
   assert.ok(body.includes('clampMenuPosition('));
   assert.ok(body.includes('useLayoutEffect'));
   assert.ok(body.includes('offsetWidth'));
@@ -414,10 +408,8 @@ test('the browser source wires tabs, search, keyboard, menu and Ctrl+wheel', asy
   assert.ok(body.includes('role="status"'));
   assert.ok(body.includes('aria-live="polite"'));
   assert.ok(body.includes('activateActive()'));
-  const selectTabBody = /const selectTab = \(next: BrowserTabId\) => \{([\s\S]*?)\n  \};/
-    .exec(body)?.[1] ?? '';
-  assert.ok(selectTabBody.includes('setTab(next)'));
-  assert.equal(selectTabBody.includes('setQuery'), false, 'switching tabs keeps the query');
+  assert.ok(body.includes("row.kind === 'group'"));
+  assert.ok(body.includes('toggleSection(row.section.key)'));
   assert.ok(body.includes('aria-activedescendant={activeId}'));
   assert.ok(body.includes("event.key === 'ArrowDown'"));
   assert.ok(body.includes("event.key === 'ArrowUp'"));
@@ -433,11 +425,14 @@ test('the browser source wires tabs, search, keyboard, menu and Ctrl+wheel', asy
   assert.ok(body.includes('collapseAllBrowser(sections)'));
   assert.ok(body.includes('pointerdown'));
   assert.ok(rows.includes('role="treeitem"'));
+  assert.ok(rows.includes('aria-expanded={open}'));
+  assert.ok(rows.includes('aria-level={depth + 1}'));
   assert.ok(rows.includes('aria-selected={active}'));
   assert.ok(rows.includes('className="bim-dock__match"'));
   assert.ok(rows.includes('splitBrowserHighlight(text, query)'));
-  assert.ok(css.includes('.bim-dock__tab.is-active'));
-  assert.ok(css.includes('.bim-dock__node-row.is-active'));
+  assert.ok(css.includes('.bim-dock__group-line'));
+  assert.ok(css.includes('.bim-dock__node-line'));
+  assert.ok(css.includes('.bim-dock__node-row.is-active > .bim-dock__node-line'));
   assert.ok(css.includes('.bim-dock__match'));
   assert.ok(css.includes('.bim-dock__menu'));
   assert.ok(css.includes('--bim-pb-font'));
@@ -445,7 +440,11 @@ test('the browser source wires tabs, search, keyboard, menu and Ctrl+wheel', asy
     new URL('../src/domains/bim/project-browser-model.ts', import.meta.url),
     'utf8',
   );
-  assert.equal(/Revit/i.test(body + rows + model), false,
+  const treeModel = await readFile(
+    new URL('../src/domains/bim/dock-model.ts', import.meta.url),
+    'utf8',
+  );
+  assert.equal(/Revit/i.test(body + rows + model + treeModel), false,
     'no reference product name in the browser source');
   assert.ok(body.includes('buildBrowserTree(shell.status'),
     'the tree is derived from the host status, never a local fixture');
@@ -453,7 +452,7 @@ test('the browser source wires tabs, search, keyboard, menu and Ctrl+wheel', asy
     'no fabricated data in the browser source');
 });
 
-test('the new catalog keys exist in the merged catalogs for both locales', async () => {
+test('the tree catalog keys exist in the merged catalogs for both locales', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
@@ -464,9 +463,5 @@ test('the new catalog keys exist in the merged catalogs for both locales', async
     assert.ok(en[key].trim().length > 0, key);
     assert.equal(/Revit/i.test(zh[key]), false, `no product name in ${key}`);
     assert.equal(/Revit/i.test(en[key]), false, `no product name in ${key}`);
-  }
-  const tabKeys = BROWSER_TABS.map(tab => tab.labelKey);
-  for (const key of tabKeys) {
-    assert.ok(NEW_KEYS.includes(key), `tab key ${key} is listed`);
   }
 });

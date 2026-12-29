@@ -4,8 +4,8 @@
 // stylesheets as text and pins the pixel decisions that make the Properties
 // palette, the Project Browser and the remaining tray panels match the measured
 // 2026 reference: 20px title bars (#d9d9d9 / #bbbbbb), 11px titles, a 26px Type
-// Selector with a CSS caret, 19px property rows with a 44% label column, 22px
-// browser tabs, a 25px search field, 21px section heads and compact 21px inputs.
+// Selector with a CSS caret, 19px property rows with a 44% label column, a 25px
+// browser search field, 22px group lines, 20px item rows and compact 21px inputs.
 // It also guards the scope: every rule must stay on the dock's own BEM block,
 // a BIM-only panel prefix, or a shared class explicitly nested under `.bim-dock`.
 import test from 'node:test';
@@ -201,27 +201,15 @@ test('properties use a 26px Type Selector, a 44% label column and 19px rows', as
   assert.equal(action['font-size'], '11px');
 });
 
-test('Project Browser pins 22px tabs, a 25px search and 21px section heads', async () => {
+test('Project Browser pins a 25px search, 22px group lines and 20px item lines', async () => {
   const css = await readModule('domains/bim/dock.css');
 
-  const tabs = declarations(css, '.bim-dock__tabs');
-  assert.equal(tabs.gap, '0');
-  assert.equal(tabs['border-bottom'], '1px solid #d0d0d0');
-
-  const tab = declarations(css, '.bim-dock__tab');
-  assert.equal(tab.height, '22px');
-  assert.equal(tab.padding, '0 7px');
-  assert.equal(tab['font-size'], '11px');
-  assert.equal(tab['font-weight'], '400');
-  assert.equal(tab['border-radius'], '0');
-
-  const activeTab = declarations(css, '.bim-dock__tab.is-active');
-  assert.equal(activeTab.background, '#ffffff');
-  assert.equal(activeTab['border-top-color'], 'var(--bim-dock-accent)');
-  assert.equal(activeTab['font-weight'], '500');
-  assert.match(activeTab['box-shadow'] ?? '', /inset 1px 0 0 #d0d0d0/);
+  assert.equal(css.includes('.bim-dock__tabs'), false, 'the text tab strip is gone');
+  assert.equal(css.includes('.bim-dock__tab'), false);
+  assert.equal(css.includes('.bim-dock__section-head'), false);
 
   const search = declarations(css, '.bim-dock__search');
+  assert.equal(search.flex, '0 0 auto');
   assert.equal(search['min-height'], '25px');
   assert.equal(search.padding, '0 6px 0 27px');
   assert.equal(search['border'], '1px solid var(--bim-dock-field-edge)');
@@ -233,28 +221,42 @@ test('Project Browser pins 22px tabs, a 25px search and 21px section heads', asy
   assert.equal(empty.color, 'var(--bim-dock-muted)');
   assert.equal(empty['line-height'], '1.35');
 
-  const section = declarations(css, '.bim-dock__section');
-  assert.equal(section['border-top'], '1px solid #e6e6e6');
+  const groupRow = declarations(css, '.bim-dock__group-row');
+  assert.equal(groupRow.display, 'block');
 
-  const sectionHead = declarations(css, '.bim-dock__section-head');
-  assert.equal(sectionHead['min-height'], '21px');
-  assert.equal(sectionHead.gap, '3px');
-  assert.equal(sectionHead.padding, '0 3px 0 2px');
-  assert.equal(sectionHead['font-size'], '11px');
-  assert.equal(sectionHead['font-weight'], '600');
-  assert.equal(sectionHead['text-align'], 'left');
+  const groupLine = declarations(css, '.bim-dock__group-line');
+  assert.equal(groupLine.display, 'flex');
+  assert.equal(groupLine['align-items'], 'center');
+  assert.equal(groupLine.gap, '3px');
+  assert.equal(groupLine['min-height'], '22px');
+  assert.equal(groupLine.padding, '0 4px 0 2px');
+  assert.equal(groupLine['font-size'], '11px');
+  assert.equal(groupLine['font-weight'], '600');
+  assert.equal(groupLine.color, 'var(--bim-dock-ink)');
 
-  const count = declarations(css, '.bim-dock__section-count');
+  const groupName = declarations(css, '.bim-dock__group-name');
+  assert.equal(groupName.padding, '0');
+  assert.equal(groupName.border, '0');
+  assert.equal(groupName['text-align'], 'left');
+  assert.equal(groupName['text-overflow'], 'ellipsis');
+
+  const count = declarations(css, '.bim-dock__group-count');
   assert.equal(count.color, 'var(--bim-dock-muted)');
   assert.equal(count['font-size'], '10px');
   assert.equal(count['font-variant-numeric'], 'tabular-nums');
   assert.equal(count['margin-left'], 'auto');
+  assert.equal(count['white-space'], 'nowrap');
 
   const node = declarations(css, '.bim-dock__node-row');
-  assert.equal(node.gap, '3px');
-  assert.equal(node['padding-right'], '4px');
-  assert.equal(node['border-radius'], '0');
-  assert.equal(node['min-height'], '20px');
+  assert.equal(node.display, 'block');
+
+  const nodeLine = declarations(css, '.bim-dock__node-line');
+  assert.equal(nodeLine.display, 'flex');
+  assert.equal(nodeLine['align-items'], 'center');
+  assert.equal(nodeLine.gap, '3px');
+  assert.equal(nodeLine['padding-right'], '4px');
+  assert.equal(nodeLine['border-radius'], '0');
+  assert.equal(nodeLine['min-height'], '20px');
 
   const nodeName = declarations(css, '.bim-dock__node-name');
   assert.equal(nodeName.color, '#1f1f1f');
@@ -270,17 +272,25 @@ test('Project Browser pins 22px tabs, a 25px search and 21px section heads', asy
   assert.ok(css.includes('--bim-pb-font'), 'the zoom font variable stays wired');
   assert.ok(css.includes('--bim-pb-row'), 'the zoom row variable stays wired');
   assert.ok(
-    css.includes('.bim-dock__tree .bim-dock__node-row { min-height: var(--bim-pb-row, 20px); }'),
+    css.includes('.bim-dock__tree .bim-dock__node-line { min-height: var(--bim-pb-row, 20px); }'),
     'the tree row keeps the zoom-derived height',
+  );
+  assert.ok(
+    css.includes('.bim-dock__tree .bim-dock__group-line { min-height: 22px; font-size: var(--bim-pb-font, 11px); }'),
+    'the group line keeps the zoom-derived font',
   );
   assert.ok(
     css.includes('font-size: var(--bim-pb-font, 11px);'),
     'the tree name keeps the zoom-derived font',
   );
 
-  const activeRow = declarations(css, '.bim-dock__node-row.is-active');
+  const activeRow = declarations(css, '.bim-dock__node-row.is-active > .bim-dock__node-line');
   assert.equal(activeRow.background, '#e9e9e9');
   assert.equal(activeRow['box-shadow'], 'inset 0 0 0 1px #c4c4c4');
+
+  const activeGroup = declarations(css, '.bim-dock__group-row.is-active > .bim-dock__group-line');
+  assert.equal(activeGroup.background, '#e9e9e9');
+  assert.equal(activeGroup['box-shadow'], 'inset 0 0 0 1px #c4c4c4');
 });
 
 test('remaining tray panels use the same 20px title bars, chevrons and 21px inputs', async () => {
@@ -472,7 +482,7 @@ test('the dock JSX still renders the styled BEM hooks', async () => {
   assert.ok(dock.includes('className="bim-dock__more-summary"'));
   assert.ok(dock.includes('className="concept-tray concept-tray--left bim-dock"'));
 
-  assert.ok(browser.includes('className="bim-dock__tabs"'));
+  assert.equal(browser.includes('bim-dock__tabs'), false);
   assert.ok(browser.includes('className="bim-dock__search"'));
   assert.ok(browser.includes('className="bim-dock__tree"'));
 });
