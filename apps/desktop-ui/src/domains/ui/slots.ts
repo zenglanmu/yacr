@@ -36,7 +36,8 @@ export type StatusBarReadout =
   | 'toolStep'
   | 'selection'
   | 'viewMode'
-  | 'space';
+  | 'space'
+  | 'workset';
 
 /** One status-bar action: a router command or a chrome action. */
 export interface StatusBarItem {

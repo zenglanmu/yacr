@@ -77,6 +77,10 @@ pub(crate) fn assemble_status(
         // standard frame; `None` without a document, in model space or when
         // the active layout carries no standard frame.
         sheet_format,
+        // Derived by `CadSession::snapshot` from the drawing's
+        // `tables/worksets.json` record; `None` without a document or without a
+        // worksets record.
+        active_workset: None,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

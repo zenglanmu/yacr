@@ -28,6 +28,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         document_kind: None,
         // No document means no active drawing sheet and no paper format.
         sheet_format: None,
+        // No document means no worksets record either.
+        active_workset: None,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

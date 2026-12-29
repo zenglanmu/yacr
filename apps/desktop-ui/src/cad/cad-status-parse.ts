@@ -101,6 +101,14 @@ export function parseCadStatus(value: unknown): CadStatus {
     && typeof status.sheetFormat !== 'string') {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The active workset name is optional for older hosts and omitted when the
+  // drawing stores no worksets record. A present value must be a string (the
+  // host's stored name is validated); `null` reads as "no worksets".
+  if (status.activeWorkset !== undefined
+    && status.activeWorkset !== null
+    && typeof status.activeWorkset !== 'string') {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The canvas anti-aliasing token is optional for older hosts, but a present
   // value must be one of the three real schema tokens: a guess would show a
   // wrong anti-aliasing state in Model Info.

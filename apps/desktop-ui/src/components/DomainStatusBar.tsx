@@ -65,6 +65,15 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
         </span>
       );
     }
+    case 'workset': {
+      const name = shell.status?.activeWorkset;
+      if (typeof name !== 'string' || name.length === 0) return null;
+      return (
+        <span className="domain-statusbar__readout">
+          {`${t('bim.item.worksets')}: ${name}`}
+        </span>
+      );
+    }
     default:
       return null;
   }
