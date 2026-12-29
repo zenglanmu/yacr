@@ -1,6 +1,6 @@
 # RVT fixtures
 
-Three committed fixtures, plus one local-only Autodesk sample that must never be
+Four committed fixtures, plus one local-only Autodesk sample that must never be
 committed (see the last section). They are separated because no *redistributable*
 file with real Revit geometry is available to this repository.
 
@@ -9,6 +9,23 @@ file with real Revit geometry is available to this repository.
 | `upstream-metadata-scaffold-2024-no-geometry.rvt` | Unit 1: `rvt` decode -> GLB | upstream `rvt` 0.17.0 `gen-fixture` | `da88093b42e740551402b0e0ed30b879b959e067d2044ff8bbc0d8d1553d8e9e` |
 | `synthetic-two-node.glb` | Unit 2: GLB -> world-space mesh | this repository (`make-two-node-glb.py`) | `56ff8f501177528336db6d46a9ae7d5edd408261d2bc21d68535816814cf5d35` |
 | `synthetic-materials.glb` | Unit 2: GLB material -> colour/opacity | this repository (`make-materials-glb.py`) | `cc0bc4b20762532f499eb9ba98c10bf9e327c5f30b36a5dab518da847a033ff5` |
+| `synthetic-family.rfa` | `LOADFAMILY`/`LOADFAMILYTYPE` PartAtom parse + BIM definition merge | this repository (derived from the upstream scaffold's CFB) | `0358365480ea7e2716f753e915e2e8768a29dc396b6b5780c82a365e2e3baf39` |
+
+## `synthetic-family.rfa`
+
+A synthetic family container for the family-loader contracts: a copy of the
+upstream `upstream-metadata-scaffold-2024-no-geometry.rvt` CFB container with
+only its `PartAtom` stream replaced (same 305-byte stream size, padded with
+trailing spaces) by the family-shaped Atom XML the connector tests use:
+
+```xml
+<entry xmlns="http://www.w3.org/2005/Atom" xmlns:A="urn:schemas-autodesk-com:partatom"><title>Family A</title><A:category><A:term>Doors</A:term></A:category><A:family><A:part><A:title>Type A</A:title><A:W units="mm">800.00</A:W></A:part><A:part><A:title>Type B</A:title></A:part></A:family></entry>
+```
+
+It is not a Revit-saved family and contains no geometry; it exists only to
+exercise the `PartAtom` read and the typed `LOADFAMILY`/`LOADFAMILYTYPE` path
+through the command layer. The CFB container is not modified elsewhere (its
+other streams are the upstream scaffold placeholders).
 
 ## `upstream-metadata-scaffold-2024-no-geometry.rvt`
 

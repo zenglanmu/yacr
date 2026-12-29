@@ -204,6 +204,8 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   REVISIONTABLEEXPORT: () => true,
   DESIGNTABLEEXPORT: () => true,
   DESIGNTABLEIMPORT: () => true,
+  LOADFAMILY: () => true,
+  LOADFAMILYTYPE: () => true,
   DATAEXTRACTION: isDataExtractionPathArgument,
   EXPORTPDF: () => true,
   PUBLISH: () => true,

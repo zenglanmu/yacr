@@ -302,6 +302,18 @@ impl BimDefinitions {
         Ok(())
     }
 
+    /// Insert a row or replace the row with the same composite id.
+    ///
+    /// Returns `true` when an existing row was replaced and `false` when the
+    /// row is new. The table stays keyed by [`BimDefinition::id`]; callers
+    /// validate the whole table (shape, budgets and element references) on the
+    /// write path, exactly like [`Self::insert`] through the builder.
+    pub fn upsert(&mut self, row: BimDefinition) -> Result<bool, BimError> {
+        let id = row.id().to_string();
+        let replaced = self.rows.insert(id, row).is_some();
+        Ok(replaced)
+    }
+
     /// The row with this composite id.
     pub fn get(&self, id: &str) -> Option<&BimDefinition> {
         self.rows.get(id)

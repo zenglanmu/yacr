@@ -351,6 +351,9 @@ pub enum CommandPayload {
     Param(ParamOp),
     /// `DESIGNTABLEIMPORT <path.csv>`: the parsed design-table CSV import.
     DesignTableImport(crate::DesignTableImportCommand),
+    /// `LOADFAMILY <path.rfa>` / `LOADFAMILYTYPE <path.rfa> <type-name>`: the
+    /// host-read family bytes and the optional single type selector.
+    LoadFamily(crate::LoadFamilyCommand),
     Attribute(AttributeCommand),
     /// `GRIPSTRETCH`: move one handle of one entity to a world point (the payload of a pointer gesture; the gesture lives in `cad-host`). The host resolves `to` in the plan view and runs it through the same drafting constraint the capture path uses, so the previewed marker and the committed point are one coordinate. The handler re-reads `id.entity`, refuses a missing entity (`grip.target_missing`) and a non-model-space one (`property.not_addressable`), then re-validates the handle against the current geometry. One `update_entity` in one transaction / one undo step; any refusal opens no transaction and no revision bump. A non-finite `to` is refused (`grip.non_finite_target`) before the drawing is read. Work-only. Supported handles: a `LINE` endpoint and a `POINT` position; every other kind refuses with `grip.unsupported_kind`.
     GripStretch(Box<GripStretchCommand>),

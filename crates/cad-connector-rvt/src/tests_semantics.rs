@@ -392,6 +392,94 @@ fn family_duplicate_ids_are_suffixed_and_overlong_names_are_counted() {
 }
 
 #[test]
+fn read_family_bytes_reads_part_atom_metadata_and_the_type_table() {
+    let metadata =
+        crate::read_family_bytes(crate::tests::family_container(), &ImportLimits::default())
+            .expect("the synthetic PartAtom family reads");
+    assert_eq!(metadata.name, "synthetic family");
+    assert_eq!(metadata.categories, vec!["Doors", "23.40.20.14.17"]);
+    assert_eq!(metadata.types.len(), 2, "only named types are listed");
+    assert_eq!(metadata.skipped_unnamed_types, 1);
+    assert_eq!(metadata.types[0].name, "Type One");
+    assert_eq!(metadata.types[0].parameters[0].value, "600.00");
+}
+
+#[test]
+fn read_family_bytes_parses_the_committed_synthetic_family_fixture() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/rvt/synthetic-family.rfa");
+    let bytes = std::fs::read(path).expect("synthetic family fixture is committed");
+    let metadata = crate::read_family_bytes(bytes, &ImportLimits::default())
+        .expect("the fixture family reads");
+    assert_eq!(metadata.name, "Family A");
+    assert_eq!(metadata.categories, vec!["Doors"]);
+    assert_eq!(
+        metadata
+            .types
+            .iter()
+            .map(|row| row.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Type A", "Type B"]
+    );
+    assert_eq!(metadata.types[0].parameters[0].name, "W");
+    assert_eq!(metadata.types[0].parameters[0].units.as_deref(), Some("mm"));
+    assert_eq!(metadata.types[0].parameters[0].value, "800.00");
+}
+
+#[test]
+fn read_family_bytes_refuses_non_revit_bytes_and_a_family_without_types_is_empty() {
+    let error =
+        crate::read_family_bytes(b"not an OLE container".to_vec(), &ImportLimits::default())
+            .expect_err("non-CFB bytes are refused");
+    assert!(
+        error.to_string().contains(crate::NOT_A_REVIT_FILE),
+        "{error}"
+    );
+
+    // The upstream scaffold is a readable container whose PartAtom has no
+    // family type table: metadata reads with zero types; the command layer
+    // refuses that as `loadfamily.empty` instead of inventing one.
+    let metadata = crate::read_family_bytes(
+        crate::tests::fixture("upstream-metadata-scaffold-2024-no-geometry.rvt"),
+        &ImportLimits::default(),
+    )
+    .expect("the scaffold PartAtom is readable");
+    assert!(metadata.types.is_empty());
+}
+
+#[test]
+fn family_category_falls_back_to_the_first_non_empty_taxonomy_label() {
+    let metadata = FamilyMetadata {
+        name: "Family T".into(),
+        id: None,
+        updated: None,
+        categories: Vec::new(),
+        taxonomies: vec![crate::FamilyTaxonomy {
+            term: "UniFormat".into(),
+            label: "  Walls  ".into(),
+        }],
+        omniclass: None,
+        types: vec![FamilyType {
+            name: "T1".into(),
+            parameters: Vec::new(),
+        }],
+        skipped_unnamed_types: 0,
+        skipped_unnamed_parameters: 0,
+    };
+    let semantics = RvtSemantics::from_family(&metadata);
+    match semantics
+        .definitions()
+        .get("type:rvt-family:Family T:T1")
+        .expect("type row")
+    {
+        cad_db::BimDefinition::Type { category, .. } => {
+            assert_eq!(category.as_deref(), Some("Walls"))
+        }
+        other => panic!("expected a type row, got {other:?}"),
+    }
+}
+
+#[test]
 #[allow(non_snake_case)]
 fn a_real_project_imports_bim_when_YACR_TEST_RVT_is_set() {
     // NOT evidence when skipped: an unset variable returns before any work.

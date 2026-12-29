@@ -62,6 +62,9 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::LayerStateSave
                 // DESIGNTABLEIMPORT rewrites the configuration table/overrides.
                 | ExtendedCommandId::DesignTableImport
+                // LOADFAMILY/LOADFAMILYTYPE write the BIM definition table.
+                | ExtendedCommandId::LoadFamily
+                | ExtendedCommandId::LoadFamilyType
                 | ExtendedCommandId::MView
                 | ExtendedCommandId::PageSetup
                 | ExtendedCommandId::DashPageSetup

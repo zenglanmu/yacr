@@ -68,6 +68,8 @@ const BIM_COMMANDS = set([
   'BIMEXPORT',
   // The static paper BIM schedule written on the active drawing sheet.
   'BIMTABLE',
+  // The Revit family loader (PartAtom metadata into the BIM definition table).
+  'LOADFAMILY', 'LOADFAMILYTYPE',
 ]);
 
 /**

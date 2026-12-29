@@ -192,6 +192,8 @@ impl CadSession {
             "BOMEXPORT" => self.bom_export_argument(argument, text),
             "DESIGNTABLEEXPORT" => self.design_table_export_argument(argument, text),
             "DESIGNTABLEIMPORT" => self.design_table_import_argument(argument, text),
+            "LOADFAMILY" => self.load_family_argument(selector, argument, text),
+            "LOADFAMILYTYPE" => self.load_family_argument(selector, argument, text),
             "WELDCUTLISTEXPORT" => self.weldcutlist_export_argument(argument, text),
             "MATLISTEXPORT" => self.matlist_export_argument(argument, text),
             "SHEETLISTEXPORT" => self.sheetlist_export_argument(argument, text),

@@ -40,6 +40,9 @@ impl ExtendedCommandId {
                 | Self::LayerStateSave
                 // DESIGNTABLEIMPORT rewrites the configuration table/overrides.
                 | Self::DesignTableImport
+                // LOADFAMILY/LOADFAMILYTYPE write the BIM definition table.
+                | Self::LoadFamily
+                | Self::LoadFamilyType
                 | Self::MView
                 | Self::PageSetup
                 | Self::DashPageSetup

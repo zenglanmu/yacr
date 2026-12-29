@@ -115,6 +115,14 @@ pub(super) const ROWS: &[Row] = &[
         CommandId::Extended(ExtendedCommandId::DesignTableImport),
     ),
     (
+        "LOADFAMILY",
+        CommandId::Extended(ExtendedCommandId::LoadFamily),
+    ),
+    (
+        "LOADFAMILYTYPE",
+        CommandId::Extended(ExtendedCommandId::LoadFamilyType),
+    ),
+    (
         "WELDCUTLISTEXPORT",
         CommandId::Extended(ExtendedCommandId::WeldCutListExport),
     ),

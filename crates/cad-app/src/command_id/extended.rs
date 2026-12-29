@@ -723,6 +723,12 @@ pub enum ExtendedCommandId {
     RevisionTableExport,
     /// `BIMEXPORT <path.csv>`: writes every BIM component row of the open document as CSV.
     BimExport,
+    /// `LOADFAMILY <path.rfa>`: read one Revit family's `PartAtom` metadata and
+    /// merge every named type into the document's BIM definition table (Work-only).
+    LoadFamily,
+    /// `LOADFAMILYTYPE <path.rfa> <type-name>`: the same import for one exactly
+    /// named family type (Work-only).
+    LoadFamilyType,
     /// `DATAEXTRACTION <path.csv>`: writes the top-level `INSERT` wide table
     /// (fixed columns plus one per attribute tag) as CSV; the drawing is not written.
     DataExtraction,

@@ -49,3 +49,9 @@ base64.workspace = true
 # `std::time::Instant::now()` panics on wasm32-unknown-unknown; `web-time`
 # re-exports std elsewhere (no-op off wasm). See `src/shell.rs`.
 web-time.workspace = true
+
+[dev-dependencies]
+# The session command contracts exercise the real RVT family parser through the
+# command funnel. This test-only edge enables only the RVT format lane; the
+# normal (shared/wasm) graph above keeps `default-features = false`.
+cad-app = { path = "../cad-app", default-features = false, features = ["formats-rvt"] }

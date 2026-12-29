@@ -32,6 +32,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -48,6 +49,7 @@ impl History {
     ) -> CadResult<()> {
         self.record_drawing_step(
             record,
+            Vec::new(),
             linetype_patches,
             Vec::new(),
             Vec::new(),
@@ -78,6 +80,7 @@ impl History {
     ) -> CadResult<()> {
         self.record_drawing_step(
             record,
+            Vec::new(),
             Vec::new(),
             bim_patches,
             Vec::new(),
@@ -114,6 +117,7 @@ impl History {
             record,
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             param_patches,
             param_binding_patches,
             Vec::new(),
@@ -135,6 +139,7 @@ impl History {
     ) -> CadResult<()> {
         self.record_drawing_step(
             record,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -163,6 +168,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             view_patches,
             Vec::new(),
             Vec::new(),
@@ -181,6 +187,7 @@ impl History {
     ) -> CadResult<()> {
         self.record_drawing_step(
             record,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -211,6 +218,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             scene_patches,
             Vec::new(),
             Vec::new(),
@@ -227,6 +235,7 @@ impl History {
     ) -> CadResult<()> {
         self.record_drawing_step(
             record,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -259,6 +268,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             guide_patches,
             Vec::new(),
             Vec::new(),
@@ -273,6 +283,7 @@ impl History {
     ) -> CadResult<()> {
         self.record_drawing_step(
             record,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -312,7 +323,37 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
             xref_patches,
+        )
+    }
+
+    /// Record a committed BIM definition-table write (`LOADFAMILY`).
+    ///
+    /// The patch carries the whole `tables/bim-definitions.json` table before
+    /// and after one command; it is exclusive (see `DrawingHistoryStep::validate`),
+    /// never coalesced, and replayed in one revision through
+    /// `DrawingDatabase::apply_bim_definitions`.
+    pub fn record_drawing_with_bim_definitions(
+        &mut self,
+        record: DrawingUndoRecord,
+        bim_definition_patches: Vec<cad_db::BimDefinitionsPatch>,
+    ) -> CadResult<()> {
+        self.record_drawing_step(
+            record,
+            bim_definition_patches,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -324,6 +365,7 @@ impl History {
     fn record_drawing_step(
         &mut self,
         record: DrawingUndoRecord,
+        bim_definition_patches: Vec<cad_db::BimDefinitionsPatch>,
         linetype_patches: Vec<cad_db::LinetypePatch>,
         bim_patches: Vec<cad_db::BimPatch>,
         param_patches: Vec<cad_db::ParamPatch>,
@@ -341,6 +383,7 @@ impl History {
         let mut step = DrawingHistoryStep {
             record,
             linetype_patches,
+            bim_definition_patches,
             bim_patches,
             param_patches,
             param_binding_patches,

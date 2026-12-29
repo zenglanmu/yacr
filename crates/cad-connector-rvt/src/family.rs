@@ -18,7 +18,12 @@
 //!   attributes (`displayName`, `typeOfParameter`, `units`, `type`) are kept
 //!   beside it, never folded into the value.
 
+use cad_connector_core::ImportLimits;
+use cad_domain::{CadError, CadResult};
+use rvt::reader::OpenLimits;
 use rvt::RevitFile;
+
+use crate::{FAMILY_NO_GEOMETRY, NOT_A_REVIT_FILE, RVT_OPEN_LIMITS};
 
 /// One taxonomy entry from the family's Atom metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,5 +161,46 @@ pub fn read_family(file: &mut RevitFile) -> Option<FamilyMetadata> {
         types,
         skipped_unnamed_types,
         skipped_unnamed_parameters,
+    })
+}
+
+/// Open one `.rfa`/`.rft` container and read its `PartAtom` family metadata.
+///
+/// This is the family-only entry point for a command that imports a family's
+/// type table into an existing document (`LOADFAMILY`/`LOADFAMILYTYPE`). It
+/// uses the same [`OpenLimits`] as the RVT import lane and refuses anything
+/// whose `PartAtom` type table cannot be read, rather than reporting an empty
+/// family. It never runs the geometry export.
+///
+/// A real family without a `PartAtom` stream is refused here with the stable
+/// [`FAMILY_NO_GEOMETRY`] marker: the native `FamilyTypeTable` reader
+/// (`rvt::research::native_family_types`) carries no family name, taxonomy or
+/// printed parameter units, so turning it into these metadata rows would
+/// invent values; it is not used as a fallback.
+pub fn read_family_bytes(bytes: Vec<u8>, limits: &ImportLimits) -> CadResult<FamilyMetadata> {
+    let open_limits = OpenLimits {
+        max_file_bytes: limits.max_file_bytes as u64,
+        ..OpenLimits::default()
+    };
+    let mut file =
+        RevitFile::open_bytes_with_limits(bytes, open_limits).map_err(|error| match error {
+            rvt::Error::Cancelled => CadError::Cancelled,
+            rvt::Error::TooLarge { what, size, limit } => CadError::InvalidInput(format!(
+                "{RVT_OPEN_LIMITS}: rvt reading {what} needs {size} bytes, over the \
+                 {limit} byte limit"
+            )),
+            rvt::Error::NotACfbFile => CadError::CorruptData(format!(
+                "{NOT_A_REVIT_FILE}: the input does not start with the OLE/CFB magic \
+                 D0 CF 11 E0 A1 B1 1A E1"
+            )),
+            other => CadError::CorruptData(format!(
+                "loadfamily.parse: rvt could not open the container: {other}"
+            )),
+        })?;
+    read_family(&mut file).ok_or_else(|| {
+        CadError::Unsupported(format!(
+            "{FAMILY_NO_GEOMETRY}: this is not a readable Revit family / family template \
+             (.rfa/.rft): its PartAtom metadata / type table could not be read"
+        ))
     })
 }
