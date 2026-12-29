@@ -191,6 +191,14 @@ impl Application {
             | CommandId::CurtainByFace
             | CommandId::Shorten
             | CommandId::Miter
+            | CommandId::CornerCut
+            | CommandId::Cope
+            | CommandId::Connection
+            | CommandId::ModifyConnection
+            | CommandId::StructuralConnection
+            | CommandId::SteelAutomation
+            | CommandId::CopyMonitor
+            | CommandId::ColorScheme
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

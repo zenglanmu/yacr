@@ -137,16 +137,20 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     ['bim.welds', 'WELDS'],
     ['bim.shorten', 'SHORTEN'],
     ['bim.miter', 'MITER'],
+    ['bim.structural_connection', 'STRUCTURALCONNECTION'],
+    ['bim.steel_automation', 'STEELAUTOMATION'],
+    ['bim.corner_cut', 'CORNERCUT'],
+    ['bim.cope', 'COPE'],
   ] as const) {
     const item = steelItems.find(entry => entry.id === id);
     assert.ok(item, `${id} is present`);
     assert.equal(item.command, command, `${id} dispatches ${command}`);
     assert.equal(item.pendingKey, undefined, `${id} is live, not pending`);
   }
-  assert.ok(steelItems.some(item => item.pendingKey === 'bim.pending.steel'),
-    'the remaining steel tools stay explicitly pending');
-  assert.ok(steelItems.every(item => item.command !== undefined || item.pendingKey === 'bim.pending.steel'),
-    'every remaining steel tool names its missing kernel');
+  assert.equal(steelItems.filter(item => item.pendingKey !== undefined).length, 0,
+    'every steel tool is live now');
+  assert.ok(steelItems.every(item => item.command !== undefined),
+    'every steel tool dispatches a real command');
   const precast = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.precast');
   const precastItems = precast?.panels.flatMap(panel => [...panel.items]) ?? [];
   const livePrecast: readonly (readonly [string, string])[] = [
@@ -380,6 +384,14 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.mass_insitu', 'MASSINSITU'],
     ['bim.material_tag', 'MATERIALTAG'],
     ['bim.color_fill_legend', 'COLORFILLLEGEND'],
+    ['bim.connection', 'CONNECTION'],
+    ['bim.modify_connection', 'MODIFYCONNECTION'],
+    ['bim.structural_connection', 'STRUCTURALCONNECTION'],
+    ['bim.steel_automation', 'STEELAUTOMATION'],
+    ['bim.corner_cut', 'CORNERCUT'],
+    ['bim.cope', 'COPE'],
+    ['bim.copy_monitor', 'COPYMONITOR'],
+    ['bim.coordination_review', 'COORDINATIONREVIEW'],
     ['bim.wall_by_face', 'WALLBYFACE'],
     ['bim.roof_by_face', 'ROOFBYFACE'],
     ['bim.curtain_by_face', 'CURTAINBYFACE'],
@@ -457,6 +469,26 @@ test('the Library load-family rows open the live load-family panel', () => {
   resetDomainStore();
   PANEL_ACTIONS.loadFamily();
   assert.equal(domainStoreSnapshot().focusedPanel, 'bim.load_family');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});
+
+test('the BIM color scheme row opens the live color scheme settings panel', () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  const row = items.find(entry => entry.id === 'bim.color_scheme');
+  assert.ok(row, 'bim.color_scheme ribbon row');
+  assert.equal(row.action, SHELL_ACTIONS.colorScheme);
+  assert.equal(row.command, undefined);
+  assert.equal(row.pendingKey, undefined);
+  assert.equal(row.labelKey, 'bim.item.color_scheme');
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.color_scheme');
+  assert.ok(panel, 'bim.color_scheme tray panel');
+  assert.equal(panel.kind, 'bimColorScheme');
+  assert.equal(panel.titleKey, 'bim.item.color_scheme');
+  assert.equal(panel.pendingKey, undefined);
+  resetDomainStore();
+  PANEL_ACTIONS.colorScheme();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.color_scheme');
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });

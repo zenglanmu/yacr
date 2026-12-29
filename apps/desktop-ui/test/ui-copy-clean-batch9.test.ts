@@ -215,6 +215,8 @@ test('BIM copy keeps live commands, pending tools and real export limits', async
   assert.doesNotMatch(zh['bim.pending.kernel'], /按面建墙\/屋顶/);
   assert.doesNotMatch(en['bim.pending.kernel'], /face-based curtains/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /phasing/i);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /颜色方案、连接/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /color schemes, connections/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
   // Family metadata loading (LOADFAMILY/LOADFAMILYTYPE) is live now: the
   // pending sentence may only list family type editing and geometry loading.

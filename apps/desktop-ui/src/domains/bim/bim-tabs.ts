@@ -71,7 +71,7 @@ const MODEL = panel('bim.model', 'bim.panel.model', [
 const ROOMS = panel('bim.rooms', 'bim.panel.rooms', [
   { id: 'bim.room', labelKey: 'bim.item.room', icon: 'bimRoom', command: 'ROOM', large: true },
   { id: 'bim.area', labelKey: 'bim.item.area', icon: 'bimArea', command: 'BIMAREA' },
-  pending('bim.color_scheme', 'bim.item.color_scheme', 'bimColorScheme'),
+  { id: 'bim.color_scheme', labelKey: 'bim.item.color_scheme', icon: 'bimColorScheme', action: SHELL_ACTIONS.colorScheme },
 ]);
 
 // Levels/grids are real datum commands: `LEVEL` places a named horizontal datum
@@ -139,18 +139,18 @@ const REINFORCEMENT = panel('bim.reinforcement', 'bim.panel.reinforcement', [
 ]);
 
 const CONNECTIONS = panel('bim.connections', 'bim.panel.connections', [
-  pending('bim.connection', 'bim.item.connection', 'bimConnection', true),
-  pending('bim.modify_connection', 'bim.item.modify_connection', 'bimModifyConnection'),
+  { id: 'bim.connection', labelKey: 'bim.item.connection', icon: 'bimConnection', command: 'CONNECTION', large: true },
+  { id: 'bim.modify_connection', labelKey: 'bim.item.modify_connection', icon: 'bimModifyConnection', command: 'MODIFYCONNECTION' },
 ]);
 
 // --- Steel ----------------------------------------------------------------
 //
-// Revit 2024+ ships a dedicated Steel tab. Steel connections and the corner-cut /
-// cope fabrication tools remain explicit pending items under their own sentence;
-// the plate, bolt, weld, shorten and miter rows dispatch real commands.
+// Revit 2024+ ships a dedicated Steel tab. Every row dispatches a real command:
+// structural connection, steel automation, plate, bolts, welds, shorten, corner
+// cut, cope, miter and the work-plane tools.
 const STEEL_CONNECTIONS = panel('bim.steel_connections', 'bim.panel.connections', [
-  pending('bim.structural_connection', 'bim.item.structural_connection', 'bimStructuralConnection', true, 'bim.pending.steel'),
-  pending('bim.steel_automation', 'bim.item.steel_automation', 'settings', false, 'bim.pending.steel'),
+  { id: 'bim.structural_connection', labelKey: 'bim.item.structural_connection', icon: 'bimStructuralConnection', command: 'STRUCTURALCONNECTION', large: true },
+  { id: 'bim.steel_automation', labelKey: 'bim.item.steel_automation', icon: 'settings', command: 'STEELAUTOMATION' },
 ]);
 
 const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
@@ -160,8 +160,8 @@ const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
 ]);
 
 const MODIFIERS = panel('bim.modifiers', 'bim.panel.modifiers', [
-  pending('bim.corner_cut', 'bim.item.corner_cut', 'trim', false, 'bim.pending.steel'),
-  pending('bim.cope', 'bim.item.cope', 'offset', false, 'bim.pending.steel'),
+  { id: 'bim.corner_cut', labelKey: 'bim.item.corner_cut', icon: 'trim', command: 'CORNERCUT' },
+  { id: 'bim.cope', labelKey: 'bim.item.cope', icon: 'offset', command: 'COPE' },
   { id: 'bim.shorten', labelKey: 'bim.item.shorten', icon: 'stretch', command: 'SHORTEN' },
 ]);
 
@@ -333,8 +333,8 @@ const SITE = panel('bim.site', 'bim.panel.site', [
 // --- Collaborate ----------------------------------------------------------
 
 const COORDINATION = panel('bim.coordination', 'bim.panel.coordination', [
-  pending('bim.copy_monitor', 'bim.item.copy_monitor', 'copy'),
-  pending('bim.coordination_review', 'bim.item.coordination_review', 'check'),
+  { id: 'bim.copy_monitor', labelKey: 'bim.item.copy_monitor', icon: 'copy', command: 'COPYMONITOR' },
+  { id: 'bim.coordination_review', labelKey: 'bim.item.coordination_review', icon: 'check', command: 'COORDINATIONREVIEW' },
 ]);
 
 const WORKSHARING = panel('bim.worksharing', 'bim.panel.worksharing', [

@@ -218,14 +218,15 @@ pub(crate) fn parse_color_fill_legend_argument(
 
 impl super::super::CadSession {
     /// Route a bare selector whose typed payload has an empty-argument form
-    /// (`TAG`, `TOPOSURFACE`, `MATERIALTAG`, `WORKPLANESHOW`); `None` for every
-    /// other selector.
+    /// (`TAG`, `TOPOSURFACE`, `MATERIALTAG`, `WORKPLANESHOW`,
+    /// `COORDINATIONREVIEW`); `None` for every other selector.
     pub(crate) fn bare_typed_argument(&self, name: &str, text: &str) -> Option<Result<(), String>> {
         match name {
             "TAG" => Some(self.tag_argument("", text)),
             "TOPOSURFACE" => Some(self.toposurface_argument("", text)),
             "MATERIALTAG" => Some(self.material_tag_argument("", text)),
             "WORKPLANESHOW" => Some(self.work_plane_show_argument("", text)),
+            "COORDINATIONREVIEW" => Some(self.coordination_review_argument("", text)),
             _ => None,
         }
     }

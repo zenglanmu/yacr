@@ -170,6 +170,10 @@ export const HOST_NAMES_TAIL: string[] = [
   // Round-7 BIM elements: phasing, curtain systems by face and steel end
   // modifiers.
   'PHASING', 'CURTAINBYFACE', 'SHORTEN', 'MITER',
+  // Round-8 BIM elements: the area color scheme, steel/structural connections,
+  // steel automation, steel end cuts, copy/monitor and coordination review.
+  'COLORSCHEME', 'CONNECTION', 'MODIFYCONNECTION', 'STRUCTURALCONNECTION',
+  'STEELAUTOMATION', 'CORNERCUT', 'COPE', 'COPYMONITOR', 'COORDINATIONREVIEW',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

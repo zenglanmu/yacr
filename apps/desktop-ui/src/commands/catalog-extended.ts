@@ -263,5 +263,16 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'CURTAINBYFACE', labelKey: 'bim.item.curtain_by_face', icon: 'grid', group: 'draw' },
   { id: 'SHORTEN', labelKey: 'bim.item.shorten', icon: 'stretch', group: 'draw' },
   { id: 'MITER', labelKey: 'bim.item.miter', icon: 'trim', group: 'draw' },
+  // Round-8 BIM elements: the area color scheme, steel/structural connections,
+  // steel automation, steel end cuts, copy/monitor and coordination review.
+  { id: 'COLORSCHEME', labelKey: 'bim.item.color_scheme', icon: 'bimColorScheme', group: 'draw' },
+  { id: 'CONNECTION', labelKey: 'bim.item.connection', icon: 'bimConnection', group: 'draw' },
+  { id: 'MODIFYCONNECTION', labelKey: 'bim.item.modify_connection', icon: 'bimModifyConnection', group: 'draw' },
+  { id: 'STRUCTURALCONNECTION', labelKey: 'bim.item.structural_connection', icon: 'bimStructuralConnection', group: 'draw' },
+  { id: 'STEELAUTOMATION', labelKey: 'bim.item.steel_automation', icon: 'settings', group: 'draw' },
+  { id: 'CORNERCUT', labelKey: 'bim.item.corner_cut', icon: 'trim', group: 'draw' },
+  { id: 'COPE', labelKey: 'bim.item.cope', icon: 'offset', group: 'draw' },
+  { id: 'COPYMONITOR', labelKey: 'bim.item.copy_monitor', icon: 'copy', group: 'draw' },
+  { id: 'COORDINATIONREVIEW', labelKey: 'bim.item.coordination_review', icon: 'check', group: 'draw' },
 
 ]);

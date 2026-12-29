@@ -226,6 +226,17 @@ impl CommandId {
                 | Self::CurtainByFace
                 | Self::Shorten
                 | Self::Miter
+                // The round-8 BIM writes: steel end cuts, connection plates,
+                // steel automation, copy/monitor and the color scheme. The
+                // read-only `COORDINATIONREVIEW` stays Viewer-legal.
+                | Self::CornerCut
+                | Self::Cope
+                | Self::Connection
+                | Self::ModifyConnection
+                | Self::StructuralConnection
+                | Self::SteelAutomation
+                | Self::CopyMonitor
+                | Self::ColorScheme
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

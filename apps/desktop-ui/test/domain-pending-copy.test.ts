@@ -92,6 +92,10 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.doesNotMatch(zhUnavailable, /阶段/);
   assert.doesNotMatch(enUnavailable, /face-based curtains/i);
   assert.doesNotMatch(enUnavailable, /phasing/i);
+  // Color schemes, connections, copy/monitor and coordination review are live
+  // now: none of them may be listed among the unsupported operations.
+  assert.doesNotMatch(zhUnavailable, /颜色方案|连接|复制监视|协调审查/);
+  assert.doesNotMatch(enUnavailable, /color schemes|connections|copy\/monitor|coordination review/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /按面建墙\/屋顶/);
   assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
   // Family metadata loading (LOADFAMILY/LOADFAMILYTYPE) is live now: the

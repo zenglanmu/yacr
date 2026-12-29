@@ -118,23 +118,15 @@
     "bim.families",
     "bim.load_family",
     "bim.phasing",
+    "bim.color_scheme",
     "bim.instructor"
   ],
   "pendingTools": [
-    "bim.color_scheme",
-    "bim.connection",
-    "bim.coordination_review",
-    "bim.cope",
-    "bim.copy_monitor",
-    "bim.corner_cut",
     "bim.link_ifc",
     "bim.link_ifc_model",
     "bim.link_revit",
     "bim.link_revit_model",
-    "bim.modify_connection",
     "bim.reload_latest",
-    "bim.steel_automation",
-    "bim.structural_connection",
     "bim.sync",
     "bim.worksets"
   ]

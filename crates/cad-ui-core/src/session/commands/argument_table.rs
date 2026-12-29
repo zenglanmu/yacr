@@ -174,6 +174,31 @@ pub const CURTAINBYFACE_SELECTOR: &str = "CURTAINBYFACE";
 pub const SHORTEN_SELECTOR: &str = "SHORTEN";
 /// `MITER <START|END> <angle_deg>`: bevel one end of a selected steel member.
 pub const MITER_SELECTOR: &str = "MITER";
+/// `CORNERCUT <START|END> <leg>`: cut one vertical corner off a steel end.
+pub const CORNERCUT_SELECTOR: &str = "CORNERCUT";
+/// `COPE <START|END> <depth> <length>`: cope one end of a steel member.
+pub const COPE_SELECTOR: &str = "COPE";
+/// `CONNECTION <type> <width> <height> <thickness> [name]`: a connection plate
+/// between two selected members.
+pub const CONNECTION_SELECTOR: &str = "CONNECTION";
+/// `MODIFYCONNECTION <width> <height> <thickness>`: resize one selected
+/// structural connection in place.
+pub const MODIFYCONNECTION_SELECTOR: &str = "MODIFYCONNECTION";
+/// `STRUCTURALCONNECTION <type> [name]`: a structural connection plate with
+/// member-derived default dimensions.
+pub const STRUCTURALCONNECTION_SELECTOR: &str = "STRUCTURALCONNECTION";
+/// `STEELAUTOMATION <width> <height> <thickness> <tolerance>`: add steel
+/// connection plates to the selected members.
+pub const STEELAUTOMATION_SELECTOR: &str = "STEELAUTOMATION";
+/// `COPYMONITOR <dx> <dy> <dz>`: copy selected BIM elements and record a
+/// change-monitor marker on each copy.
+pub const COPYMONITOR_SELECTOR: &str = "COPYMONITOR";
+/// `COORDINATIONREVIEW`: read-only report of copied elements whose source is
+/// missing or changed (bare; no argument).
+pub const COORDINATIONREVIEW_SELECTOR: &str = "COORDINATIONREVIEW";
+/// `COLORSCHEME <label> <min> <max> <color>`: upsert one rule in the document's
+/// `"Area"` color scheme.
+pub const COLORSCHEME_SELECTOR: &str = "COLORSCHEME";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -730,6 +755,16 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     CURTAINBYFACE_SELECTOR,
     SHORTEN_SELECTOR,
     MITER_SELECTOR,
+    // The round-8 BIM typed lines.
+    CORNERCUT_SELECTOR,
+    COPE_SELECTOR,
+    CONNECTION_SELECTOR,
+    MODIFYCONNECTION_SELECTOR,
+    STRUCTURALCONNECTION_SELECTOR,
+    STEELAUTOMATION_SELECTOR,
+    COPYMONITOR_SELECTOR,
+    COORDINATIONREVIEW_SELECTOR,
+    COLORSCHEME_SELECTOR,
     // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
     // selectors keep their name-only report/default dispatch.
     UCS_SELECTOR,
