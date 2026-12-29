@@ -14,8 +14,13 @@ use super::bim_r1_foundation::{
 use super::extrude_profile::line;
 use super::*;
 use crate::tests::inquiry::app_from_builder;
-use cad_db::{BimElement, BimEvidence, BimSource, BimValue, DbEntity, DbObject};
-use cad_domain::{EntityId, LayerId, Mesh, ObjectId, Point3, Revision, SemanticGeometry, SpaceId};
+use cad_db::{
+    BimDefinition, BimDefinitions, BimElement, BimEvidence, BimProperty, BimPropertySet, BimSource,
+    BimValue, DbEntity, DbObject, Layout,
+};
+use cad_domain::{
+    EntityId, LayerId, LayoutId, Mesh, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
+};
 
 const FIRST_LINE: u128 = 2001;
 
@@ -49,7 +54,32 @@ fn bim_element(category: &str, name: Option<&str>) -> BimElement {
     }
 }
 
-fn mesh_entity(id: u128, vertices: Vec<Point3>, triangles: Vec<[u32; 3]>) -> DbEntity {
+fn real_property(name: &str, value: f64) -> BimProperty {
+    BimProperty {
+        name: name.to_string(),
+        value: BimValue::Real {
+            value,
+            ifc_type: None,
+            unit: None,
+        },
+    }
+}
+
+fn integer_property(name: &str, value: i64) -> BimProperty {
+    BimProperty {
+        name: name.to_string(),
+        value: BimValue::Integer(value),
+    }
+}
+
+fn text_property(name: &str, value: &str) -> BimProperty {
+    BimProperty {
+        name: name.to_string(),
+        value: BimValue::Text(value.to_string()),
+    }
+}
+
+fn mesh_entity_with(id: u128, mesh: Mesh) -> DbEntity {
     DbEntity {
         object: DbObject {
             id: ObjectId(id),
@@ -60,16 +90,27 @@ fn mesh_entity(id: u128, vertices: Vec<Point3>, triangles: Vec<[u32; 3]>) -> DbE
         id: EntityId(id),
         layer: LayerId(0),
         space: SpaceId::Model,
-        geometry: SemanticGeometry::Mesh(Mesh {
-            vertices,
-            triangles,
-            ..Mesh::default()
-        }),
+        geometry: SemanticGeometry::Mesh(mesh),
         draw_order: id as i64,
     }
 }
 
-fn app_with(entities: Vec<DbEntity>, bims: Vec<(u128, BimElement)>) -> (Application, SessionState) {
+fn mesh_entity(id: u128, vertices: Vec<Point3>, triangles: Vec<[u32; 3]>) -> DbEntity {
+    mesh_entity_with(
+        id,
+        Mesh {
+            vertices,
+            triangles,
+            ..Mesh::default()
+        },
+    )
+}
+
+fn app_with_definitions(
+    entities: Vec<DbEntity>,
+    bims: Vec<(u128, BimElement)>,
+    definitions: Vec<BimDefinition>,
+) -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -78,6 +119,11 @@ fn app_with(entities: Vec<DbEntity>, bims: Vec<(u128, BimElement)>) -> (Applicat
             visible: true,
         })
         .unwrap();
+    let mut table = BimDefinitions::new();
+    for definition in definitions {
+        table.insert(definition).unwrap();
+    }
+    builder.set_bim_definitions(table).unwrap();
     for entity in entities {
         builder.insert_entity(entity).unwrap();
     }
@@ -86,6 +132,10 @@ fn app_with(entities: Vec<DbEntity>, bims: Vec<(u128, BimElement)>) -> (Applicat
     }
     let (app, session, _) = app_from_builder(builder);
     (app, session)
+}
+
+fn app_with(entities: Vec<DbEntity>, bims: Vec<(u128, BimElement)>) -> (Application, SessionState) {
+    app_with_definitions(entities, bims, Vec::new())
 }
 
 fn square_vertices() -> Vec<Point3> {
@@ -638,4 +688,313 @@ fn sitesplit_defaults_to_toposurface_when_no_name_is_available() {
         assert_text(element, "Identity Data", "Category", "toposurface");
         assert_text(element, "Identity Data", "Name", expected_name);
     }
+}
+
+#[test]
+fn sitesplit_gives_coplanar_triangles_to_the_positive_side_only() {
+    // Every vertex is on x = 2. The deterministic rule assigns a triangle with
+    // all three snapped signed distances zero to the positive (left) half only,
+    // so the negative half is empty and the command writes nothing.
+    let plane = vec![
+        p(2.0, 0.0, 0.0),
+        p(2.0, 4.0, 0.0),
+        p(2.0, 4.0, 4.0),
+        p(2.0, 0.0, 4.0),
+    ];
+    let (mut app, mut session) = app_with(
+        vec![mesh_entity(1, plane, square_triangles())],
+        vec![(1, bim_element("toposurface", Some("Coplanar")))],
+    );
+    select(&mut session, &[1]);
+    refuse(
+        &mut app,
+        &mut session,
+        site_split_payload(p(2.0, -1.0, 0.0), p(2.0, 5.0, 0.0), None),
+        "sitesplit.empty",
+    );
+}
+
+fn assert_all_vertices_referenced(mesh: &Mesh) {
+    let mut used = vec![false; mesh.vertices.len()];
+    for triangle in &mesh.triangles {
+        for index in triangle {
+            used[*index as usize] = true;
+        }
+    }
+    assert!(
+        used.iter().all(|referenced| *referenced),
+        "every stored vertex must be referenced by a stored triangle"
+    );
+}
+
+#[test]
+fn sitesplit_preserves_source_bim_metadata_and_psets() {
+    const LEVEL_ID: &str = "level:ifc:doc-1:L1";
+    const TYPE_ID: &str = "type:ifc:doc-1:T1";
+    const MATERIAL_ID: &str = "material:ifc:doc-1:M1";
+    let definition_source = |id: &str| BimSource {
+        connector: "ifc".into(),
+        document_id: Some("doc-1".into()),
+        id: Some(id.into()),
+        native_id: None,
+    };
+    let definitions = vec![
+        BimDefinition::Level {
+            id: LEVEL_ID.into(),
+            name: "Ground".into(),
+            elevation: Some(0.0),
+            source: definition_source("L1"),
+            evidence: BimEvidence::Declared,
+        },
+        BimDefinition::Type {
+            id: TYPE_ID.into(),
+            name: "Topo Type".into(),
+            class: Some("IfcSite".into()),
+            category: Some("toposurface".into()),
+            psets: Vec::new(),
+            source: definition_source("T1"),
+            evidence: BimEvidence::Declared,
+        },
+        BimDefinition::Material {
+            id: MATERIAL_ID.into(),
+            name: "Earth".into(),
+            source: definition_source("M1"),
+            evidence: BimEvidence::Declared,
+        },
+    ];
+    let source = BimElement {
+        category: Some("toposurface".into()),
+        name: Some("Site A".into()),
+        source: BimSource {
+            connector: "ifc".into(),
+            document_id: Some("doc-1".into()),
+            id: Some("gid-1".into()),
+            native_id: Some("tag-1".into()),
+        },
+        level: Some(LEVEL_ID.into()),
+        element_type: Some(TYPE_ID.into()),
+        material: Some(MATERIAL_ID.into()),
+        psets: vec![
+            BimPropertySet {
+                name: "Dimensions".into(),
+                properties: vec![
+                    real_property("Area", 999.0),
+                    integer_property("VertexCount", 99),
+                    integer_property("TriangleCount", 88),
+                    integer_property("BoundaryCount", 4),
+                    text_property("SourceOnly", "keep"),
+                ],
+            },
+            BimPropertySet {
+                name: "Identity Data".into(),
+                properties: vec![
+                    text_property("Category", "toposurface"),
+                    text_property("Name", "Site A"),
+                    text_property("Extra", "keep"),
+                ],
+            },
+            BimPropertySet {
+                name: "Level".into(),
+                properties: vec![
+                    text_property("Id", LEVEL_ID),
+                    text_property("Name", "Ground"),
+                ],
+            },
+            BimPropertySet {
+                name: "Site Data".into(),
+                properties: vec![text_property("Owner", "keep")],
+            },
+        ],
+        evidence: BimEvidence::Heuristic,
+    };
+    let (mut app, mut session) = app_with_definitions(
+        vec![mesh_entity(1, square_vertices(), square_triangles())],
+        vec![(1, source.clone())],
+        definitions,
+    );
+    select(&mut session, &[1]);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::SiteSplit,
+        site_split_payload(p(2.0, -1.0, 0.0), p(2.0, 5.0, 0.0), None),
+    )
+    .expect("metadata SITESPLIT");
+
+    assert_eq!(outcome.objects.len(), 2);
+    for (object, expected_name) in [
+        (outcome.objects[0], "Site A 1"),
+        (outcome.objects[1], "Site A 2"),
+    ] {
+        let id = EntityId(object.0);
+        let entity = drawing(&app).entity(id).expect("metadata side");
+        let SemanticGeometry::Mesh(mesh) = &entity.geometry else {
+            panic!("SITESPLIT must write a mesh");
+        };
+        let element = drawing(&app).bim_element(id).expect("metadata identity");
+        assert_eq!(element.source, source.source, "source provenance is kept");
+        assert_eq!(element.evidence, source.evidence, "evidence is kept");
+        assert_eq!(element.level, source.level);
+        assert_eq!(element.element_type, source.element_type);
+        assert_eq!(element.material, source.material);
+        assert_eq!(element.category, source.category);
+        assert_eq!(element.name.as_deref(), Some(expected_name));
+        assert_eq!(
+            element.psets.len(),
+            source.psets.len(),
+            "no pset is dropped"
+        );
+        assert_real(element, "Dimensions", "Area", 8.0);
+        assert_int(
+            element,
+            "Dimensions",
+            "VertexCount",
+            mesh.vertices.len() as i64,
+        );
+        assert_int(
+            element,
+            "Dimensions",
+            "TriangleCount",
+            mesh.triangles.len() as i64,
+        );
+        match value_in(element, "Dimensions", "BoundaryCount") {
+            BimValue::Integer(value) => assert_eq!(*value, 4, "unrelated property is kept"),
+            other => panic!("expected integer BoundaryCount, got {other:?}"),
+        }
+        assert_text(element, "Dimensions", "SourceOnly", "keep");
+        assert_text(element, "Identity Data", "Category", "toposurface");
+        assert_text(element, "Identity Data", "Name", expected_name);
+        assert_text(element, "Identity Data", "Extra", "keep");
+        assert_text(element, "Level", "Name", "Ground");
+        assert_text(element, "Site Data", "Owner", "keep");
+    }
+}
+
+#[test]
+fn sitesplit_refuses_meshes_with_auxiliary_attributes() {
+    let mut colored = Mesh {
+        vertices: square_vertices(),
+        triangles: square_triangles(),
+        ..Mesh::default()
+    };
+    colored.colors = vec![[255u8, 0, 0]; colored.vertices.len()];
+    let (mut app, mut session) = app_with(
+        vec![mesh_entity_with(1, colored)],
+        vec![(1, bim_element("toposurface", Some("Colored")))],
+    );
+    select(&mut session, &[1]);
+    refuse(
+        &mut app,
+        &mut session,
+        site_split_payload(p(2.0, -1.0, 0.0), p(2.0, 5.0, 0.0), None),
+        "sitesplit.unsupported",
+    );
+
+    let mut mapped = Mesh {
+        vertices: square_vertices(),
+        triangles: square_triangles(),
+        ..Mesh::default()
+    };
+    mapped.uvs = vec![[0.0, 0.0]; mapped.vertices.len()];
+    let (mut app, mut session) = app_with(
+        vec![mesh_entity_with(1, mapped)],
+        vec![(1, bim_element("toposurface", Some("UV")))],
+    );
+    select(&mut session, &[1]);
+    refuse(
+        &mut app,
+        &mut session,
+        site_split_payload(p(2.0, -1.0, 0.0), p(2.0, 5.0, 0.0), None),
+        "sitesplit.unsupported",
+    );
+}
+
+#[test]
+fn sitesplit_narrow_cut_keeps_only_referenced_vertices() {
+    // The first triangle ends at (1e6, 0); cutting at 1e6 - 1e-7 (outside the
+    // 1e-9 on-line snap) leaves a clipped quad whose first fan triangle has
+    // area ~0.05 while the source relative tolerance is 0.5. That degenerate
+    // fan triangle is skipped, so its vertex must not be stored or counted.
+    let cut_x = 1_000_000.0 - 1e-7;
+    let vertices = vec![
+        p(0.0, 0.0, 0.0),
+        p(1_000_000.0, 0.0, 0.0),
+        p(0.0, 1_000_000.0, 0.0),
+        // A second triangle wholly on the negative side keeps that half alive.
+        p(1_000_000.0, 0.0, 0.0),
+        p(1_000_002.0, 0.0, 0.0),
+        p(1_000_000.0, 2.0, 0.0),
+    ];
+    let source = Mesh {
+        vertices,
+        triangles: vec![[0, 1, 2], [3, 4, 5]],
+        ..Mesh::default()
+    };
+    let source_area = mesh_area(&source);
+    let (mut app, mut session) = app_with(
+        vec![mesh_entity_with(1, source)],
+        vec![(1, bim_element("toposurface", Some("Narrow")))],
+    );
+    select(&mut session, &[1]);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::SiteSplit,
+        site_split_payload(p(cut_x, -1.0, 0.0), p(cut_x, 5.0, 0.0), None),
+    )
+    .expect("narrow SITESPLIT");
+
+    assert_eq!(outcome.objects.len(), 2);
+    let mut total = 0.0;
+    for object in &outcome.objects {
+        let id = EntityId(object.0);
+        let entity = drawing(&app).entity(id).expect("narrow side");
+        let SemanticGeometry::Mesh(mesh) = &entity.geometry else {
+            panic!("SITESPLIT must write a mesh");
+        };
+        assert_eq!(mesh.triangles.len(), 1);
+        assert_eq!(mesh.vertices.len(), 3);
+        assert_all_vertices_referenced(mesh);
+        total += mesh_area(mesh);
+        let element = drawing(&app).bim_element(id).expect("narrow identity");
+        assert_int(element, "Dimensions", "VertexCount", 3);
+        assert_int(element, "Dimensions", "TriangleCount", 1);
+    }
+    assert!(
+        (total - source_area).abs() <= source_area * 1e-9,
+        "narrow split area {total} should track the source area {source_area}"
+    );
+}
+
+#[test]
+fn sitesplit_refuses_paper_space_toposurfaces() {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_layout(Layout {
+            id: LayoutId(7),
+            name: "Layout1".into(),
+            viewports: Vec::new(),
+        })
+        .unwrap();
+    let mut entity = mesh_entity(1, square_vertices(), square_triangles());
+    entity.space = SpaceId::Paper(LayoutId(7));
+    builder.insert_entity(entity).unwrap();
+    builder
+        .set_entity_bim(EntityId(1), bim_element("toposurface", Some("Paper Topo")))
+        .unwrap();
+    let (mut app, mut session, _) = app_from_builder(builder);
+    select(&mut session, &[1]);
+    refuse(
+        &mut app,
+        &mut session,
+        site_split_payload(p(2.0, -1.0, 0.0), p(2.0, 5.0, 0.0), None),
+        "sitesplit.space",
+    );
 }
