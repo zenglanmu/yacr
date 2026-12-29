@@ -148,22 +148,16 @@ Rust `COMMAND_TABLE` / `ARGUMENT_SELECTORS` 与前端 `ARGUMENT_COMMANDS` / `BIM
   `ARGUMENT_COMMANDS` 快照测试同步（365→367，末尾 `LOADFAMILYTYPE`）。
 - 新前端测试 `apps/desktop-ui/test/bim-r7-loadfamily.test.ts`。
 
-**ribbon 仍未由 pending 改 live**（`bim.load_family` / `bim.load_family_type` 继续在
-`bim-tabs.ts` 作为 pending，`fixtures/revit-2024-bim.json` 的 `pendingTools` 保持原样）：
-当前没有带路径输入 / 文件选择器的 BIM 族面板，直接改 live 的裸命令会只走到
-`loadfamily.payload` 拒绝。后续改 live 的精确清单：
-
-1. 在 BIM Library 面板增加复用键的路径/文件选择入口（可用 `files/pick-file.ts` 的
-   `pickFile`，过滤 `.rfa`/`.rft`），构造 `LOADFAMILY <path>` /
-   `LOADFAMILYTYPE <path> <type>` 经 `runCommand`/唯一 IPC 入口派发；不得新增 i18n 键
-   （标签复用 `bim.item.load_family` / `bim.item.load_family_type`，其余提示若需新文案需先
-   批准）。
-2. `bim-tabs.ts` 两行改 `{ ..., command: 'LOADFAMILY' }` /
-   `{ ..., command: 'LOADFAMILYTYPE' }`，移除 `pending(...)`；
-   `fixtures/revit-2024-bim.json` 的 `pendingTools` 移除两项。
-3. `plugins/ai-agent/src/domains/command-ownership.ts`（子模块未初始化，本次跳过）镜像
-   `LOADFAMILY`/`LOADFAMILYTYPE` 到 `bim` 域；并同步相关注册测试
-   （新增 R7 registry 测试或扩展现有 `bim-r*-registry`）。
+**2026-12-30 后续已由 `r7-loadfamily-ui` 补齐（面板入口，不再 pending）**：
+`BimLoadFamily` 面板（`apps/desktop-ui/src/domains/bim/BimLoadFamily.tsx` +
+`load-family-model.ts`）提供族文件路径与可选类型名两个输入，分别构造
+`LOADFAMILY <path>` / `LOADFAMILYTYPE <path> <type>` 经 `shell.runCommand` 派发；
+`bim-tabs.ts` 的 `bim.load_family`/`bim.load_family_type` 改为
+`action: SHELL_ACTIONS.loadFamily` 打开托盘 `bim.load_family`（kind `bimLoadFamily`）；
+新增 6 个 i18n 键（`bim.loadfamily.hint/path/type/load/load_type/invalid`，键数
+11306→11312），`pendingTools` 移除两项（18→16），插件镜像已含两项。此处保留原“直接改 live
+的命令行入口”说明：裸 `LOADFAMILY` 仍应按 `loadfamily.payload` 拒绝，入口必须经由面板
+填路径后派发带参数文本。
 
 ## 9. 未验证 / 阻塞点
 
