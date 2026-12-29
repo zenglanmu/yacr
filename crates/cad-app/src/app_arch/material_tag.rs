@@ -33,6 +33,7 @@
 //! finite geometry bounds to anchor the tag).
 
 use super::*;
+use super::tag::{tag_bounds, ANNOTATION_TEXT_HEIGHT, TAG_AUTO_OFFSET, TAG_MIN_LEADER};
 
 /// The material name of an element: the declared `material` reference when it
 /// is non-blank, otherwise the first non-blank `Material` text property in the
