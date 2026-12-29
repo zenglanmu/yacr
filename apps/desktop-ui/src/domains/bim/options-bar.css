@@ -80,6 +80,32 @@
   flex: 1 1 auto;
 }
 
+/* The active tool's real parameter chips: the shared status-bar controls
+   (`status-stepper` / `status-choices` / `status-grid` / `status-swatch` /
+   `status-toggle`). The area owns the middle of the single 26px line, so a
+   tool that projects more controls than fit scrolls horizontally inside it
+   (hidden scrollbar; the wheel scrolls it) and the right-hand actions never
+   leave the row. */
+.bim-optionsbar__params {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.bim-optionsbar__params::-webkit-scrollbar {
+  display: none;
+}
+
+.bim-optionsbar__params > * {
+  flex: 0 0 auto;
+}
+
 .bim-optionsbar__button {
   display: inline-flex;
   align-items: center;
