@@ -108,8 +108,15 @@ fn schedule_creates_table_with_texts_lines_bim_and_one_undo() {
             (102, bim_element(Some("wall"), Some("Wall B"), None)),
             (103, bim_element(Some("FLOOR"), None, None)),
             (104, bim_element(Some("Roof"), None, None)),
+            // `None` is a valid stored category (the database rejects blank
+            // category strings) and exercises the skipped/unclassified branch.
             (105, bim_element(None, Some("No Category"), None)),
-            (106, bim_element(Some("   "), Some("Blank Category"), None)),
+            // Non-blank with surrounding whitespace: valid in the database and
+            // trimmed into the `wall` group.
+            (
+                106,
+                bim_element(Some("  Wall  "), Some("Padded Wall"), None),
+            ),
         ],
     );
     let rows_before = h.drawing().entities().count();
@@ -122,7 +129,8 @@ fn schedule_creates_table_with_texts_lines_bim_and_one_undo() {
         .expect("SCHEDULE");
     assert_eq!(revision(&h.app), Revision(before.0 + 1));
     assert_eq!(h.undo_depth(), undo_before + 1);
-    // floor, roof, wall = 3 categories => 9 + 3*3 = 18 rows.
+    // floor, roof, wall = 3 categories (the padded `Wall` joins `wall`)
+    // => 9 + 3*3 = 18 rows.
     assert_eq!(outcome.objects.len(), 18);
     assert_eq!(h.drawing().entities().count(), rows_before + 18);
     let ids = ids_of(&outcome);
@@ -141,7 +149,7 @@ fn schedule_creates_table_with_texts_lines_bim_and_one_undo() {
         ("roof", p3(20.0, 5.2, 0.0), 0.6),
         ("1", p3(28.0, 5.2, 0.0), 0.6),
         ("wall", p3(20.0, 4.0, 0.0), 0.6),
-        ("2", p3(28.0, 4.0, 0.0), 0.6),
+        ("3", p3(28.0, 4.0, 0.0), 0.6),
     ];
     for (actual, (want_text, want_pos, want_height)) in texts.iter().zip(expected) {
         assert_eq!(actual.0, want_text);
@@ -229,7 +237,7 @@ fn schedule_creates_table_with_texts_lines_bim_and_one_undo() {
     assert!(created.message.contains("(20, 10)"));
     assert!(created
         .message
-        .contains("2 unclassified element(s) skipped"));
+        .contains("1 unclassified element(s) skipped"));
 
     // One undo removes every table row and the BIM element; redo restores both.
     h.step(CommandId::Undo);
@@ -461,12 +469,13 @@ fn schedule_refuses_empty_unclassified_and_bad_origins_without_writing() {
         empty.refuse(CommandId::Schedule, payload, marker);
     }
 
-    // Only unclassified BIM elements: an empty schedule is refused, not written.
+    // Only unclassified BIM elements (absent category; the database rejects
+    // blank category strings): an empty schedule is refused, not written.
     let mut unclassified = Harness::with(
         vec![line_entity(601), line_entity(602)],
         vec![
             (601, bim_element(None, Some("No Category"), None)),
-            (602, bim_element(Some("  "), Some("Blank"), None)),
+            (602, bim_element(None, Some("Unclassified"), None)),
         ],
     );
     unclassified.refuse(
