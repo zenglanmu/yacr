@@ -640,9 +640,15 @@ mod bim_r1_tag;
 // Round-2 BIM commands: callout/duplicate view, toposurface/building pad,
 // zones/mass, material tag and color-fill legend.
 mod bim_r2_legend;
+// `COLORFILLLEGEND` tests, split out of `bim_r2_legend` for the code-size limit.
+mod bim_r2_legend_color;
 mod bim_r2_site;
 mod bim_r2_views;
+// `DUPLICATEVIEW` tests, split out of `bim_r2_views` for the code-size limit.
+mod bim_r2_views_duplicate;
 mod bim_r2_zone;
+// `MASSINSITU` tests, split out of `bim_r2_zone` for the code-size limit.
+mod bim_r2_zone_mass;
 // `BEAM` / `BRACE` / `COLUMN`: exact rectangular members and profile columns.
 mod datum_plane;
 mod elevation_view;
