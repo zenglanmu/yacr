@@ -489,6 +489,12 @@ mod drawview_five;
 // MAKE2D HLR pass, their paired viewport overrides, budgets, refusals and
 // persistence.
 mod view_hidden;
+// `DRAWVIEW ... HIDDEN` pair selection: DRAWMODELITEMS/DRAWSMARTDIM/
+// CENTERMARK/CENTERLINE resolve either paired copy layer (or a selection
+// spanning the pair) to the one owning viewport; other double-layer states
+// keep the old refusals.
+mod hidden_view_selection;
+mod hidden_view_selection_helpers;
 // DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
 // Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported
 // edges are skipped (no display-edge fallback, no hidden-line removal).

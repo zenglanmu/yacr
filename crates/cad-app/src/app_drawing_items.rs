@@ -9,10 +9,13 @@
 //! `DRAWMODELITEMS` while keeping the true model diameter (an edge-on plane
 //! keeps the old `drawsmartdim.not_in_view` refusal). A single selected copy row on
 //! the viewport's displayed `VIEW_*`/`SECTION_*`/`DETAIL_*` layer is projected
-//! through that copy layer's viewport and measured as the displayed copy. Two
-//! selected LINEs are either two model lines (first supported view) or two
-//! copies on the same displayed copy layer (that layer's viewport); mixed
-//! model/copy pairs and copies from different layers are refused.
+//! through that copy layer's viewport and measured as the displayed copy. A
+//! `DRAWVIEW ... HIDDEN` viewport's paired `VIEW_<dir>` + `VIEW_HIDDEN_<dir>`
+//! layers count as that one view, so either layer maps through the same
+//! viewport. Two selected LINEs are either two model lines (first supported
+//! view) or two copies owned by one viewport (the same layer, or the two layers
+//! of one HIDDEN pair); mixed model/copy pairs and copies from different views
+//! are refused.
 
 use crate::app_drawing::next_transaction_id;
 use crate::app_drawing_sheet::{
@@ -243,7 +246,8 @@ impl Application {
     /// source from this command.
     /// A selected copy row on a `VIEW_*`, `SECTION_*` or `DETAIL_*` layer is
     /// instead annotated through the viewport that displays that copy layer
-    /// (its only unfrozen copy layer); the measurement is the copy's displayed
+    /// (its only unfrozen copy layer, or the paired visible + hidden layers of
+    /// one `DRAWVIEW ... HIDDEN` view); the measurement is the copy's displayed
     /// geometry (projected line length, copy circle diameter, copy arc radius
     /// or copy ellipse major diameter) and the layer must be visible. A copy
     /// layer no viewport displays, or one that leaves several copy layers
@@ -328,10 +332,11 @@ impl Application {
                 && !crate::app_drawing_detail_curves::is_model_source_layer(&drawing, entity.layer))
             .then_some(layer.id)
         });
-        let copy_view =
-            copy_layer.and_then(|layer| copy_layer_viewport(&drawing, layout_row, layer));
+        let copy_view = copy_layer.and_then(|layer| {
+            crate::app_drawing_view_owner::copy_layer_view(&drawing, layout_row, layer)
+        });
         let (viewport, from_copy) = match copy_view {
-            Some((transform, _)) => (transform, true),
+            Some(((transform, _), _)) => (transform, true),
             None => {
                 let (transform, _) = first_supported_view(layout_row).ok_or_else(|| {
                     invalid(
@@ -701,12 +706,13 @@ impl Application {
 
     /// `DRAWSMARTDIM` on two selected `LINE`s: either two model lines (first
     /// supported view) or two copies on the same displayed
-    /// `VIEW_*`/`SECTION_*`/`DETAIL_*` layer (that layer's viewport, measured
+    /// `VIEW_*`/`SECTION_*`/`DETAIL_*` layer, or two copies spanning the paired
+    /// layers of one `DRAWVIEW ... HIDDEN` view (that view's viewport, measured
     /// from the copy's displayed geometry). Validate both rows like the
     /// single-entity path (addressability, existence, model space unless a
     /// displayed copy, LINE geometry, layer visibility), resolve the shared
     /// viewport (refusing mixed model/copy pairs and copies from different
-    /// layers), then check view bounds and non-degenerate paper length and
+    /// views), then check view bounds and non-degenerate paper length and
     /// write one paper-space ARC + acute angle TEXT, or a linear distance
     /// dimension when the lines are parallel; one transaction/undo step.
     fn draw_smart_angle_dim(
@@ -807,14 +813,28 @@ impl Application {
             match (rows[0].copy_layer, rows[1].copy_layer) {
                 (None, None) => default_viewport,
                 (Some(first), Some(second)) if first == second => {
-                    copy_layer_viewport(&drawing, layout_row, first)
-                        .map(|(transform, _)| transform)
+                    crate::app_drawing_view_owner::copy_layer_view(&drawing, layout_row, first)
+                        .map(|((transform, _), _)| transform)
                         .ok_or_else(|| {
                             invalid(
                                 "drawsmartdim.not_in_view",
                                 "the copy layer is not displayed by a single supported viewport",
                             )
                         })?
+                }
+                (Some(first), Some(second)) => {
+                    let view =
+                        crate::app_drawing_view_owner::copy_layer_view(&drawing, layout_row, first);
+                    match view {
+                        Some(((transform, _), layers)) if layers.owns(second) => transform,
+                        _ => {
+                            return Err(invalid(
+                            "drawsmartdim.not_in_view",
+                            "mixed model and copy geometry, or copies from different views, are \
+                                 not dimensioned together",
+                        ));
+                        }
+                    }
                 }
                 _ => {
                     return Err(invalid(

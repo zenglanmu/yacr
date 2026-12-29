@@ -591,6 +591,7 @@ mod app_drawing_view_curves;
 mod app_drawing_view_hlr;
 mod app_drawing_view_letter_scope;
 mod app_drawing_view_more;
+mod app_drawing_view_owner;
 mod app_drawing_view_rotation;
 mod app_drawing_view_rotations;
 mod app_feature_delete;

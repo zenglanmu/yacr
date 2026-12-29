@@ -5,12 +5,13 @@
 //! but write plain `AcDbLine` rows on layer 0 in that paper layout at
 //! `draw_order = 805` (paper mm, z = 0) through one transaction / one undo
 //! step. A row selection on the active sheet is handled in paper coordinates.
-//! A whole-entity selection of drawing copies on the same visible
-//! `VIEW_*`/`SECTION_*`/`DETAIL_*` layer is mapped to paper through that copy
-//! layer's single supported viewport first (centre-mark arm and centreline
+//! A whole-entity selection of drawing copies on one visible
+//! `VIEW_*`/`SECTION_*`/`DETAIL_*` layer, or spanning the paired visible +
+//! hidden layers of one `DRAWVIEW ... HIDDEN` view, is mapped to paper through
+//! that single supported viewport first (centre-mark arm and centreline
 //! `EXTENSION`/`GAP` are paper millimetres); the copy rows themselves stay
 //! untouched in model space. Any other selection — plain model rows, mixed
-//! paper/copy rows, copies from different layers, hidden or unmapped copy
+//! paper/copy rows, copies from different views, hidden or unmapped copy
 //! layers — keeps the existing named refusal
 //! (`centermark.paper_space` / `centerline.paper_space`), never silently
 //! skipped. The model-space branch stays in `insert_similarity_tolerance.rs`
@@ -18,7 +19,8 @@
 
 use super::*;
 use crate::app_drawing_detail_curves::is_model_source_layer;
-use crate::app_drawing_items::{copy_layer_viewport, is_dimension_copy_layer, SupportedView};
+use crate::app_drawing_items::{is_dimension_copy_layer, SupportedView};
+use crate::app_drawing_view_owner::{copy_layer_view, CopyLayers};
 
 /// Paper `draw_order` shared by the `CENTERMARK` and `CENTERLINE` LINE rows:
 /// above the note leader/border bands (`790..=795`) and below the note TEXT
@@ -142,32 +144,40 @@ fn slot_copy_paper_geometry(
 /// selected row is a model-space copy (`SpaceId::Model`, the space
 /// `DRAWVIEW`/`SECTIONVIEW`/`DETAILVIEW` write) on one visible copy-geometry
 /// layer (`VIEW_*`/`SECTION_*`/`DETAIL_*`, not a model source layer) that is
-/// the sole unfrozen copy layer of that viewport.
+/// the sole unfrozen copy layer of that viewport, or on the paired visible +
+/// hidden layers of one `DRAWVIEW ... HIDDEN` viewport (both layers share the
+/// same owning viewport; copies from two other views decline).
 ///
-/// `None` for paper rows, mixed spaces/layers, ordinary model rows, hidden
-/// copy layers and unmapped/ambiguous copy layers, so the caller keeps the
-/// existing paper-space selection gate unchanged.
+/// `None` for paper rows, mixed spaces, ordinary model rows, hidden copy
+/// layers and unmapped/ambiguous copy layers, so the caller keeps the existing
+/// paper-space selection gate unchanged.
 fn copy_selection_view<'a>(
     drawing: &'a DrawingDatabase,
     layout: LayoutId,
     entities: &[DbEntity],
 ) -> Option<SupportedView<'a>> {
-    let first = entities.first()?;
-    if entities
-        .iter()
-        .any(|entity| entity.space != SpaceId::Model || entity.layer != first.layer)
-    {
-        return None;
-    }
-    let layer = drawing.layer(first.layer)?;
-    if !layer.visible
-        || !is_dimension_copy_layer(&layer.name)
-        || is_model_source_layer(drawing, layer.id)
-    {
-        return None;
-    }
+    entities.first()?;
     let layout_row = drawing.layout(layout)?;
-    copy_layer_viewport(drawing, layout_row, layer.id)
+    let mut owned: Option<(SupportedView<'a>, CopyLayers)> = None;
+    for entity in entities {
+        if entity.space != SpaceId::Model {
+            return None;
+        }
+        let layer = drawing.layer(entity.layer)?;
+        if !layer.visible
+            || !is_dimension_copy_layer(&layer.name)
+            || is_model_source_layer(drawing, layer.id)
+        {
+            return None;
+        }
+        let (view, layers) = copy_layer_view(drawing, layout_row, layer.id)?;
+        match &owned {
+            Some((_, previous)) if *previous != layers => return None,
+            Some(_) => {}
+            None => owned = Some((view, layers)),
+        }
+    }
+    owned.map(|(view, _)| view)
 }
 
 impl Application {

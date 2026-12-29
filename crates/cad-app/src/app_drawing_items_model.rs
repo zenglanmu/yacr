@@ -26,8 +26,9 @@
 //!
 //! When the current selection consists entirely of whole entities on one
 //! copy-geometry layer (`VIEW_*`, `SECTION_*` or `DETAIL_*`) of the active
-//! sheet and that layer is the viewport's only unfrozen copy layer, the
-//! dimensions are projected through that viewport's transform and clip (for
+//! sheet and that layer is the viewport's only unfrozen copy layer — or either
+//! layer of one `DRAWVIEW ... HIDDEN` pair (`VIEW_<dir>` + `VIEW_HIDDEN_<dir>`)
+//! — the dimensions are projected through that viewport's transform and clip (for
 //! example the right band of a `DRAWVIEW FRONT` sheet or the detail/section
 //! band). Model points, curve normals and axes are first rotated into the
 //! selected view's frame with the same `projection_rotation` the `DRAWVIEW`
@@ -252,13 +253,15 @@ fn generated_on_sheet(entities: &[DbEntity], on_sheet: &impl Fn(f64, f64) -> boo
 /// `DRAWVIEW` and `DRAWVIEW STANDARD` write their projected copies as
 /// model-space rows on `VIEW_*` layers; `SECTIONVIEW` and `DETAILVIEW` write
 /// them on `SECTION_*`/`DETAIL_*` layers. A viewport shows one such copy layer
-/// (its only unfrozen copy layer in `layer_overrides`); the default
-/// `MAKEDRAWING` viewport freezes any existing copy layer, so it never matches
-/// and the caller falls back to the first supported view. Whole entities only:
-/// block members, sub-elements, rows from another document and selections
-/// mixing layers all decline. On success the returned rotation is the selected
-/// layer's projection rotation (`VIEW_TOP`, `SECTION_*` and `DETAIL_*`
-/// identity; other `VIEW_<direction>` tokens the `DRAWVIEW` rotation).
+/// (its only unfrozen copy layer in `layer_overrides`), or the paired
+/// `VIEW_<dir>` + `VIEW_HIDDEN_<dir>` layers of a `DRAWVIEW ... HIDDEN` view;
+/// the default `MAKEDRAWING` viewport freezes any existing copy layer, so it
+/// never matches and the caller falls back to the first supported view. Whole
+/// entities only: block members, sub-elements, rows from another document and
+/// selections mixing layers all decline. On success the returned rotation is
+/// the visible layer's projection rotation (`VIEW_TOP`, `SECTION_*` and
+/// `DETAIL_*` identity; other `VIEW_<direction>` tokens the `DRAWVIEW`
+/// rotation; a HIDDEN pair uses its visible `VIEW_<dir>` layer).
 fn selected_view_viewport<'a>(
     session: &SessionState,
     drawing: &DrawingDatabase,
@@ -293,8 +296,9 @@ fn selected_view_viewport<'a>(
         }
     }
     let selected_layer = selected_layer?;
-    let rotation = view_layer_rotation(&drawing.layer(selected_layer)?.name)?;
-    let view = crate::app_drawing_items::copy_layer_viewport(drawing, layout_row, selected_layer)?;
+    let (view, layers) =
+        crate::app_drawing_view_owner::copy_layer_view(drawing, layout_row, selected_layer)?;
+    let rotation = view_layer_rotation(&drawing.layer(layers.visible)?.name)?;
     Some((view, rotation, selected_layer))
 }
 
