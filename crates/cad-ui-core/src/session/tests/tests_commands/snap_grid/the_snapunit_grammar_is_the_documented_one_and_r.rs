@@ -128,6 +128,12 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "DESIGNTABLEIMPORT",
             "LOADFAMILY",
             "LOADFAMILYTYPE",
+            // `LINKIFC`/`LINKIFCMODEL` and `LINKREVIT`/`LINKREVITMODEL` link one
+            // external model from a host-read user-named file.
+            "LINKIFC",
+            "LINKIFCMODEL",
+            "LINKREVIT",
+            "LINKREVITMODEL",
             "WELDCUTLISTEXPORT",
             "MATLISTEXPORT",
             "SHEETLISTEXPORT",

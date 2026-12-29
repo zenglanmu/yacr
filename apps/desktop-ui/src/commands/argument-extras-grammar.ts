@@ -315,4 +315,31 @@ export function isLoadFamilyTypeArgument(argument: string): boolean {
   }
   return false;
 }
+
+/**
+ * The `LINKIFC <path.ifc>` / `LINKIFCMODEL <path.ifc>` path tail: the whole
+ * trimmed argument, non-empty, without control characters and ending in
+ * `.ifc` (case-insensitive). The command accepts exactly one path (paths may
+ * contain spaces and keep their typed case through `CASE_PRESERVING_ARGUMENTS`
+ * ); nothing is split off as a second argument.
+ */
+export function isLinkIfcPathArgument(argument: string): boolean {
+  const path = argument.trim();
+  if (path === '') return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+  return path.toLowerCase().endsWith('.ifc');
+}
+
+/**
+ * The `LINKREVIT <path.rvt|rte>` / `LINKREVITMODEL <path.rvt|rte>` path tail:
+ * the whole trimmed argument, non-empty, without control characters and ending
+ * in `.rvt` or `.rte` (case-insensitive). One path only, spaces preserved.
+ */
+export function isLinkRevitPathArgument(argument: string): boolean {
+  const path = argument.trim();
+  if (path === '') return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+  const lower = path.toLowerCase();
+  return lower.endsWith('.rvt') || lower.endsWith('.rte');
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

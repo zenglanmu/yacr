@@ -35,6 +35,7 @@ import {
   isBalloonArgument, isBalloonStackArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
   isHoleCalloutArgument, isRevisionArgument, isSurfaceFinishArgument,
   isDesignTablePathArgument, isLoadFamilyPathArgument, isLoadFamilyTypeArgument,
+  isLinkIfcPathArgument, isLinkRevitPathArgument,
 } from './argument-extras-grammar.ts';
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
@@ -546,4 +547,12 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // definitions. Appended last so no shipped row moves.
   LOADFAMILY: Object.freeze({ parse: isLoadFamilyPathArgument }),
   LOADFAMILYTYPE: Object.freeze({ parse: isLoadFamilyTypeArgument }),
+  // `LINKIFC <path.ifc>` / `LINKIFCMODEL <path.ifc>` / `LINKREVIT
+  // <path.rvt|rte>` / `LINKREVITMODEL <path.rvt|rte>`: link one external
+  // model from a host-read user-named file. One path only, spaces and case
+  // preserved. Appended last so no shipped row moves.
+  LINKIFC: Object.freeze({ parse: isLinkIfcPathArgument }),
+  LINKIFCMODEL: Object.freeze({ parse: isLinkIfcPathArgument }),
+  LINKREVIT: Object.freeze({ parse: isLinkRevitPathArgument }),
+  LINKREVITMODEL: Object.freeze({ parse: isLinkRevitPathArgument }),
 });

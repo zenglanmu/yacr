@@ -134,7 +134,7 @@ export const HOST_NAMES_HEAD: string[] = [
   // (2026-12-14): the feature-history and paper-table typed writes. The Rust lane
   // adds the same names; this mirror stands in for the loaded vocabulary and
   // never proves the host advertises them.
-  'FEATUREDELETE', 'FEATUREREORDER', 'WELDCUTLIST', 'SHEETLIST', 'MATLIST', 'BOMEXPORT', 'WELDCUTLISTEXPORT', 'MATLISTEXPORT', 'SHEETLISTEXPORT', 'REVISIONTABLEEXPORT', 'DESIGNTABLEEXPORT', 'DESIGNTABLEIMPORT', 'LOADFAMILY', 'LOADFAMILYTYPE', 'BIMEXPORT', 'BIMTABLE',
+  'FEATUREDELETE', 'FEATUREREORDER', 'WELDCUTLIST', 'SHEETLIST', 'MATLIST', 'BOMEXPORT', 'WELDCUTLISTEXPORT', 'MATLISTEXPORT', 'SHEETLISTEXPORT', 'REVISIONTABLEEXPORT', 'DESIGNTABLEEXPORT', 'DESIGNTABLEIMPORT', 'LOADFAMILY', 'LOADFAMILYTYPE', 'LINKIFC', 'LINKIFCMODEL', 'LINKREVIT', 'LINKREVITMODEL', 'BIMEXPORT', 'BIMTABLE',
   // SLOT (2026-12-14): the mechanical sketch slot's typed five-value line.
   'SLOT',
   // SKETCHFILLET (2026-12-26): the mechanical 2D sketch fillet's typed radius.

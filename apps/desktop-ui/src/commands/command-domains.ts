@@ -77,6 +77,8 @@ const BIM_COMMANDS = set([
   'BIMTABLE',
   // The Revit family loader (PartAtom metadata into the BIM definition table).
   'LOADFAMILY', 'LOADFAMILYTYPE',
+  // The link-model commands (IFC/Revit models from a user-named file).
+  'LINKIFC', 'LINKIFCMODEL', 'LINKREVIT', 'LINKREVITMODEL',
 ]);
 
 /**

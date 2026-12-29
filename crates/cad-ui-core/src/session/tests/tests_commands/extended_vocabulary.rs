@@ -65,6 +65,12 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // LOADFAMILY/LOADFAMILYTYPE write the BIM definition table.
                 | ExtendedCommandId::LoadFamily
                 | ExtendedCommandId::LoadFamilyType
+                // LINKIFC/LINKIFCMODEL/LINKREVIT/LINKREVITMODEL link one
+                // external model into the document (Work-only).
+                | ExtendedCommandId::LinkIfc
+                | ExtendedCommandId::LinkIfcModel
+                | ExtendedCommandId::LinkRevit
+                | ExtendedCommandId::LinkRevitModel
                 | ExtendedCommandId::MView
                 | ExtendedCommandId::PageSetup
                 | ExtendedCommandId::DashPageSetup
