@@ -310,4 +310,3 @@ fn railing_and_truss_without_a_modeler_refuse_by_name_and_write_nothing() {
     assert_eq!(drawing(&app).entities().count(), 0);
     assert!(!app.can_undo(&DocumentId(1)));
 }
-

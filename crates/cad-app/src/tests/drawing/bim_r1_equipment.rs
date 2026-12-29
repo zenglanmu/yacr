@@ -486,4 +486,3 @@ fn equipment_without_a_modeler_is_refused_with_the_stable_marker() {
         assert_eq!(&snapshot(&app), &before, "a refusal writes nothing");
     }
 }
-

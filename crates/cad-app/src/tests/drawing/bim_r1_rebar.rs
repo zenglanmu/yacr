@@ -364,4 +364,3 @@ fn rebar_and_rebar_set_without_a_modeler_refuse_by_name() {
         .unwrap_or(0);
     assert_eq!(undo, 0);
 }
-
