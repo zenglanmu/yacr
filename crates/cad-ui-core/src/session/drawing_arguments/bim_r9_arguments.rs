@@ -18,9 +18,7 @@ pub(crate) fn parse_worksets_argument(
 ) -> Result<CommandPayload, String> {
     let tokens: Vec<&str> = argument.split_whitespace().collect();
     let (name, assign) = match tokens.split_last() {
-        Some((last, rest)) if last.eq_ignore_ascii_case("ASSIGN") => {
-            (rest.join(" "), true)
-        }
+        Some((last, rest)) if last.eq_ignore_ascii_case("ASSIGN") => (rest.join(" "), true),
         _ => (argument.trim().to_string(), false),
     };
     let name = name.trim().to_string();
@@ -35,16 +33,11 @@ pub(crate) fn parse_worksets_argument(
 }
 
 /// Parse one bare `SYNC` line: only an empty argument is accepted.
-pub(crate) fn parse_sync_argument(
-    argument: &str,
-    text: &str,
-) -> Result<CommandPayload, String> {
+pub(crate) fn parse_sync_argument(argument: &str, text: &str) -> Result<CommandPayload, String> {
     if argument.trim().is_empty() {
         Ok(CommandPayload::Architecture(ArchCommand::Sync))
     } else {
-        Err(format!(
-            "sync.payload: SYNC takes no arguments; got {text}"
-        ))
+        Err(format!("sync.payload: SYNC takes no arguments; got {text}"))
     }
 }
 
@@ -64,11 +57,7 @@ pub(crate) fn parse_reload_latest_argument(
 
 impl super::super::CadSession {
     /// Apply one typed `WORKSETS <name> [ASSIGN]` line.
-    pub(crate) fn worksets_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(crate) fn worksets_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_worksets_argument(argument, text) {
             Ok(payload) => self.dispatch_typed_argument("WORKSETS", CommandId::Worksets, payload),
             Err(reason) => self.refuse_argument(reason),
@@ -84,11 +73,7 @@ impl super::super::CadSession {
     }
 
     /// Apply one typed `RELOADLATEST` line.
-    pub(crate) fn reload_latest_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(crate) fn reload_latest_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_reload_latest_argument(argument, text) {
             Ok(payload) => {
                 self.dispatch_typed_argument("RELOADLATEST", CommandId::ReloadLatest, payload)

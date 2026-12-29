@@ -437,9 +437,7 @@ impl CadSession {
                 self.color_scheme_argument(argument, text)
             }
             // The round-9 BIM worksharing typed lines.
-            super::super::commands::WORKSETS_SELECTOR => {
-                self.worksets_argument(argument, text)
-            }
+            super::super::commands::WORKSETS_SELECTOR => self.worksets_argument(argument, text),
             super::super::commands::SYNC_SELECTOR => self.sync_argument(argument, text),
             super::super::commands::RELOADLATEST_SELECTOR => {
                 self.reload_latest_argument(argument, text)

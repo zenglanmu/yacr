@@ -51,7 +51,10 @@ fn the_worksharing_selectors_are_canonical_and_argument_forms_are_split() {
         typed_command_argument("WORKSETS Team A ASSIGN"),
         Some(("WORKSETS", "Team A ASSIGN"))
     );
-    assert_eq!(typed_command_argument("SYNC extra"), Some(("SYNC", "extra")));
+    assert_eq!(
+        typed_command_argument("SYNC extra"),
+        Some(("SYNC", "extra"))
+    );
     assert_eq!(
         typed_command_argument("RELOADLATEST extra"),
         Some(("RELOADLATEST", "extra"))
@@ -64,9 +67,7 @@ fn the_worksharing_selectors_are_canonical_and_argument_forms_are_split() {
 #[test]
 fn the_worksets_parser_keeps_names_with_spaces_and_parses_the_trailing_assign() {
     assert_eq!(
-        architecture(
-            parse_worksets_argument("Team A", "WORKSETS Team A").expect("spaced name")
-        ),
+        architecture(parse_worksets_argument("Team A", "WORKSETS Team A").expect("spaced name")),
         ArchCommand::Worksets(WorksetsInput {
             name: "Team A".into(),
             assign: false,
@@ -114,35 +115,23 @@ fn empty_worksets_names_and_non_empty_sync_or_reload_tails_are_refused() {
         let reason = refusal(parse_worksets_argument(argument, text), argument);
         assert!(reason.starts_with("worksets.name"), "{reason}");
     }
-    for (argument, text) in [
-        ("", "SYNC"),
-        ("   ", "SYNC   "),
-    ] {
+    for (argument, text) in [("", "SYNC"), ("   ", "SYNC   ")] {
         assert_eq!(
             architecture(parse_sync_argument(argument, text).expect("bare sync")),
             ArchCommand::Sync
         );
     }
-    for (argument, text) in [
-        ("extra", "SYNC extra"),
-        ("1", "SYNC 1"),
-    ] {
+    for (argument, text) in [("extra", "SYNC extra"), ("1", "SYNC 1")] {
         let reason = refusal(parse_sync_argument(argument, text), argument);
         assert!(reason.starts_with("sync.payload"), "{reason}");
     }
-    for (argument, text) in [
-        ("", "RELOADLATEST"),
-        ("   ", "RELOADLATEST   "),
-    ] {
+    for (argument, text) in [("", "RELOADLATEST"), ("   ", "RELOADLATEST   ")] {
         assert_eq!(
             architecture(parse_reload_latest_argument(argument, text).expect("bare reload")),
             ArchCommand::ReloadLatest
         );
     }
-    for (argument, text) in [
-        ("extra", "RELOADLATEST extra"),
-        ("NOW", "RELOADLATEST NOW"),
-    ] {
+    for (argument, text) in [("extra", "RELOADLATEST extra"), ("NOW", "RELOADLATEST NOW")] {
         let reason = refusal(parse_reload_latest_argument(argument, text), argument);
         assert!(reason.starts_with("reloadlatest.payload"), "{reason}");
     }
