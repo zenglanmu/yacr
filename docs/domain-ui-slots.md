@@ -41,8 +41,14 @@ profile 的表现事实（`DomainProfile.traySide`，`bim` 左 / `concept` 右�
 用既有 Quick Properties 目录本地化的 `type`；未知 `type` 原样显示；多选全 mixed 时显示
 “多个选择”）并提供走 `SHELL_ACTIONS.properties` 的真实属性按钮；有活动工具
 （`cad_status.tool.key`）时显示真实工具名并提供真实 `CANCEL` 按钮；两者都没有时渲染
-**固定高度的空栏**，不塞假选项。本轮选项栏不承载工具参数控件（`tool.params`）：活动工具
-只显示真实工具名与真实 `CANCEL`，不重复、不伪造参数。位置是**会话内** UI 偏好：栏上右键打开共享 `ContextMenu` 的
+**固定高度的空栏**，不塞假选项。活动工具若由宿主投影了真实参数
+（`cad_status.tool.params`），选项栏在工具名之后、右侧“属性”/`CANCEL` 之前复用
+`toolParameterViews` 与共享 `ParameterControls`（`ParameterStepper` / `ParameterChoices` /
+`ParameterGridChoices` / `ParameterSwatch` / `ParameterFlag`）渲染真实参数控件，步进、取值与
+切换都走 shell 的 `stepToolParameter` / `toggleToolParameter` 唯一参数通道，不复制第二套
+状态；`tool.params` 为空或缺失、或工具没有参数能力时不显示任何参数控件。参数多时在固定
+26px 单行内横向滚动（隐藏滚动条，滚轮可滚动），不换行、不增高。尚未实现：工具级其它
+对话框/弹出控件，以及“固定在底部”的持久化（位置仅会话内）。位置是**会话内** UI 偏好：栏上右键打开共享 `ContextMenu` 的
 `role="menuitemcheckbox"` 行“固定在底部”（`aria-checked` 对应底部位置），点击在“功能区
 下方（默认）”与“窗口底部、状态栏上方”之间切换，点击外部/Escape 关闭菜单；不写文档、不落盘、
 不发 IPC。紧凑布局（`shell.mobile`）、洁净屏幕与只读查看器不渲染选项栏，功能区隐藏时上下

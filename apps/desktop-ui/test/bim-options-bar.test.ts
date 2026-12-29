@@ -28,6 +28,7 @@ import {
   subscribeOptionsBarPlacement,
   toggleOptionsBarPlacement,
 } from '../src/domains/bim/options-bar-placement.ts';
+import { toolParameterViews } from '../src/tools/tool-parameters.ts';
 import {
   registerDomainUi,
   registerPluginUi,
@@ -277,9 +278,75 @@ test('the strip paints only real content, reuses the shared ContextMenu and carr
   assert.ok(source.includes('if (placement !== mount) return null;'));
   assert.equal(/Revit/i.test(source), false, 'no reference product name in the component');
   assert.equal(/[\u4e00-\u9fff]/.test(source), false, 'no hardcoded CJK copy in the component');
-  assert.equal((source.match(/<button/g) ?? []).length, 2, 'only the real Properties and Cancel actions are buttons');
+  assert.equal(
+    (source.match(/<button/g) ?? []).length,
+    2,
+    'the strip\'s own literal buttons are the real Properties and Cancel actions; parameter controls come from the shared ParameterControls',
+  );
   // Empty content still paints the row (fixed height) and no fabricated option rows.
   assert.ok(source.includes('<span className="bim-optionsbar__spacer" />'));
+});
+
+test('the strip renders real active-tool parameters through the shared projection and shell channel', async () => {
+  const source = await readModule('domains/bim/BimOptionsBar.tsx');
+  // Reuses the existing projection + controls: no second parameter state machine.
+  assert.ok(source.includes("import { toolParameterViews } from '../../tools/tool-parameters.ts';"));
+  assert.ok(source.includes("import type { ToolParameterPending, ToolParameterView } from '../../tools/tool-parameters.ts';"));
+  assert.ok(source.includes("from '../../components/ParameterControls.tsx';"));
+  for (const control of ['ParameterStepper', 'ParameterChoices', 'ParameterGridChoices', 'ParameterSwatch', 'ParameterFlag']) {
+    assert.ok(source.includes(control), `${control} must be the shared control`);
+  }
+  assert.match(
+    source,
+    /toolParameterViews\(\s*shell\.status,\s*shell\.canCommand,\s*shell\.toolParameterPending as ToolParameterPending \| null,\s*\)/,
+    'views come from the host status through the shared projection',
+  );
+  assert.ok(source.includes('shell.stepToolParameter'), 'numeric steps use the real shell channel');
+  assert.ok(source.includes('shell.toggleToolParameter'), 'flag toggles use the real shell channel');
+  assert.ok(source.includes("if (view.kind === 'flag')"));
+  assert.ok(source.includes("if (view.choiceLayout === 'grid')"));
+  assert.ok(source.includes('if (view.choices)'));
+  assert.ok(source.includes('if (view.swatch)'));
+  assert.ok(source.includes("aria-label={t('tool.options.title')}"));
+  // Only real projected parameters render: no params => no parameter controls.
+  assert.ok(source.includes('params.length > 0 ?'));
+  // Order: context title/tool name, then the real parameters, then Properties/Cancel.
+  const title = source.indexOf('bim-optionsbar__title');
+  const tool = source.indexOf('bim-optionsbar__tool');
+  const params = source.indexOf('bim-optionsbar__params');
+  const properties = source.indexOf('shell.runAction(SHELL_ACTIONS.properties)');
+  const cancel = source.indexOf("shell.runCommand('CANCEL')");
+  assert.ok(
+    title > 0 && tool > title && params > tool && properties > params && cancel > properties,
+    'parameter controls sit after the context title/tool name and before Properties/Cancel',
+  );
+  // The real projection is empty when the host projects no parameter.
+  const admitted = () => true;
+  assert.deepEqual(toolParameterViews({ tool: { key: 'draw.line', params: {} } }, admitted, null), []);
+  assert.deepEqual(toolParameterViews({ tool: { key: 'draw.line' } }, admitted, null), []);
+  assert.deepEqual(toolParameterViews({ tool: { key: 'draw.select', params: { anything: 1 } } }, admitted, null), []);
+  const line = toolParameterViews(
+    { tool: { key: 'draw.line', params: { lineLength: 12, lineAngle: 30 } } },
+    admitted,
+    null,
+  );
+  assert.deepEqual(line.map(view => view.key), ['lineLength', 'lineAngle']);
+});
+
+test('Cancel stays gated and the parameter area scrolls inside the fixed single line', async () => {
+  const source = await readModule('domains/bim/BimOptionsBar.tsx');
+  assert.ok(source.includes('const cancelEnabled = content.cancel && shell.canCommand(\'CANCEL\');'));
+  assert.ok(source.includes('disabled={!cancelEnabled}'));
+  assert.ok(source.includes('onWheel={scrollParams}'));
+  const css = await readModule('domains/bim/options-bar.css');
+  assert.ok(css.includes('.bim-optionsbar__params {'));
+  assert.ok(css.includes('flex: 1 1 0;'));
+  assert.ok(css.includes('overflow-x: auto;'));
+  assert.ok(css.includes('overflow-y: hidden;'));
+  assert.ok(css.includes('scrollbar-width: none;'));
+  assert.ok(css.includes('.bim-optionsbar__params::-webkit-scrollbar'));
+  assert.ok(css.includes('.bim-optionsbar__params > * {'));
+  assert.equal(/Revit/i.test(css), false, 'the stylesheet carries no reference product name');
 });
 
 test('the shared ContextMenu provides the checkbox semantics and Escape/outside dismissal', async () => {
@@ -346,7 +413,7 @@ test('the new i18n keys are pair-complete in the merged catalogs with matching p
   // The existing catalog keys this feature reuses must stay present in both catalogs.
   const catalogZh = await readCatalog('zh-CN');
   const catalogEn = await readCatalog('en');
-  for (const key of ['properties.panel', 'tool.cancel', 'quick_properties.type.line']) {
+  for (const key of ['properties.panel', 'tool.cancel', 'quick_properties.type.line', 'tool.options.title']) {
     assert.ok(catalogZh[key], `zh-CN missing reused key ${key}`);
     assert.ok(catalogEn[key], `en missing reused key ${key}`);
   }
