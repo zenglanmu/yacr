@@ -51,7 +51,7 @@ impl Application {
         };
         #[cfg(feature = "formats-rvt")]
         {
-            return self.load_family_from_bytes(command.document, payload);
+            self.load_family_from_bytes(command.document, payload)
         }
         #[cfg(not(feature = "formats-rvt"))]
         {
