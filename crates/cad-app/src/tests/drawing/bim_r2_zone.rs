@@ -123,13 +123,7 @@ pub(crate) fn add_rows(app: &mut Application, rows: Vec<DbEntity>) {
 }
 
 /// Insert a closed axis-aligned rectangle as four LINE rows starting at `first`.
-pub(crate) fn add_closed_rect(
-    app: &mut Application,
-    first: u128,
-    width: f64,
-    depth: f64,
-    z: f64,
-) {
+pub(crate) fn add_closed_rect(app: &mut Application, first: u128, width: f64, depth: f64, z: f64) {
     add_rows(
         app,
         vec![

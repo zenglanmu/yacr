@@ -5,8 +5,8 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::bim_r2_zone::{
-    add_closed_rect, add_ground_level, add_rows, app, assert_native_element, assert_refusal, circle,
-    drawing, entity_count, execute, p, real_in, ref_of, same_point, select_rect, text_in,
+    add_closed_rect, add_ground_level, add_rows, app, assert_native_element, assert_refusal,
+    circle, drawing, entity_count, execute, p, real_in, ref_of, same_point, select_rect, text_in,
     undo_depth,
 };
 use super::extrude_profile::with_modeler;
