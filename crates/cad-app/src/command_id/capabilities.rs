@@ -247,6 +247,11 @@ impl CommandId {
                 | Self::OpeningProfile
                 | Self::OpeningFree
                 | Self::FamilyTypeEdit
+                // The round-11 BIM writes: non-rectangular slab openings, the
+                // static schedule and the static legend.
+                | Self::OpeningProfileSlab
+                | Self::Schedule
+                | Self::Legend
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

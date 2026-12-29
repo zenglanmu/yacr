@@ -14,6 +14,7 @@ use cad_domain::Point3;
 
 mod bim_extra_arguments;
 mod bim_r10_arguments;
+mod bim_r11_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;
@@ -31,6 +32,9 @@ pub(crate) use bim_extra_arguments::{
 };
 pub(crate) use bim_r10_arguments::{
     parse_family_type_edit_argument, parse_opening_free_argument, parse_opening_profile_argument,
+};
+pub(crate) use bim_r11_arguments::{
+    parse_legend_argument, parse_opening_profile_slab_argument, parse_schedule_argument,
 };
 pub(crate) use bim_r2_arguments::{
     parse_bim_zone_argument, parse_building_pad_argument, parse_callout_argument,

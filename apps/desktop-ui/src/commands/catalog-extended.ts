@@ -288,5 +288,10 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'OPENINGPROFILE', labelKey: 'bim.item.opening', icon: 'bimOpening', group: 'draw' },
   { id: 'OPENINGFREE', labelKey: 'bim.item.opening', icon: 'bimOpening', group: 'draw' },
   { id: 'FAMILYTYPEEDIT', labelKey: 'bim.item.load_family_type', icon: 'bimLoadFamilyType', group: 'draw' },
+  // Round-11 BIM: non-rectangular slab openings, the static schedule and the
+  // static legend. Appended last so no shipped row moves.
+  { id: 'OPENINGPROFILESLAB', labelKey: 'bim.item.opening', icon: 'bimOpening', group: 'draw' },
+  { id: 'SCHEDULE', labelKey: 'bim.item.schedule', icon: 'bimSchedule', group: 'draw' },
+  { id: 'LEGEND', labelKey: 'bim.item.color_fill_legend', icon: 'bimColorFillLegend', group: 'draw' },
 
 ]);

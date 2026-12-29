@@ -1157,6 +1157,16 @@ pub enum CommandId {
     /// `FAMILYTYPEEDIT <family> <type> <parameter> <value>` (Work-only): edit
     /// one parameter of a loaded BIM family type.
     FamilyTypeEdit,
+    /// `OPENINGPROFILESLAB <FLOOR|ROOF> <x> <y> <width> <depth>
+    /// <CIRCLE|ELLIPSE>` (Work-only): cut one non-rectangular opening into the
+    /// selected floor/roof slab.
+    OpeningProfileSlab,
+    /// `SCHEDULE <x> <y> [title]` (Work-only): build one static model-space
+    /// category/count schedule.
+    Schedule,
+    /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
+    /// family/type legend from the loaded type definitions.
+    Legend,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

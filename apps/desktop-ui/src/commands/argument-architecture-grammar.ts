@@ -79,6 +79,9 @@
 // * `OPENINGPROFILE <offset> <width> <height> <sill> <CIRCLE|ELLIPSE|ARCH>`
 // * `OPENINGFREE <x> <y> <z> <width> <depth> <height>`
 // * `FAMILYTYPEEDIT <family> <type> <parameter> <value>` (four quoted/unquoted fields)
+// * `OPENINGPROFILESLAB <FLOOR|ROOF> <x> <y> <width> <depth> <CIRCLE|ELLIPSE>`
+// * `SCHEDULE <x> <y> [title]` (title may contain spaces)
+// * `LEGEND <x> <y> [title]` (title may contain spaces)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -401,4 +404,29 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   FAMILYTYPEEDIT: Object.freeze({ parse: isFamilyTypeEditArgument }),
+  OPENINGPROFILESLAB: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 6
+        && ['FLOOR', 'ROOF'].includes(parts[0].toUpperCase())
+        && parts.slice(1, 5).every(isSignedDecimal)
+        && ['CIRCLE', 'ELLIPSE'].includes(parts[5].toUpperCase());
+    },
+  }),
+  SCHEDULE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 2
+        && isSignedDecimal(parts[0])
+        && isSignedDecimal(parts[1]);
+    },
+  }),
+  LEGEND: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 2
+        && isSignedDecimal(parts[0])
+        && isSignedDecimal(parts[1]);
+    },
+  }),
 });
