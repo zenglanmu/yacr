@@ -46,18 +46,22 @@ interface RegistryRow {
   readonly ribbonId: string;
   readonly labelKey: string;
   readonly icon: string;
+  readonly ribbonIcon?: string;
   readonly action?: string;
   readonly architectureGrammar?: boolean;
 }
 
+// The command catalog keeps the shared line glyphs; the BIM ribbon rows carry
+// their own colored glyph where one exists, so `ribbonIcon` overrides `icon`
+// for the ribbon assertion only.
 const ROWS: readonly RegistryRow[] = [
-  { command: 'LINKIFC', ribbonId: 'bim.link_ifc', labelKey: 'bim.item.link_ifc', icon: 'bim', action: 'linkModel' },
+  { command: 'LINKIFC', ribbonId: 'bim.link_ifc', labelKey: 'bim.item.link_ifc', icon: 'bim', ribbonIcon: 'bimLinkIfc', action: 'linkModel' },
   { command: 'LINKIFCMODEL', ribbonId: 'bim.link_ifc_model', labelKey: 'bim.item.link_ifc_model', icon: 'bim', action: 'linkModel' },
-  { command: 'LINKREVIT', ribbonId: 'bim.link_revit', labelKey: 'bim.item.link_revit', icon: 'reference', action: 'linkModel' },
+  { command: 'LINKREVIT', ribbonId: 'bim.link_revit', labelKey: 'bim.item.link_revit', icon: 'reference', ribbonIcon: 'bimLinkRevit', action: 'linkModel' },
   { command: 'LINKREVITMODEL', ribbonId: 'bim.link_revit_model', labelKey: 'bim.item.link_revit_model', icon: 'reference', action: 'linkModel' },
-  { command: 'WORKSETS', ribbonId: 'bim.worksets', labelKey: 'bim.item.worksets', icon: 'layers', action: 'worksets', architectureGrammar: true },
-  { command: 'SYNC', ribbonId: 'bim.sync', labelKey: 'bim.item.sync', icon: 'refresh', architectureGrammar: true },
-  { command: 'RELOADLATEST', ribbonId: 'bim.reload_latest', labelKey: 'bim.item.reload_latest', icon: 'open', architectureGrammar: true },
+  { command: 'WORKSETS', ribbonId: 'bim.worksets', labelKey: 'bim.item.worksets', icon: 'layers', ribbonIcon: 'bimWorksets', action: 'worksets', architectureGrammar: true },
+  { command: 'SYNC', ribbonId: 'bim.sync', labelKey: 'bim.item.sync', icon: 'refresh', ribbonIcon: 'bimSync', architectureGrammar: true },
+  { command: 'RELOADLATEST', ribbonId: 'bim.reload_latest', labelKey: 'bim.item.reload_latest', icon: 'open', ribbonIcon: 'bimReloadLatest', architectureGrammar: true },
 ];
 
 const NEW_KEYS = [
@@ -108,7 +112,7 @@ test('round-9 commands are host-admitted, catalogued, BIM-owned and ribbon-live'
     const item = ribbon.find(entry => entry.id === row.ribbonId);
     assert.ok(item, `${row.ribbonId} ribbon row`);
     assert.equal(item.labelKey, row.labelKey, `${row.ribbonId} label`);
-    assert.equal(item.icon, row.icon, `${row.ribbonId} icon`);
+    assert.equal(item.icon, row.ribbonIcon ?? row.icon, `${row.ribbonId} icon`);
     assert.equal(item.pendingKey, undefined, `${row.ribbonId} live`);
     if (row.action !== undefined) {
       assert.equal(item.action, SHELL_ACTIONS[row.action], `${row.ribbonId} action`);

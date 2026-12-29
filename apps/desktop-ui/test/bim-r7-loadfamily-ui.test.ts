@@ -21,8 +21,8 @@ function allItems() {
 }
 
 const ROWS = [
-  { id: 'bim.load_family', labelKey: 'bim.item.load_family', icon: 'open', large: true },
-  { id: 'bim.load_family_type', labelKey: 'bim.item.load_family_type', icon: 'copy', large: undefined },
+  { id: 'bim.load_family', labelKey: 'bim.item.load_family', icon: 'bimLoadFamily', large: true },
+  { id: 'bim.load_family_type', labelKey: 'bim.item.load_family_type', icon: 'bimLoadFamilyType', large: undefined },
 ];
 
 test('the Library load-family rows open the load-family panel instead of staying pending', () => {
