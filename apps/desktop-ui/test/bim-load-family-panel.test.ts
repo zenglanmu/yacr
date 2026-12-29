@@ -83,17 +83,20 @@ test('the panel dispatches through useShell and uses the contracted i18n keys', 
     'bim.loadfamily.type',
     'bim.loadfamily.load',
     'bim.loadfamily.load_type',
-    'bim.loadfamily.invalid',
   ]) {
     assert.match(source, new RegExp(key.replace(/\./g, '\\.')));
   }
+  // The path error key belongs to the model; the component renders the key it
+  // returns through `t(error)` instead of hard-coding the copy or the key.
+  assert.match(source, /t\(error\)/);
+  const model = await readModule('domains/bim/load-family-model.ts');
+  assert.ok(model.includes("'bim.loadfamily.invalid'"));
   // The component carries no hard-coded copy, no product name and no local I/O
   // or claimed outcome; the host's command status and error channel own those.
   assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
   assert.doesNotMatch(source, /AutoCAD|2024|SolidWorks|SketchUp|Revit/i);
   assert.doesNotMatch(source, /shell\.status/);
   assert.doesNotMatch(source, /invoke\(|fetch\(|readFile|pickFile/);
-  const model = await readModule('domains/bim/load-family-model.ts');
   assert.doesNotMatch(model, /from ['"]/);
   assert.doesNotMatch(model, /invoke\(|fetch\(|readFile|XMLHttpRequest/);
   const css = await readModule('domains/bim/load-family.css');
