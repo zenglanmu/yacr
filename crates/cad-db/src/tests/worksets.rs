@@ -359,23 +359,39 @@ fn malformed_extra_duplicate_or_invalid_rows_are_refused() {
 #[test]
 fn reload_rewind_moves_the_revision_backward_only() {
     let mut db = empty_db();
-    let next = worksets("Main", &["Main"], &[], 4);
-    db.apply_worksets(next, TransactionId(1), "WORKSETS")
-        .unwrap();
-    let after_write = db.revision();
+    db.apply_worksets(
+        worksets("Main", &["Main"], &[], 4),
+        TransactionId(1),
+        "WORKSETS",
+    )
+    .unwrap();
+    // A second, different write moves the revision to 2 so a backward rewind
+    // is actually behind the current revision.
+    db.apply_worksets(
+        worksets("Main", &["Main"], &[], 9),
+        TransactionId(2),
+        "SYNC",
+    )
+    .unwrap();
+    let after_writes = db.revision();
+    assert_eq!(after_writes, Revision(2));
     // A target above the current revision is refused and changes nothing.
     let error = db
-        .rewind_revision_for_reload(Revision(after_write.0 + 1))
+        .rewind_revision_for_reload(Revision(after_writes.0 + 1))
         .expect_err("a newer target is refused");
     assert!(
         format!("{error:?}").contains("worksets.reload_revision"),
         "{error:?}"
     );
-    assert_eq!(db.revision(), after_write);
-    // A target at or below the current revision is installed.
-    db.rewind_revision_for_reload(Revision(2)).expect("rewind");
-    assert_eq!(db.revision(), Revision(2));
-    db.rewind_revision_for_reload(Revision(2))
+    assert_eq!(db.revision(), after_writes);
+    // A target at the current revision is allowed.
+    db.rewind_revision_for_reload(after_writes)
         .expect("same target is allowed");
-    assert_eq!(db.revision(), Revision(2));
+    assert_eq!(db.revision(), after_writes);
+    // A strictly earlier target is installed.
+    db.rewind_revision_for_reload(Revision(1)).expect("rewind");
+    assert_eq!(db.revision(), Revision(1));
+    db.rewind_revision_for_reload(Revision(1))
+        .expect("same target is allowed");
+    assert_eq!(db.revision(), Revision(1));
 }
