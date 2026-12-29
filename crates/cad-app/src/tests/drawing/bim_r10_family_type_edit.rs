@@ -186,12 +186,7 @@ fn revision(app: &Application) -> Revision {
     app.workspace.documents[&DocumentId(1)].drawing.revision()
 }
 
-fn text_value<'a>(
-    app: &'a Application,
-    id: &str,
-    set: &str,
-    name: &str,
-) -> Option<&'a BimValue> {
+fn text_value<'a>(app: &'a Application, id: &str, set: &str, name: &str) -> Option<&'a BimValue> {
     let BimDefinition::Type { psets, .. } = stored_definitions(app).get(id)? else {
         return None;
     };

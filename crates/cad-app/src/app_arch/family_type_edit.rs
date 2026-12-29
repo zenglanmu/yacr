@@ -273,24 +273,16 @@ impl Application {
             (id, set_index, property_index, old_value, updated)
         };
 
-        let applied = |suffix: &str| Diagnostic {
-            object: None,
-            code: "familytypeedit.applied".into(),
-            message: format!(
-                "FAMILYTYPEEDIT: family `{}` type `{}` parameter `{}` on `{id}`: {} -> {}{suffix}",
-                input.family,
-                input.type_name,
-                input.parameter,
-                describe_bim_value(&old_value),
-                format!("{:?}", input.value),
-            ),
-        };
-
         if matches!(&old_value, BimValue::Text(text) if text == &input.value) {
             return Ok(CommandOutcome {
                 objects: Vec::new(),
                 changes: None,
-                diagnostics: vec![applied(" (nothing written)")],
+                diagnostics: vec![applied_diagnostic(
+                    &input,
+                    &id,
+                    &old_value,
+                    " (nothing written)",
+                )],
                 measurement: None,
                 point_report: None,
             });
@@ -339,10 +331,31 @@ impl Application {
         Ok(CommandOutcome {
             objects: Vec::new(),
             changes: Some(Arc::new(change_set)),
-            diagnostics: vec![applied("")],
+            diagnostics: vec![applied_diagnostic(&input, &id, &old_value, "")],
             measurement: None,
             point_report: None,
         })
+    }
+}
+
+/// The successful `familytypeedit.applied` diagnostic.
+fn applied_diagnostic(
+    input: &FamilyTypeEditInput,
+    id: &str,
+    old_value: &BimValue,
+    suffix: &str,
+) -> Diagnostic {
+    Diagnostic {
+        object: None,
+        code: "familytypeedit.applied".into(),
+        message: format!(
+            "FAMILYTYPEEDIT: family `{}` type `{}` parameter `{}` on `{id}`: {} -> {:?}{suffix}",
+            input.family,
+            input.type_name,
+            input.parameter,
+            describe_bim_value(old_value),
+            input.value,
+        ),
     }
 }
 
