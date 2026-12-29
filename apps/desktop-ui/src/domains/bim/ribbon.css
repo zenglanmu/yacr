@@ -306,8 +306,8 @@
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button .icon {
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   color: var(--bim-icon);
 }
 
@@ -435,9 +435,23 @@
   cursor: not-allowed;
 }
 
-:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .icon {
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .icon,
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button[aria-disabled="true"] .icon,
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button.is-disabled .icon {
   color: var(--bim-disabled-ink);
   opacity: .9;
+}
+
+/* Color ribbon glyphs carry their own fill/stroke palette, so the disabled ink
+   alone cannot mute them. Flatten those glyphs to grey and lower their
+   opacity; the monochrome line glyphs keep the plain muted ink above. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .icon:has([fill^="#"], [stroke^="#"]),
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+:root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]) {
+  filter: grayscale(1);
+  opacity: .45;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .ribbon-button__label {
