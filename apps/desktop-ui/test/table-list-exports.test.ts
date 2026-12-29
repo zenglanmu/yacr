@@ -70,8 +70,8 @@ test('the list-export builders keep the typed path and mirror the host .csv gram
 });
 
 test('both selectors are admitted argument commands with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 384);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'LINKREVITMODEL');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 387);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'RELOADLATEST');
   for (const { id } of COMMANDS) {
     assert.ok(id in ARGUMENT_COMMANDS, id);
     assert.equal(ARGUMENT_COMMANDS[id].parse('out.csv'), true, id);
@@ -128,8 +128,8 @@ test('the catalog advertises both list exports with bilingual labels', async () 
     );
     assert.equal(zh[labelKey], zhCopy, `zh ${labelKey}`);
     assert.equal(en[labelKey], enCopy, `en ${labelKey}`);
-  assert.equal(Object.keys(zh).length, 11319);
-  assert.equal(Object.keys(en).length, 11319);
+  assert.equal(Object.keys(zh).length, 11332);
+  assert.equal(Object.keys(en).length, 11332);
   }
 });
 

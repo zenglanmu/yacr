@@ -199,6 +199,9 @@ impl Application {
             | CommandId::SteelAutomation
             | CommandId::CopyMonitor
             | CommandId::ColorScheme
+            | CommandId::Worksets
+            | CommandId::Sync
+            | CommandId::ReloadLatest
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

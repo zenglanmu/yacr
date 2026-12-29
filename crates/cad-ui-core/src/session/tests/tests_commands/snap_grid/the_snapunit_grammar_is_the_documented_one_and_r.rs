@@ -134,6 +134,11 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "LINKIFCMODEL",
             "LINKREVIT",
             "LINKREVITMODEL",
+            // `WORKSETS <name> [ASSIGN]`, `SYNC` and `RELOADLATEST`: the round-9
+            // BIM worksharing typed lines.
+            "WORKSETS",
+            "SYNC",
+            "RELOADLATEST",
             "WELDCUTLISTEXPORT",
             "MATLISTEXPORT",
             "SHEETLISTEXPORT",

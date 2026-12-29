@@ -109,6 +109,11 @@ pub enum ArchCommand {
     CopyMonitor(CopyMonitorInput),
     CoordinationReview,
     ColorScheme(ColorSchemeInput),
+    /// Round-9 BIM worksharing: `WORKSETS <name> [ASSIGN]`, `SYNC` and
+    /// `RELOADLATEST`.
+    Worksets(WorksetsInput),
+    Sync,
+    ReloadLatest,
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -596,6 +601,14 @@ pub struct ColorSchemeInput {
     pub min: f64,
     pub max: f64,
     pub color: String,
+}
+
+/// `WORKSETS <name> [ASSIGN]`: set or add the document's active workset and
+/// optionally assign the current selection to it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorksetsInput {
+    pub name: String,
+    pub assign: bool,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

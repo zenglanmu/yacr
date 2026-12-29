@@ -229,8 +229,8 @@ const SYSTEMS_CHECK = panel('bim.systems_check', 'bim.panel.systems_check', [
 // --- Insert ---------------------------------------------------------------
 
 const LINK = panel('bim.link', 'bim.panel.link', [
-  pending('bim.link_revit', 'bim.item.link_revit', 'reference', true),
-  pending('bim.link_ifc', 'bim.item.link_ifc', 'bim', true),
+  { id: 'bim.link_revit', labelKey: 'bim.item.link_revit', icon: 'reference', action: SHELL_ACTIONS.linkModel, large: true },
+  { id: 'bim.link_ifc', labelKey: 'bim.item.link_ifc', icon: 'bim', action: SHELL_ACTIONS.linkModel, large: true },
   { id: 'bim.link_cad', labelKey: 'bim.item.link_cad', icon: 'open', command: 'XATTACH' },
 ]);
 
@@ -338,14 +338,14 @@ const COORDINATION = panel('bim.coordination', 'bim.panel.coordination', [
 ]);
 
 const WORKSHARING = panel('bim.worksharing', 'bim.panel.worksharing', [
-  pending('bim.worksets', 'bim.item.worksets', 'layers', true),
-  pending('bim.sync', 'bim.item.sync', 'refresh', true),
-  pending('bim.reload_latest', 'bim.item.reload_latest', 'open'),
+  { id: 'bim.worksets', labelKey: 'bim.item.worksets', icon: 'layers', action: SHELL_ACTIONS.worksets, large: true },
+  { id: 'bim.sync', labelKey: 'bim.item.sync', icon: 'refresh', command: 'SYNC', large: true },
+  { id: 'bim.reload_latest', labelKey: 'bim.item.reload_latest', icon: 'open', command: 'RELOADLATEST' },
 ]);
 
 const LINK_MODELS = panel('bim.link_models', 'bim.panel.link_models', [
-  pending('bim.link_revit_model', 'bim.item.link_revit_model', 'reference', true),
-  pending('bim.link_ifc_model', 'bim.item.link_ifc_model', 'bim', true),
+  { id: 'bim.link_revit_model', labelKey: 'bim.item.link_revit_model', icon: 'reference', action: SHELL_ACTIONS.linkModel, large: true },
+  { id: 'bim.link_ifc_model', labelKey: 'bim.item.link_ifc_model', icon: 'bim', action: SHELL_ACTIONS.linkModel, large: true },
 ]);
 
 // --- View -----------------------------------------------------------------

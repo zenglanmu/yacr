@@ -92,6 +92,10 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.doesNotMatch(zhUnavailable, /阶段/);
   assert.doesNotMatch(enUnavailable, /face-based curtains/i);
   assert.doesNotMatch(enUnavailable, /phasing/i);
+  // Link-model commands and worksharing (worksets, sync, reload latest) are
+  // live now: neither may be listed among the unavailable operations.
+  assert.doesNotMatch(zhUnavailable, /链接|工作共享/);
+  assert.doesNotMatch(enUnavailable, /links|worksharing/i);
   // Color schemes, connections, copy/monitor and coordination review are live
   // now: none of them may be listed among the unsupported operations.
   assert.doesNotMatch(zhUnavailable, /颜色方案|连接|复制监视|协调审查/);

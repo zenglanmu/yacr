@@ -381,3 +381,22 @@ test('round-8 color scheme, steel connection and copy-monitor grammars keep thei
   assert.equal(parse('COLORSCHEME', 'Small wide 10 #123456'), false);
   assert.equal(parse('COLORSCHEME', 'Small 0 wide #123456'), false);
 });
+
+test('WORKSETS takes a spaced name and an optional trailing ASSIGN; SYNC/RELOADLATEST are bare', () => {
+  assert.equal(parse('WORKSETS', 'Architecture'), true);
+  assert.equal(parse('WORKSETS', 'Team A'), true);
+  assert.equal(parse('WORKSETS', 'Structural Team ASSIGN'), true);
+  assert.equal(parse('WORKSETS', 'Structural Team assign'), true, 'ASSIGN is case-insensitive');
+  assert.equal(parse('WORKSETS', 'mep'), true);
+  assert.equal(parse('WORKSETS', ''), false, 'name is required');
+  assert.equal(parse('WORKSETS', '   '), false);
+  assert.equal(parse('WORKSETS', 'ASSIGN'), false, 'ASSIGN needs a name before it');
+  assert.equal(parse('WORKSETS', 'assign'), false);
+  for (const selector of ['SYNC', 'RELOADLATEST']) {
+    assert.equal(parse(selector, ''), true, `${selector} is bare`);
+    assert.equal(parse(selector, '   '), true, `${selector} bare whitespace`);
+    for (const bad of ['extra', '1', 'NOW']) {
+      assert.equal(parse(selector, bad), false, `${selector} ${bad} is refused`);
+    }
+  }
+});

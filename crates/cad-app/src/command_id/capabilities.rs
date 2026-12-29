@@ -237,6 +237,11 @@ impl CommandId {
                 | Self::SteelAutomation
                 | Self::CopyMonitor
                 | Self::ColorScheme
+                // The round-9 BIM worksharing writes: worksets, local sync and
+                // reload latest all write the document.
+                | Self::Worksets
+                | Self::Sync
+                | Self::ReloadLatest
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

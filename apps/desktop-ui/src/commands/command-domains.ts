@@ -79,6 +79,8 @@ const BIM_COMMANDS = set([
   'LOADFAMILY', 'LOADFAMILYTYPE',
   // The link-model commands (IFC/Revit models from a user-named file).
   'LINKIFC', 'LINKIFCMODEL', 'LINKREVIT', 'LINKREVITMODEL',
+  // The worksharing commands (worksets, local sync and reload latest).
+  'WORKSETS', 'SYNC', 'RELOADLATEST',
 ]);
 
 /**

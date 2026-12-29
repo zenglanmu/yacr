@@ -199,6 +199,15 @@ pub const COORDINATIONREVIEW_SELECTOR: &str = "COORDINATIONREVIEW";
 /// `COLORSCHEME <label> <min> <max> <color>`: upsert one rule in the document's
 /// `"Area"` color scheme.
 pub const COLORSCHEME_SELECTOR: &str = "COLORSCHEME";
+/// `WORKSETS <name> [ASSIGN]`: set or add the document's active workset and
+/// optionally assign the current selection to it.
+pub const WORKSETS_SELECTOR: &str = "WORKSETS";
+/// `SYNC`: store the current drawing revision as the worksets record's synced
+/// revision (bare; no argument).
+pub const SYNC_SELECTOR: &str = "SYNC";
+/// `RELOADLATEST`: undo recorded drawing steps back to the last synced revision
+/// (bare; no argument).
+pub const RELOADLATEST_SELECTOR: &str = "RELOADLATEST";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -383,6 +392,12 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "LINKIFCMODEL",
     "LINKREVIT",
     "LINKREVITMODEL",
+    // `WORKSETS <name> [ASSIGN]`: the optional trailing `ASSIGN` and the name;
+    // `SYNC` and `RELOADLATEST` take no argument (a non-empty tail is refused
+    // by the typed parser).
+    WORKSETS_SELECTOR,
+    SYNC_SELECTOR,
+    RELOADLATEST_SELECTOR,
     "WELDCUTLISTEXPORT",
     "MATLISTEXPORT",
     "SHEETLISTEXPORT",

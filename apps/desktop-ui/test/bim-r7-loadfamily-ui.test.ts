@@ -69,7 +69,8 @@ test('the fixture drops both rows from pendingTools and includes the tray panel'
   for (const row of ROWS) {
     assert.equal(fixture.pendingTools.includes(row.id), false, `${row.id} is not pending`);
   }
-  assert.equal(fixture.pendingTools.length, 7);
+  // Round 9 registered the link and worksharing rows, so no BIM row is pending.
+  assert.equal(fixture.pendingTools.length, 0);
   assert.ok(fixture.tray.includes('bim.load_family'), 'bim.load_family in tray fixture');
   assert.deepEqual(fixture.tray, BIM_TRAY.map(entry => entry.id));
 });

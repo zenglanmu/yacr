@@ -290,6 +290,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // stored verbatim and the color's hex digits keep their typed spelling (the
   // host normalizes it); the selector stays upper-cased.
   COLORSCHEME: () => true,
+  // `WORKSETS <name> [ASSIGN]`: the workset name is user data stored verbatim
+  // and matched exactly, so the tail keeps its typed spelling/spaces.
+  WORKSETS: () => true,
   // `CONNECTION`/`STRUCTURALCONNECTION`: the connection type and optional name
   // are stored as typed content, so the tail is forwarded byte for byte.
   CONNECTION: () => true,

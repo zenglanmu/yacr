@@ -45,15 +45,9 @@ const ROWS: readonly RegistryRow[] = [
   { command: 'COORDINATIONREVIEW', ribbonId: 'bim.coordination_review', labelKey: 'bim.item.coordination_review' },
 ];
 
-const REMAINING_PENDING = [
-  'bim.link_ifc',
-  'bim.link_ifc_model',
-  'bim.link_revit',
-  'bim.link_revit_model',
-  'bim.reload_latest',
-  'bim.sync',
-  'bim.worksets',
-];
+// Round 9 registered the last seven pending tools (the four link rows and
+// worksets/sync/reload latest), so the fixture's pending set is empty.
+const REMAINING_PENDING: string[] = [];
 
 const COLOR_SCHEME_KEYS = [
   'bim.colorscheme.hint',
@@ -120,7 +114,7 @@ test('round-8 rows are absent from the pending-tool fixture and translated', asy
     await readFile(new URL('./fixtures/revit-2024-bim.json', import.meta.url), 'utf8'),
   ) as { pendingTools: string[]; tray: string[] };
   assert.deepEqual([...fixture.pendingTools].sort(), [...REMAINING_PENDING].sort());
-  assert.equal(fixture.pendingTools.length, 7);
+  assert.equal(fixture.pendingTools.length, 0);
   for (const row of ROWS) {
     assert.equal(fixture.pendingTools.includes(row.ribbonId), false, `${row.ribbonId} not pending`);
   }

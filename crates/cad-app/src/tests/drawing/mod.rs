@@ -859,6 +859,7 @@ mod bim_r8_steelauto;
 mod bim_r8_steelcut;
 mod bim_r9_link_ifc;
 mod bim_r9_link_revit;
+mod bim_r9_worksharing;
 mod trim_spline_boundary;
 mod trim_spline_extend;
 mod trim_spline_target;

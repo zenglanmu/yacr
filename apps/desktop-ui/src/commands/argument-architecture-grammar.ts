@@ -73,6 +73,9 @@
 // * `COPYMONITOR <dx> <dy> <dz>`
 // * `COORDINATIONREVIEW` (bare)
 // * `COLORSCHEME <label> <min> <max> <color>`
+// * `WORKSETS <name> [ASSIGN]` (name may contain spaces; trailing ASSIGN is case-insensitive)
+// * `SYNC` (bare)
+// * `RELOADLATEST` (bare)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -362,5 +365,21 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
         && isSignedDecimal(parts[split + 1])
         && isColorToken(parts[split + 2]);
     },
+  }),
+  WORKSETS: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length === 0) return false;
+      // A trailing `ASSIGN` (case-insensitive) needs at least one name token
+      // before it; without it the whole non-empty remainder is the name.
+      if (parts[parts.length - 1].toUpperCase() === 'ASSIGN') return parts.length > 1;
+      return true;
+    },
+  }),
+  SYNC: Object.freeze({
+    parse: (argument: string) => tokens(argument).length === 0,
+  }),
+  RELOADLATEST: Object.freeze({
+    parse: (argument: string) => tokens(argument).length === 0,
   }),
 });
