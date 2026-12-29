@@ -350,6 +350,15 @@ pub(crate) const FORMAT_MINOR_PHASING: u32 = 103;
 /// back to the fixed legend palette), so the read gate refuses a lower-minor
 /// archive carrying it.
 pub(crate) const FORMAT_MINOR_COLOR_SCHEME: u32 = 104;
+/// Document-level project worksets (`tables/worksets.json`, minor 105): one
+/// singleton row `{ active, worksets, assignments, synced_revision }` holding
+/// the active workset, the ordered workset list, entity assignments and the
+/// last `SYNC` revision. The writer emits the table only when a record exists,
+/// so a document without worksets keeps its lower minor. A pre-105 reader does
+/// not model the table and would silently drop the workset configuration (and
+/// the `RELOADLATEST` checkpoint), so the read gate refuses a lower-minor
+/// archive carrying it.
+pub(crate) const FORMAT_MINOR_WORKSETS: u32 = 105;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -418,6 +427,7 @@ const _: () = assert!(
 const _: () = assert!(FORMAT_MINOR_REBAR_COVER == FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS + 1);
 const _: () = assert!(FORMAT_MINOR_PHASING == FORMAT_MINOR_REBAR_COVER + 1);
 const _: () = assert!(FORMAT_MINOR_COLOR_SCHEME == FORMAT_MINOR_PHASING + 1);
+const _: () = assert!(FORMAT_MINOR_WORKSETS == FORMAT_MINOR_COLOR_SCHEME + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -463,6 +473,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Project worksets are the newest tier (105): a pre-105 reader does not
+    // model `tables/worksets.json` and would drop the document's workset
+    // configuration and its `SYNC` checkpoint. A document without the
+    // table keeps its lower minor.
+    if snapshot.has_worksets() {
+        return FORMAT_MINOR_WORKSETS;
+    }
     // An area color scheme is the newest tier (104): a pre-104 reader does
     // not model `tables/color-schemes.json` and would drop the document's
     // scheme, falling back to the fixed legend palette. A document without

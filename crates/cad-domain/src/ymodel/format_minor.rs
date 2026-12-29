@@ -509,4 +509,14 @@
 /// a color scheme keeps its lower minor. A pre-104 reader does not model the
 /// table and would drop the scheme (falling back to the fixed legend palette),
 /// so the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 104;
+///
+/// `105` adds `tables/worksets.json`: one singleton row
+/// `{ "active": <String>, "worksets": [<String>, ...],
+/// "assignments": { "<entity id decimal>": <String>, ... },
+/// "synced_revision": <u64> }` holding the document's active workset, ordered
+/// workset list, entity assignments and last `SYNC` revision. The writer emits
+/// the table only when a record exists, so a document without worksets keeps
+/// its lower minor. A pre-105 reader does not model the table and would drop
+/// the workset configuration (and the `RELOADLATEST` checkpoint), so the read
+/// gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 105;

@@ -457,6 +457,9 @@ pub struct DrawingDatabase {
     /// Document-level area color scheme (`tables/color-schemes.json`, minor
     /// 104). `None` when the document has no color scheme.
     pub(crate) color_scheme: Option<ColorScheme>,
+    /// Document-level project worksets (`tables/worksets.json`, minor 105).
+    /// `None` when the document has no workset record.
+    pub(crate) worksets: Option<Worksets>,
     /// Persisted construction guides (`tables/guides.json`, minor 26). Empty for
     /// a document without guides.
     pub(crate) guides: cad_domain::guide::GuideTable,

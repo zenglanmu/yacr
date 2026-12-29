@@ -66,6 +66,7 @@ mod style_edit;
 mod transaction;
 mod units_display;
 mod views;
+mod worksets;
 
 #[cfg(test)]
 mod test_support;
@@ -138,4 +139,5 @@ pub use style_edit::{
 pub use transaction::DrawingTransaction;
 pub use units_display::{AngleFormat, LengthFormat, UnitsDisplay, UNITS_MAX_PRECISION};
 pub use views::{ViewPatch, ViewWrite};
+pub use worksets::{Worksets, WorksetsPatch, WORKSETS_MAX_WORKSETS, WORKSETS_NAME_MAX_CHARS};
 include!("entity_geometry.rs");

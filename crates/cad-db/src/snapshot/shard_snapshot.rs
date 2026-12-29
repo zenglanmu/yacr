@@ -191,6 +191,8 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::Phasing => "tables/phases.json",
         // Document-level area color scheme (minor 104).
         TableKind::ColorScheme => "tables/color-schemes.json",
+        // Document-level project worksets (minor 105).
+        TableKind::Worksets => "tables/worksets.json",
     }
 }
 /// The archive entry carrying model metadata.

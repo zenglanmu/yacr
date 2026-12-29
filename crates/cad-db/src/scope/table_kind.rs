@@ -247,6 +247,13 @@ pub enum TableKind {
     /// rules. Document content like [`TableKind::Sections`]; contributes the
     /// minor-104 tier and is written only when a scheme exists.
     ColorScheme,
+    /// Document-level project worksets (`tables/worksets.json`): one singleton
+    /// row `{ active, worksets, assignments, synced_revision }` holding the
+    /// active workset, the ordered workset list, the entity assignments and the
+    /// revision captured by the last `SYNC`. Document content like
+    /// [`TableKind::Sections`]; contributes the minor-105 tier and is written
+    /// only when a record exists.
+    Worksets,
 }
 /// The set of persisted rows one commit made stale.
 ///

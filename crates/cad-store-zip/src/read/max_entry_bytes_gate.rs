@@ -88,6 +88,11 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // document's scheme (and fall back to the fixed legend palette). Refuse
     // instead (ADR-0037 D11/D13).
     super::color_scheme_gate::reject_color_scheme_below_minor(manifest.format.minor, &snapshot)?;
+    // A lower-minor archive carrying project worksets came from a writer that
+    // did not model the table: keeping it would reopen without the workset
+    // configuration or its `SYNC`/`RELOADLATEST` checkpoint. Refuse instead
+    // (ADR-0037 D11/D13).
+    super::worksets_gate::reject_worksets_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive that asks for cast shadows came from a writer that
     // did not model the flag: keeping it would silently accept a document no
     // reader of that minor could have produced, and dropping it would lose the

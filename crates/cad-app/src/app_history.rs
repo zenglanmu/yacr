@@ -19,7 +19,9 @@ impl Application {
     /// The record is only committed to the redo stack after the database
     /// accepted the `before` entities, so a failed apply leaves the step pending
     /// and the database unchanged.
-    fn undo_drawing(&mut self, document_id: DocumentId) -> CadResult<CommandOutcome> {
+    /// Shared with `RELOADLATEST`, which steps back through the same validated
+    /// undo path until the drawing reaches its `SYNC` revision.
+    pub(crate) fn undo_drawing(&mut self, document_id: DocumentId) -> CadResult<CommandOutcome> {
         let step = self
             .history
             .entry(document_id)

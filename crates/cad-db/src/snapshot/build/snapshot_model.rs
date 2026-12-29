@@ -58,6 +58,7 @@ impl DrawingDatabase {
         let rebar_cover = super::super::rebar_cover::decode_rebar_cover(&snapshot.tables)?;
         let phasing = super::super::phasing::decode_phasing(&snapshot.tables)?;
         let color_scheme = super::super::color_scheme::decode_color_scheme(&snapshot.tables)?;
+        let worksets = super::super::worksets::decode_worksets(&snapshot.tables)?;
         let guides = super::super::guide::decode_guides(&snapshot.tables)?;
         if !parameters.is_empty() {
             checked(
@@ -141,6 +142,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_color_scheme(Some(color_scheme)),
                 table_entry(TableKind::ColorScheme),
+            )?;
+        }
+        if let Some(worksets) = worksets {
+            checked(
+                builder.set_worksets(Some(worksets)),
+                table_entry(TableKind::Worksets),
             )?;
         }
         for layer in tables.layers.values() {
