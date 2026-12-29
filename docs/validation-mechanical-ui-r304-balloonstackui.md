@@ -147,3 +147,7 @@ node --test apps/desktop-ui/test/mechanical-balloon-stack.test.ts
 - 形状 CIRCLE 与空可选字段按 `BALLOON` 既有语义省略关键字；若主控要求显式写出 `SHAPE CIRCLE` 或 `SPACING 2`，需调整
   `balloonStackCommand` 与新测试（当前与 r303 解析/默认值等价）。
 - 未改 `docs/compatibility.md` / `docs/mechanical-command-target.md`（按分工由主控写）；未改后端/命令 ID/schema/minor/插件。
+
+## 主控验证（2026-12-29）
+
+- 主控验证：`npm test` 6868 passed / 0 failed（含 tsc）、`npm run build` OK、门禁（i18n 11138、file-size 7616、architecture 42、file-naming、command-docs 0 mismatches）通过；无 Rust 改动，未跑 cargo。
