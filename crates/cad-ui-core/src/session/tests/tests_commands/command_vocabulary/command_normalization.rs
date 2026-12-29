@@ -1,4 +1,3 @@
-
 #[test]
 pub(crate) fn command_normalization_covers_every_variant() {
     assert_eq!(normalize_command(" open "), Some(CommandId::OpenDrawing));
@@ -15,7 +14,7 @@ pub(crate) fn command_normalization_covers_every_variant() {
     // without a selector here. Each variant must then appear in
     // `COMMAND_TABLE` exactly once (no missing row, no duplicate mapping).
     assert_eq!(
-        EXPECTED_COMMAND_COUNT, 413,
+        EXPECTED_COMMAND_COUNT, 422,
         "the cad_app CommandId set changed; update COMMAND_TABLE and this contract"
     );
     assert_eq!(ALL_COMMAND_IDS.len(), EXPECTED_COMMAND_COUNT);

@@ -98,6 +98,17 @@ pub enum ArchCommand {
     CurtainByFace(CurtainByFaceInput),
     Shorten(ShortenInput),
     Miter(MiterInput),
+    /// Round-8 BIM: steel end cuts, connection plates, steel automation,
+    /// copy/monitor, coordination review and the area color scheme.
+    CornerCut(CornerCutInput),
+    Cope(CopeInput),
+    Connection(ConnectionInput),
+    ModifyConnection(ModifyConnectionInput),
+    StructuralConnection(StructuralConnectionInput),
+    SteelAutomation(SteelAutomationInput),
+    CopyMonitor(CopyMonitorInput),
+    CoordinationReview,
+    ColorScheme(ColorSchemeInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -513,6 +524,78 @@ pub struct ShortenInput {
 pub struct MiterInput {
     pub end: String,
     pub angle_deg: f64,
+}
+
+/// `CORNERCUT <START|END> <leg>`: cut one vertical corner off a steel member.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CornerCutInput {
+    pub end: String,
+    pub leg: f64,
+}
+
+/// `COPE <START|END> <depth> <length>`: cope one end of a steel member.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CopeInput {
+    pub end: String,
+    pub depth: f64,
+    pub length: f64,
+}
+
+/// `CONNECTION <type> <width> <height> <thickness> [name]`: a rectangular
+/// connection plate between two selected members.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConnectionInput {
+    pub connection_type: String,
+    pub width: f64,
+    pub height: f64,
+    pub thickness: f64,
+    pub name: Option<String>,
+}
+
+/// `MODIFYCONNECTION <width> <height> <thickness>`: resize one selected
+/// structural connection in place.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModifyConnectionInput {
+    pub width: f64,
+    pub height: f64,
+    pub thickness: f64,
+}
+
+/// `STRUCTURALCONNECTION <type> [name]`: a structural connection plate with
+/// member-derived default dimensions.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StructuralConnectionInput {
+    pub connection_type: String,
+    pub name: Option<String>,
+}
+
+/// `STEELAUTOMATION <width> <height> <thickness> <tolerance>`: add steel
+/// connection plates to the selected members.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SteelAutomationInput {
+    pub width: f64,
+    pub height: f64,
+    pub thickness: f64,
+    pub tolerance: f64,
+}
+
+/// `COPYMONITOR <dx> <dy> <dz>`: copy selected BIM elements and record a
+/// change-monitor marker on each copy.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CopyMonitorInput {
+    pub dx: f64,
+    pub dy: f64,
+    pub dz: f64,
+}
+
+/// `COLORSCHEME <label> <min> <max> <color>`: upsert one rule in the
+/// document's `"Area"` color scheme.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColorSchemeInput {
+    pub label: String,
+    pub min: f64,
+    pub max: f64,
+    pub color: String,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

@@ -21,14 +21,16 @@ pub use app_weldment::{
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
     ArchCommand, AssemblyInsertComponent, BoltsInput, BuildingPadInput, CalloutInput,
-    ColorFillLegendInput, ColumnInput, CurtainByFaceInput, DatumAxisInput, DatumPlaneInput,
+    ColorFillLegendInput, ColorSchemeInput, ColumnInput, ConnectionInput, CopeInput,
+    CopyMonitorInput, CornerCutInput, CurtainByFaceInput, DatumAxisInput, DatumPlaneInput,
     DraftCheckInput, DuctFittingInput, DuctInput, DuplicateViewInput, ElevationInput,
     EquipmentInput, FootingInput, GridInput, HostedOpeningInput, LevelEditInput, LevelInput,
-    MassInput, MemberInput, MiterInput, PhasingInput, PileFoundationInput, PipeFittingInput,
-    PipeInput, PlateInput, PrecastConnectionInput, PrecastElementInput, PrecastSegmentInput,
-    RailingInput, RampInput, RebarCoverInput, RebarInput, RebarSetInput, ReplaceComponentInput,
-    RoofByFaceInput, RoomInput, ShortenInput, SiteSplitInput, SketchDimensionKind, SlabInput,
-    SlabOpeningInput, StairInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
+    MassInput, MemberInput, MiterInput, ModifyConnectionInput, PhasingInput, PileFoundationInput,
+    PipeFittingInput, PipeInput, PlateInput, PrecastConnectionInput, PrecastElementInput,
+    PrecastSegmentInput, RailingInput, RampInput, RebarCoverInput, RebarInput, RebarSetInput,
+    ReplaceComponentInput, RoofByFaceInput, RoomInput, ShortenInput, SiteSplitInput,
+    SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput, SteelAutomationInput,
+    StructuralConnectionInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
     WallByFaceInput, WallFoundationInput, WallInput, WeldSymbolInput, WeldsInput,
     WorkPlaneSetInput, WorkPlaneShowInput,
 };

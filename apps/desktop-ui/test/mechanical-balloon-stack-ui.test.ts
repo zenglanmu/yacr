@@ -355,8 +355,8 @@ test('both catalogs carry the ten stacked-balloon keys with exact bilingual copy
   const en = await readCatalog('en');
   const zh = await readCatalog('zh-CN');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11312);
-  assert.equal(Object.keys(en).length, 11312);
+  assert.equal(Object.keys(zh).length, 11319);
+  assert.equal(Object.keys(en).length, 11319);
   const expected: Record<string, [string, string]> = {
     'drawing.balloon_stack.items': ['序号（逗号或空格分隔，1–64 个）', 'Item numbers (comma or space separated, 1-64)'],
     'drawing.balloon_stack.direction': ['堆叠方向', 'Stack direction'],

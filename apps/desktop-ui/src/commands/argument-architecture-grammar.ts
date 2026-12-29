@@ -64,6 +64,15 @@
 // * `CURTAINBYFACE <spacing> <mullion> <depth> [name]`
 // * `SHORTEN <START|END> <distance>`
 // * `MITER <START|END> <angle_deg>`
+// * `CORNERCUT <START|END> <leg>`
+// * `COPE <START|END> <depth> <length>`
+// * `CONNECTION <type> <width> <height> <thickness> [name]`
+// * `MODIFYCONNECTION <width> <height> <thickness>`
+// * `STRUCTURALCONNECTION <type> [name]`
+// * `STEELAUTOMATION <width> <height> <thickness> <tolerance>`
+// * `COPYMONITOR <dx> <dy> <dz>`
+// * `COORDINATIONREVIEW` (bare)
+// * `COLORSCHEME <label> <min> <max> <color>`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -78,6 +87,18 @@ function isDigits(text: string): boolean {
 }
 
 const ELEVATION_DIRECTIONS = new Set(['FRONT', 'BACK', 'LEFT', 'RIGHT', 'TOP', 'PLAN']);
+
+/** Whether one token is a case-insensitive `START`/`END` steel member end. */
+function isSteelEndToken(text: string): boolean {
+  const word = text.toUpperCase();
+  return word === 'START' || word === 'END';
+}
+
+/** Whether one token is a `#RRGGBB` / `RRGGBB` color (case-insensitive). */
+function isColorToken(text: string): boolean {
+  const hex = text.startsWith('#') ? text.slice(1) : text;
+  return /^[0-9a-fA-F]{6}$/.test(hex);
+}
 
 /** The architecture/framing selectors that take a typed argument. */
 export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.freeze({
@@ -276,6 +297,70 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
       return parts.length === 2
         && ['START', 'END'].includes(parts[0].toUpperCase())
         && isSignedDecimal(parts[1]);
+    },
+  }),
+  CORNERCUT: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && isSteelEndToken(parts[0]) && isSignedDecimal(parts[1]);
+    },
+  }),
+  COPE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 3
+        && isSteelEndToken(parts[0])
+        && isSignedDecimal(parts[1])
+        && isSignedDecimal(parts[2]);
+    },
+  }),
+  CONNECTION: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 4
+        && parts[0].length > 0
+        && isSignedDecimal(parts[1])
+        && isSignedDecimal(parts[2])
+        && isSignedDecimal(parts[3]);
+    },
+  }),
+  MODIFYCONNECTION: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 3 && parts.every(isSignedDecimal);
+    },
+  }),
+  STRUCTURALCONNECTION: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 1 && parts[0].length > 0;
+    },
+  }),
+  STEELAUTOMATION: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 4 && parts.every(isSignedDecimal);
+    },
+  }),
+  COPYMONITOR: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 3 && parts.every(isSignedDecimal);
+    },
+  }),
+  COORDINATIONREVIEW: Object.freeze({
+    parse: (argument: string) => tokens(argument).length === 0,
+  }),
+  COLORSCHEME: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length < 4) return false;
+      const split = parts.length - 3;
+      const label = parts.slice(0, split).join(' ');
+      return label.length > 0
+        && isSignedDecimal(parts[split])
+        && isSignedDecimal(parts[split + 1])
+        && isColorToken(parts[split + 2]);
     },
   }),
 });

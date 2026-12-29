@@ -445,6 +445,16 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "CURTAINBYFACE",
             "SHORTEN",
             "MITER",
+            // The round-8 BIM typed lines.
+            "CORNERCUT",
+            "COPE",
+            "CONNECTION",
+            "MODIFYCONNECTION",
+            "STRUCTURALCONNECTION",
+            "STEELAUTOMATION",
+            "COPYMONITOR",
+            "COORDINATIONREVIEW",
+            "COLORSCHEME",
             // The typed UCS family and point-cloud attach forms.
             "UCS",
             "UCSMAN",

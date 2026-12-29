@@ -408,6 +408,28 @@ impl CadSession {
             }
             super::super::commands::SHORTEN_SELECTOR => self.shorten_argument(argument, text),
             super::super::commands::MITER_SELECTOR => self.miter_argument(argument, text),
+            // The round-8 BIM typed lines.
+            super::super::commands::CORNERCUT_SELECTOR => self.corner_cut_argument(argument, text),
+            super::super::commands::COPE_SELECTOR => self.cope_argument(argument, text),
+            super::super::commands::CONNECTION_SELECTOR => self.connection_argument(argument, text),
+            super::super::commands::MODIFYCONNECTION_SELECTOR => {
+                self.modify_connection_argument(argument, text)
+            }
+            super::super::commands::STRUCTURALCONNECTION_SELECTOR => {
+                self.structural_connection_argument(argument, text)
+            }
+            super::super::commands::STEELAUTOMATION_SELECTOR => {
+                self.steel_automation_argument(argument, text)
+            }
+            super::super::commands::COPYMONITOR_SELECTOR => {
+                self.copy_monitor_argument(argument, text)
+            }
+            super::super::commands::COORDINATIONREVIEW_SELECTOR => {
+                self.coordination_review_argument(argument, text)
+            }
+            super::super::commands::COLORSCHEME_SELECTOR => {
+                self.color_scheme_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

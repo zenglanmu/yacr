@@ -18,6 +18,7 @@ mod bim_r3_arguments;
 mod bim_r5_arguments;
 mod bim_r6_arguments;
 mod bim_r7_arguments;
+mod bim_r8_arguments;
 mod bim_region_argument;
 mod ceiling_argument;
 pub(crate) use bim_extra_arguments::{
@@ -45,6 +46,12 @@ pub(crate) use bim_r6_arguments::{
 pub(crate) use bim_r7_arguments::{
     parse_curtain_by_face_argument, parse_miter_argument, parse_phasing_argument,
     parse_shorten_argument,
+};
+pub(crate) use bim_r8_arguments::{
+    parse_color_scheme_argument, parse_connection_argument, parse_coordination_review_argument,
+    parse_cope_argument, parse_copy_monitor_argument, parse_corner_cut_argument,
+    parse_modify_connection_argument, parse_steel_automation_argument,
+    parse_structural_connection_argument,
 };
 pub(crate) use bim_region_argument::parse_bim_region_argument;
 pub(crate) use ceiling_argument::parse_ceiling_argument;

@@ -282,6 +282,14 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // exactly against the document's phase list, so the tail keeps its typed
   // spelling while the selector stays upper-cased; the host owns validation.
   PHASING: () => true,
+  // `COLORSCHEME <label> <min> <max> <color>`: the rule label is user data
+  // stored verbatim and the color's hex digits keep their typed spelling (the
+  // host normalizes it); the selector stays upper-cased.
+  COLORSCHEME: () => true,
+  // `CONNECTION`/`STRUCTURALCONNECTION`: the connection type and optional name
+  // are stored as typed content, so the tail is forwarded byte for byte.
+  CONNECTION: () => true,
+  STRUCTURALCONNECTION: () => true,
   // `-XREF DETACH|RELOAD|UNLOAD|BIND|INSERT "<name>"...` and
   // `-XREF PATH "<name>" "<newpath>"` (and the D/R/U/B/I/P abbreviations): the
   // keyword is matched case-insensitively by the host, while the reference name

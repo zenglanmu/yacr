@@ -99,9 +99,7 @@
 use super::*;
 
 use cad_db::{BimElement, BimPatch, BimProperty, BimPropertySet, BimValue, DbEntity};
-use cad_domain::{
-    Body3d, BrepCurve, DocumentId, ObjectId, Point3, SelectionRef, SemanticGeometry,
-};
+use cad_domain::{Body3d, BrepCurve, DocumentId, ObjectId, Point3, SelectionRef, SemanticGeometry};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
 /// BIM category of every connection element.
@@ -155,12 +153,7 @@ fn clamp01(value: f64) -> f64 {
 /// Parallel (including anti-parallel and collinear) segments use the midpoint
 /// of their overlapping projection interval, or the nearest endpoints when
 /// the intervals do not overlap, so the answer is deterministic and symmetric.
-fn closest_segment_points(
-    a0: Point3,
-    a1: Point3,
-    b0: Point3,
-    b1: Point3,
-) -> (Point3, Point3) {
+fn closest_segment_points(a0: Point3, a1: Point3, b0: Point3, b1: Point3) -> (Point3, Point3) {
     let d1 = sub(a1, a0);
     let d2 = sub(b1, b0);
     let r = sub(a0, b0);
@@ -368,9 +361,7 @@ fn read_connection_member(
         if !value.is_finite() || value <= 0.0 {
             return Err(invalid(
                 &format!("{marker}.identity"),
-                format!(
-                    "the {role} member's stored Dimensions.{what} {value} is not positive"
-                ),
+                format!("the {role} member's stored Dimensions.{what} {value} is not positive"),
             ));
         }
     }
@@ -489,12 +480,7 @@ fn read_connection_target(
 }
 
 /// The four-corner world XY rectangle at `center.z - thickness/2`.
-fn plate_profile(
-    center: Point3,
-    width: f64,
-    height: f64,
-    thickness: f64,
-) -> Vec<BrepCurve> {
+fn plate_profile(center: Point3, width: f64, height: f64, thickness: f64) -> Vec<BrepCurve> {
     let half_width = width * 0.5;
     let half_height = height * 0.5;
     let z = center.z - thickness * 0.5;
@@ -602,10 +588,16 @@ impl Application {
             }
         };
         let connection_type = validate_connection_type(&input.connection_type, marker)?;
-        let width =
-            validate_length("connection.geometry", "the connection plate width", input.width)?;
-        let height =
-            validate_length("connection.geometry", "the connection plate height", input.height)?;
+        let width = validate_length(
+            "connection.geometry",
+            "the connection plate width",
+            input.width,
+        )?;
+        let height = validate_length(
+            "connection.geometry",
+            "the connection plate height",
+            input.height,
+        )?;
         let thickness = validate_length(
             "connection.geometry",
             "the connection plate thickness",
@@ -768,11 +760,7 @@ impl Application {
             DrawingUndoRecord {
                 transaction: change_set.transaction,
                 label: marker.to_string(),
-                patches: vec![drawing_patch(
-                    id,
-                    Some(target.entity.clone()),
-                    Some(stored),
-                )],
+                patches: vec![drawing_patch(id, Some(target.entity.clone()), Some(stored))],
                 block_patches: Vec::new(),
                 layer_patches: Vec::new(),
                 style_patches: Vec::new(),

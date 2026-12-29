@@ -1112,6 +1112,33 @@ pub enum CommandId {
     /// `MITER <START|END> <angle_deg>` (Work-only): bevel one end of a selected
     /// steel member.
     Miter,
+    /// `CORNERCUT <START|END> <leg>` (Work-only): cut one vertical corner off
+    /// one end of a selected steel member.
+    CornerCut,
+    /// `COPE <START|END> <depth> <length>` (Work-only): cope one end of a
+    /// selected steel member for a crossing member.
+    Cope,
+    /// `CONNECTION <type> <width> <height> <thickness> [name]` (Work-only):
+    /// build a connection plate between two selected members.
+    Connection,
+    /// `MODIFYCONNECTION <width> <height> <thickness>` (Work-only): resize one
+    /// selected structural connection in place.
+    ModifyConnection,
+    /// `STRUCTURALCONNECTION <type> [name]` (Work-only): build a structural
+    /// connection plate with member-derived default dimensions.
+    StructuralConnection,
+    /// `STEELAUTOMATION <width> <height> <thickness> <tolerance>` (Work-only):
+    /// add steel connection plates to the selected members.
+    SteelAutomation,
+    /// `COPYMONITOR <dx> <dy> <dz>` (Work-only): copy selected BIM elements
+    /// and record a change-monitor marker on each copy.
+    CopyMonitor,
+    /// `COORDINATIONREVIEW` (Viewer-legal, read-only): report copied elements
+    /// whose source is missing or whose source changed.
+    CoordinationReview,
+    /// `COLORSCHEME <label> <min> <max> <color>` (Work-only): upsert one rule
+    /// in the document's `"Area"` color scheme.
+    ColorScheme,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

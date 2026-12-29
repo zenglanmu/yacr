@@ -117,6 +117,9 @@ impl Application {
             // `WORKPLANESET`/`WORKPLANESHOW`: session/view state only (Viewer-legal).
             CommandId::WorkPlaneSet => self.work_plane_set_command(session, command),
             CommandId::WorkPlaneShow => self.work_plane_show_command(session, command),
+            // `COORDINATIONREVIEW`: read-only scan of the stored monitor
+            // markers, so Viewer mode admits it and it writes nothing.
+            CommandId::CoordinationReview => self.coordination_review(session, command),
             CommandId::ViewBack => self.view_back(session, command),
             CommandId::ViewForward => self.view_forward(session, command),
             CommandId::VPoint => self.vpoint(session, command),
