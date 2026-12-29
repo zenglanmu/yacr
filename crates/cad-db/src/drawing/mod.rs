@@ -53,6 +53,7 @@ mod named_delete;
 mod page_setups;
 pub(crate) mod param;
 pub(crate) mod param_build;
+mod phasing;
 mod point_style;
 mod rebar_cover;
 mod scale_edit;
@@ -119,6 +120,7 @@ pub use rebar_cover::{
     RebarCover, RebarCoverPatch, REBAR_COVER_DEFAULT_NAME, REBAR_COVER_MAX_DISTANCE,
     REBAR_COVER_NAME_MAX_CHARS,
 };
+pub use phasing::{Phasing, PhasingPatch, PHASING_MAX_PHASES, PHASING_NAME_MAX_CHARS};
 pub use scale_edit::{ScalePatch, ScaleReferenceCounts};
 pub use scene::{ScenePatch, SceneRename, SceneWrite};
 pub use section::SectionPatch;

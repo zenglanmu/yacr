@@ -33,6 +33,7 @@ pub(crate) mod groups;
 mod guide;
 pub(crate) mod material;
 pub(crate) mod parameters;
+pub(crate) mod phasing;
 pub(crate) mod rebar_cover;
 pub(crate) mod relations;
 pub(crate) mod relations_in_context;

@@ -237,6 +237,11 @@ pub enum TableKind {
     /// thickness and name. Document content like [`TableKind::Sections`];
     /// contributes the minor-102 tier and is written only when a row exists.
     RebarCover,
+    /// Document-level project phase settings (`tables/phases.json`): one
+    /// singleton row `{ active, phases }` holding the active phase and the
+    /// ordered phase list. Document content like [`TableKind::Sections`];
+    /// contributes the minor-103 tier and is written only when a row exists.
+    Phasing,
 }
 /// The set of persisted rows one commit made stale.
 ///
