@@ -1,0 +1,8 @@
+{
+  "zh-CN": {
+    "bim.dock.browser.search_results": "搜索结果：{count} 项。"
+  },
+  "en": {
+    "bim.dock.browser.search_results": "Search results: {count} items."
+  }
+}
