@@ -1,0 +1,28 @@
+/* The BIM worksets panel (`WORKSETS`, `SYNC`, `RELOADLATEST`). */
+.bim-worksets { display: flex; flex-direction: column; gap: 6px; }
+.bim-worksets__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-worksets__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-worksets__name { width: 10rem; }
+.bim-worksets__assign {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-worksets__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
