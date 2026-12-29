@@ -147,3 +147,8 @@ python3 scripts/check-i18n.py
   硬编码视图序号）；旧“不同视图”拒绝只由配对方向/层集合比对保证。
 - helper 仍不检查层表 `visible`（与旧规则一致）；不可见层上的选中几何由各调用点既有可见性检查
   拒绝，隐藏层 layer OFF 的可见层副本仍可按配对 viewport 映射（见测试 8）。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：测试 glob 导入歧义（显式导入 `revision`/`viewport_transform`）；`hidden_view_selection_helpers.rs` `active_space` 借用与 `SelectionRef` collect 类型；clippy `get().is_none()`→`!contains_key()`；`cargo fmt --all`。
+- 主控验证：`cad-app --lib hidden_view_selection` 9 passed、`--lib smart` 70、`--lib model_items` 64、`--lib centerline` 30、`--lib centermark` 34、`--lib view_hidden` 8、`cad-app --lib` 5718 / 3 ignored、`cad-ui-core --lib` 1667 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11127、file-size 7605、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
