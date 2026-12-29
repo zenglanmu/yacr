@@ -249,5 +249,11 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'PRECASTCONNECTION', labelKey: 'bim.item.connection', icon: 'dot', group: 'draw' },
   { id: 'PRECASTSEGMENT', labelKey: 'bim.item.segmentation', icon: 'grid', group: 'draw' },
   { id: 'SITESPLIT', labelKey: 'bim.item.site_split', icon: 'explode', group: 'draw' },
+  // Round-6 BIM elements: cover settings, face-based elements and work planes.
+  { id: 'COVER', labelKey: 'bim.item.cover', icon: 'bimCover', group: 'draw' },
+  { id: 'WALLBYFACE', labelKey: 'bim.item.wall_by_face', icon: 'bimWall', group: 'draw' },
+  { id: 'ROOFBYFACE', labelKey: 'bim.item.roof_by_face', icon: 'bimRoof', group: 'draw' },
+  { id: 'WORKPLANESET', labelKey: 'bim.item.work_plane_set', icon: 'axes', group: 'draw' },
+  { id: 'WORKPLANESHOW', labelKey: 'bim.item.work_plane_show', icon: 'eye', group: 'draw' },
 
 ]);

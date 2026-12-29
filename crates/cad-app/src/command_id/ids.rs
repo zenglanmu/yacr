@@ -684,6 +684,21 @@ pub enum CommandId {
     /// `SITESPLIT <x1> <y1> <x2> <y2> [name]` (Work-only): split the selected
     /// topographical surface mesh along a vertical cutting plane.
     SiteSplit,
+    /// `COVER <distance> [name]` (Work-only): the document's default concrete
+    /// cover thickness and name, stored in `tables/rebar-cover.json`.
+    RebarCover,
+    /// `WALLBYFACE <thickness> [name]` (Work-only): extrude the selected planar
+    /// B-rep face into a wall-tagged exact solid.
+    WallByFace,
+    /// `ROOFBYFACE <thickness> [name]` (Work-only): extrude the selected planar
+    /// B-rep face into a roof-tagged exact solid.
+    RoofByFace,
+    /// `WORKPLANESET <X|Y|Z> <offset>` (Viewer-legal): set the active viewport's
+    /// world-axis-aligned work plane. Session/view state only.
+    WorkPlaneSet,
+    /// `WORKPLANESHOW [ON|OFF|TOGGLE]` (Viewer-legal): show/hide/toggle the
+    /// projected work-plane grid. Session/view state only.
+    WorkPlaneShow,
     /// `CHECKSYSTEMS` (read-only): connectivity report over the straight MEP
     /// runs.
     CheckSystems,

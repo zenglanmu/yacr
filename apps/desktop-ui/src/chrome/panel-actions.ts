@@ -79,6 +79,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Add-Ins tab's manifest row: show the tray and open the Add-Ins
   // panel, which lists the shell's plugin registry snapshot.
   addins: () => focusTrayPanel('bim.addins'),
+  // The BIM Structure > Reinforcement cover row: show the tray and open the
+  // cover settings panel, which dispatches `COVER <distance> [name]`.
+  cover: () => focusTrayPanel('bim.cover'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),

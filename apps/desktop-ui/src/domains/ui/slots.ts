@@ -122,6 +122,7 @@ export type TrayPanelKind =
   | 'bimSchedule'
   | 'bimSystemBrowser'
   | 'bimAddins'
+  | 'bimCover'
   | 'bimLevels'
   | 'bimFamilies'
   | 'bimViewRange'

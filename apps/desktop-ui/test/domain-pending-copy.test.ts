@@ -76,6 +76,12 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.match(zh['bim.pending.kernel'], /钢板、螺栓、焊缝可创建，系统浏览器与检查系统可报告/);
   assert.match(en['bim.pending.kernel'], /steel plates, bolts and welds can be created/i);
   assert.match(en['bim.pending.kernel'], /system browser\/check reports are available/i);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /钢筋保护层/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /rebar cover/i);
+  assert.match(zh['bim.pending.kernel'], /按面建幕墙/);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /按面建墙\/屋顶/);
+  assert.match(en['bim.pending.kernel'], /face-based curtains/i);
+  assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
   assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
   assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /tags\/legends\/schedules/i);

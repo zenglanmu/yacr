@@ -111,6 +111,7 @@
     "bim.browse",
     "bim.schedule_view",
     "bim.system_browser",
+    "bim.cover",
     "bim.addins",
     "bim.view_range",
     "bim.levels",
@@ -124,7 +125,6 @@
     "bim.cope",
     "bim.copy_monitor",
     "bim.corner_cut",
-    "bim.cover",
     "bim.curtain_by_face",
     "bim.link_ifc",
     "bim.link_ifc_model",
@@ -136,14 +136,10 @@
     "bim.modify_connection",
     "bim.phasing",
     "bim.reload_latest",
-    "bim.roof_by_face",
     "bim.shorten",
     "bim.steel_automation",
     "bim.structural_connection",
     "bim.sync",
-    "bim.wall_by_face",
-    "bim.work_plane_set",
-    "bim.work_plane_show",
     "bim.worksets"
   ]
 }

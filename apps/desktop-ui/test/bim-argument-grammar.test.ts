@@ -276,3 +276,32 @@ test('round-5 precast and site split grammars keep their arity', () => {
   assert.equal(parse('SITESPLIT', '0 0 4'), false);
   assert.equal(parse('SITESPLIT', '0 0 4 wide'), false);
 });
+
+test('round-6 cover, face-based elements and work-plane grammars keep their arity', () => {
+  assert.equal(parse('COVER', '30'), true);
+  assert.equal(parse('COVER', '30 Concrete A'), true);
+  assert.equal(parse('COVER', '25.5'), true);
+  assert.equal(parse('COVER', ''), false, 'distance is required');
+  assert.equal(parse('COVER', 'wide'), false);
+  assert.equal(parse('WALLBYFACE', '0.25'), true);
+  assert.equal(parse('WALLBYFACE', '0.25 Wall A'), true);
+  assert.equal(parse('WALLBYFACE', ''), false, 'thickness is required');
+  assert.equal(parse('WALLBYFACE', 'thick'), false);
+  assert.equal(parse('ROOFBYFACE', '0.3'), true);
+  assert.equal(parse('ROOFBYFACE', '0.3 Roof A'), true);
+  assert.equal(parse('ROOFBYFACE', ''), false, 'thickness is required');
+  assert.equal(parse('ROOFBYFACE', 'thick'), false);
+  assert.equal(parse('WORKPLANESET', 'X 10'), true);
+  assert.equal(parse('WORKPLANESET', 'y -2.5'), true);
+  assert.equal(parse('WORKPLANESET', 'Z +0.25'), true);
+  assert.equal(parse('WORKPLANESET', 'Q 1'), false, 'axis must be X/Y/Z');
+  assert.equal(parse('WORKPLANESET', 'X'), false, 'offset is required');
+  assert.equal(parse('WORKPLANESET', 'X nope'), false);
+  assert.equal(parse('WORKPLANESET', 'X 1 2'), false, 'exactly two tokens');
+  assert.equal(parse('WORKPLANESHOW', ''), true, 'bare toggles');
+  assert.equal(parse('WORKPLANESHOW', 'on'), true);
+  assert.equal(parse('WORKPLANESHOW', 'OFF'), true);
+  assert.equal(parse('WORKPLANESHOW', 'toggle'), true);
+  assert.equal(parse('WORKPLANESHOW', 'MAYBE'), false);
+  assert.equal(parse('WORKPLANESHOW', 'ON OFF'), false);
+});

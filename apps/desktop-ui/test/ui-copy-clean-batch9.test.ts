@@ -208,6 +208,16 @@ test('BIM copy keeps live commands, pending tools and real export limits', async
   assert.match(zh['bim.pending.mep'], /更多系统工具尚不可用/);
   assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
   assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /钢筋保护层/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /rebar cover/i);
+  assert.match(zh['bim.pending.kernel'], /按面建幕墙/);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /按面建墙\/屋顶/);
+  assert.match(en['bim.pending.kernel'], /face-based curtains/i);
+  assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
+  assert.match(zh['bim.pending.steel'], /工作平面工具已有可用命令/);
+  assert.doesNotMatch(zh['bim.pending.steel'], /工作平面工具暂不支持/);
+  assert.match(en['bim.pending.steel'], /work plane tools have working commands/i);
+  assert.doesNotMatch(en['bim.pending.steel'], /work plane tools are not supported/i);
 
   assert.match(zh['bim.schedule.hint'], /BIM 查询汇总/);
   assert.match(zh['bim.schedule.hint'], /不推导几何/);

@@ -86,6 +86,12 @@ pub enum ArchCommand {
     PrecastConnection(PrecastConnectionInput),
     PrecastSegment(PrecastSegmentInput),
     SiteSplit(SiteSplitInput),
+    /// Round-6 cover settings, face-based elements and work-plane state.
+    RebarCover(RebarCoverInput),
+    WallByFace(WallByFaceInput),
+    RoofByFace(RoofByFaceInput),
+    WorkPlaneSet(WorkPlaneSetInput),
+    WorkPlaneShow(WorkPlaneShowInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -433,6 +439,44 @@ pub struct SiteSplitInput {
     pub first: Point3,
     pub second: Point3,
     pub name: Option<String>,
+}
+
+/// `COVER <distance> [name]`: the document's default concrete cover setting.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RebarCoverInput {
+    pub distance: f64,
+    pub name: Option<String>,
+}
+
+/// `WALLBYFACE <thickness> [name]`: extrude one selected planar face into a
+/// wall-tagged exact solid.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WallByFaceInput {
+    pub thickness: f64,
+    pub name: Option<String>,
+}
+
+/// `ROOFBYFACE <thickness> [name]`: extrude one selected planar face into a
+/// roof-tagged exact solid.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoofByFaceInput {
+    pub thickness: f64,
+    pub name: Option<String>,
+}
+
+/// `WORKPLANESET <X|Y|Z> <offset>`: a world-axis-aligned work plane.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkPlaneSetInput {
+    pub axis: String,
+    pub offset: f64,
+}
+
+/// `WORKPLANESHOW [ON|OFF|TOGGLE]`: the session work-plane grid switch.
+#[derive(Debug, Clone, PartialEq)]
+pub enum WorkPlaneShowInput {
+    On,
+    Off,
+    Toggle,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /
