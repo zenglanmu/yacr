@@ -1,0 +1,17 @@
+/* The BIM cover panel (`COVER`). */
+.bim-cover { display: flex; flex-direction: column; gap: 6px; }
+.bim-cover__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-cover__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-cover__distance { width: 6rem; }
+.bim-cover__name { width: 8rem; }

@@ -495,4 +495,12 @@ impl DocumentSnapshot {
             .get(TableKind::WeldmentWelds)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries rebar cover settings
+    /// (`tables/rebar-cover.json`, minor 102).
+    pub fn has_rebar_cover(&self) -> bool {
+        self.tables
+            .get(TableKind::RebarCover)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

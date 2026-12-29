@@ -139,6 +139,7 @@ mod tests {
             TableKind::Fields,
             TableKind::DrawingRevisions,
             TableKind::DrawingViewRotations,
+            TableKind::RebarCover,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -194,6 +195,7 @@ mod tests {
                 TableKind::Fields => "Fields",
                 TableKind::DrawingRevisions => "DrawingRevisions",
                 TableKind::DrawingViewRotations => "DrawingViewRotations",
+                TableKind::RebarCover => "RebarCover",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -264,6 +266,7 @@ mod max_entry_bytes_table;
 mod midpoint_arc_gate;
 mod pierce_arc_gate;
 mod pierce_ellipse_segment_gate;
+mod rebar_cover_gate;
 mod table_kind_for_entry;
 pub(crate) use max_entry_bytes::{
     check_listed_entries, entry_names, foreign_entries, gate, open, parse, parse_classes,
