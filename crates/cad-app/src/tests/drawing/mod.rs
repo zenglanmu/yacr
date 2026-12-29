@@ -627,10 +627,15 @@ mod bim_expansion;
 // Round-1 BIM commands: railing, truss, foundations, rebar, equipment,
 // fittings, tag and symbol.
 mod bim_r1_equipment;
+mod bim_r1_equipment_lifecycle;
 mod bim_r1_fitting;
+mod bim_r1_fitting_pipe;
 mod bim_r1_foundation;
+mod bim_r1_foundation_pile;
 mod bim_r1_railing;
+mod bim_r1_railing_truss;
 mod bim_r1_rebar;
+mod bim_r1_rebar_set;
 mod bim_r1_tag;
 // `BEAM` / `BRACE` / `COLUMN`: exact rectangular members and profile columns.
 mod datum_plane;

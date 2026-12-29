@@ -14,7 +14,7 @@ use cad_db::{BimElement, BimEvidence, BimValue, DrawingDatabaseBuilder, Layer};
 use cad_domain::BrepCurve;
 
 #[derive(Clone, Copy)]
-enum K {
+pub(crate) enum K {
     Mechanical,
     Plumbing,
     Electrical,
@@ -22,9 +22,9 @@ enum K {
 }
 
 impl K {
-    const ALL: [K; 4] = [K::Mechanical, K::Plumbing, K::Electrical, K::Lighting];
+    pub(crate) const ALL: [K; 4] = [K::Mechanical, K::Plumbing, K::Electrical, K::Lighting];
 
-    fn id(self) -> CommandId {
+    pub(crate) fn id(self) -> CommandId {
         match self {
             K::Mechanical => CommandId::MechanicalEquipment,
             K::Plumbing => CommandId::PlumbingFixture,
@@ -33,7 +33,7 @@ impl K {
         }
     }
 
-    fn payload(self, input: EquipmentInput) -> CommandPayload {
+    pub(crate) fn payload(self, input: EquipmentInput) -> CommandPayload {
         let architecture = match self {
             K::Mechanical => ArchCommand::MechanicalEquipment(input),
             K::Plumbing => ArchCommand::PlumbingFixture(input),
@@ -43,7 +43,7 @@ impl K {
         CommandPayload::Architecture(architecture)
     }
 
-    fn command(self) -> &'static str {
+    pub(crate) fn command(self) -> &'static str {
         match self {
             K::Mechanical => "MECHANICALEQUIPMENT",
             K::Plumbing => "PLUMBINGFIXTURE",
@@ -52,7 +52,7 @@ impl K {
         }
     }
 
-    fn category(self) -> &'static str {
+    pub(crate) fn category(self) -> &'static str {
         match self {
             K::Mechanical => "mechanical_equipment",
             K::Plumbing => "plumbing_fixture",
@@ -61,7 +61,7 @@ impl K {
         }
     }
 
-    fn prefix(self) -> &'static str {
+    pub(crate) fn prefix(self) -> &'static str {
         match self {
             K::Mechanical => "MechanicalEquipment",
             K::Plumbing => "PlumbingFixture",
@@ -70,7 +70,7 @@ impl K {
         }
     }
 
-    fn marker(self) -> &'static str {
+    pub(crate) fn marker(self) -> &'static str {
         match self {
             K::Mechanical => "mechanicalequipment",
             K::Plumbing => "plumbingfixture",
@@ -80,11 +80,11 @@ impl K {
     }
 }
 
-fn p(x: f64, y: f64, z: f64) -> Point3 {
+pub(crate) fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
 }
 
-fn input(
+pub(crate) fn input(
     cx: f64,
     cy: f64,
     width: f64,
@@ -101,7 +101,7 @@ fn input(
     }
 }
 
-fn app() -> (Application, SessionState) {
+pub(crate) fn app() -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -114,7 +114,7 @@ fn app() -> (Application, SessionState) {
     (app, session)
 }
 
-fn run(
+pub(crate) fn run(
     app: &mut Application,
     session: &mut SessionState,
     id: CommandId,
@@ -132,11 +132,11 @@ fn run(
     )
 }
 
-fn drawing(app: &Application) -> &DrawingDatabase {
+pub(crate) fn drawing(app: &Application) -> &DrawingDatabase {
     &app.workspace.documents[&DocumentId(1)].drawing
 }
 
-fn undo_depth(app: &Application) -> usize {
+pub(crate) fn undo_depth(app: &Application) -> usize {
     app.history
         .get(&DocumentId(1))
         .map(|history| history.undo_depth())
@@ -144,14 +144,14 @@ fn undo_depth(app: &Application) -> usize {
 }
 
 #[derive(Debug, PartialEq)]
-struct Snapshot {
-    entities: usize,
-    elements: usize,
-    revision: Revision,
-    undo: usize,
+pub(crate) struct Snapshot {
+    pub(crate) entities: usize,
+    pub(crate) elements: usize,
+    pub(crate) revision: Revision,
+    pub(crate) undo: usize,
 }
 
-fn snapshot(app: &Application) -> Snapshot {
+pub(crate) fn snapshot(app: &Application) -> Snapshot {
     Snapshot {
         entities: drawing(app).entities().count(),
         elements: drawing(app).bim_elements().len(),
@@ -160,7 +160,7 @@ fn snapshot(app: &Application) -> Snapshot {
     }
 }
 
-fn assert_refusal(
+pub(crate) fn assert_refusal(
     app: &mut Application,
     session: &mut SessionState,
     id: CommandId,
@@ -175,7 +175,7 @@ fn assert_refusal(
     text
 }
 
-fn value_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a BimValue {
+pub(crate) fn value_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a BimValue {
     &element
         .psets
         .iter()
@@ -188,34 +188,34 @@ fn value_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a BimValue 
         .value
 }
 
-fn real_in(element: &BimElement, set: &str, name: &str) -> f64 {
+pub(crate) fn real_in(element: &BimElement, set: &str, name: &str) -> f64 {
     match value_in(element, set, name) {
         BimValue::Real { value, .. } => *value,
         other => panic!("expected real `{set}.{name}`, got {other:?}"),
     }
 }
 
-fn text_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a str {
+pub(crate) fn text_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a str {
     match value_in(element, set, name) {
         BimValue::Text(value) => value.as_str(),
         other => panic!("expected text `{set}.{name}`, got {other:?}"),
     }
 }
 
-fn assert_native_element(element: &BimElement, category: &str, name: &str) {
+pub(crate) fn assert_native_element(element: &BimElement, category: &str, name: &str) {
     assert_eq!(element.category.as_deref(), Some(category));
     assert_eq!(element.name.as_deref(), Some(name));
     assert_eq!(element.source.connector, "native");
     assert_eq!(element.evidence, BimEvidence::Declared);
 }
 
-fn assert_body_row(app: &Application, id: EntityId) {
+pub(crate) fn assert_body_row(app: &Application, id: EntityId) {
     let entity = drawing(app).entity(id).expect("solid body row");
     assert_eq!(entity.object.type_key, "AcDb3dSolid");
     assert!(matches!(entity.geometry, SemanticGeometry::Body3d(_)));
 }
 
-fn assert_equipment_element(
+pub(crate) fn assert_equipment_element(
     element: &BimElement,
     kind: K,
     name: &str,
@@ -487,51 +487,3 @@ fn equipment_without_a_modeler_is_refused_with_the_stable_marker() {
     }
 }
 
-#[test]
-fn equipment_is_one_undo_step_and_round_trips_through_undo_redo() {
-    for kind in K::ALL {
-        let (mut app, mut session) = app();
-        let _calls = with_modeler(&mut app);
-        let before = snapshot(&app);
-        let outcome = run(
-            &mut app,
-            &mut session,
-            kind.id(),
-            kind.payload(input(0.0, 0.0, 2.0, 1.0, 1.0, None)),
-        )
-        .expect("create");
-        let id = EntityId(outcome.objects[0].0);
-        assert!(drawing(&app).entity(id).is_some());
-        assert!(drawing(&app).bim_element(id).is_some());
-        assert_eq!(undo_depth(&app), before.undo + 1);
-
-        run(
-            &mut app,
-            &mut session,
-            CommandId::Undo,
-            CommandPayload::None,
-        )
-        .expect("undo");
-        assert!(drawing(&app).entity(id).is_none());
-        assert!(drawing(&app).bim_element(id).is_none());
-        assert_eq!(drawing(&app).entities().count(), before.entities);
-        assert_eq!(drawing(&app).bim_elements().len(), before.elements);
-        assert_eq!(undo_depth(&app), before.undo);
-
-        run(
-            &mut app,
-            &mut session,
-            CommandId::Redo,
-            CommandPayload::None,
-        )
-        .expect("redo");
-        assert!(drawing(&app).entity(id).is_some());
-        assert_bim_restored(&app, id, kind);
-    }
-}
-
-fn assert_bim_restored(app: &Application, id: EntityId, kind: K) {
-    let element = drawing(app).bim_element(id).expect("redone identity");
-    let name = format!("{} 1", kind.prefix());
-    assert_equipment_element(element, kind, &name, 0.0, 0.0, 2.0, 1.0, 1.0);
-}

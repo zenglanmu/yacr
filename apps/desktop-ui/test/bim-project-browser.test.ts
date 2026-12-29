@@ -8,6 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { readCatalog } from './helpers.ts';
 import { buildBrowserTree, filterBrowserTree } from '../src/domains/bim/dock-model.ts';
 import {
   BROWSER_FONT_DEFAULT,
@@ -409,19 +410,17 @@ test('the browser source wires tabs, search, keyboard, menu and Ctrl+wheel', asy
   assert.ok(css.includes('--bim-pb-font'));
 });
 
-test('the new catalog keys exist in the i18n fragment for both locales', async () => {
-  const fragment = JSON.parse(await readFile(
-    new URL('../../../docs/i18n-fragments/revit-r1-ui-pb.json', import.meta.url),
-    'utf8',
-  ));
-  assert.deepEqual(Object.keys(fragment['zh-CN']).sort(), Object.keys(fragment.en).sort());
+test('the new catalog keys exist in the merged catalogs for both locales', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   for (const key of NEW_KEYS) {
-    assert.equal(typeof fragment['zh-CN'][key], 'string', `zh-CN missing ${key}`);
-    assert.equal(typeof fragment.en[key], 'string', `en missing ${key}`);
-    assert.ok(fragment['zh-CN'][key].trim().length > 0, key);
-    assert.ok(fragment.en[key].trim().length > 0, key);
-    assert.equal(/Revit/i.test(fragment['zh-CN'][key]), false, `no product name in ${key}`);
-    assert.equal(/Revit/i.test(fragment.en[key]), false, `no product name in ${key}`);
+    assert.equal(typeof zh[key], 'string', `zh-CN missing ${key}`);
+    assert.equal(typeof en[key], 'string', `en missing ${key}`);
+    assert.ok(zh[key].trim().length > 0, key);
+    assert.ok(en[key].trim().length > 0, key);
+    assert.equal(/Revit/i.test(zh[key]), false, `no product name in ${key}`);
+    assert.equal(/Revit/i.test(en[key]), false, `no product name in ${key}`);
   }
   const tabKeys = BROWSER_TABS.map(tab => tab.labelKey);
   for (const key of tabKeys) {

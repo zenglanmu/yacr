@@ -13,11 +13,11 @@ use crate::tests::inquiry::app_from_builder;
 use cad_db::{BimElement, BimEvidence, BimValue};
 use cad_domain::{BrepCurve, Registration};
 
-fn p(x: f64, y: f64, z: f64) -> Point3 {
+pub(crate) fn p(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
 }
 
-fn app() -> (Application, SessionState) {
+pub(crate) fn app() -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -30,7 +30,7 @@ fn app() -> (Application, SessionState) {
     (app, session)
 }
 
-fn execute(
+pub(crate) fn execute(
     app: &mut Application,
     session: &mut SessionState,
     id: CommandId,
@@ -48,11 +48,11 @@ fn execute(
     )
 }
 
-fn drawing(app: &Application) -> &DrawingDatabase {
+pub(crate) fn drawing(app: &Application) -> &DrawingDatabase {
     &app.workspace.documents[&DocumentId(1)].drawing
 }
 
-fn add_ground_level(app: &mut Application, session: &mut SessionState) {
+pub(crate) fn add_ground_level(app: &mut Application, session: &mut SessionState) {
     let payload = CommandPayload::Architecture(ArchCommand::Level(LevelInput {
         elevation: 0.0,
         name: Some("Ground".into()),
@@ -60,14 +60,14 @@ fn add_ground_level(app: &mut Application, session: &mut SessionState) {
     execute(app, session, CommandId::Level, payload).expect("LEVEL");
 }
 
-fn undo_depth(app: &Application) -> usize {
+pub(crate) fn undo_depth(app: &Application) -> usize {
     app.history
         .get(&DocumentId(1))
         .map(|history| history.undo_depth())
         .unwrap_or(0)
 }
 
-fn entity_count(app: &Application) -> usize {
+pub(crate) fn entity_count(app: &Application) -> usize {
     drawing(app).entities().count()
 }
 
@@ -87,7 +87,12 @@ fn wall_payload(
     }))
 }
 
-fn pile_payload(center: Point3, diameter: f64, depth: f64, name: Option<&str>) -> CommandPayload {
+pub(crate) fn pile_payload(
+    center: Point3,
+    diameter: f64,
+    depth: f64,
+    name: Option<&str>,
+) -> CommandPayload {
     CommandPayload::Architecture(ArchCommand::PileFoundation(PileFoundationInput {
         center,
         diameter,
@@ -96,7 +101,7 @@ fn pile_payload(center: Point3, diameter: f64, depth: f64, name: Option<&str>) -
     }))
 }
 
-fn value_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a BimValue {
+pub(crate) fn value_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a BimValue {
     &element
         .psets
         .iter()
@@ -109,7 +114,7 @@ fn value_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a BimValue 
         .value
 }
 
-fn assert_real(element: &BimElement, set: &str, name: &str, expected: f64) {
+pub(crate) fn assert_real(element: &BimElement, set: &str, name: &str, expected: f64) {
     let actual = match value_in(element, set, name) {
         BimValue::Real { value, .. } => *value,
         other => panic!("expected real `{set}.{name}`, got {other:?}"),
@@ -120,27 +125,27 @@ fn assert_real(element: &BimElement, set: &str, name: &str, expected: f64) {
     );
 }
 
-fn assert_text(element: &BimElement, set: &str, name: &str, expected: &str) {
+pub(crate) fn assert_text(element: &BimElement, set: &str, name: &str, expected: &str) {
     match value_in(element, set, name) {
         BimValue::Text(value) => assert_eq!(value.as_str(), expected),
         other => panic!("expected text `{set}.{name}`, got {other:?}"),
     }
 }
 
-fn assert_native_element(element: &BimElement, category: &str, name: &str) {
+pub(crate) fn assert_native_element(element: &BimElement, category: &str, name: &str) {
     assert_eq!(element.category.as_deref(), Some(category));
     assert_eq!(element.name.as_deref(), Some(name));
     assert_eq!(element.source.connector, "native");
     assert_eq!(element.evidence, BimEvidence::Declared);
 }
 
-fn assert_body_row(app: &Application, id: EntityId) {
+pub(crate) fn assert_body_row(app: &Application, id: EntityId) {
     let entity = drawing(app).entity(id).expect("solid body row");
     assert_eq!(entity.object.type_key, "AcDb3dSolid");
     assert!(matches!(entity.geometry, SemanticGeometry::Body3d(_)));
 }
 
-fn assert_refusal(
+pub(crate) fn assert_refusal(
     app: &mut Application,
     session: &mut SessionState,
     id: CommandId,
@@ -156,7 +161,7 @@ fn assert_refusal(
     assert_eq!(undo_depth(app), undo, "refusal adds no undo step");
 }
 
-fn same_point(a: Point3, b: Point3) -> bool {
+pub(crate) fn same_point(a: Point3, b: Point3) -> bool {
     (a.x - b.x).abs() < 1e-9 && (a.y - b.y).abs() < 1e-9 && (a.z - b.z).abs() < 1e-9
 }
 
@@ -175,7 +180,7 @@ fn assert_rectangle(profile: &[BrepCurve], corners: [Point3; 4]) {
     }
 }
 
-fn assert_circle(profile: &[BrepCurve], center: Point3, radius: f64, normal: Point3) {
+pub(crate) fn assert_circle(profile: &[BrepCurve], center: Point3, radius: f64, normal: Point3) {
     assert_eq!(profile.len(), 1);
     let BrepCurve::Circle {
         center: actual_center,
@@ -390,136 +395,4 @@ fn foundations_without_a_modeler_refuse_by_name_and_write_nothing() {
             "unsupported-runtime: solid-modeler",
         );
     }
-}
-
-#[test]
-fn pile_foundation_builds_piles_names_them_and_associates_level() {
-    let (mut app, mut session) = app();
-    let calls = with_modeler(&mut app);
-    add_ground_level(&mut app, &mut session);
-    let undo_before = undo_depth(&app);
-    let before = drawing(&app).revision();
-    let entities_before = entity_count(&app);
-    let first = execute(
-        &mut app,
-        &mut session,
-        CommandId::PileFoundation,
-        pile_payload(p(1.5, -2.0, 0.0), 0.8, 6.0, None),
-    )
-    .expect("first PILEFOUNDATION");
-    let second = execute(
-        &mut app,
-        &mut session,
-        CommandId::PileFoundation,
-        pile_payload(p(2.0, 2.0, 0.0), 0.5, 1.5, Some("Pile A")),
-    )
-    .expect("named PILEFOUNDATION");
-    assert_eq!(drawing(&app).revision(), Revision(before.0 + 2));
-    assert_eq!(undo_depth(&app), undo_before + 2);
-    assert_eq!(entity_count(&app), entities_before + 2);
-    assert_eq!((first.objects.len(), second.objects.len()), (1, 1));
-    let first_id = EntityId(first.objects[0].0);
-    let second_id = EntityId(second.objects[0].0);
-    assert_body_row(&app, first_id);
-    assert_body_row(&app, second_id);
-    assert_eq!(first.diagnostics[0].code, "pilefoundation.created");
-    assert_eq!(second.diagnostics[0].code, "pilefoundation.created");
-    assert_eq!(second.diagnostics[0].object, Some(second.objects[0]));
-    {
-        let calls = calls.lock().unwrap();
-        assert_eq!(calls.len(), 2);
-        for call in calls.iter() {
-            assert_eq!(call.direction, p(0.0, 0.0, -1.0));
-            assert_eq!(call.curves, 1);
-        }
-        assert_eq!(calls[0].distance, 6.0);
-        assert_circle(&calls[0].profile, p(1.5, -2.0, 0.0), 0.4, p(0.0, 0.0, -1.0));
-        assert_eq!(calls[1].distance, 1.5);
-        assert_circle(&calls[1].profile, p(2.0, 2.0, 0.0), 0.25, p(0.0, 0.0, -1.0));
-    }
-    let first_element = drawing(&app).bim_element(first_id).expect("first pile");
-    assert_native_element(first_element, "pile_foundation", "PileFoundation 1");
-    let first_volume = std::f64::consts::PI * 0.4 * 0.4 * 6.0;
-    for (name, expected) in [
-        ("Diameter", 0.8),
-        ("Radius", 0.4),
-        ("Depth", 6.0),
-        ("Volume", first_volume),
-    ] {
-        assert_real(first_element, "Dimensions", name, expected);
-    }
-    assert_text(
-        first_element,
-        "Identity Data",
-        "Category",
-        "pile_foundation",
-    );
-    assert_text(first_element, "Identity Data", "Name", "PileFoundation 1");
-    for (name, expected) in [
-        ("CenterX", 1.5),
-        ("CenterY", -2.0),
-        ("BaseZ", 0.0),
-        ("TipZ", -6.0),
-        ("TopX", 1.5),
-        ("TopY", -2.0),
-        ("TopZ", 0.0),
-        ("BottomX", 1.5),
-        ("BottomY", -2.0),
-        ("BottomZ", -6.0),
-    ] {
-        assert_real(first_element, "Identity Data", name, expected);
-    }
-    assert_text(first_element, "Level", "Name", "Ground");
-    assert_real(first_element, "Level", "BaseOffset", 0.0);
-    let second_element = drawing(&app).bim_element(second_id).expect("named pile");
-    assert_native_element(second_element, "pile_foundation", "Pile A");
-    assert_real(second_element, "Dimensions", "Diameter", 0.5);
-    assert_real(second_element, "Dimensions", "Radius", 0.25);
-    assert_real(second_element, "Dimensions", "Depth", 1.5);
-    let second_volume = std::f64::consts::PI * 0.25 * 0.25 * 1.5;
-    assert_real(second_element, "Dimensions", "Volume", second_volume);
-    assert_text(second_element, "Identity Data", "Name", "Pile A");
-    assert_real(second_element, "Identity Data", "CenterX", 2.0);
-    assert_real(second_element, "Identity Data", "CenterY", 2.0);
-    assert_text(second_element, "Level", "Name", "Ground");
-}
-
-#[test]
-fn pile_foundation_refuses_invalid_input_without_writing() {
-    let (mut app, mut session) = app();
-    let calls = with_modeler(&mut app);
-    let origin = p(0.0, 0.0, 0.0);
-    let pile = |diameter: f64, depth: f64| pile_payload(origin, diameter, depth, None);
-    for (payload, marker) in [
-        (pile(0.0, 4.0), "pilefoundation.diameter"),
-        (pile(-0.5, 4.0), "pilefoundation.diameter"),
-        (pile(0.8, 0.0), "pilefoundation.depth"),
-        (pile(0.8, f64::NAN), "pilefoundation.depth"),
-        (
-            pile_payload(p(0.0, f64::NAN, 0.0), 0.8, 4.0, None),
-            "pilefoundation.point",
-        ),
-        (
-            pile_payload(p(f64::INFINITY, 0.0, 0.0), 0.8, 4.0, None),
-            "pilefoundation.point",
-        ),
-        (
-            pile_payload(p(0.0, 0.0, 2.0), 0.8, 4.0, None),
-            "pilefoundation.point",
-        ),
-        (
-            pile_payload(origin, 0.8, 4.0, Some("  ")),
-            "pilefoundation.name",
-        ),
-        (CommandPayload::None, "pilefoundation.payload"),
-    ] {
-        assert_refusal(
-            &mut app,
-            &mut session,
-            CommandId::PileFoundation,
-            payload,
-            marker,
-        );
-    }
-    assert!(calls.lock().unwrap().is_empty(), "no modeler call is made");
 }

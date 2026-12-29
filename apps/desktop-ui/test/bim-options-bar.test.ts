@@ -319,14 +319,9 @@ test('the strip stylesheet carries both dock placements and the fixed compact he
   assert.ok(component.includes("import './options-bar.css';"));
 });
 
-test('the new i18n keys are pair-complete in the fragment with matching placeholders', async () => {
-  const fragment = JSON.parse(await readFile(
-    new URL('../../../docs/i18n-fragments/revit-r1-ui-optbar.json', import.meta.url),
-    'utf8',
-  ));
-  assert.deepEqual(Object.keys(fragment).sort(), ['en', 'zh-CN']);
-  const zh = fragment['zh-CN'];
-  const en = fragment.en;
+test('the new i18n keys are pair-complete in the merged catalogs with matching placeholders', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   const placeholders = value => [...value.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(match => match[1]).sort();
   const keys = [
