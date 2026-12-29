@@ -212,6 +212,11 @@ impl CommandId {
                 | Self::Plate
                 | Self::Bolts
                 | Self::Welds
+                | Self::PrecastElement
+                | Self::PrecastRebar
+                | Self::PrecastConnection
+                | Self::PrecastSegment
+                | Self::SiteSplit
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

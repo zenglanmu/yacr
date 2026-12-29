@@ -80,6 +80,12 @@ pub enum ArchCommand {
     Plate(PlateInput),
     Bolts(BoltsInput),
     Welds(WeldsInput),
+    /// Round-5 precast concrete elements and the site surface split.
+    PrecastElement(PrecastElementInput),
+    PrecastRebar(RebarInput),
+    PrecastConnection(PrecastConnectionInput),
+    PrecastSegment(PrecastSegmentInput),
+    SiteSplit(SiteSplitInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -382,6 +388,50 @@ pub struct WeldsInput {
     pub start: Point3,
     pub end: Point3,
     pub leg: f64,
+    pub name: Option<String>,
+}
+
+/// `PRECASTELEMENT <x1> <y1> <x2> <y2> <thickness> <height> [name]`: one
+/// rectangular precast concrete element centred on its horizontal baseline
+/// (both endpoints at `z = 0`), extruded up by `height`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrecastElementInput {
+    pub first: Point3,
+    pub second: Point3,
+    pub thickness: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `PRECASTCONNECTION <x> <y> <z> <size> [name]`: one axis-aligned cube
+/// centred on `center`, extruded up by `size`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrecastConnectionInput {
+    pub center: Point3,
+    pub size: f64,
+    pub name: Option<String>,
+}
+
+/// `PRECASTSEGMENT <x1> <y1> <x2> <y2> <count> <thickness> <height> [name]`:
+/// a horizontal XY baseline (both endpoints at `z = 0`) split into `count`
+/// equal rectangular precast panels.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrecastSegmentInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub count: usize,
+    pub thickness: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `SITESPLIT <x1> <y1> <x2> <y2> [name]`: a vertical cutting plane defined by
+/// two XY points (both at `z = 0`), with an optional base name for the two
+/// split surfaces.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SiteSplitInput {
+    pub first: Point3,
+    pub second: Point3,
     pub name: Option<String>,
 }
 

@@ -179,6 +179,11 @@ impl Application {
             | CommandId::Plate
             | CommandId::Bolts
             | CommandId::Welds
+            | CommandId::PrecastElement
+            | CommandId::PrecastRebar
+            | CommandId::PrecastConnection
+            | CommandId::PrecastSegment
+            | CommandId::SiteSplit
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

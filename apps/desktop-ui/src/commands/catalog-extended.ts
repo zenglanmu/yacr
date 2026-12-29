@@ -243,5 +243,11 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'SYSTEMBROWSER', labelKey: 'bim.item.system_browser', icon: 'filter', group: 'draw' },
   // Round-4 read-only material takeoff report.
   { id: 'MATERIALTAKEOFF', labelKey: 'bim.item.material_takeoff', icon: 'properties', group: 'draw' },
+  // Round-5 BIM elements: precast concrete and the site surface split.
+  { id: 'PRECASTELEMENT', labelKey: 'bim.item.precast_element', icon: 'rectang', group: 'draw' },
+  { id: 'PRECASTREBAR', labelKey: 'bim.item.precast_rebar', icon: 'line', group: 'draw' },
+  { id: 'PRECASTCONNECTION', labelKey: 'bim.item.connection', icon: 'dot', group: 'draw' },
+  { id: 'PRECASTSEGMENT', labelKey: 'bim.item.segmentation', icon: 'grid', group: 'draw' },
+  { id: 'SITESPLIT', labelKey: 'bim.item.site_split', icon: 'explode', group: 'draw' },
 
 ]);

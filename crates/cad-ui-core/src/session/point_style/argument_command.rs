@@ -371,6 +371,20 @@ impl CadSession {
             super::super::commands::PLATE_SELECTOR => self.plate_argument(argument, text),
             super::super::commands::BOLTS_SELECTOR => self.bolts_argument(argument, text),
             super::super::commands::WELDS_SELECTOR => self.welds_argument(argument, text),
+            // The round-5 BIM element typed lines.
+            super::super::commands::PRECASTELEMENT_SELECTOR => {
+                self.precast_element_argument(argument, text)
+            }
+            super::super::commands::PRECASTREBAR_SELECTOR => {
+                self.precast_rebar_argument(argument, text)
+            }
+            super::super::commands::PRECASTCONNECTION_SELECTOR => {
+                self.precast_connection_argument(argument, text)
+            }
+            super::super::commands::PRECASTSEGMENT_SELECTOR => {
+                self.precast_segment_argument(argument, text)
+            }
+            super::super::commands::SITESPLIT_SELECTOR => self.site_split_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

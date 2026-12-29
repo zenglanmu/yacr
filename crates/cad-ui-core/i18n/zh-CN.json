@@ -3780,7 +3780,7 @@
   "bim.item.copyclip": "复制到剪贴板",
   "bim.item.pasteclip": "从剪贴板粘贴",
   "bim.pending.mep": "MEP 系统暂不完整：更多系统工具尚不可用。",
-  "bim.pending.addins": "无法读取 Revit 附加模块清单；扩展插件在“选项 > 插件”中管理。",
+  "bim.pending.addins": "无法读取附加模块清单；扩展插件在“选项 > 插件”中管理。",
   "domain.close": "关闭",
   "domain.name.bim": "建筑信息模型",
   "assembly.tree.component": "组件",
@@ -11287,5 +11287,13 @@
   "bim.system_browser.plumbing": "管道",
   "bim.system_browser.empty": "当前图纸没有可显示的 MEP 构件（风管、管道、桥架、线管与设备类别）。",
   "bim.system_browser.hint": "按专业和类别列出风管、管道、桥架与设备；点击“选择”在图形中选中构件。",
-  "bim.system_browser.truncated": "已载入前 {loaded} 个 MEP 构件（共 {total} 个）；其余未列出。"
+  "bim.system_browser.truncated": "已载入前 {loaded} 个 MEP 构件（共 {total} 个）；其余未列出。",
+  "bim.addins.hint": "已安装的附加模块及其版本与状态。",
+  "bim.addins.empty": "没有已加载的附加模块。",
+  "bim.addins.unsupported": "当前环境无法读取附加模块列表。",
+  "bim.addins.error": "无法读取附加模块：{reason}",
+  "bim.addins.kind.decoder": "格式解码器",
+  "bim.addins.kind.ui": "界面插件",
+  "bim.addins.status.ok": "已加载",
+  "bim.addins.status.failed": "不可用"
 }

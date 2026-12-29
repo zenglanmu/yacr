@@ -842,6 +842,9 @@ mod trim_extend_curves;
 mod trim_hatch;
 // The ELLIPSE targets and the named target-kind refusals, split out of
 // `trim_extend_curves` so both files stay inside the code-size limit.
+mod bim_r5_precast_a;
+mod bim_r5_precast_b;
+mod bim_r5_sitesplit;
 mod trim_spline_boundary;
 mod trim_spline_extend;
 mod trim_spline_target;

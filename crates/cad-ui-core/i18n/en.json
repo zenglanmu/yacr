@@ -3780,7 +3780,7 @@
   "bim.item.copyclip": "Copy",
   "bim.item.pasteclip": "Paste",
   "bim.pending.mep": "MEP systems are not complete yet: more system tools are not available.",
-  "bim.pending.addins": "Revit add-in manifests cannot be read; extensions are managed under Options > Plugins.",
+  "bim.pending.addins": "Add-in manifests cannot be read; extensions are managed under Options > Plugins.",
   "domain.close": "Close",
   "domain.name.bim": "Building information modelling",
   "assembly.tree.component": "Component",
@@ -11287,5 +11287,13 @@
   "bim.system_browser.plumbing": "Plumbing",
   "bim.system_browser.empty": "No displayable MEP components (duct, pipe, cable tray, conduit and equipment categories) in this drawing.",
   "bim.system_browser.hint": "MEP ducts, pipes, cable trays and equipment grouped by discipline and category; press Select to select a component in the drawing.",
-  "bim.system_browser.truncated": "Loaded the first {loaded} MEP components of {total}; the rest are not listed."
+  "bim.system_browser.truncated": "Loaded the first {loaded} MEP components of {total}; the rest are not listed.",
+  "bim.addins.hint": "Installed add-ins with their version and status.",
+  "bim.addins.empty": "No add-ins are loaded.",
+  "bim.addins.unsupported": "The add-in list cannot be read in this environment.",
+  "bim.addins.error": "Could not read add-ins: {reason}",
+  "bim.addins.kind.decoder": "Decoder",
+  "bim.addins.kind.ui": "UI add-in",
+  "bim.addins.status.ok": "Loaded",
+  "bim.addins.status.failed": "Unavailable"
 }

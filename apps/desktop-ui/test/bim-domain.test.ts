@@ -15,6 +15,8 @@ import { BIM_TRAY } from '../src/domains/bim/tray.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { LOCAL_CHROME_COMMANDS } from '../src/commands/gating.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
+import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
+import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
 import { isSupportedCommand, setCommandCatalog } from '../src/commands/command-support.ts';
 import { HOST_NAMES } from './helpers.ts';
 import { BIM_ACTION } from '../src/ribbon/bim-panel.ts';
@@ -145,17 +147,48 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     'every remaining steel tool names its missing kernel');
   const precast = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.precast');
   const precastItems = precast?.panels.flatMap(panel => [...panel.items]) ?? [];
-  assert.ok(precastItems.length > 0, 'bim.precast keeps its tool rows');
-  assert.ok(precastItems.every(item => item.pendingKey === 'bim.pending.precast'),
-    'every bim.precast tool names its missing kernel');
+  const livePrecast: readonly (readonly [string, string])[] = [
+    ['bim.precast_element', 'PRECASTELEMENT'],
+    ['bim.precast_rebar', 'PRECASTREBAR'],
+    ['bim.precast_connection', 'PRECASTCONNECTION'],
+    ['bim.segmentation', 'PRECASTSEGMENT'],
+  ];
+  for (const [id, command] of livePrecast) {
+    const item = precastItems.find(entry => entry.id === id);
+    assert.ok(item, `${id} is present`);
+    assert.equal(item.command, command, `${id} dispatches ${command}`);
+    assert.equal(item.pendingKey, undefined, `${id} is live, not pending`);
+  }
+  assert.equal(precastItems.filter(item => item.pendingKey !== undefined).length, 0,
+    'every precast tool is live now');
+  const massing = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.massing');
+  const siteSplit = massing?.panels.flatMap(panel => [...panel.items])
+    .find(entry => entry.id === 'bim.site_split');
+  assert.ok(siteSplit, 'bim.site_split is present');
+  assert.equal(siteSplit.command, 'SITESPLIT', 'bim.site_split dispatches SITESPLIT');
+  assert.equal(siteSplit.pendingKey, undefined, 'bim.site_split is live, not pending');
   const addins = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.addins');
   const addinItems = addins?.panels.flatMap(panel => [...panel.items]) ?? [];
   // The plugin page is one of the shared File utilities, not a second manager
-  // row on the Add-Ins tab; the reference add-in manifest stays an explicit
-  // pending sentence.
-  assert.equal(addinItems.find(item => item.id === 'bim.addin_manifest')?.pendingKey, 'bim.pending.addins');
+  // row on the Add-Ins tab; the manifest row opens the Add-Ins tray panel.
+  const manifestRow = addinItems.find(item => item.id === 'bim.addin_manifest');
+  assert.equal(manifestRow?.action, SHELL_ACTIONS.addins, 'the manifest row opens the Add-Ins panel');
+  assert.equal(manifestRow?.pendingKey, undefined, 'the manifest row is live, not pending');
   const file = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.file');
   assert.ok(file?.panels.flatMap(panel => [...panel.items]).some(item => item.action === SHELL_ACTIONS.plugins));
+});
+
+test('the Add-Ins row opens the Add-Ins tray panel', () => {
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.addins');
+  assert.ok(panel, 'bim.addins is a tray panel');
+  assert.equal(panel.kind, 'bimAddins');
+  assert.equal(panel.titleKey, 'bim.item.addin_manifest');
+  assert.equal(panel.pendingKey, undefined);
+  resetDomainStore();
+  PANEL_ACTIONS.addins();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.addins');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
 });
 
 test('the contextual Modify tab appears only with a selection and appends last', async () => {
