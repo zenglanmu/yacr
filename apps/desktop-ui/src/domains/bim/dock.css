@@ -483,3 +483,113 @@
   white-space: nowrap;
   font-weight: 600;
 }
+
+/* Project Browser 2026 interactions -------------------------------------- */
+/* Eight fixed tabs above the search field. The strip scrolls horizontally
+ * instead of wrapping so selecting a tab never changes the palette height. */
+.bim-dock__browser {
+  height: 100%;
+  min-height: 0;
+}
+.bim-dock__tabs {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 0;
+  padding-bottom: 1px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.bim-dock__tab {
+  flex: 0 0 auto;
+  height: 23px;
+  padding: 0 7px;
+  border: 0;
+  border-top: 2px solid transparent;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bim-dock__tab:hover:not(.is-active) { background: var(--row-hover); color: var(--text); }
+.bim-dock__tab.is-active {
+  background: var(--field);
+  border-top-color: var(--accent);
+  color: var(--text);
+}
+.bim-dock__tab:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+
+/* The tree fills the remaining palette height so blank space below the rows
+ * is still a real context-menu / Ctrl+wheel target. */
+.bim-dock__panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bim-dock__tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--bim-pb-font, 11px);
+}
+.bim-dock__tree:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.bim-dock__tree .bim-dock__node-row { min-height: var(--bim-pb-row, 20px); }
+.bim-dock__tree .bim-dock__node-name,
+.bim-dock__tree .bim-dock__node-name.is-action { font-size: var(--bim-pb-font, 11px); }
+.bim-dock__tree .bim-dock__node-meta { font-size: calc(var(--bim-pb-font, 11px) - 1.5px); }
+
+/* The active row moved by the arrow keys. */
+.bim-dock__node-row.is-active {
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.bim-dock__node-row.is-active .bim-dock__node-name { color: var(--text); }
+
+/* Search match highlighting. */
+.bim-dock__match {
+  padding: 0 1px;
+  border-radius: 1px;
+  background: #ffe58a;
+  color: #1a2430;
+}
+
+/* Right-click expand/collapse menu. */
+.bim-dock__menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 132px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+  box-shadow: 0 4px 14px rgba(var(--shadow-rgb, 31, 42, 58), .22);
+}
+.bim-dock__menu-item {
+  display: block;
+  width: 100%;
+  min-height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bim-dock__menu-item:hover:not(:disabled) { background: var(--row-hover); }
+.bim-dock__menu-item:disabled { color: var(--text-disabled); cursor: default; }
+.bim-dock__menu-item:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.bim-dock__menu-sep { height: 1px; margin: 3px 2px; background: var(--line); }
