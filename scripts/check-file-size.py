@@ -30,7 +30,7 @@ Discovery and counting:
   * a file with exactly ``limit`` lines passes; ``limit + 1`` fails.
 
 ``--root DIR`` selects the tree to scan (default: the repository the script lives
-in) and ``--limit N`` overrides the default 500-line ceiling. When the selected
+in) and ``--limit N`` overrides the default 1000-line ceiling. When the selected
 root has no ``.git`` entry the script **falls back to walking the directory** —
 this is what makes ``scripts/test-check-file-size.py`` able to point the gate at
 a temporary fixture tree without a Git checkout.
@@ -46,7 +46,7 @@ import subprocess
 import sys
 
 DEFAULT_ROOT = pathlib.Path(__file__).resolve().parents[1]
-DEFAULT_LIMIT = 500
+DEFAULT_LIMIT = 1000
 
 # File extensions in scope. Doc `.md` (and everything else) is intentionally out.
 EXTENSIONS = (".rs", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".py")

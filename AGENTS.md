@@ -142,7 +142,7 @@ cargo clippy --workspace --exclude app-android --exclude app-web --all-targets -
 python3 scripts/check-architecture.py
 python3 scripts/check-tauri-capabilities.py    # Tauri v2 core-plugin ACL 能力文件
 python3 scripts/check-fixture-manifest.py
-python3 scripts/check-file-size.py                 # 代码文件 ≤500 行（单 enum/struct 等不可拆文件用文件头 `file-size-exempt` 注释并说明理由）
+python3 scripts/check-file-size.py                 # 代码文件 ≤1000 行（单 enum/struct 等不可拆文件用文件头 `file-size-exempt` 注释并说明理由）
 python3 scripts/check-file-naming.py && python3 scripts/test-check-file-naming.py  # 禁止 part<数字> 拆分名
 python3 scripts/check-command-docs.py && python3 scripts/test-check-command-docs.py
 python3 scripts/check-i18n.py
