@@ -122,11 +122,13 @@ impl CadSession {
                 Some((path, type_name)) => (path, Some(type_name)),
                 None => return self.refuse_load_family(load_family_path_reason(text, selector)),
             }
-        } else {
+        } else if selector == LOADFAMILY_SELECTOR {
             match parse_load_family_argument(argument) {
                 Some(path) => (path, None),
                 None => return self.refuse_load_family(load_family_path_reason(text, selector)),
             }
+        } else {
+            return self.refuse_load_family(load_family_path_reason(text, selector));
         };
         let command_id = if type_name.is_some() {
             CommandId::Extended(ExtendedCommandId::LoadFamilyType)
