@@ -18,7 +18,7 @@ import React from 'react';
 import { Icon } from '../icons.tsx';
 import { Button } from './primitives.tsx';
 import { useI18n } from '../context.ts';
-import { pluginClassLabel, pluginGroupLabel, pluginRowLabel } from '../properties/plugin-labels.ts';
+import { pluginClassLabel, pluginGroupLabel, pluginRowLabel, pluginValueLabel } from '../properties/plugin-labels.ts';
 import type { PluginPropertyPanel } from '../plugins/types.ts';
 import type { PropertiesPaletteVariant } from './PropertiesPalette.tsx';
 
@@ -81,23 +81,29 @@ export function PluginPropertiesPalette({ panel, onClose, onShowDefault, variant
                   {pluginGroupLabel(group.key, t)}
                 </h3>
                 <dl className="properties__rows">
-                  {group.rows.map((row, index) => (
-                    <div
-                      key={`${row.key}:${index}`}
-                      className={[
-                        'properties__row',
-                        'plugin-properties__row',
-                        row.key === 'text.content' ? 'is-text' : '',
-                      ].filter(Boolean).join(' ')}
-                    >
-                      <dt title={row.key}>{pluginRowLabel(row.key, t)}</dt>
-                      <dd>
-                        <span className="properties__readonly plugin-properties__value">
-                          {row.value}
-                        </span>
-                      </dd>
-                    </div>
-                  ))}
+                  {group.rows.map((row, index) => {
+                    const value = pluginValueLabel(row.key, row.value, t);
+                    return (
+                      <div
+                        key={`${row.key}:${index}`}
+                        className={[
+                          'properties__row',
+                          'plugin-properties__row',
+                          row.key === 'text.content' ? 'is-text' : '',
+                        ].filter(Boolean).join(' ')}
+                      >
+                        <dt title={row.key}>{pluginRowLabel(row.key, t)}</dt>
+                        <dd>
+                          <span
+                            className="properties__readonly plugin-properties__value"
+                            title={value === row.value ? undefined : row.value}
+                          >
+                            {value}
+                          </span>
+                        </dd>
+                      </div>
+                    );
+                  })}
                 </dl>
               </section>
             ))}

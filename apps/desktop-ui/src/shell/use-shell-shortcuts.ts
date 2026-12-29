@@ -16,6 +16,7 @@ import { draftingAcceleratorCommand } from '../cad/cad.ts';
 import { isErrorReportVisible } from '../errors/error-report.ts';
 import { isTextEntryTarget } from '../defaults.ts';
 import { createShortcutRunner } from '../layout/shell-shortcuts.ts';
+import { shortcutAction } from '../layout/layout-surfaces.ts';
 import type { LayoutMode } from '../layout/layout-mode.ts';
 
 export interface ShellShortcutsContext {
@@ -70,6 +71,16 @@ export interface ShellShortcutsContext {
   readonly saveGatePending: () => boolean;
   /** The open chrome-local surfaces (a modal owns every key, a float only Escape). */
   readonly chromeSurfaces: ChromeSurfaceState;
+  /** Whether the properties surface (window or compact sheet) is open. */
+  readonly propertiesOpen: boolean;
+  /**
+   * Open the properties surface through the one provider-aware path.
+   *
+   * Ctrl+1 must ask the plugin property providers first (ADR 0030 D4), exactly
+   * like the ribbon button and the `PROPERTIES` command; toggling the boolean
+   * directly would show the default palette and hide a TCH panel.
+   */
+  readonly openProperties: () => void;
   readonly setCleanScreen: Dispatch<SetStateAction<boolean>>;
   readonly setPropertiesOpen: Dispatch<SetStateAction<boolean>>;
   readonly setCommandLineOpen: Dispatch<SetStateAction<boolean>>;
@@ -95,6 +106,8 @@ export function useShellShortcuts({
   submitCommand,
   saveGatePending,
   chromeSurfaces,
+  propertiesOpen,
+  openProperties,
   setCleanScreen,
   setPropertiesOpen,
   setCommandLineOpen,
@@ -211,7 +224,14 @@ export function useShellShortcuts({
       // Ctrl+1 is AutoCAD's properties-palette toggle. It sits with Ctrl+9,
       // after the `defaultPrevented`/modifier guard, so a webview default that
       // already claimed the chord wins and no plain key is hijacked.
-      if (event.ctrlKey && event.key === '1') { if (runShortcut('properties')) event.preventDefault(); return; }
+      if (event.ctrlKey && event.key === '1') {
+        if (shortcutAction(layout, 'properties') === 'toggle-properties') {
+          if (propertiesOpen) setPropertiesOpen(false);
+          else openProperties();
+          event.preventDefault();
+        }
+        return;
+      }
       if (event.key === 'F2') { if (runShortcut('history')) event.preventDefault(); return; }
       // The drafting function keys (F3 object snap, F7 grid, F8 ortho) flip
       // session switches through the same command funnel every other affordance
@@ -253,7 +273,7 @@ export function useShellShortcuts({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [popupOpen, submitCommand, toolActive, gripDragActive, gripSessionActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces]);
+  }, [popupOpen, submitCommand, toolActive, gripDragActive, gripSessionActive, pluginPromptPending, textStep, canCommand, polarCommand, selectionCyclingCommand, cycleSelection, layout, chromeSurfaces, propertiesOpen, openProperties]);
 
   // `C` / `B` while a grip is hot are the session's Copy / Base point options.
   // The command line's type-ahead listener runs on the window bubble phase and

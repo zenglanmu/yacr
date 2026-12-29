@@ -540,7 +540,14 @@ test('Ctrl+1 toggles the palette after the defaultPrevented guard', async () => 
   const app = await readModule('shell/use-shell-shortcuts.ts');
   const runner = await readModule('layout/shell-shortcuts.ts');
   assert.ok(app.includes("event.key === '1'"));
-  assert.ok(app.includes("runShortcut('properties')"));
+  assert.ok(
+    app.includes("shortcutAction(layout, 'properties') === 'toggle-properties'"),
+    'Ctrl+1 asks the layout table, never toggles inline',
+  );
+  assert.ok(
+    app.includes('else openProperties();'),
+    'opening asks the plugin property providers first (one provider-aware path)',
+  );
   assert.ok(runner.includes('setPropertiesOpen(value => !value)'));
   assert.ok(
     app.indexOf("event.key === '1'") > app.indexOf('event.defaultPrevented'),

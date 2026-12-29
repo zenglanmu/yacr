@@ -272,6 +272,20 @@ impl RenderSessionHandle {
         changed
     }
 
+    /// The revision of the vendor snapshot currently installed on the render
+    /// session (`None` when no snapshot is installed).
+    ///
+    /// The host selects the plan/spatial snapshot by the viewport projection
+    /// mode and publishes it here; a contract test observes that the selected
+    /// snapshot really reached the render side (not only the application copy).
+    pub fn vendor_revision(&self) -> Option<u64> {
+        self.0
+            .borrow()
+            .vendor
+            .as_ref()
+            .map(|store| store.revision())
+    }
+
     pub fn set_images(&self, images: Option<Arc<DecodedImageCache>>) -> bool {
         let mut state = self.0.borrow_mut();
         if state.images.as_ref().map(Arc::as_ptr) != images.as_ref().map(Arc::as_ptr) {

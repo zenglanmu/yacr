@@ -521,6 +521,8 @@ function Shell() {
     submitCommand,
     saveGatePending,
     chromeSurfaces,
+    propertiesOpen,
+    openProperties,
     setCleanScreen,
     setPropertiesOpen,
     setCommandLineOpen,

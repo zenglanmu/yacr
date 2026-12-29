@@ -51,9 +51,10 @@ impl Application {
     /// Toggle between the 2D plan view and a 3D perspective view.
     ///
     /// Entering 3D promotes the projection to perspective, frames the document
-    /// bounds ([`Camera::enter_3d`]) and snapshots the 2D camera; returning to
-    /// 2D restores that camera exactly (audit F13). This is pure camera state —
-    /// no GPU view or depth buffer is involved here.
+    /// bounds ([`Camera::enter_3d`]) and tilts the observation to the standard
+    /// isometric direction ([`enter_3d_observation`]); returning to 2D restores
+    /// the snapshotted camera bit-for-bit (audit F13). This is pure camera state
+    /// — no GPU view or depth buffer is involved here.
     pub(crate) fn switch_2d3d(
         &mut self,
         session: &mut SessionState,
@@ -71,10 +72,12 @@ impl Application {
                 // Frame the model: the plan camera's eye offset says nothing
                 // about the model's size (the measured defect carried a
                 // one-unit offset), so without this the solid can sit at or
-                // behind the near plane and be clipped away.
-                viewport.camera = viewport
-                    .camera
-                    .enter_3d(bounds, camera::DEFAULT_PERSPECTIVE_FOV_RADIANS)?;
+                // behind the near plane and be clipped away. The plan's
+                // straight-down direction is replaced by the isometric
+                // observation: from directly overhead a 3D model (including the
+                // vendor spatial representation) is indistinguishable from its
+                // plan because vertical edges project to zero length.
+                viewport.camera = enter_3d_observation(saved, bounds)?;
                 "已切换到三维视图（透视）"
             }
             ProjectionKind::ThreeD => {
@@ -394,4 +397,34 @@ impl Application {
             )),
         }
     }
+}
+
+/// Frame the model for a 3D observation when leaving the 2D plan, tilted to
+/// the standard isometric direction.
+///
+/// `Camera::enter_3d` keeps the current view direction, which for the 2D plan
+/// is straight down. That preserved direction is wrong for a 2D→3D entry: from
+/// directly overhead every vertical edge projects to zero length and the top
+/// outline of a solid coincides with its footprint, so a real 3D model (and the
+/// vendor plugin's world-space `spatial` snapshot) looks exactly like the flat
+/// plan — the user-visible "switching to 3D still shows 2D" defect. Leaving the
+/// plan therefore tilts to the same eye offset and up hint as
+/// [`StandardView::Isometric`], at the same fitted target/distance. Callers
+/// that are already in a non-plan 3D observation keep their own direction; the
+/// saved 2D camera is still restored bit-for-bit when switching back to 2D.
+pub(crate) fn enter_3d_observation(
+    camera: Camera,
+    bounds: Option<(Point3, Point3)>,
+) -> CadResult<Camera> {
+    let fitted = camera.enter_3d(bounds, camera::DEFAULT_PERSPECTIVE_FOV_RADIANS)?;
+    let target = fitted.target;
+    let offset = camera::scale3(StandardView::Isometric.eye_offset(), fitted.distance());
+    let tilted = Camera {
+        eye: camera::add(target, offset),
+        target,
+        up: StandardView::Isometric.up_hint(),
+        projection: fitted.projection,
+    };
+    tilted.validate()?;
+    Ok(tilted)
 }

@@ -120,6 +120,7 @@ mod texture_round_trip;
 mod textures;
 mod tolerance;
 mod trim_solid;
+mod vendor_click;
 mod vendor_views;
 mod vplayer_overrides_mode;
 mod wipeout_frames;

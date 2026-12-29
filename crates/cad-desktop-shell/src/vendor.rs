@@ -221,19 +221,9 @@ pub fn cad_vendor_apply(
     // though both belong to the same pass token.
     let spatial = match spatial {
         None => None,
-        Some(encoded) => match state
-            .vendor
-            .validate_extra_base64(token, generation, &encoded)
-        {
-            Ok(extra) if !extra.primitives.is_empty() => Some(Arc::new(
-                VendorRepresentationStore::new(token | (1u64 << 63), extra.primitives),
-            )),
-            Ok(_) => None,
-            Err(error) => {
-                ack.diagnostics.push(error);
-                None
-            }
-        },
+        Some(encoded) => {
+            spatial_store_from_base64(&state.vendor, token, generation, &encoded, &mut ack)
+        }
     };
     state.vendor_pending_representations = Some(PendingVendorRepresentation {
         token,
@@ -256,6 +246,34 @@ pub fn cad_vendor_apply(
     }
     state.vendor_last_ack = Some(ack.clone());
     Ok(ack)
+}
+
+/// Validate an optional `spatial` (`YANR`) frame for the active pass and build
+/// its store.
+///
+/// The spatial frame is validated against the same pass token/generation as
+/// the plan frame; a bad or empty spatial frame is reported on the ack and
+/// yields `None` (the plan snapshot stays installed and 3D falls back to it),
+/// never a failed plan settlement. The high revision bit keeps the spatial
+/// store distinguishable from the plan store in the scene version even though
+/// both carry the same pass token.
+pub(crate) fn spatial_store_from_base64(
+    vendor: &VendorStore,
+    token: u64,
+    generation: u64,
+    encoded: &str,
+    ack: &mut VendorAck,
+) -> Option<Arc<VendorRepresentationStore>> {
+    match vendor.validate_extra_base64(token, generation, encoded) {
+        Ok(extra) if !extra.primitives.is_empty() => Some(Arc::new(
+            VendorRepresentationStore::new(token | (1u64 << 63), extra.primitives),
+        )),
+        Ok(_) => None,
+        Err(error) => {
+            ack.diagnostics.push(error);
+            None
+        }
+    }
 }
 
 /// `cad_vendor_status`: the active pass descriptor, or explicit nulls.
@@ -357,5 +375,89 @@ mod tests {
         // `None` is "nothing new", not a clear.
         stage_from_tick(&shared, None);
         assert_eq!(lock(&shared).vendor.active(), None);
+    }
+
+    /// One ABI v1 `YANR` result frame with one entity and one Z-extended segment.
+    fn segment_result_frame(token: u64, generation: u64, handle: u64, z: f64) -> Vec<u8> {
+        let mut frame = Vec::new();
+        frame.extend_from_slice(&RESULT_MAGIC.to_le_bytes());
+        frame.extend_from_slice(&VENDOR_ABI_VERSION.to_le_bytes());
+        frame.extend_from_slice(&token.to_le_bytes());
+        frame.extend_from_slice(&generation.to_le_bytes());
+        frame.extend_from_slice(&0u32.to_le_bytes()); // status ok
+        frame.extend_from_slice(&1u32.to_le_bytes()); // applied = one primitive
+        frame.extend_from_slice(&0u32.to_le_bytes()); // diagnostics
+        frame.extend_from_slice(&1u32.to_le_bytes()); // entity groups
+        frame.extend_from_slice(&handle.to_le_bytes());
+        frame.extend_from_slice(&1u32.to_le_bytes()); // primitives
+        frame.push(1u8); // kind 1 = segments
+        frame.extend_from_slice(&2u32.to_le_bytes()); // two points
+        for (x, y, zz) in [(0.0, 0.0, 0.0), (10.0, 0.0, z)] {
+            for value in [x, y, zz] {
+                frame.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        frame
+    }
+
+    #[test]
+    fn a_spatial_frame_is_validated_against_the_pass_and_becomes_the_3d_store() {
+        let mut vendor = VendorStore::default();
+        vendor.enable();
+        vendor.stage(vec![record()]).expect("stage");
+        let (token, generation) = vendor.active().expect("active pass");
+
+        // The plan frame settles the pass; the spatial frame is validated
+        // against the same token/generation without settling it again.
+        let plan = segment_result_frame(token, generation, 0x2c, 0.0);
+        vendor
+            .settle_base64_full(token, generation, &encode_base64(&plan))
+            .expect("plan settles");
+        let mut ack = VendorAck {
+            accepted: true,
+            applied: 1,
+            diagnostics: Vec::new(),
+        };
+        let spatial = segment_result_frame(token, generation, 0x2c, 3000.0);
+        let store = spatial_store_from_base64(
+            &vendor,
+            token,
+            generation,
+            &encode_base64(&spatial),
+            &mut ack,
+        )
+        .expect("spatial frame accepted");
+        assert_eq!(
+            store.revision(),
+            token | (1u64 << 63),
+            "the spatial store carries the high revision bit"
+        );
+        assert_eq!(store.primitive_count(), 1);
+        let primitives = store.for_source_handle("2C").expect("2C primitives");
+        assert!(
+            primitives.iter().any(|primitive| matches!(
+                primitive,
+                cad_app::vendor::VendorPrimitive::Segments(points)
+                    if points.iter().any(|point| point.z == 3000.0)
+            )),
+            "the spatial geometry keeps its world Z"
+        );
+        assert!(ack.diagnostics.is_empty());
+
+        // A stale token rejects the spatial frame with a diagnostic; the plan
+        // snapshot is unaffected (the caller keeps using it in 3D).
+        let mut stale_ack = ack.clone();
+        assert!(spatial_store_from_base64(
+            &vendor,
+            token + 1,
+            generation,
+            &encode_base64(&spatial),
+            &mut stale_ack,
+        )
+        .is_none());
+        assert!(stale_ack
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic == "vendor.stale_token"));
     }
 }

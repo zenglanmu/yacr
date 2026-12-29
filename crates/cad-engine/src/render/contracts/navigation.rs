@@ -150,6 +150,8 @@ fn resident_scene_presentable_identity_includes_authoritative_revision() {
         images_generation: 0,
         layers: LayerOverrideSet::new(),
         display: cad_app::render_scene::DisplaySettings::default(),
+        vendor: None,
+        vendor_identity: 0,
     };
     let edited = BaseInputIdentity {
         revision: Some(Revision(2)),
@@ -161,6 +163,47 @@ fn resident_scene_presentable_identity_includes_authoritative_revision() {
     );
     // The same pointer and revision is the same base.
     assert_eq!(base, base.clone());
+}
+
+/// A settled vendor plugin pass replaces the base batches without bumping the
+/// authoritative drawing revision (the vendor store is display-only). The base
+/// input identity must still change, so the next publication advances
+/// `base_publication_revision` and the engine re-uploads the base as a base
+/// change instead of committing only the overlay suffix against the old base.
+#[test]
+fn base_input_identity_includes_the_vendor_snapshot_revision() {
+    let session = RenderSessionHandle::new(BackendPreference::Auto);
+    let before = {
+        let state = session.0.borrow();
+        BaseInputIdentity::from_state(&state)
+    };
+    assert_eq!(
+        before.vendor, None,
+        "a fresh session has no vendor snapshot"
+    );
+
+    let store = Arc::new(cad_app::vendor::VendorRepresentationStore::empty(9));
+    session.set_vendor_representations(Some(store));
+    let after = {
+        let state = session.0.borrow();
+        BaseInputIdentity::from_state(&state)
+    };
+    assert_ne!(
+        before, after,
+        "a new vendor snapshot must change the base input identity"
+    );
+    assert_eq!(after.vendor, Some(9));
+    assert_ne!(after.vendor_identity, 0);
+
+    // A second replacement with another revision is a new base again.
+    let next = Arc::new(cad_app::vendor::VendorRepresentationStore::empty(10));
+    session.set_vendor_representations(Some(next));
+    let third = {
+        let state = session.0.borrow();
+        BaseInputIdentity::from_state(&state)
+    };
+    assert_ne!(after, third);
+    assert_eq!(third.vendor, Some(10));
 }
 
 // ---------------------------------------------------------------------------

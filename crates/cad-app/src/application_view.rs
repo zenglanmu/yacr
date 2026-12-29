@@ -13,3 +13,4 @@ mod application_view_normal_is_vertical;
 mod application_view_set_layer_visibilities;
 mod application_view_zoom_at;
 pub(crate) use application_view_normal_is_vertical::{add_tight_geometry_z, normal_is_vertical};
+pub(crate) use application_view_set_layer_visibilities::enter_3d_observation;

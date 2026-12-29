@@ -42,6 +42,35 @@ pub(crate) fn switch_2d3d_without_a_usable_extent_keeps_a_finite_positive_distan
 }
 
 // --- orbit from the plan view ------------------------------------------------
+/// Place a 3D viewport at the exact top-down pole, keeping the current distance.
+///
+/// `SWITCH2D3D` now enters the isometric observation so a real 3D model (and
+/// the vendor `spatial` snapshot) is visible on the switch; these tests pin the
+/// orbit quaternion/pitch behaviour when the eye starts exactly at the pole
+/// (a state a saved top-down 3D view can still hold).
+fn top_down_at_current_distance(app: &mut Application) {
+    let viewport = app
+        .workspace
+        .viewports
+        .get_mut(&ViewportId(1))
+        .expect("active viewport");
+    let distance = viewport.camera.distance();
+    let target = viewport.camera.target;
+    viewport.camera = Camera {
+        eye: Point3 {
+            x: target.x,
+            y: target.y,
+            z: target.z + distance,
+        },
+        target,
+        up: Point3 {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+        },
+        projection: viewport.camera.projection,
+    };
+}
 /// Convex hull (monotone chain) of 2D points, in screen space.
 pub(crate) fn hull_len(points: &[[f64; 2]]) -> usize {
     let mut p: Vec<[f64; 2]> = points.to_vec();
@@ -104,6 +133,7 @@ pub(crate) fn orbit_from_plan_tilts_the_eye_by_the_pitch_angle() {
         command(CommandId::Switch2d3d, CommandPayload::None),
     )
     .unwrap();
+    top_down_at_current_distance(&mut app);
     let framed = app.workspace.viewports[&ViewportId(1)].camera;
     let distance_before = framed.distance();
 
@@ -213,6 +243,7 @@ pub(crate) fn incremental_orbit_accumulates_the_pitch() {
         command(CommandId::Switch2d3d, CommandPayload::None),
     )
     .unwrap();
+    top_down_at_current_distance(&mut app);
     let camera_before = app.workspace.viewports[&ViewportId(1)].camera;
     let distance = camera_before.distance();
 

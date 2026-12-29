@@ -57,7 +57,16 @@ projection is an error, never a `NaN` matrix.
 view. The transition is **lossless**:
 
 - entering 3D snapshots the exact 2D `Camera` and promotes the projection to
-  `DEFAULT_PERSPECTIVE_FOV_RADIANS` (45°);
+  `DEFAULT_PERSPECTIVE_FOV_RADIANS` (45°), and tilts the observation to the
+  standard isometric direction (`StandardView::Isometric`'s eye offset and up
+  hint, at the same fitted target/distance). A 2D→3D entry must not keep the
+  plan's straight-down direction: from directly overhead every vertical edge
+  projects to zero length and a real 3D model (including the Tianzheng vendor
+  plugin's world-space `spatial` snapshot) looks exactly like its flat plan —
+  the reported "switching to 3D still shows 2D" defect. `PROJECTION` leaving
+  the plan uses the same construction; an **existing** non-plan 3D observation
+  only changes its projection and keeps its direction (`FIT` and orbit likewise
+  keep the direction);
 - leaving 3D restores the snapshotted camera bit-for-bit
   (`Viewport::set_view_mode`), which the `switch_2d3d_and_orbit_are_real_transitions`
   test asserts with a full `Camera` equality.

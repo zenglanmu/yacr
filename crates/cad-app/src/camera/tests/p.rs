@@ -373,9 +373,10 @@ pub(crate) fn an_orbit_after_a_perspective_zoom_keeps_the_pivot_and_distance() {
 // --- orbit pole behaviour --------------------------------------------------
 /// A 3D camera looking straight down, with the plan `+Y` screen-up hint.
 ///
-/// This is exactly what `SWITCH2D3D` installs: `enter_3d` keeps the 2D
-/// direction and `up` hint. The old orbit re-derived `up` from the world axes
-/// here and could turn the screen 180 degrees on the first upward drag.
+/// A top-down perspective camera (the state before the 2D→3D entry tilts; a
+/// legacy saved state can still hold it). The old orbit re-derived `up` from
+/// the world axes here and could turn the screen 180 degrees on the first
+/// upward drag.
 pub(crate) fn top_down_3d() -> Camera {
     Camera {
         eye: p(0.0, 0.0, 1000.0),

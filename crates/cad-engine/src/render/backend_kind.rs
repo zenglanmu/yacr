@@ -180,6 +180,20 @@ pub(crate) struct BaseInputIdentity {
     /// `FILL`, `QTEXT`, `VIEWRES`). Session state, but part of this identity
     /// because each changes the derived base primitives.
     pub(crate) display: DisplaySettings,
+    /// Revision of the installed vendor derived-representation snapshot.
+    ///
+    /// The vendor overlay merges plugin-decoded primitives into the *base*
+    /// batches without touching `cad-db` (so the authoritative revision stays
+    /// the same). It must still be part of this identity: otherwise a settled
+    /// plugin pass replaces the resident base content while the base
+    /// publication revision does not advance, the upload is misclassified as a
+    /// suffix-only commit (only the overlay is staged), and the next
+    /// selection/flags commit asks the renderer to keep more base batches than
+    /// it actually holds (`StaleResult` → the presenter fails the GPU device).
+    pub(crate) vendor: Option<u64>,
+    /// Allocation identity of the installed vendor snapshot (catches a
+    /// replacement that happens to reuse a revision number).
+    pub(crate) vendor_identity: usize,
 }
 impl BaseInputIdentity {
     pub(crate) fn from_state(state: &State) -> Self {
@@ -197,6 +211,11 @@ impl BaseInputIdentity {
             images_generation: state.images_generation,
             layers: state.layers.clone(),
             display: state.display,
+            vendor: state.vendor.as_ref().map(|store| store.revision()),
+            vendor_identity: state
+                .vendor
+                .as_ref()
+                .map_or(0, |store| std::sync::Arc::as_ptr(store) as usize),
         }
     }
 }

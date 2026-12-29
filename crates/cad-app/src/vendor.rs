@@ -544,4 +544,105 @@ mod tests {
         assert_eq!(&trailer[47..48], b"7");
         assert_eq!(trailer.len(), 48);
     }
+
+    /// The host publishes the mode-selected snapshot (`plan` in 2D, the
+    /// high-revision `spatial` store in 3D) and picking reads that same
+    /// snapshot. A ray at the spatial wall's world height hits through the
+    /// spatial geometry and misses through the flat plan geometry — proving 3D
+    /// picking follows the selected 3D snapshot instead of the plan cache.
+    #[test]
+    fn spatial_snapshot_drives_picking_at_world_height() {
+        use crate::picking::pick_ray_with_vendor;
+        use crate::vendor::{VendorEntityPrimitives, VendorPrimitive, VendorRepresentationStore};
+        use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
+        use cad_domain::{
+            DatabaseId, DocumentId, EntityId, LayerId, ObjectId, Revision, SemanticGeometry,
+            SpaceId,
+        };
+
+        let mut building = DrawingDatabaseBuilder::new(DatabaseId(1));
+        building
+            .insert_layer(Layer {
+                id: LayerId(0),
+                name: "0".into(),
+                visible: true,
+            })
+            .unwrap();
+        building
+            .insert_entity(DbEntity {
+                object: DbObject {
+                    id: ObjectId(1),
+                    type_key: "AcDbEntity".into(),
+                    revision: Revision(0),
+                    source_handle: Some("2C".into()),
+                },
+                id: EntityId(1),
+                layer: LayerId(0),
+                space: SpaceId::Model,
+                geometry: SemanticGeometry::Opaque {
+                    type_key: "TCH_WALL".into(),
+                    version: 0,
+                    payload: Vec::new(),
+                },
+                draw_order: 0,
+            })
+            .unwrap();
+        let database = building.finish().unwrap();
+        let document = DocumentId(1);
+        let options = cad_spatial::PickOptions::new(0.05).unwrap();
+        let vertical = |z: f64| {
+            VendorPrimitive::Lines(vec![
+                Point3 { x: 0.0, y: -1.0, z },
+                Point3 { x: 0.0, y: 1.0, z },
+            ])
+        };
+        let store = |revision: u64, z: f64| {
+            VendorRepresentationStore::new(
+                revision,
+                vec![VendorEntityPrimitives {
+                    handle: 0x2c,
+                    primitives: vec![vertical(z)],
+                }],
+            )
+        };
+        let plan = store(7, 0.0);
+        let spatial = store(7 | (1u64 << 63), 3000.0);
+        let ray = |z: f64| cad_domain::Ray3 {
+            origin: Point3 { x: 0.0, y: 0.0, z },
+            direction: Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        };
+        let plan_ray = ray(0.0);
+        let spatial_ray = ray(3000.0);
+        let hit = |store: &VendorRepresentationStore, ray: &cad_domain::Ray3| {
+            pick_ray_with_vendor(&database, document, ray, &options, Some(store))
+                .unwrap()
+                .hit
+                .map(|hit| hit.source.entity)
+        };
+
+        assert_eq!(
+            hit(&plan, &plan_ray),
+            Some(EntityId(1)),
+            "2D picks the plan snapshot"
+        );
+        assert_eq!(
+            hit(&plan, &spatial_ray),
+            None,
+            "the plan primitive is flat at z=0 and does not reach the 3D height"
+        );
+        assert_eq!(
+            hit(&spatial, &spatial_ray),
+            Some(EntityId(1)),
+            "3D picks through the spatial snapshot at the wall's world height"
+        );
+        assert_eq!(
+            hit(&spatial, &plan_ray),
+            None,
+            "the spatial snapshot does not fall back to the flat plan primitive"
+        );
+    }
 }

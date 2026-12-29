@@ -31,9 +31,23 @@ impl Application {
                 viewport.push_view_snapshot();
                 match viewport.camera.projection {
                     Projection::Orthographic { .. } => {
-                        let saved = viewport.view_mode.saved_2d_camera();
-                        viewport.camera =
-                            saved.enter_3d(bounds, camera::DEFAULT_PERSPECTIVE_FOV_RADIANS)?;
+                        let current = viewport.camera;
+                        // Leaving the 2D plan tilts to the standard isometric
+                        // observation (the plan's straight-down direction makes
+                        // any 3D model look flat). An existing 3D observation
+                        // keeps its own direction and only changes projection.
+                        let entering_from_plan = viewport.view_mode.kind() == ProjectionKind::TwoD;
+                        let saved = if entering_from_plan {
+                            current
+                        } else {
+                            viewport.view_mode.saved_2d_camera()
+                        };
+                        viewport.camera = if entering_from_plan {
+                            super::view::enter_3d_observation(current, bounds)?
+                        } else {
+                            current
+                                .enter_3d(bounds, camera::DEFAULT_PERSPECTIVE_FOV_RADIANS)?
+                        };
                         viewport.view_mode = ViewMode2d3d::ThreeD { saved_2d: saved };
                     }
                     Projection::Perspective { .. } => {

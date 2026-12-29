@@ -64,9 +64,10 @@ pub(crate) fn primary(
 ) {
     dispatch_pointer(core, pointer_request(core, phase, position));
 }
-/// Tilt the 3D camera off the top-down axis (`SWITCH2D3D` preserves the 2D view
-/// direction, so the default 3D eye sits on `+Z` where a yaw about world `+Z` is
-/// a no-op). An isometric-ish eye makes the azimuth a real, measurable yaw.
+/// Tilt the 3D camera off the top-down axis. `SWITCH2D3D` already enters an
+/// isometric observation; this helper still pins an explicit tilt so the orbit
+/// tests do not depend on the entry direction (a top-down eye makes a yaw
+/// about world `+Z` a no-op, so the azimuth would not be measurable).
 pub(crate) fn tilt_view(core: &HostCore) {
     let mut controller = core.controller.borrow_mut();
     let viewport_id = controller.viewport_id;

@@ -300,15 +300,31 @@ pub(crate) fn switch_2d3d_frames_the_document_beyond_the_near_plane() {
     // The eye is outside the model bounds (above the top face), not on it.
     assert!(camera.eye.z > max.z);
 
-    // The view direction is unchanged: entering from plan stays top-down.
-    assert!((camera.eye.x - camera.target.x).abs() < 1e-12);
-    assert!((camera.eye.y - camera.target.y).abs() < 1e-12);
+    // Leaving the plan tilts to the standard isometric observation instead of
+    // keeping the plan's straight-down direction. A preserved top-down view
+    // makes every vertical edge project to zero length and a real 3D model look
+    // exactly like its flat plan (the user-visible "3D switch still shows 2D"
+    // defect); the isometric offset is the same one `StandardView::Isometric`
+    // uses.
+    let distance = camera.distance();
+    let offset_x = camera.eye.x - camera.target.x;
+    let offset_y = camera.eye.y - camera.target.y;
+    let offset_z = camera.eye.z - camera.target.z;
+    let k = 1.0 / 3.0f64.sqrt() * distance;
+    assert!((offset_x - k).abs() < 1e-9);
+    assert!((offset_y + k).abs() < 1e-9);
+    assert!((offset_z - k).abs() < 1e-9);
+    assert!(offset_x.abs() > 1e-9, "the 3D view is not top-down");
+    assert_eq!(
+        vp.view_mode.saved_2d_camera(),
+        plan,
+        "saved plan camera stays bit-for-bit"
+    );
 
     // The whole diagonal fits in the visible height at the target, with margin.
     let fov = fov_of(&camera);
     let radius = 0.5 * (12.0f64).sqrt(); // half the cube's diagonal
     let extent = 2.0 * radius;
-    let distance = camera.distance();
     let visible_height = 2.0 * distance * (fov * 0.5).tan();
     assert!(
         visible_height >= extent,
@@ -361,6 +377,10 @@ pub(crate) fn switch_projection_frames_the_document_on_the_way_into_3d() {
     let distance = camera.distance();
     let radius = 0.5 * (16.0f64 + 4.0 + 36.0).sqrt();
     assert!(camera.eye.z > max.z);
+    // Leaving the plan tilts to the isometric direction (not top-down), while
+    // the saved 2D camera is still restored exactly on the way back.
+    assert!((camera.eye.x - camera.target.x).abs() > 1e-9);
+    assert!((camera.eye.y - camera.target.y).abs() > 1e-9);
     assert!(distance > radius);
     let visible_height = 2.0 * distance * (fov_of(&camera) * 0.5).tan();
     assert!(visible_height >= 2.0 * radius);
@@ -374,4 +394,76 @@ pub(crate) fn switch_projection_frames_the_document_on_the_way_into_3d() {
     )
     .unwrap();
     assert_eq!(app.workspace.viewports[&ViewportId(1)].camera, saved);
+}
+
+/// Switching the projection of an **existing 3D observation** keeps its view
+/// direction: only a leave-the-plan switch tilts to the isometric observation.
+#[test]
+pub(crate) fn switch_projection_from_a_3d_orthographic_observation_keeps_the_direction() {
+    let (mut app, mut session) = application_with_document();
+    let min = Point3 {
+        x: -2.0,
+        y: -1.0,
+        z: -3.0,
+    };
+    let max = Point3 {
+        x: 2.0,
+        y: 1.0,
+        z: 3.0,
+    };
+    set_document_extent(&mut app, min, max);
+    // A saved 3D observation whose camera is an oblique orthographic view.
+    let saved_2d = Camera::top_view_2d();
+    let direction = Point3 {
+        x: 3.0,
+        y: -2.0,
+        z: 4.0,
+    };
+    let base = app.workspace.viewports[&ViewportId(1)].camera;
+    let eye = Point3 {
+        x: base.target.x + direction.x,
+        y: base.target.y + direction.y,
+        z: base.target.z + direction.z,
+    };
+    let oblique = Camera {
+        eye,
+        target: base.target,
+        up: Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        projection: Projection::orthographic(1.0).unwrap(),
+    };
+    {
+        let viewport = app.workspace.viewports.get_mut(&ViewportId(1)).unwrap();
+        viewport.camera = oblique;
+        viewport.view_mode = crate::ViewMode2d3d::ThreeD { saved_2d };
+    }
+
+    app.execute(
+        &mut session,
+        command(CommandId::SwitchProjection, CommandPayload::None),
+    )
+    .unwrap();
+    let vp = &app.workspace.viewports[&ViewportId(1)];
+    assert_eq!(vp.view_mode.kind(), ProjectionKind::ThreeD);
+    assert!(!vp.camera.projection.is_orthographic());
+    assert_eq!(vp.view_mode.saved_2d_camera(), saved_2d);
+    // Same eye-target direction: the existing 3D observation was not re-tilted.
+    let before = Point3 {
+        x: oblique.eye.x - oblique.target.x,
+        y: oblique.eye.y - oblique.target.y,
+        z: oblique.eye.z - oblique.target.z,
+    };
+    let after = Point3 {
+        x: vp.camera.eye.x - vp.camera.target.x,
+        y: vp.camera.eye.y - vp.camera.target.y,
+        z: vp.camera.eye.z - vp.camera.target.z,
+    };
+    let before_len = (before.x * before.x + before.y * before.y + before.z * before.z).sqrt();
+    let after_len = (after.x * after.x + after.y * after.y + after.z * after.z).sqrt();
+    assert!((before.x / before_len - after.x / after_len).abs() < 1e-9);
+    assert!((before.y / before_len - after.y / after_len).abs() < 1e-9);
+    assert!((before.z / before_len - after.z / after_len).abs() < 1e-9);
 }

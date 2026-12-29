@@ -57,17 +57,29 @@ test('App routes every shortcut through the layout table', async () => {
   assert.ok(runner.includes('shortcutAction(layout, shortcut, { textStep })'), 'the pure table decides');
   assert.ok(app.includes('createShortcutRunner(layout, textStep, {'), 'App uses the one runner');
   assert.equal(runner.includes('refuse-docked-panel'), false, 'no chord refuses any more');
-  for (const shortcut of ['cleanScreen', 'properties', 'commandLine', 'history']) {
+  for (const shortcut of ['cleanScreen', 'commandLine', 'history']) {
     assert.ok(app.includes(`runShortcut('${shortcut}')`), `${shortcut} is routed, never toggled inline`);
   }
   // Each chord is prevented only when this layout really handled it; otherwise
   // the platform keeps the key (no half-handled chord, no invisible state).
-  for (const shortcut of ['cleanScreen', 'properties', 'commandLine', 'history']) {
+  for (const shortcut of ['cleanScreen', 'commandLine', 'history']) {
     assert.ok(
       app.includes(`if (runShortcut('${shortcut}')) event.preventDefault();`),
       `${shortcut} is prevented only when handled`,
     );
   }
+  // Properties still routes through the same layout table, but its open path
+  // must ask the plugin providers first (Ctrl+1 used to toggle the boolean and
+  // skip the TCH panel); closing stays a plain boolean flip.
+  assert.ok(
+    app.includes("shortcutAction(layout, 'properties') === 'toggle-properties'"),
+    'properties is routed through the layout table',
+  );
+  assert.ok(app.includes('else openProperties();'), 'opening uses the provider-aware path');
+  assert.ok(
+    app.includes('if (propertiesOpen) setPropertiesOpen(false);'),
+    'closing stays the same boolean flip',
+  );
 });
 
 test('PROPERTIES opens the inspector on both layouts; LAYER is the one docked palette still refused', async () => {
