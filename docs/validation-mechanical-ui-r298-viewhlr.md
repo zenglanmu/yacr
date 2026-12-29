@@ -118,3 +118,8 @@ python3 scripts/check-i18n.py
   写入/撤销路径（本轮不做，也未伪造 linetype 名）。
 - `DRAWMODELITEMS`/中心标记等既有“唯一未冻结复制层”的副本选择路径遇到 HIDDEN 两未冻结层会
   按旧规则视为歧义/不可映射；未扩展其 HIDDEN 视图选择语义（本轮范围外）。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`view_hidden.rs` 测试局部变量 `sheet` 遮蔽 `sheet()` 函数（改用 `layout`）；clippy `&entity.geometry`→`entity.geometry`；`cargo fmt --all` 格式化 4 个文件。
+- 主控验证：`cad-app --lib view_hidden` 8 passed、`--lib drawview` 83、`--lib make2d` 9、`cad-ui-core --lib drawview` 4、`cad-app --lib` 5709 / 3 ignored、`cad-ui-core --lib` 1667 / 1 ignored、10-crate clippy、fmt、`npm test` 6853 / 0 failed、`npm run build` OK、门禁（i18n 11127、file-size 7602、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
