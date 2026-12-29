@@ -100,16 +100,16 @@ const SELECT = panel('bim.select', 'bim.panel.select', [
 // a claim that BIM joins are modelled.
 function modifyPanel(): RibbonPanel {
   return panel('bim.modify', 'bim.panel.modify', [
-    { id: 'bim.move', labelKey: 'draw.kind.move', icon: 'move', command: 'MOVE' },
-    { id: 'bim.copy', labelKey: 'draw.kind.copy', icon: 'copy', command: 'COPY' },
-    { id: 'bim.rotate', labelKey: 'draw.kind.rotate', icon: 'rotate', command: 'ROTATE' },
-    { id: 'bim.mirror', labelKey: 'draw.kind.mirror', icon: 'mirror', command: 'MIRROR' },
-    { id: 'bim.arrayrect', labelKey: 'draw.kind.arrayrect', icon: 'arrayrect', command: 'ARRAYRECT' },
-    { id: 'bim.align', labelKey: 'draw.kind.align', icon: 'align', command: 'ALIGN' },
-    { id: 'bim.trim', labelKey: 'draw.kind.trim', icon: 'trim', command: 'TRIM' },
-    { id: 'bim.offset', labelKey: 'draw.kind.offset', icon: 'offset', command: 'OFFSET' },
-    { id: 'bim.erase', labelKey: 'draw.kind.erase', icon: 'erase', command: 'ERASE' },
-    { id: 'bim.matchprop', labelKey: 'draw.kind.matchprop', icon: 'matchprop', command: 'MATCHPROP' },
+    { id: 'bim.move', labelKey: 'draw.kind.move', icon: 'bimMove', command: 'MOVE' },
+    { id: 'bim.copy', labelKey: 'draw.kind.copy', icon: 'bimCopy', command: 'COPY' },
+    { id: 'bim.rotate', labelKey: 'draw.kind.rotate', icon: 'bimRotate', command: 'ROTATE' },
+    { id: 'bim.mirror', labelKey: 'draw.kind.mirror', icon: 'bimMirror', command: 'MIRROR' },
+    { id: 'bim.arrayrect', labelKey: 'draw.kind.arrayrect', icon: 'bimArrayRect', command: 'ARRAYRECT' },
+    { id: 'bim.align', labelKey: 'draw.kind.align', icon: 'bimAlign', command: 'ALIGN' },
+    { id: 'bim.trim', labelKey: 'draw.kind.trim', icon: 'bimTrim', command: 'TRIM' },
+    { id: 'bim.offset', labelKey: 'draw.kind.offset', icon: 'bimOffset', command: 'OFFSET' },
+    { id: 'bim.erase', labelKey: 'draw.kind.erase', icon: 'bimErase', command: 'ERASE' },
+    { id: 'bim.matchprop', labelKey: 'draw.kind.matchprop', icon: 'bimMatchProp', command: 'MATCHPROP' },
   ]);
 }
 
@@ -150,7 +150,7 @@ const CONNECTIONS = panel('bim.connections', 'bim.panel.connections', [
 // cut, cope, miter and the work-plane tools.
 const STEEL_CONNECTIONS = panel('bim.steel_connections', 'bim.panel.connections', [
   { id: 'bim.structural_connection', labelKey: 'bim.item.structural_connection', icon: 'bimStructuralConnection', command: 'STRUCTURALCONNECTION', large: true },
-  { id: 'bim.steel_automation', labelKey: 'bim.item.steel_automation', icon: 'settings', command: 'STEELAUTOMATION' },
+  { id: 'bim.steel_automation', labelKey: 'bim.item.steel_automation', icon: 'bimSteelAutomation', command: 'STEELAUTOMATION' },
 ]);
 
 const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
@@ -160,13 +160,13 @@ const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
 ]);
 
 const MODIFIERS = panel('bim.modifiers', 'bim.panel.modifiers', [
-  { id: 'bim.corner_cut', labelKey: 'bim.item.corner_cut', icon: 'trim', command: 'CORNERCUT' },
-  { id: 'bim.cope', labelKey: 'bim.item.cope', icon: 'offset', command: 'COPE' },
-  { id: 'bim.shorten', labelKey: 'bim.item.shorten', icon: 'stretch', command: 'SHORTEN' },
+  { id: 'bim.corner_cut', labelKey: 'bim.item.corner_cut', icon: 'bimCornerCut', command: 'CORNERCUT' },
+  { id: 'bim.cope', labelKey: 'bim.item.cope', icon: 'bimCope', command: 'COPE' },
+  { id: 'bim.shorten', labelKey: 'bim.item.shorten', icon: 'bimShorten', command: 'SHORTEN' },
 ]);
 
 const PARAMETRIC_CUTS = panel('bim.parametric_cuts', 'bim.panel.parametric_cuts', [
-  { id: 'bim.miter', labelKey: 'bim.item.miter', icon: 'trim', command: 'MITER', large: true },
+  { id: 'bim.miter', labelKey: 'bim.item.miter', icon: 'bimMiter', command: 'MITER', large: true },
 ]);
 
 const WORK_PLANE = panel('bim.work_plane', 'bim.panel.work_plane', [
@@ -229,9 +229,9 @@ const SYSTEMS_CHECK = panel('bim.systems_check', 'bim.panel.systems_check', [
 // --- Insert ---------------------------------------------------------------
 
 const LINK = panel('bim.link', 'bim.panel.link', [
-  { id: 'bim.link_revit', labelKey: 'bim.item.link_revit', icon: 'reference', action: SHELL_ACTIONS.linkModel, large: true },
-  { id: 'bim.link_ifc', labelKey: 'bim.item.link_ifc', icon: 'bim', action: SHELL_ACTIONS.linkModel, large: true },
-  { id: 'bim.link_cad', labelKey: 'bim.item.link_cad', icon: 'open', command: 'XATTACH' },
+  { id: 'bim.link_revit', labelKey: 'bim.item.link_revit', icon: 'bimLinkRevit', action: SHELL_ACTIONS.linkModel, large: true },
+  { id: 'bim.link_ifc', labelKey: 'bim.item.link_ifc', icon: 'bimLinkIfc', action: SHELL_ACTIONS.linkModel, large: true },
+  { id: 'bim.link_cad', labelKey: 'bim.item.link_cad', icon: 'bimLinkCad', command: 'XATTACH' },
 ]);
 
 const IMPORT = panel('bim.import', 'bim.panel.import', [
@@ -241,26 +241,26 @@ const IMPORT = panel('bim.import', 'bim.panel.import', [
 ]);
 
 const FAMILY = panel('bim.family', 'bim.panel.family', [
-  { id: 'bim.block', labelKey: 'draw.kind.blockdefine', icon: 'copy', command: 'BLOCK', large: true },
-  { id: 'bim.insert', labelKey: 'draw.kind.insertblock', icon: 'copy', command: 'INSERT', large: true },
-  { id: 'bim.bedit', labelKey: 'draw.kind.bedit', icon: 'pencil', command: 'BEDIT' },
-  { id: 'bim.wblock', labelKey: 'draw.kind.wblock', icon: 'save', command: 'WBLOCK' },
+  { id: 'bim.block', labelKey: 'draw.kind.blockdefine', icon: 'bimBlock', command: 'BLOCK', large: true },
+  { id: 'bim.insert', labelKey: 'draw.kind.insertblock', icon: 'bimInsertBlock', command: 'INSERT', large: true },
+  { id: 'bim.bedit', labelKey: 'draw.kind.bedit', icon: 'bimBedit', command: 'BEDIT' },
+  { id: 'bim.wblock', labelKey: 'draw.kind.wblock', icon: 'bimWblock', command: 'WBLOCK' },
 ]);
 
 const LIBRARY = panel('bim.library', 'bim.panel.library', [
-  { id: 'bim.load_family', labelKey: 'bim.item.load_family', icon: 'open', action: SHELL_ACTIONS.loadFamily, large: true },
-  { id: 'bim.load_family_type', labelKey: 'bim.item.load_family_type', icon: 'copy', action: SHELL_ACTIONS.loadFamily },
+  { id: 'bim.load_family', labelKey: 'bim.item.load_family', icon: 'bimLoadFamily', action: SHELL_ACTIONS.loadFamily, large: true },
+  { id: 'bim.load_family_type', labelKey: 'bim.item.load_family_type', icon: 'bimLoadFamilyType', action: SHELL_ACTIONS.loadFamily },
 ]);
 
 // --- Annotate -------------------------------------------------------------
 
 const DIMENSION = panel('bim.dimension', 'bim.panel.dimension', [
-  { id: 'bim.dimlinear', labelKey: 'draw.kind.dimlinear', icon: 'dimlinear', command: 'DIMLINEAR', large: true },
-  { id: 'bim.dimaligned', labelKey: 'draw.kind.dimaligned', icon: 'dimaligned', command: 'DIMALIGNED' },
-  { id: 'bim.dimangular', labelKey: 'draw.kind.dimangular', icon: 'dimangular', command: 'DIMANGULAR' },
-  { id: 'bim.dimradius', labelKey: 'draw.kind.dimradius', icon: 'dimradius', command: 'DIMRADIUS' },
-  { id: 'bim.dimbaseline', labelKey: 'draw.kind.dimbaseline', icon: 'dimbaseline', command: 'DIMBASELINE' },
-  { id: 'bim.dimcontinue', labelKey: 'draw.kind.dimcontinue', icon: 'dimcontinue', command: 'DIMCONTINUE' },
+  { id: 'bim.dimlinear', labelKey: 'draw.kind.dimlinear', icon: 'bimDimLinear', command: 'DIMLINEAR', large: true },
+  { id: 'bim.dimaligned', labelKey: 'draw.kind.dimaligned', icon: 'bimDimAligned', command: 'DIMALIGNED' },
+  { id: 'bim.dimangular', labelKey: 'draw.kind.dimangular', icon: 'bimDimAngular', command: 'DIMANGULAR' },
+  { id: 'bim.dimradius', labelKey: 'draw.kind.dimradius', icon: 'bimDimRadius', command: 'DIMRADIUS' },
+  { id: 'bim.dimbaseline', labelKey: 'draw.kind.dimbaseline', icon: 'bimDimBaseline', command: 'DIMBASELINE' },
+  { id: 'bim.dimcontinue', labelKey: 'draw.kind.dimcontinue', icon: 'bimDimContinue', command: 'DIMCONTINUE' },
 ]);
 
 const TEXT = panel('bim.text', 'bim.panel.text', [
@@ -271,7 +271,7 @@ const TEXT = panel('bim.text', 'bim.panel.text', [
 const TAG = panel('bim.tag', 'bim.panel.tag', [
   { id: 'bim.tag', labelKey: 'bim.item.tag', icon: 'bimTag', command: 'TAG', large: true },
   { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'bimMaterialTag', command: 'MATERIALTAG' },
-  { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER' },
+  { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'bimLeader', command: 'MLEADER' },
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
 ]);
 
@@ -280,9 +280,9 @@ const SYMBOL = panel('bim.symbol', 'bim.panel.symbol', [
 ]);
 
 const DETAIL = panel('bim.detail', 'bim.panel.detail', [
-  { id: 'bim.detail_line', labelKey: 'draw.kind.line', icon: 'line', command: 'LINE', large: true },
-  { id: 'bim.hatch', labelKey: 'draw.kind.hatch', icon: 'hatch', command: 'HATCH', large: true },
-  { id: 'bim.revcloud', labelKey: 'draw.kind.revcloud', icon: 'polyline', command: 'REVCLOUD' },
+  { id: 'bim.detail_line', labelKey: 'draw.kind.line', icon: 'bimDetailLine', command: 'LINE', large: true },
+  { id: 'bim.hatch', labelKey: 'draw.kind.hatch', icon: 'bimHatch', command: 'HATCH', large: true },
+  { id: 'bim.revcloud', labelKey: 'draw.kind.revcloud', icon: 'bimRevCloud', command: 'REVCLOUD' },
 ]);
 
 const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
@@ -293,7 +293,7 @@ const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
 
 const SCHEDULES = panel('bim.schedules', 'bim.panel.schedules', [
   { id: 'bim.browse', labelKey: 'bim.panel', icon: 'bim', action: BIM_ACTION, large: true },
-  { id: 'bim.schedule', labelKey: 'bim.item.schedule', icon: 'properties', action: SHELL_ACTIONS.schedule, large: true },
+  { id: 'bim.schedule', labelKey: 'bim.item.schedule', icon: 'bimSchedule', action: SHELL_ACTIONS.schedule, large: true },
   { id: 'bim.material_takeoff', labelKey: 'bim.item.material_takeoff', icon: 'properties', command: 'MATERIALTAKEOFF' },
 ]);
 
@@ -304,24 +304,24 @@ const MEASURE = panel('bim.measure', 'bim.panel.measure', [
 ]);
 
 const SPACES = panel('bim.spaces', 'bim.panel.spaces', [
-  { id: 'bim.space', labelKey: 'bim.item.space', icon: 'area', command: 'BIMSPACE', large: true },
-  { id: 'bim.zone', labelKey: 'bim.item.zone', icon: 'filter', command: 'BIMZONE' },
+  { id: 'bim.space', labelKey: 'bim.item.space', icon: 'bimSpace', command: 'BIMSPACE', large: true },
+  { id: 'bim.zone', labelKey: 'bim.item.zone', icon: 'bimZone', command: 'BIMZONE' },
 ]);
 
 // --- Massing & Site -------------------------------------------------------
 
 const MASSING = panel('bim.massing', 'bim.panel.massing', [
-  { id: 'bim.extrude', labelKey: 'draw.kind.extrude', icon: 'pushPull', command: 'EXTRUDE', large: true },
-  { id: 'bim.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE' },
-  { id: 'bim.sweep', labelKey: 'draw.kind.sweep', icon: 'spline', command: 'SWEEP' },
-  { id: 'bim.loft', labelKey: 'draw.kind.loft', icon: 'polyline', command: 'LOFT' },
+  { id: 'bim.extrude', labelKey: 'draw.kind.extrude', icon: 'bimExtrude', command: 'EXTRUDE', large: true },
+  { id: 'bim.revolve', labelKey: 'draw.kind.revolve', icon: 'bimRevolve', command: 'REVOLVE' },
+  { id: 'bim.sweep', labelKey: 'draw.kind.sweep', icon: 'bimSweep', command: 'SWEEP' },
+  { id: 'bim.loft', labelKey: 'draw.kind.loft', icon: 'bimLoft', command: 'LOFT' },
   { id: 'bim.mass_insitu', labelKey: 'bim.item.mass_insitu', icon: 'bimMassInsitu', command: 'MASSINSITU' },
 ]);
 
 const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
-  { id: 'bim.wall_by_face', labelKey: 'bim.item.wall_by_face', icon: 'rectang', command: 'WALLBYFACE', large: true },
-  { id: 'bim.roof_by_face', labelKey: 'bim.item.roof_by_face', icon: 'home', command: 'ROOFBYFACE' },
-  { id: 'bim.curtain_by_face', labelKey: 'bim.item.curtain_by_face', icon: 'grid', command: 'CURTAINBYFACE' },
+  { id: 'bim.wall_by_face', labelKey: 'bim.item.wall_by_face', icon: 'bimWallByFace', command: 'WALLBYFACE', large: true },
+  { id: 'bim.roof_by_face', labelKey: 'bim.item.roof_by_face', icon: 'bimRoofByFace', command: 'ROOFBYFACE' },
+  { id: 'bim.curtain_by_face', labelKey: 'bim.item.curtain_by_face', icon: 'bimCurtainByFace', command: 'CURTAINBYFACE' },
 ]);
 
 const SITE = panel('bim.site', 'bim.panel.site', [
@@ -333,14 +333,14 @@ const SITE = panel('bim.site', 'bim.panel.site', [
 // --- Collaborate ----------------------------------------------------------
 
 const COORDINATION = panel('bim.coordination', 'bim.panel.coordination', [
-  { id: 'bim.copy_monitor', labelKey: 'bim.item.copy_monitor', icon: 'copy', command: 'COPYMONITOR' },
-  { id: 'bim.coordination_review', labelKey: 'bim.item.coordination_review', icon: 'check', command: 'COORDINATIONREVIEW' },
+  { id: 'bim.copy_monitor', labelKey: 'bim.item.copy_monitor', icon: 'bimCopyMonitor', command: 'COPYMONITOR' },
+  { id: 'bim.coordination_review', labelKey: 'bim.item.coordination_review', icon: 'bimCoordinationReview', command: 'COORDINATIONREVIEW' },
 ]);
 
 const WORKSHARING = panel('bim.worksharing', 'bim.panel.worksharing', [
-  { id: 'bim.worksets', labelKey: 'bim.item.worksets', icon: 'layers', action: SHELL_ACTIONS.worksets, large: true },
-  { id: 'bim.sync', labelKey: 'bim.item.sync', icon: 'refresh', command: 'SYNC', large: true },
-  { id: 'bim.reload_latest', labelKey: 'bim.item.reload_latest', icon: 'open', command: 'RELOADLATEST' },
+  { id: 'bim.worksets', labelKey: 'bim.item.worksets', icon: 'bimWorksets', action: SHELL_ACTIONS.worksets, large: true },
+  { id: 'bim.sync', labelKey: 'bim.item.sync', icon: 'bimSync', command: 'SYNC', large: true },
+  { id: 'bim.reload_latest', labelKey: 'bim.item.reload_latest', icon: 'bimReloadLatest', command: 'RELOADLATEST' },
 ]);
 
 const LINK_MODELS = panel('bim.link_models', 'bim.panel.link_models', [
@@ -351,8 +351,8 @@ const LINK_MODELS = panel('bim.link_models', 'bim.panel.link_models', [
 // --- View -----------------------------------------------------------------
 
 const BIM_VIEWS = panel('bim.views', 'bim.panel.views', [
-  { id: 'bim.view_overview', labelKey: 'bim.view.overview', icon: 'view', viewPreset: 'overview', large: true },
-  { id: 'bim.view_plan', labelKey: 'bim.view.plan', icon: 'viewTop', viewPreset: 'plan', large: true },
+  { id: 'bim.view_overview', labelKey: 'bim.view.overview', icon: 'bimViewOverview', viewPreset: 'overview', large: true },
+  { id: 'bim.view_plan', labelKey: 'bim.view.plan', icon: 'bimViewPlan', viewPreset: 'plan', large: true },
   { id: 'bim.view_front', labelKey: 'bim.view.front', icon: 'viewFront', viewPreset: 'front' },
   { id: 'bim.view_back', labelKey: 'bim.view.back', icon: 'viewBack', viewPreset: 'back' },
   { id: 'bim.view_left', labelKey: 'bim.view.left', icon: 'viewLeft', viewPreset: 'left' },
@@ -360,8 +360,8 @@ const BIM_VIEWS = panel('bim.views', 'bim.panel.views', [
 ]);
 
 const GRAPHICS = panel('bim.graphics', 'bim.panel.graphics', [
-  { id: 'bim.visual_style', labelKey: 'draw.kind.vscurrent', icon: 'view', command: 'VSCURRENT', large: true },
-  { id: 'bim.projection', labelKey: 'view.projection', icon: 'axes', command: 'PROJECTION' },
+  { id: 'bim.visual_style', labelKey: 'draw.kind.vscurrent', icon: 'bimVisualStyle', command: 'VSCURRENT', large: true },
+  { id: 'bim.projection', labelKey: 'view.projection', icon: 'bimProjection', command: 'PROJECTION' },
   { id: 'bim.grid_toggle', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
   { id: 'bim.clean_screen', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: SHELL_ACTIONS.cleanScreen },
 ]);
@@ -372,12 +372,12 @@ const GRAPHICS = panel('bim.graphics', 'bim.panel.graphics', [
 // front elevation; `CALLOUT` writes one rectangular callout boundary and
 // `DUPLICATEVIEW` duplicates one named view under a new name.
 const CREATE = panel('bim.create', 'bim.panel.create', [
-  { id: 'bim.camera', labelKey: 'draw.kind.camera', icon: 'view', command: 'CAMERA', large: true },
+  { id: 'bim.camera', labelKey: 'draw.kind.camera', icon: 'bimCamera', command: 'CAMERA', large: true },
   { id: 'bim.walkthrough', labelKey: 'draw.kind.walk', icon: 'pan', command: 'WALK' },
-  { id: 'bim.section', labelKey: 'concept.tool.section_plane', icon: 'view', command: 'SECTIONPLANE' },
-  { id: 'bim.plan', labelKey: 'bim.item.plan_view', icon: 'viewTop', command: 'PLAN' },
-  { id: 'bim.elevation', labelKey: 'bim.item.elevation', icon: 'viewFront', command: 'ELEVATION' },
-  { id: 'bim.callout', labelKey: 'bim.item.callout', icon: 'rectang', command: 'CALLOUT' },
+  { id: 'bim.section', labelKey: 'concept.tool.section_plane', icon: 'bimSection', command: 'SECTIONPLANE' },
+  { id: 'bim.plan', labelKey: 'bim.item.plan_view', icon: 'bimPlanView', command: 'PLAN' },
+  { id: 'bim.elevation', labelKey: 'bim.item.elevation', icon: 'bimElevation', command: 'ELEVATION' },
+  { id: 'bim.callout', labelKey: 'bim.item.callout', icon: 'bimCallout', command: 'CALLOUT' },
   { id: 'bim.duplicate_view', labelKey: 'bim.item.duplicate_view', icon: 'copy', command: 'DUPLICATEVIEW' },
 ]);
 
@@ -430,8 +430,8 @@ const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
 ]);
 
 const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settings', [
-  { id: 'bim.units', labelKey: 'bim.item.project_units', icon: 'distance', command: 'UNITS', large: true },
-  { id: 'bim.phasing', labelKey: 'bim.item.phasing', icon: 'layers', action: SHELL_ACTIONS.phasing },
+  { id: 'bim.units', labelKey: 'bim.item.project_units', icon: 'bimUnits', command: 'UNITS', large: true },
+  { id: 'bim.phasing', labelKey: 'bim.item.phasing', icon: 'bimPhasing', action: SHELL_ACTIONS.phasing },
 ]);
 
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [

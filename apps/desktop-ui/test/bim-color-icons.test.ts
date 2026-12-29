@@ -28,6 +28,24 @@ const COLOR_ICONS = [
   'bimTag', 'bimMaterialTag', 'bimSymbol', 'bimColorFillLegend',
   'bimMassInsitu', 'bimToposurface', 'bimBuildingPad', 'bimSiteSplit',
   'bimAddin',
+  // Round 10: the remaining primary tool rows — Modify, Annotate/Detail,
+  // View/Graphics/Create, Insert, Collaborate, Manage, Analyze, Massing &
+  // Site and Steel. Every row gets its own colored name, one per tool.
+  'bimMove', 'bimCopy', 'bimRotate', 'bimMirror', 'bimArrayRect', 'bimAlign',
+  'bimTrim', 'bimOffset', 'bimErase', 'bimMatchProp',
+  'bimDimLinear', 'bimDimAligned', 'bimDimAngular', 'bimDimRadius',
+  'bimDimBaseline', 'bimDimContinue', 'bimLeader', 'bimDetailLine',
+  'bimHatch', 'bimRevCloud',
+  'bimViewOverview', 'bimViewPlan', 'bimVisualStyle', 'bimProjection',
+  'bimCamera', 'bimSection', 'bimPlanView', 'bimElevation', 'bimCallout',
+  'bimLinkRevit', 'bimLinkIfc', 'bimLinkCad', 'bimLoadFamily',
+  'bimLoadFamilyType', 'bimBlock', 'bimInsertBlock', 'bimBedit', 'bimWblock',
+  'bimCopyMonitor', 'bimCoordinationReview', 'bimWorksets', 'bimSync',
+  'bimReloadLatest',
+  'bimUnits', 'bimPhasing', 'bimSchedule', 'bimSpace', 'bimZone',
+  'bimExtrude', 'bimRevolve', 'bimSweep', 'bimLoft',
+  'bimWallByFace', 'bimRoofByFace', 'bimCurtainByFace',
+  'bimSteelAutomation', 'bimCornerCut', 'bimCope', 'bimShorten', 'bimMiter',
 ];
 
 // The BIM rows that own a colored glyph. ids/commands/labels stay the domain
@@ -91,6 +109,70 @@ const BIM_COLOR_ROWS = {
   'bim.building_pad': 'bimBuildingPad',
   'bim.site_split': 'bimSiteSplit',
   'bim.addin_manifest': 'bimAddin',
+  // Round 10 rows: Modify panel (shared by the discipline tabs), Annotate +
+  // Detail, View/Graphics/Create, Insert/Library, Collaborate, Manage,
+  // Analyze, Massing & Site and Steel. Generic select/properties/view
+  // navigation and the pure text rows stay on their monochrome glyphs.
+  'bim.move': 'bimMove',
+  'bim.copy': 'bimCopy',
+  'bim.rotate': 'bimRotate',
+  'bim.mirror': 'bimMirror',
+  'bim.arrayrect': 'bimArrayRect',
+  'bim.align': 'bimAlign',
+  'bim.trim': 'bimTrim',
+  'bim.offset': 'bimOffset',
+  'bim.erase': 'bimErase',
+  'bim.matchprop': 'bimMatchProp',
+  'bim.dimlinear': 'bimDimLinear',
+  'bim.dimaligned': 'bimDimAligned',
+  'bim.dimangular': 'bimDimAngular',
+  'bim.dimradius': 'bimDimRadius',
+  'bim.dimbaseline': 'bimDimBaseline',
+  'bim.dimcontinue': 'bimDimContinue',
+  'bim.mleader': 'bimLeader',
+  'bim.detail_line': 'bimDetailLine',
+  'bim.hatch': 'bimHatch',
+  'bim.revcloud': 'bimRevCloud',
+  'bim.view_overview': 'bimViewOverview',
+  'bim.view_plan': 'bimViewPlan',
+  'bim.visual_style': 'bimVisualStyle',
+  'bim.projection': 'bimProjection',
+  'bim.camera': 'bimCamera',
+  'bim.section': 'bimSection',
+  'bim.plan': 'bimPlanView',
+  'bim.elevation': 'bimElevation',
+  'bim.callout': 'bimCallout',
+  'bim.link_revit': 'bimLinkRevit',
+  'bim.link_ifc': 'bimLinkIfc',
+  'bim.link_cad': 'bimLinkCad',
+  'bim.load_family': 'bimLoadFamily',
+  'bim.load_family_type': 'bimLoadFamilyType',
+  'bim.block': 'bimBlock',
+  'bim.insert': 'bimInsertBlock',
+  'bim.bedit': 'bimBedit',
+  'bim.wblock': 'bimWblock',
+  'bim.copy_monitor': 'bimCopyMonitor',
+  'bim.coordination_review': 'bimCoordinationReview',
+  'bim.worksets': 'bimWorksets',
+  'bim.sync': 'bimSync',
+  'bim.reload_latest': 'bimReloadLatest',
+  'bim.units': 'bimUnits',
+  'bim.phasing': 'bimPhasing',
+  'bim.schedule': 'bimSchedule',
+  'bim.space': 'bimSpace',
+  'bim.zone': 'bimZone',
+  'bim.extrude': 'bimExtrude',
+  'bim.revolve': 'bimRevolve',
+  'bim.sweep': 'bimSweep',
+  'bim.loft': 'bimLoft',
+  'bim.wall_by_face': 'bimWallByFace',
+  'bim.roof_by_face': 'bimRoofByFace',
+  'bim.curtain_by_face': 'bimCurtainByFace',
+  'bim.steel_automation': 'bimSteelAutomation',
+  'bim.corner_cut': 'bimCornerCut',
+  'bim.cope': 'bimCope',
+  'bim.shorten': 'bimShorten',
+  'bim.miter': 'bimMiter',
 };
 
 function mapBody(source) {
@@ -143,7 +225,7 @@ test('the color names are real entries in the shared Icon map', async () => {
   assert.match(source, /export type IconName = keyof typeof P;/);
   const entries = entriesOf(mapBody(source));
   assert.equal(new Set(COLOR_ICONS).size, COLOR_ICONS.length, 'color names are unique');
-  assert.ok(COLOR_ICONS.length >= 40, 'the color set covers the whole tool catalogue');
+  assert.ok(COLOR_ICONS.length >= 100, 'the color set covers the whole tool catalogue');
   for (const name of COLOR_ICONS) {
     assert.ok(entries.has(name), `${name} must be a key of the Icon map`);
     assert.ok(name.startsWith('bim') && name.length > 3, `${name} is BIM-specific`);
@@ -177,9 +259,16 @@ test('primary BIM ribbon rows use distinct color icons', async () => {
   }
   const uses = expected.map(([, icon]) => icon);
   assert.equal(new Set(uses).size, uses.length, 'no two colored rows share an icon name');
-  assert.ok(uses.length >= 15, 'the primary tool panels use color, not a token row');
+  assert.ok(uses.length >= 100, 'the primary tool panels use color, not a token row');
+  for (const icon of uses) {
+    assert.ok(COLOR_ICONS.includes(icon), `${icon} is listed in the color set`);
+  }
   const wired = allIcons(tabs).filter(icon => COLOR_ICONS.includes(icon));
   assert.ok(wired.length >= uses.length, 'every listed row is wired to a color icon');
+  const wiredNames = new Set(allIcons(tabs));
+  for (const icon of COLOR_ICONS) {
+    assert.ok(wiredNames.has(icon), `${icon} must be wired to a BIM ribbon row`);
+  }
   for (const icon of allIcons(tabs)) {
     assert.ok(entries.has(icon), `${icon} must resolve so no row falls back to dot`);
   }
