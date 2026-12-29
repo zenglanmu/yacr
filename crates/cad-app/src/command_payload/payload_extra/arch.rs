@@ -119,6 +119,11 @@ pub enum ArchCommand {
     OpeningProfile(OpeningProfileInput),
     OpeningFree(OpeningFreeInput),
     FamilyTypeEdit(FamilyTypeEditInput),
+    /// Round-11 BIM: non-rectangular slab openings, the static schedule and
+    /// the static legend.
+    OpeningProfileSlab(OpeningProfileSlabInput),
+    Schedule(ScheduleInput),
+    Legend(LegendInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -647,6 +652,34 @@ pub struct FamilyTypeEditInput {
     pub type_name: String,
     pub parameter: String,
     pub value: String,
+}
+
+/// `OPENINGPROFILESLAB <FLOOR|ROOF> <x> <y> <width> <depth> <CIRCLE|ELLIPSE>`:
+/// one non-rectangular opening cut into the selected floor/roof slab.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpeningProfileSlabInput {
+    pub host_kind: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub depth: f64,
+    pub shape: String,
+}
+
+/// `SCHEDULE <x> <y> [title]`: one static model-space category/count schedule.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScheduleInput {
+    pub x: f64,
+    pub y: f64,
+    pub title: Option<String>,
+}
+
+/// `LEGEND <x> <y> [title]`: one static model-space family/type legend.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LegendInput {
+    pub x: f64,
+    pub y: f64,
+    pub title: Option<String>,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

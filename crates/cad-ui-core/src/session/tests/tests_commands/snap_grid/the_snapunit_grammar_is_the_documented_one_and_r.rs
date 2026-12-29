@@ -144,6 +144,11 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "OPENINGPROFILE",
             "OPENINGFREE",
             "FAMILYTYPEEDIT",
+            // The round-11 BIM typed lines: slab profile openings, the static
+            // schedule and the static legend.
+            "OPENINGPROFILESLAB",
+            "SCHEDULE",
+            "LEGEND",
             "WELDCUTLISTEXPORT",
             "MATLISTEXPORT",
             "SHEETLISTEXPORT",

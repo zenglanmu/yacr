@@ -452,6 +452,12 @@ impl CadSession {
             super::super::commands::FAMILYTYPEEDIT_SELECTOR => {
                 self.family_type_edit_argument(argument, text)
             }
+            // The round-11 BIM typed lines.
+            super::super::commands::OPENINGPROFILESLAB_SELECTOR => {
+                self.opening_profile_slab_argument(argument, text)
+            }
+            super::super::commands::SCHEDULE_SELECTOR => self.schedule_argument(argument, text),
+            super::super::commands::LEGEND_SELECTOR => self.legend_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

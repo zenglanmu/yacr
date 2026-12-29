@@ -217,6 +217,14 @@ pub const OPENINGFREE_SELECTOR: &str = "OPENINGFREE";
 /// `FAMILYTYPEEDIT <family> <type> <parameter> <value>`: edit one parameter of
 /// a loaded BIM family type.
 pub const FAMILYTYPEEDIT_SELECTOR: &str = "FAMILYTYPEEDIT";
+/// `OPENINGPROFILESLAB <FLOOR|ROOF> <x> <y> <width> <depth>
+/// <CIRCLE|ELLIPSE>`: one non-rectangular opening cut into the selected
+/// floor/roof slab.
+pub const OPENINGPROFILESLAB_SELECTOR: &str = "OPENINGPROFILESLAB";
+/// `SCHEDULE <x> <y> [title]`: one static model-space category/count schedule.
+pub const SCHEDULE_SELECTOR: &str = "SCHEDULE";
+/// `LEGEND <x> <y> [title]`: one static model-space family/type legend.
+pub const LEGEND_SELECTOR: &str = "LEGEND";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -410,6 +418,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     OPENINGPROFILE_SELECTOR,
     OPENINGFREE_SELECTOR,
     FAMILYTYPEEDIT_SELECTOR,
+    OPENINGPROFILESLAB_SELECTOR,
+    SCHEDULE_SELECTOR,
+    LEGEND_SELECTOR,
     "WELDCUTLISTEXPORT",
     "MATLISTEXPORT",
     "SHEETLISTEXPORT",

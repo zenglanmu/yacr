@@ -42,7 +42,8 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.match(zh['bim.pending.kernel'], /墙体、门窗、矩形洞口、楼板、屋顶、房间与族库浏览已有可用命令/);
   assert.match(zh['bim.pending.kernel'], /栏杆、桁架、条形基础与桩基础、钢筋/);
   assert.match(zh['bim.pending.kernel'], /机械设备、卫浴洁具、电气设备、灯具、风管管件、管道管件、标记与符号也可用/);
-  assert.match(zh['bim.pending.kernel'], /族几何加载、图例数据、独立明细表对象暂不可用/);
+  assert.match(zh['bim.pending.kernel'], /族几何加载暂不可用/);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /图例数据|独立明细表对象/);
   assert.doesNotMatch(zh['bim.pending.kernel'], /非矩形\/独立洞口|族类型编辑/);
   assert.match(zh['bim.pending.kernel'], /暂不可用/);
   assert.match(zh['bim.pending.kernel'], /矩形洞口可开在墙、楼板与屋顶上/);
@@ -58,7 +59,11 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   );
   assert.match(
     en['bim.pending.kernel'],
-    /family geometry loading, legend data and independent schedule objects are not available yet/i,
+    /family geometry loading is not available yet/i,
+  );
+  assert.doesNotMatch(
+    en['bim.pending.kernel'],
+    /legend data|independent schedule objects/i,
   );
   assert.doesNotMatch(en['bim.pending.kernel'], /non-rectangular\/freestanding|family type editing/i);
   assert.match(en['bim.pending.kernel'], /are not available yet/i);

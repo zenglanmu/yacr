@@ -205,6 +205,9 @@ impl Application {
             | CommandId::OpeningProfile
             | CommandId::OpeningFree
             | CommandId::FamilyTypeEdit
+            | CommandId::OpeningProfileSlab
+            | CommandId::Schedule
+            | CommandId::Legend
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

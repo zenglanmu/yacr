@@ -179,6 +179,9 @@ export const HOST_NAMES_TAIL: string[] = [
   // Round-10 BIM: non-rectangular wall openings, freestanding openings and
   // family type parameter editing.
   'OPENINGPROFILE', 'OPENINGFREE', 'FAMILYTYPEEDIT',
+  // Round-11 BIM: non-rectangular slab openings, the static schedule and the
+  // static legend.
+  'OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

@@ -84,6 +84,9 @@ const BIM_COMMANDS = set([
   // The round-10 BIM openings (non-rectangular wall profiles and freestanding
   // boxes) and the loaded family type parameter edit.
   'OPENINGPROFILE', 'OPENINGFREE', 'FAMILYTYPEEDIT',
+  // The round-11 BIM slab profile openings, the static schedule and the
+  // static legend.
+  'OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND',
 ]);
 
 /**
