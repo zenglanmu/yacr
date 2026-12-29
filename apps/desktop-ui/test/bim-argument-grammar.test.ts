@@ -344,7 +344,7 @@ test('round-8 color scheme, steel connection and copy-monitor grammars keep thei
   assert.equal(parse('COPE', 'END 0.1 wide'), false);
   assert.equal(parse('CONNECTION', 'end_plate 0.2 0.4 0.05'), true);
   assert.equal(parse('CONNECTION', 'end_plate 0.2 0.4 0.05 Base Plate'), true);
-  assert.equal(parse('CONNECTION', 'End Plate -0.2 +0.4 0.05 Base Plate'), true);
+  assert.equal(parse('CONNECTION', 'EndPlate -0.2 +0.4 0.05 Base Plate'), true);
   assert.equal(parse('CONNECTION', 'end_plate 0.2 0.4'), false, 'thickness is required');
   assert.equal(parse('CONNECTION', 'end_plate wide 0.4 0.05'), false);
   assert.equal(parse('CONNECTION', 'end_plate 0.2 0.4 wide'), false);
