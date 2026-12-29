@@ -175,15 +175,11 @@ fn opening_bim_count(app: &Application) -> usize {
 }
 
 fn brep_of(app: &Application, id: u128) -> BrepData {
-    let entity = drawing(app)
-        .entity(EntityId(id))
-        .expect("host entity row");
+    let entity = drawing(app).entity(EntityId(id)).expect("host entity row");
     let SemanticGeometry::Body3d(body) = &entity.geometry else {
         panic!("entity {id} is not a body");
     };
-    body.exact_brep()
-        .expect("host has an exact B-rep")
-        .clone()
+    body.exact_brep().expect("host has an exact B-rep").clone()
 }
 
 fn select(session: &mut SessionState, ids: &[u128]) {
@@ -287,14 +283,7 @@ fn install_modeler(
 
 // ---- command / payload helpers ---------------------------------------------
 
-fn opening_payload(
-    x: f64,
-    y: f64,
-    z: f64,
-    width: f64,
-    depth: f64,
-    height: f64,
-) -> CommandPayload {
+fn opening_payload(x: f64, y: f64, z: f64, width: f64, depth: f64, height: f64) -> CommandPayload {
     CommandPayload::Architecture(ArchCommand::OpeningFree(OpeningFreeInput {
         x,
         y,
@@ -347,7 +336,11 @@ fn assert_refusal(
     assert_eq!(drawing(app).revision(), revision, "refusal writes nothing");
     assert_eq!(entity_count(app), entities, "refusal writes no entity");
     assert_eq!(undo_depth(app), undo, "refusal adds no undo step");
-    assert_eq!(opening_bim_count(app), openings, "refusal writes no opening row");
+    assert_eq!(
+        opening_bim_count(app),
+        openings,
+        "refusal writes no opening row"
+    );
 }
 
 // ---- BIM property helpers ---------------------------------------------------
@@ -477,7 +470,12 @@ fn openingfree_cuts_one_host_and_inserts_one_opening_marker() {
         } => {
             assert_eq!(
                 points,
-                &vec![pt(1.5, 1.0, 1.4), pt(2.5, 1.0, 1.4), pt(2.5, 2.0, 1.4), pt(1.5, 2.0, 1.4)],
+                &vec![
+                    pt(1.5, 1.0, 1.4),
+                    pt(2.5, 1.0, 1.4),
+                    pt(2.5, 2.0, 1.4),
+                    pt(1.5, 2.0, 1.4)
+                ],
                 "the marker outlines the cut box's top face"
             );
             assert!(bulges.is_empty());
@@ -666,11 +664,7 @@ fn openingfree_cuts_two_intersecting_hosts_in_one_transaction_and_one_undo() {
     let marker_id = outcome.objects.last().expect("marker id").0;
     assert_eq!(
         outcome.objects,
-        vec![
-            ObjectId(HOST_A),
-            ObjectId(HOST_B),
-            ObjectId(marker_id)
-        ]
+        vec![ObjectId(HOST_A), ObjectId(HOST_B), ObjectId(marker_id)]
     );
     let element = drawing(&app)
         .bim_element(EntityId(marker_id))
@@ -814,28 +808,94 @@ fn openingfree_refuses_bad_payload_and_box_arguments_before_the_modeler() {
     );
 
     let cases: [(CommandPayload, &str); 22] = [
-        (opening_payload(f64::NAN, 1.5, 1.0, 1.0, 1.0, 0.8), "openingfree.x"),
-        (opening_payload(f64::INFINITY, 1.5, 1.0, 1.0, 1.0, 0.8), "openingfree.x"),
-        (opening_payload(1_000_001.0, 1.5, 1.0, 1.0, 1.0, 0.8), "openingfree.x"),
-        (opening_payload(-1_000_001.0, 1.5, 1.0, 1.0, 1.0, 0.8), "openingfree.x"),
-        (opening_payload(2.0, f64::NAN, 1.0, 1.0, 1.0, 0.8), "openingfree.y"),
-        (opening_payload(2.0, f64::INFINITY, 1.0, 1.0, 1.0, 0.8), "openingfree.y"),
-        (opening_payload(2.0, 1_000_001.0, 1.0, 1.0, 1.0, 0.8), "openingfree.y"),
-        (opening_payload(2.0, 1.5, f64::NAN, 1.0, 1.0, 0.8), "openingfree.z"),
-        (opening_payload(2.0, 1.5, f64::NEG_INFINITY, 1.0, 1.0, 0.8), "openingfree.z"),
-        (opening_payload(2.0, 1.5, -1_000_001.0, 1.0, 1.0, 0.8), "openingfree.z"),
-        (opening_payload(2.0, 1.5, 1.0, 0.0, 1.0, 0.8), "openingfree.width"),
-        (opening_payload(2.0, 1.5, 1.0, -1.0, 1.0, 0.8), "openingfree.width"),
-        (opening_payload(2.0, 1.5, 1.0, f64::NAN, 1.0, 0.8), "openingfree.width"),
-        (opening_payload(2.0, 1.5, 1.0, f64::INFINITY, 1.0, 0.8), "openingfree.width"),
-        (opening_payload(2.0, 1.5, 1.0, 1_000_001.0, 1.0, 0.8), "openingfree.width"),
-        (opening_payload(2.0, 1.5, 1.0, 1.0, 0.0, 0.8), "openingfree.depth"),
-        (opening_payload(2.0, 1.5, 1.0, 1.0, -0.5, 0.8), "openingfree.depth"),
-        (opening_payload(2.0, 1.5, 1.0, 1.0, f64::INFINITY, 0.8), "openingfree.depth"),
-        (opening_payload(2.0, 1.5, 1.0, 1.0, 1_000_001.0, 0.8), "openingfree.depth"),
-        (opening_payload(2.0, 1.5, 1.0, 1.0, 1.0, 0.0), "openingfree.height"),
-        (opening_payload(2.0, 1.5, 1.0, 1.0, 1.0, -1.0), "openingfree.height"),
-        (opening_payload(2.0, 1.5, 1.0, 1.0, 1.0, 1_000_001.0), "openingfree.height"),
+        (
+            opening_payload(f64::NAN, 1.5, 1.0, 1.0, 1.0, 0.8),
+            "openingfree.x",
+        ),
+        (
+            opening_payload(f64::INFINITY, 1.5, 1.0, 1.0, 1.0, 0.8),
+            "openingfree.x",
+        ),
+        (
+            opening_payload(1_000_001.0, 1.5, 1.0, 1.0, 1.0, 0.8),
+            "openingfree.x",
+        ),
+        (
+            opening_payload(-1_000_001.0, 1.5, 1.0, 1.0, 1.0, 0.8),
+            "openingfree.x",
+        ),
+        (
+            opening_payload(2.0, f64::NAN, 1.0, 1.0, 1.0, 0.8),
+            "openingfree.y",
+        ),
+        (
+            opening_payload(2.0, f64::INFINITY, 1.0, 1.0, 1.0, 0.8),
+            "openingfree.y",
+        ),
+        (
+            opening_payload(2.0, 1_000_001.0, 1.0, 1.0, 1.0, 0.8),
+            "openingfree.y",
+        ),
+        (
+            opening_payload(2.0, 1.5, f64::NAN, 1.0, 1.0, 0.8),
+            "openingfree.z",
+        ),
+        (
+            opening_payload(2.0, 1.5, f64::NEG_INFINITY, 1.0, 1.0, 0.8),
+            "openingfree.z",
+        ),
+        (
+            opening_payload(2.0, 1.5, -1_000_001.0, 1.0, 1.0, 0.8),
+            "openingfree.z",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 0.0, 1.0, 0.8),
+            "openingfree.width",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, -1.0, 1.0, 0.8),
+            "openingfree.width",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, f64::NAN, 1.0, 0.8),
+            "openingfree.width",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, f64::INFINITY, 1.0, 0.8),
+            "openingfree.width",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1_000_001.0, 1.0, 0.8),
+            "openingfree.width",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1.0, 0.0, 0.8),
+            "openingfree.depth",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1.0, -0.5, 0.8),
+            "openingfree.depth",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1.0, f64::INFINITY, 0.8),
+            "openingfree.depth",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1.0, 1_000_001.0, 0.8),
+            "openingfree.depth",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1.0, 1.0, 0.0),
+            "openingfree.height",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1.0, 1.0, -1.0),
+            "openingfree.height",
+        ),
+        (
+            opening_payload(2.0, 1.5, 1.0, 1.0, 1.0, 1_000_001.0),
+            "openingfree.height",
+        ),
     ];
     for (payload, marker) in cases {
         assert_refusal(&mut app, &mut session, payload, marker);
@@ -866,22 +926,12 @@ fn openingfree_refuses_bad_selection_before_the_modeler() {
 
     // Empty selection.
     select_refs(&mut session, Vec::new());
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.selection",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.selection");
 
     // More than 8 rows (the count check precedes entity resolution).
     let nine: Vec<SelectionRef> = (0..9).map(|i| ref_of(HOST_A + i)).collect();
     select_refs(&mut session, nine);
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.selection",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.selection");
 
     // A reference to another document.
     select_refs(
@@ -893,12 +943,7 @@ fn openingfree_refuses_bad_selection_before_the_modeler() {
             sub_element: None,
         }],
     );
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.selection",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.selection");
 
     // A sub-element reference on the host body.
     select_refs(
@@ -913,12 +958,7 @@ fn openingfree_refuses_bad_selection_before_the_modeler() {
             }),
         }],
     );
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.selection",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.selection");
 
     // A block-member instance path.
     select_refs(
@@ -930,39 +970,19 @@ fn openingfree_refuses_bad_selection_before_the_modeler() {
             sub_element: None,
         }],
     );
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.selection",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.selection");
 
     // A non-body entity.
     select(&mut session, &[3103]);
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.not_body",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.not_body");
 
     // A body without an exact B-rep.
     select(&mut session, &[3104]);
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.not_body",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.not_body");
 
     // A missing entity.
     select(&mut session, &[3999]);
-    assert_refusal(
-        &mut app,
-        &mut session,
-        payload(),
-        "openingfree.selection",
-    );
+    assert_refusal(&mut app, &mut session, payload(), "openingfree.selection");
 
     assert!(
         calls.lock().unwrap().is_empty(),

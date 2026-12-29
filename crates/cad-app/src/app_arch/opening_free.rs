@@ -71,8 +71,7 @@ use cad_domain::{
 };
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
-    brep_bounds, execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct,
-    SolidRequest,
+    brep_bounds, execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
 };
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -198,8 +197,10 @@ impl Application {
                     )))
                 }
             };
-            let body =
-                crate::app_drawing::solids::solid_body(cut_brep, self.solid_tessellator.as_deref())?;
+            let body = crate::app_drawing::solids::solid_body(
+                cut_brep,
+                self.solid_tessellator.as_deref(),
+            )?;
             cut_bodies.push(body);
         }
 
@@ -341,7 +342,12 @@ impl Application {
 fn free_opening_input(command: &Command) -> CadResult<(f64, f64, f64, f64, f64, f64)> {
     match &command.payload {
         CommandPayload::Architecture(ArchCommand::OpeningFree(input)) => Ok((
-            input.x, input.y, input.z, input.width, input.depth, input.height,
+            input.x,
+            input.y,
+            input.z,
+            input.width,
+            input.depth,
+            input.height,
         )),
         _ => Err(invalid(
             "openingfree.payload",
@@ -513,36 +519,12 @@ fn axis_aligned_box_brep(min: Point3, max: Point3) -> BrepData {
     ];
     // (vertex cycle, outward normal, in-plane u axis): -Z, +Z, -Y, +X, +Y, -X.
     let cycles: [([usize; 4], Point3, Point3); 6] = [
-        (
-            [0, 3, 2, 1],
-            corner(0.0, 0.0, -1.0),
-            corner(0.0, 1.0, 0.0),
-        ),
-        (
-            [4, 5, 6, 7],
-            corner(0.0, 0.0, 1.0),
-            corner(1.0, 0.0, 0.0),
-        ),
-        (
-            [0, 1, 5, 4],
-            corner(0.0, -1.0, 0.0),
-            corner(1.0, 0.0, 0.0),
-        ),
-        (
-            [1, 2, 6, 5],
-            corner(1.0, 0.0, 0.0),
-            corner(0.0, 1.0, 0.0),
-        ),
-        (
-            [2, 3, 7, 6],
-            corner(0.0, 1.0, 0.0),
-            corner(-1.0, 0.0, 0.0),
-        ),
-        (
-            [3, 0, 4, 7],
-            corner(-1.0, 0.0, 0.0),
-            corner(0.0, -1.0, 0.0),
-        ),
+        ([0, 3, 2, 1], corner(0.0, 0.0, -1.0), corner(0.0, 1.0, 0.0)),
+        ([4, 5, 6, 7], corner(0.0, 0.0, 1.0), corner(1.0, 0.0, 0.0)),
+        ([0, 1, 5, 4], corner(0.0, -1.0, 0.0), corner(1.0, 0.0, 0.0)),
+        ([1, 2, 6, 5], corner(1.0, 0.0, 0.0), corner(0.0, 1.0, 0.0)),
+        ([2, 3, 7, 6], corner(0.0, 1.0, 0.0), corner(-1.0, 0.0, 0.0)),
+        ([3, 0, 4, 7], corner(-1.0, 0.0, 0.0), corner(0.0, -1.0, 0.0)),
     ];
     let faces = cycles
         .iter()
