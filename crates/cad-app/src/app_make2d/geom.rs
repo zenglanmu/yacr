@@ -24,13 +24,21 @@ type EdgeFaces = HashMap<EdgeKey, (Point3, Point3, Vec<Point3>)>;
 /// One orthographic view frame.
 ///
 /// `axis`/`viewer` define the eye side and the cutting coordinate: the viewer
-/// sits at `+viewer * infinity` on `axis`. `u`/`v` are the paper axes.
+/// sits at `+viewer * infinity` on `axis`. `u`/`v` are the paper axes and
+/// `direction` is the unit model→viewer/depth direction. For the six
+/// axis-aligned `from_direction` frames `direction` is exactly
+/// `viewer * axis` and `axis`/`viewer` stay meaningful for `MAKE2D` section
+/// clipping. Axonometric frames (`from_view_rotation`/`from_rows`) only use
+/// `u`/`v`/`direction`; `axis`/`viewer` are placeholders and the axis-aligned
+/// `coordinate`/`cut_depth`/`world_point` helpers are not meaningful for them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ViewAxes {
     pub axis: usize,
     pub viewer: f64,
     pub u: [f64; 3],
     pub v: [f64; 3],
+    /// Direction from the model towards the viewer; also the depth gradient.
+    pub direction: [f64; 3],
 }
 
 impl ViewAxes {
@@ -46,7 +54,47 @@ impl ViewAxes {
             "LEFT" => (0, -1.0, [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
             _ => return None,
         };
-        Some(ViewAxes { axis, viewer, u, v })
+        let mut direction = [0.0; 3];
+        direction[axis] = viewer;
+        Some(ViewAxes {
+            axis,
+            viewer,
+            u,
+            v,
+            direction,
+        })
+    }
+
+    /// Build a frame from the `DRAWVIEW` rotation rows for an axonometric
+    /// direction (`ISO`, `DIMETRIC`, `TRIMETRIC`): `u` is paper x (row 0),
+    /// `v` is paper y (row 1) and `direction` is the depth/sight row (row 2)
+    /// of `projection_rotation`. The six axis-aligned views keep
+    /// `from_direction` so their `axis`/`viewer` and `MAKE2D` clipping stay
+    /// unchanged.
+    pub(crate) fn from_view_rotation(direction: &str) -> Option<Self> {
+        if !matches!(direction, "ISO" | "DIMETRIC" | "TRIMETRIC") {
+            return None;
+        }
+        let rotation = crate::app_drawing_view_rotation::projection_rotation(direction)?;
+        let m = rotation.matrix;
+        Some(Self::from_rows(
+            [m[0][0], m[0][1], m[0][2]],
+            [m[1][0], m[1][1], m[1][2]],
+            [m[2][0], m[2][1], m[2][2]],
+        ))
+    }
+
+    /// Build an arbitrary orthonormal view frame from explicit paper axes and
+    /// the model→viewer sight/depth direction. `axis`/`viewer` are placeholders
+    /// because only `u`/`v`/`direction` define this frame.
+    pub(crate) fn from_rows(u: [f64; 3], v: [f64; 3], direction: [f64; 3]) -> Self {
+        ViewAxes {
+            axis: 0,
+            viewer: 0.0,
+            u,
+            v,
+            direction,
+        }
     }
 
     pub(crate) fn coordinate(&self, point: Point3) -> f64 {
@@ -59,14 +107,12 @@ impl ViewAxes {
 
     /// Direction from the model towards the viewer.
     pub(crate) fn view_dir(&self) -> [f64; 3] {
-        let mut dir = [0.0; 3];
-        dir[self.axis] = self.viewer;
-        dir
+        self.direction
     }
 
     /// Depth used by hidden-line removal: larger is closer to the viewer.
     pub(crate) fn depth(&self, point: Point3) -> f64 {
-        self.viewer * self.coordinate(point)
+        dot(self.direction, point)
     }
 
     /// Project to paper coordinates. No recentering: the result keeps model

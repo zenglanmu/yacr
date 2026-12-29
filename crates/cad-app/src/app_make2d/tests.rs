@@ -90,3 +90,58 @@ fn direction_tokens_cover_the_six_views_and_reject_others() {
     }
     assert!(ViewAxes::from_direction("ISOMETRIC").is_none());
 }
+
+#[test]
+fn axonometric_view_axes_match_the_projection_rotation_rows() {
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    for direction in ["ISO", "DIMETRIC", "TRIMETRIC"] {
+        let axes = ViewAxes::from_view_rotation(direction).expect("axonometric axes");
+        let rotation =
+            crate::app_drawing_view_rotation::projection_rotation(direction).expect("rotation");
+        let m = rotation.matrix;
+        assert_eq!(axes.u, [m[0][0], m[0][1], m[0][2]], "{direction}: paper x");
+        assert_eq!(axes.v, [m[1][0], m[1][1], m[1][2]], "{direction}: paper y");
+        assert_eq!(
+            axes.view_dir(),
+            [m[2][0], m[2][1], m[2][2]],
+            "{direction}: depth row"
+        );
+        for row in [axes.u, axes.v, axes.view_dir()] {
+            let length = row[0].hypot(row[1]).hypot(row[2]);
+            assert!((length - 1.0).abs() < 1.0e-12, "{direction}: unit row");
+        }
+        assert!(dot(axes.u, axes.v).abs() < 1.0e-12, "{direction}: u·v");
+        assert!(
+            dot(axes.u, axes.view_dir()).abs() < 1.0e-12,
+            "{direction}: u·depth"
+        );
+        assert!(
+            dot(axes.v, axes.view_dir()).abs() < 1.0e-12,
+            "{direction}: v·depth"
+        );
+        for point in [p(0.0, 0.0, 0.0), p(10.0, 20.0, 30.0), p(-3.0, 7.0, -11.0)] {
+            let expected = rotation.apply_point(point);
+            let paper = axes.project(point);
+            assert!(
+                (paper[0] - expected.x).abs() < 1.0e-12 && (paper[1] - expected.y).abs() < 1.0e-12,
+                "{direction}: project({point:?}) = {paper:?}, expected ({}, {})",
+                expected.x,
+                expected.y
+            );
+            assert!(
+                (axes.depth(point) - expected.z).abs() < 1.0e-12,
+                "{direction}: depth({point:?}) = {}, expected {}",
+                axes.depth(point),
+                expected.z
+            );
+        }
+    }
+    // The historical axis-aligned frames keep their view/depth behaviour, and
+    // the axonometric constructor does not silently replace them.
+    assert!(ViewAxes::from_view_rotation("FRONT").is_none());
+    assert!(ViewAxes::from_view_rotation("TOP").is_none());
+    let front = ViewAxes::from_direction("FRONT").expect("front");
+    assert_eq!(front.view_dir(), [0.0, -1.0, 0.0]);
+    assert_eq!(front.project(p(1.0, 2.0, 3.0)), [1.0, 3.0]);
+    assert!((front.depth(p(1.0, 2.0, 3.0)) + 2.0).abs() < 1.0e-12);
+}

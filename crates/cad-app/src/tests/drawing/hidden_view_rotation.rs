@@ -904,20 +904,18 @@ fn hidden_rotate_refusals_and_invalid_angles_leave_no_write() {
             "{what}: viewport count"
         );
     };
-    for direction in ["STANDARD", "ISO", "DIMETRIC", "TRIMETRIC"] {
-        for rotate in [None, Some(30.0)] {
-            let revision_before = revision(&app);
-            let layers_before = drawing(&app).layers().count();
-            let error = run_hidden_rotated(&mut app, &mut session, direction, 1.0, rotate)
-                .expect_err("non-orthographic HIDDEN is refused");
-            assert!(
-                format!("{error}").contains("drawing.view_hidden"),
-                "{direction} hidden rotate {rotate:?}: {error}"
-            );
-            assert_eq!(revision(&app), revision_before);
-            assert_eq!(drawing(&app).layers().count(), layers_before);
-            check_zero_write(&app, &format!("{direction} {rotate:?}"));
-        }
+    for rotate in [None, Some(30.0)] {
+        let revision_before = revision(&app);
+        let layers_before = drawing(&app).layers().count();
+        let error = run_hidden_rotated(&mut app, &mut session, "STANDARD", 1.0, rotate)
+            .expect_err("STANDARD HIDDEN is refused");
+        assert!(
+            format!("{error}").contains("drawing.view_hidden"),
+            "STANDARD hidden rotate {rotate:?}: {error}"
+        );
+        assert_eq!(revision(&app), revision_before);
+        assert_eq!(drawing(&app).layers().count(), layers_before);
+        check_zero_write(&app, &format!("STANDARD {rotate:?}"));
     }
     let revision_before = revision(&app);
     let error = run(

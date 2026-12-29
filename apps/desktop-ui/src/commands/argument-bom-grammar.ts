@@ -321,9 +321,10 @@ export function isDrawDimArgument(argument: string): boolean {
  * supported direction words (`FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD`)
  * followed by at most one finite scale in `(0, 1000]` and at most one finite
  * rotation in degrees, in either order, and an optional standalone `HIDDEN`
- * token (any position, at most once). `STANDARD` with `ROTATE` and any
- * non-orthographic or rotated `HIDDEN` stay syntactically accepted here; the
- * host refuses them by `drawing.view_rotate` / `drawing.view_hidden`. Mirrors
+ * token (any position, at most once). `HIDDEN` is accepted for the five
+ * orthographic and three axonometric directions; `STANDARD` with `ROTATE` and
+ * `STANDARD` with `HIDDEN` stay syntactically accepted here; the host refuses
+ * them by `drawing.view_rotate` / `drawing.view_hidden`. Mirrors
  * `drawtitle_argument.rs::drawview_argument`.
  */
 export function isDrawViewArgument(argument: string): boolean {

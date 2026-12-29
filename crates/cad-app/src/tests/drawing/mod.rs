@@ -489,6 +489,11 @@ mod drawview_five;
 // MAKE2D HLR pass, their paired viewport overrides, budgets, refusals and
 // persistence.
 mod view_hidden;
+// DRAWVIEW ISO/DIMETRIC/TRIMETRIC ... HIDDEN: ViewAxes takes the
+// projection_rotation u/v/depth rows; paired layers, DASHED, scale/rotate,
+// append/bands/limits, selection, budgets, undo/redo and snapshot reuse the
+// orthographic HIDDEN flow.
+mod hidden_axonometric;
 // DRAWVIEW ... HIDDEN: the hidden layer's DASHED linetype row is reused
 // case-insensitively or created once in the same transaction/undo step.
 mod hidden_view_linetype;

@@ -230,8 +230,9 @@ impl super::super::CadSession {
     /// either order, each at most once) are optional; an omitted scale is
     /// `1.0`, the accepted scale range is `(0, 1000]`, and `ROTATE` takes any
     /// finite number of degrees. `HIDDEN` is a standalone case-insensitive
-    /// token accepted at most once in any position; the host restricts it to
-    /// `FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM` (and refuses `ROTATE`) by
+    /// token accepted at most once in any position; the host accepts it for
+    /// `FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM` and `ISO`/`DIMETRIC`/`TRIMETRIC`
+    /// (with optional `ROTATE`) and refuses `STANDARD + HIDDEN` by
     /// `drawing.view_hidden`. `STANDARD` with `ROTATE` is syntactically
     /// accepted here and refused by the host's `drawing.view_rotate` check.
     pub(crate) fn drawview_argument(&self, argument: &str, text: &str) -> Result<(), String> {

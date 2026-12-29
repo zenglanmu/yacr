@@ -457,7 +457,7 @@ fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_accepted() {
         sheet2.viewports[0].model_to_paper.matrix[0][0]
     ));
 
-    // HIDDEN + ROTATE is accepted for orthographic shows: the paired layers
+    // HIDDEN + ROTATE is accepted for projected shows: the paired layers
     // rotate about their combined bounds centre and record it under the
     // visible layer; ROTATE 0 records nothing.
     for rotate in [Some(90.0), Some(0.0)] {
@@ -483,20 +483,38 @@ fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_accepted() {
     make_sheet(&mut app, &mut session);
     let revision = drawing(&app).revision();
     let layers = drawing(&app).layers().count();
-    for direction in ["STANDARD", "ISO", "DIMETRIC", "TRIMETRIC"] {
-        let error = run_hidden(&mut app, &mut session, direction, 1.0, None).unwrap_err();
-        assert!(
-            format!("{error}").contains("drawing.view_hidden"),
-            "{direction} HIDDEN must be refused by drawing.view_hidden: {error}"
-        );
-        assert_zero_write(&app, revision, 1, layers);
-    }
+    let error = run_hidden(&mut app, &mut session, "STANDARD", 1.0, None).unwrap_err();
+    assert!(
+        format!("{error}").contains("drawing.view_hidden"),
+        "STANDARD HIDDEN must be refused by drawing.view_hidden: {error}"
+    );
+    assert_zero_write(&app, revision, 1, layers);
     let error = run_hidden(&mut app, &mut session, "SIDE", 1.0, None).unwrap_err();
     assert!(
         format!("{error}").contains("drawing.view_unsupported"),
         "an unknown direction keeps the old unsupported code: {error}"
     );
     assert_zero_write(&app, revision, 1, layers);
+
+    // The axonometric directions now accept HIDDEN through the same paired
+    // visible/hidden layers and second viewport as the orthographic views.
+    for direction in ["ISO", "DIMETRIC", "TRIMETRIC"] {
+        let (mut app, mut session) = sheet_app(hidden_fixture());
+        make_sheet(&mut app, &mut session);
+        let outcome = run_hidden(&mut app, &mut session, direction, 1.0, None)
+            .unwrap_or_else(|error| panic!("{direction} HIDDEN: {error}"));
+        assert_eq!(outcome.diagnostics[0].code, "drawing.view_hidden_created");
+        assert!(
+            outcome.diagnostics[0]
+                .message
+                .contains(&format!("DRAWVIEW {direction} HIDDEN")),
+            "{}",
+            outcome.diagnostics[0].message
+        );
+        assert!(layer_named(&app, &format!("VIEW_{direction}")));
+        assert!(layer_named(&app, &format!("VIEW_HIDDEN_{direction}")));
+        assert_eq!(sheet(&app).viewports.len(), 2);
+    }
 }
 
 #[test]

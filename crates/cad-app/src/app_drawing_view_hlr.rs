@@ -1,16 +1,19 @@
 //! Hidden-line removal for `DRAWVIEW <direction> ... HIDDEN`.
 //!
-//! This is an explicit partial capability: only the five orthographic
-//! projected directions (`FRONT`, `RIGHT`, `LEFT`, `BACK`, `BOTTOM`) accept
-//! `HIDDEN`, the source is the stored display tessellation (the same geometry
-//! `MAKE2D` classifies), and the result is two static copy layers:
+//! This is an explicit partial capability: the five orthographic projected
+//! directions (`FRONT`, `RIGHT`, `LEFT`, `BACK`, `BOTTOM`) and the three
+//! axonometric directions (`ISO`, `DIMETRIC`, `TRIMETRIC`) accept `HIDDEN`,
+//! the source is the stored display tessellation (the same geometry `MAKE2D`
+//! classifies), and the result is two static copy layers:
 //!
 //! * `VIEW_<direction>` carries the visible runs;
 //! * `VIEW_HIDDEN_<direction>` carries the occluded runs.
 //!
 //! Both layers are model-space LINE rows flattened to paper `z = 0`, in the
-//! paper coordinates of `ViewAxes::from_direction` (identical to the
-//! `DRAWVIEW` rotation's paper axes). No display mesh fallback or exact B-rep
+//! paper coordinates of `ViewAxes::from_direction` (axis-aligned views) or
+//! `ViewAxes::from_view_rotation` (axonometric views; the `u`/`v`/depth rows of
+//! `projection_rotation`, identical to the `DRAWVIEW` rotation's paper axes).
+//! No display mesh fallback or exact B-rep
 //! sampling is invented: the collection uses only top-model entities outside
 //! the drawing-copy layers, exactly like the other projected-view sources.
 //!
@@ -74,42 +77,47 @@ pub(crate) const MAX_HIDDEN_PAIRS: usize = 1_000_000;
 pub(crate) const MAX_HIDDEN_SEGMENTS: usize = 5_000;
 /// Maximum total viewports (the top view plus four projected side views).
 const MAX_VIEWPORTS: usize = 5;
-/// The five orthographic directions that accept `HIDDEN`.
-const HIDDEN_DIRECTIONS: [&str; 5] = ["FRONT", "RIGHT", "LEFT", "BACK", "BOTTOM"];
+/// The projected directions that accept `HIDDEN`: five orthographic views and
+/// three axonometric views.
+const HIDDEN_DIRECTIONS: [&str; 8] = [
+    "FRONT",
+    "RIGHT",
+    "LEFT",
+    "BACK",
+    "BOTTOM",
+    "ISO",
+    "DIMETRIC",
+    "TRIMETRIC",
+];
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
     CadError::InvalidInput(format!("{code}: {detail}"))
 }
 
-/// Whether `direction` is one of the five orthographic `DRAWVIEW` directions
+/// Whether `direction` is one of the eight projected `DRAWVIEW` directions
 /// that accept `HIDDEN`.
-pub(crate) fn is_orthographic_direction(direction: &str) -> bool {
+pub(crate) fn is_hidden_direction(direction: &str) -> bool {
     HIDDEN_DIRECTIONS.contains(&direction)
 }
 
-/// The stable refusal for `HIDDEN` on a non-orthographic view.
-pub(crate) fn hidden_orthographic_only() -> CadError {
+/// The stable refusal for `HIDDEN` on `STANDARD` (three-view layout).
+pub(crate) fn hidden_standard_refusal() -> CadError {
     invalid(
         "drawing.view_hidden",
-        "hidden lines apply to orthographic projected views (FRONT, RIGHT, LEFT, BACK, BOTTOM) only",
+        "hidden lines apply to projected views (FRONT, RIGHT, LEFT, BACK, BOTTOM, ISO, DIMETRIC, \
+         TRIMETRIC) only",
     )
 }
 
 /// Validate a `DRAWVIEW ... HIDDEN` argument combination that the host owns.
 /// Returns `None` when `hidden` is false, for an unknown direction (so the
-/// historical `drawing.view_unsupported` refusal still wins) and for a valid
-/// orthographic request (`ROTATE` is accepted for orthographic HIDDEN views).
+/// historical `drawing.view_unsupported` refusal still wins) and for every
+/// projected direction. `STANDARD` keeps `drawing.view_hidden`.
 pub(crate) fn hidden_argument_error(hidden: bool, direction: &str) -> Option<CadError> {
     if !hidden {
         return None;
     }
-    if !matches!(
-        direction,
-        "FRONT" | "RIGHT" | "LEFT" | "BACK" | "BOTTOM" | "ISO" | "DIMETRIC" | "TRIMETRIC"
-    ) {
-        return None;
-    }
-    (!is_orthographic_direction(direction)).then(hidden_orthographic_only)
+    (direction == "STANDARD").then(hidden_standard_refusal)
 }
 
 struct HiddenLines {
@@ -209,7 +217,7 @@ fn lines_from_runs(runs: &[Vec<[f64; 2]>]) -> Vec<SemanticGeometry> {
 }
 
 fn generate_hidden_lines(drawing: &DrawingDatabase, direction: &str) -> CadResult<HiddenLines> {
-    let Some(axes) = ViewAxes::from_direction(direction) else {
+    let Some(axes) = hidden_axes(direction) else {
         return Err(invalid(
             "drawing.view_unsupported",
             format!("hidden lines are not available for {direction}"),
@@ -270,6 +278,16 @@ fn generate_hidden_lines(drawing: &DrawingDatabase, direction: &str) -> CadResul
         ));
     }
     Ok(HiddenLines { visible, hidden })
+}
+
+/// The HLR frame for one accepted `HIDDEN` direction. The six axis-aligned
+/// views keep `from_direction`; the axonometric views take the `u`/`v`/depth
+/// rows of the same `projection_rotation` the plain `DRAWVIEW` path uses.
+fn hidden_axes(direction: &str) -> Option<ViewAxes> {
+    if !is_hidden_direction(direction) {
+        return None;
+    }
+    ViewAxes::from_direction(direction).or_else(|| ViewAxes::from_view_rotation(direction))
 }
 
 fn layer_row(id: LayerId, name: String, attributes: LayerAttributes) -> LayerRow {

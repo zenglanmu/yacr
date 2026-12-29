@@ -53,9 +53,9 @@ pub struct DrawingViewInput {
     /// copy's own pre-rotation projected bounds centre. Any finite value is
     /// accepted; it only applies to a single projected view, not `STANDARD`.
     pub rotate: Option<f64>,
-    /// Write visible + hidden lines for an orthographic projected view
-    /// (`FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM`); refused for `STANDARD` and
-    /// axonometric views. `ROTATE` may accompany it.
+    /// Write visible + hidden lines for a projected view
+    /// (`FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM` or `ISO`/`DIMETRIC`/`TRIMETRIC`);
+    /// refused for `STANDARD`. `ROTATE` may accompany it.
     pub hidden: bool,
 }
 
@@ -319,7 +319,7 @@ impl Application {
         };
         if direction == "STANDARD" {
             if hidden {
-                return Err(crate::app_drawing_view_hlr::hidden_orthographic_only());
+                return Err(crate::app_drawing_view_hlr::hidden_standard_refusal());
             }
             if rotate.is_some() {
                 return Err(invalid(

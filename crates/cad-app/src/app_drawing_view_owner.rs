@@ -1,7 +1,7 @@
 //! Shared viewport ownership for selected drawing-copy layers.
 //!
 //! A projected viewport normally displays exactly one copy-geometry layer
-//! (`VIEW_*`, `SECTION_*`, `DETAIL_*`). `DRAWVIEW <orthographic> ... HIDDEN`
+//! (`VIEW_*`, `SECTION_*`, `DETAIL_*`). `DRAWVIEW <projected> ... HIDDEN`
 //! writes a paired visible + hidden-line view: its viewport keeps exactly two
 //! copy layers unfrozen, `VIEW_<dir>` and `VIEW_HIDDEN_<dir>`. Both layers
 //! belong to that one view, so selecting a copy row on either (or a set that
@@ -36,7 +36,8 @@ impl CopyLayers {
 
 /// The supported viewport that displays `selected`: either its sole unfrozen
 /// copy-geometry layer (the historical rule, kept verbatim) or the paired
-/// `VIEW_<dir>` + `VIEW_HIDDEN_<dir>` layers of one `DRAWVIEW ... HIDDEN` view.
+/// `VIEW_<dir>` + `VIEW_HIDDEN_<dir>` layers of one `DRAWVIEW ... HIDDEN` view
+/// (orthographic or axonometric).
 ///
 /// `selected` must be unfrozen in the matching viewport and be one of the
 /// owned copy layers. A viewport with any other unfrozen-copy set declines.

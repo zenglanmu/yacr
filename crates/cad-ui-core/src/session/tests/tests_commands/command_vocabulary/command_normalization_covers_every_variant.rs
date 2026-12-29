@@ -665,20 +665,28 @@ pub(crate) fn drawview_rotate_argument_accepts_finite_degrees_and_refuses_bad_fo
 }
 
 #[test]
-pub(crate) fn drawview_hidden_argument_is_orthographic_only_and_at_most_once() {
+pub(crate) fn drawview_hidden_argument_is_projected_and_at_most_once() {
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
     // A standalone HIDDEN token is accepted anywhere among the optional
-    // keyword/value pairs; the orthographic forms reach the sheet gate.
+    // keyword/value pairs; the projected forms (five orthographic and three
+    // axonometric directions) reach the sheet gate.
     for (argument, text) in [
         ("FRONT HIDDEN", "DRAWVIEW FRONT HIDDEN"),
         ("front hidden", "DRAWVIEW front hidden"),
         ("RIGHT HIDDEN SCALE 2", "DRAWVIEW RIGHT HIDDEN SCALE 2"),
         ("BACK SCALE 0.5 HIDDEN", "DRAWVIEW BACK SCALE 0.5 HIDDEN"),
         ("BOTTOM HIDDEN", "DRAWVIEW BOTTOM HIDDEN"),
+        ("ISO HIDDEN", "DRAWVIEW ISO HIDDEN"),
+        ("DIMETRIC HIDDEN", "DRAWVIEW DIMETRIC HIDDEN"),
+        (
+            "TRIMETRIC HIDDEN SCALE 2",
+            "DRAWVIEW TRIMETRIC HIDDEN SCALE 2",
+        ),
         ("FRONT HIDDEN ROTATE 90", "DRAWVIEW FRONT HIDDEN ROTATE 90"),
         ("FRONT ROTATE 0 HIDDEN", "DRAWVIEW FRONT ROTATE 0 HIDDEN"),
+        ("ISO HIDDEN ROTATE 45", "DRAWVIEW ISO HIDDEN ROTATE 45"),
     ] {
         let error = session.drawview_argument(argument, text).unwrap_err();
         assert!(
@@ -690,20 +698,15 @@ pub(crate) fn drawview_hidden_argument_is_orthographic_only_and_at_most_once() {
             "{text}: reached the drawing command's sheet gate: {error}"
         );
     }
-    // Non-orthographic and rotated HIDDEN forms are syntactically accepted and
-    // refused by the host's stable `drawing.view_hidden` code.
-    for (argument, text) in [
-        ("STANDARD HIDDEN", "DRAWVIEW STANDARD HIDDEN"),
-        ("ISO HIDDEN", "DRAWVIEW ISO HIDDEN"),
-        ("DIMETRIC HIDDEN", "DRAWVIEW DIMETRIC HIDDEN"),
-        ("TRIMETRIC HIDDEN", "DRAWVIEW TRIMETRIC HIDDEN"),
-    ] {
-        let error = session.drawview_argument(argument, text).unwrap_err();
-        assert!(
-            error.contains("drawing.view_hidden"),
-            "{text}: expected drawing.view_hidden, got {error}"
-        );
-    }
+    // `STANDARD` HIDDEN is syntactically accepted and refused by the host's
+    // stable `drawing.view_hidden` code.
+    let error = session
+        .drawview_argument("STANDARD HIDDEN", "DRAWVIEW STANDARD HIDDEN")
+        .unwrap_err();
+    assert!(
+        error.contains("drawing.view_hidden"),
+        "DRAWVIEW STANDARD HIDDEN: expected drawing.view_hidden, got {error}"
+    );
     // Duplicate HIDDEN and malformed trailing tokens stay argument-form errors.
     for (argument, text) in [
         ("FRONT HIDDEN HIDDEN", "DRAWVIEW FRONT HIDDEN HIDDEN"),

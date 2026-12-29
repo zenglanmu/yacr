@@ -1,6 +1,6 @@
 //! In-paper rotation of a `DRAWVIEW ... HIDDEN` pair.
 //!
-//! `DRAWVIEW <orthographic> ... HIDDEN ROTATE <deg>` spins every copied row of
+//! `DRAWVIEW <projected> ... HIDDEN ROTATE <deg>` spins every copied row of
 //! both the visible (`VIEW_<dir>`) and hidden (`VIEW_HIDDEN_<dir>`) layers
 //! about the centre of their **combined** pre-rotation projected bounds. The
 //! two layers keep their layer/space/id/draw_order/type_key; only the geometry
