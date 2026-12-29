@@ -80,3 +80,9 @@ python3 scripts/check-i18n.py
 - 新测试文件 511 行、`app_drawing_section_hatch.rs` 382 行，均 ≤1000；测试内构造 640 段虚线
   （ANSI32 命令级 cap 场景），单测实体数约 650，执行开销可控。
 - `docs/compatibility.md` 与 `docs/mechanical-command-target.md` 按约定留给主控更新。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`let mut truncated = false` → `let truncated;`（各分支必赋值，clippy unused_assignments）；测试闭包未使用 `x1/x2` 加下划线；`cargo fmt --all`。
+- 主控验证：`cad-app --lib section` 136 passed、`--lib ansi32` 12、`--lib section_cap_family1` 6、`cad-app --lib` 5764 / 3 ignored、`cad-ui-core --lib` 1674 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11138、file-size 7617、architecture 42、file-naming、command-docs 0 mismatches）全部通过。
+- 主控真实宿主证据：重建 debug host 嵌入 r304 dist 后，用 `scripts/capture-full.sh --no-build` + Weston headless 打开 `drawing-mechanical.ymodel`，probe 点 Sheet1 布局页签、工程图页签、成组序号按钮；读回 `stackButton=true`、7 个 `data-symbol-tool` 节（仅 balloon_stack display=contents/hidden=false，其余六节 none/hidden=true）、error=no error；产出 `docs/evidence/mechanical-ui-r305-2026-12-29/r305-balloon-stack-panel.png`（1600×931，171354 bytes）与日志。截图显示 Symbols 面板“工程图符号”的成组序号区（X/Y=35/200、序号 `1 2 3`、堆叠方向“向上”、间距 2、形状“圆形”、气泡大小、引线目标字段）；仅布局/DOM 证据。
