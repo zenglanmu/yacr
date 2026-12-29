@@ -27,9 +27,11 @@ pub use command_payload::{
     HostedOpeningInput, LevelEditInput, LevelInput, MassInput, MemberInput, PipeFittingInput,
     PipeInput, PileFoundationInput, RailingInput, RampInput, RebarInput, RebarSetInput,
     PlateInput, PrecastConnectionInput, PrecastElementInput, PrecastSegmentInput,
-    ReplaceComponentInput, RoomInput, SiteSplitInput, SketchDimensionKind, SlabInput,
+    RebarCoverInput, ReplaceComponentInput, RoofByFaceInput, RoomInput, SiteSplitInput,
+    SketchDimensionKind, SlabInput,
     SlabOpeningInput, StairInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
-    WallFoundationInput, WallInput, WeldsInput, WeldSymbolInput,
+    WallByFaceInput, WallFoundationInput, WallInput, WeldsInput, WeldSymbolInput,
+    WorkPlaneSetInput, WorkPlaneShowInput,
 };
 pub use command_payload::{
     BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,

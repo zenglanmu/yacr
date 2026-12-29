@@ -155,6 +155,16 @@ pub const PRECASTSEGMENT_SELECTOR: &str = "PRECASTSEGMENT";
 /// `SITESPLIT <x1> <y1> <x2> <y2> [name]`: split the selected topographical
 /// surface mesh along a vertical cutting plane.
 pub const SITESPLIT_SELECTOR: &str = "SITESPLIT";
+/// `COVER <distance> [name]`: the document's default concrete cover setting.
+pub const COVER_SELECTOR: &str = "COVER";
+/// `WALLBYFACE <thickness> [name]`: one wall extruded from a selected planar face.
+pub const WALLBYFACE_SELECTOR: &str = "WALLBYFACE";
+/// `ROOFBYFACE <thickness> [name]`: one roof extruded from a selected planar face.
+pub const ROOFBYFACE_SELECTOR: &str = "ROOFBYFACE";
+/// `WORKPLANESET <X|Y|Z> <offset>`: set the active viewport work plane.
+pub const WORKPLANESET_SELECTOR: &str = "WORKPLANESET";
+/// `WORKPLANESHOW [ON|OFF|TOGGLE]`: the session work-plane grid switch.
+pub const WORKPLANESHOW_SELECTOR: &str = "WORKPLANESHOW";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -698,6 +708,12 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     PRECASTCONNECTION_SELECTOR,
     PRECASTSEGMENT_SELECTOR,
     SITESPLIT_SELECTOR,
+    // The round-6 BIM typed lines and the work-plane session commands.
+    COVER_SELECTOR,
+    WALLBYFACE_SELECTOR,
+    ROOFBYFACE_SELECTOR,
+    WORKPLANESET_SELECTOR,
+    WORKPLANESHOW_SELECTOR,
     // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
     // selectors keep their name-only report/default dispatch.
     UCS_SELECTOR,

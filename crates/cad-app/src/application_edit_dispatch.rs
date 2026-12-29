@@ -184,6 +184,9 @@ impl Application {
             | CommandId::PrecastConnection
             | CommandId::PrecastSegment
             | CommandId::SiteSplit
+            | CommandId::RebarCover
+            | CommandId::WallByFace
+            | CommandId::RoofByFace
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

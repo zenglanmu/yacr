@@ -55,6 +55,11 @@
 // * `PRECASTCONNECTION <x> <y> <z> <size> [name]`
 // * `PRECASTSEGMENT <x1> <y1> <x2> <y2> <count> <thickness> <height> [name]`
 // * `SITESPLIT <x1> <y1> <x2> <y2> [name]`
+// * `COVER <distance> [name]`
+// * `WALLBYFACE <thickness> [name]`
+// * `ROOFBYFACE <thickness> [name]`
+// * `WORKPLANESET <X|Y|Z> <offset>`
+// * `WORKPLANESHOW [ON|OFF|TOGGLE]`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -231,4 +236,22 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   SITESPLIT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 4) }),
+  COVER: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 1) }),
+  WALLBYFACE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 1) }),
+  ROOFBYFACE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 1) }),
+  WORKPLANESET: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2
+        && ['X', 'Y', 'Z'].includes(parts[0].toUpperCase())
+        && isSignedDecimal(parts[1]);
+    },
+  }),
+  WORKPLANESHOW: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 0
+        || (parts.length === 1 && ['ON', 'OFF', 'TOGGLE'].includes(parts[0].toUpperCase()));
+    },
+  }),
 });

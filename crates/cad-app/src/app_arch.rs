@@ -36,6 +36,7 @@ use cad_kernel_adapter::{
 
 mod bolts;
 mod building_pad;
+mod by_face;
 mod circulation;
 mod color_fill_legend;
 mod equipment;
@@ -55,6 +56,7 @@ mod precast;
 mod precast_connections;
 mod railing;
 mod rebar;
+mod rebar_cover;
 mod region;
 mod site_split;
 mod slab;
@@ -63,6 +65,7 @@ mod tag;
 mod toposurface;
 mod translate;
 mod welds;
+mod work_plane;
 include!("native_connector.rs");
 
 pub(crate) use equipment::EquipmentKind;

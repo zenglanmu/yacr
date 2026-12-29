@@ -2,7 +2,7 @@
 //
 // The pure builder is executed, the command-line predicate is executed
 // directly, and the panel JSX is read as text (no JSX loader in the Node
-// runner). The catalogs keep the five new note-panel keys and the 11297-key
+// runner). The catalogs keep the five new note-panel keys and the 11302-key
 // set.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -102,10 +102,10 @@ test('the note panel exposes the justify select and keeps one cad_command funnel
   );
 });
 
-test('both catalogs carry the five justify keys and the 11297-key set', () => {
+test('both catalogs carry the five justify keys and the 11302-key set', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11297);
-  assert.equal(Object.keys(en).length, 11297);
+  assert.equal(Object.keys(zh).length, 11302);
+  assert.equal(Object.keys(en).length, 11302);
   assert.equal(zh['drawing.note_panel.justify'], '文本对齐');
   assert.equal(en['drawing.note_panel.justify'], 'Text alignment');
   assert.equal(zh['drawing.note_panel.justify_default'], '默认');

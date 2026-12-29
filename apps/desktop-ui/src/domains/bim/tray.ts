@@ -31,6 +31,7 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.browse', titleKey: 'bim.panel.browse', kind: 'bimQuery' },
   { id: 'bim.schedule_view', titleKey: 'bim.panel.schedules', kind: 'bimSchedule' },
   { id: 'bim.system_browser', titleKey: 'bim.item.system_browser', kind: 'bimSystemBrowser' },
+  { id: 'bim.cover', titleKey: 'bim.item.cover', kind: 'bimCover' },
   { id: 'bim.addins', titleKey: 'bim.item.addin_manifest', kind: 'bimAddins' },
   { id: 'bim.view_range', titleKey: 'bim.viewrange.title', kind: 'bimViewRange' },
   { id: 'bim.levels', titleKey: 'bim.panel.levels', kind: 'bimLevels' },

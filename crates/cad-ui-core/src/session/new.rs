@@ -246,9 +246,9 @@ impl CadSession {
             }
             return Err(unsupported_command_reason(text));
         };
-        // Bare selectors with a typed empty-argument form (`TAG`, `TOPOSURFACE`
-        // and `MATERIALTAG`) still carry their typed payload and must not fall
-        // through to the payload-free `CommandPayload::None` path.
+        // Bare selectors with a typed empty-argument form (`TAG`, `TOPOSURFACE`,
+        // `MATERIALTAG` and `WORKPLANESHOW`) still carry their typed payload and
+        // must not fall through to the payload-free `CommandPayload::None` path.
         if let Some(result) = self.bare_typed_argument(name, text) {
             return result;
         }

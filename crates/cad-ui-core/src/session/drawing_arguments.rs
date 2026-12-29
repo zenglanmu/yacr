@@ -16,6 +16,7 @@ mod bim_extra_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;
+mod bim_r6_arguments;
 mod bim_region_argument;
 mod ceiling_argument;
 pub(crate) use bim_extra_arguments::{
@@ -35,6 +36,10 @@ pub(crate) use bim_r3_arguments::{
 pub(crate) use bim_r5_arguments::{
     parse_precast_connection_argument, parse_precast_element_argument,
     parse_precast_rebar_argument, parse_precast_segment_argument, parse_site_split_argument,
+};
+pub(crate) use bim_r6_arguments::{
+    parse_rebar_cover_argument, parse_roof_by_face_argument, parse_wall_by_face_argument,
+    parse_work_plane_set_argument, parse_work_plane_show_argument,
 };
 pub(crate) use bim_region_argument::parse_bim_region_argument;
 pub(crate) use ceiling_argument::parse_ceiling_argument;

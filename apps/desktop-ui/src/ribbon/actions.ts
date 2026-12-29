@@ -173,6 +173,8 @@ export const SHELL_ACTIONS = Object.freeze({
   systemBrowser: 'systemBrowser',
   /** Opens the BIM tray's Add-Ins panel (the shell's plugin registry snapshot). */
   addins: 'addins',
+  /** Opens the BIM tray's cover settings panel (`COVER <distance> [name]`). */
+  cover: 'cover',
   /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.

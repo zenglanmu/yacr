@@ -135,7 +135,7 @@ const FOUNDATION = panel('bim.foundation', 'bim.panel.foundation', [
 const REINFORCEMENT = panel('bim.reinforcement', 'bim.panel.reinforcement', [
   { id: 'bim.rebar', labelKey: 'bim.item.rebar', icon: 'bimRebar', command: 'REBAR', large: true },
   { id: 'bim.rebar_set', labelKey: 'bim.item.rebar_set', icon: 'bimRebarSet', command: 'REBARSET' },
-  pending('bim.cover', 'bim.item.cover', 'bimCover'),
+  { id: 'bim.cover', labelKey: 'bim.item.cover', icon: 'bimCover', action: SHELL_ACTIONS.cover },
 ]);
 
 const CONNECTIONS = panel('bim.connections', 'bim.panel.connections', [
@@ -170,8 +170,8 @@ const PARAMETRIC_CUTS = panel('bim.parametric_cuts', 'bim.panel.parametric_cuts'
 ]);
 
 const WORK_PLANE = panel('bim.work_plane', 'bim.panel.work_plane', [
-  pending('bim.work_plane_set', 'bim.item.work_plane_set', 'axes', true, 'bim.pending.steel'),
-  pending('bim.work_plane_show', 'bim.item.work_plane_show', 'eye', false, 'bim.pending.steel'),
+  { id: 'bim.work_plane_set', labelKey: 'bim.item.work_plane_set', icon: 'axes', command: 'WORKPLANESET', large: true },
+  { id: 'bim.work_plane_show', labelKey: 'bim.item.work_plane_show', icon: 'eye', command: 'WORKPLANESHOW' },
 ]);
 
 // --- Precast --------------------------------------------------------------
@@ -319,8 +319,8 @@ const MASSING = panel('bim.massing', 'bim.panel.massing', [
 ]);
 
 const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
-  pending('bim.wall_by_face', 'bim.item.wall_by_face', 'rectang', true),
-  pending('bim.roof_by_face', 'bim.item.roof_by_face', 'home'),
+  { id: 'bim.wall_by_face', labelKey: 'bim.item.wall_by_face', icon: 'rectang', command: 'WALLBYFACE', large: true },
+  { id: 'bim.roof_by_face', labelKey: 'bim.item.roof_by_face', icon: 'home', command: 'ROOFBYFACE' },
   pending('bim.curtain_by_face', 'bim.item.curtain_by_face', 'grid'),
 ]);
 

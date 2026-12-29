@@ -217,6 +217,9 @@ impl CommandId {
                 | Self::PrecastConnection
                 | Self::PrecastSegment
                 | Self::SiteSplit
+                | Self::RebarCover
+                | Self::WallByFace
+                | Self::RoofByFace
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

@@ -17,6 +17,7 @@ mod bim_extra_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;
+mod bim_r6_arguments;
 mod bom_arguments;
 mod bom_export;
 mod classic_status;

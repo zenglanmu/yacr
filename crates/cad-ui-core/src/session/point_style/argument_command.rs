@@ -385,6 +385,20 @@ impl CadSession {
                 self.precast_segment_argument(argument, text)
             }
             super::super::commands::SITESPLIT_SELECTOR => self.site_split_argument(argument, text),
+            // The round-6 BIM typed lines and the work-plane session commands.
+            super::super::commands::COVER_SELECTOR => self.cover_argument(argument, text),
+            super::super::commands::WALLBYFACE_SELECTOR => {
+                self.wall_by_face_argument(argument, text)
+            }
+            super::super::commands::ROOFBYFACE_SELECTOR => {
+                self.roof_by_face_argument(argument, text)
+            }
+            super::super::commands::WORKPLANESET_SELECTOR => {
+                self.work_plane_set_argument(argument, text)
+            }
+            super::super::commands::WORKPLANESHOW_SELECTOR => {
+                self.work_plane_show_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

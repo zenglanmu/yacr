@@ -432,6 +432,12 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "PRECASTCONNECTION",
             "PRECASTSEGMENT",
             "SITESPLIT",
+            // The round-6 BIM typed lines and the work-plane session commands.
+            "COVER",
+            "WALLBYFACE",
+            "ROOFBYFACE",
+            "WORKPLANESET",
+            "WORKPLANESHOW",
             // The typed UCS family and point-cloud attach forms.
             "UCS",
             "UCSMAN",
