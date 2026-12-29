@@ -11,16 +11,23 @@
  * semantics do not change. */
 
 /* 2026 light palette measurements, sampled from the official interface:
-   title bar #d9d9d9, palette body #f5f5f5, browser tree #ffffff, category
-   header #e6e6e6, row hairline #e3e3e3, field edge #a6a6a6. Every rule below
+   title bar #d9d9d9 with a #bbbbbb bottom rule, palette body #f5f5f5,
+   browser tree #ffffff, category header #e6e6e6, row hairline #ececec,
+   field edge #a6a6a6 and the active blue indicator #0078d4. Every rule below
    stays inside the block's own BEM classes or tokens defined on `.bim-dock`. */
 .bim-dock {
   --bim-dock-head-bg: #d9d9d9;
+  --bim-dock-head-rule: #bbbbbb;
+  --bim-dock-head-ink: #3c3c3c;
   --bim-dock-body-bg: #f5f5f5;
   --bim-dock-ink: #1f1f1f;
-  --bim-dock-rule: #e3e3e3;
+  --bim-dock-muted: #666666;
+  --bim-dock-rule: #ececec;
   --bim-dock-field-edge: #a6a6a6;
   --bim-dock-category-bg: #e6e6e6;
+  --bim-dock-accent: #0078d4;
+  --bim-dock-scroll-track: #f2f2f2;
+  --bim-dock-scroll-thumb: #9a9a9a;
 }
 
 .bim-dock.concept-tray {
@@ -33,16 +40,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 0;
   background: transparent;
-  color: #2f2f2f;
+  color: var(--bim-dock-head-ink);
   cursor: pointer;
 }
-.bim-dock__hide:hover { background: rgba(0, 0, 0, .08); color: #000000; }
+.bim-dock__hide:hover { background: rgba(0, 0, 0, .08); color: #1f1f1f; }
 .bim-dock__hide:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 
 /* Two stacked palettes fill the top area. Each palette collapses to its title
@@ -58,7 +65,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--bim-dock-head-rule);
   background: var(--bim-dock-body-bg);
 }
 .bim-dock__palette[data-open='false'] { flex: 0 0 auto; }
@@ -67,11 +74,17 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 24px;
-  padding: 0 3px 0 0;
-  border-bottom: 1px solid #bcbcbc;
+  min-height: 20px;
+  padding: 0 2px 0 0;
+  border-bottom: 1px solid var(--bim-dock-head-rule);
   background: var(--bim-dock-head-bg);
-  color: var(--bim-dock-ink);
+  color: var(--bim-dock-head-ink);
+}
+/* The palette whose contents hold focus reads as the active panel: the title
+   bar darkens one step and gains the same blue edge the active tab uses. */
+.bim-dock__palette:focus-within > .bim-dock__palette-head {
+  background: #d0d0d0;
+  box-shadow: inset 2px 0 0 var(--bim-dock-accent);
 }
 /* The title row is a real button (collapse/expand); the hide control beside it
    is a separate button, so the two actions never nest inside each other. */
@@ -80,9 +93,9 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 23px;
-  padding: 0 4px 0 6px;
+  gap: 3px;
+  height: 19px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -90,29 +103,58 @@
   text-align: left;
   cursor: pointer;
 }
+.bim-dock__palette-toggle .icon { color: #5c5c5c; }
 .bim-dock__palette-toggle:hover { background: rgba(0, 0, 0, .07); }
 .bim-dock__palette-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .bim-dock__palette-title {
   min-width: 0;
   overflow: hidden;
-  font-size: 12px;
+  color: var(--bim-dock-head-ink);
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .bim-dock__palette-body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 5px 8px 8px;
+  padding: 4px 6px 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 /* The Project Browser pane is a white surface in the 2026 reference; the
    Properties pane keeps the light grey body above. */
 .bim-dock__palette[data-palette='browser'] > .bim-dock__palette-body {
+  padding: 4px 4px 0;
   background: #ffffff;
 }
+
+/* Classic thin scrollbars inside the dock only; the rest of the shell keeps
+   the shared scrollbar skin. */
+.bim-dock__palette-body,
+.bim-dock__tree,
+.bim-dock__more {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bim-dock-scroll-thumb) var(--bim-dock-scroll-track);
+}
+.bim-dock__palette-body::-webkit-scrollbar,
+.bim-dock__tree::-webkit-scrollbar,
+.bim-dock__more::-webkit-scrollbar { width: 12px; height: 12px; }
+.bim-dock__palette-body::-webkit-scrollbar-track,
+.bim-dock__tree::-webkit-scrollbar-track,
+.bim-dock__more::-webkit-scrollbar-track { background: var(--bim-dock-scroll-track); }
+.bim-dock__palette-body::-webkit-scrollbar-thumb,
+.bim-dock__tree::-webkit-scrollbar-thumb,
+.bim-dock__more::-webkit-scrollbar-thumb {
+  border: 3px solid var(--bim-dock-scroll-track);
+  border-radius: 0;
+  background: var(--bim-dock-scroll-thumb);
+}
+.bim-dock__palette-body::-webkit-scrollbar-thumb:hover,
+.bim-dock__tree::-webkit-scrollbar-thumb:hover,
+.bim-dock__more::-webkit-scrollbar-thumb:hover { background: #7d7d7d; }
 
 /* The remaining registered tray panels (Visibility/Graphics, BIM Browse,
  * Schedules, Instructor) stay reachable below the two palettes. They are closed
@@ -122,64 +164,105 @@
   max-height: 38%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--bim-dock-head-rule);
   background: var(--bim-dock-body-bg);
 }
-.bim-dock__more-panel { border-bottom: 1px solid var(--line-soft); }
+.bim-dock__more-panel { border-bottom: 1px solid var(--bim-dock-head-rule); }
 .bim-dock__more-summary {
+  position: relative;
   display: flex;
   align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
-  color: var(--text);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: .2px;
+  gap: 4px;
+  min-height: 20px;
+  padding: 0 6px 0 18px;
+  background: var(--bim-dock-head-bg);
+  color: var(--bim-dock-head-ink);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.4;
+  list-style: none;
   cursor: pointer;
   user-select: none;
 }
-.bim-dock__more-summary:hover { background: var(--hover); }
+.bim-dock__more-summary::-webkit-details-marker { display: none; }
+.bim-dock__more-summary::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -5px;
+  background: center / 9px 9px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 9 9'%3E%3Cpath d='M3 1.5l3 3-3 3' fill='none' stroke='%235c5c5c' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.bim-dock__more-panel[open] > .bim-dock__more-summary::before { transform: rotate(90deg); }
+.bim-dock__more-summary:hover { background: #d0d0d0; color: #1f1f1f; }
+.bim-dock__more-panel[open] > .bim-dock__more-summary {
+  background: #d0d0d0;
+  color: #1f1f1f;
+  font-weight: 600;
+}
+.bim-dock__more-panel:focus-within > .bim-dock__more-summary {
+  box-shadow: inset 2px 0 0 var(--bim-dock-accent);
+}
 .bim-dock__more-summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.bim-dock__more-body { padding: 4px 10px 10px; }
+.bim-dock__more-body {
+  padding: 4px 6px 8px;
+  background: var(--bim-dock-body-bg);
+}
 
 /* Properties ------------------------------------------------------------- */
-.bim-dock__properties { display: flex; flex-direction: column; gap: 5px; }
-.bim-dock__type { display: flex; flex-direction: column; gap: 3px; }
+.bim-dock__properties { display: flex; flex-direction: column; gap: 4px; }
+.bim-dock__type { display: flex; flex-direction: column; gap: 2px; }
 .bim-dock__caption {
-  color: var(--text-muted);
+  color: var(--bim-dock-muted);
   font-size: 10px;
-  letter-spacing: .3px;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
 }
 .bim-dock__type-field {
   width: 100%;
-  min-height: 24px;
-  padding: 0 6px;
+  min-height: 26px;
+  padding: 0 24px 0 7px;
   border: 1px solid var(--bim-dock-field-edge);
   border-radius: 2px;
-  background: #ffffff;
-  color: var(--text-muted);
+  background-color: #ffffff;
+  /* A decorative drop-down caret, aligned with the search magnifier's gutter;
+     the control stays the same read-only input. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235c5c5c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 10px 6px;
+  color: #3c3c3c;
   font: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .bim-dock__type-field:disabled {
   opacity: 1;
-  color: var(--text-muted);
-  -webkit-text-fill-color: var(--text-muted);
+  border-color: var(--bim-dock-field-edge);
+  background-color: #f5f5f5;
+  color: #5c5c5c;
+  -webkit-text-fill-color: #5c5c5c;
   cursor: default;
 }
 .bim-dock__hint {
   margin: 0;
-  color: var(--text-muted);
+  padding: 0 1px;
+  color: var(--bim-dock-muted);
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 .bim-dock__section-title {
-  margin: 6px 0 1px;
+  margin: 5px 0 1px;
+  padding: 0 1px;
   color: var(--bim-dock-ink);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0;
+  line-height: 1.4;
 }
 .bim-dock__group {
   padding-top: 0;
@@ -187,15 +270,16 @@
 }
 /* Category header: the reference draws a full-width light grey band across
    the palette with the category name in dark ink. The negative inline margin
-   cancels the palette body's 8px gutter so the band reaches both edges. */
+   cancels the palette body's 6px gutter so the band reaches both edges. */
 .bim-dock__group-title {
-  margin: 4px -8px 2px;
-  padding: 3px 8px;
+  margin: 3px -6px 1px;
+  padding: 2px 6px;
   background: var(--bim-dock-category-bg);
   color: #2f2f2f;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0;
+  line-height: 1.55;
 }
 .bim-dock__rows {
   display: flex;
@@ -207,58 +291,65 @@
 }
 .bim-dock__row {
   display: grid;
-  grid-template-columns: minmax(72px, 48%) 1fr;
-  gap: 6px;
-  min-height: 22px;
+  grid-template-columns: minmax(72px, 44%) minmax(0, 1fr);
+  gap: 0;
+  min-height: 19px;
   align-items: center;
   border-bottom: 1px solid var(--bim-dock-rule);
 }
 .bim-dock__row-label {
+  min-width: 0;
   overflow: hidden;
-  color: var(--text-dim);
+  padding: 0 6px 0 3px;
+  border-right: 1px solid var(--bim-dock-rule);
+  color: #444444;
   font-size: 11px;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .bim-dock__row-value {
+  min-width: 0;
   overflow: hidden;
+  padding: 0 3px 0 6px;
   color: var(--bim-dock-ink);
   font-size: 11px;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bim-dock__row-value.is-empty { color: var(--text-muted); text-align: center; }
+.bim-dock__row-value.is-empty { color: #8a8a8a; text-align: center; }
 .bim-dock__pending {
   margin: 0;
-  padding: 5px 7px;
-  border: 1px dashed var(--line-soft);
-  border-radius: 3px;
-  background: var(--stripe);
-  color: var(--text-muted);
+  padding: 4px 6px;
+  border: 1px dashed #b8b8b8;
+  border-radius: 2px;
+  background: #fafafa;
+  color: #5c5c5c;
   font-size: 10.5px;
   line-height: 1.4;
 }
 .bim-dock__action {
-  min-height: 26px;
-  margin-top: 2px;
+  min-height: 24px;
+  margin-top: 1px;
   padding: 0 10px;
   border: 1px solid var(--bim-dock-field-edge);
   border-radius: 2px;
   background: #ffffff;
-  color: var(--text);
+  color: var(--bim-dock-ink);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
-.bim-dock__action:hover { background: var(--hover); }
+.bim-dock__action:hover { background: #e9e9e9; }
 .bim-dock__action:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 
 /* Project Browser -------------------------------------------------------- */
 .bim-dock__browser { display: flex; flex-direction: column; gap: 3px; }
 .bim-dock__search {
   width: 100%;
-  min-height: 26px;
-  padding: 0 6px 0 26px;
+  min-height: 25px;
+  padding: 0 6px 0 27px;
   border: 1px solid var(--bim-dock-field-edge);
   border-radius: 2px;
   /* The reference draws a magnifier leading the search field; the glyph is a
@@ -267,37 +358,37 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='6.75' cy='6.75' r='4' fill='none' stroke='%235c5c5c' stroke-width='1.4'/%3E%3Cpath d='M10 10l4 4' stroke='%235c5c5c' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: 7px center;
-  background-size: 13px 13px;
-  color: var(--text);
+  background-size: 14px 14px;
+  color: var(--bim-dock-ink);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
 }
-.bim-dock__search::placeholder { color: var(--text-muted); }
+.bim-dock__search::placeholder { color: #808080; }
 .bim-dock__search:focus { outline: 2px solid var(--focus); outline-offset: -1px; }
 .bim-dock__empty {
-  margin: 2px 0 2px 8px;
-  color: var(--text-muted);
+  margin: 3px 0 3px 20px;
+  color: var(--bim-dock-muted);
   font-size: 11px;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 .bim-dock__error { color: var(--danger); }
 .bim-dock__section {
-  padding-top: 2px;
-  border-top: 1px solid var(--line-soft);
+  padding-top: 1px;
+  border-top: 1px solid #e6e6e6;
 }
 .bim-dock__section-head {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
-  min-height: 24px;
-  padding: 0 3px;
+  min-height: 21px;
+  padding: 0 3px 0 2px;
   border: 0;
-  border-radius: 2px;
+  border-radius: 0;
   background: transparent;
   color: var(--bim-dock-ink);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -313,18 +404,20 @@
 }
 .bim-dock__section-count {
   margin-left: auto;
-  color: #666666;
+  padding-right: 2px;
+  color: var(--bim-dock-muted);
   font-size: 10px;
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .bim-dock__list { margin: 0; padding: 0; list-style: none; }
 .bim-dock__node-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   min-height: 20px;
-  padding-right: 3px;
-  border-radius: 2px;
+  padding-right: 4px;
+  border-radius: 0;
 }
 .bim-dock__node-row:hover { background: #ededed; }
 .bim-dock__chevron,
@@ -334,20 +427,20 @@
   align-items: center;
   justify-content: center;
   width: 14px;
-  height: 16px;
+  height: 14px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-dim);
+  color: #5c5c5c;
   cursor: pointer;
 }
 .bim-dock__chevron:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
-.bim-dock__node-icon { flex: 0 0 auto; color: var(--text-dim); }
+.bim-dock__node-icon { flex: 0 0 auto; color: #5c5c5c; }
 .bim-dock__node-name {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: #2b2b2b;
+  color: #1f1f1f;
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -366,7 +459,7 @@
 .bim-dock__node-name.is-action:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .bim-dock__node-meta {
   margin-left: auto;
-  color: #666666;
+  color: var(--bim-dock-muted);
   font-size: 9.5px;
   white-space: nowrap;
 }
@@ -399,14 +492,14 @@
   font-size: 10.5px;
 }
 .bim-schedule__select {
-  height: 20px;
+  height: 21px;
   min-width: 0;
-  padding: 0 4px;
-  border: 1px solid var(--line);
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
   border-radius: 2px;
-  background: var(--field);
+  background: #ffffff;
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .bim-schedule__groups {
   display: flex;
@@ -464,14 +557,14 @@
   font-size: 10.5px;
 }
 .bim-schedule__input {
-  height: 20px;
+  height: 21px;
   min-width: 0;
-  padding: 0 4px;
-  border: 1px solid var(--line);
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
   border-radius: 2px;
-  background: var(--field);
+  background: #ffffff;
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 /* The BIM level manager (`LEVEL`/`LEVELEDIT`). */
@@ -486,13 +579,13 @@
 }
 .bim-levels__input {
   width: 6rem;
-  height: 20px;
-  padding: 0 4px;
-  border: 1px solid var(--line);
+  height: 21px;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
   border-radius: 2px;
-  background: var(--field);
+  background: #ffffff;
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 .bim-levels__input--name { width: 8rem; }
 .bim-levels__list { list-style: none; margin: 0; padding: 0; }
@@ -524,9 +617,9 @@
   flex: 0 0 auto;
   display: flex;
   align-items: stretch;
-  gap: 1px;
+  gap: 0;
   min-width: 0;
-  padding-bottom: 1px;
+  padding-bottom: 0;
   overflow-x: auto;
   overflow-y: hidden;
   border-bottom: 1px solid #d0d0d0;
@@ -534,24 +627,26 @@
 }
 .bim-dock__tab {
   flex: 0 0 auto;
-  height: 24px;
+  height: 22px;
   padding: 0 7px;
   border: 0;
   border-top: 2px solid transparent;
-  border-radius: 2px 2px 0 0;
+  border-radius: 0;
   background: transparent;
   color: var(--bim-tab-ink, #3c3c3c);
   font: inherit;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
 }
 .bim-dock__tab:hover:not(.is-active) { background: #ededed; color: var(--bim-dock-ink); }
 .bim-dock__tab.is-active {
   background: #ffffff;
-  border-top-color: var(--accent);
+  border-top-color: var(--bim-dock-accent);
+  box-shadow: inset 1px 0 0 #d0d0d0, inset -1px 0 0 #d0d0d0;
   color: var(--bim-dock-ink);
+  font-weight: 500;
 }
 .bim-dock__tab:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 
@@ -566,7 +661,7 @@
 .bim-dock__tree {
   flex: 1 1 auto;
   min-height: 0;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: #ffffff;
@@ -583,7 +678,7 @@
    light-grey fill with a hairline box, not a blue accent bar. */
 .bim-dock__node-row.is-active {
   background: #e9e9e9;
-  box-shadow: inset 0 0 0 1px #d2d2d2;
+  box-shadow: inset 0 0 0 1px #c4c4c4;
 }
 .bim-dock__node-row.is-active .bim-dock__node-name { color: var(--bim-dock-ink); }
 
@@ -634,7 +729,33 @@
   gap: 8px;
   cursor: pointer;
   font-weight: 600;
+  min-height: 20px;
   padding: 2px 4px;
+  font-size: 11px;
 }
 .bim-system-browser__category { padding-left: 10px; }
 .bim-system-browser__rows { margin: 2px 0 4px; padding-left: 10px; }
+
+/* Shared controls inside the BIM dock's remaining tray panels. Scoped under
+   `.bim-dock` so the generic tray in other domains keeps its own metrics and
+   the panels keep their semantic text/status colours. */
+.bim-dock .concept-panel__hint {
+  margin: 0 0 5px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.bim-dock .concept-panel__action {
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--bim-dock-field-edge);
+  border-radius: 2px;
+  background: #ffffff;
+  font-size: 11px;
+  cursor: pointer;
+}
+.bim-dock .concept-panel__action:hover:not(:disabled) { background: #e9e9e9; }
+.bim-dock .concept-panel__action:disabled { cursor: default; }
+.bim-dock .concept-rows li {
+  min-height: 20px;
+  border-bottom-color: var(--bim-dock-rule);
+}
