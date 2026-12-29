@@ -44,8 +44,13 @@ pub const MAX_BLOCK_FIT_ANCHOR: u8 = BLOCK_FIT_ANCHOR_BOTTOM_CENTER;
 /// Kind-7 fit flag: derive the Y scale from the fitted X scale when the block's
 /// Y extent is larger than half its X extent; otherwise leave Y at unit scale.
 pub const BLOCK_FIT_FLAG_Y_FOLLOW_X: u8 = 1;
+/// Kind-7 fit flag: mirror the block about its local YZ plane (X sign flips).
+pub const BLOCK_FIT_FLAG_MIRROR_X: u8 = 2;
+/// Kind-7 fit flag: mirror the block about its local XZ plane (Y sign flips).
+pub const BLOCK_FIT_FLAG_MIRROR_Y: u8 = 4;
 /// Every kind-7 fit flag this host understands.
-pub const BLOCK_FIT_KNOWN_FLAGS: u8 = BLOCK_FIT_FLAG_Y_FOLLOW_X;
+pub const BLOCK_FIT_KNOWN_FLAGS: u8 =
+    BLOCK_FIT_FLAG_Y_FOLLOW_X | BLOCK_FIT_FLAG_MIRROR_X | BLOCK_FIT_FLAG_MIRROR_Y;
 /// A positive target component at or below this threshold is treated as an
 /// explicit scale rather than a world-size fit (the `-1` sentinel falls
 /// here and leaves the axis at unit scale).

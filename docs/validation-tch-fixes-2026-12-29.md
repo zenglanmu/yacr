@@ -117,3 +117,16 @@
   2. **Ctrl+1 不请求插件属性提供者**：快捷键只翻转 `propertiesOpen`，不调用 `requestProperties`，TCH 面板不出现（只有 ribbon/PROPERTIES 命令的 `openProperties` 路径才请求）。修复：`apps/desktop-ui/src/shell/use-shell-shortcuts.ts` 的 Ctrl+1 改为经 `shortcutAction(layout,'properties')` 路由：已开则 `setPropertiesOpen(false)`，未开则调用 provider-aware 的 `openProperties()`；`App.tsx` 传入 `propertiesOpen/openProperties`；同步 3 个源码契约测试（properties/mobile-actions/popup-lifecycle）。
 - 复跑命令（env）：`YACR_PROBE_CAD_SCRIPT_FILE=docs/evidence/tch-fixes-r306-2026-12-29/probe-select-props.js YACR_PROBE_CAD_SCRIPT_AT=12 YACR_PROBE_CAD_SCRIPT_READBACK=6 bash scripts/capture-full.sh --dwg plugins/tch/fixtures/samples/hvac-vent-demo.dwg --out <png> --at 24`；3D 用 `probe-switch3d.js`（AT=10，`--at 20`）。
 - 验收边界：探针触发为合成 DOM/IPC 事件，不是真实鼠标/键盘；Linux Wayland 真 GPU（Vulkan）；截图只证明布局/DOM/几何观感，不冒充 Windows/macOS/Android/Web 运行时或人眼全流程验收。
+
+## 6. 补验：TCH 墙体在三维视图的高度（r306 追加，2026-12-29）
+
+- `r306-tch-3d.png` 用的是 `hvac-vent-demo.dwg`：该文件里建筑墙体是**普通 ACAD 多段线/线**（解码诊断只有 TCH_AIRLETS/DUCTNODE/VENTPIPE/MULTILEADER/PIPEVALVE，没有 TCH_WALL/TCH_OPENING），
+  spatial 视图只替换有三维参数模型的 TCH 类，普通 2D 图元按 CAD 常规继续以平面线显示，所以该截图里只有风管是三维、墙体仍为两根平面线，属预期；**不能**用它证明 TCH 墙体三维。
+- 用带 `TCH_WALL` 的夹具复验：
+  - `electrical-demo.dwg`（TCH_WALL=74、TCH_OPENING=28）：`SWITCH2D3D` + 两次 `ZOOM 2`，状态栏“3D 透视”、ViewCube 顶/前/右；两层平面被拉起为有高度的墙体棱柱（黑/彩色墙线有 Z 向竖边与顶边），桥架（TCH_CABLETRAY）位于抬高 Z 的三维位置。截图 `docs/evidence/tch-fixes-r306-2026-12-29/r306-tch-3d-walls-electrical.png`（日志同名 `.log`）。
+  - `radiator-demo.dwg`（TCH_WALL=153、TCH_OPENING=81）：插件 `decodeView(spatial)` 输出 3269/3507 实体带 Z，Z 范围 -25..3012.5；3D 截图 `r306-tch-3d-walls-radiator.png` 可见墙体棱柱、门/窗 3D 块与散热器。
+- 复验时发现并修复：**3D 门/窗源块被按“单位块”二次放大**。`$TCHSYS$WIN3D`/`$TCHSYS$DOOR3D`（及图纸内定义的 TCH 3D 门窗块）是**名义尺寸真实几何**（探针：WIN3D 局部 1200×50×1800、DOOR3D 约 900×60×2100），
+  但 `openingSourceBlockPrimitives` 原来对 block3d 也发 kind-5 原样 scale={width,thickness,height}，导致 3D 视图中门窗块被放大数百倍（radiator-demo 首帧整屏是巨大的蓝/褐门窗面，遮住墙体）。修复：
+  - 插件 `entities/architecture/opening.ts`：block3d 改为 kind-7 fit 块（`targetSize={width,thickness,height}`、`anchor=CENTER_XY`、rotation=opening.angle），由宿主量取块内真实尺寸后缩放到洞口大小；
+    2D 单位符号块（block2d 回退）仍走原 kind-5 affine。`mirror` 通过块 fit 新标志保留（BLOCK_FIT_FLAG_MIRROR_X=2 / MIRROR_Y=4；宿主 `vendor.rs`+`append_vendor_fragments.rs` 应用符号，`cad-ui-core` 解析门禁与插件 `abi/types.ts`/`block-fit.ts` 同步放宽 known flags 到 1|2|4）。
+  - 测试：插件 `node --test test/*.test.ts` 762 passed（更新 spatial opening block 3 项并新增 unit 2D fallback 1 项、block-fit flags 校验）；cad-app `block_fit` 6 passed（新增 mirror flag 测试）；cad-ui-core `block_fit` 3 passed。

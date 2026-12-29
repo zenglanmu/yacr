@@ -239,3 +239,49 @@ pub(crate) fn a_block_fit_with_an_unknown_handle_draws_nothing() {
     let points = scene_points(&db, primitive);
     assert!(points.is_empty(), "no invented geometry: {points:?}");
 }
+
+#[test]
+pub(crate) fn a_block_fit_mirror_flag_flips_the_block_axes() {
+    // A real-size 3D door/window block (nominal 1200 x 100 x 1800, like the
+    // `$TCHSYS$WIN3D` definition in TCH drawings) is fitted to the opening size.
+    let db = fit_db(
+        &[(point(0.0, 0.0, 0.0), point(1200.0, 100.0, 1800.0))],
+        point(0.0, 0.0, 0.0),
+    );
+    let fitted = scene_points(
+        &db,
+        VendorPrimitive::BlockFit {
+            block: 0xABCD,
+            origin: point(0.0, 0.0, 0.0),
+            target_size: point(900.0, 100.0, 1500.0),
+            rotation: 0.0,
+            anchor: crate::vendor::BLOCK_FIT_ANCHOR_ORIGIN,
+            flags: 0,
+        },
+    );
+    assert!(has_point(&fitted, [0.0, 0.0, 0.0]), "start: {fitted:?}");
+    assert!(
+        has_point(&fitted, [900.0, 100.0, 1500.0]),
+        "fitted end: {fitted:?}"
+    );
+
+    let mirrored = scene_points(
+        &db,
+        VendorPrimitive::BlockFit {
+            block: 0xABCD,
+            origin: point(0.0, 0.0, 0.0),
+            target_size: point(900.0, 100.0, 1500.0),
+            rotation: 0.0,
+            anchor: crate::vendor::BLOCK_FIT_ANCHOR_ORIGIN,
+            flags: crate::vendor::BLOCK_FIT_FLAG_MIRROR_X | crate::vendor::BLOCK_FIT_FLAG_MIRROR_Y,
+        },
+    );
+    assert!(
+        has_point(&mirrored, [-900.0, -100.0, 1500.0]),
+        "mirrored end: {mirrored:?}"
+    );
+    assert!(
+        !has_point(&mirrored, [900.0, 100.0, 1500.0]),
+        "unmirrored corner must not survive: {mirrored:?}"
+    );
+}

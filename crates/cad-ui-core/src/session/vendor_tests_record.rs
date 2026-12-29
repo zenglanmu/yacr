@@ -591,7 +591,7 @@ pub(crate) fn a_block_fit_with_invalid_anchor_flags_block_or_rotation_is_rejecte
             target_size: *target_size,
             rotation: *rotation,
             anchor: *anchor,
-            flags: 2,
+            flags: 8,
         });
         variants.push(VendorPrimitive::BlockFit {
             block: 0x2c,

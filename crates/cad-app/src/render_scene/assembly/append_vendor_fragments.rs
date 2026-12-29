@@ -539,8 +539,16 @@ fn block_fit_scale(target: &Point3, extents: &Point3, flags: u8) -> Point3 {
         axis(target.y, extents.y)
     };
     Point3 {
-        x,
-        y,
+        x: if flags & BLOCK_FIT_FLAG_MIRROR_X != 0 {
+            -x
+        } else {
+            x
+        },
+        y: if flags & BLOCK_FIT_FLAG_MIRROR_Y != 0 {
+            -y
+        } else {
+            y
+        },
         z: axis(target.z, extents.z),
     }
 }
