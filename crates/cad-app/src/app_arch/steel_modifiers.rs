@@ -1,6 +1,6 @@
-//! Steel member end modifiers: `SHORTEN` and `MITER`.
+//! Steel member end modifiers: `SHORTEN`, `MITER`, `CORNERCUT` and `COPE`.
 //!
-//! Both commands edit **one selected rectangular structural member**: a
+//! All four commands edit **one selected rectangular structural member**: a
 //! top-level `Body3d` exact solid whose BIM category is `beam` or `brace` and
 //! whose stored `Identity Data` carries finite real `StartX/Y/Z` and
 //! `EndX/Y/Z` coordinates. That stored baseline and the `Dimensions`
@@ -20,13 +20,14 @@
 //!
 //! `START`/`END` in the payload are case-insensitive. The chosen end's
 //! **outward** direction is `o = +d` for `END` and `o = -d` for `START`; every
-//! cutter is an oriented closed box strictly outside the kept material, and the
-//! kept body is the exact Boolean **subtract** `left = original B-rep`,
-//! `right = cutter B-rep` through the injected solid modeler.
+//! cutter is an oriented closed prism, and the kept body is the exact Boolean
+//! **subtract** `left = original B-rep`, `right = cutter B-rep` through the
+//! injected solid modeler.
 //!
-//! The cutter box adds `margin = max(0.05, 5% of the larger half-section)`
-//! beyond the section and beyond the cut axis so no cutter face is coincident
-//! with a member face.
+//! The cutter margin is `margin = max(0.05, 5% of the larger half-section)`:
+//! `SHORTEN`, `MITER` and `COPE` extend their cutters past the member faces
+//! they clear, and `CORNERCUT` extends its prism past the end face only (its
+//! triangle vertices lie on the declared section boundary).
 //!
 //! # `SHORTEN <START|END> <distance>`
 //!
@@ -75,6 +76,43 @@
 //! which the command evaluates in closed form. A non-positive or non-finite
 //! remaining volume refuses as `miter.geometry` before the kernel runs.
 //!
+//! # `CORNERCUT <START|END> <leg>`
+//!
+//! `leg` must be finite and satisfy `0 < leg <= min(Width, Height)`
+//! (`cornercut.leg`). It must also fit the declared baseline length
+//! (`leg <= L`) and leave a finite positive volume (`cornercut.geometry`).
+//! The command removes the triangular prism at the `(+side, +vertical)`
+//! section corner of the chosen end: in the section frame the right-triangle
+//! cross-section has the corners
+//!
+//! ```text
+//! (Width/2, Height/2), (Width/2 - leg, Height/2), (Width/2, Height/2 - leg)
+//! ```
+//!
+//! and is swept along the outward axis `o` from `-leg` (`end - leg·o`, inside
+//! the member) to `+margin` (`end + margin·o`, past the end face, so no cutter
+//! face is coplanar with the end face). Because `leg <= min(Width, Height)`
+//! the triangle lies wholly inside the declared section, so the removed
+//! material is the exact right triangular prism `0.5 · leg³` and the remaining
+//! volume is `Width · Height · L - 0.5 · leg³`. The declared `Identity Data`
+//! `StartX/Y/Z`/`EndX/Y/Z` and `Dimensions.Length` stay unchanged; the command
+//! writes `Dimensions.Volume` and `Dimensions.CornerCutLeg = leg`.
+//!
+//! # `COPE <START|END> <depth> <length>`
+//!
+//! `depth` must be finite and satisfy `0 < depth < Height` (`cope.depth`);
+//! `length` must be finite and satisfy `0 < length < L` (`cope.length`). The
+//! command removes a rectangular top notch at the chosen end: across `side` it
+//! spans the whole width plus `margin` on both sides, across `vertical` it
+//! runs from `Height/2 - depth` (the exact notch floor) to
+//! `Height/2 + margin` (past the top face), and along `o` from `-length`
+//! (inside the member) to `+margin` (past the end face). The removed material
+//! is `Width · depth · length`, so the remaining volume is
+//! `Width · Height · L - Width · depth · length`. `Identity Data`
+//! `StartX/Y/Z`/`EndX/Y/Z` and `Dimensions.Length` stay unchanged; the command
+//! writes `Dimensions.Volume`, `Dimensions.CopeDepth = depth` and
+//! `Dimensions.CopeLength = length`.
+//!
 //! # What is written back
 //!
 //! One transaction / one revision / one undo step replaces the member's
@@ -91,9 +129,18 @@
 //!   baseline point, so the declared baseline and its centreline length do not
 //!   move). It writes the exact reduced `Dimensions.Volume` and
 //!   `Dimensions.MiterAngle = angle_deg`.
+//! * `CORNERCUT` **keeps** `Identity Data` `StartX/Y/Z`/`EndX/Y/Z` and
+//!   `Dimensions.Length = L` and writes the exact reduced
+//!   `Dimensions.Volume` and `Dimensions.CornerCutLeg = leg`.
+//! * `COPE` **keeps** `Identity Data` `StartX/Y/Z`/`EndX/Y/Z` and
+//!   `Dimensions.Length = L` and writes the exact reduced
+//!   `Dimensions.Volume`, `Dimensions.CopeDepth = depth` and
+//!   `Dimensions.CopeLength = length`.
 //!
-//! The success diagnostic is `shorten.applied` / `miter.applied` and names the
-//! member, the end, the distance/angle and the old/new length or volume.
+//! The success diagnostic is `shorten.applied` / `miter.applied` /
+//! `cornercut.applied` / `cope.applied` and names the member, the end and the
+//! distance/angle/leg/depth/length together with the old/new length or
+//! volume.
 //!
 //! # Honest limits
 //!
@@ -121,6 +168,8 @@ use cad_history::{drawing_patch, DrawingUndoRecord};
 use cad_kernel_adapter::{
     execute_solid, BooleanOp, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
 };
+
+mod corner_cope;
 
 /// Smallest cutter margin around the section and past the cut axis.
 const CUT_MARGIN: f64 = 0.05;
