@@ -65,6 +65,14 @@ impl DrawingHistoryStep {
                     + row.reason.as_deref().map_or(0, str::len);
             }
         }
+        for patch in &self.bim_definition_patches {
+            bytes += std::mem::size_of::<cad_db::BimDefinitionsPatch>();
+            for table in [&patch.before, &patch.after] {
+                for row in table.iter() {
+                    bytes += bim_definition_bytes(row);
+                }
+            }
+        }
         bytes
     }
 }
@@ -112,4 +120,59 @@ fn bim_element_bytes(element: &cad_db::BimElement) -> usize {
         }
     }
     bytes
+}
+
+/// Estimated retained bytes of one shared BIM definition row (both sides of a
+/// table patch are counted, like `bim_element_bytes`).
+fn bim_definition_bytes(row: &cad_db::BimDefinition) -> usize {
+    let mut bytes = std::mem::size_of::<cad_db::BimDefinition>();
+    match row {
+        cad_db::BimDefinition::Level {
+            id, name, source, ..
+        }
+        | cad_db::BimDefinition::Material {
+            id, name, source, ..
+        } => {
+            bytes += id.len() + name.len();
+            bytes += bim_source_bytes(source);
+        }
+        cad_db::BimDefinition::Type {
+            id,
+            name,
+            class,
+            category,
+            psets,
+            source,
+            ..
+        } => {
+            bytes += id.len() + name.len();
+            bytes += class.as_deref().map_or(0, str::len);
+            bytes += category.as_deref().map_or(0, str::len);
+            bytes += bim_source_bytes(source);
+            for set in psets {
+                bytes += std::mem::size_of::<cad_db::BimPropertySet>() + set.name.len();
+                for property in &set.properties {
+                    bytes += std::mem::size_of::<cad_db::BimProperty>() + property.name.len();
+                    match &property.value {
+                        cad_db::BimValue::Text(text) => bytes += text.len(),
+                        cad_db::BimValue::Real { ifc_type, unit, .. } => {
+                            bytes += ifc_type.as_deref().map_or(0, str::len);
+                            bytes += unit.as_deref().map_or(0, str::len);
+                        }
+                        cad_db::BimValue::Integer(_)
+                        | cad_db::BimValue::Bool(_)
+                        | cad_db::BimValue::Null => {}
+                    }
+                }
+            }
+        }
+    }
+    bytes
+}
+
+fn bim_source_bytes(source: &cad_db::BimSource) -> usize {
+    source.connector.len()
+        + source.document_id.as_deref().map_or(0, str::len)
+        + source.id.as_deref().map_or(0, str::len)
+        + source.native_id.as_deref().map_or(0, str::len)
 }

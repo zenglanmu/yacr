@@ -848,6 +848,7 @@ mod bim_r5_sitesplit;
 mod bim_r6_byface;
 mod bim_r6_cover;
 mod bim_r6_workplane;
+mod bim_r7_loadfamily;
 mod trim_spline_boundary;
 mod trim_spline_extend;
 mod trim_spline_target;

@@ -410,4 +410,9 @@ pub struct DrawingHistoryStep {
     /// instances, its block definitions and its xref-dependent layers in one
     /// revision, and undo restores them all in one step.
     pub xref_patches: Vec<cad_db::XrefPatch>,
+    /// Reversible whole-table BIM definition writes (`tables/bim-definitions.json`,
+    /// `LOADFAMILY`/`LOADFAMILYTYPE`). Exclusive like the material/display
+    /// lanes: replay applies the whole table before/after through
+    /// [`cad_db::DrawingDatabase::apply_bim_definitions`] in one revision.
+    pub bim_definition_patches: Vec<cad_db::BimDefinitionsPatch>,
 }

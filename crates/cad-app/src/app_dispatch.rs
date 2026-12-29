@@ -419,6 +419,12 @@ impl Application {
             // `DESIGNTABLEIMPORT <path.csv>`: apply the parsed table to the
             // configuration/override table in one atomic write.
             ExtendedCommandId::DesignTableImport => self.design_table_import(session, command)?,
+            // `LOADFAMILY`/`LOADFAMILYTYPE`: parse one `.rfa`/`.rft` family's
+            // `PartAtom` and merge its named type rows into the document's BIM
+            // definition table (one revision / one undo step).
+            ExtendedCommandId::LoadFamily | ExtendedCommandId::LoadFamilyType => {
+                self.load_family(session, command)?
+            }
             ExtendedCommandId::PlotStyleList
             | ExtendedCommandId::DashPlotStyleList
             | ExtendedCommandId::ConvertPlotStyles

@@ -42,7 +42,9 @@ mod tests;
 pub use decode::{
     classify_document, decode_to_glb, part_atom_declares_family_table, DocumentKind, RvtDecode,
 };
-pub use family::{read_family, FamilyMetadata, FamilyParameter, FamilyTaxonomy, FamilyType};
+pub use family::{
+    read_family, read_family_bytes, FamilyMetadata, FamilyParameter, FamilyTaxonomy, FamilyType,
+};
 pub use glb::{read_glb, GlbScene, MaterialLosses, PlacedMesh};
 pub use semantics::{map_model, normalize_ifc_category, RvtSemantics, SemanticsCounts};
 pub use source_views::{

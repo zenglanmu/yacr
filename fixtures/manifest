@@ -1041,6 +1041,26 @@
       ]
     },
     {
+      "id": "synthetic-rvt-family-rfa",
+      "path": "fixtures/rvt/synthetic-family.rfa",
+      "sha256": "0358365480ea7e2716f753e915e2e8768a29dc396b6b5780c82a365e2e3baf39",
+      "dwg_version": "n/a (synthetic OLE/CFB family-shaped container)",
+      "source": "synthetic, derived in this repository from the upstream rvt 0.17.0 scaffold CFB by replacing only its PartAtom stream with a same-size family-shaped Atom XML",
+      "provenance": {
+        "origin": "yacr repository (container from upstream rvt-rs scaffold, Apache-2.0)",
+        "authorization": "synthetic; authored for this repository, no Autodesk data; full record in fixtures/rvt/SOURCE.md",
+        "licence": "same as the repository (container Apache-2.0)"
+      },
+      "authorized": true,
+      "synthetic": true,
+      "entity_types": [],
+      "expected": "partial",
+      "known_limits": [
+        "Not saved by Revit and contains no geometry; it exists only to exercise the PartAtom family metadata read and the LOADFAMILY/LOADFAMILYTYPE command path.",
+        "Declares one category (Doors) and two named types (Type A with one W parameter, Type B); it is not Revit compatibility or geometry evidence."
+      ]
+    },
+    {
       "id": "synthetic-rvt-two-node-glb",
       "path": "fixtures/rvt/synthetic-two-node.glb",
       "sha256": "56ff8f501177528336db6d46a9ae7d5edd408261d2bc21d68535816814cf5d35",

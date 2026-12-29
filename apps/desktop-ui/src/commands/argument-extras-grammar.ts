@@ -284,4 +284,35 @@ export function isDesignTablePathArgument(argument: string): boolean {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
   return path.toLowerCase().endsWith('.csv');
 }
+
+/**
+ * The `LOADFAMILY <path.rfa|rft>` path tail: the whole trimmed argument,
+ * non-empty, without control characters and ending in `.rfa` or `.rft`
+ * (case-insensitive). Paths may contain spaces and keep their typed case
+ * through `CASE_PRESERVING_ARGUMENTS`.
+ */
+export function isLoadFamilyPathArgument(argument: string): boolean {
+  const path = argument.trim();
+  if (path === '') return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
+  const lower = path.toLowerCase();
+  return lower.endsWith('.rfa') || lower.endsWith('.rft');
+}
+
+/**
+ * The `LOADFAMILYTYPE <path.rfa|rft> <type-name>` grammar: the path ends at
+ * the first whitespace boundary where the preceding text ends in `.rfa`/`.rft`
+ * (so a path with spaces is legal), and the trimmed remainder is a non-empty
+ * type name. The host owns the exact type match.
+ */
+export function isLoadFamilyTypeArgument(argument: string): boolean {
+  const text = argument.trim();
+  if (text === '' || /[\u0000-\u001f\u007f-\u009f]/.test(text)) return false;
+  for (let index = 0; index < text.length; index += 1) {
+    if (!/\s/.test(text[index])) continue;
+    const path = text.slice(0, index).trimEnd();
+    if (isLoadFamilyPathArgument(path)) return text.slice(index).trim() !== '';
+  }
+  return false;
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

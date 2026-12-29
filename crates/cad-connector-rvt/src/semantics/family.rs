@@ -36,9 +36,22 @@ pub(crate) fn map_family(
         }
         return;
     };
+    // The first non-empty category or taxonomy label (falling back to the
+    // taxonomy term) is the type's category. Categories are tried first so a
+    // file that declares both keeps the existing category mapping unchanged.
     let category = family
         .categories
-        .first()
+        .iter()
+        .map(String::as_str)
+        .chain(family.taxonomies.iter().flat_map(|taxonomy| {
+            [
+                (!taxonomy.label.trim().is_empty()).then_some(taxonomy.label.as_str()),
+                Some(taxonomy.term.as_str()),
+            ]
+            .into_iter()
+            .flatten()
+        }))
+        .find(|term| !term.trim().is_empty())
         .and_then(|term| bounded(term, counts));
     for (index, family_type) in family.types.iter().enumerate() {
         map_family_type(

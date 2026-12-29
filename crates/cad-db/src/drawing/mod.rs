@@ -22,6 +22,7 @@ use crate::xref::ExternalReference;
 mod access;
 mod attributes;
 mod bim;
+mod bim_definitions;
 mod bim_edit;
 mod block_edit;
 mod bounds;
@@ -69,6 +70,7 @@ mod views;
 mod test_support;
 
 pub use self::bim::BimPatch;
+pub use self::bim_definitions::{BimDefinitionsPatch, BIM_DEFINITIONS_NO_CHANGE};
 pub(crate) use crate::snapshot::material::validate_materials;
 pub use access::{EntityDisplayState, VisibilityMembership, VisibilityStateMembership};
 pub use block_edit::{BlockPatch, BlockRow};

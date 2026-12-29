@@ -67,6 +67,16 @@ pub(crate) fn apply_drawing_patches(
     step: &cad_history::DrawingHistoryStep,
     forward: bool,
 ) -> CadResult<ChangeSet> {
+    // A BIM definition-table step takes the whole-table definition path.
+    if let Some(result) = super::super::bim_definition_replay::bim_definition_step(
+        drawing,
+        transaction,
+        reason,
+        step,
+        forward,
+    ) {
+        return result;
+    }
     if let Some(result) =
         super::super::material_replay::material_step(drawing, transaction, reason, step, forward)
     {

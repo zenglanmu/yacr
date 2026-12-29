@@ -81,6 +81,7 @@ pub(crate) fn a_step_with_bim_patches_and_other_batches_is_refused() {
         guide_patches: Vec::new(),
         section_patches: Vec::new(),
         xref_patches: Vec::new(),
+        bim_definition_patches: Vec::new(),
     };
     assert!(matches!(mixed.validate(), Err(CadError::InvalidInput(_))));
 
@@ -142,6 +143,7 @@ pub(crate) fn a_large_bim_patch_counts_towards_the_history_budget() {
         guide_patches: Vec::new(),
         section_patches: Vec::new(),
         xref_patches: Vec::new(),
+        bim_definition_patches: Vec::new(),
     };
     // Both sides are retained, so both are counted.
     assert!(

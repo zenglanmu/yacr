@@ -325,6 +325,8 @@ impl ExtendedCommandId {
             Self::SheetListExport => "SHEETLISTEXPORT",
             Self::RevisionTableExport => "REVISIONTABLEEXPORT",
             Self::BimExport => "BIMEXPORT",
+            Self::LoadFamily => "LOADFAMILY",
+            Self::LoadFamilyType => "LOADFAMILYTYPE",
             Self::DataExtraction => "DATAEXTRACTION",
             Self::TableStyleList => "TABLESTYLE",
             Self::TableInsert => "TINSERT",

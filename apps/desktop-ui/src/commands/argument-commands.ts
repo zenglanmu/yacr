@@ -34,7 +34,7 @@ import {
 import {
   isBalloonArgument, isBalloonStackArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
   isHoleCalloutArgument, isRevisionArgument, isSurfaceFinishArgument,
-  isDesignTablePathArgument,
+  isDesignTablePathArgument, isLoadFamilyPathArgument, isLoadFamilyTypeArgument,
 } from './argument-extras-grammar.ts';
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
@@ -541,4 +541,9 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
    * the host (`interference.selection`). Appended last so no shipped row moves.
    */
   INTERFERENCECHECK: Object.freeze({ parse: isInterferenceCheckArgument }),
+  // `LOADFAMILY <path.rfa|rft>` / `LOADFAMILYTYPE <path.rfa|rft> <type-name>`:
+  // import a Revit family's PartAtom type rows into the document's BIM
+  // definitions. Appended last so no shipped row moves.
+  LOADFAMILY: Object.freeze({ parse: isLoadFamilyPathArgument }),
+  LOADFAMILYTYPE: Object.freeze({ parse: isLoadFamilyTypeArgument }),
 });

@@ -27,6 +27,7 @@ impl DrawingHistoryStep {
         let guide_step = !self.guide_patches.is_empty();
         let section_step = !self.section_patches.is_empty();
         let xref_step = !self.xref_patches.is_empty();
+        let bim_definition_step = !self.bim_definition_patches.is_empty();
         if self.record.is_empty()
             && self.linetype_patches.is_empty()
             && self.bim_patches.is_empty()
@@ -39,14 +40,54 @@ impl DrawingHistoryStep {
             && !guide_step
             && !section_step
             && !xref_step
+            && !bim_definition_step
         {
             return Err(CadError::InvalidInput(
                 "a drawing undo step needs at least one entity, block, layer, layout, style, \
-                 linetype, BIM, parameter or named-view row"
+                 linetype, BIM, BIM definition, parameter or named-view row"
                     .into(),
             ));
         }
         self.record.validate_batches()?;
+        if bim_definition_step
+            && (!self.record.is_empty()
+                || !self.linetype_patches.is_empty()
+                || !self.bim_patches.is_empty()
+                || !self.param_patches.is_empty()
+                || !self.param_binding_patches.is_empty()
+                || !self.group_patches.is_empty()
+                || !self.view_patches.is_empty()
+                || !self.material_patches.is_empty()
+                || !self.scene_patches.is_empty()
+                || !self.display_patches.is_empty()
+                || !self.guide_patches.is_empty()
+                || !self.section_patches.is_empty()
+                || !self.xref_patches.is_empty())
+        {
+            return Err(CadError::InvalidInput(
+                "a BIM definition undo step cannot also carry entity, table, linetype, BIM \
+                 element, material, scene, display, guide, section, xref or parameter rows"
+                    .into(),
+            ));
+        }
+        if bim_definition_step {
+            if self.bim_definition_patches.len() != 1 {
+                return Err(CadError::InvalidInput(
+                    "a BIM definition undo step carries exactly one whole-table patch".into(),
+                ));
+            }
+            if self.record.merge_key.is_some() {
+                return Err(CadError::InvalidInput(
+                    "a drawing undo record with BIM definition patches cannot be merged".into(),
+                ));
+            }
+            let patch = &self.bim_definition_patches[0];
+            if patch.before == patch.after {
+                return Err(CadError::InvalidInput(
+                    "a BIM definition patch needs two different tables".into(),
+                ));
+            }
+        }
         if xref_step {
             // The xref batch rides only with the record's entity/block/layer
             // batches (the `-XREF DETACH` cascade). It is replayed through the

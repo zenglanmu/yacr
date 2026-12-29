@@ -35,6 +35,7 @@ mod arc_length;
 mod array;
 // The dynamic PSet property write path (`bim.pset.{set}.{prop}`): the property
 // command dispatches these keys here, never to the display-property grammar.
+mod bim_definition_replay;
 mod bim_properties;
 mod block_define;
 // ADR-0055 M3: the ATTDEF/ATTEDIT/ATTSYNC/ATTREDEF/BATTORDER/BATTMAN/BURST family.

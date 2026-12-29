@@ -408,6 +408,7 @@ mod app_design_table_import;
 mod app_draft_check;
 mod app_drawing;
 mod app_interference;
+mod app_load_family;
 mod app_loft;
 mod app_loft_geom;
 mod app_section_props;
