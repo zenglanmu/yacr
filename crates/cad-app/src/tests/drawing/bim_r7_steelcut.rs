@@ -858,12 +858,23 @@ fn shorten_and_miter_refuse_non_members_and_non_bodies() {
 
 #[test]
 fn shorten_and_miter_refuse_bad_selections_identity_and_payloads() {
-    let (mut app, mut session, id, calls) = member_fixture(
+    let (mut app, mut session, id, _calls) = member_fixture(
         CommandId::Beam,
         p(0.0, 0.0, 2.0),
         p(6.0, 0.0, 2.0),
         "Beam A",
     );
+    // A second distinct valid member: `SelectionSet` de-duplicates repeated
+    // refs, so a two-row selection must name two different entities.
+    let second = create_member(
+        &mut app,
+        &mut session,
+        CommandId::Beam,
+        p(0.0, 1.0, 2.0),
+        p(6.0, 1.0, 2.0),
+        "Beam B",
+    );
+    let calls = with_boolean_modeler(&mut app, result_box());
 
     // Wrong payload variants and bad end tokens.
     for (command, payload, marker) in [
@@ -905,7 +916,7 @@ fn shorten_and_miter_refuse_bad_selections_identity_and_payloads() {
             assert_steel_refusal(&mut app, &mut session, &calls, command, payload, marker);
         };
         refuse(vec![]);
-        refuse(vec![ref_of(id), ref_of(id)]);
+        refuse(vec![ref_of(id), ref_of(second)]);
         let mut foreign = ref_of(id);
         foreign.document = DocumentId(2);
         refuse(vec![foreign]);
