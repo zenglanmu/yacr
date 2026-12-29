@@ -1,9 +1,11 @@
 // BIM View Control Bar: the pure control model.
 //
 // The rendered bar is only as honest as this list: each row must be exactly one
-// live dispatch line or one pending explanation, the pending rows must be
-// disabled, and an unrecognised visual style or unreadable shadow record must not
-// turn into a guessed toggle. These tests walk the model without a DOM.
+// live dispatch line or one pending explanation (the scale selector row may be
+// neither while a scale list is reported but no scale is active), the pending
+// rows must be disabled, and an unrecognised visual style or unreadable shadow
+// record must not turn into a guessed toggle. These tests walk the model without
+// a DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -20,10 +22,18 @@ import {
 const SHADOWS_ON = { phase: 'ready', enabled: true } as const;
 const SHADOWS_OFF = { phase: 'ready', enabled: false } as const;
 
+const SCALES = [
+  { name: '1:100', paperUnits: 1, drawingUnits: 100, factor: 0.01 },
+  { name: '1:50', paperUnits: 1, drawingUnits: 50, factor: 0.02 },
+] as const;
+const ACTIVE_SCALE = { name: '1:100', value: 0.01, named: true } as const;
+const SCALE_READY = { scales: SCALES, activeScale: ACTIVE_SCALE } as const;
+
 function items(overrides: Record<string, unknown> = {}) {
   return viewBarItems({
     visualStyle: 'SHADED',
     shadows: SHADOWS_ON,
+    scale: SCALE_READY,
     ...overrides,
   });
 }
@@ -57,9 +67,11 @@ test('the control list is in the lane order', () => {
   ]);
 });
 
-test('every item has exactly one of command and pendingKey', () => {
+test('every item carries at most one of command and pendingKey', () => {
   const states = [
     items(),
+    items({ scale: undefined }),
+    items({ scale: { scales: SCALES } }),
     items({ visualStyle: 'SKETCHY' }),
     items({ visualStyle: null }),
     items({ shadows: { phase: 'loading', enabled: null } }),
@@ -68,10 +80,17 @@ test('every item has exactly one of command and pendingKey', () => {
   for (const list of states) {
     for (const item of list) {
       assert.equal(
-        (item.command !== null) !== (item.pendingKey !== null),
-        true,
-        `${item.id} must carry exactly one dispatch or pending key`,
+        item.command !== null && item.pendingKey !== null,
+        false,
+        `${item.id} must not carry both a dispatch and a pending key`,
       );
+      if (item.id !== 'scale') {
+        assert.equal(
+          (item.command !== null) !== (item.pendingKey !== null),
+          true,
+          `${item.id} must carry exactly one dispatch or pending key`,
+        );
+      }
     }
   }
 });
@@ -98,7 +117,6 @@ test('pending rows are disabled even when every command is admitted', () => {
   const pending = items({ visualStyle: 'SKETCHY', shadows: { phase: 'error', enabled: null } })
     .filter(item => item.pendingKey !== null);
   assert.deepEqual(pending.map(item => item.id), [
-    'scale',
     'detail',
     'visualStyle',
     'shadows',
@@ -108,6 +126,11 @@ test('pending rows are disabled even when every command is admitted', () => {
     assert.equal(itemEnabled(item, () => true), false, `${item.id} must stay disabled`);
     assert.equal(viewBarDisabledReason(item, () => true), 'pending');
   }
+
+  // The scale row joins the pending run only when no scale data is reported.
+  const noScaleData = byId('scale', { scale: undefined });
+  assert.equal(noScaleData.pendingKey, 'bim.viewbar.scale.pending');
+  assert.equal(itemEnabled(noScaleData, () => true), false);
 });
 
 test('a live row follows the shell admission', () => {
@@ -115,6 +138,26 @@ test('a live row follows the shell admission', () => {
   assert.equal(itemEnabled(hide, command => command === 'HIDEOBJECTS'), true);
   assert.equal(itemEnabled(hide, () => false), false);
   assert.equal(viewBarDisabledReason(hide, () => false), 'unavailable');
+
+  const scale = byId('scale');
+  assert.equal(itemEnabled(scale, command => command === 'CANNOSCALE 1:100'), true);
+  assert.equal(itemEnabled(scale, () => false), false);
+  assert.equal(viewBarDisabledReason(scale, () => false), 'unavailable');
+});
+
+test('the scale row is live over the drawing scale list, not unconditionally pending', () => {
+  const scale = byId('scale');
+  assert.equal(scale.pendingKey, null);
+  assert.equal(scale.command, 'CANNOSCALE 1:100');
+  assert.equal(byId('scale', { scale: { scales: SCALES, activeScale: { name: '1:50', value: 0.02, named: true } } }).command, 'CANNOSCALE 1:50');
+  // A reported list with no active scale has no command and no pending key.
+  const unset = byId('scale', { scale: { scales: SCALES } });
+  assert.equal(unset.pendingKey, null);
+  assert.equal(unset.command, null);
+  // No list and no active scale is the only pending state.
+  assert.equal(byId('scale', { scale: { scales: [] } }).pendingKey, null);
+  assert.equal(byId('scale', { scale: { scales: [] } }).command, null);
+  assert.equal(byId('scale', { scale: null }).pendingKey, 'bim.viewbar.scale.pending');
 });
 
 test('the dispatch lines are exact', () => {
@@ -136,7 +179,7 @@ test('the dispatch lines are exact', () => {
   assert.equal(byId('isolate').command, 'ISOLATEOBJECTS');
   assert.equal(byId('unhide').command, 'UNISOLATEOBJECTS');
   // The section plane belongs to the View tab's Create panel, not this bar:
-  // Revit's view control bar has no section-box button.
+  // the reference view control bar has no section-box button.
   assert.equal(items().some(entry => entry.command === 'SECTIONPLANE'), false);
 });
 
@@ -153,12 +196,13 @@ test('an unreadable shadow record has no toggle and names the state', () => {
   }
 });
 
-test('the three missing capabilities name their own pending key', () => {
-  assert.equal(byId('scale').pendingKey, 'bim.viewbar.scale.pending');
+test('the rows with no host data still name their own pending key', () => {
   assert.equal(byId('detail').pendingKey, 'bim.viewbar.detail.pending');
   assert.equal(byId('crop').pendingKey, 'bim.viewbar.crop.panel');
-  for (const id of ['scale', 'detail', 'crop']) {
+  for (const id of ['detail', 'crop']) {
     assert.equal(byId(id).command, null);
     assert.ok(byId(id).pendingKey?.startsWith('bim.viewbar.'));
   }
+  assert.equal(byId('scale').pendingKey, null);
+  assert.equal(byId('scale').command, 'CANNOSCALE 1:100');
 });

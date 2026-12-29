@@ -1,9 +1,11 @@
 // The BIM View Control Bar.
 //
-// Revit anchors a compact state bar at the lower-left of the drawing area: view
+// A compact state bar is anchored at the lower-left of the drawing area: view
 // scale, detail level, visual style, shadows, crop and the temporary
 // hide/isolate run. This component renders the controls this build can actually
-// service, plus explicit pending rows for the three it has no data for.
+// service, plus explicit pending rows for the ones it has no data for. The scale
+// control reads the host's real `cad_status.scales` / `activeScale` block and
+// dispatches `CANNOSCALE <name>`; it never mirrors the value locally.
 // It is an absolute overlay **inside** `.workspace__canvas`: it takes no layout
 // space, so the native partition rect is unchanged, and only the bar's own
 // bounds take pointer input.
@@ -21,6 +23,9 @@ import { readDisplay } from '../concept/display.ts';
 import { renderedDomain } from '../store.ts';
 import {
   nextStyleToken,
+  scaleCommand,
+  scaleOptions,
+  scaleReadout,
   shadowsToggleCommand,
   viewBarDisabledReason,
   viewBarItems,
@@ -50,6 +55,9 @@ export function ViewControlBar() {
   const cut = shell.status?.viewRange?.cut ?? null;
   const planMode = shell.status?.view?.mode === '2d';
   const cutEnabled = planMode && shell.canCommand('VIEWRANGE');
+  const activeScale = scaleReadout(shell.status);
+  const scaleChoices = scaleOptions(shell.status);
+  const scaleAdmitted = shell.canCommand('CANNOSCALE');
   const active = rendered === 'bim' && !shell.mobile && shell.documentVisible;
   const [nonce, setNonce] = useState(0);
   const [shadows, setShadows] = useState<ShadowsState>(INITIAL_SHADOWS);
@@ -88,7 +96,8 @@ export function ViewControlBar() {
   if (!active) return null;
 
   const style = visualStyleReadout(shell.status?.visualStyle);
-  const items = viewBarItems({ visualStyle: shell.status?.visualStyle, shadows });
+  const items = viewBarItems({ visualStyle: shell.status?.visualStyle, shadows, scale: shell.status });
+  const scaleItem = items.find(item => item.id === 'scale') as ViewBarItem;
   const styleItem = items.find(item => item.id === 'visualStyle') as ViewBarItem;
   const shadowNote = shadows.phase === 'error'
     ? t('bim.viewbar.shadows.error', { reason: shadows.reason })
@@ -132,12 +141,73 @@ export function ViewControlBar() {
     );
   };
 
+  // Scale: the host's real `activeScale` name over the drawing's stored scale
+  // rows. Choosing sends `scaleCommand(name)` (`CANNOSCALE <name>`); the value
+  // shown is always read back from `cad_status`, never a local mirror. A host
+  // that reports neither the list nor an active scale keeps the pending row.
+  const renderScale = (item: ViewBarItem) => {
+    if (activeScale.state === 'unavailable') return renderButton(item);
+    if (scaleChoices.length === 0) {
+      const label = activeScale.name ?? t('status.annotation_scale.no_scales_short');
+      return (
+        <span
+          className={['bim-viewbar__scale-readout', activeScale.name === null ? 'is-unset' : ''].filter(Boolean).join(' ')}
+          title={activeScale.name === null
+            ? t('status.annotation_scale.no_scales')
+            : t('status.annotation_scale.title')}
+          aria-label={`${t('bim.viewbar.scale')}: ${label}`}
+          data-scale-state={activeScale.state}
+        >
+          {label}
+        </span>
+      );
+    }
+    const selected = scaleChoices.find(choice => choice.selected)?.name ?? activeScale.name ?? '';
+    const fallbackName = activeScale.name !== null && !scaleChoices.some(choice => choice.selected)
+      ? activeScale.name
+      : null;
+    const selectable = scaleAdmitted && scaleChoices.some(choice => !choice.disabled);
+    return (
+      <select
+        className={['bim-viewbar__scale-select', activeScale.name === null ? 'is-unset' : ''].filter(Boolean).join(' ')}
+        aria-label={t('status.annotation_scale.select')}
+        title={t('status.annotation_scale.title')}
+        value={selected}
+        disabled={!selectable}
+        data-scale-state={activeScale.state}
+        onChange={event => {
+          const command = scaleCommand(event.target.value);
+          if (command !== null && scaleAdmitted) shell.runCommand(command);
+        }}
+      >
+        {fallbackName !== null ? (
+          <option value={fallbackName} disabled>{fallbackName}</option>
+        ) : null}
+        {activeScale.name === null ? (
+          <option value="" disabled>{t('status.annotation_scale.unset')}</option>
+        ) : null}
+        {scaleChoices.map(choice => (
+          <option
+            key={choice.name}
+            value={choice.name}
+            disabled={choice.disabled}
+            title={choice.disabled ? t('status.annotation_scale.untyped') : undefined}
+          >
+            {choice.name}
+          </option>
+        ))}
+      </select>
+    );
+  };
+
   return (
     <div className="bim-viewbar" role="toolbar" aria-label={t('bim.viewbar.label')}>
-      {/* Scale and detail level: Revit prints these first; this build has no
-          data model for either, so they stay visibly disabled in place. */}
+      {/* Scale and detail level: the first two controls. The scale reads the
+          drawing's real scale list; detail level has no host data and stays a
+          visibly disabled pending row. */}
+      {renderScale(scaleItem)}
       {items
-        .filter(item => item.id === 'scale' || item.id === 'detail')
+        .filter(item => item.id === 'detail')
         .map(renderButton)}
 
       {/* Plan cut: the first floor-plan view-range control. It is a view-local

@@ -1,16 +1,25 @@
 // The BIM View Control Bar's pure model.
 //
-// Revit's View Control Bar sits under the drawing area and names the state of the
-// active view (scale, detail level, visual style, shadows, crop, section box,
-// temporary hide/isolate). This build only has real commands for a subset of
+// The reference view control bar sits under the drawing area and names the state
+// of the active view (scale, detail level, visual style, shadows, crop, section
+// box, temporary hide/isolate). This build only has real commands for a subset of
 // those controls; the rest are **pending** rows, disabled and carrying the key of
 // the sentence that says which capability is missing. Nothing here invents a
-// state: an unknown `visualStyle` or an unreadable `cad_display` answer produces a
-// pending item with no dispatch line, never a guessed toggle target.
+// state: an unknown `visualStyle`, a missing scale list or an unreadable
+// `cad_display` answer produces a pending item with no dispatch line, never a
+// guessed toggle target or a default `1:1` scale.
 //
 // The module has no React/DOM dependency so `test/bim-viewbar.test.ts` can walk
 // the same list the component renders.
 import type { IconName } from '../../icons.tsx';
+import type { CadStatus } from '../../cad/cad-status.ts';
+import {
+  activeScaleRow,
+  activeScaleStatus,
+  cannoScaleCommand,
+  scaleListRows,
+  scaleRatioText,
+} from '../../cad/scale-list.ts';
 import { visualStyleCommand, visualStyleToken } from '../../ribbon/visual-styles-gallery.ts';
 import type { VisualStyleToken } from '../../ribbon/visual-styles-gallery.ts';
 
@@ -87,6 +96,110 @@ export function shadowsToggleCommand(view: ShadowsView): string | null {
   return `SHADOWS ${view.enabled ? 'OFF' : 'ON'}`;
 }
 
+/**
+ * How the bar's scale readout relates to the drawing's real scale data.
+ *
+ * - `unavailable`: the host reported neither a scale list nor an active scale
+ *   (older host or no document) — the row stays pending, never a guessed scale;
+ * - `unset`: the host reports a scale list (possibly empty) but no active scale;
+ * - `set`: the active `CANNOSCALE` name resolves to a stored scale-list row;
+ * - `fallback`: the active name is reported but no stored row matches it, so the
+ *   name is shown verbatim with no invented ratio.
+ */
+export type ScaleState = 'unavailable' | 'unset' | 'set' | 'fallback';
+
+/** The scale readout the bar shows, projected from `cad_status.scales`/`activeScale`. */
+export interface ScaleReadout {
+  readonly state: ScaleState;
+  /** The active `CANNOSCALE` name verbatim, or `null` when unset/unavailable. */
+  readonly name: string | null;
+  /** The stored `paper:drawing` ratio when the active name resolves to a row. */
+  readonly ratio: string | null;
+  /** Whether the active name resolves to a stored scale-list row. */
+  readonly named: boolean;
+  /** The pending sentence key, only when there is no scale data at all. */
+  readonly pendingKey: 'bim.viewbar.scale.pending' | null;
+}
+
+/** The pending sentence for a host that reports no scale data at all. */
+export const SCALE_PENDING_KEY = 'bim.viewbar.scale.pending';
+
+/**
+ * Project the drawing's real `cad_status.scales` / `cad_status.activeScale`
+ * into the bar's scale readout.
+ *
+ * A missing `scales` array and a missing `activeScale` is `unavailable`; a
+ * reported list without an active scale is `unset`; an active name is shown
+ * verbatim and its stored row supplies the ratio when one matches. No default
+ * scale is ever invented.
+ */
+export function scaleReadout(status: Partial<CadStatus> | null | undefined): ScaleReadout {
+  const rowsListed = Array.isArray(status?.scales);
+  const active = activeScaleStatus(status);
+  const activeName = typeof active?.name === 'string' ? active.name.trim() : '';
+  if (activeName === '') {
+    return rowsListed
+      ? { state: 'unset', name: null, ratio: null, named: false, pendingKey: null }
+      : { state: 'unavailable', name: null, ratio: null, named: false, pendingKey: SCALE_PENDING_KEY };
+  }
+  const row = activeScaleRow(scaleListRows(status), active);
+  if (row !== null) {
+    return {
+      state: 'set',
+      name: activeName,
+      ratio: scaleRatioText(row),
+      named: true,
+      pendingKey: null,
+    };
+  }
+  return { state: 'fallback', name: activeName, ratio: null, named: false, pendingKey: null };
+}
+
+/** One selectable scale in the bar's dropdown, derived from `cad_status.scales`. */
+export interface ScaleOption {
+  /** The stored scale-table row name (verbatim). */
+  readonly name: string;
+  /** The stored `paper:drawing` ratio text. */
+  readonly ratio: string;
+  /** `CANNOSCALE <token>`, or `null` when the typed grammar cannot spell it. */
+  readonly command: string | null;
+  /** Whether this row is the drawing's stored active `CANNOSCALE`. */
+  readonly selected: boolean;
+  /** A name the typed grammar cannot spell is shown but cannot be chosen. */
+  readonly disabled: boolean;
+}
+
+/**
+ * The bar's scale dropdown options: only the drawing's real `cad_status.scales`
+ * rows, in host order, with the active name matched case-insensitively. An
+ * unspellable row is disabled with its real label instead of being rewritten.
+ */
+export function scaleOptions(
+  status: Partial<CadStatus> | null | undefined,
+): readonly ScaleOption[] {
+  const rows = scaleListRows(status);
+  const active = activeScaleStatus(status);
+  const activeKey = typeof active?.name === 'string' ? active.name.trim().toLowerCase() : '';
+  return Object.freeze(rows.map(row => {
+    const command = cannoScaleCommand(row.name);
+    return Object.freeze({
+      name: row.name,
+      ratio: scaleRatioText(row),
+      command,
+      selected: activeKey.length > 0 && row.name.trim().toLowerCase() === activeKey,
+      disabled: command === null,
+    });
+  }));
+}
+
+/**
+ * `CANNOSCALE <name>` for one stored scale name, or `null` when the typed
+ * grammar cannot spell it (empty, control character or double quote).
+ */
+export function scaleCommand(name: unknown): string | null {
+  return cannoScaleCommand(name);
+}
+
 /** Every control the bar renders, in the order it renders them. */
 export type ViewBarItemId =
   | 'scale'
@@ -101,8 +214,8 @@ export type ViewBarItemId =
 /**
  * The left-to-right order of the reference view control bar.
  *
- * Revit prints scale and detail level first, then visual style, sun/shadows and
- * crop, and finally the temporary hide/isolate run. Only the rows this build can
+ * Scale and detail level come first, then visual style, sun/shadows and crop,
+ * and finally the temporary hide/isolate run. Only the rows this build can
  * actually service carry a command; the rest are pending.
  */
 export const VIEWBAR_ORDER: readonly ViewBarItemId[] = Object.freeze([
@@ -116,7 +229,12 @@ export const VIEWBAR_ORDER: readonly ViewBarItemId[] = Object.freeze([
   'unhide',
 ]);
 
-/** One rendered control: either a real dispatch line or a pending explanation. */
+/**
+ * One rendered control: a real dispatch line or a pending explanation. The
+ * scale row is the selector row: with a reported scale list it may carry no
+ * single dispatch line (its choices live in `scaleOptions`), and it carries the
+ * pending sentence only when the host reports no scale data at all.
+ */
 export interface ViewBarItem {
   readonly id: ViewBarItemId;
   /** The catalog label used by the tooltip/accessible name. */
@@ -132,25 +250,34 @@ export interface ViewBarItem {
 export interface ViewBarInput {
   readonly visualStyle: unknown;
   readonly shadows: ShadowsView;
+  /**
+   * The host `cad_status` scale block (`scales`/`activeScale`). Absent means no
+   * scale data was reported, so the scale row stays pending.
+   */
+  readonly scale?: Partial<CadStatus> | null;
 }
 
 /**
  * Project the live state into the control list.
  *
- * Every item carries exactly one of `command` or `pendingKey`. Pending rows are
- * the scale/detail/crop controls this build models no data for, plus a style or
- * shadow toggle whose host state is genuinely unknown.
+ * Every item carries at most one of `command` or `pendingKey`; the scale row is
+ * the one selector row that may carry neither (a scale list is reported but no
+ * scale is active yet). Pending rows are the detail/crop controls this build
+ * models no data for, the scale row only when the host reports no scale data at
+ * all, plus a style or shadow toggle whose host state is genuinely unknown.
  */
 export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
   const styleLine = visualStyleToggleCommand(input.visualStyle);
   const shadowsLine = shadowsToggleCommand(input.shadows);
+  const scale = scaleReadout(input.scale);
+  const scaleLine = scale.name === null ? null : scaleCommand(scale.name);
   const items: ViewBarItem[] = [
     {
       id: 'scale',
       labelKey: 'bim.viewbar.scale',
       icon: 'scale',
-      command: null,
-      pendingKey: 'bim.viewbar.scale.pending',
+      command: scaleLine,
+      pendingKey: scale.pendingKey,
     },
     {
       id: 'detail',
