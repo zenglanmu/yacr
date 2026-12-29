@@ -56,6 +56,16 @@ import {
   isMaterialArgument, isPaintArgument, isTextStyleArgument,
 } from './argument-command-predicates.ts';
 
+// The round-9 worksharing grammar rows are appended after the link rows below
+// so `ARGUMENT_COMMANDS` keeps the same order as the Rust selector table.
+// They still live in `ARCHITECTURE_ARGUMENT_COMMANDS` for the grammar tests.
+const {
+  WORKSETS: _worksetsGrammar,
+  SYNC: _syncGrammar,
+  RELOADLATEST: _reloadLatestGrammar,
+  ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
+} = ARCHITECTURE_ARGUMENT_COMMANDS;
+
 /** The parser for the one typed-argument form a selector accepts. */
 export type { ArgumentSpec } from './argument-spec.ts';
 
@@ -124,7 +134,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   MATERIAL: Object.freeze({ parse: isMaterialArgument }),
   ...CONSTRAINT_ARGUMENT_COMMANDS, ...ASSEMBLY_ARGUMENT_COMMANDS,
   // The BIM architecture/framing typed forms (`WALL …`, `BEAM …`, `COLUMN …`).
-  ...ARCHITECTURE_ARGUMENT_COMMANDS,
+  ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING,
   // The remaining concept-domain typed forms (`SCENE …`, `SHADOWS …`, `FOG …`,
   // `SOFTENEDGES …`, `MAKE2D …`, `INSERT <name>`, `BLOCK <name>`). The host
   // parsers already existed; the tray buttons were refused locally without these
@@ -555,4 +565,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   LINKIFCMODEL: Object.freeze({ parse: isLinkIfcPathArgument }),
   LINKREVIT: Object.freeze({ parse: isLinkRevitPathArgument }),
   LINKREVITMODEL: Object.freeze({ parse: isLinkRevitPathArgument }),
+  // `WORKSETS <name> [ASSIGN]` / `SYNC` / `RELOADLATEST`: the round-9
+  // worksharing lines. Appended after the link rows so the table order matches
+  // the Rust `ARGUMENT_SELECTORS` (the grammar objects are shared with the
+  // architecture table above).
+  WORKSETS: ARCHITECTURE_ARGUMENT_COMMANDS.WORKSETS,
+  SYNC: ARCHITECTURE_ARGUMENT_COMMANDS.SYNC,
+  RELOADLATEST: ARCHITECTURE_ARGUMENT_COMMANDS.RELOADLATEST,
 });

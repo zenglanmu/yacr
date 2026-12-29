@@ -1139,6 +1139,15 @@ pub enum CommandId {
     /// `COLORSCHEME <label> <min> <max> <color>` (Work-only): upsert one rule
     /// in the document's `"Area"` color scheme.
     ColorScheme,
+    /// `WORKSETS <name> [ASSIGN]` (Work-only): set or add the document's active
+    /// workset in `tables/worksets.json` and optionally assign the selection.
+    Worksets,
+    /// `SYNC` (Work-only): store the current drawing revision as the worksets
+    /// record's `synced_revision`.
+    Sync,
+    /// `RELOADLATEST` (Work-only): undo recorded drawing steps back to the
+    /// revision produced by the last `SYNC`.
+    ReloadLatest,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

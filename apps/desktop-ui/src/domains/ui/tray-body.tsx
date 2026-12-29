@@ -54,6 +54,8 @@ import { BimCoverBody } from '../bim/BimCover.tsx';
 import { BimPhasingBody } from '../bim/BimPhasing.tsx';
 import { BimColorSchemeBody } from '../bim/BimColorScheme.tsx';
 import { BimLoadFamilyBody } from '../bim/BimLoadFamily.tsx';
+import { BimLinkBody } from '../bim/BimLink.tsx';
+import { BimWorksetsBody } from '../bim/BimWorksets.tsx';
 
 export function Body({ panel }: { readonly panel: TrayPanel }) {
   switch (panel.kind) {
@@ -73,6 +75,8 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimPhasing': return <BimPhasingBody />;
     case 'bimColorScheme': return <BimColorSchemeBody />;
     case 'bimLoadFamily': return <BimLoadFamilyBody />;
+    case 'bimLink': return <BimLinkBody />;
+    case 'bimWorksets': return <BimWorksetsBody />;
     case 'bimLevels': return <BimLevelsBody />;
     case 'bimFamilies': return <BimFamiliesBody />;
     case 'bimViewRange': return <BimViewRangeBody />;

@@ -174,6 +174,8 @@ export const HOST_NAMES_TAIL: string[] = [
   // steel automation, steel end cuts, copy/monitor and coordination review.
   'COLORSCHEME', 'CONNECTION', 'MODIFYCONNECTION', 'STRUCTURALCONNECTION',
   'STEELAUTOMATION', 'CORNERCUT', 'COPE', 'COPYMONITOR', 'COORDINATIONREVIEW',
+  // Round-9 BIM worksharing: worksets, local sync and reload latest.
+  'WORKSETS', 'SYNC', 'RELOADLATEST',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

@@ -32,7 +32,7 @@ pub use command_payload::{
     SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput, SteelAutomationInput,
     StructuralConnectionInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
     WallByFaceInput, WallFoundationInput, WallInput, WeldSymbolInput, WeldsInput,
-    WorkPlaneSetInput, WorkPlaneShowInput,
+    WorkPlaneSetInput, WorkPlaneShowInput, WorksetsInput,
 };
 pub use command_payload::{
     BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,

@@ -91,6 +91,12 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Insert > Library family rows: show the tray and open the
   // load-family panel, which dispatches `LOADFAMILY`/`LOADFAMILYTYPE`.
   loadFamily: () => focusTrayPanel('bim.load_family'),
+  // The BIM link-model rows: show the tray and open the link panel, which
+  // dispatches the typed `LINKIFC`/`LINKREVIT` lines.
+  linkModel: () => focusTrayPanel('bim.link'),
+  // The BIM worksharing rows: show the tray and open the worksets panel, which
+  // dispatches `WORKSETS <name> [ASSIGN]`, `SYNC` and `RELOADLATEST`.
+  worksets: () => focusTrayPanel('bim.worksets'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),

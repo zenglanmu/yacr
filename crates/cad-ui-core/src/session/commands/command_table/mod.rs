@@ -17,6 +17,7 @@ mod r5;
 mod r6;
 mod r7;
 mod r8;
+mod r9;
 
 const TOTAL: usize = base::ROWS.len()
     + extended::ROWS.len()
@@ -26,7 +27,8 @@ const TOTAL: usize = base::ROWS.len()
     + r5::ROWS.len()
     + r6::ROWS.len()
     + r7::ROWS.len()
-    + r8::ROWS.len();
+    + r8::ROWS.len()
+    + r9::ROWS.len();
 
 /// Copy every part into one fixed array. The seed row is overwritten; the
 /// concatenation is a pure const operation, so `TABLE` is still compile-time.
@@ -59,6 +61,7 @@ pub(super) static TABLE: [Row; TOTAL] = {
             r6::ROWS,
             r7::ROWS,
             r8::ROWS,
+            r9::ROWS,
         ],
     );
     out

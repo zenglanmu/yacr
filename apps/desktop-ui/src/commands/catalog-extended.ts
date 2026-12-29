@@ -280,5 +280,8 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'LINKIFCMODEL', labelKey: 'bim.item.link_ifc_model', icon: 'bim', group: 'draw' },
   { id: 'LINKREVIT', labelKey: 'bim.item.link_revit', icon: 'reference', group: 'draw' },
   { id: 'LINKREVITMODEL', labelKey: 'bim.item.link_revit_model', icon: 'reference', group: 'draw' },
+  { id: 'WORKSETS', labelKey: 'bim.item.worksets', icon: 'layers', group: 'draw' },
+  { id: 'SYNC', labelKey: 'bim.item.sync', icon: 'refresh', group: 'draw' },
+  { id: 'RELOADLATEST', labelKey: 'bim.item.reload_latest', icon: 'open', group: 'draw' },
 
 ]);

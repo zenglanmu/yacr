@@ -185,6 +185,10 @@ export const SHELL_ACTIONS = Object.freeze({
    * so the ribbon rows must not fire a value-less command.
    */
   loadFamily: 'loadFamily',
+  /** Opens the BIM tray's link-model panel (`LINKIFC`/`LINKREVIT` lines). */
+  linkModel: 'linkModel',
+  /** Opens the BIM tray's worksets panel (`WORKSETS`/`SYNC`/`RELOADLATEST`). */
+  worksets: 'worksets',
   /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.

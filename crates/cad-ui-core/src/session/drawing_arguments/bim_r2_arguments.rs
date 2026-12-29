@@ -227,6 +227,8 @@ impl super::super::CadSession {
             "MATERIALTAG" => Some(self.material_tag_argument("", text)),
             "WORKPLANESHOW" => Some(self.work_plane_show_argument("", text)),
             "COORDINATIONREVIEW" => Some(self.coordination_review_argument("", text)),
+            "SYNC" => Some(self.sync_argument("", text)),
+            "RELOADLATEST" => Some(self.reload_latest_argument("", text)),
             _ => None,
         }
     }

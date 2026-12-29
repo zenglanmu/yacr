@@ -75,6 +75,7 @@ mod toposurface;
 mod translate;
 mod welds;
 mod work_plane;
+mod worksharing;
 include!("native_connector.rs");
 
 pub(crate) use equipment::EquipmentKind;
