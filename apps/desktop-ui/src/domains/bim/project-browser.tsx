@@ -1,16 +1,16 @@
 // Split out of `BimDock.tsx` (piece 3) to keep both files within the 500-line gate.
 //
-// The Project Browser palette body with the 2026 interactions: eight fixed
-// tabs, search across every tab with highlighted matches, keyboard navigation
-// over the visible rows, the right-click expand/collapse menu and Ctrl+wheel
-// list zoom.
+// The Project Browser palette body with the 2026 interactions: one tree whose
+// root groups (Views, Legends, Schedules, Sheets, Families, Groups, Links) can
+// be expanded and collapsed, the search box at the top filtering every group
+// with highlighted matches, keyboard navigation over the visible rows, the
+// right-click expand/collapse menu and Ctrl+wheel list zoom.
 //
 // Data remains honest: the tree is rebuilt from the host's own `cad_status`
 // rows on every render, categories without host data keep their empty sentence,
 // and a row only dispatches a real command/action/entity selection. A non-empty
-// query searches every category regardless of the active tab and switching tabs
-// keeps that result set; clearing the query returns to the current tab. While a
-// query is active the result is shown fully expanded and the stored
+// query searches every group; clearing it restores the stored expansion state.
+// While a query is active the result is shown fully expanded and the stored
 // expand/collapse state is preserved for when the query is cleared. The context
 // menu is clamped into the viewport after layout measurement. Zoom is
 // session-local component state, never persisted.
@@ -23,7 +23,7 @@ import { selectBimFamilyType } from '../../bim/family-select.ts';
 import { familySelectErrorText } from './family-model.ts';
 import { focusTrayPanel } from '../store.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
-import { buildBrowserTree } from './dock-model.ts';
+import { browserTreeForQuery, buildBrowserTree } from './dock-model.ts';
 import type {
   BrowserHostStatus,
   BrowserNode,
@@ -33,14 +33,12 @@ import {
   BROWSER_MENU_FALLBACK_HEIGHT,
   BROWSER_MENU_FALLBACK_WIDTH,
   BROWSER_FONT_DEFAULT,
-  BROWSER_TABS,
-  DEFAULT_BROWSER_TAB,
   browserEdgeActiveRow,
   browserMenuItems,
   browserNodeIsActionable,
   browserRowDomId,
   browserSectionOpen,
-  browserSectionsForView,
+  browserVisibleNodeCount,
   browserZoomMetrics,
   clampMenuPosition,
   collapseAllBrowser,
@@ -52,7 +50,6 @@ import {
 import type {
   BrowserMenuCommand,
   BrowserMenuTarget,
-  BrowserTabId,
 } from './project-browser-model.ts';
 import { BrowserSectionView } from './project-browser-rows.tsx';
 import './dock.css';
@@ -67,8 +64,8 @@ interface BrowserMenuView {
 /**
  * The Project Browser palette body.
  *
- * Search, active tab, expansion, keyboard row, context menu and zoom are all
- * chrome-local state; the tree itself is derived from `cad_status` each render.
+ * Search, expansion, keyboard row, context menu and zoom are all chrome-local
+ * state; the tree itself is derived from `cad_status` each render.
  * Activation uses the existing dispatch path: a `command` row runs
  * `shell.runCommand`, the schedule leaf opens the BIM browse panel, a family
  * type selects its instances and a group member selects its exact entity ids.
@@ -78,7 +75,6 @@ export function BimBrowserBody() {
   const { t } = useI18n();
   const shell = useShell();
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<BrowserTabId>(DEFAULT_BROWSER_TAB);
   const [collapsedSections, setCollapsedSections] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
   );
@@ -95,8 +91,9 @@ export function BimBrowserBody() {
   const documentLabel = shell.status?.documentLabel ?? null;
   const sections = buildBrowserTree(shell.status as BrowserHostStatus | null);
   const searching = query.trim() !== '';
-  const visible = browserSectionsForView(sections, tab, query, t);
+  const visible = browserTreeForQuery(sections, query, t);
   const rows = flattenVisibleRows(visible, collapsedSections, expandedNodes, searching);
+  const resultCount = browserVisibleNodeCount(rows);
   const rowIds = new Map<string, string>();
   rows.forEach((row, index) => rowIds.set(row.key, browserRowDomId(index)));
   const activeId = activeKey !== null ? rowIds.get(activeKey) : undefined;
@@ -180,10 +177,6 @@ export function BimBrowserBody() {
       return next;
     });
   };
-  const selectTab = (next: BrowserTabId) => {
-    setTab(next);
-    setActiveKey(null);
-  };
   const activate = (node: BrowserNode) => {
     if (node.command !== undefined) {
       shell.runCommand(node.command);
@@ -225,7 +218,12 @@ export function BimBrowserBody() {
   const activateActive = () => {
     if (activeKey === null) return;
     const row = rows.find(entry => entry.key === activeKey);
-    if (row === undefined || !browserNodeIsActionable(row.node)) return;
+    if (row === undefined) return;
+    if (row.kind === 'group') {
+      toggleSection(row.section.key);
+      return;
+    }
+    if (!browserNodeIsActionable(row.node)) return;
     activate(row.node);
   };
   const onSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -362,22 +360,6 @@ export function BimBrowserBody() {
 
   return (
     <div className="bim-dock__browser">
-      <div className="bim-dock__tabs" role="tablist" aria-label={t('bim.dock.tabs.label')}>
-        {BROWSER_TABS.map(entry => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            id={`bim-pb-tab-${entry.id}`}
-            className={['bim-dock__tab', entry.id === tab ? 'is-active' : ''].filter(Boolean).join(' ')}
-            aria-selected={entry.id === tab}
-            aria-controls="bim-pb-panel"
-            onClick={() => selectTab(entry.id)}
-          >
-            {t(entry.labelKey)}
-          </button>
-        ))}
-      </div>
       <input
         type="search"
         className="bim-dock__search"
@@ -397,33 +379,28 @@ export function BimBrowserBody() {
       ) : null}
       {searching ? (
         <p className="bim-dock__visually-hidden" role="status" aria-live="polite">
-          {t('bim.dock.browser.search_results', { count: rows.length })}
+          {t('bim.dock.browser.search_results', { count: resultCount })}
         </p>
       ) : null}
       <div
-        id="bim-pb-panel"
-        className="bim-dock__panel"
-        role="tabpanel"
-        aria-labelledby={`bim-pb-tab-${tab}`}
+        id="bim-pb-tree"
+        ref={treeRef}
+        className="bim-dock__tree"
+        role="tree"
+        aria-label={t('bim.panel.project_browser')}
+        aria-activedescendant={activeId}
+        tabIndex={0}
+        style={treeStyle}
+        onKeyDown={onTreeKeyDown}
+        onContextMenu={openBlankMenu}
       >
-        <div
-          id="bim-pb-tree"
-          ref={treeRef}
-          className="bim-dock__tree"
-          role="tree"
-          aria-label={t('bim.panel.project_browser')}
-          aria-activedescendant={activeId}
-          tabIndex={0}
-          style={treeStyle}
-          onKeyDown={onTreeKeyDown}
-          onContextMenu={openBlankMenu}
-        >
-          {searching && visible.length === 0 ? (
-            <p className="bim-dock__empty">{t('bim.dock.browser.no_match')}</p>
-          ) : null}
-          {selectError !== '' ? (
-            <p className="bim-dock__hint bim-dock__error" role="alert">{selectError}</p>
-          ) : null}
+        {searching && visible.length === 0 ? (
+          <p className="bim-dock__empty">{t('bim.dock.browser.no_match')}</p>
+        ) : null}
+        {selectError !== '' ? (
+          <p className="bim-dock__hint bim-dock__error" role="alert">{selectError}</p>
+        ) : null}
+        <ul className="bim-dock__list" role="group">
           {visible.map(section => (
             <BrowserSectionView
               key={section.key}
@@ -441,7 +418,7 @@ export function BimBrowserBody() {
               onMenuNode={openNodeMenu}
             />
           ))}
-        </div>
+        </ul>
       </div>
       {menu === null ? null : (
         <div

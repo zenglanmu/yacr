@@ -345,8 +345,18 @@
 .bim-dock__action:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 
 /* Project Browser -------------------------------------------------------- */
-.bim-dock__browser { display: flex; flex-direction: column; gap: 3px; }
+/* One tree with the search field at the top (the reference help puts the
+   Search box at the top of the browser), then the root groups and their rows
+   as a single role=tree list. */
+.bim-dock__browser {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  height: 100%;
+  min-height: 0;
+}
 .bim-dock__search {
+  flex: 0 0 auto;
   width: 100%;
   min-height: 25px;
   padding: 0 6px 0 27px;
@@ -372,46 +382,53 @@
   line-height: 1.35;
 }
 .bim-dock__error { color: var(--danger); }
-.bim-dock__section {
-  padding-top: 1px;
-  border-top: 1px solid #e6e6e6;
-}
-.bim-dock__section-head {
+
+/* Root groups: a 22px bold branch line with chevron, icon, label and a
+   right-aligned tabular count; item rows indent under the branch. */
+.bim-dock__group-row { display: block; }
+.bim-dock__group-line {
   display: flex;
   align-items: center;
   gap: 3px;
-  width: 100%;
-  min-height: 21px;
-  padding: 0 3px 0 2px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  min-height: 22px;
+  padding: 0 4px 0 2px;
   color: var(--bim-dock-ink);
-  font: inherit;
   font-size: 11px;
   font-weight: 600;
-  text-align: left;
-  cursor: pointer;
 }
-.bim-dock__section-head:hover { background: #ededed; }
-.bim-dock__section-head:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
-.bim-dock__section-icon { flex: 0 0 auto; color: var(--text-dim); }
-.bim-dock__section-label {
+.bim-dock__group-line:hover { background: #ededed; }
+.bim-dock__group-icon { flex: 0 0 auto; color: #5c5c5c; }
+.bim-dock__group-name {
+  flex: 0 1 auto;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
 }
-.bim-dock__section-count {
+.bim-dock__group-name:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.bim-dock__group-count {
   margin-left: auto;
   padding-right: 2px;
   color: var(--bim-dock-muted);
   font-size: 10px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+
+/* Hierarchy rows. The treeitem is the <li>; its line carries the hover/active
+   row and the nested role=group list holds the child set. */
 .bim-dock__list { margin: 0; padding: 0; list-style: none; }
-.bim-dock__node-row {
+.bim-dock__node-row { display: block; }
+.bim-dock__node-line {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -419,7 +436,7 @@
   padding-right: 4px;
   border-radius: 0;
 }
-.bim-dock__node-row:hover { background: #ededed; }
+.bim-dock__node-line:hover { background: #ededed; }
 .bim-dock__chevron,
 .bim-dock__chevron-gap {
   flex: 0 0 auto;
@@ -606,58 +623,9 @@
   font-weight: 600;
 }
 
-/* Project Browser 2026 interactions -------------------------------------- */
-/* Eight fixed tabs above the search field. The strip scrolls horizontally
- * instead of wrapping so selecting a tab never changes the palette height. */
-.bim-dock__browser {
-  height: 100%;
-  min-height: 0;
-}
-.bim-dock__tabs {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  min-width: 0;
-  padding-bottom: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  border-bottom: 1px solid #d0d0d0;
-  scrollbar-width: thin;
-}
-.bim-dock__tab {
-  flex: 0 0 auto;
-  height: 22px;
-  padding: 0 7px;
-  border: 0;
-  border-top: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--bim-tab-ink, #3c3c3c);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 400;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.bim-dock__tab:hover:not(.is-active) { background: #ededed; color: var(--bim-dock-ink); }
-.bim-dock__tab.is-active {
-  background: #ffffff;
-  border-top-color: var(--bim-dock-accent);
-  box-shadow: inset 1px 0 0 #d0d0d0, inset -1px 0 0 #d0d0d0;
-  color: var(--bim-dock-ink);
-  font-weight: 500;
-}
-.bim-dock__tab:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
-
+/* Project Browser tree surface ------------------------------------------- */
 /* The tree fills the remaining palette height so blank space below the rows
  * is still a real context-menu / Ctrl+wheel target. */
-.bim-dock__panel {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
 .bim-dock__tree {
   flex: 1 1 auto;
   min-height: 0;
@@ -668,18 +636,23 @@
   font-size: var(--bim-pb-font, 11px);
 }
 .bim-dock__tree:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.bim-dock__tree .bim-dock__node-row { min-height: var(--bim-pb-row, 20px); }
-.bim-dock__tree .bim-dock__node-row:hover { background: #ededed; }
+.bim-dock__tree .bim-dock__group-line { min-height: 22px; font-size: var(--bim-pb-font, 11px); }
+.bim-dock__tree .bim-dock__node-line { min-height: var(--bim-pb-row, 20px); }
 .bim-dock__tree .bim-dock__node-name,
 .bim-dock__tree .bim-dock__node-name.is-action { font-size: var(--bim-pb-font, 11px); }
 .bim-dock__tree .bim-dock__node-meta { font-size: calc(var(--bim-pb-font, 11px) - 1.5px); }
 
 /* The active row moved by the arrow keys: the reference selection is a neutral
    light-grey fill with a hairline box, not a blue accent bar. */
-.bim-dock__node-row.is-active {
+.bim-dock__group-row.is-active > .bim-dock__group-line {
   background: #e9e9e9;
   box-shadow: inset 0 0 0 1px #c4c4c4;
 }
+.bim-dock__node-row.is-active > .bim-dock__node-line {
+  background: #e9e9e9;
+  box-shadow: inset 0 0 0 1px #c4c4c4;
+}
+.bim-dock__group-row.is-active .bim-dock__group-name,
 .bim-dock__node-row.is-active .bim-dock__node-name { color: var(--bim-dock-ink); }
 
 /* Search match highlighting. */

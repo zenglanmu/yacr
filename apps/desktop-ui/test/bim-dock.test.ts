@@ -127,7 +127,7 @@ function fakeTranslate(key, params) {
   return out;
 }
 
-test('the tree uses the host blocks in the fixed tab order', () => {
+test('the tree uses the host blocks in the fixed group order', () => {
   const tree = buildBrowserTree(STATUS);
   assert.deepEqual(tree.map(section => section.key), [
     'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links',

@@ -1,89 +1,20 @@
-// Pure model for the Project Browser's 2026 interactions.
+// Pure model for the Project Browser's single-tree interactions.
 //
-// Everything here is plain data: the eight fixed tabs, the tab -> category
-// mapping, match highlighting, the rendered row order used by keyboard
-// navigation, expand/collapse-all state, the context menu rows and the
-// Ctrl+wheel list zoom. No React, no DOM and no host calls live here, which is
-// what lets the Node contract test exercise every interaction without a
-// renderer.
+// Everything here is plain data: the flattened rendered row order used by
+// keyboard navigation, expand/collapse-all state, the context menu rows and
+// the Ctrl+wheel list zoom. The root groups themselves come from
+// `buildBrowserTree` + `browserTreeForQuery` in `dock-model.ts`; no React, no
+// DOM and no host calls live here, which is what lets the Node contract test
+// exercise every interaction without a renderer.
 //
-// Search scope: a non-empty query searches **every category regardless of the
-// active tab** (the 2026 behavior: search runs across all tabs and highlights
-// matches at every hierarchy level). Results keep the fixed category order and
-// only categories with hits are rendered; switching tabs leaves the result set
-// unchanged because search mode takes precedence over the active tab. An empty
-// query falls back to the active tab's categories and the stored expansion
-// state. Matches are highlighted in the row label of every visible level.
-import { filterBrowserTree } from './dock-model.ts';
-import type { BrowserNode, BrowserSection, BrowserTranslate } from './dock-model.ts';
-
-/** Stable ids of the eight always-present project-browser tabs. */
-export type BrowserTabId =
-  | 'all'
-  | 'views'
-  | 'legends'
-  | 'schedules'
-  | 'sheets'
-  | 'families'
-  | 'groups'
-  | 'links';
-
-export interface BrowserTab {
-  readonly id: BrowserTabId;
-  /** Catalog key of the tab label. */
-  readonly labelKey: string;
-  /** Section keys this tab shows; `null` means every category ("All"). */
-  readonly sectionKeys: readonly string[] | null;
-}
-
-/**
- * The eight fixed tabs, in the reference's 2026 order. Dynamic tabs
- * (panel schedules, reports, parts) are not modelled because the host reports
- * no rows for them.
- */
-export const BROWSER_TABS: readonly BrowserTab[] = Object.freeze<BrowserTab[]>([
-  { id: 'all', labelKey: 'bim.dock.tabs.all', sectionKeys: null },
-  { id: 'views', labelKey: 'bim.dock.tabs.views', sectionKeys: Object.freeze(['views']) },
-  { id: 'legends', labelKey: 'bim.dock.tabs.legends', sectionKeys: Object.freeze(['legends']) },
-  { id: 'schedules', labelKey: 'bim.dock.tabs.schedules', sectionKeys: Object.freeze(['schedules']) },
-  { id: 'sheets', labelKey: 'bim.dock.tabs.sheets', sectionKeys: Object.freeze(['sheets']) },
-  { id: 'families', labelKey: 'bim.dock.tabs.families', sectionKeys: Object.freeze(['families']) },
-  { id: 'groups', labelKey: 'bim.dock.tabs.groups', sectionKeys: Object.freeze(['groups']) },
-  { id: 'links', labelKey: 'bim.dock.tabs.links', sectionKeys: Object.freeze(['links']) },
-]);
-
-/** "All" is first in the reference and stays the default tab. */
-export const DEFAULT_BROWSER_TAB: BrowserTabId = 'all';
-
-/** The categories one tab displays; "All" passes the whole tree through. */
-export function sectionsForTab(
-  sections: readonly BrowserSection[],
-  tab: BrowserTabId,
-): readonly BrowserSection[] {
-  if (tab === 'all') return sections;
-  const entry = BROWSER_TABS.find(candidate => candidate.id === tab);
-  const keys = entry?.sectionKeys ?? [];
-  return sections.filter(section => keys.includes(section.key));
-}
-
-/**
- * The categories one browser view renders for the current tab and query.
- *
- * A non-empty query searches every category ("search works in all tabs"), in
- * the fixed category order and without the empty categories; the query wins
- * over the active tab so switching tabs cannot hide or add results. An empty
- * query shows the active tab's categories, which restores the pre-search
- * view.
- */
-export function browserSectionsForView(
-  sections: readonly BrowserSection[],
-  tab: BrowserTabId,
-  query: string,
-  t: BrowserTranslate = key => key,
-): readonly BrowserSection[] {
-  if (query.trim() === '') return sectionsForTab(sections, tab);
-  return filterBrowserTree(sections, query, t);
-}
+// Search scope: a non-empty query filters **every root group** (the 2026
+// behavior: search runs across the whole browser and highlights matches at
+// every hierarchy level). Results keep the canonical group order and only
+// groups with hits are rendered; while a query is active the result is shown
+// fully expanded and the stored expand/collapse state is preserved for when
+// the query is cleared. Matches are highlighted in the row label of every
+// visible level.
+import type { BrowserNode, BrowserSection } from './dock-model.ts';
 
 /** One piece of a rendered label: a plain run or a match of the query. */
 export interface BrowserHighlightPart {
@@ -139,12 +70,21 @@ export function browserNodeOpen(
 }
 
 /** One rendered row, in the exact order the tree paints it. */
-export interface BrowserVisibleRow {
-  readonly key: string;
-  readonly node: BrowserNode;
-  readonly depth: number;
-  readonly hasChildren: boolean;
-}
+export type BrowserVisibleRow =
+  | {
+    readonly kind: 'group';
+    readonly key: string;
+    readonly section: BrowserSection;
+    readonly depth: 0;
+    readonly hasChildren: boolean;
+  }
+  | {
+    readonly kind: 'node';
+    readonly key: string;
+    readonly node: BrowserNode;
+    readonly depth: number;
+    readonly hasChildren: boolean;
+  };
 
 /**
  * Flatten the visible tree into render order (parent before children).
@@ -161,15 +101,28 @@ export function flattenVisibleRows(
   const rows: BrowserVisibleRow[] = [];
   const visit = (node: BrowserNode, depth: number): void => {
     const hasChildren = (node.children?.length ?? 0) > 0;
-    rows.push({ key: node.key, node, depth, hasChildren });
+    rows.push({ kind: 'node', key: node.key, node, depth, hasChildren });
     if (!browserNodeOpen(node, expandedNodes, searching)) return;
     for (const child of node.children ?? []) visit(child, depth + 1);
   };
   for (const section of sections) {
-    if (!browserSectionOpen(section.key, collapsedSections, searching)) continue;
-    for (const node of section.nodes) visit(node, 0);
+    const open = browserSectionOpen(section.key, collapsedSections, searching);
+    rows.push({
+      kind: 'group',
+      key: section.key,
+      section,
+      depth: 0,
+      hasChildren: section.nodes.length > 0,
+    });
+    if (!open) continue;
+    for (const node of section.nodes) visit(node, 1);
   }
   return rows;
+}
+
+/** Number of item rows (group headers excluded) in one rendered row list. */
+export function browserVisibleNodeCount(rows: readonly BrowserVisibleRow[]): number {
+  return rows.reduce((count, row) => count + (row.kind === 'node' ? 1 : 0), 0);
 }
 
 export type BrowserMoveDirection = 'down' | 'up';
