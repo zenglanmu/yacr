@@ -299,42 +299,40 @@ pub(crate) fn body_fragment(
     // recognizes that variant, and the scene never derives a triangle overlay
     // into the transparent batch. The stored (or triangle-derived) edges leave
     // as their own opaque line fragment.
-    if context.body_xray {
-        if !body.display.mesh.triangles.is_empty() {
-            representation.fragments.push(fragment(
-                DisplayPrimitive::MeshWithStoredEdges {
-                    mesh: Arc::new(body.display.mesh.clone()),
-                    edges: Arc::from([]),
-                    derive_when_empty: false,
-                },
-                DEFAULT_RENDER_COLOR,
-                crate::XRAY_BODY_ALPHA,
-            ));
-            if context.body_edges {
-                let stored = body_edge_segments(&body.display.edges);
-                let segments = if stored.is_empty() {
-                    triangle_edge_segments(&body.display.mesh)
-                } else {
-                    stored
-                };
-                let segments = match soften {
-                    Some(angle) => soften_edge_segments(&body.display.mesh, &segments, angle),
-                    None => segments,
-                };
-                if !segments.is_empty() {
-                    representation.fragments.push(fragment(
-                        DisplayPrimitive::LineSegments(Arc::from(segments.into_boxed_slice())),
-                        edge_color.unwrap_or(DEFAULT_RENDER_COLOR),
-                        1.0,
-                    ));
-                }
+    if context.body_xray && !body.display.mesh.triangles.is_empty() {
+        representation.fragments.push(fragment(
+            DisplayPrimitive::MeshWithStoredEdges {
+                mesh: Arc::new(body.display.mesh.clone()),
+                edges: Arc::from([]),
+                derive_when_empty: false,
+            },
+            DEFAULT_RENDER_COLOR,
+            crate::XRAY_BODY_ALPHA,
+        ));
+        if context.body_edges {
+            let stored = body_edge_segments(&body.display.edges);
+            let segments = if stored.is_empty() {
+                triangle_edge_segments(&body.display.mesh)
+            } else {
+                stored
+            };
+            let segments = match soften {
+                Some(angle) => soften_edge_segments(&body.display.mesh, &segments, angle),
+                None => segments,
+            };
+            if !segments.is_empty() {
+                representation.fragments.push(fragment(
+                    DisplayPrimitive::LineSegments(Arc::from(segments.into_boxed_slice())),
+                    edge_color.unwrap_or(DEFAULT_RENDER_COLOR),
+                    1.0,
+                ));
             }
-            representation.completeness = body.display.completeness.clone();
-            return;
         }
-        // A cache with no triangles is a wire body: fall through to the normal
-        // edge/missing path, which already emits opaque line segments.
+        representation.completeness = body.display.completeness.clone();
+        return;
     }
+    // A cache with no triangles is a wire body: fall through to the normal
+    // edge/missing path, which already emits opaque line segments.
     // A cache with no triangles draws nothing as a filled mesh, and the scene
     // reads an index-less `RenderTopology::Mesh` batch as `vertices.len() / 3`
     // triangles, which would fabricate topology. Only a triangulated cache takes
