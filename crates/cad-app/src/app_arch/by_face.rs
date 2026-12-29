@@ -240,7 +240,9 @@ fn face_prism(body: &Body3d, face_key: &str, kind: ByFaceKind) -> CadResult<Face
             }
         }
         let span = sub(end, start);
-        if !(dot(span, span) > 1e-18)
+        let squared = dot(span, span);
+        if squared.is_nan()
+            || squared <= 1e-18
             || !span.x.is_finite()
             || !span.y.is_finite()
             || !span.z.is_finite()
