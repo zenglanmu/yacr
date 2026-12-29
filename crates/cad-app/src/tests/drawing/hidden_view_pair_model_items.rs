@@ -8,6 +8,7 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::hidden_view_selection_helpers::*;
+use super::hidden_view_selection_helpers::{revision, viewport_transform};
 use super::view_curves_helpers::*;
 use super::*;
 
