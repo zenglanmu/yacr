@@ -150,7 +150,12 @@ test('the two glyphs exist, are dedicated, and stay apart from the shipped set',
   // Both glyphs are drawn in the family's 24px / 1.6px stroke language: the shared
   // <Icon> component owns the stroke width, and a glyph that hard-coded its own
   // width or fill would drift from its neighbours.
-  const icon = icons.match(/strokeWidth="([\d.]+)"/);
+  // Read the shared wrapper from its own definition: glyph entries in `P` may
+  // legitimately carry a per-element width (the BIM color set does), so the
+  // first width in the file is not necessarily the wrapper's.
+  const component = icons.slice(icons.indexOf('export function Icon'));
+  assert.ok(component.startsWith('export function Icon'), 'expected the shared Icon component');
+  const icon = component.match(/<svg[\s\S]*?strokeWidth="([\d.]+)"/);
   assert.ok(icon, 'expected the shared stroke width on <Icon>');
   assert.equal(icon[1], '1.6');
   for (const { id, icon: glyph } of [
