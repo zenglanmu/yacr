@@ -362,6 +362,8 @@ mod section_hatch_cap;
 mod section_patterns;
 // `SECTIONVIEW ... PATTERN ANSI32`: dashed steel hatch (dash=step, gap=step/2).
 mod section_ansi32_dash;
+// `SECTIONVIEW` hatch cap when family 1 itself reaches 40 candidate lines.
+mod section_cap_family1;
 // `SECTIONVIEW` letters: document-wide A-Z labels (`SECTION A-A`, `SECTION B-B`).
 mod section_letters;
 // `SECTIONVIEW ... VIEWSCALE <factor>`: optional section view scale.

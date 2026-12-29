@@ -23,8 +23,12 @@
 //! candidate line still lies inside the section rectangle after `HATCH_CAP`
 //! candidate lines have been emitted, the loop stops and reports `truncated`;
 //! the first `HATCH_CAP` candidate lines are kept, matching the historical
-//! single-family behavior. A dashed candidate line counts once toward
-//! `HATCH_CAP` regardless of how many dash segments it produces.
+//! single-family behavior. If family 1 itself reaches `HATCH_CAP` with another
+//! family-1 candidate line still inside the rectangle, family 2 is not
+//! appended at all and the result still reports `truncated`. Family 2 only
+//! runs when family 1 finished under the cap, and reports truncation
+//! independently. A dashed candidate line counts once toward `HATCH_CAP`
+//! regardless of how many dash segments it produces.
 
 use crate::app_drawing_section::{normalized_hatch_angle, SectionPattern};
 
@@ -290,7 +294,7 @@ pub(crate) fn section_hatch(
             // Two parallel dashed families in the hatch direction: spacing
             // `3 * step` each, the second shifted by `sqrt(2) * step` along
             // the normal, dashes `step` / gaps `step / 2`.
-            if !append_family(
+            if append_family(
                 &mut segments,
                 &mut lines_emitted,
                 x0,
@@ -306,6 +310,10 @@ pub(crate) fn section_hatch(
                     dashes: Some((1.0, 0.5)),
                 },
             ) {
+                // Family 1 itself hit the cap: report truncation and stop
+                // without appending family 2.
+                truncated = true;
+            } else {
                 truncated = append_family(
                     &mut segments,
                     &mut lines_emitted,
@@ -327,7 +335,7 @@ pub(crate) fn section_hatch(
         SectionPattern::Ansi37 => {
             // Family 1 is the historical single family; family 2 crosses it at
             // `angle + 90°`, normalized to the same `[0, 180)` family.
-            if !append_family(
+            if append_family(
                 &mut segments,
                 &mut lines_emitted,
                 x0,
@@ -343,6 +351,10 @@ pub(crate) fn section_hatch(
                     dashes: None,
                 },
             ) {
+                // Family 1 itself hit the cap: report truncation and stop
+                // without appending the crossing family 2.
+                truncated = true;
+            } else {
                 let second = normalized_hatch_angle(angle_deg + 90.0);
                 truncated = append_family(
                     &mut segments,
