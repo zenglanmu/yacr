@@ -43,6 +43,12 @@ impl ExtendedCommandId {
                 // LOADFAMILY/LOADFAMILYTYPE write the BIM definition table.
                 | Self::LoadFamily
                 | Self::LoadFamilyType
+                // LINKIFC/LINKIFCMODEL/LINKREVIT/LINKREVITMODEL write the
+                // document's link table (Work-only, like LOADFAMILY).
+                | Self::LinkIfc
+                | Self::LinkIfcModel
+                | Self::LinkRevit
+                | Self::LinkRevitModel
                 | Self::MView
                 | Self::PageSetup
                 | Self::DashPageSetup

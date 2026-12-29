@@ -425,6 +425,26 @@ impl Application {
             ExtendedCommandId::LoadFamily | ExtendedCommandId::LoadFamilyType => {
                 self.load_family(session, command)?
             }
+            // `LINKIFC`/`LINKIFCMODEL` and `LINKREVIT`/`LINKREVITMODEL`: link
+            // one external model from the host-read bytes (one revision / one
+            // undo step; the link modules own the document write).
+            ExtendedCommandId::LinkIfc | ExtendedCommandId::LinkIfcModel => {
+                let CommandPayload::LinkIfc(payload) = &command.payload else {
+                    return Err(CadError::InvalidInput(
+                        "linkifc.payload: LINKIFC/LINKIFCMODEL need a LinkIfc payload".into(),
+                    ));
+                };
+                self.link_ifc(session, command, payload)?
+            }
+            ExtendedCommandId::LinkRevit | ExtendedCommandId::LinkRevitModel => {
+                let CommandPayload::LinkRevit(payload) = &command.payload else {
+                    return Err(CadError::InvalidInput(
+                        "linkrevit.payload: LINKREVIT/LINKREVITMODEL need a LinkRevit payload"
+                            .into(),
+                    ));
+                };
+                self.link_revit(session, command, payload)?
+            }
             ExtendedCommandId::PlotStyleList
             | ExtendedCommandId::DashPlotStyleList
             | ExtendedCommandId::ConvertPlotStyles

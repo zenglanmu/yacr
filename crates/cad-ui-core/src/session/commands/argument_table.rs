@@ -376,6 +376,13 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "DESIGNTABLEIMPORT",
     "LOADFAMILY",
     "LOADFAMILYTYPE",
+    // `LINKIFC <path.ifc>` / `LINKIFCMODEL <path.ifc>` /
+    // `LINKREVIT <path.rvt|rte>` / `LINKREVITMODEL <path.rvt|rte>`: link one
+    // external model from a host-read user-named file.
+    "LINKIFC",
+    "LINKIFCMODEL",
+    "LINKREVIT",
+    "LINKREVITMODEL",
     "WELDCUTLISTEXPORT",
     "MATLISTEXPORT",
     "SHEETLISTEXPORT",

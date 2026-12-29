@@ -274,5 +274,11 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'COPE', labelKey: 'bim.item.cope', icon: 'offset', group: 'draw' },
   { id: 'COPYMONITOR', labelKey: 'bim.item.copy_monitor', icon: 'copy', group: 'draw' },
   { id: 'COORDINATIONREVIEW', labelKey: 'bim.item.coordination_review', icon: 'check', group: 'draw' },
+  // The link-model commands: link one IFC or Revit model from a user-named
+  // file. Appended last so no shipped row moves.
+  { id: 'LINKIFC', labelKey: 'bim.item.link_ifc', icon: 'bim', group: 'draw' },
+  { id: 'LINKIFCMODEL', labelKey: 'bim.item.link_ifc_model', icon: 'bim', group: 'draw' },
+  { id: 'LINKREVIT', labelKey: 'bim.item.link_revit', icon: 'reference', group: 'draw' },
+  { id: 'LINKREVITMODEL', labelKey: 'bim.item.link_revit_model', icon: 'reference', group: 'draw' },
 
 ]);

@@ -38,9 +38,10 @@ pub use command_payload::{
     BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,
     DatumFeatureInput, DesignCenterFileError, DesignCenterFileSource, DesignCenterInsertCommand,
     DesignTableImportCommand, DesignTableImportRow, FeatureOrderInput, FeatureReorderInput,
-    GeomTolInput, HoleCalloutInput, LoadFamilyCommand, PaperTableInput, PaperTablePayload,
-    RevisionInput, SurfaceFinishInput, BALLOON_STACK_DEFAULT_SPACING, BALLOON_STACK_MAX_ITEMS,
-    BALLOON_STACK_MAX_SPACING, DESIGN_CENTER_INSERT_MAX_BYTES,
+    GeomTolInput, HoleCalloutInput, LinkIfcCommand, LinkRevitCommand, LoadFamilyCommand,
+    PaperTableInput, PaperTablePayload, RevisionInput, SurfaceFinishInput,
+    BALLOON_STACK_DEFAULT_SPACING, BALLOON_STACK_MAX_ITEMS, BALLOON_STACK_MAX_SPACING,
+    DESIGN_CENTER_INSERT_MAX_BYTES,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{

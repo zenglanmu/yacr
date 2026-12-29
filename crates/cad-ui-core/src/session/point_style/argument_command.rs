@@ -194,6 +194,12 @@ impl CadSession {
             "DESIGNTABLEIMPORT" => self.design_table_import_argument(argument, text),
             "LOADFAMILY" => self.load_family_argument(selector, argument, text),
             "LOADFAMILYTYPE" => self.load_family_argument(selector, argument, text),
+            crate::session::link_model::LINKIFC_SELECTOR
+            | crate::session::link_model::LINKIFCMODEL_SELECTOR
+            | crate::session::link_model::LINKREVIT_SELECTOR
+            | crate::session::link_model::LINKREVITMODEL_SELECTOR => {
+                self.link_model_argument(selector, argument, text)
+            }
             "WELDCUTLISTEXPORT" => self.weldcutlist_export_argument(argument, text),
             "MATLISTEXPORT" => self.matlist_export_argument(argument, text),
             "SHEETLISTEXPORT" => self.sheetlist_export_argument(argument, text),

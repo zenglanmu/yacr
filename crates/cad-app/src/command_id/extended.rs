@@ -729,6 +729,18 @@ pub enum ExtendedCommandId {
     /// `LOADFAMILYTYPE <path.rfa> <type-name>`: the same import for one exactly
     /// named family type (Work-only).
     LoadFamilyType,
+    /// `LINKIFC <path.ifc>`: link one IFC model from host-read bytes into the
+    /// open document (Work-only).
+    LinkIfc,
+    /// `LINKIFCMODEL <path.ifc>`: the same IFC link for the model-only form
+    /// (Work-only).
+    LinkIfcModel,
+    /// `LINKREVIT <path.rvt|rte>`: link one Revit model from host-read bytes
+    /// into the open document (Work-only).
+    LinkRevit,
+    /// `LINKREVITMODEL <path.rvt|rte>`: the same Revit link for the
+    /// model-only form (Work-only).
+    LinkRevitModel,
     /// `DATAEXTRACTION <path.csv>`: writes the top-level `INSERT` wide table
     /// (fixed columns plus one per attribute tag) as CSV; the drawing is not written.
     DataExtraction,

@@ -123,6 +123,22 @@ pub(super) const ROWS: &[Row] = &[
         CommandId::Extended(ExtendedCommandId::LoadFamilyType),
     ),
     (
+        "LINKIFC",
+        CommandId::Extended(ExtendedCommandId::LinkIfc),
+    ),
+    (
+        "LINKIFCMODEL",
+        CommandId::Extended(ExtendedCommandId::LinkIfcModel),
+    ),
+    (
+        "LINKREVIT",
+        CommandId::Extended(ExtendedCommandId::LinkRevit),
+    ),
+    (
+        "LINKREVITMODEL",
+        CommandId::Extended(ExtendedCommandId::LinkRevitModel),
+    ),
+    (
         "WELDCUTLISTEXPORT",
         CommandId::Extended(ExtendedCommandId::WeldCutListExport),
     ),

@@ -21,6 +21,7 @@ mod bim_r6_arguments;
 mod bim_r7_arguments;
 mod bim_r7_loadfamily;
 mod bim_r8_arguments;
+mod bim_r9_link_arguments;
 mod bom_arguments;
 mod bom_export;
 mod classic_status;
