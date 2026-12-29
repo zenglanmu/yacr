@@ -52,6 +52,7 @@ import { BimSystemBrowserBody } from '../bim/BimSystemBrowser.tsx';
 import { BimAddinsBody } from '../bim/BimAddins.tsx';
 import { BimCoverBody } from '../bim/BimCover.tsx';
 import { BimPhasingBody } from '../bim/BimPhasing.tsx';
+import { BimLoadFamilyBody } from '../bim/BimLoadFamily.tsx';
 
 export function Body({ panel }: { readonly panel: TrayPanel }) {
   switch (panel.kind) {
@@ -69,6 +70,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimAddins': return <BimAddinsBody />;
     case 'bimCover': return <BimCoverBody />;
     case 'bimPhasing': return <BimPhasingBody />;
+    case 'bimLoadFamily': return <BimLoadFamilyBody />;
     case 'bimLevels': return <BimLevelsBody />;
     case 'bimFamilies': return <BimFamiliesBody />;
     case 'bimViewRange': return <BimViewRangeBody />;

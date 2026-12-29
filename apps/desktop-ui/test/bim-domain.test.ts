@@ -435,3 +435,28 @@ test('the BIM phasing row opens the live phasing settings panel', async () => {
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });
+
+test('the Library load-family rows open the live load-family panel', () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  for (const [id, labelKey] of [
+    ['bim.load_family', 'bim.item.load_family'],
+    ['bim.load_family_type', 'bim.item.load_family_type'],
+  ] as const) {
+    const row = items.find(entry => entry.id === id);
+    assert.ok(row, `${id} ribbon row`);
+    assert.equal(row.action, SHELL_ACTIONS.loadFamily, `${id} opens the load-family panel`);
+    assert.equal(row.command, undefined, `${id} is an action, not the family command`);
+    assert.equal(row.pendingKey, undefined, `${id} is live, not pending`);
+    assert.equal(row.labelKey, labelKey, `${id} label`);
+  }
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.load_family');
+  assert.ok(panel, 'bim.load_family tray panel');
+  assert.equal(panel.kind, 'bimLoadFamily');
+  assert.equal(panel.titleKey, 'bim.item.load_family');
+  assert.equal(panel.pendingKey, undefined);
+  resetDomainStore();
+  PANEL_ACTIONS.loadFamily();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.load_family');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});

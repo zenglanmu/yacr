@@ -36,6 +36,7 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.view_range', titleKey: 'bim.viewrange.title', kind: 'bimViewRange' },
   { id: 'bim.levels', titleKey: 'bim.panel.levels', kind: 'bimLevels' },
   { id: 'bim.families', titleKey: 'bim.panel.families', kind: 'bimFamilies' },
+  { id: 'bim.load_family', titleKey: 'bim.item.load_family', kind: 'bimLoadFamily' },
   { id: 'bim.phasing', titleKey: 'bim.item.phasing', kind: 'bimPhasing' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);
