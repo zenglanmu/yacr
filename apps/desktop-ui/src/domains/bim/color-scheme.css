@@ -1,0 +1,19 @@
+/* The BIM color scheme panel (`COLORSCHEME`). */
+.bim-colorscheme { display: flex; flex-direction: column; gap: 6px; }
+.bim-colorscheme__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-colorscheme__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-colorscheme__label { width: 10rem; }
+.bim-colorscheme__min,
+.bim-colorscheme__max { width: 5rem; }
+.bim-colorscheme__color { width: 7rem; }

@@ -158,6 +158,12 @@ impl DrawingDatabase {
         if !phasing.is_empty() {
             tables.set(TableKind::Phasing, phasing);
         }
+        // Document-level area color scheme (minor 104). Written only when a
+        // scheme exists, so a document without one keeps its lower minor.
+        let color_scheme = super::super::color_scheme::encode_color_scheme(self);
+        if !color_scheme.is_empty() {
+            tables.set(TableKind::ColorScheme, color_scheme);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

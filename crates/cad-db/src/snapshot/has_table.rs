@@ -511,4 +511,12 @@ impl DocumentSnapshot {
             .get(TableKind::Phasing)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries a color scheme
+    /// (`tables/color-schemes.json`, minor 104).
+    pub fn has_color_scheme(&self) -> bool {
+        self.tables
+            .get(TableKind::ColorScheme)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

@@ -500,4 +500,13 @@
 /// when a record exists, so a document without phase settings keeps its lower
 /// minor. A pre-103 reader does not model the table and would drop the phase
 /// setting, so the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 103;
+///
+/// `104` adds `tables/color-schemes.json`: one scheme row
+/// `{ "name": "Area", "rules": [{ "label": <String>, "min": <f64>,
+/// "max": <f64>, "color": <String> }, ...] }` holding the document's area
+/// color scheme rules (half-open `[min, max)` ranges, sorted by `(min, label)`).
+/// The writer emits the table only when a scheme exists, so a document without
+/// a color scheme keeps its lower minor. A pre-104 reader does not model the
+/// table and would drop the scheme (falling back to the fixed legend palette),
+/// so the read gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 104;

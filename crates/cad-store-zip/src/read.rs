@@ -141,6 +141,7 @@ mod tests {
             TableKind::DrawingViewRotations,
             TableKind::RebarCover,
             TableKind::Phasing,
+            TableKind::ColorScheme,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -198,6 +199,7 @@ mod tests {
                 TableKind::DrawingViewRotations => "DrawingViewRotations",
                 TableKind::RebarCover => "RebarCover",
                 TableKind::Phasing => "Phasing",
+                TableKind::ColorScheme => "ColorScheme",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -258,6 +260,7 @@ mod tests {
         }
     }
 }
+mod color_scheme_gate;
 mod drawing_view_rotations_gate;
 mod feature_history_loft_closed_gate;
 mod feature_history_opening_gate;

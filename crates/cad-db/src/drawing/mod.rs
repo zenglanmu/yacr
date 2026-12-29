@@ -26,6 +26,7 @@ mod bim_definitions;
 mod bim_edit;
 mod block_edit;
 mod bounds;
+mod color_scheme;
 mod display;
 mod document_metadata;
 mod document_times;
@@ -74,6 +75,10 @@ pub use self::bim_definitions::{BimDefinitionsPatch, BIM_DEFINITIONS_NO_CHANGE};
 pub(crate) use crate::snapshot::material::validate_materials;
 pub use access::{EntityDisplayState, VisibilityMembership, VisibilityStateMembership};
 pub use block_edit::{BlockPatch, BlockRow};
+pub use color_scheme::{
+    normalize_color, ColorScheme, ColorSchemePatch, ColorSchemeRule, COLOR_SCHEME_LABEL_MAX_CHARS,
+    COLOR_SCHEME_MAX_AREA, COLOR_SCHEME_MAX_RULES, COLOR_SCHEME_NAME,
+};
 pub use display::DisplayPatch;
 pub use document_metadata::{DocumentMetadata, DocumentMetadataField};
 pub use document_times::DocumentTimes;

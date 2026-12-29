@@ -242,6 +242,11 @@ pub enum TableKind {
     /// ordered phase list. Document content like [`TableKind::Sections`];
     /// contributes the minor-103 tier and is written only when a row exists.
     Phasing,
+    /// Document-level area color scheme (`tables/color-schemes.json`): one
+    /// singleton row `{ name, rules }` holding the `"Area"` scheme's ordered
+    /// rules. Document content like [`TableKind::Sections`]; contributes the
+    /// minor-104 tier and is written only when a scheme exists.
+    ColorScheme,
 }
 /// The set of persisted rows one commit made stale.
 ///
