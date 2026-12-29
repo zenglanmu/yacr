@@ -75,8 +75,8 @@ pub(crate) fn hidden_view(
 }
 
 pub(crate) fn active_layout(session: &SessionState) -> LayoutId {
-    match session.active_space {
-        SpaceId::Paper(layout) => layout,
+    match &session.active_space {
+        SpaceId::Paper(layout) => *layout,
         other => panic!("the active space must be a paper sheet, got {other:?}"),
     }
 }
@@ -123,7 +123,7 @@ pub(crate) fn select(session: &mut SessionState, ids: &[u128]) {
                 instance: InstancePath::default(),
                 sub_element: None,
             })
-            .collect(),
+            .collect::<Vec<SelectionRef>>(),
     );
 }
 

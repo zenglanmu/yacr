@@ -9,6 +9,7 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::hidden_view_selection_helpers::*;
+use super::hidden_view_selection_helpers::{revision, viewport_transform};
 use super::view_curves_helpers::*;
 use super::*;
 
@@ -34,9 +35,11 @@ fn model_items_with_a_selected_hidden_pair_layer_uses_the_hidden_viewport() {
     let layout = active_layout(&session);
     for name in ["VIEW_FRONT", "VIEW_HIDDEN_FRONT"] {
         assert!(
-            app.drawing_view_rotations
-                .get(&(DocumentId(1), layout, layer_id(&app, name)))
-                .is_none(),
+            !app.drawing_view_rotations.contains_key(&(
+                DocumentId(1),
+                layout,
+                layer_id(&app, name)
+            )),
             "{name} must not carry a rotation record"
         );
     }
