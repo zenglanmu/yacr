@@ -237,24 +237,26 @@ fn assert_equipment_element(
         ("Volume", width * depth * height),
     ] {
         let actual = real_in(element, "Dimensions", key);
-        assert!((actual - expected).abs() < 1e-12, "Dimensions.{key}: {actual} != {expected}");
+        assert!(
+            (actual - expected).abs() < 1e-12,
+            "Dimensions.{key}: {actual} != {expected}"
+        );
     }
-    assert_eq!(text_in(element, "Identity Data", "Category"), kind.category());
+    assert_eq!(
+        text_in(element, "Identity Data", "Category"),
+        kind.category()
+    );
     assert_eq!(text_in(element, "Identity Data", "Name"), name);
     for (key, expected) in [("CenterX", cx), ("CenterY", cy), ("CenterZ", 0.0)] {
         let actual = real_in(element, "Identity Data", key);
-        assert!((actual - expected).abs() < 1e-12, "Identity Data.{key}: {actual} != {expected}");
+        assert!(
+            (actual - expected).abs() < 1e-12,
+            "Identity Data.{key}: {actual} != {expected}"
+        );
     }
 }
 
-fn assert_box_profile(
-    call: &ExtrudeCall,
-    cx: f64,
-    cy: f64,
-    width: f64,
-    depth: f64,
-    height: f64,
-) {
+fn assert_box_profile(call: &ExtrudeCall, cx: f64, cy: f64, width: f64, depth: f64, height: f64) {
     assert_eq!(call.curves, 4);
     assert_eq!(call.direction, p(0.0, 0.0, 1.0));
     assert!((call.distance - height).abs() < 1e-12);
@@ -270,7 +272,10 @@ fn assert_box_profile(
         let BrepCurve::Line { start, end } = curve else {
             panic!("an equipment profile is four LINE segments");
         };
-        assert!(start.z.abs() < 1e-12 && end.z.abs() < 1e-12, "footprint z = 0");
+        assert!(
+            start.z.abs() < 1e-12 && end.z.abs() < 1e-12,
+            "footprint z = 0"
+        );
         let BrepCurve::Line {
             start: next_start, ..
         } = &call.profile[(index + 1) % 4]
@@ -356,9 +361,14 @@ fn equipment_names_explicit_and_counted_auto() {
         assert_eq!(first_element.name.as_deref(), Some("Unit A"));
         assert_eq!(text_in(first_element, "Identity Data", "Name"), "Unit A");
         let second_name = format!("{} 2", kind.prefix());
-        let second_element = drawing(&app).bim_element(second_id).expect("second identity");
+        let second_element = drawing(&app)
+            .bim_element(second_id)
+            .expect("second identity");
         assert_eq!(second_element.name.as_deref(), Some(second_name.as_str()));
-        assert_eq!(text_in(second_element, "Identity Data", "Name"), second_name.as_str());
+        assert_eq!(
+            text_in(second_element, "Identity Data", "Name"),
+            second_name.as_str()
+        );
         assert_eq!(app.history[&DocumentId(1)].undo_depth(), 2);
     }
 }
@@ -386,7 +396,13 @@ fn equipment_refuses_invalid_dimensions_points_and_names_without_writing() {
                     }
                 };
                 let marker = format!("{}.{}", kind.marker(), field_name);
-                assert_refusal(&mut app, &mut session, kind.id(), kind.payload(bad), &marker);
+                assert_refusal(
+                    &mut app,
+                    &mut session,
+                    kind.id(),
+                    kind.payload(bad),
+                    &marker,
+                );
             }
         }
         for center in [
@@ -397,15 +413,26 @@ fn equipment_refuses_invalid_dimensions_points_and_names_without_writing() {
             let mut bad = input(1.0, 2.0, 2.0, 1.0, 0.5, None);
             bad.center = center;
             let marker = format!("{}.point", kind.marker());
-            let text =
-                assert_refusal(&mut app, &mut session, kind.id(), kind.payload(bad), &marker);
+            let text = assert_refusal(
+                &mut app,
+                &mut session,
+                kind.id(),
+                kind.payload(bad),
+                &marker,
+            );
             assert!(text.contains("center"), "{text}");
         }
         let long_name = "x".repeat(65);
         for name in ["", "   ", long_name.as_str(), "bad\nname"] {
             let bad = input(1.0, 2.0, 2.0, 1.0, 0.5, Some(name));
             let marker = format!("{}.name", kind.marker());
-            assert_refusal(&mut app, &mut session, kind.id(), kind.payload(bad), &marker);
+            assert_refusal(
+                &mut app,
+                &mut session,
+                kind.id(),
+                kind.payload(bad),
+                &marker,
+            );
         }
     }
 }
@@ -424,7 +451,10 @@ fn equipment_refuses_other_payload_variants_by_name() {
             other.payload(input(1.0, 2.0, 2.0, 1.0, 0.5, None)),
             &marker,
         );
-        assert!(text.contains("takes <x> <y> <width> <depth> <height> [name]"), "{text}");
+        assert!(
+            text.contains("takes <x> <y> <width> <depth> <height> [name]"),
+            "{text}"
+        );
         assert_refusal(
             &mut app,
             &mut session,
@@ -448,7 +478,11 @@ fn equipment_without_a_modeler_is_refused_with_the_stable_marker() {
         )
         .expect_err("must refuse without a modeler");
         let text = format!("{error:?}");
-        assert!(text.contains("unsupported-runtime: solid-modeler"), "{}: {text}", kind.command());
+        assert!(
+            text.contains("unsupported-runtime: solid-modeler"),
+            "{}: {text}",
+            kind.command()
+        );
         assert_eq!(&snapshot(&app), &before, "a refusal writes nothing");
     }
 }
@@ -471,14 +505,26 @@ fn equipment_is_one_undo_step_and_round_trips_through_undo_redo() {
         assert!(drawing(&app).bim_element(id).is_some());
         assert_eq!(undo_depth(&app), before.undo + 1);
 
-        run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+        run(
+            &mut app,
+            &mut session,
+            CommandId::Undo,
+            CommandPayload::None,
+        )
+        .expect("undo");
         assert!(drawing(&app).entity(id).is_none());
         assert!(drawing(&app).bim_element(id).is_none());
         assert_eq!(drawing(&app).entities().count(), before.entities);
         assert_eq!(drawing(&app).bim_elements().len(), before.elements);
         assert_eq!(undo_depth(&app), before.undo);
 
-        run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
+        run(
+            &mut app,
+            &mut session,
+            CommandId::Redo,
+            CommandPayload::None,
+        )
+        .expect("redo");
         assert!(drawing(&app).entity(id).is_some());
         assert_bim_restored(&app, id, kind);
     }

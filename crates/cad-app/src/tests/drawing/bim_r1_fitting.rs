@@ -88,7 +88,10 @@ impl SolidModeler for FakeFittingModeler {
                 })
             }
             SolidOperation::Boolean { op, .. } => {
-                self.calls.lock().expect("call log").push(FitCall::Boolean(op));
+                self.calls
+                    .lock()
+                    .expect("call log")
+                    .push(FitCall::Boolean(op));
                 match self.answer {
                     BoolAnswer::Body => SolidOutcome::Success(SolidProduct::Body {
                         brep: unit_box(),
@@ -124,12 +127,21 @@ fn p(x: f64, y: f64, z: f64) -> Point3 {
 }
 
 fn near(value: f64, expected: f64) {
-    assert!((value - expected).abs() < 1e-9, "expected {expected}, got {value}");
+    assert!(
+        (value - expected).abs() < 1e-9,
+        "expected {expected}, got {value}"
+    );
 }
 
 fn fitting_app(answer: BoolAnswer) -> (Application, SessionState, Arc<Mutex<Vec<FitCall>>>) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
-    builder.insert_layer(Layer { id: LayerId(0), name: "0".into(), visible: true }).unwrap();
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
     let (mut app, session, _) = app_from_builder(builder);
     let calls = Arc::new(Mutex::new(Vec::new()));
     app.set_solid_modeler(Some(Arc::new(FakeFittingModeler {
@@ -151,7 +163,11 @@ fn undo_depth(app: &Application) -> usize {
 
 fn value_in<'a>(element: &'a BimElement, set: &str, name: &str) -> &'a BimValue {
     let pset = element.psets.iter().find(|s| s.name == set).expect("pset");
-    let property = pset.properties.iter().find(|p| p.name == name).expect("property");
+    let property = pset
+        .properties
+        .iter()
+        .find(|p| p.name == name)
+        .expect("property");
     &property.value
 }
 
@@ -208,12 +224,23 @@ fn assert_nothing_written(
 }
 
 fn duct_payload(width: f64, arm: f64, height: f64, corner: Point3) -> CommandPayload {
-    let input = DuctFittingInput { corner, width, arm, height, name: None };
+    let input = DuctFittingInput {
+        corner,
+        width,
+        arm,
+        height,
+        name: None,
+    };
     CommandPayload::Architecture(ArchCommand::DuctFitting(input))
 }
 
 fn pipe_payload(diameter: f64, arm: f64, corner: Point3) -> CommandPayload {
-    let input = PipeFittingInput { corner, diameter, arm, name: None };
+    let input = PipeFittingInput {
+        corner,
+        diameter,
+        arm,
+        name: None,
+    };
     CommandPayload::Architecture(ArchCommand::PipeFitting(input))
 }
 
@@ -222,8 +249,8 @@ fn duct_fitting_extrudes_an_l_shaped_elbow_once_with_its_identity() {
     let (mut app, mut session, calls) = fitting_app(BoolAnswer::Body);
     let before = revision(&app);
     let payload = duct_payload(0.5, 2.0, 0.4, p(1.0, 2.0, 3.0));
-    let outcome = execute(&mut app, &mut session, CommandId::DuctFitting, payload)
-        .expect("DUCTFITTING");
+    let outcome =
+        execute(&mut app, &mut session, CommandId::DuctFitting, payload).expect("DUCTFITTING");
     assert_eq!(revision(&app), Revision(before.0 + 1));
     assert_eq!(undo_depth(&app), 1);
     assert_eq!(outcome.objects.len(), 1);
@@ -280,7 +307,13 @@ fn duct_fitting_extrudes_an_l_shaped_elbow_once_with_its_identity() {
     assert_eq!(diagnostic.code, "ductfitting.created");
     assert_eq!(diagnostic.object, Some(outcome.objects[0]));
 
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(drawing(&app).entity(id).is_none());
     assert!(drawing(&app).bim_element(id).is_none());
     assert_eq!(undo_depth(&app), 0);
@@ -315,14 +348,26 @@ fn duct_fitting_validates_its_dimensions_name_and_carrier() {
         (duct_payload(0.5, 0.25, 0.4, o), "ductfitting.arm"),
         (duct_payload(0.0, 2.0, 0.4, o), "ductfitting.width"),
         (duct_payload(0.5, 2.0, 0.0, o), "ductfitting.height"),
-        (duct_payload(0.5, 2.0, 0.4, p(f64::NAN, 0.0, 0.0)), "ductfitting.point"),
+        (
+            duct_payload(0.5, 2.0, 0.4, p(f64::NAN, 0.0, 0.0)),
+            "ductfitting.point",
+        ),
         (CommandPayload::None, "ductfitting.payload"),
     ] {
-        assert_nothing_written(&mut app, &mut session, CommandId::DuctFitting, payload, marker);
+        assert_nothing_written(
+            &mut app,
+            &mut session,
+            CommandId::DuctFitting,
+            payload,
+            marker,
+        );
     }
     app.set_solid_modeler(None);
     assert_nothing_written(
-        &mut app, &mut session, CommandId::DuctFitting, duct_payload(0.5, 2.0, 0.4, o),
+        &mut app,
+        &mut session,
+        CommandId::DuctFitting,
+        duct_payload(0.5, 2.0, 0.4, o),
         "unsupported-runtime: solid-modeler",
     );
 }
@@ -332,8 +377,8 @@ fn pipe_fitting_unions_two_legs_with_its_identity_and_undo() {
     let (mut app, mut session, calls) = fitting_app(BoolAnswer::Body);
     let before = revision(&app);
     let payload = pipe_payload(0.6, 1.5, p(1.0, 2.0, 3.0));
-    let outcome = execute(&mut app, &mut session, CommandId::PipeFitting, payload)
-        .expect("PIPEFITTING");
+    let outcome =
+        execute(&mut app, &mut session, CommandId::PipeFitting, payload).expect("PIPEFITTING");
     assert_eq!(revision(&app), Revision(before.0 + 1));
     assert_eq!(undo_depth(&app), 1);
     assert_eq!(outcome.objects.len(), 1);
@@ -407,7 +452,13 @@ fn pipe_fitting_unions_two_legs_with_its_identity_and_undo() {
     assert_eq!(diagnostic.code, "pipefitting.created");
     assert_eq!(diagnostic.object, Some(outcome.objects[0]));
 
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(drawing(&app).entity(id).is_none());
     assert!(drawing(&app).bim_element(id).is_none());
     assert_eq!(undo_depth(&app), 0);
@@ -441,14 +492,26 @@ fn pipe_fitting_validates_its_dimensions_name_and_carrier() {
         (pipe_payload(1.0, 0.4, o), "pipefitting.arm"),
         (pipe_payload(0.0, 1.0, o), "pipefitting.diameter"),
         (pipe_payload(-1.0, 1.0, o), "pipefitting.diameter"),
-        (pipe_payload(1.0, 1.0, p(f64::NAN, 0.0, 0.0)), "pipefitting.point"),
+        (
+            pipe_payload(1.0, 1.0, p(f64::NAN, 0.0, 0.0)),
+            "pipefitting.point",
+        ),
         (CommandPayload::None, "pipefitting.payload"),
     ] {
-        assert_nothing_written(&mut app, &mut session, CommandId::PipeFitting, payload, marker);
+        assert_nothing_written(
+            &mut app,
+            &mut session,
+            CommandId::PipeFitting,
+            payload,
+            marker,
+        );
     }
     app.set_solid_modeler(None);
     assert_nothing_written(
-        &mut app, &mut session, CommandId::PipeFitting, pipe_payload(1.0, 1.0, o),
+        &mut app,
+        &mut session,
+        CommandId::PipeFitting,
+        pipe_payload(1.0, 1.0, o),
         "unsupported-runtime: solid-modeler",
     );
 }

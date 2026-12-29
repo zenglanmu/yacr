@@ -198,8 +198,14 @@ impl Application {
                 radius,
             }]
         };
-        let along_x =
-            self.exact_solid(session, command, &leg_profile(x_dir), x_dir, arm, "pipefitting")?;
+        let along_x = self.exact_solid(
+            session,
+            command,
+            &leg_profile(x_dir),
+            x_dir,
+            arm,
+            "pipefitting",
+        )?;
         let Some(x_brep) = along_x.exact_brep().cloned() else {
             return Err(CadError::Invariant(
                 "pipefitting.unexpected_missing_brep: the +X leg came back without exact \
@@ -207,8 +213,14 @@ impl Application {
                     .into(),
             ));
         };
-        let along_y =
-            self.exact_solid(session, command, &leg_profile(y_dir), y_dir, arm, "pipefitting")?;
+        let along_y = self.exact_solid(
+            session,
+            command,
+            &leg_profile(y_dir),
+            y_dir,
+            arm,
+            "pipefitting",
+        )?;
         let Some(y_brep) = along_y.exact_brep().cloned() else {
             return Err(CadError::Invariant(
                 "pipefitting.unexpected_missing_brep: the +Y leg came back without exact \

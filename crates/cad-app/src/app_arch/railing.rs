@@ -399,10 +399,7 @@ impl Application {
                 ));
             } else {
                 members.push((
-                    Point3 {
-                        z: height,
-                        ..start
-                    },
+                    Point3 { z: height, ..start },
                     Point3 { z: 0.0, ..end },
                     TRUSS_WEB_SIZE,
                 ));

@@ -130,15 +130,21 @@ fn assert_refusals(
 }
 
 fn assert_closed_lines(profile: &[BrepCurve]) {
-    assert!(profile.len() >= 3, "a closed profile has at least three edges");
+    assert!(
+        profile.len() >= 3,
+        "a closed profile has at least three edges"
+    );
     for (index, curve) in profile.iter().enumerate() {
-        let (BrepCurve::Line { start, end }, BrepCurve::Line { start: next_start, .. }) =
-            (curve, &profile[(index + 1) % profile.len()])
+        let (
+            BrepCurve::Line { start, end },
+            BrepCurve::Line {
+                start: next_start, ..
+            },
+        ) = (curve, &profile[(index + 1) % profile.len()])
         else {
             panic!("expected a straight profile edge");
         };
-        let length =
-            (end.x - start.x).abs() + (end.y - start.y).abs() + (end.z - start.z).abs();
+        let length = (end.x - start.x).abs() + (end.y - start.y).abs() + (end.z - start.z).abs();
         assert!(length > 1e-12, "the profile has a zero-length edge");
         assert!(
             (end.x - next_start.x).abs() < 1e-12
@@ -158,13 +164,7 @@ fn railing_creates_one_comb_solid_with_bim_identity_in_one_undo() {
         &mut app,
         &mut session,
         CommandId::Railing,
-        railing(
-            p(0.0, 0.0, 0.0),
-            p(4.0, 0.0, 0.0),
-            1.0,
-            1.0,
-            Some("Rail A"),
-        ),
+        railing(p(0.0, 0.0, 0.0), p(4.0, 0.0, 0.0), 1.0, 1.0, Some("Rail A")),
     )
     .expect("RAILING");
     assert_eq!(revision(&app), Revision(before.0 + 1));
@@ -182,7 +182,10 @@ fn railing_creates_one_comb_solid_with_bim_identity_in_one_undo() {
     assert!((real_in(element, "Dimensions", "Thickness") - 0.05).abs() < 1e-12);
     assert!((real_in(element, "Dimensions", "Area") - 0.4375).abs() < 1e-9);
     assert!((real_in(element, "Dimensions", "Volume") - 0.021875).abs() < 1e-12);
-    assert_eq!(element.pset_text("Identity Data", "Category"), Some("railing"));
+    assert_eq!(
+        element.pset_text("Identity Data", "Category"),
+        Some("railing")
+    );
     assert_eq!(element.pset_text("Identity Data", "Name"), Some("Rail A"));
     assert!((real_in(element, "Identity Data", "EndX") - 4.0).abs() < 1e-12);
     assert!((real_in(element, "Identity Data", "BaseZ")).abs() < 1e-12);
@@ -192,7 +195,11 @@ fn railing_creates_one_comb_solid_with_bim_identity_in_one_undo() {
         .iter()
         .find(|diagnostic| diagnostic.code == "railing.created")
         .expect("railing diagnostic");
-    assert!(diagnostic.message.contains("Rail A"), "{}", diagnostic.message);
+    assert!(
+        diagnostic.message.contains("Rail A"),
+        "{}",
+        diagnostic.message
+    );
     {
         let calls = calls.lock().unwrap();
         assert_eq!(calls.len(), 1);
@@ -201,7 +208,13 @@ fn railing_creates_one_comb_solid_with_bim_identity_in_one_undo() {
         assert_eq!(calls[0].curves, 20);
         assert_closed_lines(&calls[0].profile);
     }
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(drawing(&app).entity(id).is_none());
     assert!(drawing(&app).bim_element(id).is_none());
 }
@@ -251,10 +264,16 @@ fn railing_refuses_invalid_inputs_without_writing() {
             railing(p(f64::NAN, 0.0, 0.0), end, 1.0, 1.0, None),
             "railing.point",
         ),
-        (railing(start, p(4.0, 0.0, 1.0), 1.0, 1.0, None), "railing.point"),
+        (
+            railing(start, p(4.0, 0.0, 1.0), 1.0, 1.0, None),
+            "railing.point",
+        ),
         // spacing 0.14 at length 0.15 leaves the last intermediate post and the
         // flush end post overlapping: the comb would self-intersect.
-        (railing(start, short_end, 1.0, 0.14, None), "railing.spacing"),
+        (
+            railing(start, short_end, 1.0, 0.14, None),
+            "railing.spacing",
+        ),
         (railing(start, end, 1.0, 1.0, Some("   ")), "railing.name"),
         (CommandPayload::None, "railing.payload"),
     ];
@@ -301,13 +320,7 @@ fn truss_creates_chords_verticals_and_alternating_diagonals_in_one_undo() {
         &mut app,
         &mut session,
         CommandId::Truss,
-        truss(
-            p(0.0, 0.0, 0.0),
-            p(6.0, 0.0, 0.0),
-            2.0,
-            3,
-            Some("Truss A"),
-        ),
+        truss(p(0.0, 0.0, 0.0), p(6.0, 0.0, 0.0), 2.0, 3, Some("Truss A")),
     )
     .expect("TRUSS");
     // 2 chords + 4 verticals + 3 diagonals = 9 members, one row each.
@@ -334,11 +347,13 @@ fn truss_creates_chords_verticals_and_alternating_diagonals_in_one_undo() {
     assert!((real_in(element, "Dimensions", "ChordSize") - 0.12).abs() < 1e-12);
     assert!((real_in(element, "Dimensions", "WebSize") - 0.08).abs() < 1e-12);
     let diagonal_length = (2.0f64 * 2.0 + 2.0f64 * 2.0).sqrt();
-    let expected_volume = 2.0 * 0.12 * 0.12 * 6.0
-        + 4.0 * 0.08 * 0.08 * 2.0
-        + 3.0 * 0.08 * 0.08 * diagonal_length;
+    let expected_volume =
+        2.0 * 0.12 * 0.12 * 6.0 + 4.0 * 0.08 * 0.08 * 2.0 + 3.0 * 0.08 * 0.08 * diagonal_length;
     assert!((real_in(element, "Dimensions", "Volume") - expected_volume).abs() < 1e-9);
-    assert_eq!(element.pset_text("Identity Data", "Category"), Some("truss"));
+    assert_eq!(
+        element.pset_text("Identity Data", "Category"),
+        Some("truss")
+    );
     assert_eq!(element.pset_text("Identity Data", "Name"), Some("Truss A"));
     assert!((real_in(element, "Identity Data", "EndX") - 6.0).abs() < 1e-12);
     assert!(!element.psets.iter().any(|set| set.name == "Level"));
@@ -347,9 +362,21 @@ fn truss_creates_chords_verticals_and_alternating_diagonals_in_one_undo() {
         .iter()
         .find(|diagnostic| diagnostic.code == "truss.created")
         .expect("truss diagnostic");
-    assert!(diagnostic.message.contains("Truss A"), "{}", diagnostic.message);
-    assert!(diagnostic.message.contains("3 panels"), "{}", diagnostic.message);
-    assert!(diagnostic.message.contains("9 members"), "{}", diagnostic.message);
+    assert!(
+        diagnostic.message.contains("Truss A"),
+        "{}",
+        diagnostic.message
+    );
+    assert!(
+        diagnostic.message.contains("3 panels"),
+        "{}",
+        diagnostic.message
+    );
+    assert!(
+        diagnostic.message.contains("9 members"),
+        "{}",
+        diagnostic.message
+    );
     let calls = calls.lock().unwrap();
     assert_eq!(calls.len(), member_count);
     for call in calls.iter() {
@@ -401,9 +428,8 @@ fn truss_one_panel_has_the_minimum_member_set() {
     assert_eq!(int_in(element, "Dimensions", "Panels"), 1);
     assert_eq!(int_in(element, "Dimensions", "MemberCount"), 5);
     let diagonal_length = (2.0f64 * 2.0 + 1.0f64).sqrt();
-    let expected_volume = 2.0 * 0.12 * 0.12 * 2.0
-        + 2.0 * 0.08 * 0.08 * 1.0
-        + 0.08 * 0.08 * diagonal_length;
+    let expected_volume =
+        2.0 * 0.12 * 0.12 * 2.0 + 2.0 * 0.08 * 0.08 * 1.0 + 0.08 * 0.08 * diagonal_length;
     assert!((real_in(element, "Dimensions", "Volume") - expected_volume).abs() < 1e-9);
     for object in &outcome.objects[1..] {
         assert!(drawing(&app).bim_element(EntityId(object.0)).is_none());
@@ -456,13 +482,7 @@ fn truss_undo_removes_every_member_and_redo_restores_them() {
         &mut app,
         &mut session,
         CommandId::Truss,
-        truss(
-            p(0.0, 0.0, 0.0),
-            p(4.0, 0.0, 0.0),
-            1.0,
-            2,
-            Some("Truss U"),
-        ),
+        truss(p(0.0, 0.0, 0.0), p(4.0, 0.0, 0.0), 1.0, 2, Some("Truss U")),
     )
     .expect("TRUSS");
     let ids: Vec<EntityId> = outcome
@@ -475,12 +495,24 @@ fn truss_undo_removes_every_member_and_redo_restores_them() {
     for &id in &ids {
         assert!(drawing(&app).entity(id).is_some());
     }
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     for &id in &ids {
         assert!(drawing(&app).entity(id).is_none());
     }
     assert!(drawing(&app).bim_element(ids[0]).is_none());
-    execute(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo");
     for &id in &ids {
         assert!(drawing(&app).entity(id).is_some());
     }

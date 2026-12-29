@@ -20,7 +20,11 @@ fn p(x: f64, y: f64, z: f64) -> Point3 {
 fn app() -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
-        .insert_layer(Layer { id: LayerId(0), name: "0".into(), visible: true })
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
         .unwrap();
     let (app, session, _) = app_from_builder(builder);
     (app, session)
@@ -83,12 +87,7 @@ fn wall_payload(
     }))
 }
 
-fn pile_payload(
-    center: Point3,
-    diameter: f64,
-    depth: f64,
-    name: Option<&str>,
-) -> CommandPayload {
+fn pile_payload(center: Point3, diameter: f64, depth: f64, name: Option<&str>) -> CommandPayload {
     CommandPayload::Architecture(ArchCommand::PileFoundation(PileFoundationInput {
         center,
         diameter,
@@ -148,8 +147,7 @@ fn assert_refusal(
     payload: CommandPayload,
     marker: &str,
 ) {
-    let (revision, entities, undo) =
-        (drawing(app).revision(), entity_count(app), undo_depth(app));
+    let (revision, entities, undo) = (drawing(app).revision(), entity_count(app), undo_depth(app));
     let error = execute(app, session, id, payload).expect_err("must refuse");
     let text = format!("{error:?}");
     assert!(text.contains(marker), "expected `{marker}` in {text}");
@@ -269,7 +267,12 @@ fn wall_foundation_builds_strips_names_them_and_undoes() {
     ] {
         assert_real(first_element, "Dimensions", name, expected);
     }
-    assert_text(first_element, "Identity Data", "Category", "wall_foundation");
+    assert_text(
+        first_element,
+        "Identity Data",
+        "Category",
+        "wall_foundation",
+    );
     assert_text(first_element, "Identity Data", "Name", "WallFoundation 1");
     assert_text(first_element, "Level", "Name", "Ground");
     assert_real(first_element, "Level", "BaseOffset", 0.0);
@@ -294,11 +297,23 @@ fn wall_foundation_builds_strips_names_them_and_undoes() {
         assert_real(second_element, "Identity Data", name, expected);
     }
     assert_text(second_element, "Level", "Name", "Ground");
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(drawing(&app).entity(second_id).is_none());
     assert!(drawing(&app).bim_element(second_id).is_none());
     assert_eq!(undo_depth(&app), undo_before + 1);
-    execute(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo");
     assert!(drawing(&app).entity(second_id).is_some());
     assert_eq!(
         drawing(&app)
@@ -317,15 +332,30 @@ fn wall_foundation_refuses_invalid_input_without_writing() {
     let strip = |width: f64, height: f64| wall_payload(origin, east, width, height, None);
     let seg = |start: Point3, end: Point3| wall_payload(start, end, 0.6, 0.8, None);
     for (payload, marker) in [
-        (seg(p(1.0, 1.0, 0.0), p(1.0, 1.0, 0.0)), "wallfoundation.length"),
+        (
+            seg(p(1.0, 1.0, 0.0), p(1.0, 1.0, 0.0)),
+            "wallfoundation.length",
+        ),
         (strip(0.0, 0.8), "wallfoundation.width"),
         (strip(-2.0, 0.8), "wallfoundation.width"),
         (strip(0.6, 0.0), "wallfoundation.height"),
         (strip(0.6, f64::NAN), "wallfoundation.height"),
-        (wall_payload(p(f64::NAN, 0.0, 0.0), east, 0.6, 0.8, None), "wallfoundation.point"),
-        (wall_payload(origin, p(f64::INFINITY, 0.0, 0.0), 0.6, 0.8, None), "wallfoundation.point"),
-        (seg(p(0.0, 0.0, 1.0), p(4.0, 0.0, 1.0)), "wallfoundation.point"),
-        (wall_payload(origin, east, 0.6, 0.8, Some("   ")), "wallfoundation.name"),
+        (
+            wall_payload(p(f64::NAN, 0.0, 0.0), east, 0.6, 0.8, None),
+            "wallfoundation.point",
+        ),
+        (
+            wall_payload(origin, p(f64::INFINITY, 0.0, 0.0), 0.6, 0.8, None),
+            "wallfoundation.point",
+        ),
+        (
+            seg(p(0.0, 0.0, 1.0), p(4.0, 0.0, 1.0)),
+            "wallfoundation.point",
+        ),
+        (
+            wall_payload(origin, east, 0.6, 0.8, Some("   ")),
+            "wallfoundation.name",
+        ),
         (CommandPayload::None, "wallfoundation.payload"),
     ] {
         assert_refusal(
@@ -418,7 +448,12 @@ fn pile_foundation_builds_piles_names_them_and_associates_level() {
     ] {
         assert_real(first_element, "Dimensions", name, expected);
     }
-    assert_text(first_element, "Identity Data", "Category", "pile_foundation");
+    assert_text(
+        first_element,
+        "Identity Data",
+        "Category",
+        "pile_foundation",
+    );
     assert_text(first_element, "Identity Data", "Name", "PileFoundation 1");
     for (name, expected) in [
         ("CenterX", 1.5),
@@ -460,10 +495,22 @@ fn pile_foundation_refuses_invalid_input_without_writing() {
         (pile(-0.5, 4.0), "pilefoundation.diameter"),
         (pile(0.8, 0.0), "pilefoundation.depth"),
         (pile(0.8, f64::NAN), "pilefoundation.depth"),
-        (pile_payload(p(0.0, f64::NAN, 0.0), 0.8, 4.0, None), "pilefoundation.point"),
-        (pile_payload(p(f64::INFINITY, 0.0, 0.0), 0.8, 4.0, None), "pilefoundation.point"),
-        (pile_payload(p(0.0, 0.0, 2.0), 0.8, 4.0, None), "pilefoundation.point"),
-        (pile_payload(origin, 0.8, 4.0, Some("  ")), "pilefoundation.name"),
+        (
+            pile_payload(p(0.0, f64::NAN, 0.0), 0.8, 4.0, None),
+            "pilefoundation.point",
+        ),
+        (
+            pile_payload(p(f64::INFINITY, 0.0, 0.0), 0.8, 4.0, None),
+            "pilefoundation.point",
+        ),
+        (
+            pile_payload(p(0.0, 0.0, 2.0), 0.8, 4.0, None),
+            "pilefoundation.point",
+        ),
+        (
+            pile_payload(origin, 0.8, 4.0, Some("  ")),
+            "pilefoundation.name",
+        ),
         (CommandPayload::None, "pilefoundation.payload"),
     ] {
         assert_refusal(

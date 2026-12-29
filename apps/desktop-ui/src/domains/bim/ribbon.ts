@@ -20,9 +20,13 @@
 //     (`BEAM`/`BRACE`/`COLUMN`) is live as exact solids; the Schedules panel is
 //     a real read-only `cad_bim_query` grouping and
 //     `BIMEXPORT <path.csv>` exports the document's BIM rows as CSV;
-//   * railings, non-rectangular/freestanding and anchored openings, color schemes, trusses/foundations, rebar/cover,
-//     connections, MEP fittings/equipment/zones/system checks, links and family
-//     loading, tags/legends/symbols, massing/site, worksharing/coordination,
+//     `RAILING`/`TRUSS`, `WALLFOUNDATION`/`PILEFOUNDATION`, `REBAR`/`REBARSET`,
+//     the four equipment families (`MECHANICALEQUIPMENT`/`PLUMBINGFIXTURE`/
+//     `ELECTRICALEQUIPMENT`/`LIGHTINGFIXTURE`), `DUCTFITTING`/`PIPEFITTING` and
+//     the static `TAG`/`SYMBOL` annotations are live too;
+//   * non-rectangular/freestanding and anchored openings, color schemes,
+//     rebar cover, connections, zones/system checks, links and family
+//     loading, legends, massing/site, worksharing/coordination,
 //     callouts/view duplication, phasing and add-in manifests still have **no
 //     kernel operation** and stay `RibbonPendingItem`s in their reference
 //     position, disabled, naming the missing capability instead of pretending

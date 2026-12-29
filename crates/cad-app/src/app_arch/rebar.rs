@@ -183,9 +183,7 @@ impl Application {
             };
             return Err(invalid(
                 "rebarset.count",
-                format!(
-                    "the set needs {needed} bars; at most {MAX_REBAR_SET_BARS} are supported"
-                ),
+                format!("the set needs {needed} bars; at most {MAX_REBAR_SET_BARS} are supported"),
             ));
         }
         let count = floored as usize + 1;

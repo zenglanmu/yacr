@@ -136,8 +136,7 @@ fn tag_text(element: &BimElement) -> Option<String> {
             .filter(|text| !text.trim().is_empty())
             .map(str::to_string)
     };
-    non_blank(element.name.as_deref())
-        .or_else(|| non_blank(element.category.as_deref()))
+    non_blank(element.name.as_deref()).or_else(|| non_blank(element.category.as_deref()))
 }
 
 impl Application {
@@ -365,10 +364,7 @@ impl Application {
             &name,
             vec![
                 pset("Identity Data", identity),
-                pset(
-                    "Dimensions",
-                    vec![real_property("Radius", SYMBOL_RADIUS)],
-                ),
+                pset("Dimensions", vec![real_property("Radius", SYMBOL_RADIUS)]),
             ],
         );
         let mut entries = vec![

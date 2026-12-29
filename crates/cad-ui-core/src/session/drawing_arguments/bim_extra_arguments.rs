@@ -108,15 +108,15 @@ pub(crate) fn parse_wall_foundation_argument(
     }
     let v = parse_numbers::<6>(&parts, "wallfoundation")?;
     let name = (parts.len() > 6).then(|| parts[6..].join(" "));
-    Ok(CommandPayload::Architecture(
-        ArchCommand::WallFoundation(WallFoundationInput {
+    Ok(CommandPayload::Architecture(ArchCommand::WallFoundation(
+        WallFoundationInput {
             start: point(v[0], v[1], 0.0),
             end: point(v[2], v[3], 0.0),
             width: v[4],
             height: v[5],
             name,
-        }),
-    ))
+        },
+    )))
 }
 
 /// Parse one `PILEFOUNDATION` line, refusing a malformed value with
@@ -134,14 +134,14 @@ pub(crate) fn parse_pile_foundation_argument(
     }
     let v = parse_numbers::<4>(&parts, "pilefoundation")?;
     let name = (parts.len() > 4).then(|| parts[4..].join(" "));
-    Ok(CommandPayload::Architecture(
-        ArchCommand::PileFoundation(PileFoundationInput {
+    Ok(CommandPayload::Architecture(ArchCommand::PileFoundation(
+        PileFoundationInput {
             center: point(v[0], v[1], 0.0),
             diameter: v[2],
             depth: v[3],
             name,
-        }),
-    ))
+        },
+    )))
 }
 
 /// Parse one `REBAR` line, refusing a malformed value with `rebar.payload`.
@@ -240,15 +240,15 @@ pub(crate) fn parse_duct_fitting_argument(
     }
     let v = parse_numbers::<6>(&parts, "ductfitting")?;
     let name = (parts.len() > 6).then(|| parts[6..].join(" "));
-    Ok(CommandPayload::Architecture(
-        ArchCommand::DuctFitting(DuctFittingInput {
+    Ok(CommandPayload::Architecture(ArchCommand::DuctFitting(
+        DuctFittingInput {
             corner: point(v[0], v[1], v[2]),
             width: v[3],
             arm: v[4],
             height: v[5],
             name,
-        }),
-    ))
+        },
+    )))
 }
 
 /// Parse one `PIPEFITTING` line, refusing a malformed value with
@@ -265,14 +265,14 @@ pub(crate) fn parse_pipe_fitting_argument(
     }
     let v = parse_numbers::<5>(&parts, "pipefitting")?;
     let name = (parts.len() > 5).then(|| parts[5..].join(" "));
-    Ok(CommandPayload::Architecture(
-        ArchCommand::PipeFitting(PipeFittingInput {
+    Ok(CommandPayload::Architecture(ArchCommand::PipeFitting(
+        PipeFittingInput {
             corner: point(v[0], v[1], v[2]),
             diameter: v[3],
             arm: v[4],
             name,
-        }),
-    ))
+        },
+    )))
 }
 
 /// Parse one `TAG` line: bare (no position) or exactly two coordinates.
@@ -287,9 +287,9 @@ pub(crate) fn parse_tag_argument(argument: &str, text: &str) -> Result<CommandPa
             ))
         }
     };
-    Ok(CommandPayload::Architecture(ArchCommand::Tag(
-        TagInput { position },
-    )))
+    Ok(CommandPayload::Architecture(ArchCommand::Tag(TagInput {
+        position,
+    })))
 }
 
 /// Parse one `SYMBOL` line, refusing a malformed value with `symbol.payload`.
@@ -332,11 +332,9 @@ impl super::super::CadSession {
         text: &str,
     ) -> Result<(), String> {
         match parse_wall_foundation_argument(argument, text) {
-            Ok(payload) => self.dispatch_typed_argument(
-                "WALLFOUNDATION",
-                CommandId::WallFoundation,
-                payload,
-            ),
+            Ok(payload) => {
+                self.dispatch_typed_argument("WALLFOUNDATION", CommandId::WallFoundation, payload)
+            }
             Err(reason) => self.refuse_argument(reason),
         }
     }
@@ -347,11 +345,9 @@ impl super::super::CadSession {
         text: &str,
     ) -> Result<(), String> {
         match parse_pile_foundation_argument(argument, text) {
-            Ok(payload) => self.dispatch_typed_argument(
-                "PILEFOUNDATION",
-                CommandId::PileFoundation,
-                payload,
-            ),
+            Ok(payload) => {
+                self.dispatch_typed_argument("PILEFOUNDATION", CommandId::PileFoundation, payload)
+            }
             Err(reason) => self.refuse_argument(reason),
         }
     }
@@ -375,12 +371,8 @@ impl super::super::CadSession {
         argument: &str,
         text: &str,
     ) -> Result<(), String> {
-        match parse_equipment_argument(
-            argument,
-            text,
-            "MECHANICALEQUIPMENT",
-            "mechanicalequipment",
-        ) {
+        match parse_equipment_argument(argument, text, "MECHANICALEQUIPMENT", "mechanicalequipment")
+        {
             Ok(payload) => self.dispatch_typed_argument(
                 "MECHANICALEQUIPMENT",
                 CommandId::MechanicalEquipment,
@@ -396,11 +388,9 @@ impl super::super::CadSession {
         text: &str,
     ) -> Result<(), String> {
         match parse_equipment_argument(argument, text, "PLUMBINGFIXTURE", "plumbingfixture") {
-            Ok(payload) => self.dispatch_typed_argument(
-                "PLUMBINGFIXTURE",
-                CommandId::PlumbingFixture,
-                payload,
-            ),
+            Ok(payload) => {
+                self.dispatch_typed_argument("PLUMBINGFIXTURE", CommandId::PlumbingFixture, payload)
+            }
             Err(reason) => self.refuse_argument(reason),
         }
     }
@@ -427,33 +417,27 @@ impl super::super::CadSession {
         text: &str,
     ) -> Result<(), String> {
         match parse_equipment_argument(argument, text, "LIGHTINGFIXTURE", "lightingfixture") {
-            Ok(payload) => self.dispatch_typed_argument(
-                "LIGHTINGFIXTURE",
-                CommandId::LightingFixture,
-                payload,
-            ),
+            Ok(payload) => {
+                self.dispatch_typed_argument("LIGHTINGFIXTURE", CommandId::LightingFixture, payload)
+            }
             Err(reason) => self.refuse_argument(reason),
         }
     }
 
     pub(crate) fn duct_fitting_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_duct_fitting_argument(argument, text) {
-            Ok(payload) => self.dispatch_typed_argument(
-                "DUCTFITTING",
-                CommandId::DuctFitting,
-                payload,
-            ),
+            Ok(payload) => {
+                self.dispatch_typed_argument("DUCTFITTING", CommandId::DuctFitting, payload)
+            }
             Err(reason) => self.refuse_argument(reason),
         }
     }
 
     pub(crate) fn pipe_fitting_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_pipe_fitting_argument(argument, text) {
-            Ok(payload) => self.dispatch_typed_argument(
-                "PIPEFITTING",
-                CommandId::PipeFitting,
-                payload,
-            ),
+            Ok(payload) => {
+                self.dispatch_typed_argument("PIPEFITTING", CommandId::PipeFitting, payload)
+            }
             Err(reason) => self.refuse_argument(reason),
         }
     }

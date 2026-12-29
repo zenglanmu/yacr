@@ -106,8 +106,16 @@ impl Harness {
         let error = self.run(id, payload).expect_err("must refuse");
         let text = format!("{error:?}");
         assert!(text.contains(marker), "expected `{marker}` in {text}");
-        assert_eq!(revision(&self.app), before_revision, "refusal writes nothing");
-        assert_eq!(self.drawing().entities().count(), before_rows, "no new rows");
+        assert_eq!(
+            revision(&self.app),
+            before_revision,
+            "refusal writes nothing"
+        );
+        assert_eq!(
+            self.drawing().entities().count(),
+            before_rows,
+            "no new rows"
+        );
         assert_eq!(self.undo_depth(), before_undo, "no undo step");
     }
 

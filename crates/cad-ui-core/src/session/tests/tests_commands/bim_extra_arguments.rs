@@ -76,7 +76,8 @@ fn the_round_one_bim_selectors_are_canonical_and_argument_forms_are_split() {
         Some(("RAILING", "0 0 4 0 1 0.1"))
     );
     assert_eq!(
-        typed_command_argument("railingset"), None,
+        typed_command_argument("railingset"),
+        None,
         "no mis-spelled selector is admitted"
     );
     assert_eq!(
@@ -105,9 +106,7 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
         })
     );
     assert_eq!(
-        architecture(
-            parse_truss_argument("-1 -2 5 2 1.5 4 桁架 1", "TRUSS ...").expect("truss")
-        ),
+        architecture(parse_truss_argument("-1 -2 5 2 1.5 4 桁架 1", "TRUSS ...").expect("truss")),
         ArchCommand::Truss(TrussInput {
             start: point(-1.0, -2.0, 0.0),
             end: point(5.0, 2.0, 0.0),
@@ -273,7 +272,10 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
 #[test]
 fn malformed_lines_are_refused_by_their_payload_markers() {
     for (text, error) in [
-        ("0 0 4 0 1", parse_railing_argument("0 0 4 0 1", "RAILING ...")),
+        (
+            "0 0 4 0 1",
+            parse_railing_argument("0 0 4 0 1", "RAILING ..."),
+        ),
         (
             "0 0 4 0 1 nope",
             parse_railing_argument("0 0 4 0 1 nope", "RAILING ..."),
@@ -319,7 +321,10 @@ fn malformed_lines_are_refused_by_their_payload_markers() {
         ),
     ] {
         let reason = refusal(error, text);
-        assert!(reason.contains("wallfoundation.payload"), "{text}: {reason}");
+        assert!(
+            reason.contains("wallfoundation.payload"),
+            "{text}: {reason}"
+        );
     }
     for (text, error) in [
         (
@@ -332,7 +337,10 @@ fn malformed_lines_are_refused_by_their_payload_markers() {
         ),
     ] {
         let reason = refusal(error, text);
-        assert!(reason.contains("pilefoundation.payload"), "{text}: {reason}");
+        assert!(
+            reason.contains("pilefoundation.payload"),
+            "{text}: {reason}"
+        );
     }
     for (text, error) in [
         (
