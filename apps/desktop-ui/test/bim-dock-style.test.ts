@@ -25,7 +25,11 @@ function declarations(css, selector) {
   const out = {};
   let match;
   while ((match = pattern.exec(css)) !== null) {
-    for (const part of match[1].split(';')) {
+    // A declaration may carry an explanatory comment before the next property
+    // (the Type Selector's comment contains a semicolon in its prose), so strip
+    // block comments before splitting the rule body into declarations.
+    const body = match[1].replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const part of body.split(';')) {
       const colon = part.indexOf(':');
       if (colon < 0) continue;
       out[part.slice(0, colon).trim()] = part.slice(colon + 1).replace(/\s+/g, ' ').trim();
