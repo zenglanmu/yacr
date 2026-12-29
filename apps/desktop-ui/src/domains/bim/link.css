@@ -1,0 +1,17 @@
+/* The BIM link-model panel (`LINKIFC` / `LINKREVIT`). */
+.bim-link { display: flex; flex-direction: column; gap: 6px; }
+.bim-link__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-link__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-link__path { width: 18rem; }
+.bim-link__actions { display: flex; flex-wrap: wrap; gap: 6px; }
