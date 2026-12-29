@@ -143,7 +143,14 @@ impl CadSession {
         let Some((command_id, kind)) = link_command(selector) else {
             return self.refuse_link_model(link_path_reason(text, selector));
         };
-        let Some(path) = parse_link_model_argument(argument, kind) else {
+        let parsed = match selector {
+            LINKIFC_SELECTOR => parse_link_ifc_argument(argument),
+            LINKIFCMODEL_SELECTOR => parse_link_ifc_model_argument(argument),
+            LINKREVIT_SELECTOR => parse_link_revit_argument(argument),
+            LINKREVITMODEL_SELECTOR => parse_link_revit_model_argument(argument),
+            _ => None,
+        };
+        let Some(path) = parsed else {
             return self.refuse_link_model(link_path_reason(text, selector));
         };
         if let Err(error) = self
