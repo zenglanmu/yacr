@@ -64,11 +64,11 @@
 use super::*;
 
 /// Height of the `TAG` and `SYMBOL` label TEXT rows (drawing units).
-const ANNOTATION_TEXT_HEIGHT: f64 = 2.5;
+pub(crate) const ANNOTATION_TEXT_HEIGHT: f64 = 2.5;
 /// Distance the bare `TAG` places the text beyond the component's XY max corner.
-const TAG_AUTO_OFFSET: f64 = 1.0;
+pub(crate) const TAG_AUTO_OFFSET: f64 = 1.0;
 /// Shortest leader that is written; a shorter span is omitted.
-const TAG_MIN_LEADER: f64 = 1e-9;
+pub(crate) const TAG_MIN_LEADER: f64 = 1e-9;
 /// Radius of the generic `SYMBOL` circle (drawing units).
 const SYMBOL_RADIUS: f64 = 2.0;
 /// Vertical distance from the `SYMBOL` centre to its label's left/bottom anchor.
@@ -79,7 +79,7 @@ const SYMBOL_LABEL_OFFSET: f64 = 3.0;
 ///
 /// Returns `None` when no finite XY extent exists; the caller refuses with
 /// `tag.bounds` instead of guessing an anchor.
-fn tag_bounds(entity: &DbEntity) -> Option<(Point3, Point3)> {
+pub(crate) fn tag_bounds(entity: &DbEntity) -> Option<(Point3, Point3)> {
     if let Some((min, max)) = crate::app_extrude::body_display_bounds(entity) {
         let finite = [min.x, min.y, max.x, max.y]
             .iter()
