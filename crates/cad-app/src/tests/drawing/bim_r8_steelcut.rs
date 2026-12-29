@@ -32,7 +32,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod fixtures;
-use fixtures::*;
+use fixtures::{
+    add_point, assert_bounds, assert_has_points, assert_outward_planar_prism, assert_steel_refusal,
+    cope_payload, cornercut_payload, create_member, cross_point, cutter_points, dot_point,
+    member_brep, member_element, member_fixture, ref_of, result_box, scale_point, select,
+    set_category, start_blocking_boolean, strip_start_end, sub_point, unique_points,
+    with_boolean_modeler, FakeMassModeler, HEIGHT, LENGTH, MARGIN, WIDTH,
+};
 
 // ---- CORNERCUT ---------------------------------------------------------------
 
