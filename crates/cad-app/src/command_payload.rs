@@ -26,8 +26,9 @@ mod layer_settings_write;
 pub use layer_settings_write::*;
 mod symbols;
 pub use symbols::{
-    BalloonInput, BalloonShape, BalloonSize, DatumFeatureInput, GeomTolInput, HoleCalloutInput,
-    SurfaceFinishInput,
+    BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,
+    DatumFeatureInput, GeomTolInput, HoleCalloutInput, SurfaceFinishInput,
+    BALLOON_STACK_DEFAULT_SPACING, BALLOON_STACK_MAX_ITEMS, BALLOON_STACK_MAX_SPACING,
 };
 mod command_payload_types;
 pub use command_payload_types::CommandPayload;

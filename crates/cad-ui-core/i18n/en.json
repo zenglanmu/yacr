@@ -3849,6 +3849,7 @@
   "drawing.bom_panel.sort_qty": "Sort by quantity",
   "drawing.bom_panel.invalid_part": "Part name must be non-empty and at most 128 bytes.",
   "draw.kind.balloon": "Balloon",
+  "draw.kind.balloonstack": "Stacked Balloons",
   "draw.kind.datumfeature": "Datum feature",
   "draw.kind.geomtol": "Geometric tolerance",
   "draw.kind.surfacefinish": "Surface finish",

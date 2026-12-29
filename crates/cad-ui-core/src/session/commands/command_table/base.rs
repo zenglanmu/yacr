@@ -179,6 +179,7 @@ pub(super) const ROWS: &[Row] = &[
     ("DETAILVIEW", CommandId::DetailView),
     ("DRAWNOTE", CommandId::DrawNote),
     ("BALLOON", CommandId::Balloon),
+    ("BALLOONSTACK", CommandId::BalloonStack),
     ("DATUMFEATURE", CommandId::DatumFeature),
     ("GEOMTOL", CommandId::GeomTol),
     ("SURFACEFINISH", CommandId::SurfaceFinish),

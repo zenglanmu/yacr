@@ -454,6 +454,10 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   // command lines, never capture tools: the coordinates and item/letter/text are
   // the whole input. Appended last so no shipped row moves.
   { id: 'BALLOON', labelKey: 'draw.kind.balloon', icon: 'circle', group: 'annotate' },
+  // BALLOONSTACK is the stacked-balloon form of BALLOON: one typed line places
+  // several item bullets along a direction with optional per-item leaders.
+  // Appended right after BALLOON so no other shipped row moves.
+  { id: 'BALLOONSTACK', labelKey: 'draw.kind.balloonstack', icon: 'circle', group: 'annotate' },
   { id: 'DATUMFEATURE', labelKey: 'draw.kind.datumfeature', icon: 'axes', group: 'annotate' },
   { id: 'GEOMTOL', labelKey: 'draw.kind.geomtol', icon: 'check', group: 'annotate' },
   // SURFACEFINISH / HOLECALLOUT are further typed paper annotations: one text

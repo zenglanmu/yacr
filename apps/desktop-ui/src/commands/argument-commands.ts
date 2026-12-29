@@ -31,7 +31,7 @@ import {
   isMLeaderAlignArgument, isMLeaderStyleArgument, isMLeaderEditArgument, isMlEditArgument, isToleranceArgument,
 } from './argument-mleader-grammar.ts';
 import {
-  isBalloonArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
+  isBalloonArgument, isBalloonStackArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
   isHoleCalloutArgument, isRevisionArgument, isSurfaceFinishArgument,
   isDesignTablePathArgument,
 } from './argument-extras-grammar.ts';
@@ -154,6 +154,11 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // sheet, missing layer 0, bad item/letter/text) stays with the host.
   BALLOON: Object.freeze({
     parse: isBalloonArgument,
+  }),
+  // `BALLOONSTACK <x> <y> <item> ...`: stacked paper balloons; the typed
+  // grammar mirrors `drawing_arguments/symbols_argument.rs`.
+  BALLOONSTACK: Object.freeze({
+    parse: isBalloonStackArgument,
   }),
   DATUMFEATURE: Object.freeze({
     parse: isDatumFeatureArgument,

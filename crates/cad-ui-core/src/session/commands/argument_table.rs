@@ -336,6 +336,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "MATLIST",
     "BIMTABLE",
     "BALLOON",
+    "BALLOONSTACK",
     "DATUMFEATURE",
     "GEOMTOL",
     "SURFACEFINISH",

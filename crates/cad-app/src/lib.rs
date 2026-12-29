@@ -247,11 +247,12 @@ pub use command_payload::{
     WeldSymbolInput,
 };
 pub use command_payload::{
-    BalloonInput, BalloonShape, BalloonSize, DatumFeatureInput, DesignCenterFileError,
-    DesignCenterFileSource, DesignCenterInsertCommand, DesignTableImportCommand,
-    DesignTableImportRow, FeatureOrderInput, FeatureReorderInput, GeomTolInput, HoleCalloutInput,
-    PaperTableInput, PaperTablePayload, RevisionInput, SurfaceFinishInput,
-    DESIGN_CENTER_INSERT_MAX_BYTES,
+    BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,
+    DatumFeatureInput, DesignCenterFileError, DesignCenterFileSource, DesignCenterInsertCommand,
+    DesignTableImportCommand, DesignTableImportRow, FeatureOrderInput, FeatureReorderInput,
+    GeomTolInput, HoleCalloutInput, PaperTableInput, PaperTablePayload, RevisionInput,
+    SurfaceFinishInput, BALLOON_STACK_DEFAULT_SPACING, BALLOON_STACK_MAX_ITEMS,
+    BALLOON_STACK_MAX_SPACING, DESIGN_CENTER_INSERT_MAX_BYTES,
 };
 pub use constraint::{ConstraintRelation, SketchConstraint};
 pub use drawing_bom::{
@@ -585,6 +586,7 @@ mod app_drawing_sheet;
 mod app_drawing_symbols;
 mod app_drawing_symbols_balloon;
 mod app_drawing_symbols_leader;
+mod app_drawing_symbols_stack;
 mod app_drawing_view;
 mod app_drawing_view_body;
 mod app_drawing_view_curves;

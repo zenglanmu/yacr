@@ -209,6 +209,7 @@ impl CommandId {
                 | Self::DetailView
                 | Self::DrawNote
                 | Self::Balloon
+                | Self::BalloonStack
                 | Self::DatumFeature
                 | Self::GeomTol
                 | Self::SurfaceFinish

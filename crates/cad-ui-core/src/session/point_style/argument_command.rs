@@ -356,6 +356,7 @@ impl CadSession {
             "DETAILVIEW" => self.detailview_argument(argument, text),
             "DRAWNOTE" => self.drawnote_argument(argument, text),
             "BALLOON" => self.balloon_argument(argument, text),
+            "BALLOONSTACK" => self.balloonstack_argument(argument, text),
             "DATUMFEATURE" => self.datumfeature_argument(argument, text),
             "GEOMTOL" => self.geomtol_argument(argument, text),
             "SURFACEFINISH" => self.surfacefinish_argument(argument, text),

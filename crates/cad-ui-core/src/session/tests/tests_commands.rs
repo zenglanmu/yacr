@@ -9,6 +9,7 @@ mod annot_arguments;
 mod assembly_arguments;
 mod attribute_file;
 mod balloon_size_arguments;
+mod balloon_stack_arguments;
 mod battman_apply;
 mod bim_expansion_arguments;
 mod bim_export;

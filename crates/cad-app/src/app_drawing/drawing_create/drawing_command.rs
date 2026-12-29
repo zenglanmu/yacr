@@ -116,6 +116,7 @@ impl Application {
             CommandId::DetailView => self.detail_view(session, command),
             CommandId::DrawNote => self.draw_note(session, command),
             CommandId::Balloon => self.draw_balloon(session, command),
+            CommandId::BalloonStack => self.draw_balloon_stack(session, command),
             CommandId::DatumFeature => self.draw_datum_feature(session, command),
             CommandId::GeomTol => self.draw_geom_tol(session, command),
             CommandId::SurfaceFinish => self.draw_surface_finish(session, command),

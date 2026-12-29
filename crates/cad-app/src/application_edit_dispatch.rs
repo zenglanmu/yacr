@@ -176,6 +176,7 @@ impl Application {
             | CommandId::DetailView
             | CommandId::DrawNote
             | CommandId::Balloon
+            | CommandId::BalloonStack
             | CommandId::DatumFeature
             | CommandId::GeomTol
             | CommandId::SurfaceFinish

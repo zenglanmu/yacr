@@ -31,9 +31,9 @@ pub(crate) const SYMBOL_ORDER: i64 = 810;
 pub(crate) const SYMBOL_TEXT_HEIGHT: f64 = 3.0;
 /// Paper `draw_order` of the optional balloon leader line: directly above the
 /// circle/text band (`810`) and below the weld-symbol leader band (`890`).
-const BALLOON_LEADER_ORDER: i64 = 811;
+pub(crate) const BALLOON_LEADER_ORDER: i64 = 811;
 /// First paper `draw_order` of the two V arrowhead legs (812 then 813).
-const BALLOON_ARROW_ORDER: i64 = 812;
+pub(crate) const BALLOON_ARROW_ORDER: i64 = 812;
 /// The datum-feature square side (paper millimetres).
 const DATUM_FRAME: f64 = 6.0;
 /// Paper `draw_order` of the optional datum-feature leader line: directly
@@ -900,7 +900,7 @@ impl Application {
 
     /// One transaction, one ChangeSet, one entity-only undo record with an add
     /// patch per entity.
-    fn commit_symbol_entities(
+    pub(crate) fn commit_symbol_entities(
         &mut self,
         document_id: DocumentId,
         mut candidate: cad_db::DrawingDatabase,

@@ -13,8 +13,8 @@ use super::payload_extra::*;
 use super::refedit_options::{RefCloseOption, RefSetOption};
 use super::style_tables::*;
 use super::symbols::{
-    BalloonInput, BalloonShape, DatumFeatureInput, GeomTolInput, HoleCalloutInput,
-    SurfaceFinishInput,
+    BalloonInput, BalloonShape, BalloonStackInput, DatumFeatureInput, GeomTolInput,
+    HoleCalloutInput, SurfaceFinishInput,
 };
 use super::text_batch::*;
 use super::xplode::XPlodeSettings;
@@ -452,6 +452,8 @@ pub enum CommandPayload {
     DrawNote(crate::DrawNoteInput),
     /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]`: one paper circle + item-number text and optional leader.
     Balloon(BalloonInput),
+    /// `BALLOONSTACK <x> <y> <item> ...`: stacked paper item-number balloons and optional per-item leaders.
+    BalloonStack(BalloonStackInput),
     /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one paper square datum frame + letter and optional leader.
     DatumFeature(DatumFeatureInput),
     /// `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: one paper feature-control frame + text and optional leader.

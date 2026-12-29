@@ -147,6 +147,7 @@ command_selector_contract! {
     DetailView => "DETAILVIEW",
     DrawNote => "DRAWNOTE",
     Balloon => "BALLOON",
+    BalloonStack => "BALLOONSTACK",
     DatumFeature => "DATUMFEATURE",
     GeomTol => "GEOMTOL",
     SurfaceFinish => "SURFACEFINISH",

@@ -64,3 +64,4 @@ pub(crate) use sheet_format_argument::{
     parse_required_sheet_format_argument, parse_sheet_format_argument,
 };
 pub(crate) use stair_argument::parse_stair_argument;
+pub(crate) use symbols_argument::parse_balloonstack_argument;

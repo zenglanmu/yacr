@@ -183,7 +183,7 @@ test('the Symbols panel wraps its six blocks in data-symbol-tool sections with a
   );
 });
 
-test('the symbol tool store stays pure and the i18n key count stays 11127', async () => {
+test('the symbol tool store stays pure and the i18n key count stays 11128', async () => {
   const store = await readModule('domains/drawing/symbol-tool.ts');
   assert.ok(!store.includes("from 'react'"), 'the store has no React dependency');
   assert.ok(!store.includes('document.'), 'the store touches no DOM');
@@ -194,8 +194,8 @@ test('the symbol tool store stays pure and the i18n key count stays 11127', asyn
 
   const zh = await readCatalog('zh-CN') as Record<string, string>;
   const en = await readCatalog('en') as Record<string, string>;
-  assert.equal(Object.keys(zh).length, 11127);
-  assert.equal(Object.keys(en).length, 11127);
+  assert.equal(Object.keys(zh).length, 11128);
+  assert.equal(Object.keys(en).length, 11128);
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   for (const key of [
     'draw.kind.balloon.hint',

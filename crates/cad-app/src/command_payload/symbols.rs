@@ -126,6 +126,96 @@ impl BalloonShape {
     }
 }
 
+/// The default edge-to-edge gap between stacked balloons (paper millimetres).
+pub const BALLOON_STACK_DEFAULT_SPACING: f64 = 2.0;
+/// The largest accepted stack gap (paper millimetres).
+pub const BALLOON_STACK_MAX_SPACING: f64 = 1000.0;
+/// The largest accepted number of balloons in one stack.
+pub const BALLOON_STACK_MAX_ITEMS: usize = 64;
+
+/// The stacking direction of one `BALLOONSTACK` placement. `Up` is the
+/// default and lays the balloons along `+Y`; `Down`/`Left`/`Right` use `-Y` /
+/// `-X` / `+X`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BalloonStackDirection {
+    /// Default: balloons stack towards `+Y`.
+    #[default]
+    Up,
+    /// Balloons stack towards `-Y`.
+    Down,
+    /// Balloons stack towards `-X`.
+    Left,
+    /// Balloons stack towards `+X`.
+    Right,
+}
+
+impl BalloonStackDirection {
+    /// The uppercase diagnostic token (`UP`, `DOWN`, `LEFT`, `RIGHT`).
+    pub fn as_token(self) -> &'static str {
+        match self {
+            Self::Up => "UP",
+            Self::Down => "DOWN",
+            Self::Left => "LEFT",
+            Self::Right => "RIGHT",
+        }
+    }
+
+    /// Parse one case-insensitive `DIRECTION` word; anything else is refused.
+    pub fn from_token(token: &str) -> Option<Self> {
+        if token.eq_ignore_ascii_case("UP") {
+            Some(Self::Up)
+        } else if token.eq_ignore_ascii_case("DOWN") {
+            Some(Self::Down)
+        } else if token.eq_ignore_ascii_case("LEFT") {
+            Some(Self::Left)
+        } else if token.eq_ignore_ascii_case("RIGHT") {
+            Some(Self::Right)
+        } else {
+            None
+        }
+    }
+
+    /// The unit direction vector of the stack.
+    pub fn unit_vector(self) -> (f64, f64) {
+        match self {
+            Self::Up => (0.0, 1.0),
+            Self::Down => (0.0, -1.0),
+            Self::Left => (-1.0, 0.0),
+            Self::Right => (1.0, 0.0),
+        }
+    }
+}
+
+/// The payload of one
+/// `BALLOONSTACK <x> <y> <item> [<item> ...] [DIRECTION UP|DOWN|LEFT|RIGHT] [SPACING <mm>] [SHAPE ...] [SIZE TIGHT|<mm>] [LEADER <tx> <ty> ...]`
+/// placement.
+///
+/// The first balloon is centred at `(x, y)`; every following balloon is moved
+/// along `direction` by the previous radius + its own radius + `spacing`
+/// (`balloon_radius` follows the same `SIZE` rules as `BALLOON`). `leaders`,
+/// when present, carries exactly one paper target pair per item in item order;
+/// every item writes its own shape rows and optional leader in one transaction.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BalloonStackInput {
+    /// The first balloon centre, paper millimetres.
+    pub x: f64,
+    pub y: f64,
+    /// One to 64 positive BOM items in stack order (duplicates allowed).
+    pub items: Vec<u32>,
+    /// The stacking direction; omitted `DIRECTION` keeps `Up`.
+    pub direction: BalloonStackDirection,
+    /// The edge-to-edge gap between neighbouring balloons (paper
+    /// millimetres, `0 <= spacing <= 1000`, default 2.0).
+    pub spacing: f64,
+    /// The static paper style of every balloon; omitted `SHAPE` keeps circle.
+    pub shape: BalloonShape,
+    /// The optional `SIZE` tail applied to every balloon.
+    pub size: Option<BalloonSize>,
+    /// Optional leader target per item, in item order; `None` writes no
+    /// leader rows.
+    pub leaders: Option<Vec<[f64; 2]>>,
+}
+
 /// The payload of one
 /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION] [SIZE TIGHT|<mm>]`
 /// placement.

@@ -3,8 +3,7 @@
 // The pure builder and the command-line predicate are executed; the panel JSX
 // is read as text (no JSX loader in the Node runner). The optional border
 // style reuses the six `drawing.balloon.shape.*` labels and adds exactly one
-// new catalog key (`drawing.note_panel.border_style`), taking the catalogs from
-// 11121 to 11127 keys.
+// new catalog key (`drawing.note_panel.border_style`).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -138,8 +137,8 @@ test('the note panel exposes the border-style select and links it to the border 
 
 test('the catalogs reuse the balloon shape labels and add one border-style key', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11127);
-  assert.equal(Object.keys(en).length, 11127);
+  assert.equal(Object.keys(zh).length, 11128);
+  assert.equal(Object.keys(en).length, 11128);
   assert.equal(zh['drawing.note_panel.border_style'], '边框样式');
   assert.equal(en['drawing.note_panel.border_style'], 'Border style');
   for (const [suffix, zhValue, enValue] of [

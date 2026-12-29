@@ -655,9 +655,10 @@ pub enum CommandId {
     DetailView,
     /// `DRAWNOTE` (Work-only): write one free-text paper annotation.
     DrawNote,
-    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` (Work-only): one paper item-number circle,
-    /// its decimal text and optional leader on layer 0. No associative BOM link.
+    /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` (Work-only): one paper item-number circle, its decimal text and optional leader on layer 0. No associative BOM link.
     Balloon,
+    /// `BALLOONSTACK <x> <y> <item>...` (Work-only): stacked paper item-number balloons with optional per-item leaders.
+    BalloonStack,
     /// `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]` (Work-only): one paper square
     /// datum-feature frame and its 1..=2 character designation on layer 0.
     DatumFeature,

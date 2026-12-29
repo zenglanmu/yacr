@@ -394,6 +394,7 @@ mod balloon_shape;
 mod balloon_size;
 mod balloon_square_circle;
 mod balloon_square_split;
+mod balloon_stack;
 mod datum_leader;
 mod geomtol_leader;
 mod holecallout_leader;

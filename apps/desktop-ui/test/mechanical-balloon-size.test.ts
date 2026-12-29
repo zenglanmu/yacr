@@ -2,8 +2,7 @@
 //
 // The pure builder and the command-line predicate are executed; the panel JSX
 // is read as text (no JSX loader in the Node runner). The optional size adds
-// exactly one catalog key (`drawing.symbols.balloon_size`), taking the
-// catalogs from 11122 to 11127 keys.
+// exactly one catalog key (`drawing.symbols.balloon_size`).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -112,8 +111,8 @@ test('the balloon panel exposes the optional size input and forwards it', async 
 
 test('the catalogs add exactly one balloon-size key and keep both catalogs paired', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11127);
-  assert.equal(Object.keys(en).length, 11127);
+  assert.equal(Object.keys(zh).length, 11128);
+  assert.equal(Object.keys(en).length, 11128);
   assert.equal(zh['drawing.symbols.balloon_size'], '气泡大小（TIGHT 或 mm，可选）');
   assert.equal(en['drawing.symbols.balloon_size'], 'Balloon size (TIGHT or mm, optional)');
 });

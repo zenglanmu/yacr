@@ -3849,6 +3849,7 @@
   "drawing.bom_panel.sort_qty": "按数量排序",
   "drawing.bom_panel.invalid_part": "零件名不能为空，且最多 128 字节。",
   "draw.kind.balloon": "零件序号",
+  "draw.kind.balloonstack": "成组序号",
   "draw.kind.datumfeature": "基准要素",
   "draw.kind.geomtol": "几何公差",
   "draw.kind.surfacefinish": "表面粗糙度",

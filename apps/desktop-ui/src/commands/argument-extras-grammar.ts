@@ -373,6 +373,76 @@ export function isBalloonArgument(argument: string): boolean {
   return true;
 }
 
+const BALLOON_STACK_KEYWORDS = new Set(['DIRECTION', 'SPACING', 'SHAPE', 'SIZE', 'LEADER']);
+const BALLOON_STACK_DIRECTIONS = new Set(['UP', 'DOWN', 'LEFT', 'RIGHT']);
+const BALLOON_STACK_MAX_ITEMS = 64;
+const BALLOON_STACK_MAX_SPACING = 1000;
+
+/**
+ * `BALLOONSTACK <x> <y> <item> [<item> ...] [DIRECTION UP|DOWN|LEFT|RIGHT] [SPACING <mm>] [SHAPE ...] [SIZE TIGHT|<mm>] [LEADER <tx> <ty> ...]`:
+ * two finite paper coordinates, 1..64 positive integer items, and optional
+ * case-insensitive keywords (each at most once) in any order. `SPACING` is a
+ * finite `0 <= spacing <= 1000` millimetre gap, `SHAPE` one of the same
+ * fourteen words as `BALLOON`, `SIZE` `TIGHT` or a finite `0 < size <= 1000`
+ * diameter, and `LEADER` exactly `2 * items.length` finite targets. Mirrors
+ * `drawing_arguments/symbols_argument.rs`; the host owns the
+ * no-sheet/layer/no-write refusals.
+ */
+export function isBalloonStackArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length < 3) return false;
+  if (!parts.slice(0, 2).every(isFiniteDecimal)) return false;
+  const keyword = (token: string) => BALLOON_STACK_KEYWORDS.has(token.toUpperCase());
+  let index = 2;
+  const items: number[] = [];
+  while (index < parts.length && !keyword(parts[index])) {
+    if (!/^[0-9]+$/.test(parts[index]) || Number(parts[index]) <= 0) return false;
+    items.push(Number(parts[index]));
+    if (items.length > BALLOON_STACK_MAX_ITEMS) return false;
+    index += 1;
+  }
+  if (items.length === 0) return false;
+  const seen = new Set<string>();
+  while (index < parts.length) {
+    const keywordWord = parts[index].toUpperCase();
+    if (!BALLOON_STACK_KEYWORDS.has(keywordWord) || seen.has(keywordWord)) return false;
+    seen.add(keywordWord);
+    if (keywordWord === 'DIRECTION') {
+      if (index + 1 >= parts.length) return false;
+      if (!BALLOON_STACK_DIRECTIONS.has(parts[index + 1].toUpperCase())) return false;
+      index += 2;
+    } else if (keywordWord === 'SPACING') {
+      if (index + 1 >= parts.length || keyword(parts[index + 1])) return false;
+      const token = parts[index + 1];
+      if (!isFiniteDecimal(token)) return false;
+      const spacing = Number(token);
+      if (spacing < 0 || spacing > BALLOON_STACK_MAX_SPACING) return false;
+      index += 2;
+    } else if (keywordWord === 'SHAPE') {
+      if (index + 1 >= parts.length || keyword(parts[index + 1])) return false;
+      if (!BALLOON_SHAPES.has(parts[index + 1].toUpperCase())) return false;
+      index += 2;
+    } else if (keywordWord === 'SIZE') {
+      if (index + 1 >= parts.length || keyword(parts[index + 1])) return false;
+      const value = parts[index + 1];
+      if (value.toUpperCase() !== 'TIGHT') {
+        if (!isFiniteDecimal(value)) return false;
+        const size = Number(value);
+        if (size <= 0 || size > 1000) return false;
+      }
+      index += 2;
+    } else if (keywordWord === 'LEADER') {
+      const need = items.length * 2;
+      if (index + 1 + need > parts.length) return false;
+      if (!parts.slice(index + 1, index + 1 + need).every(isFiniteDecimal)) return false;
+      index += 1 + need;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one or two ASCII
  * uppercase letters/digits, two finite paper coordinates and an optional
