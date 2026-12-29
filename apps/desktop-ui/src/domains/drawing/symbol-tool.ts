@@ -1,9 +1,9 @@
 // The drawing Symbols panel's active tool filter.
 //
-// The Markup tab's six symbol buttons and the drawing band's one Symbols
+// The Markup tab's seven symbol buttons and the drawing band's one Symbols
 // button all open the same `drawing.symbols` tray panel. A button that names
 // one tool (balloon, datum feature, geometric tolerance, surface finish, hole
-// callout, weld symbol) asks the panel to show only that tool's section; the
+// callout, stacked balloons, weld symbol) asks the panel to show only that tool's section; the
 // general Symbols button clears the request so every section is shown. The
 // value is presentation state only (session-local, never a document fact) and
 // the panel reads it through `useSyncExternalStore`.
@@ -12,16 +12,21 @@
 // `domains/store.ts`, so the Node contract tests exercise every transition
 // without a DOM.
 
-/** The six symbol tools the Symbols panel can show alone. */
-export type DrawingSymbolTool =
-  | 'balloon'
-  | 'datum_feature'
-  | 'geom_tol'
-  | 'surface_finish'
-  | 'hole_callout'
-  | 'weld_symbol';
+/** The seven symbol tools the Symbols panel can show alone, in panel order. */
+export const DRAWING_SYMBOL_TOOLS = [
+  { tool: 'balloon', labelKey: 'draw.kind.balloon' },
+  { tool: 'balloon_stack', labelKey: 'draw.kind.balloonstack' },
+  { tool: 'datum_feature', labelKey: 'draw.kind.datumfeature' },
+  { tool: 'geom_tol', labelKey: 'draw.kind.geomtol' },
+  { tool: 'surface_finish', labelKey: 'draw.kind.surfacefinish' },
+  { tool: 'hole_callout', labelKey: 'draw.kind.holecallout' },
+  { tool: 'weld_symbol', labelKey: 'drawing.item.weld_symbol' },
+] as const;
 
-/** The observable value; `null` means all six tool sections are shown. */
+/** The seven symbol tools the Symbols panel can show alone. */
+export type DrawingSymbolTool = (typeof DRAWING_SYMBOL_TOOLS)[number]['tool'];
+
+/** The observable value; `null` means all seven tool sections are shown. */
 export interface DrawingSymbolToolSnapshot {
   readonly tool: DrawingSymbolTool | null;
   /** Bumped on every request so a repeated press still re-opens the panel. */

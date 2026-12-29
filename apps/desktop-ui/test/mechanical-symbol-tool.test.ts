@@ -1,9 +1,9 @@
 // Mechanical drawing Symbols panel tool filter (round 284).
 //
-// The Markup tab's six symbol buttons open the `drawing.symbols` tray panel
+// The Markup tab's seven symbol buttons open the `drawing.symbols` tray panel
 // and ask it to show only one tool section (balloon, datum feature, geometric
 // tolerance, surface finish, hole callout, weld symbol); the general Symbols
-// button clears that request and shows all six. The request is a pure
+// button clears that request and shows all seven. The request is a pure
 // session-local store (`domains/drawing/symbol-tool.ts`), the actions are
 // shell action tokens wired through `PANEL_ACTIONS`, and the panel wraps each
 // tool block in a `data-symbol-tool` section with a `hidden` filter.
@@ -25,6 +25,7 @@ import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 
 const TOOLS = [
   ['balloon', 'drawingBalloon'],
+  ['balloon_stack', 'drawingBalloonStack'],
   ['datum_feature', 'drawingDatumFeature'],
   ['geom_tol', 'drawingGeomTol'],
   ['surface_finish', 'drawingSurfaceFinish'],
@@ -34,7 +35,7 @@ const TOOLS = [
 
 test('the symbol tool store starts clear and tracks one requested section', () => {
   resetDrawingSymbolToolStore();
-  assert.equal(currentDrawingSymbolTool(), null, 'the initial state shows all six tool sections');
+  assert.equal(currentDrawingSymbolTool(), null, 'the initial state shows all seven tool sections');
   assert.equal(drawingSymbolToolSnapshot().tool, null);
   assert.equal(drawingSymbolToolSnapshot().revision, 0);
   for (const [tool] of TOOLS) {
@@ -74,19 +75,20 @@ test('the symbol tool store notifies subscribers on request, clear and reset', (
   }
 });
 
-test('the six Markup symbol rows use their own shell action tokens', () => {
+test('the seven Markup symbol rows use their own shell action tokens', () => {
   const markup = MECHANICAL_RIBBON_TABS.find(tab => tab.id === 'mechanical.markup');
   assert.ok(markup, 'the Markup tab exists');
   const items = [...markup.panels[0].items];
-  assert.equal(items.length, 14, 'the Markup panel keeps its fourteen rows');
+  assert.equal(items.length, 15, 'the Markup panel keeps its fifteen rows');
   assert.equal(items.filter(item => typeof item.command === 'string').length, 6, 'six command rows remain');
-  assert.equal(items.filter(item => typeof item.action === 'string').length, 8, 'eight action rows remain');
+  assert.equal(items.filter(item => typeof item.action === 'string').length, 9, 'nine action rows remain');
   const rows = items.filter(item => typeof item.action === 'string' && item.action !== SHELL_ACTIONS.drawingNote);
-  assert.equal(rows.length, 7, 'the Symbols row plus the six tools');
+  assert.equal(rows.length, 8, 'the Symbols row plus the seven tools');
   assert.equal(rows[0].id, 'mechanical.markup.symbols');
   assert.equal(rows[0].action, SHELL_ACTIONS.drawingSymbols, 'the general Symbols row keeps the shared token');
   const expected = [
     ['mechanical.markup.balloon', 'drawingBalloon', 'draw.kind.balloon', 'circle'],
+    ['mechanical.markup.balloon_stack', 'drawingBalloonStack', 'draw.kind.balloonstack', 'circle'],
     ['mechanical.markup.datum_feature', 'drawingDatumFeature', 'draw.kind.datumfeature', 'axes'],
     ['mechanical.markup.geom_tol', 'drawingGeomTol', 'draw.kind.geomtol', 'check'],
     ['mechanical.markup.surface_finish', 'drawingSurfaceFinish', 'draw.kind.surfacefinish', 'check'],
@@ -138,7 +140,7 @@ test('the panel actions request one tool and focus the Symbols panel; the genera
   assert.equal(currentDrawingSymbolTool(), null, 'the Note action never touches the symbol tool filter');
 });
 
-test('the Symbols panel wraps its six blocks in data-symbol-tool sections with a hidden filter', async () => {
+test('the Symbols panel wraps its seven blocks in data-symbol-tool sections with a hidden filter', async () => {
   const source = await readModule('domains/drawing/SymbolsPanel.tsx');
   for (const [tool] of TOOLS) {
     assert.ok(source.includes(`data-symbol-tool="${tool}"`), `the panel names the ${tool} section`);
@@ -149,12 +151,12 @@ test('the Symbols panel wraps its six blocks in data-symbol-tool sections with a
   }
   assert.equal(
     (source.match(/data-symbol-tool=/g) ?? []).length,
-    6,
-    'exactly six tool sections exist',
+    7,
+    'exactly seven tool sections exist',
   );
   assert.equal(
     (source.match(/<section/g) ?? []).length,
-    6,
+    7,
     'each tool section is its own section',
   );
   assert.ok(source.includes("useSyncExternalStore"), 'the panel reads the tool store reactively');
@@ -183,7 +185,7 @@ test('the Symbols panel wraps its six blocks in data-symbol-tool sections with a
   );
 });
 
-test('the symbol tool store stays pure and the i18n key count stays 11128', async () => {
+test('the symbol tool store stays pure and the i18n key count stays 11138', async () => {
   const store = await readModule('domains/drawing/symbol-tool.ts');
   assert.ok(!store.includes("from 'react'"), 'the store has no React dependency');
   assert.ok(!store.includes('document.'), 'the store touches no DOM');
@@ -194,8 +196,8 @@ test('the symbol tool store stays pure and the i18n key count stays 11128', asyn
 
   const zh = await readCatalog('zh-CN') as Record<string, string>;
   const en = await readCatalog('en') as Record<string, string>;
-  assert.equal(Object.keys(zh).length, 11128);
-  assert.equal(Object.keys(en).length, 11128);
+  assert.equal(Object.keys(zh).length, 11138);
+  assert.equal(Object.keys(en).length, 11138);
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
   for (const key of [
     'draw.kind.balloon.hint',

@@ -58,6 +58,118 @@ function annotationText(text: string, maxBytes: number): string | null {
   return label;
 }
 
+/** The four stacked-balloon directions, in `BalloonStackDirection::from_token` order. */
+export const BALLOON_STACK_DIRECTIONS = ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const;
+
+/** One stacked-balloon direction; `UP` is the default. */
+export type BalloonStackDirection = (typeof BALLOON_STACK_DIRECTIONS)[number];
+
+/** The host accepts one to 64 positive integer items in one stack. */
+export const BALLOON_STACK_MAX_ITEMS = 64;
+
+/**
+ * The stack command's input fields. `items` and `leaders` accept the comma or
+ * whitespace separated text the Symbols panel binds to, or an explicit list.
+ * Empty optional fields omit their keyword so the host's own defaults stay in
+ * force (UP, 2 mm, CIRCLE, no SIZE, no LEADER).
+ */
+export interface BalloonStackInput {
+  readonly x: string | number;
+  readonly y: string | number;
+  readonly items: string | readonly (string | number)[];
+  readonly direction?: string;
+  readonly spacing?: string | number;
+  readonly shape?: BalloonShape | string;
+  readonly size?: string | number;
+  readonly leaders?: string | readonly (string | number)[];
+}
+
+/** A finite number written as a plain decimal or exponent (no hex/NaN/inf). */
+function finiteDecimal(value: string | number): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const trimmed = value.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) return null;
+  const number = Number(trimmed);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** Split a comma/whitespace separated list; an empty list stays empty. */
+function listTokens(value: string | readonly (string | number)[]): string[] {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '' ? [] : trimmed.split(/[\s,]+/);
+  }
+  return value.map(entry => String(entry).trim());
+}
+
+/**
+ * `BALLOONSTACK <x> <y> <item> [<item> ...] [DIRECTION UP|DOWN|LEFT|RIGHT]
+ * [SPACING <mm>] [SHAPE ...] [SIZE TIGHT|<mm>] [LEADER <tx> <ty> ...]`: the
+ * stacked form of `BALLOON`, with 1..64 positive integer items, finite paper
+ * coordinates and optional keywords emitted in the documented canonical order.
+ * The thirteen other shapes mirror `BALLOON_SHAPES`; `CIRCLE` is the default
+ * and omits `SHAPE`, matching `balloonCommand`. `spacing` must be a finite
+ * `0 <= spacing <= 1000`; `size` is `TIGHT` (case-insensitive) or finite
+ * `0 < size <= 1000`; `leaders` must carry exactly `2 * items` finite targets
+ * (or be empty). Any malformed input returns `null` so the panel never sends
+ * a command the host grammar refuses.
+ */
+export function balloonStackCommand(input: BalloonStackInput): string | null {
+  const px = finiteDecimal(input.x);
+  const py = finiteDecimal(input.y);
+  if (px === null || py === null) return null;
+  const itemTokens = listTokens(input.items);
+  if (itemTokens.length === 0 || itemTokens.length > BALLOON_STACK_MAX_ITEMS) return null;
+  const items: number[] = [];
+  for (const token of itemTokens) {
+    const item = itemNumber(token);
+    if (item === null) return null;
+    items.push(item);
+  }
+  const direction = (input.direction ?? '').trim().toUpperCase();
+  if (direction !== '' && !(BALLOON_STACK_DIRECTIONS as readonly string[]).includes(direction)) {
+    return null;
+  }
+  const spacingText = input.spacing === undefined ? '' : String(input.spacing).trim();
+  let spacing: number | null = null;
+  if (spacingText !== '') {
+    spacing = finiteDecimal(input.spacing as string | number);
+    if (spacing === null || spacing < 0 || spacing > 1000) return null;
+  }
+  const shapeText = String(input.shape ?? '').trim().toUpperCase();
+  const shapeToken = shapeText === '' ? 'CIRCLE' : shapeText;
+  if (!(BALLOON_SHAPES as readonly string[]).includes(shapeToken)) return null;
+  const sizeText = input.size === undefined ? '' : String(input.size).trim();
+  let size: string | null = null;
+  if (sizeText !== '') {
+    if (sizeText.toUpperCase() === 'TIGHT') {
+      size = 'TIGHT';
+    } else {
+      const value = finiteDecimal(input.size as string | number);
+      if (value === null || value <= 0 || value > 1000) return null;
+      size = String(value);
+    }
+  }
+  const leaderTokens = listTokens(input.leaders ?? '');
+  let leaderTail = '';
+  if (leaderTokens.length > 0) {
+    if (leaderTokens.length !== items.length * 2) return null;
+    const targets: number[] = [];
+    for (const token of leaderTokens) {
+      const target = finiteDecimal(token);
+      if (target === null) return null;
+      targets.push(target);
+    }
+    leaderTail = ` LEADER ${targets.join(' ')}`;
+  }
+  let command = `BALLOONSTACK ${px} ${py} ${items.join(' ')}`;
+  if (direction !== '') command = `${command} DIRECTION ${direction}`;
+  if (spacing !== null) command = `${command} SPACING ${spacing}`;
+  if (shapeToken !== 'CIRCLE') command = `${command} SHAPE ${shapeToken}`;
+  if (size !== null) command = `${command} SIZE ${size}`;
+  return `${command}${leaderTail}`;
+}
+
 /** The fourteen static balloon style tokens, in `SHAPE` token order. */
 export const BALLOON_SHAPES = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'HEXAGON', 'DIAMOND', 'FLAG', 'PENTAGON', 'FLAG_TRIANGLE', 'CIRCULAR_SPLIT_LINE', 'BOX', 'SQUARE_SPLIT_LINE', 'NONE', 'UNDERLINE', 'SQUARE_CIRCLE_INSPECTION'] as const;
 

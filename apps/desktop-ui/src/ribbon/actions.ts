@@ -280,12 +280,15 @@ export const SHELL_ACTIONS = Object.freeze({
    */
   drawingSymbols: 'drawingSymbols',
   /**
-   * The Markup tab's six symbol buttons. Each opens the same `drawing.symbols`
-   * tray panel and asks it to show only that tool's section: balloon, datum
-   * feature, geometric tolerance, surface finish, hole callout or weld symbol.
-   * The general `drawingSymbols` entry clears the filter and shows all six.
+   * The Markup tab's seven symbol buttons. Each opens the same `drawing.symbols`
+   * tray panel and asks it to show only that tool's section: balloon, stacked
+   * balloons, datum feature, geometric tolerance, surface finish, hole callout
+   * or weld symbol. The general `drawingSymbols` entry clears the filter and
+   * shows all seven.
    */
   drawingBalloon: 'drawingBalloon',
+  /** Stacked balloons: the same Symbols panel, filtered to the stack section. */
+  drawingBalloonStack: 'drawingBalloonStack',
   drawingDatumFeature: 'drawingDatumFeature',
   drawingGeomTol: 'drawingGeomTol',
   drawingSurfaceFinish: 'drawingSurfaceFinish',

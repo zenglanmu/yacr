@@ -257,6 +257,7 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   // row keeps its existing catalog hint.
   { id: 'mechanical.drawing_note', labelKey: 'draw.kind.drawnote', icon: 'pencil', action: SHELL_ACTIONS.drawingNote },
   { id: 'mechanical.drawing_balloon', labelKey: 'draw.kind.balloon', icon: 'circle', action: SHELL_ACTIONS.drawingBalloon },
+  { id: 'mechanical.drawing_balloon_stack', labelKey: 'draw.kind.balloonstack', icon: 'circle', action: SHELL_ACTIONS.drawingBalloonStack },
   { id: 'mechanical.drawing_datum_feature', labelKey: 'draw.kind.datumfeature', icon: 'axes', action: SHELL_ACTIONS.drawingDatumFeature },
   { id: 'mechanical.drawing_geom_tol', labelKey: 'draw.kind.geomtol', icon: 'check', action: SHELL_ACTIONS.drawingGeomTol },
   { id: 'mechanical.drawing_surface_finish', labelKey: 'draw.kind.surfacefinish', icon: 'check', action: SHELL_ACTIONS.drawingSurfaceFinish },
@@ -264,7 +265,7 @@ const DRAWING_ANNOTATE = panel('mechanical.drawing.annotate', 'mechanical.panel.
   { id: 'mechanical.drawing_weld_symbol', labelKey: 'drawing.item.weld_symbol', icon: 'hatch', action: SHELL_ACTIONS.drawingWeldSymbol, hintKey: 'drawing.item.weld_symbol.hint' },
   // The paper symbols: the row opens the Symbols panel, which owns the paper
   // coordinates/text and dispatches `BALLOON`/`DATUMFEATURE`/`GEOMTOL`/
-  // `SURFACEFINISH`/`HOLECALLOUT`/`WELDSYMBOL` and shows all six tool sections.
+  // `SURFACEFINISH`/`HOLECALLOUT`/`WELDSYMBOL`/`BALLOONSTACK` and shows all seven tool sections.
   { id: 'mechanical.drawing_symbols', labelKey: 'drawing.panel.symbols', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
 ]);
 
@@ -291,7 +292,7 @@ const DRAWING_BOM = panel('mechanical.drawing.bom', 'drawing.panel.bom', [
 // typed placement commands (`BALLOON`, `DATUMFEATURE`, `GEOMTOL`,
 // `SURFACEFINISH`, `HOLECALLOUT`) plus `WELDSYMBOL`, so the buttons never fire
 // a value-less command. The six individual symbol rows ask the Symbols panel
-// to show only their own tool section; the general Symbols row shows all six.
+// to show only their own tool section; the general Symbols row shows all seven.
 // No command id, schema or pending row is added.
 const MARKUP_ANNOTATE = panel('mechanical.markup.panel', 'mechanical.panel.markup', [
   { id: 'mechanical.markup.symbols', labelKey: 'drawing.panel.symbols', icon: 'check', action: SHELL_ACTIONS.drawingSymbols },
@@ -299,6 +300,7 @@ const MARKUP_ANNOTATE = panel('mechanical.markup.panel', 'mechanical.panel.marku
   { id: 'mechanical.markup.revcloud_properties', labelKey: 'draw.kind.revcloudproperties', icon: 'properties', command: 'REVCLOUDPROPERTIES', hintKey: 'draw.kind.revcloudproperties.hint' },
   { id: 'mechanical.markup.note', labelKey: 'draw.kind.drawnote', icon: 'pencil', action: SHELL_ACTIONS.drawingNote },
   { id: 'mechanical.markup.balloon', labelKey: 'draw.kind.balloon', icon: 'circle', action: SHELL_ACTIONS.drawingBalloon },
+  { id: 'mechanical.markup.balloon_stack', labelKey: 'draw.kind.balloonstack', icon: 'circle', action: SHELL_ACTIONS.drawingBalloonStack },
   { id: 'mechanical.markup.datum_feature', labelKey: 'draw.kind.datumfeature', icon: 'axes', action: SHELL_ACTIONS.drawingDatumFeature },
   { id: 'mechanical.markup.geom_tol', labelKey: 'draw.kind.geomtol', icon: 'check', action: SHELL_ACTIONS.drawingGeomTol },
   { id: 'mechanical.markup.surface_finish', labelKey: 'draw.kind.surfacefinish', icon: 'check', action: SHELL_ACTIONS.drawingSurfaceFinish },

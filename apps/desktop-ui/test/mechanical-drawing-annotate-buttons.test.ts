@@ -41,6 +41,7 @@ const ANNOTATE_ROW_IDS = [
   'mechanical.center_line',
   'mechanical.drawing_note',
   'mechanical.drawing_balloon',
+  'mechanical.drawing_balloon_stack',
   'mechanical.drawing_datum_feature',
   'mechanical.drawing_geom_tol',
   'mechanical.drawing_surface_finish',
@@ -65,7 +66,7 @@ test('the Drawing Annotation panel carries the Note and six symbol action rows',
     ANNOTATE_ROW_IDS,
     'Note, Balloon and the five symbol rows sit after the centre line and before the general Symbols row',
   );
-  assert.equal(items.length, 18, 'the Annotation panel has eighteen rows');
+  assert.equal(items.length, 19, 'the Annotation panel has nineteen rows');
   assert.equal(
     new Set(items.map(item => item.id)).size,
     items.length,
@@ -77,6 +78,7 @@ test('the Drawing Annotation panel carries the Note and six symbol action rows',
     [
       'mechanical.drawing_note',
       'mechanical.drawing_balloon',
+      'mechanical.drawing_balloon_stack',
       'mechanical.drawing_datum_feature',
       'mechanical.drawing_geom_tol',
       'mechanical.drawing_surface_finish',
@@ -86,13 +88,14 @@ test('the Drawing Annotation panel carries the Note and six symbol action rows',
     ],
     'only Note, the six symbol tool rows and the general Symbols row carry shell actions',
   );
-  assert.equal(actionRows.length, 8, 'the panel carries eight action rows (3 + 5)');
+  assert.equal(actionRows.length, 9, 'the panel carries nine action rows (3 + 6)');
   const commands = items.filter(item => typeof item.command === 'string');
   assert.equal(commands.length, 10, 'the ten existing command rows keep their command tokens');
 
   const expected = [
     ['mechanical.drawing_note', SHELL_ACTIONS.drawingNote, 'draw.kind.drawnote', 'pencil', undefined],
     ['mechanical.drawing_balloon', SHELL_ACTIONS.drawingBalloon, 'draw.kind.balloon', 'circle', undefined],
+    ['mechanical.drawing_balloon_stack', SHELL_ACTIONS.drawingBalloonStack, 'draw.kind.balloonstack', 'circle', undefined],
     ['mechanical.drawing_datum_feature', SHELL_ACTIONS.drawingDatumFeature, 'draw.kind.datumfeature', 'axes', undefined],
     ['mechanical.drawing_geom_tol', SHELL_ACTIONS.drawingGeomTol, 'draw.kind.geomtol', 'check', undefined],
     ['mechanical.drawing_surface_finish', SHELL_ACTIONS.drawingSurfaceFinish, 'draw.kind.surfacefinish', 'check', undefined],
@@ -122,6 +125,7 @@ test('the Drawing Annotation panel carries the Note and six symbol action rows',
 test('the shell and panel actions focus the existing Note and Symbols panels', () => {
   assert.equal(SHELL_ACTIONS.drawingNote, 'drawingNote');
   assert.equal(SHELL_ACTIONS.drawingBalloon, 'drawingBalloon');
+  assert.equal(SHELL_ACTIONS.drawingBalloonStack, 'drawingBalloonStack');
   assert.equal(SHELL_ACTIONS.drawingDatumFeature, 'drawingDatumFeature');
   assert.equal(SHELL_ACTIONS.drawingGeomTol, 'drawingGeomTol');
   assert.equal(SHELL_ACTIONS.drawingSurfaceFinish, 'drawingSurfaceFinish');
@@ -129,6 +133,7 @@ test('the shell and panel actions focus the existing Note and Symbols panels', (
   assert.equal(SHELL_ACTIONS.drawingWeldSymbol, 'drawingWeldSymbol');
   assert.equal(typeof PANEL_ACTIONS.drawingNote, 'function');
   assert.equal(typeof PANEL_ACTIONS.drawingBalloon, 'function');
+  assert.equal(typeof PANEL_ACTIONS.drawingBalloonStack, 'function');
   for (const token of [
     'drawingDatumFeature',
     'drawingGeomTol',
@@ -162,6 +167,7 @@ test('the shell and panel actions focus the existing Note and Symbols panels', (
   );
 
   for (const [token, tool] of [
+    ['drawingBalloonStack', 'balloon_stack'],
     ['drawingDatumFeature', 'datum_feature'],
     ['drawingGeomTol', 'geom_tol'],
     ['drawingSurfaceFinish', 'surface_finish'],
@@ -227,7 +233,16 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
   assert.equal(balloon.icon, 'circle');
   assert.equal(balloon.hintKey, 'draw.kind.balloon.hint');
 
+  const stack = mechanicalHelpEntryFor('action', SHELL_ACTIONS.drawingBalloonStack);
+  assert.ok(stack && stack.kind === 'action', 'drawingBalloonStack is a Help action row');
+  assert.equal(stack.id, 'mechanical.drawing_balloon_stack');
+  assert.equal(stack.category, 'mechanical.tab.drawing');
+  assert.equal(stack.labelKey, 'draw.kind.balloonstack');
+  assert.equal(stack.icon, 'circle');
+  assert.equal(stack.hintKey, 'draw.kind.balloonstack.hint');
+
   const expectedSymbols = [
+    [SHELL_ACTIONS.drawingBalloonStack, 'mechanical.drawing_balloon_stack', 'draw.kind.balloonstack', 'circle', 'draw.kind.balloonstack.hint'],
     [SHELL_ACTIONS.drawingDatumFeature, 'mechanical.drawing_datum_feature', 'draw.kind.datumfeature', 'axes', 'draw.kind.datumfeature.hint'],
     [SHELL_ACTIONS.drawingGeomTol, 'mechanical.drawing_geom_tol', 'draw.kind.geomtol', 'check', 'draw.kind.geomtol.hint'],
     [SHELL_ACTIONS.drawingSurfaceFinish, 'mechanical.drawing_surface_finish', 'draw.kind.surfacefinish', 'check', 'draw.kind.surfacefinish.hint'],
@@ -246,11 +261,12 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
 
   assert.deepEqual(
     MECHANICAL_HELP_ENTRIES
-      .filter(entry => entry.kind === 'action' && (entry.action === 'drawingNote' || entry.action === 'drawingBalloon'))
+      .filter(entry => entry.kind === 'action' && (entry.action === 'drawingNote' || entry.action === 'drawingBalloon' || entry.action === 'drawingBalloonStack'))
       .map(entry => [entry.action, entry.id, entry.category, entry.labelKey]),
     [
       ['drawingNote', 'mechanical.drawing_note', 'mechanical.tab.drawing', 'draw.kind.drawnote'],
       ['drawingBalloon', 'mechanical.drawing_balloon', 'mechanical.tab.drawing', 'draw.kind.balloon'],
+      ['drawingBalloonStack', 'mechanical.drawing_balloon_stack', 'mechanical.tab.drawing', 'draw.kind.balloonstack'],
     ],
     'each reused action token appears once, in Drawing-tab order',
   );
@@ -259,6 +275,7 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
       .filter(entry => entry.kind === 'action' && expectedSymbols.some(([action]) => action === entry.action))
       .map(entry => [entry.action, entry.id, entry.category, entry.labelKey, entry.icon, entry.hintKey]),
     [
+      ['drawingBalloonStack', 'mechanical.drawing_balloon_stack', 'mechanical.tab.drawing', 'draw.kind.balloonstack', 'circle', 'draw.kind.balloonstack.hint'],
       ['drawingDatumFeature', 'mechanical.drawing_datum_feature', 'mechanical.tab.drawing', 'draw.kind.datumfeature', 'axes', 'draw.kind.datumfeature.hint'],
       ['drawingGeomTol', 'mechanical.drawing_geom_tol', 'mechanical.tab.drawing', 'draw.kind.geomtol', 'check', 'draw.kind.geomtol.hint'],
       ['drawingSurfaceFinish', 'mechanical.drawing_surface_finish', 'mechanical.tab.drawing', 'draw.kind.surfacefinish', 'check', 'draw.kind.surfacefinish.hint'],
@@ -281,6 +298,7 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
     SHELL_ACTIONS.drawingBalloon,
   );
   for (const [id, action] of [
+    ['mechanical.markup.balloon_stack', SHELL_ACTIONS.drawingBalloonStack],
     ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingDatumFeature],
     ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingGeomTol],
     ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSurfaceFinish],
@@ -293,14 +311,16 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
       `${id} still carries the same action token`,
     );
   }
-  assert.equal(MECHANICAL_HELP_ENTRIES.length, 180, 'the Help entry count is unchanged');
+  assert.equal(MECHANICAL_HELP_ENTRIES.length, 181, 'the Help entry count grows by the stacked-balloon row');
 
   const en = await readCatalog('en') as Record<string, string>;
   const zh = await readCatalog('zh-CN') as Record<string, string>;
   assert.equal(en['draw.kind.drawnote'], 'Drawing Note');
   assert.equal(en['draw.kind.balloon'], 'Balloon');
+  assert.equal(en['draw.kind.balloonstack'], 'Stacked Balloons');
   assert.equal(zh['draw.kind.drawnote'], '图纸注释');
   assert.equal(zh['draw.kind.balloon'], '零件序号');
+  assert.equal(zh['draw.kind.balloonstack'], '成组序号');
   const labels = [
     ['draw.kind.datumfeature', 'Datum feature', '基准要素'],
     ['draw.kind.geomtol', 'Geometric tolerance', '几何公差'],
@@ -325,6 +345,6 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
   }
   assert.equal(typeof en['drawing.item.weld_symbol.hint'], 'string', 'the weld hint key already exists');
   assert.equal(typeof zh['drawing.item.weld_symbol.hint'], 'string', 'the weld hint key already exists');
-  assert.equal(Object.keys(en).length, 11128, 'the catalog key count is unchanged');
-  assert.equal(Object.keys(zh).length, 11128, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(en).length, 11138, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(zh).length, 11138, 'the catalog key count is unchanged');
 });

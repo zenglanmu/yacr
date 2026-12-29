@@ -108,8 +108,8 @@ test('the catalog advertises the revision-table export with bilingual labels', a
   );
   assert.equal(zh[LABEL_KEY], '导出修订表');
   assert.equal(en[LABEL_KEY], 'Export Revision Table');
-  assert.equal(Object.keys(zh).length, 11128);
-  assert.equal(Object.keys(en).length, 11128);
+  assert.equal(Object.keys(zh).length, 11138);
+  assert.equal(Object.keys(en).length, 11138);
 });
 
 test('the Drawing Tables panel wires the revision-table export to the one command funnel', async () => {

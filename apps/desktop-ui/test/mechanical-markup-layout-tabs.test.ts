@@ -65,6 +65,7 @@ const MARKUP_ACTIONS = [
   ['mechanical.markup.symbols', SHELL_ACTIONS.drawingSymbols, 'drawing.panel.symbols', 'check'],
   ['mechanical.markup.note', SHELL_ACTIONS.drawingNote, 'draw.kind.drawnote', 'pencil'],
   ['mechanical.markup.balloon', SHELL_ACTIONS.drawingBalloon, 'draw.kind.balloon', 'circle'],
+  ['mechanical.markup.balloon_stack', SHELL_ACTIONS.drawingBalloonStack, 'draw.kind.balloonstack', 'circle'],
   ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingDatumFeature, 'draw.kind.datumfeature', 'axes'],
   ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingGeomTol, 'draw.kind.geomtol', 'check'],
   ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSurfaceFinish, 'draw.kind.surfacefinish', 'check'],
@@ -228,7 +229,7 @@ test('the Markup and Layout tabs declare one panel each with real existing rows 
 test('the Markup Note and Symbol buttons open the real tray panels instead of firing bare commands', () => {
   const markupTab = tabById(MECHANICAL_RIBBON_TABS, MARKUP_TAB_ID);
   const items = [...markupTab.panels[0].items];
-  assert.equal(items.length, 14, 'the Markup panel keeps its fourteen rows');
+  assert.equal(items.length, 15, 'the Markup panel keeps its fifteen rows');
   const commandRows = items.filter(item => typeof item.command === 'string');
   const actionRows = items.filter(item => typeof item.action === 'string');
   assert.deepEqual(
@@ -243,11 +244,12 @@ test('the Markup Note and Symbol buttons open the real tray panels instead of fi
     ],
     'only the six rows that can run bare keep a command token',
   );
-  assert.equal(actionRows.length, 8, 'the Symbols row plus Note and the six symbol tools are actions');
+  assert.equal(actionRows.length, 9, 'the Symbols row plus Note and the seven symbol tools are actions');
   const expected = [
     ['mechanical.markup.symbols', SHELL_ACTIONS.drawingSymbols, 'drawing.panel.symbols', 'check'],
     ['mechanical.markup.note', SHELL_ACTIONS.drawingNote, 'draw.kind.drawnote', 'pencil'],
     ['mechanical.markup.balloon', SHELL_ACTIONS.drawingBalloon, 'draw.kind.balloon', 'circle'],
+    ['mechanical.markup.balloon_stack', SHELL_ACTIONS.drawingBalloonStack, 'draw.kind.balloonstack', 'circle'],
     ['mechanical.markup.datum_feature', SHELL_ACTIONS.drawingDatumFeature, 'draw.kind.datumfeature', 'axes'],
     ['mechanical.markup.geom_tol', SHELL_ACTIONS.drawingGeomTol, 'draw.kind.geomtol', 'check'],
     ['mechanical.markup.surface_finish', SHELL_ACTIONS.drawingSurfaceFinish, 'draw.kind.surfacefinish', 'check'],
@@ -282,6 +284,7 @@ test('the Markup Note and Symbol buttons open the real tray panels instead of fi
   assert.equal(SHELL_ACTIONS.drawingNote, 'drawingNote');
   assert.equal(SHELL_ACTIONS.drawingSymbols, 'drawingSymbols');
   assert.equal(SHELL_ACTIONS.drawingBalloon, 'drawingBalloon');
+  assert.equal(SHELL_ACTIONS.drawingBalloonStack, 'drawingBalloonStack');
   assert.equal(SHELL_ACTIONS.drawingDatumFeature, 'drawingDatumFeature');
   assert.equal(SHELL_ACTIONS.drawingGeomTol, 'drawingGeomTol');
   assert.equal(SHELL_ACTIONS.drawingSurfaceFinish, 'drawingSurfaceFinish');
@@ -291,6 +294,7 @@ test('the Markup Note and Symbol buttons open the real tray panels instead of fi
   assert.equal(typeof PANEL_ACTIONS.drawingSymbols, 'function');
   for (const token of [
     'drawingBalloon',
+    'drawingBalloonStack',
     'drawingDatumFeature',
     'drawingGeomTol',
     'drawingSurfaceFinish',
@@ -316,9 +320,10 @@ test('the Markup Note and Symbol buttons open the real tray panels instead of fi
   PANEL_ACTIONS.drawingSymbols();
   assert.equal(domainStoreSnapshot().focusedPanel, 'drawing.symbols');
   assert.equal(domainStoreSnapshot().trayHidden, false);
-  assert.equal(currentDrawingSymbolTool(), null, 'the general Symbols button shows all six tool sections');
+  assert.equal(currentDrawingSymbolTool(), null, 'the general Symbols button shows all seven tool sections');
   for (const [token, tool] of [
     ['drawingBalloon', 'balloon'],
+    ['drawingBalloonStack', 'balloon_stack'],
     ['drawingDatumFeature', 'datum_feature'],
     ['drawingGeomTol', 'geom_tol'],
     ['drawingSurfaceFinish', 'surface_finish'],
@@ -487,6 +492,10 @@ test('the Help Center lists both new tab categories and the new real rows', () =
     [
       SHELL_ACTIONS.drawingBalloon, 'mechanical.drawing_balloon', 'mechanical.tab.drawing',
       'draw.kind.balloon', 'draw.kind.balloon.hint',
+    ],
+    [
+      SHELL_ACTIONS.drawingBalloonStack, 'mechanical.drawing_balloon_stack', 'mechanical.tab.drawing',
+      'draw.kind.balloonstack', 'draw.kind.balloonstack.hint',
     ],
     [
       SHELL_ACTIONS.drawingDatumFeature, 'mechanical.drawing_datum_feature', 'mechanical.tab.drawing',

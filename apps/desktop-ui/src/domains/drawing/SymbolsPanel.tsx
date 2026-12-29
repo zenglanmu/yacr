@@ -1,6 +1,6 @@
 // The drawing Symbols tray panel.
 //
-// Five already-implemented typed commands place static paper annotations:
+// The already-implemented typed commands place static paper annotations:
 // `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION] [SIZE TIGHT|<mm>]`,
 // `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`,
 // `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`,
@@ -9,7 +9,11 @@
 // [LEADER <x> <y>]`, attaches one of the six real weld-symbol kinds to the
 // single selected weld bead and prints it on the first drawing sheet; unlike
 // the other five its symbol placement takes no paper coordinates, though an
-// optional paper leader target may be supplied. This panel is only a writer:
+// optional paper leader target may be supplied. The seventh, `BALLOONSTACK
+// <x> <y> <item>... [DIRECTION ...] [SPACING ...] [SHAPE ...] [SIZE ...]
+// [LEADER <tx> <ty> ...]`, stacks 1..64 item balloons in one transaction; the
+// stack section reuses the balloon shape and size controls and adds items,
+// direction, spacing and optional per-item leader targets. This panel is only a writer:
 // it builds the line through the pure builders in `symbols.ts` and dispatches
 // it on the one `cad_command` funnel, showing the host's refusal verbatim.
 //
@@ -22,7 +26,7 @@
 // given; the hint says so once.
 //
 // A Markup-tab symbol button can ask for one tool only: the session store in
-// `symbol-tool.ts` names the requested section and the six sections render
+// `symbol-tool.ts` names the requested section and the seven sections render
 // with `hidden` when it is another tool. `null` (a fresh session or the
 // general Symbols button) shows every section, as before.
 import React, { useState, useSyncExternalStore } from 'react';
@@ -30,8 +34,10 @@ import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf } from '../../cad/cad-status.ts';
 import {
+  BALLOON_STACK_DIRECTIONS,
   WELD_SYMBOL_KINDS,
   balloonCommand,
+  balloonStackCommand,
   datumFeatureCommand,
   geomTolCommand,
   holeCalloutCommand,
@@ -42,7 +48,7 @@ import {
   currentDrawingSymbolTool,
   subscribeDrawingSymbolToolStore,
 } from './symbol-tool.ts';
-import type { BalloonShape } from './symbols.ts';
+import type { BalloonShape, BalloonStackDirection } from './symbols.ts';
 
 const BALLOON_SHAPE_OPTIONS: ReadonlyArray<{ token: BalloonShape; labelKey: string }> = [
   { token: 'CIRCLE', labelKey: 'drawing.balloon.shape.circle' },
@@ -59,6 +65,13 @@ const BALLOON_SHAPE_OPTIONS: ReadonlyArray<{ token: BalloonShape; labelKey: stri
   { token: 'NONE', labelKey: 'drawing.balloon.shape.none' },
   { token: 'UNDERLINE', labelKey: 'drawing.balloon.shape.underline' },
   { token: 'SQUARE_CIRCLE_INSPECTION', labelKey: 'drawing.balloon.shape.square_circle_inspection' },
+];
+
+const BALLOON_STACK_DIRECTION_OPTIONS: ReadonlyArray<{ token: BalloonStackDirection; labelKey: string }> = [
+  { token: 'UP', labelKey: 'drawing.balloon_stack.direction.up' },
+  { token: 'DOWN', labelKey: 'drawing.balloon_stack.direction.down' },
+  { token: 'LEFT', labelKey: 'drawing.balloon_stack.direction.left' },
+  { token: 'RIGHT', labelKey: 'drawing.balloon_stack.direction.right' },
 ];
 
 /** The host's own sentence for a non-ack answer, never a re-worded refusal. */
@@ -84,6 +97,12 @@ export function SymbolsPanelBody() {
   const [balloonLeaderY, setBalloonLeaderY] = useState('');
   const [balloonShape, setBalloonShape] = useState<BalloonShape>('CIRCLE');
   const [balloonSize, setBalloonSize] = useState('');
+  const [stackItems, setStackItems] = useState('1 2 3');
+  const [stackDirection, setStackDirection] = useState<BalloonStackDirection>(BALLOON_STACK_DIRECTIONS[0]);
+  const [stackSpacing, setStackSpacing] = useState('2');
+  const [stackShape, setStackShape] = useState<BalloonShape>('CIRCLE');
+  const [stackSize, setStackSize] = useState('');
+  const [stackLeaders, setStackLeaders] = useState('');
   const [letter, setLetter] = useState('A');
   const [datumGuideX, setDatumGuideX] = useState('');
   const [datumGuideY, setDatumGuideY] = useState('');
@@ -119,6 +138,17 @@ export function SymbolsPanelBody() {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
+
+  const stackCommand = balloonStackCommand({
+    x,
+    y,
+    items: stackItems,
+    direction: stackDirection,
+    spacing: stackSpacing,
+    shape: stackShape,
+    size: stackSize,
+    leaders: stackLeaders,
+  });
 
   return (
     <div className="drawing-fields">
@@ -189,6 +219,81 @@ export function SymbolsPanelBody() {
         onClick={() => void run(balloonCommand(item, x, y, balloonLeaderX, balloonLeaderY, balloonShape, balloonSize))}
       >
         {t('drawing.symbols.balloon')}
+      </button>
+      </section>
+
+      <section
+        className="drawing-symbols__tool"
+        data-symbol-tool="balloon_stack"
+        hidden={activeTool !== null && activeTool !== 'balloon_stack'}
+      >
+      <label className="drawing-fields__field">
+        <span>{t('drawing.balloon_stack.items')}</span>
+        <input
+          type="text"
+          value={stackItems}
+          onChange={event => setStackItems(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.balloon_stack.direction')}</span>
+        <select
+          value={stackDirection}
+          onChange={event => setStackDirection(event.currentTarget.value as BalloonStackDirection)}
+        >
+          {BALLOON_STACK_DIRECTION_OPTIONS.map(option => (
+            <option key={option.token} value={option.token}>{t(option.labelKey)}</option>
+          ))}
+        </select>
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.balloon_stack.spacing')}</span>
+        <input
+          type="number"
+          min="0"
+          max="1000"
+          step="any"
+          value={stackSpacing}
+          onChange={event => setStackSpacing(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.balloon.shape')}</span>
+        <select
+          value={stackShape}
+          onChange={event => setStackShape(event.currentTarget.value as BalloonShape)}
+        >
+          {BALLOON_SHAPE_OPTIONS.map(option => (
+            <option key={option.token} value={option.token}>{t(option.labelKey)}</option>
+          ))}
+        </select>
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.symbols.balloon_size')}</span>
+        <input
+          type="text"
+          value={stackSize}
+          onChange={event => setStackSize(event.currentTarget.value)}
+        />
+      </label>
+      <label className="drawing-fields__field">
+        <span>{t('drawing.balloon_stack.leader')}</span>
+        <input
+          type="text"
+          value={stackLeaders}
+          onChange={event => setStackLeaders(event.currentTarget.value)}
+        />
+      </label>
+      {stackCommand === null ? (
+        <p className="concept-panel__hint">{t('drawing.balloon_stack.invalid')}</p>
+      ) : null}
+      <button
+        type="button"
+        className="assembly-mates__apply-button"
+        disabled={!canInsert || stackCommand === null}
+        onClick={() => void run(stackCommand, 'drawing.balloon_stack.invalid')}
+      >
+        {t('drawing.balloon_stack.add')}
       </button>
       </section>
 

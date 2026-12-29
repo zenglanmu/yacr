@@ -128,13 +128,17 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // paper coordinates and text; it dispatches `BALLOON`/`DATUMFEATURE`/
   // `GEOMTOL`/`SURFACEFINISH`/`HOLECALLOUT`/`WELDSYMBOL`. The per-tool entries
   // ask the panel to show one section only; the general Symbols entry clears
-  // that filter and shows all six.
+  // that filter and shows all seven.
   drawingSymbols: () => {
     clearDrawingSymbolTool();
     focusTrayPanel('drawing.symbols');
   },
   drawingBalloon: () => {
     requestDrawingSymbolTool('balloon');
+    focusTrayPanel('drawing.symbols');
+  },
+  drawingBalloonStack: () => {
+    requestDrawingSymbolTool('balloon_stack');
     focusTrayPanel('drawing.symbols');
   },
   drawingDatumFeature: () => {

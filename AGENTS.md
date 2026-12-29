@@ -324,10 +324,12 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   修订云（`REVCLOUD`）与修订云特性（`REVCLOUDPROPERTIES`）两行复用共享基座命令及其既有 catalog
   标签/图标/提示，智能尺寸（`DRAWSMARTDIM`）/模型项目（`DRAWMODELITEMS`）/中心标记（`CENTERMARK`）/
   中心线（`CENTERLINE`）仍直接派发真实命令；图纸注释按钮打开 Note 面板（X/Y/文本/边框/对齐/内边距/
-  样式，面板派发 `DRAWNOTE`），零件序号/基准要素/几何公差/表面粗糙度/孔标注/焊接符号按钮打开
-  Symbols 面板（面板提供各工具坐标/文本/类型并派发真实命令）；六个符号按钮分别打开 Symbols 面板的
-  对应工具区（只显示该工具：零件序号/基准要素/几何公差/表面粗糙度/孔标注/焊接符号），总“工程图符号”
-  按钮清除工具过滤并显示全部六类。零件
+  样式，面板派发 `DRAWNOTE`），零件序号/成组序号/基准要素/几何公差/表面粗糙度/孔标注/焊接符号按钮打开
+  Symbols 面板（面板提供各工具坐标/文本/类型并派发真实命令）；七个符号按钮分别打开 Symbols 面板的
+  对应工具区（只显示该工具：零件序号/成组序号/基准要素/几何公差/表面粗糙度/孔标注/焊接符号），总“工程图符号”
+  按钮清除工具过滤并显示全部七类。成组序号按钮打开 Symbols 面板的成组序号工具区，输入 X/Y 起点、
+  items 列表、方向、间距、形状、尺寸与可选逐项引线目标，经现有 `cad_command` 通道派发真实
+  `BALLOONSTACK` 命令。零件
   选项卡的“扫掠”按钮分派 `SWEEP`（闭合轮廓 + 一条可多段的**直线**开放路径 → 精确实体；单段走
   内核 `ExtrudeProfile`，多段按段平移并缝合成一个 B-Rep，轮廓不在拐点旋转；`ARC`/`SPLINE`/带 bulge 的开放多段线
   路径采样成短段后走同一链并标注 `sweep.approx_path` 多边形近似；会话参数 `sweepTwist`（度）
@@ -481,7 +483,7 @@ ui-migration-guards/host-smoke-check）也是门禁的一部分，清单以 work
   半径 `radius_i = balloon_radius(size, item_i)`（与 `BALLOON` 同：TIGHT 按 item 位数，Fixed 取 `mm/2`；`None`/`Underline` 的几何仍按旧文本盒/下划线，但 stack 间距仍用该半径）；中心 `center_0=(x,y)`、`center_i=center_{i-1}+dir*(radius_{i-1}+radius_i+spacing)`，所有中心/最终坐标必须有限（溢出/非有限按 `drawing.symbol_position` 零写入）；
   每项复用 `write_balloon_shape`（形状/文本、layer 0、`Paper(layout)`、z=0、`draw_order 810`），给出 `LEADER` 时每项复用 `balloon_leader_rim`+`push_leader`（LINE 811、两段 V 箭头 812/813，rim 按形状与 `radius_i`/文本盒规则）；实体顺序严格按 items：每项先形状行再 leader 行；同一事务调用 `commit_symbol_entities(..., "balloonstack", &entities)`（revision+1、一步撤销/重做）；仅活动纸张，无纸面/布局不存在按 `drawing.no_sheet`、缺 layer 0 按 `drawing.missing_layer`；失败全部零写入/无 revision；
   成功诊断新码 `drawing.balloon_stack_created`，消息 `BALLOONSTACK: wrote <n> stacked balloon[s] for items <a>, <b>, <c> from (<x> , <y>) going <DIRECTION> with <spacing> mm gaps; associative BOM links and a symbol library are NOT IMPLEMENTED`；旧 `BALLOON` 语法/错误/几何/诊断逐字不变；
-  解析在 `cad-ui-core` `parse_balloonstack_argument`（`argument_table` 的 `BALLOONSTACK` selector、`argument_command` 臂、`command_table/base.rs` 行）；前端 `argument-extras-grammar.ts` 的 `isBalloonStackArgument`、`ARGUMENT_COMMANDS.BALLOONSTACK`、`catalog-draw-annotate.ts` 行（`draw.kind.balloonstack`，zh `成组序号`/en `Stacked Balloons`，i18n 11127→11128）、`command-domains.ts` mechanical 专属集合与 `helpers-host-names-a.ts` 镜像同步；`SymbolsPanel` 的 Stacked Balloons UI 下一轮实现；
+  解析在 `cad-ui-core` `parse_balloonstack_argument`（`argument_table` 的 `BALLOONSTACK` selector、`argument_command` 臂、`command_table/base.rs` 行）；前端 `argument-extras-grammar.ts` 的 `isBalloonStackArgument`、`ARGUMENT_COMMANDS.BALLOONSTACK`、`catalog-draw-annotate.ts` 行（`draw.kind.balloonstack`，zh `成组序号`/en `Stacked Balloons`，i18n 11127→11128）、`command-domains.ts` mechanical 专属集合与 `helpers-host-names-a.ts` 镜像同步；`SymbolsPanel` 已提供 Stacked Balloons（成组序号）工具区（X/Y、items、方向、间距、形状、尺寸、可选逐项引线目标，经 `balloonStackCommand` 构造并经现有 `cad_command` 通道派发 `BALLOONSTACK`），Drawing/Markup 页签的“成组序号”按钮通过 `drawingBalloonStack` shell action 打开 `drawing.symbols` 并过滤到 `balloon_stack` 工具区，i18n 新增 `drawing.balloon_stack.*` 键（11128→11138）；
   `WELDCUTLIST x y` /
   `SHEETLIST x y` / `MATLIST x y` 写静态 paper 表格（焊件切割清单/图纸索引/材料表，材料表含
   MATERIAL/COLOR/TRANSPARENCY/TEXTURE 列），各占
