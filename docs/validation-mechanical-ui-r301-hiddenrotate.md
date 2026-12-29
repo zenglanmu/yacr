@@ -224,3 +224,8 @@ python3 scripts/check-i18n.py
   本 lane 未新增 map 的历史回滚逻辑。
 - 测试文件 `hidden_view_rotation.rs` 为 997 行，已贴近 1000 行上限；主控如继续在
   该文件追加断言需先拆分。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：测试 glob 导入歧义（显式导入 `revision`/`viewport_transform`）；`view_hidden.rs` ROTATE 0/90 记录断言（ROTATE 0 不写记录）；`hidden_view_rotation_records.rs` 快照重开比较忽略运行时 `draw_order`（快照解码恒 0）并 clone `SpaceId`；ui-core `command_normalization` 旧 HIDDEN+ROTATE 拒绝用例改为接受（STANDARD/ISO/DIMETRIC/TRIMETRIC HIDDEN 仍拒绝）；clippy 未使用变量；`cargo fmt --all`。
+- 主控验证：`cad-app --lib hidden_view_rotation` 14 passed、`--lib view_hidden` 8、`--lib drawview` 84、`--lib hidden_view_selection` 9、`cad-app --lib` 5738 / 3 ignored、`cad-ui-core --lib` 1667 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11127、file-size 7610、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
