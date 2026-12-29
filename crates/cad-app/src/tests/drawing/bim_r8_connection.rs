@@ -834,7 +834,21 @@ fn modify_connection_refuses_bad_selection_category_identity_geometry_and_payloa
         "modifyconnection.identity",
     );
     assert_modify_refusal(
-        |app, id| set_reals(app, id, "Identity Data", &[("CenterY", f64::NAN)]),
+        |app, id| {
+            patch_element(app, id, |element| {
+                for set in &mut element.psets {
+                    if set.name == "Identity Data" {
+                        for property in &mut set.properties {
+                            if property.name == "CenterY" {
+                                // `cad-db` rejects non-finite reals on write, so use a
+                                // storable non-real value to reach the identity refusal.
+                                property.value = BimValue::Text("not-a-number".into());
+                            }
+                        }
+                    }
+                }
+            })
+        },
         "modifyconnection.identity",
     );
     assert_modify_refusal(
