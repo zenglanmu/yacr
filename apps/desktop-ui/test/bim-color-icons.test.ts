@@ -184,11 +184,16 @@ function mapBody(source) {
 // One entry per top-level key in `P`. Entries are single-line in this file, but
 // slicing to the next key also tolerates a glyph being spread over several lines.
 function entriesOf(body) {
-  const starts = [...body.matchAll(/^  ([A-Za-z][A-Za-z0-9]*):/gm)];
+  // Drop the prose comments first: the comment between two glyphs explains the
+  // palette ("no `currentColor`") and must not be read as glyph markup.
+  const code = body
+    .replace(/^\s*\/\/[^\n]*$/gm, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const starts = [...code.matchAll(/^  ([A-Za-z][A-Za-z0-9]*):/gm)];
   const entries = new Map();
   starts.forEach((match, index) => {
-    const end = index + 1 < starts.length ? starts[index + 1].index : body.length;
-    entries.set(match[1], body.slice(match.index, end));
+    const end = index + 1 < starts.length ? starts[index + 1].index : code.length;
+    entries.set(match[1], code.slice(match.index, end));
   });
   return entries;
 }
