@@ -16,8 +16,9 @@
 //! `instance` path or a `sub_element` is refused, as is a foreign document or
 //! an entity without a BIM row (`drawing.bim_element(id)`). Duplicate refs
 //! collapse to one entity and sources are processed in **ascending `EntityId`
-//! order**, so new entity ids and monitor ids are deterministic. Every refusal
-//! is the stable `copymonitor.selection` marker.
+//! order**, so new entity ids and monitor ids are deterministic.
+//!
+//! Every refusal is the stable `copymonitor.selection` marker.
 //!
 //! The offset components must be finite with `|dx|, |dy|, |dz| <= 1_000_000`;
 //! any other value (including NaN and infinity) is `copymonitor.offset`. A
@@ -323,7 +324,7 @@ impl Application {
         let mut candidate = drawing;
         let mut copies: Vec<(EntityId, DbEntity, BimElement)> = Vec::with_capacity(sources.len());
         for ((source_id, source_entity, source_element), geometry) in
-            sources.iter().zip(transformed.into_iter())
+            sources.iter().zip(transformed)
         {
             let new_id = candidate.allocate_entity_id();
             let copy_entity = DbEntity {
