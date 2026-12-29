@@ -233,7 +233,7 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'BIMZONE', labelKey: 'bim.item.zone', icon: 'filter', group: 'draw' },
   { id: 'HVACZONE', labelKey: 'bim.item.hvac_zone', icon: 'area', group: 'draw' },
   { id: 'MASSINSITU', labelKey: 'bim.item.mass_insitu', icon: 'bim', group: 'draw' },
-  { id: 'MATERIALTAG', labelKey: 'bim.item.material_tag', icon: 'hatch', group: 'draw' },
+  { id: 'MATERIALTAG', labelKey: 'bim.item.material_tag', icon: 'properties', group: 'draw' },
   { id: 'COLORFILLLEGEND', labelKey: 'bim.item.color_fill_legend', icon: 'palette', group: 'draw' },
 
 ]);

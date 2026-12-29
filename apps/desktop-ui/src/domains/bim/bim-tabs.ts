@@ -270,7 +270,7 @@ const TEXT = panel('bim.text', 'bim.panel.text', [
 
 const TAG = panel('bim.tag', 'bim.panel.tag', [
   { id: 'bim.tag', labelKey: 'bim.item.tag', icon: 'filter', command: 'TAG', large: true },
-  { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'hatch', command: 'MATERIALTAG' },
+  { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'properties', command: 'MATERIALTAG' },
   { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER' },
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
 ]);
