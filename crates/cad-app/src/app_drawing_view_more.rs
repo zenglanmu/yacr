@@ -63,12 +63,12 @@ pub(crate) fn projected_view_layer_ids(
     let copies: Vec<&cad_db::Layer> = drawing
         .layers()
         .filter(|layer| {
-        crate::app_drawing_items::is_dimension_copy_layer(&layer.name)
-            && !viewport
-                .layer_overrides
-                .get(&layer.id)
-                .copied()
-                .unwrap_or(false)
+            crate::app_drawing_items::is_dimension_copy_layer(&layer.name)
+                && !viewport
+                    .layer_overrides
+                    .get(&layer.id)
+                    .copied()
+                    .unwrap_or(false)
         })
         .collect();
     if copies.len() == 1 {

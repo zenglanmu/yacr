@@ -179,11 +179,7 @@ fn lines_from_runs(runs: &[Vec<[f64; 2]>]) -> Vec<SemanticGeometry> {
     for run in runs {
         for pair in run.windows(2) {
             let (mut a, mut b) = (pair[0], pair[1]);
-            if !a[0].is_finite()
-                || !a[1].is_finite()
-                || !b[0].is_finite()
-                || !b[1].is_finite()
-            {
+            if !a[0].is_finite() || !a[1].is_finite() || !b[0].is_finite() || !b[1].is_finite() {
                 continue;
             }
             if (b[0] - a[0]).hypot(b[1] - a[1]) <= 1.0e-12 {
@@ -219,10 +215,7 @@ fn lines_from_runs(runs: &[Vec<[f64; 2]>]) -> Vec<SemanticGeometry> {
         .collect()
 }
 
-fn generate_hidden_lines(
-    drawing: &DrawingDatabase,
-    direction: &str,
-) -> CadResult<HiddenLines> {
+fn generate_hidden_lines(drawing: &DrawingDatabase, direction: &str) -> CadResult<HiddenLines> {
     let Some(axes) = ViewAxes::from_direction(direction) else {
         return Err(invalid(
             "drawing.view_unsupported",
@@ -245,11 +238,7 @@ fn generate_hidden_lines(
     }
     if scene.edges.len() > MAX_HIDDEN_EDGES
         || scene.triangles.len() > MAX_HIDDEN_TRIANGLES
-        || scene
-            .edges
-            .len()
-            .saturating_mul(scene.triangles.len())
-            > MAX_HIDDEN_PAIRS
+        || scene.edges.len().saturating_mul(scene.triangles.len()) > MAX_HIDDEN_PAIRS
     {
         return Err(budget_error(scene.edges.len(), scene.triangles.len()));
     }
@@ -536,11 +525,7 @@ impl Application {
         let top_layer = candidate.next_layer_id();
         let visible_layer = LayerId(top_layer.0 + 1);
         let hidden_layer = LayerId(top_layer.0 + 2);
-        let top_row = layer_row(
-            top_layer,
-            "VIEW_TOP".into(),
-            LayerAttributes::default(),
-        );
+        let top_row = layer_row(top_layer, "VIEW_TOP".into(), LayerAttributes::default());
         let visible_row = layer_row(
             visible_layer,
             visible_name.to_string(),
@@ -776,11 +761,8 @@ impl Application {
             .map(|entity| (entity.id, Some(entity.clone())))
             .collect();
         let layout_before = layout_row(&candidate, layout_id);
-        let cross = freeze_layers_in_other_layouts(
-            &candidate,
-            layout_id,
-            &[visible_layer, hidden_layer],
-        );
+        let cross =
+            freeze_layers_in_other_layouts(&candidate, layout_id, &[visible_layer, hidden_layer]);
         let mut layout_changes: Vec<(LayoutId, Option<LayoutRow>)> =
             vec![(layout_id, Some(row.clone()))];
         layout_changes.extend(

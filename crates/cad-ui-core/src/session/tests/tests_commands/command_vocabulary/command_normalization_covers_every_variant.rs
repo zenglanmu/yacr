@@ -709,7 +709,10 @@ pub(crate) fn drawview_hidden_argument_is_orthographic_only_and_at_most_once() {
         ("FRONT HIDDEN HIDDEN", "DRAWVIEW FRONT HIDDEN HIDDEN"),
         ("FRONT HIDDEN 2", "DRAWVIEW FRONT HIDDEN 2"),
         ("FRONT HIDDEN SCALE", "DRAWVIEW FRONT HIDDEN SCALE"),
-        ("FRONT SCALE 2 HIDDEN SCALE 3", "DRAWVIEW FRONT SCALE 2 HIDDEN SCALE 3"),
+        (
+            "FRONT SCALE 2 HIDDEN SCALE 3",
+            "DRAWVIEW FRONT SCALE 2 HIDDEN SCALE 3",
+        ),
         (
             "FRONT HIDDEN ROTATE 90 ROTATE 1",
             "DRAWVIEW FRONT HIDDEN ROTATE 90 ROTATE 1",

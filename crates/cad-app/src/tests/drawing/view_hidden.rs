@@ -161,7 +161,7 @@ fn assert_flat_lines(entities: &[DbEntity], expected: usize, what: &str) {
     assert_eq!(entities.len(), expected, "{what}: row count");
     for entity in entities {
         let SemanticGeometry::Line { start, end } = &entity.geometry else {
-            panic!("{what}: expected LINE, got {:?}", &entity.geometry);
+            panic!("{what}: expected LINE, got {:?}", entity.geometry);
         };
         assert!(close(start.z, 0.0) && close(end.z, 0.0), "{what}: flat z");
         assert_eq!(entity.object.revision, Revision(0), "{what}: copy revision");
@@ -196,7 +196,10 @@ fn front_hidden_creates_visible_and_hidden_layers_with_paired_overrides() {
     assert!(hidden_diag.message.contains("4 visible + 4 hidden rows"));
     assert!(hidden_diag.message.contains("VIEW_FRONT/VIEW_HIDDEN_FRONT"));
     assert!(
-        !outcome.diagnostics.iter().any(|d| d.code == "drawing.view_created"),
+        !outcome
+            .diagnostics
+            .iter()
+            .any(|d| d.code == "drawing.view_created"),
         "the hidden view reports its own diagnostic code"
     );
 
@@ -225,19 +228,22 @@ fn front_hidden_creates_visible_and_hidden_layers_with_paired_overrides() {
     assert_eq!(hidden_orders, vec![900, 901, 902, 903]);
     assert_eq!(outcome.objects.len(), 1 + 4 + 4);
 
-    let sheet = sheet(&app);
-    assert_eq!(sheet.viewports.len(), 2);
+    let layout = sheet(&app);
+    assert_eq!(layout.viewports.len(), 2);
     let top_id = layer_id(&app, "VIEW_TOP");
     let front_id = layer_id(&app, "VIEW_FRONT");
-    let top_vp = &sheet.viewports[0];
+    let top_vp = &layout.viewports[0];
     assert!(!frozen(top_vp, top_id), "top viewport shows VIEW_TOP");
     assert!(frozen(top_vp, front_id), "top viewport freezes VIEW_FRONT");
     assert!(
         frozen(top_vp, hidden_layer),
         "top viewport freezes VIEW_HIDDEN_FRONT"
     );
-    let front_vp = &sheet.viewports[1];
-    assert!(!frozen(front_vp, front_id), "front viewport shows VIEW_FRONT");
+    let front_vp = &layout.viewports[1];
+    assert!(
+        !frozen(front_vp, front_id),
+        "front viewport shows VIEW_FRONT"
+    );
     assert!(
         !frozen(front_vp, hidden_layer),
         "front viewport shows VIEW_HIDDEN_FRONT"
@@ -245,11 +251,23 @@ fn front_hidden_creates_visible_and_hidden_layers_with_paired_overrides() {
     assert!(frozen(front_vp, top_id), "front viewport freezes VIEW_TOP");
 
     // One undo removes the whole hidden view; redo restores it exactly.
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(!layer_named(&app, "VIEW_FRONT"));
     assert!(!layer_named(&app, "VIEW_HIDDEN_FRONT"));
     assert_eq!(sheet(&app).viewports.len(), 1);
-    run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo");
     assert_eq!(layer_entities(drawing(&app), "VIEW_FRONT").len(), 4);
     assert_eq!(layer_entities(drawing(&app), "VIEW_HIDDEN_FRONT").len(), 4);
     assert_eq!(sheet(&app).viewports.len(), 2);
@@ -363,7 +381,10 @@ fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_refused() {
     let sheet2 = sheet(&app2);
     let matrix1 = sheet1.viewports[1].model_to_paper.matrix;
     let matrix2 = sheet2.viewports[1].model_to_paper.matrix;
-    assert!(close(matrix2[0][0], matrix1[0][0] / 2.0), "SCALE 2 halves model_per_paper");
+    assert!(
+        close(matrix2[0][0], matrix1[0][0] / 2.0),
+        "SCALE 2 halves model_per_paper"
+    );
     assert!(close(matrix2[1][1], matrix1[1][1] / 2.0), "uniform scale");
     assert!(close(
         sheet1.viewports[0].model_to_paper.matrix[0][0],
@@ -376,7 +397,10 @@ fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_refused() {
     let layers = drawing(&app).layers().count();
     for rotate in [Some(90.0), Some(0.0)] {
         let error = run_hidden(&mut app, &mut session, "FRONT", 1.0, rotate).unwrap_err();
-        assert!(format!("{error}").contains("drawing.view_hidden"), "{error}");
+        assert!(
+            format!("{error}").contains("drawing.view_hidden"),
+            "{error}"
+        );
         assert_zero_write(&app, revision, 1, layers);
     }
     for direction in ["STANDARD", "ISO", "DIMETRIC", "TRIMETRIC"] {
@@ -470,11 +494,36 @@ fn hidden_zero_occlusion_degenerate_empty_and_budget_are_explicit() {
 #[test]
 fn hidden_directions_match_the_projected_axes_and_layer_names() {
     let cases = [
-        ("FRONT", "VIEW_FRONT", "VIEW_HIDDEN_FRONT", ((0.0, 0.0), (10.0, 10.0))),
-        ("RIGHT", "VIEW_RIGHT", "VIEW_HIDDEN_RIGHT", ((0.0, 0.0), (10.0, 10.0))),
-        ("LEFT", "VIEW_LEFT", "VIEW_HIDDEN_LEFT", ((-10.0, 0.0), (0.0, 10.0))),
-        ("BACK", "VIEW_BACK", "VIEW_HIDDEN_BACK", ((-10.0, 0.0), (0.0, 10.0))),
-        ("BOTTOM", "VIEW_BOTTOM", "VIEW_HIDDEN_BOTTOM", ((0.0, -10.0), (10.0, 0.0))),
+        (
+            "FRONT",
+            "VIEW_FRONT",
+            "VIEW_HIDDEN_FRONT",
+            ((0.0, 0.0), (10.0, 10.0)),
+        ),
+        (
+            "RIGHT",
+            "VIEW_RIGHT",
+            "VIEW_HIDDEN_RIGHT",
+            ((0.0, 0.0), (10.0, 10.0)),
+        ),
+        (
+            "LEFT",
+            "VIEW_LEFT",
+            "VIEW_HIDDEN_LEFT",
+            ((-10.0, 0.0), (0.0, 10.0)),
+        ),
+        (
+            "BACK",
+            "VIEW_BACK",
+            "VIEW_HIDDEN_BACK",
+            ((-10.0, 0.0), (0.0, 10.0)),
+        ),
+        (
+            "BOTTOM",
+            "VIEW_BOTTOM",
+            "VIEW_HIDDEN_BOTTOM",
+            ((0.0, -10.0), (10.0, 0.0)),
+        ),
     ];
     for (direction, visible_name, hidden_name, expected) in cases {
         let (mut app, mut session) = sheet_app(hidden_fixture());
@@ -482,9 +531,16 @@ fn hidden_directions_match_the_projected_axes_and_layer_names() {
         let outcome = run_hidden(&mut app, &mut session, direction, 1.0, None)
             .unwrap_or_else(|error| panic!("{direction} HIDDEN: {error}"));
         let diag = diagnostic(&outcome, "drawing.view_hidden_created");
-        assert!(diag.message.contains(&format!("DRAWVIEW {direction} HIDDEN")));
-        assert!(diag.message.contains(&format!("{visible_name}/{hidden_name}")));
-        assert!(layer_named(&app, visible_name), "{direction}: {visible_name}");
+        assert!(diag
+            .message
+            .contains(&format!("DRAWVIEW {direction} HIDDEN")));
+        assert!(diag
+            .message
+            .contains(&format!("{visible_name}/{hidden_name}")));
+        assert!(
+            layer_named(&app, visible_name),
+            "{direction}: {visible_name}"
+        );
         assert!(layer_named(&app, hidden_name), "{direction}: {hidden_name}");
         let visible = layer_entities(drawing(&app), visible_name);
         let hidden = layer_entities(drawing(&app), hidden_name);
