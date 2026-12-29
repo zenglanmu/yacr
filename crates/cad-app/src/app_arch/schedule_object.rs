@@ -63,8 +63,8 @@
 //! * `Identity Data`: `Category = "schedule"`, `Name = <auto name>`,
 //!   `Title = <effective title>`.
 //! * `Dimensions`: `OriginX`, `OriginY` (reals), `RowCount` (integer: title row
-//!   + header row + category rows = `n + 2`), `CategoryCount` (integer: `n`),
-//!   `TableWidth`, `TableHeight` (reals).
+//!   plus header row plus category rows = `n + 2`), `CategoryCount`
+//!   (integer: `n`), `TableWidth`, `TableHeight` (reals).
 //!
 //! The effective title is the trimmed explicit title when one is supplied, or
 //! the default title `Schedule` when `title` is absent.
@@ -182,7 +182,7 @@ impl Application {
             let drawing = self.drawing(command.document)?;
             let mut groups: BTreeMap<String, usize> = BTreeMap::new();
             let mut skipped = 0usize;
-            for (_id, element) in drawing.bim_elements() {
+            for element in drawing.bim_elements().values() {
                 let Some(category) = element
                     .category
                     .as_deref()
