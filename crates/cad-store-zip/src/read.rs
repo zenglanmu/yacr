@@ -142,6 +142,7 @@ mod tests {
             TableKind::RebarCover,
             TableKind::Phasing,
             TableKind::ColorScheme,
+            TableKind::Worksets,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -200,6 +201,7 @@ mod tests {
                 TableKind::RebarCover => "RebarCover",
                 TableKind::Phasing => "Phasing",
                 TableKind::ColorScheme => "ColorScheme",
+                TableKind::Worksets => "Worksets",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -274,6 +276,7 @@ mod pierce_arc_gate;
 mod pierce_ellipse_segment_gate;
 mod rebar_cover_gate;
 mod table_kind_for_entry;
+mod worksets_gate;
 pub(crate) use max_entry_bytes::{
     check_listed_entries, entry_names, foreign_entries, gate, open, parse, parse_classes,
     parse_header, parse_models, parse_tables, Parsed, ResourceEntries, ShardEntries, ARCHIVE,

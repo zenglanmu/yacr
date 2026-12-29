@@ -519,4 +519,12 @@ impl DocumentSnapshot {
             .get(TableKind::ColorScheme)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries project worksets
+    /// (`tables/worksets.json`, minor 105).
+    pub fn has_worksets(&self) -> bool {
+        self.tables
+            .get(TableKind::Worksets)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

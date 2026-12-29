@@ -210,7 +210,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn symmetric_lines_rows_are_minor_ninety_two_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 104);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 105);
     let bytes = write_bytes(&snapshot(Some(vec![
         symmetric_lines_row(),
         symmetric_points_row(),

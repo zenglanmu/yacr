@@ -1,0 +1,25 @@
+/* The BIM worksets panel: one name field, the assign toggle and the three
+   command buttons (apply, sync, reload latest). */
+.bim-worksets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bim-worksets__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bim-worksets__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bim-worksets__assign {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}

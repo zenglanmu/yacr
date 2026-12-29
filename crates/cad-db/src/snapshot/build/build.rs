@@ -164,6 +164,12 @@ impl DrawingDatabase {
         if !color_scheme.is_empty() {
             tables.set(TableKind::ColorScheme, color_scheme);
         }
+        // Document-level project worksets (minor 105). Written only when a
+        // record exists, so a document without worksets keeps its lower minor.
+        let worksets = super::super::worksets::encode_worksets(self);
+        if !worksets.is_empty() {
+            tables.set(TableKind::Worksets, worksets);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

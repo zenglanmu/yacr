@@ -131,7 +131,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn pierce_rows_are_minor_eighty_nine_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 104);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 105);
     let bytes = write_bytes(&snapshot(Some(vec![
         pierce_line_row(),
         pierce_circle_row(),

@@ -45,6 +45,7 @@ pub(crate) mod source_surfaces;
 pub(crate) mod tables;
 pub(crate) mod variables;
 pub(crate) mod views;
+pub(crate) mod worksets;
 
 use std::collections::BTreeMap;
 use std::fmt;

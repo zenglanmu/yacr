@@ -55,6 +55,7 @@ mod validate_geometry;
 mod viewport_p2;
 mod views;
 mod visibility;
+mod worksets;
 mod xref;
 
 fn point(x: f64, y: f64) -> Point3 {

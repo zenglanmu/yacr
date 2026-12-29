@@ -74,6 +74,7 @@
 //! | rebar cover settings (`tables/rebar-cover.json`) | `102` | the document's default concrete cover thickness and name |
 //! | project phase settings (`tables/phases.json`) | `103` | the active phase and the ordered phase list |
 //! | area color scheme (`tables/color-schemes.json`) | `104` | the `"Area"` scheme's ordered rules |
+//! | project worksets (`tables/worksets.json`) | `105` | the workset list, assignments and `SYNC` checkpoint |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -134,7 +135,8 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_COLOR_SCHEME, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_WORKSETS, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_WORKSETS - 1);
         assert_eq!(FORMAT_MINOR_PHASING, FORMAT_MINOR_COLOR_SCHEME - 1);
         assert_eq!(FORMAT_MINOR_REBAR_COVER, FORMAT_MINOR_PHASING - 1);
         assert_eq!(
@@ -433,5 +435,5 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
     FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
     FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
-    FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_WORKSETS, FORMAT_MINOR_XREF_PATH_TYPE,
 };
