@@ -646,6 +646,11 @@ fn tolerance_is_inclusive_and_zero_tolerance_only_takes_touching_axes() {
     )
     .expect("zero tolerance within touching floor");
     assert_eq!(outcome.objects.len(), 1);
+    {
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.len(), 1, "one plate extrusion for the touching pair");
+        assert_plate_call(&calls[0], p(0.0, 2.5e-10, 2.0), PLATE_W, PLATE_H, PLATE_T);
+    }
 
     // ...but rejects a larger gap.
     let (mut app, mut session) = scene(Vec::new());
