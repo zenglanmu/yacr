@@ -636,6 +636,29 @@ pub enum CommandId {
     Tag,
     /// `SYMBOL <x> <y> [label]` (Work-only): one annotation symbol placement.
     Symbol,
+    /// `CALLOUT <x1> <y1> <x2> <y2> [name]` (Work-only): one rectangular
+    /// callout boundary and its annotation view.
+    Callout,
+    /// `DUPLICATEVIEW <source> <new>` (Work-only): duplicate one named view.
+    DuplicateView,
+    /// `TOPOSURFACE [name]` (Work-only): one topographical surface.
+    Toposurface,
+    /// `BUILDINGPAD <x1> <y1> <x2> <y2> <thickness> [name]` (Work-only): one
+    /// rectangular building pad.
+    BuildingPad,
+    /// `BIMZONE <name>` (Work-only): bind the selected closed boundary as one
+    /// zone region.
+    BimZone,
+    /// `HVACZONE <name>` (Work-only): bind the selected closed boundary as one
+    /// HVAC zone region.
+    HvacZone,
+    /// `MASSINSITU <height> [name]` (Work-only): one in-place mass.
+    Mass,
+    /// `MATERIALTAG [<x> <y>]` (Work-only): tag the current selection, or
+    /// place the material tag at the given position.
+    MaterialTag,
+    /// `COLORFILLLEGEND <x> <y> [title]` (Work-only): one color-fill legend.
+    ColorFillLegend,
     /// `DATUMAXIS` (Work-only): a named reference axis parallel to a world axis,
     /// drawn as a persisted line.
     DatumAxis,

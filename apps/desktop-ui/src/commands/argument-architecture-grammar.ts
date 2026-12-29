@@ -38,6 +38,15 @@
 // * `PIPEFITTING <x> <y> <z> <diameter> <arm> [name]`
 // * `TAG [<x> <y>]`
 // * `SYMBOL <x> <y> [label]`
+// * `CALLOUT <x1> <y1> <x2> <y2> [name]`
+// * `DUPLICATEVIEW <source> <new>`
+// * `TOPOSURFACE [name]`
+// * `BUILDINGPAD <x1> <y1> <x2> <y2> <thickness> [name]`
+// * `BIMZONE <name>`
+// * `HVACZONE <name>`
+// * `MASSINSITU <height> [name]`
+// * `MATERIALTAG [<x> <y>]`
+// * `COLORFILLLEGEND <x> <y> [title]`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -175,4 +184,20 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   SYMBOL: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 2) }),
+  CALLOUT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 4) }),
+  DUPLICATEVIEW: Object.freeze({ parse: (argument: string) => tokens(argument).length === 2 }),
+  // The host accepts an absent or arbitrary whole-remainder name, so the local
+  // gate stays permissive and leaves every name/semantic refusal to the host.
+  TOPOSURFACE: Object.freeze({ parse: () => true }),
+  BUILDINGPAD: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  BIMZONE: Object.freeze({ parse: (argument: string) => argument.trim().length > 0 }),
+  HVACZONE: Object.freeze({ parse: (argument: string) => argument.trim().length > 0 }),
+  MASSINSITU: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 1) }),
+  MATERIALTAG: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 0 || (parts.length === 2 && parts.every(isSignedDecimal));
+    },
+  }),
+  COLORFILLLEGEND: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 2) }),
 });

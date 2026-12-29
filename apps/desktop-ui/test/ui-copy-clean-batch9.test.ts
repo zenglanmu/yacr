@@ -197,6 +197,17 @@ test('BIM copy keeps live commands, pending tools and real export limits', async
   assert.match(en['bim.pending.kernel'], /rectangular openings can be cut in walls, floors and roofs/i);
   assert.match(en['bim.pending.kernel'], /not available yet/i);
   assert.match(en['bim.pending.kernel'], /creates or modifies nothing/i);
+  assert.match(
+    zh['bim.pending.kernel'],
+    /视图标注与复制视图、地形与建筑地坪、分区与空调分区、体量、材质标记与颜色填充图例也可用/,
+  );
+  assert.match(
+    en['bim.pending.kernel'],
+    /callouts and duplicate views, toposurfaces and building pads, zones and HVAC zones, in-place mass, material tags and color-fill legends also work/i,
+  );
+  assert.match(zh['bim.pending.mep'], /系统浏览器\/检查暂不可用/);
+  assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
+  assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
 
   assert.match(zh['bim.schedule.hint'], /BIM 查询汇总/);
   assert.match(zh['bim.schedule.hint'], /不推导几何/);

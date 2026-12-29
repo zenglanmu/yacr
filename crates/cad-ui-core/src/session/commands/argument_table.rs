@@ -115,6 +115,24 @@ pub const PIPEFITTING_SELECTOR: &str = "PIPEFITTING";
 pub const TAG_SELECTOR: &str = "TAG";
 /// `SYMBOL <x> <y> [label]`: place an annotation symbol.
 pub const SYMBOL_SELECTOR: &str = "SYMBOL";
+/// `CALLOUT <x1> <y1> <x2> <y2> [name]`: one rectangular callout boundary.
+pub const CALLOUT_SELECTOR: &str = "CALLOUT";
+/// `DUPLICATEVIEW <source> <new>`: duplicate one named view.
+pub const DUPLICATEVIEW_SELECTOR: &str = "DUPLICATEVIEW";
+/// `TOPOSURFACE [name]`: one topographical surface.
+pub const TOPOSURFACE_SELECTOR: &str = "TOPOSURFACE";
+/// `BUILDINGPAD <x1> <y1> <x2> <y2> <thickness> [name]`: one building pad.
+pub const BUILDINGPAD_SELECTOR: &str = "BUILDINGPAD";
+/// `BIMZONE <name>`: bind the selected closed boundary as one zone region.
+pub const BIMZONE_SELECTOR: &str = "BIMZONE";
+/// `HVACZONE <name>`: bind the selected closed boundary as one HVAC zone.
+pub const HVACZONE_SELECTOR: &str = "HVACZONE";
+/// `MASSINSITU <height> [name]`: one in-place mass.
+pub const MASSINSITU_SELECTOR: &str = "MASSINSITU";
+/// `MATERIALTAG [<x> <y>]`: tag the current selection or place a material tag.
+pub const MATERIALTAG_SELECTOR: &str = "MATERIALTAG";
+/// `COLORFILLLEGEND <x> <y> [title]`: one color-fill legend.
+pub const COLORFILLLEGEND_SELECTOR: &str = "COLORFILLLEGEND";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -638,6 +656,16 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     PIPEFITTING_SELECTOR,
     TAG_SELECTOR,
     SYMBOL_SELECTOR,
+    // The round-2 BIM element typed lines.
+    CALLOUT_SELECTOR,
+    DUPLICATEVIEW_SELECTOR,
+    TOPOSURFACE_SELECTOR,
+    BUILDINGPAD_SELECTOR,
+    BIMZONE_SELECTOR,
+    HVACZONE_SELECTOR,
+    MASSINSITU_SELECTOR,
+    MATERIALTAG_SELECTOR,
+    COLORFILLLEGEND_SELECTOR,
     // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
     // selectors keep their name-only report/default dispatch.
     UCS_SELECTOR,

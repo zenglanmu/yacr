@@ -637,6 +637,12 @@ mod bim_r1_railing_truss;
 mod bim_r1_rebar;
 mod bim_r1_rebar_set;
 mod bim_r1_tag;
+// Round-2 BIM commands: callout/duplicate view, toposurface/building pad,
+// zones/mass, material tag and color-fill legend.
+mod bim_r2_legend;
+mod bim_r2_site;
+mod bim_r2_views;
+mod bim_r2_zone;
 // `BEAM` / `BRACE` / `COLUMN`: exact rectangular members and profile columns.
 mod datum_plane;
 mod elevation_view;

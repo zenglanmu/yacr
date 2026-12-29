@@ -414,6 +414,16 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "PIPEFITTING",
             "TAG",
             "SYMBOL",
+            // The round-2 BIM element typed lines.
+            "CALLOUT",
+            "DUPLICATEVIEW",
+            "TOPOSURFACE",
+            "BUILDINGPAD",
+            "BIMZONE",
+            "HVACZONE",
+            "MASSINSITU",
+            "MATERIALTAG",
+            "COLORFILLLEGEND",
             // The typed UCS family and point-cloud attach forms.
             "UCS",
             "UCSMAN",

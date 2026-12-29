@@ -167,6 +167,15 @@ impl Application {
             | CommandId::PipeFitting
             | CommandId::Tag
             | CommandId::Symbol
+            | CommandId::Callout
+            | CommandId::DuplicateView
+            | CommandId::Toposurface
+            | CommandId::BuildingPad
+            | CommandId::BimZone
+            | CommandId::HvacZone
+            | CommandId::Mass
+            | CommandId::MaterialTag
+            | CommandId::ColorFillLegend
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

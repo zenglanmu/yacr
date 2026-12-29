@@ -200,6 +200,15 @@ impl CommandId {
                 | Self::PipeFitting
                 | Self::Tag
                 | Self::Symbol
+                | Self::Callout
+                | Self::DuplicateView
+                | Self::Toposurface
+                | Self::BuildingPad
+                | Self::BimZone
+                | Self::HvacZone
+                | Self::Mass
+                | Self::MaterialTag
+                | Self::ColorFillLegend
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

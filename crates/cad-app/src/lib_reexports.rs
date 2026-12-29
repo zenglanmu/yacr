@@ -20,12 +20,14 @@ pub use app_weldment::{
 };
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
-    ArchCommand, AssemblyInsertComponent, ColumnInput, DatumAxisInput, DatumPlaneInput,
-    DraftCheckInput, DuctFittingInput, DuctInput, ElevationInput, EquipmentInput, FootingInput,
-    GridInput, HostedOpeningInput, LevelEditInput, LevelInput, MemberInput, PipeFittingInput,
+    ArchCommand, AssemblyInsertComponent, BuildingPadInput, CalloutInput, ColorFillLegendInput,
+    ColumnInput, DatumAxisInput, DatumPlaneInput, DraftCheckInput, DuctFittingInput, DuctInput,
+    DuplicateViewInput, ElevationInput, EquipmentInput, FootingInput, GridInput,
+    HostedOpeningInput, LevelEditInput, LevelInput, MassInput, MemberInput, PipeFittingInput,
     PipeInput, PileFoundationInput, RailingInput, RampInput, RebarInput, RebarSetInput,
     ReplaceComponentInput, RoomInput, SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput,
-    SymbolInput, TagInput, TrussInput, WallFoundationInput, WallInput, WeldSymbolInput,
+    SymbolInput, TagInput, ToposurfaceInput, TrussInput, WallFoundationInput, WallInput,
+    WeldSymbolInput,
 };
 pub use command_payload::{
     BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,

@@ -156,6 +156,10 @@ export const HOST_NAMES_TAIL: string[] = [
   'RAILING', 'TRUSS', 'WALLFOUNDATION', 'PILEFOUNDATION', 'REBAR', 'REBARSET',
   'MECHANICALEQUIPMENT', 'PLUMBINGFIXTURE', 'ELECTRICALEQUIPMENT', 'LIGHTINGFIXTURE',
   'DUCTFITTING', 'PIPEFITTING', 'TAG', 'SYMBOL',
+  // Round-2 BIM elements: callout, duplicate view, toposurface, building pad,
+  // zones, in-place mass, material tag and color-fill legend.
+  'CALLOUT', 'DUPLICATEVIEW', 'TOPOSURFACE', 'BUILDINGPAD', 'BIMZONE',
+  'HVACZONE', 'MASSINSITU', 'MATERIALTAG', 'COLORFILLLEGEND',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

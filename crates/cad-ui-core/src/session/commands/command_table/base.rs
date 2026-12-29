@@ -168,6 +168,17 @@ pub(super) const ROWS: &[Row] = &[
     ("PIPEFITTING", CommandId::PipeFitting),
     ("TAG", CommandId::Tag),
     ("SYMBOL", CommandId::Symbol),
+    // The round-2 BIM elements: callout/duplicate view, toposurface/building
+    // pad, zones, mass, material tag and color-fill legend.
+    ("CALLOUT", CommandId::Callout),
+    ("DUPLICATEVIEW", CommandId::DuplicateView),
+    ("TOPOSURFACE", CommandId::Toposurface),
+    ("BUILDINGPAD", CommandId::BuildingPad),
+    ("BIMZONE", CommandId::BimZone),
+    ("HVACZONE", CommandId::HvacZone),
+    ("MASSINSITU", CommandId::Mass),
+    ("MATERIALTAG", CommandId::MaterialTag),
+    ("COLORFILLLEGEND", CommandId::ColorFillLegend),
     ("DELMATE", CommandId::DelMate),
     ("MATEFLIP", CommandId::MateFlip),
     ("MAKEDRAWING", CommandId::MakeDrawing),

@@ -65,6 +65,17 @@ pub enum ArchCommand {
     PipeFitting(PipeFittingInput),
     Tag(TagInput),
     Symbol(SymbolInput),
+    /// Round-2 BIM elements: annotation views, site, zones, mass, material
+    /// tags and the color-fill legend.
+    Callout(CalloutInput),
+    DuplicateView(DuplicateViewInput),
+    Toposurface(ToposurfaceInput),
+    BuildingPad(BuildingPadInput),
+    BimZone(RoomInput),
+    HvacZone(RoomInput),
+    Mass(MassInput),
+    MaterialTag(TagInput),
+    ColorFillLegend(ColorFillLegendInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -287,6 +298,55 @@ pub struct TagInput {
 pub struct SymbolInput {
     pub origin: Point3,
     pub label: Option<String>,
+}
+
+/// `CALLOUT <x1> <y1> <x2> <y2> [name]`: one rectangular callout boundary
+/// (both corners at `z = 0`) with an optional name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CalloutInput {
+    pub first: Point3,
+    pub second: Point3,
+    pub name: Option<String>,
+}
+
+/// `DUPLICATEVIEW <source> <new>`: duplicate one named view under a new name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DuplicateViewInput {
+    pub source: String,
+    pub name: String,
+}
+
+/// `TOPOSURFACE [name]`: one topographical surface with an optional name
+/// (an absent name auto-names the surface).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToposurfaceInput {
+    pub name: Option<String>,
+}
+
+/// `BUILDINGPAD <x1> <y1> <x2> <y2> <thickness> [name]`: one rectangular
+/// building pad (both corners at `z = 0`) with an optional name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuildingPadInput {
+    pub first: Point3,
+    pub second: Point3,
+    pub thickness: f64,
+    pub name: Option<String>,
+}
+
+/// `MASSINSITU <height> [name]`: one in-place mass volume with an optional
+/// name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MassInput {
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `COLORFILLLEGEND <x> <y> [title]`: one color-fill legend placed at
+/// `origin` (with `z = 0`) and an optional title.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColorFillLegendInput {
+    pub origin: Point3,
+    pub title: Option<String>,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

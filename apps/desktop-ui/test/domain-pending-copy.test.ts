@@ -59,6 +59,22 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.match(en['bim.pending.kernel'], /are not available yet/i);
   assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> also work/i);
   assert.match(zh['bim.pending.kernel'], /Schedules 面板与 BIMEXPORT <path\.csv> 也可用/);
+  assert.match(
+    zh['bim.pending.kernel'],
+    /视图标注与复制视图、地形与建筑地坪、分区与空调分区、体量、材质标记与颜色填充图例也可用/,
+  );
+  assert.match(
+    en['bim.pending.kernel'],
+    /callouts and duplicate views, toposurfaces and building pads, zones and HVAC zones, in-place mass, material tags and color-fill legends also work/i,
+  );
+  assert.doesNotMatch(zh['bim.pending.kernel'], /图例、分区与体量|地形与场地|视图复制\/标注/);
+  assert.doesNotMatch(
+    en['bim.pending.kernel'],
+    /zones and massing|toposurfaces and site tools|view duplication\/annotation/i,
+  );
+  assert.match(zh['bim.pending.mep'], /系统浏览器\/检查暂不可用/);
+  assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
+  assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /tags\/legends\/schedules/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /标记\/图例\/明细/);
   assert.doesNotMatch(

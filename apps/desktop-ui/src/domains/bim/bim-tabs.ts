@@ -198,14 +198,14 @@ const SEGMENTATION = panel('bim.segmentation', 'bim.panel.segmentation', [
 //
 // Revit's Systems tab is the MEP discipline: mechanical, plumbing and
 // electrical. The straight runs (`DUCT`, `PIPE`, `CABLETRAY`, `CONDUIT`),
-// fittings and equipment are live exact solids; zones and system checks stay
-// explicit pending items under their own sentence instead of dead live buttons.
+// fittings, equipment and the HVAC zone are live; system checks stay explicit
+// pending items under their own sentence instead of dead live buttons.
 
 const MECHANICAL = panel('bim.mechanical', 'bim.panel.mechanical', [
   { id: 'bim.duct', labelKey: 'bim.item.duct', icon: 'polyline', command: 'DUCT', large: true },
   { id: 'bim.duct_fitting', labelKey: 'bim.item.duct_fitting', icon: 'offset', command: 'DUCTFITTING' },
   { id: 'bim.mechanical_equipment', labelKey: 'bim.item.mechanical_equipment', icon: 'rectang', command: 'MECHANICALEQUIPMENT' },
-  pending('bim.hvac_zone', 'bim.item.hvac_zone', 'area', false, 'bim.pending.mep'),
+  { id: 'bim.hvac_zone', labelKey: 'bim.item.hvac_zone', icon: 'area', command: 'HVACZONE' },
 ]);
 
 const PLUMBING = panel('bim.plumbing', 'bim.panel.plumbing', [
@@ -270,7 +270,7 @@ const TEXT = panel('bim.text', 'bim.panel.text', [
 
 const TAG = panel('bim.tag', 'bim.panel.tag', [
   { id: 'bim.tag', labelKey: 'bim.item.tag', icon: 'filter', command: 'TAG', large: true },
-  pending('bim.material_tag', 'bim.item.material_tag', 'hatch'),
+  { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'hatch', command: 'MATERIALTAG' },
   { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER' },
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
 ]);
@@ -286,7 +286,7 @@ const DETAIL = panel('bim.detail', 'bim.panel.detail', [
 ]);
 
 const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
-  pending('bim.color_fill_legend', 'bim.item.color_fill_legend', 'palette', true),
+  { id: 'bim.color_fill_legend', labelKey: 'bim.item.color_fill_legend', icon: 'palette', command: 'COLORFILLLEGEND', large: true },
 ]);
 
 // --- Analyze --------------------------------------------------------------
@@ -305,7 +305,7 @@ const MEASURE = panel('bim.measure', 'bim.panel.measure', [
 
 const SPACES = panel('bim.spaces', 'bim.panel.spaces', [
   { id: 'bim.space', labelKey: 'bim.item.space', icon: 'area', command: 'BIMSPACE', large: true },
-  pending('bim.zone', 'bim.item.zone', 'filter'),
+  { id: 'bim.zone', labelKey: 'bim.item.zone', icon: 'filter', command: 'BIMZONE' },
 ]);
 
 // --- Massing & Site -------------------------------------------------------
@@ -315,7 +315,7 @@ const MASSING = panel('bim.massing', 'bim.panel.massing', [
   { id: 'bim.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE' },
   { id: 'bim.sweep', labelKey: 'draw.kind.sweep', icon: 'spline', command: 'SWEEP' },
   { id: 'bim.loft', labelKey: 'draw.kind.loft', icon: 'polyline', command: 'LOFT' },
-  pending('bim.mass_insitu', 'bim.item.mass_insitu', 'bim'),
+  { id: 'bim.mass_insitu', labelKey: 'bim.item.mass_insitu', icon: 'bim', command: 'MASSINSITU' },
 ]);
 
 const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
@@ -325,8 +325,8 @@ const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
 ]);
 
 const SITE = panel('bim.site', 'bim.panel.site', [
-  pending('bim.toposurface', 'bim.item.toposurface', 'drawing', true),
-  pending('bim.building_pad', 'bim.item.building_pad', 'rectang'),
+  { id: 'bim.toposurface', labelKey: 'bim.item.toposurface', icon: 'drawing', command: 'TOPOSURFACE', large: true },
+  { id: 'bim.building_pad', labelKey: 'bim.item.building_pad', icon: 'rectang', command: 'BUILDINGPAD' },
   pending('bim.site_split', 'bim.item.site_split', 'explode'),
 ]);
 
@@ -369,17 +369,16 @@ const GRAPHICS = panel('bim.graphics', 'bim.panel.graphics', [
 // Revit's Create panel: the real view-creation commands this build has. A
 // Walkthrough is the camera walk (`WALK`), a section is the section plane, and
 // `PLAN` returns the view to the plan orientation. `ELEVATION` defines a named
-// front elevation; callout and duplicate-view remain explicit pending rows (a
-// callout needs a picked rectangle, a duplicate needs a name, and no prompt
-// surface is wired to them here).
+// front elevation; `CALLOUT` writes one rectangular callout boundary and
+// `DUPLICATEVIEW` duplicates one named view under a new name.
 const CREATE = panel('bim.create', 'bim.panel.create', [
   { id: 'bim.camera', labelKey: 'draw.kind.camera', icon: 'view', command: 'CAMERA', large: true },
   { id: 'bim.walkthrough', labelKey: 'draw.kind.walk', icon: 'pan', command: 'WALK' },
   { id: 'bim.section', labelKey: 'concept.tool.section_plane', icon: 'view', command: 'SECTIONPLANE' },
   { id: 'bim.plan', labelKey: 'bim.item.plan_view', icon: 'viewTop', command: 'PLAN' },
   { id: 'bim.elevation', labelKey: 'bim.item.elevation', icon: 'viewFront', command: 'ELEVATION' },
-  pending('bim.callout', 'bim.item.callout', 'rectang'),
-  pending('bim.duplicate_view', 'bim.item.duplicate_view', 'copy'),
+  { id: 'bim.callout', labelKey: 'bim.item.callout', icon: 'rectang', command: 'CALLOUT' },
+  { id: 'bim.duplicate_view', labelKey: 'bim.item.duplicate_view', icon: 'copy', command: 'DUPLICATEVIEW' },
 ]);
 
 const NAVIGATE = panel('bim.navigate', 'bim.panel.navigate', [
