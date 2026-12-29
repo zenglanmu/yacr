@@ -11,7 +11,7 @@ import { useI18n, useShell } from '../context.ts';
 import { useHostTheme } from '../theme/theme.ts';
 import { reportedSurfaceMode } from '../cad/surface.ts';
 import { TitleBar } from '../components/TitleBar.tsx';
-import { DomainCommandLine, DomainMobileCommandSurface, DomainRibbon } from '../domains/chrome.tsx';
+import { DomainCommandLine, DomainMobileCommandSurface, DomainOptionsBar, DomainRibbon } from '../domains/chrome.tsx';
 import { DocTabs } from '../components/DocTabs.tsx';
 import { Workspace } from '../components/Workspace.tsx';
 import { LayoutTabs } from '../components/LayoutTabs.tsx';
@@ -131,6 +131,12 @@ export function ShellChrome({
               status bar on desktop, the compact command surface (the bar and its
               floating trigger, which own the hidden-by-default rule) on mobile. */}
           {mobile ? <DomainMobileCommandSurface /> : commandLineOpen ? <DomainCommandLine /> : null}
+          {/* The options bar pinned to the bottom sits directly above the status
+              bar. The same component paints nothing while the session placement
+              is below the ribbon, on the compact layout, on a clean screen, or
+              on a profile without an `optionsBar` slot; the top mount lives in
+              `DomainRibbon`. */}
+          {mobile || cleanScreen || !chromeVisibility.ribbon ? null : <DomainOptionsBar mount="bottom" />}
           {mobile ? null : <StatusBarRegion />}
         </main>
         {/* The chrome-local surfaces: Quick View panels, QuickCalc, the workspace

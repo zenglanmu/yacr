@@ -17,7 +17,9 @@
 import { DOMAIN_IDS } from '../domains.ts';
 import type { DomainId } from '../domains.ts';
 import type { RibbonItem, RibbonPanel, RibbonTab } from '../../ribbon/ribbon-model.ts';
-import type { DomainUiLayout, DomainUiPatch, StatusBarItem, StatusBarSpec, TrayPanel } from './slots.ts';
+import type {
+  DomainUiLayout, DomainUiPatch, OptionsBarSpec, StatusBarItem, StatusBarSpec, TrayPanel,
+} from './slots.ts';
 
 /** Stable error prefix for a malformed registration or patch. */
 const ERROR = 'domain.ui';
@@ -163,6 +165,20 @@ function freezeStatusBar(spec: StatusBarSpec): StatusBarSpec {
   });
 }
 
+/** The closed set of built-in options-bar bodies the renderer knows. */
+const OPTIONS_BAR_KINDS: readonly string[] = Object.freeze(['bimContext']);
+
+function validOptionsBar(value: unknown): value is OptionsBarSpec {
+  if (!isRecord(value)) return false;
+  if (!nonEmpty(value['id']) || !nonEmpty(value['ariaLabelKey'])) return false;
+  const kind = value['kind'];
+  return typeof kind === 'string' && OPTIONS_BAR_KINDS.includes(kind);
+}
+
+function freezeOptionsBar(spec: OptionsBarSpec): OptionsBarSpec {
+  return Object.freeze({ ...spec });
+}
+
 function validateLayout(value: unknown, label: string): DomainUiLayout {
   if (!isRecord(value)) fail(`${label} must be an object`);
   if (value['ribbon'] !== undefined) {
@@ -179,6 +195,9 @@ function validateLayout(value: unknown, label: string): DomainUiLayout {
   }
   if (value['statusBar'] !== undefined && !validStatusBar(value['statusBar'])) {
     fail(`${label}.statusBar`);
+  }
+  if (value['optionsBar'] !== undefined && !validOptionsBar(value['optionsBar'])) {
+    fail(`${label}.optionsBar`);
   }
   return value as DomainUiLayout;
 }
@@ -223,7 +242,7 @@ export function registerPluginUi(patch: DomainUiPatch): void {
   if (patch.domain !== '*' && !isKnownDomain(patch.domain)) fail(`patch.domain: ${String(patch.domain)}`);
   validateLayout(patch, `patch ${patch.id}`);
   if (patch.ribbon === undefined && patch.menu === undefined && patch.toolbar === undefined
-    && patch.tray === undefined && patch.statusBar === undefined) {
+    && patch.tray === undefined && patch.statusBar === undefined && patch.optionsBar === undefined) {
     fail(`patch ${patch.id} contributes no slot`);
   }
   PATCHES.set(patch.id, { ...patch, ...(patch.menu ? { menu: [...patch.menu] } : {}) });
@@ -299,6 +318,7 @@ export function uiLayoutFor(domain: DomainId): DomainUiLayout {
   // the domain's bar wholesale (a plugin rewrite), exactly like a tray panel id
   // replacing its row.
   let statusBar = base.statusBar;
+  let optionsBar = base.optionsBar;
   for (const patch of PATCHES.values()) {
     if (patch.domain !== '*' && patch.domain !== domain) continue;
     if (patch.ribbon) ribbon = mergeTabs(ribbon ?? [], patch.ribbon);
@@ -306,6 +326,7 @@ export function uiLayoutFor(domain: DomainId): DomainUiLayout {
     if (patch.toolbar) toolbar = mergePanels(toolbar ?? [], patch.toolbar);
     if (patch.tray) tray = mergeTray(tray ?? [], patch.tray);
     if (patch.statusBar) statusBar = patch.statusBar;
+    if (patch.optionsBar) optionsBar = patch.optionsBar;
   }
   return Object.freeze({
     ...(ribbon ? { ribbon: freezeTabs(ribbon) } : {}),
@@ -313,6 +334,7 @@ export function uiLayoutFor(domain: DomainId): DomainUiLayout {
     ...(toolbar ? { toolbar: freezePanels(toolbar) } : {}),
     ...(tray ? { tray: Object.freeze([...tray]) } : {}),
     ...(statusBar ? { statusBar: freezeStatusBar(statusBar) } : {}),
+    ...(optionsBar ? { optionsBar: freezeOptionsBar(optionsBar) } : {}),
   });
 }
 

@@ -17,6 +17,7 @@ import { Ribbon } from '../components/Ribbon.tsx';
 import { MobileCommandSurface } from '../components/MobileCommandSurface.tsx';
 import { DomainMenuBar } from './ui/DomainMenuBar.tsx';
 import { DomainRibbonBand } from './ui/DomainRibbonBand.tsx';
+import { BimOptionsBar } from './bim/BimOptionsBar.tsx';
 import { ConceptTopToolbar } from './concept/ConceptTopToolbar.tsx';
 import { ConceptCustomToolbars } from './concept/ConceptCustomToolbars.tsx';
 import { withBimContextualTab } from './bim/contextual.ts';
@@ -28,6 +29,7 @@ import {
   mechanicalDocumentKind,
 } from './mechanical/ribbon.ts';
 import type { MechanicalDocumentKind } from './mechanical/ribbon.ts';
+import type { OptionsBarPlacement } from './bim/options-bar-model.ts';
 import {
   simplifiedInterfaceEnabled,
   subscribeSimplifiedInterface,
@@ -120,8 +122,12 @@ export function DomainRibbon() {
       ? <DomainRibbonBand key={bandKey} tabs={tabs} tabsPosition={tabsPosition} showCustomTabs={mechanical && !simplified} />
       : null;
     const menu = layout.menu && layout.menu.length > 0 ? <DomainMenuBar /> : null;
-    if (!menu) return band;
-    return <>{menu}{band}</>;
+    // The options bar sits directly after the ribbon band (below it in the
+    // shell column). Only profiles that register the `optionsBar` slot mount
+    // it; other profiles keep the exact band/menu markup they had.
+    const optionsBar = layout.optionsBar ? <DomainOptionsBar mount="belowRibbon" /> : null;
+    if (!menu) return optionsBar ? <>{band}{optionsBar}</> : band;
+    return <>{menu}{band}{optionsBar}</>;
   }
   if (!profile.ribbon) return null;
   return <Ribbon />;
@@ -130,6 +136,25 @@ export function DomainRibbon() {
 /** The typing command line: application-global, so every domain renders it. */
 export function DomainCommandLine() {
   return <CommandLine />;
+}
+
+/**
+ * The profile's options bar, only when the rendered profile registers one.
+ *
+ * The same component is mounted once below the ribbon (`belowRibbon`) and once
+ * above the status bar (`bottom`); the session placement store decides which
+ * mount paints, so a right-click toggle moves one strip without duplicating
+ * its content or its actions. Profiles without an `optionsBar` slot, the
+ * read-only viewer and the compact layout render nothing and take no space.
+ */
+export function DomainOptionsBar({ mount }: { readonly mount: OptionsBarPlacement }) {
+  const shell = useShell();
+  const domain = useRenderedDomain(shell.status);
+  const layout = useDomainUi(domain);
+  const spec = layout.optionsBar;
+  if (shell.viewerMode || shell.mobile || spec === undefined) return null;
+  if (spec.kind !== 'bimContext') return null;
+  return <BimOptionsBar spec={spec} mount={mount} />;
 }
 
 /** The compact command surface: application-global, like the docked line. */
