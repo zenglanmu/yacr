@@ -327,7 +327,7 @@ fn read_steel_member(
     let width = steel_real(&element, "Dimensions", "Width", marker)?;
     let height = steel_real(&element, "Dimensions", "Height", marker)?;
     for (what, value) in [("Width", width), ("Height", height)] {
-        if !(value > 0.0) {
+        if !value.is_finite() || value <= 0.0 {
             return Err(invalid(
                 &format!("{marker}.identity"),
                 format!("the member's stored Dimensions.{what} {value} is not positive"),
