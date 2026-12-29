@@ -156,11 +156,7 @@ impl super::super::CadSession {
         }
     }
 
-    pub(crate) fn wall_by_face_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(crate) fn wall_by_face_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_wall_by_face_argument(argument, text) {
             Ok(payload) => {
                 self.dispatch_typed_argument("WALLBYFACE", CommandId::WallByFace, payload)
@@ -169,11 +165,7 @@ impl super::super::CadSession {
         }
     }
 
-    pub(crate) fn roof_by_face_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(crate) fn roof_by_face_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_roof_by_face_argument(argument, text) {
             Ok(payload) => {
                 self.dispatch_typed_argument("ROOFBYFACE", CommandId::RoofByFace, payload)
@@ -182,11 +174,7 @@ impl super::super::CadSession {
         }
     }
 
-    pub(crate) fn work_plane_set_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(crate) fn work_plane_set_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_work_plane_set_argument(argument, text) {
             Ok(payload) => {
                 self.dispatch_typed_argument("WORKPLANESET", CommandId::WorkPlaneSet, payload)

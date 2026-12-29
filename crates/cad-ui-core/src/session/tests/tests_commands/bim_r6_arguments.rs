@@ -94,9 +94,7 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
         })
     );
     assert_eq!(
-        architecture(
-            parse_rebar_cover_argument("25.5", "COVER 25.5").expect("unnamed cover")
-        ),
+        architecture(parse_rebar_cover_argument("25.5", "COVER 25.5").expect("unnamed cover")),
         ArchCommand::RebarCover(RebarCoverInput {
             distance: 25.5,
             name: None,
@@ -113,9 +111,7 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
         })
     );
     assert_eq!(
-        architecture(
-            parse_wall_by_face_argument("3", "WALLBYFACE 3").expect("unnamed wall")
-        ),
+        architecture(parse_wall_by_face_argument("3", "WALLBYFACE 3").expect("unnamed wall")),
         ArchCommand::WallByFace(WallByFaceInput {
             thickness: 3.0,
             name: None,
@@ -132,9 +128,7 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
         })
     );
     assert_eq!(
-        architecture(
-            parse_roof_by_face_argument("0.3", "ROOFBYFACE 0.3").expect("unnamed roof")
-        ),
+        architecture(parse_roof_by_face_argument("0.3", "ROOFBYFACE 0.3").expect("unnamed roof")),
         ArchCommand::RoofByFace(RoofByFaceInput {
             thickness: 0.3,
             name: None,
@@ -239,13 +233,14 @@ fn the_bare_work_plane_show_reaches_the_host_as_a_toggle() {
             "bare WORKPLANESHOW reaches the application with a typed payload: {error}"
         );
     }
-    for line in ["WORKPLANESHOW ON", "WORKPLANESHOW off", "WORKPLANESHOW TOGGLE"] {
+    for line in [
+        "WORKPLANESHOW ON",
+        "WORKPLANESHOW off",
+        "WORKPLANESHOW TOGGLE",
+    ] {
         let result = session.command(line);
         if let Err(error) = result {
-            assert!(
-                !error.contains("workplaneshow.argument"),
-                "{line}: {error}"
-            );
+            assert!(!error.contains("workplaneshow.argument"), "{line}: {error}");
         }
     }
 }
