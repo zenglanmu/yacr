@@ -58,7 +58,7 @@ impl Application {
                 "BALLOONSTACK takes 1 to 64 positive integer items",
             ));
         }
-        if input.items.iter().any(|item| *item == 0) {
+        if input.items.contains(&0) {
             return Err(invalid(
                 "drawing.balloon_item",
                 "the BOM item must be a positive integer",

@@ -366,8 +366,16 @@ pub(crate) fn parse_balloonstack_argument(
     let mut items: Vec<u32> = Vec::new();
     let mut index = 2;
     while index < parts.len() && !is_balloonstack_keyword(parts[index]) {
-        let Some(item) = parts[index].parse::<u32>().ok().filter(|item| *item > 0) else {
-            return Err("drawing.balloon_item: the item must be a positive integer".to_string());
+        let token = parts[index];
+        let parsed = token.parse::<u32>().ok().filter(|item| *item > 0);
+        let item = match parsed {
+            Some(item) => item,
+            None if items.is_empty() => {
+                return Err("drawing.balloon_item: the item must be a positive integer".to_string());
+            }
+            // Once the item list has started, a non-keyword, non-number token is
+            // a malformed trailing argument, not an item list entry.
+            None => return Err(refuse()),
         };
         items.push(item);
         if items.len() > cad_app::BALLOON_STACK_MAX_ITEMS {
