@@ -7,13 +7,15 @@
 // what lets the Node contract test exercise every interaction without a
 // renderer.
 //
-// Search scope (honest): a query filters the categories of the **active tab**.
-// On the "All" tab that is every category; on any other tab it is that tab's
-// category only. Switching tabs keeps the query, so the same text is applied to
-// the newly selected tab; matches are never merged from categories that are
-// hidden by the current tab. Matches are highlighted in the row label of every
-// visible hierarchy level.
-import type { BrowserNode, BrowserSection } from './dock-model.ts';
+// Search scope: a non-empty query searches **every category regardless of the
+// active tab** (the 2026 behavior: search runs across all tabs and highlights
+// matches at every hierarchy level). Results keep the fixed category order and
+// only categories with hits are rendered; switching tabs leaves the result set
+// unchanged because search mode takes precedence over the active tab. An empty
+// query falls back to the active tab's categories and the stored expansion
+// state. Matches are highlighted in the row label of every visible level.
+import { filterBrowserTree } from './dock-model.ts';
+import type { BrowserNode, BrowserSection, BrowserTranslate } from './dock-model.ts';
 
 /** Stable ids of the eight always-present project-browser tabs. */
 export type BrowserTabId =
@@ -62,6 +64,25 @@ export function sectionsForTab(
   const entry = BROWSER_TABS.find(candidate => candidate.id === tab);
   const keys = entry?.sectionKeys ?? [];
   return sections.filter(section => keys.includes(section.key));
+}
+
+/**
+ * The categories one browser view renders for the current tab and query.
+ *
+ * A non-empty query searches every category ("search works in all tabs"), in
+ * the fixed category order and without the empty categories; the query wins
+ * over the active tab so switching tabs cannot hide or add results. An empty
+ * query shows the active tab's categories, which restores the pre-search
+ * view.
+ */
+export function browserSectionsForView(
+  sections: readonly BrowserSection[],
+  tab: BrowserTabId,
+  query: string,
+  t: BrowserTranslate = key => key,
+): readonly BrowserSection[] {
+  if (query.trim() === '') return sectionsForTab(sections, tab);
+  return filterBrowserTree(sections, query, t);
 }
 
 /** One piece of a rendered label: a plain run or a match of the query. */
@@ -174,6 +195,15 @@ export function stepBrowserActiveRow(
   return rows[next].key;
 }
 
+/** The first or last visible row key for Home/End; empty lists have none. */
+export function browserEdgeActiveRow(
+  rows: readonly { readonly key: string }[],
+  edge: 'first' | 'last',
+): string | null {
+  if (rows.length === 0) return null;
+  return edge === 'first' ? rows[0].key : rows[rows.length - 1].key;
+}
+
 /** Whether activating a row dispatches a real host target. */
 export function browserNodeIsActionable(node: BrowserNode): boolean {
   return node.command !== undefined
@@ -276,6 +306,46 @@ export function browserMenuItems(
     { id: 'expand-all', labelKey: 'bim.dock.browser.expand_all', disabled: false, startsGroup: true },
     { id: 'collapse-all', labelKey: 'bim.dock.browser.collapse_all', disabled: false, startsGroup: false },
   ];
+}
+
+/**
+ * Fallback menu size (CSS px) used when the menu element cannot be measured yet
+ * (SSR or a detached ref). The rendered menu is measured through its ref and
+ * the measured size wins whenever it is available.
+ */
+export const BROWSER_MENU_FALLBACK_WIDTH = 132;
+export const BROWSER_MENU_FALLBACK_HEIGHT = 112;
+
+export interface BrowserMenuPosition {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Clamp a fixed-position context menu into the viewport.
+ *
+ * The left/top corner starts at (x, y); when the menu would overflow the right
+ * or bottom edge it slides left/up so the whole menu stays visible. Negative
+ * coordinates (or non-finite input) pin to the top/left edge, and a viewport
+ * smaller than the menu pins to (0, 0) instead of producing a negative slot.
+ */
+export function clampMenuPosition(
+  x: number,
+  y: number,
+  menuWidth: number,
+  menuHeight: number,
+  viewportWidth: number,
+  viewportHeight: number,
+): BrowserMenuPosition {
+  const finite = (value: number): number => (Number.isFinite(value) ? value : 0);
+  const width = Math.max(0, finite(menuWidth));
+  const height = Math.max(0, finite(menuHeight));
+  const maxX = Math.max(0, finite(viewportWidth) - width);
+  const maxY = Math.max(0, finite(viewportHeight) - height);
+  return {
+    x: Math.min(maxX, Math.max(0, finite(x))),
+    y: Math.min(maxY, Math.max(0, finite(y))),
+  };
 }
 
 /** Ctrl+wheel list zoom bounds (font size in CSS px). */

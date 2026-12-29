@@ -1,18 +1,20 @@
 // Split out of `BimDock.tsx` (piece 3) to keep both files within the 500-line gate.
 //
 // The Project Browser palette body with the 2026 interactions: eight fixed
-// tabs, cross-tab search with highlighted matches, keyboard navigation over the
-// visible rows, the right-click expand/collapse menu and Ctrl+wheel list zoom.
+// tabs, search across every tab with highlighted matches, keyboard navigation
+// over the visible rows, the right-click expand/collapse menu and Ctrl+wheel
+// list zoom.
 //
 // Data remains honest: the tree is rebuilt from the host's own `cad_status`
 // rows on every render, categories without host data keep their empty sentence,
-// and a row only dispatches a real command/action/entity selection. Searching
-// filters the active tab's categories (on "All" that is every category);
-// switching tabs keeps the query. While a query is active the filtered result
-// is shown fully expanded and the stored expand/collapse state is preserved for
-// when the query is cleared. Zoom is session-local component state, never
-// persisted.
-import { Fragment, useEffect, useRef, useState } from 'react';
+// and a row only dispatches a real command/action/entity selection. A non-empty
+// query searches every category regardless of the active tab and switching tabs
+// keeps that result set; clearing the query returns to the current tab. While a
+// query is active the result is shown fully expanded and the stored
+// expand/collapse state is preserved for when the query is cleared. The context
+// menu is clamped into the viewport after layout measurement. Zoom is
+// session-local component state, never persisted.
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
@@ -21,25 +23,29 @@ import { selectBimFamilyType } from '../../bim/family-select.ts';
 import { familySelectErrorText } from './family-model.ts';
 import { focusTrayPanel } from '../store.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
-import { buildBrowserTree, filterBrowserTree } from './dock-model.ts';
+import { buildBrowserTree } from './dock-model.ts';
 import type {
   BrowserHostStatus,
   BrowserNode,
   BrowserSection,
 } from './dock-model.ts';
 import {
+  BROWSER_MENU_FALLBACK_HEIGHT,
+  BROWSER_MENU_FALLBACK_WIDTH,
   BROWSER_FONT_DEFAULT,
   BROWSER_TABS,
   DEFAULT_BROWSER_TAB,
+  browserEdgeActiveRow,
   browserMenuItems,
   browserNodeIsActionable,
   browserRowDomId,
   browserSectionOpen,
+  browserSectionsForView,
   browserZoomMetrics,
+  clampMenuPosition,
   collapseAllBrowser,
   expandAllBrowser,
   flattenVisibleRows,
-  sectionsForTab,
   stepBrowserActiveRow,
   stepBrowserFont,
 } from './project-browser-model.ts';
@@ -89,8 +95,7 @@ export function BimBrowserBody() {
   const documentLabel = shell.status?.documentLabel ?? null;
   const sections = buildBrowserTree(shell.status as BrowserHostStatus | null);
   const searching = query.trim() !== '';
-  const tabSections = sectionsForTab(sections, tab);
-  const visible = filterBrowserTree(tabSections, query, t);
+  const visible = browserSectionsForView(sections, tab, query, t);
   const rows = flattenVisibleRows(visible, collapsedSections, expandedNodes, searching);
   const rowIds = new Map<string, string>();
   rows.forEach((row, index) => rowIds.set(row.key, browserRowDomId(index)));
@@ -115,6 +120,30 @@ export function BimBrowserBody() {
     element.addEventListener('wheel', handleWheel, { passive: false });
     return () => element.removeEventListener('wheel', handleWheel);
   }, []);
+
+  // The menu is `position: fixed` at the pointer. Measure the rendered menu and
+  // clamp it into the viewport before paint so it never hangs off an edge.
+  useLayoutEffect(() => {
+    if (menu === null) return;
+    const element = menuRef.current;
+    const width = (element?.offsetWidth ?? 0) > 0
+      ? (element?.offsetWidth ?? 0)
+      : BROWSER_MENU_FALLBACK_WIDTH;
+    const height = (element?.offsetHeight ?? 0) > 0
+      ? (element?.offsetHeight ?? 0)
+      : BROWSER_MENU_FALLBACK_HEIGHT;
+    const next = clampMenuPosition(
+      menu.x,
+      menu.y,
+      width,
+      height,
+      window.innerWidth,
+      window.innerHeight,
+    );
+    if (next.x !== menu.x || next.y !== menu.y) {
+      setMenu(current => (current === null ? null : { ...current, x: next.x, y: next.y }));
+    }
+  }, [menu]);
 
   useEffect(() => {
     if (menu === null) return;
@@ -189,6 +218,10 @@ export function BimBrowserBody() {
     const next = stepBrowserActiveRow(rows, activeKey, direction);
     if (next !== null) setActiveKey(next);
   };
+  const jumpActive = (edge: 'first' | 'last') => {
+    const next = browserEdgeActiveRow(rows, edge);
+    if (next !== null) setActiveKey(next);
+  };
   const activateActive = () => {
     if (activeKey === null) return;
     const row = rows.find(entry => entry.key === activeKey);
@@ -237,6 +270,16 @@ export function BimBrowserBody() {
     if (event.key === 'Enter') {
       event.preventDefault();
       activateActive();
+      return;
+    }
+    if (event.key === 'Home') {
+      event.preventDefault();
+      jumpActive('first');
+      return;
+    }
+    if (event.key === 'End') {
+      event.preventDefault();
+      jumpActive('last');
       return;
     }
     if (event.key === 'Escape') {
@@ -351,6 +394,11 @@ export function BimBrowserBody() {
       />
       {documentLabel === null ? (
         <p className="bim-dock__hint">{t('bim.dock.browser.no_document')}</p>
+      ) : null}
+      {searching ? (
+        <p className="bim-dock__visually-hidden" role="status" aria-live="polite">
+          {t('bim.dock.browser.search_results', { count: rows.length })}
+        </p>
       ) : null}
       <div
         id="bim-pb-panel"
