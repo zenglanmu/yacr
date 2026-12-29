@@ -745,7 +745,7 @@ fn openingslabprofile_cuts_a_floor_circle_with_an_exact_cylinder_cutter() {
         else {
             panic!("the first call must be the cutter extrusion");
         };
-        assert_eq!(*profile.len(), 1, "one exact full-circle profile curve");
+        assert_eq!(profile.len(), 1, "one exact full-circle profile curve");
         assert_point(*direction, (0.0, 0.0, 1.0));
         assert!((distance - 0.3).abs() < 1e-12, "thickness 0.2 + 2 margins");
         let [BrepCurve::Circle {
