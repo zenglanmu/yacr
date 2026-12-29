@@ -340,13 +340,14 @@ fn read_steel_member(
             format!("entity {} has no exact B-rep to cut", entity.id.0),
         ));
     }
+    let body = (**body).clone();
     let axis = unit_vec(delta);
     let side = super::framing::perpendicular(axis);
     let vertical = cross(side, axis);
     Ok(SteelMember {
         entity,
         element,
-        body: (**body).clone(),
+        body,
         start,
         end,
         axis,

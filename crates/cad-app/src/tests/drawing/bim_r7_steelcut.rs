@@ -891,28 +891,18 @@ fn shorten_and_miter_refuse_bad_selections_identity_and_payloads() {
     }
 
     // Selection count, foreign document, sub-element and block instance.
-    for (command, payload, marker) in [
-        (
-            CommandId::Shorten,
-            shorten_payload("END", 1.0),
-            "shorten.selection",
-        ),
-        (
-            CommandId::Miter,
-            miter_payload("END", 30.0),
-            "miter.selection",
-        ),
+    for (command, marker) in [
+        (CommandId::Shorten, "shorten.selection"),
+        (CommandId::Miter, "miter.selection"),
     ] {
         let mut refuse = |refs: Vec<SelectionRef>| {
             select(&mut session, refs);
-            assert_steel_refusal(
-                &mut app,
-                &mut session,
-                &calls,
-                command,
-                payload.clone(),
-                marker,
-            );
+            let payload = match command {
+                CommandId::Shorten => shorten_payload("END", 1.0),
+                CommandId::Miter => miter_payload("END", 30.0),
+                other => panic!("unexpected refusal command {other:?}"),
+            };
+            assert_steel_refusal(&mut app, &mut session, &calls, command, payload, marker);
         };
         refuse(vec![]);
         refuse(vec![ref_of(id), ref_of(id)]);
