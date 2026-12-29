@@ -44,15 +44,15 @@ function pending(
 // picks the selected host's defaults. Shaped/arched/elliptical/custom profiles,
 // non-rectangular slab hosts and freestanding/anchored openings are not modelled.
 const BUILD = panel('bim.build', 'bim.panel.build', [
-  { id: 'bim.wall', labelKey: 'bim.item.wall', icon: 'rectang', command: 'WALL', large: true },
-  { id: 'bim.door', labelKey: 'bim.item.door', icon: 'copy', command: 'DOOR', large: true },
-  { id: 'bim.window', labelKey: 'bim.item.window', icon: 'rectang', command: 'WINDOW', large: true },
+  { id: 'bim.wall', labelKey: 'bim.item.wall', icon: 'bimWall', command: 'WALL', large: true },
+  { id: 'bim.door', labelKey: 'bim.item.door', icon: 'bimDoor', command: 'DOOR', large: true },
+  { id: 'bim.window', labelKey: 'bim.item.window', icon: 'bimWindow', command: 'WINDOW', large: true },
 ]);
 
 const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
-  { id: 'bim.stair', labelKey: 'bim.item.stair', icon: 'arrayrect', command: 'STAIR', large: true },
-  { id: 'bim.ramp', labelKey: 'bim.item.ramp', icon: 'align', command: 'RAMP' },
-  { id: 'bim.railing', labelKey: 'bim.item.railing', icon: 'line', command: 'RAILING' },
+  { id: 'bim.stair', labelKey: 'bim.item.stair', icon: 'bimStair', command: 'STAIR', large: true },
+  { id: 'bim.ramp', labelKey: 'bim.item.ramp', icon: 'bimRamp', command: 'RAMP' },
+  { id: 'bim.railing', labelKey: 'bim.item.railing', icon: 'bimRailing', command: 'RAILING' },
 ]);
 
 // `FLOOR`/`ROOF` extrude the selected closed profile into an exact slab.
@@ -60,18 +60,18 @@ const MODEL = panel('bim.model', 'bim.panel.model', [
   // The wall baseline is a model line; keeping it in this panel lets a plan
   // view be authored without switching to the annotate tab first.
   { id: 'bim.model_line', labelKey: 'bim.item.model_line', icon: 'line', command: 'LINE', large: true },
-  { id: 'bim.floor', labelKey: 'bim.item.floor', icon: 'drawing', command: 'FLOOR', large: true },
-  { id: 'bim.ceiling', labelKey: 'bim.item.ceiling', icon: 'grid', command: 'CEILING' },
-  { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'home', command: 'ROOF' },
-  { id: 'bim.opening', labelKey: 'bim.item.opening', hintKey: 'bim.item.opening.hint', icon: 'rectang', command: 'OPENING' },
+  { id: 'bim.floor', labelKey: 'bim.item.floor', icon: 'bimFloor', command: 'FLOOR', large: true },
+  { id: 'bim.ceiling', labelKey: 'bim.item.ceiling', icon: 'bimCeiling', command: 'CEILING' },
+  { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'bimRoof', command: 'ROOF' },
+  { id: 'bim.opening', labelKey: 'bim.item.opening', hintKey: 'bim.item.opening.hint', icon: 'bimOpening', command: 'OPENING' },
 ]);
 
 // `ROOM` binds the selected closed boundary as a named room (area label +
 // BIM identity); the bare form auto-names the row.
 const ROOMS = panel('bim.rooms', 'bim.panel.rooms', [
-  { id: 'bim.room', labelKey: 'bim.item.room', icon: 'area', command: 'ROOM', large: true },
-  { id: 'bim.area', labelKey: 'bim.item.area', icon: 'area', command: 'BIMAREA' },
-  pending('bim.color_scheme', 'bim.item.color_scheme', 'palette'),
+  { id: 'bim.room', labelKey: 'bim.item.room', icon: 'bimRoom', command: 'ROOM', large: true },
+  { id: 'bim.area', labelKey: 'bim.item.area', icon: 'bimArea', command: 'BIMAREA' },
+  pending('bim.color_scheme', 'bim.item.color_scheme', 'bimColorScheme'),
 ]);
 
 // Levels/grids are real datum commands: `LEVEL` places a named horizontal datum
@@ -79,9 +79,9 @@ const ROOMS = panel('bim.rooms', 'bim.panel.rooms', [
 // selected LINE as the grid axis, and `DATUMPLANE` is the existing named
 // reference plane.
 const DATUM = panel('bim.datum', 'bim.panel.datum', [
-  { id: 'bim.level', labelKey: 'bim.item.level', icon: 'viewTop', command: 'LEVEL', large: true },
-  { id: 'bim.grid', labelKey: 'bim.item.grid', icon: 'grid', command: 'GRIDLINE', large: true },
-  { id: 'bim.reference_plane', labelKey: 'bim.item.reference_plane', icon: 'axes', command: 'DATUMPLANE' },
+  { id: 'bim.level', labelKey: 'bim.item.level', icon: 'bimLevel', command: 'LEVEL', large: true },
+  { id: 'bim.grid', labelKey: 'bim.item.grid', icon: 'bimGrid', command: 'GRIDLINE', large: true },
+  { id: 'bim.reference_plane', labelKey: 'bim.item.reference_plane', icon: 'bimReferencePlane', command: 'DATUMPLANE' },
 ]);
 
 // Revit's Architecture tab opens with a Select panel: the idle Select tool plus
@@ -120,27 +120,27 @@ function modifyPanel(): RibbonPanel {
 // with BIM identity, so they run on every carrier that injected a modeler and
 // refuse by name where it is absent.
 const FRAMING = panel('bim.framing', 'bim.panel.framing', [
-  { id: 'bim.beam', labelKey: 'bim.item.beam', icon: 'line', command: 'BEAM', large: true },
-  { id: 'bim.brace', labelKey: 'bim.item.brace', icon: 'align', command: 'BRACE', large: true },
-  { id: 'bim.column', labelKey: 'bim.item.column', icon: 'axes', command: 'COLUMN', large: true },
-  { id: 'bim.truss', labelKey: 'bim.item.truss', icon: 'polyline', command: 'TRUSS' },
+  { id: 'bim.beam', labelKey: 'bim.item.beam', icon: 'bimBeam', command: 'BEAM', large: true },
+  { id: 'bim.brace', labelKey: 'bim.item.brace', icon: 'bimBrace', command: 'BRACE', large: true },
+  { id: 'bim.column', labelKey: 'bim.item.column', icon: 'bimColumn', command: 'COLUMN', large: true },
+  { id: 'bim.truss', labelKey: 'bim.item.truss', icon: 'bimTruss', command: 'TRUSS' },
 ]);
 
 const FOUNDATION = panel('bim.foundation', 'bim.panel.foundation', [
-  { id: 'bim.isolated_foundation', labelKey: 'bim.item.isolated_foundation', icon: 'rectang', command: 'FOOTING' },
-  { id: 'bim.wall_foundation', labelKey: 'bim.item.wall_foundation', icon: 'polyline', command: 'WALLFOUNDATION' },
-  { id: 'bim.pile_foundation', labelKey: 'bim.item.pile_foundation', icon: 'dot', command: 'PILEFOUNDATION' },
+  { id: 'bim.isolated_foundation', labelKey: 'bim.item.isolated_foundation', icon: 'bimIsolatedFoundation', command: 'FOOTING' },
+  { id: 'bim.wall_foundation', labelKey: 'bim.item.wall_foundation', icon: 'bimWallFoundation', command: 'WALLFOUNDATION' },
+  { id: 'bim.pile_foundation', labelKey: 'bim.item.pile_foundation', icon: 'bimPileFoundation', command: 'PILEFOUNDATION' },
 ]);
 
 const REINFORCEMENT = panel('bim.reinforcement', 'bim.panel.reinforcement', [
-  { id: 'bim.rebar', labelKey: 'bim.item.rebar', icon: 'line', command: 'REBAR', large: true },
-  { id: 'bim.rebar_set', labelKey: 'bim.item.rebar_set', icon: 'arrayrect', command: 'REBARSET' },
-  pending('bim.cover', 'bim.item.cover', 'offset'),
+  { id: 'bim.rebar', labelKey: 'bim.item.rebar', icon: 'bimRebar', command: 'REBAR', large: true },
+  { id: 'bim.rebar_set', labelKey: 'bim.item.rebar_set', icon: 'bimRebarSet', command: 'REBARSET' },
+  pending('bim.cover', 'bim.item.cover', 'bimCover'),
 ]);
 
 const CONNECTIONS = panel('bim.connections', 'bim.panel.connections', [
-  pending('bim.connection', 'bim.item.connection', 'dot', true),
-  pending('bim.modify_connection', 'bim.item.modify_connection', 'settings'),
+  pending('bim.connection', 'bim.item.connection', 'bimConnection', true),
+  pending('bim.modify_connection', 'bim.item.modify_connection', 'bimModifyConnection'),
 ]);
 
 // --- Steel ----------------------------------------------------------------
@@ -149,14 +149,14 @@ const CONNECTIONS = panel('bim.connections', 'bim.panel.connections', [
 // fabrication kernel, so every row is an explicit pending item under its own
 // sentence instead of a dead live button.
 const STEEL_CONNECTIONS = panel('bim.steel_connections', 'bim.panel.connections', [
-  pending('bim.structural_connection', 'bim.item.structural_connection', 'dot', true, 'bim.pending.steel'),
+  pending('bim.structural_connection', 'bim.item.structural_connection', 'bimStructuralConnection', true, 'bim.pending.steel'),
   pending('bim.steel_automation', 'bim.item.steel_automation', 'settings', false, 'bim.pending.steel'),
 ]);
 
 const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
-  { id: 'bim.plate', labelKey: 'bim.item.plate', icon: 'rectang', command: 'PLATE', large: true },
-  { id: 'bim.bolts', labelKey: 'bim.item.bolts', icon: 'dot', command: 'BOLTS' },
-  { id: 'bim.welds', labelKey: 'bim.item.welds', icon: 'line', command: 'WELDS' },
+  { id: 'bim.plate', labelKey: 'bim.item.plate', icon: 'bimPlate', command: 'PLATE', large: true },
+  { id: 'bim.bolts', labelKey: 'bim.item.bolts', icon: 'bimBolts', command: 'BOLTS' },
+  { id: 'bim.welds', labelKey: 'bim.item.welds', icon: 'bimWelds', command: 'WELDS' },
 ]);
 
 const MODIFIERS = panel('bim.modifiers', 'bim.panel.modifiers', [
@@ -179,19 +179,19 @@ const WORK_PLANE = panel('bim.work_plane', 'bim.panel.work_plane', [
 // Revit's Precast tab follows Steel: `PRECASTELEMENT`/`PRECASTREBAR`,
 // `PRECASTCONNECTION` and `PRECASTSEGMENT` are exact-solid precast primitives.
 const PRECAST_MODEL = panel('bim.precast_model', 'bim.panel.model', [
-  { id: 'bim.precast_element', labelKey: 'bim.item.precast_element', icon: 'rectang', command: 'PRECASTELEMENT', large: true },
+  { id: 'bim.precast_element', labelKey: 'bim.item.precast_element', icon: 'bimPrecastElement', command: 'PRECASTELEMENT', large: true },
 ]);
 
 const PRECAST_REINFORCEMENT = panel('bim.precast_reinforcement', 'bim.panel.reinforcement', [
-  { id: 'bim.precast_rebar', labelKey: 'bim.item.precast_rebar', icon: 'line', command: 'PRECASTREBAR', large: true },
+  { id: 'bim.precast_rebar', labelKey: 'bim.item.precast_rebar', icon: 'bimPrecastRebar', command: 'PRECASTREBAR', large: true },
 ]);
 
 const PRECAST_CONNECTIONS = panel('bim.precast_connections', 'bim.panel.connections', [
-  { id: 'bim.precast_connection', labelKey: 'bim.item.connection', icon: 'dot', command: 'PRECASTCONNECTION', large: true },
+  { id: 'bim.precast_connection', labelKey: 'bim.item.connection', icon: 'bimPrecastConnection', command: 'PRECASTCONNECTION', large: true },
 ]);
 
 const SEGMENTATION = panel('bim.segmentation', 'bim.panel.segmentation', [
-  { id: 'bim.segmentation', labelKey: 'bim.item.segmentation', icon: 'grid', command: 'PRECASTSEGMENT', large: true },
+  { id: 'bim.segmentation', labelKey: 'bim.item.segmentation', icon: 'bimSegmentation', command: 'PRECASTSEGMENT', large: true },
 ]);
 
 // --- Systems (MEP) --------------------------------------------------------
@@ -202,28 +202,28 @@ const SEGMENTATION = panel('bim.segmentation', 'bim.panel.segmentation', [
 // pending items under their own sentence instead of dead live buttons.
 
 const MECHANICAL = panel('bim.mechanical', 'bim.panel.mechanical', [
-  { id: 'bim.duct', labelKey: 'bim.item.duct', icon: 'polyline', command: 'DUCT', large: true },
-  { id: 'bim.duct_fitting', labelKey: 'bim.item.duct_fitting', icon: 'offset', command: 'DUCTFITTING' },
-  { id: 'bim.mechanical_equipment', labelKey: 'bim.item.mechanical_equipment', icon: 'rectang', command: 'MECHANICALEQUIPMENT' },
-  { id: 'bim.hvac_zone', labelKey: 'bim.item.hvac_zone', icon: 'area', command: 'HVACZONE' },
+  { id: 'bim.duct', labelKey: 'bim.item.duct', icon: 'bimDuct', command: 'DUCT', large: true },
+  { id: 'bim.duct_fitting', labelKey: 'bim.item.duct_fitting', icon: 'bimDuctFitting', command: 'DUCTFITTING' },
+  { id: 'bim.mechanical_equipment', labelKey: 'bim.item.mechanical_equipment', icon: 'bimMechanicalEquipment', command: 'MECHANICALEQUIPMENT' },
+  { id: 'bim.hvac_zone', labelKey: 'bim.item.hvac_zone', icon: 'bimHvacZone', command: 'HVACZONE' },
 ]);
 
 const PLUMBING = panel('bim.plumbing', 'bim.panel.plumbing', [
-  { id: 'bim.pipe', labelKey: 'bim.item.pipe', icon: 'line', command: 'PIPE', large: true },
-  { id: 'bim.pipe_fitting', labelKey: 'bim.item.pipe_fitting', icon: 'align', command: 'PIPEFITTING' },
-  { id: 'bim.plumbing_fixture', labelKey: 'bim.item.plumbing_fixture', icon: 'dot', command: 'PLUMBINGFIXTURE' },
+  { id: 'bim.pipe', labelKey: 'bim.item.pipe', icon: 'bimPipe', command: 'PIPE', large: true },
+  { id: 'bim.pipe_fitting', labelKey: 'bim.item.pipe_fitting', icon: 'bimPipeFitting', command: 'PIPEFITTING' },
+  { id: 'bim.plumbing_fixture', labelKey: 'bim.item.plumbing_fixture', icon: 'bimPlumbingFixture', command: 'PLUMBINGFIXTURE' },
 ]);
 
 const ELECTRICAL = panel('bim.electrical', 'bim.panel.electrical', [
-  { id: 'bim.cable_tray', labelKey: 'bim.item.cable_tray', icon: 'polyline', command: 'CABLETRAY', large: true },
-  { id: 'bim.conduit', labelKey: 'bim.item.conduit', icon: 'line', command: 'CONDUIT' },
-  { id: 'bim.electrical_equipment', labelKey: 'bim.item.electrical_equipment', icon: 'rectang', command: 'ELECTRICALEQUIPMENT' },
-  { id: 'bim.lighting_fixture', labelKey: 'bim.item.lighting_fixture', icon: 'sun', command: 'LIGHTINGFIXTURE' },
+  { id: 'bim.cable_tray', labelKey: 'bim.item.cable_tray', icon: 'bimCableTray', command: 'CABLETRAY', large: true },
+  { id: 'bim.conduit', labelKey: 'bim.item.conduit', icon: 'bimConduit', command: 'CONDUIT' },
+  { id: 'bim.electrical_equipment', labelKey: 'bim.item.electrical_equipment', icon: 'bimElectricalEquipment', command: 'ELECTRICALEQUIPMENT' },
+  { id: 'bim.lighting_fixture', labelKey: 'bim.item.lighting_fixture', icon: 'bimLightingFixture', command: 'LIGHTINGFIXTURE' },
 ]);
 
 const SYSTEMS_CHECK = panel('bim.systems_check', 'bim.panel.systems_check', [
-  { id: 'bim.system_browser', labelKey: 'bim.item.system_browser', icon: 'filter', action: SHELL_ACTIONS.systemBrowser, large: true },
-  { id: 'bim.check_systems', labelKey: 'bim.item.check_systems', icon: 'check', command: 'CHECKSYSTEMS' },
+  { id: 'bim.system_browser', labelKey: 'bim.item.system_browser', icon: 'bimSystemBrowser', action: SHELL_ACTIONS.systemBrowser, large: true },
+  { id: 'bim.check_systems', labelKey: 'bim.item.check_systems', icon: 'bimCheckSystems', command: 'CHECKSYSTEMS' },
 ]);
 
 // --- Insert ---------------------------------------------------------------
@@ -269,14 +269,14 @@ const TEXT = panel('bim.text', 'bim.panel.text', [
 ]);
 
 const TAG = panel('bim.tag', 'bim.panel.tag', [
-  { id: 'bim.tag', labelKey: 'bim.item.tag', icon: 'filter', command: 'TAG', large: true },
-  { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'properties', command: 'MATERIALTAG' },
+  { id: 'bim.tag', labelKey: 'bim.item.tag', icon: 'bimTag', command: 'TAG', large: true },
+  { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'bimMaterialTag', command: 'MATERIALTAG' },
   { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER' },
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
 ]);
 
 const SYMBOL = panel('bim.symbol', 'bim.panel.symbol', [
-  { id: 'bim.symbol', labelKey: 'bim.item.symbol', icon: 'filter', command: 'SYMBOL', large: true },
+  { id: 'bim.symbol', labelKey: 'bim.item.symbol', icon: 'bimSymbol', command: 'SYMBOL', large: true },
 ]);
 
 const DETAIL = panel('bim.detail', 'bim.panel.detail', [
@@ -286,7 +286,7 @@ const DETAIL = panel('bim.detail', 'bim.panel.detail', [
 ]);
 
 const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
-  { id: 'bim.color_fill_legend', labelKey: 'bim.item.color_fill_legend', icon: 'palette', command: 'COLORFILLLEGEND', large: true },
+  { id: 'bim.color_fill_legend', labelKey: 'bim.item.color_fill_legend', icon: 'bimColorFillLegend', command: 'COLORFILLLEGEND', large: true },
 ]);
 
 // --- Analyze --------------------------------------------------------------
@@ -315,7 +315,7 @@ const MASSING = panel('bim.massing', 'bim.panel.massing', [
   { id: 'bim.revolve', labelKey: 'draw.kind.revolve', icon: 'rotate', command: 'REVOLVE' },
   { id: 'bim.sweep', labelKey: 'draw.kind.sweep', icon: 'spline', command: 'SWEEP' },
   { id: 'bim.loft', labelKey: 'draw.kind.loft', icon: 'polyline', command: 'LOFT' },
-  { id: 'bim.mass_insitu', labelKey: 'bim.item.mass_insitu', icon: 'bim', command: 'MASSINSITU' },
+  { id: 'bim.mass_insitu', labelKey: 'bim.item.mass_insitu', icon: 'bimMassInsitu', command: 'MASSINSITU' },
 ]);
 
 const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
@@ -325,9 +325,9 @@ const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
 ]);
 
 const SITE = panel('bim.site', 'bim.panel.site', [
-  { id: 'bim.toposurface', labelKey: 'bim.item.toposurface', icon: 'drawing', command: 'TOPOSURFACE', large: true },
-  { id: 'bim.building_pad', labelKey: 'bim.item.building_pad', icon: 'rectang', command: 'BUILDINGPAD' },
-  { id: 'bim.site_split', labelKey: 'bim.item.site_split', icon: 'explode', command: 'SITESPLIT' },
+  { id: 'bim.toposurface', labelKey: 'bim.item.toposurface', icon: 'bimToposurface', command: 'TOPOSURFACE', large: true },
+  { id: 'bim.building_pad', labelKey: 'bim.item.building_pad', icon: 'bimBuildingPad', command: 'BUILDINGPAD' },
+  { id: 'bim.site_split', labelKey: 'bim.item.site_split', icon: 'bimSiteSplit', command: 'SITESPLIT' },
 ]);
 
 // --- Collaborate ----------------------------------------------------------
@@ -446,7 +446,7 @@ const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [
 // registry (decoders first, then UI plugins); the shared File > Plugins entry
 // every domain offers remains the management page.
 const EXTERNAL = panel('bim.external', 'bim.panel.external', [
-  { id: 'bim.addin_manifest', labelKey: 'bim.item.addin_manifest', icon: 'reference', action: SHELL_ACTIONS.addins, large: true },
+  { id: 'bim.addin_manifest', labelKey: 'bim.item.addin_manifest', icon: 'bimAddin', action: SHELL_ACTIONS.addins, large: true },
 ]);
 
 /** The fourteen tabs, in the reference order: File first, then the thirteen Revit tabs. */
