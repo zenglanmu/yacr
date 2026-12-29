@@ -180,3 +180,8 @@ python3 scripts/check-i18n.py
 - `DRAWMODELITEMS` 跨配对两层多选从旧“混合层→第一受支持视图”改为配对 viewport；
   这是本轮目标行为变化，旧测试 `model_items_view` 的两个普通 `VIEW_*` 层混选回退用例
   仍应保持（解析为不同 `CopyLayers` → `None` → 回退）。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`hidden_view_pair_model_items.rs` glob 导入歧义（显式导入 `revision`/`viewport_transform`）；`cargo fmt --all`。
+- 主控验证：`cad-app --lib hidden_view_linetype` 4 passed、`--lib hidden_view_pair_model_items` 2、`--lib view_hidden` 8、`--lib hidden_view_selection` 9、`--lib model_items` 66、`--lib drawview` 84、`cad-app --lib` 5724 / 3 ignored、`cad-ui-core --lib` 1667 / 1 ignored、10-crate clippy、fmt、门禁（i18n 11127、file-size 7607、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
