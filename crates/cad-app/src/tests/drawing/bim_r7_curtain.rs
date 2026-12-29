@@ -141,12 +141,42 @@ fn up() -> Point3 {
 /// 0 bottom (-Z), 1 top (+Z), 2 +X, 3 -X, 4 +Y, 5 -Y.
 fn box_faces() -> Vec<BrepFace> {
     let quads: [[Point3; 4]; 6] = [
-        [p3(0.0, 0.0, 0.0), p3(0.0, 6.0, 0.0), p3(4.0, 6.0, 0.0), p3(4.0, 0.0, 0.0)],
-        [p3(0.0, 0.0, 2.0), p3(4.0, 0.0, 2.0), p3(4.0, 6.0, 2.0), p3(0.0, 6.0, 2.0)],
-        [p3(4.0, 0.0, 0.0), p3(4.0, 6.0, 0.0), p3(4.0, 6.0, 2.0), p3(4.0, 0.0, 2.0)],
-        [p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 2.0), p3(0.0, 6.0, 2.0), p3(0.0, 6.0, 0.0)],
-        [p3(0.0, 6.0, 0.0), p3(0.0, 6.0, 2.0), p3(4.0, 6.0, 2.0), p3(4.0, 6.0, 0.0)],
-        [p3(0.0, 0.0, 0.0), p3(4.0, 0.0, 0.0), p3(4.0, 0.0, 2.0), p3(0.0, 0.0, 2.0)],
+        [
+            p3(0.0, 0.0, 0.0),
+            p3(0.0, 6.0, 0.0),
+            p3(4.0, 6.0, 0.0),
+            p3(4.0, 0.0, 0.0),
+        ],
+        [
+            p3(0.0, 0.0, 2.0),
+            p3(4.0, 0.0, 2.0),
+            p3(4.0, 6.0, 2.0),
+            p3(0.0, 6.0, 2.0),
+        ],
+        [
+            p3(4.0, 0.0, 0.0),
+            p3(4.0, 6.0, 0.0),
+            p3(4.0, 6.0, 2.0),
+            p3(4.0, 0.0, 2.0),
+        ],
+        [
+            p3(0.0, 0.0, 0.0),
+            p3(0.0, 0.0, 2.0),
+            p3(0.0, 6.0, 2.0),
+            p3(0.0, 6.0, 0.0),
+        ],
+        [
+            p3(0.0, 6.0, 0.0),
+            p3(0.0, 6.0, 2.0),
+            p3(4.0, 6.0, 2.0),
+            p3(4.0, 6.0, 0.0),
+        ],
+        [
+            p3(0.0, 0.0, 0.0),
+            p3(4.0, 0.0, 0.0),
+            p3(4.0, 0.0, 2.0),
+            p3(0.0, 0.0, 2.0),
+        ],
     ];
     quads
         .iter()
@@ -233,7 +263,10 @@ fn assert_real(element: &BimElement, set: &str, name: &str, expected: f64) {
         BimValue::Real { value, .. } => *value,
         other => panic!("expected real `{set}.{name}`, got {other:?}"),
     };
-    assert!((actual - expected).abs() < 1e-9, "{set}.{name}: expected {expected}, got {actual}");
+    assert!(
+        (actual - expected).abs() < 1e-9,
+        "{set}.{name}: expected {expected}, got {actual}"
+    );
 }
 
 fn assert_integer(element: &BimElement, set: &str, name: &str, expected: i64) {
@@ -302,7 +335,10 @@ fn profile_starts(profile: &[BrepCurve]) -> Vec<Point3> {
 fn assert_points_close(actual: &[Point3], expected: &[Point3]) {
     assert_eq!(actual.len(), expected.len(), "profile point count");
     for (index, (a, e)) in actual.iter().zip(expected).enumerate() {
-        let delta = (a.x - e.x).abs().max((a.y - e.y).abs()).max((a.z - e.z).abs());
+        let delta = (a.x - e.x)
+            .abs()
+            .max((a.y - e.y).abs())
+            .max((a.z - e.z).abs());
         assert!(
             delta <= 1e-9,
             "point {index}: expected ({}, {}, {}), got ({}, {}, {})",
@@ -322,7 +358,10 @@ fn assert_profile_closed(profile: &[BrepCurve], starts: &[Point3]) {
         let BrepCurve::Line { start, end } = curve else {
             panic!("the mullion footprint must be straight lines");
         };
-        assert_points_close(&[*start, *end], &[starts[index], starts[(index + 1) % starts.len()]]);
+        assert_points_close(
+            &[*start, *end],
+            &[starts[index], starts[(index + 1) % starts.len()]],
+        );
     }
 }
 
@@ -358,7 +397,9 @@ fn curtain_by_face_builds_a_mullion_grid_in_one_transaction() {
     assert_eq!(drawing(&app).bim_elements().len(), before_bims + 1);
     assert_eq!(undo_depth(&app), before_undo + 1);
     for object in &outcome.objects {
-        let entity = drawing(&app).entity(EntityId(object.0)).expect("created solid row");
+        let entity = drawing(&app)
+            .entity(EntityId(object.0))
+            .expect("created solid row");
         assert_eq!(entity.object.type_key, "AcDb3dSolid");
         let SemanticGeometry::Body3d(body) = &entity.geometry else {
             panic!("the created row is not a body");
@@ -440,26 +481,54 @@ fn curtain_by_face_builds_a_mullion_grid_in_one_transaction() {
     assert_eq!(outcome.diagnostics[0].object, Some(outcome.objects[0]));
     let message = &outcome.diagnostics[0].message;
     for needle in [
-        "Curtain A", "spacing 1", "mullion 0.1", "depth 0.2",
-        "5 vertical", "7 horizontal", "12 frames",
+        "Curtain A",
+        "spacing 1",
+        "mullion 0.1",
+        "depth 0.2",
+        "5 vertical",
+        "7 horizontal",
+        "12 frames",
     ] {
         assert!(message.contains(needle), "missing `{needle}` in {message}");
     }
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     for object in &outcome.objects {
-        assert!(drawing(&app).entity(EntityId(object.0)).is_none(), "undo removes the solid");
-        assert!(drawing(&app).bim_element(EntityId(object.0)).is_none(), "undo removes BIM");
+        assert!(
+            drawing(&app).entity(EntityId(object.0)).is_none(),
+            "undo removes the solid"
+        );
+        assert!(
+            drawing(&app).bim_element(EntityId(object.0)).is_none(),
+            "undo removes BIM"
+        );
     }
     assert_eq!(entity_count(&app), before_entities);
     assert_eq!(drawing(&app).bim_elements().len(), before_bims);
     assert_eq!(undo_depth(&app), before_undo);
-    execute(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo");
     for object in &outcome.objects {
-        assert!(drawing(&app).entity(EntityId(object.0)).is_some(), "redo restores the solid");
+        assert!(
+            drawing(&app).entity(EntityId(object.0)).is_some(),
+            "redo restores the solid"
+        );
     }
     assert_eq!(entity_count(&app), before_entities + 12);
     assert_eq!(undo_depth(&app), before_undo + 1);
-    let restored = drawing(&app).bim_element(created).expect("BIM restored by redo");
+    let restored = drawing(&app)
+        .bim_element(created)
+        .expect("BIM restored by redo");
     assert_native_element(restored, "curtain_system", "Curtain A");
     assert_integer(restored, "Dimensions", "Count", 12);
 }
@@ -726,13 +795,35 @@ fn curtain_by_face_refuses_bad_parameters_names_and_payloads_without_writing() {
     let (mut app, mut session) = app_with(vec![box_entity(BOX_ID)]);
     let calls = with_modeler(&mut app);
     select(&mut session, vec![face_ref(BOX_ID, "brep:face:0/1")]);
-    for value in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 2_000_000.0] {
+    for value in [
+        0.0,
+        -1.0,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        2_000_000.0,
+    ] {
         for (payload, marker) in [
-            (curtain_payload(value, 0.1, 0.2, Some("C")), "curtainbyface.spacing"),
-            (curtain_payload(1.0, value, 0.2, Some("C")), "curtainbyface.mullion"),
-            (curtain_payload(1.0, 0.1, value, Some("C")), "curtainbyface.depth"),
+            (
+                curtain_payload(value, 0.1, 0.2, Some("C")),
+                "curtainbyface.spacing",
+            ),
+            (
+                curtain_payload(1.0, value, 0.2, Some("C")),
+                "curtainbyface.mullion",
+            ),
+            (
+                curtain_payload(1.0, 0.1, value, Some("C")),
+                "curtainbyface.depth",
+            ),
         ] {
-            assert_refusal(&mut app, &mut session, CommandId::CurtainByFace, payload, marker);
+            assert_refusal(
+                &mut app,
+                &mut session,
+                CommandId::CurtainByFace,
+                payload,
+                marker,
+            );
         }
     }
     let long_name = "x".repeat(65);
@@ -772,7 +863,12 @@ fn curtain_by_face_refuses_bad_parameters_names_and_payloads_without_writing() {
 fn curtain_by_face_refuses_non_face_selections_without_writing() {
     let (mut app, mut session) = app_with(vec![box_entity(BOX_ID)]);
     let calls = with_modeler(&mut app);
-    assert_selection_refusal(&mut app, &mut session, Vec::new(), "curtainbyface.selection");
+    assert_selection_refusal(
+        &mut app,
+        &mut session,
+        Vec::new(),
+        "curtainbyface.selection",
+    );
     assert_selection_refusal(
         &mut app,
         &mut session,
@@ -826,7 +922,10 @@ fn curtain_by_face_refuses_non_face_selections_without_writing() {
         vec![foreign],
         "curtainbyface.foreign",
     );
-    assert!(calls.lock().unwrap().is_empty(), "no selection refusal reaches the modeler");
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "no selection refusal reaches the modeler"
+    );
 }
 
 #[test]
@@ -965,7 +1064,10 @@ fn curtain_by_face_refuses_non_parallelogram_and_invalid_faces_without_writing()
             marker,
         );
     }
-    assert!(calls.lock().unwrap().is_empty(), "no geometry refusal reaches the modeler");
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "no geometry refusal reaches the modeler"
+    );
 }
 
 #[test]
@@ -984,7 +1086,10 @@ fn curtain_by_face_refuses_grids_over_the_frame_cap_without_writing() {
             "curtainbyface.count",
         );
     }
-    assert!(calls.lock().unwrap().is_empty(), "a count refusal must not call the modeler");
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "a count refusal must not call the modeler"
+    );
 }
 
 #[test]

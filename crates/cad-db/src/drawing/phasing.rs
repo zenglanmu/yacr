@@ -58,10 +58,7 @@ pub struct Phasing {
 
 impl Phasing {
     /// Build a validated record, trimming the active and phase names.
-    pub fn new<S>(
-        active: impl Into<String>,
-        phases: impl IntoIterator<Item = S>,
-    ) -> CadResult<Self>
+    pub fn new<S>(active: impl Into<String>, phases: impl IntoIterator<Item = S>) -> CadResult<Self>
     where
         S: Into<String>,
     {
@@ -213,8 +210,7 @@ impl DrawingDatabase {
     ) -> CadResult<ChangeSet> {
         let [patch] = patches else {
             return Err(CadError::InvalidInput(
-                "phasing.invalid_patch: a phasing step carries exactly one whole-slot patch"
-                    .into(),
+                "phasing.invalid_patch: a phasing step carries exactly one whole-slot patch".into(),
             ));
         };
         if patch.before != self.phasing {

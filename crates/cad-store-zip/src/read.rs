@@ -266,9 +266,9 @@ mod max_entry_bytes;
 mod max_entry_bytes_gate;
 mod max_entry_bytes_table;
 mod midpoint_arc_gate;
+mod phasing_gate;
 mod pierce_arc_gate;
 mod pierce_ellipse_segment_gate;
-mod phasing_gate;
 mod rebar_cover_gate;
 mod table_kind_for_entry;
 pub(crate) use max_entry_bytes::{

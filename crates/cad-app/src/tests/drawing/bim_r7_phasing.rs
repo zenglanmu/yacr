@@ -36,11 +36,7 @@ fn empty_fixture() -> (Application, SessionState) {
     (app, session)
 }
 
-fn run(
-    app: &mut Application,
-    session: &mut SessionState,
-    name: &str,
-) -> CadResult<CommandOutcome> {
+fn run(app: &mut Application, session: &mut SessionState, name: &str) -> CadResult<CommandOutcome> {
     app.execute(
         session,
         Command {
@@ -113,10 +109,7 @@ fn setting_a_new_phase_creates_the_list_and_activates_it() {
         .expect("phasing table");
     assert_eq!(rows.len(), 1, "the table is a singleton row");
     assert_eq!(rows[0]["active"], serde_json::json!("New Construction"));
-    assert_eq!(
-        rows[0]["phases"],
-        serde_json::json!(["New Construction"])
-    );
+    assert_eq!(rows[0]["phases"], serde_json::json!(["New Construction"]));
     // The phasing command does not record a drawing-undo step in this slice.
     assert_eq!(undo_depth(&app), 0);
 }
@@ -128,13 +121,7 @@ fn existing_phases_keep_their_order_and_new_phases_append() {
     run(&mut app, &mut session, "New Construction").expect("second");
     assert_eq!(
         stored(&app),
-        Some(
-            Phasing::new(
-                "New Construction",
-                vec!["Existing", "New Construction"]
-            )
-            .unwrap()
-        )
+        Some(Phasing::new("New Construction", vec!["Existing", "New Construction"]).unwrap())
     );
 
     // Activating an existing phase changes only `active` and keeps the order.
@@ -143,22 +130,14 @@ fn existing_phases_keep_their_order_and_new_phases_append() {
     assert_eq!(revision(&app), Revision(before.0 + 1));
     assert_eq!(
         stored(&app),
-        Some(
-            Phasing::new("Existing", vec!["Existing", "New Construction"]).unwrap()
-        )
+        Some(Phasing::new("Existing", vec!["Existing", "New Construction"]).unwrap())
     );
 
     // A name not yet listed is appended to the end and becomes active.
     run(&mut app, &mut session, "As-Built").expect("append");
     assert_eq!(
         stored(&app),
-        Some(
-            Phasing::new(
-                "As-Built",
-                vec!["Existing", "New Construction", "As-Built"]
-            )
-            .unwrap()
-        )
+        Some(Phasing::new("As-Built", vec!["Existing", "New Construction", "As-Built"]).unwrap())
     );
     let rows = snapshot(&app)
         .tables
@@ -190,20 +169,18 @@ fn an_identical_phasing_is_a_noop_that_does_not_raise_the_revision() {
     run(&mut app, &mut session, "New Construction").expect("second");
     let before = revision(&app);
     let outcome = run(&mut app, &mut session, "New Construction").expect("same");
-    assert_eq!(revision(&app), before, "an identical phasing writes nothing");
+    assert_eq!(
+        revision(&app),
+        before,
+        "an identical phasing writes nothing"
+    );
     let message = diagnostic_message(&outcome, "phasing.applied");
     assert!(message.contains("nothing was written"), "{message}");
     assert!(message.contains("New Construction"), "{message}");
     assert!(message.contains("Existing"), "{message}");
     assert_eq!(
         stored(&app),
-        Some(
-            Phasing::new(
-                "New Construction",
-                vec!["Existing", "New Construction"]
-            )
-            .unwrap()
-        )
+        Some(Phasing::new("New Construction", vec!["Existing", "New Construction"]).unwrap())
     );
 }
 
@@ -265,13 +242,7 @@ fn the_phasing_setting_round_trips_through_save_and_reopen() {
         .phasing();
     assert_eq!(
         loaded,
-        Some(
-            Phasing::new(
-                "New Construction",
-                vec!["Existing", "New Construction"]
-            )
-            .unwrap()
-        )
+        Some(Phasing::new("New Construction", vec!["Existing", "New Construction"]).unwrap())
     );
 }
 
@@ -382,7 +353,10 @@ fn invalid_payloads_and_names_are_refused_with_zero_writes() {
             },
         )
         .expect_err("wrong payload");
-    assert!(format!("{error:?}").contains("phasing.payload"), "{error:?}");
+    assert!(
+        format!("{error:?}").contains("phasing.payload"),
+        "{error:?}"
+    );
 
     assert_eq!(
         revision(&app),
@@ -393,11 +367,7 @@ fn invalid_payloads_and_names_are_refused_with_zero_writes() {
     assert_eq!(undo_depth(&app), undo, "no undo step was recorded");
     assert_eq!(stored(&app), before, "the previous phases are preserved");
     assert_eq!(
-        snapshot(&app)
-            .tables
-            .get(TableKind::Phasing)
-            .unwrap()
-            .len(),
+        snapshot(&app).tables.get(TableKind::Phasing).unwrap().len(),
         1,
         "no extra row was written"
     );

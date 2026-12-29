@@ -482,7 +482,9 @@ impl Application {
         if !reference.instance.0.is_empty() {
             return Err(invalid_curtain(
                 "not_face",
-                format!("{COMMAND} reads a top-level face of a body, never a block-instance member"),
+                format!(
+                    "{COMMAND} reads a top-level face of a body, never a block-instance member"
+                ),
             ));
         }
         let Some(sub_element) = &reference.sub_element else {
