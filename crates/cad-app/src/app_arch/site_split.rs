@@ -26,11 +26,19 @@
 //! * A line that only touches a vertex or edge creates no triangle on the
 //!   other side; that empty side is refused with `sitesplit.empty` before any
 //!   write.
+//! * A non-degenerate triangle with all three vertices on the cutting plane is
+//!   assigned deterministically to the positive (left) side only; it is never
+//!   duplicated into both halves. A surface lying wholly in the cut plane
+//!   therefore leaves the negative side empty and is refused as
+//!   `sitesplit.empty`.
+//! * The selected mesh must be bare triangle geometry. Normals, face sources,
+//!   vertex colours, UVs, a texture or PBR material are refused as
+//!   `sitesplit.unsupported` instead of being silently dropped.
 
 use super::*;
 
-use cad_db::{BimElement, BimPatch, BimProperty, BimPropertySet, BimValue, DbEntity, DbObject};
-use cad_domain::{Mesh, ObjectId, Point3, Revision, SemanticGeometry};
+use cad_db::{BimElement, BimPatch, BimProperty, BimValue, DbEntity, DbObject};
+use cad_domain::{Mesh, ObjectId, Point3, Revision, SemanticGeometry, SpaceId};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use std::sync::Arc;
 
@@ -141,6 +149,20 @@ impl SplitMesh {
 
 /// Refuse a mesh the clipper cannot split exactly as a triangle mesh.
 fn validate_triangle_mesh(mesh: &Mesh) -> CadResult<()> {
+    if !mesh.normals.is_empty()
+        || !mesh.face_sources.is_empty()
+        || !mesh.colors.is_empty()
+        || !mesh.uvs.is_empty()
+        || mesh.texture.is_some()
+        || mesh.pbr.is_some()
+    {
+        return Err(invalid(
+            "sitesplit.unsupported",
+            "the selected mesh carries normals, face sources, colours, UVs or a \
+             texture/PBR material; SITESPLIT splits a bare triangle mesh only and will \
+             not drop those attributes",
+        ));
+    }
     if !mesh
         .vertices
         .iter()
@@ -221,25 +243,51 @@ fn clip_side(mesh: &Mesh, plane: &CutPlane, keep_positive: bool) -> SplitMesh {
         let source_area = triangle_area(a, b, c);
         let tolerance = AREA_FRACTION * source_area;
         let signs = [plane.snapped(a), plane.snapped(b), plane.snapped(c)];
+        if signs.iter().all(|sign| *sign == 0.0) {
+            // A triangle lying wholly in the cutting plane has no preferred
+            // geometric side. Give it to the positive half only: writing it to
+            // both halves would duplicate its area and could hide the empty
+            // side of a surface that merely coincides with the cut plane.
+            if !keep_positive {
+                continue;
+            }
+        }
         let polygon = clip_triangle([a, b, c], signs, keep_positive);
         if polygon.len() < 3 {
             continue;
         }
-        let base = result.vertices.len() as u32;
-        let mut added = false;
+        let mut valid: Vec<[usize; 3]> = Vec::new();
         for index in 1..polygon.len() - 1 {
             let area = triangle_area(polygon[0], polygon[index], polygon[index + 1]);
             if !(area.is_finite() && area > tolerance) {
                 continue;
             }
-            if !added {
-                result.vertices.extend_from_slice(&polygon);
-                added = true;
+            valid.push([0, index, index + 1]);
+            result.area += area;
+        }
+        if valid.is_empty() {
+            continue;
+        }
+        // Append only vertices referenced by a surviving triangle, so a
+        // degenerate fan triangle near a very narrow cut cannot leave an
+        // unreferenced vertex counted by `VertexCount`.
+        let mut used = vec![false; polygon.len()];
+        for triangle in &valid {
+            for index in triangle {
+                used[*index] = true;
             }
+        }
+        let mut remap = vec![u32::MAX; polygon.len()];
+        for (index, keep) in used.iter().enumerate() {
+            if *keep {
+                remap[index] = result.vertices.len() as u32;
+                result.vertices.push(polygon[index]);
+            }
+        }
+        for triangle in valid {
             result
                 .triangles
-                .push([base, base + index as u32, base + index as u32 + 1]);
-            result.area += area;
+                .push([remap[triangle[0]], remap[triangle[1]], remap[triangle[2]]]);
         }
     }
     result
@@ -252,25 +300,92 @@ fn integer_property(name: &str, value: i64) -> BimProperty {
     }
 }
 
-/// The declared psets of one new split surface.
-fn element_psets(name: &str, part: &SplitMesh) -> Vec<BimPropertySet> {
-    vec![
-        pset(
-            "Dimensions",
-            vec![
-                real_property("Area", part.area),
-                integer_property("VertexCount", part.vertices.len() as i64),
-                integer_property("TriangleCount", part.triangles.len() as i64),
-            ],
-        ),
-        pset(
-            "Identity Data",
-            vec![
-                text_property("Category", "toposurface"),
-                text_property("Name", name),
-            ],
-        ),
-    ]
+fn set_real_property(properties: &mut Vec<BimProperty>, name: &str, value: f64) {
+    if let Some(property) = properties.iter_mut().find(|property| property.name == name) {
+        match &mut property.value {
+            BimValue::Real { value: slot, .. } => *slot = value,
+            _ => {
+                property.value = BimValue::Real {
+                    value,
+                    ifc_type: None,
+                    unit: None,
+                };
+            }
+        }
+    } else {
+        properties.push(real_property(name, value));
+    }
+}
+
+fn set_integer_property(properties: &mut Vec<BimProperty>, name: &str, value: i64) {
+    if let Some(property) = properties.iter_mut().find(|property| property.name == name) {
+        property.value = BimValue::Integer(value);
+    } else {
+        properties.push(integer_property(name, value));
+    }
+}
+
+fn set_text_property(properties: &mut Vec<BimProperty>, name: &str, value: &str) {
+    if let Some(property) = properties.iter_mut().find(|property| property.name == name) {
+        property.value = BimValue::Text(value.to_string());
+    } else {
+        properties.push(text_property(name, value));
+    }
+}
+
+/// Clone the source element and update only this split surface's measured
+/// properties and display name. Every other pset/property and all BIM metadata
+/// (`source`, `evidence`, `level`, `element_type`, `material`, ...) is kept, so
+/// the derived rows do not claim a provenance the source never had.
+fn split_element(source: &BimElement, name: &str, part: &SplitMesh) -> BimElement {
+    let mut element = source.clone();
+    element.name = Some(name.to_string());
+    let dimensions_index = match element
+        .psets
+        .iter()
+        .position(|set| set.name == "Dimensions")
+    {
+        Some(index) => index,
+        None => {
+            element.psets.push(pset("Dimensions", Vec::new()));
+            element.psets.len() - 1
+        }
+    };
+    let dimensions = &mut element.psets[dimensions_index];
+    set_real_property(&mut dimensions.properties, "Area", part.area);
+    set_integer_property(
+        &mut dimensions.properties,
+        "VertexCount",
+        part.vertices.len() as i64,
+    );
+    set_integer_property(
+        &mut dimensions.properties,
+        "TriangleCount",
+        part.triangles.len() as i64,
+    );
+    let identity_index = match element
+        .psets
+        .iter()
+        .position(|set| set.name == "Identity Data")
+    {
+        Some(index) => index,
+        None => {
+            element.psets.push(pset("Identity Data", Vec::new()));
+            element.psets.len() - 1
+        }
+    };
+    let identity = &mut element.psets[identity_index];
+    if !identity
+        .properties
+        .iter()
+        .any(|property| property.name == "Category")
+    {
+        identity
+            .properties
+            .push(text_property("Category", "toposurface"));
+    }
+    set_text_property(&mut identity.properties, "Name", name);
+    element
 }
 
 /// The base surface name: explicit non-blank input, else the source element
@@ -340,6 +455,16 @@ impl Application {
                 format!("entity {} does not exist any more", reference.entity.0),
             )
         })?;
+        if source.space != SpaceId::Model {
+            return Err(invalid(
+                "sitesplit.space",
+                format!(
+                    "entity {} is not in model space; SITESPLIT reads model-space \
+                     toposurfaces only",
+                    source.id.0
+                ),
+            ));
+        }
         let Some(element) = drawing.bim_element(source.id).cloned() else {
             return Err(invalid(
                 "sitesplit.not_toposurface",
@@ -397,10 +522,10 @@ impl Application {
         let base = base_name(requested_name, &element)?;
         let first_name = validate_name("sitesplit.name", &format!("{base} 1"))?;
         let second_name = validate_name("sitesplit.name", &format!("{base} 2"))?;
-        let first_psets = element_psets(&first_name, &left);
-        let second_psets = element_psets(&second_name, &right);
-        let first_element = native_element("toposurface", &first_name, first_psets);
-        let second_element = native_element("toposurface", &second_name, second_psets);
+        let first_triangle_count = left.triangles.len();
+        let second_triangle_count = right.triangles.len();
+        let first_element = split_element(&element, &first_name, &left);
+        let second_element = split_element(&element, &second_name, &right);
         let left_mesh = left.into_mesh();
         let right_mesh = right.into_mesh();
 
@@ -460,8 +585,6 @@ impl Application {
             .map(str::trim)
             .filter(|name| !name.is_empty())
             .unwrap_or("unnamed");
-        let first_triangle_count = drawing_triangle_count(&first_element);
-        let second_triangle_count = drawing_triangle_count(&second_element);
         self.publish_candidate_with_bim(
             command.document,
             candidate,
@@ -515,13 +638,5 @@ impl Application {
             measurement: None,
             point_report: None,
         })
-    }
-}
-
-/// Read an integer property back from a declared element pset.
-fn drawing_triangle_count(element: &BimElement) -> i64 {
-    match element.pset_value("Dimensions", "TriangleCount") {
-        Some(BimValue::Integer(value)) => *value,
-        _ => 0,
     }
 }
