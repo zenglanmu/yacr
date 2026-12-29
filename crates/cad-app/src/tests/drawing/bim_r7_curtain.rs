@@ -5,8 +5,7 @@
 //! lines, outward-normal direction, footprints, one transaction/revision/undo
 //! step and BIM identity independently of the kernel. Every refusal checks
 //! zero revision, zero entity/BIM change and zero undo step. Grid lines are
-//! `0, spacing, ...` plus the exact face extent, each the centerline of its
-//! mullion.
+//! `0, spacing, ...` plus the exact face extent, each the centerline of its mullion.
 
 #![allow(unused_imports, unused_macros)]
 use super::extrude_profile::with_modeler;
@@ -89,6 +88,16 @@ fn body_entity(id: u128, body: Body3d) -> DbEntity {
     ent(id, SemanticGeometry::Body3d(Box::new(body)), id as i64)
 }
 
+fn empty_display() -> BodyDisplay {
+    BodyDisplay {
+        mesh: Mesh::default(),
+        edges: Vec::new(),
+        tolerance: None,
+        precision: Precision::Analytic,
+        completeness: Completeness::Complete,
+    }
+}
+
 fn body_from_faces(faces: Vec<BrepFace>, placement: Option<BrepPlacement>) -> Body3d {
     Body3d {
         kind: BodyKind::Solid,
@@ -98,13 +107,7 @@ fn body_from_faces(faces: Vec<BrepFace>, placement: Option<BrepPlacement>) -> Bo
             tolerance: None,
             kernel_record: None,
         })),
-        display: BodyDisplay {
-            mesh: Mesh::default(),
-            edges: Vec::new(),
-            tolerance: None,
-            precision: Precision::Analytic,
-            completeness: Completeness::Complete,
-        },
+        display: empty_display(),
     }
 }
 
