@@ -31,8 +31,15 @@ use cad_kernel_adapter::{
 };
 use std::sync::{Arc, Mutex};
 
+#[macro_use]
 mod fixtures;
-use fixtures::*;
+use fixtures::{
+    assert_center, assert_dims, assert_member_refusal, assert_members, assert_modify_refusal,
+    assert_plate_profile, beam, brep_of, conn, connection_fixture, cross_fixture, element_of,
+    marker_box, member, modi, patch_element, real_value, ref_of, resized_box, select,
+    set_body_without_exact, set_reals, strip_bim, strip_properties, struc, with_plate_modeler,
+    HEIGHT, WIDTH,
+};
 
 // ---- CONNECTION -------------------------------------------------------------
 
