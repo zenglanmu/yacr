@@ -36,8 +36,8 @@
 //! non-finite or out-of-range explicit position), `materialtag.bounds` (no
 //! finite geometry bounds to anchor the tag).
 
-use super::*;
 use super::tag::{tag_bounds, ANNOTATION_TEXT_HEIGHT, TAG_AUTO_OFFSET, TAG_MIN_LEADER};
+use super::*;
 
 /// The material name of an element: the name of the `Material` definition its
 /// declared `material` reference points at (the raw reference string when the
@@ -210,12 +210,10 @@ impl Application {
                 ),
             ],
         );
-        let mut entries = vec![text_entry(
-            text_position,
-            material.clone(),
-            ANNOTATION_TEXT_HEIGHT,
-        )
-        .with_element(element)];
+        let mut entries = vec![
+            text_entry(text_position, material.clone(), ANNOTATION_TEXT_HEIGHT)
+                .with_element(element),
+        ];
         let leader_omitted = leader.is_none();
         if let Some(leader) = leader {
             entries.push(leader);

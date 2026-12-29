@@ -24,9 +24,7 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let input = match &command.payload {
             CommandPayload::Architecture(ArchCommand::Mass(input)) => input.clone(),
-            _ => {
-                return Err(invalid("mass.payload", "MASSINSITU takes <height> [name]"))
-            }
+            _ => return Err(invalid("mass.payload", "MASSINSITU takes <height> [name]")),
         };
         let height = validate_length("mass.height", "the mass height", input.height)?;
         let drawing = self.drawing(command.document)?;
@@ -36,7 +34,10 @@ impl Application {
         };
         let refs = session.selection.refs().to_vec();
         if refs.is_empty() {
-            return Err(invalid("mass.selection", "select one closed planar profile first"));
+            return Err(invalid(
+                "mass.selection",
+                "select one closed planar profile first",
+            ));
         }
         let profile = self
             .profile_from_refs(command.document, &refs)
@@ -88,10 +89,8 @@ impl Application {
             ),
         ];
         // The mass base is the profile plane's elevation, not an assumed z = 0.
-        if let Some(level) = level_pset_for_z(
-            drawing,
-            points.first().map_or(0.0, |point| point.z),
-        ) {
+        if let Some(level) = level_pset_for_z(drawing, points.first().map_or(0.0, |point| point.z))
+        {
             psets.push(level);
         }
         let element = native_element("mass", &name, psets);

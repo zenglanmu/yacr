@@ -134,7 +134,8 @@ fn selected_edges(
                         "toposurface.degenerate",
                         format!(
                             "polyline {} has {} vertices; a boundary needs at least 3",
-                            entity.id.0, points.len()
+                            entity.id.0,
+                            points.len()
                         ),
                     ));
                 }
@@ -172,7 +173,10 @@ fn selected_edges(
 /// Order the boundary edges into one closed traversal, reversing edges as needed.
 fn order_ring(mut edges: Vec<(Point3, Point3)>) -> CadResult<Vec<(Point3, Point3)>> {
     if edges.is_empty() {
-        return Err(invalid("toposurface.closed", "no boundary line was selected"));
+        return Err(invalid(
+            "toposurface.closed",
+            "no boundary line was selected",
+        ));
     }
     if edges.iter().any(|(start, end)| near(*start, *end)) {
         return Err(invalid(
@@ -350,7 +354,10 @@ fn analyse_ring(points: Vec<Point3>) -> CadResult<RingSurface> {
         area += 0.5 * length(cross(subtract(b, a), subtract(c, a)));
     }
     if !(area.is_finite() && area > 0.0) {
-        return Err(invalid("toposurface.degenerate", "the boundary encloses no area"));
+        return Err(invalid(
+            "toposurface.degenerate",
+            "the boundary encloses no area",
+        ));
     }
     Ok(RingSurface {
         points,

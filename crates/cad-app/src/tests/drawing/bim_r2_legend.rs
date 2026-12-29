@@ -10,8 +10,8 @@
 use super::*;
 use crate::tests::inquiry::app_from_builder;
 use cad_db::{
-    BimDefinition, BimDefinitions, BimElement, BimEvidence, BimProperty, BimPropertySet,
-    BimSource, BimValue,
+    BimDefinition, BimDefinitions, BimElement, BimEvidence, BimProperty, BimPropertySet, BimSource,
+    BimValue,
 };
 
 const PALETTE_FIRST: [u8; 3] = [255, 99, 71];
@@ -90,7 +90,11 @@ impl Harness {
     fn with(entities: Vec<DbEntity>, bims: Vec<(u128, BimElement)>) -> Self {
         let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
         builder
-            .insert_layer(Layer { id: LayerId(0), name: "0".into(), visible: true })
+            .insert_layer(Layer {
+                id: LayerId(0),
+                name: "0".into(),
+                visible: true,
+            })
             .unwrap();
         let mut definitions = BimDefinitions::new();
         definitions
@@ -144,17 +148,28 @@ impl Harness {
         let error = self.run(id, payload).expect_err("must refuse");
         let text = format!("{error:?}");
         assert!(text.contains(marker), "expected `{marker}` in {text}");
-        assert_eq!(revision(&self.app), before_revision, "refusal writes nothing");
-        assert_eq!(self.drawing().entities().count(), before_rows, "no new rows");
+        assert_eq!(
+            revision(&self.app),
+            before_revision,
+            "refusal writes nothing"
+        );
+        assert_eq!(
+            self.drawing().entities().count(),
+            before_rows,
+            "no new rows"
+        );
         assert_eq!(self.drawing().bim_elements().len(), before_bims);
         assert_eq!(self.undo_depth(), before_undo, "no undo step");
     }
 
     fn text(&self, id: EntityId) -> (String, Point3, f64) {
         match &self.drawing().entity(id).expect("text row").geometry {
-            SemanticGeometry::Text { text, position, height, .. } => {
-                (text.clone(), *position, *height)
-            }
+            SemanticGeometry::Text {
+                text,
+                position,
+                height,
+                ..
+            } => (text.clone(), *position, *height),
             other => panic!("expected TEXT, got {other:?}"),
         }
     }
@@ -178,31 +193,55 @@ impl Harness {
 fn materialtag_tags_a_bim_component_with_its_material_in_one_undo() {
     let mut h = Harness::with(
         vec![line_entity(20, p3(0.0, 0.0, 0.0), p3(4.0, 0.0, 0.0))],
-        vec![(20, bim_element(Some("wall"), Some("Wall M"), Some(MATERIAL_REF)))],
+        vec![(
+            20,
+            bim_element(Some("wall"), Some("Wall M"), Some(MATERIAL_REF)),
+        )],
     );
     h.select(&[20]);
     let (before, undo_before) = (revision(&h.app), h.undo_depth());
-    let outcome = h.run(CommandId::MaterialTag, tag_payload(None)).expect("MATERIALTAG");
+    let outcome = h
+        .run(CommandId::MaterialTag, tag_payload(None))
+        .expect("MATERIALTAG");
     assert_eq!(revision(&h.app), Revision(before.0 + 1));
     assert_eq!(h.undo_depth(), undo_before + 1);
-    assert_eq!(h.drawing().entities().count(), 3, "component + TEXT + leader");
+    assert_eq!(
+        h.drawing().entities().count(),
+        3,
+        "component + TEXT + leader"
+    );
     assert_eq!(outcome.objects.len(), 2);
-    let (text_id, leader_id) = (EntityId(outcome.objects[0].0), EntityId(outcome.objects[1].0));
+    let (text_id, leader_id) = (
+        EntityId(outcome.objects[0].0),
+        EntityId(outcome.objects[1].0),
+    );
     let (text, position, height) = h.text(text_id);
     assert_eq!(text, "Concrete");
     assert_eq!(position, p3(5.0, 1.0, 0.0));
     assert!((height - 2.5).abs() < 1e-12);
     assert_eq!(h.line(leader_id), (p3(5.0, 1.0, 0.0), p3(2.0, 0.0, 0.0)));
-    let element = h.drawing().bim_element(text_id).expect("material tag identity");
+    let element = h
+        .drawing()
+        .bim_element(text_id)
+        .expect("material tag identity");
     assert_eq!(element.category.as_deref(), Some("material_tag"));
     assert_eq!(element.name.as_deref(), Some("Concrete"));
     assert_eq!(element.source.connector, "native");
     assert_eq!(element.evidence, BimEvidence::Declared);
-    assert_eq!(element.pset_text("Identity Data", "Category"), Some("material_tag"));
+    assert_eq!(
+        element.pset_text("Identity Data", "Category"),
+        Some("material_tag")
+    );
     assert_eq!(element.pset_text("Identity Data", "Name"), Some("Concrete"));
-    assert_eq!(element.pset_text("Identity Data", "TaggedEntity"), Some("20"));
+    assert_eq!(
+        element.pset_text("Identity Data", "TaggedEntity"),
+        Some("20")
+    );
     assert_eq!(element.pset_text("Identity Data", "Text"), Some("Concrete"));
-    assert_eq!(element.pset_text("Identity Data", "Material"), Some("Concrete"));
+    assert_eq!(
+        element.pset_text("Identity Data", "Material"),
+        Some("Concrete")
+    );
     assert_eq!(element.pset_real("Dimensions", "TextHeight"), Some(2.5));
     assert!(h.drawing().bim_element(leader_id).is_none());
     assert_eq!(outcome.diagnostics.len(), 1);
@@ -242,7 +281,10 @@ fn materialtag_uses_explicit_positions_material_fallbacks_and_omits_degenerate_l
         vec![
             (21, declared),
             (22, fallback),
-            (23, bim_element(Some("wall"), Some("Wall G"), Some(MATERIAL_REF))),
+            (
+                23,
+                bim_element(Some("wall"), Some("Wall G"), Some(MATERIAL_REF)),
+            ),
         ],
     );
     h.select(&[21]);
@@ -261,11 +303,19 @@ fn materialtag_uses_explicit_positions_material_fallbacks_and_omits_degenerate_l
         (p3(10.0, 20.0, 0.0), p3(2.0, 0.0, 0.0))
     );
     let element = h.drawing().bim_element(text_id).expect("tag identity");
-    assert_eq!(element.pset_text("Identity Data", "TaggedEntity"), Some("21"));
-    assert_eq!(element.pset_text("Identity Data", "Material"), Some("Concrete"));
+    assert_eq!(
+        element.pset_text("Identity Data", "TaggedEntity"),
+        Some("21")
+    );
+    assert_eq!(
+        element.pset_text("Identity Data", "Material"),
+        Some("Concrete")
+    );
 
     h.select(&[22]);
-    let outcome = h.run(CommandId::MaterialTag, tag_payload(None)).expect("pset fallback");
+    let outcome = h
+        .run(CommandId::MaterialTag, tag_payload(None))
+        .expect("pset fallback");
     let text_id = EntityId(outcome.objects[0].0);
     let (text, position, _) = h.text(text_id);
     assert_eq!(text, "Timber");
@@ -277,8 +327,14 @@ fn materialtag_uses_explicit_positions_material_fallbacks_and_omits_degenerate_l
     let element = h.drawing().bim_element(text_id).expect("fallback identity");
     assert_eq!(element.name.as_deref(), Some("Timber"));
     assert_eq!(element.pset_text("Identity Data", "Text"), Some("Timber"));
-    assert_eq!(element.pset_text("Identity Data", "Material"), Some("Timber"));
-    assert_eq!(element.pset_text("Identity Data", "TaggedEntity"), Some("22"));
+    assert_eq!(
+        element.pset_text("Identity Data", "Material"),
+        Some("Timber")
+    );
+    assert_eq!(
+        element.pset_text("Identity Data", "TaggedEntity"),
+        Some("22")
+    );
     assert!(outcome.diagnostics[0].message.contains("Timber"));
 
     h.select(&[23]);
@@ -312,9 +368,15 @@ fn materialtag_refuses_bad_inputs_without_writing() {
             ),
         ],
         vec![
-            (30, bim_element(Some("wall"), Some("Wall S"), Some(MATERIAL_REF))),
+            (
+                30,
+                bim_element(Some("wall"), Some("Wall S"), Some(MATERIAL_REF)),
+            ),
             (32, bim_element(Some("wall"), Some("Wall N"), None)),
-            (33, bim_element(Some("wall"), Some("Wall B"), Some(MATERIAL_REF))),
+            (
+                33,
+                bim_element(Some("wall"), Some("Wall B"), Some(MATERIAL_REF)),
+            ),
         ],
     );
     let cases = [
@@ -323,7 +385,11 @@ fn materialtag_refuses_bad_inputs_without_writing() {
         (vec![31], tag_payload(None), "materialtag.not_bim"),
         (vec![32], tag_payload(None), "materialtag.no_material"),
         (vec![33], tag_payload(None), "materialtag.bounds"),
-        (vec![30], tag_payload(Some([f64::NAN, 0.0])), "materialtag.position"),
+        (
+            vec![30],
+            tag_payload(Some([f64::NAN, 0.0])),
+            "materialtag.position",
+        ),
         (vec![30], CommandPayload::None, "materialtag.payload"),
     ];
     for (selection, payload, marker) in cases {
@@ -358,9 +424,15 @@ fn colorfilllegend_lists_rooms_with_swatches_texts_and_one_bim_element() {
     h.run(CommandId::Room, room("Lobby")).expect("ROOM Lobby");
     let (before, undo_before) = (revision(&h.app), h.undo_depth());
     let rows_before = h.drawing().entities().count();
-    assert_eq!(rows_before, 13, "8 lines + 1 skipped row + 2 rooms x 2 rows");
+    assert_eq!(
+        rows_before, 13,
+        "8 lines + 1 skipped row + 2 rooms x 2 rows"
+    );
     let outcome = h
-        .run(CommandId::ColorFillLegend, legend(p3(20.0, 10.0, 0.0), Some("Room Legend")))
+        .run(
+            CommandId::ColorFillLegend,
+            legend(p3(20.0, 10.0, 0.0), Some("Room Legend")),
+        )
         .expect("COLORFILLLEGEND");
     assert_eq!(revision(&h.app), Revision(before.0 + 1));
     assert_eq!(h.undo_depth(), undo_before + 1);
@@ -406,9 +478,18 @@ fn colorfilllegend_lists_rooms_with_swatches_texts_and_one_bim_element() {
     assert_eq!(element.name.as_deref(), Some("Room Legend"));
     assert_eq!(element.source.connector, "native");
     assert_eq!(element.evidence, BimEvidence::Declared);
-    assert_eq!(element.pset_text("Identity Data", "Category"), Some("color_fill_legend"));
-    assert_eq!(element.pset_text("Identity Data", "Name"), Some("Room Legend"));
-    assert_eq!(element.pset_value("Dimensions", "RowCount"), Some(&BimValue::Integer(2)));
+    assert_eq!(
+        element.pset_text("Identity Data", "Category"),
+        Some("color_fill_legend")
+    );
+    assert_eq!(
+        element.pset_text("Identity Data", "Name"),
+        Some("Room Legend")
+    );
+    assert_eq!(
+        element.pset_value("Dimensions", "RowCount"),
+        Some(&BimValue::Integer(2))
+    );
     assert_eq!(element.pset_real("Dimensions", "TotalArea"), Some(22.0));
     for other in &ids[1..] {
         assert!(h.drawing().bim_element(*other).is_none());
@@ -468,8 +549,14 @@ fn colorfilllegend_without_title_starts_with_the_first_swatch_and_auto_names() {
     let element = h.drawing().bim_element(ids[0]).expect("legend identity");
     assert_eq!(element.category.as_deref(), Some("color_fill_legend"));
     assert_eq!(element.name.as_deref(), Some("ColorFillLegend 1"));
-    assert_eq!(element.pset_text("Identity Data", "Name"), Some("ColorFillLegend 1"));
-    assert_eq!(element.pset_value("Dimensions", "RowCount"), Some(&BimValue::Integer(2)));
+    assert_eq!(
+        element.pset_text("Identity Data", "Name"),
+        Some("ColorFillLegend 1")
+    );
+    assert_eq!(
+        element.pset_value("Dimensions", "RowCount"),
+        Some(&BimValue::Integer(2))
+    );
     assert_eq!(element.pset_real("Dimensions", "TotalArea"), Some(13.5));
 }
 
@@ -478,8 +565,14 @@ fn colorfilllegend_refuses_empty_rooms_bad_origins_and_payloads_without_writing(
     let mut empty = Harness::new();
     let cases = [
         (legend(p3(0.0, 0.0, 0.0), None), "colorfilllegend.empty"),
-        (legend(p3(f64::NAN, 0.0, 0.0), None), "colorfilllegend.origin"),
-        (legend(p3(0.0, f64::INFINITY, 0.0), None), "colorfilllegend.origin"),
+        (
+            legend(p3(f64::NAN, 0.0, 0.0), None),
+            "colorfilllegend.origin",
+        ),
+        (
+            legend(p3(0.0, f64::INFINITY, 0.0), None),
+            "colorfilllegend.origin",
+        ),
         (legend(p3(1.0e7, 0.0, 0.0), None), "colorfilllegend.origin"),
         (legend(p3(0.0, 0.0, 1.0), None), "colorfilllegend.origin"),
         (CommandPayload::None, "colorfilllegend.payload"),

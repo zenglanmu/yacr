@@ -100,9 +100,7 @@ fn toposurface_builds_a_mesh_with_real_area_and_undoes() {
     assert!(mesh.colors.is_empty());
     assert!(mesh.uvs.is_empty());
     assert!(mesh.texture.is_none() && mesh.pbr.is_none());
-    let element = drawing(&app)
-        .bim_element(id)
-        .expect("toposurface identity");
+    let element = drawing(&app).bim_element(id).expect("toposurface identity");
     assert_native_element(element, "toposurface", "Site A");
     assert_real(element, "Dimensions", "Area", 12.0);
     assert_int(element, "Dimensions", "VertexCount", 4);
@@ -233,11 +231,7 @@ fn toposurface_refuses_invalid_boundaries_without_writing() {
     // Three collinear corners enclose no area.
     let (mut app, mut session) = app_with(ring_lines(
         2501,
-        &[
-            p(0.0, 0.0, 0.0),
-            p(2.0, 0.0, 0.0),
-            p(4.0, 0.0, 0.0),
-        ],
+        &[p(0.0, 0.0, 0.0), p(2.0, 0.0, 0.0), p(4.0, 0.0, 0.0)],
     ));
     select(&mut session, 2501, 3);
     assert_refusal(
@@ -434,8 +428,14 @@ fn buildingpad_refuses_invalid_input_without_writing() {
     let far = p(4.0, 3.0, 0.0);
     for (payload, marker) in [
         (pad_payload(origin, far, 0.0, None), "buildingpad.thickness"),
-        (pad_payload(origin, far, -1.0, None), "buildingpad.thickness"),
-        (pad_payload(origin, far, f64::NAN, None), "buildingpad.thickness"),
+        (
+            pad_payload(origin, far, -1.0, None),
+            "buildingpad.thickness",
+        ),
+        (
+            pad_payload(origin, far, f64::NAN, None),
+            "buildingpad.thickness",
+        ),
         (
             pad_payload(origin, far, f64::INFINITY, None),
             "buildingpad.thickness",

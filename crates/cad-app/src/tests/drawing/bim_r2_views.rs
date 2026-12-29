@@ -21,7 +21,11 @@ fn p(x: f64, y: f64) -> Point3 {
 fn fixture(with_line: bool) -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
-        .insert_layer(Layer { id: LayerId(0), name: "0".into(), visible: true })
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
         .unwrap();
     if with_line {
         builder
@@ -143,7 +147,10 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
     let entities: Vec<&DbEntity> = drawing.entities().collect();
     assert_eq!(entities.len(), 4);
     for entity in &entities {
-        assert!(drawing.bim_element(entity.id).is_none(), "no marker BIM identity");
+        assert!(
+            drawing.bim_element(entity.id).is_none(),
+            "no marker BIM identity"
+        );
         assert_eq!(entity.space, SpaceId::Model);
     }
     let (points, closed) = entities
@@ -154,28 +161,59 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
         })
         .expect("boundary polyline");
     assert!(closed, "the callout boundary is a closed polyline");
-    assert_eq!(points, [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 6.0), p(0.0, 6.0)]);
+    assert_eq!(
+        points,
+        [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 6.0), p(0.0, 6.0)]
+    );
     let (center, normal, radius) = entities
         .iter()
         .find_map(|e| match &e.geometry {
-            SemanticGeometry::Circle { center, normal, radius } => Some((*center, *normal, *radius)),
+            SemanticGeometry::Circle {
+                center,
+                normal,
+                radius,
+            } => Some((*center, *normal, *radius)),
             _ => None,
         })
         .expect("bubble circle");
-    assert_eq!(center, Point3 { x: -1.5, y: 7.5, z: 0.0 });
-    assert_eq!(normal, Point3 { x: 0.0, y: 0.0, z: 1.0 });
+    assert_eq!(
+        center,
+        Point3 {
+            x: -1.5,
+            y: 7.5,
+            z: 0.0
+        }
+    );
+    assert_eq!(
+        normal,
+        Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0
+        }
+    );
     assert_eq!(radius, 1.0);
     let (text, position, height) = entities
         .iter()
         .find_map(|e| match &e.geometry {
-            SemanticGeometry::Text { text, position, height, .. } => {
-                Some((text.clone(), *position, *height))
-            }
+            SemanticGeometry::Text {
+                text,
+                position,
+                height,
+                ..
+            } => Some((text.clone(), *position, *height)),
             _ => None,
         })
         .expect("label text");
     assert_eq!(text, "Detail A");
-    assert_eq!(position, Point3 { x: -1.85, y: 7.1, z: 0.0 });
+    assert_eq!(
+        position,
+        Point3 {
+            x: -1.85,
+            y: 7.1,
+            z: 0.0
+        }
+    );
     assert_eq!(height, 1.0);
     let (start, end) = entities
         .iter()
@@ -184,12 +222,19 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
             _ => None,
         })
         .expect("leader line");
-    assert_eq!(start, Point3 { x: -1.5, y: 7.5, z: 0.0 });
+    assert_eq!(
+        start,
+        Point3 {
+            x: -1.5,
+            y: 7.5,
+            z: 0.0
+        }
+    );
     assert_eq!(end, p(0.0, 6.0));
 
     // Two writes: two revisions and two undo steps.
     let after = state(&app);
-    assert_eq!(after.0, Revision(before.0.0 + 2), "marker + view writes");
+    assert_eq!(after.0, Revision(before.0 .0 + 2), "marker + view writes");
     assert_eq!((after.1, after.2, after.3), (4, 1, 2));
 
     // History replay is one revision per step and never rolls the revision
@@ -197,24 +242,48 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
     // `apply_named_view_patches` (+1) and the marker step replays its entity
     // rows through the combined write path (+1).
     // Undo #1 removes the named view, undo #2 the marker entities.
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo view");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo view");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert_eq!(drawing.named_views().len(), 0);
     assert_eq!(drawing.entities().count(), 4, "markers are a second step");
-    assert_eq!(drawing.revision(), Revision(after.0.0 + 1));
+    assert_eq!(drawing.revision(), Revision(after.0 .0 + 1));
     assert_eq!(state(&app).3, 1);
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo markers");
-    assert_eq!(state(&app), (Revision(after.0.0 + 2), 0, 0, 0));
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo markers");
+    assert_eq!(state(&app), (Revision(after.0 .0 + 2), 0, 0, 0));
 
     // Redo restores the marker step first, then the named view.
-    run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo markers");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo markers");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert_eq!(
         (drawing.entities().count(), drawing.named_views().len()),
         (4, 0)
     );
-    assert_eq!(drawing.revision(), Revision(after.0.0 + 3));
-    run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo view");
+    assert_eq!(drawing.revision(), Revision(after.0 .0 + 3));
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo view");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert_eq!(
         (drawing.entities().count(), drawing.named_views().len()),
@@ -224,7 +293,7 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
     // Same content as `after`; the revision is four replay steps higher.
     assert_eq!(
         state(&app),
-        (Revision(after.0.0 + 4), after.1, after.2, after.3)
+        (Revision(after.0 .0 + 4), after.1, after.2, after.3)
     );
 }
 
@@ -301,9 +370,19 @@ fn callout_refuses_without_writing() {
         (p(1.0, 1.0), p(1.0, 5.0), Some("Bad X"), "callout.rect"),
         (p(1.0, 1.0), p(5.0, 1.0), Some("Bad Y"), "callout.rect"),
         (p(f64::NAN, 0.0), p(5.0, 4.0), Some("NaN"), "callout.point"),
-        (p(0.0, 0.0), p(f64::INFINITY, 4.0), Some("Inf"), "callout.point"),
+        (
+            p(0.0, 0.0),
+            p(f64::INFINITY, 4.0),
+            Some("Inf"),
+            "callout.point",
+        ),
         (p(0.0, 0.0), p(4.0, 3.0), Some("   "), "callout.name"),
-        (p(0.0, 0.0), p(4.0, 3.0), Some(long_name.as_str()), "callout.name"),
+        (
+            p(0.0, 0.0),
+            p(4.0, 3.0),
+            Some(long_name.as_str()),
+            "callout.name",
+        ),
     ] {
         assert_refused(
             &mut app,
@@ -375,10 +454,13 @@ fn duplicate_view_copies_every_field_in_one_undo_step() {
     assert_eq!(created.len(), 1);
     assert!(created[0].message.contains("Front Copy"));
     assert!(created[0].message.contains("Front"));
-    assert!(outcome.objects.is_empty(), "a named-view table write stores no entity");
+    assert!(
+        outcome.objects.is_empty(),
+        "a named-view table write stores no entity"
+    );
 
     let after = state(&app);
-    assert_eq!(after.0, Revision(before.0.0 + 1), "one table write");
+    assert_eq!(after.0, Revision(before.0 .0 + 1), "one table write");
     assert_eq!(after.1, before.1, "no entity is written");
     assert_eq!(after.2, before.2 + 1);
     assert_eq!(after.3, before.3 + 1, "one undo step");
@@ -406,24 +488,42 @@ fn duplicate_view_copies_every_field_in_one_undo_step() {
     expected.name = "Front Copy".into();
     assert_eq!(copy, expected, "only the stored name differs");
 
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert!(drawing.named_views().resolve("Front Copy").is_none());
-    assert_eq!(drawing.named_views().resolve("Front").cloned(), Some(source));
+    assert_eq!(
+        drawing.named_views().resolve("Front").cloned(),
+        Some(source)
+    );
     // The view step replays the reversed ViewPatch as one new revision; the
     // revision is monotonic and is not restored to the pre-step value.
-    assert_eq!(drawing.revision(), Revision(after.0.0 + 1));
+    assert_eq!(drawing.revision(), Revision(after.0 .0 + 1));
     assert_eq!(drawing.entities().count(), before.1);
     assert_eq!(drawing.named_views().len(), before.2);
     assert_eq!(state(&app).3, before.3);
-    run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
-    assert_eq!(drawing.named_views().resolve("Front Copy").cloned(), Some(expected));
+    assert_eq!(
+        drawing.named_views().resolve("Front Copy").cloned(),
+        Some(expected)
+    );
     // Redo applies the forward patch: same content as `after`, one revision on.
-    assert_eq!(drawing.revision(), Revision(after.0.0 + 2));
+    assert_eq!(drawing.revision(), Revision(after.0 .0 + 2));
     assert_eq!(
         state(&app),
-        (Revision(after.0.0 + 2), after.1, after.2, after.3)
+        (Revision(after.0 .0 + 2), after.1, after.2, after.3)
     );
 }
 

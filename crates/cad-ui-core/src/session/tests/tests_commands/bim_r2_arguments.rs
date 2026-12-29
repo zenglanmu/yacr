@@ -102,7 +102,8 @@ fn the_round_two_bim_selectors_are_canonical_and_argument_forms_are_split() {
         Some(("COLORFILLLEGEND", "0 0 Legend A"))
     );
     assert_eq!(
-        typed_command_argument("calloutx"), None,
+        typed_command_argument("calloutx"),
+        None,
         "no mis-spelled selector is admitted"
     );
 }
@@ -110,9 +111,7 @@ fn the_round_two_bim_selectors_are_canonical_and_argument_forms_are_split() {
 #[test]
 fn the_line_parsers_build_the_exact_architecture_payload() {
     assert_eq!(
-        architecture(
-            parse_callout_argument("0 0 4 2 窗 A", "CALLOUT ...").expect("callout")
-        ),
+        architecture(parse_callout_argument("0 0 4 2 窗 A", "CALLOUT ...").expect("callout")),
         ArchCommand::Callout(CalloutInput {
             first: point(0.0, 0.0, 0.0),
             second: point(4.0, 2.0, 0.0),
@@ -201,8 +200,7 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
     );
     assert_eq!(
         architecture(
-            parse_color_fill_legend_argument("0 0 图例 A", "COLORFILLLEGEND ...")
-                .expect("legend")
+            parse_color_fill_legend_argument("0 0 图例 A", "COLORFILLLEGEND ...").expect("legend")
         ),
         ArchCommand::ColorFillLegend(ColorFillLegendInput {
             origin: point(0.0, 0.0, 0.0),
@@ -259,7 +257,10 @@ fn malformed_lines_are_refused_with_the_selector_marker() {
             parse_hvac_zone_argument(argument, &format!("HVACZONE{argument}")),
             "HVACZONE",
         );
-        assert!(reason.contains("hvaczone.payload"), "{argument:?}: {reason}");
+        assert!(
+            reason.contains("hvaczone.payload"),
+            "{argument:?}: {reason}"
+        );
     }
     for argument in ["", "tall"] {
         let reason = refusal(

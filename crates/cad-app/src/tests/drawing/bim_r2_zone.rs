@@ -243,7 +243,13 @@ fn assert_zone(
             SemanticGeometry::Text { text, .. } if text.starts_with(explicit)
         )
     }));
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(drawing(&app).entity(zone_id).is_none());
     assert!(drawing(&app).bim_element(zone_id).is_none());
     assert_eq!(undo_depth(&app), 0);
@@ -261,11 +267,7 @@ fn assert_zone(
 fn bimzone_binds_selected_boundary_and_undoes() {
     assert_zone(
         CommandId::BimZone,
-        |name| {
-            CommandPayload::Architecture(ArchCommand::BimZone(RoomInput {
-                name: name.into(),
-            }))
-        },
+        |name| CommandPayload::Architecture(ArchCommand::BimZone(RoomInput { name: name.into() })),
         "Zone A",
         "Zone 1",
         "zone",
@@ -278,11 +280,7 @@ fn bimzone_binds_selected_boundary_and_undoes() {
 fn hvaczone_binds_selected_boundary_and_undoes() {
     assert_zone(
         CommandId::HvacZone,
-        |name| {
-            CommandPayload::Architecture(ArchCommand::HvacZone(RoomInput {
-                name: name.into(),
-            }))
-        },
+        |name| CommandPayload::Architecture(ArchCommand::HvacZone(RoomInput { name: name.into() })),
         "HVAC A",
         "HvacZone 1",
         "hvac_zone",
@@ -305,16 +303,32 @@ fn region_commands_refuse_invalid_inputs_without_writing() {
     let hvac = |name: &str| {
         CommandPayload::Architecture(ArchCommand::HvacZone(RoomInput { name: name.into() }))
     };
-    refuse!(CommandId::BimZone, zone("Zone A"), "bimzone.selection_empty");
-    refuse!(CommandId::HvacZone, hvac("HVAC A"), "hvaczone.selection_empty");
+    refuse!(
+        CommandId::BimZone,
+        zone("Zone A"),
+        "bimzone.selection_empty"
+    );
+    refuse!(
+        CommandId::HvacZone,
+        hvac("HVAC A"),
+        "hvaczone.selection_empty"
+    );
     refuse!(CommandId::BimZone, zone("   "), "bimzone.name");
     refuse!(CommandId::HvacZone, hvac(""), "hvaczone.name");
     refuse!(CommandId::BimZone, hvac("Zone A"), "bimzone.payload");
     refuse!(CommandId::HvacZone, zone("HVAC A"), "hvaczone.payload");
     add_closed_rect(&mut app, 1101, 4.0, 3.0, 0.0);
     session.selection = SelectionSet::from_refs((0..3u128).map(|index| ref_of(1101 + index)));
-    refuse!(CommandId::BimZone, zone("Zone A"), "extrude.profile_not_closed");
-    refuse!(CommandId::HvacZone, hvac("HVAC A"), "extrude.profile_not_closed");
+    refuse!(
+        CommandId::BimZone,
+        zone("Zone A"),
+        "extrude.profile_not_closed"
+    );
+    refuse!(
+        CommandId::HvacZone,
+        hvac("HVAC A"),
+        "extrude.profile_not_closed"
+    );
 }
 
 #[test]
@@ -322,8 +336,13 @@ fn room_region_behavior_is_unchanged() {
     let (mut app, mut session) = app();
     add_closed_rect(&mut app, 1301, 4.0, 3.0, 0.0);
     select_rect(&mut session, 1301);
-    let outcome =
-        execute(&mut app, &mut session, CommandId::Room, CommandPayload::None).expect("ROOM");
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::Room,
+        CommandPayload::None,
+    )
+    .expect("ROOM");
     assert_eq!(outcome.objects.len(), 2, "boundary + area label");
     assert_eq!(outcome.diagnostics[0].code, "room.created");
     let element = drawing(&app)
@@ -392,14 +411,32 @@ fn mass_insitu_extrudes_profile_and_undoes() {
             assert!(start.z.abs() < 1e-12 && end.z.abs() < 1e-12);
         }
     }
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     assert!(drawing(&app).entity(mass_id).is_none());
     assert!(drawing(&app).bim_element(mass_id).is_none());
     assert_eq!(undo_depth(&app), undo_before);
-    execute(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo");
     assert!(drawing(&app).entity(mass_id).is_some());
     assert_eq!(undo_depth(&app), undo_before + 1);
-    execute(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo");
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
     let auto = execute(
         &mut app,
         &mut session,
@@ -451,7 +488,10 @@ fn mass_insitu_refuses_invalid_inputs_without_writing() {
     add_rows(&mut app, vec![circle(1450)]);
     session.selection = SelectionSet::from_refs(std::iter::once(ref_of(1450)));
     refuse!(mass(2.0, Some("Mass A")), "mass.profile");
-    assert!(calls.lock().unwrap().is_empty(), "refusals never reach the modeler");
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "refusals never reach the modeler"
+    );
 }
 
 #[test]
@@ -475,7 +515,10 @@ fn mass_insitu_refuses_without_a_solid_modeler() {
         CadError::Unsupported(text) => text,
         other => panic!("expected Unsupported, got {other:?}"),
     };
-    assert!(text.contains("unsupported-runtime: solid-modeler"), "{text}");
+    assert!(
+        text.contains("unsupported-runtime: solid-modeler"),
+        "{text}"
+    );
     assert_eq!(drawing(&app).revision(), before);
     assert_eq!(entity_count(&app), entities);
     assert_eq!(undo_depth(&app), 0);

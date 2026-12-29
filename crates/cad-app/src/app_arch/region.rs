@@ -87,10 +87,7 @@ impl Application {
             | (CommandPayload::Architecture(ArchCommand::BimArea(input)), RegionKind::BimArea)
             | (CommandPayload::Architecture(ArchCommand::BimSpace(input)), RegionKind::BimSpace)
             | (CommandPayload::Architecture(ArchCommand::BimZone(input)), RegionKind::Zone)
-            | (
-                CommandPayload::Architecture(ArchCommand::HvacZone(input)),
-                RegionKind::HvacZone,
-            ) => {
+            | (CommandPayload::Architecture(ArchCommand::HvacZone(input)), RegionKind::HvacZone) => {
                 validate_name(&format!("{marker}.name"), &input.name)?
             }
             (CommandPayload::None, _) => auto_name(

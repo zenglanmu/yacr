@@ -235,11 +235,7 @@ impl super::super::CadSession {
         }
     }
 
-    pub(crate) fn duplicate_view_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(crate) fn duplicate_view_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_duplicate_view_argument(argument, text) {
             Ok(payload) => {
                 self.dispatch_typed_argument("DUPLICATEVIEW", CommandId::DuplicateView, payload)

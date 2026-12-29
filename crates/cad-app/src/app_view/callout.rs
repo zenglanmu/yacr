@@ -251,8 +251,12 @@ impl Application {
 
 /// A trimmed, non-empty, bounded, control-character-free callout name.
 fn callout_name(name: &str) -> CadResult<String> {
-    let name = checked_view_name(name)
-        .map_err(|_| invalid("callout.name", "the callout name must be a non-empty view name"))?;
+    let name = checked_view_name(name).map_err(|_| {
+        invalid(
+            "callout.name",
+            "the callout name must be a non-empty view name",
+        )
+    })?;
     if name.chars().count() > cad_domain::MAX_NAMED_VIEW_NAME_CHARS
         || name.chars().any(char::is_control)
     {
