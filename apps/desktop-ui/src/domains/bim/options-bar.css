@@ -33,6 +33,13 @@
   border-top: 1px solid var(--bim-edge, var(--line));
 }
 
+/* Contextual tint: the 2026 reference paints the options bar pale green
+   (#eaefe3, sampled) while a selection or tool gives it content, matching the
+   green contextual tab. The empty resting bar keeps the band fill above. */
+.bim-optionsbar.is-context {
+  background: #eaefe3;
+}
+
 .bim-optionsbar__row {
   display: flex;
   align-items: center;
@@ -47,7 +54,7 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--text);
+  color: #1a1a1a;
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -57,7 +64,7 @@
   flex: 0 0 auto;
   width: 1px;
   height: 14px;
-  background: var(--line);
+  background: #c9c9c9;
 }
 
 .bim-optionsbar__tool {
@@ -112,11 +119,11 @@
   gap: 4px;
   flex: 0 0 auto;
   height: 20px;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
-  color: var(--text-dim);
+  padding: 0 7px;
+  border: 1px solid #b0b0b0;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #2b2b2b;
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
@@ -125,7 +132,7 @@
 
 .bim-optionsbar__button:hover:not(:disabled) {
   background: var(--bim-hover-bg, var(--hover));
-  border-color: var(--bim-hover-edge, transparent);
+  border-color: #7a9cc0;
   color: var(--text);
 }
 
@@ -139,6 +146,8 @@
 }
 
 .bim-optionsbar__button:disabled {
-  color: var(--text-disabled);
+  border-color: #d2d2d2;
+  background: transparent;
+  color: #a6a6a6;
   cursor: default;
 }
