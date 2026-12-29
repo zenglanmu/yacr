@@ -154,10 +154,7 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
         })
         .expect("boundary polyline");
     assert!(closed, "the callout boundary is a closed polyline");
-    assert_eq!(
-        points,
-        vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 6.0), p(0.0, 6.0)]
-    );
+    assert_eq!(points, [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 6.0), p(0.0, 6.0)]);
     let (center, normal, radius) = entities
         .iter()
         .find_map(|e| match &e.geometry {
@@ -195,15 +192,19 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
     assert_eq!(after.0, Revision(before.0.0 + 2), "marker + view writes");
     assert_eq!((after.1, after.2, after.3), (4, 1, 2));
 
+    // History replay is one revision per step and never rolls the revision
+    // back: the view step re-applies the reversed ViewPatch through
+    // `apply_named_view_patches` (+1) and the marker step replays its entity
+    // rows through the combined write path (+1).
     // Undo #1 removes the named view, undo #2 the marker entities.
     run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo view");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert_eq!(drawing.named_views().len(), 0);
     assert_eq!(drawing.entities().count(), 4, "markers are a second step");
-    assert_eq!(drawing.revision(), Revision(before.0.0 + 1));
+    assert_eq!(drawing.revision(), Revision(after.0.0 + 1));
     assert_eq!(state(&app).3, 1);
     run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo markers");
-    assert_eq!(state(&app), (before.0, 0, 0, 0));
+    assert_eq!(state(&app), (Revision(after.0.0 + 2), 0, 0, 0));
 
     // Redo restores the marker step first, then the named view.
     run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo markers");
@@ -212,6 +213,7 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
         (drawing.entities().count(), drawing.named_views().len()),
         (4, 0)
     );
+    assert_eq!(drawing.revision(), Revision(after.0.0 + 3));
     run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo view");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert_eq!(
@@ -219,7 +221,11 @@ fn callout_creates_named_view_and_markers_in_two_undo_steps() {
         (4, 1)
     );
     assert!(drawing.named_views().resolve("Detail A").is_some());
-    assert_eq!(state(&app), after);
+    // Same content as `after`; the revision is four replay steps higher.
+    assert_eq!(
+        state(&app),
+        (Revision(after.0.0 + 4), after.1, after.2, after.3)
+    );
 }
 
 #[test]
@@ -295,19 +301,9 @@ fn callout_refuses_without_writing() {
         (p(1.0, 1.0), p(1.0, 5.0), Some("Bad X"), "callout.rect"),
         (p(1.0, 1.0), p(5.0, 1.0), Some("Bad Y"), "callout.rect"),
         (p(f64::NAN, 0.0), p(5.0, 4.0), Some("NaN"), "callout.point"),
-        (
-            p(0.0, 0.0),
-            p(f64::INFINITY, 4.0),
-            Some("Inf"),
-            "callout.point",
-        ),
+        (p(0.0, 0.0), p(f64::INFINITY, 4.0), Some("Inf"), "callout.point"),
         (p(0.0, 0.0), p(4.0, 3.0), Some("   "), "callout.name"),
-        (
-            p(0.0, 0.0),
-            p(4.0, 3.0),
-            Some(long_name.as_str()),
-            "callout.name",
-        ),
+        (p(0.0, 0.0), p(4.0, 3.0), Some(long_name.as_str()), "callout.name"),
     ] {
         assert_refused(
             &mut app,
@@ -379,10 +375,7 @@ fn duplicate_view_copies_every_field_in_one_undo_step() {
     assert_eq!(created.len(), 1);
     assert!(created[0].message.contains("Front Copy"));
     assert!(created[0].message.contains("Front"));
-    assert!(
-        outcome.objects.is_empty(),
-        "a named-view table write stores no entity"
-    );
+    assert!(outcome.objects.is_empty(), "a named-view table write stores no entity");
 
     let after = state(&app);
     assert_eq!(after.0, Revision(before.0.0 + 1), "one table write");
@@ -417,15 +410,21 @@ fn duplicate_view_copies_every_field_in_one_undo_step() {
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
     assert!(drawing.named_views().resolve("Front Copy").is_none());
     assert_eq!(drawing.named_views().resolve("Front").cloned(), Some(source));
-    assert_eq!(drawing.revision(), before.0);
+    // The view step replays the reversed ViewPatch as one new revision; the
+    // revision is monotonic and is not restored to the pre-step value.
+    assert_eq!(drawing.revision(), Revision(after.0.0 + 1));
+    assert_eq!(drawing.entities().count(), before.1);
+    assert_eq!(drawing.named_views().len(), before.2);
     assert_eq!(state(&app).3, before.3);
     run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo");
     let drawing = &app.workspace.documents[&DocumentId(1)].drawing;
+    assert_eq!(drawing.named_views().resolve("Front Copy").cloned(), Some(expected));
+    // Redo applies the forward patch: same content as `after`, one revision on.
+    assert_eq!(drawing.revision(), Revision(after.0.0 + 2));
     assert_eq!(
-        drawing.named_views().resolve("Front Copy").cloned(),
-        Some(expected)
+        state(&app),
+        (Revision(after.0.0 + 2), after.1, after.2, after.3)
     );
-    assert_eq!(state(&app), after);
 }
 
 #[test]
