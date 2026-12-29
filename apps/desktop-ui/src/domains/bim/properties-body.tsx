@@ -140,7 +140,12 @@ function Palette({
   const { t } = useI18n();
   const toggleLabel = t(open ? 'bim.dock.tree.collapse' : 'bim.dock.tree.expand');
   return (
-    <section className="bim-dock__palette" data-open={open ? 'true' : 'false'} aria-label={t(titleKey)}>
+    <section
+      className="bim-dock__palette"
+      data-palette={id}
+      data-open={open ? 'true' : 'false'}
+      aria-label={t(titleKey)}
+    >
       <div className="bim-dock__palette-head">
         <button
           type="button"

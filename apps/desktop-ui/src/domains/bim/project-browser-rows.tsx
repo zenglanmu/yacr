@@ -102,7 +102,7 @@ export function BrowserNodeRow({
       <div
         id={rowIds.get(node.key)}
         className={['bim-dock__node-row', active ? 'is-active' : ''].filter(Boolean).join(' ')}
-        style={{ paddingInlineStart: `${depth * 12}px` }}
+        style={{ paddingInlineStart: `${depth * 16}px` }}
         role="treeitem"
         aria-level={depth + 1}
         aria-expanded={hasChildren ? open : undefined}

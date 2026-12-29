@@ -92,6 +92,10 @@ export function BimOptionsBar({ spec, mount }: BimOptionsBarProps) {
     )
     : [];
   const toolKey = activeTool && typeof activeTool.key === 'string' ? activeTool.key : '';
+  // The 2026 light chrome tints the options bar pale green while a selection
+  // or an active tool gives it context (matching the contextual tab); the
+  // resting, empty bar keeps the ribbon band fill. Class only — no new action.
+  const contextual = titleText !== '' || toolLabel !== null || params.length > 0;
   // Horizontal wheel scrolling for the fixed single-line row (same gesture as
   // the status bar's parameter strip): a plain wheel scrolls the options.
   const scrollParams = (event: React.WheelEvent<HTMLDivElement>): void => {
@@ -103,7 +107,13 @@ export function BimOptionsBar({ spec, mount }: BimOptionsBarProps) {
 
   return (
     <div
-      className={['region', 'bim-optionsbar', 'app-region', `bim-optionsbar--${mount}`].join(' ')}
+      className={[
+        'region',
+        'bim-optionsbar',
+        'app-region',
+        `bim-optionsbar--${mount}`,
+        contextual ? 'is-context' : '',
+      ].filter(Boolean).join(' ')}
       role="region"
       aria-label={t(spec.ariaLabelKey)}
       data-optionsbar-mount={mount}

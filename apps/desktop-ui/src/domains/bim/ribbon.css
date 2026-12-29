@@ -15,9 +15,10 @@
  * `.ribbon-tab` buttons (the first one carries `.is-accent`: the File block).
  *
  * What this file changes, relative to the drafting ribbon:
- *   * the strip is grey and the band is one step lighter; the active tab is
- *     painted as the band's own page, joined to it across the strip's hairline,
- *     with the reference's 2px accent on its TOP edge;
+ *   * the strip is the reference's neutral grey (#d9d9d9) and the band one step
+ *     lighter (#f5f5f5); the active tab is painted as the band's own page and
+ *     joined to it across the strip's hairline with no accent stripe (the 2026
+ *     light chrome marks the active tab with the page fill alone);
  *   * File is a filled blue block at the far left instead of a tinted label;
  *   * panel titles are centred, and small buttons show their label beside the
  *     glyph (the drafting band hides it), three compact rows per column.
@@ -28,26 +29,31 @@
  */
 
 :root[data-domain="bim"] {
-  /* Geometry. A taller band than the drafting ribbon because a small row now
-     carries visible text and the reference gives the title row its own line. */
-  --ribbon-bar-h: 30px;
-  --ribbon-h: 110px;
+  /* Geometry. The reference measures a ~22:95 tab-strip:band ratio; 26px over
+     104px keeps that proportion while the 20px title row still fits under a
+     three-row small-button column. The band stays one fixed token per profile. */
+  --ribbon-bar-h: 26px;
+  --ribbon-h: 104px;
 
   /* Surfaces: the strip sits between the title bar and the band, so the band
-     must read lighter than the strip for the active tab to join it. */
-  --bim-strip-bg: #e3e5e8;
-  --bim-band-bg: #f6f7f8;
+     must read lighter than the strip for the active tab to join it. Both values
+     are sampled from the 2026 light ribbon (strip #d9d9d9, band #f5f5f5). */
+  --bim-strip-bg: #d9d9d9;
+  --bim-band-bg: #f5f5f5;
   --bim-face: #ffffff;
-  --bim-panel-rule: #d5d8dc;
-  --bim-edge: #c2c7cd;
+  /* The panel hairline in the reference is a neutral #e2e2e2, not a blue-grey. */
+  --bim-panel-rule: #e2e2e2;
+  --bim-edge: #c9c9c9;
 
   /* Interaction: a blue-grey wash and its hairline, never a saturated fill, so
      a hovered tool still reads as chrome and the glyph stays the focus. */
-  --bim-hover-bg: #e9eff7;
+  --bim-hover-bg: #e7edf3;
   --bim-hover-edge: #b9c8d9;
-  --bim-pressed-bg: #d8e4f2;
-  --bim-active-bg: #e2edfa;
-  --bim-active-edge: #a8bfd8;
+  --bim-pressed-bg: #d3e2ef;
+  /* A live tool (the reference's selected Modify button) is a pale blue cell
+     #ddeef6 inside a light blue #77c3e6 border — both sampled at 1x. */
+  --bim-active-bg: #ddeef6;
+  --bim-active-edge: #77c3e6;
 
   /* The File block: a deep, accessible blue (white label ≈ 6.5:1), with a
      darker active step and a near-black bottom edge to lift it off the strip. */
@@ -59,7 +65,11 @@
   /* Line glyphs get one blue-steel ink so a large cell reads as a drawn icon,
      not as body text; labels keep the shared text tokens. */
   --bim-icon: #36536f;
-  --bim-tab-accent: #1f6fb2;
+  /* Ink of the tab labels and disabled tools, sampled from the reference: the
+     2026 strip is neutral #3c3c3c, disabled glyphs a flat #a6a6a6. */
+  --bim-tab-ink: #3c3c3c;
+  --bim-tab-ink-active: #1a1a1a;
+  --bim-disabled-ink: #a6a6a6;
 
   /* Revit paints the selection-time contextual tab green. */
   --bim-contextual-bg: #87b340;
@@ -79,42 +89,42 @@
 :root[data-domain="bim"] .domain-ribbon .ribbon__tabs {
   /* No left padding: the File block is flush with the window's leading edge. */
   align-items: stretch;
-  gap: 1px;
-  padding: 0 8px 0 0;
+  gap: 0;
+  /* The reference leaves a 2px grey air line above the tabs; the active tab
+     still runs flush to the band below so the two read as one page. */
+  padding: 2px 8px 0 0;
   background: var(--bim-strip-bg);
   border-bottom: 1px solid var(--bim-edge);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab {
   height: 100%;
-  padding: 0 13px;
+  padding: 0 10px;
   border: 0;
-  /* The accent lives on the top edge, exactly as the reference draws it; the
-     transparent border reserves that 2px on every tab so labels stay aligned. */
-  border-top: 2px solid transparent;
   border-radius: 2px 2px 0 0;
   background: transparent;
-  color: var(--text-dim);
-  font-size: 11.5px;
+  color: var(--bim-tab-ink);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: .25px;
+  letter-spacing: .2px;
   white-space: nowrap;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab:hover:not(.is-active) {
   /* A step down from the strip, not up: a hover must never read as the white
      active page. */
-  background: rgba(31, 48, 71, .055);
-  color: var(--text);
+  background: rgba(0, 0, 0, .055);
+  color: var(--bim-tab-ink-active);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-active {
   /* The band's own page: same fill, so the two read as one surface. Every tab
-     keeps the same weight, so selecting one never resizes the strip. */
+     keeps the same weight, so selecting one never resizes the strip. The 2026
+     light chrome has no top accent stripe — the page fill alone marks the tab. */
   position: relative;
   background: var(--bim-band-bg);
-  border-top-color: var(--bim-tab-accent);
-  color: var(--text);
+  box-shadow: none;
+  color: var(--bim-tab-ink-active);
 }
 
 /* Cover the strip's bottom hairline under the active tab only: this is what
@@ -136,12 +146,13 @@
   margin-right: 6px;
   padding: 0 16px;
   border-radius: 0;
+  /* The blue block sits 2px inside the strip top/bottom, as in the reference. */
+  align-self: center;
+  height: calc(100% - 2px);
   background: var(--bim-file-bg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 var(--bim-file-edge);
   color: #ffffff;
   font-weight: 600;
   letter-spacing: .3px;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, .18);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent:hover:not(.is-active) {
@@ -153,7 +164,7 @@
    seats it on the page below instead of leaving it floating above the band. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent.is-active {
   background: var(--bim-file-active);
-  box-shadow: inset 0 -2px 0 var(--bim-band-bg);
+  box-shadow: none;
   color: #ffffff;
 }
 
@@ -188,7 +199,6 @@
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual.is-active {
   background: var(--bim-contextual-active);
-  border-top-color: var(--bim-contextual-edge);
   box-shadow: inset 0 -2px 0 var(--bim-band-bg);
   color: #ffffff;
 }
@@ -231,11 +241,11 @@
   justify-content: center;
   gap: 0;
   min-height: 20px;
-  padding: 2px 20px 3px;
+  padding: 1px 20px 2px;
   /* The reference's panel captions are a neutral #666, not the chrome's
      blue-grey muted ink. */
   color: #666666;
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: .2px;
 }
 
@@ -271,7 +281,7 @@
   opacity: .7;
 }
 
-/* A panel this build has not wired: same message, tuned to the 10px title
+/* A panel this build has not wired: same message, tuned to the 10.5px title
    rhythm and the narrower small-button columns. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__pending {
   max-width: 130px;
@@ -290,8 +300,8 @@
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button {
   min-width: 64px;
   max-width: 72px;
-  padding: 5px 5px 4px;
-  gap: 5px;
+  padding: 4px 5px 3px;
+  gap: 4px;
   border-radius: 3px;
 }
 
@@ -308,7 +318,7 @@
   max-height: 2.4em;
   overflow: hidden;
   overflow-wrap: break-word;
-  color: var(--text-dim);
+  color: #3c3c3c;
   font-size: 11px;
   line-height: 1.2;
   text-align: center;
@@ -363,7 +373,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--text-dim);
+  color: #3c3c3c;
   font-size: 11px;
   line-height: 1.2;
   text-align: left;
@@ -421,17 +431,17 @@
 :root[data-domain="bim"] .domain-ribbon .ribbon-button:disabled {
   background: transparent;
   border-color: transparent;
-  color: var(--text-disabled);
+  color: var(--bim-disabled-ink);
   cursor: not-allowed;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .icon {
-  color: var(--text-disabled);
-  opacity: .8;
+  color: var(--bim-disabled-ink);
+  opacity: .9;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group .ribbon-button:disabled .ribbon-button__label {
-  color: var(--text-disabled);
+  color: var(--bim-disabled-ink);
 }
 
 /* Variant dropdown (an in-band popover, never a floating element) ---------- */
@@ -474,11 +484,11 @@
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item.is-disabled {
-  color: var(--text-disabled);
+  color: var(--bim-disabled-ink);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item.is-disabled .icon {
-  color: var(--text-disabled);
+  color: var(--bim-disabled-ink);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item__badge {
