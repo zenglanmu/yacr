@@ -108,6 +108,45 @@ fn vscurrent_maps_to_the_body_wireframe_display_flag() {
     );
 }
 
+/// `VSCURRENT XRAY`/`X-RAY` maps to `body_xray` only; wireframe and shaded keep
+/// their flags and clear it.
+#[test]
+fn vscurrent_xray_maps_to_the_body_xray_display_flag() {
+    let mut session = cad_app::SessionState::new(cad_domain::DocumentId(1), cad_app::AppMode::Work);
+    let display = crate::state::display_settings(&session, None);
+    assert!(!display.body_xray, "SHADED is the default: no X-Ray");
+    assert!(!display.body_wireframe);
+
+    for spelling in ["XRAY", "xray", "X-RAY", "x-ray"] {
+        session
+            .view_extras
+            .set_visual_style(spelling)
+            .unwrap_or_else(|error| panic!("{spelling} is admitted: {error}"));
+        let display = crate::state::display_settings(&session, None);
+        assert!(display.body_xray, "`{spelling}` requests X-Ray bodies");
+        assert!(
+            !display.body_wireframe,
+            "`{spelling}` is not the edges-only wireframe mode"
+        );
+    }
+
+    session
+        .view_extras
+        .set_visual_style("WIREFRAME")
+        .expect("WIREFRAME is admitted");
+    let display = crate::state::display_settings(&session, None);
+    assert!(display.body_wireframe);
+    assert!(!display.body_xray, "WIREFRAME clears the X-Ray flag");
+
+    session
+        .view_extras
+        .set_visual_style("SHADED")
+        .expect("SHADED is admitted");
+    let display = crate::state::display_settings(&session, None);
+    assert!(!display.body_wireframe);
+    assert!(!display.body_xray);
+}
+
 /// `VIEWRES` is a session percentage with a display consumer: a value below the
 /// analytic-conic default schedules a rebuild, and an unchanged value does not.
 #[test]

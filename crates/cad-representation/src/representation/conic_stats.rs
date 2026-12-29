@@ -1,6 +1,14 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
+/// Fixed fill alpha for an X-Ray `Body3d`'s display mesh (`VSCURRENT XRAY`).
+///
+/// The translucent fill is paired with an opaque edge overlay so a body's
+/// structure stays readable through the surface. This is a display constant:
+/// it is never written to the drawing and does not change the entity's stored
+/// transparency.
+pub const XRAY_BODY_ALPHA: f32 = 0.25;
+
 /// Optional diagnostic counters a host attaches to a [`RepresentationContext`]
 /// to observe how many analytic conics the provider produced and how many
 /// satisfy the slice-1 SDF eligibility facts (continuous linetype, opaque, a
@@ -311,6 +319,17 @@ pub struct RepresentationContext {
     /// there is no hidden-line removal, and no database write, revision,
     /// history entry or `ChangeSet` comes from it.
     pub body_wireframe: bool,
+    /// Draw a `Body3d` as **X-Ray**: a translucent fill mesh
+    /// ([`XRAY_BODY_ALPHA`]) plus an opaque edge overlay (`VSCURRENT XRAY` /
+    /// `X-RAY`).
+    ///
+    /// `false` is the session default (`SHADED`). Like [`Self::body_wireframe`]
+    /// this affects `Body3d` fragments only, and the `body_wireframe` form wins
+    /// when both flags are set (a wireframe request never draws a fill). The
+    /// fill and its edge overlay leave as separate fragments so the fill can
+    /// blend transparently while the edges stay opaque; no database write,
+    /// revision, history entry or `ChangeSet` comes from it.
+    pub body_xray: bool,
     /// Whether a shaded `Body3d` draws its edge overlay (SketchUp's Edges
     /// style). `true` is the default; `false` emits `MeshWithoutEdgeOverlay`
     /// and hides a wire-only body's edge segments. It never changes the mesh.

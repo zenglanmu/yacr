@@ -78,15 +78,20 @@ test('every item has exactly one of command and pendingKey', () => {
 
 test('an unknown visual style is never guessed', () => {
   assert.deepEqual(visualStyleReadout('SHADED'), { token: 'SHADED', raw: 'SHADED' });
+  assert.deepEqual(visualStyleReadout('XRAY'), { token: 'XRAY', raw: 'XRAY' });
+  assert.deepEqual(visualStyleReadout('X-RAY'), { token: 'XRAY', raw: 'X-RAY' });
   assert.deepEqual(visualStyleReadout('SKETCHY'), { token: null, raw: 'SKETCHY' });
   assert.deepEqual(visualStyleReadout('  '), { token: null, raw: null });
   assert.deepEqual(visualStyleReadout(null), { token: null, raw: null });
   assert.equal(visualStyleToggleCommand('SKETCHY'), null);
   assert.equal(visualStyleToggleCommand(undefined), null);
+  assert.equal(visualStyleToggleCommand('XRAY'), 'VSCURRENT SHADED');
+  assert.equal(visualStyleToggleCommand('X-RAY'), 'VSCURRENT SHADED');
 
   const unknown = byId('visualStyle', { visualStyle: 'SKETCHY' });
   assert.equal(unknown.command, null);
   assert.equal(unknown.pendingKey, 'bim.viewbar.visual_style.unreadable');
+  assert.equal(byId('visualStyle', { visualStyle: 'X-RAY' }).command, 'VSCURRENT SHADED');
 });
 
 test('pending rows are disabled even when every command is admitted', () => {
@@ -113,10 +118,14 @@ test('a live row follows the shell admission', () => {
 });
 
 test('the dispatch lines are exact', () => {
-  assert.equal(byId('visualStyle', { visualStyle: 'WIREFRAME' }).command, 'VSCURRENT SHADED');
+  assert.equal(byId('visualStyle', { visualStyle: 'WIREFRAME' }).command, 'VSCURRENT XRAY');
   assert.equal(byId('visualStyle', { visualStyle: 'SHADED' }).command, 'VSCURRENT WIREFRAME');
+  assert.equal(byId('visualStyle', { visualStyle: 'XRAY' }).command, 'VSCURRENT SHADED');
   assert.equal(nextStyleToken('SHADED'), 'WIREFRAME');
-  assert.equal(nextStyleToken('WIREFRAME'), 'SHADED');
+  assert.equal(nextStyleToken('WIREFRAME'), 'XRAY');
+  assert.equal(nextStyleToken('XRAY'), 'SHADED');
+  // The three-token cycle is deterministic and returns to its start.
+  assert.equal(nextStyleToken(nextStyleToken(nextStyleToken('SHADED'))), 'SHADED');
 
   assert.equal(byId('shadows', { shadows: SHADOWS_ON }).command, 'SHADOWS OFF');
   assert.equal(byId('shadows', { shadows: SHADOWS_OFF }).command, 'SHADOWS ON');

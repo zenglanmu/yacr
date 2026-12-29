@@ -11,13 +11,13 @@
 // The module has no React/DOM dependency so `test/bim-viewbar.test.ts` can walk
 // the same list the component renders.
 import type { IconName } from '../../icons.tsx';
-import { isStyleToken, styleCommand } from '../concept/styles.ts';
-import type { StyleToken } from '../concept/styles.ts';
+import { visualStyleCommand, visualStyleToken } from '../../ribbon/visual-styles-gallery.ts';
+import type { VisualStyleToken } from '../../ribbon/visual-styles-gallery.ts';
 
 /** The host's `cad_status.visualStyle`, read without inventing a default. */
 export interface VisualStyleReadout {
   /** The admitted token, or `null` when the host reported something else. */
-  readonly token: StyleToken | null;
+  readonly token: VisualStyleToken | null;
   /** The host's non-empty value when it was not admitted (shown verbatim). */
   readonly raw: string | null;
 }
@@ -27,29 +27,42 @@ export interface VisualStyleReadout {
  *
  * A missing field (older host, no document yet) is `{ token: null, raw: null }`;
  * an unrecognised token keeps its text so the readout can name what the host
- * actually said instead of pretending the view is wireframe or shaded.
+ * actually said instead of pretending the view is wireframe, shaded or X-Ray.
  */
 export function visualStyleReadout(value: unknown): VisualStyleReadout {
-  if (isStyleToken(value)) return { token: value, raw: value };
+  const token = visualStyleToken(value);
+  if (token !== null) {
+    return { token, raw: typeof value === 'string' ? value.trim() : null };
+  }
   if (typeof value === 'string' && value.trim() !== '') {
     return { token: null, raw: value.trim() };
   }
   return { token: null, raw: null };
 }
 
-/** The other admitted style: the only two tokens `VSCURRENT` accepts here. */
-export function nextStyleToken(token: StyleToken): StyleToken {
-  return token === 'WIREFRAME' ? 'SHADED' : 'WIREFRAME';
+/**
+ * The next admitted style in the bar's deterministic cycle:
+ * `SHADED` → `WIREFRAME` → `XRAY` → `SHADED`.
+ */
+export function nextStyleToken(token: VisualStyleToken): VisualStyleToken {
+  return token === 'SHADED' ? 'WIREFRAME' : token === 'WIREFRAME' ? 'XRAY' : 'SHADED';
 }
 
 /**
  * The exact cycle line for a known style, or `null` when the host token is not
- * one of the two admitted styles. An unknown style has no deterministic next
+ * one of the three admitted styles. An unknown style has no deterministic next
  * state, so the control is disabled instead of guessing.
  */
 export function visualStyleToggleCommand(value: unknown): string | null {
   const readout = visualStyleReadout(value);
-  return readout.token === null ? null : styleCommand(nextStyleToken(readout.token));
+  return readout.token === null ? null : visualStyleCommand(nextStyleToken(readout.token));
+}
+
+/** The catalog label key for one admitted style token. */
+export function visualStyleLabelKey(token: VisualStyleToken): string {
+  if (token === 'WIREFRAME') return 'concept.styles.wireframe';
+  if (token === 'SHADED') return 'concept.styles.shaded';
+  return 'view.gallery.visual_styles.xray';
 }
 
 /** How the `cad_display` read is going. */

@@ -17,7 +17,7 @@ impl Scene {
                 SceneVisualStyle::from_token(&token).ok_or_else(|| {
                     SceneError::Invalid(
                         markers::SCENE_STYLE_INVALID,
-                        format!("style: {token:?} is not WIREFRAME or SHADED"),
+                        format!("style: {token:?} is not WIREFRAME, SHADED or XRAY"),
                     )
                 })?
             }

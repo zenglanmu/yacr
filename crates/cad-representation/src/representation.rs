@@ -8,4 +8,5 @@ mod conic_stats;
 pub(crate) mod new;
 pub use conic_stats::{
     AnnotationScaleRef, AttributeDisplay, ConicStats, DisplayRepresentation, RepresentationContext,
+    XRAY_BODY_ALPHA,
 };

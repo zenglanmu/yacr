@@ -386,6 +386,157 @@ pub(crate) fn body_wireframe_leaves_a_wire_body_as_its_line_segments() {
     }
 }
 #[test]
+pub(crate) fn body_xray_keeps_the_fill_translucent_and_edges_opaque() {
+    // `VSCURRENT XRAY`: the fill mesh carries the fixed translucent display
+    // alpha while the stored-edge overlay leaves as its own opaque line
+    // fragment (not folded into the transparent fill batch).
+    let display = BodyDisplay {
+        mesh: plane_mesh(),
+        edges: vec![vec![p(0.0, 0.0), p(1.0, 0.0)]],
+        tolerance: None,
+        precision: Precision::Analytic,
+        completeness: Completeness::Complete,
+    };
+    let rep = expanded_body_with(
+        body_entity(
+            104,
+            BodyKind::Sheet,
+            BodyExact::Exact(Box::new(square_brep(false))),
+            display,
+        ),
+        &context().with_body_xray(true),
+    );
+    assert_eq!(rep.completeness, Completeness::Complete);
+    assert_eq!(rep.fragments.len(), 2, "transparent fill + opaque edges");
+    assert!(
+        (rep.fragments[0].alpha - crate::XRAY_BODY_ALPHA).abs() < 1.0e-6,
+        "the X-Ray fill uses the fixed display alpha, got {}",
+        rep.fragments[0].alpha
+    );
+    match &rep.fragments[0].primitive {
+        DisplayPrimitive::MeshWithStoredEdges {
+            mesh,
+            edges,
+            derive_when_empty,
+        } => {
+            assert_eq!(mesh.triangles.len(), 2);
+            assert!(
+                edges.is_empty(),
+                "the fill fragment carries no stored edges; the overlay is separate"
+            );
+            assert!(
+                !derive_when_empty,
+                "the transparent batch must not derive a triangle overlay"
+            );
+        }
+        _ => panic!("XRAY emits the fill as a mesh fragment"),
+    }
+    assert_eq!(
+        rep.fragments[1].alpha, 1.0,
+        "the body edge overlay stays opaque"
+    );
+    match &rep.fragments[1].primitive {
+        DisplayPrimitive::LineSegments(points) => {
+            assert_eq!(points.len(), 2, "one stored endpoint pair");
+            assert_eq!(points[0], p(0.0, 0.0));
+            assert_eq!(points[1], p(1.0, 0.0));
+        }
+        _ => panic!("the X-Ray edge overlay is LineSegments"),
+    }
+}
+#[test]
+pub(crate) fn body_xray_without_stored_edges_derives_an_opaque_overlay() {
+    // A sphere/torus-style cache has triangles but no stored boundary edges:
+    // X-Ray still draws an opaque triangle-derived overlay, separately from the
+    // translucent fill, so the body stays readable.
+    let display = BodyDisplay {
+        mesh: plane_mesh(),
+        edges: Vec::new(),
+        tolerance: None,
+        precision: Precision::Analytic,
+        completeness: Completeness::Complete,
+    };
+    let rep = expanded_body_with(
+        body_entity(
+            105,
+            BodyKind::Sheet,
+            BodyExact::Exact(Box::new(square_brep(false))),
+            display,
+        ),
+        &context().with_body_xray(true),
+    );
+    assert_eq!(rep.fragments.len(), 2);
+    assert!((rep.fragments[0].alpha - crate::XRAY_BODY_ALPHA).abs() < 1.0e-6);
+    assert!(matches!(
+        rep.fragments[0].primitive,
+        DisplayPrimitive::MeshWithStoredEdges { .. }
+    ));
+    assert_eq!(rep.fragments[1].alpha, 1.0);
+    match &rep.fragments[1].primitive {
+        DisplayPrimitive::LineSegments(points) => {
+            assert_eq!(points.len(), 10, "five unique triangle-derived pairs");
+        }
+        _ => panic!("the derived X-Ray overlay is LineSegments"),
+    }
+}
+#[test]
+pub(crate) fn body_xray_with_edges_off_keeps_only_the_translucent_fill() {
+    let display = BodyDisplay {
+        mesh: plane_mesh(),
+        edges: vec![vec![p(0.0, 0.0), p(1.0, 0.0)]],
+        tolerance: None,
+        precision: Precision::Analytic,
+        completeness: Completeness::Complete,
+    };
+    let rep = expanded_body_with(
+        body_entity(
+            106,
+            BodyKind::Sheet,
+            BodyExact::Exact(Box::new(square_brep(false))),
+            display,
+        ),
+        &context().with_body_xray(true).with_body_edges(false),
+    );
+    assert_eq!(rep.completeness, Completeness::Complete);
+    assert_eq!(
+        rep.fragments.len(),
+        1,
+        "EDGES OFF drops the overlay, never the X-Ray fill"
+    );
+    assert!((rep.fragments[0].alpha - crate::XRAY_BODY_ALPHA).abs() < 1.0e-6);
+    assert!(matches!(
+        rep.fragments[0].primitive,
+        DisplayPrimitive::MeshWithStoredEdges { .. }
+    ));
+}
+#[test]
+pub(crate) fn body_wireframe_wins_over_xray_when_both_flags_are_set() {
+    // The wireframe form never draws a fill; X-Ray must not leak a transparent
+    // mesh into an edges-only request.
+    let display = BodyDisplay {
+        mesh: plane_mesh(),
+        edges: vec![vec![p(0.0, 0.0), p(1.0, 0.0)]],
+        tolerance: None,
+        precision: Precision::Analytic,
+        completeness: Completeness::Complete,
+    };
+    let rep = expanded_body_with(
+        body_entity(
+            107,
+            BodyKind::Sheet,
+            BodyExact::Exact(Box::new(square_brep(false))),
+            display,
+        ),
+        &context().with_body_wireframe(true).with_body_xray(true),
+    );
+    assert_eq!(rep.fragments.len(), 1);
+    assert_eq!(rep.fragments[0].alpha, 1.0);
+    assert!(matches!(
+        rep.fragments[0].primitive,
+        DisplayPrimitive::LineSegments(_)
+    ));
+}
+#[test]
 pub(crate) fn transforming_a_body_primitive_moves_its_stored_edges() {
     let primitive = DisplayPrimitive::MeshWithStoredEdges {
         mesh: std::sync::Arc::new(plane_mesh()),

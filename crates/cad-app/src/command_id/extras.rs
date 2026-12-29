@@ -44,15 +44,18 @@
 //! `VSCURRENT` stores a session-only 3D **body** visual style. `WIREFRAME`
 //! (also spelled `2DWIREFRAME`/`2D`) draws bodies as edges only; `SHADED` (also
 //! `SHADEDWITHEDGES`, and the session default) keeps the filled mesh plus its
-//! stored edges. Two declared divergences from AutoCAD: the `SHADED` token
+//! stored edges; `XRAY` (also `X-RAY`) keeps the shaded fill at a fixed
+//! translucent alpha plus an opaque edge overlay. Two declared divergences from
+//! AutoCAD: the `SHADED` token
 //! **includes** the stored-edge overlay (AutoCAD's shaded style has no edges, and
 //! this build has no separate edge-free spelling), and a curved body shows only
 //! its stored edge loops in wireframe (it has no silhouette generator, so the
 //! outer contour can differ from AutoCAD's). Every other style is refused by
-//! name (`vscurrent.style_not_implemented`), never mapped onto either token. The
-//! token reaches the representation as
-//! [`cad_representation::RepresentationContext::body_wireframe`], changes no
-//! other geometry and writes no database row, revision or history entry.
+//! name (`vscurrent.style_not_implemented`), never mapped onto an existing
+//! token. The token reaches the representation as
+//! [`cad_representation::RepresentationContext::body_wireframe`] and
+//! [`cad_representation::RepresentationContext::body_xray`], changes no other
+//! geometry and writes no database row, revision or history entry.
 //!
 //! `IBL [ON|OFF]` toggles (bare) or sets the session PBR environment-lighting
 //! switch. `IBL`/`ON`/`1`/`IMAGEBASED` store `PbrEnvironment::ImageBased` (the

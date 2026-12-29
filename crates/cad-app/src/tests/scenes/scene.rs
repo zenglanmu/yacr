@@ -124,6 +124,55 @@ pub(crate) fn a_restore_applies_the_camera_and_style_without_a_document_write() 
     assert_ne!(camera_eye(&app), saved_camera);
 }
 #[test]
+pub(crate) fn an_xray_scene_round_trips_the_xray_style_token() {
+    let (mut app, mut session) = application_with_document();
+    session
+        .view_extras
+        .set_visual_style("X-RAY")
+        .expect("X-RAY is an accepted X-Ray spelling");
+    scene(&mut app, &mut session, SceneCommand::Save("Xray".into())).expect("save");
+    let table = scenes(&app);
+    let saved = table.resolve("Xray").expect("the row exists");
+    assert_eq!(saved.style, SceneVisualStyle::XRay);
+    assert_eq!(saved.style.token(), "XRAY");
+    {
+        use cad_domain::DocumentIdentity;
+        let document = &app.workspace.documents[&DocumentId(1)];
+        let snapshot = document
+            .drawing
+            .snapshot(
+                document.units.clone(),
+                DocumentIdentity::Temporary(1),
+                Vec::new(),
+                document.drawing.revision(),
+            )
+            .expect("snapshot");
+        let loaded = cad_db::DrawingDatabase::from_snapshot(&snapshot).expect("reopen");
+        assert_eq!(
+            loaded.scenes().resolve("Xray").expect("the row").style,
+            SceneVisualStyle::XRay,
+            "the XRAY token survives the scene table JSON round trip"
+        );
+    }
+
+    session
+        .view_extras
+        .set_visual_style("SHADED")
+        .expect("SHADED is admitted");
+    scene(
+        &mut app,
+        &mut session,
+        SceneCommand::Restore("xray".into()),
+    )
+    .expect("restore resolves the saved X-Ray scene");
+    assert_eq!(
+        session.view_extras.visual_style,
+        VisualStyleToken::XRay,
+        "the XRAY style is restored from the scene row"
+    );
+    assert_eq!(session.view_extras.visual_style.name(), "XRAY");
+}
+#[test]
 pub(crate) fn delete_and_undo_round_trip_the_scene_table() {
     let (mut app, mut session) = application_with_document();
     scene(&mut app, &mut session, SceneCommand::Save("A".into())).expect("save");

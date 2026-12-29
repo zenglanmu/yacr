@@ -1000,6 +1000,7 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon-vstyle__preview.is-shaded .ribbon-vstyle__face--top { fill-opacity: .34; }
 .ribbon-vstyle__preview.is-shaded .ribbon-vstyle__face--left { fill-opacity: .55; }
 .ribbon-vstyle__preview.is-shaded .ribbon-vstyle__face--right { fill-opacity: .78; }
+.ribbon-vstyle__preview.is-xray .ribbon-vstyle__face { fill: currentColor; fill-opacity: .18; }
 .ribbon-vstyle__card.is-pending .ribbon-vstyle__face { stroke-dasharray: 2 2; }
 .ribbon-vstyle__card.is-pending .ribbon-vstyle__preview { opacity: .65; }
 .ribbon-vstyle__check { position: absolute; top: 4px; right: 4px; color: var(--ok); }

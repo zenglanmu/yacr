@@ -146,15 +146,16 @@ pub fn parse_viewres_argument(argument: &str) -> Result<CommandPayload, String> 
 /// `VSCURRENT <style>`: the parser admits one word; the command maps the
 /// accepted spellings and refuses every other style by name.
 ///
-/// Accepted: `WIREFRAME`/`2DWIREFRAME`/`2D` (bodies as edges only) and
+/// Accepted: `WIREFRAME`/`2DWIREFRAME`/`2D` (bodies as edges only),
 /// `SHADED`/`SHADEDWITHEDGES` (filled bodies plus stored edges, the session
-/// default). The style token is session-only and changes 3D body display only.
+/// default) and `XRAY`/`X-RAY` (translucent fill plus an opaque edge overlay).
+/// The style token is session-only and changes 3D body display only.
 pub fn parse_vscurrent_argument(argument: &str) -> Result<CommandPayload, String> {
     let style = argument.trim();
     if style.is_empty() || style.split_whitespace().count() != 1 {
         return Err(invalid(
             "VSCURRENT",
-            "VSCURRENT <WIREFRAME|2DWIREFRAME|2D|SHADED|SHADEDWITHEDGES>",
+            "VSCURRENT <WIREFRAME|2DWIREFRAME|2D|SHADED|SHADEDWITHEDGES|XRAY|X-RAY>",
         ));
     }
     Ok(CommandPayload::VisualStyle(style.to_string()))
