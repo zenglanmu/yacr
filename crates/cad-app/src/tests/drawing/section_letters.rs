@@ -434,6 +434,7 @@ fn a_three_view_sheet_still_reports_section_limit() {
                 direction: "STANDARD".into(),
                 scale: 1.0,
                 rotate: None,
+                hidden: false,
             }),
         },
     )

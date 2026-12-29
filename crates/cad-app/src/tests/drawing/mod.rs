@@ -485,6 +485,10 @@ mod drawview_multiple;
 // side views, the new `drawing.view_limit` wording for a fifth side view,
 // ROTATE/SCALE on the fourth side view, and the unchanged 2/3/4-view bands.
 mod drawview_five;
+// DRAWVIEW ... HIDDEN: the static visible + hidden-line copy layers from the
+// MAKE2D HLR pass, their paired viewport overrides, budgets, refusals and
+// persistence.
+mod view_hidden;
 // DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
 // Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported
 // edges are skipped (no display-edge fallback, no hidden-line removal).

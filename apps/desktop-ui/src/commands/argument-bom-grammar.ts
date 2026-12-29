@@ -317,12 +317,14 @@ export function isDrawDimArgument(argument: string): boolean {
 }
 
 /**
- * `DRAWVIEW <DIRECTION> [SCALE <factor>] [ROTATE <deg>]`: one of the nine
+ * `DRAWVIEW <DIRECTION> [SCALE <factor>] [ROTATE <deg>] [HIDDEN]`: one of the nine
  * supported direction words (`FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD`)
  * followed by at most one finite scale in `(0, 1000]` and at most one finite
- * rotation in degrees, in either order. `STANDARD` with `ROTATE` stays
- * syntactically accepted here; the host refuses it by `drawing.view_rotate`.
- * Mirrors `drawtitle_argument.rs::drawview_argument`.
+ * rotation in degrees, in either order, and an optional standalone `HIDDEN`
+ * token (any position, at most once). `STANDARD` with `ROTATE` and any
+ * non-orthographic or rotated `HIDDEN` stay syntactically accepted here; the
+ * host refuses them by `drawing.view_rotate` / `drawing.view_hidden`. Mirrors
+ * `drawtitle_argument.rs::drawview_argument`.
  */
 export function isDrawViewArgument(argument: string): boolean {
   const parts = tokens(argument);
@@ -342,9 +344,16 @@ export function isDrawViewArgument(argument: string): boolean {
   if (!directions.includes(direction)) return false;
   let seenScale = false;
   let seenRotate = false;
-  for (let index = 1; index < parts.length; index += 2) {
-    if (index + 1 >= parts.length) return false;
+  let seenHidden = false;
+  for (let index = 1; index < parts.length; ) {
     const keyword = parts[index].toUpperCase();
+    if (keyword === 'HIDDEN') {
+      if (seenHidden) return false;
+      seenHidden = true;
+      index += 1;
+      continue;
+    }
+    if (index + 1 >= parts.length) return false;
     const valueText = parts[index + 1];
     if (keyword === 'SCALE') {
       if (seenScale || !isFiniteDecimal(valueText)) return false;
@@ -357,6 +366,7 @@ export function isDrawViewArgument(argument: string): boolean {
     } else {
       return false;
     }
+    index += 2;
   }
   return true;
 }

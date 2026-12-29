@@ -24,6 +24,7 @@ fn run_view(
             direction: direction.into(),
             scale: 1.0,
             rotate,
+            hidden: false,
         }),
     )
 }

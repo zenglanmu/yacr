@@ -323,6 +323,7 @@ fn a_detail_after_a_projected_view_survives_save_and_reinstall_without_copy_dupl
             direction: "FRONT".into(),
             scale: 1.0,
             rotate: None,
+            hidden: false,
         }),
     );
     run(

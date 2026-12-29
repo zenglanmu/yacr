@@ -225,11 +225,14 @@ impl super::super::CadSession {
 }
 impl super::super::CadSession {
     /// `DRAWVIEW FRONT|RIGHT|LEFT|BACK|BOTTOM|ISO|DIMETRIC|TRIMETRIC|STANDARD
-    /// [SCALE <factor>] [ROTATE <deg>]`: one projected orthographic or
-    /// axonometric view on the sheet. `SCALE` and `ROTATE` (case-insensitive,
+    /// [SCALE <factor>] [ROTATE <deg>] [HIDDEN]`: one projected orthographic
+    /// or axonometric view on the sheet. `SCALE` and `ROTATE` (case-insensitive,
     /// either order, each at most once) are optional; an omitted scale is
     /// `1.0`, the accepted scale range is `(0, 1000]`, and `ROTATE` takes any
-    /// finite number of degrees. `STANDARD` with `ROTATE` is syntactically
+    /// finite number of degrees. `HIDDEN` is a standalone case-insensitive
+    /// token accepted at most once in any position; the host restricts it to
+    /// `FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM` (and refuses `ROTATE`) by
+    /// `drawing.view_hidden`. `STANDARD` with `ROTATE` is syntactically
     /// accepted here and refused by the host's `drawing.view_rotate` check.
     pub(crate) fn drawview_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         let parts: Vec<&str> = argument.split_whitespace().collect();
@@ -257,9 +260,21 @@ impl super::super::CadSession {
         let mut scale = 1.0;
         let mut rotate: Option<f64> = None;
         let mut seen_scale = false;
+        let mut hidden = false;
         let mut index = 1;
         while index < parts.len() {
             let keyword = parts[index];
+            if keyword.eq_ignore_ascii_case("HIDDEN") {
+                if hidden {
+                    return self.refuse_argument(format!(
+                        "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>] \
+                         [ROTATE <deg>] [HIDDEN] at most once each; got {text}"
+                    ));
+                }
+                hidden = true;
+                index += 1;
+                continue;
+            }
             let Some(value) = parts.get(index + 1).copied() else {
                 return self.refuse_argument(format!(
                     "drawing.view_argument: DRAWVIEW takes <DIRECTION> [SCALE <factor>] \
@@ -321,6 +336,7 @@ impl super::super::CadSession {
                 direction,
                 scale,
                 rotate,
+                hidden,
             }),
         )
     }

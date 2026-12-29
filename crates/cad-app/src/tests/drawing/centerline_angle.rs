@@ -597,6 +597,7 @@ fn front_copy_non_parallel_lines_write_the_paper_angle_bisector() {
             direction: "FRONT".into(),
             scale: 1.0,
             rotate: None,
+            hidden: false,
         }),
     )
     .expect("DRAWVIEW FRONT");

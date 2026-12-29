@@ -438,7 +438,10 @@ pub enum CommandPayload {
     },
     FeatureDelete(crate::FeatureOrderInput),
     FeatureReorder(crate::FeatureReorderInput),
-    /// `DRAWVIEW <direction> [SCALE <factor>]`: one projected drawing view with its optional paper scale (`1.0` = the untransformed fit).
+    /// `DRAWVIEW <direction> [SCALE <factor>] [ROTATE <deg>] [HIDDEN]`: one
+    /// projected drawing view with its optional paper scale (`1.0` = the
+    /// untransformed fit); `HIDDEN` adds visible + hidden-line layers for the
+    /// five orthographic directions only.
     DrawingView(crate::DrawingViewInput),
     Make2D(crate::Make2DInput),
     /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`

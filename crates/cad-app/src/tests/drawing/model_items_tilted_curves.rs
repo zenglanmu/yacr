@@ -64,6 +64,7 @@ fn drawview_rotated(
             direction: direction.into(),
             scale: 1.0,
             rotate,
+            hidden: false,
         }),
     )
     .unwrap_or_else(|error| panic!("DRAWVIEW {direction} rotate {rotate:?}: {error}"));

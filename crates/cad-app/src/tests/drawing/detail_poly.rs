@@ -520,6 +520,7 @@ fn poly_detail_after_a_side_view_takes_the_right_bottom_band() {
                 direction: "FRONT".into(),
                 scale: 1.0,
                 rotate: None,
+                hidden: false,
             }),
         },
     )

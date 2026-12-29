@@ -199,6 +199,7 @@ fn drawview(direction: &str) -> CommandPayload {
         direction: direction.into(),
         scale: 1.0,
         rotate: None,
+        hidden: false,
     })
 }
 

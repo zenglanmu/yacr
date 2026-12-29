@@ -56,6 +56,7 @@ fn drawview_scaled(direction: &str, scale: f64) -> CommandPayload {
         direction: direction.into(),
         scale,
         rotate: None,
+        hidden: false,
     })
 }
 

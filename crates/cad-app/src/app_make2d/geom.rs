@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use cad_db::DrawingDatabase;
+use cad_db::{DbEntity, DrawingDatabase};
 use cad_domain::{Body3d, Mesh, Point3, SemanticGeometry, SpaceId};
 use cad_geometry::{tessellate_geometry, TessellationParams};
 
@@ -157,6 +157,19 @@ pub(crate) fn collect(
     progress: &mut dyn FnMut(u64, u64),
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Option<Scene> {
+    collect_filtered(drawing, axes, |_| true, progress, cancelled)
+}
+
+/// [`collect`] restricted to the model-space entities accepted by `include`.
+/// The caller uses this to keep drawing-copy layers (`VIEW_*` etc.) out of a
+/// projection while leaving `MAKE2D`'s historical all-model scan untouched.
+pub(crate) fn collect_filtered(
+    drawing: &DrawingDatabase,
+    axes: &ViewAxes,
+    include: impl Fn(&DbEntity) -> bool,
+    progress: &mut dyn FnMut(u64, u64),
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Option<Scene> {
     let params = TessellationParams {
         tolerance: 0.001,
         max_segments: 2048,
@@ -176,12 +189,12 @@ pub(crate) fn collect(
     let mut seen: HashMap<EdgeKey, Segment> = HashMap::new();
     let total = drawing
         .entities()
-        .filter(|entity| entity.space == SpaceId::Model)
+        .filter(|entity| entity.space == SpaceId::Model && include(entity))
         .count() as u64;
     progress(0, total);
     for (scanned, entity) in drawing
         .entities()
-        .filter(|entity| entity.space == SpaceId::Model)
+        .filter(|entity| entity.space == SpaceId::Model && include(entity))
         .enumerate()
     {
         // A bounded cancellation/progress interval: the callback itself is

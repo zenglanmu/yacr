@@ -140,6 +140,7 @@ fn drawview_front(app: &mut Application, session: &mut SessionState) {
             direction: "FRONT".into(),
             scale: 1.0,
             rotate: None,
+            hidden: false,
         }),
     )
     .expect("DRAWVIEW FRONT");

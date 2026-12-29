@@ -53,6 +53,10 @@ pub struct DrawingViewInput {
     /// copy's own pre-rotation projected bounds centre. Any finite value is
     /// accepted; it only applies to a single projected view, not `STANDARD`.
     pub rotate: Option<f64>,
+    /// Write visible + hidden lines for an orthographic projected view
+    /// (`FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM`); refused for `STANDARD`,
+    /// axonometric views and any `ROTATE`.
+    pub hidden: bool,
 }
 
 fn invalid(code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -299,11 +303,12 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let (direction, scale, rotate) = match &command.payload {
+        let (direction, scale, rotate, hidden) = match &command.payload {
             CommandPayload::DrawingView(input) => (
                 input.direction.to_ascii_uppercase(),
                 view_scale(input.scale)?,
                 input.rotate,
+                input.hidden,
             ),
             _ => {
                 return Err(invalid(
@@ -312,14 +317,22 @@ impl Application {
                 ))
             }
         };
-        if direction == "STANDARD" && rotate.is_some() {
-            return Err(invalid(
-                "drawing.view_rotate",
-                "DRAWVIEW STANDARD does not take ROTATE; rotate one projected view instead",
-            ));
-        }
         if direction == "STANDARD" {
+            if hidden {
+                return Err(crate::app_drawing_view_hlr::hidden_orthographic_only());
+            }
+            if rotate.is_some() {
+                return Err(invalid(
+                    "drawing.view_rotate",
+                    "DRAWVIEW STANDARD does not take ROTATE; rotate one projected view instead",
+                ));
+            }
             return self.draw_standard_views(session, command, scale);
+        }
+        if let Some(error) =
+            crate::app_drawing_view_hlr::hidden_argument_error(hidden, &direction, rotate)
+        {
+            return Err(error);
         }
         if let Some(angle) = rotate {
             if !angle.is_finite() {
@@ -339,6 +352,9 @@ impl Application {
                  ISO, DIMETRIC, TRIMETRIC and STANDARD; got {direction}"
             )));
         };
+        if hidden {
+            return self.draw_view_hidden(session, command, &direction, scale);
+        }
         let SpaceId::Paper(layout_id) = session.active_space else {
             return Err(invalid(
                 "drawing.no_sheet",

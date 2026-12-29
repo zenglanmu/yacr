@@ -545,6 +545,7 @@ fn sheetformat_migrates_a_sheet_whose_border_is_incomplete() {
             direction: "FRONT".into(),
             scale: 1.0,
             rotate: None,
+            hidden: false,
         }),
     )
     .expect("DRAWVIEW FRONT");

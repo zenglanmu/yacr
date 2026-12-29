@@ -39,7 +39,7 @@
 mod commit;
 mod compute;
 pub(crate) mod geom;
-mod hlr;
+pub(crate) mod hlr;
 mod job;
 #[cfg(test)]
 mod tests;

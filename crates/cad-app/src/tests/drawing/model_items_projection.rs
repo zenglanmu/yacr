@@ -59,6 +59,7 @@ fn drawview(app: &mut Application, session: &mut SessionState, direction: &str) 
             direction: direction.into(),
             scale: 1.0,
             rotate: None,
+            hidden: false,
         }),
     )
     .unwrap_or_else(|error| panic!("DRAWVIEW {direction}: {error}"));

@@ -88,6 +88,7 @@ fn make_drawing_and_front_view(controller: &mut HostController, rotate: Option<f
             direction: "FRONT".into(),
             scale: 1.0,
             rotate,
+            hidden: false,
         }),
     );
 }

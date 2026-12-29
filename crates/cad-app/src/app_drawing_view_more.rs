@@ -34,8 +34,9 @@ use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, Drawin
 const MAX_VIEWPORTS: usize = 5;
 
 /// True when the layout consists entirely of `DRAWVIEW`-created projected
-/// views: `VIEW_TOP` exists and every viewport shows exactly one `VIEW_*` copy
-/// layer (its only unfrozen copy-geometry layer). Other layouts (a section or
+/// views: `VIEW_TOP` exists and every viewport shows either one `VIEW_*` copy
+/// layer or the paired `VIEW_<dir>` + `VIEW_HIDDEN_<dir>` hidden-line layers
+/// (its only unfrozen copy-geometry layers). Other layouts (a section or
 /// detail viewport, an imported view or a manual viewport) keep their old
 /// `drawing.view_limit` refusal.
 pub(crate) fn is_projected_view_layout(drawing: &DrawingDatabase, layout: &Layout) -> bool {
@@ -45,34 +46,59 @@ pub(crate) fn is_projected_view_layout(drawing: &DrawingDatabase, layout: &Layou
     {
         return false;
     }
-    layout.viewports.iter().all(|viewport| {
-        let mut copies = drawing.layers().filter(|layer| {
-            crate::app_drawing_items::is_dimension_copy_layer(&layer.name)
-                && !viewport
-                    .layer_overrides
-                    .get(&layer.id)
-                    .copied()
-                    .unwrap_or(false)
-        });
-        let Some(only) = copies.next() else {
-            return false;
-        };
-        copies.next().is_none() && only.name.to_ascii_uppercase().starts_with("VIEW_")
-    })
+    layout
+        .viewports
+        .iter()
+        .all(|viewport| projected_view_layer_ids(drawing, viewport).is_some())
 }
 
-/// The sole visible copy-geometry layer of a projected viewport.
-fn sole_visible_copy_layer(drawing: &DrawingDatabase, viewport: &PaperViewport) -> Option<LayerId> {
-    let mut layers = drawing.layers().filter(|layer| {
+/// The unfrozen copy-geometry layers of one projected viewport: one `VIEW_*`
+/// layer for a plain projected view, or the visible `VIEW_<dir>` layer plus its
+/// paired `VIEW_HIDDEN_<dir>` layer for a `DRAWVIEW ... HIDDEN` view. The
+/// visible layer is always first.
+pub(crate) fn projected_view_layer_ids(
+    drawing: &DrawingDatabase,
+    viewport: &PaperViewport,
+) -> Option<Vec<LayerId>> {
+    let copies: Vec<&cad_db::Layer> = drawing
+        .layers()
+        .filter(|layer| {
         crate::app_drawing_items::is_dimension_copy_layer(&layer.name)
             && !viewport
                 .layer_overrides
                 .get(&layer.id)
                 .copied()
                 .unwrap_or(false)
-    });
-    let only = layers.next()?;
-    layers.next().is_none().then_some(only.id)
+        })
+        .collect();
+    if copies.len() == 1 {
+        let only = copies[0];
+        return only
+            .name
+            .to_ascii_uppercase()
+            .starts_with("VIEW_")
+            .then_some(vec![only.id]);
+    }
+    if copies.len() != 2 {
+        return None;
+    }
+    let is_hidden = |name: &str| name.to_ascii_uppercase().starts_with("VIEW_HIDDEN_");
+    let (base, hidden) = if !is_hidden(&copies[0].name) && is_hidden(&copies[1].name) {
+        (copies[0], copies[1])
+    } else if !is_hidden(&copies[1].name) && is_hidden(&copies[0].name) {
+        (copies[1], copies[0])
+    } else {
+        return None;
+    };
+    let base_upper = base.name.to_ascii_uppercase();
+    let direction = base_upper.strip_prefix("VIEW_")?;
+    if direction.is_empty() || direction.starts_with("HIDDEN_") {
+        return None;
+    }
+    if hidden.name.to_ascii_uppercase() != format!("VIEW_HIDDEN_{direction}") {
+        return None;
+    }
+    Some(vec![base.id, hidden.id])
 }
 
 fn clip_bounds(clip: &[Point3]) -> ((f64, f64), (f64, f64)) {
@@ -99,7 +125,7 @@ fn fit_base(min: Point3, max: Point3, clip: ((f64, f64), (f64, f64))) -> f64 {
 /// Re-fit an existing projected viewport into its new band, preserving the
 /// `SCALE` factor it was originally drawn with (the stored matrix diagonal is
 /// `1 / (fit_base * scale)`).
-fn refit_existing_viewport(
+pub(crate) fn refit_existing_viewport(
     viewport: &mut PaperViewport,
     new_clip: ((f64, f64), (f64, f64)),
     min: Point3,
@@ -234,7 +260,7 @@ impl Application {
         };
         let mut viewports = layout.viewports.clone();
         for (index, viewport) in viewports.iter_mut().enumerate() {
-            let own = sole_visible_copy_layer(&candidate, viewport).ok_or_else(|| {
+            let own_layers = projected_view_layer_ids(&candidate, viewport).ok_or_else(|| {
                 invalid(
                     "drawing.view_limit",
                     "this build supports one projected side view per sheet",
@@ -242,7 +268,7 @@ impl Application {
             })?;
             let own_entities: Vec<DbEntity> = candidate
                 .entities()
-                .filter(|entity| entity.layer == own)
+                .filter(|entity| own_layers.contains(&entity.layer))
                 .cloned()
                 .collect();
             let (min, max) = bounds_of(&own_entities).ok_or_else(|| {

@@ -679,6 +679,7 @@ fn smart_dim_model_ellipse_ignores_a_drawview_rotate_record_for_the_first_view()
             direction: "ISO".into(),
             scale: 1.0,
             rotate: Some(30.0),
+            hidden: false,
         }),
     )
     .expect("DRAWVIEW ISO ROTATE 30");

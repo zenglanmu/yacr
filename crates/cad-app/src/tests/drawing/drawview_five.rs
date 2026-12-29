@@ -28,6 +28,7 @@ fn run_view(
             direction: direction.into(),
             scale,
             rotate,
+            hidden: false,
         }),
     )
 }

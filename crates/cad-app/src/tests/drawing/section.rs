@@ -265,6 +265,7 @@ fn sectionview_refuses_a_second_section_or_a_three_view_sheet() {
                 direction: "STANDARD".into(),
                 scale: 1.0,
                 rotate: None,
+                hidden: false,
             }),
         },
     )

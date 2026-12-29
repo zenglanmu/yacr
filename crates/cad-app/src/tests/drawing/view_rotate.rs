@@ -14,6 +14,7 @@ fn drawview_rotated(direction: &str, scale: f64, rotate: Option<f64>) -> Command
         direction: direction.into(),
         scale,
         rotate,
+        hidden: false,
     })
 }
 
