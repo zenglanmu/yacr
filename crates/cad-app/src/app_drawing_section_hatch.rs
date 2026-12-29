@@ -269,7 +269,7 @@ pub(crate) fn section_hatch(
         ((x1, y1), (x0, y1)),
         ((x0, y1), (x0, y0)),
     ];
-    let mut truncated = false;
+    let truncated;
     let mut lines_emitted = 0usize;
     match pattern.unwrap_or(SectionPattern::Ansi31) {
         SectionPattern::Ansi31 => {

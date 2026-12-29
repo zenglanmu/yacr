@@ -108,7 +108,9 @@ fn ansi37_family1_hitting_the_cap_sets_truncated_and_skips_family2() {
     }
     // The crossing family 2 (angle 90°) would be vertical; none is present.
     assert!(
-        hatch.iter().all(|&((x1, y1), (x2, y2))| (y1 - y2).abs() < EPS),
+        hatch
+            .iter()
+            .all(|&((_x1, y1), (_x2, y2))| (y1 - y2).abs() < EPS),
         "no vertical family-2 line"
     );
     // The next family-1 candidate still lies inside the 100-high rectangle.
@@ -418,14 +420,14 @@ fn family1_cap_command_reports_truncated_and_keeps_one_step_undo() {
             .expect("sheet")
             .id;
         let before_cut = app.workspace.documents[&DocumentId(1)].drawing.revision();
-        let outcome = cut_with(&mut app, &mut session, 10.0, 60.0, 0.0, scale, pattern)
-            .expect("section");
+        let outcome =
+            cut_with(&mut app, &mut session, 10.0, 60.0, 0.0, scale, pattern).expect("section");
         assert_eq!(outcome.diagnostics.len(), 2);
         assert_eq!(outcome.diagnostics[0].code, "drawing.section_created");
         assert!(
-            outcome.diagnostics[0]
-                .message
-                .contains(&format!("({expected_rows} rows, hatch 0 deg, scale {scale})")),
+            outcome.diagnostics[0].message.contains(&format!(
+                "({expected_rows} rows, hatch 0 deg, scale {scale})"
+            )),
             "{}",
             outcome.diagnostics[0].message
         );
