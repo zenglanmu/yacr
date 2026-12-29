@@ -475,8 +475,8 @@ fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_accepted() {
             .get(&(DocumentId(1), layout, visible))
             .copied();
         match rotate {
-            Some(_) => assert_eq!(record, Some((90.0, (5.0, 5.0)))),
-            None => assert_eq!(record, None),
+            Some(deg) if deg != 0.0 => assert_eq!(record, Some((90.0, (5.0, 5.0)))),
+            _ => assert_eq!(record, None),
         }
     }
     let (mut app, mut session) = sheet_app(hidden_fixture());

@@ -677,6 +677,8 @@ pub(crate) fn drawview_hidden_argument_is_orthographic_only_and_at_most_once() {
         ("RIGHT HIDDEN SCALE 2", "DRAWVIEW RIGHT HIDDEN SCALE 2"),
         ("BACK SCALE 0.5 HIDDEN", "DRAWVIEW BACK SCALE 0.5 HIDDEN"),
         ("BOTTOM HIDDEN", "DRAWVIEW BOTTOM HIDDEN"),
+        ("FRONT HIDDEN ROTATE 90", "DRAWVIEW FRONT HIDDEN ROTATE 90"),
+        ("FRONT ROTATE 0 HIDDEN", "DRAWVIEW FRONT ROTATE 0 HIDDEN"),
     ] {
         let error = session.drawview_argument(argument, text).unwrap_err();
         assert!(
@@ -695,8 +697,6 @@ pub(crate) fn drawview_hidden_argument_is_orthographic_only_and_at_most_once() {
         ("ISO HIDDEN", "DRAWVIEW ISO HIDDEN"),
         ("DIMETRIC HIDDEN", "DRAWVIEW DIMETRIC HIDDEN"),
         ("TRIMETRIC HIDDEN", "DRAWVIEW TRIMETRIC HIDDEN"),
-        ("FRONT HIDDEN ROTATE 90", "DRAWVIEW FRONT HIDDEN ROTATE 90"),
-        ("FRONT ROTATE 0 HIDDEN", "DRAWVIEW FRONT ROTATE 0 HIDDEN"),
     ] {
         let error = session.drawview_argument(argument, text).unwrap_err();
         assert!(

@@ -10,6 +10,7 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::hidden_view_selection_helpers::*;
+use super::hidden_view_selection_helpers::{revision, viewport_transform};
 use super::view_curves_helpers::*;
 use super::*;
 
@@ -396,7 +397,7 @@ fn hidden_rotate_30_and_45_transform_every_pair_copy_exactly() {
         );
         let sheet = drawing(&app).layout(layout_id).expect("sheet");
         let region = crate::app_drawing_sheet::layout_view_region(drawing(&app), layout_id);
-        let ((min_x, min_y), (max_x, max_y)) = region;
+        let ((_min_x, min_y), (max_x, max_y)) = region;
         let (_left_max, right_min) = crate::app_drawing_sheet::two_band_split(region);
         let expected = crate::app_drawing_view::fit_transform_scaled(
             point3(rotated.0 .0, rotated.0 .1, 0.0),

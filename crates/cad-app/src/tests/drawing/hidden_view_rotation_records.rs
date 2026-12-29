@@ -6,6 +6,7 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::hidden_view_selection_helpers::*;
+use super::hidden_view_selection_helpers::{revision, viewport_transform};
 use super::view_curves_helpers::*;
 use super::*;
 
@@ -324,14 +325,22 @@ fn rotated_hidden_view_record_and_pair_geometry_survive_snapshot_reinstall() {
         "install restores the visible-layer keyed record"
     );
     let reopened_drawing = reopened.drawing().expect("drawing");
+    // `draw_order` is a runtime value: the snapshot decoder hydrates 0 for it
+    // (see cad-db snapshot elements). Compare the persisted identity, layer,
+    // space and rotated geometry instead of the live runtime draw order.
+    let comparable = |rows: &[DbEntity]| -> Vec<(EntityId, LayerId, SpaceId, SemanticGeometry)> {
+        rows.iter()
+            .map(|row| (row.id, row.layer, row.space.clone(), row.geometry.clone()))
+            .collect()
+    };
     assert_eq!(
-        layer_entities(&reopened_drawing, "VIEW_FRONT"),
-        before_visible,
+        comparable(&layer_entities(&reopened_drawing, "VIEW_FRONT")),
+        comparable(&before_visible),
         "reopened visible rotated geometry"
     );
     assert_eq!(
-        layer_entities(&reopened_drawing, "VIEW_HIDDEN_FRONT"),
-        before_hidden,
+        comparable(&layer_entities(&reopened_drawing, "VIEW_HIDDEN_FRONT")),
+        comparable(&before_hidden),
         "reopened hidden rotated geometry"
     );
     assert_eq!(
