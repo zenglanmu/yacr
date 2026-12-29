@@ -1,4 +1,5 @@
-//! `ROOM` / `BIMAREA` / `BIMSPACE`: bind a selected closed straight boundary.
+//! `ROOM` / `BIMAREA` / `BIMSPACE` / `BIMZONE` / `HVACZONE`: bind a selected
+//! closed straight boundary.
 //!
 //! One shared region-kind path owns boundary validation, area/perimeter, the
 //! boundary polyline, the centroid area label, the level association and the
@@ -15,6 +16,8 @@ pub(crate) enum RegionKind {
     Room,
     BimArea,
     BimSpace,
+    Zone,
+    HvacZone,
 }
 
 impl RegionKind {
@@ -23,6 +26,8 @@ impl RegionKind {
             RegionKind::Room => "room",
             RegionKind::BimArea => "area",
             RegionKind::BimSpace => "space",
+            RegionKind::Zone => "zone",
+            RegionKind::HvacZone => "hvac_zone",
         }
     }
 
@@ -31,6 +36,8 @@ impl RegionKind {
             RegionKind::Room => "Room Data",
             RegionKind::BimArea => "Area Data",
             RegionKind::BimSpace => "Space Data",
+            RegionKind::Zone => "Zone Data",
+            RegionKind::HvacZone => "HVAC Zone Data",
         }
     }
 
@@ -39,6 +46,8 @@ impl RegionKind {
             RegionKind::Room => "Room",
             RegionKind::BimArea => "Area",
             RegionKind::BimSpace => "Space",
+            RegionKind::Zone => "Zone",
+            RegionKind::HvacZone => "HvacZone",
         }
     }
 
@@ -47,6 +56,8 @@ impl RegionKind {
             RegionKind::Room => "room",
             RegionKind::BimArea => "bimarea",
             RegionKind::BimSpace => "bimspace",
+            RegionKind::Zone => "bimzone",
+            RegionKind::HvacZone => "hvaczone",
         }
     }
 
@@ -55,12 +66,15 @@ impl RegionKind {
             RegionKind::Room => "ROOM",
             RegionKind::BimArea => "BIMAREA",
             RegionKind::BimSpace => "BIMSPACE",
+            RegionKind::Zone => "BIMZONE",
+            RegionKind::HvacZone => "HVACZONE",
         }
     }
 }
 
 impl Application {
-    /// `ROOM` / `BIMAREA` / `BIMSPACE`: bind the selected closed boundary.
+    /// `ROOM` / `BIMAREA` / `BIMSPACE` / `BIMZONE` / `HVACZONE`: bind the
+    /// selected closed boundary.
     pub(crate) fn build_region(
         &mut self,
         session: &mut SessionState,
@@ -71,7 +85,12 @@ impl Application {
         let name = match (&command.payload, kind) {
             (CommandPayload::Architecture(ArchCommand::Room(input)), RegionKind::Room)
             | (CommandPayload::Architecture(ArchCommand::BimArea(input)), RegionKind::BimArea)
-            | (CommandPayload::Architecture(ArchCommand::BimSpace(input)), RegionKind::BimSpace) => {
+            | (CommandPayload::Architecture(ArchCommand::BimSpace(input)), RegionKind::BimSpace)
+            | (CommandPayload::Architecture(ArchCommand::BimZone(input)), RegionKind::Zone)
+            | (
+                CommandPayload::Architecture(ArchCommand::HvacZone(input)),
+                RegionKind::HvacZone,
+            ) => {
                 validate_name(&format!("{marker}.name"), &input.name)?
             }
             (CommandPayload::None, _) => auto_name(
