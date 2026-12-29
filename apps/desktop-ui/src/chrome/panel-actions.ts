@@ -82,6 +82,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Structure > Reinforcement cover row: show the tray and open the
   // cover settings panel, which dispatches `COVER <distance> [name]`.
   cover: () => focusTrayPanel('bim.cover'),
+  // The BIM Manage > Project Settings phasing row: show the tray and open the
+  // phasing panel, which dispatches `PHASING <name>`.
+  phasing: () => focusTrayPanel('bim.phasing'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),

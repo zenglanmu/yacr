@@ -438,6 +438,11 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "ROOFBYFACE",
             "WORKPLANESET",
             "WORKPLANESHOW",
+            // The round-7 BIM typed lines.
+            "PHASING",
+            "CURTAINBYFACE",
+            "SHORTEN",
+            "MITER",
             // The typed UCS family and point-cloud attach forms.
             "UCS",
             "UCSMAN",

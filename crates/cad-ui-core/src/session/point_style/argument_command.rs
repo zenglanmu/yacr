@@ -399,6 +399,13 @@ impl CadSession {
             super::super::commands::WORKPLANESHOW_SELECTOR => {
                 self.work_plane_show_argument(argument, text)
             }
+            // The round-7 BIM typed lines.
+            super::super::commands::PHASING_SELECTOR => self.phasing_argument(argument, text),
+            super::super::commands::CURTAINBYFACE_SELECTOR => {
+                self.curtain_by_face_argument(argument, text)
+            }
+            super::super::commands::SHORTEN_SELECTOR => self.shorten_argument(argument, text),
+            super::super::commands::MITER_SELECTOR => self.miter_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

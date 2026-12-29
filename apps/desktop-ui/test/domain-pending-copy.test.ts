@@ -78,9 +78,21 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.match(en['bim.pending.kernel'], /system browser\/check reports are available/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /钢筋保护层/);
   assert.doesNotMatch(en['bim.pending.kernel'], /rebar cover/i);
-  assert.match(zh['bim.pending.kernel'], /按面建幕墙/);
+  // Curtain systems by face and phasing are live now: the pending sentence
+  // must not list them among the unsupported operations.
+  const zhUnavailable = zh['bim.pending.kernel']
+    .split('。')
+    .find(sentence => sentence.includes('非矩形') && sentence.includes('暂不可用')) ?? '';
+  const enUnavailable = en['bim.pending.kernel']
+    .split('.')
+    .find(sentence => sentence.includes('Non-rectangular') && sentence.includes('not available yet')) ?? '';
+  assert.ok(zhUnavailable.length > 0, 'zh pending sentence is present');
+  assert.ok(enUnavailable.length > 0, 'en pending sentence is present');
+  assert.doesNotMatch(zhUnavailable, /按面建幕墙/);
+  assert.doesNotMatch(zhUnavailable, /阶段/);
+  assert.doesNotMatch(enUnavailable, /face-based curtains/i);
+  assert.doesNotMatch(enUnavailable, /phasing/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /按面建墙\/屋顶/);
-  assert.match(en['bim.pending.kernel'], /face-based curtains/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
   assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
   assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);

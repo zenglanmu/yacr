@@ -145,9 +145,9 @@ const CONNECTIONS = panel('bim.connections', 'bim.panel.connections', [
 
 // --- Steel ----------------------------------------------------------------
 //
-// Revit 2024+ ships a dedicated Steel tab. This build has no steel connection or
-// fabrication kernel, so every row is an explicit pending item under its own
-// sentence instead of a dead live button.
+// Revit 2024+ ships a dedicated Steel tab. Steel connections and the corner-cut /
+// cope fabrication tools remain explicit pending items under their own sentence;
+// the plate, bolt, weld, shorten and miter rows dispatch real commands.
 const STEEL_CONNECTIONS = panel('bim.steel_connections', 'bim.panel.connections', [
   pending('bim.structural_connection', 'bim.item.structural_connection', 'bimStructuralConnection', true, 'bim.pending.steel'),
   pending('bim.steel_automation', 'bim.item.steel_automation', 'settings', false, 'bim.pending.steel'),
@@ -162,11 +162,11 @@ const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
 const MODIFIERS = panel('bim.modifiers', 'bim.panel.modifiers', [
   pending('bim.corner_cut', 'bim.item.corner_cut', 'trim', false, 'bim.pending.steel'),
   pending('bim.cope', 'bim.item.cope', 'offset', false, 'bim.pending.steel'),
-  pending('bim.shorten', 'bim.item.shorten', 'stretch', false, 'bim.pending.steel'),
+  { id: 'bim.shorten', labelKey: 'bim.item.shorten', icon: 'stretch', command: 'SHORTEN' },
 ]);
 
 const PARAMETRIC_CUTS = panel('bim.parametric_cuts', 'bim.panel.parametric_cuts', [
-  pending('bim.miter', 'bim.item.miter', 'trim', true, 'bim.pending.steel'),
+  { id: 'bim.miter', labelKey: 'bim.item.miter', icon: 'trim', command: 'MITER', large: true },
 ]);
 
 const WORK_PLANE = panel('bim.work_plane', 'bim.panel.work_plane', [
@@ -321,7 +321,7 @@ const MASSING = panel('bim.massing', 'bim.panel.massing', [
 const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
   { id: 'bim.wall_by_face', labelKey: 'bim.item.wall_by_face', icon: 'rectang', command: 'WALLBYFACE', large: true },
   { id: 'bim.roof_by_face', labelKey: 'bim.item.roof_by_face', icon: 'home', command: 'ROOFBYFACE' },
-  pending('bim.curtain_by_face', 'bim.item.curtain_by_face', 'grid'),
+  { id: 'bim.curtain_by_face', labelKey: 'bim.item.curtain_by_face', icon: 'grid', command: 'CURTAINBYFACE' },
 ]);
 
 const SITE = panel('bim.site', 'bim.panel.site', [
@@ -431,7 +431,7 @@ const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
 
 const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settings', [
   { id: 'bim.units', labelKey: 'bim.item.project_units', icon: 'distance', command: 'UNITS', large: true },
-  pending('bim.phasing', 'bim.item.phasing', 'layers'),
+  { id: 'bim.phasing', labelKey: 'bim.item.phasing', icon: 'layers', action: SHELL_ACTIONS.phasing },
 ]);
 
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [

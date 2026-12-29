@@ -165,6 +165,15 @@ pub const ROOFBYFACE_SELECTOR: &str = "ROOFBYFACE";
 pub const WORKPLANESET_SELECTOR: &str = "WORKPLANESET";
 /// `WORKPLANESHOW [ON|OFF|TOGGLE]`: the session work-plane grid switch.
 pub const WORKPLANESHOW_SELECTOR: &str = "WORKPLANESHOW";
+/// `PHASING <name>`: set or add the document's active project phase.
+pub const PHASING_SELECTOR: &str = "PHASING";
+/// `CURTAINBYFACE <spacing> <mullion> <depth> [name]`: a curtain mullion grid
+/// on one selected planar face.
+pub const CURTAINBYFACE_SELECTOR: &str = "CURTAINBYFACE";
+/// `SHORTEN <START|END> <distance>`: trim one end of a selected steel member.
+pub const SHORTEN_SELECTOR: &str = "SHORTEN";
+/// `MITER <START|END> <angle_deg>`: bevel one end of a selected steel member.
+pub const MITER_SELECTOR: &str = "MITER";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -714,6 +723,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     ROOFBYFACE_SELECTOR,
     WORKPLANESET_SELECTOR,
     WORKPLANESHOW_SELECTOR,
+    // The round-7 BIM typed lines.
+    PHASING_SELECTOR,
+    CURTAINBYFACE_SELECTOR,
+    SHORTEN_SELECTOR,
+    MITER_SELECTOR,
     // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
     // selectors keep their name-only report/default dispatch.
     UCS_SELECTOR,

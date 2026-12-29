@@ -187,6 +187,10 @@ impl Application {
             | CommandId::RebarCover
             | CommandId::WallByFace
             | CommandId::RoofByFace
+            | CommandId::Phasing
+            | CommandId::CurtainByFace
+            | CommandId::Shorten
+            | CommandId::Miter
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

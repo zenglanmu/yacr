@@ -3612,7 +3612,7 @@
   "bim.item.link_ifc_model": "Link IFC Model",
   "bim.item.tag": "Element Tag",
   "bim.item.material_tag": "Material Tag",
-  "bim.pending.kernel": "This tool is not available yet: it needs BIM operations that the current application does not support. Walls, doors/windows, rectangular openings, floors, roofs, rooms and family-library browse/select have working commands; railings, trusses, wall and pile foundations, rebar, mechanical equipment, plumbing fixtures, electrical equipment, lighting fixtures, duct fittings, pipe fittings, tags and symbols also work; the Schedules panel and BIMEXPORT <path.csv> also work; rectangular openings can be cut in walls, floors and roofs; callouts and duplicate views, toposurfaces and building pads, zones and HVAC zones, in-place mass, material tags and color-fill legends also work; steel plates, bolts and welds can be created, and the system browser/check reports are available. Non-rectangular/freestanding and anchored openings, color schemes, connections, links, family loading/type editing, legend data, face-based curtains, copy/monitor and coordination review, worksharing and phasing are not available yet. This tool creates or modifies nothing.",
+  "bim.pending.kernel": "This tool is not available yet: it needs BIM operations that the current application does not support. Walls, doors/windows, rectangular openings, floors, roofs, rooms and family-library browse/select have working commands; railings, trusses, wall and pile foundations, rebar, mechanical equipment, plumbing fixtures, electrical equipment, lighting fixtures, duct fittings, pipe fittings, tags and symbols also work; the Schedules panel and BIMEXPORT <path.csv> also work; rectangular openings can be cut in walls, floors and roofs; callouts and duplicate views, toposurfaces and building pads, zones and HVAC zones, in-place mass, material tags and color-fill legends also work; steel plates, bolts and welds can be created, and the system browser/check reports are available. Non-rectangular/freestanding and anchored openings, color schemes, connections, links, family loading/type editing, legend data, independent schedule objects, copy/monitor and coordination review and worksharing are not available yet. This tool creates or modifies nothing.",
   "bim.schedule.group_by": "Group by",
   "bim.schedule.all": "All components",
   "bim.schedule.select": "Select",
@@ -3647,7 +3647,7 @@
   "bim.item.precast_element": "Precast Element",
   "bim.item.precast_rebar": "Precast Reinforcement",
   "bim.item.segmentation": "Segmentation",
-  "bim.pending.steel": "Steel connections and parametric cuts are not supported yet; steel plates, bolts, welds and work plane tools have working commands.",
+  "bim.pending.steel": "Steel connections, corner cuts and copes are not supported yet; steel plates, bolts, welds, shorten, miter and work plane tools can be created.",
   "bim.pending.precast": "Precast elements, segmentation and precast reinforcement are not supported yet.",
   "bim.dock.browser.no_document": "No document is open.",
   "bim.dock.browser.no_match": "No matching items.",
@@ -11300,5 +11300,9 @@
   "bim.cover.distance": "Cover thickness",
   "bim.cover.name": "Name",
   "bim.cover.apply": "Apply",
-  "bim.cover.invalid": "Enter a cover thickness greater than 0."
+  "bim.cover.invalid": "Enter a cover thickness greater than 0.",
+  "bim.phasing.hint": "Set or add a project phase and make it the active phase.",
+  "bim.phasing.name": "Phase name",
+  "bim.phasing.apply": "Apply",
+  "bim.phasing.invalid": "Enter a phase name."
 }

@@ -220,6 +220,12 @@ impl CommandId {
                 | Self::RebarCover
                 | Self::WallByFace
                 | Self::RoofByFace
+                // The round-7 BIM writes: phasing, curtain systems by face and
+                // the steel member end modifiers all write the document.
+                | Self::Phasing
+                | Self::CurtainByFace
+                | Self::Shorten
+                | Self::Miter
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

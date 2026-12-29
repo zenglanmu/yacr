@@ -24,13 +24,11 @@
 //     the four equipment families (`MECHANICALEQUIPMENT`/`PLUMBINGFIXTURE`/
 //     `ELECTRICALEQUIPMENT`/`LIGHTINGFIXTURE`), `DUCTFITTING`/`PIPEFITTING` and
 //     the static `TAG`/`SYMBOL` annotations are live too;
-//   * non-rectangular/freestanding and anchored openings, color schemes,
-//     rebar cover, connections, zones/system checks, links and family
-//     loading, legends, massing/site, worksharing/coordination,
-//     callouts/view duplication, phasing and add-in manifests still have **no
-//     kernel operation** and stay `RibbonPendingItem`s in their reference
-//     position, disabled, naming the missing capability instead of pretending
-//     to run;
+//   * color schemes, connections, links and family loading, copy/monitor and
+//     coordination review, worksharing, and the remaining steel connection /
+//     corner-cut / cope tools still have **no kernel operation** and stay
+//     `RibbonPendingItem`s in their reference position, disabled, naming the
+//     missing capability instead of pretending to run;
 //   * generic commands that do exist (`MOVE`, `EXTRUDE`, `DIST`, `XATTACH`,
 //     `PDFIMPORT`, `PURGE`, `AUDIT`, `PARAMETERS`, the BIM browse panel, ...)
 //     keep their stable token and therefore pass the one shared admission.
