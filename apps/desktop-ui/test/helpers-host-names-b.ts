@@ -151,6 +151,11 @@ export const HOST_NAMES_TAIL: string[] = [
   // BIM expansion: circulation, ceiling, foundation, MEP runs and named regions.
   'CEILING', 'STAIR', 'RAMP', 'FOOTING', 'DUCT', 'CABLETRAY', 'PIPE', 'CONDUIT',
   'BIMAREA', 'BIMSPACE',
+  // Round-1 BIM elements: railing/truss, foundations, rebar, equipment,
+  // fittings, tag and symbol.
+  'RAILING', 'TRUSS', 'WALLFOUNDATION', 'PILEFOUNDATION', 'REBAR', 'REBARSET',
+  'MECHANICALEQUIPMENT', 'PLUMBINGFIXTURE', 'ELECTRICALEQUIPMENT', 'LIGHTINGFIXTURE',
+  'DUCTFITTING', 'PIPEFITTING', 'TAG', 'SYMBOL',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

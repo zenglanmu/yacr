@@ -26,6 +26,18 @@
 // * `DUCT|CABLETRAY <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`
 // * `PIPE|CONDUIT <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`
 // * `BIMAREA|BIMSPACE <name>`
+// * `RAILING <x1> <y1> <x2> <y2> <height> <spacing> [name]`
+// * `TRUSS <x1> <y1> <x2> <y2> <height> <panels> [name]`
+// * `WALLFOUNDATION <x1> <y1> <x2> <y2> <width> <height> [name]`
+// * `PILEFOUNDATION <x> <y> <diameter> <depth> [name]`
+// * `REBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`
+// * `REBARSET <x1> <y1> <x2> <y2> <bar_length> <diameter> <spacing> [name]`
+// * `MECHANICALEQUIPMENT|PLUMBINGFIXTURE|ELECTRICALEQUIPMENT|LIGHTINGFIXTURE
+//   <x> <y> <width> <depth> <height> [name]`
+// * `DUCTFITTING <x> <y> <z> <width> <arm> <height> [name]`
+// * `PIPEFITTING <x> <y> <z> <diameter> <arm> [name]`
+// * `TAG [<x> <y>]`
+// * `SYMBOL <x> <y> [label]`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -137,4 +149,30 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   CONDUIT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
   BIMAREA: Object.freeze({ parse: (argument: string) => argument.trim().length > 0 }),
   BIMSPACE: Object.freeze({ parse: (argument: string) => argument.trim().length > 0 }),
+  RAILING: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 6) }),
+  TRUSS: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 6
+        && parts.slice(0, 5).every(isSignedDecimal)
+        && isDigits(parts[5]);
+    },
+  }),
+  WALLFOUNDATION: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 6) }),
+  PILEFOUNDATION: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 4) }),
+  REBAR: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
+  REBARSET: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
+  MECHANICALEQUIPMENT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  PLUMBINGFIXTURE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  ELECTRICALEQUIPMENT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  LIGHTINGFIXTURE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  DUCTFITTING: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 6) }),
+  PIPEFITTING: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  TAG: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 0 || (parts.length === 2 && parts.every(isSignedDecimal));
+    },
+  }),
+  SYMBOL: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 2) }),
 });

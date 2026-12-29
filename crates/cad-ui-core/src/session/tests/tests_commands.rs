@@ -11,6 +11,7 @@ mod attribute_file;
 mod balloon_size_arguments;
 mod balloon_stack_arguments;
 mod battman_apply;
+mod bim_extra_arguments;
 mod bim_expansion_arguments;
 mod bim_export;
 mod bom_arguments;

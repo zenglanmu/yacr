@@ -153,6 +153,20 @@ impl Application {
             | CommandId::Conduit
             | CommandId::BimArea
             | CommandId::BimSpace
+            | CommandId::Railing
+            | CommandId::Truss
+            | CommandId::WallFoundation
+            | CommandId::PileFoundation
+            | CommandId::Rebar
+            | CommandId::RebarSet
+            | CommandId::MechanicalEquipment
+            | CommandId::PlumbingFixture
+            | CommandId::ElectricalEquipment
+            | CommandId::LightingFixture
+            | CommandId::DuctFitting
+            | CommandId::PipeFitting
+            | CommandId::Tag
+            | CommandId::Symbol
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

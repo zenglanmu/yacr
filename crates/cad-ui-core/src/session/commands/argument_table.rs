@@ -87,6 +87,34 @@ pub const CONDUIT_SELECTOR: &str = "CONDUIT";
 pub const BIMAREA_SELECTOR: &str = "BIMAREA";
 /// `BIMSPACE <name>`: bind the selected closed boundary as one space region.
 pub const BIMSPACE_SELECTOR: &str = "BIMSPACE";
+/// `RAILING <x1> <y1> <x2> <y2> <height> <spacing> [name]`.
+pub const RAILING_SELECTOR: &str = "RAILING";
+/// `TRUSS <x1> <y1> <x2> <y2> <height> <panels> [name]`.
+pub const TRUSS_SELECTOR: &str = "TRUSS";
+/// `WALLFOUNDATION <x1> <y1> <x2> <y2> <width> <height> [name]`.
+pub const WALLFOUNDATION_SELECTOR: &str = "WALLFOUNDATION";
+/// `PILEFOUNDATION <x> <y> <diameter> <depth> [name]`.
+pub const PILEFOUNDATION_SELECTOR: &str = "PILEFOUNDATION";
+/// `REBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`.
+pub const REBAR_SELECTOR: &str = "REBAR";
+/// `REBARSET <x1> <y1> <x2> <y2> <bar_length> <diameter> <spacing> [name]`.
+pub const REBARSET_SELECTOR: &str = "REBARSET";
+/// `MECHANICALEQUIPMENT <x> <y> <width> <depth> <height> [name]`.
+pub const MECHANICALEQUIPMENT_SELECTOR: &str = "MECHANICALEQUIPMENT";
+/// `PLUMBINGFIXTURE <x> <y> <width> <depth> <height> [name]`.
+pub const PLUMBINGFIXTURE_SELECTOR: &str = "PLUMBINGFIXTURE";
+/// `ELECTRICALEQUIPMENT <x> <y> <width> <depth> <height> [name]`.
+pub const ELECTRICALEQUIPMENT_SELECTOR: &str = "ELECTRICALEQUIPMENT";
+/// `LIGHTINGFIXTURE <x> <y> <width> <depth> <height> [name]`.
+pub const LIGHTINGFIXTURE_SELECTOR: &str = "LIGHTINGFIXTURE";
+/// `DUCTFITTING <x> <y> <z> <width> <arm> <height> [name]`.
+pub const DUCTFITTING_SELECTOR: &str = "DUCTFITTING";
+/// `PIPEFITTING <x> <y> <z> <diameter> <arm> [name]`.
+pub const PIPEFITTING_SELECTOR: &str = "PIPEFITTING";
+/// `TAG [<x> <y>]`: place a tag for the current selection.
+pub const TAG_SELECTOR: &str = "TAG";
+/// `SYMBOL <x> <y> [label]`: place an annotation symbol.
+pub const SYMBOL_SELECTOR: &str = "SYMBOL";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -595,6 +623,21 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     CONDUIT_SELECTOR,
     BIMAREA_SELECTOR,
     BIMSPACE_SELECTOR,
+    // The round-1 BIM element typed lines.
+    RAILING_SELECTOR,
+    TRUSS_SELECTOR,
+    WALLFOUNDATION_SELECTOR,
+    PILEFOUNDATION_SELECTOR,
+    REBAR_SELECTOR,
+    REBARSET_SELECTOR,
+    MECHANICALEQUIPMENT_SELECTOR,
+    PLUMBINGFIXTURE_SELECTOR,
+    ELECTRICALEQUIPMENT_SELECTOR,
+    LIGHTINGFIXTURE_SELECTOR,
+    DUCTFITTING_SELECTOR,
+    PIPEFITTING_SELECTOR,
+    TAG_SELECTOR,
+    SYMBOL_SELECTOR,
     // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
     // selectors keep their name-only report/default dispatch.
     UCS_SELECTOR,

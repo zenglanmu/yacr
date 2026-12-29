@@ -52,7 +52,7 @@ const BUILD = panel('bim.build', 'bim.panel.build', [
 const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
   { id: 'bim.stair', labelKey: 'bim.item.stair', icon: 'arrayrect', command: 'STAIR', large: true },
   { id: 'bim.ramp', labelKey: 'bim.item.ramp', icon: 'align', command: 'RAMP' },
-  pending('bim.railing', 'bim.item.railing', 'line'),
+  { id: 'bim.railing', labelKey: 'bim.item.railing', icon: 'line', command: 'RAILING' },
 ]);
 
 // `FLOOR`/`ROOF` extrude the selected closed profile into an exact slab.
@@ -123,18 +123,18 @@ const FRAMING = panel('bim.framing', 'bim.panel.framing', [
   { id: 'bim.beam', labelKey: 'bim.item.beam', icon: 'line', command: 'BEAM', large: true },
   { id: 'bim.brace', labelKey: 'bim.item.brace', icon: 'align', command: 'BRACE', large: true },
   { id: 'bim.column', labelKey: 'bim.item.column', icon: 'axes', command: 'COLUMN', large: true },
-  pending('bim.truss', 'bim.item.truss', 'polyline'),
+  { id: 'bim.truss', labelKey: 'bim.item.truss', icon: 'polyline', command: 'TRUSS' },
 ]);
 
 const FOUNDATION = panel('bim.foundation', 'bim.panel.foundation', [
   { id: 'bim.isolated_foundation', labelKey: 'bim.item.isolated_foundation', icon: 'rectang', command: 'FOOTING' },
-  pending('bim.wall_foundation', 'bim.item.wall_foundation', 'polyline'),
-  pending('bim.pile_foundation', 'bim.item.pile_foundation', 'dot'),
+  { id: 'bim.wall_foundation', labelKey: 'bim.item.wall_foundation', icon: 'polyline', command: 'WALLFOUNDATION' },
+  { id: 'bim.pile_foundation', labelKey: 'bim.item.pile_foundation', icon: 'dot', command: 'PILEFOUNDATION' },
 ]);
 
 const REINFORCEMENT = panel('bim.reinforcement', 'bim.panel.reinforcement', [
-  pending('bim.rebar', 'bim.item.rebar', 'line', true),
-  pending('bim.rebar_set', 'bim.item.rebar_set', 'arrayrect'),
+  { id: 'bim.rebar', labelKey: 'bim.item.rebar', icon: 'line', command: 'REBAR', large: true },
+  { id: 'bim.rebar_set', labelKey: 'bim.item.rebar_set', icon: 'arrayrect', command: 'REBARSET' },
   pending('bim.cover', 'bim.item.cover', 'offset'),
 ]);
 
@@ -197,28 +197,28 @@ const SEGMENTATION = panel('bim.segmentation', 'bim.panel.segmentation', [
 // --- Systems (MEP) --------------------------------------------------------
 //
 // Revit's Systems tab is the MEP discipline: mechanical, plumbing and
-// electrical. The straight runs (`DUCT`, `PIPE`, `CABLETRAY`, `CONDUIT`) are
-// live exact solids; fittings, equipment, zones and system checks stay explicit
-// pending items under their own sentence instead of dead live buttons.
+// electrical. The straight runs (`DUCT`, `PIPE`, `CABLETRAY`, `CONDUIT`),
+// fittings and equipment are live exact solids; zones and system checks stay
+// explicit pending items under their own sentence instead of dead live buttons.
 
 const MECHANICAL = panel('bim.mechanical', 'bim.panel.mechanical', [
   { id: 'bim.duct', labelKey: 'bim.item.duct', icon: 'polyline', command: 'DUCT', large: true },
-  pending('bim.duct_fitting', 'bim.item.duct_fitting', 'offset', false, 'bim.pending.mep'),
-  pending('bim.mechanical_equipment', 'bim.item.mechanical_equipment', 'rectang', false, 'bim.pending.mep'),
+  { id: 'bim.duct_fitting', labelKey: 'bim.item.duct_fitting', icon: 'offset', command: 'DUCTFITTING' },
+  { id: 'bim.mechanical_equipment', labelKey: 'bim.item.mechanical_equipment', icon: 'rectang', command: 'MECHANICALEQUIPMENT' },
   pending('bim.hvac_zone', 'bim.item.hvac_zone', 'area', false, 'bim.pending.mep'),
 ]);
 
 const PLUMBING = panel('bim.plumbing', 'bim.panel.plumbing', [
   { id: 'bim.pipe', labelKey: 'bim.item.pipe', icon: 'line', command: 'PIPE', large: true },
-  pending('bim.pipe_fitting', 'bim.item.pipe_fitting', 'align', false, 'bim.pending.mep'),
-  pending('bim.plumbing_fixture', 'bim.item.plumbing_fixture', 'dot', false, 'bim.pending.mep'),
+  { id: 'bim.pipe_fitting', labelKey: 'bim.item.pipe_fitting', icon: 'align', command: 'PIPEFITTING' },
+  { id: 'bim.plumbing_fixture', labelKey: 'bim.item.plumbing_fixture', icon: 'dot', command: 'PLUMBINGFIXTURE' },
 ]);
 
 const ELECTRICAL = panel('bim.electrical', 'bim.panel.electrical', [
   { id: 'bim.cable_tray', labelKey: 'bim.item.cable_tray', icon: 'polyline', command: 'CABLETRAY', large: true },
   { id: 'bim.conduit', labelKey: 'bim.item.conduit', icon: 'line', command: 'CONDUIT' },
-  pending('bim.electrical_equipment', 'bim.item.electrical_equipment', 'rectang', false, 'bim.pending.mep'),
-  pending('bim.lighting_fixture', 'bim.item.lighting_fixture', 'sun', false, 'bim.pending.mep'),
+  { id: 'bim.electrical_equipment', labelKey: 'bim.item.electrical_equipment', icon: 'rectang', command: 'ELECTRICALEQUIPMENT' },
+  { id: 'bim.lighting_fixture', labelKey: 'bim.item.lighting_fixture', icon: 'sun', command: 'LIGHTINGFIXTURE' },
 ]);
 
 const SYSTEMS_CHECK = panel('bim.systems_check', 'bim.panel.systems_check', [
@@ -269,14 +269,14 @@ const TEXT = panel('bim.text', 'bim.panel.text', [
 ]);
 
 const TAG = panel('bim.tag', 'bim.panel.tag', [
-  pending('bim.tag', 'bim.item.tag', 'filter', true),
+  { id: 'bim.tag', labelKey: 'bim.item.tag', icon: 'filter', command: 'TAG', large: true },
   pending('bim.material_tag', 'bim.item.material_tag', 'hatch'),
   { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'mleader', command: 'MLEADER' },
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
 ]);
 
 const SYMBOL = panel('bim.symbol', 'bim.panel.symbol', [
-  pending('bim.symbol', 'bim.item.symbol', 'filter', true),
+  { id: 'bim.symbol', labelKey: 'bim.item.symbol', icon: 'filter', command: 'SYMBOL', large: true },
 ]);
 
 const DETAIL = panel('bim.detail', 'bim.panel.detail', [

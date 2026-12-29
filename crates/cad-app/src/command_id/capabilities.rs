@@ -186,6 +186,20 @@ impl CommandId {
                 | Self::Conduit
                 | Self::BimArea
                 | Self::BimSpace
+                | Self::Railing
+                | Self::Truss
+                | Self::WallFoundation
+                | Self::PileFoundation
+                | Self::Rebar
+                | Self::RebarSet
+                | Self::MechanicalEquipment
+                | Self::PlumbingFixture
+                | Self::ElectricalEquipment
+                | Self::LightingFixture
+                | Self::DuctFitting
+                | Self::PipeFitting
+                | Self::Tag
+                | Self::Symbol
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

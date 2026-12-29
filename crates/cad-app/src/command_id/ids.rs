@@ -604,6 +604,38 @@ pub enum CommandId {
     Conduit,
     BimArea,
     BimSpace,
+    /// `RAILING <x1> <y1> <x2> <y2> <height> <spacing> [name]` (Work-only):
+    /// one straight railing with a declared BIM identity.
+    Railing,
+    /// `TRUSS <x1> <y1> <x2> <y2> <height> <panels> [name]` (Work-only): one
+    /// straight truss with `panels` panels.
+    Truss,
+    /// `WALLFOUNDATION <x1> <y1> <x2> <y2> <width> <height> [name]` (Work-only).
+    WallFoundation,
+    /// `PILEFOUNDATION <x> <y> <diameter> <depth> [name]` (Work-only).
+    PileFoundation,
+    /// `REBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]` (Work-only).
+    Rebar,
+    /// `REBARSET <x1> <y1> <x2> <y2> <bar_length> <diameter> <spacing> [name]`
+    /// (Work-only).
+    RebarSet,
+    /// `MECHANICALEQUIPMENT <x> <y> <width> <depth> <height> [name]` (Work-only).
+    MechanicalEquipment,
+    /// `PLUMBINGFIXTURE <x> <y> <width> <depth> <height> [name]` (Work-only).
+    PlumbingFixture,
+    /// `ELECTRICALEQUIPMENT <x> <y> <width> <depth> <height> [name]` (Work-only).
+    ElectricalEquipment,
+    /// `LIGHTINGFIXTURE <x> <y> <width> <depth> <height> [name]` (Work-only).
+    LightingFixture,
+    /// `DUCTFITTING <x> <y> <z> <width> <arm> <height> [name]` (Work-only).
+    DuctFitting,
+    /// `PIPEFITTING <x> <y> <z> <diameter> <arm> [name]` (Work-only).
+    PipeFitting,
+    /// `TAG [<x> <y>]` (Work-only): tag the current selection; a bare `TAG`
+    /// places the label from the selection's own position.
+    Tag,
+    /// `SYMBOL <x> <y> [label]` (Work-only): one annotation symbol placement.
+    Symbol,
     /// `DATUMAXIS` (Work-only): a named reference axis parallel to a world axis,
     /// drawn as a persisted line.
     DatumAxis,
