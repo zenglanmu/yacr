@@ -5,7 +5,8 @@
 //! holding the component's material name and, unless the placement coincides
 //! with the component anchor, a LINE leader from the text anchor to that
 //! anchor. The TEXT carries a `material_tag` BIM element whose `Identity Data`
-//! pset records the tagged entity id (`TaggedEntity`) and the material name.
+//! pset records the tagged entity id (`TaggedEntity`) and the resolved
+//! material name (`Name`, `Text`, `Material`).
 //!
 //! * The component anchor, the explicit/auto placement and the degenerate
 //!   leader rule reuse the `TAG` helpers: the anchor is the centre of the XY
@@ -14,10 +15,13 @@
 //!   plus `(+1, +1)`. A zero-length leader (distance at most 1e-9) is omitted
 //!   with a `materialtag.leader_omitted` diagnostic.
 //! * The material name comes from the element's declared `material` reference
-//!   when non-blank, otherwise from the first non-blank `Material` text
-//!   property in its psets. There is no material table lookup, type/family
-//!   material resolution or fallback to a guessed name: an element with
-//!   neither is refused with `materialtag.no_material`.
+//!   when non-blank: the referenced `Material` definition row's name in
+//!   `tables/bim-definitions.json` (the raw reference string is kept as a
+//!   robust fallback when that definition is missing). Otherwise the first
+//!   non-blank `Material` text property in its psets is used. There is no
+//!   type/family material inheritance, no material table creation and no
+//!   guessed name: an element with neither is refused with
+//!   `materialtag.no_material`.
 //! * The association is **static**: the tag stores the tagged entity id as
 //!   text in its own pset; moving or deleting the component does not move or
 //!   delete the tag, and the component holds no back-reference. One command
@@ -35,16 +39,23 @@
 use super::*;
 use super::tag::{tag_bounds, ANNOTATION_TEXT_HEIGHT, TAG_AUTO_OFFSET, TAG_MIN_LEADER};
 
-/// The material name of an element: the declared `material` reference when it
-/// is non-blank, otherwise the first non-blank `Material` text property in the
-/// element's psets.
-fn material_name(element: &BimElement) -> Option<String> {
-    if let Some(material) = element
+/// The material name of an element: the name of the `Material` definition its
+/// declared `material` reference points at (the raw reference string when the
+/// definition is missing), otherwise the first non-blank `Material` text
+/// property in the element's psets.
+fn material_name(drawing: &cad_db::DrawingDatabase, element: &BimElement) -> Option<String> {
+    if let Some(reference) = element
         .material
         .as_deref()
-        .filter(|material| !material.trim().is_empty())
+        .filter(|reference| !reference.trim().is_empty())
     {
-        return Some(material.to_string());
+        let resolved = match drawing.bim_definition(reference) {
+            Some(cad_db::BimDefinition::Material { name, .. }) if !name.trim().is_empty() => {
+                name.clone()
+            }
+            _ => reference.to_string(),
+        };
+        return Some(resolved);
     }
     element
         .psets
@@ -125,7 +136,7 @@ impl Application {
                     ),
                 )
             })?;
-            let material = material_name(element).ok_or_else(|| {
+            let material = material_name(drawing, element).ok_or_else(|| {
                 invalid(
                     "materialtag.no_material",
                     format!(
