@@ -198,7 +198,7 @@ impl Application {
     /// existing `ZOOM WINDOW` mapping (`framing_rect` + `plan_camera`, margin
     /// [`WINDOW_MARGIN`]) is reused so there is no second framing rule; the
     /// current camera is **not** moved, because NEWVIEW defines a view.
-    fn window_view_snapshot(
+    pub(crate) fn window_view_snapshot(
         &self,
         command: &Command,
         first: Point3,
@@ -306,7 +306,7 @@ impl Application {
     /// The table write is one revision tied to the same transaction as the
     /// history record. If the record is refused (a pending undo step), the table
     /// write is reverted so a failed command never leaves a half-applied edit.
-    fn write_named_view(
+    pub(crate) fn write_named_view(
         &mut self,
         document: DocumentId,
         patch: cad_db::ViewPatch,
