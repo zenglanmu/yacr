@@ -15,6 +15,7 @@
 //! * `color` is `#RRGGBB` or `RRGGBB`, case-insensitive, normalized to
 //!   uppercase `#RRGGBB` (`colorscheme.color`).
 //! * A payload that is not this command is refused (`colorscheme.payload`).
+//!
 //! Every refusal happens before the document is touched.
 //!
 //! A write replaces the scheme as one database revision with one
