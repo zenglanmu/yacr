@@ -442,6 +442,16 @@ impl CadSession {
             super::super::commands::RELOADLATEST_SELECTOR => {
                 self.reload_latest_argument(argument, text)
             }
+            // The round-10 BIM typed lines.
+            super::super::commands::OPENINGPROFILE_SELECTOR => {
+                self.opening_profile_argument(argument, text)
+            }
+            super::super::commands::OPENINGFREE_SELECTOR => {
+                self.opening_free_argument(argument, text)
+            }
+            super::super::commands::FAMILYTYPEEDIT_SELECTOR => {
+                self.family_type_edit_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

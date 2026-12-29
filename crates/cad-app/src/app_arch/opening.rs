@@ -17,8 +17,10 @@
 //! the host-specific defaults from the selected host's BIM category. The marker
 //! is a boundary, never a solid body filled into the hole.
 //!
-//! Curved/arched/elliptical/custom profiles, non-rectangular slab hosts,
-//! freestanding openings and anchoring are not modelled and stay pending.
+//! Non-rectangular wall openings are cut by the separate `OPENINGPROFILE`
+//! command (circle, ellipse and arch profiles) and freestanding openings by
+//! `OPENINGFREE`; non-rectangular slab hosts and general anchoring are not
+//! modelled and stay pending.
 //!
 //! Everything is a named refusal before the kernel runs: not exactly one
 //! selection, a non-host entity, a payload for another host kind, a missing

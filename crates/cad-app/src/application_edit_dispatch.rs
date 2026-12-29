@@ -202,6 +202,9 @@ impl Application {
             | CommandId::Worksets
             | CommandId::Sync
             | CommandId::ReloadLatest
+            | CommandId::OpeningProfile
+            | CommandId::OpeningFree
+            | CommandId::FamilyTypeEdit
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

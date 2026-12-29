@@ -14,6 +14,7 @@ mod battman_apply;
 mod bim_expansion_arguments;
 mod bim_export;
 mod bim_extra_arguments;
+mod bim_r10_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;

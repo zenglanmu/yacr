@@ -208,6 +208,15 @@ pub const SYNC_SELECTOR: &str = "SYNC";
 /// `RELOADLATEST`: undo recorded drawing steps back to the last synced revision
 /// (bare; no argument).
 pub const RELOADLATEST_SELECTOR: &str = "RELOADLATEST";
+/// `OPENINGPROFILE <offset> <width> <height> <sill> <CIRCLE|ELLIPSE|ARCH>`:
+/// one non-rectangular opening cut into the selected wall.
+pub const OPENINGPROFILE_SELECTOR: &str = "OPENINGPROFILE";
+/// `OPENINGFREE <x> <y> <z> <width> <depth> <height>`: one freestanding
+/// opening box cut out of the selected exact bodies.
+pub const OPENINGFREE_SELECTOR: &str = "OPENINGFREE";
+/// `FAMILYTYPEEDIT <family> <type> <parameter> <value>`: edit one parameter of
+/// a loaded BIM family type.
+pub const FAMILYTYPEEDIT_SELECTOR: &str = "FAMILYTYPEEDIT";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -398,6 +407,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     WORKSETS_SELECTOR,
     SYNC_SELECTOR,
     RELOADLATEST_SELECTOR,
+    OPENINGPROFILE_SELECTOR,
+    OPENINGFREE_SELECTOR,
+    FAMILYTYPEEDIT_SELECTOR,
     "WELDCUTLISTEXPORT",
     "MATLISTEXPORT",
     "SHEETLISTEXPORT",

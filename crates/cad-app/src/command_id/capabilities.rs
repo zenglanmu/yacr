@@ -242,6 +242,11 @@ impl CommandId {
                 | Self::Worksets
                 | Self::Sync
                 | Self::ReloadLatest
+                // The round-10 BIM writes: non-rectangular and freestanding
+                // openings plus the family type parameter edit.
+                | Self::OpeningProfile
+                | Self::OpeningFree
+                | Self::FamilyTypeEdit
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

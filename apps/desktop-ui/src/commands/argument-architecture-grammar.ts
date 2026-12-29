@@ -76,7 +76,11 @@
 // * `WORKSETS <name> [ASSIGN]` (name may contain spaces; trailing ASSIGN is case-insensitive)
 // * `SYNC` (bare)
 // * `RELOADLATEST` (bare)
+// * `OPENINGPROFILE <offset> <width> <height> <sill> <CIRCLE|ELLIPSE|ARCH>`
+// * `OPENINGFREE <x> <y> <z> <width> <depth> <height>`
+// * `FAMILYTYPEEDIT <family> <type> <parameter> <value>` (four quoted/unquoted fields)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
+import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
 /** The first `count` tokens are all decimal shapes. */
@@ -382,4 +386,19 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   RELOADLATEST: Object.freeze({
     parse: (argument: string) => tokens(argument).length === 0,
   }),
+  OPENINGPROFILE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 5
+        && parts.slice(0, 4).every(isSignedDecimal)
+        && ['CIRCLE', 'ELLIPSE', 'ARCH'].includes(parts[4].toUpperCase());
+    },
+  }),
+  OPENINGFREE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 6 && parts.every(isSignedDecimal);
+    },
+  }),
+  FAMILYTYPEEDIT: Object.freeze({ parse: isFamilyTypeEditArgument }),
 });
