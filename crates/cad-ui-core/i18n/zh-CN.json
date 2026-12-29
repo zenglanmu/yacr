@@ -11282,5 +11282,6 @@
   "bim.optionsbar.label": "选项栏",
   "bim.optionsbar.modify": "修改",
   "bim.optionsbar.multiple": "多个选择",
-  "bim.optionsbar.pin_bottom": "固定在底部"
+  "bim.optionsbar.pin_bottom": "固定在底部",
+  "bim.dock.browser.search_results": "搜索结果：{count} 项。"
 }
