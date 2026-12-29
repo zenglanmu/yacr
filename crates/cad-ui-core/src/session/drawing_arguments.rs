@@ -13,6 +13,7 @@ use cad_app::{CommandId, CommandPayload, DrawingTitleInput};
 use cad_domain::Point3;
 
 mod bim_extra_arguments;
+mod bim_r10_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;
@@ -27,6 +28,9 @@ pub(crate) use bim_extra_arguments::{
     parse_pipe_fitting_argument, parse_railing_argument, parse_rebar_argument,
     parse_rebar_set_argument, parse_symbol_argument, parse_tag_argument, parse_truss_argument,
     parse_wall_foundation_argument,
+};
+pub(crate) use bim_r10_arguments::{
+    parse_family_type_edit_argument, parse_opening_free_argument, parse_opening_profile_argument,
 };
 pub(crate) use bim_r2_arguments::{
     parse_bim_zone_argument, parse_building_pad_argument, parse_callout_argument,

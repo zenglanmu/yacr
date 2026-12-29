@@ -342,4 +342,64 @@ export function isLinkRevitPathArgument(argument: string): boolean {
   const lower = path.toLowerCase();
   return lower.endsWith('.rvt') || lower.endsWith('.rte');
 }
+
+/**
+ * The `FAMILYTYPEEDIT <family> <type> <parameter> <value>` grammar: exactly
+ * four whitespace-separated fields. Each field is either an unquoted run of
+ * non-whitespace characters or a double-quoted field (which may contain
+ * spaces; `\"` yields `"` and `\\` yields `\`, every other backslash stays
+ * literal). A closing quote must be followed by whitespace or the end, a raw
+ * control character is refused, and empty / unterminated / extra / missing
+ * fields are refused. This mirrors `cad_app::parse_family_type_edit_argument`
+ * so the local gate never accepts a line the host parser rejects; an empty
+ * quoted field is still syntactically valid here (the host owns the empty
+ * family/type/parameter refusals and allows an empty value).
+ */
+export function isFamilyTypeEditArgument(argument: string): boolean {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
+  const chars = Array.from(argument);
+  const isWhitespace = (ch: string) => /\s/.test(ch);
+  const fields: string[] = [];
+  let index = 0;
+  while (true) {
+    while (index < chars.length && isWhitespace(chars[index])) index += 1;
+    if (index >= chars.length) break;
+    let field = '';
+    if (chars[index] === '"') {
+      index += 1;
+      let closed = false;
+      while (index < chars.length) {
+        const ch = chars[index];
+        index += 1;
+        if (ch === '\\') {
+          const next = chars[index];
+          if (next === '"') {
+            index += 1;
+            field += '"';
+          } else if (next === '\\') {
+            index += 1;
+            field += '\\';
+          } else {
+            field += '\\';
+          }
+        } else if (ch === '"') {
+          closed = true;
+          break;
+        } else {
+          field += ch;
+        }
+      }
+      if (!closed) return false;
+      if (index < chars.length && !isWhitespace(chars[index])) return false;
+    } else {
+      while (index < chars.length && !isWhitespace(chars[index])) {
+        field += chars[index];
+        index += 1;
+      }
+    }
+    fields.push(field);
+    if (fields.length > 4) return false;
+  }
+  return fields.length === 4;
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

@@ -1148,6 +1148,15 @@ pub enum CommandId {
     /// `RELOADLATEST` (Work-only): undo recorded drawing steps back to the
     /// revision produced by the last `SYNC`.
     ReloadLatest,
+    /// `OPENINGPROFILE <offset> <width> <height> <sill> <CIRCLE|ELLIPSE|ARCH>`
+    /// (Work-only): cut one non-rectangular opening into the selected wall.
+    OpeningProfile,
+    /// `OPENINGFREE <x> <y> <z> <width> <depth> <height>` (Work-only): cut a
+    /// freestanding opening box out of 1..=8 selected exact bodies.
+    OpeningFree,
+    /// `FAMILYTYPEEDIT <family> <type> <parameter> <value>` (Work-only): edit
+    /// one parameter of a loaded BIM family type.
+    FamilyTypeEdit,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

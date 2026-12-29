@@ -176,6 +176,9 @@ export const HOST_NAMES_TAIL: string[] = [
   'STEELAUTOMATION', 'CORNERCUT', 'COPE', 'COPYMONITOR', 'COORDINATIONREVIEW',
   // Round-9 BIM worksharing: worksets, local sync and reload latest.
   'WORKSETS', 'SYNC', 'RELOADLATEST',
+  // Round-10 BIM: non-rectangular wall openings, freestanding openings and
+  // family type parameter editing.
+  'OPENINGPROFILE', 'OPENINGFREE', 'FAMILYTYPEEDIT',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

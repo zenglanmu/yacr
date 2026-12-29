@@ -283,5 +283,10 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'WORKSETS', labelKey: 'bim.item.worksets', icon: 'layers', group: 'draw' },
   { id: 'SYNC', labelKey: 'bim.item.sync', icon: 'refresh', group: 'draw' },
   { id: 'RELOADLATEST', labelKey: 'bim.item.reload_latest', icon: 'open', group: 'draw' },
+  // Round-10 BIM: non-rectangular wall openings, freestanding openings and
+  // family type parameter editing. Appended last so no shipped row moves.
+  { id: 'OPENINGPROFILE', labelKey: 'bim.item.opening', icon: 'bimOpening', group: 'draw' },
+  { id: 'OPENINGFREE', labelKey: 'bim.item.opening', icon: 'bimOpening', group: 'draw' },
+  { id: 'FAMILYTYPEEDIT', labelKey: 'bim.item.load_family_type', icon: 'bimLoadFamilyType', group: 'draw' },
 
 ]);

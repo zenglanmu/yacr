@@ -114,6 +114,11 @@ pub enum ArchCommand {
     Worksets(WorksetsInput),
     Sync,
     ReloadLatest,
+    /// Round-10 BIM: non-rectangular wall openings, freestanding openings and
+    /// family type parameter editing.
+    OpeningProfile(OpeningProfileInput),
+    OpeningFree(OpeningFreeInput),
+    FamilyTypeEdit(FamilyTypeEditInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -609,6 +614,39 @@ pub struct ColorSchemeInput {
 pub struct WorksetsInput {
     pub name: String,
     pub assign: bool,
+}
+
+/// `OPENINGPROFILE <offset> <width> <height> <sill> <CIRCLE|ELLIPSE|ARCH>`:
+/// one non-rectangular opening cut into the selected wall.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpeningProfileInput {
+    pub offset: f64,
+    pub width: f64,
+    pub height: f64,
+    pub sill: f64,
+    pub shape: String,
+}
+
+/// `OPENINGFREE <x> <y> <z> <width> <depth> <height>`: one freestanding
+/// opening box cut out of the selected exact bodies.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpeningFreeInput {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+}
+
+/// `FAMILYTYPEEDIT <family> <type> <parameter> <value>`: edit one parameter
+/// value of a loaded BIM family type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FamilyTypeEditInput {
+    pub family: String,
+    pub type_name: String,
+    pub parameter: String,
+    pub value: String,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

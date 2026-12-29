@@ -81,6 +81,9 @@ const BIM_COMMANDS = set([
   'LINKIFC', 'LINKIFCMODEL', 'LINKREVIT', 'LINKREVITMODEL',
   // The worksharing commands (worksets, local sync and reload latest).
   'WORKSETS', 'SYNC', 'RELOADLATEST',
+  // The round-10 BIM openings (non-rectangular wall profiles and freestanding
+  // boxes) and the loaded family type parameter edit.
+  'OPENINGPROFILE', 'OPENINGFREE', 'FAMILYTYPEEDIT',
 ]);
 
 /**

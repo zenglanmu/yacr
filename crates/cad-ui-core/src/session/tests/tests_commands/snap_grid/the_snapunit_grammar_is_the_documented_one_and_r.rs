@@ -139,6 +139,11 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "WORKSETS",
             "SYNC",
             "RELOADLATEST",
+            // The round-10 BIM typed lines: profile openings, freestanding
+            // openings and family type parameter editing.
+            "OPENINGPROFILE",
+            "OPENINGFREE",
+            "FAMILYTYPEEDIT",
             "WELDCUTLISTEXPORT",
             "MATLISTEXPORT",
             "SHEETLISTEXPORT",

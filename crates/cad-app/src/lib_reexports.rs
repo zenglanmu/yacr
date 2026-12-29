@@ -24,15 +24,19 @@ pub use command_payload::{
     ColorFillLegendInput, ColorSchemeInput, ColumnInput, ConnectionInput, CopeInput,
     CopyMonitorInput, CornerCutInput, CurtainByFaceInput, DatumAxisInput, DatumPlaneInput,
     DraftCheckInput, DuctFittingInput, DuctInput, DuplicateViewInput, ElevationInput,
-    EquipmentInput, FootingInput, GridInput, HostedOpeningInput, LevelEditInput, LevelInput,
-    MassInput, MemberInput, MiterInput, ModifyConnectionInput, PhasingInput, PileFoundationInput,
-    PipeFittingInput, PipeInput, PlateInput, PrecastConnectionInput, PrecastElementInput,
-    PrecastSegmentInput, RailingInput, RampInput, RebarCoverInput, RebarInput, RebarSetInput,
-    ReplaceComponentInput, RoofByFaceInput, RoomInput, ShortenInput, SiteSplitInput,
+    EquipmentInput, FamilyTypeEditInput, FootingInput, GridInput, HostedOpeningInput,
+    LevelEditInput, LevelInput, MassInput, MemberInput, MiterInput, ModifyConnectionInput,
+    OpeningFreeInput, OpeningProfileInput, PhasingInput, PileFoundationInput, PipeFittingInput,
+    PipeInput, PlateInput, PrecastConnectionInput, PrecastElementInput, PrecastSegmentInput,
+    RailingInput, RampInput, RebarCoverInput, RebarInput, RebarSetInput, ReplaceComponentInput,
+    RoofByFaceInput, RoomInput, ShortenInput, SiteSplitInput,
     SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput, SteelAutomationInput,
     StructuralConnectionInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
     WallByFaceInput, WallFoundationInput, WallInput, WeldSymbolInput, WeldsInput,
     WorkPlaneSetInput, WorkPlaneShowInput, WorksetsInput,
+};
+pub use app_arch::family_type_edit::{
+    parse_family_type_edit_argument, FamilyTypeEditArgumentError,
 };
 pub use command_payload::{
     BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,
