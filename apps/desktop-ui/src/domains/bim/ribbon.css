@@ -17,11 +17,14 @@
  * What this file changes, relative to the drafting ribbon:
  *   * the strip is the reference's neutral grey (#d9d9d9) and the band one step
  *     lighter (#f5f5f5); the active tab is painted as the band's own page and
- *     joined to it across the strip's hairline with no accent stripe (the 2026
+ *     joined to it with no hairline or accent stripe between the two (the 2026
  *     light chrome marks the active tab with the page fill alone);
  *   * File is a filled blue block at the far left instead of a tinted label;
  *   * panel titles are centred, and small buttons show their label beside the
  *     glyph (the drafting band hides it), three compact rows per column.
+ *   * the title row is the same neutral grey as the tab strip, its Quick Access
+ *     buttons are compact 22px cells on hairline separators, and the InfoCenter
+ *     field is the reference's recessed grey well;
  *
  * The band height stays a single fixed token for every tab: switching tabs must
  * never reflow the chrome or the CAD partition rect the host samples. Only the
@@ -29,11 +32,12 @@
  */
 
 :root[data-domain="bim"] {
-  /* Geometry. The reference measures a ~22:95 tab-strip:band ratio; 26px over
-     104px keeps that proportion while the 20px title row still fits under a
-     three-row small-button column. The band stays one fixed token per profile. */
-  --ribbon-bar-h: 26px;
-  --ribbon-h: 104px;
+  /* Geometry. The 2026 reference measures a 22px tab strip (a 2px air line over
+     20px tabs) over a 97px band, so the tab row and File block are full-height
+     20px cells and the band keeps the same 20px title row. The band stays one
+     fixed token per profile. */
+  --ribbon-bar-h: 22px;
+  --ribbon-h: 97px;
 
   /* Surfaces: the strip sits between the title bar and the band, so the band
      must read lighter than the strip for the active tab to join it. Both values
@@ -41,8 +45,10 @@
   --bim-strip-bg: #d9d9d9;
   --bim-band-bg: #f5f5f5;
   --bim-face: #ffffff;
-  /* The panel hairline in the reference is a neutral #e2e2e2, not a blue-grey. */
-  --bim-panel-rule: #e2e2e2;
+  /* The panel hairline and the ribbon's bottom edge are neutral greys sampled
+     from the reference (#d8d8d8 between panels, #d9d9d9 under the band). */
+  --bim-panel-rule: #d8d8d8;
+  --bim-band-rule: #d9d9d9;
   --bim-edge: #c9c9c9;
 
   /* Interaction: a blue-grey wash and its hairline, never a saturated fill, so
@@ -78,35 +84,244 @@
   --bim-contextual-edge: #5d8229;
 }
 
+/* Title row + Quick Access Toolbar + InfoCenter ------------------------- */
+
+/* The reference title row is the same neutral grey as the tab strip; there is
+   no blue-grey band or dividing hairline between the two. The app mark is the
+   flat blue File-block sibling instead of a gradient badge, and the wordmark is
+   dropped so the row reads as chrome rather than product copy. */
+:root[data-domain="bim"] .shell > .titlebar {
+  height: 31px;
+  gap: 4px;
+  padding: 0 6px;
+  background: var(--bim-strip-bg);
+  border-bottom-color: var(--bim-strip-bg);
+}
+
+:root[data-domain="bim"] .titlebar .app-mark {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #1f6391;
+  border-radius: 2px;
+  background: var(--bim-file-bg);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+:root[data-domain="bim"] .titlebar .app-mark:hover {
+  background: var(--bim-file-hover);
+  filter: none;
+}
+
+:root[data-domain="bim"] .titlebar .app-mark:active {
+  background: var(--bim-file-active);
+}
+
+:root[data-domain="bim"] .titlebar .app-mark.is-active {
+  background: var(--bim-file-active);
+  border-color: var(--bim-file-edge);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* The QAT is a compact row of 22px cells: 16px glyphs, no idle border, a white
+   wash under the pointer, and shorter hairline rules between the groups. */
+:root[data-domain="bim"] .titlebar .qat {
+  gap: 0;
+}
+
+:root[data-domain="bim"] .titlebar .qat__rule {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: #b8b8b8;
+  opacity: .85;
+}
+
+:root[data-domain="bim"] .titlebar .qat .ui-icon-button {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+  color: #3c3c3c;
+}
+
+:root[data-domain="bim"] .titlebar .qat .ui-icon-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-domain="bim"] .titlebar .qat .ui-icon-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .68);
+  border-color: #b9b9b9;
+  color: #1a1a1a;
+}
+
+:root[data-domain="bim"] .titlebar .qat .ui-icon-button:active:not(:disabled) {
+  background: #c5c5c5;
+  border-color: #ababab;
+}
+
+:root[data-domain="bim"] .titlebar .qat .ui-icon-button:disabled {
+  color: var(--bim-disabled-ink);
+}
+
+:root[data-domain="bim"] .titlebar .qat .ui-icon-button[aria-expanded="true"],
+:root[data-domain="bim"] .titlebar .qat .ui-icon-button.is-on {
+  background: var(--bim-active-bg);
+  border-color: var(--bim-active-edge);
+  color: var(--bim-tab-ink-active);
+}
+
+:root[data-domain="bim"] .titlebar .titlebar__brand {
+  display: none;
+}
+
+/* The workspace selector sits on the title row as flat text instead of a
+   white boxed field; it keeps its 22px hit height and 180px cap. */
+:root[data-domain="bim"] .titlebar .titlebar__workspace {
+  height: 22px;
+  max-width: 180px;
+  margin-left: 2px;
+  padding: 0 4px 0 5px;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 2px;
+  color: #2b2b2b;
+  font-size: 12px;
+  letter-spacing: .1px;
+}
+
+:root[data-domain="bim"] .titlebar .titlebar__workspace:hover,
+:root[data-domain="bim"] .titlebar .titlebar__workspace[aria-expanded="true"] {
+  background: rgba(255, 255, 255, .55);
+  border-color: #b9b9b9;
+  color: #1a1a1a;
+}
+
+:root[data-domain="bim"] .titlebar .titlebar__workspace .icon {
+  opacity: .75;
+}
+
+:root[data-domain="bim"] .titlebar__utilities {
+  gap: 2px;
+}
+
+:root[data-domain="bim"] .titlebar__utilities .ui-icon-button {
+  width: 22px;
+  height: 22px;
+  border-radius: 2px;
+  color: #3c3c3c;
+}
+
+:root[data-domain="bim"] .titlebar__utilities .ui-icon-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .68);
+  border-color: #b9b9b9;
+  color: #1a1a1a;
+}
+
+:root[data-domain="bim"] .titlebar__utilities .ui-icon-button:disabled {
+  color: var(--bim-disabled-ink);
+}
+
+/* A pressed utility (a plugin sidebar toggle) keeps the filled ON state; the
+   neutral hover wash above must not paint over it. */
+:root[data-domain="bim"] .titlebar__utilities .ui-icon-button.is-on,
+:root[data-domain="bim"] .titlebar__utilities .ui-icon-button.is-on:hover:not(:disabled) {
+  background: var(--on);
+  border-color: var(--on);
+  color: var(--on-text);
+}
+
+:root[data-domain="bim"] .titlebar__language {
+  gap: 4px;
+  margin-left: 2px;
+  color: #3c3c3c;
+}
+
+:root[data-domain="bim"] .titlebar__language .field-inline__label {
+  color: #3c3c3c;
+  font-size: 11px;
+}
+
+:root[data-domain="bim"] .titlebar__language .select {
+  height: 22px;
+  padding: 0 4px;
+  background: #ffffff;
+  border-color: #b9b9b9;
+  border-radius: 2px;
+  color: #1a1a1a;
+  font-size: 11.5px;
+}
+
+/* InfoCenter: the reference command search is a recessed grey well that turns
+   white when focused, not a white outlined field. */
+:root[data-domain="bim"] .infocenter__field {
+  width: clamp(170px, 20vw, 230px);
+  height: 22px;
+  gap: 4px;
+  padding: 0 3px 0 5px;
+  background: linear-gradient(180deg, #cacaca, #c5c5c5);
+  border: 1px solid #b2b2b2;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .12);
+  color: #1a1a1a;
+}
+
+:root[data-domain="bim"] .infocenter__field:hover {
+  background: linear-gradient(180deg, #d3d3d3, #cccccc);
+}
+
+:root[data-domain="bim"] .infocenter__field:focus-within {
+  background: #ffffff;
+  border-color: var(--bim-active-edge);
+  box-shadow: 0 0 0 1px rgba(119, 195, 230, .6);
+}
+
+:root[data-domain="bim"] .infocenter__icon {
+  color: #3c3c3c;
+}
+
+:root[data-domain="bim"] .infocenter__field:focus-within .infocenter__icon {
+  color: #1f6391;
+}
+
+:root[data-domain="bim"] .infocenter__input {
+  color: #1a1a1a;
+  font-size: 11.5px;
+}
+
+:root[data-domain="bim"] .infocenter__input::placeholder {
+  color: #454545;
+}
+
 /* Region + tab strip ----------------------------------------------------- */
 
 /* The band is the base fill of the whole region; the strip paints over it. */
 :root[data-domain="bim"] .domain-ribbon {
   background: var(--bim-band-bg);
-  border-bottom-color: var(--bim-edge);
+  border-bottom-color: var(--bim-band-rule);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon__tabs {
-  /* No left padding: the File block is flush with the window's leading edge. */
+  /* The 2026 strip: a 2px air line above a 20px row, a 3px leading gutter for
+     the File block, and no dark hairline between the tabs and the band. */
   align-items: stretch;
   gap: 0;
-  /* The reference leaves a 2px grey air line above the tabs; the active tab
-     still runs flush to the band below so the two read as one page. */
-  padding: 2px 8px 0 0;
+  padding: 2px 8px 0 3px;
   background: var(--bim-strip-bg);
-  border-bottom: 1px solid var(--bim-edge);
+  border-bottom: 0;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab {
   height: 100%;
   padding: 0 10px;
   border: 0;
-  border-radius: 2px 2px 0 0;
+  border-radius: 0;
   background: transparent;
   color: var(--bim-tab-ink);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: .2px;
+  font-weight: 400;
+  letter-spacing: .1px;
   white-space: nowrap;
 }
 
@@ -127,8 +342,8 @@
   color: var(--bim-tab-ink-active);
 }
 
-/* Cover the strip's bottom hairline under the active tab only: this is what
-   makes the tab and the band below it read as one continuous page. */
+/* Keep a band-coloured seating line under the active tab so an inherited
+   global hairline can never split the tab from the band below. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-active::after {
   content: '';
   position: absolute;
@@ -143,16 +358,17 @@
 /* File: the application-menu block. Filled, white, and wider than a tab so it
    reads as a separate affordance rather than as the first in a row of tabs. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent {
-  margin-right: 6px;
-  padding: 0 16px;
+  margin-right: 0;
+  padding: 0 12px;
   border-radius: 0;
-  /* The blue block sits 2px inside the strip top/bottom, as in the reference. */
-  align-self: center;
-  height: calc(100% - 2px);
+  /* The blue block fills the 20px tab row between the strip's air line and the
+     band; it does not float inside the row. */
+  align-self: stretch;
+  height: 100%;
   background: var(--bim-file-bg);
   color: #ffffff;
   font-weight: 600;
-  letter-spacing: .3px;
+  letter-spacing: .2px;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-accent:hover:not(.is-active) {
@@ -187,9 +403,9 @@
    at the far right of the strip. The band opens it when a selection appears. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual {
   background: var(--bim-contextual-bg);
-  box-shadow: inset 0 -1px 0 var(--bim-contextual-edge);
+  box-shadow: none;
   color: #1b2a10;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual:hover:not(.is-active) {
@@ -198,9 +414,11 @@
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual.is-active {
-  background: var(--bim-contextual-active);
-  box-shadow: inset 0 -2px 0 var(--bim-band-bg);
-  color: #ffffff;
+  /* The contextual tab stays green selected with dark ink; it does not turn
+     into white-on-green or carry a band-coloured seating line. */
+  background: var(--bim-contextual-bg);
+  box-shadow: none;
+  color: #1b2a10;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab.is-contextual.is-active::after {
@@ -218,6 +436,7 @@
      from just under the tab strip to the bottom, as in the reference. */
   padding: 2px 4px 0;
   gap: 0;
+  box-shadow: none;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel {
@@ -242,10 +461,10 @@
   gap: 0;
   min-height: 20px;
   padding: 1px 20px 2px;
-  /* The reference's panel captions are a neutral #666, not the chrome's
-     blue-grey muted ink. */
-  color: #666666;
-  font-size: 10.5px;
+  /* The reference's panel captions use the same neutral dark ink as the tool
+     labels, not the chrome's muted blue-grey or a lighter grey. */
+  color: #3c3c3c;
+  font-size: 11px;
   letter-spacing: .2px;
 }
 
@@ -263,7 +482,7 @@
   width: 16px;
   height: 16px;
   padding: 0;
-  color: var(--text-muted);
+  color: #5a5a5a;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button .icon {
@@ -273,11 +492,11 @@
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button:hover:not(:disabled) {
   background: var(--bim-hover-bg);
-  color: var(--text);
+  color: #1a1a1a;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button:disabled {
-  color: var(--text-disabled);
+  color: var(--bim-disabled-ink);
   opacity: .7;
 }
 
@@ -285,7 +504,7 @@
    rhythm and the narrower small-button columns. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__pending {
   max-width: 130px;
-  color: var(--text-muted);
+  color: #5a5a5a;
   font-size: 10.5px;
   line-height: 1.35;
   text-align: center;
@@ -302,7 +521,7 @@
   max-width: 72px;
   padding: 4px 5px 3px;
   gap: 4px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button .icon {
@@ -319,7 +538,7 @@
   overflow: hidden;
   overflow-wrap: break-word;
   color: #3c3c3c;
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.2;
   text-align: center;
   white-space: normal;
@@ -358,7 +577,7 @@
   max-width: 120px;
   height: 100%;
   padding: 0 7px;
-  border-radius: 3px;
+  border-radius: 2px;
   color: var(--text);
 }
 
@@ -374,8 +593,8 @@
   min-width: 0;
   overflow: hidden;
   color: #3c3c3c;
-  font-size: 11px;
-  line-height: 1.2;
+  font-size: 11.5px;
+  line-height: 1.15;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -465,15 +684,15 @@
   gap: 1px;
   background: var(--bim-face);
   border: 1px solid var(--bim-edge);
-  border-radius: 3px;
-  box-shadow: 0 10px 24px -8px rgba(31, 42, 58, .38);
+  border-radius: 2px;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .24);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item {
   padding: 4px 7px;
   gap: 7px;
   border-radius: 2px;
-  color: var(--text-dim);
+  color: #1a1a1a;
   font-size: 11.5px;
 }
 
@@ -483,11 +702,11 @@
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item:hover:not(:disabled) {
   background: var(--bim-hover-bg);
-  color: var(--text);
+  color: #1a1a1a;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item:hover:not(:disabled) .icon {
-  color: var(--text);
+  color: #1a1a1a;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item > span {
@@ -517,12 +736,12 @@
   height: 20px;
   align-self: center;
   border-radius: 2px;
-  color: var(--text-muted);
+  color: #5a5a5a;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-item__caret:hover {
   background: var(--bim-hover-bg);
-  color: var(--text);
+  color: #1a1a1a;
 }
 
 /* Overflow cues ---------------------------------------------------------- */
