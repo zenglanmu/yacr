@@ -145,3 +145,8 @@ python3 scripts/check-i18n.py
 - Help Center 未新增条目（无 ribbon/menu 行）；若主控要求本轮 Help entries 180→181，需要先加 SymbolsPanel/ribbon
   行（与“UI 下一轮”约定冲突），本 lane 未擅自加一个会派发无参命令的按钮。
 - `plugins/ai-agent` 命令所有权镜像是外部 submodule，未改。
+
+## 主控验证（2026-12-29）
+
+- 主控修复：`BALLOONSTACK` 解析在 item 列表开始后遇非关键字/非数字尾部 token 按 `drawing.balloonstack_argument` 拒绝（首 item 仍 `drawing.balloon_item`）；`app_drawing_symbols_stack.rs` clippy `contains(&0)`；`plugins/ai-agent` 命令所有权镜像补 `BALLOONSTACK`（本地子模块 commit `f501bed`）；`cargo fmt --all`。
+- 主控验证：`cad-app --lib balloon_stack` 9 passed、`--lib balloon` 60、`cad-ui-core --lib balloon` 13、`cad-app --lib` 5758 / 3 ignored、`cad-ui-core --lib` 1674 / 1 ignored、10-crate clippy、fmt、`npm test` 6857 / 0 failed、`npm run build` OK、门禁（i18n 11128、file-size 7615、architecture 42、file-naming、command-docs 0 mismatches）全部通过；本轮无截图。
