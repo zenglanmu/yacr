@@ -263,7 +263,7 @@ impl Application {
         let mut changes: Vec<(EntityId, Option<DbEntity>)> =
             Vec::with_capacity(intersecting.len() + 1);
         let mut after_entities: Vec<DbEntity> = Vec::with_capacity(intersecting.len());
-        for (host, body) in intersecting.iter().zip(cut_bodies.into_iter()) {
+        for (host, body) in intersecting.iter().zip(cut_bodies) {
             let mut after_entity = host.entity.clone();
             after_entity.geometry = SemanticGeometry::Body3d(Box::new(body));
             changes.push((host.id, Some(after_entity.clone())));
