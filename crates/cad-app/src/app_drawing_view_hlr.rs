@@ -19,9 +19,12 @@
 //! budgets: candidate edges, occlusion triangles, edge x triangle pairs and
 //! output segments. Any over-budget input is refused by name
 //! (`drawing.view_hlr_budget`) before a layer, viewport or entity is written.
-//! The hidden layer keeps the drawing's `Continuous` linetype unless the
-//! drawing already has a `DASHED` linetype row, in which case that resolvable
-//! name is used; no linetype row is fabricated here.
+//! The hidden layer always references a `DASHED` linetype row. An existing row
+//! whose name matches ASCII case-insensitively is reused unchanged (its actual
+//! spelling is stored on the layer); otherwise a deterministic `DASHED` row
+//! (dash 0.5, gap 0.25 drawing units) is created in the same transaction and
+//! undo step as the hidden view. A plain `DRAWVIEW` never creates a linetype
+//! row.
 //!
 //! `HIDDEN` is not associative, does not take `ROTATE`, and the first
 //! `DRAWVIEW` still writes `VIEW_TOP` through the historical exact projection
@@ -54,7 +57,9 @@ use cad_domain::{
     CadError, EntityId, LayerId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId,
     Transform3,
 };
-use cad_history::{drawing_patch, layer_patch, layout_patch, DrawingPatch, DrawingUndoRecord};
+use cad_history::{
+    drawing_patch, layer_patch, layout_patch, linetype_patch, DrawingPatch, DrawingUndoRecord,
+};
 
 /// Maximum candidate edge segments fed to one synchronous HLR pass.
 pub(crate) const MAX_HIDDEN_EDGES: usize = 2_000;
@@ -290,18 +295,51 @@ fn layer_row(id: LayerId, name: String, attributes: LayerAttributes) -> LayerRow
     }
 }
 
-/// The hidden layer keeps the drawing's own resolvable `DASHED` linetype when
-/// one exists; otherwise it keeps the default `Continuous` linetype (no
-/// dangling linetype name is stored).
-fn hidden_layer_attributes(drawing: &DrawingDatabase) -> LayerAttributes {
-    let mut attributes = LayerAttributes::default();
-    if let Some(name) = drawing
+/// The deterministic `DASHED` linetype this build creates when a drawing has
+/// no matching row: the standard AutoCAD dashed pattern (0.5 dash, 0.25 gap),
+/// stored in drawing units; `LinetypePattern::from_elements` computes the
+/// 0.75 cycle.
+const HIDDEN_DASHED_NAME: &str = "DASHED";
+const HIDDEN_DASHED_ELEMENTS: [f64; 2] = [0.5, -0.25];
+
+/// The `DASHED` linetype a hidden view references: the existing row's actual
+/// name when one resolves ASCII case-insensitively (its pattern and spelling
+/// are never touched), otherwise a new deterministic row installed with the
+/// rest of the HIDDEN write in the same transaction.
+struct HiddenDashedLinetype {
+    /// The row name stored on the hidden layer (existing spelling or `DASHED`).
+    name: String,
+    /// The new row, when the drawing had no resolvable `DASHED` row.
+    row: Option<cad_db::LineType>,
+}
+
+fn hidden_dashed_linetype(candidate: &mut DrawingDatabase) -> HiddenDashedLinetype {
+    if let Some(existing) = candidate
         .linetypes()
-        .find(|linetype| linetype.name.eq_ignore_ascii_case("DASHED"))
-        .map(|linetype| linetype.name.clone())
+        .find(|linetype| linetype.name.eq_ignore_ascii_case(HIDDEN_DASHED_NAME))
     {
-        attributes.linetype = name;
+        return HiddenDashedLinetype {
+            name: existing.name.clone(),
+            row: None,
+        };
     }
+    let id = candidate.allocate_linetype_id();
+    let row = cad_db::LineType {
+        id,
+        name: HIDDEN_DASHED_NAME.to_string(),
+        pattern: cad_domain::LinetypePattern::from_elements(HIDDEN_DASHED_ELEMENTS.iter().copied()),
+        complex: false,
+    };
+    HiddenDashedLinetype {
+        name: row.name.clone(),
+        row: Some(row),
+    }
+}
+
+/// The hidden layer always references the resolved/created `DASHED` row.
+fn hidden_layer_attributes(linetype: &str) -> LayerAttributes {
+    let mut attributes = LayerAttributes::default();
+    attributes.linetype = linetype.to_string();
     attributes
 }
 
@@ -522,6 +560,7 @@ impl Application {
         let (left_max, right_min) = two_band_split(region);
         let mut candidate = drawing.clone();
         let transaction = next_transaction_id();
+        let dashed = hidden_dashed_linetype(&mut candidate);
         let top_layer = candidate.next_layer_id();
         let visible_layer = LayerId(top_layer.0 + 1);
         let hidden_layer = LayerId(top_layer.0 + 2);
@@ -534,8 +573,15 @@ impl Application {
         let hidden_row = layer_row(
             hidden_layer,
             hidden_name.to_string(),
-            hidden_layer_attributes(drawing),
+            hidden_layer_attributes(&dashed.name),
         );
+        let (linetype_changes, linetype_patches) = match &dashed.row {
+            Some(row) => (
+                vec![(row.id, Some(row.clone()))],
+                vec![linetype_patch(row.id, None, Some(row.clone()))],
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
         let rotation_key = (document_id, layout_id, visible_layer);
         self.drawing_view_rotations.remove(&rotation_key);
         let (top_copies, stats) = top_copy_entities(&mut candidate, top_layer)?;
@@ -603,7 +649,7 @@ impl Application {
                 .map(|(id, _, after)| (*id, Some(after.clone()))),
         );
         let mut change_set = candidate
-            .apply_drawing_changes_with_blocks_display_layers_and_layouts(
+            .apply_drawing_changes_with_blocks_display_layers_layouts_styles_and_linetypes(
                 "drawview hidden",
                 transaction,
                 &[],
@@ -615,6 +661,8 @@ impl Application {
                     (hidden_layer, Some(hidden_row.clone())),
                 ],
                 &layout_changes,
+                cad_db::StyleTableChanges::default(),
+                &linetype_changes,
             )?;
         change_set.scope.header();
         let after_layout = layout_row(&candidate, layout_id);
@@ -628,7 +676,7 @@ impl Application {
             .iter()
             .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
             .collect();
-        self.publish_candidate(
+        self.publish_candidate_with_linetypes(
             document_id,
             candidate,
             DrawingUndoRecord {
@@ -647,6 +695,7 @@ impl Application {
                 layout_patches,
                 merge_key: None,
             },
+            linetype_patches,
         )?;
         let mut diagnostics = vec![Diagnostic {
             object: None,
@@ -688,6 +737,7 @@ impl Application {
         let clips = projected_view_clips(region, layout.viewports.len() + 1);
         let mut candidate = drawing.clone();
         let transaction = next_transaction_id();
+        let dashed = hidden_dashed_linetype(&mut candidate);
         let visible_layer = candidate.next_layer_id();
         let hidden_layer = LayerId(visible_layer.0 + 1);
         let visible_row = layer_row(
@@ -698,8 +748,15 @@ impl Application {
         let hidden_row = layer_row(
             hidden_layer,
             hidden_name.to_string(),
-            hidden_layer_attributes(drawing),
+            hidden_layer_attributes(&dashed.name),
         );
+        let (linetype_changes, linetype_patches) = match &dashed.row {
+            Some(row) => (
+                vec![(row.id, Some(row.clone()))],
+                vec![linetype_patch(row.id, None, Some(row.clone()))],
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
         let rotation_key = (document_id, layout_id, visible_layer);
         self.drawing_view_rotations.remove(&rotation_key);
         let copies = side_entities(&mut candidate, visible_layer, hidden_layer, &lines);
@@ -771,7 +828,7 @@ impl Application {
                 .map(|(id, _, after)| (*id, Some(after.clone()))),
         );
         let mut change_set = candidate
-            .apply_drawing_changes_with_blocks_display_layers_and_layouts(
+            .apply_drawing_changes_with_blocks_display_layers_layouts_styles_and_linetypes(
                 "drawview hidden",
                 transaction,
                 &[],
@@ -782,6 +839,8 @@ impl Application {
                     (hidden_layer, Some(hidden_row.clone())),
                 ],
                 &layout_changes,
+                cad_db::StyleTableChanges::default(),
+                &linetype_changes,
             )?;
         change_set.scope.header();
         let after_layout = layout_row(&candidate, layout_id);
@@ -795,7 +854,7 @@ impl Application {
             .iter()
             .map(|entity| drawing_patch(entity.id, None, Some(entity.clone())))
             .collect();
-        self.publish_candidate(
+        self.publish_candidate_with_linetypes(
             document_id,
             candidate,
             DrawingUndoRecord {
@@ -813,6 +872,7 @@ impl Application {
                 layout_patches,
                 merge_key: None,
             },
+            linetype_patches,
         )?;
         let diagnostics = vec![Diagnostic {
             object: None,

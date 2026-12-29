@@ -207,10 +207,32 @@ fn front_hidden_creates_visible_and_hidden_layers_with_paired_overrides() {
     assert!(layer_named(&app, "VIEW_FRONT"));
     assert!(layer_named(&app, "VIEW_HIDDEN_FRONT"));
     let hidden_layer = layer_id(&app, "VIEW_HIDDEN_FRONT");
+    let dashed: Vec<&cad_db::LineType> = drawing(&app)
+        .linetypes()
+        .filter(|linetype| linetype.name.eq_ignore_ascii_case("DASHED"))
+        .collect();
+    assert_eq!(
+        dashed.len(),
+        1,
+        "the hidden view creates one DASHED linetype row"
+    );
+    assert_eq!(dashed[0].name, "DASHED");
+    assert_eq!(dashed[0].pattern.elements, vec![0.5, -0.25]);
+    assert_eq!(dashed[0].pattern.cycle, 0.75);
+    assert!(
+        !dashed[0].complex,
+        "the created row is a simple dash pattern"
+    );
     assert_eq!(
         drawing(&app).layer_attributes(hidden_layer).linetype,
+        "DASHED",
+        "the hidden layer references the DASHED row created in the same transaction"
+    );
+    let visible_layer = layer_id(&app, "VIEW_FRONT");
+    assert_eq!(
+        drawing(&app).layer_attributes(visible_layer).linetype,
         "Continuous",
-        "no DASHED linetype row is fabricated; the layer name marks hidden lines"
+        "the visible layer keeps the drawing default"
     );
 
     let top = layer_entities(drawing(&app), "VIEW_TOP");
@@ -261,6 +283,12 @@ fn front_hidden_creates_visible_and_hidden_layers_with_paired_overrides() {
     assert!(!layer_named(&app, "VIEW_FRONT"));
     assert!(!layer_named(&app, "VIEW_HIDDEN_FRONT"));
     assert_eq!(sheet(&app).viewports.len(), 1);
+    assert!(
+        drawing(&app)
+            .linetypes()
+            .all(|linetype| !linetype.name.eq_ignore_ascii_case("DASHED")),
+        "one undo also removes the DASHED row created in the same step"
+    );
     run(
         &mut app,
         &mut session,
@@ -271,6 +299,19 @@ fn front_hidden_creates_visible_and_hidden_layers_with_paired_overrides() {
     assert_eq!(layer_entities(drawing(&app), "VIEW_FRONT").len(), 4);
     assert_eq!(layer_entities(drawing(&app), "VIEW_HIDDEN_FRONT").len(), 4);
     assert_eq!(sheet(&app).viewports.len(), 2);
+    let restored: Vec<&cad_db::LineType> = drawing(&app)
+        .linetypes()
+        .filter(|linetype| linetype.name.eq_ignore_ascii_case("DASHED"))
+        .collect();
+    assert_eq!(restored.len(), 1, "redo restores the DASHED row");
+    assert_eq!(restored[0].pattern.elements, vec![0.5, -0.25]);
+    assert_eq!(
+        drawing(&app)
+            .layer_attributes(layer_id(&app, "VIEW_HIDDEN_FRONT"))
+            .linetype,
+        "DASHED",
+        "redo restores the hidden layer's linetype reference"
+    );
 }
 
 #[test]
@@ -287,6 +328,12 @@ fn drawview_front_without_hidden_keeps_the_historical_copy_rows_and_diagnostic()
     );
     assert!(!layer_named(&app, "VIEW_HIDDEN_FRONT"));
     assert!(!layer_named(&app, "VIEW_HIDDEN_BACK"));
+    assert!(
+        drawing(&app)
+            .linetypes()
+            .all(|linetype| !linetype.name.eq_ignore_ascii_case("DASHED")),
+        "a plain DRAWVIEW never creates a DASHED linetype row"
+    );
     let top = layer_entities(drawing(&app), "VIEW_TOP");
     let front = layer_entities(drawing(&app), "VIEW_FRONT");
     assert_eq!(top.len(), 1);
@@ -314,6 +361,25 @@ fn appending_a_hidden_view_refits_the_old_viewports_and_freezes_the_new_layers()
     assert!(hidden_diag.message.contains("VIEW_RIGHT/VIEW_HIDDEN_RIGHT"));
     assert!(layer_named(&app, "VIEW_RIGHT"));
     assert!(layer_named(&app, "VIEW_HIDDEN_RIGHT"));
+    let right_hidden_linetype_layer = layer_id(&app, "VIEW_HIDDEN_RIGHT");
+    let right_plain_layer = layer_id(&app, "VIEW_RIGHT");
+    let dashed: Vec<&cad_db::LineType> = drawing(&app)
+        .linetypes()
+        .filter(|linetype| linetype.name.eq_ignore_ascii_case("DASHED"))
+        .collect();
+    assert_eq!(dashed.len(), 1, "the hidden view creates one DASHED row");
+    assert_eq!(
+        drawing(&app)
+            .layer_attributes(right_hidden_linetype_layer)
+            .linetype,
+        "DASHED",
+        "the hidden layer references the created DASHED row"
+    );
+    assert_eq!(
+        drawing(&app).layer_attributes(right_plain_layer).linetype,
+        "Continuous",
+        "the earlier plain DRAWVIEW layer stays Continuous"
+    );
     assert_eq!(layer_entities(drawing(&app), "VIEW_RIGHT").len(), 4);
     assert_eq!(layer_entities(drawing(&app), "VIEW_HIDDEN_RIGHT").len(), 4);
 
@@ -628,6 +694,23 @@ fn hidden_views_survive_snapshot_and_reinstall() {
     let top_id = layer_id_of("VIEW_TOP");
     let front_id = layer_id_of("VIEW_FRONT");
     let hidden_id = layer_id_of("VIEW_HIDDEN_FRONT");
+    let dashed: Vec<&cad_db::LineType> = drawing_ref
+        .linetypes()
+        .filter(|linetype| linetype.name.eq_ignore_ascii_case("DASHED"))
+        .collect();
+    assert_eq!(
+        dashed.len(),
+        1,
+        "the reopened drawing keeps the created DASHED row"
+    );
+    assert_eq!(dashed[0].name, "DASHED");
+    assert_eq!(dashed[0].pattern.elements, vec![0.5, -0.25]);
+    assert_eq!(dashed[0].pattern.cycle, 0.75);
+    assert_eq!(
+        drawing_ref.layer_attributes(hidden_id).linetype,
+        "DASHED",
+        "the reopened hidden layer still references DASHED"
+    );
     let top_vp = &layout.viewports[0];
     assert!(!frozen(top_vp, top_id));
     assert!(frozen(top_vp, front_id));

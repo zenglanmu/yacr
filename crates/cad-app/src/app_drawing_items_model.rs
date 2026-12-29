@@ -26,9 +26,10 @@
 //!
 //! When the current selection consists entirely of whole entities on one
 //! copy-geometry layer (`VIEW_*`, `SECTION_*` or `DETAIL_*`) of the active
-//! sheet and that layer is the viewport's only unfrozen copy layer — or either
-//! layer of one `DRAWVIEW ... HIDDEN` pair (`VIEW_<dir>` + `VIEW_HIDDEN_<dir>`)
-//! — the dimensions are projected through that viewport's transform and clip (for
+//! sheet and that layer is the viewport's only unfrozen copy layer — or all
+//! selected copy layers belong to one `DRAWVIEW ... HIDDEN` pair
+//! (`VIEW_<dir>` + `VIEW_HIDDEN_<dir>`, either layer or a selection spanning
+//! both) — the dimensions are projected through that viewport's transform and clip (for
 //! example the right band of a `DRAWVIEW FRONT` sheet or the detail/section
 //! band). Model points, curve normals and axes are first rotated into the
 //! selected view's frame with the same `projection_rotation` the `DRAWVIEW`
@@ -247,8 +248,9 @@ fn generated_on_sheet(entities: &[DbEntity], on_sheet: &impl Fn(f64, f64) -> boo
     })
 }
 
-/// The viewport named by the copy-geometry layer the current selection sits
-/// on, when the selection is exactly one whole-entity layer match.
+/// The viewport named by the copy-geometry layers the current selection sits
+/// on, when every selected whole entity lies on one copy layer or on both
+/// layers of one `DRAWVIEW ... HIDDEN` pair.
 ///
 /// `DRAWVIEW` and `DRAWVIEW STANDARD` write their projected copies as
 /// model-space rows on `VIEW_*` layers; `SECTIONVIEW` and `DETAILVIEW` write
@@ -258,10 +260,10 @@ fn generated_on_sheet(entities: &[DbEntity], on_sheet: &impl Fn(f64, f64) -> boo
 /// the default `MAKEDRAWING` viewport freezes any existing copy layer, so it
 /// never matches and the caller falls back to the first supported view. Whole
 /// entities only: block members, sub-elements, rows from another document and
-/// selections mixing layers all decline. On success the returned rotation is
-/// the visible layer's projection rotation (`VIEW_TOP`, `SECTION_*` and
-/// `DETAIL_*` identity; other `VIEW_<direction>` tokens the `DRAWVIEW`
-/// rotation; a HIDDEN pair uses its visible `VIEW_<dir>` layer).
+/// selections spanning different copy-layer owners all decline. On success the
+/// returned rotation is the visible layer's projection rotation (`VIEW_TOP`,
+/// `SECTION_*` and `DETAIL_*` identity; other `VIEW_<direction>` tokens the
+/// `DRAWVIEW` rotation; a HIDDEN pair uses its visible `VIEW_<dir>` layer).
 fn selected_view_viewport<'a>(
     session: &SessionState,
     drawing: &DrawingDatabase,
@@ -273,7 +275,7 @@ fn selected_view_viewport<'a>(
     if refs.is_empty() {
         return None;
     }
-    let mut selected_layer: Option<cad_domain::LayerId> = None;
+    let mut selected_layers: Vec<cad_domain::LayerId> = Vec::new();
     for reference in refs {
         if reference.document != command.document
             || !reference.instance.0.is_empty()
@@ -289,17 +291,26 @@ fn selected_view_viewport<'a>(
         if !crate::app_drawing_items::is_dimension_copy_layer(&layer.name) {
             return None;
         }
-        match selected_layer {
-            Some(existing) if existing != entity.layer => return None,
-            Some(_) => {}
-            None => selected_layer = Some(entity.layer),
+        if !selected_layers.contains(&entity.layer) {
+            selected_layers.push(entity.layer);
         }
     }
-    let selected_layer = selected_layer?;
-    let (view, layers) =
-        crate::app_drawing_view_owner::copy_layer_view(drawing, layout_row, selected_layer)?;
+    if selected_layers.is_empty() {
+        return None;
+    }
+    let mut resolved: Option<(SupportedView<'a>, crate::app_drawing_view_owner::CopyLayers)> = None;
+    for selected_layer in selected_layers {
+        let (view, layers) =
+            crate::app_drawing_view_owner::copy_layer_view(drawing, layout_row, selected_layer)?;
+        match &resolved {
+            Some((_, owner)) if *owner == layers => {}
+            Some(_) => return None,
+            None => resolved = Some((view, layers)),
+        }
+    }
+    let (view, layers) = resolved?;
     let rotation = view_layer_rotation(&drawing.layer(layers.visible)?.name)?;
-    Some((view, rotation, selected_layer))
+    Some((view, rotation, layers.visible))
 }
 
 impl Application {

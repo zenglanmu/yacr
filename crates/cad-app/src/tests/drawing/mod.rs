@@ -489,11 +489,18 @@ mod drawview_five;
 // MAKE2D HLR pass, their paired viewport overrides, budgets, refusals and
 // persistence.
 mod view_hidden;
+// DRAWVIEW ... HIDDEN: the hidden layer's DASHED linetype row is reused
+// case-insensitively or created once in the same transaction/undo step.
+mod hidden_view_linetype;
 // `DRAWVIEW ... HIDDEN` pair selection: DRAWMODELITEMS/DRAWSMARTDIM/
 // CENTERMARK/CENTERLINE resolve either paired copy layer (or a selection
 // spanning the pair) to the one owning viewport; other double-layer states
 // keep the old refusals.
 mod hidden_view_selection;
+// DRAWMODELITEMS with a multi-entity selection spanning both layers of one
+// HIDDEN pair maps to that pair's viewport; cross-view/mixed selections keep
+// the historical first-view fallback.
+mod hidden_view_pair_model_items;
 mod hidden_view_selection_helpers;
 // DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
 // Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported
