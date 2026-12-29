@@ -18,6 +18,7 @@ export const BIM_STATUS_BAR: StatusBarSpec = Object.freeze({
   readouts: ['toolStep', 'selection', 'viewMode', 'space'] as const,
   items: Object.freeze([
     // Revit's status bar exposes view/chrome state rather than drafting aids.
+    { id: 'bim.status.filter', labelKey: 'selection_filter.group.select', icon: 'filter', command: 'FILTER', hintKey: 'selection_filter.title' },
     { id: 'bim.status.clean', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: SHELL_ACTIONS.cleanScreen },
     { id: 'bim.status.properties', labelKey: 'properties.panel', icon: 'properties', action: SHELL_ACTIONS.properties },
     { id: 'bim.status.fileinfo', labelKey: 'fileinfo.title', icon: 'info', action: SHELL_ACTIONS.fileinfo },
