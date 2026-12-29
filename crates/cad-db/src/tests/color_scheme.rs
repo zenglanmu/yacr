@@ -216,13 +216,33 @@ fn rules_sort_by_min_then_label_and_first_match_wins() {
     ]);
     let labels: Vec<&str> = scheme.rules.iter().map(|r| r.label.as_str()).collect();
     assert_eq!(labels, ["Small", "Wide", "Zeta", "Medium"]);
+    // Rules may overlap: the first rule in `(min, label)` order that contains
+    // the area wins, even when a later rule would also match. `Wide` (0..30)
+    // sits between `Small` and `Medium`, so 10 and 20 are both red even though
+    // `Medium` (10..20) contains 10 as well.
+    assert_eq!(scheme.rule_color_for_area(0.0), Some([0x3C, 0x6E, 0x9A]));
+    assert_eq!(scheme.rule_color_for_area(9.999), Some([0x3C, 0x6E, 0x9A]));
+    assert_eq!(scheme.rule_color_for_area(10.0), Some([0xFF, 0x00, 0x00]));
+    assert_eq!(scheme.rule_color_for_area(20.0), Some([0xFF, 0x00, 0x00]));
+    assert_eq!(scheme.rule_color_for_area(29.999), Some([0xFF, 0x00, 0x00]));
+    assert_eq!(scheme.rule_color_for_area(30.0), None);
+    // No scheme / no matching rule -> None (the legend falls back to palette).
+}
+
+#[test]
+fn half_open_ranges_use_the_next_rule_at_the_max_boundary() {
+    let scheme = scheme(vec![
+        rule("Large", 10.0, 20.0, "#FF0000"),
+        rule("Small", 0.0, 10.0, "#3C6E9A"),
+    ]);
+    let labels: Vec<&str> = scheme.rules.iter().map(|r| r.label.as_str()).collect();
+    assert_eq!(labels, ["Small", "Large"]);
     // Half-open [min, max): an area exactly at max belongs to the next rule.
     assert_eq!(scheme.rule_color_for_area(0.0), Some([0x3C, 0x6E, 0x9A]));
     assert_eq!(scheme.rule_color_for_area(9.999), Some([0x3C, 0x6E, 0x9A]));
-    assert_eq!(scheme.rule_color_for_area(10.0), Some([0x00, 0xFF, 0x00]));
+    assert_eq!(scheme.rule_color_for_area(10.0), Some([0xFF, 0x00, 0x00]));
+    assert_eq!(scheme.rule_color_for_area(19.999), Some([0xFF, 0x00, 0x00]));
     assert_eq!(scheme.rule_color_for_area(20.0), None);
-    assert_eq!(scheme.rule_color_for_area(30.0), None);
-    // No scheme / no matching rule -> None (the legend falls back to palette).
 }
 
 #[test]
