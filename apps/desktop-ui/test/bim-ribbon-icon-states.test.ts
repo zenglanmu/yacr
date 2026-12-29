@@ -31,6 +31,32 @@ function ruleContaining(css, fragment) {
   return found;
 }
 
+// Split a selector list on top-level commas only: a comma inside `:has(...)`
+// or an attribute value stays part of its selector.
+function splitSelectors(selectorList) {
+  const out = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  for (let index = 0; index < selectorList.length; index += 1) {
+    const char = selectorList[index];
+    if (quote !== null) {
+      if (char === '\\') index += 1;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '(' || char === '[') depth += 1;
+    else if (char === ')' || char === ']') depth -= 1;
+    else if (char === ',' && depth === 0) {
+      out.push(selectorList.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  out.push(selectorList.slice(start).trim());
+  return out.filter(selector => selector !== '');
+}
+
 test('the color glyph sizes match the large-button 26px and small-row 16px scale', async () => {
   const css = await readModule(CSS);
   const large = ruleContaining(css, '.ribbon-panel__group.is-large .ribbon-button .icon');
@@ -50,7 +76,7 @@ test('disabled ribbon color glyphs are flattened to grey without touching live i
   assert.ok(rule.body.includes('filter: grayscale(1);'));
   assert.ok(rule.body.includes('opacity: .45;'));
 
-  const selectors = rule.selector.split(',').map(selector => selector.trim());
+  const selectors = splitSelectors(rule.selector);
   assert.ok(selectors.some(selector => selector.includes('.ribbon-button:disabled')));
   assert.ok(selectors.some(selector => selector.includes('.ribbon-button[aria-disabled="true"]')));
   assert.ok(selectors.some(selector => selector.includes('.ribbon-menu-item.is-disabled')));
