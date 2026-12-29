@@ -434,7 +434,7 @@ fn appending_a_plain_view_after_a_hidden_view_keeps_both_pairs_visible() {
 }
 
 #[test]
-fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_refused() {
+fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_accepted() {
     let (mut app1, mut session1) = sheet_app(hidden_fixture());
     make_sheet(&mut app1, &mut session1);
     run_hidden(&mut app1, &mut session1, "FRONT", 1.0, None).expect("scale 1");
@@ -457,18 +457,32 @@ fn hidden_scale_changes_only_the_new_side_viewport_and_rotate_is_refused() {
         sheet2.viewports[0].model_to_paper.matrix[0][0]
     ));
 
+    // HIDDEN + ROTATE is accepted for orthographic shows: the paired layers
+    // rotate about their combined bounds centre and record it under the
+    // visible layer; ROTATE 0 records nothing.
+    for rotate in [Some(90.0), Some(0.0)] {
+        let (mut app, mut session) = sheet_app(hidden_fixture());
+        make_sheet(&mut app, &mut session);
+        let outcome = run_hidden(&mut app, &mut session, "FRONT", 1.0, rotate)
+            .unwrap_or_else(|error| panic!("FRONT HIDDEN ROTATE {rotate:?}: {error}"));
+        assert_eq!(outcome.diagnostics[0].code, "drawing.view_hidden_created");
+        assert!(layer_named(&app, "VIEW_FRONT"));
+        assert!(layer_named(&app, "VIEW_HIDDEN_FRONT"));
+        let layout = active_layout(&app);
+        let visible = layer_id(&app, "VIEW_FRONT");
+        let record = app
+            .drawing_view_rotations
+            .get(&(DocumentId(1), layout, visible))
+            .copied();
+        match rotate {
+            Some(_) => assert_eq!(record, Some((90.0, (5.0, 5.0)))),
+            None => assert_eq!(record, None),
+        }
+    }
     let (mut app, mut session) = sheet_app(hidden_fixture());
     make_sheet(&mut app, &mut session);
     let revision = drawing(&app).revision();
     let layers = drawing(&app).layers().count();
-    for rotate in [Some(90.0), Some(0.0)] {
-        let error = run_hidden(&mut app, &mut session, "FRONT", 1.0, rotate).unwrap_err();
-        assert!(
-            format!("{error}").contains("drawing.view_hidden"),
-            "{error}"
-        );
-        assert_zero_write(&app, revision, 1, layers);
-    }
     for direction in ["STANDARD", "ISO", "DIMETRIC", "TRIMETRIC"] {
         let error = run_hidden(&mut app, &mut session, direction, 1.0, None).unwrap_err();
         assert!(

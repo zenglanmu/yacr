@@ -54,8 +54,8 @@ pub struct DrawingViewInput {
     /// accepted; it only applies to a single projected view, not `STANDARD`.
     pub rotate: Option<f64>,
     /// Write visible + hidden lines for an orthographic projected view
-    /// (`FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM`); refused for `STANDARD`,
-    /// axonometric views and any `ROTATE`.
+    /// (`FRONT`/`RIGHT`/`LEFT`/`BACK`/`BOTTOM`); refused for `STANDARD` and
+    /// axonometric views. `ROTATE` may accompany it.
     pub hidden: bool,
 }
 
@@ -329,8 +329,7 @@ impl Application {
             }
             return self.draw_standard_views(session, command, scale);
         }
-        if let Some(error) =
-            crate::app_drawing_view_hlr::hidden_argument_error(hidden, &direction, rotate)
+        if let Some(error) = crate::app_drawing_view_hlr::hidden_argument_error(hidden, &direction)
         {
             return Err(error);
         }
@@ -353,7 +352,7 @@ impl Application {
             )));
         };
         if hidden {
-            return self.draw_view_hidden(session, command, &direction, scale);
+            return self.draw_view_hidden(session, command, &direction, scale, rotate_angle);
         }
         let SpaceId::Paper(layout_id) = session.active_space else {
             return Err(invalid(

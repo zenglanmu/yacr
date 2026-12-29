@@ -589,6 +589,7 @@ mod app_drawing_view;
 mod app_drawing_view_body;
 mod app_drawing_view_curves;
 mod app_drawing_view_hlr;
+mod app_drawing_view_hlr_rotation;
 mod app_drawing_view_letter_scope;
 mod app_drawing_view_more;
 mod app_drawing_view_owner;

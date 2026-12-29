@@ -501,6 +501,13 @@ mod hidden_view_selection;
 // HIDDEN pair maps to that pair's viewport; cross-view/mixed selections keep
 // the historical first-view fallback.
 mod hidden_view_pair_model_items;
+// DRAWVIEW ... HIDDEN ROTATE: both paired layers spin about their combined
+// pre-rotation bounds centre, the side viewport re-fits both layers, and the
+// visible-layer keyed record drives DRAWMODELITEMS for either layer.
+mod hidden_view_rotation;
+// Rotation-record lifecycle: combined-bounds helper contract, stale-record
+// clearing on unrotated redraw, and snapshot/reinstall of the pair.
+mod hidden_view_rotation_records;
 mod hidden_view_selection_helpers;
 // DRAWVIEW exact Body3d sources: deduplicated exact B-rep edges (Line/Circle/
 // Arc) projected as LINE/CIRCLE/ARC copies; Unavailable bodies and Unsupported

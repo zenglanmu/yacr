@@ -26,9 +26,11 @@
 //! undo step as the hidden view. A plain `DRAWVIEW` never creates a linetype
 //! row.
 //!
-//! `HIDDEN` is not associative, does not take `ROTATE`, and the first
-//! `DRAWVIEW` still writes `VIEW_TOP` through the historical exact projection
-//! path (including its body-expansion diagnostics).
+//! `HIDDEN` is not associative. An optional `ROTATE <deg>` spins both the
+//! visible and hidden copies about their combined pre-rotation bounds centre
+//! and re-fits the view; the first `DRAWVIEW` still writes `VIEW_TOP` through
+//! the historical exact projection path (including its body-expansion
+//! diagnostics).
 
 use crate::app_drawing::{layout_row, next_transaction_id};
 use crate::app_drawing_detail_curves::is_model_source_layer;
@@ -42,6 +44,7 @@ use crate::app_drawing_view_body::{
     push_source_expansion_diagnostics, view_source_entities_with_stats, SourceExpansionStats,
 };
 use crate::app_drawing_view_curves::{copy_type_key, project_geometry};
+use crate::app_drawing_view_hlr_rotation::rotate_hidden_copies;
 use crate::app_drawing_view_more::{
     is_projected_view_layout, projected_view_layer_ids, refit_existing_viewport,
 };
@@ -92,23 +95,11 @@ pub(crate) fn hidden_orthographic_only() -> CadError {
     )
 }
 
-/// The stable refusal for `HIDDEN` combined with `ROTATE`.
-pub(crate) fn hidden_rotate_refused() -> CadError {
-    invalid(
-        "drawing.view_hidden",
-        "DRAWVIEW HIDDEN does not take ROTATE; hidden-line views are not rotated in this build",
-    )
-}
-
 /// Validate a `DRAWVIEW ... HIDDEN` argument combination that the host owns.
 /// Returns `None` when `hidden` is false, for an unknown direction (so the
 /// historical `drawing.view_unsupported` refusal still wins) and for a valid
-/// orthographic request.
-pub(crate) fn hidden_argument_error(
-    hidden: bool,
-    direction: &str,
-    rotate: Option<f64>,
-) -> Option<CadError> {
+/// orthographic request (`ROTATE` is accepted for orthographic HIDDEN views).
+pub(crate) fn hidden_argument_error(hidden: bool, direction: &str) -> Option<CadError> {
     if !hidden {
         return None;
     }
@@ -118,10 +109,7 @@ pub(crate) fn hidden_argument_error(
     ) {
         return None;
     }
-    if !is_orthographic_direction(direction) {
-        return Some(hidden_orthographic_only());
-    }
-    rotate.is_some().then(hidden_rotate_refused)
+    (!is_orthographic_direction(direction)).then(hidden_orthographic_only)
 }
 
 struct HiddenLines {
@@ -453,6 +441,7 @@ impl Application {
         command: &Command,
         direction: &str,
         scale: f64,
+        rotate_angle: Option<f64>,
     ) -> CadResult<CommandOutcome> {
         let SpaceId::Paper(layout_id) = session.active_space else {
             return Err(invalid(
@@ -520,6 +509,7 @@ impl Application {
                 layout_id,
                 direction,
                 scale,
+                rotate_angle,
                 &drawing,
                 layout,
                 &visible_name,
@@ -532,6 +522,7 @@ impl Application {
                 layout_id,
                 direction,
                 scale,
+                rotate_angle,
                 &drawing,
                 layout,
                 &visible_name,
@@ -548,6 +539,7 @@ impl Application {
         layout_id: LayoutId,
         direction: &str,
         scale: f64,
+        rotate_angle: Option<f64>,
         drawing: &DrawingDatabase,
         layout: Layout,
         visible_name: &str,
@@ -585,7 +577,8 @@ impl Application {
         let rotation_key = (document_id, layout_id, visible_layer);
         self.drawing_view_rotations.remove(&rotation_key);
         let (top_copies, stats) = top_copy_entities(&mut candidate, top_layer)?;
-        let side = side_entities(&mut candidate, visible_layer, hidden_layer, &lines);
+        let mut side = side_entities(&mut candidate, visible_layer, hidden_layer, &lines);
+        let hidden_rotation = rotate_hidden_copies(&mut side, rotate_angle)?;
         let (top_min, top_max) = bounds_of(&top_copies).ok_or_else(|| {
             invalid(
                 "drawing.view_empty",
@@ -697,17 +690,28 @@ impl Application {
             },
             linetype_patches,
         )?;
+        if let Some(rotation) = hidden_rotation {
+            self.drawing_view_rotations
+                .insert((document_id, layout_id, visible_layer), rotation);
+        }
+        let mut message = format!(
+            "DRAWVIEW {direction} HIDDEN: added top/hidden-line views on layers \
+             VIEW_TOP/{visible_name}/{hidden_name} ({} visible + {} hidden rows; the \
+             hidden-line pass uses the stored display tessellation and the copies do not \
+             update with the model)",
+            lines.visible.len(),
+            lines.hidden.len()
+        );
+        if let Some((degrees, _)) = hidden_rotation {
+            message.push_str(&format!(
+                "; {visible_name}/{hidden_name} rotated {degrees} deg about their combined \
+                 projected bounds centre"
+            ));
+        }
         let mut diagnostics = vec![Diagnostic {
             object: None,
             code: "drawing.view_hidden_created".into(),
-            message: format!(
-                "DRAWVIEW {direction} HIDDEN: added top/hidden-line views on layers \
-                 VIEW_TOP/{visible_name}/{hidden_name} ({} visible + {} hidden rows; the \
-                 hidden-line pass uses the stored display tessellation and the copies do not \
-                 update with the model)",
-                lines.visible.len(),
-                lines.hidden.len()
-            ),
+            message,
         }];
         push_source_expansion_diagnostics(&mut diagnostics, "DRAWVIEW", stats);
         Ok(CommandOutcome {
@@ -726,6 +730,7 @@ impl Application {
         layout_id: LayoutId,
         direction: &str,
         scale: f64,
+        rotate_angle: Option<f64>,
         drawing: &DrawingDatabase,
         layout: Layout,
         visible_name: &str,
@@ -759,7 +764,8 @@ impl Application {
         };
         let rotation_key = (document_id, layout_id, visible_layer);
         self.drawing_view_rotations.remove(&rotation_key);
-        let copies = side_entities(&mut candidate, visible_layer, hidden_layer, &lines);
+        let mut copies = side_entities(&mut candidate, visible_layer, hidden_layer, &lines);
+        let hidden_rotation = rotate_hidden_copies(&mut copies, rotate_angle)?;
         let (new_min, new_max) = bounds_of(&copies).ok_or_else(|| {
             invalid(
                 "drawing.view_empty",
@@ -874,17 +880,28 @@ impl Application {
             },
             linetype_patches,
         )?;
+        if let Some(rotation) = hidden_rotation {
+            self.drawing_view_rotations
+                .insert((document_id, layout_id, visible_layer), rotation);
+        }
+        let mut message = format!(
+            "DRAWVIEW {direction} HIDDEN: added hidden-line side view on layers \
+             {visible_name}/{hidden_name} ({} visible + {} hidden rows; the hidden-line \
+             pass uses the stored display tessellation and the copies do not update with \
+             the model)",
+            lines.visible.len(),
+            lines.hidden.len()
+        );
+        if let Some((degrees, _)) = hidden_rotation {
+            message.push_str(&format!(
+                "; {visible_name}/{hidden_name} rotated {degrees} deg about their combined \
+                 projected bounds centre"
+            ));
+        }
         let diagnostics = vec![Diagnostic {
             object: None,
             code: "drawing.view_hidden_created".into(),
-            message: format!(
-                "DRAWVIEW {direction} HIDDEN: added hidden-line side view on layers \
-                 {visible_name}/{hidden_name} ({} visible + {} hidden rows; the hidden-line \
-                 pass uses the stored display tessellation and the copies do not update with \
-                 the model)",
-                lines.visible.len(),
-                lines.hidden.len()
-            ),
+            message,
         }];
         Ok(CommandOutcome {
             objects: copies.iter().map(|entity| ObjectId(entity.id.0)).collect(),
