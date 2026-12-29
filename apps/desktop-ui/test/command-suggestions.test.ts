@@ -78,12 +78,13 @@ test('autocomplete marks supported commands and never injects unknown ids', () =
   assert.equal(layer.find(suggestion => suggestion.id === 'LAYER').supported, true);
   const open = filterCommandSuggestions('open');
   // Wave 17-24 adds names that contain OPEN (OPENDWFMARKUP, ...OPEN palettes);
-  // the exact/prefix OPEN matches (including the BIM `OPENING` row) rank
-  // first alphabetically, then the mid-string ...OPEN rows; the default limit
-  // of 8 cuts after OLEOPEN.
+  // the exact/prefix OPEN matches (including the BIM `OPENING` row and the
+  // round-10 `OPENINGFREE`/`OPENINGPROFILE` rows) rank first alphabetically,
+  // then the mid-string ...OPEN rows; the default limit of 8 cuts after
+  // MATBROWSEROPEN.
   assert.deepEqual(open.map(suggestion => suggestion.id), [
-    'OPEN', 'OPENDWFMARKUP', 'OPENING', 'ACTIVITYINSIGHTSOPEN', 'ASSISTANTOPEN',
-    'MATBROWSEROPEN', 'MATEDITOROPEN', 'OLEOPEN',
+    'OPEN', 'OPENDWFMARKUP', 'OPENING', 'OPENINGFREE', 'OPENINGPROFILE',
+    'ACTIVITYINSIGHTSOPEN', 'ASSISTANTOPEN', 'MATBROWSEROPEN',
   ]);
   assert.equal(open[0].supported, true);
   assert.deepEqual(filterCommandSuggestions('zzz'), []);
