@@ -66,7 +66,7 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
     /legend data|independent schedule objects/i,
   );
   assert.doesNotMatch(en['bim.pending.kernel'], /non-rectangular\/freestanding|family type editing/i);
-  assert.match(en['bim.pending.kernel'], /are not available yet/i);
+  assert.match(en['bim.pending.kernel'], /is not available yet/i);
   assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> also work/i);
   assert.match(zh['bim.pending.kernel'], /Schedules 面板与 BIMEXPORT <path\.csv> 也可用/);
   assert.match(
