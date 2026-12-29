@@ -503,4 +503,12 @@ impl DocumentSnapshot {
             .get(TableKind::RebarCover)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries project phase settings
+    /// (`tables/phases.json`, minor 103).
+    pub fn has_phasing(&self) -> bool {
+        self.tables
+            .get(TableKind::Phasing)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

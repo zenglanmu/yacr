@@ -79,6 +79,10 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // that did not model the table: keeping it would reopen without the
     // document's cover setting. Refuse instead (ADR-0037 D11/D13).
     super::rebar_cover_gate::reject_rebar_cover_below_minor(manifest.format.minor, &snapshot)?;
+    // A lower-minor archive carrying project phase settings came from a writer
+    // that did not model the table: keeping it would reopen without the active
+    // phase and phase list. Refuse instead (ADR-0037 D11/D13).
+    super::phasing_gate::reject_phasing_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive that asks for cast shadows came from a writer that
     // did not model the flag: keeping it would silently accept a document no
     // reader of that minor could have produced, and dropping it would lose the

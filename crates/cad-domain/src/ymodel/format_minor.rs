@@ -493,4 +493,11 @@
 /// row exists, so a document without cover settings keeps its lower minor. A
 /// pre-102 reader does not model the table and would drop the setting, so the
 /// read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 102;
+///
+/// `103` adds `tables/phases.json`: one singleton row
+/// `{ "active": <String>, "phases": [<String>, ...] }` holding the active
+/// project phase and its ordered phase list. The writer emits the table only
+/// when a record exists, so a document without phase settings keeps its lower
+/// minor. A pre-103 reader does not model the table and would drop the phase
+/// setting, so the read gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 103;

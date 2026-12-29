@@ -151,6 +151,13 @@ impl DrawingDatabase {
         if !rebar_cover.is_empty() {
             tables.set(TableKind::RebarCover, rebar_cover);
         }
+        // Document-level project phase settings (minor 103). Written only
+        // when a record exists, so a document without phases keeps its lower
+        // minor.
+        let phasing = super::super::phasing::encode_phasing(self);
+        if !phasing.is_empty() {
+            tables.set(TableKind::Phasing, phasing);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

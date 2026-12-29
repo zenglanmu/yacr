@@ -1,0 +1,16 @@
+/* The BIM phasing panel (`PHASING`). */
+.bim-phasing { display: flex; flex-direction: column; gap: 6px; }
+.bim-phasing__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-phasing__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-phasing__name { width: 10rem; }

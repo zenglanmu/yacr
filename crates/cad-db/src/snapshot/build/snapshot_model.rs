@@ -56,6 +56,7 @@ impl DrawingDatabase {
         let display = super::super::display::decode_display(&snapshot.tables)?;
         let section = super::super::section::decode_section(&snapshot.tables)?;
         let rebar_cover = super::super::rebar_cover::decode_rebar_cover(&snapshot.tables)?;
+        let phasing = super::super::phasing::decode_phasing(&snapshot.tables)?;
         let guides = super::super::guide::decode_guides(&snapshot.tables)?;
         if !parameters.is_empty() {
             checked(
@@ -127,6 +128,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_rebar_cover(Some(cover)),
                 table_entry(TableKind::RebarCover),
+            )?;
+        }
+        if let Some(phasing) = phasing {
+            checked(
+                builder.set_phasing(Some(phasing)),
+                table_entry(TableKind::Phasing),
             )?;
         }
         for layer in tables.layers.values() {
