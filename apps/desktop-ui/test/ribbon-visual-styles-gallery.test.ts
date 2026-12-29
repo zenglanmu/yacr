@@ -40,17 +40,18 @@ test('the gallery descriptor is panel data on View > Visualize', () => {
   assert.deepEqual(VIEW_VISUALIZE_PANEL.items.map(item => item.id), ['SWITCH2D3D', 'PROJECTION', 'IBL']);
 });
 
-test('only the two host tokens are live; the other reference styles are pending', () => {
+test('the three host tokens are live; the other reference styles are pending', () => {
   const live = VISUAL_STYLE_CARDS.filter(card => card.kind === 'live');
   const pending = VISUAL_STYLE_CARDS.filter(card => card.kind === 'pending');
   assert.deepEqual(live.map(card => [card.token, card.command]), [
     ['WIREFRAME', 'VSCURRENT WIREFRAME'],
     ['SHADED', 'VSCURRENT SHADED'],
+    ['XRAY', 'VSCURRENT XRAY'],
   ]);
   assert.deepEqual(VISUAL_STYLE_CARDS.map(card => card.id), [
     'wireframe', 'conceptual', 'hidden', 'realistic', 'shaded', 'sketchy', 'xray',
   ]);
-  assert.equal(pending.length, 5);
+  assert.equal(pending.length, 4);
   for (const card of pending) {
     assert.equal(card.command, null, `${card.id} has no dispatch line`);
     assert.equal(card.token, null, `${card.id} has no token`);
@@ -64,21 +65,37 @@ test('only the two host tokens are live; the other reference styles are pending'
     assert.equal(typeof en[card.labelKey], 'string', card.labelKey);
     assert.equal(card.pendingKey, undefined);
   }
+  assert.deepEqual(
+    live.find(card => card.id === 'xray'),
+    {
+      kind: 'live',
+      id: 'xray',
+      labelKey: 'view.gallery.visual_styles.xray',
+      preview: 'xray',
+      command: 'VSCURRENT XRAY',
+      token: 'XRAY',
+      icon: 'view',
+    },
+  );
 });
 
 test('host visualStyle values map only through the documented tokens', () => {
   assert.equal(visualStyleCommand('WIREFRAME'), 'VSCURRENT WIREFRAME');
   assert.equal(visualStyleCommand('SHADED'), 'VSCURRENT SHADED');
+  assert.equal(visualStyleCommand('XRAY'), 'VSCURRENT XRAY');
   for (const [value, token] of [
     ['WIREFRAME', 'WIREFRAME'], ['2dwiframe', null], ['2D', 'WIREFRAME'],
     ['2DWIREFRAME', 'WIREFRAME'], ['SHADED', 'SHADED'],
     ['SHADEDWITHEDGES', 'SHADED'], ['  shaded  ', 'SHADED'],
+    ['XRAY', 'XRAY'], ['X-RAY', 'XRAY'], ['x-ray', 'XRAY'], ['  xray  ', 'XRAY'],
     ['SKETCHY', null], ['', null], [null, null], [42, null],
   ]) {
     assert.equal(visualStyleToken(value), token, String(value));
   }
   assert.equal(activeVisualStyleCard('SHADED')?.id, 'shaded');
   assert.equal(activeVisualStyleCard('WIREFRAME')?.id, 'wireframe');
+  assert.equal(activeVisualStyleCard('XRAY')?.id, 'xray');
+  assert.equal(activeVisualStyleCard('X-RAY')?.id, 'xray');
   assert.equal(activeVisualStyleCard('SKETCHY'), null);
   assert.equal(activeVisualStyleCard(undefined), null);
   assert.equal(visualStyleRaw('  SHADED '), 'SHADED');

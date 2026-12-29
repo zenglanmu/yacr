@@ -32,6 +32,9 @@ impl RepresentationContext {
             // `false` keeps the filled-mesh + stored-edge body display, which is
             // the pre-`VSCURRENT` scene (the session default is `SHADED`).
             body_wireframe: false,
+            // `false` keeps the opaque filled-mesh + stored-edge display; X-Ray
+            // only turns on when `VSCURRENT XRAY` asks for it.
+            body_xray: false,
             body_edges: true,
             edge_color: None,
         }
@@ -147,6 +150,18 @@ impl RepresentationContext {
     /// it affects `Body3d` fragments only — see [`Self::body_wireframe`].
     pub fn with_body_wireframe(mut self, enabled: bool) -> Self {
         self.body_wireframe = enabled;
+        self
+    }
+
+    /// Draw 3D bodies translucent with an opaque edge overlay: `VSCURRENT
+    /// XRAY` / `X-RAY`.
+    ///
+    /// The default is `false` (`SHADED`). The fill fragment carries
+    /// [`crate::XRAY_BODY_ALPHA`] and the edge overlay stays opaque; this flag
+    /// affects `Body3d` fragments only — see [`Self::body_xray`]. A wireframe
+    /// request (`body_wireframe`) takes precedence when both are set.
+    pub fn with_body_xray(mut self, enabled: bool) -> Self {
+        self.body_xray = enabled;
         self
     }
 

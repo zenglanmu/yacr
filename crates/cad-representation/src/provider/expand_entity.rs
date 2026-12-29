@@ -460,12 +460,22 @@ impl ProviderRegistry {
                                 primitive,
                             });
                         };
+                    // A body fragment may carry a display alpha of its own
+                    // (X-Ray fill mesh: `XRAY_BODY_ALPHA`; its separate edge
+                    // overlay stays `1.0`). Fold it into the resolved entity
+                    // alpha so X-Ray survives provenance resolution without
+                    // changing any other entity's fragment alpha contract.
+                    let body_alpha = if matches!(&entity.geometry, SemanticGeometry::Body3d(_)) {
+                        own_alpha * fragment.alpha
+                    } else {
+                        own_alpha
+                    };
                     let pieces = super::face_paint::pieces_for(
                         entity,
                         primitive,
                         database.materials(),
                         fragment_color,
-                        own_alpha,
+                        body_alpha,
                         fragment_color_unresolved,
                         out,
                     );

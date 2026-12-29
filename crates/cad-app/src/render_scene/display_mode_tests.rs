@@ -295,6 +295,7 @@ fn display_settings_batch_is_one_rebuild_and_a_repeat_is_a_no_op() {
         attdisp: cad_representation::AttributeDisplay::Off,
         curve_segments: Some(250),
         body_wireframe: true,
+        body_xray: false,
         body_edges: true,
         edge_color: None,
         plan_cut_micrometres: None,
@@ -309,6 +310,34 @@ fn display_settings_batch_is_one_rebuild_and_a_repeat_is_a_no_op() {
     assert!(
         !controller.set_display_settings(changed),
         "the same settings again schedule nothing"
+    );
+    prepare(&mut controller, &db);
+    assert_eq!(
+        controller.ready.as_ref().unwrap().base_revision,
+        after,
+        "a repeated sync must not churn the base"
+    );
+}
+
+/// `body_xray` is part of the scene version: a flip alone rebuilds the base and
+/// a repeated sync is free.
+#[test]
+fn body_xray_flip_rebuilds_the_base_once() {
+    let db = drawing(solid_hatch(), "AcDbHatch");
+    let mut controller = CadSceneController::default();
+    prepare(&mut controller, &db);
+    let baseline = controller.ready.as_ref().unwrap().base_revision;
+
+    assert!(controller.set_body_xray(true), "the flip is a real change");
+    prepare(&mut controller, &db);
+    let after = controller.ready.as_ref().unwrap().base_revision;
+    assert!(
+        after > baseline,
+        "body_xray is part of SceneVersion, so the base must be rebuilt"
+    );
+    assert!(
+        !controller.set_body_xray(true),
+        "the same value again schedules nothing"
     );
     prepare(&mut controller, &db);
     assert_eq!(

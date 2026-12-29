@@ -11,7 +11,8 @@ use super::*;
 /// commands flip, `VIEWRES` is the validated 1..=1000 percentage the base
 /// build turns into a chord-segment ceiling, and `VSCURRENT` maps to
 /// `body_wireframe` (only `Wireframe` sets it; the default `Shaded` keeps the
-/// filled body display).
+/// filled body display) and `body_xray` (only `XRay` sets it), with
+/// `body_wireframe` taking precedence for a plan view.
 pub(crate) fn display_settings(
     session: &cad_app::SessionState,
     view_range: Option<cad_domain::ViewRange>,
@@ -42,6 +43,8 @@ pub(crate) fn display_settings(
         )),
         body_wireframe: view_range.is_some()
             || session.view_extras.visual_style == cad_app::VisualStyleToken::Wireframe,
+        body_xray: view_range.is_none()
+            && session.view_extras.visual_style == cad_app::VisualStyleToken::XRay,
         body_edges: session.drafting_extras.body_edges(),
         edge_color: session.drafting_extras.edge_color(),
         // View state, quantised so the display-settings value stays `Eq` (and

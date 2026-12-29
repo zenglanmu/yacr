@@ -397,3 +397,59 @@ pub(crate) fn body_wireframe_edges_only_fragment_is_a_line_batch_with_no_triangl
         "three endpoint pairs, not a polyline"
     );
 }
+#[test]
+pub(crate) fn body_xray_splits_a_translucent_mesh_batch_and_an_opaque_edge_batch() {
+    // The provider's X-Ray output: a fill fragment at `XRAY_BODY_ALPHA` with no
+    // edge overlay of its own, plus a separate opaque `LineSegments` fragment.
+    // The scene must keep the fill's alpha on its mesh batch and the overlay's
+    // alpha 1.0 on its line batch.
+    let body = |id: u128| {
+        let mut representation = mesh_representation(id, quad());
+        representation.fragments[0].alpha = cad_representation::XRAY_BODY_ALPHA;
+        representation.fragments[0].primitive = DisplayPrimitive::MeshWithStoredEdges {
+            mesh: Arc::new(quad()),
+            edges: Arc::from([]),
+            derive_when_empty: false,
+        };
+        representation
+    };
+    let mut representation = body(25);
+    let pt = |x: f64, y: f64, z: f64| Point3 { x, y, z };
+    let overlay = vec![
+        pt(0.0, 0.0, 0.0),
+        pt(1.0, 0.0, 0.0),
+        pt(1.0, 0.0, 0.0),
+        pt(1.0, 1.0, 0.0),
+    ];
+    let mut edges = line_representation(25, overlay.clone());
+    edges.fragments[0].primitive = DisplayPrimitive::LineSegments(Arc::from(
+        overlay.into_boxed_slice(),
+    ));
+    representation.fragments.push(edges.fragments.remove(0));
+
+    let delta = SceneCache::default()
+        .build(&representation, stamp())
+        .unwrap();
+    assert_eq!(delta.added.len(), 2, "one fill batch + one edge batch");
+    let mesh = delta
+        .added
+        .iter()
+        .find(|batch| batch.topology == RenderTopology::Mesh)
+        .expect("the X-Ray fill is a mesh batch");
+    assert!(
+        (mesh.alpha - cad_representation::XRAY_BODY_ALPHA).abs() < 1.0e-6,
+        "the fill batch keeps the translucent display alpha, got {}",
+        mesh.alpha
+    );
+    assert!(
+        mesh.edges.is_empty(),
+        "the fill batch carries no triangle-derived or stored edge overlay"
+    );
+    let line = delta
+        .added
+        .iter()
+        .find(|batch| batch.topology == RenderTopology::Lines)
+        .expect("the X-Ray overlay is a line batch");
+    assert_eq!(line.alpha, 1.0, "the edge overlay stays opaque");
+    assert_eq!(line.vertices.len(), 4, "two endpoint pairs");
+}

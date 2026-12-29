@@ -1,16 +1,16 @@
 // The Visual Styles gallery model: AutoCAD's View > Visualize style picker over
 // this build's real `VSCURRENT` tokens.
 //
-// The host implements two body display styles (`WIREFRAME` and `SHADED`, see
-// cad-app's `VisualStyleToken`) and refuses every other AutoCAD style by name.
-// The gallery therefore presents those two as live cards and the remaining
-// reference styles as explicitly disabled pending cards with the missing-style
-// sentence; no card invents a token or a rendering effect. Pure data + helpers
-// so the contract is unit-testable without a window.
+// The host implements three body display styles (`WIREFRAME`, `SHADED` and
+// `XRAY`, see cad-app's `VisualStyleToken`) and refuses every other AutoCAD
+// style by name. The gallery therefore presents those three as live cards and
+// the remaining reference styles as explicitly disabled pending cards with the
+// missing-style sentence; no card invents a token or a rendering effect. Pure
+// data + helpers so the contract is unit-testable without a window.
 import type { IconName } from '../icons.tsx';
 
-/** The two body display tokens the host stores (`cad_status.visualStyle`). */
-export type VisualStyleToken = 'WIREFRAME' | 'SHADED';
+/** The three body display tokens the host stores (`cad_status.visualStyle`). */
+export type VisualStyleToken = 'WIREFRAME' | 'SHADED' | 'XRAY';
 
 /** The preview drawing a card shows (CSS classes select fill vs stroke). */
 export type VisualStylePreview = 'wireframe' | 'shaded' | 'conceptual' | 'hidden' | 'realistic' | 'sketchy' | 'xray';
@@ -48,7 +48,7 @@ export function visualStyleCommand(token: VisualStyleToken): string {
 const PENDING_KEY = 'view.gallery.visual_styles.pending';
 
 /**
- * The gallery cards in reference reading order. Only the two live tokens are
+ * The gallery cards in reference reading order. Only the three live tokens are
  * enabled; the other AutoCAD styles are present but carry `pendingKey` and no
  * command, so they render disabled with the missing-capability sentence.
  */
@@ -112,13 +112,12 @@ export const VISUAL_STYLE_CARDS: readonly VisualStyleCard[] = Object.freeze<Visu
     icon: 'view',
   }),
   Object.freeze({
-    kind: 'pending',
+    kind: 'live',
     id: 'xray',
     labelKey: 'view.gallery.visual_styles.xray',
     preview: 'xray',
-    command: null,
-    token: null,
-    pendingKey: PENDING_KEY,
+    command: visualStyleCommand('XRAY'),
+    token: 'XRAY',
     icon: 'view',
   }),
 ]);
@@ -136,6 +135,9 @@ export function visualStyleToken(value: unknown): VisualStyleToken | null {
     case 'SHADED':
     case 'SHADEDWITHEDGES':
       return 'SHADED';
+    case 'XRAY':
+    case 'X-RAY':
+      return 'XRAY';
     default:
       return null;
   }

@@ -33,6 +33,7 @@ fn vscurrent_defaults_to_shaded_and_maps_the_accepted_spellings() {
     );
     assert_eq!(VisualStyleToken::Shaded.name(), "SHADED");
     assert_eq!(VisualStyleToken::Wireframe.name(), "WIREFRAME");
+    assert_eq!(VisualStyleToken::XRay.name(), "XRAY");
 
     for spelling in ["WIREFRAME", "wireframe", "2DWIREFRAME", "2d"] {
         execute(
@@ -62,6 +63,48 @@ fn vscurrent_defaults_to_shaded_and_maps_the_accepted_spellings() {
             "`{spelling}` maps to SHADED"
         );
     }
+    for spelling in ["XRAY", "xray", "X-RAY", "x-ray", "X-Ray"] {
+        execute(
+            &mut app,
+            &mut session,
+            CommandId::VisualStyle,
+            CommandPayload::VisualStyle(spelling.into()),
+        )
+        .unwrap_or_else(|error| panic!("VSCURRENT {spelling} is admitted: {error}"));
+        assert_eq!(
+            session.view_extras.visual_style,
+            VisualStyleToken::XRay,
+            "`{spelling}` maps to XRAY"
+        );
+    }
+}
+
+#[test]
+fn vscurrent_xray_reports_the_translucent_body_display() {
+    let (mut app, mut session) = application_with_document();
+    let before = revision(&app);
+
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::VisualStyle,
+        CommandPayload::VisualStyle("X-RAY".into()),
+    )
+    .expect("VSCURRENT X-RAY is admitted");
+    assert_eq!(session.view_extras.visual_style, VisualStyleToken::XRay);
+    assert!(
+        outcome.diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == "vscurrent"
+                && diagnostic.message.contains("XRAY")
+                && diagnostic.message.contains("translucent")
+                && diagnostic.message.contains("edge overlay")
+                && diagnostic.message.contains("session state only")
+        }),
+        "the outcome names XRAY and its translucent fill + opaque edge overlay: {:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(revision(&app), before, "VSCURRENT never writes the drawing");
+    assert!(!app.can_undo(&DocumentId(1)));
 }
 
 #[test]
@@ -97,13 +140,12 @@ fn vscurrent_sets_the_session_token_and_refuses_other_styles_by_name() {
     );
 
     // Every unimplemented style is a named refusal, and the stored token
-    // survives it (no silent mapping onto the two implemented tokens).
+    // survives it (no silent mapping onto an implemented token).
     for refused_style in [
         "CONCEPTUAL",
         "REALISTIC",
         "HIDDEN",
         "SKETCHY",
-        "XRAY",
         "VISUALSTYLES",
     ] {
         let refused = execute(

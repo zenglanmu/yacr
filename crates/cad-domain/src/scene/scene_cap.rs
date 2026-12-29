@@ -15,12 +15,14 @@ pub const SCENE_HIDDEN_CAP: usize = 1024;
 pub const SCENE_TAG_NAME_MAX_CHARS: usize = 255;
 /// The visual style a scene restores.
 ///
-/// The two values this build implements, spelled exactly like the app's
+/// The three values this build implements, spelled exactly like the app's
 /// `VisualStyleToken`; another style is never silently mapped onto one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SceneVisualStyle {
     /// 3D body wireframe: edges only.
     Wireframe,
+    /// 3D body X-Ray: translucent fill plus an opaque edge overlay.
+    XRay,
     /// 3D body shaded display: filled mesh plus stored edges (the default).
     #[default]
     Shaded,
@@ -30,6 +32,7 @@ impl SceneVisualStyle {
     pub fn token(self) -> &'static str {
         match self {
             Self::Wireframe => "WIREFRAME",
+            Self::XRay => "XRAY",
             Self::Shaded => "SHADED",
         }
     }
@@ -38,6 +41,7 @@ impl SceneVisualStyle {
     pub fn from_token(token: &str) -> Option<Self> {
         match token {
             "WIREFRAME" => Some(Self::Wireframe),
+            "XRAY" => Some(Self::XRay),
             "SHADED" => Some(Self::Shaded),
             _ => None,
         }

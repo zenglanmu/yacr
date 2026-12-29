@@ -8,9 +8,10 @@
 //!
 //! `VSCURRENT` stores the session 3D-body visual style and it **reaches the
 //! display**: `Wireframe` becomes
-//! [`cad_representation::RepresentationContext::body_wireframe`], the one flag
-//! the body fragment builder reads. No pixel/GPU effect is claimed or verified;
-//! the flag changes only `Body3d` display, never drawing data.
+//! [`cad_representation::RepresentationContext::body_wireframe`] and `XRay`
+//! becomes [`cad_representation::RepresentationContext::body_xray`]; those are
+//! the two flags the body fragment builder reads. No pixel/GPU effect is claimed
+//! or verified; the flags change only `Body3d` display, never drawing data.
 //!
 //! `WIPEOUTFRAME` is **not** a passive token: the display scene and the
 //! vector-plot context both read it (`cad-representation`'s
@@ -85,8 +86,9 @@ impl Application {
     /// `VSCURRENT <style>`: store the session visual-style token.
     ///
     /// Accepted spellings are `WIREFRAME`/`2DWIREFRAME`/`2D` (3D bodies draw
-    /// their edges only) and `SHADED`/`SHADEDWITHEDGES` (filled body meshes plus
-    /// stored edges, the session default). Every other style is refused by name
+    /// their edges only), `SHADED`/`SHADEDWITHEDGES` (filled body meshes plus
+    /// stored edges, the session default) and `XRAY`/`X-RAY` (translucent fill
+    /// mesh plus an opaque edge overlay). Every other style is refused by name
     /// (`vscurrent.style_not_implemented`), never silently mapped.
     ///
     /// Two divergences are declared, not silently papered over: the `SHADED`
@@ -97,9 +99,10 @@ impl Application {
     ///
     /// The token is session-only and affects **3D bodies only**: `DisplaySettings`
     /// turns `Wireframe` into
-    /// [`cad_representation::RepresentationContext::body_wireframe`], whose sole
-    /// consumer is the body fragment builder. No other geometry changes and the
-    /// drawing is never written.
+    /// [`cad_representation::RepresentationContext::body_wireframe`] and `XRay`
+    /// into [`cad_representation::RepresentationContext::body_xray`], whose sole
+    /// consumers are the body fragment builder. No other geometry changes and
+    /// the drawing is never written.
     pub(crate) fn vscurrent(
         &mut self,
         session: &mut SessionState,
@@ -107,8 +110,8 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let CommandPayload::VisualStyle(style) = &command.payload else {
             return Err(CadError::InvalidInput(
-                "VSCURRENT needs one style name (WIREFRAME, 2DWIREFRAME, 2D, SHADED or \
-                 SHADEDWITHEDGES)"
+                "VSCURRENT needs one style name (WIREFRAME, 2DWIREFRAME, 2D, SHADED, \
+                 SHADEDWITHEDGES, XRAY or X-RAY)"
                     .into(),
             ));
         };
@@ -127,6 +130,10 @@ impl Application {
                          edges); other geometry keeps its display",
                     VisualStyleToken::Shaded =>
                         "3D bodies draw their filled mesh plus stored-edge overlay; other geometry \
+                         keeps its display",
+                    VisualStyleToken::XRay =>
+                        "3D bodies draw a translucent fill mesh (alpha 0.25) plus an opaque \
+                         stored-edge overlay so the structure stays readable; other geometry \
                          keeps its display",
                 }
             ),

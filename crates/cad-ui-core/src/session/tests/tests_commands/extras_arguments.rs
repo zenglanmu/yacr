@@ -201,7 +201,7 @@ fn vscurrent_admits_one_word_and_linetype_has_list_and_set_forms() {
     ));
     // The parser only requires one word; the command layer maps the accepted
     // spellings and refuses every other style by name.
-    for spelling in ["SHADED", "2DWIREFRAME", "2D", "SHADEDWITHEDGES"] {
+    for spelling in ["SHADED", "2DWIREFRAME", "2D", "SHADEDWITHEDGES", "XRAY", "X-RAY"] {
         assert!(
             matches!(
                 parse_vscurrent_argument(spelling),

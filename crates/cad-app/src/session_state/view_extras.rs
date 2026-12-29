@@ -12,10 +12,12 @@
 //!   chords — so the command reports exactly that.
 //! * `VSCURRENT` stores the 3D **body** display style. It is not a dead token:
 //!   `WIREFRAME` makes every `Body3d` draw its edges only, `SHADED` keeps the
-//!   filled mesh plus its stored-edge overlay
-//!   ([`cad_representation::RepresentationContext::body_wireframe`]). The token
-//!   is session-only and affects 3D bodies only; other geometry keeps its
-//!   display. No pixel/GPU effect is claimed or verified for either token.
+//!   filled mesh plus its stored-edge overlay, and `XRAY` keeps the shaded fill
+//!   at a fixed translucent alpha plus an opaque edge overlay
+//!   ([`cad_representation::RepresentationContext::body_wireframe`] and
+//!   [`cad_representation::RepresentationContext::body_xray`]). The token is
+//!   session-only and affects 3D bodies only; other geometry keeps its display.
+//!   No pixel/GPU effect is claimed or verified for these tokens.
 
 use cad_domain::{CadError, CadResult};
 
@@ -28,7 +30,8 @@ pub const VIEWRES_DEFAULT: u32 = 1000;
 
 /// The visual styles `VSCURRENT` can store.
 ///
-/// Two tokens exist because this build implements two 3D-body display modes:
+/// Three tokens exist because this build implements three 3D-body display
+/// modes:
 ///
 /// * [`Self::Shaded`] — the filled mesh plus the body's stored-edge overlay.
 ///   This is the **default**, which preserves the display this build had before
@@ -38,16 +41,21 @@ pub const VIEWRES_DEFAULT: u32 = 1000;
 /// * [`Self::Wireframe`] — the 3D-wireframe form: body edges only (stored edges,
 ///   or triangle-derived segments when a primitive has no stored boundary
 ///   edges, so a sphere/torus does not vanish).
+/// * [`Self::XRay`] — the translucent form: the shaded body mesh draws at
+///   [`cad_representation::XRAY_BODY_ALPHA`] while the edge overlay stays
+///   opaque, so interior structure reads through the fill.
 ///
-/// AutoCAD's `Conceptual`, `Realistic`, `Hidden`, `Sketchy`, `X-ray`, the flat
-/// forms and every other style are **NOT IMPLEMENTED** and are refused by name
-/// at the command layer — a refusal, never a silent mapping onto either token.
+/// AutoCAD's `Conceptual`, `Realistic`, `Hidden`, `Sketchy`, the flat forms and
+/// every other style are **NOT IMPLEMENTED** and are refused by name at the
+/// command layer — a refusal, never a silent mapping onto an existing token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisualStyleToken {
     /// 3D body wireframe: edges only.
     Wireframe,
     /// 3D body shaded display: filled mesh plus stored edges (the default).
     Shaded,
+    /// 3D body X-Ray: translucent fill mesh plus an opaque edge overlay.
+    XRay,
 }
 
 impl VisualStyleToken {
@@ -56,6 +64,7 @@ impl VisualStyleToken {
         match self {
             Self::Wireframe => "WIREFRAME",
             Self::Shaded => "SHADED",
+            Self::XRay => "XRAY",
         }
     }
 }
@@ -141,7 +150,8 @@ impl ViewExtras {
     /// Accepted spellings (case-insensitive, one token):
     ///
     /// * `WIREFRAME`, `2DWIREFRAME`, `2D` → [`VisualStyleToken::Wireframe`];
-    /// * `SHADED`, `SHADEDWITHEDGES` → [`VisualStyleToken::Shaded`].
+    /// * `SHADED`, `SHADEDWITHEDGES` → [`VisualStyleToken::Shaded`];
+    /// * `XRAY`, `X-RAY` → [`VisualStyleToken::XRay`].
     ///
     /// Every other style is a named refusal (`vscurrent.style_not_implemented`),
     /// never a silent mapping. Session-only: the drawing is not written and no
@@ -156,11 +166,13 @@ impl ViewExtras {
             || style.eq_ignore_ascii_case("SHADEDWITHEDGES")
         {
             VisualStyleToken::Shaded
+        } else if style.eq_ignore_ascii_case("XRAY") || style.eq_ignore_ascii_case("X-RAY") {
+            VisualStyleToken::XRay
         } else {
             return Err(CadError::Unsupported(format!(
                 "vscurrent.style_not_implemented: VSCURRENT accepts WIREFRAME, 2DWIREFRAME, 2D, \
-                 SHADED or SHADEDWITHEDGES in this build; `{style}` is NOT IMPLEMENTED and the \
-                 visual style was not changed"
+                 SHADED, SHADEDWITHEDGES, XRAY or X-RAY in this build; `{style}` is NOT \
+                 IMPLEMENTED and the visual style was not changed"
             )));
         };
         self.visual_style = token;

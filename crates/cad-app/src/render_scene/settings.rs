@@ -24,6 +24,9 @@ use super::*;
 ///   draw 3D bodies as edge segments only, `SHADED`/`SHADEDWITHEDGES` (the
 ///   default) keep the filled mesh plus stored edges. Only `Body3d` display
 ///   changes; every other entity keeps its primitive.
+/// * [`Self::body_xray`] — `VSCURRENT XRAY`/`X-RAY`: 3D bodies draw a
+///   translucent fill mesh (fixed display alpha) plus an opaque edge overlay.
+///   `body_wireframe` takes precedence when both are set.
 ///
 /// The struct is `Copy` and compared as a whole in
 /// [`SceneVersion`](super::prepared::SceneVersion): one flip rebuilds the base
@@ -65,6 +68,12 @@ pub struct DisplaySettings {
     /// display: a body keeps its filled mesh plus stored-edge overlay. This
     /// affects `Body3d` fragments only.
     pub body_wireframe: bool,
+    /// Draw 3D bodies translucent with an opaque edge overlay (`VSCURRENT XRAY`).
+    ///
+    /// `false` is the session default (`SHADED`). Part of `SceneVersion`, so a
+    /// flip rebuilds the base; `body_wireframe` wins when both are set. Only
+    /// `Body3d` display changes and nothing is written to `cad-db`.
+    pub body_xray: bool,
     /// Draw a shaded body's edge overlay (`EDGES`; `true` is the default).
     ///
     /// Part of `SceneVersion`, so a flip rebuilds the base; session-only.
@@ -114,6 +123,7 @@ impl Default for DisplaySettings {
             // deliberate divergence from AutoCAD's 2D-wireframe initial value),
             // which is the pre-`VSCURRENT` filled body display.
             body_wireframe: false,
+            body_xray: false,
             body_edges: true,
             edge_color: None,
             plan_cut_micrometres: None,
@@ -138,6 +148,7 @@ impl DisplaySettings {
             .with_attdisp(self.attdisp)
             .with_curve_segments(self.curve_segments)
             .with_body_wireframe(self.body_wireframe)
+            .with_body_xray(self.body_xray)
             .with_body_edges(self.body_edges)
             .with_edge_color(self.edge_color)
     }
@@ -192,6 +203,16 @@ impl CadSceneController {
     /// Set the session `EDGES` token. Returns whether the flag changed.
     pub fn set_body_edges(&mut self, enabled: bool) -> bool {
         self.set_display_setting(|settings| settings.body_edges = enabled)
+    }
+
+    /// Set the session X-Ray body style (`VSCURRENT XRAY`). Returns whether the
+    /// flag changed.
+    ///
+    /// The flip is part of [`SceneVersion`](super::prepared::SceneVersion), so
+    /// the next preparation rebuilds the base with translucent body fills and
+    /// opaque edge overlays; it never writes `cad-db`.
+    pub fn set_body_xray(&mut self, enabled: bool) -> bool {
+        self.set_display_setting(|settings| settings.body_xray = enabled)
     }
 
     /// Set the session body edge-overlay colour (`None` = body colour).

@@ -61,6 +61,26 @@ fn mesh_shader_is_valid_wgsl() {
         .expect("mesh shader must validate");
 }
 
+/// The solid mesh shader carries the per-batch alpha (`camera.tint.a`) into the
+/// fragment output unchanged, so a translucent X-Ray body fill batch can reuse
+/// the existing transparent mesh pipeline (alpha blending, depth write off,
+/// back-to-front pass). Opaque fills have `tint.a == 1.0` and are unchanged.
+#[test]
+fn mesh_shader_carries_the_batch_alpha_into_the_fragment_output() {
+    let source = include_str!("../shaders/mesh.wgsl");
+    validate_wgsl("mesh.wgsl", source).expect("mesh shader must validate");
+    assert!(
+        source.contains("let shaded = flag_tint(vec4<f32>(lit, camera.tint.a), key);"),
+        "the mesh fragment must take the batch alpha from camera.tint.a"
+    );
+    assert!(
+        source.contains(
+            "return vec4<f32>(fog_mix(ink_for_background(shaded.rgb), in.world_position), shaded.a);"
+        ),
+        "the fragment output must keep shaded.a (fog/ink-flip touch RGB only)"
+    );
+}
+
 #[test]
 fn mesh_merged_shader_is_valid_wgsl() {
     validate_wgsl(

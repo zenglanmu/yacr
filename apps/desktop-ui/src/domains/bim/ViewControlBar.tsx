@@ -18,13 +18,13 @@ import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { readDisplay } from '../concept/display.ts';
-import { styleLabelKey } from '../concept/styles.ts';
 import { renderedDomain } from '../store.ts';
 import {
   nextStyleToken,
   shadowsToggleCommand,
   viewBarDisabledReason,
   viewBarItems,
+  visualStyleLabelKey,
   visualStyleReadout,
   visualStyleToggleCommand,
 } from './viewbar-model.ts';
@@ -176,16 +176,16 @@ export function ViewControlBar() {
         </button>
       </div>
 
-      {/* Visual style: the readout is the host's token; the button cycles to the
-          other admitted token. An unknown token leaves the readout verbatim and
-          disables the cycle (no guessed next style). */}
+      {/* Visual style: the readout is the host's token; the button cycles
+          SHADED → WIREFRAME → XRAY → SHADED. An unknown token leaves the
+          readout verbatim and disables the cycle (no guessed next style). */}
       <div className="bim-viewbar__group">
         <button
           type="button"
           className="bim-viewbar__button"
           title={style.token === null
             ? t(styleItem.pendingKey ?? 'bim.viewbar.visual_style.unreadable')
-            : t('bim.viewbar.visual_style.next', { style: t(styleLabelKey(nextStyleToken(style.token))) })}
+            : t('bim.viewbar.visual_style.next', { style: t(visualStyleLabelKey(nextStyleToken(style.token))) })}
           aria-label={t('draw.kind.vscurrent')}
           disabled={viewBarDisabledReason(styleItem, shell.canCommand) !== null}
           onClick={() => {
@@ -197,7 +197,7 @@ export function ViewControlBar() {
         </button>
         <span className="bim-viewbar__readout" title={t('draw.kind.vscurrent')}>
           {style.token !== null
-            ? t(styleLabelKey(style.token))
+            ? t(visualStyleLabelKey(style.token))
             : (style.raw ?? t('bim.viewbar.visual_style.unreadable'))}
         </span>
       </div>
