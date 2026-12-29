@@ -141,6 +141,20 @@ pub const BOLTS_SELECTOR: &str = "BOLTS";
 /// `WELDS <x1> <y1> <z1> <x2> <y2> <z2> <leg> [name]`: one straight fillet-weld
 /// bead.
 pub const WELDS_SELECTOR: &str = "WELDS";
+/// `PRECASTELEMENT <x1> <y1> <x2> <y2> <thickness> <height> [name]`: one
+/// rectangular precast concrete element.
+pub const PRECASTELEMENT_SELECTOR: &str = "PRECASTELEMENT";
+/// `PRECASTREBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`: one straight
+/// precast reinforcing bar.
+pub const PRECASTREBAR_SELECTOR: &str = "PRECASTREBAR";
+/// `PRECASTCONNECTION <x> <y> <z> <size> [name]`: one cube precast connection.
+pub const PRECASTCONNECTION_SELECTOR: &str = "PRECASTCONNECTION";
+/// `PRECASTSEGMENT <x1> <y1> <x2> <y2> <count> <thickness> <height> [name]`:
+/// a segmented row of precast panels.
+pub const PRECASTSEGMENT_SELECTOR: &str = "PRECASTSEGMENT";
+/// `SITESPLIT <x1> <y1> <x2> <y2> [name]`: split the selected topographical
+/// surface mesh along a vertical cutting plane.
+pub const SITESPLIT_SELECTOR: &str = "SITESPLIT";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -678,6 +692,12 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     PLATE_SELECTOR,
     BOLTS_SELECTOR,
     WELDS_SELECTOR,
+    // The round-5 BIM element typed lines.
+    PRECASTELEMENT_SELECTOR,
+    PRECASTREBAR_SELECTOR,
+    PRECASTCONNECTION_SELECTOR,
+    PRECASTSEGMENT_SELECTOR,
+    SITESPLIT_SELECTOR,
     // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
     // selectors keep their name-only report/default dispatch.
     UCS_SELECTOR,

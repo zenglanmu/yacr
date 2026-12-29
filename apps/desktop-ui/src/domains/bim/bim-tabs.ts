@@ -176,22 +176,22 @@ const WORK_PLANE = panel('bim.work_plane', 'bim.panel.work_plane', [
 
 // --- Precast --------------------------------------------------------------
 //
-// Revit's Precast tab follows Steel. No precast kernel exists here, so the tab
-// keeps the reference position with pending rows.
+// Revit's Precast tab follows Steel: `PRECASTELEMENT`/`PRECASTREBAR`,
+// `PRECASTCONNECTION` and `PRECASTSEGMENT` are exact-solid precast primitives.
 const PRECAST_MODEL = panel('bim.precast_model', 'bim.panel.model', [
-  pending('bim.precast_element', 'bim.item.precast_element', 'rectang', true, 'bim.pending.precast'),
+  { id: 'bim.precast_element', labelKey: 'bim.item.precast_element', icon: 'rectang', command: 'PRECASTELEMENT', large: true },
 ]);
 
 const PRECAST_REINFORCEMENT = panel('bim.precast_reinforcement', 'bim.panel.reinforcement', [
-  pending('bim.precast_rebar', 'bim.item.precast_rebar', 'line', true, 'bim.pending.precast'),
+  { id: 'bim.precast_rebar', labelKey: 'bim.item.precast_rebar', icon: 'line', command: 'PRECASTREBAR', large: true },
 ]);
 
 const PRECAST_CONNECTIONS = panel('bim.precast_connections', 'bim.panel.connections', [
-  pending('bim.precast_connection', 'bim.item.connection', 'dot', true, 'bim.pending.precast'),
+  { id: 'bim.precast_connection', labelKey: 'bim.item.connection', icon: 'dot', command: 'PRECASTCONNECTION', large: true },
 ]);
 
 const SEGMENTATION = panel('bim.segmentation', 'bim.panel.segmentation', [
-  pending('bim.segmentation', 'bim.item.segmentation', 'grid', true, 'bim.pending.precast'),
+  { id: 'bim.segmentation', labelKey: 'bim.item.segmentation', icon: 'grid', command: 'PRECASTSEGMENT', large: true },
 ]);
 
 // --- Systems (MEP) --------------------------------------------------------
@@ -327,7 +327,7 @@ const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
 const SITE = panel('bim.site', 'bim.panel.site', [
   { id: 'bim.toposurface', labelKey: 'bim.item.toposurface', icon: 'drawing', command: 'TOPOSURFACE', large: true },
   { id: 'bim.building_pad', labelKey: 'bim.item.building_pad', icon: 'rectang', command: 'BUILDINGPAD' },
-  pending('bim.site_split', 'bim.item.site_split', 'explode'),
+  { id: 'bim.site_split', labelKey: 'bim.item.site_split', icon: 'explode', command: 'SITESPLIT' },
 ]);
 
 // --- Collaborate ----------------------------------------------------------
@@ -441,13 +441,12 @@ const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [
 
 // --- Add-Ins --------------------------------------------------------------
 //
-// The reference application's last tab lists loaded third-party add-ins. This
-// build's extension surface (the plugin page of the Options dialog) is the
-// shared File > Plugins entry every domain offers, so this tab keeps only the
-// Revit add-in manifest row: it names the missing manifest kernel instead of
-// pretending to load one.
+// The reference application's last tab lists loaded third-party add-ins. The
+// manifest row opens the Add-Ins tray panel, which lists the shell's own plugin
+// registry (decoders first, then UI plugins); the shared File > Plugins entry
+// every domain offers remains the management page.
 const EXTERNAL = panel('bim.external', 'bim.panel.external', [
-  pending('bim.addin_manifest', 'bim.item.addin_manifest', 'reference', true, 'bim.pending.addins'),
+  { id: 'bim.addin_manifest', labelKey: 'bim.item.addin_manifest', icon: 'reference', action: SHELL_ACTIONS.addins, large: true },
 ]);
 
 /** The fourteen tabs, in the reference order: File first, then the thirteen Revit tabs. */

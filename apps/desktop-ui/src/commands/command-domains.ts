@@ -56,6 +56,8 @@ const BIM_COMMANDS = set([
   // Round-3 BIM elements: steel plate, bolts, weld bead and the read-only
   // system browser/check reports.
   'PLATE', 'BOLTS', 'WELDS', 'CHECKSYSTEMS', 'SYSTEMBROWSER', 'MATERIALTAKEOFF',
+  // Round-5 BIM elements: precast concrete and the site surface split.
+  'PRECASTELEMENT', 'PRECASTREBAR', 'PRECASTCONNECTION', 'PRECASTSEGMENT', 'SITESPLIT',
   // The BIM plan view's cut plane (view state, not a CAD geometry command).
   'VIEWRANGE',
   // Revit-style walkthrough; the concept profile exposes the same selector.

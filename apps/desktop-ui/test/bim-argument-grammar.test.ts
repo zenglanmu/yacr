@@ -249,3 +249,30 @@ test('PLATE, BOLTS and WELDS keep their arity and BOLTS needs an unsigned count'
   assert.equal(parse('WELDS', '0 0 0 2 0 0'), false);
   assert.equal(parse('WELDS', '0 0 0 2 0 0 five'), false);
 });
+
+test('round-5 precast and site split grammars keep their arity', () => {
+  assert.equal(parse('PRECASTELEMENT', '0 0 4 0 0.25 3'), true);
+  assert.equal(parse('PRECASTELEMENT', '0 0 4 0 0.25 3 Precast A'), true);
+  assert.equal(parse('PRECASTELEMENT', '0 0 4 0 0.25'), false, 'height is required');
+  assert.equal(parse('PRECASTELEMENT', '0 0 4 0 0.25 tall'), false);
+  assert.equal(parse('PRECASTREBAR', '0 0 0 4 0 0 0.02'), true);
+  assert.equal(parse('PRECASTREBAR', '0 0 0 4 0 0 0.02 Bar A'), true);
+  assert.equal(parse('PRECASTREBAR', '0 0 0 4 0 0'), false, 'diameter is required');
+  assert.equal(parse('PRECASTREBAR', '0 0 0 4 0 0 thick'), false);
+  assert.equal(parse('PRECASTCONNECTION', '1 2 3 0.5'), true);
+  assert.equal(parse('PRECASTCONNECTION', '1 2 3 0.5 Joint A'), true);
+  assert.equal(parse('PRECASTCONNECTION', '1 2 3'), false, 'size is required');
+  assert.equal(parse('PRECASTCONNECTION', '1 2 3 wide'), false);
+  assert.equal(parse('PRECASTSEGMENT', '0 0 4 0 3 0.25 1.5'), true);
+  assert.equal(parse('PRECASTSEGMENT', '0 0 4 0 3 0.25 1.5 Seg A'), true);
+  assert.equal(parse('PRECASTSEGMENT', '0 0 4 0 3 0.25'), false, 'height is required');
+  assert.equal(parse('PRECASTSEGMENT', '0 0 4 0 x 0.25 1.5'), false, 'count must be digits');
+  assert.equal(parse('PRECASTSEGMENT', '0 0 4 0 -3 0.25 1.5'), false);
+  assert.equal(parse('PRECASTSEGMENT', '0 0 4 0 0 0.25 1.5'), true,
+    'zero is left to the host');
+  assert.equal(parse('PRECASTSEGMENT', '0 0 4 0 3 0.25 wide'), false);
+  assert.equal(parse('SITESPLIT', '0 0 4 0'), true);
+  assert.equal(parse('SITESPLIT', '0 0 4 0 Site A'), true);
+  assert.equal(parse('SITESPLIT', '0 0 4'), false);
+  assert.equal(parse('SITESPLIT', '0 0 4 wide'), false);
+});

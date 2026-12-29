@@ -15,6 +15,7 @@ use cad_domain::Point3;
 mod bim_extra_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
+mod bim_r5_arguments;
 mod bim_region_argument;
 mod ceiling_argument;
 pub(crate) use bim_extra_arguments::{
@@ -30,6 +31,10 @@ pub(crate) use bim_r2_arguments::{
 };
 pub(crate) use bim_r3_arguments::{
     parse_bolts_argument, parse_plate_argument, parse_welds_argument,
+};
+pub(crate) use bim_r5_arguments::{
+    parse_precast_connection_argument, parse_precast_element_argument,
+    parse_precast_rebar_argument, parse_precast_segment_argument, parse_site_split_argument,
 };
 pub(crate) use bim_region_argument::parse_bim_region_argument;
 pub(crate) use ceiling_argument::parse_ceiling_argument;

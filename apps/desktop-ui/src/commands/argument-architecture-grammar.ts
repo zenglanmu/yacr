@@ -50,6 +50,11 @@
 // * `PLATE <x1> <y1> <x2> <y2> <thickness> [name]`
 // * `BOLTS <x1> <y1> <x2> <y2> <z> <diameter> <length> <count> [name]`
 // * `WELDS <x1> <y1> <z1> <x2> <y2> <z2> <leg> [name]`
+// * `PRECASTELEMENT <x1> <y1> <x2> <y2> <thickness> <height> [name]`
+// * `PRECASTREBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`
+// * `PRECASTCONNECTION <x> <y> <z> <size> [name]`
+// * `PRECASTSEGMENT <x1> <y1> <x2> <y2> <count> <thickness> <height> [name]`
+// * `SITESPLIT <x1> <y1> <x2> <y2> [name]`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -213,4 +218,17 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   WELDS: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
+  PRECASTELEMENT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 6) }),
+  PRECASTREBAR: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
+  PRECASTCONNECTION: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 4) }),
+  PRECASTSEGMENT: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 7
+        && parts.slice(0, 4).every(isSignedDecimal)
+        && isDigits(parts[4])
+        && parts.slice(5, 7).every(isSignedDecimal);
+    },
+  }),
+  SITESPLIT: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 4) }),
 });

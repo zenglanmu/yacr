@@ -426,6 +426,12 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "PLATE",
             "BOLTS",
             "WELDS",
+            // The round-5 BIM element typed lines.
+            "PRECASTELEMENT",
+            "PRECASTREBAR",
+            "PRECASTCONNECTION",
+            "PRECASTSEGMENT",
+            "SITESPLIT",
             // The typed UCS family and point-cloud attach forms.
             "UCS",
             "UCSMAN",

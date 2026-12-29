@@ -171,6 +171,8 @@ export const SHELL_ACTIONS = Object.freeze({
   schedule: 'schedule',
   /** Opens the BIM tray's System Browser panel (MEP hierarchy over `cad_bim_query`). */
   systemBrowser: 'systemBrowser',
+  /** Opens the BIM tray's Add-Ins panel (the shell's plugin registry snapshot). */
+  addins: 'addins',
   /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.

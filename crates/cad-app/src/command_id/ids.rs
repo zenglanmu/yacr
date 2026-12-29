@@ -668,6 +668,22 @@ pub enum CommandId {
     /// `WELDS <x1> <y1> <z1> <x2> <y2> <z2> <leg> [name]` (Work-only): one
     /// straight fillet-weld bead.
     Welds,
+    /// `PRECASTELEMENT <x1> <y1> <x2> <y2> <thickness> <height> [name]`
+    /// (Work-only): one rectangular precast concrete element centred on its
+    /// horizontal baseline.
+    PrecastElement,
+    /// `PRECASTREBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`
+    /// (Work-only): one straight precast reinforcing bar.
+    PrecastRebar,
+    /// `PRECASTCONNECTION <x> <y> <z> <size> [name]` (Work-only): one cube
+    /// precast connection centred on the point.
+    PrecastConnection,
+    /// `PRECASTSEGMENT <x1> <y1> <x2> <y2> <count> <thickness> <height>
+    /// [name]` (Work-only): a segmented row of precast panels.
+    PrecastSegment,
+    /// `SITESPLIT <x1> <y1> <x2> <y2> [name]` (Work-only): split the selected
+    /// topographical surface mesh along a vertical cutting plane.
+    SiteSplit,
     /// `CHECKSYSTEMS` (read-only): connectivity report over the straight MEP
     /// runs.
     CheckSystems,
