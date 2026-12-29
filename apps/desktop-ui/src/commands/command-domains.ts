@@ -60,6 +60,9 @@ const BIM_COMMANDS = set([
   'PRECASTELEMENT', 'PRECASTREBAR', 'PRECASTCONNECTION', 'PRECASTSEGMENT', 'SITESPLIT',
   // Round-6 BIM elements: cover settings, face-based elements and work planes.
   'COVER', 'WALLBYFACE', 'ROOFBYFACE', 'WORKPLANESET', 'WORKPLANESHOW',
+  // Round-7 BIM elements: phasing, curtain systems by face and steel end
+  // modifiers.
+  'PHASING', 'CURTAINBYFACE', 'SHORTEN', 'MITER',
   // The BIM plan view's cut plane (view state, not a CAD geometry command).
   'VIEWRANGE',
   // Revit-style walkthrough; the concept profile exposes the same selector.

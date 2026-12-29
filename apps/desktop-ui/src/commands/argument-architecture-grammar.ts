@@ -60,6 +60,10 @@
 // * `ROOFBYFACE <thickness> [name]`
 // * `WORKPLANESET <X|Y|Z> <offset>`
 // * `WORKPLANESHOW [ON|OFF|TOGGLE]`
+// * `PHASING <name>`
+// * `CURTAINBYFACE <spacing> <mullion> <depth> [name]`
+// * `SHORTEN <START|END> <distance>`
+// * `MITER <START|END> <angle_deg>`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -252,6 +256,26 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
       const parts = tokens(argument);
       return parts.length === 0
         || (parts.length === 1 && ['ON', 'OFF', 'TOGGLE'].includes(parts[0].toUpperCase()));
+    },
+  }),
+  PHASING: Object.freeze({
+    parse: (argument: string) => argument.trim() !== '',
+  }),
+  CURTAINBYFACE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 3) }),
+  SHORTEN: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2
+        && ['START', 'END'].includes(parts[0].toUpperCase())
+        && isSignedDecimal(parts[1]);
+    },
+  }),
+  MITER: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2
+        && ['START', 'END'].includes(parts[0].toUpperCase())
+        && isSignedDecimal(parts[1]);
     },
   }),
 });

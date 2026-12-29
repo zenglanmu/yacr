@@ -257,5 +257,11 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'ROOFBYFACE', labelKey: 'bim.item.roof_by_face', icon: 'bimRoof', group: 'draw' },
   { id: 'WORKPLANESET', labelKey: 'bim.item.work_plane_set', icon: 'axes', group: 'draw' },
   { id: 'WORKPLANESHOW', labelKey: 'bim.item.work_plane_show', icon: 'eye', group: 'draw' },
+  // Round-7 BIM elements: phasing, curtain systems by face and steel end
+  // modifiers.
+  { id: 'PHASING', labelKey: 'bim.item.phasing', icon: 'filter', group: 'draw' },
+  { id: 'CURTAINBYFACE', labelKey: 'bim.item.curtain_by_face', icon: 'grid', group: 'draw' },
+  { id: 'SHORTEN', labelKey: 'bim.item.shorten', icon: 'stretch', group: 'draw' },
+  { id: 'MITER', labelKey: 'bim.item.miter', icon: 'trim', group: 'draw' },
 
 ]);

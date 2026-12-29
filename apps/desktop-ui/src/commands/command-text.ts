@@ -278,6 +278,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // ASCII-case-insensitive fallback), so it is forwarded byte for byte. The
   // same selector is shared by the concept and mechanical panels.
   REPLACECOMPONENT: () => true,
+  // `PHASING <name>`: a phase name is user data stored verbatim and matched
+  // exactly against the document's phase list, so the tail keeps its typed
+  // spelling while the selector stays upper-cased; the host owns validation.
+  PHASING: () => true,
   // `-XREF DETACH|RELOAD|UNLOAD|BIND|INSERT "<name>"...` and
   // `-XREF PATH "<name>" "<newpath>"` (and the D/R/U/B/I/P abbreviations): the
   // keyword is matched case-insensitively by the host, while the reference name

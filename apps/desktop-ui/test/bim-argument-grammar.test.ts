@@ -305,3 +305,26 @@ test('round-6 cover, face-based elements and work-plane grammars keep their arit
   assert.equal(parse('WORKPLANESHOW', 'MAYBE'), false);
   assert.equal(parse('WORKPLANESHOW', 'ON OFF'), false);
 });
+
+test('round-7 phasing, curtain-by-face and steel end-modifier grammars keep their arity', () => {
+  assert.equal(parse('PHASING', 'Existing'), true);
+  assert.equal(parse('PHASING', 'New Construction'), true);
+  assert.equal(parse('PHASING', ''), false, 'name is required');
+  assert.equal(parse('PHASING', '   '), false, 'a blank name is refused');
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2'), true);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 Curtain A'), true);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1'), false, 'depth is required');
+  assert.equal(parse('CURTAINBYFACE', '1.5 wide 0.2'), false);
+  assert.equal(parse('SHORTEN', 'END 12.5'), true);
+  assert.equal(parse('SHORTEN', 'start +0.5'), true);
+  assert.equal(parse('SHORTEN', 'MIDDLE 5'), false, 'end must be START or END');
+  assert.equal(parse('SHORTEN', 'END'), false, 'distance is required');
+  assert.equal(parse('SHORTEN', 'END wide'), false);
+  assert.equal(parse('SHORTEN', 'END 5 6'), false, 'exactly two tokens');
+  assert.equal(parse('MITER', 'START 45'), true);
+  assert.equal(parse('MITER', 'end 22.5'), true);
+  assert.equal(parse('MITER', 'TOP 45'), false, 'end must be START or END');
+  assert.equal(parse('MITER', 'START'), false, 'angle is required');
+  assert.equal(parse('MITER', 'START wide'), false);
+  assert.equal(parse('MITER', 'START 45 90'), false, 'exactly two tokens');
+});

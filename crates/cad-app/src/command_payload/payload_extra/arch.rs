@@ -92,6 +92,12 @@ pub enum ArchCommand {
     RoofByFace(RoofByFaceInput),
     WorkPlaneSet(WorkPlaneSetInput),
     WorkPlaneShow(WorkPlaneShowInput),
+    /// Round-7 BIM: document phasing, face-based curtain systems and steel
+    /// member end modifiers.
+    Phasing(PhasingInput),
+    CurtainByFace(CurtainByFaceInput),
+    Shorten(ShortenInput),
+    Miter(MiterInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -477,6 +483,36 @@ pub enum WorkPlaneShowInput {
     On,
     Off,
     Toggle,
+}
+
+/// `PHASING <name>`: set or add the document's active project phase.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PhasingInput {
+    pub name: String,
+}
+
+/// `CURTAINBYFACE <spacing> <mullion> <depth> [name]`: a mullion grid of exact
+/// solids on one selected planar face.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CurtainByFaceInput {
+    pub spacing: f64,
+    pub mullion: f64,
+    pub depth: f64,
+    pub name: Option<String>,
+}
+
+/// `SHORTEN <START|END> <distance>`: trim one end of a selected steel member.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShortenInput {
+    pub end: String,
+    pub distance: f64,
+}
+
+/// `MITER <START|END> <angle_deg>`: bevel one end of a selected steel member.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MiterInput {
+    pub end: String,
+    pub angle_deg: f64,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

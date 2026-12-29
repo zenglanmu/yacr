@@ -21,15 +21,17 @@ pub use app_weldment::{
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
     ArchCommand, AssemblyInsertComponent, BoltsInput, BuildingPadInput, CalloutInput,
-    ColorFillLegendInput, ColumnInput, DatumAxisInput, DatumPlaneInput, DraftCheckInput,
-    DuctFittingInput, DuctInput, DuplicateViewInput, ElevationInput, EquipmentInput, FootingInput,
-    GridInput, HostedOpeningInput, LevelEditInput, LevelInput, MassInput, MemberInput,
-    PileFoundationInput, PipeFittingInput, PipeInput, PlateInput, PrecastConnectionInput,
-    PrecastElementInput, PrecastSegmentInput, RailingInput, RampInput, RebarCoverInput, RebarInput,
-    RebarSetInput, ReplaceComponentInput, RoofByFaceInput, RoomInput, SiteSplitInput,
-    SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput, SymbolInput, TagInput,
-    ToposurfaceInput, TrussInput, WallByFaceInput, WallFoundationInput, WallInput, WeldSymbolInput,
-    WeldsInput, WorkPlaneSetInput, WorkPlaneShowInput,
+    ArchCommand, AssemblyInsertComponent, BoltsInput, BuildingPadInput, CalloutInput,
+    ColorFillLegendInput, ColumnInput, CurtainByFaceInput, DatumAxisInput, DatumPlaneInput,
+    DraftCheckInput, DuctFittingInput, DuctInput, DuplicateViewInput, ElevationInput,
+    EquipmentInput, FootingInput, GridInput, HostedOpeningInput, LevelEditInput, LevelInput,
+    MassInput, MemberInput, MiterInput, PhasingInput, PileFoundationInput, PipeFittingInput,
+    PipeInput, PlateInput, PrecastConnectionInput, PrecastElementInput, PrecastSegmentInput,
+    RailingInput, RampInput, RebarCoverInput, RebarInput, RebarSetInput, ReplaceComponentInput,
+    RoofByFaceInput, RoomInput, ShortenInput, SiteSplitInput, SketchDimensionKind, SlabInput,
+    SlabOpeningInput, StairInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
+    WallByFaceInput, WallFoundationInput, WallInput, WeldSymbolInput, WeldsInput,
+    WorkPlaneSetInput, WorkPlaneShowInput,
 };
 pub use command_payload::{
     BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,

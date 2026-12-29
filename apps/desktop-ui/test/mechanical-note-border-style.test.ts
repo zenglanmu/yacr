@@ -137,8 +137,8 @@ test('the note panel exposes the border-style select and links it to the border 
 
 test('the catalogs reuse the balloon shape labels and add one border-style key', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11302);
-  assert.equal(Object.keys(en).length, 11302);
+  assert.equal(Object.keys(zh).length, 11306);
+  assert.equal(Object.keys(en).length, 11306);
   assert.equal(zh['drawing.note_panel.border_style'], '边框样式');
   assert.equal(en['drawing.note_panel.border_style'], 'Border style');
   for (const [suffix, zhValue, enValue] of [

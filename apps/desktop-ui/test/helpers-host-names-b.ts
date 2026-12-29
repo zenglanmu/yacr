@@ -167,6 +167,9 @@ export const HOST_NAMES_TAIL: string[] = [
   'PRECASTELEMENT', 'PRECASTREBAR', 'PRECASTCONNECTION', 'PRECASTSEGMENT', 'SITESPLIT',
   // Round-6 BIM elements: cover settings, face-based elements and work planes.
   'COVER', 'WALLBYFACE', 'ROOFBYFACE', 'WORKPLANESET', 'WORKPLANESHOW',
+  // Round-7 BIM elements: phasing, curtain systems by face and steel end
+  // modifiers.
+  'PHASING', 'CURTAINBYFACE', 'SHORTEN', 'MITER',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

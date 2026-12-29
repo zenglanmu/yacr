@@ -135,6 +135,8 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     ['bim.plate', 'PLATE'],
     ['bim.bolts', 'BOLTS'],
     ['bim.welds', 'WELDS'],
+    ['bim.shorten', 'SHORTEN'],
+    ['bim.miter', 'MITER'],
   ] as const) {
     const item = steelItems.find(entry => entry.id === id);
     assert.ok(item, `${id} is present`);
@@ -380,6 +382,7 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.color_fill_legend', 'COLORFILLLEGEND'],
     ['bim.wall_by_face', 'WALLBYFACE'],
     ['bim.roof_by_face', 'ROOFBYFACE'],
+    ['bim.curtain_by_face', 'CURTAINBYFACE'],
     ['bim.work_plane_set', 'WORKPLANESET'],
     ['bim.work_plane_show', 'WORKPLANESHOW'],
   ];
@@ -409,6 +412,26 @@ test('the BIM cover row opens the live cover settings panel', async () => {
   resetDomainStore();
   PANEL_ACTIONS.cover();
   assert.equal(domainStoreSnapshot().focusedPanel, 'bim.cover');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});
+
+test('the BIM phasing row opens the live phasing settings panel', async () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  const row = items.find(entry => entry.id === 'bim.phasing');
+  assert.ok(row, 'bim.phasing ribbon row');
+  assert.equal(row.action, SHELL_ACTIONS.phasing);
+  assert.equal(row.command, undefined);
+  assert.equal(row.pendingKey, undefined);
+  assert.equal(row.labelKey, 'bim.item.phasing');
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.phasing');
+  assert.ok(panel, 'bim.phasing tray panel');
+  assert.equal(panel.kind, 'bimPhasing');
+  assert.equal(panel.titleKey, 'bim.item.phasing');
+  assert.equal(panel.pendingKey, undefined);
+  resetDomainStore();
+  PANEL_ACTIONS.phasing();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.phasing');
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });

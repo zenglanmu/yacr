@@ -1100,6 +1100,18 @@ pub enum CommandId {
     RefSet,
     /// `REFCLOSE SAVE|DISCARD` (Work-only): save or discard the in-place edit. Contract: [`crate::app_refedit`].
     RefClose,
+    /// `PHASING <name>` (Work-only): set or add the document's active project
+    /// phase, stored in `tables/phases.json`.
+    Phasing,
+    /// `CURTAINBYFACE <spacing> <mullion> <depth> [name]` (Work-only): build a
+    /// mullion grid of exact solids on one selected planar face.
+    CurtainByFace,
+    /// `SHORTEN <START|END> <distance>` (Work-only): trim one end of a selected
+    /// steel member.
+    Shorten,
+    /// `MITER <START|END> <angle_deg>` (Work-only): bevel one end of a selected
+    /// steel member.
+    Miter,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }
