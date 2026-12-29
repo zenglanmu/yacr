@@ -10,6 +10,7 @@ mod bim_edit;
 mod block_edit;
 mod bounds;
 mod builder;
+mod color_scheme;
 mod deletion_guards;
 mod display;
 mod domain;

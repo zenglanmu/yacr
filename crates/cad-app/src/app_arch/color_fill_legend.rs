@@ -13,11 +13,16 @@
 //!   finite real `Area` property in its psets. A room without such an `Area`
 //!   is skipped and counted in the diagnostic; no name, area or colour is
 //!   invented. Rows are ordered by `(name.to_lowercase(), entity id)`.
-//! * The palette is a fixed eight-colour table cycled by row index. It is not
-//!   a colour scheme, filter or material colour query. The row height (1.5),
-//!   the swatch size (0.9 x 0.9), the swatch-to-name gap (0.3), the area
-//!   column offset (5.0) and the text heights (0.8 title, 0.6 name/area) are
-//!   declared constants.
+//! * A row's swatch colour comes from the document's `"Area"` color scheme
+//!   (`tables/color-schemes.json`, minor 104) when one exists and has a rule
+//!   whose half-open range `[min, max)` contains the room's `Area`; the first
+//!   matching rule in `(min, label)` order wins. Without a scheme, or when no
+//!   rule matches that area, the fixed eight-colour palette is cycled by row
+//!   index, so documents without a scheme keep the original palette exactly.
+//!   No filter or material colour query is involved. The row height (1.5), the
+//!   swatch size (0.9 x 0.9), the swatch-to-name gap (0.3), the area column
+//!   offset (5.0) and the text heights (0.8 title, 0.6 name/area) are declared
+//!   constants.
 //! * A legend with no room carrying a real `Area` is refused with
 //!   `colorfilllegend.empty` instead of writing an empty table.
 //! * The legend is static: rows do not update when rooms change, and the
@@ -121,7 +126,7 @@ impl Application {
             z: 0.0,
         };
         let title = input.title.filter(|title| !title.trim().is_empty());
-        let (mut rows, skipped, el_name) = {
+        let (mut rows, skipped, el_name, scheme) = {
             let drawing = self.drawing(command.document)?;
             let mut rows: Vec<LegendRow> = Vec::new();
             let mut skipped = 0usize;
@@ -148,7 +153,7 @@ impl Application {
                 Some(title) => title.clone(),
                 None => auto_name(drawing, "color_fill_legend", "ColorFillLegend"),
             };
-            (rows, skipped, el_name)
+            (rows, skipped, el_name, drawing.color_schemes())
         };
         if rows.is_empty() {
             return Err(invalid(
@@ -201,6 +206,10 @@ impl Application {
         for (index, row) in rows.iter().enumerate() {
             let top = origin.y - index as f64 * LEGEND_ROW_HEIGHT;
             let bottom = top - LEGEND_SWATCH_SIZE;
+            let color = scheme
+                .as_ref()
+                .and_then(|scheme| scheme.rule_color_for_area(row.area))
+                .unwrap_or(LEGEND_PALETTE[index % LEGEND_PALETTE.len()]);
             let swatch = cad_domain::Mesh {
                 vertices: vec![
                     Point3 {
@@ -225,7 +234,7 @@ impl Application {
                     },
                 ],
                 triangles: vec![[0, 1, 2], [0, 2, 3]],
-                colors: vec![LEGEND_PALETTE[index % LEGEND_PALETTE.len()]; 4],
+                colors: vec![color; 4],
                 ..cad_domain::Mesh::default()
             };
             entries.push(ArchitectureEntry::typed(

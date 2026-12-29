@@ -24,6 +24,7 @@
 #![allow(unused_imports, unused_macros)]
 pub(crate) mod bim;
 pub(crate) mod build;
+pub(crate) mod color_scheme;
 pub(crate) mod configurations;
 pub(crate) mod display;
 pub(crate) mod elements;

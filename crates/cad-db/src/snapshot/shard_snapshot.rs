@@ -189,6 +189,8 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::RebarCover => "tables/rebar-cover.json",
         // Document-level project phase settings (minor 103).
         TableKind::Phasing => "tables/phases.json",
+        // Document-level area color scheme (minor 104).
+        TableKind::ColorScheme => "tables/color-schemes.json",
     }
 }
 /// The archive entry carrying model metadata.

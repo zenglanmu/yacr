@@ -53,6 +53,7 @@ impl DrawingDatabaseBuilder {
                 section: None,
                 rebar_cover: None,
                 phasing: None,
+                color_scheme: None,
                 guides: cad_domain::guide::GuideTable::new(),
                 fields: BTreeMap::new(),
                 limits_min: None,
