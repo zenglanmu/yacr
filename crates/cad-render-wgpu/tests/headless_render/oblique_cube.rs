@@ -37,6 +37,7 @@ use solid_fill::acis_cube;
 use cad_render_wgpu::headless::RgbaImage;
 use cad_render_wgpu::RenderTier;
 
+mod light_background_solid;
 mod oblique_cube_renders_as_a_hexagon_with_internal;
 mod size;
 pub(crate) use oblique_cube_renders_as_a_hexagon_with_internal::{
@@ -47,6 +48,6 @@ pub(crate) use oblique_cube_renders_as_a_hexagon_with_internal::{
 pub(crate) use size::{
     bbox, corner_polygon, face_shade, hull, interior_angles, interior_edge_pixels, is_shape,
     isometric_camera, line_distance, lum, oblique_camera, oblique_camera_at, project, render_cube,
-    shape_points, top_down_camera, width_at, FRONT_FACE_SAMPLE, ISO_X_SAMPLE, ISO_Y_SAMPLE,
-    ISO_Z_SAMPLE, SIDE_FACE_SAMPLE, SIZE, TOP_FACE_SAMPLE,
+    render_cube_on, shape_points, top_down_camera, width_at, FRONT_FACE_SAMPLE, ISO_X_SAMPLE,
+    ISO_Y_SAMPLE, ISO_Z_SAMPLE, SIDE_FACE_SAMPLE, SIZE, TOP_FACE_SAMPLE,
 };

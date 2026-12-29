@@ -205,7 +205,7 @@ test('BIM copy keeps live commands, pending tools and real export limits', async
     en['bim.pending.kernel'],
     /callouts and duplicate views, toposurfaces and building pads, zones and HVAC zones, in-place mass, material tags and color-fill legends also work/i,
   );
-  assert.match(zh['bim.pending.mep'], /系统浏览器\/检查暂不可用/);
+  assert.match(zh['bim.pending.mep'], /更多系统工具尚不可用/);
   assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
   assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
 

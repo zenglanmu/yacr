@@ -142,6 +142,19 @@ fn ink_for_background(rgb: vec3<f32>) -> vec3<f32> {
     return rgb;
 }
 
+// Near-white *surface* ink on a light background is remapped to a dark neutral
+// value *before* lighting (same rule as `mesh.wgsl`): flipping the
+// post-lighting colour would only catch fully lit facets and leave a solid's
+// sides near-white. Dark backgrounds and all other colours are untouched.
+const LIGHT_BACKGROUND_SURFACE_SCALE: f32 = 0.2;
+
+fn surface_for_background(base: vec3<f32>) -> vec3<f32> {
+    if (camera.light.a > 0.5 && min(base.r, min(base.g, base.b)) >= 0.75) {
+        return base * LIGHT_BACKGROUND_SURFACE_SCALE;
+    }
+    return base;
+}
+
 
 // Distance fog (SketchUp's Fog): blend toward `camera.fog_color.rgb` as the
 // fragment's distance from the eye goes from `start` to `end`. The pulled
@@ -167,7 +180,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // The merged uniform tint is opaque white (the per-batch tint is baked into
     // the per-vertex colour at upload), so `1.0 * in.color == in.color` exactly
     // and the shared `camera.tint.rgb * in.color` product is reproduced.
-    let base = in.color;
+    let base = surface_for_background(in.color);
     let lit = base * (0.25 + 0.75 * diffuse);
     if (flags_ctl.enabled != 0u && (flag_bits(in.key) & FLAG_HIDDEN) != 0u) {
         discard;

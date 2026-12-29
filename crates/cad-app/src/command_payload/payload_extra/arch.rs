@@ -76,6 +76,10 @@ pub enum ArchCommand {
     Mass(MassInput),
     MaterialTag(TagInput),
     ColorFillLegend(ColorFillLegendInput),
+    /// Round-3 steel fabrication elements: a plate, a bolt row and a weld bead.
+    Plate(PlateInput),
+    Bolts(BoltsInput),
+    Welds(WeldsInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -347,6 +351,38 @@ pub struct MassInput {
 pub struct ColorFillLegendInput {
     pub origin: Point3,
     pub title: Option<String>,
+}
+
+/// `PLATE <x1> <y1> <x2> <y2> <thickness> [name]`: one rectangular steel plate
+/// (both corners at `z = 0`) with an optional name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlateInput {
+    pub first: Point3,
+    pub second: Point3,
+    pub thickness: f64,
+    pub name: Option<String>,
+}
+
+/// `BOLTS <x1> <y1> <x2> <y2> <z> <diameter> <length> <count> [name]`: a row of
+/// vertical bolts distributed evenly along the horizontal segment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoltsInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub diameter: f64,
+    pub length: f64,
+    pub count: usize,
+    pub name: Option<String>,
+}
+
+/// `WELDS <x1> <y1> <z1> <x2> <y2> <z2> <leg> [name]`: one straight fillet
+/// weld bead along the segment with a right-isosceles triangular section.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WeldsInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub leg: f64,
+    pub name: Option<String>,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

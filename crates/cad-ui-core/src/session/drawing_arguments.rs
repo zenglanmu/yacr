@@ -14,6 +14,7 @@ use cad_domain::Point3;
 
 mod bim_extra_arguments;
 mod bim_r2_arguments;
+mod bim_r3_arguments;
 mod bim_region_argument;
 mod ceiling_argument;
 pub(crate) use bim_extra_arguments::{
@@ -26,6 +27,9 @@ pub(crate) use bim_r2_arguments::{
     parse_bim_zone_argument, parse_building_pad_argument, parse_callout_argument,
     parse_color_fill_legend_argument, parse_duplicate_view_argument, parse_hvac_zone_argument,
     parse_mass_argument, parse_material_tag_argument, parse_toposurface_argument,
+};
+pub(crate) use bim_r3_arguments::{
+    parse_bolts_argument, parse_plate_argument, parse_welds_argument,
 };
 pub(crate) use bim_region_argument::parse_bim_region_argument;
 pub(crate) use ceiling_argument::parse_ceiling_argument;

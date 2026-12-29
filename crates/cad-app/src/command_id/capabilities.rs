@@ -209,6 +209,9 @@ impl CommandId {
                 | Self::Mass
                 | Self::MaterialTag
                 | Self::ColorFillLegend
+                | Self::Plate
+                | Self::Bolts
+                | Self::Welds
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

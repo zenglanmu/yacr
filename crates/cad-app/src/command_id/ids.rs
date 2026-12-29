@@ -659,6 +659,24 @@ pub enum CommandId {
     MaterialTag,
     /// `COLORFILLLEGEND <x> <y> [title]` (Work-only): one color-fill legend.
     ColorFillLegend,
+    /// `PLATE <x1> <y1> <x2> <y2> <thickness> [name]` (Work-only): one
+    /// rectangular steel plate.
+    Plate,
+    /// `BOLTS <x1> <y1> <x2> <y2> <z> <diameter> <length> <count> [name]`
+    /// (Work-only): a row of vertical steel bolts.
+    Bolts,
+    /// `WELDS <x1> <y1> <z1> <x2> <y2> <z2> <leg> [name]` (Work-only): one
+    /// straight fillet-weld bead.
+    Welds,
+    /// `CHECKSYSTEMS` (read-only): connectivity report over the straight MEP
+    /// runs.
+    CheckSystems,
+    /// `SYSTEMBROWSER` (read-only): discipline/category report of the MEP
+    /// elements.
+    SystemBrowser,
+    /// `MATERIALTAKEOFF` (read-only): material quantity report over the BIM
+    /// elements.
+    MaterialTakeoff,
     /// `DATUMAXIS` (Work-only): a named reference axis parallel to a world axis,
     /// drawn as a persisted line.
     DatumAxis,

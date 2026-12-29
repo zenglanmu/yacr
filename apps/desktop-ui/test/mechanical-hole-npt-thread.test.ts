@@ -242,7 +242,7 @@ test('the hole hints mention the NPT taper pipe names without new keys', async (
     ),
     'the Chinese hint lists all nine NPT taper pipe names in table order',
   );
-  assert.equal(Object.keys(zh).length, 11285, 'the key count is 11285');
-  assert.equal(Object.keys(en).length, 11285, 'the key count is 11285');
+  assert.equal(Object.keys(zh).length, 11289, 'the key count is 11289');
+  assert.equal(Object.keys(en).length, 11289, 'the key count is 11289');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
 });

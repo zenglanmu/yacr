@@ -246,6 +246,77 @@ fn only_the_eight_colour_shaders_carry_the_light_background_ink_flip() {
     }
 }
 
+/// The solid mesh pipelines (per-batch, flat-merged, vertex-pulled) must remap
+/// a near-white *base* colour to a dark neutral value **before** lighting on a
+/// light background. Flipping only the post-lighting colour catches just the
+/// fully lit facets, so a white solid's top face turns black while its sides
+/// stay near-white — a black-topped block. Remapping the base lets every facet
+/// keep one diffuse shading range. The rule stays display-only (no stored
+/// colour, scene-cache, pick/mask/image change), dark backgrounds keep the
+/// exact old output, and the line/arc ink flip plus the PBR/textured shader
+/// conventions are deliberately not touched.
+#[test]
+fn solid_mesh_shaders_remap_near_white_base_before_lighting() {
+    let solid = [
+        ("mesh.wgsl", include_str!("../shaders/mesh.wgsl")),
+        (
+            "mesh_merged.wgsl",
+            include_str!("../shaders/mesh_merged.wgsl"),
+        ),
+        (
+            "mesh_pulled.wgsl",
+            include_str!("../shaders/mesh_pulled.wgsl"),
+        ),
+    ];
+    for (name, source) in solid {
+        assert!(
+            source.contains("fn surface_for_background(base: vec3<f32>) -> vec3<f32>"),
+            "{name}: missing the pre-lighting near-white base remap"
+        );
+        assert!(
+            source.contains("camera.light.a > 0.5 && min(base.r, min(base.g, base.b)) >= 0.75"),
+            "{name}: the remap must key off the frame's light.a flag and only touch near-white base colours"
+        );
+        assert!(
+            source.contains("const LIGHT_BACKGROUND_SURFACE_SCALE: f32 = 0.2;"),
+            "{name}: the remapped base must be a dark neutral value (0.2), not near-white"
+        );
+        let call = source
+            .find("let base = surface_for_background(")
+            .unwrap_or_else(|| panic!("{name}: base colour must be remapped before lighting"));
+        let lit = source
+            .find("let lit = base *")
+            .unwrap_or_else(|| panic!("{name}: missing the lit expression"));
+        assert!(
+            call < lit,
+            "{name}: the base remap must run before the diffuse lighting product"
+        );
+    }
+    let untouched = [
+        ("mesh_pbr.wgsl", include_str!("../shaders/mesh_pbr.wgsl")),
+        (
+            "mesh_textured.wgsl",
+            include_str!("../shaders/mesh_textured.wgsl"),
+        ),
+        ("line.wgsl", include_str!("../shaders/line.wgsl")),
+        (
+            "line_instanced.wgsl",
+            include_str!("../shaders/line_instanced.wgsl"),
+        ),
+        (
+            "line_pulled.wgsl",
+            include_str!("../shaders/line_pulled.wgsl"),
+        ),
+        ("arc.wgsl", include_str!("../shaders/arc.wgsl")),
+    ];
+    for (name, source) in untouched {
+        assert!(
+            !source.contains("surface_for_background"),
+            "{name}: only the solid mesh shaders remap a near-white base; line/arc flip and the PBR/textured conventions stay as they were"
+        );
+    }
+}
+
 /// The id-pass shaders are *assembled*: `shaders/pick_*.wgsl` provide the
 /// uniform, the vertex stage and `fs_key`, and a generated fragment tail declares
 /// the entry point for the active id-target format. Validating the file alone

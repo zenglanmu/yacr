@@ -367,6 +367,10 @@ impl CadSession {
             super::super::commands::COLORFILLLEGEND_SELECTOR => {
                 self.color_fill_legend_argument(argument, text)
             }
+            // The round-3 BIM element typed lines.
+            super::super::commands::PLATE_SELECTOR => self.plate_argument(argument, text),
+            super::super::commands::BOLTS_SELECTOR => self.bolts_argument(argument, text),
+            super::super::commands::WELDS_SELECTOR => self.welds_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

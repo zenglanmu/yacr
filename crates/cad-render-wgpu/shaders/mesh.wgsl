@@ -172,6 +172,21 @@ fn ink_for_background(rgb: vec3<f32>) -> vec3<f32> {
     return rgb;
 }
 
+// Near-white *surface* ink on a light background is remapped to a dark neutral
+// value *before* lighting. Flipping the post-lighting colour (as the line/arc
+// shaders do) only catches the fully lit facets: a solid's top face turns pure
+// black while its sides stay near-white, which reads as a black-topped block.
+// Scaling the base instead lets every facet share one consistent diffuse
+// shading range. Dark backgrounds and all other colours are untouched.
+const LIGHT_BACKGROUND_SURFACE_SCALE: f32 = 0.2;
+
+fn surface_for_background(base: vec3<f32>) -> vec3<f32> {
+    if (camera.light.a > 0.5 && min(base.r, min(base.g, base.b)) >= 0.75) {
+        return base * LIGHT_BACKGROUND_SURFACE_SCALE;
+    }
+    return base;
+}
+
 
 // Distance fog (SketchUp's Fog): blend toward `camera.fog_color.rgb` as the
 // fragment's distance from the eye goes from `start` to `end`. The eye rides
@@ -198,7 +213,7 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     // (white when the batch has no gradient). The diffuse term scales the
     // result and the ambient floor keeps a back-facing facet visible instead of
     // black.
-    let base = camera.tint.rgb * in.color;
+    let base = surface_for_background(camera.tint.rgb * in.color);
     let shadow = shadow_factor(in.world_position);
     let lit = base * (0.25 + 0.75 * diffuse * shadow);
     let key = camera.key_flags.x;

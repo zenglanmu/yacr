@@ -48,6 +48,7 @@ import { BimScheduleBody } from '../bim/BimSchedule.tsx';
 import { BimLevelsBody } from '../bim/BimLevels.tsx';
 import { BimFamiliesBody } from '../bim/BimFamilies.tsx';
 import { BimViewRangeBody } from '../bim/BimViewRange.tsx';
+import { BimSystemBrowserBody } from '../bim/BimSystemBrowser.tsx';
 
 export function Body({ panel }: { readonly panel: TrayPanel }) {
   switch (panel.kind) {
@@ -61,6 +62,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimProperties': return <BimPropertiesBody />;
     case 'bimBrowser': return <BimBrowserBody />;
     case 'bimSchedule': return <BimScheduleBody />;
+    case 'bimSystemBrowser': return <BimSystemBrowserBody />;
     case 'bimLevels': return <BimLevelsBody />;
     case 'bimFamilies': return <BimFamiliesBody />;
     case 'bimViewRange': return <BimViewRangeBody />;

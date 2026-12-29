@@ -110,6 +110,7 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     ['bim.electrical_equipment', 'ELECTRICALEQUIPMENT'],
     ['bim.lighting_fixture', 'LIGHTINGFIXTURE'],
     ['bim.hvac_zone', 'HVACZONE'],
+    ['bim.check_systems', 'CHECKSYSTEMS'],
   ];
   for (const [id, command] of liveSystems) {
     const item = systemsItems.find(entry => entry.id === id);
@@ -117,21 +118,36 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     assert.equal(item.command, command, `${id} dispatches ${command}`);
     assert.equal(item.pendingKey, undefined, `${id} is live, not pending`);
   }
-  const pendingSystems = systemsItems.filter(item => item.command === undefined);
-  assert.ok(pendingSystems.length > 0, 'system browser/checks stay pending');
-  assert.ok(pendingSystems.every(item => item.pendingKey === 'bim.pending.mep'),
-    'every remaining pending MEP tool names the missing MEP pieces');
-  const pendingTabs: readonly (readonly [string, string])[] = [
-    ['bim.steel', 'bim.pending.steel'],
-    ['bim.precast', 'bim.pending.precast'],
-  ];
-  for (const [tabId, pendingKey] of pendingTabs) {
-    const tab = BIM_RIBBON_TABS.find(entry => entry.id === tabId);
-    const items = tab?.panels.flatMap(panel => [...panel.items]) ?? [];
-    assert.ok(items.length > 0, `${tabId} keeps its tool rows`);
-    assert.ok(items.every(item => item.pendingKey === pendingKey),
-      `every ${tabId} tool names its missing kernel`);
+  const browser = systemsItems.find(item => item.id === 'bim.system_browser');
+  assert.equal(browser?.action, SHELL_ACTIONS.systemBrowser, 'system browser opens its tray panel');
+  assert.equal(browser?.command, undefined, 'the browser row is an action, not the report command');
+  assert.equal(browser?.pendingKey, undefined);
+  assert.equal(systemsItems.filter(item => item.pendingKey !== undefined).length, 0,
+    'every system tool is live now');
+  const browserPanel = BIM_TRAY.find(panel => panel.id === 'bim.system_browser');
+  assert.equal(browserPanel?.kind, 'bimSystemBrowser');
+  assert.equal(browserPanel?.titleKey, 'bim.item.system_browser');
+  const steel = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.steel');
+  const steelItems = steel?.panels.flatMap(panel => [...panel.items]) ?? [];
+  for (const [id, command] of [
+    ['bim.plate', 'PLATE'],
+    ['bim.bolts', 'BOLTS'],
+    ['bim.welds', 'WELDS'],
+  ] as const) {
+    const item = steelItems.find(entry => entry.id === id);
+    assert.ok(item, `${id} is present`);
+    assert.equal(item.command, command, `${id} dispatches ${command}`);
+    assert.equal(item.pendingKey, undefined, `${id} is live, not pending`);
   }
+  assert.ok(steelItems.some(item => item.pendingKey === 'bim.pending.steel'),
+    'the remaining steel tools stay explicitly pending');
+  assert.ok(steelItems.every(item => item.command !== undefined || item.pendingKey === 'bim.pending.steel'),
+    'every remaining steel tool names its missing kernel');
+  const precast = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.precast');
+  const precastItems = precast?.panels.flatMap(panel => [...panel.items]) ?? [];
+  assert.ok(precastItems.length > 0, 'bim.precast keeps its tool rows');
+  assert.ok(precastItems.every(item => item.pendingKey === 'bim.pending.precast'),
+    'every bim.precast tool names its missing kernel');
   const addins = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.addins');
   const addinItems = addins?.panels.flatMap(panel => [...panel.items]) ?? [];
   // The plugin page is one of the shared File utilities, not a second manager

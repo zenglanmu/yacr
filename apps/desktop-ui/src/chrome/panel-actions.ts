@@ -73,6 +73,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Analyze > Schedules row: show the tray and open the live component
   // schedule panel (the same `cad_bim_query` answer the browse panel reads).
   schedule: () => focusTrayPanel('bim.schedule_view'),
+  // The BIM Systems > System Browser row: show the tray and open the MEP
+  // discipline/category hierarchy panel (the same `cad_bim_query` rows).
+  systemBrowser: () => focusTrayPanel('bim.system_browser'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),

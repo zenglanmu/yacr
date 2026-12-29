@@ -47,6 +47,9 @@
 // * `MASSINSITU <height> [name]`
 // * `MATERIALTAG [<x> <y>]`
 // * `COLORFILLLEGEND <x> <y> [title]`
+// * `PLATE <x1> <y1> <x2> <y2> <thickness> [name]`
+// * `BOLTS <x1> <y1> <x2> <y2> <z> <diameter> <length> <count> [name]`
+// * `WELDS <x1> <y1> <z1> <x2> <y2> <z2> <leg> [name]`
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
@@ -200,4 +203,14 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   COLORFILLLEGEND: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 2) }),
+  PLATE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 5) }),
+  BOLTS: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 8
+        && parts.slice(0, 7).every(isSignedDecimal)
+        && isDigits(parts[7]);
+    },
+  }),
+  WELDS: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 7) }),
 });

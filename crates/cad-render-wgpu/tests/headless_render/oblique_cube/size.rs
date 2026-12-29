@@ -287,6 +287,15 @@ pub(crate) fn interior_edge_pixels(image: &RgbaImage, radius: u32, face_shades: 
 }
 /// Render the cube with `camera` on `tier` and read the frame back.
 pub(crate) fn render_cube(camera: Camera3d, tier: RenderTier) -> Option<RgbaImage> {
+    render_cube_on(camera, tier, [0.0, 0.0, 0.0, 1.0])
+}
+/// Render the cube with `camera` on `tier` over an explicit clear colour and
+/// read the frame back.
+pub(crate) fn render_cube_on(
+    camera: Camera3d,
+    tier: RenderTier,
+    clear_color: [f32; 4],
+) -> Option<RgbaImage> {
     let gpu = gpu()?;
     if tier == RenderTier::Accelerated {
         let limits = gpu.device.limits();
@@ -318,7 +327,10 @@ pub(crate) fn render_cube(camera: Camera3d, tier: RenderTier) -> Option<RgbaImag
         .upload(&scene(vec![acis_cube(true)]))
         .expect("upload the cube mesh");
     let stats = renderer
-        .render_3d(camera, &RenderTarget::new(SIZE, SIZE))
+        .render_3d(
+            camera,
+            &RenderTarget::new(SIZE, SIZE).with_clear_color(clear_color),
+        )
         .expect("render the cube");
     assert!(
         stats.triangles >= 12,

@@ -12,7 +12,6 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
     ] {
         assert_eq!(parse_snap_unit_argument(refused), None, "{refused:?}");
     }
-
     // The shared splitter knows every argument-taking selector.
     assert_eq!(
         ARGUMENT_SELECTORS,
@@ -424,6 +423,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "MASSINSITU",
             "MATERIALTAG",
             "COLORFILLLEGEND",
+            "PLATE",
+            "BOLTS",
+            "WELDS",
             // The typed UCS family and point-cloud attach forms.
             "UCS",
             "UCSMAN",
@@ -472,7 +474,6 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
         "SNAP must have no alias rows: {:?}",
         alias_rows_for("SNAP")
     );
-
     // The shell gate queues the full typed line (never just the name), exactly
     // like `ZOOM 2`; an out-of-grammar value is still admitted by name because
     // the session — not the gate — validates it.

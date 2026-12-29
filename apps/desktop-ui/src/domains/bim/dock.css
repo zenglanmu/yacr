@@ -593,3 +593,16 @@
 .bim-dock__menu-item:disabled { color: var(--text-disabled); cursor: default; }
 .bim-dock__menu-item:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .bim-dock__menu-sep { height: 1px; margin: 3px 2px; background: var(--line); }
+
+.bim-system-browser__discipline { margin: 2px 0; }
+.bim-system-browser__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 2px 4px;
+}
+.bim-system-browser__category { padding-left: 10px; }
+.bim-system-browser__rows { margin: 2px 0 4px; padding-left: 10px; }

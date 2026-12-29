@@ -233,3 +233,19 @@ test('the round-2 BIM selectors take their documented shapes', () => {
   assert.equal(parse('COLORFILLLEGEND', '0'), false);
   assert.equal(parse('COLORFILLLEGEND', 'x 2'), false);
 });
+
+test('PLATE, BOLTS and WELDS keep their arity and BOLTS needs an unsigned count', () => {
+  assert.equal(parse('PLATE', '0 0 4 2 0.25'), true);
+  assert.equal(parse('PLATE', '0 0 4 2 0.25 Plate A'), true);
+  assert.equal(parse('PLATE', '0 0 4 2'), false);
+  assert.equal(parse('PLATE', '0 0 4 x 0.25'), false);
+  assert.equal(parse('BOLTS', '0 0 4 0 1 0.5 1 3'), true);
+  assert.equal(parse('BOLTS', '0 0 4 0 1 0.5 1 3 Bolt row'), true);
+  assert.equal(parse('BOLTS', '0 0 4 0 1 0.5 1'), false);
+  assert.equal(parse('BOLTS', '0 0 4 0 1 0.5 1 -3'), false);
+  assert.equal(parse('BOLTS', '0 0 4 0 1 0.5 1 x'), false);
+  assert.equal(parse('WELDS', '0 0 0 2 0 0 0.5'), true);
+  assert.equal(parse('WELDS', '0 0 0 2 0 0 0.5 Weld A'), true);
+  assert.equal(parse('WELDS', '0 0 0 2 0 0'), false);
+  assert.equal(parse('WELDS', '0 0 0 2 0 0 five'), false);
+});

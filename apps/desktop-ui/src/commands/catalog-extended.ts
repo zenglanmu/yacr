@@ -235,5 +235,13 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'MASSINSITU', labelKey: 'bim.item.mass_insitu', icon: 'bim', group: 'draw' },
   { id: 'MATERIALTAG', labelKey: 'bim.item.material_tag', icon: 'properties', group: 'draw' },
   { id: 'COLORFILLLEGEND', labelKey: 'bim.item.color_fill_legend', icon: 'palette', group: 'draw' },
+  // Round-3 steel fabrication elements and the read-only MEP system reports.
+  { id: 'PLATE', labelKey: 'bim.item.plate', icon: 'rectang', group: 'draw' },
+  { id: 'BOLTS', labelKey: 'bim.item.bolts', icon: 'dot', group: 'draw' },
+  { id: 'WELDS', labelKey: 'bim.item.welds', icon: 'line', group: 'draw' },
+  { id: 'CHECKSYSTEMS', labelKey: 'bim.item.check_systems', icon: 'check', group: 'draw' },
+  { id: 'SYSTEMBROWSER', labelKey: 'bim.item.system_browser', icon: 'filter', group: 'draw' },
+  // Round-4 read-only material takeoff report.
+  { id: 'MATERIALTAKEOFF', labelKey: 'bim.item.material_takeoff', icon: 'properties', group: 'draw' },
 
 ]);

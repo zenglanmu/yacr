@@ -154,9 +154,9 @@ const STEEL_CONNECTIONS = panel('bim.steel_connections', 'bim.panel.connections'
 ]);
 
 const FABRICATION = panel('bim.fabrication', 'bim.panel.fabrication', [
-  pending('bim.plate', 'bim.item.plate', 'rectang', true, 'bim.pending.steel'),
-  pending('bim.bolts', 'bim.item.bolts', 'dot', false, 'bim.pending.steel'),
-  pending('bim.welds', 'bim.item.welds', 'line', false, 'bim.pending.steel'),
+  { id: 'bim.plate', labelKey: 'bim.item.plate', icon: 'rectang', command: 'PLATE', large: true },
+  { id: 'bim.bolts', labelKey: 'bim.item.bolts', icon: 'dot', command: 'BOLTS' },
+  { id: 'bim.welds', labelKey: 'bim.item.welds', icon: 'line', command: 'WELDS' },
 ]);
 
 const MODIFIERS = panel('bim.modifiers', 'bim.panel.modifiers', [
@@ -222,8 +222,8 @@ const ELECTRICAL = panel('bim.electrical', 'bim.panel.electrical', [
 ]);
 
 const SYSTEMS_CHECK = panel('bim.systems_check', 'bim.panel.systems_check', [
-  pending('bim.system_browser', 'bim.item.system_browser', 'filter', true, 'bim.pending.mep'),
-  pending('bim.check_systems', 'bim.item.check_systems', 'check', false, 'bim.pending.mep'),
+  { id: 'bim.system_browser', labelKey: 'bim.item.system_browser', icon: 'filter', action: SHELL_ACTIONS.systemBrowser, large: true },
+  { id: 'bim.check_systems', labelKey: 'bim.item.check_systems', icon: 'check', command: 'CHECKSYSTEMS' },
 ]);
 
 // --- Insert ---------------------------------------------------------------
@@ -294,7 +294,7 @@ const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
 const SCHEDULES = panel('bim.schedules', 'bim.panel.schedules', [
   { id: 'bim.browse', labelKey: 'bim.panel', icon: 'bim', action: BIM_ACTION, large: true },
   { id: 'bim.schedule', labelKey: 'bim.item.schedule', icon: 'properties', action: SHELL_ACTIONS.schedule, large: true },
-  pending('bim.material_takeoff', 'bim.item.material_takeoff', 'properties', false),
+  { id: 'bim.material_takeoff', labelKey: 'bim.item.material_takeoff', icon: 'properties', command: 'MATERIALTAKEOFF' },
 ]);
 
 const MEASURE = panel('bim.measure', 'bim.panel.measure', [

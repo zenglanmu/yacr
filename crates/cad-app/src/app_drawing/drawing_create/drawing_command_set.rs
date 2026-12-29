@@ -1,3 +1,5 @@
+use crate::app_arch::{MepKind, OpeningKind, RegionKind, SlabKind};
+
 impl Application {
     /// Dispatch the four drawing/edit commands.
     pub(crate) fn drawing_command(
@@ -45,29 +47,15 @@ impl Application {
             CommandId::Level => self.build_level(session, command),
             CommandId::LevelEdit => self.edit_level(session, command),
             CommandId::GridLine => self.build_grid(session, command),
-            CommandId::Room => {
-                self.build_region(session, command, crate::app_arch::RegionKind::Room)
-            }
-            CommandId::BimArea => {
-                self.build_region(session, command, crate::app_arch::RegionKind::BimArea)
-            }
-            CommandId::BimSpace => {
-                self.build_region(session, command, crate::app_arch::RegionKind::BimSpace)
-            }
-            CommandId::Door => {
-                self.host_opening(session, command, crate::app_arch::OpeningKind::Door)
-            }
-            CommandId::Window => {
-                self.host_opening(session, command, crate::app_arch::OpeningKind::Window)
-            }
-            CommandId::Opening => {
-                self.host_opening(session, command, crate::app_arch::OpeningKind::Opening)
-            }
-            CommandId::Floor => self.build_slab(session, command, crate::app_arch::SlabKind::Floor),
-            CommandId::Roof => self.build_slab(session, command, crate::app_arch::SlabKind::Roof),
-            CommandId::Ceiling => {
-                self.build_slab(session, command, crate::app_arch::SlabKind::Ceiling)
-            }
+            CommandId::Room => self.build_region(session, command, RegionKind::Room),
+            CommandId::BimArea => self.build_region(session, command, RegionKind::BimArea),
+            CommandId::BimSpace => self.build_region(session, command, RegionKind::BimSpace),
+            CommandId::Door => self.host_opening(session, command, OpeningKind::Door),
+            CommandId::Window => self.host_opening(session, command, OpeningKind::Window),
+            CommandId::Opening => self.host_opening(session, command, OpeningKind::Opening),
+            CommandId::Floor => self.build_slab(session, command, SlabKind::Floor),
+            CommandId::Roof => self.build_slab(session, command, SlabKind::Roof),
+            CommandId::Ceiling => self.build_slab(session, command, SlabKind::Ceiling),
             CommandId::Beam => {
                 self.build_member(session, command, crate::app_arch::MemberKind::Beam)
             }
@@ -78,14 +66,10 @@ impl Application {
             CommandId::Stair => self.build_stair(session, command),
             CommandId::Ramp => self.build_ramp(session, command),
             CommandId::Footing => self.build_footing(session, command),
-            CommandId::Duct => self.build_mep_run(session, command, crate::app_arch::MepKind::Duct),
-            CommandId::CableTray => {
-                self.build_mep_run(session, command, crate::app_arch::MepKind::CableTray)
-            }
-            CommandId::Pipe => self.build_mep_run(session, command, crate::app_arch::MepKind::Pipe),
-            CommandId::Conduit => {
-                self.build_mep_run(session, command, crate::app_arch::MepKind::Conduit)
-            }
+            CommandId::Duct => self.build_mep_run(session, command, MepKind::Duct),
+            CommandId::CableTray => self.build_mep_run(session, command, MepKind::CableTray),
+            CommandId::Pipe => self.build_mep_run(session, command, MepKind::Pipe),
+            CommandId::Conduit => self.build_mep_run(session, command, MepKind::Conduit),
             CommandId::Railing => self.build_railing(session, command),
             CommandId::Truss => self.build_truss(session, command),
             CommandId::WallFoundation => self.build_wall_foundation(session, command),
@@ -112,15 +96,14 @@ impl Application {
             CommandId::DuplicateView => self.build_duplicate_view(session, command),
             CommandId::Toposurface => self.build_toposurface(session, command),
             CommandId::BuildingPad => self.build_building_pad(session, command),
-            CommandId::BimZone => {
-                self.build_region(session, command, crate::app_arch::RegionKind::Zone)
-            }
-            CommandId::HvacZone => {
-                self.build_region(session, command, crate::app_arch::RegionKind::HvacZone)
-            }
+            CommandId::BimZone => self.build_region(session, command, RegionKind::Zone),
+            CommandId::HvacZone => self.build_region(session, command, RegionKind::HvacZone),
             CommandId::Mass => self.build_mass(session, command),
             CommandId::MaterialTag => self.build_material_tag(session, command),
             CommandId::ColorFillLegend => self.build_color_fill_legend(session, command),
+            CommandId::Plate => self.build_plate(session, command),
+            CommandId::Bolts => self.build_bolts(session, command),
+            CommandId::Welds => self.build_welds(session, command),
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),

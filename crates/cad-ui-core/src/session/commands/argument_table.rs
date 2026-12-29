@@ -133,6 +133,14 @@ pub const MASSINSITU_SELECTOR: &str = "MASSINSITU";
 pub const MATERIALTAG_SELECTOR: &str = "MATERIALTAG";
 /// `COLORFILLLEGEND <x> <y> [title]`: one color-fill legend.
 pub const COLORFILLLEGEND_SELECTOR: &str = "COLORFILLLEGEND";
+/// `PLATE <x1> <y1> <x2> <y2> <thickness> [name]`: one rectangular steel plate.
+pub const PLATE_SELECTOR: &str = "PLATE";
+/// `BOLTS <x1> <y1> <x2> <y2> <z> <diameter> <length> <count> [name]`: a row of
+/// vertical steel bolts.
+pub const BOLTS_SELECTOR: &str = "BOLTS";
+/// `WELDS <x1> <y1> <z1> <x2> <y2> <z2> <leg> [name]`: one straight fillet-weld
+/// bead.
+pub const WELDS_SELECTOR: &str = "WELDS";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -666,6 +674,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     MASSINSITU_SELECTOR,
     MATERIALTAG_SELECTOR,
     COLORFILLLEGEND_SELECTOR,
+    // The round-3 BIM element typed lines.
+    PLATE_SELECTOR,
+    BOLTS_SELECTOR,
+    WELDS_SELECTOR,
     // The typed UCS option forms (`UCS`, `UCSMAN`, `PLAN`, `UCSICON`). The bare
     // selectors keep their name-only report/default dispatch.
     UCS_SELECTOR,

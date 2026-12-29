@@ -12,9 +12,13 @@ mod base;
 mod extended;
 mod extended_surfaces;
 mod io;
+mod r3;
 
-const TOTAL: usize =
-    base::ROWS.len() + extended::ROWS.len() + extended_surfaces::ROWS.len() + io::ROWS.len();
+const TOTAL: usize = base::ROWS.len()
+    + extended::ROWS.len()
+    + extended_surfaces::ROWS.len()
+    + io::ROWS.len()
+    + r3::ROWS.len();
 
 /// Copy every part into one fixed array. The seed row is overwritten; the
 /// concatenation is a pure const operation, so `TABLE` is still compile-time.
@@ -42,6 +46,7 @@ pub(super) static TABLE: [Row; TOTAL] = {
             extended::ROWS,
             extended_surfaces::ROWS,
             io::ROWS,
+            r3::ROWS,
         ],
     );
     out

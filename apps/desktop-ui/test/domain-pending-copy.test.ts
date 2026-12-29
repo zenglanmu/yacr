@@ -72,7 +72,10 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
     en['bim.pending.kernel'],
     /zones and massing|toposurfaces and site tools|view duplication\/annotation/i,
   );
-  assert.match(zh['bim.pending.mep'], /系统浏览器\/检查暂不可用/);
+  assert.match(zh['bim.pending.mep'], /更多系统工具尚不可用/);
+  assert.match(zh['bim.pending.kernel'], /钢板、螺栓、焊缝可创建，系统浏览器与检查系统可报告/);
+  assert.match(en['bim.pending.kernel'], /steel plates, bolts and welds can be created/i);
+  assert.match(en['bim.pending.kernel'], /system browser\/check reports are available/i);
   assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
   assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /tags\/legends\/schedules/i);

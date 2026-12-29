@@ -53,6 +53,9 @@ const BIM_COMMANDS = set([
   // zones, in-place mass, material tag and color-fill legend.
   'CALLOUT', 'DUPLICATEVIEW', 'TOPOSURFACE', 'BUILDINGPAD', 'BIMZONE',
   'HVACZONE', 'MASSINSITU', 'MATERIALTAG', 'COLORFILLLEGEND',
+  // Round-3 BIM elements: steel plate, bolts, weld bead and the read-only
+  // system browser/check reports.
+  'PLATE', 'BOLTS', 'WELDS', 'CHECKSYSTEMS', 'SYSTEMBROWSER', 'MATERIALTAKEOFF',
   // The BIM plan view's cut plane (view state, not a CAD geometry command).
   'VIEWRANGE',
   // Revit-style walkthrough; the concept profile exposes the same selector.

@@ -178,6 +178,7 @@ pub(super) const ROWS: &[Row] = &[
     ("HVACZONE", CommandId::HvacZone),
     ("MASSINSITU", CommandId::Mass),
     ("MATERIALTAG", CommandId::MaterialTag),
+    ("MATERIALTAKEOFF", CommandId::MaterialTakeoff),
     ("COLORFILLLEGEND", CommandId::ColorFillLegend),
     ("DELMATE", CommandId::DelMate),
     ("MATEFLIP", CommandId::MateFlip),

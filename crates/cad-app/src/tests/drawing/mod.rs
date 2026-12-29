@@ -649,6 +649,9 @@ mod bim_r2_views_duplicate;
 mod bim_r2_zone;
 // `MASSINSITU` tests, split out of `bim_r2_zone` for the code-size limit.
 mod bim_r2_zone_mass;
+mod bim_r3_steel;
+mod bim_r3_systems;
+mod bim_r4_material;
 // `BEAM` / `BRACE` / `COLUMN`: exact rectangular members and profile columns.
 mod datum_plane;
 mod elevation_view;

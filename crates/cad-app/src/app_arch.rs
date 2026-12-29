@@ -34,6 +34,7 @@ use cad_kernel_adapter::{
     execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
 
+mod bolts;
 mod building_pad;
 mod circulation;
 mod color_fill_legend;
@@ -45,16 +46,20 @@ mod framing;
 mod level_edit;
 mod mass;
 mod material_tag;
+mod material_takeoff;
 mod mep;
 mod opening;
 mod opening_slab;
+mod plate;
 mod railing;
 mod rebar;
 mod region;
 mod slab;
+mod systems;
 mod tag;
 mod toposurface;
 mod translate;
+mod welds;
 include!("native_connector.rs");
 
 pub(crate) use equipment::EquipmentKind;

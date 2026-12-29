@@ -176,6 +176,9 @@ impl Application {
             | CommandId::Mass
             | CommandId::MaterialTag
             | CommandId::ColorFillLegend
+            | CommandId::Plate
+            | CommandId::Bolts
+            | CommandId::Welds
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle
