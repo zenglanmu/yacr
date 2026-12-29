@@ -1,6 +1,6 @@
 # rvt 补丁台账（已关闭：无补丁）
 
-> **当前状态（2026-12-16）：没有 `rvt` 补丁。** workspace 精确钉住 **0.29.0**（crates.io），
+> **当前状态（2026-12-29）：没有 `rvt` 补丁。** workspace 精确钉住 **0.31.0**（crates.io），
 > 根 `Cargo.toml` 不再有 `[patch.crates-io]`，`vendor/rvt` 与 `scripts/test-rvt-patch.sh`
 > 已删除。ADR-0035 保留为历史决策，`scripts/check-architecture.py` 的补丁策略仍然生效：
 > 将来若重新打补丁，只允许 `acadrust`/`rvt`，必须重新登记本文件并固定版本/路径。
@@ -48,6 +48,29 @@
 - 验证见 `docs/validation-bim-family-expansion-2026-12-16.md`（本轮）；真实 `.rfa` 样本仍
   **NOT VERIFIED**。
 
+## 1c. 0.29.0 → 0.31.0（2026-12-29）
+
+- 上游 **0.30.0 / 0.31.0**（均 2026-12-23 发布）无 `[patch]`；`Cargo.toml` 改为 `=0.31.0`，
+  `Cargo.lock` 同步（`rvt` 0.29.0 → 0.31.0，并新增 `cfb` 0.17.0 依赖）。`unstable-research`
+  与 `ExportOptions`/`research` 等已用 API 未变，**`cad-connector-rvt` 源码零改动**。
+- 0.30.0 主要让导出更接近 Revit 自己的结果：材质/房间/楼层对更多元素一致；Revit 2023+
+  的梁按 Revit 的切割结束；2024 的墙让位于切它的柱；墙包含几乎全部幕墙洞口；2015–2023
+  的保存文件从其自身记录取类型/楼梯/楼层。新增导出内容：钢筋、MEP 空间、场地族与
+  toposolid、电缆桥架、柔性风管、管/风管附件、给排水设备、通信设备、保温层、梁系统与
+  桁架、轴网线、HVAC 分区、门的开启方向。
+- 0.31.0 让 2015–2022 的保存文件也按保存图形绘制（此前只有 2023+）；多层墙的各层在
+  大多数转角/接头处按 Revit 的终止位置结束；多元素共享的网格只写一次（BIM4LCA 办公
+  文件 IFC 123→77 MB、GLB 69→35 MB）。
+- 影响边界：仍**不写纹理**（无 `images`/`textures`/`TEXCOORD_0`），PBR 仍为按材质名的
+  启发式（`import.rvt.pbr_heuristic`），`ExportOptions.site` 仍保持关闭；`cad-connector-rvt`
+  仍把 GLB 作为内部交接格式。已读流/诊断/export notes 契约不变。
+- 验证：`cargo test -p cad-connector-rvt --offline --locked`（51 passed）、
+  `cargo test -p cad-app --lib --offline --locked`（5832 passed/3 ignored）、
+  `cargo check --workspace --lib --offline --locked` exit 0；详见
+  `docs/validation-rvt-031-upgrade-2026-12-29.md`。真实 RVT 样本上的新导出一致性
+  （0.30/0.31 的上游指标）**NOT VERIFIED**（本地无真实 .rvt 样本运行）；其余载体运行时
+  **NOT VERIFIED**。
+
 ## 2. 已知差异与后续工作
 
 - **混合材质的整块构件不再整块透明**。这是上游的有意选择；旧补丁的观感（整扇玻璃门透明）
@@ -58,7 +81,7 @@
   `import.rvt.material_ignored`。这是显式降级，不是静默成功；两个本地样本都没有触发。
   后续若要在预览里显示“玻璃 + 门框”，需要在 GLB reader 与 `cad-db` 的逐面材质（ADR-0081）
   之间增加映射。
-- **research API 已启用**：`rvt = { version = "=0.29.0", features = ["unstable-research"] }`
+- **research API 已启用**：`rvt = { version = "=0.31.0", features = ["unstable-research"] }`
   暴露 `rvt::research`（views/sheets/viewports、`symbol_graphics`、`geo_location` 等）与
   feature-gated `rvt-views`。除 views 已在 `source_views` 使用外，其余新面未接线；使用前需
   另立 seam 与契约测试。

@@ -204,7 +204,8 @@ cadkit-core = { version = "=0.5.4" }
 # Autodesk Revit reader (`cad-connector-rvt`). Apache-2.0, pure Rust, pinned
 # exactly: pre-1.0, and the crate publishes faster than any range can track
 # (0.22.0 on 2026-11-13, 0.23.0/0.24.0 on 2026-11-14, 0.25.0 on 2026-11-15,
-# 0.26.0 on 2026-11-27, 0.27.0 on 2026-11-30). It is a **preview** reader:
+# 0.26.0 on 2026-11-27, 0.27.0 on 2026-11-30, 0.29.0 on 2026-12-09,
+# 0.30.0 and 0.31.0 on 2026-12-23). It is a **preview** reader:
 # element bodies are bounding boxes on Revit 2008-2023, 2024/2025 are `partial`,
 # 2026/2027 `experimental`, and family files carry no geometry.
 # 0.25.0 → 0.27.0 keeps the pinned GLB hand-off shape but changes what it
@@ -224,7 +225,7 @@ cadkit-core = { version = "=0.5.4" }
 # glTF is only its internal hand-off format (the crate has no gltf dependency);
 # `gltf` reads that single-buffer GLB. `default-features = false` drops the
 # `image` importer, which this lane never needs, and keeps `utils`/`names`.
-rvt = { version = "=0.29.0", features = ["unstable-research"] }
+rvt = { version = "=0.31.0", features = ["unstable-research"] }
 gltf = { version = "=1.4.1", default-features = false, features = ["utils", "names", "extras"] }
 # `KHR_draco_mesh_compression` decoder for the glTF importer: pure-Rust
 # (MIT OR Apache-2.0), wasm-safe, mesh-only (no encoder, no point-cloud tier).

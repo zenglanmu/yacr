@@ -84,3 +84,10 @@
 - 新前端/状态只是类型与 Node 契约测试证据；Linux/Windows/macOS/Android/Web 运行时
   **NOT VERIFIED**。
 - `.ymodel` 格式不变，家族类型以现有 Type 定义持久化；无最小档位变化。
+
+## 后续状态（2026-12-29）
+
+`rvt` 已从 0.29.0 升级到 0.31.0（最新，crates.io 精确固定，无补丁，连接器源码未改）：
+0.30/0.31 提升导出保真度与旧版本保存图形读取、网格去重；本轮决定的家族元数据导入、10 条原生
+BIM 构件命令与族库界面不变。升级记录见 `docs/rvt-patches.md` §1c 与
+`docs/validation-rvt-031-upgrade-2026-12-29.md`。

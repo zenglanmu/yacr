@@ -30,7 +30,7 @@ ADR 0027。
    版本/revision 或仓库内固定路径，并分别在 `docs/acadrust-patches.md`（ADR-0031）/
    `docs/rvt-patches.md`（ADR-0035）登记；`check-architecture.py` 强制这两份台账。其它任何
    patch 表/键仍拒绝。当前状态：上游 `acadrust` 0.6.9 **未修改**（实验性 DWG 导出用上游
-   `DwgWriter`）；`rvt` **0.27.0 未修改**（crates.io 精确固定，启用 `unstable-research`
+   `DwgWriter`）；`rvt` **0.31.0 未修改**（crates.io 精确固定，启用 `unstable-research`
    以暴露 `rvt::research`；`vendor/rvt` 与透明度补丁已于 2026-12-03 移除，见 ADR-0035
    与 `docs/rvt-patches.md` 的关闭记录）。
 2. 未支持/未验证能力必须显式建模（`Unsupported`/`Partial`/诊断/`pending(...)`）；占位与假数据
@@ -70,7 +70,7 @@ ADR 0027。
 
 唯一依赖：`cad-render-wgpu` → wgpu；`cad-connector-acadrust` → acadrust（0.6.9，当前未修改；如需补丁
 只允许 acadrust 且必须在 `docs/acadrust-patches.md` 登记，见 ADR-0031）；
-`cad-connector-rvt` → rvt（0.27.0，**未修改**；`unstable-research` 只暴露 research 目录，
+`cad-connector-rvt` → rvt（0.31.0，**未修改**；`unstable-research` 只暴露 research 目录，
 不改变导入路径，见 ADR-0035 与 `docs/rvt-patches.md` 的关闭记录）。
 架构规则：`cad-desktop-shell` 是唯一允许依赖 `tauri` 的共享层（脚本强制的是 iced 全局禁用
 与逐 crate 的 ban 列表，不正向断言 tauri 唯一性——不要因此绕过该规则）。平台类型
