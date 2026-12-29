@@ -11,41 +11,17 @@
 // never an invented table.
 //
 // The two palettes own their title bars and collapse chevrons. Expand/collapse
-// state and the browser search are chrome-local `useState`; no geometry, no
-// document state and no second data source is created here.
+// state, the browser search/tab/keyboard/zoom state are chrome-local
+// `useState`; no geometry, no document state and no second data source is
+// created here.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { useI18n, useShell } from '../../context.ts';
-import { Icon } from '../../icons.tsx';
-import type { IconName } from '../../icons.tsx';
-import type { Translator } from '../../i18n.ts';
-import { invoke } from '../../host/invoke.ts';
-import { selectBimEntities } from '../../bim/selection.ts';
-import { selectBimFamilyType } from '../../bim/family-select.ts';
-import { familySelectErrorText } from './family-model.ts';
-import { clearFocusedTrayPanel, domainStoreSnapshot, focusTrayPanel, subscribeDomainStore, toggleTray } from '../store.ts';
-import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
-import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
-import { propertyGroupLabel, propertyRowLabel } from '../../properties/property-labels.ts';
-import type { CadSelection } from '../../cad/cad-status.ts';
+import { useI18n } from '../../context.ts';
+import { clearFocusedTrayPanel, domainStoreSnapshot, subscribeDomainStore, toggleTray } from '../store.ts';
 import type { TrayPanel } from '../ui/slots.ts';
-import {
-  EMPTY_VALUE,
-  browserNodeLabel,
-  buildBrowserTree,
-  filterBrowserTree,
-  groupSelectionRows,
-  selectionValue,
-} from './dock-model.ts';
-import type {
-  BrowserHostStatus,
-  BrowserNode,
-  BrowserNodeKind,
-  BrowserSection,
-} from './dock-model.ts';
 import './dock.css';
-import { BimBrowserBody, BimPropertiesBody, BrowserNodeRow, BrowserSectionView, Palette, TypeSelector, nodeIcon, nodeMeta, sectionIcon } from "./properties-body.tsx";
-import type { NodeRowProps, SectionViewProps } from "./properties-body.tsx";
+import { BimPropertiesBody, Palette } from './properties-body.tsx';
+import { BimBrowserBody } from './project-browser.tsx';
 
 /** One remaining tray panel, collapsed by default, rendered by the shared Body. */
 function MorePanel({
@@ -147,4 +123,5 @@ export function BimDock({ panels, renderPanel }: BimDockProps) {
     </aside>
   );
 }
-export { BimBrowserBody, BimPropertiesBody } from "./properties-body.tsx";
+export { BimBrowserBody } from './project-browser.tsx';
+export { BimPropertiesBody } from './properties-body.tsx';

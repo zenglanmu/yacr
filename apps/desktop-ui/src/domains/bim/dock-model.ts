@@ -150,13 +150,15 @@ function layoutNode(layout: CadLayoutTab, kind: 'layout' | 'view'): BrowserNode 
 /**
  * Build the project-browser tree from the host's own status blocks.
  *
- * The category order follows Revit's Project Browser reading order. Views show
- * model space plus the real layout tabs; Sheets repeats the layout tabs because
- * this build has no separate sheet model; Families are block definitions (their
- * member counts are the real block member counts); Groups expose each captured
- * member with its exact entity id; Links are the external references; the
- * schedule leaf opens the live component schedule panel and says so in its
- * label.
+ * The category order follows the Project Browser's fixed 2026 tab order (views,
+ * legends, schedules, sheets, families, groups, links). Views show model space
+ * plus the real layout tabs; Sheets repeats the layout tabs because this build
+ * has no separate sheet model; Families are block definitions (their member
+ * counts are the real block member counts); Groups expose each captured member
+ * with its exact entity id; Links are the external references; the schedule
+ * leaf opens the live component schedule panel and says so in its label.
+ * Legends keep an honestly empty category: the host reports no legend rows, so
+ * the category only carries its empty sentence and never fabricates a row.
  */
 export function buildBrowserTree(
   status: BrowserHostStatus | null | undefined,
@@ -326,6 +328,20 @@ export function buildBrowserTree(
       nodes: views,
     },
     {
+      key: 'legends',
+      titleKey: 'bim.dock.tree.legends',
+      emptyKey: 'bim.dock.tree.legends.empty',
+      // No host field reports legend views yet; keep the category empty and
+      // honest instead of mirroring views into it.
+      nodes: [],
+    },
+    {
+      key: 'schedules',
+      titleKey: 'bim.dock.tree.schedules',
+      emptyKey: 'bim.dock.tree.schedules.empty',
+      nodes: schedules,
+    },
+    {
       key: 'sheets',
       titleKey: 'bim.dock.tree.sheets',
       emptyKey: 'bim.dock.tree.sheets.empty',
@@ -348,12 +364,6 @@ export function buildBrowserTree(
       titleKey: 'bim.dock.tree.links',
       emptyKey: 'bim.dock.tree.links.empty',
       nodes: links,
-    },
-    {
-      key: 'schedules',
-      titleKey: 'bim.dock.tree.schedules',
-      emptyKey: 'bim.dock.tree.schedules.empty',
-      nodes: schedules,
     },
   ];
 }

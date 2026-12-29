@@ -127,10 +127,10 @@ function fakeTranslate(key, params) {
   return out;
 }
 
-test('the tree uses the host blocks in Revit category order', () => {
+test('the tree uses the host blocks in the fixed tab order', () => {
   const tree = buildBrowserTree(STATUS);
   assert.deepEqual(tree.map(section => section.key), [
-    'views', 'sheets', 'families', 'groups', 'links', 'schedules',
+    'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links',
   ]);
 
   const views = tree.find(section => section.key === 'views');
@@ -184,7 +184,7 @@ test('the tree uses the host blocks in Revit category order', () => {
 test('an empty status keeps every category and its explicit empty sentence', () => {
   const tree = buildBrowserTree({ documentLabel: null });
   assert.deepEqual(tree.map(section => section.key), [
-    'views', 'sheets', 'families', 'groups', 'links', 'schedules',
+    'views', 'legends', 'schedules', 'sheets', 'families', 'groups', 'links',
   ]);
   for (const section of tree) {
     assert.equal(section.emptyKey.startsWith('bim.dock.tree.'), true, section.key);
