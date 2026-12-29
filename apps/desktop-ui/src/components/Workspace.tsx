@@ -70,6 +70,7 @@ import { ViewControlBar } from '../domains/bim/ViewControlBar.tsx';
 import { SelectionCycleList } from './SelectionCycleList.tsx';
 import { ConstraintGlyphs } from './ConstraintGlyphs.tsx';
 import { UcsIcon } from './UcsIcon.tsx';
+import { WorkPlaneOverlay } from './WorkPlaneOverlay.tsx';
 import { DOMAIN_PROFILES } from '../domains/domains.ts';
 import { useRenderedDomain } from '../domains/ui/use-domain.ts';
 import { ConceptShortcuts } from '../domains/concept/ConceptShortcuts.tsx';
@@ -230,6 +231,10 @@ export function Workspace() {
           aria-label={t('a11y.canvas_label')}
         />
         <DynamicInput />
+        {/* `WORKPLANESHOW`: the display-only work-plane grid projected from
+            `cad_status.ucs` and the live camera; pointer-transparent and gated
+            on `ucs.workPlaneVisible`. Painted under the UCS icon and palettes. */}
+        {viewer ? null : <WorkPlaneOverlay />}
         {/* The live UCS axes indicator at the drawing's bottom-left. It is a
             display-only sibling of `.native-input`, pointer-transparent, and
             gates itself on `status.ucs.iconVisible`. */}

@@ -283,6 +283,7 @@ impl CadSession {
                 y_axis: [plane.v.x, plane.v.y, plane.v.z],
                 z_axis: [normal.x, normal.y, normal.z],
                 icon_visible: c.session.drafting_extras.ucsicon(),
+                work_plane_visible: c.session.view_extras.work_plane_visible(),
             })
         });
         let named_ucs = if drawing.is_some() {

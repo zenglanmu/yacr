@@ -113,6 +113,11 @@ pub struct ViewExtras {
     pub visual_style: VisualStyleToken,
     /// `IBL` PBR environment-lighting switch.
     pub pbr_environment: PbrEnvironment,
+    /// `WORKPLANESHOW` session-only work-plane grid visibility
+    /// (`cad_status.ucs.workPlaneVisible`). The grid itself is projected by the
+    /// UI from the active viewport's authoritative `work_plane`; this flag
+    /// never writes the drawing.
+    pub work_plane_visible: bool,
 }
 
 impl Default for ViewExtras {
@@ -127,6 +132,9 @@ impl Default for ViewExtras {
             // Image-based lighting is the default: the procedural environment is
             // what the PBR shader already renders, so the switch starts on.
             pbr_environment: PbrEnvironment::ImageBased,
+            // Hidden until `WORKPLANESHOW ON`/`TOGGLE`: the pre-command scene
+            // draws no work-plane grid.
+            work_plane_visible: false,
         }
     }
 }
@@ -207,5 +215,21 @@ impl ViewExtras {
         };
         self.pbr_environment = environment;
         Ok(())
+    }
+
+    /// Whether the session work-plane grid overlay is shown (`WORKPLANESHOW`).
+    pub fn work_plane_visible(&self) -> bool {
+        self.work_plane_visible
+    }
+
+    /// Store the session work-plane grid visibility (`WORKPLANESHOW ON|OFF`).
+    pub fn set_work_plane_visible(&mut self, visible: bool) {
+        self.work_plane_visible = visible;
+    }
+
+    /// Flip the session work-plane grid visibility (`WORKPLANESHOW TOGGLE`).
+    pub fn toggle_work_plane_visible(&mut self) -> bool {
+        self.work_plane_visible = !self.work_plane_visible;
+        self.work_plane_visible
     }
 }

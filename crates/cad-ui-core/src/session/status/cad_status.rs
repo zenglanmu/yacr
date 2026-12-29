@@ -15,6 +15,10 @@ pub struct CadUcs {
     pub y_axis: [f64; 3],
     pub z_axis: [f64; 3],
     pub icon_visible: bool,
+    /// Whether the session work-plane grid overlay is shown (`WORKPLANESHOW`).
+    /// The UI projects the grid from this same block's plane and the live
+    /// camera; the flag never writes the drawing.
+    pub work_plane_visible: bool,
 }
 
 /// One saved named UCS row (`cad_status.ucsNamed[]`), session-scoped.
