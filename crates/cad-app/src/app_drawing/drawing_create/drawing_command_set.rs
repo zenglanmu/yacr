@@ -86,6 +86,28 @@ impl Application {
             CommandId::Conduit => {
                 self.build_mep_run(session, command, crate::app_arch::MepKind::Conduit)
             }
+            CommandId::Railing => self.build_railing(session, command),
+            CommandId::Truss => self.build_truss(session, command),
+            CommandId::WallFoundation => self.build_wall_foundation(session, command),
+            CommandId::PileFoundation => self.build_pile_foundation(session, command),
+            CommandId::Rebar => self.build_rebar(session, command),
+            CommandId::RebarSet => self.build_rebar_set(session, command),
+            CommandId::MechanicalEquipment => {
+                self.build_equipment(session, command, crate::app_arch::EquipmentKind::Mechanical)
+            }
+            CommandId::PlumbingFixture => {
+                self.build_equipment(session, command, crate::app_arch::EquipmentKind::Plumbing)
+            }
+            CommandId::ElectricalEquipment => {
+                self.build_equipment(session, command, crate::app_arch::EquipmentKind::Electrical)
+            }
+            CommandId::LightingFixture => {
+                self.build_equipment(session, command, crate::app_arch::EquipmentKind::Lighting)
+            }
+            CommandId::DuctFitting => self.build_duct_fitting(session, command),
+            CommandId::PipeFitting => self.build_pipe_fitting(session, command),
+            CommandId::Tag => self.build_tag(session, command),
+            CommandId::Symbol => self.build_symbol(session, command),
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),

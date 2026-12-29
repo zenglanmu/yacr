@@ -316,6 +316,37 @@ impl CadSession {
             super::super::commands::CONDUIT_SELECTOR => self.pipe_argument(argument, text, true),
             super::super::commands::BIMAREA_SELECTOR => self.bim_area_argument(argument, text),
             super::super::commands::BIMSPACE_SELECTOR => self.bim_space_argument(argument, text),
+            // The round-1 BIM element typed lines.
+            super::super::commands::RAILING_SELECTOR => self.railing_argument(argument, text),
+            super::super::commands::TRUSS_SELECTOR => self.truss_argument(argument, text),
+            super::super::commands::WALLFOUNDATION_SELECTOR => {
+                self.wall_foundation_argument(argument, text)
+            }
+            super::super::commands::PILEFOUNDATION_SELECTOR => {
+                self.pile_foundation_argument(argument, text)
+            }
+            super::super::commands::REBAR_SELECTOR => self.rebar_argument(argument, text),
+            super::super::commands::REBARSET_SELECTOR => self.rebar_set_argument(argument, text),
+            super::super::commands::MECHANICALEQUIPMENT_SELECTOR => {
+                self.mechanical_equipment_argument(argument, text)
+            }
+            super::super::commands::PLUMBINGFIXTURE_SELECTOR => {
+                self.plumbing_fixture_argument(argument, text)
+            }
+            super::super::commands::ELECTRICALEQUIPMENT_SELECTOR => {
+                self.electrical_equipment_argument(argument, text)
+            }
+            super::super::commands::LIGHTINGFIXTURE_SELECTOR => {
+                self.lighting_fixture_argument(argument, text)
+            }
+            super::super::commands::DUCTFITTING_SELECTOR => {
+                self.duct_fitting_argument(argument, text)
+            }
+            super::super::commands::PIPEFITTING_SELECTOR => {
+                self.pipe_fitting_argument(argument, text)
+            }
+            super::super::commands::TAG_SELECTOR => self.tag_argument(argument, text),
+            super::super::commands::SYMBOL_SELECTOR => self.symbol_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

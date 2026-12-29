@@ -103,6 +103,12 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     ['bim.pipe', 'PIPE'],
     ['bim.cable_tray', 'CABLETRAY'],
     ['bim.conduit', 'CONDUIT'],
+    ['bim.duct_fitting', 'DUCTFITTING'],
+    ['bim.mechanical_equipment', 'MECHANICALEQUIPMENT'],
+    ['bim.pipe_fitting', 'PIPEFITTING'],
+    ['bim.plumbing_fixture', 'PLUMBINGFIXTURE'],
+    ['bim.electrical_equipment', 'ELECTRICALEQUIPMENT'],
+    ['bim.lighting_fixture', 'LIGHTINGFIXTURE'],
   ];
   for (const [id, command] of liveSystems) {
     const item = systemsItems.find(entry => entry.id === id);
@@ -111,7 +117,7 @@ test('the Steel, Precast, Systems and Add-Ins tabs keep their reference position
     assert.equal(item.pendingKey, undefined, `${id} is live, not pending`);
   }
   const pendingSystems = systemsItems.filter(item => item.command === undefined);
-  assert.ok(pendingSystems.length > 0, 'fittings/equipment/zones/system checks stay pending');
+  assert.ok(pendingSystems.length > 0, 'zones and system checks stay pending');
   assert.ok(pendingSystems.every(item => item.pendingKey === 'bim.pending.mep'),
     'every remaining pending MEP tool names the missing MEP pieces');
   const pendingTabs: readonly (readonly [string, string])[] = [
@@ -299,6 +305,20 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.pipe', 'PIPE'],
     ['bim.cable_tray', 'CABLETRAY'],
     ['bim.conduit', 'CONDUIT'],
+    ['bim.railing', 'RAILING'],
+    ['bim.truss', 'TRUSS'],
+    ['bim.wall_foundation', 'WALLFOUNDATION'],
+    ['bim.pile_foundation', 'PILEFOUNDATION'],
+    ['bim.rebar', 'REBAR'],
+    ['bim.rebar_set', 'REBARSET'],
+    ['bim.mechanical_equipment', 'MECHANICALEQUIPMENT'],
+    ['bim.plumbing_fixture', 'PLUMBINGFIXTURE'],
+    ['bim.electrical_equipment', 'ELECTRICALEQUIPMENT'],
+    ['bim.lighting_fixture', 'LIGHTINGFIXTURE'],
+    ['bim.duct_fitting', 'DUCTFITTING'],
+    ['bim.pipe_fitting', 'PIPEFITTING'],
+    ['bim.tag', 'TAG'],
+    ['bim.symbol', 'SYMBOL'],
   ];
   const items = allItems(BIM_RIBBON_TABS);
   for (const [id, command] of live) {

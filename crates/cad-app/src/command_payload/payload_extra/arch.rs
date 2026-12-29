@@ -49,6 +49,22 @@ pub enum ArchCommand {
     /// Region elements sharing the ROOM boundary path.
     BimArea(RoomInput),
     BimSpace(RoomInput),
+    /// Round-1 BIM elements: railing, truss, foundations, rebar, equipment,
+    /// fittings, tag and symbol inputs.
+    Railing(RailingInput),
+    Truss(TrussInput),
+    WallFoundation(WallFoundationInput),
+    PileFoundation(PileFoundationInput),
+    Rebar(RebarInput),
+    RebarSet(RebarSetInput),
+    MechanicalEquipment(EquipmentInput),
+    PlumbingFixture(EquipmentInput),
+    ElectricalEquipment(EquipmentInput),
+    LightingFixture(EquipmentInput),
+    DuctFitting(DuctFittingInput),
+    PipeFitting(PipeFittingInput),
+    Tag(TagInput),
+    Symbol(SymbolInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -167,6 +183,110 @@ pub struct GridInput {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoomInput {
     pub name: String,
+}
+
+/// `RAILING <x1> <y1> <x2> <y2> <height> <spacing> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RailingInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub height: f64,
+    pub spacing: f64,
+    pub name: Option<String>,
+}
+
+/// `TRUSS <x1> <y1> <x2> <y2> <height> <panels> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrussInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub height: f64,
+    pub panels: u32,
+    pub name: Option<String>,
+}
+
+/// `WALLFOUNDATION <x1> <y1> <x2> <y2> <width> <height> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WallFoundationInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub width: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `PILEFOUNDATION <x> <y> <diameter> <depth> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PileFoundationInput {
+    pub center: Point3,
+    pub diameter: f64,
+    pub depth: f64,
+    pub name: Option<String>,
+}
+
+/// `REBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RebarInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub diameter: f64,
+    pub name: Option<String>,
+}
+
+/// `REBARSET <x1> <y1> <x2> <y2> <bar_length> <diameter> <spacing> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RebarSetInput {
+    pub start: Point3,
+    pub end: Point3,
+    pub bar_length: f64,
+    pub diameter: f64,
+    pub spacing: f64,
+    pub name: Option<String>,
+}
+
+/// `MECHANICALEQUIPMENT|PLUMBINGFIXTURE|ELECTRICALEQUIPMENT|LIGHTINGFIXTURE
+/// <x> <y> <width> <depth> <height> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EquipmentInput {
+    pub center: Point3,
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `DUCTFITTING <x> <y> <z> <width> <arm> <height> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DuctFittingInput {
+    pub corner: Point3,
+    pub width: f64,
+    pub arm: f64,
+    pub height: f64,
+    pub name: Option<String>,
+}
+
+/// `PIPEFITTING <x> <y> <z> <diameter> <arm> [name]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PipeFittingInput {
+    pub corner: Point3,
+    pub diameter: f64,
+    pub arm: f64,
+    pub name: Option<String>,
+}
+
+/// `TAG [<x> <y>]`: the optional placed label position; a bare `TAG` leaves
+/// `position: None` so the command places the tag from the current selection.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TagInput {
+    pub position: Option<[f64; 2]>,
+}
+
+/// `SYMBOL <x> <y> [label]`: one annotation symbol placement with an optional
+/// trailing label (the whole remainder, spaces preserved).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SymbolInput {
+    pub origin: Point3,
+    pub label: Option<String>,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

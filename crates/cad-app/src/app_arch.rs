@@ -35,16 +35,24 @@ use cad_kernel_adapter::{
 };
 
 mod circulation;
+mod equipment;
+mod fitting;
 mod footing;
+mod foundation;
 mod framing;
 mod level_edit;
 mod mep;
 mod opening;
 mod opening_slab;
+mod railing;
+mod rebar;
 mod region;
 mod slab;
+mod tag;
 mod translate;
 include!("native_connector.rs");
+
+pub(crate) use equipment::EquipmentKind;
 
 impl Application {}
 include!("insert_bim.rs");

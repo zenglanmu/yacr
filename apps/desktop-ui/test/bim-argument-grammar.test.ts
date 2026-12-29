@@ -139,3 +139,62 @@ test('BIMAREA and BIMSPACE need a trimmed non-empty name', () => {
     assert.equal(parse(selector, ''), false);
   }
 });
+
+test('RAILING, TRUSS and the two foundations take their numeric prefixes', () => {
+  assert.equal(parse('RAILING', '0 0 4 0 1.0 0.1'), true);
+  assert.equal(parse('RAILING', '0 0 4 0 1.0 0.1 Railing A'), true);
+  assert.equal(parse('RAILING', '0 0 4 0 1.0'), false);
+  assert.equal(parse('RAILING', '0 0 4 0 1.0 wide'), false);
+  assert.equal(parse('TRUSS', '0 0 4 0 1.5 4'), true);
+  assert.equal(parse('TRUSS', '0 0 4 0 1.5 4 Truss A'), true);
+  assert.equal(parse('TRUSS', '0 0 4 0 1.5'), false, 'the panel count is required');
+  assert.equal(parse('TRUSS', '0 0 4 0 1.5 4.5'), false, 'panels must be digits');
+  assert.equal(parse('TRUSS', '0 0 4 0 1.5 -4'), false);
+  assert.equal(parse('WALLFOUNDATION', '0 0 8 0 0.6 0.8'), true);
+  assert.equal(parse('WALLFOUNDATION', '0 0 8 0 0.6 0.8 Wall Foundation A'), true);
+  assert.equal(parse('WALLFOUNDATION', '0 0 8 0 0.6'), false);
+  assert.equal(parse('WALLFOUNDATION', '0 0 8 0 0.6 wide'), false);
+  assert.equal(parse('PILEFOUNDATION', '1 2 0.8 6'), true);
+  assert.equal(parse('PILEFOUNDATION', '1 2 0.8 6 Pile A'), true);
+  assert.equal(parse('PILEFOUNDATION', '1 2 0.8'), false);
+  assert.equal(parse('PILEFOUNDATION', '1 2 0.8 deep'), false);
+});
+
+test('REBAR/REBARSET, the equipment boxes and the fittings take decimal prefixes', () => {
+  assert.equal(parse('REBAR', '0 0 0.1 4 0 0.1 0.02'), true);
+  assert.equal(parse('REBAR', '0 0 0.1 4 0 0.1 0.02 Rebar A'), true);
+  assert.equal(parse('REBAR', '0 0 0.1 4 0 0.1'), false);
+  assert.equal(parse('REBAR', '0 0 0.1 4 0 0.1 thick'), false);
+  assert.equal(parse('REBARSET', '0 0 4 0 2 0.02 0.15'), true);
+  assert.equal(parse('REBARSET', '0 0 4 0 2 0.02 0.15 Rebar Set A'), true);
+  assert.equal(parse('REBARSET', '0 0 4 0 2 0.02'), false);
+  assert.equal(parse('REBARSET', '0 0 4 0 2 0.02 wide'), false);
+  for (const selector of [
+    'MECHANICALEQUIPMENT', 'PLUMBINGFIXTURE', 'ELECTRICALEQUIPMENT', 'LIGHTINGFIXTURE',
+  ]) {
+    assert.equal(parse(selector, '1 2 0.8 0.6 2.1'), true, selector);
+    assert.equal(parse(selector, '1 2 0.8 0.6 2.1 Unit A'), true, selector);
+    assert.equal(parse(selector, '1 2 0.8 0.6'), false, selector);
+    assert.equal(parse(selector, '1 2 0.8 0.6 tall'), false, selector);
+  }
+  assert.equal(parse('DUCTFITTING', '0 0 0.5 0.6 0.4 0.3'), true);
+  assert.equal(parse('DUCTFITTING', '0 0 0.5 0.6 0.4 0.3 Fitting A'), true);
+  assert.equal(parse('DUCTFITTING', '0 0 0.5 0.6 0.4'), false);
+  assert.equal(parse('DUCTFITTING', '0 0 0.5 0.6 0.4 wide'), false);
+  assert.equal(parse('PIPEFITTING', '0 0 0.5 0.2 0.3'), true);
+  assert.equal(parse('PIPEFITTING', '0 0 0.5 0.2 0.3 Fitting A'), true);
+  assert.equal(parse('PIPEFITTING', '0 0 0.5 0.2'), false);
+  assert.equal(parse('PIPEFITTING', '0 0 0.5 0.2 wide'), false);
+});
+
+test('TAG takes no coordinates or two, and SYMBOL takes two plus a label', () => {
+  assert.equal(parse('TAG', ''), true, 'bare TAG is placed from the selection');
+  assert.equal(parse('TAG', '1.5 -2'), true);
+  assert.equal(parse('TAG', '1'), false);
+  assert.equal(parse('TAG', '1 2 3'), false);
+  assert.equal(parse('TAG', 'wide 2'), false);
+  assert.equal(parse('SYMBOL', '1 2'), true);
+  assert.equal(parse('SYMBOL', '1 2 Exit A'), true);
+  assert.equal(parse('SYMBOL', '1'), false);
+  assert.equal(parse('SYMBOL', '1 two'), false);
+});

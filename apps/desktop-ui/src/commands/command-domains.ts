@@ -44,6 +44,11 @@ const BIM_COMMANDS = set([
   'DUCT', 'PIPE', 'CABLETRAY', 'CONDUIT',
   'LEVEL', 'LEVELEDIT', 'GRIDLINE', 'ELEVATION',
   'BEAM', 'BRACE', 'COLUMN', 'DATUMPLANE',
+  // Round-1 BIM elements: railing/truss, foundations, rebar, equipment,
+  // fittings, tag and symbol.
+  'RAILING', 'TRUSS', 'WALLFOUNDATION', 'PILEFOUNDATION', 'REBAR', 'REBARSET',
+  'MECHANICALEQUIPMENT', 'PLUMBINGFIXTURE', 'ELECTRICALEQUIPMENT', 'LIGHTINGFIXTURE',
+  'DUCTFITTING', 'PIPEFITTING', 'TAG', 'SYMBOL',
   // The BIM plan view's cut plane (view state, not a CAD geometry command).
   'VIEWRANGE',
   // Revit-style walkthrough; the concept profile exposes the same selector.

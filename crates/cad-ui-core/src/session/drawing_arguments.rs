@@ -12,8 +12,15 @@
 use cad_app::{CommandId, CommandPayload, DrawingTitleInput};
 use cad_domain::Point3;
 
+mod bim_extra_arguments;
 mod bim_region_argument;
 mod ceiling_argument;
+pub(crate) use bim_extra_arguments::{
+    parse_duct_fitting_argument, parse_equipment_argument, parse_pile_foundation_argument,
+    parse_pipe_fitting_argument, parse_railing_argument, parse_rebar_argument,
+    parse_rebar_set_argument, parse_symbol_argument, parse_tag_argument, parse_truss_argument,
+    parse_wall_foundation_argument,
+};
 pub(crate) use bim_region_argument::parse_bim_region_argument;
 pub(crate) use ceiling_argument::parse_ceiling_argument;
 mod datumaxis_argument;

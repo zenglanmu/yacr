@@ -208,5 +208,21 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'CONDUIT', labelKey: 'bim.item.conduit', icon: 'line', group: 'draw' },
   { id: 'BIMAREA', labelKey: 'bim.item.area', icon: 'area', group: 'draw' },
   { id: 'BIMSPACE', labelKey: 'bim.item.space', icon: 'area', group: 'draw' },
+  // Round-1 BIM elements: railing/truss, foundations, rebar, equipment,
+  // fittings, tag and symbol.
+  { id: 'RAILING', labelKey: 'bim.item.railing', icon: 'line', group: 'draw' },
+  { id: 'TRUSS', labelKey: 'bim.item.truss', icon: 'polyline', group: 'draw' },
+  { id: 'WALLFOUNDATION', labelKey: 'bim.item.wall_foundation', icon: 'polyline', group: 'draw' },
+  { id: 'PILEFOUNDATION', labelKey: 'bim.item.pile_foundation', icon: 'dot', group: 'draw' },
+  { id: 'REBAR', labelKey: 'bim.item.rebar', icon: 'line', group: 'draw' },
+  { id: 'REBARSET', labelKey: 'bim.item.rebar_set', icon: 'arrayrect', group: 'draw' },
+  { id: 'MECHANICALEQUIPMENT', labelKey: 'bim.item.mechanical_equipment', icon: 'rectang', group: 'draw' },
+  { id: 'PLUMBINGFIXTURE', labelKey: 'bim.item.plumbing_fixture', icon: 'dot', group: 'draw' },
+  { id: 'ELECTRICALEQUIPMENT', labelKey: 'bim.item.electrical_equipment', icon: 'rectang', group: 'draw' },
+  { id: 'LIGHTINGFIXTURE', labelKey: 'bim.item.lighting_fixture', icon: 'sun', group: 'draw' },
+  { id: 'DUCTFITTING', labelKey: 'bim.item.duct_fitting', icon: 'offset', group: 'draw' },
+  { id: 'PIPEFITTING', labelKey: 'bim.item.pipe_fitting', icon: 'align', group: 'draw' },
+  { id: 'TAG', labelKey: 'bim.item.tag', icon: 'filter', group: 'draw' },
+  { id: 'SYMBOL', labelKey: 'bim.item.symbol', icon: 'filter', group: 'draw' },
 
 ]);
