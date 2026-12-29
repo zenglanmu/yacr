@@ -151,6 +151,7 @@ fn read_profile_host(
             "the selected entity is not a 3D body",
         ));
     };
+    let body = (**body).clone();
     let element = drawing.bim_element(id).ok_or_else(|| {
         invalid(
             "openingprofile.host",
@@ -212,7 +213,7 @@ fn read_profile_host(
     Ok(ProfileWallHost {
         id,
         entity,
-        body: (**body).clone(),
+        body,
         start,
         end,
         thickness,
