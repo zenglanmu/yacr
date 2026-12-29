@@ -647,7 +647,25 @@ pub(crate) fn parallel_pair(visible: &[DbEntity], hidden: &[DbEntity]) -> (u128,
                 continue;
             }
             if (dv.0 * dh.1 - dv.1 * dh.0).abs() <= 1.0e-9 * nv * nh {
-                return (visible_row.id.0, hidden_row.id.0);
+                // CENTERLINE also needs an overlapping paper-space projection
+                // along the shared direction, otherwise it refuses with
+                // `centerline.no_overlap`; pick a pair that actually overlaps.
+                let unit = (dv.0 / nv, dv.1 / nv);
+                let span = |row: &DbEntity| -> Option<(f64, f64)> {
+                    match &row.geometry {
+                        SemanticGeometry::Line { start, end } => {
+                            let t0 = start.x * unit.0 + start.y * unit.1;
+                            let t1 = end.x * unit.0 + end.y * unit.1;
+                            Some((t0.min(t1), t0.max(t1)))
+                        }
+                        _ => None,
+                    }
+                };
+                if let (Some((v0, v1)), Some((h0, h1))) = (span(visible_row), span(hidden_row)) {
+                    if v0.max(h0) + 1.0e-9 < v1.min(h1) {
+                        return (visible_row.id.0, hidden_row.id.0);
+                    }
+                }
             }
         }
     }

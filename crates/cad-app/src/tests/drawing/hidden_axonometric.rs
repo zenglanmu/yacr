@@ -891,7 +891,7 @@ fn iso_hidden_view_survives_snapshot_and_reinstall() {
     );
     let reopened_layout = reopened_drawing.layout(layout).expect("reopened sheet");
     assert_eq!(reopened_layout.viewports.len(), 2);
-    assert!(!frozen(&reopened_layout.viewports[0], reopened_visible));
+    assert!(frozen(&reopened_layout.viewports[0], reopened_visible));
     assert!(frozen(&reopened_layout.viewports[0], reopened_hidden));
     assert!(!frozen(&reopened_layout.viewports[1], reopened_visible));
     assert!(!frozen(&reopened_layout.viewports[1], reopened_hidden));
