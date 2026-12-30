@@ -628,10 +628,7 @@ impl Application {
             let old_element = drawing.bim_element(chosen).cloned().ok_or_else(|| {
                 invalid(
                     "assemblydelete.not_found",
-                    format!(
-                        "assembly `{name}` at entity {} has no BIM block",
-                        chosen.0
-                    ),
+                    format!("assembly `{name}` at entity {} has no BIM block", chosen.0),
                 )
             })?;
             let old_entity = drawing.entity(chosen).cloned();

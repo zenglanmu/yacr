@@ -134,12 +134,7 @@ fn assembly_database() -> DrawingDatabase {
         // id 20: Identity Data/Name wins over the BIM name; Integer count.
         (
             20,
-            assembly_element(
-                Some("BIM Second"),
-                Some("Second"),
-                Some(2),
-                Some("10, 11"),
-            ),
+            assembly_element(Some("BIM Second"), Some("Second"), Some(2), Some("10, 11")),
         ),
         // id 5: no stored name -> malformed, skipped.
         (5, assembly_element(None, None, Some(1), None)),
@@ -151,9 +146,7 @@ fn assembly_database() -> DrawingDatabase {
     ];
     for (id, element) in rows {
         builder.insert_entity(row(id)).expect("entity");
-        builder
-            .set_entity_bim(EntityId(id), element)
-            .expect("bim");
+        builder.set_entity_bim(EntityId(id), element).expect("bim");
     }
     builder.finish().expect("database")
 }
