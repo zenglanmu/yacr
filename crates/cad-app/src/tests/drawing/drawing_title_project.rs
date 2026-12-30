@@ -13,7 +13,7 @@ use super::*;
 use crate::drawing_title::DrawingTitleField;
 use crate::tests::inquiry::app_from_builder;
 use cad_db::{DbEntity, Layer, ProjectInfo};
-use cad_domain::{DatabaseId, EntityId, LayoutId, LayerId, Point3, SpaceId};
+use cad_domain::{DatabaseId, EntityId, LayerId, LayoutId, Point3, SpaceId};
 
 fn run(
     app: &mut Application,
@@ -134,10 +134,7 @@ fn project_and_author_tokens_anchors_and_height_match_the_contract() {
         (project.x, project.y, project.z),
         (a4_left + 66.0, 15.0, 0.0)
     );
-    assert_eq!(
-        (author.x, author.y, author.z),
-        (a4_left + 66.0, 24.0, 0.0)
-    );
+    assert_eq!((author.x, author.y, author.z), (a4_left + 66.0, 24.0, 0.0));
     assert!(project.x > a4_left + 63.0 && project.x < 297.0 - 10.0);
     assert!(author.x > a4_left + 63.0 && author.x < 297.0 - 10.0);
     // Both rows are 4 mm high: baseline 15 -> top 19, baseline 24 -> top 28,
@@ -162,11 +159,14 @@ fn project_and_author_tokens_anchors_and_height_match_the_contract() {
         let anchor = field.anchor_on(297.0);
         assert!((position.x - anchor.x).abs() <= 1e-9);
         assert!((position.y - anchor.y).abs() <= 1e-9);
-        assert!(position.y + *height <= if field == DrawingTitleField::Project {
-            24.0
-        } else {
-            29.0
-        });
+        assert!(
+            position.y + *height
+                <= if field == DrawingTitleField::Project {
+                    24.0
+                } else {
+                    29.0
+                }
+        );
     }
     // Existing anchors are unchanged on A4.
     assert_eq!(
@@ -218,8 +218,13 @@ fn makedrawing_and_newsheet_default_project_and_author_from_project_info() {
         ..Default::default()
     };
     let (mut app, mut session) = app_with_project_info(Some(info));
-    run(&mut app, &mut session, CommandId::MakeDrawing, CommandPayload::None)
-        .expect("MAKEDRAWING");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    )
+    .expect("MAKEDRAWING");
     let first = layout_ids(&app)[0];
     let fields = crate::drawing_title_fields(drawing(&app), first);
     assert_eq!(
@@ -231,7 +236,11 @@ fn makedrawing_and_newsheet_default_project_and_author_from_project_info() {
     );
     assert_eq!(fields[0].value, "YACR DRAWING");
     assert_eq!(fields[1].value, "SHEET 1/1");
-    assert!(fields[2].value.starts_with("SCALE 1:"), "{}", fields[2].value);
+    assert!(
+        fields[2].value.starts_with("SCALE 1:"),
+        "{}",
+        fields[2].value
+    );
     assert_eq!(fields[3].value, "Tower");
     assert_eq!(fields[4].value, "Jane Doe");
     assert_eq!(
@@ -244,8 +253,13 @@ fn makedrawing_and_newsheet_default_project_and_author_from_project_info() {
     );
 
     // NEWSHEET uses the same document project information.
-    run(&mut app, &mut session, CommandId::NewSheet, CommandPayload::None)
-        .expect("NEWSHEET");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::NewSheet,
+        CommandPayload::None,
+    )
+    .expect("NEWSHEET");
     let second = layout_ids(&app)[1];
     assert_eq!(
         field_value(&app, second, "project").as_deref(),
@@ -270,8 +284,13 @@ fn makedrawing_and_newsheet_default_project_and_author_from_project_info() {
         name: Some("Only Name".into()),
         ..Default::default()
     }));
-    run(&mut app, &mut session, CommandId::MakeDrawing, CommandPayload::None)
-        .expect("MAKEDRAWING name only");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    )
+    .expect("MAKEDRAWING name only");
     let layout = layout_ids(&app)[0];
     assert_eq!(
         field_value(&app, layout, "project").as_deref(),
@@ -286,8 +305,13 @@ fn makedrawing_and_newsheet_default_project_and_author_from_project_info() {
         author: Some("Only Author".into()),
         ..Default::default()
     }));
-    run(&mut app, &mut session, CommandId::MakeDrawing, CommandPayload::None)
-        .expect("MAKEDRAWING author only");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    )
+    .expect("MAKEDRAWING author only");
     let layout = layout_ids(&app)[0];
     assert_eq!(
         field_value(&app, layout, "project").as_deref(),
@@ -299,8 +323,13 @@ fn makedrawing_and_newsheet_default_project_and_author_from_project_info() {
     );
 
     let (mut app, mut session) = app_with_project_info(None);
-    run(&mut app, &mut session, CommandId::MakeDrawing, CommandPayload::None)
-        .expect("MAKEDRAWING no project info");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    )
+    .expect("MAKEDRAWING no project info");
     let layout = layout_ids(&app)[0];
     assert_eq!(
         field_value(&app, layout, "project").as_deref(),
@@ -315,8 +344,13 @@ fn makedrawing_and_newsheet_default_project_and_author_from_project_info() {
 #[test]
 fn drawtitle_rewrites_project_and_author_and_undo_redo_restore_them() {
     let (mut app, mut session) = app_with_project_info(None);
-    run(&mut app, &mut session, CommandId::MakeDrawing, CommandPayload::None)
-        .expect("MAKEDRAWING");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::MakeDrawing,
+        CommandPayload::None,
+    )
+    .expect("MAKEDRAWING");
     let layout = layout_ids(&app)[0];
 
     run(
@@ -337,7 +371,13 @@ fn drawtitle_rewrites_project_and_author_and_undo_redo_restore_them() {
         paper_text_at(&app, layout, 233.0, 15.0).as_deref(),
         Some("ROOF PLAN")
     );
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo project");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo project");
     assert_eq!(
         field_value(&app, layout, "project").as_deref(),
         Some("PROJECT")
@@ -346,7 +386,13 @@ fn drawtitle_rewrites_project_and_author_and_undo_redo_restore_them() {
         paper_text_at(&app, layout, 233.0, 15.0).as_deref(),
         Some("PROJECT")
     );
-    run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo project");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo project");
     assert_eq!(
         field_value(&app, layout, "project").as_deref(),
         Some("ROOF PLAN")
@@ -370,12 +416,24 @@ fn drawtitle_rewrites_project_and_author_and_undo_redo_restore_them() {
         paper_text_at(&app, layout, 233.0, 24.0).as_deref(),
         Some("JANE DOE")
     );
-    run(&mut app, &mut session, CommandId::Undo, CommandPayload::None).expect("undo author");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo author");
     assert_eq!(
         field_value(&app, layout, "author").as_deref(),
         Some("AUTHOR")
     );
-    run(&mut app, &mut session, CommandId::Redo, CommandPayload::None).expect("redo author");
+    run(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo author");
     assert_eq!(
         field_value(&app, layout, "author").as_deref(),
         Some("JANE DOE")
