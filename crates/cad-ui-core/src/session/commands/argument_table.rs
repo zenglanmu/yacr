@@ -267,6 +267,15 @@ pub const KEYNOTELEADER_SELECTOR: &str = "KEYNOTELEADER";
 /// `SPOTELEVATION <x> <y>`: create one static model-space spot-elevation text
 /// whose value comes from the active viewport work plane.
 pub const SPOTELEVATION_SELECTOR: &str = "SPOTELEVATION";
+/// `KEYNOTEKEY ADD <key> <text...>|DELETE <key>|LIST`: manage the document's
+/// keynote library rows (`tables/keynote-library.json`) and report them.
+pub const KEYNOTEKEY_SELECTOR: &str = "KEYNOTEKEY";
+/// `SETTYPE <family> <type>`: switch the selected BIM elements to a loaded
+/// family type definition.
+pub const SETTYPE_SELECTOR: &str = "SETTYPE";
+/// `SPOTCOORDINATE <x> <y>`: create one static model-space spot-coordinate
+/// text annotation.
+pub const SPOTCOORDINATE_SELECTOR: &str = "SPOTCOORDINATE";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -904,4 +913,9 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // so no shipped row moves).
     KEYNOTELEADER_SELECTOR,
     SPOTELEVATION_SELECTOR,
+    // Round-18 BIM: the keynote library, the type selector and the
+    // spot-coordinate annotation (appended last so no shipped row moves).
+    KEYNOTEKEY_SELECTOR,
+    SETTYPE_SELECTOR,
+    SPOTCOORDINATE_SELECTOR,
 ];

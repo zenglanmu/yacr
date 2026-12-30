@@ -1219,6 +1219,15 @@ pub enum CommandId {
     /// `SPOTELEVATION <x> <y>` (Work-only): create one static model-space spot
     /// elevation text from the active viewport work-plane elevation.
     SpotElevation,
+    /// `KEYNOTEKEY ADD <key> <text...>|DELETE <key>|LIST` (Work-only): manage
+    /// the document's keynote library (`tables/keynote-library.json`).
+    KeynoteKey,
+    /// `SETTYPE <family> <type>` (Work-only): switch the selected BIM elements
+    /// to a loaded family type definition.
+    SetType,
+    /// `SPOTCOORDINATE <x> <y>` (Work-only): create one static model-space
+    /// spot-coordinate text annotation.
+    SpotCoordinate,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

@@ -504,6 +504,14 @@ impl CadSession {
             super::super::commands::SPOTELEVATION_SELECTOR => {
                 self.spot_elevation_argument(argument, text)
             }
+            // The round-18 BIM typed lines.
+            super::super::commands::KEYNOTEKEY_SELECTOR => {
+                self.keynote_key_argument(argument, text)
+            }
+            super::super::commands::SETTYPE_SELECTOR => self.set_type_argument(argument, text),
+            super::super::commands::SPOTCOORDINATE_SELECTOR => {
+                self.spot_coordinate_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

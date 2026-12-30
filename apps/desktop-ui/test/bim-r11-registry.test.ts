@@ -68,25 +68,29 @@ test('round-11 commands are host-admitted, catalogued, BIM-owned and in the argu
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SPOTELEVATION');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SPOTCOORDINATE');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-20, -17),
+    Object.keys(ARGUMENT_COMMANDS).slice(-23, -20),
     ['OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-15, -6),
+    Object.keys(ARGUMENT_COMMANDS).slice(-18, -9),
     [
       'DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX',
       'VIEWFILTER', 'ROOMSEPARATOR', 'AREABOUNDARY', 'PROPERTYLINE', 'KEYNOTE',
     ],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-6, -2),
+    Object.keys(ARGUMENT_COMMANDS).slice(-9, -5),
     ['GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-2),
+    Object.keys(ARGUMENT_COMMANDS).slice(-5, -3),
     ['KEYNOTELEADER', 'SPOTELEVATION'],
+  );
+  assert.deepEqual(
+    Object.keys(ARGUMENT_COMMANDS).slice(-3),
+    ['KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE'],
   );
 });
 

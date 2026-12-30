@@ -109,8 +109,17 @@
 // * `KEYNOTELEADER <x> <y> <dx> <dy> <key>` (four signed decimals plus one
 //   non-empty key token)
 // * `SPOTELEVATION <x> <y>` (exactly two signed decimals)
+// * `KEYNOTEKEY [ADD <key> <text...>|DELETE <key>|LIST]` (bare/`LIST` take no
+//   argument; `DELETE` takes exactly one key token; `ADD` takes one key token
+//   plus at least one text token; the key is `1..=64` characters and the text
+//   `1..=128` characters, both without control characters; actions are
+//   case-insensitive)
+// * `SETTYPE <family> <type>` (two quoted/unquoted fields with the
+//   `FAMILYTYPEEDIT` quoting rules; each trimmed field is `1..=64` characters
+//   without control characters)
+// * `SPOTCOORDINATE <x> <y>` (exactly two signed decimals)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
-import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
+import { isFamilyTypeEditArgument, isSetTypeArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
 /** The first `count` tokens are all decimal shapes. */
@@ -579,6 +588,41 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   SPOTELEVATION: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && parts.every(isSignedDecimal);
+    },
+  }),
+  // Round-18 BIM: the keynote library rows, the type selector and the
+  // spot-coordinate annotation. The bare `KEYNOTEKEY` is the LIST report, so
+  // it does not require an argument.
+  KEYNOTEKEY: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length === 0) return true;
+      if (parts.some(part => /[\u0000-\u001f\u007f-\u009f]/.test(part))) return false;
+      const action = parts[0].toUpperCase();
+      if (action === 'LIST') return parts.length === 1;
+      if (action === 'DELETE') {
+        if (parts.length !== 2) return false;
+        const key = parts[1];
+        return key.length > 0 && Array.from(key).length <= 64;
+      }
+      if (action === 'ADD') {
+        if (parts.length < 3) return false;
+        if (Array.from(parts[1]).length > 64) return false;
+        const text = parts.slice(2).join(' ').trim();
+        return text.length > 0 && Array.from(text).length <= 128;
+      }
+      return false;
+    },
+  }),
+  SETTYPE: Object.freeze({
+    requiresArgument: true,
+    parse: isSetTypeArgument,
+  }),
+  SPOTCOORDINATE: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => {
       const parts = tokens(argument);

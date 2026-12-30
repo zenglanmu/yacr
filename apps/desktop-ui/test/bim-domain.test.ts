@@ -663,3 +663,35 @@ test('the round-16 global parameters and annotation tools panels open from their
     resetDomainStore();
   }
 });
+
+test('the round-18 keynote library panel opens from the tag row', () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  const row = items.find(entry => entry.id === 'bim.keynote_library');
+  assert.ok(row, 'bim.keynote_library ribbon row');
+  assert.equal(row.labelKey, 'bim.keynotelib.title');
+  assert.equal(row.icon, 'bimTag');
+  assert.equal(row.action, SHELL_ACTIONS.keynoteLibrary);
+  assert.equal(row.command, undefined, 'the row opens a panel, not a bare command');
+  assert.equal(row.pendingKey, undefined, 'the row is live');
+  assert.equal(
+    items.filter(entry => entry.id === 'bim.keynote_library').length,
+    1,
+    'bim.keynote_library row appears once',
+  );
+  const tab = BIM_RIBBON_TABS.find(entry => entry.id === 'bim.annotate');
+  const panel = tab?.panels.find(entry => entry.id === 'bim.tag');
+  assert.ok(
+    panel?.items.some(entry => entry.id === 'bim.keynote_library'),
+    'bim.keynote_library sits in Annotate > Tag',
+  );
+  const tray = BIM_TRAY.find(entry => entry.id === 'bim.keynote_library');
+  assert.ok(tray, 'bim.keynote_library tray panel');
+  assert.equal(tray.kind, 'bimKeynoteLibrary');
+  assert.equal(tray.titleKey, 'bim.keynotelib.title');
+  assert.equal(tray.pendingKey, undefined, 'the tray panel is live');
+  resetDomainStore();
+  PANEL_ACTIONS.keynoteLibrary();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.keynote_library');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});

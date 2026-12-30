@@ -11428,5 +11428,15 @@
   "bim.item.section_box": "Section Box",
   "bim.item.scope_crop": "Scope Box Crop",
   "bim.item.spot_elevation": "Spot Elevation",
-  "bim.item.room_tag": "Room Tag"
+  "bim.item.room_tag": "Room Tag",
+  "bim.keynotelib.title": "Keynote Library",
+  "bim.keynotelib.hint": "Manage keynote keys and their display text.",
+  "bim.keynotelib.key": "Key",
+  "bim.keynotelib.text": "Text",
+  "bim.keynotelib.add": "Add / Update",
+  "bim.keynotelib.delete": "Delete",
+  "bim.keynotelib.empty": "No keynote keys",
+  "bim.keynotelib.invalid": "Enter a valid key and text.",
+  "bim.item.set_type": "Change Type",
+  "bim.item.spot_coordinate": "Spot Coordinate"
 }

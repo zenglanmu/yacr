@@ -138,6 +138,7 @@ export type TrayPanelKind =
   | 'bimViewFilters'
   | 'bimGlobalParameters'
   | 'bimAnnotationTools'
+  | 'bimKeynoteLibrary'
   | 'bimOpeningTools'
   | 'bimPlacementTables'
   | 'mechanicalTree'

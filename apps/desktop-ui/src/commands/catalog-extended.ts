@@ -320,5 +320,10 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // so no shipped row moves.
   { id: 'KEYNOTELEADER', labelKey: 'bim.item.keynote_leader', icon: 'bimLeader', group: 'draw' },
   { id: 'SPOTELEVATION', labelKey: 'bim.item.spot_elevation', icon: 'bimElevation', group: 'draw' },
+  // Round-18 BIM: the keynote library, the type selector and the
+  // spot-coordinate annotation. Appended last so no shipped row moves.
+  { id: 'KEYNOTEKEY', labelKey: 'bim.keynotelib.title', icon: 'bimTag', group: 'draw' },
+  { id: 'SETTYPE', labelKey: 'bim.item.set_type', icon: 'bimBlock', group: 'draw' },
+  { id: 'SPOTCOORDINATE', labelKey: 'bim.item.spot_coordinate', icon: 'bimMeasureDistance', group: 'draw' },
 
 ]);

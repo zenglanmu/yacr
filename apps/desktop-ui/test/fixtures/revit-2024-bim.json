@@ -128,6 +128,7 @@
     "bim.placement_tables",
     "bim.global_parameters",
     "bim.annotation_tools",
+    "bim.keynote_library",
     "bim.instructor"
   ],
   "pendingTools": []

@@ -232,6 +232,7 @@ impl super::super::CadSession {
             "VIEWTEMPLATE" => Some(self.view_template_argument("", text)),
             "VIEWFILTER" => Some(self.view_filter_argument("", text)),
             "GLOBALPARAM" => Some(self.global_param_argument("", text)),
+            "KEYNOTEKEY" => Some(self.keynote_key_argument("", text)),
             _ => None,
         }
     }

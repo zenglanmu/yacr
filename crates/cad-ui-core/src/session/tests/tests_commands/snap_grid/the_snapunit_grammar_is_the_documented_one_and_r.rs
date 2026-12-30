@@ -512,6 +512,11 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The round-17 BIM leadered keynote and spot elevation.
             "KEYNOTELEADER",
             "SPOTELEVATION",
+            // The round-18 BIM keynote library, type selector and spot
+            // coordinate.
+            "KEYNOTEKEY",
+            "SETTYPE",
+            "SPOTCOORDINATE",
         ]
     );
     assert_eq!(

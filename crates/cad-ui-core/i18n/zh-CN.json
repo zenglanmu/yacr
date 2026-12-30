@@ -11428,5 +11428,15 @@
   "bim.item.section_box": "剖面框",
   "bim.item.scope_crop": "范围框裁剪",
   "bim.item.spot_elevation": "标高符号",
-  "bim.item.room_tag": "房间标记"
+  "bim.item.room_tag": "房间标记",
+  "bim.keynotelib.title": "注释标记库",
+  "bim.keynotelib.hint": "管理注释标记的键与显示文本。",
+  "bim.keynotelib.key": "键",
+  "bim.keynotelib.text": "文本",
+  "bim.keynotelib.add": "添加/更新",
+  "bim.keynotelib.delete": "删除",
+  "bim.keynotelib.empty": "暂无注释标记键",
+  "bim.keynotelib.invalid": "请输入有效的键和文本。",
+  "bim.item.set_type": "更改类型",
+  "bim.item.spot_coordinate": "坐标符号"
 }
