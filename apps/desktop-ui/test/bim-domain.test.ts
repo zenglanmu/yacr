@@ -492,3 +492,58 @@ test('the BIM color scheme row opens the live color scheme settings panel', () =
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });
+
+test('the round-13 tray panels open their bodies from the ribbon rows', async () => {
+  const rows = [
+    {
+      id: 'bim.view_templates',
+      kind: 'bimViewTemplates',
+      titleKey: 'bim.viewtemplates.title',
+      action: 'viewTemplates',
+      tab: 'bim.manage',
+      panel: 'bim.project_settings',
+      icon: 'bimVisualStyle',
+    },
+    {
+      id: 'bim.opening_tools',
+      kind: 'bimOpeningTools',
+      titleKey: 'bim.openingtools.title',
+      action: 'openingTools',
+      tab: 'bim.architecture',
+      panel: 'bim.build',
+      icon: 'bimOpening',
+    },
+    {
+      id: 'bim.placement_tables',
+      kind: 'bimPlacementTables',
+      titleKey: 'bim.placement.tables.title',
+      action: 'placementTables',
+      tab: 'bim.analyze',
+      panel: 'bim.schedules',
+      icon: 'bimSchedule',
+    },
+  ] as const;
+  for (const expected of rows) {
+    const tab = BIM_RIBBON_TABS.find(entry => entry.id === expected.tab);
+    assert.ok(tab, `${expected.tab} tab`);
+    const panel = tab.panels.find(entry => entry.id === expected.panel);
+    assert.ok(panel, `${expected.panel} panel`);
+    const row = panel.items.find(item => item.id === expected.id);
+    assert.ok(row, `${expected.id} ribbon row`);
+    assert.equal(row.labelKey, expected.titleKey, `${expected.id} label`);
+    assert.equal(row.icon, expected.icon, `${expected.id} icon`);
+    assert.equal(row.action, SHELL_ACTIONS[expected.action], `${expected.id} action`);
+    assert.equal(row.command, undefined, `${expected.id} opens a panel, not the bare command`);
+    assert.equal(row.pendingKey, undefined, `${expected.id} is live`);
+    const tray = BIM_TRAY.find(entry => entry.id === expected.id);
+    assert.ok(tray, `${expected.id} tray panel`);
+    assert.equal(tray.kind, expected.kind, `${expected.id} tray kind`);
+    assert.equal(tray.titleKey, expected.titleKey, `${expected.id} tray title`);
+    assert.equal(tray.pendingKey, undefined, `${expected.id} tray is live`);
+    resetDomainStore();
+    PANEL_ACTIONS[expected.action]();
+    assert.equal(domainStoreSnapshot().focusedPanel, expected.id);
+    assert.equal(domainStoreSnapshot().trayHidden, false);
+    resetDomainStore();
+  }
+});

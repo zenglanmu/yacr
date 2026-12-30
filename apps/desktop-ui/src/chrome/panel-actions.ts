@@ -101,6 +101,15 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // panel, which owns the four elevations and the crop rectangle and dispatches
   // `VIEWRANGE SET ...`, `VIEWRANGE CROP ...` and `VIEWRANGE CROP OFF`.
   viewRange: () => focusTrayPanel('bim.view_range'),
+  // The BIM Manage > Project Settings view-templates row: show the tray and
+  // open the view templates panel, which dispatches `VIEWTEMPLATE`.
+  viewTemplates: () => focusTrayPanel('bim.view_templates'),
+  // The BIM Architecture > Build opening-tools row: show the tray and open the
+  // opening tools panel, which dispatches `OPENINGPROFILE`/`OPENINGPROFILESLAB`/`OPENINGFREE`.
+  openingTools: () => focusTrayPanel('bim.opening_tools'),
+  // The BIM Analyze > Schedules placement-tables row: show the tray and open
+  // the placement tables panel, which dispatches `SCHEDULE`/`LEGEND`.
+  placementTables: () => focusTrayPanel('bim.placement_tables'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),
