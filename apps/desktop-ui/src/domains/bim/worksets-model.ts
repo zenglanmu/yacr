@@ -33,19 +33,41 @@ export function normalizedWorksetsName(name: string): string | null {
 }
 
 /**
+ * Whether the trimmed name ends in a standalone `ASSIGN` token (any ASCII
+ * case). The host parser reads a trailing `ASSIGN` on the command line as the
+ * assign flag, so a name like this would silently become an assign request
+ * when the checkbox is unticked.
+ */
+function endsWithAssignToken(name: string): boolean {
+  return /(?:^|\s)assign$/i.test(name);
+}
+
+/**
  * `WORKSETS <name>` or `WORKSETS <name> ASSIGN`, or null for an unusable name.
  *
- * The host still owns the authoritative validation and the refusal sentence.
+ * A name whose last token is `ASSIGN` is unusable while the assign box is
+ * unticked: the host would read the name's own token as the flag and assign
+ * the selection instead of setting that workset name. With the box ticked the
+ * extra `ASSIGN` keeps the name intact (`<name> ASSIGN ASSIGN`). The host still
+ * owns the authoritative validation and the refusal sentence.
  */
 export function worksetsCommand(input: WorksetsInput): string | null {
   const normalized = normalizedWorksetsName(input.name);
   if (normalized === null) return null;
+  if (!input.assign && endsWithAssignToken(normalized)) return null;
   return input.assign ? `WORKSETS ${normalized} ASSIGN` : `WORKSETS ${normalized}`;
 }
 
-/** The i18n key for an unusable workset name, or null when the name is usable. */
-export function worksetsNameError(name: string): string | null {
-  return normalizedWorksetsName(name) === null ? WORKSETS_INVALID_KEY : null;
+/**
+ * The i18n key for an unusable workset name, or null when the name is usable.
+ * `assign` mirrors `worksetsCommand`: a trailing `ASSIGN` token is only
+ * accepted when the assign box is ticked.
+ */
+export function worksetsNameError(name: string, assign = false): string | null {
+  const normalized = normalizedWorksetsName(name);
+  if (normalized === null) return WORKSETS_INVALID_KEY;
+  if (!assign && endsWithAssignToken(normalized)) return WORKSETS_INVALID_KEY;
+  return null;
 }
 
 /**

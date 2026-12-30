@@ -36,6 +36,23 @@ test('WORKSETS <name> ASSIGN with the assign tick', () => {
   assert.equal(worksetsCommand({ name: '  mep  ', assign: true }), 'WORKSETS mep ASSIGN');
 });
 
+test('a trailing ASSIGN token is only sent when the assign tick is on', () => {
+  // The host parser treats the last whitespace token as the assign flag, so an
+  // unticked name ending in ASSIGN would misread the name as an assign request.
+  assert.equal(worksetsCommand({ name: 'Team ASSIGN', assign: false }), null);
+  assert.equal(worksetsCommand({ name: 'Team assign', assign: false }), null);
+  assert.equal(worksetsCommand({ name: 'ASSIGN', assign: false }), null);
+  assert.equal(worksetsNameError('Team ASSIGN'), WORKSETS_INVALID_KEY);
+  assert.equal(worksetsNameError('Team assign'), WORKSETS_INVALID_KEY);
+  // Ticked, the doubled flag keeps the name intact: the host strips exactly one.
+  assert.equal(worksetsCommand({ name: 'Team ASSIGN', assign: true }), 'WORKSETS Team ASSIGN ASSIGN');
+  assert.equal(worksetsCommand({ name: '  Team assign  ', assign: true }), 'WORKSETS Team assign ASSIGN');
+  assert.equal(worksetsNameError('Team ASSIGN', true), null);
+  // A merely similar trailing word is an ordinary name.
+  assert.equal(worksetsCommand({ name: 'Team ASSIGNED', assign: false }), 'WORKSETS Team ASSIGNED');
+  assert.equal(worksetsNameError('Team ASSIGNED'), null);
+});
+
 test('invalid workset names yield no command, checked or not', () => {
   const bad = [
     '',
@@ -95,6 +112,7 @@ test('the panel dispatches all three commands through useShell', async () => {
   assert.equal((source.match(/shell\.runCommand\(/g) ?? []).length, 3);
   assert.match(source, /shell\.runCommand\(command\)/);
   assert.match(source, /worksetsCommand\(\{\s*name,\s*assign,?\s*\}\)/);
+  assert.match(source, /worksetsNameError\(name, assign\)/);
   assert.match(source, /shell\.runCommand\(worksetsSyncCommand\(\)\)/);
   assert.match(source, /shell\.runCommand\(worksetsReloadCommand\(\)\)/);
 });

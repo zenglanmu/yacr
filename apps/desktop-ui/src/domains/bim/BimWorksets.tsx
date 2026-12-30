@@ -22,7 +22,7 @@ export function BimWorksetsBody() {
   const [name, setName] = useState('');
   const [assign, setAssign] = useState(false);
   const command = worksetsCommand({ name, assign });
-  const error = worksetsNameError(name);
+  const error = worksetsNameError(name, assign);
 
   return (
     <div className="bim-worksets">
@@ -42,6 +42,7 @@ export function BimWorksetsBody() {
           <input
             type="checkbox"
             checked={assign}
+            aria-label={t('bim.worksets.assign')}
             onChange={event => setAssign(event.currentTarget.checked)}
           />
           <span>{t('bim.worksets.assign')}</span>

@@ -57,6 +57,8 @@ function LevelRowEditor({ level }: { readonly level: CadLevelStatus }) {
         type="button"
         className="concept-panel__action"
         disabled={apply === null}
+        title={`${t('bim.levels.apply')} ${level.name}`}
+        aria-label={`${t('bim.levels.apply')} ${level.name}`}
         onClick={() => { if (apply !== null) shell.runCommand(apply); }}
       >
         {t('bim.levels.apply')}
@@ -73,6 +75,8 @@ function LevelRowEditor({ level }: { readonly level: CadLevelStatus }) {
         type="button"
         className="concept-panel__action"
         disabled={rename === null}
+        title={`${t('bim.levels.rename')} ${level.name}`}
+        aria-label={`${t('bim.levels.rename')} ${level.name}`}
         onClick={() => { if (rename !== null) shell.runCommand(rename); }}
       >
         {t('bim.levels.rename')}
@@ -81,6 +85,8 @@ function LevelRowEditor({ level }: { readonly level: CadLevelStatus }) {
         type="button"
         className="concept-panel__action"
         disabled={remove === null}
+        title={`${t('bim.levels.delete')} ${level.name}`}
+        aria-label={`${t('bim.levels.delete')} ${level.name}`}
         onClick={() => { if (remove !== null) shell.runCommand(remove); }}
       >
         {t('bim.levels.delete')}
@@ -135,7 +141,9 @@ export function BimLevelsBody() {
         </button>
       </div>
       <p className="concept-panel__hint">{t('bim.levels.hint')}</p>
-      {levels.length === 0 ? (
+      {!hasDocument && levels.length === 0 ? (
+        <p className="concept-panel__hint">{t('bim.dock.browser.no_document')}</p>
+      ) : levels.length === 0 ? (
         <p className="concept-panel__hint">{t('bim.levels.empty')}</p>
       ) : (
         <ul className="bim-levels__list">

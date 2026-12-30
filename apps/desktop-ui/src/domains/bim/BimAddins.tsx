@@ -17,6 +17,7 @@ import {
   addinRows,
   addinStatusLabelKey,
 } from './addins-model.ts';
+import './addins.css';
 
 /** The plugin manager's invoke seam, bound to the one shell transport. */
 const pluginInvoke: PluginInvoke = (command, args) => invoke(command, args);

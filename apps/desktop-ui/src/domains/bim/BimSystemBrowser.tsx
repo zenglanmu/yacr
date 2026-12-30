@@ -163,11 +163,17 @@ export function BimSystemBrowserBody() {
                       <ul className="concept-rows bim-system-browser__rows">
                         {category.rows.map(row => (
                           <li key={row.key}>
-                            <span className="concept-rows__label">{row.name ?? t(BIM_UNSET_KEY)}</span>
+                            <span
+                              className="concept-rows__label"
+                              title={row.name ?? t(BIM_UNSET_KEY)}
+                            >
+                              {row.name ?? t(BIM_UNSET_KEY)}
+                            </span>
                             <button
                               type="button"
                               className="concept-panel__action"
                               title={t('bim.row.select_hint')}
+                              aria-label={`${t('bim.schedule.select')} ${row.name ?? t(BIM_UNSET_KEY)}`}
                               disabled={selecting || row.entityIds.length === 0}
                               onClick={() => { void choose(row); }}
                             >

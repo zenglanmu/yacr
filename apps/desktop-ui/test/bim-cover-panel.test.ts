@@ -27,6 +27,16 @@ test('the cover panel emits COVER <distance> [name]', () => {
   }
   assert.equal(coverCommand({ distance: 30, name: 'a'.repeat(65) }), null);
   assert.equal(coverCommand({ distance: 30, name: 'bad\nname' }), null);
+  assert.equal(coverCommand({ distance: 30, name: 'bad\u007fname' }), null);
+  assert.equal(coverCommand({ distance: 30, name: 'bad\u0080name' }), null);
+  assert.equal(coverCommand({ distance: 30, name: 'bad\u009fname' }), null);
+  // The host counts Unicode characters, so 64 emoji are a usable name even
+  // though their UTF-16 length is 128 code units.
+  assert.equal(
+    coverCommand({ distance: 30, name: '\u{1F600}'.repeat(64) }),
+    `COVER 30 ${'\u{1F600}'.repeat(64)}`,
+  );
+  assert.equal(coverCommand({ distance: 30, name: '\u{1F600}'.repeat(65) }), null);
 });
 
 test('distance parsing is finite, positive and bounded like the host', () => {

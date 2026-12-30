@@ -1,0 +1,44 @@
+/* The BIM Add-ins tray panel (plugin registry snapshot). */
+.bim-addins {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.bim-addins__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.bim-addins__head .concept-panel__hint {
+  flex: 1 1 8rem;
+  min-width: 0;
+  margin: 0;
+}
+.bim-addins__diagnostics {
+  min-width: 0;
+  margin: 2px 0 0;
+  padding-left: 16px;
+}
+.bim-addins__diagnostics li { min-width: 0; }
+.bim-addins__diagnostics code,
+.bim-addins > .concept-panel__hint code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bim-addins__rows {
+  min-width: 0;
+}
+.bim-addins__rows li { min-width: 0; }
+.bim-addins__rows .concept-rows__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bim-addins__rows .concept-rows__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
