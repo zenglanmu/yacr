@@ -226,6 +226,7 @@ impl Application {
             | CommandId::ScheduleRefresh
             | CommandId::LegendRefresh
             | CommandId::FamilyType
+            | CommandId::ProjectInfo
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

@@ -34,6 +34,8 @@ mod load_family_geom;
 mod mirror_component;
 mod paper_table;
 mod param;
+mod project_info;
+pub use project_info::ProjectInfoInput;
 mod point_cloud;
 mod qdim_payload;
 mod revision;

@@ -205,6 +205,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'LEGENDREFRESH',
   // Round-23 BIM family type row lifecycle.
   'FAMILYTYPE',
+  // Round-25 BIM document project information.
+  'PROJECTINFO',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

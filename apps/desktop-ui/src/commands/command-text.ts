@@ -345,6 +345,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // typed spelling, spaces and quotes byte for byte (the action keyword stays
   // case-insensitive in the host parser).
   FAMILYTYPE: () => true,
+  // `PROJECTINFO LIST|SET|CLEAR ...`: the value is user data; its case and
+  // inner spaces are content, and the field token is matched
+  // case-insensitively by the host parser.
+  PROJECTINFO: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

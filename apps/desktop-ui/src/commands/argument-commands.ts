@@ -94,6 +94,7 @@ const {
   SCHEDULEREFRESH: _scheduleRefreshGrammar,
   LEGENDREFRESH: _legendRefreshGrammar,
   FAMILYTYPE: _familyTypeGrammar,
+  PROJECTINFO: _projectInfoGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -671,4 +672,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // Round-23 BIM: the family type row lifecycle. Appended after `LEGENDREFRESH`
   // so the table order matches the Rust `ARGUMENT_SELECTORS`.
   FAMILYTYPE: ARCHITECTURE_ARGUMENT_COMMANDS.FAMILYTYPE,
+  // Round-25 BIM: the document project information. Appended after `FAMILYTYPE`
+  // so the table order matches the Rust `ARGUMENT_SELECTORS`.
+  PROJECTINFO: ARCHITECTURE_ARGUMENT_COMMANDS.PROJECTINFO,
 });

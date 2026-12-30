@@ -339,5 +339,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // row moves; the label reuses the existing BIM Families tab copy and the
   // icon reuses the existing family-type glyph.
   { id: 'FAMILYTYPE', labelKey: 'bim.dock.tabs.families', icon: 'bimLoadFamilyType', group: 'draw' },
+  // Round-25 BIM: the document project information. Appended last so no shipped
+  // row moves; the label is the panel's own title and the icon reuses the
+  // parameter glyph.
+  { id: 'PROJECTINFO', labelKey: 'bim.projectinfo.title', icon: 'bimParameters', group: 'draw' },
 
 ]);

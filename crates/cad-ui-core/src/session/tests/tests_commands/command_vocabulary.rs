@@ -189,6 +189,7 @@ command_selector_contract! {
     ScheduleRefresh => "SCHEDULEREFRESH",
     LegendRefresh => "LEGENDREFRESH",
     FamilyType => "FAMILYTYPE",
+    ProjectInfo => "PROJECTINFO",
     Legend => "LEGEND",
     ViewTemplate => "VIEWTEMPLATE",
     DesignOptions => "DESIGNOPTIONS",

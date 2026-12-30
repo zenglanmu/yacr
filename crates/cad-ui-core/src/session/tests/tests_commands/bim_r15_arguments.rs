@@ -71,22 +71,22 @@ fn round16_selectors_are_canonical_and_admitted_for_arguments() {
     assert!(CommandId::SectionBox.requires_work_mode());
     assert!(CommandId::RoomTag.requires_work_mode());
     assert!(!CommandId::ScopeCrop.requires_work_mode());
-    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 15..ARGUMENT_SELECTORS.len() - 11];
+    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 16..ARGUMENT_SELECTORS.len() - 12];
     assert_eq!(
         round16,
         &["GLOBALPARAM", "SECTIONBOX", "SCOPECROP", "ROOMTAG"][..]
     );
-    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 11..ARGUMENT_SELECTORS.len() - 9];
+    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 12..ARGUMENT_SELECTORS.len() - 10];
     assert_eq!(round17, &["KEYNOTELEADER", "SPOTELEVATION"][..]);
-    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 6];
+    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 10..ARGUMENT_SELECTORS.len() - 7];
     assert_eq!(round18, &["KEYNOTEKEY", "SETTYPE", "SPOTCOORDINATE"][..]);
-    let round19 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 5];
+    let round19 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 7..ARGUMENT_SELECTORS.len() - 6];
     assert_eq!(round19, &["DETAIL"][..]);
-    let round20 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 5..ARGUMENT_SELECTORS.len() - 3];
+    let round20 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 4];
     assert_eq!(round20, &["AREATAG", "SPACETAG"][..]);
-    let round21 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..ARGUMENT_SELECTORS.len() - 2];
+    let round21 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 3];
     assert_eq!(round21, &["SCHEDULEREFRESH"][..]);
-    let round22 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 2..ARGUMENT_SELECTORS.len() - 1];
+    let round22 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..ARGUMENT_SELECTORS.len() - 2];
     assert_eq!(round22, &["LEGENDREFRESH"][..]);
 }
 

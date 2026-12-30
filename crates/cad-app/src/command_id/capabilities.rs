@@ -289,6 +289,9 @@ impl CommandId {
                 // The round-23 BIM write: renaming or deleting a loaded family
                 // type row changes the definition table, so it is Work-only.
                 | Self::FamilyType
+                // The round-25 BIM write: editing the document project
+                // information changes the document, so it is Work-only.
+                | Self::ProjectInfo
                 // The round-17 BIM writes: the leadered keynote and the spot
                 // elevation both write the document.
                 | Self::KeynoteLeader

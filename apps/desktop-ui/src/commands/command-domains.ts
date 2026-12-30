@@ -114,6 +114,8 @@ const BIM_COMMANDS = set([
   'LEGENDREFRESH',
   // The round-23 BIM family type row lifecycle (rename/delete).
   'FAMILYTYPE',
+  // The round-25 BIM document project information.
+  'PROJECTINFO',
 ]);
 
 /**

@@ -291,6 +291,10 @@ pub const LEGENDREFRESH_SELECTOR: &str = "LEGENDREFRESH";
 /// `FAMILYTYPE DELETE <family> <type>` / `FAMILYTYPE RENAME <family> <type>
 /// <new-type>`: rename or delete one loaded family type row.
 pub const FAMILYTYPE_SELECTOR: &str = "FAMILYTYPE";
+/// `PROJECTINFO LIST` / `PROJECTINFO SET <field> <value...>` /
+/// `PROJECTINFO CLEAR <field>`: read or edit the document-level project
+/// information.
+pub const PROJECTINFO_SELECTOR: &str = "PROJECTINFO";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -949,4 +953,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-23 BIM: the family type row lifecycle (appended last so no shipped
     // row moves).
     FAMILYTYPE_SELECTOR,
+    // Round-25 BIM: the document project information (appended last so no
+    // shipped row moves).
+    PROJECTINFO_SELECTOR,
 ];

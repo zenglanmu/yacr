@@ -37,7 +37,7 @@ fn round21_selector_is_canonical_work_only_and_admitted_for_arguments() {
         "one command-table row"
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..ARGUMENT_SELECTORS.len() - 2],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 3],
         &[SCHEDULEREFRESH_SELECTOR][..],
         "the round-21 selector stays directly before the round-22 selector"
     );

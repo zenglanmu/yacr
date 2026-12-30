@@ -1178,6 +1178,10 @@ pub enum CommandId {
     /// <type> <new-type>` (Work-only): rename or delete one loaded BIM family
     /// type row.
     FamilyType,
+    /// `PROJECTINFO LIST|SET <field> <value...>|CLEAR <field>` (Work-only):
+    /// read or edit the document-level project information in
+    /// `tables/project-info.json`.
+    ProjectInfo,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

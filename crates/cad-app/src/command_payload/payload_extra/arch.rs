@@ -3,6 +3,7 @@
 //! `FLOOR`/`ROOF`).
 
 use super::family_type::FamilyTypeInput;
+use super::project_info::ProjectInfoInput;
 use cad_domain::Point3;
 
 /// The architecture/datum/view command payloads.
@@ -164,6 +165,8 @@ pub enum ArchCommand {
     LegendRefresh(LegendRefreshInput),
     /// Round-23 BIM: rename or delete one loaded family type row.
     FamilyType(FamilyTypeInput),
+    /// Round-25 BIM: document-level project information.
+    ProjectInfo(ProjectInfoInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -176,7 +179,6 @@ pub struct StairInput {
     pub riser_height: f64,
     pub name: Option<String>,
 }
-
 /// `RAMP <x1> <y1> <x2> <y2> <width> <rise> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RampInput {
@@ -186,7 +188,6 @@ pub struct RampInput {
     pub rise: f64,
     pub name: Option<String>,
 }
-
 /// `FOOTING <x> <y> <width> <depth> <height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FootingInput {
@@ -196,7 +197,6 @@ pub struct FootingInput {
     pub height: f64,
     pub name: Option<String>,
 }
-
 /// `DUCT|CABLETRAY <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DuctInput {

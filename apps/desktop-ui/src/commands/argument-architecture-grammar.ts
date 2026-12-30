@@ -133,10 +133,17 @@
 //   <new-type>` (quoted/unquoted fields with the `FAMILYTYPEEDIT` rules; the
 //   action is case-insensitive `DELETE`/`RENAME`, the name fields are trimmed
 //   `1..=64` characters)
+// * `PROJECTINFO LIST` / `PROJECTINFO SET <field> <value...>` /
+//   `PROJECTINFO CLEAR <field>` (whitespace-split tokens with quotes as
+//   ordinary characters; `LIST` takes no argument, `SET` takes one of the
+//   seven fields and a `1..=256`-character value, `CLEAR` one field; the
+//   action and field tokens are case-insensitive and values keep their case
+//   and inner spaces)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isFamilyTypeArgument,
   isFamilyTypeEditArgument,
+  isProjectInfoArgument,
   isSetTypeArgument,
 } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -717,5 +724,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   FAMILYTYPE: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isFamilyTypeArgument(argument),
+  }),
+  // Round-25 BIM: the document project information.
+  PROJECTINFO: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isProjectInfoArgument(argument),
   }),
 });

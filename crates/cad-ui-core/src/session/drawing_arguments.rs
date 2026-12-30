@@ -25,6 +25,7 @@ mod bim_r18_arguments;
 mod bim_r19_arguments;
 mod bim_r20_arguments;
 mod bim_r21_arguments;
+mod bim_r22_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;
@@ -67,6 +68,7 @@ pub(crate) use bim_r18_arguments::{parse_area_tag_argument, parse_space_tag_argu
 pub(crate) use bim_r19_arguments::parse_schedule_refresh_argument;
 pub(crate) use bim_r20_arguments::parse_legend_refresh_argument;
 pub(crate) use bim_r21_arguments::parse_family_type_argument;
+pub(crate) use bim_r22_arguments::parse_project_info_argument;
 pub(crate) use bim_r2_arguments::{
     parse_bim_zone_argument, parse_building_pad_argument, parse_callout_argument,
     parse_color_fill_legend_argument, parse_duplicate_view_argument, parse_hvac_zone_argument,
