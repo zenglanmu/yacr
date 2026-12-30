@@ -164,7 +164,7 @@ pub use view_filters::{
 };
 pub use view_templates::{
     ViewTemplate, ViewTemplates, ViewTemplatesPatch, VIEW_TEMPLATES_MAX_TEMPLATES,
-    VIEW_TEMPLATES_NAME_MAX_CHARS, VIEW_TEMPLATE_VISUAL_STYLES,
+    VIEW_TEMPLATES_NAME_MAX_CHARS, VIEW_TEMPLATE_DETAIL_LEVELS, VIEW_TEMPLATE_VISUAL_STYLES,
 };
 pub use views::{ViewPatch, ViewWrite};
 pub use worksets::{Worksets, WorksetsPatch, WORKSETS_MAX_WORKSETS, WORKSETS_NAME_MAX_CHARS};

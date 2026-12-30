@@ -81,6 +81,7 @@
 //! | global parameters (`tables/global-parameters.json`) | `109` | the named formula parameters and their evaluated values |
 //! | view-filter parameter conditions (`parameter`/`value` in `tables/view-filters.json` rows) | `110` | the pset property condition of each named filter |
 //! | keynote library (`tables/keynote-library.json`) | `111` | the persisted annotation key/text library |
+//! | view-template detail level (`detail_level` in `tables/view-templates.json` rows) | `112` | the captured view detail level of each saved template |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -142,8 +143,12 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_KEYNOTE_LIBRARY,
+            FORMAT_MINOR_VIEW_TEMPLATE_DETAIL,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_KEYNOTE_LIBRARY,
+            FORMAT_MINOR_VIEW_TEMPLATE_DETAIL - 1
         );
         assert_eq!(
             FORMAT_MINOR_VIEW_FILTER_PARAMS,
@@ -459,7 +464,8 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_TEXT_MIRROR,
     FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_FILTERS, FORMAT_MINOR_VIEW_FILTER_PARAMS,
     FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_VIEW_TEMPLATES,
-    FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM,
+    FORMAT_MINOR_VIEW_TEMPLATE_DETAIL, FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST,
+    FORMAT_MINOR_WELDMENT_END_TRIM,
     FORMAT_MINOR_WELDMENT_FEATURES, FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES,
     FORMAT_MINOR_WELDMENT_SYMBOLS, FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_WORKSETS,
     FORMAT_MINOR_XREF_PATH_TYPE,

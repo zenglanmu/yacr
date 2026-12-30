@@ -100,7 +100,7 @@ fn worksets_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_worksets_is_minor_one_hundred_five() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 111);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 112);
     let rows = worksets_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 105);

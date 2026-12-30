@@ -1,7 +1,8 @@
 //! `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`: named
-//! view templates (`tables/view-templates.json`, `.ymodel` minor 106).
+//! view templates (`tables/view-templates.json`, `.ymodel` minor 106; a saved
+//! row records the session detail level and therefore requires minor 112).
 //!
-//! A template captures four pieces of current view state:
+//! A template captures five pieces of current view state:
 //!
 //! * the session 3D-body visual style (`session.view_extras.visual_style`,
 //!   stored as its canonical `VisualStyleToken` spellings `SHADED`, `WIREFRAME`
@@ -13,6 +14,10 @@
 //!   unknown); view range is view state, never drawing data;
 //! * the drawing's active annotation scale name (`CANNOSCALE`), or `null` when
 //!   the header stores none.
+//! * the session view detail level (`session.view_extras.detail_level()`,
+//!   stored as its lower-case `DetailLevel::as_token()` spelling `coarse`,
+//!   `medium` or `fine`). New saves always write the key (minor 112); old rows
+//!   without the key stay readable and APPLY leaves the session level untouched.
 //!
 //! # Actions
 //!
@@ -38,6 +43,10 @@
 //!   database writes, an APPLY that changes both raises two revisions and
 //!   records one undo step for the display write; when neither changes, no
 //!   revision is raised. Answers `viewtemplate.applied`.
+//!   The stored detail level is applied to the session with the visual style;
+//!   an old template row without `detail_level` is reported as skipped (not
+//!   recorded) and leaves the current detail level unchanged. The session
+//!   write raises no revision.
 //! * `DELETE <name>`: remove the row; an empty table drops the slot (`None`),
 //!   one revision, no undo step; an absent name refuses `viewtemplate.not_found`.
 //!   Answers `viewtemplate.deleted`.
@@ -170,13 +179,19 @@ impl Application {
                 .viewports
                 .get(&command.viewport)
                 .and_then(|viewport| viewport.view_range);
-            let template = ViewTemplate::new(
+            let detail_level = session
+                .view_extras
+                .detail_level()
+                .as_token()
+                .to_string();
+            let template = ViewTemplate::new_with_detail_level(
                 name,
                 visual_style,
                 shadows.enabled,
                 shadows.cast,
                 scale,
                 view_range,
+                Some(detail_level),
             )
             .map_err(|error| invalid("viewtemplate.template", error.to_string()))?;
             (drawing.view_templates(), template)
@@ -290,6 +305,12 @@ impl Application {
         // --- Plan the session-only changes (read before writing) ------------
         let before_style = session.view_extras.visual_style;
         let style_changed = before_style.name() != template.visual_style.as_str();
+        let detail_change = match &template.detail_level {
+            Some(detail_level) => Some(
+                session.view_extras.detail_level().as_token() != detail_level.as_str(),
+            ),
+            None => None,
+        };
         let viewport_exists = self.workspace.viewports.contains_key(&command.viewport);
         let view_range_change = match range {
             Some(range) if viewport_exists => Some(
@@ -345,6 +366,17 @@ impl Application {
         } else {
             "unchanged"
         };
+        if let Some(detail_level) = &template.detail_level {
+            session
+                .view_extras
+                .set_detail_level(detail_level)
+                .map_err(|error| invalid("viewtemplate.template", error.to_string()))?;
+        }
+        let detail_status = match detail_change {
+            Some(true) => "changed",
+            Some(false) => "unchanged",
+            None => "skipped (not recorded)",
+        };
         let mut diagnostics = Vec::new();
         let view_range_status = match view_range_change {
             Some(changed) => {
@@ -379,8 +411,14 @@ impl Application {
             "unchanged"
         };
         let mut message = format!(
-            "VIEWTEMPLATE: applied `{}` (visual style {}, shadows {}, scale {}, view range {})",
-            template.name, style_status, shadows_status, scale_status, view_range_status
+            "VIEWTEMPLATE: applied `{}` (visual style {}, shadows {}, scale {}, view range {}, \
+             detail level {})",
+            template.name,
+            style_status,
+            shadows_status,
+            scale_status,
+            view_range_status,
+            detail_status
         );
         if !wrote_document {
             message.push_str("; no document state was written");
@@ -495,9 +533,11 @@ fn describe_saved(template: &ViewTemplate) -> String {
         Some(range) => describe_range(range),
         None => "unset".to_string(),
     };
+    let detail_level = template.detail_level.as_deref().unwrap_or("unset");
     format!(
-        "VIEWTEMPLATE: saved `{}` (visual style {}, shadows {}, cast {}, scale {}, view range {})",
-        template.name, template.visual_style, shadows, cast, scale, range
+        "VIEWTEMPLATE: saved `{}` (visual style {}, shadows {}, cast {}, scale {}, view range {}, \
+         detail level {})",
+        template.name, template.visual_style, shadows, cast, scale, range, detail_level
     )
 }
 

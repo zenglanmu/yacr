@@ -405,6 +405,13 @@ pub(crate) const FORMAT_MINOR_VIEW_FILTER_PARAMS: u32 = 110;
 /// model the table and would silently drop the saved keynote library, so the
 /// read gate refuses a lower-minor archive carrying it.
 pub(crate) const FORMAT_MINOR_KEYNOTE_LIBRARY: u32 = 111;
+/// View-template detail level (`detail_level` in `tables/view-templates.json`
+/// rows, minor 112): an optional `coarse`/`medium`/`fine` token captured by
+/// `VIEWTEMPLATE SAVE`. Rows without the key keep the pre-112 shape and a table
+/// of only such rows keeps minor 106. Any detail-bearing row raises the
+/// document to minor 112; a pre-112 reader would silently drop the saved detail
+/// level, so the read gate refuses a lower-minor archive carrying such a row.
+pub(crate) const FORMAT_MINOR_VIEW_TEMPLATE_DETAIL: u32 = 112;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -480,6 +487,7 @@ const _: () = assert!(FORMAT_MINOR_VIEW_FILTERS == FORMAT_MINOR_DESIGN_OPTIONS +
 const _: () = assert!(FORMAT_MINOR_GLOBAL_PARAMETERS == FORMAT_MINOR_VIEW_FILTERS + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_FILTER_PARAMS == FORMAT_MINOR_GLOBAL_PARAMETERS + 1);
 const _: () = assert!(FORMAT_MINOR_KEYNOTE_LIBRARY == FORMAT_MINOR_VIEW_FILTER_PARAMS + 1);
+const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATE_DETAIL == FORMAT_MINOR_KEYNOTE_LIBRARY + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -525,6 +533,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // View-template detail levels are the newest tier (112): a pre-112 reader
+    // does not model `detail_level` in `tables/view-templates.json` rows and
+    // would drop the saved detail level. Rows without the key keep their lower
+    // minor (view templates stay 106).
+    if snapshot.has_view_template_detail_level() {
+        return FORMAT_MINOR_VIEW_TEMPLATE_DETAIL;
+    }
     // The keynote library is the newest tier (111): a pre-111 reader does not
     // model `tables/keynote-library.json` and would drop the saved keynote
     // library. A document without the table keeps its lower minor.

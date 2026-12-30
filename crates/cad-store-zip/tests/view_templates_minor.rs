@@ -116,9 +116,33 @@ fn template_rows() -> Vec<Value> {
     ]
 }
 
+fn detail_template_rows() -> Vec<Value> {
+    let mut rows = template_rows();
+    rows[0]["detail_level"] = json!("fine");
+    rows[1]["detail_level"] = json!("coarse");
+    rows
+}
+
+fn global_parameter_rows() -> Vec<Value> {
+    vec![json!({ "name": "Width", "formula": "2 + 3", "value": 5.0 })]
+}
+
+fn parameter_view_filter_rows() -> Vec<Value> {
+    vec![json!({
+        "name": "Fire walls",
+        "category": "IfcWall",
+        "parameter": "FireRating",
+        "value": "2h"
+    })]
+}
+
+fn library_rows() -> Vec<Value> {
+    vec![json!({ "key": "A1", "text": "Wall" })]
+}
+
 #[test]
 fn a_document_with_view_templates_is_minor_one_hundred_six() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 111);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 112);
     let rows = template_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 106);
@@ -219,4 +243,118 @@ fn a_minor_one_hundred_five_archive_without_view_templates_still_opens() {
     let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
     assert!(!loaded.snapshot.has_view_templates());
     assert!(loaded.snapshot.has_worksets());
+}
+
+#[test]
+fn a_document_with_view_template_detail_is_minor_one_hundred_twelve() {
+    let rows = detail_template_rows();
+    let bytes = write_bytes(&snapshot(rows.clone()));
+    assert_eq!(manifest(&bytes)["format"]["minor"], 112);
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_view_templates());
+    assert!(loaded.snapshot.has_view_template_detail_level());
+    let stored = loaded
+        .snapshot
+        .tables
+        .get(TableKind::ViewTemplates)
+        .expect("view template rows");
+    assert_eq!(stored, rows.as_slice());
+    assert_eq!(stored[0]["detail_level"], json!("fine"));
+    assert_eq!(stored[1]["detail_level"], json!("coarse"));
+}
+
+#[test]
+fn a_document_with_older_tables_and_view_template_detail_is_minor_one_hundred_twelve() {
+    let mut document = empty_snapshot();
+    document
+        .tables
+        .set(TableKind::GlobalParameters, global_parameter_rows());
+    document
+        .tables
+        .set(TableKind::ViewFilters, parameter_view_filter_rows());
+    document
+        .tables
+        .set(TableKind::KeynoteLibrary, library_rows());
+    document
+        .tables
+        .set(TableKind::ViewTemplates, detail_template_rows());
+    let bytes = write_bytes(&document);
+    assert_eq!(manifest(&bytes)["format"]["minor"], 112);
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_global_parameters());
+    assert!(loaded.snapshot.has_view_filter_params());
+    assert!(loaded.snapshot.has_keynote_library());
+    assert!(loaded.snapshot.has_view_template_detail_level());
+}
+
+#[test]
+fn a_document_with_only_old_view_template_rows_keeps_minor_one_hundred_six() {
+    let bytes = write_bytes(&snapshot(template_rows()));
+    assert_eq!(manifest(&bytes)["format"]["minor"], 106);
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_view_templates());
+    assert!(!loaded.snapshot.has_view_template_detail_level());
+}
+
+#[test]
+fn a_minor_one_hundred_eleven_archive_with_view_template_detail_is_refused() {
+    let bytes = with_minor(&write_bytes(&snapshot(detail_template_rows())), 111);
+    let mut source = MemorySource::new(bytes);
+    let error = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("a minor-111 archive carrying detail_level is refused");
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{error}"
+    );
+    let message = format!("{error}");
+    assert!(
+        message.contains("view-templates.json"),
+        "the refusal names the table: {message}"
+    );
+    assert!(
+        message.contains("112"),
+        "the refusal names the minor-112 tier: {message}"
+    );
+}
+
+#[test]
+fn a_minor_one_hundred_six_archive_with_view_template_detail_is_refused() {
+    let bytes = with_minor(&write_bytes(&snapshot(detail_template_rows())), 106);
+    let mut source = MemorySource::new(bytes);
+    let error = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("a minor-106 archive carrying detail_level is refused");
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{error}"
+    );
+    let message = format!("{error}");
+    assert!(
+        message.contains("view-templates.json") && message.contains("112"),
+        "the refusal names the table and the minor-112 tier: {message}"
+    );
+}
+
+#[test]
+fn a_minor_one_hundred_eleven_archive_with_old_view_template_rows_still_opens() {
+    let bytes = with_minor(&write_bytes(&snapshot(template_rows())), 111);
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_view_templates());
+    assert!(!loaded.snapshot.has_view_template_detail_level());
+}
+
+#[test]
+fn a_minor_one_hundred_six_archive_with_old_view_template_rows_still_opens() {
+    let bytes = with_minor(&write_bytes(&snapshot(template_rows())), 106);
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_view_templates());
+    assert!(!loaded.snapshot.has_view_template_detail_level());
 }

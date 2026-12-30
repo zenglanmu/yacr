@@ -93,6 +93,15 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // configuration or its `SYNC`/`RELOADLATEST` checkpoint. Refuse instead
     // (ADR-0037 D11/D13).
     super::worksets_gate::reject_worksets_below_minor(manifest.format.minor, &snapshot)?;
+    // A lower-minor archive carrying a view-template detail level came from a
+    // writer that did not model the key: keeping it would reopen without the
+    // saved detail level. Refuse first so any pre-112 archive carrying the key
+    // reports the minor-112 tier, even when it also predates the table itself.
+    // Refuse instead (ADR-0037 D11/D13).
+    super::view_templates_gate::reject_view_template_detail_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive carrying view templates came from a writer that did
     // not model the table: keeping it would reopen without the saved templates.
     // Refuse instead (ADR-0037 D11/D13).
