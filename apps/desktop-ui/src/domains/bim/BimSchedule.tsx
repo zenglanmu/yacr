@@ -16,6 +16,7 @@ import {
   BIM_PAGE_SIZE,
   BIM_UNSUPPORTED_MARKER,
   bimPageInfo,
+  sameBimFilter,
 } from '../../bim/bim-query.ts';
 import { createBimStore } from '../../bim/bim-store.ts';
 import type { BimStore } from '../../bim/bim-store.ts';
@@ -32,6 +33,7 @@ import {
   scheduleFilter,
   scheduleGroupLabelKey,
   scheduleGroups,
+  schedulePanelPhase,
   scheduleRows,
 } from './schedule-model.ts';
 
@@ -51,21 +53,24 @@ export function BimScheduleBody() {
   const [exportPath, setExportPath] = useState('');
   const [tableX, setTableX] = useState('35');
   const [tableY, setTableY] = useState('200');
+  const documentLabel = shell.documentLabel ?? null;
 
   useEffect(() => {
-    void store.load();
+    // With no document open the host answers an empty page, which would read
+    // as "a drawing with no BIM data". The shell's document fact owns that
+    // distinction, so no query is issued until a document exists.
+    if (documentLabel !== null) void store.load();
     return () => store.dispose();
   }, [store]);
 
   // A different drawing is the only honest "these counts describe another
   // document" signal. The status poll itself must not re-read.
-  const documentLabel = shell.documentLabel ?? null;
   const seenDocument = useRef(documentLabel);
   useEffect(() => {
     if (seenDocument.current === documentLabel) return;
     seenDocument.current = documentLabel;
     store.reset();
-    void store.load();
+    if (documentLabel !== null) void store.load();
   }, [documentLabel, store]);
 
   const groups = useMemo(() => scheduleGroups(state.summary, kind), [state.summary, kind]);
@@ -73,8 +78,21 @@ export function BimScheduleBody() {
   const active = scheduleActiveKey(state.filter, kind);
   const totals = bimTotalsView(state.summary?.total ?? null, state.filter, state.page, state.queriedFilter);
   const info = bimPageInfo(state.page?.total ?? 0, state.page?.offset ?? 0, state.page?.limit ?? BIM_PAGE_SIZE);
+  // The page on screen belongs to the filter the host answered. Until a newly
+  // chosen group answers, the old range describes the previous filter and
+  // paging it would request an offset the new filter never had.
+  const pageIsCurrent = sameBimFilter(state.filter, state.queriedFilter);
   const busy = state.busy;
-  const firstRead = (state.phase === 'idle' || state.phase === 'loading') && state.page === null;
+  const panelPhase = schedulePanelPhase({
+    documentOpen: documentLabel !== null,
+    phase: state.phase,
+    page: state.page,
+    summary: state.summary,
+    rows: state.rows,
+  });
+  const showBody = panelPhase === 'ready'
+    || panelPhase === 'empty'
+    || panelPhase === 'filtered-empty';
 
   const chooseKind = (next: BimFacetGroupKind) => {
     setKind(next);
@@ -88,7 +106,7 @@ export function BimScheduleBody() {
   };
 
   const refresh = () => {
-    if (!busy) void store.refresh();
+    if (!busy && documentLabel !== null) void store.refresh();
   };
 
   // The export is document-wide (empty filter, every BIM component), so the
@@ -152,7 +170,8 @@ export function BimScheduleBody() {
         <button
           type="button"
           className="concept-panel__action"
-          disabled={busy}
+          disabled={busy || documentLabel === null}
+          title={t('bim.refresh')}
           onClick={refresh}
         >
           {t('bim.refresh')}
@@ -258,7 +277,11 @@ export function BimScheduleBody() {
         <p className="concept-panel__hint">{t('bim.schedule.table_empty')}</p>
       ) : null}
 
-      {state.phase === 'unsupported' ? (
+      {panelPhase === 'no-document' ? (
+        <p className="concept-panel__hint">{t('bim.dock.browser.no_document')}</p>
+      ) : null}
+
+      {panelPhase === 'unsupported' ? (
         <p className="concept-panel__hint" role="status">
           {t('bim.schedule.unsupported')}
           {' '}
@@ -266,23 +289,37 @@ export function BimScheduleBody() {
         </p>
       ) : null}
 
-      {state.phase === 'waiting' ? (
+      {panelPhase === 'loading' || panelPhase === 'waiting' ? (
         <p className="concept-panel__hint" role="status">{t('bim.schedule.waiting')}</p>
       ) : null}
 
-      {state.phase === 'error' && state.summary === null && state.rows.length === 0 ? (
+      {state.error !== null && panelPhase !== 'unsupported' && panelPhase !== 'no-document' ? (
         <p className="concept-panel__hint" role="alert">
           {t('bim.read_failed', { reason: state.error?.reason ?? '' })}
         </p>
       ) : null}
 
-      {!firstRead && state.phase !== 'unsupported' && state.phase !== 'waiting'
-        && !(state.phase === 'error' && state.summary === null && state.rows.length === 0) ? (
+      {showBody ? (
           <>
             <p className="concept-panel__hint">
               {t('bim.summary.total', { count: totals.total })}
               {totals.matched !== null ? ` · ${t('bim.summary.matched', { count: totals.matched })}` : ''}
             </p>
+
+            {state.page?.stale ? (
+              <div className="bim-schedule__stale" role="status">
+                <p className="concept-panel__hint">{t('bim.stale')}</p>
+                <button
+                  type="button"
+                  className="concept-panel__action"
+                  disabled={busy}
+                  title={t('bim.stale_refresh')}
+                  onClick={refresh}
+                >
+                  {t('bim.stale_refresh')}
+                </button>
+              </div>
+            ) : null}
 
             <div className="bim-schedule__groups" role="group" aria-label={t(scheduleGroupLabelKey(kind))}>
               <button
@@ -313,11 +350,11 @@ export function BimScheduleBody() {
               })}
             </div>
 
-            {state.phase === 'empty' || state.phase === 'filtered-empty' ? (
+            {panelPhase === 'empty' || panelPhase === 'filtered-empty' ? (
               <p className="concept-panel__hint">
-                {state.phase === 'filtered-empty' ? t('bim.no_match') : t('bim.empty')}
+                {panelPhase === 'filtered-empty' ? t('bim.no_match') : t('bim.empty')}
                 {' '}
-                {state.phase === 'filtered-empty' ? t('bim.no_match_hint') : t('bim.empty_hint')}
+                {panelPhase === 'filtered-empty' ? t('bim.no_match_hint') : t('bim.empty_hint')}
               </p>
             ) : null}
 
@@ -331,7 +368,7 @@ export function BimScheduleBody() {
               <ul className="concept-rows bim-schedule__rows">
                 {rows.map(row => (
                   <li key={row.key}>
-                    <span className="concept-rows__label">
+                    <span className="concept-rows__label" title={fieldText(t, row.view.name)}>
                       {fieldText(t, row.view.name)}
                       {' · '}
                       {fieldText(t, row.group)}
@@ -347,6 +384,7 @@ export function BimScheduleBody() {
                       type="button"
                       className="concept-panel__action"
                       title={t('bim.row.select_hint')}
+                      aria-label={`${t('bim.schedule.select')} ${fieldText(t, row.view.name)}`}
                       disabled={row.entityIds.length === 0}
                       onClick={() => { void store.select(row.entityIds); }}
                     >
@@ -357,7 +395,7 @@ export function BimScheduleBody() {
               </ul>
             ) : null}
 
-            {info.total > 0 ? (
+            {info.total > 0 && pageIsCurrent ? (
               <div className="bim-schedule__pager">
                 <button
                   type="button"
