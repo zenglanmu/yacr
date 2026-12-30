@@ -35,6 +35,7 @@ const PANEL_KEYS = [
   'bim.datumtools.crop_name',
   'bim.datumtools.z1',
   'bim.datumtools.z2',
+  'bim.datumtools.invalid',
 ];
 
 const REUSED_KEYS = [
@@ -125,11 +126,12 @@ test('scope box emits SCOPEBOX <x1> <y1> <x2> <y2> [name] with positive plan ext
     scopeBoxCommand({ x1: '-100.25', y1: '-0.5', x2: '+0', y2: '0.25', name: ' Zone A ' }),
     'SCOPEBOX -100.25 -0.5 +0 0.25 Zone A',
   );
-  // Internal spaces stay part of the trimmed name (the host joins the
-  // remaining tokens with one space); leading/trailing whitespace is trimmed.
+  // Internal whitespace runs collapse to one space, matching the host
+  // SCOPEBOX parser joining the remaining tokens (and the exact-name
+  // SCOPECROP lookup); leading/trailing whitespace is trimmed.
   assert.equal(
     scopeBoxCommand({ x1: '0', y1: '0', x2: '1', y2: '1', name: '  Box  One  ' }),
-    'SCOPEBOX 0 0 1 1 Box  One',
+    'SCOPEBOX 0 0 1 1 Box One',
   );
   const base = { x1: '0', y1: '0', x2: '10', y2: '5', name: '' };
   for (const field of ['x1', 'y1', 'x2', 'y2']) {

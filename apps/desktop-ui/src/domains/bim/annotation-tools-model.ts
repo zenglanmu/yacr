@@ -26,6 +26,9 @@ export const KEYNOTE_KEY_MAX_CHARS = 64;
 /** Longest accepted area/space/room tag name, in characters (after trimming). */
 export const ANNOTATION_TAG_NAME_MAX_CHARS = 64;
 
+/** Largest absolute coordinate or positive size the host accepts. */
+export const ANNOTATION_TOOLS_MAX_EXTENT = 1_000_000;
+
 /** The room-separator and area-boundary groups' raw field text. */
 export interface AnnotationLineInput {
   readonly x1: string;
@@ -83,9 +86,28 @@ function signedToken(text: string): string | null {
 }
 
 function positiveToken(text: string): string | null {
-  const token = signedToken(text);
+  const token = boundedSignedToken(text);
   if (token === null) return null;
   return Number(token) > 0 ? token : null;
+}
+
+function boundedSignedToken(text: string): string | null {
+  const token = signedToken(text);
+  if (token === null) return null;
+  return Math.abs(Number(token)) <= ANNOTATION_TOOLS_MAX_EXTENT ? token : null;
+}
+
+/**
+ * Whether `text` is one finite signed decimal within the host's
+ * `±1_000_000` architecture extent. The raw field is trimmed first.
+ */
+export function isAnnotationCoordinate(text: string): boolean {
+  return boundedSignedToken(text) !== null;
+}
+
+/** Whether `text` is one finite signed decimal in `(0, 1_000_000]`. */
+export function isPropertyLineSize(text: string): boolean {
+  return positiveToken(text) !== null;
 }
 
 const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
@@ -108,37 +130,41 @@ export function keynoteKey(raw: string): string | null {
 
 /**
  * `ROOMSEPARATOR <x1> <y1> <x2> <y2>`, or null when any field is not a finite
- * signed decimal.
+ * signed decimal within `±1_000_000` or both endpoints are numerically equal
+ * (the host refuses a zero-length separator as `roomseparator.length`).
  */
 export function roomSeparatorCommand(input: AnnotationLineInput): string | null {
-  const x1 = signedToken(input.x1);
-  const y1 = signedToken(input.y1);
-  const x2 = signedToken(input.x2);
-  const y2 = signedToken(input.y2);
+  const x1 = boundedSignedToken(input.x1);
+  const y1 = boundedSignedToken(input.y1);
+  const x2 = boundedSignedToken(input.x2);
+  const y2 = boundedSignedToken(input.y2);
   if (x1 === null || y1 === null || x2 === null || y2 === null) return null;
+  if (Number(x1) === Number(x2) && Number(y1) === Number(y2)) return null;
   return `ROOMSEPARATOR ${x1} ${y1} ${x2} ${y2}`;
 }
 
 /**
  * `AREABOUNDARY <x1> <y1> <x2> <y2>`, or null when any field is not a finite
- * signed decimal.
+ * signed decimal within `±1_000_000` or both endpoints are numerically equal
+ * (the host refuses a zero-length boundary as `areaboundary.length`).
  */
 export function areaBoundaryCommand(input: AnnotationLineInput): string | null {
-  const x1 = signedToken(input.x1);
-  const y1 = signedToken(input.y1);
-  const x2 = signedToken(input.x2);
-  const y2 = signedToken(input.y2);
+  const x1 = boundedSignedToken(input.x1);
+  const y1 = boundedSignedToken(input.y1);
+  const x2 = boundedSignedToken(input.x2);
+  const y2 = boundedSignedToken(input.y2);
   if (x1 === null || y1 === null || x2 === null || y2 === null) return null;
+  if (Number(x1) === Number(x2) && Number(y1) === Number(y2)) return null;
   return `AREABOUNDARY ${x1} ${y1} ${x2} ${y2}`;
 }
 
 /**
- * `PROPERTYLINE <x> <y> <width> <height>`, or null when a coordinate is not a
- * finite signed decimal or the width/height is not strictly positive.
+ * `PROPERTYLINE <x> <y> <width> <height>`, or null when a coordinate is
+ * outside `±1_000_000` or the width/height is not in `(0, 1_000_000]`.
  */
 export function propertyLineCommand(input: PropertyLineInput): string | null {
-  const x = signedToken(input.x);
-  const y = signedToken(input.y);
+  const x = boundedSignedToken(input.x);
+  const y = boundedSignedToken(input.y);
   const width = positiveToken(input.width);
   const height = positiveToken(input.height);
   if (x === null || y === null || width === null || height === null) return null;
@@ -150,8 +176,8 @@ export function propertyLineCommand(input: PropertyLineInput): string | null {
  * decimal or the key violates the one-token contract.
  */
 export function keynoteCommand(input: KeynoteInput): string | null {
-  const x = signedToken(input.x);
-  const y = signedToken(input.y);
+  const x = boundedSignedToken(input.x);
+  const y = boundedSignedToken(input.y);
   const key = keynoteKey(input.key);
   if (x === null || y === null || key === null) return null;
   return `KEYNOTE ${x} ${y} ${key}`;
@@ -164,10 +190,10 @@ export function keynoteCommand(input: KeynoteInput): string | null {
  * `keynoteleader.offset`).
  */
 export function keynoteLeaderCommand(input: KeynoteLeaderInput): string | null {
-  const x = signedToken(input.x);
-  const y = signedToken(input.y);
-  const dx = signedToken(input.dx);
-  const dy = signedToken(input.dy);
+  const x = boundedSignedToken(input.x);
+  const y = boundedSignedToken(input.y);
+  const dx = boundedSignedToken(input.dx);
+  const dy = boundedSignedToken(input.dy);
   const key = keynoteKey(input.key);
   if (x === null || y === null || dx === null || dy === null || key === null) return null;
   if (Number(dx) === 0 && Number(dy) === 0) return null;
@@ -179,8 +205,8 @@ export function keynoteLeaderCommand(input: KeynoteLeaderInput): string | null {
  * decimal.
  */
 export function spotCoordinateCommand(input: SpotCoordinateInput): string | null {
-  const x = signedToken(input.x);
-  const y = signedToken(input.y);
+  const x = boundedSignedToken(input.x);
+  const y = boundedSignedToken(input.y);
   if (x === null || y === null) return null;
   return `SPOTCOORDINATE ${x} ${y}`;
 }
@@ -216,8 +242,8 @@ export function annotationTagCommand(
   y: string,
   name: string,
 ): string | null {
-  const xToken = signedToken(x);
-  const yToken = signedToken(y);
+  const xToken = boundedSignedToken(x);
+  const yToken = boundedSignedToken(y);
   const nameToken = annotationTagName(name);
   if (xToken === null || yToken === null || nameToken === null) return null;
   return `${kind} ${xToken} ${yToken} ${nameToken}`;

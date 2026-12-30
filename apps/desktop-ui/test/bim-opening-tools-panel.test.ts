@@ -38,12 +38,12 @@ test('signed decimal validation matches the grammar and rejects non-finite text'
 
 test('the wall profile opening emits OPENINGPROFILE <offset> <width> <height> <sill> <shape>', () => {
   assert.equal(
-    openingProfileCommand({ offset: '0', width: '1200', height: '1500', sill: '900', shape: 'CIRCLE' }),
-    'OPENINGPROFILE 0 1200 1500 900 CIRCLE',
+    openingProfileCommand({ offset: '600', width: '1200', height: '1500', sill: '900', shape: 'ELLIPSE' }),
+    'OPENINGPROFILE 600 1200 1500 900 ELLIPSE',
   );
   assert.equal(
-    openingProfileCommand({ offset: '-100.5', width: '+1500', height: '1400.25', sill: '0', shape: ' arch ' }),
-    'OPENINGPROFILE -100.5 +1500 1400.25 0 ARCH',
+    openingProfileCommand({ offset: '+800', width: '+1500', height: '1400.25', sill: '0', shape: ' arch ' }),
+    'OPENINGPROFILE +800 +1500 1400.25 0 ARCH',
   );
   assert.equal(
     openingProfileCommand({ offset: ' 25 ', width: ' 30 ', height: ' 40 ', sill: ' 10 ', shape: 'ellipse' }),
@@ -51,11 +51,11 @@ test('the wall profile opening emits OPENINGPROFILE <offset> <width> <height> <s
   );
   for (const shape of OPENING_PROFILE_SHAPES) {
     assert.equal(
-      openingProfileCommand({ offset: '0', width: '1', height: '1', sill: '0', shape }),
-      `OPENINGPROFILE 0 1 1 0 ${shape}`,
+      openingProfileCommand({ offset: '0.5', width: '1', height: '1', sill: '0', shape }),
+      `OPENINGPROFILE 0.5 1 1 0 ${shape}`,
     );
   }
-  const base = { offset: '0', width: '1200', height: '1500', sill: '900', shape: 'CIRCLE' };
+  const base = { offset: '600', width: '1200', height: '1200', sill: '900', shape: 'CIRCLE' };
   for (const field of ['offset', 'width', 'height', 'sill']) {
     for (const bad of BAD_DECIMALS) {
       assert.equal(openingProfileCommand({ ...base, [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
@@ -72,8 +72,8 @@ test('the floor/roof profile opening emits OPENINGPROFILESLAB <host> <x> <y> <wi
     'OPENINGPROFILESLAB FLOOR 1 -2.5 3 +4.25 ELLIPSE',
   );
   assert.equal(
-    openingProfileSlabCommand({ host: ' roof ', x: '0', y: '0', width: '800', depth: '600', shape: 'circle' }),
-    'OPENINGPROFILESLAB ROOF 0 0 800 600 CIRCLE',
+    openingProfileSlabCommand({ host: ' roof ', x: '0', y: '0', width: '600', depth: '600', shape: 'circle' }),
+    'OPENINGPROFILESLAB ROOF 0 0 600 600 CIRCLE',
   );
   for (const host of OPENING_SLAB_HOSTS) {
     assert.equal(
@@ -87,7 +87,7 @@ test('the floor/roof profile opening emits OPENINGPROFILESLAB <host> <x> <y> <wi
       `OPENINGPROFILESLAB FLOOR 0 0 1 1 ${shape}`,
     );
   }
-  const base = { host: 'FLOOR', x: '1', y: '2', width: '3', depth: '4', shape: 'CIRCLE' };
+  const base = { host: 'FLOOR', x: '1', y: '2', width: '4', depth: '4', shape: 'CIRCLE' };
   for (const field of ['x', 'y', 'width', 'depth']) {
     for (const bad of BAD_DECIMALS) {
       assert.equal(openingProfileSlabCommand({ ...base, [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
@@ -125,16 +125,19 @@ test('the opening groups stay quiet until typed and report the shared invalid ke
     openingProfileInputError({ ...emptyProfile, offset: '1' }),
     OPENING_TOOLS_INVALID_KEY,
   );
-  assert.equal(openingProfileInputError({ ...emptyProfile, offset: '1', width: '2', height: '3', sill: '4' }), null);
   assert.equal(
-    openingProfileInputError({ ...emptyProfile, offset: 'NaN', width: '2', height: '3', sill: '4' }),
+    openingProfileInputError({ ...emptyProfile, offset: '1', width: '2', height: '2', sill: '4' }),
+    null,
+  );
+  assert.equal(
+    openingProfileInputError({ ...emptyProfile, offset: 'NaN', width: '2', height: '2', sill: '4' }),
     OPENING_TOOLS_INVALID_KEY,
   );
 
   const emptySlab = { host: 'FLOOR', x: '', y: '', width: '', depth: '', shape: 'CIRCLE' };
   assert.equal(openingProfileSlabInputError(emptySlab), null);
   assert.equal(openingProfileSlabInputError({ ...emptySlab, x: '1' }), OPENING_TOOLS_INVALID_KEY);
-  assert.equal(openingProfileSlabInputError({ ...emptySlab, x: '1', y: '2', width: '3', depth: '4' }), null);
+  assert.equal(openingProfileSlabInputError({ ...emptySlab, x: '1', y: '2', width: '4', depth: '4' }), null);
 
   const emptyFree = { x: '', y: '', z: '', width: '', depth: '', height: '' };
   assert.equal(openingFreeInputError(emptyFree), null);

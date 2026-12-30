@@ -20,6 +20,10 @@ import {
   openingProfileInputError,
   openingProfileSlabCommand,
   openingProfileSlabInputError,
+  isOpeningCoordinate,
+  isOpeningDecimal,
+  isOpeningPositiveLength,
+  isOpeningSill,
 } from './opening-tools-model.ts';
 import './opening-tools.css';
 
@@ -27,10 +31,15 @@ interface OpeningNumberFieldProps {
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
+  readonly invalid?: boolean;
+}
+
+function anyTyped(...values: string[]): boolean {
+  return values.some(value => value.trim() !== '');
 }
 
 function OpeningNumberField(props: OpeningNumberFieldProps) {
-  const { label, value, onChange } = props;
+  const { label, value, onChange, invalid } = props;
   return (
     <label className="bim-openingtools__field">
       <span>{label}</span>
@@ -39,7 +48,9 @@ function OpeningNumberField(props: OpeningNumberFieldProps) {
         type="text"
         inputMode="decimal"
         value={value}
+        title={label}
         aria-label={label}
+        aria-invalid={invalid ? true : undefined}
         onChange={event => onChange(event.currentTarget.value)}
       />
     </label>
@@ -97,6 +108,13 @@ export function BimOpeningToolsBody() {
   const slabError = openingProfileSlabInputError(slabInput);
   const freeError = openingFreeInputError(freeInput);
 
+  const profileTyped = anyTyped(offset, profileWidth, profileHeight, sill);
+  const slabTyped = anyTyped(slabX, slabY, slabWidth, slabDepth);
+  const freeTyped = anyTyped(freeX, freeY, freeZ, freeWidth, freeDepth, freeHeight);
+  const profileWidthValid = isOpeningPositiveLength(profileWidth);
+  const profileOffsetInvalid = profileTyped && (!isOpeningDecimal(offset)
+    || (profileWidthValid && Number(offset.trim()) < Number(profileWidth.trim()) * 0.5));
+
   return (
     <div className="bim-openingtools">
       <p className="concept-panel__hint">{t('bim.openingtools.hint')}</p>
@@ -104,15 +122,36 @@ export function BimOpeningToolsBody() {
       <section className="bim-openingtools__group" aria-label={t('bim.openingtools.profile')}>
         <h4 className="bim-openingtools__group-title">{t('bim.openingtools.profile')}</h4>
         <div className="bim-openingtools__fields">
-          <OpeningNumberField label={t('bim.openingtools.offset')} value={offset} onChange={setOffset} />
-          <OpeningNumberField label={t('bim.openingtools.width')} value={profileWidth} onChange={setProfileWidth} />
-          <OpeningNumberField label={t('bim.openingtools.height')} value={profileHeight} onChange={setProfileHeight} />
-          <OpeningNumberField label={t('bim.openingtools.sill')} value={sill} onChange={setSill} />
+          <OpeningNumberField
+            label={t('bim.openingtools.offset')}
+            value={offset}
+            onChange={setOffset}
+            invalid={profileOffsetInvalid}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.width')}
+            value={profileWidth}
+            onChange={setProfileWidth}
+            invalid={profileTyped && !profileWidthValid}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.height')}
+            value={profileHeight}
+            onChange={setProfileHeight}
+            invalid={profileTyped && !isOpeningPositiveLength(profileHeight)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.sill')}
+            value={sill}
+            onChange={setSill}
+            invalid={profileTyped && !isOpeningSill(sill)}
+          />
           <label className="bim-openingtools__field">
             <span>{t('bim.openingtools.shape')}</span>
             <select
               className="bim-schedule__select bim-openingtools__select"
               value={profileShape}
+              title={t('bim.openingtools.shape')}
               aria-label={t('bim.openingtools.shape')}
               onChange={event => setProfileShape(event.currentTarget.value)}
             >
@@ -124,6 +163,9 @@ export function BimOpeningToolsBody() {
           <button
             type="button"
             className="concept-panel__action"
+            title={profileCommand === null
+              ? t('bim.openingtools.invalid')
+              : `${t('bim.openingtools.profile')} ${t('bim.openingtools.apply')}`}
             aria-label={`${t('bim.openingtools.profile')} ${t('bim.openingtools.apply')}`}
             disabled={profileCommand === null}
             onClick={() => {
@@ -146,6 +188,7 @@ export function BimOpeningToolsBody() {
             <select
               className="bim-schedule__select bim-openingtools__select"
               value={host}
+              title={t('bim.openingtools.host')}
               aria-label={t('bim.openingtools.host')}
               onChange={event => setHost(event.currentTarget.value)}
             >
@@ -154,15 +197,36 @@ export function BimOpeningToolsBody() {
               ))}
             </select>
           </label>
-          <OpeningNumberField label={t('bim.openingtools.x')} value={slabX} onChange={setSlabX} />
-          <OpeningNumberField label={t('bim.openingtools.y')} value={slabY} onChange={setSlabY} />
-          <OpeningNumberField label={t('bim.openingtools.width')} value={slabWidth} onChange={setSlabWidth} />
-          <OpeningNumberField label={t('bim.openingtools.depth')} value={slabDepth} onChange={setSlabDepth} />
+          <OpeningNumberField
+            label={t('bim.openingtools.x')}
+            value={slabX}
+            onChange={setSlabX}
+            invalid={slabTyped && !isOpeningDecimal(slabX)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.y')}
+            value={slabY}
+            onChange={setSlabY}
+            invalid={slabTyped && !isOpeningDecimal(slabY)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.width')}
+            value={slabWidth}
+            onChange={setSlabWidth}
+            invalid={slabTyped && !isOpeningPositiveLength(slabWidth)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.depth')}
+            value={slabDepth}
+            onChange={setSlabDepth}
+            invalid={slabTyped && !isOpeningPositiveLength(slabDepth)}
+          />
           <label className="bim-openingtools__field">
             <span>{t('bim.openingtools.shape')}</span>
             <select
               className="bim-schedule__select bim-openingtools__select"
               value={slabShape}
+              title={t('bim.openingtools.shape')}
               aria-label={t('bim.openingtools.shape')}
               onChange={event => setSlabShape(event.currentTarget.value)}
             >
@@ -174,6 +238,9 @@ export function BimOpeningToolsBody() {
           <button
             type="button"
             className="concept-panel__action"
+            title={slabCommand === null
+              ? t('bim.openingtools.invalid')
+              : `${t('bim.openingtools.slab')} ${t('bim.openingtools.apply')}`}
             aria-label={`${t('bim.openingtools.slab')} ${t('bim.openingtools.apply')}`}
             disabled={slabCommand === null}
             onClick={() => {
@@ -191,15 +258,48 @@ export function BimOpeningToolsBody() {
       <section className="bim-openingtools__group" aria-label={t('bim.openingtools.free')}>
         <h4 className="bim-openingtools__group-title">{t('bim.openingtools.free')}</h4>
         <div className="bim-openingtools__fields">
-          <OpeningNumberField label={t('bim.openingtools.x')} value={freeX} onChange={setFreeX} />
-          <OpeningNumberField label={t('bim.openingtools.y')} value={freeY} onChange={setFreeY} />
-          <OpeningNumberField label={t('bim.openingtools.z')} value={freeZ} onChange={setFreeZ} />
-          <OpeningNumberField label={t('bim.openingtools.width')} value={freeWidth} onChange={setFreeWidth} />
-          <OpeningNumberField label={t('bim.openingtools.depth')} value={freeDepth} onChange={setFreeDepth} />
-          <OpeningNumberField label={t('bim.openingtools.height')} value={freeHeight} onChange={setFreeHeight} />
+          <OpeningNumberField
+            label={t('bim.openingtools.x')}
+            value={freeX}
+            onChange={setFreeX}
+            invalid={freeTyped && !isOpeningCoordinate(freeX)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.y')}
+            value={freeY}
+            onChange={setFreeY}
+            invalid={freeTyped && !isOpeningCoordinate(freeY)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.z')}
+            value={freeZ}
+            onChange={setFreeZ}
+            invalid={freeTyped && !isOpeningCoordinate(freeZ)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.width')}
+            value={freeWidth}
+            onChange={setFreeWidth}
+            invalid={freeTyped && !isOpeningPositiveLength(freeWidth)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.depth')}
+            value={freeDepth}
+            onChange={setFreeDepth}
+            invalid={freeTyped && !isOpeningPositiveLength(freeDepth)}
+          />
+          <OpeningNumberField
+            label={t('bim.openingtools.height')}
+            value={freeHeight}
+            onChange={setFreeHeight}
+            invalid={freeTyped && !isOpeningPositiveLength(freeHeight)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={freeCommand === null
+              ? t('bim.openingtools.invalid')
+              : `${t('bim.openingtools.free')} ${t('bim.openingtools.apply')}`}
             aria-label={`${t('bim.openingtools.free')} ${t('bim.openingtools.apply')}`}
             disabled={freeCommand === null}
             onClick={() => {

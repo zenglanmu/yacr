@@ -11,6 +11,8 @@
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
+  datumName,
+  isDatumCoordinate,
   projectBasePointCommand,
   projectBasePointInputError,
   scopeBoxCommand,
@@ -30,10 +32,15 @@ interface DatumFieldProps {
   readonly onChange: (value: string) => void;
   readonly inputMode?: 'decimal' | 'text';
   readonly name?: boolean;
+  readonly invalid?: boolean;
+}
+
+function anyTyped(...values: string[]): boolean {
+  return values.some(value => value.trim() !== '');
 }
 
 function DatumField(props: DatumFieldProps) {
-  const { label, value, onChange, inputMode, name } = props;
+  const { label, value, onChange, inputMode, name, invalid } = props;
   const fieldClass = name === true
     ? 'bim-datumtools__field bim-datumtools__field--name'
     : 'bim-datumtools__field';
@@ -45,7 +52,9 @@ function DatumField(props: DatumFieldProps) {
         type="text"
         inputMode={inputMode ?? 'decimal'}
         value={value}
+        title={label}
         aria-label={label}
+        aria-invalid={invalid ? true : undefined}
         onChange={event => onChange(event.currentTarget.value)}
       />
     </label>
@@ -103,6 +112,12 @@ export function BimDatumToolsBody() {
   const sectionError = sectionBoxInputError(sectionInput);
   const cropError = scopeCropInputError(cropInput);
 
+  const projectTyped = anyTyped(projectX, projectY, projectZ);
+  const surveyTyped = anyTyped(surveyX, surveyY, surveyZ);
+  const scopeTyped = anyTyped(scopeX1, scopeY1, scopeX2, scopeY2, scopeName);
+  const sectionTyped = anyTyped(sectionX1, sectionY1, sectionZ1, sectionX2, sectionY2, sectionZ2);
+  const cropTyped = anyTyped(cropName);
+
   return (
     <div className="bim-datumtools">
       <h3 className="bim-datumtools__title">{t('bim.datumtools.title')}</h3>
@@ -111,12 +126,30 @@ export function BimDatumToolsBody() {
       <section className="bim-datumtools__group" aria-label={t('bim.item.project_base_point')}>
         <h4 className="bim-datumtools__group-title">{t('bim.item.project_base_point')}</h4>
         <div className="bim-datumtools__fields">
-          <DatumField label={t('bim.openingtools.x')} value={projectX} onChange={setProjectX} />
-          <DatumField label={t('bim.openingtools.y')} value={projectY} onChange={setProjectY} />
-          <DatumField label={t('bim.openingtools.z')} value={projectZ} onChange={setProjectZ} />
+          <DatumField
+            label={t('bim.openingtools.x')}
+            value={projectX}
+            onChange={setProjectX}
+            invalid={projectTyped && !isDatumCoordinate(projectX)}
+          />
+          <DatumField
+            label={t('bim.openingtools.y')}
+            value={projectY}
+            onChange={setProjectY}
+            invalid={projectTyped && !isDatumCoordinate(projectY)}
+          />
+          <DatumField
+            label={t('bim.openingtools.z')}
+            value={projectZ}
+            onChange={setProjectZ}
+            invalid={projectTyped && !isDatumCoordinate(projectZ)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={projectCommand === null
+              ? t('bim.datumtools.invalid')
+              : `${t('bim.item.project_base_point')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.project_base_point')} ${t('bim.annotationtools.apply')}`}
             disabled={projectCommand === null}
             onClick={() => {
@@ -134,12 +167,30 @@ export function BimDatumToolsBody() {
       <section className="bim-datumtools__group" aria-label={t('bim.item.survey_point')}>
         <h4 className="bim-datumtools__group-title">{t('bim.item.survey_point')}</h4>
         <div className="bim-datumtools__fields">
-          <DatumField label={t('bim.openingtools.x')} value={surveyX} onChange={setSurveyX} />
-          <DatumField label={t('bim.openingtools.y')} value={surveyY} onChange={setSurveyY} />
-          <DatumField label={t('bim.openingtools.z')} value={surveyZ} onChange={setSurveyZ} />
+          <DatumField
+            label={t('bim.openingtools.x')}
+            value={surveyX}
+            onChange={setSurveyX}
+            invalid={surveyTyped && !isDatumCoordinate(surveyX)}
+          />
+          <DatumField
+            label={t('bim.openingtools.y')}
+            value={surveyY}
+            onChange={setSurveyY}
+            invalid={surveyTyped && !isDatumCoordinate(surveyY)}
+          />
+          <DatumField
+            label={t('bim.openingtools.z')}
+            value={surveyZ}
+            onChange={setSurveyZ}
+            invalid={surveyTyped && !isDatumCoordinate(surveyZ)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={surveyCommand === null
+              ? t('bim.datumtools.invalid')
+              : `${t('bim.item.survey_point')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.survey_point')} ${t('bim.annotationtools.apply')}`}
             disabled={surveyCommand === null}
             onClick={() => {
@@ -160,20 +211,44 @@ export function BimDatumToolsBody() {
       >
         <h4 className="bim-datumtools__group-title">{t('bim.item.scope_box')}</h4>
         <div className="bim-datumtools__fields">
-          <DatumField label={t('bim.annotationtools.x1')} value={scopeX1} onChange={setScopeX1} />
-          <DatumField label={t('bim.annotationtools.y1')} value={scopeY1} onChange={setScopeY1} />
-          <DatumField label={t('bim.annotationtools.x2')} value={scopeX2} onChange={setScopeX2} />
-          <DatumField label={t('bim.annotationtools.y2')} value={scopeY2} onChange={setScopeY2} />
+          <DatumField
+            label={t('bim.annotationtools.x1')}
+            value={scopeX1}
+            onChange={setScopeX1}
+            invalid={scopeTyped && !isDatumCoordinate(scopeX1)}
+          />
+          <DatumField
+            label={t('bim.annotationtools.y1')}
+            value={scopeY1}
+            onChange={setScopeY1}
+            invalid={scopeTyped && !isDatumCoordinate(scopeY1)}
+          />
+          <DatumField
+            label={t('bim.annotationtools.x2')}
+            value={scopeX2}
+            onChange={setScopeX2}
+            invalid={scopeTyped && !isDatumCoordinate(scopeX2)}
+          />
+          <DatumField
+            label={t('bim.annotationtools.y2')}
+            value={scopeY2}
+            onChange={setScopeY2}
+            invalid={scopeTyped && !isDatumCoordinate(scopeY2)}
+          />
           <DatumField
             label={t('bim.datumtools.name')}
             value={scopeName}
             onChange={setScopeName}
             inputMode="text"
             name
+            invalid={scopeName.trim() !== '' && datumName(scopeName) === null}
           />
           <button
             type="button"
             className="concept-panel__action"
+            title={scopeCommand === null
+              ? t('bim.datumtools.invalid')
+              : `${t('bim.item.scope_box')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.scope_box')} ${t('bim.annotationtools.apply')}`}
             disabled={scopeCommand === null}
             onClick={() => {
@@ -194,15 +269,48 @@ export function BimDatumToolsBody() {
       >
         <h4 className="bim-datumtools__group-title">{t('bim.item.section_box')}</h4>
         <div className="bim-datumtools__fields">
-          <DatumField label={t('bim.annotationtools.x1')} value={sectionX1} onChange={setSectionX1} />
-          <DatumField label={t('bim.annotationtools.y1')} value={sectionY1} onChange={setSectionY1} />
-          <DatumField label={t('bim.datumtools.z1')} value={sectionZ1} onChange={setSectionZ1} />
-          <DatumField label={t('bim.annotationtools.x2')} value={sectionX2} onChange={setSectionX2} />
-          <DatumField label={t('bim.annotationtools.y2')} value={sectionY2} onChange={setSectionY2} />
-          <DatumField label={t('bim.datumtools.z2')} value={sectionZ2} onChange={setSectionZ2} />
+          <DatumField
+            label={t('bim.annotationtools.x1')}
+            value={sectionX1}
+            onChange={setSectionX1}
+            invalid={sectionTyped && !isDatumCoordinate(sectionX1)}
+          />
+          <DatumField
+            label={t('bim.annotationtools.y1')}
+            value={sectionY1}
+            onChange={setSectionY1}
+            invalid={sectionTyped && !isDatumCoordinate(sectionY1)}
+          />
+          <DatumField
+            label={t('bim.datumtools.z1')}
+            value={sectionZ1}
+            onChange={setSectionZ1}
+            invalid={sectionTyped && !isDatumCoordinate(sectionZ1)}
+          />
+          <DatumField
+            label={t('bim.annotationtools.x2')}
+            value={sectionX2}
+            onChange={setSectionX2}
+            invalid={sectionTyped && !isDatumCoordinate(sectionX2)}
+          />
+          <DatumField
+            label={t('bim.annotationtools.y2')}
+            value={sectionY2}
+            onChange={setSectionY2}
+            invalid={sectionTyped && !isDatumCoordinate(sectionY2)}
+          />
+          <DatumField
+            label={t('bim.datumtools.z2')}
+            value={sectionZ2}
+            onChange={setSectionZ2}
+            invalid={sectionTyped && !isDatumCoordinate(sectionZ2)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={sectionCommand === null
+              ? t('bim.datumtools.invalid')
+              : `${t('bim.item.section_box')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.section_box')} ${t('bim.annotationtools.apply')}`}
             disabled={sectionCommand === null}
             onClick={() => {
@@ -229,10 +337,14 @@ export function BimDatumToolsBody() {
             onChange={setCropName}
             inputMode="text"
             name
+            invalid={cropTyped && datumName(cropName) === null}
           />
           <button
             type="button"
             className="concept-panel__action"
+            title={cropCommand === null
+              ? t('bim.datumtools.invalid')
+              : `${t('bim.item.scope_crop')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.scope_crop')} ${t('bim.annotationtools.apply')}`}
             disabled={cropCommand === null}
             onClick={() => {

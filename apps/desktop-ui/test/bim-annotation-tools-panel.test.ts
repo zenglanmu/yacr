@@ -60,6 +60,7 @@ const PANEL_KEYS = [
   'bim.annotationtools.dx',
   'bim.annotationtools.dy',
   'bim.annotationtools.name',
+  'bim.annotationtools.invalid',
 ];
 
 const SECTION_TITLE_KEYS = [
