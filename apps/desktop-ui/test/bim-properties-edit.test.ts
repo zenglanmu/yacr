@@ -460,7 +460,7 @@ test('BimPropertiesBody renders editable rows as controls and preserves read-onl
   assert.ok(source.includes(
     'const display = psetLabel.display !== null && psetLabel.display !== \'\'',
   ));
-  assert.ok(source.includes('const title = pset === null ? undefined : (psetLabel.full ?? undefined)'));
+  assert.ok(source.includes('const title = psetLabel.full ?? label'));
   assert.ok(source.includes('title={title}>{display}</label>'));
   assert.ok(source.includes('title={title}>{display}</span>'));
   assert.ok(source.includes("t('properties.value.edit', { property: label })"));

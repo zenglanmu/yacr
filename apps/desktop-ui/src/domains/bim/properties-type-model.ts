@@ -226,6 +226,25 @@ export function setTypeParameterDraft(
 }
 
 /**
+ * The draft state after the user types `value` into one parameter row.
+ *
+ * Typing the host's current status value drops that row's draft instead of
+ * storing a no-op override, so a later host push is not masked by a stale
+ * draft that happens to equal the old status value. Any other typed value is
+ * stored in the current type scope (dropping drafts of another type).
+ */
+export function typeParameterDraftInput(
+  state: TypeParameterDraftState,
+  typeKey: string,
+  parameter: TypePropertyParameter,
+  value: string,
+): TypeParameterDraftState {
+  return value === parameter.value
+    ? clearTypeParameterDraft(state, typeKey, parameter.name)
+    : setTypeParameterDraft(state, typeKey, parameter.name, value);
+}
+
+/**
  * Remove one parameter's draft after the command is dispatched, so the field
  * falls back to the next host status value. Other parameters keep their drafts.
  */

@@ -265,11 +265,12 @@
    column and a hairline vertical divider, and a right-aligned footer action.
    Every rule in this block owns a property-only `.bim-dock__*` selector; no
    shared palette class is restyled outside the BIM properties body. */
-.bim-dock__properties { display: flex; flex-direction: column; gap: 3px; }
+.bim-dock__properties { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .bim-dock__type {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
   padding: 6px 6px 5px;
   border: 1px solid var(--bim-dock-head-rule);
   border-radius: 0;
@@ -280,10 +281,12 @@
   font-size: 10px;
   letter-spacing: 0;
   line-height: 1.3;
+  overflow-wrap: anywhere;
   text-transform: none;
 }
 .bim-dock__type-field {
   width: 100%;
+  min-width: 0;
   min-height: 26px;
   padding: 0 24px 0 7px;
   border: 1px solid var(--bim-dock-field-edge);
@@ -302,6 +305,7 @@
   color: #303030;
   font: inherit;
   font-size: 11.5px;
+  touch-action: manipulation;
 }
 /* The selector keeps the white surface and dark ink when disabled (no
    selection, no loaded family types, or `SETTYPE` not admitted). */
@@ -312,6 +316,10 @@
   color: #303030;
   -webkit-text-fill-color: #303030;
   cursor: default;
+}
+.bim-dock__type-field:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
 }
 .bim-dock__hint {
   margin: 0;
@@ -325,6 +333,7 @@
   color: #666666;
   font-size: 10.5px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 /* Selection-count strip: mirrors the reference's type-filter row under the
    selector (left-aligned dark count, hairline under it). */
@@ -426,6 +435,7 @@
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .bim-dock__pset-toggle:hover { background: #efefef; }
 .bim-dock__pset-toggle:focus-visible {
@@ -533,6 +543,7 @@
   font: inherit;
   font-size: 11px;
   line-height: 20px;
+  touch-action: manipulation;
 }
 .bim-dock__row-edit-field:hover,
 .bim-dock__row-edit-field:focus-visible {
@@ -568,6 +579,7 @@
   color: #5c5c5c;
   font-size: 10.5px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .bim-dock__type-section {
   display: flex;
@@ -633,6 +645,7 @@
   font: inherit;
   font-size: 11px;
   line-height: 21px;
+  touch-action: manipulation;
 }
 .bim-dock__type-param-value:focus-visible {
   outline: 2px solid var(--focus);
@@ -643,6 +656,8 @@
 }
 .bim-dock__type-param-apply {
   align-self: flex-end;
+  max-width: 100%;
+  min-width: 0;
   min-height: 21px;
   padding: 0 7px;
   border: 1px solid var(--bim-dock-field-edge);
@@ -651,6 +666,10 @@
   color: var(--bim-dock-ink);
   font: inherit;
   font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  touch-action: manipulation;
+  white-space: nowrap;
   cursor: pointer;
 }
 .bim-dock__type-param-apply:hover { background: #e9e9e9; }
@@ -669,10 +688,12 @@
   color: var(--danger);
   font-size: 10.5px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .bim-dock__action {
   min-height: 24px;
   min-width: 86px;
+  max-width: 100%;
   margin-top: 1px;
   margin-left: auto;
   padding: 0 12px;
@@ -682,6 +703,7 @@
   color: var(--bim-dock-ink);
   font: inherit;
   font-size: 11px;
+  touch-action: manipulation;
   cursor: pointer;
 }
 .bim-dock__action:hover { background: #e9e9e9; }

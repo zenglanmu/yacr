@@ -361,7 +361,7 @@ test('the properties body renders pset headings as pure source data', async () =
   assert.ok(source.includes('type="button"'));
   assert.ok(source.includes('className="bim-dock__pset-toggle"'));
   assert.ok(source.includes('aria-expanded={!collapsed}'));
-  assert.ok(source.includes('aria-controls={listId}'));
+  assert.ok(source.includes('aria-controls={collapsed ? undefined : listId}'));
   assert.ok(source.includes('<span className="bim-dock__pset-label">{pset}</span>'));
   assert.ok(source.includes("<Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={11} />"));
   // Default expanded: the local state starts empty and is only toggled on click.
@@ -391,7 +391,7 @@ test('the properties body renders pset headings as pure source data', async () =
   assert.ok(source.includes(
     'const display = psetLabel.display !== null && psetLabel.display !== \'\'',
   ));
-  assert.ok(source.includes('const title = pset === null ? undefined : (psetLabel.full ?? undefined)'));
+  assert.ok(source.includes('const title = psetLabel.full ?? label'));
   assert.ok(source.includes('title={title}>{display}</span>'));
   assert.ok(source.includes('title={title}>{display}</label>'));
   assert.ok(source.includes('{block.rows.map(row => renderRow(row, pset))}'));
