@@ -68,9 +68,9 @@ test('round-11 commands are host-admitted, catalogued, BIM-owned and in the argu
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'LEGEND');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'LOADFAMILYGEOM');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-3),
+    Object.keys(ARGUMENT_COMMANDS).slice(-4, -1),
     ['OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND'],
   );
 });

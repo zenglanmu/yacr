@@ -65,6 +65,9 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // LOADFAMILY/LOADFAMILYTYPE write the BIM definition table.
                 | ExtendedCommandId::LoadFamily
                 | ExtendedCommandId::LoadFamilyType
+                // LOADFAMILYGEOM writes a local block, member entities, INSERT
+                // and any missing source layers into the drawing.
+                | ExtendedCommandId::LoadFamilyGeom
                 // LINKIFC/LINKIFCMODEL/LINKREVIT/LINKREVITMODEL link one
                 // external model into the document (Work-only).
                 | ExtendedCommandId::LinkIfc

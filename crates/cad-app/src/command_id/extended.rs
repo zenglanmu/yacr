@@ -729,6 +729,10 @@ pub enum ExtendedCommandId {
     /// `LOADFAMILYTYPE <path.rfa> <type-name>`: the same import for one exactly
     /// named family type (Work-only).
     LoadFamilyType,
+    /// `LOADFAMILYGEOM <path.rfa|rvt>`: import one Revit family/model file's
+    /// real geometry into the open document as a local block definition plus
+    /// one model-space INSERT (Work-only).
+    LoadFamilyGeom,
     /// `LINKIFC <path.ifc>`: link one IFC model from host-read bytes into the
     /// open document (Work-only).
     LinkIfc,

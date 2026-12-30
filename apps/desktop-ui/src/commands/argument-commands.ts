@@ -34,7 +34,7 @@ import {
 import {
   isBalloonArgument, isBalloonStackArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
   isHoleCalloutArgument, isRevisionArgument, isSurfaceFinishArgument,
-  isDesignTablePathArgument, isLoadFamilyPathArgument, isLoadFamilyTypeArgument,
+  isDesignTablePathArgument, isLoadFamilyGeomPathArgument, isLoadFamilyPathArgument, isLoadFamilyTypeArgument,
   isLinkIfcPathArgument, isLinkRevitPathArgument,
 } from './argument-extras-grammar.ts';
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
@@ -590,4 +590,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   OPENINGPROFILESLAB: ARCHITECTURE_ARGUMENT_COMMANDS.OPENINGPROFILESLAB,
   SCHEDULE: ARCHITECTURE_ARGUMENT_COMMANDS.SCHEDULE,
   LEGEND: ARCHITECTURE_ARGUMENT_COMMANDS.LEGEND,
+  // Round-12 BIM: load one Revit family/model's real geometry as a local block.
+  // Appended last so no shipped row moves (the host `ARGUMENT_SELECTORS` also
+  // appends `LOADFAMILYGEOM` last on its side).
+  LOADFAMILYGEOM: Object.freeze({ parse: isLoadFamilyGeomPathArgument }),
 });

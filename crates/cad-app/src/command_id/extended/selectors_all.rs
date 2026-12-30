@@ -326,6 +326,7 @@ impl ExtendedCommandId {
         Self::BimExport,
         Self::LoadFamily,
         Self::LoadFamilyType,
+        Self::LoadFamilyGeom,
         Self::LinkIfc,
         Self::LinkIfcModel,
         Self::LinkRevit,

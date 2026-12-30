@@ -487,7 +487,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "REVISIONTABLE",
             "SHEETFORMAT",
             "MATEFLIP",
-            "LOFT"
+            "LOFT",
+            // The round-12 BIM family geometry loader.
+            "LOADFAMILYGEOM"
         ]
     );
     assert_eq!(

@@ -254,6 +254,7 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'WALLBYFACE', labelKey: 'bim.item.wall_by_face', icon: 'bimWall', group: 'draw' },
   { id: 'LOADFAMILY', labelKey: 'bim.item.load_family', icon: 'open', group: 'draw' },
   { id: 'LOADFAMILYTYPE', labelKey: 'bim.item.load_family_type', icon: 'copy', group: 'draw' },
+  { id: 'LOADFAMILYGEOM', labelKey: 'bim.item.load_family', icon: 'bimLoadFamily', group: 'draw' },
   { id: 'ROOFBYFACE', labelKey: 'bim.item.roof_by_face', icon: 'bimRoof', group: 'draw' },
   { id: 'WORKPLANESET', labelKey: 'bim.item.work_plane_set', icon: 'axes', group: 'draw' },
   { id: 'WORKPLANESHOW', labelKey: 'bim.item.work_plane_show', icon: 'eye', group: 'draw' },
