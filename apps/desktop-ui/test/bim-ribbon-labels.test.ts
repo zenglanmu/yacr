@@ -58,10 +58,11 @@ test('the four Manage ribbon labels use concise zh-CN/en copy without command na
     assert.equal(zh[key], expected.zh, `${key} zh-CN`);
     assert.equal(en[key], expected.en, `${key} en`);
     for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
+      const oldKey = locale === 'zh-CN' ? 'zh' : 'en';
       const value = catalog[key];
       assert.equal(value.includes(expected.command), false, `${locale} ${key} repeats ${expected.command}: ${value}`);
       assert.doesNotMatch(value, /[()（）]/, `${locale} ${key} keeps a parenthetical: ${value}`);
-      assert.notEqual(value, OLD[key][locale], `${locale} ${key} still uses the old label`);
+      assert.notEqual(value, OLD[key][oldKey], `${locale} ${key} still uses the old label`);
     }
   }
 });
@@ -97,8 +98,9 @@ test('the shortened labels are narrower and the Manage tab still fits 1920 in bo
     assert.ok(labelKeys.includes(key), `Manage tab still renders ${key}`);
     const fontSize = key === 'draw.kind.dimstyle' ? m.largeFont : m.smallFont;
     for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
+      const oldKey = locale === 'zh-CN' ? 'zh' : 'en';
       const newer = labelWidth(catalog[key], fontSize);
-      const older = labelWidth(OLD[key][locale], fontSize);
+      const older = labelWidth(OLD[key][oldKey], fontSize);
       assert.ok(newer < older, `${locale} ${key} is shorter: ${newer}px < ${older}px`);
     }
   }
