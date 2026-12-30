@@ -1,0 +1,73 @@
+/* The BIM view templates panel (`VIEWTEMPLATE SAVE|APPLY|DELETE`).
+   Compact 2026 dock rhythm: 10.5px labels, a 21px field and 18px list rows.
+   Every selector stays inside the panel's own `.bim-viewtemplates` block. */
+.bim-viewtemplates { display: flex; flex-direction: column; gap: 6px; }
+.bim-viewtemplates__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-viewtemplates__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-viewtemplates__name {
+  width: 12rem;
+  height: 21px;
+  min-width: 0;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 11px;
+}
+.bim-viewtemplates__list-wrap { min-width: 0; }
+.bim-viewtemplates__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.bim-viewtemplates__item { min-height: 18px; }
+.bim-viewtemplates__pick {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bim-viewtemplates__pick:hover { background: #f0f0f0; }
+.bim-viewtemplates__pick[aria-pressed="true"] {
+  color: var(--bim-dock-accent, #0078d4);
+  font-weight: 600;
+}
+.bim-viewtemplates__pick:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.bim-viewtemplates__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bim-viewtemplates__error { color: var(--danger); }
+.bim-viewtemplates__empty { margin: 0; }
