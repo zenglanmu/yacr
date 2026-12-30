@@ -12,10 +12,10 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use crate::layers::LayerOverrideSet;
-use cad_app::render_scene::{CadSceneController, DisplaySettings};
-use cad_db::DrawingDatabaseBuilder;
-use cad_domain::{DatabaseId, ObjectId, Revision};
+use crate::render_scene::{CadSceneController, DisplaySettings};
 use cad_representation::SpaceSelection;
+use cad_db::{DrawingDatabase, DrawingDatabaseBuilder};
+use cad_domain::{DatabaseId, ObjectId, Revision};
 
 fn document_drawing(app: &Application) -> &DrawingDatabase {
     &app.workspace.documents[&DocumentId(1)].drawing
