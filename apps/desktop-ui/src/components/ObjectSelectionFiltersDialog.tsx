@@ -99,6 +99,8 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
   const shell = useShell();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const propertyRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const filterItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [terms, setTerms] = useState<readonly SelectionFilterTerm[]>(() => clearSelectionFilterTerms());
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -213,6 +215,39 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
     setSubmitError(null);
   }
 
+  // Single-select listboxes move both selection and focus with the arrow keys
+  // (the same pattern Quick Select uses); Tab otherwise lands on one option.
+  function onPropertyKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    command: string,
+  ) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const index = SELECTION_FILTER_PROPERTIES.findIndex(row => row.command === command);
+    if (index < 0) return;
+    const count = SELECTION_FILTER_PROPERTIES.length;
+    const next = event.key === 'ArrowDown' ? (index + 1) % count
+      : event.key === 'ArrowUp' ? (index - 1 + count) % count
+        : event.key === 'Home' ? 0 : count - 1;
+    const row = SELECTION_FILTER_PROPERTIES[next];
+    if (row === undefined) return;
+    event.preventDefault();
+    changeProperty(row.command);
+    propertyRefs.current[next]?.focus({ preventScroll: true });
+  }
+
+  function onFilterItemKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (terms.length === 0) return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const count = terms.length;
+    const next = event.key === 'ArrowDown' ? (index + 1) % count
+      : event.key === 'ArrowUp' ? (index - 1 + count) % count
+        : event.key === 'Home' ? 0 : count - 1;
+    event.preventDefault();
+    setSelectedIndex(next);
+    setSubmitError(null);
+    filterItemRefs.current[next]?.focus({ preventScroll: true });
+  }
+
   async function applyFilter() {
     const command = expression.command;
     if (!model.hasDocument || command === null || refusal !== null || busy) return;
@@ -241,6 +276,8 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
         role="dialog"
         aria-modal="true"
         aria-labelledby="selection-filter-heading"
+        aria-describedby="selection-filter-pending-note"
+        aria-busy={busy}
         data-testid="selection-filter-dialog"
         tabIndex={-1}
       >
@@ -280,7 +317,9 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
               aria-labelledby="selection-filter-list-heading"
             >
               {terms.length === 0 ? (
-                <p className="selection-filter__list-empty">{t(SELECTION_FILTER_LIST_EMPTY_KEY)}</p>
+                <p className="selection-filter__list-empty" role="presentation">
+                  {t(SELECTION_FILTER_LIST_EMPTY_KEY)}
+                </p>
               ) : (
                 terms.map((term, index) => (
                   <button
@@ -288,9 +327,12 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
                     type="button"
                     role="option"
                     aria-selected={selectedIndex === index}
+                    tabIndex={selectedIndex === index || (selectedIndex === null && index === 0) ? 0 : -1}
+                    ref={element => { filterItemRefs.current[index] = element; }}
                     className="selection-filter__list-item"
                     title={selectionFilterTermText(term)}
                     onClick={() => { setSelectedIndex(index); setSubmitError(null); }}
+                    onKeyDown={event => onFilterItemKeyDown(event, index)}
                   >
                     <span className="selection-filter__list-index">{index + 1}.</span>
                     <span className="selection-filter__list-term">{selectionFilterTermText(term)}</span>
@@ -342,12 +384,14 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
                 <div className="selection-filter__property-heading" role="presentation">
                   {t('selection_filter.properties_heading')}
                 </div>
-                {SELECTION_FILTER_PROPERTIES.map(row => (
+                {SELECTION_FILTER_PROPERTIES.map((row, index) => (
                   <button
                     key={row.id}
                     type="button"
                     role="option"
                     aria-selected={property === row.command}
+                    tabIndex={property === row.command ? 0 : -1}
+                    ref={element => { propertyRefs.current[index] = element; }}
                     className={[
                       'selection-filter__option',
                       property === row.command ? 'is-selected' : '',
@@ -355,6 +399,7 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
                     disabled={busy}
                     title={t(row.labelKey)}
                     onClick={() => changeProperty(row.command)}
+                    onKeyDown={event => onPropertyKeyDown(event, row.command)}
                   >
                     {t(row.labelKey)}
                   </button>
@@ -608,7 +653,7 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
             icon="check"
             iconSize={14}
             disabled={!button('apply').enabled || refusal !== null || busy}
-            title={button('apply').enabled && refusal === null ? undefined : footerHint}
+            title={button('apply').enabled && refusal === null && !busy ? undefined : footerHint}
             aria-describedby="selection-filter-apply-hint"
             onClick={() => { void applyFilter(); }}
           >

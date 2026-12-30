@@ -103,6 +103,7 @@
   font-family: var(--font-ui);
   font-size: 10.5px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .selection-filter__list-item {
   display: flex;
@@ -122,6 +123,11 @@
 .selection-filter__list-item[aria-selected="true"] {
   border-color: var(--line-strong, var(--line));
   background: var(--chrome-2);
+}
+.selection-filter__list-item:focus-visible,
+.selection-filter__option:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .selection-filter__list-index { color: var(--text-muted); }
 .selection-filter__list-term {
@@ -172,6 +178,7 @@
   font-family: var(--font-ui);
   font-size: 10px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .selection-filter__properties {
   display: grid;
@@ -270,6 +277,7 @@
   font-family: var(--font-ui);
   font-size: 10px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .selection-filter__axis {
   display: grid;
@@ -323,6 +331,7 @@
   font-family: var(--font-ui);
   font-size: 10px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .selection-filter__footer .ui-button { min-width: 76px; }
 .selection-filter__footer .ui-button[disabled] {
@@ -332,4 +341,19 @@
 @media (max-width: 640px) {
   .selection-filter__columns { grid-template-columns: minmax(0, 1fr); }
   .selection-filter__properties { grid-template-columns: minmax(0, 1fr); }
+}
+/* Coarse pointers (touch / pen): grow the compact 20px rows to the 40px target
+   the other touch surfaces use; the scrolling body keeps the card in view. */
+@media (pointer: coarse) {
+  .selection-filter__head { height: 44px; }
+  .selection-filter__head .ui-icon-button { width: 40px; height: 40px; }
+  .selection-filter__list-item,
+  .selection-filter__option,
+  .selection-filter__control,
+  .selection-filter__footer .ui-button,
+  .selection-filter__group .ui-button { min-height: 40px; }
+  .selection-filter__control { height: 40px; }
+  .selection-filter__list-item { padding: 6px 8px; }
+  .selection-filter__option { padding: 6px 8px; }
+  .selection-filter__expression-field { height: auto; min-height: 64px; }
 }
