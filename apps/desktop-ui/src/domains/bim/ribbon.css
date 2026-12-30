@@ -531,6 +531,16 @@
   border-radius: 2px;
 }
 
+/* Architecture carries seven panels and eleven large tiles (Select, Build,
+   Circulation, Model, Rooms, Datum), the widest tab in the BIM ribbon. At the
+   base 60px tile minimum it measured 1874px (zh-CN) / 1898px (en), leaving as
+   little as 22px of slack at 1920px; a 50px minimum trims 110px / 90px to
+   1764px / 1808px without touching the 104px small columns or the Modify
+   panel's 438px width. The other tabs keep the base 60px tile. */
+:root[data-domain="bim"] .domain-ribbon .ribbon__panels[data-tab="bim.architecture"] .ribbon-panel__group.is-large .ribbon-button {
+  min-width: 50px;
+}
+
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button .icon {
   /* The 2026 reference draws large glyphs at ~32px. This is a BIM-scope CSS
      override of the shared `RibbonButton` (which keeps its 26px default for
