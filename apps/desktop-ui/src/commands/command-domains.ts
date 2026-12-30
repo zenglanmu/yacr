@@ -112,6 +112,8 @@ const BIM_COMMANDS = set([
   'SCHEDULEREFRESH',
   // The round-22 BIM in-place legend refresh.
   'LEGENDREFRESH',
+  // The round-23 BIM family type row lifecycle (rename/delete).
+  'FAMILYTYPE',
 ]);
 
 /**

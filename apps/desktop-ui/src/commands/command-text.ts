@@ -340,6 +340,11 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `LEGENDREFRESH <name...>`: the legend name is user data matched verbatim,
   // so the tail keeps its typed spelling/spaces.
   LEGENDREFRESH: () => true,
+  // `FAMILYTYPE DELETE|RENAME <family> <type> [<new-type>]`: the family, type
+  // and new type names are stored text matched exactly, so the tail keeps its
+  // typed spelling, spaces and quotes byte for byte (the action keyword stays
+  // case-insensitive in the host parser).
+  FAMILYTYPE: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

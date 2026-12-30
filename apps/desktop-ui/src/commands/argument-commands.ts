@@ -93,6 +93,7 @@ const {
   SPACETAG: _spaceTagGrammar,
   SCHEDULEREFRESH: _scheduleRefreshGrammar,
   LEGENDREFRESH: _legendRefreshGrammar,
+  FAMILYTYPE: _familyTypeGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -667,4 +668,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // Round-22 BIM: the in-place legend refresh. Appended after `SCHEDULEREFRESH`
   // so the table order matches the Rust `ARGUMENT_SELECTORS`.
   LEGENDREFRESH: ARCHITECTURE_ARGUMENT_COMMANDS.LEGENDREFRESH,
+  // Round-23 BIM: the family type row lifecycle. Appended after `LEGENDREFRESH`
+  // so the table order matches the Rust `ARGUMENT_SELECTORS`.
+  FAMILYTYPE: ARCHITECTURE_ARGUMENT_COMMANDS.FAMILYTYPE,
 });

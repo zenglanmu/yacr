@@ -174,6 +174,15 @@ test('round-22 LEGENDREFRESH is suggested by prefix and marked supported', () =>
   }
 });
 
+test('round-23 FAMILYTYPE is suggested by prefix and marked supported', () => {
+  for (const query of ['FAMILYTYPE', 'FAMILY', 'FAM']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'FAMILYTYPE');
+    assert.ok(row, `FAMILYTYPE is suggested for ${query}`);
+    assert.equal(row.supported, true, `FAMILYTYPE is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

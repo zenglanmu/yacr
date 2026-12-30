@@ -129,8 +129,16 @@
 // * `LEGENDREFRESH <name...>` (the trimmed rest of the line is the legend name,
 //   `1..=64` characters without control characters; spaces and case are
 //   preserved)
+// * `FAMILYTYPE DELETE <family> <type>` / `FAMILYTYPE RENAME <family> <type>
+//   <new-type>` (quoted/unquoted fields with the `FAMILYTYPEEDIT` rules; the
+//   action is case-insensitive `DELETE`/`RENAME`, the name fields are trimmed
+//   `1..=64` characters)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
-import { isFamilyTypeEditArgument, isSetTypeArgument } from './argument-extras-grammar.ts';
+import {
+  isFamilyTypeArgument,
+  isFamilyTypeEditArgument,
+  isSetTypeArgument,
+} from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
 
 /** The first `count` tokens are all decimal shapes. */
@@ -704,5 +712,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   LEGENDREFRESH: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isLegendRefreshArgument(argument),
+  }),
+  // Round-23 BIM: the family type row lifecycle.
+  FAMILYTYPE: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isFamilyTypeArgument(argument),
   }),
 });

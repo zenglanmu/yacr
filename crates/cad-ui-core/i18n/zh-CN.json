@@ -11457,5 +11457,11 @@
   "bim.datumtools.invalid": "请输入有效的数值与名称。",
   "bim.dock.properties.type_value_invalid": "请输入有效的参数值。",
   "bim.item.area_tag": "面积标记",
-  "bim.item.space_tag": "空间标记"
+  "bim.item.space_tag": "空间标记",
+  "bim.placement.tables.legend_refresh_name": "图例名称",
+  "bim.placement.tables.legend_refresh": "刷新图例",
+  "bim.placement.tables.legend_refresh_invalid": "请输入有效的图例名称。",
+  "bim.families.new_type_name": "新类型名称",
+  "bim.families.rename_type": "重命名类型",
+  "bim.families.delete_type": "删除类型"
 }

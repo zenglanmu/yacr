@@ -9,6 +9,8 @@ use crate::grips::GripId;
 
 mod arch;
 mod component_pattern;
+mod family_type;
+pub use family_type::FamilyTypeInput;
 mod dash_layer;
 mod datum_axis;
 mod datum_plane;
