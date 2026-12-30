@@ -269,8 +269,25 @@ impl SolidModeler for BlockingBooleanModeler {
     }
 }
 
-/// A modeler that answers one extrusion request with two shells, so the answer
-/// is not a single closed solid.
+/// A disjoint copy of a closed shell shifted along X.
+fn shifted_shell(mut shell: cad_domain::BrepShell, id: u32, dx: f64) -> cad_domain::BrepShell {
+    shell.id = id;
+    for face in &mut shell.faces {
+        if let cad_domain::BrepSurface::Plane { origin, .. } = &mut face.surface {
+            origin.x += dx;
+        }
+        for edge in face.loops.iter_mut().flat_map(|l| l.edges.iter_mut()) {
+            if let BrepCurve::Line { start, end } = edge {
+                start.x += dx;
+                end.x += dx;
+            }
+        }
+    }
+    shell
+}
+
+/// A modeler that answers with two disjoint closed unit boxes (shifted along X),
+/// so the answer tessellates cleanly but is not a single closed solid.
 struct TwoShellModeler;
 
 impl SolidModeler for TwoShellModeler {
@@ -309,7 +326,7 @@ impl SolidModeler for TwoShellModeler {
             SolidOperation::ExtrudeProfile { .. }
         ));
         let mut brep = unit_box();
-        let shell = brep.shells[0].clone();
+        let shell = shifted_shell(brep.shells[0].clone(), 1, 2.0);
         brep.shells.push(shell);
         Ok(SolidResult {
             stamp: request.stamp.clone(),
@@ -320,7 +337,6 @@ impl SolidModeler for TwoShellModeler {
         })
     }
 }
-
 fn create_seed_mullion_h(app: &mut Application, session: &mut SessionState) -> EntityId {
     let outcome = execute(
         app,
@@ -331,7 +347,6 @@ fn create_seed_mullion_h(app: &mut Application, session: &mut SessionState) -> E
     .expect("seed MULLIONH");
     EntityId(outcome.objects[0].0)
 }
-
 #[test]
 fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
     let (mut app, mut session) = app_with(vec![seed_line()]);
@@ -353,7 +368,6 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
         .map(|entity| entity.draw_order)
         .max()
         .expect("a seeded drawing has entities");
-
     let outcome = execute(
         &mut app,
         &mut session,
@@ -374,7 +388,6 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
     assert_eq!(after.bims.len(), before.bims.len() + 1);
     assert_eq!((after.undo, after.redo), (before.undo + 1, 0));
     assert_eq!(undo_depth(&app), before.undo + 1);
-
     let entity = drawing(&app).entity(id).expect("created mullion row");
     assert_eq!(entity.object.type_key, "AcDb3dSolid");
     assert_eq!(entity.layer, MULLION_LAYER, "session active layer");
@@ -388,7 +401,6 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
         .exact_brep()
         .expect("the mullion keeps its exact B-Rep");
     assert_eq!(brep.shells.len(), 1, "one connected closed shell");
-
     {
         let calls = calls.lock().unwrap();
         assert_eq!(calls.len(), 1, "one extrusion for one horizontal mullion");
@@ -438,7 +450,6 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
             "the section is counter-clockwise about +X (normal x = {normal_x})"
         );
     }
-
     let element = drawing(&app)
         .bim_element(id)
         .expect("the mullion carries BIM identity");
@@ -459,7 +470,6 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
     }
     assert_text(element, "Level", "Name", "Roof Level");
     assert_real(element, "Level", "BaseOffset", 0.0);
-
     assert_eq!(outcome.diagnostics.len(), 1);
     let diagnostic = &outcome.diagnostics[0];
     assert_eq!(diagnostic.code, "mullion.created");
@@ -481,7 +491,6 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
             diagnostic.message
         );
     }
-
     execute(
         &mut app,
         &mut session,
@@ -513,7 +522,6 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
     assert_real(restored_element, "Dimensions", "Volume", 0.5);
     assert_eq!(undo_depth(&app), before.undo + 1);
 }
-
 #[test]
 fn mullionh_names_explicit_auto_shared_with_vertical_and_duplicates() {
     let (mut app, mut session) = app_with(vec![seed_line()]);
@@ -542,7 +550,6 @@ fn mullionh_names_explicit_auto_shared_with_vertical_and_duplicates() {
         let stored = element.name.clone().expect("element name");
         (id, stored)
     };
-
     let (first, first_name) = create(&mut app, &mut session, None);
     assert_eq!(
         first_name, "Mullion 2",
@@ -560,10 +567,8 @@ fn mullionh_names_explicit_auto_shared_with_vertical_and_duplicates() {
         "Title",
         "Mullion 2",
     );
-
     let (_, second_name) = create(&mut app, &mut session, None);
     assert_eq!(second_name, "Mullion 3");
-
     let (third, third_name) = create(&mut app, &mut session, Some("  Lobby Horizontal  "));
     assert_eq!(third_name, "Lobby Horizontal", "the stored name is trimmed");
     assert_text(
@@ -572,40 +577,33 @@ fn mullionh_names_explicit_auto_shared_with_vertical_and_duplicates() {
         "Name",
         "Lobby Horizontal",
     );
-
     let (fourth, fourth_name) = create(&mut app, &mut session, Some("Lobby Horizontal"));
     assert_eq!(
         fourth_name, "Lobby Horizontal",
         "explicit duplicate horizontal names are allowed"
     );
     assert_ne!(third, fourth);
-
     let (_, fifth_name) = create(&mut app, &mut session, Some("Vertical Existing"));
     assert_eq!(
         fifth_name, "Vertical Existing",
         "an explicit horizontal name may duplicate a vertical one"
     );
-
     let (_, sixth_name) = create(&mut app, &mut session, None);
     assert_eq!(
         sixth_name, "Mullion 7",
         "auto_name counts every stored mullion row, vertical and horizontal"
     );
-
     let sixty_four = "h".repeat(64);
     let (_, seventh_name) = create(&mut app, &mut session, Some(sixty_four.as_str()));
     assert_eq!(seventh_name, sixty_four, "a 64-character name is accepted");
-
     assert_eq!(category_ids(drawing(&app), "mullion").len(), 8);
     assert_eq!(calls.lock().unwrap().len(), 8);
     assert_eq!(undo_depth(&app), 8);
 }
-
 #[test]
 fn mullionh_refuses_bad_coordinates_sizes_names_and_payloads() {
     let (mut app, mut session) = app_with(vec![seed_line()]);
     let calls = with_modeler(&mut app);
-
     for value in [
         f64::NAN,
         f64::INFINITY,
@@ -630,7 +628,6 @@ fn mullionh_refuses_bad_coordinates_sizes_names_and_payloads() {
             refuse(&mut app, &mut session, payload, marker);
         }
     }
-
     for value in [
         0.0,
         -1.0,
@@ -647,7 +644,6 @@ fn mullionh_refuses_bad_coordinates_sizes_names_and_payloads() {
             refuse(&mut app, &mut session, payload, "mullionh.size");
         }
     }
-
     let long_name = "x".repeat(65);
     for name in ["", "   ", "bad\nname", "\t", long_name.as_str()] {
         refuse(
@@ -657,7 +653,6 @@ fn mullionh_refuses_bad_coordinates_sizes_names_and_payloads() {
             "mullionh.name",
         );
     }
-
     refuse(
         &mut app,
         &mut session,
@@ -679,14 +674,12 @@ fn mullionh_refuses_bad_coordinates_sizes_names_and_payloads() {
         mullion_payload(0.0, 0.0, 0.0, 1.0, 0.2, 0.1, None),
         "mullionh.payload",
     );
-
     assert!(
         calls.lock().unwrap().is_empty(),
         "no refusal reaches the modeler"
     );
     assert_eq!(undo_depth(&app), 0);
 }
-
 #[test]
 fn mullionh_accepts_the_inclusive_extent_bounds() {
     let (mut app, mut session) = app_with(vec![seed_line()]);
@@ -735,7 +728,6 @@ fn mullionh_accepts_the_inclusive_extent_bounds() {
         ],
     );
 }
-
 #[test]
 fn mullionh_refuses_without_a_modeler_and_while_the_kernel_is_busy() {
     let (mut app, mut session) = app_with(vec![seed_line()]);
@@ -745,7 +737,6 @@ fn mullionh_refuses_without_a_modeler_and_while_the_kernel_is_busy() {
         mullionh_payload(0.0, 0.0, 0.0, 1.0, 0.2, 0.1, None),
         "unsupported-runtime: solid-modeler",
     );
-
     let calls = with_modeler(&mut app);
     let seed = create_seed_mullion_h(&mut app, &mut session);
     let seed_entity = drawing(&app).entity(seed).expect("seed mullion").clone();
@@ -778,7 +769,6 @@ fn mullionh_refuses_without_a_modeler_and_while_the_kernel_is_busy() {
     )
     .expect("hold the boolean slot");
     assert!(app.solid_boolean_running(), "the kernel slot is held");
-
     let before = state(&app);
     let error = execute(
         &mut app,
@@ -799,11 +789,9 @@ fn mullionh_refuses_without_a_modeler_and_while_the_kernel_is_busy() {
         1,
         "the busy horizontal mullion never reaches the modeler"
     );
-
     release.store(true, Ordering::SeqCst);
     app.abort_solid_boolean();
 }
-
 #[test]
 fn mullionh_refuses_a_non_single_closed_solid_answer_without_writing() {
     let (mut app, mut session) = app_with(vec![seed_line()]);
@@ -821,7 +809,6 @@ fn mullionh_refuses_a_non_single_closed_solid_answer_without_writing() {
     assert_eq!(state(&app), before, "a bad solid answer writes nothing");
     assert_eq!(undo_depth(&app), 0, "a bad solid answer adds no undo step");
 }
-
 #[test]
 fn mullionh_round_trips_through_snapshot_and_reopen() {
     let mut host = HostController::with_blank_document([800.0, 600.0]).expect("blank");
@@ -860,7 +847,6 @@ fn mullionh_round_trips_through_snapshot_and_reopen() {
     assert_eq!(outcome.objects.len(), 1);
     let id = EntityId(outcome.objects[0].0);
     assert_eq!(calls.lock().unwrap().len(), 1);
-
     let snapshot = host.snapshot_document().expect("snapshot");
     let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("reopen");
     reopened
@@ -870,7 +856,6 @@ fn mullionh_round_trips_through_snapshot_and_reopen() {
             Some("mullionh.ymodel".into()),
         )
         .expect("install");
-
     let reopened_document = reopened.document_id;
     let db = &reopened.application.workspace.documents[&reopened_document].drawing;
     let ids = category_ids(db, "mullion");
@@ -903,7 +888,6 @@ fn mullionh_round_trips_through_snapshot_and_reopen() {
     }
     assert_eq!(db.entities().count(), 2, "the seed line plus the mullion");
 }
-
 #[test]
 fn vertical_and_horizontal_mullions_extrude_on_different_axes() {
     let (mut app, mut session) = app_with(vec![seed_line()]);
@@ -922,7 +906,6 @@ fn vertical_and_horizontal_mullions_extrude_on_different_axes() {
         mullionh_payload(1.0, 2.0, 3.0, 7.0, 5.0, 6.0, None),
     )
     .expect("MULLIONH");
-
     {
         let calls = calls.lock().unwrap();
         assert_eq!(calls.len(), 2);
@@ -940,7 +923,6 @@ fn vertical_and_horizontal_mullions_extrude_on_different_axes() {
         );
         assert_eq!(vertical.distance, 4.0, "vertical length is its height");
         assert_eq!(horizontal.distance, 7.0, "horizontal length is its length");
-
         // Vertical section: XY plane at z = 3, width 5 along X, depth 6 along Y.
         assert_eq!(vertical.curves, 4);
         for curve in &vertical.profile {
