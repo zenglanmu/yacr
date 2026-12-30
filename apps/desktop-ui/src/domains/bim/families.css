@@ -86,3 +86,23 @@
 .bim-families__pick:hover { text-decoration: underline; }
 .bim-families__pick[aria-pressed="true"] { color: var(--bim-dock-accent, #0078d4); }
 .bim-families__pick:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+
+/* Family type management (`FAMILYTYPE RENAME` / `FAMILYTYPE DELETE`): the
+   same compact label/field/action rhythm as the parameter edit section. */
+.bim-families__manage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--bim-dock-rule, #ececec);
+}
+.bim-families__manage-title { margin: 0; font-size: 11px; font-weight: 600; }
+.bim-families__manage-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-families__manage-actions { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -25,8 +25,10 @@ import type { FamilyTypeView } from './family-model.ts';
 import {
   editableFamilyParameterNames,
   familyParameterCurrentValue,
+  familyTypeDeleteCommand,
   familyTypeEditCommand,
   familyTypeEditSelection,
+  familyTypeRenameCommand,
   findFamilyTypeView,
 } from './family-edit-model.ts';
 import './families.css';
@@ -45,6 +47,7 @@ export function BimFamiliesBody() {
   const [typeName, setTypeName] = useState('');
   const [parameter, setParameter] = useState('');
   const [valueDraft, setValueDraft] = useState<string | null>(null);
+  const [newTypeName, setNewTypeName] = useState('');
 
   const selectType = (typeId: string) => {
     if (busyType !== null) return;
@@ -69,6 +72,13 @@ export function BimFamiliesBody() {
   const editCommand = familyTypeEditCommand({ family, typeName, parameter, value });
   const editInvalid = editCommand === null
     && (family !== '' || typeName !== '' || parameter !== '' || value !== '');
+  // The manage controls reuse the current family/type fields. Rename keeps the
+  // model command valid for an unchanged name so the host still owns the write
+  // rules, but the panel disables the no-op button locally.
+  const deleteCommand = familyTypeDeleteCommand({ family, typeName });
+  const renameCommand = familyTypeRenameCommand({ family, typeName, newName: newTypeName });
+  const renameSameName = typeName.trim() !== ''
+    && newTypeName.trim() === typeName.trim();
 
   const pickType = (familyName: string, type: FamilyTypeView) => {
     const selection = familyTypeEditSelection(familyName, type);
@@ -159,6 +169,45 @@ export function BimFamiliesBody() {
             {t('bim.family.edit.invalid')}
           </p>
         ) : null}
+      </section>
+      <section
+        className="bim-families__manage"
+        aria-label={`${t('bim.families.rename_type')} / ${t('bim.families.delete_type')}`}
+      >
+        <h4 className="bim-families__manage-title">{t('bim.families.rename_type')}</h4>
+        <label className="bim-families__manage-field">
+          <span>{t('bim.families.new_type_name')}</span>
+          <input
+            className="bim-families__edit-input bim-families__manage-input"
+            value={newTypeName}
+            aria-label={t('bim.families.new_type_name')}
+            onChange={event => setNewTypeName(event.currentTarget.value)}
+          />
+        </label>
+        <div className="bim-families__manage-actions">
+          <button
+            type="button"
+            className="concept-panel__action bim-families__manage-rename"
+            disabled={renameCommand === null || renameSameName}
+            onClick={() => {
+              if (renameCommand === null || renameSameName) return;
+              shell.runCommand(renameCommand);
+            }}
+          >
+            {t('bim.families.rename_type')}
+          </button>
+          <button
+            type="button"
+            className="concept-panel__action bim-families__manage-delete"
+            disabled={deleteCommand === null}
+            onClick={() => {
+              if (deleteCommand === null) return;
+              shell.runCommand(deleteCommand);
+            }}
+          >
+            {t('bim.families.delete_type')}
+          </button>
+        </div>
       </section>
       {families.length === 0 ? (
         <p className="concept-panel__hint">{t('bim.families.empty')}</p>
