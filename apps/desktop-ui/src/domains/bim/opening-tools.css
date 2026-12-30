@@ -1,0 +1,37 @@
+/* The BIM opening-tools panel (`OPENINGPROFILE` / `OPENINGPROFILESLAB` / `OPENINGFREE`). */
+.bim-openingtools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bim-openingtools__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bim-openingtools__group-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bim-openingtools__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-openingtools__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-openingtools__field .bim-openingtools__input,
+.bim-openingtools__field .bim-openingtools__select {
+  width: 5.5rem;
+}
+.bim-openingtools__error {
+  margin: 0;
+}
