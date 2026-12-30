@@ -85,12 +85,12 @@
 //! `mullionh.payload`, `mullionh.kernel_busy`, `mullionh.solid`).
 //!
 //! It shares the vertical mullion's BIM category `mullion`, and therefore its
-//! `Dimensions` pset uses `Length`/`Height`/`Depth` (`Volume = length * height
-//! * depth`) instead of `Width`. Auto-naming still calls `auto_name(drawing,
-//! "mullion", "Mullion")`, so vertical and horizontal mullions advance one
-//! shared count; explicit duplicate names remain allowed. The success
-//! diagnostic stays on `mullion.created` and names `MULLIONH`, the element,
-//! position, dimensions, volume and entity id.
+//! `Dimensions` pset uses `Length`/`Height`/`Depth` (`Volume = length * height * depth`) instead of `Width`.
+//! Auto-naming still calls `auto_name(drawing, "mullion", "Mullion")`, so
+//! vertical and horizontal mullions advance one shared count; explicit
+//! duplicate names remain allowed. The success diagnostic stays on
+//! `mullion.created` and names `MULLIONH`, the element, position, dimensions,
+//! volume and entity id.
 //!
 //! Wiring for the horizontal form: add `CommandId::MullionH`,
 //! `ArchCommand::MullionH(MullionHInput { x, y, z, length, height, depth, name })`,
