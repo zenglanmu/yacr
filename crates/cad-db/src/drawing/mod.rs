@@ -65,6 +65,7 @@ mod source_surfaces;
 mod style_edit;
 mod transaction;
 mod units_display;
+mod view_templates;
 mod views;
 mod worksets;
 
@@ -138,6 +139,10 @@ pub use style_edit::{
 };
 pub use transaction::DrawingTransaction;
 pub use units_display::{AngleFormat, LengthFormat, UnitsDisplay, UNITS_MAX_PRECISION};
+pub use view_templates::{
+    ViewTemplate, ViewTemplates, ViewTemplatesPatch, VIEW_TEMPLATES_MAX_TEMPLATES,
+    VIEW_TEMPLATES_NAME_MAX_CHARS, VIEW_TEMPLATE_VISUAL_STYLES,
+};
 pub use views::{ViewPatch, ViewWrite};
 pub use worksets::{Worksets, WorksetsPatch, WORKSETS_MAX_WORKSETS, WORKSETS_NAME_MAX_CHARS};
 include!("entity_geometry.rs");

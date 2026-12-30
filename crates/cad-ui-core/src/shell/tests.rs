@@ -88,6 +88,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         sheet_format: None,
         active_workset: None,
         worksets: None,
+        view_templates: None,
         visual_style: Some("SHADED".into()),
         msaa_mode: None,
         guide_style: None,

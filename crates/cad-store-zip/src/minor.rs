@@ -75,6 +75,7 @@
 //! | project phase settings (`tables/phases.json`) | `103` | the active phase and the ordered phase list |
 //! | area color scheme (`tables/color-schemes.json`) | `104` | the `"Area"` scheme's ordered rules |
 //! | project worksets (`tables/worksets.json`) | `105` | the workset list, assignments and `SYNC` checkpoint |
+//! | view templates (`tables/view-templates.json`) | `106` | the named view-state templates |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -432,8 +433,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_SYMMETRIC_RADIALS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
     FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_ELLIPSE,
     FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_TEXT_MIRROR,
-    FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_WELDMENT,
-    FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
-    FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
-    FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_WORKSETS, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE,
+    FORMAT_MINOR_VIEW_TEMPLATES, FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST,
+    FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES, FORMAT_MINOR_WELDMENT_GUSSETS,
+    FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS, FORMAT_MINOR_WELDMENT_WELDS,
+    FORMAT_MINOR_WORKSETS, FORMAT_MINOR_XREF_PATH_TYPE,
 };

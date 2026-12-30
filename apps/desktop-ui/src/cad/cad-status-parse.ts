@@ -117,6 +117,15 @@ export function parseCadStatus(value: unknown): CadStatus {
       || status.worksets.some(entry => typeof entry !== 'string'))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The document view-template names are optional for older hosts and omitted
+  // when the drawing stores no view-template table. When present they must be
+  // an array of strings (an empty array is legal); `null`, a non-array or any
+  // non-string element is refused, never coerced.
+  if (status.viewTemplates !== undefined
+    && (!Array.isArray(status.viewTemplates)
+      || status.viewTemplates.some(entry => typeof entry !== 'string'))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The canvas anti-aliasing token is optional for older hosts, but a present
   // value must be one of the three real schema tokens: a guess would show a
   // wrong anti-aliasing state in Model Info.

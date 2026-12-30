@@ -80,6 +80,7 @@ mod systems;
 mod tag;
 mod toposurface;
 mod translate;
+mod view_templates;
 mod welds;
 mod work_plane;
 mod worksharing;

@@ -82,6 +82,8 @@
 // * `OPENINGPROFILESLAB <FLOOR|ROOF> <x> <y> <width> <depth> <CIRCLE|ELLIPSE>`
 // * `SCHEDULE <x> <y> [title]` (title may contain spaces)
 // * `LEGEND <x> <y> [title]` (title may contain spaces)
+// * `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]` (action
+//   case-insensitive; name is the whole remaining text and may contain spaces)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -427,6 +429,17 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
       return parts.length >= 2
         && isSignedDecimal(parts[0])
         && isSignedDecimal(parts[1]);
+    },
+  }),
+  VIEWTEMPLATE: Object.freeze({
+    parse: (argument: string) => {
+      const text = argument.trim();
+      if (text === '') return true;
+      const parts = tokens(text);
+      const action = parts[0].toUpperCase();
+      if (action === 'LIST') return parts.length === 1;
+      if (action === 'SAVE' || action === 'APPLY' || action === 'DELETE') return parts.length >= 2;
+      return false;
     },
   }),
 });

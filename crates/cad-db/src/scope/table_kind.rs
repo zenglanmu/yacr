@@ -254,6 +254,12 @@ pub enum TableKind {
     /// [`TableKind::Sections`]; contributes the minor-105 tier and is written
     /// only when a record exists.
     Worksets,
+    /// Document-level view templates (`tables/view-templates.json`): a row
+    /// array of named view states (visual style, shadow switches, annotation
+    /// scale and plan view range) sorted by name. Document content like
+    /// [`TableKind::Sections`]; contributes the minor-106 tier and is written
+    /// only when the table holds at least one template.
+    ViewTemplates,
 }
 /// The set of persisted rows one commit made stale.
 ///

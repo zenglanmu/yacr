@@ -124,6 +124,9 @@ pub enum ArchCommand {
     OpeningProfileSlab(OpeningProfileSlabInput),
     Schedule(ScheduleInput),
     Legend(LegendInput),
+    /// Round-13 BIM: named view templates (`VIEWTEMPLATE SAVE|APPLY|DELETE
+    /// <name>` / `VIEWTEMPLATE [LIST]`).
+    ViewTemplate(ViewTemplateInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -680,6 +683,15 @@ pub struct LegendInput {
     pub x: f64,
     pub y: f64,
     pub title: Option<String>,
+}
+
+/// `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`: the action
+/// word (matched case-insensitively by the host) and the optional template name
+/// (the remaining text, trimmed; names may contain spaces).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ViewTemplateInput {
+    pub action: String,
+    pub name: Option<String>,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

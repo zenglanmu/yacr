@@ -69,6 +69,7 @@ const {
   OPENINGPROFILESLAB: _openingProfileSlabGrammar,
   SCHEDULE: _scheduleGrammar,
   LEGEND: _legendGrammar,
+  VIEWTEMPLATE: _viewTemplateGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -594,4 +595,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // Appended last so no shipped row moves (the host `ARGUMENT_SELECTORS` also
   // appends `LOADFAMILYGEOM` last on its side).
   LOADFAMILYGEOM: Object.freeze({ parse: isLoadFamilyGeomPathArgument }),
+  // Round-13 BIM: named view templates (`VIEWTEMPLATE SAVE|APPLY|DELETE <name>`
+  // / `VIEWTEMPLATE [LIST]`). Appended after `LOADFAMILYGEOM` so the table order
+  // matches the Rust `ARGUMENT_SELECTORS`.
+  VIEWTEMPLATE: ARCHITECTURE_ARGUMENT_COMMANDS.VIEWTEMPLATE,
 });

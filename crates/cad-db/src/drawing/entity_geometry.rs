@@ -460,6 +460,9 @@ pub struct DrawingDatabase {
     /// Document-level project worksets (`tables/worksets.json`, minor 105).
     /// `None` when the document has no workset record.
     pub(crate) worksets: Option<Worksets>,
+    /// Document-level view templates (`tables/view-templates.json`, minor 106).
+    /// `None` when the document has no view template table.
+    pub(crate) view_templates: Option<ViewTemplates>,
     /// Persisted construction guides (`tables/guides.json`, minor 26). Empty for
     /// a document without guides.
     pub(crate) guides: cad_domain::guide::GuideTable,

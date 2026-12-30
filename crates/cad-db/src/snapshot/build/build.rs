@@ -170,6 +170,12 @@ impl DrawingDatabase {
         if !worksets.is_empty() {
             tables.set(TableKind::Worksets, worksets);
         }
+        // Document-level view templates (minor 106). Written only when a table
+        // exists, so a document without view templates keeps its lower minor.
+        let view_templates = super::super::view_templates::encode_view_templates(self);
+        if !view_templates.is_empty() {
+            tables.set(TableKind::ViewTemplates, view_templates);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

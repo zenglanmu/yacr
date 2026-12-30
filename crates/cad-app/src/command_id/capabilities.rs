@@ -252,6 +252,9 @@ impl CommandId {
                 | Self::OpeningProfileSlab
                 | Self::Schedule
                 | Self::Legend
+                // The round-13 BIM write: named view templates capture and
+                // apply document display/scale state, so it is Work-only.
+                | Self::ViewTemplate
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

@@ -1167,6 +1167,10 @@ pub enum CommandId {
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,
+    /// `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`
+    /// (Work-only): persist, apply, delete or list named view templates in
+    /// `tables/view-templates.json`.
+    ViewTemplate,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

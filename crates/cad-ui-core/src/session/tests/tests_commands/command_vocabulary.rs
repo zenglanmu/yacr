@@ -187,6 +187,7 @@ command_selector_contract! {
     OpeningProfileSlab => "OPENINGPROFILESLAB",
     Schedule => "SCHEDULE",
     Legend => "LEGEND",
+    ViewTemplate => "VIEWTEMPLATE",
     CheckSystems => "CHECKSYSTEMS",
     SystemBrowser => "SYSTEMBROWSER",
     MaterialTakeoff => "MATERIALTAKEOFF",

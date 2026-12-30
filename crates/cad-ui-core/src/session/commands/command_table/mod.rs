@@ -14,6 +14,7 @@ mod extended_surfaces;
 mod io;
 mod r10;
 mod r11;
+mod r12;
 mod r3;
 mod r5;
 mod r6;
@@ -32,7 +33,8 @@ const TOTAL: usize = base::ROWS.len()
     + r8::ROWS.len()
     + r9::ROWS.len()
     + r10::ROWS.len()
-    + r11::ROWS.len();
+    + r11::ROWS.len()
+    + r12::ROWS.len();
 
 /// Copy every part into one fixed array. The seed row is overwritten; the
 /// concatenation is a pure const operation, so `TABLE` is still compile-time.
@@ -68,6 +70,7 @@ pub(super) static TABLE: [Row; TOTAL] = {
             r9::ROWS,
             r10::ROWS,
             r11::ROWS,
+            r12::ROWS,
         ],
     );
     out

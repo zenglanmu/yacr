@@ -225,6 +225,9 @@ pub const OPENINGPROFILESLAB_SELECTOR: &str = "OPENINGPROFILESLAB";
 pub const SCHEDULE_SELECTOR: &str = "SCHEDULE";
 /// `LEGEND <x> <y> [title]`: one static model-space family/type legend.
 pub const LEGEND_SELECTOR: &str = "LEGEND";
+/// `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`: named view
+/// templates stored in `tables/view-templates.json`.
+pub const VIEWTEMPLATE_SELECTOR: &str = "VIEWTEMPLATE";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -833,4 +836,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // `LOADFAMILYGEOM <path.rfa|rvt>`: load one family/model's real geometry
     // into the document as a local block (appended last so no shipped row moves).
     "LOADFAMILYGEOM",
+    // `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`: named
+    // view templates (appended last so no shipped row moves).
+    VIEWTEMPLATE_SELECTOR,
 ];

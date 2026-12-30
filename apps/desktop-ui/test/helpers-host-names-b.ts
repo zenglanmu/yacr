@@ -182,6 +182,8 @@ export const HOST_NAMES_TAIL: string[] = [
   // Round-11 BIM: non-rectangular slab openings, the static schedule and the
   // static legend.
   'OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND',
+  // Round-13 BIM: named view templates.
+  'VIEWTEMPLATE',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

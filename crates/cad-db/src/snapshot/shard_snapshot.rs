@@ -193,6 +193,8 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::ColorScheme => "tables/color-schemes.json",
         // Document-level project worksets (minor 105).
         TableKind::Worksets => "tables/worksets.json",
+        // Document-level view templates (minor 106).
+        TableKind::ViewTemplates => "tables/view-templates.json",
     }
 }
 /// The archive entry carrying model metadata.

@@ -440,6 +440,12 @@ pub struct CadStatus {
     /// the static active readout when it is missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub worksets: Option<Vec<String>>,
+    /// The document's stored view-template names (`tables/view-templates.json`
+    /// rows, sorted by name), or **absent** when the document stores no view
+    /// templates (or on an older host). Additive: the BIM View Templates panel
+    /// lists them from this projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view_templates: Option<Vec<String>>,
     /// The session's 3D **body** visual-style token (`WIREFRAME`/`SHADED`), or
     /// absent without a document; session state only, and the Styles tray highlights it.
     #[serde(skip_serializing_if = "Option::is_none")]

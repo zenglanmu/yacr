@@ -294,5 +294,8 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'OPENINGPROFILESLAB', labelKey: 'bim.item.opening', icon: 'bimOpening', group: 'draw' },
   { id: 'SCHEDULE', labelKey: 'bim.item.schedule', icon: 'bimSchedule', group: 'draw' },
   { id: 'LEGEND', labelKey: 'bim.item.color_fill_legend', icon: 'bimColorFillLegend', group: 'draw' },
+  // Round-13 BIM: named view templates (persisted view state). Appended last so
+  // no shipped row moves; the label reuses the existing BIM Views catalog key.
+  { id: 'VIEWTEMPLATE', labelKey: 'bim.panel.views', icon: 'settings', group: 'draw' },
 
 ]);

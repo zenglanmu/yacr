@@ -229,6 +229,7 @@ impl super::super::CadSession {
             "COORDINATIONREVIEW" => Some(self.coordination_review_argument("", text)),
             "SYNC" => Some(self.sync_argument("", text)),
             "RELOADLATEST" => Some(self.reload_latest_argument("", text)),
+            "VIEWTEMPLATE" => Some(self.view_template_argument("", text)),
             _ => None,
         }
     }
