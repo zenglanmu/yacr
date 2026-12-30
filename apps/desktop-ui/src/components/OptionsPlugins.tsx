@@ -232,6 +232,19 @@ export function OptionsPlugins() {
     return accepted && alive.current;
   }, [load]);
 
+  /**
+   * Restore focus once the busy render has committed. The control a mutation
+   * hands focus back to (the row radio, the install button) is disabled while
+   * `busy` is true, and a focus() call made before that render lands on a
+   * disabled node and is dropped. A macrotask after the mutation resolves is
+   * past the commit, so the control is focusable again.
+   */
+  const focusSoon = useCallback((target: () => HTMLElement | null) => {
+    window.setTimeout(() => {
+      if (alive.current) target()?.focus();
+    }, 0);
+  }, []);
+
   const setEnabled = useCallback((row: PluginRow, enabled: boolean) => {
     if (row.enabled === enabled) return;
     setConfirmUninstall(null);
@@ -239,9 +252,9 @@ export function OptionsPlugins() {
     void mutate(() => setPluginEnabled(invoke, row.id, enabled)).then(ok => {
       // Disable replaces its own button with Enable, so focus would otherwise be
       // lost. The radio always exists and is the row's stable control.
-      if (ok && alive.current) document.getElementById(radioId)?.focus();
+      if (ok && alive.current) focusSoon(() => document.getElementById(radioId));
     });
-  }, [mutate]);
+  }, [focusSoon, mutate]);
 
   const moveRadioFocus = useCallback((event: KeyboardEvent<HTMLInputElement>, id: string) => {
     if (!RADIO_FOCUS_KEYS.has(event.key)) return;
@@ -266,9 +279,9 @@ export function OptionsPlugins() {
     void mutate(() => uninstallPlugin(invoke, row.id)).then(ok => {
       // The row (and the button that had focus) is gone on success; the install
       // button is always present and keeps the keyboard inside the tab.
-      if (ok && alive.current) installRef.current?.focus();
+      if (ok && alive.current) focusSoon(() => installRef.current);
     });
-  }, [mutate]);
+  }, [focusSoon, mutate]);
 
   const pickFile = useCallback(() => {
     setRefusal(null);
@@ -295,12 +308,12 @@ export function OptionsPlugins() {
     void mutate(() => installPluginFile(invoke, file)).then(ok => {
       if (ok && alive.current) {
         setPendingFile(null);
-        installRef.current?.focus();
+        focusSoon(() => installRef.current);
       }
       // A refusal keeps the panel open: the reason is below it and the user can
       // cancel or pick another file.
     });
-  }, [mutate, pendingFile]);
+  }, [focusSoon, mutate, pendingFile]);
 
   // A ready frame is authoritative; `mutationRestart` only survives when the
   // re-read after a mutation failed and there is no frame to ask.

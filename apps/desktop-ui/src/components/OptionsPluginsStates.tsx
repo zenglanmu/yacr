@@ -47,7 +47,11 @@ export function PluginsStatusView({ phase, frame, scan, banner, onRetry }: Plugi
         {banner}
         <div style={OPTIONS_STATE}>
           <Icon name="alert" size={22} style={{ color: 'var(--danger)' }} />
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-dim)' }} title={phase.error}>
+          <p
+            role="alert"
+            style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-dim)' }}
+            title={phase.error}
+          >
             {t('plugins.errorLoad')}
           </p>
           <Button icon="undo" onClick={() => { void onRetry(); }}>{t('plugins.refresh')}</Button>

@@ -13,6 +13,25 @@
   overflow: hidden;
 }
 
+/* Touch targets inside the Options card. The shared xs/sm button sizes (18 and
+   20px), the compact native checkbox/radio glyphs (13-14px) and the 18px header
+   close button all fall below the 22px floor; the floor is scoped to this
+   dialog so the rest of the shell keeps its own metrics. */
+.options-shell .ui-button,
+.options-shell .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
+.options-shell input[type="checkbox"],
+.options-shell input[type="radio"] {
+  min-width: 22px;
+  min-height: 22px;
+}
+.popup-overlay[data-yacr-popup="options"] .palette__head .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
+
 /* Current profile / Current drawing line above the tabs. */
 .options-info {
   flex: 0 0 auto;
@@ -258,9 +277,18 @@
   border: 1px solid var(--line-soft);
   border-radius: 4px;
   background: var(--field);
-  color: var(--text-dim);
+  color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
+}
+/* Only the disabled placeholder controls read as unavailable. The live path
+   and profile editors reuse this surface (`.options-files__input`,
+   `.options-profiles__input`), so the base rule stays editable and the
+   greyed-out treatment follows the real `:disabled` state. */
+.options-pending__input:disabled,
+.options-pending__select:disabled,
+.options-pending__list:disabled {
+  color: var(--text-dim);
   cursor: not-allowed;
   opacity: .85;
 }
@@ -380,6 +408,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  min-height: 22px;
   min-width: 0;
   padding: 3px 6px;
   border: 0;

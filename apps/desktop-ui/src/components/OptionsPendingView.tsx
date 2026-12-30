@@ -321,20 +321,26 @@ function PendingActions({ actions, placement, t }: {
       data-pending="true"
       data-pending-actions={placement}
     >
-      {actions.map(action => (
-        <button
-          key={action.id}
-          type="button"
-          className="options-pending__button"
-          title={reference}
-          disabled
-          aria-disabled="true"
-          data-pending="true"
-          data-pending-action={action.id}
-        >
-          {t(action.labelKey)}
-        </button>
-      ))}
+      {actions.map(action => {
+        const reasonId = `${PENDING_ID_PREFIX}-action-${action.id}-reason`;
+        return (
+          <React.Fragment key={action.id}>
+            <button
+              type="button"
+              className="options-pending__button"
+              title={reference}
+              aria-describedby={reasonId}
+              disabled
+              aria-disabled="true"
+              data-pending="true"
+              data-pending-action={action.id}
+            >
+              {t(action.labelKey)}
+            </button>
+            <PendingReason id={reasonId} text={reference} />
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 }
