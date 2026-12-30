@@ -616,6 +616,7 @@ test('the browser body wires real commands, selection I/O, titles, styling and k
     'aria-live="polite"',
     'role="menu"',
     'aria-label={t(\'bim.panel.project_browser\')}',
+    'key={section.key}',
   ]) {
     assert.ok(body.includes(marker), `body keeps ${marker}`);
   }
@@ -676,7 +677,7 @@ test('the browser body wires real commands, selection I/O, titles, styling and k
     'onToggle={onToggleNode}',
     'onActivate(node)',
     'key={node.key}',
-    'key={section.key}',
+    'key={child.key}',
   ]) {
     assert.ok(rows.includes(marker), `rows keep ${marker}`);
   }
