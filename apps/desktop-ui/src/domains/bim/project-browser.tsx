@@ -39,6 +39,7 @@ import {
   browserMenuItems,
   browserNodeIsActionable,
   browserRowDomId,
+  browserRowToggleFor,
   browserSectionOpen,
   browserTreeForFilter,
   browserVisibleNodeCount,
@@ -55,6 +56,7 @@ import type {
   BrowserFilter,
   BrowserMenuCommand,
   BrowserMenuTarget,
+  BrowserToggleTarget,
 } from './project-browser-model.ts';
 import { BrowserFilterBar, BrowserSectionView } from './project-browser-rows.tsx';
 import './dock.css';
@@ -94,8 +96,11 @@ export function BimBrowserBody() {
   const treeRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const documentLabel = shell.status?.documentLabel ?? null;
-  const sections = buildBrowserTree(shell.status as BrowserHostStatus | null);
+  // The shell's document fact is the session's own label (the host label on
+  // native, the canvas session's label on `dom-canvas`), so the "no document"
+  // sentence and the document-derived rows can never disagree.
+  const documentLabel = shell.documentLabel ?? null;
+  const sections = buildBrowserTree(shell.status as BrowserHostStatus | null, documentLabel !== null);
   const searching = query.trim() !== '';
   const visible = browserTreeForFilter(sections, filter, query, t);
   const rows = flattenVisibleRows(visible, collapsedSections, expandedNodes, searching);
@@ -167,6 +172,22 @@ export function BimBrowserBody() {
     };
   }, [menu]);
 
+  // Keep the keyboard-active row inside the scrolling tree. The row div id is
+  // derived from the visible row order, so this follows the same list the
+  // arrow keys walk even after expand/collapse or a filter change.
+  useEffect(() => {
+    if (activeId === undefined) return;
+    const tree = treeRef.current;
+    if (tree === null) return;
+    tree.querySelector<HTMLElement>(`[id="${activeId}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
+
+  // A collapse/filter change can hide the row the keyboard was on; drop the
+  // stale key so the next arrow press starts from a visible row again.
+  useEffect(() => {
+    if (activeKey !== null && !rowIds.has(activeKey)) setActiveKey(null);
+  }, [activeKey, rowIds]);
+
   const toggleSection = (key: string) => {
     setCollapsedSections(previous => {
       const next = new Set(previous);
@@ -178,6 +199,7 @@ export function BimBrowserBody() {
   const selectFilter = (clicked: BrowserFilter) => {
     setFilter(current => nextBrowserFilter(current, clicked));
     setActiveKey(null);
+    setSelectError('');
   };
   const toggleNode = (key: string) => {
     setExpandedNodes(previous => {
@@ -188,6 +210,7 @@ export function BimBrowserBody() {
     });
   };
   const activate = (node: BrowserNode) => {
+    setSelectError('');
     if (node.command !== undefined) {
       shell.runCommand(node.command);
       return;
@@ -202,7 +225,6 @@ export function BimBrowserBody() {
     }
     if (node.action === 'bimFamilyType') {
       if (node.bimTypeId === undefined) return;
-      setSelectError('');
       void selectBimFamilyType(invoke, node.bimTypeId).then(result => {
         if (result.kind === 'error') {
           setSelectError(familySelectErrorText(t, result.reason));
@@ -212,7 +234,6 @@ export function BimBrowserBody() {
     }
     const ids = node.entityIds ?? [];
     if (ids.length === 0) return;
-    setSelectError('');
     void selectBimEntities(invoke, ids).then(result => {
       if (result.kind === 'error') setSelectError(result.reason);
     });
@@ -224,6 +245,33 @@ export function BimBrowserBody() {
   const jumpActive = (edge: 'first' | 'last') => {
     const next = browserEdgeActiveRow(rows, edge);
     if (next !== null) setActiveKey(next);
+  };
+  const toggleRow = (target: BrowserToggleTarget) => {
+    if (target.kind === 'section') toggleSection(target.key);
+    else toggleNode(target.key);
+  };
+  const moveHorizontal = (direction: 'expand' | 'collapse') => {
+    if (activeKey === null) return;
+    const index = rows.findIndex(row => row.key === activeKey);
+    if (index < 0) return;
+    const row = rows[index];
+    const target = browserRowToggleFor(row, direction, collapsedSections, expandedNodes);
+    if (target !== null) {
+      toggleRow(target);
+      return;
+    }
+    if (direction === 'expand') {
+      if (!row.hasChildren) return;
+      const child = rows[index + 1];
+      if (child !== undefined && child.depth > row.depth) setActiveKey(child.key);
+      return;
+    }
+    for (let previous = index - 1; previous >= 0; previous -= 1) {
+      if (rows[previous].depth < row.depth) {
+        setActiveKey(rows[previous].key);
+        return;
+      }
+    }
   };
   const activateActive = () => {
     if (activeKey === null) return;
@@ -256,6 +304,7 @@ export function BimBrowserBody() {
       event.preventDefault();
       setQuery('');
       setActiveKey(null);
+      setSelectError('');
     }
   };
   const onTreeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -290,9 +339,17 @@ export function BimBrowserBody() {
       jumpActive('last');
       return;
     }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      moveHorizontal(event.key === 'ArrowRight' ? 'expand' : 'collapse');
+      treeRef.current?.focus();
+      return;
+    }
     if (event.key === 'Escape') {
+      event.preventDefault();
       setQuery('');
       setActiveKey(null);
+      setSelectError('');
     }
   };
   const openSectionMenu = (event: ReactMouseEvent, section: BrowserSection) => {
@@ -381,6 +438,7 @@ export function BimBrowserBody() {
         onChange={event => {
           setQuery(event.currentTarget.value);
           setActiveKey(null);
+          setSelectError('');
         }}
         onKeyDown={onSearchKeyDown}
       />

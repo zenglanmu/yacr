@@ -252,6 +252,41 @@ export function browserEdgeActiveRow(
   return edge === 'first' ? rows[0].key : rows[rows.length - 1].key;
 }
 
+/** The local expand/collapse target for a Left/Right key on a visible row. */
+export interface BrowserToggleTarget {
+  readonly kind: 'section' | 'node';
+  readonly key: string;
+}
+
+/**
+ * Which stored expansion flag a Left/Right key would flip on one visible row.
+ *
+ * `expand` only flips a group/node that is currently stored closed; `collapse`
+ * only flips one that is stored open. A leaf has no target, and an already
+ * open row returns `null` from `expand` so the caller can move into its first
+ * visible child instead. The sets are read, never mutated.
+ */
+export function browserRowToggleFor(
+  row: BrowserVisibleRow,
+  direction: 'expand' | 'collapse',
+  collapsedSections: ReadonlySet<string>,
+  expandedNodes: ReadonlySet<string>,
+): BrowserToggleTarget | null {
+  if (row.kind === 'group') {
+    const collapsed = collapsedSections.has(row.section.key);
+    if (direction === 'expand') {
+      return collapsed ? { kind: 'section', key: row.section.key } : null;
+    }
+    return collapsed ? null : { kind: 'section', key: row.section.key };
+  }
+  if (!row.hasChildren) return null;
+  const expanded = expandedNodes.has(row.node.key);
+  if (direction === 'expand') {
+    return expanded ? null : { kind: 'node', key: row.node.key };
+  }
+  return expanded ? { kind: 'node', key: row.node.key } : null;
+}
+
 /** Whether activating a row dispatches a real host target. */
 export function browserNodeIsActionable(node: BrowserNode): boolean {
   return node.command !== undefined
