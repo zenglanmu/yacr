@@ -116,8 +116,8 @@ test('both catalogs carry draw.kind.balloonstack with the exact bilingual copy',
   const zh = await readCatalog('zh-CN') as Record<string, string>;
   const en = await readCatalog('en') as Record<string, string>;
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11440);
-  assert.equal(Object.keys(en).length, 11440);
+  assert.equal(Object.keys(zh).length, 11445);
+  assert.equal(Object.keys(en).length, 11445);
   assert.equal(zh['draw.kind.balloonstack'], '成组序号');
   assert.equal(en['draw.kind.balloonstack'], 'Stacked Balloons');
   assert.equal(zh['draw.kind.balloonstack.hint'], undefined, 'no hint key is added');
