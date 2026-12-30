@@ -77,6 +77,8 @@ const NEW_KEYS = {
   'bim.annotationtools.y2': { zh: '终点 Y', en: 'End Y' },
   'bim.annotationtools.x': { zh: 'X', en: 'X' },
   'bim.annotationtools.y': { zh: 'Y', en: 'Y' },
+  'bim.annotationtools.dx': { zh: '偏移 X', en: 'Offset X' },
+  'bim.annotationtools.dy': { zh: '偏移 Y', en: 'Offset Y' },
   'bim.annotationtools.width': { zh: '宽度', en: 'Width' },
   'bim.annotationtools.height': { zh: '高度', en: 'Height' },
   'bim.annotationtools.key': { zh: '键', en: 'Key' },
@@ -341,8 +343,12 @@ test('the fixture keeps the tray order and has no pending BIM tool', async () =>
   assert.deepEqual(pending, [], 'no BIM ribbon row is pending');
 });
 
-test('the 29 new keys exist in both catalogs with the exact contracted copy', async () => {
-  assert.equal(Object.keys(NEW_KEYS).length, 29, 'the round adds exactly 29 keys');
+test('the 31 keys exist in both catalogs with the exact contracted copy', async () => {
+  assert.equal(
+    Object.keys(NEW_KEYS).length,
+    31,
+    'the round-16 keys plus the round-19 annotation offsets are pinned',
+  );
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.equal(Object.keys(zh).length, 11445, 'zh-CN key count');
