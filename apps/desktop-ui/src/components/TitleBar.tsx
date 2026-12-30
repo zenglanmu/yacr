@@ -1,7 +1,7 @@
 // Title / Quick Access Toolbar row: the application mark, the QAT, the brand
 // label, the InfoCenter command search and the utilities cluster.
 import { useState, useSyncExternalStore } from 'react';
-import { Button, IconButton } from './primitives.tsx';
+import { IconButton } from './primitives.tsx';
 import { Icon } from '../icons.tsx';
 import type { IconName } from '../icons.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
@@ -23,7 +23,14 @@ import { toggleSidebar, useActiveSidebarId, useSidebarContributions } from '../p
 export function TitleBar() {
   const { t, locale, setLocale, locales } = useI18n();
   const shell = useShell();
-  const mechanical = useRenderedDomain(shell.status) === 'mechanical';
+  const domain = useRenderedDomain(shell.status);
+  const mechanical = domain === 'mechanical';
+  // Only the drafting profile's File surface is the `shell.ribbonTab` page the
+  // app mark toggles. BIM owns its File backstage in the band's File tab and the
+  // concept profile owns its File panel in its menubar, so the mark stays a
+  // decorative application icon there instead of a dead toggle claiming a
+  // pressed/expanded state.
+  const ownFileMark = domain === 'cad2d';
   const brand = t('app.title').split(' — ')[0];
   const viewer = shell.viewerMode;
   const sidebars = useSidebarContributions();
@@ -55,7 +62,7 @@ export function TitleBar() {
 
   return (
     <div className={titlebarClass} role="banner">
-      {viewer ? null : (
+      {viewer ? null : ownFileMark ? (
         <button
           type="button"
           className={['app-mark', shell.ribbonTab === 'file' ? 'is-active' : ''].filter(Boolean).join(' ')}
@@ -66,6 +73,10 @@ export function TitleBar() {
         >
           <Icon name="app" size={20} />
         </button>
+      ) : (
+        <span className="app-mark" aria-hidden="true">
+          <Icon name="app" size={20} />
+        </span>
       )}
 
       {qatInCommandManager ? null : <QuickAccessToolbar />}
