@@ -6,17 +6,18 @@
 // `project-browser.tsx`. Properties come only from the host's
 // `cad_status.selection` rows; the Type Selector options come only from the
 // host's `cad_status.bimFamilies` projection and a pick dispatches `SETTYPE`.
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { propertyGroupLabel } from '../../properties/property-labels.ts';
-import type { CadSelection } from '../../cad/cad-status.ts';
+import type { CadSelection, CadSelectionRow } from '../../cad/cad-status.ts';
 import { bimFamiliesOf } from '../../cad/cad-status-shape.ts';
 import { invoke } from '../../host/invoke.ts';
 import { propertyEditMessage, setSelectedProperty } from '../../properties/properties.ts';
 import { EMPTY_VALUE, groupSelectionRows, selectionValue } from './dock-model.ts';
+import { groupBimPsetRows } from './properties-groups.ts';
 import {
   EMPTY_BIM_PROPERTY_EDITS,
   bimPropertyAcceptedEntry,
@@ -144,7 +145,7 @@ export function BimPropertiesBody() {
   const rowEditsRef = useRef<BimPropertyEditState>(EMPTY_BIM_PROPERTY_EDITS);
   const selection = (shell.status?.selection ?? null) as CadSelection | null;
   const empty = selection === null || selection.empty || selection.count === 0;
-  const groups = empty ? [] : groupSelectionRows(selection.rows);
+  const groups = empty ? [] : groupBimPsetRows(groupSelectionRows(selection.rows));
   const selectionScope = bimPropertyScope(
     { documentLabel: shell.status?.documentLabel, selectionKey: shell.status?.selectionKey },
     selection,
@@ -249,6 +250,118 @@ export function BimPropertiesBody() {
     if (view.pending || view.error !== null) return;
     void submitRow(row);
   }
+
+  // One row inside a host group's plain block or a pset block. The pset
+  // heading is data text only; the row keeps its existing label, editor and
+  // error/mixed rendering.
+  function renderRow(row: CadSelectionRow) {
+    const label = bimPropertyLabel(t, row);
+    const editor = bimPropertyEditor(row, t);
+    if (editor.kind === 'value') {
+      const value = selectionValue(row);
+      return (
+        <li className="bim-dock__row" key={row.key}>
+          <span className="bim-dock__row-label">{label}</span>
+          <span
+            className={[
+              'bim-dock__row-value',
+              value === EMPTY_VALUE ? 'is-empty' : '',
+            ].filter(Boolean).join(' ')}
+            title={row.mixed ? t('bim.dock.properties.mixed') : (row.value ?? undefined)}
+          >
+            {value}
+          </span>
+        </li>
+      );
+    }
+    const view = bimPropertyEditView(
+      rowEdits,
+      row,
+      selectionScope,
+      statusError,
+    );
+    const current = view.draft ?? (row.mixed ? '' : row.value ?? '');
+    const message = view.error === null
+      ? null
+      : propertyEditMessage(view.error, t);
+    const fieldId = `bim-dock-row-${row.key}`;
+    const editLabel = t('properties.value.edit', { property: label });
+    const fieldTitle = view.pending
+      ? t('properties.edit.pending')
+      : (message ? message.code : undefined);
+    return (
+      <li className="bim-dock__row is-editable" key={row.key}>
+        <label className="bim-dock__row-label" htmlFor={fieldId}>{label}</label>
+        <div
+          className={[
+            'bim-dock__row-edit',
+            view.pending ? 'is-pending' : '',
+          ].filter(Boolean).join(' ')}
+        >
+          {editor.kind === 'select' ? (
+            <select
+              id={fieldId}
+              className="bim-dock__row-edit-field"
+              value={current}
+              disabled={view.pending}
+              aria-label={editLabel}
+              aria-invalid={view.error !== null ? true : undefined}
+              title={fieldTitle}
+              onChange={event => {
+                void submitRow(row, event.currentTarget.value);
+              }}
+            >
+              {editor.choices.map(choice => (
+                <option key={choice.value} value={choice.value}>
+                  {choice.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id={fieldId}
+              className="bim-dock__row-edit-field"
+              type="text"
+              inputMode="decimal"
+              value={current}
+              disabled={view.pending}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={label}
+              aria-label={editLabel}
+              aria-invalid={view.error !== null ? true : undefined}
+              title={fieldTitle}
+              onChange={event => changeRow(row, event.currentTarget.value)}
+              onKeyDown={event => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  cancelRow(row);
+                  return;
+                }
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void submitRow(row);
+                }
+              }}
+              onBlur={() => blurRow(row)}
+            />
+          )}
+          {message ? (
+            <p
+              className="bim-dock__row-edit-error"
+              role="alert"
+              title={message.code}
+            >
+              {message.text}
+            </p>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <div className="bim-dock__properties">
       <TypeSelector
@@ -276,113 +389,16 @@ export function BimPropertiesBody() {
                 <Icon name="chevronUp" size={11} />
               </div>
               <ul className="bim-dock__rows">
-                {group.rows.map(row => {
-                  const label = bimPropertyLabel(t, row);
-                  const editor = bimPropertyEditor(row, t);
-                  if (editor.kind === 'value') {
-                    const value = selectionValue(row);
-                    return (
-                      <li className="bim-dock__row" key={row.key}>
-                        <span className="bim-dock__row-label">{label}</span>
-                        <span
-                          className={[
-                            'bim-dock__row-value',
-                            value === EMPTY_VALUE ? 'is-empty' : '',
-                          ].filter(Boolean).join(' ')}
-                          title={row.mixed ? t('bim.dock.properties.mixed') : (row.value ?? undefined)}
-                        >
-                          {value}
-                        </span>
+                {group.blocks.map((block, index) => (
+                  <Fragment key={`${group.group}:${block.pset ?? 'plain'}:${index}`}>
+                    {block.pset === null ? null : (
+                      <li>
+                        <h5 className="bim-dock__pset-title">{block.pset}</h5>
                       </li>
-                    );
-                  }
-                  const view = bimPropertyEditView(
-                    rowEdits,
-                    row,
-                    selectionScope,
-                    statusError,
-                  );
-                  const current = view.draft ?? (row.mixed ? '' : row.value ?? '');
-                  const message = view.error === null
-                    ? null
-                    : propertyEditMessage(view.error, t);
-                  const fieldId = `bim-dock-row-${row.key}`;
-                  const editLabel = t('properties.value.edit', { property: label });
-                  const fieldTitle = view.pending
-                    ? t('properties.edit.pending')
-                    : (message ? message.code : undefined);
-                  return (
-                    <li className="bim-dock__row is-editable" key={row.key}>
-                      <label className="bim-dock__row-label" htmlFor={fieldId}>{label}</label>
-                      <div
-                        className={[
-                          'bim-dock__row-edit',
-                          view.pending ? 'is-pending' : '',
-                        ].filter(Boolean).join(' ')}
-                      >
-                        {editor.kind === 'select' ? (
-                          <select
-                            id={fieldId}
-                            className="bim-dock__row-edit-field"
-                            value={current}
-                            disabled={view.pending}
-                            aria-label={editLabel}
-                            aria-invalid={view.error !== null ? true : undefined}
-                            title={fieldTitle}
-                            onChange={event => {
-                              void submitRow(row, event.currentTarget.value);
-                            }}
-                          >
-                            {editor.choices.map(choice => (
-                              <option key={choice.value} value={choice.value}>
-                                {choice.label}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            id={fieldId}
-                            className="bim-dock__row-edit-field"
-                            type="text"
-                            inputMode="decimal"
-                            value={current}
-                            disabled={view.pending}
-                            autoComplete="off"
-                            spellCheck={false}
-                            placeholder={label}
-                            aria-label={editLabel}
-                            aria-invalid={view.error !== null ? true : undefined}
-                            title={fieldTitle}
-                            onChange={event => changeRow(row, event.currentTarget.value)}
-                            onKeyDown={event => {
-                              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                              if (event.key === 'Escape') {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                cancelRow(row);
-                                return;
-                              }
-                              if (event.key === 'Enter') {
-                                event.preventDefault();
-                                void submitRow(row);
-                              }
-                            }}
-                            onBlur={() => blurRow(row)}
-                          />
-                        )}
-                        {message ? (
-                          <p
-                            className="bim-dock__row-edit-error"
-                            role="alert"
-                            title={message.code}
-                          >
-                            {message.text}
-                          </p>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
+                    )}
+                    {block.rows.map(row => renderRow(row))}
+                  </Fragment>
+                ))}
               </ul>
             </section>
           ))}
