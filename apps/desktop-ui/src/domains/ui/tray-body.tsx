@@ -62,6 +62,7 @@ import { BimDesignOptionsBody } from '../bim/BimDesignOptions.tsx';
 import { BimViewFiltersBody } from '../bim/BimViewFilters.tsx';
 import { BimOpeningToolsBody } from '../bim/BimOpeningTools.tsx';
 import { BimPlacementTablesBody } from '../bim/BimPlacementTables.tsx';
+import { BimAssemblyToolsBody } from '../bim/BimAssemblyTools.tsx';
 import { BimGlobalParametersBody } from '../bim/BimGlobalParameters.tsx';
 import { BimAnnotationToolsBody } from '../bim/BimAnnotationTools.tsx';
 import { BimKeynoteLibraryBody } from '../bim/BimKeynoteLibrary.tsx';
@@ -100,6 +101,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimDatumTools': return <BimDatumToolsBody />;
     case 'bimOpeningTools': return <BimOpeningToolsBody />;
     case 'bimPlacementTables': return <BimPlacementTablesBody />;
+    case 'bimAssembly': return <BimAssemblyToolsBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;
     case 'mechanicalProperty': return <MechanicalPropertyManager />;
     case 'mechanicalDisplay': return <MechanicalDisplayManager />;

@@ -143,6 +143,7 @@ export type TrayPanelKind =
   | 'bimDatumTools'
   | 'bimOpeningTools'
   | 'bimPlacementTables'
+  | 'bimAssembly'
   | 'mechanicalTree'
   | 'mechanicalProperty'
   | 'mechanicalDisplay'

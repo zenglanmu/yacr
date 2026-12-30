@@ -118,6 +118,7 @@
     "bim.families",
     "bim.link",
     "bim.load_family",
+    "bim.assembly",
     "bim.phasing",
     "bim.project_info",
     "bim.worksets",
