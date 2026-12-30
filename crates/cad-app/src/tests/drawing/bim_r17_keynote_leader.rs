@@ -553,8 +553,8 @@ fn keynote_leader_accepts_positive_negative_and_boundary_offsets() {
         payload(2.0, 3.0, 0.0, -0.0, "ZERO"),
     ] {
         let before = snapshot(&app);
-        let error = run(&mut app, &mut session, zero_offset)
-            .expect_err("zero offset must be refused");
+        let error =
+            run(&mut app, &mut session, zero_offset).expect_err("zero offset must be refused");
         let text = format!("{error:?}");
         assert!(
             text.contains("keynoteleader.offset"),
