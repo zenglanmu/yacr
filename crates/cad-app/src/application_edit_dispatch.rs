@@ -224,6 +224,7 @@ impl Application {
             | CommandId::AreaTag
             | CommandId::SpaceTag
             | CommandId::ScheduleRefresh
+            | CommandId::LegendRefresh
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

@@ -68,30 +68,35 @@ test('VIEWTEMPLATE is host-admitted, catalogued, BIM-owned and in the argument t
   }
   assert.ok(ARGUMENT_COMMANDS[ROW.command], 'VIEWTEMPLATE in ARGUMENT_COMMANDS');
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command], 'VIEWTEMPLATE architecture grammar');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SCHEDULEREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'SPACETAG');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-19), 'SCOPEBOX');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-23), 'VIEWTEMPLATE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-24), 'LOADFAMILYGEOM');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'SPACETAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-20), 'SCOPEBOX');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-24), 'VIEWTEMPLATE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-25), 'LOADFAMILYGEOM');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-9, -7),
+    Object.keys(ARGUMENT_COMMANDS).slice(-10, -8),
     ['KEYNOTELEADER', 'SPOTELEVATION'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-7, -4),
+    Object.keys(ARGUMENT_COMMANDS).slice(-8, -5),
     ['KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-4, -3),
+    Object.keys(ARGUMENT_COMMANDS).slice(-5, -4),
     ['DETAIL'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-3, -1),
+    Object.keys(ARGUMENT_COMMANDS).slice(-4, -2),
     ['AREATAG', 'SPACETAG'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-1),
+    Object.keys(ARGUMENT_COMMANDS).slice(-2, -1),
     ['SCHEDULEREFRESH'],
+  );
+  assert.deepEqual(
+    Object.keys(ARGUMENT_COMMANDS).slice(-1),
+    ['LEGENDREFRESH'],
   );
 });
 

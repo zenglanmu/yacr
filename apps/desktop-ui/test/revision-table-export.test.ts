@@ -56,8 +56,9 @@ test('the revision-table export builder keeps the typed path and mirrors the hos
 });
 
 test('the selector is an admitted argument command with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 417);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 418);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'SCHEDULEREFRESH');
   assert.ok(ID in ARGUMENT_COMMANDS, ID);
   assert.equal(ARGUMENT_COMMANDS[ID].parse('out.csv'), true);
   assert.equal(ARGUMENT_COMMANDS[ID].parse('C:\\Work\\Plan.CSV'), true);

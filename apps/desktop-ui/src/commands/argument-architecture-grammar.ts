@@ -126,6 +126,9 @@
 // * `SCHEDULEREFRESH <name...>` (the trimmed rest of the line is the schedule
 //   name, `1..=64` characters without control characters; spaces and case are
 //   preserved)
+// * `LEGENDREFRESH <name...>` (the trimmed rest of the line is the legend name,
+//   `1..=64` characters without control characters; spaces and case are
+//   preserved)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument, isSetTypeArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -160,6 +163,17 @@ function isTagPlacementArgument(argument: string): boolean {
  * schedule name without control characters (spaces and case preserved).
  */
 function isScheduleRefreshArgument(argument: string): boolean {
+  const name = argument.trim();
+  return name.length > 0
+    && Array.from(name).length <= 64
+    && !/[\u0000-\u001f\u007f-\u009f]/.test(name);
+}
+
+/**
+ * `LEGENDREFRESH <name...>`: the trimmed remainder is a `1..=64`-character
+ * legend name without control characters (spaces and case preserved).
+ */
+function isLegendRefreshArgument(argument: string): boolean {
   const name = argument.trim();
   return name.length > 0
     && Array.from(name).length <= 64
@@ -685,5 +699,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   SCHEDULEREFRESH: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isScheduleRefreshArgument(argument),
+  }),
+  // Round-22 BIM: the in-place legend refresh.
+  LEGENDREFRESH: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isLegendRefreshArgument(argument),
   }),
 });

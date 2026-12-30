@@ -187,6 +187,7 @@ command_selector_contract! {
     OpeningProfileSlab => "OPENINGPROFILESLAB",
     Schedule => "SCHEDULE",
     ScheduleRefresh => "SCHEDULEREFRESH",
+    LegendRefresh => "LEGENDREFRESH",
     Legend => "LEGEND",
     ViewTemplate => "VIEWTEMPLATE",
     DesignOptions => "DESIGNOPTIONS",

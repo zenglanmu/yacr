@@ -124,18 +124,22 @@ test('the two round-20 commands are host-admitted, catalogued, BIM-owned and in 
     assert.equal(ARGUMENT_COMMANDS[row.command].requiresArgument, true, `${row.command} requires an argument`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 417, 'the argument table now has 417 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 418, 'the argument table now has 418 entries');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-4, -3),
+    Object.keys(ARGUMENT_COMMANDS).slice(-5, -4),
     ['DETAIL'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-3, -1),
+    Object.keys(ARGUMENT_COMMANDS).slice(-4, -2),
     ['AREATAG', 'SPACETAG'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-1),
+    Object.keys(ARGUMENT_COMMANDS).slice(-2, -1),
     ['SCHEDULEREFRESH'],
+  );
+  assert.deepEqual(
+    Object.keys(ARGUMENT_COMMANDS).slice(-1),
+    ['LEGENDREFRESH'],
   );
 });
 

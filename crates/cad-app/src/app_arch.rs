@@ -57,6 +57,7 @@ mod keynote;
 mod keynote_key;
 mod keynote_leader;
 mod legend_object;
+mod legend_refresh;
 mod level_edit;
 mod link_ifc;
 mod link_revit;

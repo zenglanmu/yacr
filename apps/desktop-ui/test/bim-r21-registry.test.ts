@@ -99,9 +99,10 @@ test('the round-21 command is host-admitted, catalogued, BIM-owned and in the ar
   assert.ok(ARGUMENT_COMMANDS[ROW.command], `${ROW.command} in ARGUMENT_COMMANDS`);
   assert.equal(ARGUMENT_COMMANDS[ROW.command].requiresArgument, true, `${ROW.command} requires an argument`);
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command], `${ROW.command} architecture grammar`);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 417, 'the argument table now has 417 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SCHEDULEREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'SPACETAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 418, 'the argument table now has 418 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'SPACETAG');
 });
 
 test('round-21 typed lines are admitted in the BIM domain only', () => {

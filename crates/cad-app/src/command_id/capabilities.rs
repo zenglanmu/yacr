@@ -283,6 +283,9 @@ impl CommandId {
                 // The round-21 BIM write: refreshing a static schedule table
                 // replaces its rows and BIM identity, so it is Work-only.
                 | Self::ScheduleRefresh
+                // The round-22 BIM write: refreshing a static legend table
+                // replaces its rows and BIM identity, so it is Work-only.
+                | Self::LegendRefresh
                 // The round-17 BIM writes: the leadered keynote and the spot
                 // elevation both write the document.
                 | Self::KeynoteLeader

@@ -1171,6 +1171,9 @@ pub enum CommandId {
     /// `SCHEDULEREFRESH <name...>` (Work-only): rebuild one static model-space
     /// category/count schedule in place.
     ScheduleRefresh,
+    /// `LEGENDREFRESH <name...>` (Work-only): rebuild one static model-space
+    /// family/type legend in place.
+    LegendRefresh,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

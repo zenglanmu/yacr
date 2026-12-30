@@ -285,6 +285,9 @@ pub const SPACETAG_SELECTOR: &str = "SPACETAG";
 /// `SCHEDULEREFRESH <name...>`: rebuild one static model-space schedule table
 /// in place.
 pub const SCHEDULEREFRESH_SELECTOR: &str = "SCHEDULEREFRESH";
+/// `LEGENDREFRESH <name...>`: rebuild one static model-space legend table in
+/// place.
+pub const LEGENDREFRESH_SELECTOR: &str = "LEGENDREFRESH";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -937,4 +940,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-21 BIM: the in-place schedule refresh (appended last so no shipped
     // row moves).
     SCHEDULEREFRESH_SELECTOR,
+    // Round-22 BIM: the in-place legend refresh (appended last so no shipped
+    // row moves).
+    LEGENDREFRESH_SELECTOR,
 ];

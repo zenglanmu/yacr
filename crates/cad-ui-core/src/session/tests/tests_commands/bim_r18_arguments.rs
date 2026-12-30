@@ -54,12 +54,16 @@ fn round20_selectors_are_canonical_work_only_and_admitted_for_arguments() {
     assert_eq!(AREATAG_SELECTOR, "AREATAG");
     assert_eq!(SPACETAG_SELECTOR, "SPACETAG");
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..ARGUMENT_SELECTORS.len() - 1],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 2],
         &["AREATAG", "SPACETAG"][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 1..],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 2..ARGUMENT_SELECTORS.len() - 1],
         &["SCHEDULEREFRESH"][..]
+    );
+    assert_eq!(
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 1..],
+        &["LEGENDREFRESH"][..]
     );
 }
 

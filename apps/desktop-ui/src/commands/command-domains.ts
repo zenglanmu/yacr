@@ -110,6 +110,8 @@ const BIM_COMMANDS = set([
   'AREATAG', 'SPACETAG',
   // The round-21 BIM in-place schedule refresh.
   'SCHEDULEREFRESH',
+  // The round-22 BIM in-place legend refresh.
+  'LEGENDREFRESH',
 ]);
 
 /**

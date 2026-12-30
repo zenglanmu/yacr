@@ -159,6 +159,8 @@ pub enum ArchCommand {
     SpaceTag(SpaceTagInput),
     /// Round-21 BIM: in-place refresh of one static schedule table.
     ScheduleRefresh(ScheduleRefreshInput),
+    /// Round-22 BIM: in-place refresh of one static legend table.
+    LegendRefresh(LegendRefreshInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -713,6 +715,13 @@ pub struct ScheduleInput {
 /// schedule in place.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScheduleRefreshInput {
+    pub name: String,
+}
+
+/// `LEGENDREFRESH <name...>`: rebuild one static model-space family/type
+/// legend in place.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LegendRefreshInput {
     pub name: String,
 }
 
