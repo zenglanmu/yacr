@@ -74,14 +74,19 @@ export function BimPropertiesBody() {
         <p className="bim-dock__hint">{t('bim.dock.properties.no_selection')}</p>
       ) : (
         <>
-          <p className="bim-dock__hint">
+          <p className="bim-dock__hint bim-dock__count">
             {t('bim.dock.properties.count', { count: selection.count })}
           </p>
           {groups.length === 0 ? (
             <p className="bim-dock__hint">{t('bim.dock.properties.no_rows')}</p>
           ) : groups.map(group => (
             <section className="bim-dock__group" key={group.group}>
-              <div className="bim-dock__group-title">{propertyGroupLabel(t, group.group)}</div>
+              {/* Groups are always expanded today; the right-aligned glyph keeps
+                  the reference band without adding a new interaction. */}
+              <div className="bim-dock__group-title">
+                <span className="bim-dock__group-label">{propertyGroupLabel(t, group.group)}</span>
+                <Icon name="chevronUp" size={11} />
+              </div>
               <ul className="bim-dock__rows">
                 {group.rows.map(row => {
                   const value = selectionValue(row);
@@ -106,16 +111,17 @@ export function BimPropertiesBody() {
         </>
       )}
 
-      <h4 className="bim-dock__section-title">{t('bim.dock.properties.type')}</h4>
-      <p className="bim-dock__pending" role="status">{t('bim.dock.properties.type_pending')}</p>
-
-      <button
-        type="button"
-        className="bim-dock__action"
-        onClick={() => shell.runAction(SHELL_ACTIONS.properties)}
-      >
-        {t('bim.dock.properties.open')}
-      </button>
+      <section className="bim-dock__type-section">
+        <h4 className="bim-dock__section-title">{t('bim.dock.properties.type')}</h4>
+        <p className="bim-dock__pending" role="status">{t('bim.dock.properties.type_pending')}</p>
+        <button
+          type="button"
+          className="bim-dock__action"
+          onClick={() => shell.runAction(SHELL_ACTIONS.properties)}
+        >
+          {t('bim.dock.properties.open')}
+        </button>
+      </section>
     </div>
   );
 }

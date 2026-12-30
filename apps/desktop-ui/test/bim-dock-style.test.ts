@@ -4,7 +4,7 @@
 // stylesheets as text and pins the pixel decisions that make the Properties
 // palette, the Project Browser and the remaining tray panels match the measured
 // 2026 reference: 20px title bars (#d9d9d9 / #bbbbbb), 11px titles, a 26px Type
-// Selector with a CSS caret, 19px property rows with a 44% label column, a 25px
+// Selector with a CSS caret, 22px property rows with a 52% label column, a 25px
 // browser search field, 22px group lines, 20px item rows and compact 21px inputs.
 // It also guards the scope: every rule must stay on the dock's own BEM block,
 // a BIM-only panel prefix, or a shared class explicitly nested under `.bim-dock`.
@@ -113,17 +113,17 @@ test('palette title bars are 20px with 11px titles and an active focus edge', as
   assert.equal(palette.background, 'var(--bim-dock-body-bg)');
 });
 
-test('properties use a 26px Type Selector, a 44% label column and 19px rows', async () => {
+test('properties use a 26px Type Selector, a 52% label column and 22px rows', async () => {
   const css = await readModule('domains/bim/dock.css');
 
   const properties = declarations(css, '.bim-dock__properties');
-  assert.equal(properties.gap, '4px');
+  assert.equal(properties.gap, '3px');
 
   const field = declarations(css, '.bim-dock__type-field');
   assert.equal(field['min-height'], '26px');
   assert.equal(field.padding, '0 24px 0 7px');
   assert.equal(field.border, '1px solid var(--bim-dock-field-edge)');
-  assert.equal(field['border-radius'], '2px');
+  assert.equal(field['border-radius'], '0');
   assert.equal(field['background-color'], '#ffffff');
   assert.equal(field['background-position'], 'right 7px center');
   assert.equal(field['background-size'], '10px 6px');
@@ -132,8 +132,8 @@ test('properties use a 26px Type Selector, a 44% label column and 19px rows', as
 
   const disabled = declarations(css, '.bim-dock__type-field:disabled');
   assert.equal(disabled.opacity, '1');
-  assert.equal(disabled['background-color'], '#f5f5f5');
-  assert.equal(disabled['-webkit-text-fill-color'], '#5c5c5c');
+  assert.equal(disabled['background-color'], '#ffffff');
+  assert.equal(disabled['-webkit-text-fill-color'], '#303030');
 
   const body = declarations(css, '.bim-dock__palette-body');
   assert.equal(body.padding, '4px 6px 6px');
@@ -153,49 +153,70 @@ test('properties use a 26px Type Selector, a 44% label column and 19px rows', as
 
   const sectionTitle = declarations(css, '.bim-dock__section-title');
   assert.equal(sectionTitle.margin, '5px 0 1px');
+  assert.equal(sectionTitle.padding, '1px 2px 3px');
+  assert.equal(sectionTitle['border-bottom'], '1px solid #d0d0d0');
+  assert.equal(sectionTitle.color, '#303030');
   assert.equal(sectionTitle['font-size'], '11px');
   assert.equal(sectionTitle['font-weight'], '600');
 
   const groupTitle = declarations(css, '.bim-dock__group-title');
-  assert.equal(groupTitle.margin, '3px -6px 1px');
-  assert.equal(groupTitle.padding, '2px 6px');
-  assert.equal(groupTitle.background, 'var(--bim-dock-category-bg)');
-  assert.equal(groupTitle.color, '#2f2f2f');
+  assert.equal(groupTitle.display, 'flex');
+  assert.equal(groupTitle['align-items'], 'center');
+  assert.equal(groupTitle.gap, '4px');
+  assert.equal(groupTitle['min-height'], '21px');
+  assert.equal(groupTitle.margin, '2px -6px 0');
+  assert.equal(groupTitle.padding, '2px 4px 2px 7px');
+  assert.equal(groupTitle['border-top'], '1px solid var(--bim-dock-props-group-edge)');
+  assert.equal(groupTitle['border-bottom'], '1px solid var(--bim-dock-props-group-edge)');
+  assert.equal(groupTitle.background, 'var(--bim-dock-props-group-bg)');
+  assert.equal(groupTitle.color, '#303030');
   assert.equal(groupTitle['font-size'], '11px');
   assert.equal(groupTitle['font-weight'], '600');
 
   const row = declarations(css, '.bim-dock__row');
-  assert.equal(row['grid-template-columns'], 'minmax(72px, 44%) minmax(0, 1fr)');
+  assert.equal(row['grid-template-columns'], 'minmax(84px, 52%) minmax(0, 1fr)');
   assert.equal(row.gap, '0');
-  assert.equal(row['min-height'], '19px');
-  assert.equal(row['border-bottom'], '1px solid var(--bim-dock-rule)');
+  assert.equal(row['min-height'], '22px');
+  assert.equal(row['align-items'], 'stretch');
+  assert.equal(row['border-bottom'], '1px solid #ececec');
 
   const label = declarations(css, '.bim-dock__row-label');
-  assert.equal(label.padding, '0 6px 0 3px');
-  assert.equal(label['border-right'], '1px solid var(--bim-dock-rule)');
-  assert.equal(label.color, '#444444');
-  assert.equal(label['line-height'], '18px');
+  assert.equal(label.display, 'flex');
+  assert.equal(label['align-items'], 'center');
+  assert.equal(label.padding, '0 6px 0 7px');
+  assert.equal(label['border-right'], '1px solid #ececec');
+  assert.equal(label.color, '#555555');
+  assert.equal(label['line-height'], '21px');
   assert.equal(label['font-size'], '11px');
 
   const value = declarations(css, '.bim-dock__row-value');
-  assert.equal(value.padding, '0 3px 0 6px');
+  assert.equal(value.display, 'flex');
+  assert.equal(value['align-items'], 'center');
+  assert.equal(value.padding, '0 4px');
   assert.equal(value.color, 'var(--bim-dock-ink)');
-  assert.equal(value['line-height'], '18px');
+  assert.equal(value['line-height'], '21px');
   assert.equal(value['font-size'], '11px');
   assert.equal(value['text-overflow'], 'ellipsis');
+  assert.equal(value.background, 'transparent');
+  assert.equal(value.border, '0');
 
   const emptyValue = declarations(css, '.bim-dock__row-value.is-empty');
   assert.equal(emptyValue.color, '#8a8a8a');
   assert.equal(emptyValue['text-align'], 'center');
+  assert.equal(emptyValue['justify-content'], 'center');
 
   const pending = declarations(css, '.bim-dock__pending');
   assert.equal(pending.padding, '4px 6px');
-  assert.equal(pending.border, '1px dashed #b8b8b8');
-  assert.equal(pending.background, '#fafafa');
+  assert.equal(pending.border, '1px solid #d9d9d9');
+  assert.equal(pending['border-left'], '3px solid var(--bim-dock-field-edge)');
+  assert.equal(pending.background, '#f0f0f0');
   assert.equal(pending['font-size'], '10.5px');
 
   const action = declarations(css, '.bim-dock__action');
   assert.equal(action['min-height'], '24px');
+  assert.equal(action['min-width'], '86px');
+  assert.equal(action['margin-left'], 'auto');
+  assert.equal(action.padding, '0 12px');
   assert.equal(action.background, '#ffffff');
   assert.equal(action['border-radius'], '2px');
   assert.equal(action['font-size'], '11px');
