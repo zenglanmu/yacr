@@ -15,6 +15,7 @@ import { filterRecentEntries, recentFileType, recentLastOpened, sortRecentEntrie
 import { recoveryRowName, useRecoveryFiles } from '../files/recovery.ts';
 import type { RecoveryFileEntry } from '../files/recovery.ts';
 import '../files/recent.css';
+import './start-panel.css';
 
 type StartView = 'recent' | 'recovery';
 
@@ -28,7 +29,7 @@ export function StartPanel() {
     command: t('file.open'),
   });
   return (
-    <section className="start-panel" aria-label={t('start.title')}>
+    <section className="start-panel start-panel--viewer" aria-label={t('start.title')}>
       <h1 className="sr-only">{t('start.title')}</h1>
       <div className="start-panel__body start-panel__body--viewer">
         <div className="start-panel__lead">
@@ -41,6 +42,8 @@ export function StartPanel() {
           <p className="start-panel__note">{t('start.viewer_hint')}</p>
           <div className="start-panel__actions">
             <Button
+              className="start-panel__action start-panel__action--open"
+              data-start-action="open"
               variant="solid"
               icon="open"
               iconSize={18}
@@ -98,39 +101,46 @@ function FullStartPanel() {
     if (!recoveryDisabled) recovery.open(entry);
   };
   return (
-    <section className="start-panel" aria-label={t('start.title')}>
+    <section className="start-panel" aria-label={t('start.title')} data-start-view={view}>
       <h1 className="sr-only">{t('start.title')}</h1>
       <div className="start-panel__body">
-        <div className="start-panel__lead">
+        <div className="start-panel__lead" data-start-section="rail">
           <div className="start-panel__hero">
             <span className="start-panel__mark" aria-hidden="true"><Icon name="app" size={24} /></span>
             <div className="start-panel__identity">
               <p className="start-panel__brand">{brand}</p>
+              <p className="start-panel__tagline">{t('start.hint')}</p>
             </div>
           </div>
-          <div className="start-panel__actions">
-            <Button
-              variant="solid"
-              icon="open"
-              iconSize={18}
-              size="lg"
-              disabled={!canOpen}
-              title={canOpen ? t('file.open') : refusal('OPEN', 'file.open')}
-              onClick={() => shell.runCommand('OPEN')}
-            >
-              {t('file.open')}
-            </Button>
-            <Button
-              variant="ghost"
-              icon="new"
-              iconSize={18}
-              size="lg"
-              disabled={!canNew}
-              title={canNew ? t('start.new_drawing') : refusal('NEW', 'start.new_drawing')}
-              onClick={() => shell.runCommand('NEW')}
-            >
-              {t('start.new_drawing')}
-            </Button>
+          <div className="start-panel__quick" data-start-section="actions">
+            <div className="start-panel__actions">
+              <Button
+                className="start-panel__action start-panel__action--open"
+                data-start-action="open"
+                variant="solid"
+                icon="open"
+                iconSize={18}
+                size="lg"
+                disabled={!canOpen}
+                title={canOpen ? t('file.open') : refusal('OPEN', 'file.open')}
+                onClick={() => shell.runCommand('OPEN')}
+              >
+                {t('file.open')}
+              </Button>
+              <Button
+                className="start-panel__action start-panel__action--new"
+                data-start-action="new"
+                variant="ghost"
+                icon="new"
+                iconSize={18}
+                size="lg"
+                disabled={!canNew}
+                title={canNew ? t('start.new_drawing') : refusal('NEW', 'start.new_drawing')}
+                onClick={() => shell.runCommand('NEW')}
+              >
+                {t('start.new_drawing')}
+              </Button>
+            </div>
           </div>
           <nav className="start-panel__nav" aria-label={t('start.nav')}>
             <button
@@ -153,9 +163,9 @@ function FullStartPanel() {
             </button>
           </nav>
         </div>
-        <div className="start-panel__content">
+        <div className="start-panel__content" data-start-section="view">
           {view === 'recovery' ? (
-            <section className="recent-files" aria-labelledby="start-recovery-heading">
+            <section className="recent-files" data-start-section="recovery" aria-labelledby="start-recovery-heading">
               <div className="start-panel__panel-head">
                 <h2 id="start-recovery-heading" className="start-panel__title">{t('start.recovery')}</h2>
               </div>
@@ -219,7 +229,7 @@ function FullStartPanel() {
             </section>
           ) : null}
           {view === 'recent' ? (
-            <section className="recent-files" aria-labelledby="start-recent-heading">
+            <section className="recent-files" data-start-section="recent" aria-labelledby="start-recent-heading">
               <div className="start-panel__panel-head">
                 <h2 id="start-recent-heading" className="start-panel__title">{t('start.recent')}</h2>
                 {showSearch ? (

@@ -395,7 +395,9 @@ test('the popover reuses the chrome surface and is never clipped by the dock', a
     assert.ok(block.includes(token), `the chooser uses ${token}`);
   }
   // The two docked palettes keep their own blocks free of a floating surface.
-  const properties = css.slice(css.indexOf('/* Properties palette'), css.indexOf('.start-panel'));
+  // The start page owns its own stylesheet now, so the properties palette
+  // block ends where the layers palette begins.
+  const properties = css.slice(css.indexOf('/* Properties palette'), css.indexOf('/* Layers palette'));
   assert.equal(properties.includes('position: fixed'), false);
   const layers = css.slice(css.indexOf('/* Layers palette'), css.indexOf('/* Navigation dock'));
   assert.equal(layers.includes('position: fixed'), false);

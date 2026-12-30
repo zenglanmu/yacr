@@ -465,7 +465,7 @@ test('the selected palette states the unmodelled official rows below the section
 
 test('the palette styles match the chrome tokens and add no positioning of their own', async () => {
   const css = await readCss();
-  const block = css.slice(css.indexOf('/* Properties palette'), css.indexOf('.start-panel'));
+  const block = css.slice(css.indexOf('/* Properties palette'), css.indexOf('/* Layers palette'));
   for (const token of ['var(--hover)', 'var(--line-soft)', 'var(--focus)', 'var(--field)']) {
     assert.ok(block.includes(token), `properties block uses ${token}`);
   }
