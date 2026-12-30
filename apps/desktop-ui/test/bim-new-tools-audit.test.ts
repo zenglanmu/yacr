@@ -309,7 +309,7 @@ test('assembly rows preserve stored spacing, sanitize counts and keep stable key
   // A multi-space stored row can still be renamed through the quoted grammar,
   // but its delete action stays disabled instead of targeting "Tower A".
   assert.equal(assemblyDeleteCommand(rows[0].name), null);
-  assert.equal(assemblyRenameCommand(rows[0].name, 'Tower A'), 'ASSEMBLYRENAME "Tower  A" Tower A');
+  assert.equal(assemblyRenameCommand(rows[0].name, 'Tower A'), 'ASSEMBLYRENAME "Tower  A" "Tower A"');
 });
 
 test('mullion validation matches the host extents, decimal grammar and name join', () => {
