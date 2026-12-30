@@ -1,0 +1,86 @@
+/* The BIM design options panel (`DESIGNOPTIONS <name> [ASSIGN]`).
+   Compact 2026 dock rhythm: 10.5px labels, a 21px field and 18px list rows.
+   Every selector stays inside the panel's own `.bim-designoptions` block. */
+.bim-designoptions { display: flex; flex-direction: column; gap: 6px; }
+.bim-designoptions__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bim-designoptions__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-designoptions__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-designoptions__name {
+  width: 12rem;
+  height: 21px;
+  min-width: 0;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 11px;
+}
+.bim-designoptions__assign {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-designoptions__list-wrap { min-width: 0; }
+.bim-designoptions__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.bim-designoptions__item { min-height: 18px; }
+.bim-designoptions__pick {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bim-designoptions__pick:hover { background: #f0f0f0; }
+.bim-designoptions__pick[aria-current="true"] {
+  color: var(--bim-dock-accent, #0078d4);
+  font-weight: 600;
+}
+.bim-designoptions__pick:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.bim-designoptions__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bim-designoptions__error { color: var(--danger); }
+.bim-designoptions__empty { margin: 0; }
