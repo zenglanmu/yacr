@@ -21,7 +21,7 @@
 // entry loads its stored values into the fields, and `Add...` captures this
 // layout's setup under a new name with one real `PAGESETUP SAVE <name> <layout>`.
 // Neither path writes anything by itself; the write stays `Apply to Layout`/`OK`.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -169,6 +169,13 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   const [openWithOk] = useState(() => plotOkAllowed(shell.status, shell.pending));
   const shellBusy = busy || shell.pending;
   const canOk = plotOkAllowed(shell.status, shellBusy);
+  // The local write/plot submission owns the dialog until it settles: Escape,
+  // the backdrop and the close/cancel buttons stand down while it is in flight
+  // so a dismissed dialog can never hide a refusal or race a second submit.
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
   const values = draft ?? plotDialogDraft(model);
   const firstErrorKey = values === null ? null : plotDraftError(model, values);
   const shownPlotType = areaDraft ?? model.plotType;
@@ -180,6 +187,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     : plotApplyCommand(model, values, shownPlotType);
   const canApply = controls.paperSize.enabled && changed && firstErrorKey === null
     && !shellBusy && applyCommand !== null;
+  const fieldsEnabled = controls.paperSize.enabled && !busy;
   // The drawing's named page setups: `null` until the host read answers, or when
   // this carrier has no such lane (the model then renders a disabled list rather
   // than an empty one that would read as "this drawing has none").
@@ -207,6 +215,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
 
   /** Load one named page setup's stored values into the editable fields. */
   function selectPageSetup(name: string): void {
+    if (busy) return;
     setError(null);
     setApplied(false);
     setSubmitted(false);
@@ -262,7 +271,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
 
   // Modal mechanics shared with the other dialogs: initial focus, a Tab trap,
   // Escape to close and focus restored to the opener.
-  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
+  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, requestClose);
 
   const title = model.space === null
     ? t('plot_dialog.title')
@@ -282,7 +291,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
     : pageSetup.label ?? undefined;
 
   function updateField(field: keyof PageSetupDraft, value: string): void {
-    if (!controls.paperSize.enabled) return;
+    if (!fieldsEnabled) return;
     setDraft(previous => {
       const base = previous ?? plotDialogDraft(model);
       return base === null ? previous : { ...base, [field]: value };
@@ -369,11 +378,15 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
   const statusText = applied
     ? t('plot_dialog.applied')
     : submitted ? t('plot_dialog.submitted') : null;
+  const describedBy = [
+    alertText !== null ? 'plot-dialog-error' : null,
+    alertText === null && statusText !== null ? 'plot-dialog-status' : null,
+  ].filter(Boolean).join(' ');
 
   return createPortal(
     <div
       className="plot-dialog__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <div
         ref={dialogRef}
@@ -381,6 +394,8 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="plot-dialog-heading"
+        aria-describedby={describedBy.length > 0 ? describedBy : undefined}
+        aria-busy={busy || undefined}
         data-testid="plot-dialog"
         tabIndex={-1}
       >
@@ -389,7 +404,13 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
             <Icon name="printer" size={15} />
             {title}
           </h2>
-          <IconButton icon="close" size="xs" label={t('plot_dialog.cancel')} onClick={onClose} />
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('plot_dialog.cancel')}
+            disabled={busy}
+            onClick={requestClose}
+          />
         </header>
         <div className="plot-dialog__body">
           {!model.hasDocument ? (
@@ -416,7 +437,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                     id="plot-dialog-page-setup-name"
                     className="plot-dialog__control"
                     value={pageSetup.selected}
-                    disabled={!pageSetup.selectEnabled}
+                    disabled={!pageSetup.selectEnabled || busy}
                     title={pageSetupTitle}
                     onChange={event => selectPageSetup(event.target.value)}
                   >
@@ -483,9 +504,9 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                 plotToFile={controls.plotToFile}
                 pdfEntry={pdfEntry.visible
                   ? {
-                    enabled: pdfEntry.enabled,
+                    enabled: pdfEntry.enabled && !busy,
                     pendingKey: pdfEntry.pendingKey,
-                    onOpen: () => { setPdfOptionsOpen(true); },
+                    onOpen: () => { if (!busy) setPdfOptionsOpen(true); },
                   }
                   : null}
               />
@@ -493,7 +514,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
               <PlotPaperSizeSection
                 idPrefix="plot-dialog"
                 paper={paperView}
-                binding={{ values, enabled: controls.paperSize.enabled, onChange: updateField }}
+                binding={{ values, enabled: fieldsEnabled, onChange: updateField }}
               />
 
               <section
@@ -545,9 +566,10 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
               <PlotPlotAreaSection
                 idPrefix="plot-dialog"
                 plotType={shownPlotType}
-                enabled={controls.plotArea.enabled}
+                enabled={controls.plotArea.enabled && !busy}
                 pendingKey={controls.plotArea.pendingKey}
                 onChange={kind => {
+                  if (busy) return;
                   setAreaDraft(kind);
                   setError(null);
                   setApplied(false);
@@ -558,7 +580,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
 
               <PlotScaleSection
                 idPrefix="plot-dialog"
-                binding={{ values, enabled: controls.scale.enabled, onChange: updateField }}
+                binding={{ values, enabled: fieldsEnabled, onChange: updateField }}
                 scaleLabel={model.scaleLabel}
               />
             </div>
@@ -575,7 +597,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
                 orientation={shownOrientation}
                 upsideDown={upsideDown}
                 rotation={rotationNumber}
-                enabled={controls.orientation.enabled}
+                enabled={fieldsEnabled}
                 onChange={updateField}
               />
             </div>
@@ -591,6 +613,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
           </Button>
           {alertText !== null ? (
             <span
+              id="plot-dialog-error"
               className="plot-dialog__error plot-dialog__feedback"
               role="alert"
               title={alertText}
@@ -599,6 +622,7 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
             </span>
           ) : statusText !== null ? (
             <span
+              id="plot-dialog-status"
               className="plot-dialog__applied plot-dialog__feedback"
               role="status"
               title={statusText}
@@ -633,7 +657,8 @@ export function PlotDialog({ onClose }: PlotDialogProps) {
           <Button
             ref={openWithOk ? undefined : initialRef}
             size="xs"
-            onClick={onClose}
+            disabled={busy}
+            onClick={requestClose}
           >
             {t('plot_dialog.cancel')}
           </Button>
