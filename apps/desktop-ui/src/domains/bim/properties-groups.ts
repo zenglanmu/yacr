@@ -38,6 +38,14 @@ export interface BimPropertyGroup<T extends BimPsetRowLike> {
   readonly blocks: readonly BimPropertyBlock<T>[];
 }
 
+/** One row's visible label plus its full source name for tooltips. */
+export interface BimPsetParameterLabel {
+  /** Text to render under the pset heading, or `null` when the row has no source label. */
+  readonly display: string | null;
+  /** Full source label kept for the tooltip/accessible name, or `null` when absent. */
+  readonly full: string | null;
+}
+
 /** The pset prefix before the label's first `.`, or `null` when absent. */
 export function bimPsetTitle(row: {
   readonly key?: string;
@@ -58,6 +66,29 @@ export function isBimPsetRow(row: {
 }): boolean {
   return row.key.startsWith('bim.pset.')
     || (typeof row.label === 'string' && row.label.includes('.'));
+}
+
+/**
+ * Split a row's `{pset}.{property}` source label for display inside its pset
+ * block. The label shows only `{property}` when it starts with the owning
+ * pset name plus `.` and the remainder is non-empty; the full source label is
+ * kept unchanged for the tooltip. Only the first matching prefix is removed,
+ * so `Pset.A.B` under `Pset` shows `A.B` with full `Pset.A.B`. Missing labels,
+ * no-dot labels, labels of another pset, empty remainders and non-pset rows
+ * (`pset` null/undefined/empty) come back unchanged.
+ */
+export function psetParameterLabel(
+  row: { readonly label?: string | null },
+  pset: string | null | undefined,
+): BimPsetParameterLabel {
+  const label = typeof row.label === 'string' ? row.label : null;
+  if (label === null) return { display: null, full: null };
+  if (typeof pset !== 'string' || pset === '') return { display: label, full: label };
+  const prefix = `${pset}.`;
+  if (!label.startsWith(prefix)) return { display: label, full: label };
+  const rest = label.slice(prefix.length);
+  if (rest.length === 0) return { display: label, full: label };
+  return { display: rest, full: label };
 }
 
 function groupRowsByField<T extends BimPsetRowLike>(

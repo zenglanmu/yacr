@@ -2,16 +2,19 @@
 //
 // The pure model splits the host's `groupSelectionRows` output (or a raw row
 // list) into pset sub-blocks using the label's leading `{pset}.` prefix, while
-// plain rows keep their group, order and position. The component source
-// contract pins that each pset renders its own data-text heading, editable
-// rows and the Type Selector/type-parameter sections stay intact, and the CSS
-// contract pins a compact scoped heading that leaves the 22px rows untouched.
+// plain rows keep their group, order and position. Inside a pset block the
+// visible row label omits the redundant prefix and keeps the full source name
+// for the tooltip/accessible name. The component source contract pins that
+// each pset renders its own data-text heading, editable rows and the Type
+// Selector/type-parameter sections stay intact, and the CSS contract pins a
+// compact scoped heading that leaves the 22px rows untouched.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   bimPsetTitle,
   groupBimPsetRows,
   isBimPsetRow,
+  psetParameterLabel,
 } from '../src/domains/bim/properties-groups.ts';
 import { groupSelectionRows } from '../src/domains/bim/dock-model.ts';
 import { readCatalog, readModule } from './helpers.ts';
@@ -164,6 +167,53 @@ test('empty inputs, empty groups and label parsing edge cases stay honest', () =
   assert.equal(isBimPsetRow({ key: 'layer' }), false);
 });
 
+test('pset parameter labels drop only the owning pset prefix and keep the full source name', () => {
+  assert.deepEqual(
+    psetParameterLabel({ label: 'Identity Data.Category' }, 'Identity Data'),
+    { display: 'Category', full: 'Identity Data.Category' },
+  );
+  // Repeated dots: only the first matching prefix is removed.
+  assert.deepEqual(
+    psetParameterLabel({ label: 'Pset.A.B' }, 'Pset'),
+    { display: 'A.B', full: 'Pset.A.B' },
+  );
+  // A pset name that itself contains a dot still matches its exact prefix.
+  assert.deepEqual(
+    psetParameterLabel({ label: 'A.B.C' }, 'A.B'),
+    { display: 'C', full: 'A.B.C' },
+  );
+  // Empty remainder, no dot, another pset and a bare set name stay verbatim.
+  for (const label of ['Pset.', 'NoDot', 'Other.Value', 'Pset']) {
+    assert.deepEqual(
+      psetParameterLabel({ label }, 'Pset'),
+      { display: label, full: label },
+    );
+  }
+  assert.deepEqual(
+    psetParameterLabel({ label: '.Leading' }, 'Pset'),
+    { display: '.Leading', full: '.Leading' },
+  );
+  // Non-pset rows keep their source label unchanged.
+  for (const pset of [null, undefined, '']) {
+    assert.deepEqual(
+      psetParameterLabel({ label: 'Pset.Value' }, pset),
+      { display: 'Pset.Value', full: 'Pset.Value' },
+    );
+  }
+  // A missing source label stays missing; the component keeps the catalog fallback.
+  assert.deepEqual(psetParameterLabel({}, 'Pset'), { display: null, full: null });
+  assert.deepEqual(psetParameterLabel({ label: null }, 'Pset'), { display: null, full: null });
+  assert.deepEqual(psetParameterLabel({ label: undefined }, 'Pset'), { display: null, full: null });
+  // The input row is never rewritten.
+  const source = row({ key: 'bim.pset.0.0', label: 'Dimensions.Width' });
+  assert.deepEqual(
+    psetParameterLabel(source, 'Dimensions'),
+    { display: 'Width', full: 'Dimensions.Width' },
+  );
+  assert.equal(source.label, 'Dimensions.Width');
+  assert.equal(source.key, 'bim.pset.0.0');
+});
+
 test('the row-list input matches the grouped input and preserves mixed/editable rows', () => {
   const rows = [
     row({ key: 'bim_category', group: 'bim', label: undefined }),
@@ -221,7 +271,9 @@ test('the properties body renders pset headings as pure source data', async () =
   const source = await readModule('domains/bim/properties-body.tsx');
   const model = await readModule('domains/bim/properties-groups.ts');
 
-  assert.ok(source.includes("import { groupBimPsetRows } from './properties-groups.ts'"));
+  assert.ok(source.includes(
+    "import { groupBimPsetRows, psetParameterLabel } from './properties-groups.ts'",
+  ));
   assert.ok(source.includes('groupBimPsetRows(groupSelectionRows(selection.rows))'));
   assert.match(source, /group\.blocks\.map\(\(block, index\) =>/);
   assert.match(source, /<h5 className="bim-dock__pset-title">\{block\.pset\}<\/h5>/);
@@ -229,6 +281,21 @@ test('the properties body renders pset headings as pure source data', async () =
   assert.equal(/bim\.dock\.properties\.[a-z_]*pset/.test(source), false, 'no new pset catalog key');
   assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
   assert.doesNotMatch(source, /Autodesk|Revit|RVT|AutoCAD/i);
+
+  // Rows under a pset heading show the property part of `Pset.Property` while
+  // the full source label stays available as the label tooltip/accessible name.
+  assert.match(source, /function renderRow\(row: CadSelectionRow, pset: string \| null\)/);
+  assert.ok(source.includes('const psetLabel = psetParameterLabel(row, pset)'));
+  assert.ok(source.includes(
+    'const display = psetLabel.display !== null && psetLabel.display !== \'\'',
+  ));
+  assert.ok(source.includes('const title = pset === null ? undefined : (psetLabel.full ?? undefined)'));
+  assert.ok(source.includes('title={title}>{display}</span>'));
+  assert.ok(source.includes('title={title}>{display}</label>'));
+  assert.ok(source.includes('{block.rows.map(row => renderRow(row, block.pset))}'));
+  assert.ok(source.includes('placeholder={display}'));
+  assert.ok(source.includes("t('properties.value.edit', { property: label })"));
+  assert.ok(source.includes('aria-label={editLabel}'));
 
   for (const text of [model]) {
     assert.doesNotMatch(text, /[\u4e00-\u9fff]/);

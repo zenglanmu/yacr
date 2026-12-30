@@ -455,7 +455,14 @@ test('BimPropertiesBody renders editable rows as controls and preserves read-onl
   assert.ok(source.includes("view.pending ? 'is-pending' : ''"));
   assert.ok(source.includes('aria-label={editLabel}'));
   assert.ok(source.includes('aria-invalid={view.error !== null ? true : undefined}'));
-  assert.ok(source.includes('placeholder={label}'));
+  assert.ok(source.includes('placeholder={display}'));
+  assert.ok(source.includes('const psetLabel = psetParameterLabel(row, pset)'));
+  assert.ok(source.includes(
+    'const display = psetLabel.display !== null && psetLabel.display !== \'\'',
+  ));
+  assert.ok(source.includes('const title = pset === null ? undefined : (psetLabel.full ?? undefined)'));
+  assert.ok(source.includes('title={title}>{display}</label>'));
+  assert.ok(source.includes('title={title}>{display}</span>'));
   assert.ok(source.includes("t('properties.value.edit', { property: label })"));
   assert.ok(source.includes("t('properties.edit.pending')"));
   assert.ok(source.includes('onBlur={() => blurRow(row)}'));
