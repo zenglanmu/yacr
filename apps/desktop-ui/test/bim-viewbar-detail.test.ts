@@ -225,7 +225,7 @@ test('the detail select style follows the BIM strip and stays scoped', async () 
   assert.equal(detail['font-size'], '12px');
   assert.equal(detail.background, 'transparent');
   assert.equal(detail.border, '1px solid transparent');
-  assert.equal(detail['max-width'], '10ch');
+  assert.equal(detail['max-width'], '16ch');
 
   const hover = declarations(
     css,

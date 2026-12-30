@@ -20,7 +20,9 @@
   bottom: 10px;
   z-index: 7;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   gap: 2px;
   max-width: calc(100% - 20px);
   padding: 2px 4px;
@@ -34,9 +36,11 @@
 
 :root[data-domain="bim"] .bim-viewbar__group {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 2px;
   min-width: 0;
+  max-width: 100%;
 }
 
 :root[data-domain="bim"] .bim-viewbar__button {
@@ -103,6 +107,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 1 auto;
+  min-width: 0;
   height: 22px;
   max-width: 14ch;
   overflow: hidden;
@@ -122,6 +127,7 @@
  * rows, with the strip's pale-blue hover and a 22px hit target. */
 :root[data-domain="bim"] .bim-viewbar__scale-select {
   flex: 0 1 auto;
+  min-width: 0;
   height: 22px;
   max-width: 14ch;
   padding: 0 2px;
@@ -161,8 +167,9 @@
  * level label rather than a fixed pixel value. */
 :root[data-domain="bim"] .bim-viewbar__detail-select {
   flex: 0 1 auto;
+  min-width: 0;
   height: 22px;
-  max-width: 10ch;
+  max-width: 16ch;
   padding: 0 2px;
   border: 1px solid transparent;
   border-radius: 2px;
@@ -194,8 +201,9 @@
  * as the detail selector, over the host's real `visualStyle` token. */
 :root[data-domain="bim"] .bim-viewbar__style-select {
   flex: 0 1 auto;
+  min-width: 0;
   height: 22px;
-  max-width: 10ch;
+  max-width: 16ch;
   padding: 0 2px;
   border: 1px solid transparent;
   border-radius: 2px;
@@ -224,6 +232,8 @@
 }
 
 :root[data-domain="bim"] .bim-viewbar__readout {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 9ch;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -235,8 +245,9 @@
 
 /* The plan cut height: a compact numeric field (the bar has no popover row). */
 :root[data-domain="bim"] .bim-viewbar__cut {
+  flex: 0 0 auto;
   width: 58px;
-  height: 20px;
+  height: 22px;
   padding: 0 3px;
   border: 1px solid #a6a6a6;
   border-radius: 2px;
@@ -258,6 +269,8 @@
 }
 
 :root[data-domain="bim"] .bim-viewbar__note {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 32ch;
   overflow: hidden;
   text-overflow: ellipsis;
