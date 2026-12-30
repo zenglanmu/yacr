@@ -282,6 +282,12 @@ test('the Families panel is a real tray panel with a mounted body', async () => 
   assert.match(source, /selectBimFamilyType\(invoke, typeId\)/);
   assert.match(source, /type\.instanceCount === 0/);
   assert.match(source, /bim\.families\.more_parameters/);
+  // The panel also carries the family type parameter edit section; a type name
+  // is the pick button that fills it.
+  assert.match(source, /className="bim-families__edit"/);
+  assert.match(source, /familyTypeEditCommand\(/);
+  assert.match(source, /shell\.runCommand\(editCommand\)/);
+  assert.match(source, /className="bim-families__type-name bim-families__pick"/);
 });
 
 test('the Properties Type Selector reads bim_type and points to the Families panel', async () => {

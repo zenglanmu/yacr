@@ -1,0 +1,160 @@
+// The BIM family type parameter edit model.
+//
+// The panel dispatches the four-field `FAMILYTYPEEDIT <family> <type>
+// <parameter> <value>` line on the shell's one command funnel. The host owns
+// matching, the definition-table write, undo and the next `cad_status.bimFamilies`
+// projection; this module only validates the typed fields, quotes them so the
+// host's `parse_family_type_edit_argument` reads them back unchanged, and picks
+// the current status value for prefill. No DOM, no React, no I/O, no cache.
+import type { CadBimFamilyParameterStatus } from '../../cad/cad-status-drawing.ts';
+import { isFamilyTypeEditArgument } from '../../commands/argument-extras-grammar.ts';
+import type { FamilyTypeView } from './family-model.ts';
+
+/** The four raw text fields of one `FAMILYTYPEEDIT` line. */
+export interface FamilyTypeEditInput {
+  readonly family: string;
+  readonly typeName: string;
+  readonly parameter: string;
+  readonly value: string;
+}
+
+/** The i18n key shown when the four fields do not form a usable edit. */
+export const FAMILY_EDIT_INVALID_KEY = 'bim.family.edit.invalid';
+
+/** Group names whose properties are not editable type parameters. */
+export const FAMILY_EDIT_SKIPPED_GROUPS: readonly string[] = Object.freeze([
+  'Family',
+  'Revit Type Parameter Metadata',
+]);
+
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
+const NEEDS_QUOTES = /[\s"\\]/;
+
+/** True when one field can be an unquoted token (non-empty, no space/quote/backslash). */
+function isBareFamilyField(field: string): boolean {
+  return field !== '' && !NEEDS_QUOTES.test(field);
+}
+
+/**
+ * Quote one field for `parse_family_type_edit_argument`.
+ *
+ * A field containing whitespace, `"` or `\` (or the empty value) is wrapped in
+ * double quotes; inside the quotes `"` becomes `\"` and `\` becomes `\\`, the
+ * only two escapes the host grammar defines. Everything else stays literal.
+ */
+export function quoteFamilyTypeEditField(field: string): string {
+  if (isBareFamilyField(field)) return field;
+  let quoted = '"';
+  for (const ch of field) {
+    if (ch === '"' || ch === '\\') quoted += `\\${ch}`;
+    else quoted += ch;
+  }
+  return `${quoted}"`;
+}
+
+/** Family, type and parameter are required non-blank and control-character free. */
+export function isRequiredFamilyEditField(field: string): boolean {
+  return field.trim() !== '' && !CONTROL_CHARS.test(field);
+}
+
+/** The value may be empty, but it must not carry control characters. */
+export function isFamilyEditValue(value: string): boolean {
+  return !CONTROL_CHARS.test(value);
+}
+
+/**
+ * The i18n key for an unusable edit, or null when all four fields are usable.
+ *
+ * The host still owns semantic refusals (missing family/type, missing parameter,
+ * table write failure); this only mirrors the host's field-shape checks.
+ */
+export function familyTypeEditError(input: FamilyTypeEditInput): string | null {
+  if (
+    !isRequiredFamilyEditField(input.family)
+    || !isRequiredFamilyEditField(input.typeName)
+    || !isRequiredFamilyEditField(input.parameter)
+  ) {
+    return FAMILY_EDIT_INVALID_KEY;
+  }
+  return isFamilyEditValue(input.value) ? null : FAMILY_EDIT_INVALID_KEY;
+}
+
+/**
+ * `FAMILYTYPEEDIT <family> <type> <parameter> <value>`, or null when a field is
+ * unusable. The tail is checked with the same four-field grammar the command
+ * line accepts, so the panel never dispatches a line the host parser refuses.
+ */
+export function familyTypeEditCommand(input: FamilyTypeEditInput): string | null {
+  if (familyTypeEditError(input) !== null) return null;
+  const tail = [
+    input.family,
+    input.typeName,
+    input.parameter,
+    input.value,
+  ].map(quoteFamilyTypeEditField).join(' ');
+  if (!isFamilyTypeEditArgument(tail)) return null;
+  return `FAMILYTYPEEDIT ${tail}`;
+}
+
+/** Editable parameter names of one type, first-seen order, duplicates dropped. */
+export function editableFamilyParameterNames(
+  parameters: readonly CadBimFamilyParameterStatus[] | null | undefined,
+): readonly string[] {
+  const list = Array.isArray(parameters) ? parameters : [];
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const parameter of list) {
+    if (FAMILY_EDIT_SKIPPED_GROUPS.includes(parameter.group)) continue;
+    if (parameter.name.trim() === '' || CONTROL_CHARS.test(parameter.name)) continue;
+    if (seen.has(parameter.name)) continue;
+    seen.add(parameter.name);
+    names.push(parameter.name);
+  }
+  return names;
+}
+
+/** The status display value of `parameter`, or null when the type has no such row. */
+export function familyParameterCurrentValue(
+  parameters: readonly CadBimFamilyParameterStatus[] | null | undefined,
+  parameter: string,
+): string | null {
+  const list = Array.isArray(parameters) ? parameters : [];
+  const match = list.find(entry => entry.name === parameter);
+  return match ? match.value : null;
+}
+
+/**
+ * Find the browsed family type whose family and type names equal the typed
+ * fields. Used to offer its parameters and current value while still letting
+ * the user override the family/type text.
+ */
+export function findFamilyTypeView(
+  families: readonly { readonly name: string; readonly types: readonly FamilyTypeView[] }[],
+  familyName: string,
+  typeName: string,
+): FamilyTypeView | null {
+  for (const family of families) {
+    if (family.name !== familyName) continue;
+    for (const type of family.types) {
+      if (type.name === typeName) return type;
+    }
+  }
+  return null;
+}
+
+/**
+ * The fields auto-filled when the user picks a type in the family list: the
+ * family and type names plus the first editable parameter and its current
+ * status value. The component keeps the value live from the status projection
+ * (no stored copy), so this is only the initial selection.
+ */
+export function familyTypeEditSelection(
+  familyName: string,
+  type: FamilyTypeView,
+): FamilyTypeEditInput {
+  const parameter = editableFamilyParameterNames(type.parameters)[0] ?? '';
+  const value = parameter === ''
+    ? ''
+    : familyParameterCurrentValue(type.parameters, parameter) ?? '';
+  return { family: familyName, typeName: type.name, parameter, value };
+}
