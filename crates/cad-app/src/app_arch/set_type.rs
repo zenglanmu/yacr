@@ -385,7 +385,7 @@ fn find_type_reference(
             continue;
         }
         let (family_names, non_text) = family_names(psets);
-        if !family_names.iter().any(|candidate| *candidate == family) {
+        if !family_names.contains(&family) {
             continue;
         }
         if let Err(error) = cad_db::validate_definition(definition) {
