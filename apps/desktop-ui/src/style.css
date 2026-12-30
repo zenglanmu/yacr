@@ -5380,7 +5380,12 @@ button, input, select { font: inherit; color: inherit; }
 :root[data-domain="mechanical"] .drawing-sheets__line,
 :root[data-domain="bim"] .drawing-sheets__line { display: flex; align-items: center; gap: 2px; min-width: 0; }
 :root[data-domain="mechanical"] .drawing-sheets__line .drawing-sheets__select,
-:root[data-domain="bim"] .drawing-sheets__line .drawing-sheets__select { flex: 1 1 auto; width: auto; min-width: 0; }
+:root[data-domain="bim"] .drawing-sheets__line .drawing-sheets__select {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+}
 :root[data-domain="mechanical"] .drawing-sheets__actions,
 :root[data-domain="bim"] .drawing-sheets__actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 1px; }
 :root[data-domain="mechanical"] .drawing-sheets__action,
@@ -5398,8 +5403,12 @@ button, input, select { font: inherit; color: inherit; }
   color: var(--text-dim);
   cursor: pointer;
 }
-:root[data-domain="mechanical"] .drawing-sheets__action:hover,
-:root[data-domain="bim"] .drawing-sheets__action:hover { color: var(--text); }
+:root[data-domain="mechanical"] .drawing-sheets__action:hover:not(:disabled),
+:root[data-domain="bim"] .drawing-sheets__action:hover:not(:disabled) { color: var(--text); }
+:root[data-domain="mechanical"] .drawing-sheets__action:focus-visible,
+:root[data-domain="bim"] .drawing-sheets__action:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+:root[data-domain="mechanical"] .drawing-sheets__action:disabled,
+:root[data-domain="bim"] .drawing-sheets__action:disabled { opacity: 0.5; cursor: default; }
 :root[data-domain="mechanical"] .drawing-sheets__editor,
 :root[data-domain="mechanical"] .drawing-sheets__confirm,
 :root[data-domain="bim"] .drawing-sheets__editor,
@@ -5417,8 +5426,15 @@ button, input, select { font: inherit; color: inherit; }
   font: inherit;
   font-size: 11px;
 }
+:root[data-domain="mechanical"] .drawing-sheets__editor input:focus-visible,
+:root[data-domain="bim"] .drawing-sheets__editor input:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 :root[data-domain="mechanical"] .drawing-sheets__confirm .concept-panel__hint,
-:root[data-domain="bim"] .drawing-sheets__confirm .concept-panel__hint { flex: 1 1 auto; margin: 0; }
+:root[data-domain="bim"] .drawing-sheets__confirm .concept-panel__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 /* Active-sheet paper-format row in the Drawing tray: ten text buttons that
    dispatch `SHEETFORMAT <format>`; with no active sheet they are disabled.
    The BIM dock renders the same row, so it shares the mechanical scope. */
