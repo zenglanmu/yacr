@@ -4,16 +4,18 @@
 // of the active view (scale, detail level, visual style, shadows, crop, section
 // box, temporary hide/isolate). This build only has real commands/actions for a
 // subset of those controls; the rest are **pending** rows, disabled and carrying
-// the key of the sentence that says which capability is missing. The scale and
-// detail rows are live selectors over the host's real `cad_status` data (with
-// explicit pending fallbacks when the host reports none). The crop row is a
-// live chrome-local action over an open document: it opens the existing BIM
-// tray View range panel (which owns the crop fields and dispatches the real
-// `VIEWRANGE CROP ...`/`VIEWRANGE CROP OFF` lines), so it carries no command
-// line of its own. Nothing here invents a state: an unknown `visualStyle`, a
-// missing scale list, an unknown `detailLevel` or an unreadable `cad_display`
-// answer produces a pending item with no dispatch line, never a guessed toggle
-// target or a default `1:1` scale or detail level.
+// the key of the sentence that says which capability is missing. The scale,
+// detail and visual-style rows are live selectors over the host's real
+// `cad_status` data (with explicit pending fallbacks when the host reports
+// none): the style selector offers `VSCURRENT WIREFRAME|SHADED|XRAY` and never
+// cycles blindly. The crop row is a live chrome-local action over an open
+// document: it opens the existing BIM tray View range panel (which owns the
+// crop fields and dispatches the real `VIEWRANGE CROP ...`/`VIEWRANGE CROP OFF`
+// lines), so it carries no command line of its own. Nothing here invents a
+// state: an unknown `visualStyle`, a missing scale list, an unknown
+// `detailLevel` or an unreadable `cad_display` answer produces a pending item
+// with no dispatch line, never a guessed style, a default `1:1` scale or a
+// default detail level.
 //
 // The module has no React/DOM dependency so `test/bim-viewbar.test.ts` can walk
 // the same list the component renders.
@@ -56,29 +58,41 @@ export function visualStyleReadout(value: unknown): VisualStyleReadout {
   return { token: null, raw: null };
 }
 
-/**
- * The next admitted style in the bar's deterministic cycle:
- * `SHADED` → `WIREFRAME` → `XRAY` → `SHADED`.
- */
-export function nextStyleToken(token: VisualStyleToken): VisualStyleToken {
-  return token === 'SHADED' ? 'WIREFRAME' : token === 'WIREFRAME' ? 'XRAY' : 'SHADED';
-}
+/** The three body display tokens in the style selector's reference order. */
+export const VISUAL_STYLE_TOKENS: readonly VisualStyleToken[] = Object.freeze([
+  'WIREFRAME',
+  'SHADED',
+  'XRAY',
+]);
 
-/**
- * The exact cycle line for a known style, or `null` when the host token is not
- * one of the three admitted styles. An unknown style has no deterministic next
- * state, so the control is disabled instead of guessing.
- */
-export function visualStyleToggleCommand(value: unknown): string | null {
-  const readout = visualStyleReadout(value);
-  return readout.token === null ? null : visualStyleCommand(nextStyleToken(readout.token));
-}
-
-/** The catalog label key for one admitted style token. */
+/** The catalog label key for one admitted style token (the existing gallery keys). */
 export function visualStyleLabelKey(token: VisualStyleToken): string {
-  if (token === 'WIREFRAME') return 'concept.styles.wireframe';
-  if (token === 'SHADED') return 'concept.styles.shaded';
+  if (token === 'WIREFRAME') return 'view.gallery.visual_styles.wireframe';
+  if (token === 'SHADED') return 'view.gallery.visual_styles.shaded';
   return 'view.gallery.visual_styles.xray';
+}
+
+/** One selectable style in the bar's visual-style dropdown. */
+export interface VisualStyleOption {
+  /** The host token sent with `VSCURRENT <TOKEN>`. */
+  readonly token: VisualStyleToken;
+  /** The existing catalog label key for this style. */
+  readonly labelKey: string;
+  /** The exact router command line for this option. */
+  readonly command: string;
+}
+
+/**
+ * The three admitted style options in reference order. Labels reuse the
+ * existing `view.gallery.visual_styles.wireframe|shaded|xray` keys; no new
+ * catalog entry is introduced.
+ */
+export function visualStyleOptions(): readonly VisualStyleOption[] {
+  return Object.freeze(VISUAL_STYLE_TOKENS.map(token => Object.freeze({
+    token,
+    labelKey: visualStyleLabelKey(token),
+    command: visualStyleCommand(token),
+  })));
 }
 
 /** The host's `cad_status.detailLevel` tokens, in reference order. */
@@ -324,6 +338,10 @@ export const VIEWBAR_ORDER: readonly ViewBarItemId[] = Object.freeze([
  * (`select: 'detail'`, current `detailToken`) when `cad_status.detailLevel` is
  * an admitted token — carrying no command, action or pending key — and falls
  * back to its pending explanation when the host reports no readable level.
+ * The visual-style row is the same shape (`select: 'visualStyle'`, current
+ * `visualStyleToken`): with an admitted host token it offers the three real
+ * `VSCURRENT` lines and carries no dispatch line of its own; an unknown or
+ * missing token keeps the pending explanation.
  */
 export interface ViewBarItem {
   readonly id: ViewBarItemId;
@@ -339,9 +357,11 @@ export interface ViewBarItem {
   /** The sentence key naming the missing capability/readout, or `null`. */
   readonly pendingKey: string | null;
   /** The live selector model this row renders, or `null` for other rows. */
-  readonly select?: 'detail' | null;
+  readonly select?: 'detail' | 'visualStyle' | null;
   /** The admitted current detail token for the live detail selector, or `null`. */
   readonly detailToken?: DetailLevel | null;
+  /** The admitted current visual-style token for the live style selector, or `null`. */
+  readonly visualStyleToken?: VisualStyleToken | null;
 }
 
 /** The live inputs the bar's controls depend on. */
@@ -379,11 +399,12 @@ export interface ViewBarInput {
  * the live action that opens the BIM tray View range panel while a document is
  * open; without a document it keeps the pending explanation. Pending rows are
  * the detail row only when the host reports no readable `detailLevel`, the
- * scale row only when the host reports no scale data at all, plus a style or
- * shadow toggle whose host state is genuinely unknown.
+ * scale row only when the host reports no scale data at all, the visual-style
+ * row only when the host reports no admitted style token, plus a shadow toggle
+ * whose host state is genuinely unknown.
  */
 export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
-  const styleLine = visualStyleToggleCommand(input.visualStyle);
+  const style = visualStyleReadout(input.visualStyle);
   const shadowsLine = shadowsToggleCommand(input.shadows);
   const scale = scaleReadout(input.scale);
   const scaleLine = scale.name === null ? null : scaleCommand(scale.name);
@@ -405,6 +426,7 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       pendingKey: scale.pendingKey,
       select: null,
       detailToken: null,
+      visualStyleToken: null,
     },
     {
       id: 'detail',
@@ -416,17 +438,19 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       pendingKey: detailToken === null ? DETAIL_PENDING_KEY : null,
       select: detailToken === null ? null : 'detail',
       detailToken,
+      visualStyleToken: null,
     },
     {
       id: 'visualStyle',
       labelKey: 'draw.kind.vscurrent',
       icon: 'view',
-      command: styleLine,
+      command: null,
       action: null,
       hintKey: null,
-      pendingKey: styleLine === null ? 'bim.viewbar.visual_style.unreadable' : null,
-      select: null,
+      pendingKey: style.token === null ? 'bim.viewbar.visual_style.unreadable' : null,
+      select: style.token === null ? null : 'visualStyle',
       detailToken: null,
+      visualStyleToken: style.token,
     },
     {
       id: 'shadows',
@@ -440,6 +464,7 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
         : null,
       select: null,
       detailToken: null,
+      visualStyleToken: null,
     },
     {
       id: 'crop',
@@ -451,6 +476,7 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       pendingKey: documentOpen ? null : 'bim.viewbar.crop.panel',
       select: null,
       detailToken: null,
+      visualStyleToken: null,
     },
     {
       id: 'hide',
@@ -462,6 +488,7 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       pendingKey: null,
       select: null,
       detailToken: null,
+      visualStyleToken: null,
     },
     {
       id: 'isolate',
@@ -473,6 +500,7 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       pendingKey: null,
       select: null,
       detailToken: null,
+      visualStyleToken: null,
     },
     {
       id: 'unhide',
@@ -484,6 +512,7 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       pendingKey: null,
       select: null,
       detailToken: null,
+      visualStyleToken: null,
     },
   ];
   return Object.freeze(items.map(item => Object.freeze(item)));
@@ -502,6 +531,12 @@ export function viewBarDisabledReason(
   // when at least one real `DETAIL <LEVEL>` line is admitted by the shell.
   if (item.select === 'detail') {
     return detailOptions().some(option => canCommand(option.command)) ? null : 'unavailable';
+  }
+  // A live visual-style selector is admitted by the real parameterized
+  // `VSCURRENT WIREFRAME|SHADED|XRAY` lines (the bare `VSCURRENT` name needs an
+  // argument, so it is never the admission probe).
+  if (item.select === 'visualStyle') {
+    return visualStyleOptions().some(option => canCommand(option.command)) ? null : 'unavailable';
   }
   // A chrome-local shell action never rides the CAD command lane, so the
   // command admission cannot disable it.

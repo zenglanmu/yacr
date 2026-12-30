@@ -6,8 +6,9 @@
 // service, plus explicit pending rows for the ones it has no data for. The scale
 // control reads the host's real `cad_status.scales` / `activeScale` block and
 // dispatches `CANNOSCALE <name>`; the detail control reads
-// `cad_status.detailLevel` and dispatches `DETAIL COARSE|MEDIUM|FINE`. Neither
-// mirrors the value locally.
+// `cad_status.detailLevel` and dispatches `DETAIL COARSE|MEDIUM|FINE`; the
+// visual style control reads `cad_status.visualStyle` and dispatches
+// `VSCURRENT WIREFRAME|SHADED|XRAY`. None of them mirrors the value locally.
 // It is an absolute overlay **inside** `.workspace__canvas`: it takes no layout
 // space, so the native partition rect is unchanged, and only the bar's own
 // bounds take pointer input.
@@ -30,16 +31,16 @@ import {
   detailLevelToken,
   detailOptions,
   detailReadout,
-  nextStyleToken,
   scaleCommand,
   scaleOptions,
   scaleReadout,
   shadowsToggleCommand,
   viewBarDisabledReason,
   viewBarItems,
-  visualStyleLabelKey,
+  visualStyleCommand,
+  visualStyleOptions,
   visualStyleReadout,
-  visualStyleToggleCommand,
+  visualStyleToken,
 } from './viewbar-model.ts';
 import type { ShadowsPhase, ViewBarItem } from './viewbar-model.ts';
 import './viewbar.css';
@@ -249,6 +250,55 @@ export function ViewControlBar() {
     );
   };
 
+  // Visual style: the host's real `visualStyle` token over the three admitted
+  // styles. Choosing sends `VSCURRENT WIREFRAME|SHADED|XRAY`; the value shown
+  // is always read back from `cad_status`, never a local mirror. A host that
+  // reports an unknown or missing token keeps the pending readout, disabled.
+  const renderStyle = (item: ViewBarItem) => {
+    const current = style.token ?? item.visualStyleToken ?? null;
+    if (item.select !== 'visualStyle' || current === null) {
+      return (
+        <div key={item.id} className="bim-viewbar__group">
+          <button
+            type="button"
+            className="bim-viewbar__button is-pending"
+            title={t(style.raw === null
+              ? 'bim.viewbar.visual_style.unreadable'
+              : 'draw.kind.vscurrent')}
+            aria-label={t('draw.kind.vscurrent')}
+            disabled
+            data-pending="true"
+          >
+            <Icon name="view" size={16} />
+          </button>
+          <span className="bim-viewbar__readout" title={t('draw.kind.vscurrent')}>
+            {style.raw ?? t('bim.viewbar.visual_style.unreadable')}
+          </span>
+        </div>
+      );
+    }
+    const choices = visualStyleOptions();
+    const admitted = viewBarDisabledReason(item, shell.canCommand) === null;
+    return (
+      <select
+        key={item.id}
+        className="bim-viewbar__style-select"
+        aria-label={t('view.gallery.visual_styles')}
+        title={t('draw.kind.vscurrent')}
+        value={current}
+        disabled={!admitted}
+        onChange={event => {
+          const token = visualStyleToken(event.target.value);
+          if (token !== null && admitted) shell.runCommand(visualStyleCommand(token));
+        }}
+      >
+        {choices.map(choice => (
+          <option key={choice.token} value={choice.token}>{t(choice.labelKey)}</option>
+        ))}
+      </select>
+    );
+  };
+
   return (
     <div className="bim-viewbar" role="toolbar" aria-label={t('bim.viewbar.label')}>
       {/* Scale and detail level: the first two controls. Both read the host's
@@ -295,31 +345,9 @@ export function ViewControlBar() {
         </button>
       </div>
 
-      {/* Visual style: the readout is the host's token; the button cycles
-          SHADED → WIREFRAME → XRAY → SHADED. An unknown token leaves the
-          readout verbatim and disables the cycle (no guessed next style). */}
-      <div className="bim-viewbar__group">
-        <button
-          type="button"
-          className="bim-viewbar__button"
-          title={style.token === null
-            ? t(styleItem.pendingKey ?? 'bim.viewbar.visual_style.unreadable')
-            : t('bim.viewbar.visual_style.next', { style: t(visualStyleLabelKey(nextStyleToken(style.token))) })}
-          aria-label={t('draw.kind.vscurrent')}
-          disabled={viewBarDisabledReason(styleItem, shell.canCommand) !== null}
-          onClick={() => {
-            const line = visualStyleToggleCommand(shell.status?.visualStyle);
-            if (line !== null) shell.runCommand(line);
-          }}
-        >
-          <Icon name="view" size={16} />
-        </button>
-        <span className="bim-viewbar__readout" title={t('draw.kind.vscurrent')}>
-          {style.token !== null
-            ? t(visualStyleLabelKey(style.token))
-            : (style.raw ?? t('bim.viewbar.visual_style.unreadable'))}
-        </span>
-      </div>
+      {/* Visual style: a live selector over the host's real token, or the
+          pending readout when the reported style is unknown/missing. */}
+      {renderStyle(styleItem)}
 
       {/* Shadows: a toggle only while the host's record is readable. */}
       <div className="bim-viewbar__group">

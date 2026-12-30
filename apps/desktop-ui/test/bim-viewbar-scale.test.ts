@@ -182,7 +182,7 @@ test('viewBarItems keeps the scale row live only over real scale data', () => {
     [
       ['scale', 'CANNOSCALE 1:100', null],
       ['detail', null, 'bim.viewbar.detail.pending'],
-      ['visualStyle', 'VSCURRENT WIREFRAME', null],
+      ['visualStyle', null, null],
       ['shadows', 'SHADOWS OFF', null],
       ['crop', null, 'bim.viewbar.crop.panel'],
       ['hide', 'HIDEOBJECTS', null],

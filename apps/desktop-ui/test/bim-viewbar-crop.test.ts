@@ -68,7 +68,7 @@ test('a live crop action carries no router command and leaves the other rows alo
     [
       ['scale', 'CANNOSCALE 1:100', null, null],
       ['detail', null, null, 'bim.viewbar.detail.pending'],
-      ['visualStyle', 'VSCURRENT WIREFRAME', null, null],
+      ['visualStyle', null, null, null],
       ['shadows', 'SHADOWS OFF', null, null],
       ['crop', null, SHELL_ACTIONS.viewRange, null],
       ['hide', 'HIDEOBJECTS', null, null],
