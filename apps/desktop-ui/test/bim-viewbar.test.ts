@@ -72,6 +72,9 @@ test('the control list is in the lane order', () => {
 test('every item carries at most one of command, action and pendingKey', () => {
   const states = [
     items(),
+    items({ detailLevel: 'medium' }),
+    items({ detailLevel: 'coarse' }),
+    items({ detailLevel: 'fine' }),
     items({ scale: undefined }),
     items({ scale: { scales: SCALES } }),
     items({ visualStyle: 'SKETCHY' }),
@@ -88,12 +91,16 @@ test('every item carries at most one of command, action and pendingKey', () => {
         tokens.length <= 1,
         `${item.id} must not carry two dispatch tokens or a dispatch and a pending key`,
       );
-      if (item.id !== 'scale') {
+      if (item.id !== 'scale' && item.select !== 'detail') {
         assert.equal(
           tokens.length,
           1,
           `${item.id} must carry exactly one dispatch, action or pending key`,
         );
+      }
+      if (item.select === 'detail') {
+        assert.equal(tokens.length, 0, 'a live detail selector carries no dispatch token');
+        assert.ok(item.detailToken !== null && item.detailToken !== undefined);
       }
     }
   }
@@ -217,4 +224,31 @@ test('the rows with no host data still name their own pending key', () => {
   assert.equal(byId('crop', { documentOpen: false }).pendingKey, 'bim.viewbar.crop.panel');
   assert.equal(byId('scale').pendingKey, null);
   assert.equal(byId('scale').command, 'CANNOSCALE 1:100');
+});
+
+test('the detail row is a live selector with detail data and pending without it', () => {
+  const live = byId('detail', { detailLevel: 'medium' });
+  assert.equal(live.labelKey, 'bim.viewbar.detail');
+  assert.equal(live.command, null);
+  assert.equal(live.action, null);
+  assert.equal(live.pendingKey, null);
+  assert.equal(live.select, 'detail');
+  assert.equal(live.detailToken, 'medium');
+  assert.equal(byId('detail', { detailLevel: 'coarse' }).detailToken, 'coarse');
+  assert.equal(byId('detail', { detailLevel: 'fine' }).detailToken, 'fine');
+  assert.equal(itemEnabled(live, command => command === 'DETAIL COARSE'), true);
+  assert.equal(itemEnabled(live, command => command === 'DETAIL'), false);
+  assert.equal(viewBarDisabledReason(live, () => false), 'unavailable');
+
+  // No readable host token keeps the existing pending row, disabled.
+  for (const detailLevel of [undefined, null, '', 'ultra', 3, {}]) {
+    const pending = byId('detail', { detailLevel });
+    assert.equal(pending.pendingKey, 'bim.viewbar.detail.pending');
+    assert.equal(pending.command, null);
+    assert.equal(pending.action, null);
+    assert.equal(pending.select, null);
+    assert.equal(pending.detailToken, null);
+    assert.equal(itemEnabled(pending, () => true), false);
+    assert.equal(viewBarDisabledReason(pending, () => true), 'pending');
+  }
 });

@@ -5,7 +5,9 @@
 // hide/isolate run. This component renders the controls this build can actually
 // service, plus explicit pending rows for the ones it has no data for. The scale
 // control reads the host's real `cad_status.scales` / `activeScale` block and
-// dispatches `CANNOSCALE <name>`; it never mirrors the value locally.
+// dispatches `CANNOSCALE <name>`; the detail control reads
+// `cad_status.detailLevel` and dispatches `DETAIL COARSE|MEDIUM|FINE`. Neither
+// mirrors the value locally.
 // It is an absolute overlay **inside** `.workspace__canvas`: it takes no layout
 // space, so the native partition rect is unchanged, and only the bar's own
 // bounds take pointer input.
@@ -24,6 +26,10 @@ import { invoke } from '../../host/invoke.ts';
 import { readDisplay } from '../concept/display.ts';
 import { renderedDomain } from '../store.ts';
 import {
+  detailCommand,
+  detailLevelToken,
+  detailOptions,
+  detailReadout,
   nextStyleToken,
   scaleCommand,
   scaleOptions,
@@ -60,6 +66,7 @@ export function ViewControlBar() {
   const activeScale = scaleReadout(shell.status);
   const scaleChoices = scaleOptions(shell.status);
   const scaleAdmitted = shell.canCommand('CANNOSCALE');
+  const detail = detailReadout(shell.status);
   const active = rendered === 'bim' && !shell.mobile && shell.documentVisible;
   const [nonce, setNonce] = useState(0);
   const [shadows, setShadows] = useState<ShadowsState>(INITIAL_SHADOWS);
@@ -102,6 +109,7 @@ export function ViewControlBar() {
     visualStyle: shell.status?.visualStyle,
     shadows,
     scale: shell.status,
+    detail: shell.status,
     documentOpen: shell.documentOpen,
   });
   const scaleItem = items.find(item => item.id === 'scale') as ViewBarItem;
@@ -212,15 +220,44 @@ export function ViewControlBar() {
     );
   };
 
+  // Detail: the host's real `detailLevel` token over the three reference
+  // levels. Choosing sends `DETAIL COARSE|MEDIUM|FINE`; the value shown is
+  // always read back from `cad_status`, never a local mirror. A host that
+  // reports no readable detail level keeps the pending row.
+  const renderDetail = (item: ViewBarItem) => {
+    const current = detail.token ?? item.detailToken ?? null;
+    if (item.select !== 'detail' || current === null) return renderButton(item);
+    const choices = detailOptions();
+    const admitted = choices.some(choice => shell.canCommand(detailCommand(choice.token)));
+    return (
+      <select
+        key={item.id}
+        className="bim-viewbar__detail-select"
+        aria-label={t('bim.viewbar.detail')}
+        title={t('bim.viewbar.detail')}
+        value={current}
+        disabled={!admitted}
+        onChange={event => {
+          const token = detailLevelToken(event.target.value);
+          if (token !== null && admitted) shell.runCommand(detailCommand(token));
+        }}
+      >
+        {choices.map(choice => (
+          <option key={choice.token} value={choice.token}>{t(choice.labelKey)}</option>
+        ))}
+      </select>
+    );
+  };
+
   return (
     <div className="bim-viewbar" role="toolbar" aria-label={t('bim.viewbar.label')}>
-      {/* Scale and detail level: the first two controls. The scale reads the
-          drawing's real scale list; detail level has no host data and stays a
-          visibly disabled pending row. */}
+      {/* Scale and detail level: the first two controls. Both read the host's
+          real status (scale list/active scale, detail level) and keep a
+          visibly disabled pending row when that data is absent. */}
       {renderScale(scaleItem)}
       {items
         .filter(item => item.id === 'detail')
-        .map(renderButton)}
+        .map(renderDetail)}
 
       {/* Plan cut: the first floor-plan view-range control. It is a view-local
           section plane, so the field only dispatches `VIEWRANGE`; the host's
