@@ -59,7 +59,7 @@ const CIRCULATION = panel('bim.circulation', 'bim.panel.circulation', [
 const MODEL = panel('bim.model', 'bim.panel.model', [
   // The wall baseline is a model line; keeping it in this panel lets a plan
   // view be authored without switching to the annotate tab first.
-  { id: 'bim.model_line', labelKey: 'bim.item.model_line', icon: 'line', command: 'LINE', large: true },
+  { id: 'bim.model_line', labelKey: 'bim.item.model_line', icon: 'bimModelLine', command: 'LINE', large: true },
   { id: 'bim.floor', labelKey: 'bim.item.floor', icon: 'bimFloor', command: 'FLOOR', large: true },
   { id: 'bim.ceiling', labelKey: 'bim.item.ceiling', icon: 'bimCeiling', command: 'CEILING' },
   { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'bimRoof', command: 'ROOF' },
@@ -170,8 +170,8 @@ const PARAMETRIC_CUTS = panel('bim.parametric_cuts', 'bim.panel.parametric_cuts'
 ]);
 
 const WORK_PLANE = panel('bim.work_plane', 'bim.panel.work_plane', [
-  { id: 'bim.work_plane_set', labelKey: 'bim.item.work_plane_set', icon: 'axes', command: 'WORKPLANESET', large: true },
-  { id: 'bim.work_plane_show', labelKey: 'bim.item.work_plane_show', icon: 'eye', command: 'WORKPLANESHOW' },
+  { id: 'bim.work_plane_set', labelKey: 'bim.item.work_plane_set', icon: 'bimWorkPlaneSet', command: 'WORKPLANESET', large: true },
+  { id: 'bim.work_plane_show', labelKey: 'bim.item.work_plane_show', icon: 'bimWorkPlaneShow', command: 'WORKPLANESHOW' },
 ]);
 
 // --- Precast --------------------------------------------------------------
@@ -236,8 +236,8 @@ const LINK = panel('bim.link', 'bim.panel.link', [
 
 const IMPORT = panel('bim.import', 'bim.panel.import', [
   { id: 'bim.import_pdf', labelKey: 'bim.item.import_pdf', icon: 'bimImportPdf', command: 'PDFIMPORT' },
-  { id: 'bim.import_image', labelKey: 'bim.item.import_image', icon: 'reference', command: 'IMAGEATTACH' },
-  { id: 'bim.attach_dgn', labelKey: 'draw.kind.dgnattach', icon: 'reference', command: 'DGNATTACH' },
+  { id: 'bim.import_image', labelKey: 'bim.item.import_image', icon: 'bimImportImage', command: 'IMAGEATTACH' },
+  { id: 'bim.attach_dgn', labelKey: 'draw.kind.dgnattach', icon: 'bimAttachDgn', command: 'DGNATTACH' },
 ]);
 
 const FAMILY = panel('bim.family', 'bim.panel.family', [
@@ -292,9 +292,9 @@ const COLOR_FILL = panel('bim.color_fill', 'bim.panel.color_fill', [
 // --- Analyze --------------------------------------------------------------
 
 const SCHEDULES = panel('bim.schedules', 'bim.panel.schedules', [
-  { id: 'bim.browse', labelKey: 'bim.panel', icon: 'bim', action: BIM_ACTION, large: true },
+  { id: 'bim.browse', labelKey: 'bim.panel', icon: 'bimBrowse', action: BIM_ACTION, large: true },
   { id: 'bim.schedule', labelKey: 'bim.item.schedule', icon: 'bimSchedule', action: SHELL_ACTIONS.schedule, large: true },
-  { id: 'bim.material_takeoff', labelKey: 'bim.item.material_takeoff', icon: 'properties', command: 'MATERIALTAKEOFF' },
+  { id: 'bim.material_takeoff', labelKey: 'bim.item.material_takeoff', icon: 'bimMaterialTakeoff', command: 'MATERIALTAKEOFF' },
 ]);
 
 const MEASURE = panel('bim.measure', 'bim.panel.measure', [
@@ -344,8 +344,8 @@ const WORKSHARING = panel('bim.worksharing', 'bim.panel.worksharing', [
 ]);
 
 const LINK_MODELS = panel('bim.link_models', 'bim.panel.link_models', [
-  { id: 'bim.link_revit_model', labelKey: 'bim.item.link_revit_model', icon: 'reference', action: SHELL_ACTIONS.linkModel, large: true },
-  { id: 'bim.link_ifc_model', labelKey: 'bim.item.link_ifc_model', icon: 'bim', action: SHELL_ACTIONS.linkModel, large: true },
+  { id: 'bim.link_revit_model', labelKey: 'bim.item.link_revit_model', icon: 'bimLinkRevitModel', action: SHELL_ACTIONS.linkModel, large: true },
+  { id: 'bim.link_ifc_model', labelKey: 'bim.item.link_ifc_model', icon: 'bimLinkIfcModel', action: SHELL_ACTIONS.linkModel, large: true },
 ]);
 
 // --- View -----------------------------------------------------------------
@@ -373,12 +373,12 @@ const GRAPHICS = panel('bim.graphics', 'bim.panel.graphics', [
 // `DUPLICATEVIEW` duplicates one named view under a new name.
 const CREATE = panel('bim.create', 'bim.panel.create', [
   { id: 'bim.camera', labelKey: 'draw.kind.camera', icon: 'bimCamera', command: 'CAMERA', large: true },
-  { id: 'bim.walkthrough', labelKey: 'draw.kind.walk', icon: 'pan', command: 'WALK' },
+  { id: 'bim.walkthrough', labelKey: 'draw.kind.walk', icon: 'bimWalkthrough', command: 'WALK' },
   { id: 'bim.section', labelKey: 'concept.tool.section_plane', icon: 'bimSection', command: 'SECTIONPLANE' },
   { id: 'bim.plan', labelKey: 'bim.item.plan_view', icon: 'bimPlanView', command: 'PLAN' },
   { id: 'bim.elevation', labelKey: 'bim.item.elevation', icon: 'bimElevation', command: 'ELEVATION' },
   { id: 'bim.callout', labelKey: 'bim.item.callout', icon: 'bimCallout', command: 'CALLOUT' },
-  { id: 'bim.duplicate_view', labelKey: 'bim.item.duplicate_view', icon: 'copy', command: 'DUPLICATEVIEW' },
+  { id: 'bim.duplicate_view', labelKey: 'bim.item.duplicate_view', icon: 'bimDuplicateView', command: 'DUPLICATEVIEW' },
 ]);
 
 const NAVIGATE = panel('bim.navigate', 'bim.panel.navigate', [
@@ -392,29 +392,29 @@ const NAVIGATE = panel('bim.navigate', 'bim.panel.navigate', [
 ]);
 
 const WINDOWS = panel('bim.windows', 'bim.panel.windows', [
-  { id: 'bim.vports', labelKey: 'draw.kind.vports', icon: 'rectang', command: 'VPORTS', large: true },
+  { id: 'bim.vports', labelKey: 'draw.kind.vports', icon: 'bimViewports', command: 'VPORTS', large: true },
   // Revit's View > Windows panel hosts User Interface (Properties/Project
   // Browser visibility). This chrome has one tray slot, so the same place owns
   // showing/hiding it; the tray's own header runs the identical action.
-  { id: 'bim.domain_tray', labelKey: 'domain.tray_toggle', icon: 'menu', action: SHELL_ACTIONS.domainTray },
+  { id: 'bim.domain_tray', labelKey: 'domain.tray_toggle', icon: 'bimDomainTray', action: SHELL_ACTIONS.domainTray },
 ]);
 
 // Revit's Visibility/Graphics lives on the View tab. The real surface for that
 // state in this build is the Layers palette, so the row opens it by name.
 const VISIBILITY = panel('bim.visibility_graphics', 'bim.panel.visibility', [
-  { id: 'bim.visibility', labelKey: 'bim.panel.visibility', icon: 'layers', command: 'LAYER', large: true },
+  { id: 'bim.visibility', labelKey: 'bim.panel.visibility', icon: 'bimVisibility', command: 'LAYER', large: true },
   // Session visibility for the selected components. `VIEW SAVE` records the
   // resulting hidden set with the view, so restoring a named 3D view restores
   // its component visibility (ADR-0119).
   { id: 'bim.hide_selection', labelKey: 'draw.kind.hideobjects', icon: 'bimHideSelection', command: 'HIDEOBJECTS' },
-  { id: 'bim.isolate_selection', labelKey: 'draw.kind.isolateobjects', icon: 'layers', command: 'ISOLATEOBJECTS' },
-  { id: 'bim.unhide_all', labelKey: 'draw.kind.unisolateobjects', icon: 'eye', command: 'UNISOLATEOBJECTS' },
+  { id: 'bim.isolate_selection', labelKey: 'draw.kind.isolateobjects', icon: 'bimIsolateSelection', command: 'ISOLATEOBJECTS' },
+  { id: 'bim.unhide_all', labelKey: 'draw.kind.unisolateobjects', icon: 'bimUnhideAll', command: 'UNISOLATEOBJECTS' },
 ]);
 
 // --- Manage ---------------------------------------------------------------
 
 const PARAMETERS = panel('bim.parameters', 'bim.panel.parameters', [
-  { id: 'bim.parameters', labelKey: 'parameters.open', icon: 'properties', action: SHELL_ACTIONS.parameters, large: true },
+  { id: 'bim.parameters', labelKey: 'parameters.open', icon: 'bimParameters', action: SHELL_ACTIONS.parameters, large: true },
   { id: 'bim.properties', labelKey: 'properties.panel', icon: 'bimProperties', action: SHELL_ACTIONS.properties, large: true },
 ]);
 
@@ -436,7 +436,7 @@ const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settin
 
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [
   { id: 'bim.layers', labelKey: 'layers.panel', icon: 'bimLayers', command: 'LAYER' },
-  { id: 'bim.block_list', labelKey: 'draw.kind.block_list', icon: 'properties', command: 'BLOCK?' },
+  { id: 'bim.block_list', labelKey: 'draw.kind.block_list', icon: 'bimBlockList', command: 'BLOCK?' },
 ]);
 
 // --- Add-Ins --------------------------------------------------------------
