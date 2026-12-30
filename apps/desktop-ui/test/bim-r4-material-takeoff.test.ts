@@ -43,7 +43,7 @@ test('MATERIALTAKEOFF is host-admitted, catalogued, BIM-owned, ribbon-live and p
   assert.equal(item.command, command, 'the row dispatches MATERIALTAKEOFF');
   assert.equal(item.pendingKey, undefined, 'the row is live, not pending');
   assert.equal(item.labelKey, labelKey);
-  assert.equal(item.icon, 'properties');
+  assert.equal(item.icon, 'bimMaterialTakeoff');
 });
 
 test('bim.material_takeoff is absent from the pending-tool fixture and translated', async () => {

@@ -555,6 +555,71 @@ const P = {
   bimLayers: <><path d="M12 4 3 8.5 12 13l9-4.5z" fill="#d6ecf8" stroke="#3e78b2" /><path d="M4 12l8 4.5 8-4.5" fill="none" stroke="#d9822b" strokeWidth="1.5" /><path d="M4 16l8 4.5 8-4.5" fill="none" stroke="#2f8f9d" strokeWidth="1.5" /></>,
   bimSystemVariables: <><rect x="3.5" y="4.5" width="17" height="15" rx="1.5" fill="#eef3f7" stroke="#3f5f7e" /><rect x="3.5" y="4.5" width="17" height="3.6" rx="1" fill="#d6ecf8" stroke="#3f5f7e" strokeWidth="1" /><path d="M6.5 12l2.6 2-2.6 2M11 16h4.5" fill="none" stroke="#3f6fa8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /><circle cx="17.5" cy="14.5" r="2.2" fill="#f2c94c" stroke="#8a6208" strokeWidth=".7" /></>,
   bimImportPdf: <><path d="M5 3.5h9l5 5v12H5z" fill="#eef3f7" stroke="#3f5f7e" /><path d="M14 3.5v5h5" fill="#d6ecf8" stroke="#3f5f7e" /><path d="M8.5 11h4M8.5 13.5h5.5" stroke="#7f9ab3" strokeWidth="1.1" /><path d="M12 15.5v4.5M9.8 17.8 12 20l2.2-2.2" fill="none" stroke="#d9822b" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /><rect x="15.5" y="13.5" width="4.5" height="5.5" rx=".6" fill="#f3c6c0" stroke="#a2443a" strokeWidth=".8" /></>,
+
+  // Round-13 BIM ribbon artwork (original, hand-drawn for this build): the last
+  // shared-chrome rows still borrowing monochrome line glyphs — model line,
+  // work-plane set/show, import image, attach DGN, project browser, material
+  // takeoff, link-model variants, walkthrough, duplicate view, viewports,
+  // domain tray, visibility, isolate/unhide, parameters and block list. Same
+  // 24x24 grid and beige/blue/amber/teal palette as the rest, explicit
+  // per-element fill/stroke, no `currentColor`, no external image.
+
+  // Model line: a beige plan sheet with a diagonal baseline, amber endpoints.
+  bimModelLine: <><rect x="3" y="4" width="18" height="16" rx="1.2" fill="#f4efe4" stroke="#4a6e91" /><path d="M4.6 8h14.8M4.6 12h14.8M4.6 16h14.8M9 5v14M15 5v14" stroke="#d9c9ad" strokeWidth=".9" /><path d="M6.5 17 17.5 7" stroke="#3f6fa8" strokeWidth="2" strokeLinecap="round" /><circle cx="6.5" cy="17" r="1.8" fill="#f2c94c" stroke="#8a6208" strokeWidth=".8" /><circle cx="17.5" cy="7" r="1.8" fill="#f2c94c" stroke="#8a6208" strokeWidth=".8" /></>,
+
+  // Work plane: a teal dashed plane with a blue datum cross; set adds an amber
+  // pencil, show adds the visibility eye.
+  bimWorkPlaneSet: <><path d="M3.5 16.5 9 6h11.5l-5.5 10.5z" fill="#e0f2f2" stroke="#2f8f9d" strokeWidth="1.4" strokeDasharray="2.6 1.8" /><path d="M12 8.4v8.4M8.8 12.6h6.4" stroke="#3f6fa8" strokeWidth="1.6" /><circle cx="12" cy="12.6" r="1.8" fill="#f2c94c" stroke="#8a6208" strokeWidth=".7" /><path d="M17.2 18.4 20.4 15.2l1.2 1.2-3.2 3.2-2 .6z" fill="#e5a93d" stroke="#8a6208" strokeWidth=".7" /></>,
+  bimWorkPlaneShow: <><path d="M3.5 15.5 9 5.5h11.5l-5.5 10z" fill="#e0f2f2" stroke="#2f8f9d" strokeWidth="1.4" strokeDasharray="2.6 1.8" /><path d="M11 9.6v6.2M8.7 12.7h4.6" stroke="#3f8fbf" strokeWidth="1.3" /><path d="M5.2 18.6S7.7 15.4 11 15.4s5.8 3.2 5.8 3.2-2.5 3.2-5.8 3.2-5.8-3.2-5.8-3.2z" fill="#fff8dd" stroke="#3f6fa8" strokeWidth="1.2" /><circle cx="11" cy="18.6" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth=".6" /></>,
+
+  // Import image: a blue picture frame with a green ridge, amber down arrow.
+  bimImportImage: <><rect x="3" y="4" width="15" height="11" rx="1.2" fill="#d6ecf8" stroke="#3e78b2" /><circle cx="7" cy="8" r="1.5" fill="#f2c94c" stroke="#8a6208" strokeWidth=".6" /><path d="M18 13.5 14 9.5 9 14.5" fill="none" stroke="#4c9f70" strokeWidth="1.5" /><path d="M18.5 15.5v5M16.3 18.3 18.5 20.5l2.2-2.2" fill="none" stroke="#d9822b" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></>,
+
+  // Attach DGN: a beige drawing sheet with teal linework and a blue clip.
+  bimAttachDgn: <><rect x="3.5" y="4" width="14" height="15" rx="1.2" fill="#f4efe4" stroke="#7a4a24" /><path d="M6.5 8 9.5 12l3-4.5M6.5 15.5h8" fill="none" stroke="#2f8f9d" strokeWidth="1.3" /><rect x="14.5" y="12" width="6.5" height="8" rx="1" fill="#d6ecf8" stroke="#3e78b2" strokeWidth=".9" /><path d="M17.8 13.4v3.4a1.4 1.4 0 0 0 2.8 0v-2.2" fill="none" stroke="#3f6fa8" strokeWidth="1.1" strokeLinecap="round" /></>,
+
+  // Project browser: a window whose tree rows carry green/amber nodes and a
+  // small building preview on the right.
+  bimBrowse: <><rect x="3" y="4" width="18" height="16" rx="1.5" fill="#eef3f7" stroke="#4a6e91" /><rect x="3" y="4" width="18" height="3.6" rx="1" fill="#d6ecf8" stroke="#4a6e91" strokeWidth=".9" /><path d="M6.5 11h4M6.5 14h6" stroke="#a08c6c" strokeWidth="1.1" /><path d="M9 10v5" stroke="#7f9ab3" strokeWidth="1" /><circle cx="6.2" cy="11" r="1" fill="#4c9f70" stroke="#2f6f4a" strokeWidth=".4" /><circle cx="6.2" cy="14" r="1" fill="#e5a93d" stroke="#8a6208" strokeWidth=".4" /><path d="M14.5 17V11l2.8-1.4L20 11v6" fill="#e8dcc8" stroke="#3f6fa8" strokeWidth="1.1" /><rect x="16.5" y="14" width="2" height="3" fill="#f2c94c" stroke="#8a6208" strokeWidth=".5" /></>,
+
+  // Material takeoff: a clipboard sheet with a gold clip, an amber check badge
+  // and a small blue takeoff block.
+  bimMaterialTakeoff: <><rect x="3.5" y="4" width="13" height="16.5" rx="1.2" fill="#f4f1ea" stroke="#4a6e91" /><rect x="6" y="2.8" width="8" height="3" rx="1" fill="#d9a441" stroke="#7a5a1e" strokeWidth=".8" /><path d="M6 9.5h8M6 12.3h5.5" stroke="#8a9bab" strokeWidth="1.1" /><path d="M15.5 18 21 15l.5 4-5.5 3z" fill="#d6ecf8" stroke="#3f6fa8" strokeWidth=".9" /><path d="M6 15.5h3.5M6 18h2.5" stroke="#a08c6c" strokeWidth="1.1" /><circle cx="18" cy="10" r="3.2" fill="#f2c94c" stroke="#8a6208" strokeWidth=".9" /><path d="M16.7 10l1 1 1.7-1.8" fill="none" stroke="#6b4a08" strokeWidth="1.1" /></>,
+
+  // Link-model variants: a mixed-grey two-module building with an amber chain,
+  // and an IFC-style sheet feeding a beige model with a green arrow and spark.
+  bimLinkRevitModel: <><rect x="3" y="9" width="8" height="11" rx=".8" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M3 13h8M3 16.5h8M7 9v11" stroke="#7f9ab3" strokeWidth="1" /><rect x="10" y="4" width="7" height="9" rx=".8" fill="#e8dcc8" stroke="#7a4a24" /><path d="M10 7.5h7M10 10.5h7M13.5 4v9" stroke="#a08c6c" strokeWidth=".9" /><path d="M18.5 14.5h1.8a2.3 2.3 0 0 1 0 4.6h-1.8M18.5 19.1h-1.8a2.3 2.3 0 0 1 0-4.6h1.8" fill="none" stroke="#d9822b" strokeWidth="1.4" /><path d="M18.5 14.5v4.6" stroke="#8f4f1a" strokeWidth="1" /></>,
+  bimLinkIfcModel: <><path d="M4 3.5h7.5l4 4v6H4z" fill="#d6ecf8" stroke="#3f5f7e" /><path d="M11.5 3.5v4h4" fill="#eef3f7" stroke="#3f5f7e" strokeWidth=".9" /><path d="M6.5 9h4.5M6.5 11.5h3" stroke="#7f9ab3" strokeWidth="1" /><path d="M9 18.5V13l5-2.5 5 2.5v5.5" fill="#e8dcc8" stroke="#3f6fa8" strokeWidth="1.1" /><rect x="12" y="15.5" width="3" height="3" fill="#f2c94c" stroke="#8a6208" strokeWidth=".6" /><path d="M5 16.5h5.5M8.7 14.8 10.8 16.5 8.7 18.2" fill="none" stroke="#4c9f70" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /><path d="M19 4.5 19.5 6.1 21.1 6.6 19.5 7.1 19 8.7 18.5 7.1 16.9 6.6 18.5 6.1z" fill="#f2c94c" stroke="#8a6208" strokeWidth=".5" /></>,
+
+  // Walkthrough: a dashed camera path from an amber origin to a blue camera.
+  bimWalkthrough: <><path d="M4 19c4-1 5-4 4.5-7S7 6 11 5" fill="none" stroke="#3f6fa8" strokeWidth="1.8" strokeDasharray="2.4 1.8" strokeLinecap="round" /><path d="M11 5l3.2 0-1.4 2.2 2.2 1.4" fill="none" stroke="#d9822b" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /><rect x="14" y="11" width="6.5" height="5" rx="1" fill="#c9d8e6" stroke="#3f5f7e" /><path d="M20.5 13 22.5 12v3.2L20.5 14z" fill="#7f9ab3" stroke="#3f5f7e" strokeWidth=".7" /><circle cx="16" cy="13.5" r="1.2" fill="#f2c94c" stroke="#8a6208" strokeWidth=".5" /><circle cx="4" cy="19" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth=".7" /></>,
+
+  // Duplicate view: two overlapping view frames, the front one carrying a
+  // gold plus badge.
+  bimDuplicateView: <><rect x="3" y="4" width="11" height="9" rx="1" fill="#eef3f7" stroke="#3f6fa8" /><path d="M6 7h5M6 9.5h3" stroke="#7f9ab3" strokeWidth="1" /><rect x="9.5" y="10.5" width="11" height="9.5" rx="1" fill="#d6ecf8" stroke="#3e78b2" /><path d="M12.5 14h5M12.5 16.5h3.5" stroke="#3f6fa8" strokeWidth="1.1" /><circle cx="18.5" cy="17.8" r="2.6" fill="#f2c94c" stroke="#8a6208" strokeWidth=".7" /><path d="M18.5 16.6v2.4M17.3 17.8h2.4" stroke="#8a6208" strokeWidth="1" /></>,
+
+  // Viewports: a sheet split into blue, beige and teal panes.
+  bimViewports: <><rect x="3" y="4" width="18" height="16" rx="1.2" fill="#f4f1ea" stroke="#4a6e91" /><rect x="4.8" y="5.8" width="7" height="5.5" rx=".6" fill="#d6ecf8" stroke="#3e78b2" strokeWidth=".9" /><rect x="12.8" y="5.8" width="6.4" height="5.5" rx=".6" fill="#e8dcc8" stroke="#7a4a24" strokeWidth=".9" /><rect x="4.8" y="12.5" width="14.4" height="5.8" rx=".6" fill="#cfe6ea" stroke="#2f8f9d" strokeWidth=".9" /><path d="M6.5 15.5h6" stroke="#2f8f9d" strokeWidth="1" /><circle cx="14.5" cy="8.4" r="1.3" fill="#f2c94c" stroke="#8a6208" strokeWidth=".5" /></>,
+
+  // Domain tray: a window with a blue docked side column and an amber card.
+  bimDomainTray: <><rect x="3" y="4.5" width="18" height="15" rx="1.5" fill="#eef3f7" stroke="#4a6e91" /><rect x="14" y="4.5" width="7" height="15" rx="1.2" fill="#d6ecf8" stroke="#3f6fa8" strokeWidth="1.1" /><path d="M16.5 9h2.5M16.5 12h2.5M16.5 15h2.5" stroke="#3f6fa8" strokeWidth="1.1" /><rect x="5.5" y="8" width="6" height="3.5" rx=".6" fill="#f2c94c" stroke="#8a6208" strokeWidth=".7" /><path d="M5.5 14.5h6" stroke="#7f9ab3" strokeWidth="1.2" /></>,
+
+  // Visibility/Graphics: a blue layer stack with an amber-edged eye beneath.
+  bimVisibility: <><path d="M12 3.5 3 7.7l9 4.2 9-4.2z" fill="#d6ecf8" stroke="#3e78b2" /><path d="M4 10.9l8 3.8 8-3.8" fill="none" stroke="#d9822b" strokeWidth="1.4" /><path d="M5.5 18.6S8 15.8 12 15.8s6.5 2.8 6.5 2.8-2.5 2.8-6.5 2.8-6.5-2.8-6.5-2.8z" fill="#fff8dd" stroke="#3f6fa8" strokeWidth="1.2" /><circle cx="12" cy="18.6" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth=".6" /></>,
+
+  // Isolate selection: a dashed blue marquee holding one gold selected block
+  // and a greyed neighbour.
+  bimIsolateSelection: <><rect x="3" y="4" width="18" height="16" rx="1.2" fill="none" stroke="#3f6fa8" strokeWidth="1.4" strokeDasharray="2.6 1.8" /><rect x="5.5" y="7" width="6" height="4.5" rx=".7" fill="#c9d2da" stroke="#8a9bab" strokeWidth=".9" /><rect x="13" y="13.5" width="5.5" height="4.5" rx="1" fill="#f2c94c" stroke="#8a6208" strokeWidth="1" /><circle cx="15.7" cy="15.7" r="1" fill="#fff8dd" stroke="#8a6208" strokeWidth=".5" /><path d="M5.5 15.5h5" stroke="#a9bccd" strokeWidth="1.1" strokeDasharray="1.6 1.4" /></>,
+
+  // Unhide all: the blue eye with an amber iris and a green check badge.
+  bimUnhideAll: <><path d="M4.2 11.6S7.3 6.4 12 6.4s7.8 5.2 7.8 5.2S16.7 16.8 12 16.8 4.2 11.6 4.2 11.6z" fill="#eef3f7" stroke="#3f6fa8" strokeWidth="1.4" /><circle cx="12" cy="11.6" r="2.5" fill="#f2c94c" stroke="#8a6208" strokeWidth=".8" /><circle cx="17.8" cy="18" r="3.2" fill="#4c9f70" stroke="#2f6f4a" strokeWidth=".9" /><path d="M16.4 18l1 1 1.9-2" fill="none" stroke="#eef7f0" strokeWidth="1.3" /><path d="M4 20h8" stroke="#a9bccd" strokeWidth="1.3" strokeDasharray="2 1.6" /></>,
+
+  // Parameters: a blue-headed window with two slider rows (blue and orange)
+  // and a gold gear badge.
+  bimParameters: <><rect x="3.5" y="4" width="17" height="15" rx="1.5" fill="#f4f1ea" stroke="#4a6e91" /><rect x="3.5" y="4" width="17" height="3.6" rx="1" fill="#d6ecf8" stroke="#4a6e91" strokeWidth=".9" /><path d="M6.5 11h8M6.5 14h8" stroke="#8a9bab" strokeWidth="1.1" /><circle cx="8.5" cy="11" r="1.4" fill="#3f6fa8" stroke="#2f5f8a" strokeWidth=".5" /><circle cx="12.5" cy="14" r="1.4" fill="#d9822b" stroke="#8f4f1a" strokeWidth=".5" /><circle cx="18.5" cy="16.5" r="3" fill="#f2c94c" stroke="#8a6208" strokeWidth=".9" /><path d="M18.5 14.4v1M18.5 17.6v1M16.4 16.5h1M19.6 16.5h1" stroke="#8a6208" strokeWidth="1" /></>,
+
+  // Block list: a blue/teal block and a beige rounded block beside list rules.
+  bimBlockList: <><rect x="3" y="4.5" width="18" height="15" rx="1.4" fill="#eef3f7" stroke="#4a6e91" /><rect x="5.5" y="7" width="5" height="4" rx=".6" fill="#d6ecf8" stroke="#3e78b2" strokeWidth=".9" /><rect x="5.5" y="13" width="5" height="4" rx="1.2" fill="#cfe6ea" stroke="#2f8f9d" strokeWidth="1" /><path d="M12.5 8h6M12.5 10h4M12.5 15h6M12.5 17h4" stroke="#8a9bab" strokeWidth="1.1" /></>,
 };
 
 /** Every icon the chrome can draw, derived from the name map above. */

@@ -56,6 +56,15 @@ const COLOR_ICONS = [
   'bimOrbit', 'bimPan', 'bimZoomIn', 'bimZoomOut', 'bimFit',
   'bimZoomPrevious', 'bimSwitch2d3d', 'bimGridToggle', 'bimCleanScreen',
   'bimPurge', 'bimLayers', 'bimSystemVariables', 'bimImportPdf',
+  // Round 13: the last rows that still borrowed shared monochrome chrome —
+  // model line, work plane, import/attach, project browser, material takeoff,
+  // link-model variants, walkthrough, duplicate view, viewports, domain tray,
+  // visibility, isolate/unhide, parameters and block list.
+  'bimModelLine', 'bimWorkPlaneSet', 'bimWorkPlaneShow',
+  'bimImportImage', 'bimAttachDgn', 'bimBrowse', 'bimMaterialTakeoff',
+  'bimLinkRevitModel', 'bimLinkIfcModel', 'bimWalkthrough', 'bimDuplicateView',
+  'bimViewports', 'bimDomainTray', 'bimVisibility', 'bimIsolateSelection',
+  'bimUnhideAll', 'bimParameters', 'bimBlockList',
 ];
 
 // The BIM rows that own a colored glyph. ids/commands/labels stay the domain
@@ -183,9 +192,7 @@ const BIM_COLOR_ROWS = {
   'bim.shorten': 'bimShorten',
   'bim.miter': 'bimMiter',
   // Round-12 rows: selection, text/annotation, measurement, view/navigation
-  // and view-management. Remaining shared chrome (walkthrough, duplicate view,
-  // work-plane show, isolate/unhide, domain tray, block list, etc.) keeps its
-  // monochrome glyph.
+  // and view-management.
   'bim.select_tool': 'bimSelect',
   'bim.select_properties': 'bimSelectProperties',
   'bim.select_similar': 'bimSelectSimilar',
@@ -216,6 +223,26 @@ const BIM_COLOR_ROWS = {
   'bim.layers': 'bimLayers',
   'bim.sysvdlg': 'bimSystemVariables',
   'bim.import_pdf': 'bimImportPdf',
+  // Round-13 rows: the final rows that still borrowed shared monochrome
+  // chrome. Every BIM ribbon row now points at its own colored glyph.
+  'bim.model_line': 'bimModelLine',
+  'bim.work_plane_set': 'bimWorkPlaneSet',
+  'bim.work_plane_show': 'bimWorkPlaneShow',
+  'bim.import_image': 'bimImportImage',
+  'bim.attach_dgn': 'bimAttachDgn',
+  'bim.browse': 'bimBrowse',
+  'bim.material_takeoff': 'bimMaterialTakeoff',
+  'bim.link_revit_model': 'bimLinkRevitModel',
+  'bim.link_ifc_model': 'bimLinkIfcModel',
+  'bim.walkthrough': 'bimWalkthrough',
+  'bim.duplicate_view': 'bimDuplicateView',
+  'bim.vports': 'bimViewports',
+  'bim.domain_tray': 'bimDomainTray',
+  'bim.visibility': 'bimVisibility',
+  'bim.isolate_selection': 'bimIsolateSelection',
+  'bim.unhide_all': 'bimUnhideAll',
+  'bim.parameters': 'bimParameters',
+  'bim.block_list': 'bimBlockList',
 };
 
 function mapBody(source) {

@@ -56,9 +56,9 @@ interface RegistryRow {
 // for the ribbon assertion only.
 const ROWS: readonly RegistryRow[] = [
   { command: 'LINKIFC', ribbonId: 'bim.link_ifc', labelKey: 'bim.item.link_ifc', icon: 'bim', ribbonIcon: 'bimLinkIfc', action: 'linkModel' },
-  { command: 'LINKIFCMODEL', ribbonId: 'bim.link_ifc_model', labelKey: 'bim.item.link_ifc_model', icon: 'bim', action: 'linkModel' },
+  { command: 'LINKIFCMODEL', ribbonId: 'bim.link_ifc_model', labelKey: 'bim.item.link_ifc_model', icon: 'bim', ribbonIcon: 'bimLinkIfcModel', action: 'linkModel' },
   { command: 'LINKREVIT', ribbonId: 'bim.link_revit', labelKey: 'bim.item.link_revit', icon: 'reference', ribbonIcon: 'bimLinkRevit', action: 'linkModel' },
-  { command: 'LINKREVITMODEL', ribbonId: 'bim.link_revit_model', labelKey: 'bim.item.link_revit_model', icon: 'reference', action: 'linkModel' },
+  { command: 'LINKREVITMODEL', ribbonId: 'bim.link_revit_model', labelKey: 'bim.item.link_revit_model', icon: 'reference', ribbonIcon: 'bimLinkRevitModel', action: 'linkModel' },
   { command: 'WORKSETS', ribbonId: 'bim.worksets', labelKey: 'bim.item.worksets', icon: 'layers', ribbonIcon: 'bimWorksets', action: 'worksets', architectureGrammar: true },
   { command: 'SYNC', ribbonId: 'bim.sync', labelKey: 'bim.item.sync', icon: 'refresh', ribbonIcon: 'bimSync', architectureGrammar: true },
   { command: 'RELOADLATEST', ribbonId: 'bim.reload_latest', labelKey: 'bim.item.reload_latest', icon: 'open', ribbonIcon: 'bimReloadLatest', architectureGrammar: true },
