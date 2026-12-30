@@ -529,4 +529,13 @@
 /// at least one template, so a document without templates keeps its lower
 /// minor. A pre-106 reader does not model the table and would drop the saved
 /// view templates, so the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 106;
+///
+/// `107` adds `tables/design-options.json`: one singleton row
+/// `[{ "active": <String>, "options": [<String>, ...],
+/// "assignments": { "<entity id decimal>": <String>, ... } }]` holding the
+/// document's active design option, ordered option list and entity
+/// assignments. The writer emits the table only when a record exists, so a
+/// document without design options keeps its lower minor. A pre-107 reader
+/// does not model the table and would drop the design-option configuration, so
+/// the read gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 107;

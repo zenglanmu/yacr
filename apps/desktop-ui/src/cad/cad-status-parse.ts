@@ -126,6 +126,23 @@ export function parseCadStatus(value: unknown): CadStatus {
       || status.viewTemplates.some(entry => typeof entry !== 'string'))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The active design option name is optional for older hosts and omitted when
+  // the drawing stores no design-options record. A present value must be a
+  // string (the host's stored name is validated); `null` reads as "no design
+  // options".
+  if (status.activeDesignOption !== undefined
+    && status.activeDesignOption !== null
+    && typeof status.activeDesignOption !== 'string') {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // The design option list is optional for older hosts and omitted when the
+  // drawing stores no design-options record. When present it must be an array
+  // of strings (an empty array is legal); any other type is refused.
+  if (status.designOptions !== undefined
+    && (!Array.isArray(status.designOptions)
+      || status.designOptions.some(entry => typeof entry !== 'string'))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The canvas anti-aliasing token is optional for older hosts, but a present
   // value must be one of the three real schema tokens: a guess would show a
   // wrong anti-aliasing state in Model Info.

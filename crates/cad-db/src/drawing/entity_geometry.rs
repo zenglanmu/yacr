@@ -463,6 +463,9 @@ pub struct DrawingDatabase {
     /// Document-level view templates (`tables/view-templates.json`, minor 106).
     /// `None` when the document has no view template table.
     pub(crate) view_templates: Option<ViewTemplates>,
+    /// Document-level design options (`tables/design-options.json`, minor 107).
+    /// `None` when the document has no design options record.
+    pub(crate) design_options: Option<DesignOptions>,
     /// Persisted construction guides (`tables/guides.json`, minor 26). Empty for
     /// a document without guides.
     pub(crate) guides: cad_domain::guide::GuideTable,

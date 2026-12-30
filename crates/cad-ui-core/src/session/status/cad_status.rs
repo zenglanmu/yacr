@@ -446,6 +446,18 @@ pub struct CadStatus {
     /// lists them from this projection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view_templates: Option<Vec<String>>,
+    /// The document's active design option (`tables/design-options.json`
+    /// active name), or **absent** when the document stores no design options
+    /// record (or on an older host). Additive: the BIM UI renders the readout
+    /// only when this is a present non-empty string.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_design_option: Option<String>,
+    /// The document's ordered design option list (`tables/design-options.json`
+    /// `options`), in the record's own order, or **absent** when the document
+    /// stores no design options record (or on an older host). Additive: the
+    /// BIM UI offers the option selector from this list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub design_options: Option<Vec<String>>,
     /// The session's 3D **body** visual-style token (`WIREFRAME`/`SHADED`), or
     /// absent without a document; session state only, and the Styles tray highlights it.
     #[serde(skip_serializing_if = "Option::is_none")]

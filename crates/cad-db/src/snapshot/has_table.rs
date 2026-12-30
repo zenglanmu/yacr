@@ -535,4 +535,12 @@ impl DocumentSnapshot {
             .get(TableKind::ViewTemplates)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries design options
+    /// (`tables/design-options.json`, minor 107).
+    pub fn has_design_options(&self) -> bool {
+        self.tables
+            .get(TableKind::DesignOptions)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

@@ -48,6 +48,12 @@ pub(super) struct DrawingStatus {
     /// The drawing's view-template names (`tables/view-templates.json` rows,
     /// sorted by name), or `None` without a view template table/document.
     pub(super) view_templates: Option<Vec<String>>,
+    /// The drawing's active design option (`tables/design-options.json` active
+    /// name), or `None` without a design options record/document.
+    pub(super) active_design_option: Option<String>,
+    /// The drawing's ordered design option list (`tables/design-options.json`
+    /// `options`), or `None` without a design options record/document.
+    pub(super) design_options: Option<Vec<String>>,
     /// The session-only multiline style store rows, with the current flag.
     pub(super) multiline_styles: Vec<CadMultilineStyleStatus>,
     /// The durable runtime command aliases (`ALIASEDIT ADD`).
@@ -356,6 +362,13 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.view_templates())
             .map(|table| table.names());
+        let design_options_record = drawing
+            .as_deref()
+            .and_then(|database| database.design_options());
+        let active_design_option = design_options_record
+            .as_ref()
+            .map(|options| options.active.clone());
+        let design_options = design_options_record.map(|options| options.options);
         let multiline_styles = if drawing.is_some() {
             let current = c.session.ml_styles.current_name().to_string();
             c.session
@@ -508,6 +521,8 @@ impl CadSession {
             active_workset,
             worksets,
             view_templates,
+            active_design_option,
+            design_options,
             multiline_styles,
             runtime_aliases,
             system_variables,

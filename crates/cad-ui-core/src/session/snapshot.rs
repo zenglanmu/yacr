@@ -125,6 +125,8 @@ impl CadSession {
         let active_workset = projected.active_workset;
         let worksets = projected.worksets;
         let view_templates = projected.view_templates;
+        let active_design_option = projected.active_design_option;
+        let design_options = projected.design_options;
         let multiline_styles = projected.multiline_styles;
         let runtime_aliases = projected.runtime_aliases;
         let system_variables = projected.system_variables;
@@ -908,6 +910,15 @@ impl CadSession {
         // rows, sorted by name), or absent without a table/document. The BIM
         // View Templates panel lists them from this projection.
         status.view_templates = view_templates;
+        // The document's active design option (`tables/design-options.json`
+        // active name), or absent when the drawing stores no design options
+        // record (or no document). The BIM status bar shows it as a live
+        // readout; nothing is derived in the UI.
+        status.active_design_option = active_design_option;
+        // The document's ordered design option list (`tables/design-options.json`
+        // `options`), or absent without a design options record/document. The
+        // BIM status bar offers the option selector from it.
+        status.design_options = design_options;
         // The document weldment profile catalog (`tables/weldment-profiles.json`),
         // projected from the session in insertion order; empty (and omitted from
         // the wire) without a document or a defined profile.

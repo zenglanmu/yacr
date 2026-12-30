@@ -260,6 +260,12 @@ pub enum TableKind {
     /// [`TableKind::Sections`]; contributes the minor-106 tier and is written
     /// only when the table holds at least one template.
     ViewTemplates,
+    /// Document-level design options (`tables/design-options.json`): one
+    /// singleton row `{ active, options, assignments }` holding the active
+    /// design option, the ordered option list and the entity assignments.
+    /// Document content like [`TableKind::Sections`]; contributes the minor-107
+    /// tier and is written only when a record exists.
+    DesignOptions,
 }
 /// The set of persisted rows one commit made stale.
 ///
