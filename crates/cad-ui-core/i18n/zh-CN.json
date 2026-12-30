@@ -11381,5 +11381,19 @@
   "bim.designoptions.invalid": "请输入有效的设计选项名称。",
   "bim.item.project_base_point": "项目基点",
   "bim.item.survey_point": "测量点",
-  "bim.item.scope_box": "范围框"
+  "bim.item.scope_box": "范围框",
+  "bim.viewfilters.title": "视图过滤器",
+  "bim.viewfilters.hint": "按 BIM 类别隐藏图元，或管理视图过滤器。",
+  "bim.viewfilters.name": "过滤器名称",
+  "bim.viewfilters.category": "类别",
+  "bim.viewfilters.add": "添加/更新",
+  "bim.viewfilters.apply": "应用",
+  "bim.viewfilters.delete": "删除",
+  "bim.viewfilters.clear": "清除隐藏",
+  "bim.viewfilters.empty": "暂无视图过滤器",
+  "bim.viewfilters.invalid": "请输入有效的过滤器名称和类别。",
+  "bim.item.room_separator": "房间分隔线",
+  "bim.item.area_boundary": "面积边界",
+  "bim.item.property_line": "地界线",
+  "bim.item.keynote": "注释标记"
 }

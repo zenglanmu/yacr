@@ -237,6 +237,18 @@ pub const PROJECTBASEPOINT_SELECTOR: &str = "PROJECTBASEPOINT";
 pub const SURVEYPOINT_SELECTOR: &str = "SURVEYPOINT";
 /// `SCOPEBOX <x1> <y1> <x2> <y2> [name]`: create one static named scope box.
 pub const SCOPEBOX_SELECTOR: &str = "SCOPEBOX";
+/// `VIEWFILTER ADD|DELETE|APPLY|CLEAR|LIST`: named BIM view filters stored in
+/// `tables/view-filters.json`; APPLY/CLEAR change only the session hidden set.
+pub const VIEWFILTER_SELECTOR: &str = "VIEWFILTER";
+/// `ROOMSEPARATOR <x1> <y1> <x2> <y2>`: create one static room-separator line.
+pub const ROOMSEPARATOR_SELECTOR: &str = "ROOMSEPARATOR";
+/// `AREABOUNDARY <x1> <y1> <x2> <y2>`: create one static area-boundary line.
+pub const AREABOUNDARY_SELECTOR: &str = "AREABOUNDARY";
+/// `PROPERTYLINE <x> <y> <width> <height>`: create one closed rectangular
+/// property-line boundary.
+pub const PROPERTYLINE_SELECTOR: &str = "PROPERTYLINE";
+/// `KEYNOTE <x> <y> <key>`: create one static model-space keynote annotation.
+pub const KEYNOTE_SELECTOR: &str = "KEYNOTE";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -855,4 +867,13 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     PROJECTBASEPOINT_SELECTOR,
     SURVEYPOINT_SELECTOR,
     SCOPEBOX_SELECTOR,
+    // `VIEWFILTER ...`, `ROOMSEPARATOR <x1> <y1> <x2> <y2>`,
+    // `AREABOUNDARY <x1> <y1> <x2> <y2>`,
+    // `PROPERTYLINE <x> <y> <width> <height>` and `KEYNOTE <x> <y> <key>`:
+    // round-15 BIM lines (appended last so no shipped row moves).
+    VIEWFILTER_SELECTOR,
+    ROOMSEPARATOR_SELECTOR,
+    AREABOUNDARY_SELECTOR,
+    PROPERTYLINE_SELECTOR,
+    KEYNOTE_SELECTOR,
 ];

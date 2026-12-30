@@ -474,6 +474,20 @@ impl CadSession {
                 self.survey_point_argument(argument, text)
             }
             super::super::commands::SCOPEBOX_SELECTOR => self.scope_box_argument(argument, text),
+            // The round-15 BIM view filters, reference lines and keynote.
+            super::super::commands::VIEWFILTER_SELECTOR => {
+                self.view_filter_argument(argument, text)
+            }
+            super::super::commands::ROOMSEPARATOR_SELECTOR => {
+                self.room_separator_argument(argument, text)
+            }
+            super::super::commands::AREABOUNDARY_SELECTOR => {
+                self.area_boundary_argument(argument, text)
+            }
+            super::super::commands::PROPERTYLINE_SELECTOR => {
+                self.property_line_argument(argument, text)
+            }
+            super::super::commands::KEYNOTE_SELECTOR => self.keynote_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

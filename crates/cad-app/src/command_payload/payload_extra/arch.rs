@@ -133,6 +133,13 @@ pub enum ArchCommand {
     ProjectBasePoint(DatumPointInput),
     SurveyPoint(DatumPointInput),
     ScopeBox(ScopeBoxInput),
+    /// Round-15 BIM: named view filters, the boundary/separator reference
+    /// lines, the property-line boundary and the keynote annotation.
+    ViewFilter(ViewFilterInput),
+    RoomSeparator(LineInput),
+    AreaBoundary(LineInput),
+    PropertyLine(RectInput),
+    Keynote(KeynoteInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -727,6 +734,45 @@ pub struct ScopeBoxInput {
     pub x2: f64,
     pub y2: f64,
     pub name: Option<String>,
+}
+
+/// `VIEWFILTER ADD|DELETE|APPLY|CLEAR|LIST`: the action word (matched
+/// case-insensitively by the host) plus the optional filter name and the
+/// optional category (`ADD` carries both; `DELETE`/`APPLY` carry a name only).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ViewFilterInput {
+    pub action: String,
+    pub name: Option<String>,
+    pub category: Option<String>,
+}
+
+/// `ROOMSEPARATOR|AREABOUNDARY <x1> <y1> <x2> <y2>`: the two plan endpoints of
+/// one static reference line at `z = 0`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineInput {
+    pub x1: f64,
+    pub y1: f64,
+    pub x2: f64,
+    pub y2: f64,
+}
+
+/// `PROPERTYLINE <x> <y> <width> <height>`: the lower-left origin and the
+/// positive extents of one closed rectangular property-line boundary.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RectInput {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// `KEYNOTE <x> <y> <key>`: the left/bottom anchor of one static keynote text
+/// and its single-token key (case preserved).
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeynoteInput {
+    pub x: f64,
+    pub y: f64,
+    pub key: String,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

@@ -213,6 +213,11 @@ impl Application {
             | CommandId::ProjectBasePoint
             | CommandId::SurveyPoint
             | CommandId::ScopeBox
+            | CommandId::ViewFilter
+            | CommandId::RoomSeparator
+            | CommandId::AreaBoundary
+            | CommandId::PropertyLine
+            | CommandId::Keynote
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

@@ -261,6 +261,14 @@ impl CommandId {
                 | Self::ProjectBasePoint
                 | Self::SurveyPoint
                 | Self::ScopeBox
+                // The round-15 BIM writes: view filters, the boundary/separator
+                // reference lines, the property-line boundary and the keynote
+                // annotation all write the document or the session hidden set.
+                | Self::ViewFilter
+                | Self::RoomSeparator
+                | Self::AreaBoundary
+                | Self::PropertyLine
+                | Self::Keynote
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

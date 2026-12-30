@@ -123,6 +123,7 @@
     "bim.color_scheme",
     "bim.view_templates",
     "bim.design_options",
+    "bim.view_filters",
     "bim.opening_tools",
     "bim.placement_tables",
     "bim.instructor"

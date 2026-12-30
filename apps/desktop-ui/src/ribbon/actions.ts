@@ -199,6 +199,8 @@ export const SHELL_ACTIONS = Object.freeze({
   viewRange: 'viewRange',
   /** Opens the BIM tray's view-templates panel (`VIEWTEMPLATE SAVE|APPLY|DELETE <name>`). */
   viewTemplates: 'viewTemplates',
+  /** Opens the BIM tray's view-filters panel (`VIEWFILTER ADD|DELETE|APPLY|CLEAR|LIST`). */
+  viewFilters: 'viewFilters',
   /** Opens the BIM tray's design-options panel (`DESIGNOPTIONS <name> [ASSIGN]`). */
   designOptions: 'designOptions',
   /** Opens the BIM tray's opening-tools panel (non-rectangular/slab/free openings). */

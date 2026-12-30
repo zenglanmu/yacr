@@ -135,6 +135,7 @@ export type TrayPanelKind =
   | 'bimViewRange'
   | 'bimViewTemplates'
   | 'bimDesignOptions'
+  | 'bimViewFilters'
   | 'bimOpeningTools'
   | 'bimPlacementTables'
   | 'mechanicalTree'

@@ -1184,6 +1184,22 @@ pub enum CommandId {
     /// `SCOPEBOX <x1> <y1> <x2> <y2> [name]` (Work-only): create one static
     /// named scope-box reference entity.
     ScopeBox,
+    /// `VIEWFILTER ADD|DELETE|APPLY|CLEAR|LIST` (Work-only): manage the
+    /// document's named BIM view filters (`tables/view-filters.json`) and
+    /// apply/clear them as a session-only hidden-set change.
+    ViewFilter,
+    /// `ROOMSEPARATOR <x1> <y1> <x2> <y2>` (Work-only): create one static
+    /// room-separator reference line.
+    RoomSeparator,
+    /// `AREABOUNDARY <x1> <y1> <x2> <y2>` (Work-only): create one static
+    /// area-boundary reference line.
+    AreaBoundary,
+    /// `PROPERTYLINE <x> <y> <width> <height>` (Work-only): create one static
+    /// closed rectangular property-line boundary.
+    PropertyLine,
+    /// `KEYNOTE <x> <y> <key>` (Work-only): create one static model-space
+    /// keynote annotation.
+    Keynote,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

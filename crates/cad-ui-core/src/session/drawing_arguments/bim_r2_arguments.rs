@@ -230,6 +230,7 @@ impl super::super::CadSession {
             "SYNC" => Some(self.sync_argument("", text)),
             "RELOADLATEST" => Some(self.reload_latest_argument("", text)),
             "VIEWTEMPLATE" => Some(self.view_template_argument("", text)),
+            "VIEWFILTER" => Some(self.view_filter_argument("", text)),
             _ => None,
         }
     }
