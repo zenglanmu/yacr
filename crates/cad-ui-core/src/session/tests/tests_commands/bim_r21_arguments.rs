@@ -181,7 +181,8 @@ fn family_type_parser_refuses_bad_field_counts_quotes_and_control_characters() {
         "DELETE\tFamilyA TypeA",
     ] {
         let error = parse_family_type_argument(argument)
-            .expect_err(&format!("expected a grammar refusal for {argument:?}"));
+            .err()
+            .expect("expected a grammar refusal for an invalid argument");
         assert!(
             error.starts_with("familytype.argument: "),
             "{argument:?}: {error}"
