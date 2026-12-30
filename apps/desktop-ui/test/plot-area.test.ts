@@ -246,7 +246,7 @@ test('the dialogs wire the editable plot area, named-mode disable and real inset
   assert.ok(plotDialog.includes('plotAreaSelectionChanged(model.plotType, shownPlotType)'));
   assert.ok(plotDialog.includes("plotAreaFromToken(picked.plotType)"));
   assert.ok(plotDialog.includes('setAreaDraft(kind)'));
-  assert.ok(plotDialog.includes('enabled={controls.plotArea.enabled}'));
+  assert.ok(plotDialog.includes('enabled={controls.plotArea.enabled && !busy}'));
   assert.ok(plotDialog.includes('pendingKey={controls.plotArea.pendingKey}'));
   assert.ok(plotDialog.includes('printableInset: model.printableInset'));
   assert.ok(plotDialog.includes('paper={paperView}'));

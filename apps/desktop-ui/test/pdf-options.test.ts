@@ -194,7 +194,7 @@ test('PdfOptionsDialog makes only Include layer information editable through the
   assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true)"));
   assert.ok(dialog.includes('event.stopPropagation()'));
   assert.ok(dialog.includes('event.preventDefault()'));
-  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(dialog.includes('event.target === event.currentTarget && !layersBusy'));
   assert.ok(dialog.includes('onClick={onClose}'));
   assert.ok(dialog.includes('event.key !== \'Tab\''));
   assert.ok(dialog.includes('data-testid={`pdf-options-group-${group.id}`}'));

@@ -9,7 +9,7 @@
 // (`exportpdf.no_layout`, `unsupported-runtime: exportpdf`,
 // `exportpdf.write_failed: ...`) on the status line, and a failed export writes
 // nothing.
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -36,16 +36,31 @@ export function ExportPdfDialog({ onClose }: ExportPdfDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [submittedPath, setSubmittedPath] = useState<string | null>(null);
 
-  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
+  // The in-flight submit owns the dialog: a backdrop click, Escape or a close
+  // button cannot dismiss it before the host answer is recorded.
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
+
+  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, requestClose);
 
   const line = exportPdfCommand(pathDraft);
   const shellBusy = busy || shell.pending;
+  const pathInvalid = pathDraft.trim() !== '' && !exportPdfPathValid(pathDraft);
   const statusError = submittedPath !== null
     && typeof shell.status?.error === 'string'
     && shell.status.error.length > 0
     ? shell.status.error
     : null;
   const canExport = line !== null && !shellBusy;
+  const describedBy = [
+    'export-pdf-dialog-note',
+    pathInvalid ? 'export-pdf-dialog-path-error' : null,
+    error !== null ? 'export-pdf-dialog-error' : null,
+    submittedPath !== null ? 'export-pdf-dialog-status' : null,
+    statusError !== null ? 'export-pdf-dialog-status-error' : null,
+  ].filter(Boolean).join(' ');
 
   async function runExport(): Promise<void> {
     if (line === null || shellBusy) return;
@@ -69,7 +84,7 @@ export function ExportPdfDialog({ onClose }: ExportPdfDialogProps) {
   return createPortal(
     <div
       className="plot-dialog__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <div
         ref={dialogRef}
@@ -77,6 +92,8 @@ export function ExportPdfDialog({ onClose }: ExportPdfDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-pdf-dialog-heading"
+        aria-describedby={describedBy}
+        aria-busy={busy || undefined}
         data-testid="export-pdf-dialog"
         tabIndex={-1}
       >
@@ -89,7 +106,8 @@ export function ExportPdfDialog({ onClose }: ExportPdfDialogProps) {
             icon="close"
             size="xs"
             label={t('exportpdf_dialog.close')}
-            onClick={onClose}
+            disabled={busy}
+            onClick={requestClose}
           />
         </header>
         <form
@@ -99,7 +117,7 @@ export function ExportPdfDialog({ onClose }: ExportPdfDialogProps) {
             void runExport();
           }}
         >
-          <p className="plot-dialog__pending" role="note">
+          <p id="export-pdf-dialog-note" className="plot-dialog__pending" role="note">
             {t('exportpdf_dialog.note')}
           </p>
           <label className="plot-dialog__label" htmlFor="export-pdf-dialog-path">
@@ -115,26 +133,32 @@ export function ExportPdfDialog({ onClose }: ExportPdfDialogProps) {
             autoComplete="off"
             spellCheck={false}
             disabled={shellBusy}
-            aria-invalid={pathDraft.trim() !== '' && !exportPdfPathValid(pathDraft)}
+            aria-invalid={pathInvalid}
+            aria-describedby={pathInvalid ? 'export-pdf-dialog-path-error' : undefined}
             onChange={event => {
               setPathDraft(event.target.value);
               setError(null);
               setSubmittedPath(null);
             }}
           />
+          {pathInvalid ? (
+            <p id="export-pdf-dialog-path-error" className="plot-dialog__notice" role="alert">
+              {t('exportpdf_dialog.path_invalid')}
+            </p>
+          ) : null}
           {error !== null ? (
-            <p className="plot-dialog__notice" role="alert">{error}</p>
+            <p id="export-pdf-dialog-error" className="plot-dialog__notice" role="alert">{error}</p>
           ) : null}
           {submittedPath !== null ? (
-            <p className="plot-dialog__notice" role="status">
+            <p id="export-pdf-dialog-status" className="plot-dialog__notice" role="status">
               {t('exportpdf_dialog.submitted', { path: submittedPath })}
             </p>
           ) : null}
           {statusError !== null ? (
-            <p className="plot-dialog__notice" role="alert">{statusError}</p>
+            <p id="export-pdf-dialog-status-error" className="plot-dialog__notice" role="alert">{statusError}</p>
           ) : null}
           <div className="plot-dialog__footer">
-            <Button type="button" variant="ghost" size="xs" onClick={onClose}>
+            <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={requestClose}>
               {t('tool.cancel')}
             </Button>
             <Button type="submit" variant="solid" size="xs" disabled={!canExport}>

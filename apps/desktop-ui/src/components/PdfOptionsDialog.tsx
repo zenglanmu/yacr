@@ -196,7 +196,7 @@ export function PdfOptionsDialog({ onClose }: PdfOptionsDialogProps) {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        if (!layersBusy) onClose();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -226,12 +226,14 @@ export function PdfOptionsDialog({ onClose }: PdfOptionsDialogProps) {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [layersBusy, onClose]);
 
   return (
     <div
       className="plot-dialog__backdrop plot-dialog__backdrop--nested"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => {
+        if (event.target === event.currentTarget && !layersBusy) onClose();
+      }}
     >
       <div
         ref={dialogRef}
@@ -239,6 +241,8 @@ export function PdfOptionsDialog({ onClose }: PdfOptionsDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="pdf-options-heading"
+        aria-describedby="pdf-options-context-note pdf-options-read-only-note"
+        aria-busy={layersBusy || undefined}
         data-testid="pdf-options-dialog"
         tabIndex={-1}
       >
@@ -248,14 +252,15 @@ export function PdfOptionsDialog({ onClose }: PdfOptionsDialogProps) {
             icon="close"
             size="xs"
             label={t(PDF_OPTIONS_MODEL.closeKey)}
+            disabled={layersBusy}
             onClick={onClose}
           />
         </header>
         <div className="plot-dialog__body">
-          <p className="plot-dialog__pending" role="note">
+          <p id="pdf-options-context-note" className="plot-dialog__pending" role="note">
             {t(PDF_OPTIONS_MODEL.contextNoteKey)}
           </p>
-          <p className="plot-dialog__notice" role="note">
+          <p id="pdf-options-read-only-note" className="plot-dialog__notice" role="note">
             {t(PDF_OPTIONS_MODEL.readOnlyNoteKey)}
           </p>
           {PDF_OPTIONS_MODEL.groups.map(group => (
@@ -293,6 +298,7 @@ export function PdfOptionsDialog({ onClose }: PdfOptionsDialogProps) {
             ref={closeRef}
             size="xs"
             variant="solid"
+            disabled={layersBusy}
             onClick={onClose}
           >
             {t(PDF_OPTIONS_MODEL.closeKey)}

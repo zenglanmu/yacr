@@ -190,7 +190,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes('aria-labelledby="plot-dialog-heading"'));
   assert.ok(dialog.includes('data-testid="plot-dialog"'));
   assert.ok(dialog.includes('useConfirmDialogFocus('));
-  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}'));
   assert.ok(dialog.includes("import './plot-dialog.css'"));
   assert.ok(dialog.includes("import { invoke } from '../host/invoke.ts'"));
   assert.equal(CJK.test(dialog), false, 'no hardcoded CJK');
@@ -336,14 +336,13 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(sections.includes('${idPrefix}-paper-height'));
   assert.ok(sections.includes('${idPrefix}-scale-select'));
   assert.ok(sections.includes('PLOT_SCALE_PRESETS.map(preset =>'));
-  assert.ok(dialog.includes('enabled: controls.paperSize.enabled'));
-  assert.ok(dialog.includes('enabled: controls.scale.enabled'));
-  assert.ok(dialog.includes('enabled={controls.orientation.enabled}'));
+  assert.ok(dialog.includes('enabled: fieldsEnabled'));
+  assert.ok(dialog.includes('enabled={fieldsEnabled}'));
   assert.ok(sections.includes('disabled={!enabled}'));
 
   // Cancel closes; Preview/Help/More Options are disabled placeholders; Apply
   // to Layout is real and says why it is idle.
-  assert.ok(dialog.includes('onClick={onClose}'));
+  assert.ok(dialog.includes('onClick={requestClose}'));
   assert.ok(dialog.includes('disabled={!canApply}'));
   assert.ok(dialog.includes("t('plot_dialog.apply.unchanged')"));
   assert.ok(dialog.includes("t('plot_dialog.preview')"));
@@ -418,7 +417,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(plotArea.includes('data-testid={`${idPrefix}-what-to-plot`}'));
   assert.ok(plotArea.includes("t(option.labelKey)"));
   assert.ok(dialog.includes('plotType={shownPlotType}'));
-  assert.ok(dialog.includes('enabled={controls.plotArea.enabled}'));
+  assert.ok(dialog.includes('enabled={controls.plotArea.enabled && !busy}'));
   assert.ok(dialog.includes('setAreaDraft(kind)'));
   assert.ok(dialog.includes('printableInset: model.printableInset'));
   assert.ok(dialog.includes('paper={paperView}'));

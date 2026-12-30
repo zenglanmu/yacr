@@ -12,11 +12,10 @@
 // read-only notice is always visible, and a host refusal is shown verbatim.
 // There is no file-picker bridge for plot style tables, so the path is typed
 // (the Plot dialog's pencil opens this inspector prefilled from the stored name).
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n } from '../context.ts';
-import { useConfirmDialogFocus } from './confirm-focus.ts';
 import { invoke } from '../host/invoke.ts';
 import {
   PLOT_STYLE_TABLE_COLUMNS,
@@ -41,6 +40,15 @@ export interface PlotStyleTableDialogProps {
 
 type InspectPhase = 'idle' | 'loading' | 'ready' | 'error';
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
@@ -49,17 +57,81 @@ export function PlotStyleTableDialog({ initialPath = '', onClose }: PlotStyleTab
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const pathRef = useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const mountedRef = useRef(true);
   const [path, setPath] = useState(initialPath);
   const [tab, setTab] = useState<PlotStyleTableTabId>('general');
   const [phase, setPhase] = useState<InspectPhase>('idle');
   const [answer, setAnswer] = useState<PlotStyleTableAnswer | null>(null);
   const [reason, setReason] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);
+  const loading = phase === 'loading';
 
-  useConfirmDialogFocus({ dialog: dialogRef, initial: pathRef }, onClose);
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    (pathRef.current ?? dialogRef.current)?.focus({ preventScroll: true });
+    return () => {
+      const target = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (target && document.contains(target) && typeof target.focus === 'function') {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          // The opener may have unmounted with the owner.
+        }
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  // Capture phase: the inspector may be opened over the Plot dialog (a sibling
+  // portal), so it claims Escape/Tab before the Plot dialog's window listener
+  // can close or redirect focus. The in-flight read keeps the inspector open
+  // and still stops the event so the dialog behind it never closes instead.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!loading) onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const node = dialogRef.current;
+      if (!node) return;
+      event.stopPropagation();
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        node.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && node.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [loading, onClose]);
 
   async function inspect(): Promise<void> {
-    if (phase === 'loading') return;
+    if (loading) return;
     const trimmed = path.trim();
     const key = plotStylePathErrorKey(trimmed);
     if (key !== null) {
@@ -71,10 +143,12 @@ export function PlotStyleTableDialog({ initialPath = '', onClose }: PlotStyleTab
     setReason('');
     try {
       const next = await readPlotStyleTable(invoke, trimmed);
+      if (!mountedRef.current) return;
       setAnswer(next);
       setPhase('ready');
       setReason('');
     } catch (error) {
+      if (!mountedRef.current) return;
       setReason(reasonText(error));
       setPhase('error');
     }
@@ -84,10 +158,18 @@ export function PlotStyleTableDialog({ initialPath = '', onClose }: PlotStyleTab
     setTab(next);
   }
 
+  const describedBy = [
+    'plot-style-table-read-only-note',
+    inputError !== null ? 'plot-style-table-input-error' : null,
+    phase === 'error' ? 'plot-style-table-error' : null,
+  ].filter(Boolean).join(' ');
+
   return createPortal(
     <div
       className="plot-style-table__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => {
+        if (event.target === event.currentTarget && !loading) onClose();
+      }}
     >
       <section
         ref={dialogRef}
@@ -95,6 +177,8 @@ export function PlotStyleTableDialog({ initialPath = '', onClose }: PlotStyleTab
         role="dialog"
         aria-modal="true"
         aria-labelledby="plot-style-table-heading"
+        aria-describedby={describedBy}
+        aria-busy={loading || undefined}
         data-testid="plot-style-table"
         tabIndex={-1}
       >
@@ -104,12 +188,13 @@ export function PlotStyleTableDialog({ initialPath = '', onClose }: PlotStyleTab
             icon="close"
             size="xs"
             label={t('plot_style_table.close')}
+            disabled={loading}
             onClick={onClose}
           />
         </header>
 
         <div className="plot-style-table__body">
-          <p className="plot-style-table__notice" role="note">
+          <p id="plot-style-table-read-only-note" className="plot-style-table__notice" role="note">
             {t('plot_style_table.read_only_note')}
           </p>
 
@@ -126,15 +211,16 @@ export function PlotStyleTableDialog({ initialPath = '', onClose }: PlotStyleTab
               placeholder={t('plot_style_table.path_placeholder')}
               spellCheck={false}
               autoComplete="off"
+              disabled={loading}
               onChange={event => { setPath(event.target.value); setInputError(null); }}
             />
-            <Button type="submit" size="xs" disabled={phase === 'loading'}>
+            <Button type="submit" size="xs" disabled={loading}>
               {t('plot_style_table.inspect')}
             </Button>
           </form>
 
           {inputError !== null ? (
-            <p className="plot-style-table__error" role="alert">{inputError}</p>
+            <p id="plot-style-table-input-error" className="plot-style-table__error" role="alert">{inputError}</p>
           ) : null}
 
           {phase === 'loading' ? (
@@ -146,7 +232,7 @@ export function PlotStyleTableDialog({ initialPath = '', onClose }: PlotStyleTab
           ) : null}
 
           {phase === 'error' ? (
-            <div className="plot-style-table__error" role="alert" data-testid="plot-style-table-error">
+            <div id="plot-style-table-error" className="plot-style-table__error" role="alert" data-testid="plot-style-table-error">
               <p>{t('plot_style_table.error.failed')}</p>
               <pre className="plot-style-table__reason">{reason}</pre>
             </div>
