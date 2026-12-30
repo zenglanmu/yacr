@@ -1,0 +1,75 @@
+/* The BIM view filters panel (`VIEWFILTER ADD|APPLY|DELETE|CLEAR`).
+   Compact 2026 dock rhythm: 10.5px labels, 21px fields and 18px list rows.
+   Every selector stays inside the panel's own `.bim-viewfilters` block. */
+.bim-viewfilters { display: flex; flex-direction: column; gap: 6px; }
+.bim-viewfilters__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-viewfilters__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-viewfilters__name,
+.bim-viewfilters__category {
+  height: 21px;
+  min-width: 0;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 11px;
+}
+.bim-viewfilters__name { width: 12rem; }
+.bim-viewfilters__category { width: 8rem; }
+.bim-viewfilters__list-wrap { min-width: 0; }
+.bim-viewfilters__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.bim-viewfilters__item { min-height: 18px; }
+.bim-viewfilters__pick {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bim-viewfilters__pick:hover { background: #f0f0f0; }
+.bim-viewfilters__pick[aria-pressed="true"] {
+  color: var(--bim-dock-accent, #0078d4);
+  font-weight: 600;
+}
+.bim-viewfilters__pick:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.bim-viewfilters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bim-viewfilters__error { color: var(--danger); }
+.bim-viewfilters__empty { margin: 0; }
