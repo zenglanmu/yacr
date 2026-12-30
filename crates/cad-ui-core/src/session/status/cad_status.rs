@@ -446,6 +446,12 @@ pub struct CadStatus {
     /// lists them from this projection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view_templates: Option<Vec<String>>,
+    /// The document's stored view-filter names (`tables/view-filters.json`
+    /// rows, sorted by name), or **absent** when the document stores no view
+    /// filters (or on an older host). Additive: the BIM View Filters panel
+    /// lists them from this projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub view_filters: Option<Vec<String>>,
     /// The document's active design option (`tables/design-options.json`
     /// active name), or **absent** when the document stores no design options
     /// record (or on an older host). Additive: the BIM UI renders the readout

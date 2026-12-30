@@ -77,6 +77,7 @@
 //! | project worksets (`tables/worksets.json`) | `105` | the workset list, assignments and `SYNC` checkpoint |
 //! | view templates (`tables/view-templates.json`) | `106` | the named view-state templates |
 //! | design options (`tables/design-options.json`) | `107` | the active/option list and entity assignments |
+//! | view filters (`tables/view-filters.json`) | `108` | the named BIM category filters |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -137,10 +138,8 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(
-            FORMAT_MINOR_DESIGN_OPTIONS,
-            cad_domain::ymodel::FORMAT_MINOR
-        );
+        assert_eq!(FORMAT_MINOR_VIEW_FILTERS, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_VIEW_FILTERS - 1);
         assert_eq!(FORMAT_MINOR_VIEW_TEMPLATES, FORMAT_MINOR_DESIGN_OPTIONS - 1);
         assert_eq!(FORMAT_MINOR_WORKSETS, FORMAT_MINOR_VIEW_TEMPLATES - 1);
         assert_eq!(FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_WORKSETS - 1);
@@ -439,9 +438,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_SYMMETRIC_RADIALS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
     FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_ELLIPSE,
     FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_TEXT_MIRROR,
-    FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_HIDDEN, FORMAT_MINOR_VIEW_RANGE,
-    FORMAT_MINOR_VIEW_TEMPLATES, FORMAT_MINOR_WELDMENT, FORMAT_MINOR_WELDMENT_CUTLIST,
-    FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES, FORMAT_MINOR_WELDMENT_GUSSETS,
-    FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS, FORMAT_MINOR_WELDMENT_WELDS,
-    FORMAT_MINOR_WORKSETS, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_VENDOR, FORMAT_MINOR_VIEW_FILTERS, FORMAT_MINOR_VIEW_HIDDEN,
+    FORMAT_MINOR_VIEW_RANGE, FORMAT_MINOR_VIEW_TEMPLATES, FORMAT_MINOR_WELDMENT,
+    FORMAT_MINOR_WELDMENT_CUTLIST, FORMAT_MINOR_WELDMENT_END_TRIM, FORMAT_MINOR_WELDMENT_FEATURES,
+    FORMAT_MINOR_WELDMENT_GUSSETS, FORMAT_MINOR_WELDMENT_PROFILES, FORMAT_MINOR_WELDMENT_SYMBOLS,
+    FORMAT_MINOR_WELDMENT_WELDS, FORMAT_MINOR_WORKSETS, FORMAT_MINOR_XREF_PATH_TYPE,
 };

@@ -89,6 +89,10 @@ pub(crate) fn assemble_status(
         // without a view template table.
         view_templates: None,
         // Derived by `CadSession::snapshot` from the drawing's
+        // `tables/view-filters.json` rows; `None` without a document or
+        // without a view filter table.
+        view_filters: None,
+        // Derived by `CadSession::snapshot` from the drawing's
         // `tables/design-options.json` record; `None` without a document or
         // without a design options record.
         active_design_option: None,

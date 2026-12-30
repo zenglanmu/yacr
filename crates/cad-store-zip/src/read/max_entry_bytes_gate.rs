@@ -107,6 +107,10 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         manifest.format.minor,
         &snapshot,
     )?;
+    // A lower-minor archive carrying view filters came from a writer that did
+    // not model the table: keeping it would reopen without the saved view
+    // filters. Refuse instead (ADR-0037 D11/D13).
+    super::view_filters_gate::reject_view_filters_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive that asks for cast shadows came from a writer that
     // did not model the flag: keeping it would silently accept a document no
     // reader of that minor could have produced, and dropping it would lose the

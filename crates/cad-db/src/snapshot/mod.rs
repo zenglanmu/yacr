@@ -45,6 +45,7 @@ mod section;
 pub(crate) mod source_surfaces;
 pub(crate) mod tables;
 pub(crate) mod variables;
+pub(crate) mod view_filters;
 pub(crate) mod view_templates;
 pub(crate) mod views;
 pub(crate) mod worksets;

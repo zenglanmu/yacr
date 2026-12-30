@@ -463,6 +463,9 @@ pub struct DrawingDatabase {
     /// Document-level view templates (`tables/view-templates.json`, minor 106).
     /// `None` when the document has no view template table.
     pub(crate) view_templates: Option<ViewTemplates>,
+    /// Document-level view filters (`tables/view-filters.json`, minor 108).
+    /// `None` when the document has no view filter table.
+    pub(crate) view_filters: Option<ViewFilters>,
     /// Document-level design options (`tables/design-options.json`, minor 107).
     /// `None` when the document has no design options record.
     pub(crate) design_options: Option<DesignOptions>,

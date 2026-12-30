@@ -13,6 +13,7 @@ mod dyn_input_projection;
 mod grip_session_projection;
 mod grips_projection;
 mod sheet_format_projection;
+mod view_filter_projection;
 mod view_template_projection;
 mod workset_projection;
 pub(crate) use advertised_capabilities::{
@@ -66,6 +67,10 @@ pub(crate) use sheet_format_projection::{
     sheet_format_is_absent_without_a_document,
     sheet_format_is_the_drawn_standard_frame_of_the_active_sheet,
     sheet_format_projects_ansi_formats,
+};
+pub(crate) use view_filter_projection::{
+    view_filters_is_absent_without_a_document, view_filters_is_absent_without_a_view_filter_table,
+    view_filters_projects_the_documents_sorted_names,
 };
 pub(crate) use view_template_projection::{
     view_templates_is_absent_without_a_document,

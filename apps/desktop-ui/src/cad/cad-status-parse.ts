@@ -126,6 +126,15 @@ export function parseCadStatus(value: unknown): CadStatus {
       || status.viewTemplates.some(entry => typeof entry !== 'string'))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The document view-filter names are optional for older hosts and omitted
+  // when the drawing stores no view-filter table. When present they must be an
+  // array of strings (an empty array is legal); `null`, a non-array or any
+  // non-string element is refused, never coerced.
+  if (status.viewFilters !== undefined
+    && (!Array.isArray(status.viewFilters)
+      || status.viewFilters.some(entry => typeof entry !== 'string'))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The active design option name is optional for older hosts and omitted when
   // the drawing stores no design-options record. A present value must be a
   // string (the host's stored name is validated); `null` reads as "no design

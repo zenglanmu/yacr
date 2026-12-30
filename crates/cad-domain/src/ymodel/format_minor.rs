@@ -538,4 +538,13 @@
 /// document without design options keeps its lower minor. A pre-107 reader
 /// does not model the table and would drop the design-option configuration, so
 /// the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 107;
+///
+/// `108` adds `tables/view-filters.json`: one row array
+/// `[{ "name": <String>, "category": <String> }, ...]` holding the document's
+/// named BIM category filters sorted by name (`category` is a BIM category
+/// token or `*` for every BIM element). The writer emits the table only when it
+/// holds at least one filter, so a document without view filters keeps its
+/// lower minor. A pre-108 reader does not model the table and would drop the
+/// saved view filters, so the read gate refuses a lower-minor archive carrying
+/// it.
+pub const FORMAT_MINOR: u32 = 108;
