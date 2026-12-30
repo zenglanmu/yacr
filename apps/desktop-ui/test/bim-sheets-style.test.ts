@@ -69,6 +69,59 @@ function topLevelSelectors(css) {
   return out;
 }
 
+/** Parsed declarations of every top-level rule that lists `selector`. */
+function declarationsFor(css, selector) {
+  const text = stripComments(css);
+  const out = [];
+  let depth = 0;
+  let quote = null;
+  let start = 0;
+  let head = '';
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote !== null) {
+      if (char === '\\') index += 1;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (char === '{') {
+      if (depth === 0) {
+        head = text.slice(start, index).trim();
+      }
+      depth += 1;
+    } else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        if (head !== '' && !head.startsWith('@') && splitSelectors(head).includes(selector)) {
+          const body = text.slice(text.indexOf('{', start) + 1, index);
+          const declarations = {};
+          for (const part of body.split(';')) {
+            const colon = part.indexOf(':');
+            if (colon < 0) continue;
+            declarations[part.slice(0, colon).trim()] = part.slice(colon + 1).trim();
+          }
+          out.push(declarations);
+        }
+        start = index + 1;
+        head = '';
+      }
+    }
+  }
+  return out;
+}
+
+function singleRule(css, selector) {
+  const rules = declarationsFor(css, selector);
+  assert.equal(rules.length, 1, `expected exactly one rule for ${selector}, found ${rules.length}`);
+  return rules[0];
+}
+
+const px = value => Number.parseFloat(value ?? '0');
+
 const SCOPE_MECHANICAL = ':root[data-domain="mechanical"] ';
 const SCOPE_BIM = ':root[data-domain="bim"] ';
 // The concept Make2D panel renders `drawing-fields__field` inside its own
@@ -98,6 +151,8 @@ test('the BIM scope covers the sheet list, format row and title/dimension fields
   const selectors = topLevelSelectors(css);
   const keys = [
     '.drawing-sheets__row',
+    '.drawing-sheets__toolbar',
+    '.drawing-sheets__toolbar .sw-tree__count',
     '.drawing-sheets__select',
     '.drawing-sheets__format',
     '.drawing-sheets__new',
@@ -108,6 +163,7 @@ test('the BIM scope covers the sheet list, format row and title/dimension fields
     '.drawing-sheet-format__label',
     '.drawing-sheet-format__apply',
     '.drawing-sheet-format__apply input',
+    '.drawing-sheet-format__grid',
     '.drawing-sheet-format__button',
     '.drawing-sheet-format__button.is-active',
     '.drawing-sheet-format__current',
@@ -165,4 +221,83 @@ test('the concept Make2D fields override stays on the default tray', async () =>
     topLevelSelectors(css).includes(CONCEPT_MAKE2D_OVERRIDE),
     'concept Make2D keeps its own drawing-fields__field override',
   );
+});
+
+test('the format row label and checkbox never stack vertically in either profile', async () => {
+  const css = await readModule('style.css');
+  for (const [domain, scope] of [['mechanical', SCOPE_MECHANICAL], ['bim', SCOPE_BIM]]) {
+    const row = singleRule(css, `${scope}.drawing-sheet-format`);
+    assert.equal(row.display, 'flex', `format row is flex in ${domain}`);
+    assert.equal(row['flex-wrap'], 'wrap', `format row wraps its groups in ${domain}`);
+    assert.equal(row['min-width'], '0', `format row can shrink in ${domain}`);
+
+    const label = singleRule(css, `${scope}.drawing-sheet-format__label`);
+    assert.equal(label['white-space'], 'nowrap', `format label stays on one line in ${domain}`);
+    assert.equal(label['flex'], '0 0 auto', `format label does not shrink in ${domain}`);
+
+    const apply = singleRule(css, `${scope}.drawing-sheet-format__apply`);
+    assert.equal(apply['white-space'], 'nowrap', `apply-all label stays on one line in ${domain}`);
+    assert.equal(apply['flex'], '0 0 auto', `apply-all label does not shrink in ${domain}`);
+
+    const current = singleRule(css, `${scope}.drawing-sheet-format__current`);
+    assert.equal(current['white-space'], 'nowrap', `current-format sentence stays on one line in ${domain}`);
+  }
+});
+
+test('the ten format buttons use a five-column grid with readable touch targets', async () => {
+  const css = await readModule('style.css');
+  for (const [domain, scope] of [['mechanical', SCOPE_MECHANICAL], ['bim', SCOPE_BIM]]) {
+    const grid = singleRule(css, `${scope}.drawing-sheet-format__grid`);
+    assert.equal(grid.display, 'grid', `format buttons are a grid in ${domain}`);
+    assert.equal(
+      grid['grid-template-columns'],
+      'repeat(5, minmax(0, 1fr))',
+      `format buttons form two rows of five in ${domain}`,
+    );
+    assert.equal(grid['flex'], '1 0 100%', `button grid takes its own line in ${domain}`);
+    assert.equal(grid['min-width'], '0', `button grid can shrink in ${domain}`);
+
+    const button = singleRule(css, `${scope}.drawing-sheet-format__button`);
+    assert.equal(button['min-width'], '0', `format button may shrink to its column in ${domain}`);
+    assert.equal(button['white-space'], 'nowrap', `format button text stays on one line in ${domain}`);
+    assert.equal(button.overflow, 'hidden', `format button text cannot spill in ${domain}`);
+    assert.ok(px(button['min-height']) >= 22, `format button min-height >= 22px in ${domain}`);
+    assert.ok(px(button.height) >= 22, `format button height >= 22px in ${domain}`);
+  }
+});
+
+test('the sheet toolbar and row actions do not squeeze or wrap in either profile', async () => {
+  const css = await readModule('style.css');
+  for (const [domain, scope] of [['mechanical', SCOPE_MECHANICAL], ['bim', SCOPE_BIM]]) {
+    const toolbar = singleRule(css, `${scope}.drawing-sheets__toolbar`);
+    assert.equal(toolbar.display, 'flex', `sheet toolbar is a row in ${domain}`);
+    assert.equal(toolbar['flex-wrap'], 'nowrap', `sheet toolbar keeps its controls on one line in ${domain}`);
+    assert.equal(toolbar['min-width'], '0', `sheet toolbar can shrink in ${domain}`);
+
+    const count = singleRule(css, `${scope}.drawing-sheets__toolbar .sw-tree__count`);
+    assert.equal(count['white-space'], 'nowrap', `sheet count stays on one line in ${domain}`);
+    assert.equal(count.overflow, 'hidden', `sheet count truncates instead of wrapping in ${domain}`);
+    assert.equal(count['text-overflow'], 'ellipsis', `sheet count is ellipsized in ${domain}`);
+    assert.equal(count['min-width'], '0', `sheet count can shrink in ${domain}`);
+
+    const select = singleRule(css, `${scope}.drawing-sheets__format`);
+    assert.equal(select['flex'], '0 0 auto', `format select keeps its width in ${domain}`);
+
+    const newButton = singleRule(css, `${scope}.drawing-sheets__new`);
+    assert.equal(newButton['flex'], '0 0 auto', `new-sheet button keeps its size in ${domain}`);
+    assert.ok(px(newButton.width) >= 22, `new-sheet button width >= 22px in ${domain}`);
+    assert.ok(px(newButton.height) >= 22, `new-sheet button height >= 22px in ${domain}`);
+
+    const line = singleRule(css, `${scope}.drawing-sheets__line`);
+    assert.equal(line['min-width'], '0', `sheet row line may shrink in ${domain}`);
+
+    const actions = singleRule(css, `${scope}.drawing-sheets__actions`);
+    assert.equal(actions['flex'], '0 0 auto', `row actions keep their width in ${domain}`);
+
+    const action = singleRule(css, `${scope}.drawing-sheets__action`);
+    assert.equal(action['flex'], '0 0 auto', `each row action keeps its size in ${domain}`);
+    assert.ok(px(action.width) >= 22, `row action width >= 22px in ${domain}`);
+    assert.ok(px(action.height) >= 22, `row action height >= 22px in ${domain}`);
+    assert.ok(px(action['min-width']) >= 22, `row action min-width >= 22px in ${domain}`);
+  }
 });

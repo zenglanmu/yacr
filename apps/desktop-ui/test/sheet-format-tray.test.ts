@@ -53,7 +53,11 @@ test('the Drawing tray offers the ten ISO and ANSI format buttons for the active
     'clicks go through the panel run funnel with the selected format and the apply-all choice',
   );
   assert.ok(
-    source.includes('>{option}</button>') || source.includes('{option}\n          </button>'),
+    source.includes('className="drawing-sheet-format__grid"'),
+    'the ten buttons are grouped in the grid wrapper',
+  );
+  assert.ok(
+    source.includes('{option}\n            </button>'),
     'the button text is the format token itself',
   );
   assert.ok(

@@ -170,7 +170,7 @@ export function DrawingSheetsBody() {
 
   return (
     <div className="drawing-sheets">
-      <div className="sw-tree__toolbar">
+      <div className="sw-tree__toolbar drawing-sheets__toolbar">
         <span className="sw-tree__count">{t('drawing.sheets.count', { count: layouts.length })}</span>
         <select
           className="drawing-sheets__format"
@@ -209,28 +209,30 @@ export function DrawingSheetsBody() {
           />
           {t('drawing.sheet.apply_all')}
         </label>
-        {SHEET_FORMATS.map(option => (
-          <button
-            key={`sheet-format:${option}`}
-            type="button"
-            className={`drawing-sheet-format__button${currentFormat === option ? ' is-active' : ''}`}
-            aria-label={
-              applyAll
-                ? t('drawing.sheet.format_action_all', { format: option })
-                : t('drawing.sheet.format_action', { format: option })
-            }
-            aria-pressed={currentFormat === option}
-            disabled={applyAll ? layouts.length === 0 : activeSheet === null}
-            onClick={() => void run(sheetFormatApplyCommand(option, applyAll))}
-          >
-            {option}
-          </button>
-        ))}
         {currentFormat !== null ? (
           <span className="drawing-sheet-format__current">
             {t('drawing.sheet.format_current', { format: currentFormat })}
           </span>
         ) : null}
+        <div className="drawing-sheet-format__grid">
+          {SHEET_FORMATS.map(option => (
+            <button
+              key={`sheet-format:${option}`}
+              type="button"
+              className={`drawing-sheet-format__button${currentFormat === option ? ' is-active' : ''}`}
+              aria-label={
+                applyAll
+                  ? t('drawing.sheet.format_action_all', { format: option })
+                  : t('drawing.sheet.format_action', { format: option })
+              }
+              aria-pressed={currentFormat === option}
+              disabled={applyAll ? layouts.length === 0 : activeSheet === null}
+              onClick={() => void run(sheetFormatApplyCommand(option, applyAll))}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
       </div>
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
       {shownHostError !== '' ? (
