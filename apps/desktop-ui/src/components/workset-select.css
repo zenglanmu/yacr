@@ -1,11 +1,14 @@
 /* The BIM status bar's active-workset dropdown.
  *
  * Kept in its own file so the shared domain status bar stylesheet stays
- * untouched; it reuses the strip's quiet text-control look. */
+ * untouched; it reuses the strip's quiet text-control look and the same
+ * 22px touch height as the shared status-bar select. */
 
 .domain-statusbar__workset-select {
-  height: 18px;
+  height: 22px;
+  min-height: 22px;
   max-width: 18ch;
+  min-width: 0;
   padding: 0 2px;
   border: 1px solid transparent;
   border-radius: 2px;
@@ -13,6 +16,7 @@
   color: #3c3c3c;
   font-family: inherit;
   font-size: 11px;
+  text-overflow: ellipsis;
 }
 
 .domain-statusbar__workset-select:hover:not(:disabled) {

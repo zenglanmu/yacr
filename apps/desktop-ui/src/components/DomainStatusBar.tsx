@@ -18,6 +18,8 @@ import { useI18n, useShell } from '../context.ts';
 import { activeSpaceOf } from '../cad/cad-status.ts';
 import { toolStepPromptKey } from '../cad/cad.ts';
 import { viewModeReadout } from '../cad/view-mode.ts';
+import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
+import { DOCUMENT_SCOPED_COMMANDS } from '../commands/gating.ts';
 import { worksetSelectOptions, worksetSwitchCommand } from '../cad/workset-select.ts';
 import { designOptionSelectOptions, designOptionSwitchCommand } from '../cad/design-option-select.ts';
 import { statusBannerText } from '../host/notice.ts';
@@ -37,18 +39,20 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
   switch (kind) {
     case 'toolStep': {
       const key = toolStepPromptKey(shell.status?.tool);
+      const text = key === null ? t('status.hint.select') : t(key);
       return (
-        <span className="domain-statusbar__hint">
-          {key === null ? t('status.hint.select') : t(key)}
+        <span className="domain-statusbar__hint" title={text}>
+          {text}
         </span>
       );
     }
     case 'selection': {
       const count = shell.status?.selection?.count ?? 0;
       if (count <= 0) return null;
+      const text = t('status.selection', { count });
       return (
-        <span className="domain-statusbar__readout">
-          {t('status.selection', { count })}
+        <span className="domain-statusbar__readout" title={text}>
+          {text}
         </span>
       );
     }
@@ -63,9 +67,10 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
     }
     case 'space': {
       const space = activeSpaceOf(shell.status);
+      const text = t(space.kind === 'paper' ? 'status.space.sheet' : 'status.space.model');
       return (
-        <span className="domain-statusbar__readout">
-          {t(space.kind === 'paper' ? 'status.space.sheet' : 'status.space.model')}
+        <span className="domain-statusbar__readout" title={text}>
+          {text}
         </span>
       );
     }
@@ -79,9 +84,10 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
         worksets: shell.status?.worksets,
       });
       if (choices.length === 0) {
+        const text = `${t('bim.item.worksets')}: ${name}`;
         return (
-          <span className="domain-statusbar__readout">
-            {`${t('bim.item.worksets')}: ${name}`}
+          <span className="domain-statusbar__readout" title={text}>
+            {text}
           </span>
         );
       }
@@ -125,9 +131,10 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
         designOptions: shell.status?.designOptions,
       });
       if (choices.length === 0) {
+        const text = `${t('bim.designoptions.title')}: ${name}`;
         return (
-          <span className="domain-statusbar__readout">
-            {`${t('bim.designoptions.title')}: ${name}`}
+          <span className="domain-statusbar__readout" title={text}>
+            {text}
           </span>
         );
       }
@@ -171,12 +178,24 @@ function Item({ item }: { readonly item: StatusBarItem }) {
   const shell = useShell();
   const label = item.label ?? t(item.labelKey);
   const pendingKey = item.pendingKey;
+  const admitted = item.command !== undefined ? shell.canCommand(item.command) : false;
   const enabled = pendingKey !== undefined ? false
-    : item.command !== undefined ? shell.canCommand(item.command)
+    : item.command !== undefined ? admitted
       : item.action !== undefined;
-  const title = pendingKey !== undefined
+  // A disabled command explains the real refusal (no drawing, busy host,
+  // cross-domain selector, …) with the shared catalog key; the hint is only
+  // the live item's own sentence. Pending items keep their named capability.
+  const refusal = pendingKey !== undefined
     ? (item.pendingText ?? t(pendingKey))
-    : item.hintKey !== undefined ? t(item.hintKey) : label;
+    : item.command !== undefined && !admitted
+      ? (DOCUMENT_SCOPED_COMMANDS.includes(item.command)
+        && shell.status !== null && !shell.loading && !shell.documentOpen
+        ? t(NO_DOCUMENT_KEY, { command: label })
+        : t(unavailableReasonKey(item.command, { status: shell.status, pending: shell.pending }), {
+          command: label,
+        }))
+      : null;
+  const title = refusal ?? (item.hintKey !== undefined ? t(item.hintKey) : label);
   return (
     <button
       type="button"
@@ -215,18 +234,33 @@ export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
         {(spec.readouts ?? []).map(kind => <Readout key={kind} kind={kind} />)}
         {startItems.map(item => <Item key={item.id} item={item} />)}
         {make2d === null ? null : (
-          <span className="domain-statusbar__progress" title={make2d.label}>
-            {make2d.label}
+          <span
+            className="domain-statusbar__progress"
+            role="status"
+            aria-live="polite"
+            title={make2d.label}
+          >
+            <span>{make2d.label}</span>
           </span>
         )}
         {pointCloudAttach === null ? null : (
-          <span className="domain-statusbar__progress" title={pointCloudAttach.label}>
-            {pointCloudAttach.label}
+          <span
+            className="domain-statusbar__progress"
+            role="status"
+            aria-live="polite"
+            title={pointCloudAttach.label}
+          >
+            <span>{pointCloudAttach.label}</span>
           </span>
         )}
         {recovery === null ? null : (
-          <span className="domain-statusbar__progress" title={recovery.label}>
-            {recovery.label}
+          <span
+            className="domain-statusbar__progress"
+            role="status"
+            aria-live="polite"
+            title={recovery.label}
+          >
+            <span>{recovery.label}</span>
           </span>
         )}
       </div>
@@ -239,7 +273,7 @@ export function DomainStatusBar({ spec }: { readonly spec: StatusBarSpec }) {
           className="domain-statusbar__error"
           role="alert"
           title={shell.errorText ?? undefined}
-          aria-label={t('error.status.open')}
+          aria-label={`${t('error.status.open')}: ${bannerText}`}
           onClick={() => reportError({
             kind: 'host',
             message: shell.errorText ?? '',
