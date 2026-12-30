@@ -9,10 +9,10 @@ import type { SphereDirectionId, SphereDrawState, SpherePoint } from './viewcube
 export const CUBE_HALF_RATIO = 0.2;
 
 /** The compass ring radius as a share of the box size. */
-export const COMPASS_RADIUS_RATIO = 0.44;
+export const COMPASS_RADIUS_RATIO = 0.4;
 
 /** Where the cardinal labels sit, as a share of the box size (inside the ring). */
-export const COMPASS_LABEL_RATIO = 0.4;
+export const COMPASS_LABEL_RATIO = 0.37;
 
 /**
  * A cardinal direction needs at least this much in-plane screen projection to
@@ -22,7 +22,7 @@ export const COMPASS_LABEL_RATIO = 0.4;
  */
 export const COMPASS_VISIBLE_MIN = 0.35;
 
-/** Full face labels, the way AutoCAD's ViewCube names its faces. */
+/** Full face labels, the way the reference orientation cube names its faces. */
 const CUBE_LABELS: Readonly<Record<SphereDirectionId, string>> = Object.freeze({
   front: 'FRONT',
   back: 'BACK',
@@ -341,9 +341,11 @@ function drawCompass(
   }
   ctx.stroke();
 
-  // Cardinal letters: upright screen-space text on the projected angle.
-  const fontSize = Math.max(7, Math.min(9, Math.round(size * 0.062)));
-  ctx.font = `600 ${fontSize}px ${fontFamily}`;
+  // Cardinal letters: upright screen-space text on the projected angle. The
+  // reference compass letters are noticeably larger than the face labels, so
+  // they take a heavier weight and a taller cap ratio than the cube text.
+  const fontSize = Math.max(8, Math.min(13, Math.round(size * 0.095)));
+  ctx.font = `700 ${fontSize}px ${fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = palette.compassLabel;
@@ -399,7 +401,7 @@ function insetPolygon(
 
 /**
  * Trace a slightly rounded quadrilateral (or any convex-ish polygon) in the
- * current path. The rounding softens the cube's corners like AutoCAD's beveled
+ * current path. The rounding softens the cube's corners like the reference's beveled
  * ViewCube without changing the projected geometry the picker uses.
  */
 function traceRoundedPolygon(
@@ -459,7 +461,7 @@ function fitLabelFont(
   if (!(maxWidth > 0)) return baseFont;
   let width = 0;
   if (typeof ctx.measureText === 'function') {
-    ctx.font = `600 ${baseFont}px ${fontFamily}`;
+    ctx.font = `700 ${baseFont}px ${fontFamily}`;
     const metrics = ctx.measureText(text);
     if (metrics && typeof metrics.width === 'number' && Number.isFinite(metrics.width)) {
       width = metrics.width;

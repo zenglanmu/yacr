@@ -1,0 +1,103 @@
+/* Navigation bar — the floating right-edge view/navigation card.
+ *
+ * Visual polish only: the structural geometry (position, width token, stacking
+ * level, the head/rail split and the compact-layout overrides) stays in
+ * `style.css` and `mobile.css`. This file is imported by `NavigationDock.tsx`
+ * and describes the reference navigation bar's look: one narrow translucent
+ * card with rounded corners, a single hairline between the head and the rail,
+ * evenly spaced icon buttons and a quiet icon ink that brightens on hover and
+ * takes the accent fill when a palette toggle is on.
+ *
+ * Every selector is doubled on its component class (`.navdock.navdock`,
+ * `.navrail__button.navrail__button`, ...) so these visual overrides win over
+ * the base geometry rules regardless of stylesheet order while still losing to
+ * the higher-specificity compact and mechanical rules (`:root[data-layout=
+ * "mobile"] .navdock`, `:root[data-domain="mechanical"] .navdock`) that must
+ * keep their own layout. Tokens are prefixed `--navdock-` so nothing leaks into
+ * other components.
+ */
+:root {
+  --navdock-bg: rgba(34, 41, 52, .82);
+  --navdock-border: rgba(255, 255, 255, .14);
+  --navdock-divider: rgba(255, 255, 255, .10);
+  --navdock-icon: rgba(226, 232, 242, .78);
+  --navdock-icon-hover: #f4f7fb;
+  --navdock-icon-hover-bg: rgba(255, 255, 255, .14);
+  --navdock-icon-active-bg: rgba(0, 0, 0, .22);
+  --navdock-shadow: 0 6px 18px rgba(var(--shadow-rgb), .42);
+}
+
+:root[data-theme="light"] {
+  --navdock-bg: rgba(241, 244, 248, .88);
+  --navdock-border: rgba(59, 72, 90, .20);
+  --navdock-divider: rgba(59, 72, 90, .12);
+  --navdock-icon: rgba(49, 60, 76, .74);
+  --navdock-icon-hover: #1c2530;
+  --navdock-icon-hover-bg: rgba(59, 72, 90, .12);
+  --navdock-icon-active-bg: rgba(59, 72, 90, .20);
+  --navdock-shadow: 0 6px 18px rgba(var(--shadow-rgb), .22);
+}
+
+.navdock.navdock {
+  background: var(--navdock-bg);
+  border: 1px solid var(--navdock-border);
+  border-radius: 10px;
+  box-shadow: var(--navdock-shadow);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.navdock__head.navdock__head {
+  gap: 3px;
+  padding: 5px 0 4px;
+}
+
+.navdock__toggle.navdock__toggle {
+  width: 34px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--navdock-icon);
+}
+.navdock__toggle.navdock__toggle:hover {
+  background: var(--navdock-icon-hover-bg);
+  color: var(--navdock-icon-hover);
+}
+.navdock__toggle.navdock__toggle:active { background: var(--navdock-icon-active-bg); }
+.navdock__toggle.navdock__toggle svg { width: 16px; height: 16px; }
+
+.navrail.navrail {
+  gap: 3px;
+  padding: 5px 0 7px;
+  background: transparent;
+  border-top: 1px solid var(--navdock-divider);
+}
+
+.navrail__button.navrail__button {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  color: var(--navdock-icon);
+}
+.navrail__button.navrail__button svg { width: 20px; height: 20px; }
+.navrail__button.navrail__button:hover:not(:disabled) {
+  background: var(--navdock-icon-hover-bg);
+  color: var(--navdock-icon-hover);
+}
+.navrail__button.navrail__button:active:not(:disabled) { background: var(--navdock-icon-active-bg); }
+.navrail__button.navrail__button.is-on {
+  background: var(--on);
+  color: var(--on-text);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
+}
+
+.navdock__toggle.navdock__toggle:focus-visible,
+.navrail__button.navrail__button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.navrail__rule.navrail__rule {
+  width: 22px;
+  margin: 3px 0;
+  background: var(--navdock-divider);
+}

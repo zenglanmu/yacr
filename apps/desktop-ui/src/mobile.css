@@ -212,7 +212,12 @@
   right: calc(var(--navrail-w) + 18px);
   left: auto;
 }
-:root[data-layout="mobile"] .viewcube__home { width: 44px; height: 44px; }
+:root[data-layout="mobile"] .viewcube__home {
+  position: static;
+  width: 44px;
+  height: 44px;
+  margin-top: 2px;
+}
 
 /* The floating menu button ----------------------------------------------- */
 /* There is no top bar. The drawing owns the viewport from its first pixel; this
