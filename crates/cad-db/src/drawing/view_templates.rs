@@ -1,5 +1,6 @@
 //! Document-level view templates (`tables/view-templates.json`, `.ymodel`
-//! minor 106).
+//! minor 106; a row carrying an optional `detail_level` token requires minor
+//! 112).
 //!
 //! The table holds one row array of named view-state templates, sorted by
 //! `name`:
@@ -18,7 +19,8 @@
 //!       "bottom": 0.0,
 //!       "depth": -1200.0,
 //!       "crop": null
-//!     }
+//!     },
+//!     "detail_level": "medium"
 //!   }
 //! ]
 //! ```
@@ -41,13 +43,19 @@
 //!   when the active viewport had no range. The range is validated with
 //!   [`cad_domain::ViewRange::validate`] (finite elevations in the documented
 //!   `depth <= bottom <= cut <= top` order, crop with a positive extent).
+//! * `detail_level` is an optional captured view detail token, one of the
+//!   lower-case spellings `coarse`, `medium` or `fine`. Old rows omit the key
+//!   and decode as `None`; a row that stores the key must hold one of those
+//!   three strings. Only rows carrying the key require `.ymodel` minor 112 (a
+//!   table of rows without it keeps minor 106); the read gate is owned by
+//!   `cad-store-zip` through `DocumentSnapshot::has_view_template_detail_level`.
 //!
 //! The codec is strict: a present table must hold at least one row, every row
 //! object must carry exactly the six keys (`name`, `visual_style`,
-//! `shadows_enabled`, `shadows_cast`, `scale`, `view_range`), `scale` is a
-//! string or `null`, `view_range` is an object or `null`, unknown/missing keys
-//! and malformed values are refused rather than defaulted, and the rows must be
-//! strictly sorted by name.
+//! `shadows_enabled`, `shadows_cast`, `scale`, `view_range`) plus the optional
+//! seventh key `detail_level`, `scale` is a string or `null`, `view_range` is
+//! an object or `null`, unknown/missing keys and malformed values are refused
+//! rather than defaulted, and the rows must be strictly sorted by name.
 //!
 //! A write replaces the whole slot as **one** revision and one
 //! `tables/view-templates.json` dirty mark; an identical write is refused as
@@ -80,6 +88,8 @@ pub const VIEW_TEMPLATES_MAX_TEMPLATES: usize = 256;
 
 /// The canonical visual-style tokens a template stores.
 pub const VIEW_TEMPLATE_VISUAL_STYLES: [&str; 3] = ["SHADED", "WIREFRAME", "XRAY"];
+/// The canonical lower-case view-detail tokens a template may store.
+pub const VIEW_TEMPLATE_DETAIL_LEVELS: [&str; 3] = ["coarse", "medium", "fine"];
 
 /// One persisted view template (`tables/view-templates.json` row).
 #[derive(Debug, Clone, PartialEq)]
@@ -96,6 +106,9 @@ pub struct ViewTemplate {
     pub scale: Option<String>,
     /// Captured plan view range, or `None`.
     pub view_range: Option<ViewRange>,
+    /// Captured session detail level (`coarse`, `medium` or `fine`), or `None`
+    /// for an old row that never recorded one.
+    pub detail_level: Option<String>,
 }
 
 impl ViewTemplate {
@@ -108,6 +121,28 @@ impl ViewTemplate {
         scale: Option<String>,
         view_range: Option<ViewRange>,
     ) -> CadResult<Self> {
+        ViewTemplate::new_with_detail_level(
+            name,
+            visual_style,
+            shadows_enabled,
+            shadows_cast,
+            scale,
+            view_range,
+            None,
+        )
+    }
+
+    /// Build and validate one template carrying an optional captured detail
+    /// level token (`coarse`, `medium` or `fine`).
+    pub fn new_with_detail_level(
+        name: impl Into<String>,
+        visual_style: impl Into<String>,
+        shadows_enabled: bool,
+        shadows_cast: bool,
+        scale: Option<String>,
+        view_range: Option<ViewRange>,
+        detail_level: Option<String>,
+    ) -> CadResult<Self> {
         let template = ViewTemplate {
             name: name.into(),
             visual_style: visual_style.into(),
@@ -115,9 +150,17 @@ impl ViewTemplate {
             shadows_cast,
             scale,
             view_range,
+            detail_level,
         };
         template.validate()?;
         Ok(template)
+    }
+
+    /// Set or clear the captured detail level token and revalidate.
+    pub fn with_detail_level(mut self, detail_level: Option<String>) -> CadResult<Self> {
+        self.detail_level = detail_level;
+        self.validate()?;
+        Ok(self)
     }
 
     /// Validate the stored template.
@@ -146,11 +189,20 @@ impl ViewTemplate {
                 .validate()
                 .map_err(|error| invalid_code("viewtemplates.view_range", error.to_string()))?;
         }
+        if let Some(detail_level) = &self.detail_level {
+            if !VIEW_TEMPLATE_DETAIL_LEVELS.contains(&detail_level.as_str()) {
+                return Err(invalid(format!(
+                    "detail_level: {:?} is not one of coarse, medium or fine",
+                    detail_level
+                )));
+            }
+        }
         Ok(())
     }
 
     /// Encode one row: exactly `name`, `visual_style`, `shadows_enabled`,
-    /// `shadows_cast`, `scale` and `view_range`.
+    /// `shadows_cast`, `scale` and `view_range`, plus `detail_level` when the
+    /// template recorded one (old rows omit the key).
     pub fn to_json(&self) -> Value {
         let mut row = Map::new();
         row.insert("name".into(), Value::from(self.name.clone()));
@@ -174,6 +226,9 @@ impl ViewTemplate {
                 .map(view_range_to_json)
                 .unwrap_or(Value::Null),
         );
+        if let Some(detail_level) = &self.detail_level {
+            row.insert("detail_level".into(), Value::from(detail_level.clone()));
+        }
         Value::Object(row)
     }
 
@@ -192,6 +247,7 @@ impl ViewTemplate {
                     | "shadows_cast"
                     | "scale"
                     | "view_range"
+                    | "detail_level"
             )
         }) {
             return Err(invalid(format!("unknown field {key:?}")));
@@ -223,6 +279,15 @@ impl ViewTemplate {
             Some(Value::Null) => None,
             Some(value) => Some(view_range_from_json(value)?),
         };
+        let detail_level = match row.get("detail_level") {
+            None => None,
+            Some(Value::String(detail_level)) => Some(detail_level.clone()),
+            Some(_) => {
+                return Err(invalid(
+                    "detail_level: expected a string (coarse, medium or fine)",
+                ));
+            }
+        };
         let template = ViewTemplate {
             name: name.to_string(),
             visual_style: visual_style.to_string(),
@@ -230,6 +295,7 @@ impl ViewTemplate {
             shadows_cast,
             scale,
             view_range,
+            detail_level,
         };
         template.validate()?;
         Ok(template)
@@ -295,6 +361,14 @@ impl ViewTemplates {
             .iter()
             .map(|template| template.name.clone())
             .collect()
+    }
+
+    /// Whether any stored template carries a captured detail level (the
+    /// minor-112 evidence).
+    pub fn has_detail_level(&self) -> bool {
+        self.templates
+            .iter()
+            .any(|template| template.detail_level.is_some())
     }
 
     /// Encode the row array.

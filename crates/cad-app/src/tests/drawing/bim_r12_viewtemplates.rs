@@ -2,8 +2,9 @@
 //! `VIEWTEMPLATE [LIST]`.
 //!
 //! The command persists named view states in `tables/view-templates.json`
-//! (`.ymodel` minor 106): visual style, document shadow switches, active plan
-//! view range and active annotation scale. The contracts cover the absent
+//! (`.ymodel` minor 106; saved rows carry `detail_level` and require minor
+//! 112): visual style, document shadow switches, active plan view range and
+//! active annotation scale. The contracts cover the absent
 //! initial state, capture/write, same-name replacement and name sorting, the
 //! identical-save no-op, APPLY (session state + display record + header scale),
 //! DELETE (including dropping the empty table), LIST, the strict refusals that
@@ -244,15 +245,17 @@ fn save_captures_the_current_view_state() {
     assert!(message.contains("1:100"), "{message}");
     assert!(message.contains("top 2400"), "{message}");
     assert!(message.contains("crop"), "{message}");
+    assert!(message.contains("detail level medium"), "{message}");
     assert_eq!(revision(&app), Revision(before.0 + 1));
     assert_eq!(undo_depth(&app), 0, "the table write records no undo step");
-    let expected = ViewTemplates::new(vec![ViewTemplate::new(
+    let expected = ViewTemplates::new(vec![ViewTemplate::new_with_detail_level(
         "Plan 1:100",
         "WIREFRAME",
         true,
         false,
         Some("1:100".into()),
         Some(range(2400.0, true)),
+        Some("medium".into()),
     )
     .unwrap()])
     .unwrap();
@@ -269,6 +272,7 @@ fn save_captures_the_current_view_state() {
     assert_eq!(rows[0]["shadows_enabled"], serde_json::json!(true));
     assert_eq!(rows[0]["shadows_cast"], serde_json::json!(false));
     assert_eq!(rows[0]["scale"], serde_json::json!("1:100"));
+    assert_eq!(rows[0]["detail_level"], serde_json::json!("medium"));
 }
 
 #[test]
@@ -289,6 +293,7 @@ fn save_without_range_or_scale_stores_nulls() {
         .to_vec();
     assert_eq!(rows[0]["scale"], serde_json::json!(null));
     assert_eq!(rows[0]["view_range"], serde_json::json!(null));
+    assert_eq!(rows[0]["detail_level"], serde_json::json!("medium"));
 }
 
 #[test]

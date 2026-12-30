@@ -572,4 +572,11 @@
 /// keeps its lower minor. A pre-111 reader does not model the table and would
 /// drop the saved keynote library, so the read gate refuses a lower-minor
 /// archive carrying it.
-pub const FORMAT_MINOR: u32 = 111;
+///
+/// `112` extends `tables/view-templates.json` row objects with an optional
+/// `detail_level` token (`coarse`, `medium` or `fine`). Rows without the field
+/// keep the pre-112 shape and a table of only such rows still writes minor
+/// `106`; a document with any detail-bearing row is stamped `112`. A pre-112
+/// reader would drop the saved detail level, so the read gate refuses a
+/// lower-minor archive carrying such a row.
+pub const FORMAT_MINOR: u32 = 112;

@@ -1,12 +1,34 @@
 //! Lower-minor read gate for persisted view templates
-//! (`tables/view-templates.json`, `.ymodel` minor 106).
+//! (`tables/view-templates.json`, `.ymodel` minor 106; rows carrying
+//! `detail_level` require minor 112).
 //!
 //! Kept in its own module so `max_entry_bytes_gate.rs` stays inside the
 //! code-size gate.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use crate::minor::FORMAT_MINOR_VIEW_TEMPLATES;
+use crate::minor::{FORMAT_MINOR_VIEW_TEMPLATE_DETAIL, FORMAT_MINOR_VIEW_TEMPLATES};
+
+/// Refuse a lower-minor archive carrying a view-template row with a captured
+/// `detail_level`: a pre-112 reader does not model the key and would silently
+/// drop the saved detail level.
+pub(crate) fn reject_view_template_detail_below_minor(
+    minor: u32,
+    snapshot: &DocumentSnapshot,
+) -> Result<(), StoreError> {
+    if minor < FORMAT_MINOR_VIEW_TEMPLATE_DETAIL && snapshot.has_view_template_detail_level() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {minor}, but it carries view templates with a \
+                 detail_level in tables/view-templates.json that only minor \
+                 {FORMAT_MINOR_VIEW_TEMPLATE_DETAIL} models; refusing rather than silently \
+                 dropping the persisted view-template detail level"
+            ),
+        ));
+    }
+    Ok(())
+}
 
 /// Refuse a lower-minor archive carrying the view-templates table: a pre-106
 /// reader does not model the table and would silently drop the document's saved

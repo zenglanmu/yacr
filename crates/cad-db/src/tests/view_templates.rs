@@ -45,6 +45,19 @@ fn template(name: &str) -> ViewTemplate {
     .expect("valid template")
 }
 
+fn detail_template(name: &str, detail_level: &str) -> ViewTemplate {
+    ViewTemplate::new_with_detail_level(
+        name,
+        "SHADED",
+        true,
+        false,
+        Some("1:100".into()),
+        Some(range()),
+        Some(detail_level.into()),
+    )
+    .expect("valid template")
+}
+
 fn table(templates: Vec<ViewTemplate>) -> ViewTemplates {
     ViewTemplates::new(templates).expect("valid table")
 }
@@ -367,4 +380,167 @@ fn malformed_view_template_rows_are_refused() {
             "{label}: {error:?}"
         );
     }
+}
+
+#[test]
+fn detail_level_round_trips_and_old_rows_omit_the_key() {
+    let mut db = empty_db();
+    let old = template("Old");
+    let old_row = old.to_json();
+    assert!(
+        old_row.get("detail_level").is_none(),
+        "an old row never writes detail_level: {old_row}"
+    );
+    assert_eq!(
+        ViewTemplate::from_json(&old_row).expect("old row"),
+        old,
+        "a row without detail_level decodes as None"
+    );
+    for level in ["coarse", "medium", "fine"] {
+        let template = detail_template("Plan", level);
+        let row = template.to_json();
+        assert_eq!(row["detail_level"], serde_json::json!(level));
+        assert_eq!(
+            ViewTemplate::from_json(&row).expect("detail row round-trip"),
+            template
+        );
+    }
+
+    let with_detail = table(vec![old.clone(), detail_template("Plan", "fine")]);
+    assert!(with_detail.has_detail_level());
+    db.apply_view_templates(with_detail.clone(), TransactionId(1), "detail")
+        .expect("apply");
+    let snapshot = snapshot(&db);
+    assert!(snapshot.has_view_template_detail_level());
+    let rows = snapshot
+        .tables
+        .get(TableKind::ViewTemplates)
+        .expect("table entry");
+    assert!(rows[0].get("detail_level").is_none(), "{:?}", rows[0]);
+    assert_eq!(rows[1]["detail_level"], serde_json::json!("fine"));
+    let loaded = DrawingDatabase::from_snapshot(&snapshot).expect("load");
+    assert_eq!(loaded.view_templates(), Some(with_detail.clone()));
+
+    let plain = table(vec![old]);
+    assert!(!plain.has_detail_level());
+    let mut plain_db = empty_db();
+    plain_db
+        .apply_view_templates(plain, TransactionId(1), "old rows")
+        .expect("apply old rows");
+    let plain_snapshot = snapshot(&plain_db);
+    assert!(plain_snapshot.has_view_templates());
+    assert!(!plain_snapshot.has_view_template_detail_level());
+}
+
+#[test]
+fn invalid_detail_level_tokens_are_refused_by_the_codec() {
+    let good = serde_json::json!({
+        "name": "Plan",
+        "visual_style": "SHADED",
+        "shadows_enabled": true,
+        "shadows_cast": false,
+        "scale": null,
+        "view_range": null
+    });
+    for bad in [
+        serde_json::json!("FINE"),
+        serde_json::json!("high"),
+        serde_json::json!(""),
+        serde_json::Value::Null,
+        serde_json::json!(1),
+        serde_json::json!(["fine"]),
+        serde_json::json!({ "token": "fine" }),
+    ] {
+        let mut row = good.clone();
+        row.as_object_mut()
+            .unwrap()
+            .insert("detail_level".into(), bad.clone());
+        let error = ViewTemplate::from_json(&row)
+            .expect_err(&format!("{bad} is not a valid detail_level"));
+        let text = format!("{error:?}");
+        assert!(
+            text.contains("viewtemplates.invalid") && text.contains("detail_level"),
+            "{bad}: {text}"
+        );
+    }
+
+    let mut db = empty_db();
+    db.apply_view_templates(
+        table(vec![detail_template("Plan", "medium")]),
+        TransactionId(1),
+        "seed",
+    )
+    .unwrap();
+    let mut bad_row = snapshot(&db).tables.get(TableKind::ViewTemplates).unwrap()[0].clone();
+    bad_row
+        .as_object_mut()
+        .unwrap()
+        .insert("detail_level".into(), serde_json::json!("FINE"));
+    let mut bad_snapshot = snapshot(&db);
+    bad_snapshot
+        .tables
+        .set(TableKind::ViewTemplates, vec![bad_row]);
+    let error = DrawingDatabase::from_snapshot(&bad_snapshot).expect_err("bad detail token");
+    assert!(
+        format!("{error:?}").contains("tables/view-templates.json"),
+        "{error:?}"
+    );
+
+    let mut extra = snapshot(&db);
+    let mut row = extra.tables.get(TableKind::ViewTemplates).unwrap()[0].clone();
+    row.as_object_mut()
+        .unwrap()
+        .insert("extra".into(), serde_json::json!(1));
+    extra.tables.set(TableKind::ViewTemplates, vec![row]);
+    let error = DrawingDatabase::from_snapshot(&extra).expect_err("unknown key still refused");
+    assert!(
+        format!("{error:?}").contains("tables/view-templates.json"),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn detail_level_participates_in_noop_and_patch_inverse() {
+    let mut db = empty_db();
+    let coarse = table(vec![detail_template("Plan", "coarse")]);
+    db.apply_view_templates(coarse.clone(), TransactionId(1), "first")
+        .unwrap();
+    let revision = db.revision();
+    let error = db
+        .apply_view_templates(coarse, TransactionId(2), "same")
+        .expect_err("identical detail content is a no-op");
+    assert!(
+        format!("{error:?}").contains("viewtemplates.no_change"),
+        "{error:?}"
+    );
+    assert_eq!(db.revision(), revision);
+
+    let before = db.view_templates();
+    let fine = table(vec![detail_template("Plan", "fine")]);
+    let patch = ViewTemplatesPatch {
+        before: before.clone(),
+        after: Some(fine.clone()),
+    };
+    db.apply_view_templates_patches(
+        std::slice::from_ref(&patch),
+        TransactionId(3),
+        "detail change",
+    )
+    .expect("forward");
+    assert_eq!(db.view_templates(), Some(fine.clone()));
+    assert_eq!(
+        db.view_templates().unwrap().get("Plan").unwrap().detail_level.as_deref(),
+        Some("fine")
+    );
+    db.apply_view_templates_patches(
+        std::slice::from_ref(&patch.inverse()),
+        TransactionId(4),
+        "undo",
+    )
+    .expect("inverse");
+    assert_eq!(db.view_templates(), before);
+    assert_eq!(
+        db.view_templates().unwrap().get("Plan").unwrap().detail_level.as_deref(),
+        Some("coarse")
+    );
 }
