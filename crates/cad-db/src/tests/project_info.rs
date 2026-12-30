@@ -332,8 +332,8 @@ fn boundary_lengths_are_accepted_and_over_long_values_refused() {
     let mut db = empty_db();
     db.apply_project_info(info.clone(), TransactionId(1), "max")
         .unwrap();
-    let snapshot = snapshot(&db);
-    let loaded = DrawingDatabase::from_snapshot(&snapshot).unwrap();
+    let decoded = snapshot(&db);
+    let loaded = DrawingDatabase::from_snapshot(&decoded).unwrap();
     assert_eq!(loaded.project_info(), Some(info));
 
     let long = "v".repeat(PROJECT_INFO_VALUE_MAX_CHARS + 1);
