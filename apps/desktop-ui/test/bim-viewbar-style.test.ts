@@ -16,12 +16,11 @@ import {
   itemEnabled,
   viewBarDisabledReason,
   viewBarItems,
-  visualStyleCommand,
   visualStyleLabelKey,
   visualStyleOptions,
   visualStyleReadout,
 } from '../src/domains/bim/viewbar-model.ts';
-import { visualStyleCommand as galleryCommand } from '../src/ribbon/visual-styles-gallery.ts';
+import { visualStyleCommand } from '../src/ribbon/visual-styles-gallery.ts';
 
 const BASE = {
   visualStyle: 'SHADED',
@@ -46,7 +45,10 @@ test('the style tokens and commands are the three real VSCURRENT lines', () => {
   assert.equal(visualStyleCommand('SHADED'), 'VSCURRENT SHADED');
   assert.equal(visualStyleCommand('XRAY'), 'VSCURRENT XRAY');
   for (const token of VISUAL_STYLE_TOKENS) {
-    assert.equal(visualStyleCommand(token), galleryCommand(token));
+    assert.equal(
+      visualStyleOptions().find(option => option.token === token)?.command,
+      visualStyleCommand(token),
+    );
   }
 });
 

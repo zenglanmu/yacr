@@ -37,12 +37,14 @@ import {
   shadowsToggleCommand,
   viewBarDisabledReason,
   viewBarItems,
-  visualStyleCommand,
   visualStyleOptions,
   visualStyleReadout,
-  visualStyleToken,
 } from './viewbar-model.ts';
 import type { ShadowsPhase, ViewBarItem } from './viewbar-model.ts';
+import {
+  visualStyleCommand,
+  visualStyleToken,
+} from '../../ribbon/visual-styles-gallery.ts';
 import './viewbar.css';
 
 /** The last good shadow read; the note replaces the toggle while not `ready`. */
