@@ -261,7 +261,9 @@ test('the properties Type Selector is a live select dispatching SETTYPE through 
 
   // Options come from the host projection; the host admission gates the select.
   assert.match(source, /typeSelectorOptions\(bimFamiliesOf\(shell\.status\)\)/);
-  assert.match(source, /shell\.canCommand\('SETTYPE'\)/);
+  assert.match(source, /const command = typeSelectorCommand\(option\.family, option\.type\)/);
+  assert.match(source, /command !== null && shell\.canCommand\(command\)/);
+  assert.equal(source.includes("canCommand('SETTYPE')"), false, 'bare SETTYPE is not an admitted command line');
   assert.match(source, /options\.length === 0/);
   assert.match(source, /<select/);
   assert.match(source, /id="bim-dock-type-selector"/);

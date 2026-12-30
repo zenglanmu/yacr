@@ -99,9 +99,15 @@ export function BimPropertiesBody() {
     ? typeRow.value
     : null;
   const options = typeSelectorOptions(bimFamiliesOf(shell.status));
+  // `SETTYPE` takes two fields, so its bare name is not an admitted command
+  // line. Gate the select on the real quoted command for a loaded option; the
+  // host command admission (`admitCommandText`) checks the argument grammar.
   const typeDisabled = empty
     || options.length === 0
-    || !shell.canCommand('SETTYPE');
+    || !options.some(option => {
+      const command = typeSelectorCommand(option.family, option.type);
+      return command !== null && shell.canCommand(command);
+    });
   return (
     <div className="bim-dock__properties">
       <TypeSelector
