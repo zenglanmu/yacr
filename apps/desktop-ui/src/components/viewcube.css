@@ -157,4 +157,13 @@
   border-radius: 50%;
   background: var(--chrome-3);
   color: var(--text-muted);
+  /* The unavailable frame is still the visible control: hovering it must show
+     the explicit sentence in its title, and right-click must reach the menu. */
+  pointer-events: auto;
+}
+/* Focusing one of the hidden direction buttons still shows a visible focus
+   marker when the canvas could not be drawn and the fallback frame is shown. */
+.viewcube:focus-within .viewcube__unavailable {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
