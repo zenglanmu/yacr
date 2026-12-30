@@ -497,6 +497,12 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "PROJECTBASEPOINT",
             "SURVEYPOINT",
             "SCOPEBOX",
+            // The round-15 BIM view filters, reference lines and keynote.
+            "VIEWFILTER",
+            "ROOMSEPARATOR",
+            "AREABOUNDARY",
+            "PROPERTYLINE",
+            "KEYNOTE",
         ]
     );
     assert_eq!(

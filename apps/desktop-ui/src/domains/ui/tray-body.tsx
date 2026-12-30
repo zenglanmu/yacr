@@ -58,6 +58,7 @@ import { BimLinkBody } from '../bim/BimLink.tsx';
 import { BimWorksetsBody } from '../bim/BimWorksets.tsx';
 import { BimViewTemplatesBody } from '../bim/BimViewTemplates.tsx';
 import { BimDesignOptionsBody } from '../bim/BimDesignOptions.tsx';
+import { BimViewFiltersBody } from '../bim/BimViewFilters.tsx';
 import { BimOpeningToolsBody } from '../bim/BimOpeningTools.tsx';
 import { BimPlacementTablesBody } from '../bim/BimPlacementTables.tsx';
 
@@ -86,6 +87,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimViewRange': return <BimViewRangeBody />;
     case 'bimViewTemplates': return <BimViewTemplatesBody />;
     case 'bimDesignOptions': return <BimDesignOptionsBody />;
+    case 'bimViewFilters': return <BimViewFiltersBody />;
     case 'bimOpeningTools': return <BimOpeningToolsBody />;
     case 'bimPlacementTables': return <BimPlacementTablesBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;

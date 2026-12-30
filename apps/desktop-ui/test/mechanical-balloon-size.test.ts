@@ -111,8 +111,8 @@ test('the balloon panel exposes the optional size input and forwards it', async 
 
 test('the catalogs add exactly one balloon-size key and keep both catalogs paired', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11383);
-  assert.equal(Object.keys(en).length, 11383);
+  assert.equal(Object.keys(zh).length, 11397);
+  assert.equal(Object.keys(en).length, 11397);
   assert.equal(zh['drawing.symbols.balloon_size'], '气泡大小（TIGHT 或 mm，可选）');
   assert.equal(en['drawing.symbols.balloon_size'], 'Balloon size (TIGHT or mm, optional)');
 });

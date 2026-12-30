@@ -579,3 +579,35 @@ test('the round-14 design options panel opens from the project settings row', ()
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });
+
+test('the round-15 view filters panel opens from the project settings row', () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  const row = items.find(entry => entry.id === 'bim.view_filters');
+  assert.ok(row, 'bim.view_filters ribbon row');
+  assert.equal(row.labelKey, 'bim.viewfilters.title');
+  assert.equal(row.icon, 'bimVisualStyle');
+  assert.equal(row.action, SHELL_ACTIONS.viewFilters);
+  assert.equal(row.command, undefined, 'the row opens a panel, not a bare command');
+  assert.equal(row.pendingKey, undefined, 'the row is live');
+  assert.equal(
+    items.filter(entry => entry.id === 'bim.view_filters').length,
+    1,
+    'bim.view_filters row appears once',
+  );
+  const manage = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.manage');
+  const projectSettings = manage?.panels.find(panel => panel.id === 'bim.project_settings');
+  assert.ok(
+    projectSettings?.items.some(item => item.id === 'bim.view_filters'),
+    'bim.view_filters sits in Manage > Project Settings',
+  );
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.view_filters');
+  assert.ok(panel, 'bim.view_filters tray panel');
+  assert.equal(panel.kind, 'bimViewFilters');
+  assert.equal(panel.titleKey, 'bim.viewfilters.title');
+  assert.equal(panel.pendingKey, undefined, 'the tray panel is live');
+  resetDomainStore();
+  PANEL_ACTIONS.viewFilters();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.view_filters');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});

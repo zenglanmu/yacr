@@ -11381,5 +11381,19 @@
   "bim.designoptions.invalid": "Enter a valid design option name.",
   "bim.item.project_base_point": "Project Base Point",
   "bim.item.survey_point": "Survey Point",
-  "bim.item.scope_box": "Scope Box"
+  "bim.item.scope_box": "Scope Box",
+  "bim.viewfilters.title": "View Filters",
+  "bim.viewfilters.hint": "Hide elements by BIM category or manage view filters.",
+  "bim.viewfilters.name": "Filter name",
+  "bim.viewfilters.category": "Category",
+  "bim.viewfilters.add": "Add / Update",
+  "bim.viewfilters.apply": "Apply",
+  "bim.viewfilters.delete": "Delete",
+  "bim.viewfilters.clear": "Clear Hidden",
+  "bim.viewfilters.empty": "No view filters",
+  "bim.viewfilters.invalid": "Enter a valid filter name and category.",
+  "bim.item.room_separator": "Room Separator",
+  "bim.item.area_boundary": "Area Boundary",
+  "bim.item.property_line": "Property Line",
+  "bim.item.keynote": "Keynote"
 }

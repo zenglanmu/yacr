@@ -303,5 +303,12 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'PROJECTBASEPOINT', labelKey: 'bim.item.project_base_point', icon: 'bimLevel', group: 'draw' },
   { id: 'SURVEYPOINT', labelKey: 'bim.item.survey_point', icon: 'bimGrid', group: 'draw' },
   { id: 'SCOPEBOX', labelKey: 'bim.item.scope_box', icon: 'bimSection', group: 'draw' },
+  // Round-15 BIM: view filters, reference boundary lines and the keynote.
+  // Appended last so no shipped row moves.
+  { id: 'VIEWFILTER', labelKey: 'bim.viewfilters.title', icon: 'bimVisualStyle', group: 'draw' },
+  { id: 'ROOMSEPARATOR', labelKey: 'bim.item.room_separator', icon: 'bimRoom', group: 'draw' },
+  { id: 'AREABOUNDARY', labelKey: 'bim.item.area_boundary', icon: 'bimArea', group: 'draw' },
+  { id: 'PROPERTYLINE', labelKey: 'bim.item.property_line', icon: 'bimSection', group: 'draw' },
+  { id: 'KEYNOTE', labelKey: 'bim.item.keynote', icon: 'bimTag', group: 'draw' },
 
 ]);

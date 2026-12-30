@@ -89,6 +89,12 @@
 // * `PROJECTBASEPOINT|SURVEYPOINT <x> <y> <z>` (three signed decimals)
 // * `SCOPEBOX <x1> <y1> <x2> <y2> [name]` (four signed decimals plus an
 //   optional name that may contain spaces)
+// * `VIEWFILTER [ADD|DELETE|APPLY|CLEAR|LIST ...]` (bare/`LIST`/`CLEAR` take
+//   no argument; `DELETE|APPLY <name...>` takes at least one name token;
+//   `ADD <name...> <category>` takes at least three tokens; action words are
+//   case-insensitive)
+// * `ROOMSEPARATOR|AREABOUNDARY|PROPERTYLINE` (exactly four signed decimals)
+// * `KEYNOTE <x> <y> <key>` (two signed decimals plus one non-empty key token)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -473,6 +479,44 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     parse: (argument: string) => {
       const parts = tokens(argument);
       return parts.length >= 4 && parts.slice(0, 4).every(isSignedDecimal);
+    },
+  }),
+  VIEWFILTER: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length === 0) return true;
+      const action = parts[0].toUpperCase();
+      if (action === 'LIST' || action === 'CLEAR') return parts.length === 1;
+      if (action === 'DELETE' || action === 'APPLY') return parts.length >= 2;
+      if (action === 'ADD') return parts.length >= 3;
+      return false;
+    },
+  }),
+  ROOMSEPARATOR: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 4 && parts.every(isSignedDecimal);
+    },
+  }),
+  AREABOUNDARY: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 4 && parts.every(isSignedDecimal);
+    },
+  }),
+  PROPERTYLINE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 4 && parts.every(isSignedDecimal);
+    },
+  }),
+  KEYNOTE: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length !== 3) return false;
+      if (!isSignedDecimal(parts[0]) || !isSignedDecimal(parts[1])) return false;
+      const key = parts[2];
+      return key.length > 0 && !/[\u0000-\u001f\u007f-\u009f]/.test(key);
     },
   }),
 });

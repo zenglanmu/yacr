@@ -93,6 +93,8 @@ const BIM_COMMANDS = set([
   'VIEWTEMPLATE',
   // The round-14 BIM design options, datum points and scope boxes.
   'DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX',
+  // The round-15 BIM view filters, reference boundary lines and keynote.
+  'VIEWFILTER', 'ROOMSEPARATOR', 'AREABOUNDARY', 'PROPERTYLINE', 'KEYNOTE',
 ]);
 
 /**

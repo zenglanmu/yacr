@@ -309,6 +309,13 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `SCOPEBOX <x1> <y1> <x2> <y2> [name]`: the optional box name is user data
   // stored verbatim, so the tail keeps its typed spelling/spaces.
   SCOPEBOX: () => true,
+  // `VIEWFILTER ...`: the filter name and category are user data stored
+  // verbatim (the action keyword stays case-insensitive in the host parser),
+  // so the tail keeps its typed spelling/spaces.
+  VIEWFILTER: () => true,
+  // `KEYNOTE <x> <y> <key>`: the key is stored and displayed verbatim, so the
+  // tail keeps its typed spelling (the coordinates are numbers).
+  KEYNOTE: () => true,
   // `FAMILYTYPEEDIT <family> <type> <parameter> <value>`: the family, type,
   // parameter and value are stored text matched exactly, so the tail keeps its
   // typed spelling, spaces and quotes byte for byte.

@@ -34,6 +34,7 @@ use cad_kernel_adapter::{
     execute_solid, SolidOperation, SolidOutcome, SolidProduct, SolidRequest, MAX_EXTRUDE_DISTANCE,
 };
 
+mod annotation_lines;
 mod bolts;
 mod building_pad;
 mod by_face;
@@ -50,6 +51,7 @@ mod fitting;
 mod footing;
 mod foundation;
 mod framing;
+mod keynote;
 mod legend_object;
 mod level_edit;
 mod link_ifc;
@@ -83,6 +85,7 @@ mod systems;
 mod tag;
 mod toposurface;
 mod translate;
+mod view_filters;
 mod view_templates;
 mod welds;
 mod work_plane;
