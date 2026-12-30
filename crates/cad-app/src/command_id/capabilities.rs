@@ -301,6 +301,9 @@ impl CommandId {
                 // The round-28 BIM write: renaming an assembly marker updates
                 // its TEXT row and BIM block, so it is Work-only.
                 | Self::AssemblyRename
+                // The round-31 BIM write: creating a vertical mullion writes
+                // one exact solid and its BIM element, so it is Work-only.
+                | Self::Mullion
                 // The round-17 BIM writes: the leadered keynote and the spot
                 // elevation both write the document.
                 | Self::KeynoteLeader

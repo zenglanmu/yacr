@@ -213,6 +213,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'ASSEMBLYDELETE', 'ASSEMBLYLIST',
   // Round-28 BIM assembly rename.
   'ASSEMBLYRENAME',
+  // Round-31 BIM vertical mullion.
+  'MULLION',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

@@ -359,6 +359,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // so the tail keeps its typed spelling, case, spaces and quotes byte for
   // byte.
   ASSEMBLYRENAME: () => true,
+  // `MULLION <x> <y> <z> <height> <width> <depth> [name...]`: the optional
+  // name is user data stored verbatim, so the tail keeps its typed spelling,
+  // case and inner spaces.
+  MULLION: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

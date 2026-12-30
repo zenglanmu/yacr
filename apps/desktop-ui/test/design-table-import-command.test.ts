@@ -33,13 +33,14 @@ const loaded = {
 
 test('DESIGNTABLEIMPORT is an admitted argument command with the .csv path grammar', () => {
   assert.ok('DESIGNTABLEIMPORT' in ARGUMENT_COMMANDS);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 424);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYRENAME');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 425);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'ASSEMBLYRENAME');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'MULLION');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'SCHEDULEREFRESH');
   const parse = ARGUMENT_COMMANDS.DESIGNTABLEIMPORT.parse;
   for (const ok of ['in.csv', '/tmp/Design Table.csv', 'C:\\Work\\Plan.CSV', 'a b/c.csv']) {
     assert.equal(parse(ok), true, ok);

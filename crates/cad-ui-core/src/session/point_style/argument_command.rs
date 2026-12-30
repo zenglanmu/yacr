@@ -544,6 +544,8 @@ impl CadSession {
             super::super::commands::ASSEMBLYRENAME_SELECTOR => {
                 self.assembly_rename_argument(argument, text)
             }
+            // The round-31 BIM typed line.
+            super::super::commands::MULLION_SELECTOR => self.mullion_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

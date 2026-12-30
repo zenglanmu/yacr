@@ -10,6 +10,8 @@ use crate::grips::GripId;
 mod arch;
 mod assembly;
 pub use assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
+mod mullion;
+pub use mullion::MullionInput;
 mod component_pattern;
 mod family_type;
 pub use family_type::FamilyTypeInput;

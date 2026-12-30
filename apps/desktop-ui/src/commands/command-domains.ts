@@ -124,6 +124,8 @@ const BIM_COMMANDS = set([
   'ASSEMBLYDELETE', 'ASSEMBLYLIST',
   // The round-28 BIM assembly rename command.
   'ASSEMBLYRENAME',
+  // The round-31 BIM vertical mullion command.
+  'MULLION',
 ]);
 
 /**

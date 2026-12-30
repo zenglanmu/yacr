@@ -15,4 +15,7 @@ pub(super) const ROWS: &[Row] = &[
     ("ASSEMBLYLIST", CommandId::AssemblyList),
     // `ASSEMBLYRENAME <old> <new>`: rename one stored assembly marker.
     ("ASSEMBLYRENAME", CommandId::AssemblyRename),
+    // `MULLION <x> <y> <z> <height> <width> <depth> [name...]`: create one
+    // exact vertical mullion solid.
+    ("MULLION", CommandId::Mullion),
 ];

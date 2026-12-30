@@ -307,6 +307,9 @@ pub const ASSEMBLYLIST_SELECTOR: &str = "ASSEMBLYLIST";
 /// `ASSEMBLYRENAME <old> <new>`: rename one static model-space assembly
 /// grouping marker in place.
 pub const ASSEMBLYRENAME_SELECTOR: &str = "ASSEMBLYRENAME";
+/// `MULLION <x> <y> <z> <height> <width> <depth> [name...]`: create one exact
+/// vertical mullion solid with its BIM identity.
+pub const MULLION_SELECTOR: &str = "MULLION";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -978,4 +981,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-28 BIM: rename a stored assembly grouping marker in place
     // (appended last so no shipped row moves).
     ASSEMBLYRENAME_SELECTOR,
+    // Round-31 BIM: create one exact vertical mullion solid (appended last so
+    // no shipped row moves).
+    MULLION_SELECTOR,
 ];

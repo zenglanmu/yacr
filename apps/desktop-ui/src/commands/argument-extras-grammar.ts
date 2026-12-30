@@ -546,4 +546,22 @@ export function isAssemblyRenameArgument(argument: string): boolean {
     return trimmed.length > 0 && Array.from(trimmed).length <= 64;
   });
 }
+
+/**
+ * `MULLION <x> <y> <z> <height> <width> <depth> [name...]`: six finite signed
+ * decimals followed by an optional name (the remaining tokens join with one
+ * space and trim to `1..=64` characters without control characters). Raw
+ * control characters and a missing/short numeric prefix are refused locally;
+ * the coordinate/size bounds and the name rules stay the host's
+ * (`mullion.x`/`mullion.y`/`mullion.z`/`mullion.size`/`mullion.name`).
+ */
+export function isMullionArgument(argument: string): boolean {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
+  const parts = tokens(argument);
+  if (parts.length < 6) return false;
+  if (!parts.slice(0, 6).every(isSignedDecimal)) return false;
+  if (parts.length === 6) return true;
+  const name = parts.slice(6).join(' ').trim();
+  return name.length > 0 && Array.from(name).length <= 64;
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

@@ -148,6 +148,9 @@
 // * `ASSEMBLYRENAME <old> <new>` (two quoted/unquoted fields with the
 //   `FAMILYTYPEEDIT` rules; each trimmed field is `1..=64` characters
 //   without control characters)
+// * `MULLION <x> <y> <z> <height> <width> <depth> [name...]` (six finite
+//   signed decimals plus an optional `1..=64`-character name without control
+//   characters; the host owns the coordinate/size bounds)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isAssemblyArgument,
@@ -156,6 +159,7 @@ import {
   isAssemblyRenameArgument,
   isFamilyTypeArgument,
   isFamilyTypeEditArgument,
+  isMullionArgument,
   isProjectInfoArgument,
   isSetTypeArgument,
 } from './argument-extras-grammar.ts';
@@ -760,5 +764,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   ASSEMBLYRENAME: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isAssemblyRenameArgument(argument),
+  }),
+  // Round-31 BIM: one exact vertical mullion solid.
+  MULLION: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isMullionArgument(argument),
   }),
 });
