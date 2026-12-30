@@ -4,14 +4,16 @@
 // of the active view (scale, detail level, visual style, shadows, crop, section
 // box, temporary hide/isolate). This build only has real commands/actions for a
 // subset of those controls; the rest are **pending** rows, disabled and carrying
-// the key of the sentence that says which capability is missing. The crop row is
-// a live chrome-local action over an open document: it opens the existing BIM
+// the key of the sentence that says which capability is missing. The scale and
+// detail rows are live selectors over the host's real `cad_status` data (with
+// explicit pending fallbacks when the host reports none). The crop row is a
+// live chrome-local action over an open document: it opens the existing BIM
 // tray View range panel (which owns the crop fields and dispatches the real
 // `VIEWRANGE CROP ...`/`VIEWRANGE CROP OFF` lines), so it carries no command
 // line of its own. Nothing here invents a state: an unknown `visualStyle`, a
-// missing scale list or an unreadable `cad_display` answer produces a pending
-// item with no dispatch line, never a guessed toggle target or a default `1:1`
-// scale.
+// missing scale list, an unknown `detailLevel` or an unreadable `cad_display`
+// answer produces a pending item with no dispatch line, never a guessed toggle
+// target or a default `1:1` scale or detail level.
 //
 // The module has no React/DOM dependency so `test/bim-viewbar.test.ts` can walk
 // the same list the component renders.
@@ -77,6 +79,85 @@ export function visualStyleLabelKey(token: VisualStyleToken): string {
   if (token === 'WIREFRAME') return 'concept.styles.wireframe';
   if (token === 'SHADED') return 'concept.styles.shaded';
   return 'view.gallery.visual_styles.xray';
+}
+
+/** The host's `cad_status.detailLevel` tokens, in reference order. */
+export type DetailLevel = 'coarse' | 'medium' | 'fine';
+
+/** Detail levels in the selector's deterministic order. */
+export const DETAIL_LEVELS: readonly DetailLevel[] = Object.freeze([
+  'coarse',
+  'medium',
+  'fine',
+]);
+
+/** The pending sentence for a host that reports no readable detail level. */
+export const DETAIL_PENDING_KEY = 'bim.viewbar.detail.pending';
+
+/** Read `detailLevel` from an arbitrary host status value, tolerantly. */
+function statusDetailLevel(status: unknown): unknown {
+  if (typeof status !== 'object' || status === null) return undefined;
+  return (status as { readonly detailLevel?: unknown }).detailLevel;
+}
+
+/**
+ * Admit one `cad_status.detailLevel` value: only the three reference tokens
+ * are accepted (trimmed, case-insensitively). Anything else is `null`, so the
+ * detail row stays a pending explanation instead of guessing `medium`.
+ */
+export function detailLevelToken(value: unknown): DetailLevel | null {
+  if (typeof value !== 'string') return null;
+  const token = value.trim().toLowerCase();
+  if (token === 'coarse' || token === 'medium' || token === 'fine') return token;
+  return null;
+}
+
+/** The exact router line for one admitted detail token (`DETAIL <LEVEL>`). */
+export function detailCommand(token: DetailLevel): string {
+  return `DETAIL ${token.toUpperCase()}`;
+}
+
+/** One selectable detail level in the bar's dropdown. */
+export interface DetailOption {
+  /** The host token sent with `DETAIL <LEVEL>`. */
+  readonly token: DetailLevel;
+  /** The catalog label key for the option (added by the i18n registry). */
+  readonly labelKey: string;
+  /** The exact router command line for this option. */
+  readonly command: string;
+}
+
+/**
+ * The three detail-level options in reference order. Labels come from the
+ * catalogs (`bim.viewbar.detail.coarse|medium|fine`), never hard-coded copy.
+ */
+export function detailOptions(): readonly DetailOption[] {
+  return Object.freeze(DETAIL_LEVELS.map(token => Object.freeze({
+    token,
+    labelKey: `bim.viewbar.detail.${token}`,
+    command: detailCommand(token),
+  })));
+}
+
+/** The detail readout the bar shows, projected from `cad_status.detailLevel`. */
+export interface DetailReadout {
+  /** The admitted token, or `null` when the host reported nothing readable. */
+  readonly token: DetailLevel | null;
+  /** The pending sentence key, only when there is no admitted detail token. */
+  readonly pendingKey: 'bim.viewbar.detail.pending' | null;
+}
+
+/**
+ * Project `cad_status.detailLevel` into the bar's detail readout. A missing or
+ * unrecognised value is pending; no default detail level is invented.
+ */
+export function detailReadout(
+  status: unknown,
+): DetailReadout {
+  const token = detailLevelToken(statusDetailLevel(status));
+  return token === null
+    ? { token: null, pendingKey: DETAIL_PENDING_KEY }
+    : { token, pendingKey: null };
 }
 
 /** How the `cad_display` read is going. */
@@ -236,10 +317,13 @@ export const VIEWBAR_ORDER: readonly ViewBarItemId[] = Object.freeze([
 
 /**
  * One rendered control: a real dispatch line, a chrome-local shell action or a
- * pending explanation. The scale row is the selector row: with a reported scale
+ * pending explanation. The scale row is a selector row: with a reported scale
  * list it may carry no single dispatch line (its choices live in
  * `scaleOptions`), and it carries the pending sentence only when the host
- * reports no scale data at all.
+ * reports no scale data at all. The detail row is a live selector
+ * (`select: 'detail'`, current `detailToken`) when `cad_status.detailLevel` is
+ * an admitted token — carrying no command, action or pending key — and falls
+ * back to its pending explanation when the host reports no readable level.
  */
 export interface ViewBarItem {
   readonly id: ViewBarItemId;
@@ -254,6 +338,10 @@ export interface ViewBarItem {
   readonly hintKey: string | null;
   /** The sentence key naming the missing capability/readout, or `null`. */
   readonly pendingKey: string | null;
+  /** The live selector model this row renders, or `null` for other rows. */
+  readonly select?: 'detail' | null;
+  /** The admitted current detail token for the live detail selector, or `null`. */
+  readonly detailToken?: DetailLevel | null;
 }
 
 /** The live inputs the bar's controls depend on. */
@@ -266,6 +354,15 @@ export interface ViewBarInput {
    */
   readonly scale?: Partial<CadStatus> | null;
   /**
+   * The host `cad_status` detail block (`detailLevel`). Absent means no detail
+   * data was reported, so the detail row stays pending; when omitted entirely
+   * the status block supplied as `scale` is also consulted (the bar passes one
+   * `shell.status` snapshot for both).
+   */
+  readonly detail?: unknown;
+  /** The raw `cad_status.detailLevel` value, when supplied directly. */
+  readonly detailLevel?: unknown;
+  /**
    * Whether a drawing is open. Only a reported open document admits the crop
    * row's shell action; absent or `false` keeps that row pending instead of
    * offering a panel for a document that may not exist.
@@ -276,20 +373,26 @@ export interface ViewBarInput {
 /**
  * Project the live state into the control list.
  *
- * Every item carries at most one of `command`, `action` or `pendingKey`; the
- * scale row is the one selector row that may carry none (a scale list is
- * reported but no scale is active yet). The crop row is the live action that
- * opens the BIM tray View range panel while a document is open; without a
- * document it keeps the pending explanation. Pending rows are the detail
- * control this build models no data for, the scale row only when the host
- * reports no scale data at all, plus a style or shadow toggle whose host state
- * is genuinely unknown.
+ * Every item carries at most one of `command`, `action` or `pendingKey`; a
+ * selector row may carry none (a scale list is reported but no scale is active
+ * yet, or the detail row is served by its live `<select>`). The crop row is
+ * the live action that opens the BIM tray View range panel while a document is
+ * open; without a document it keeps the pending explanation. Pending rows are
+ * the detail row only when the host reports no readable `detailLevel`, the
+ * scale row only when the host reports no scale data at all, plus a style or
+ * shadow toggle whose host state is genuinely unknown.
  */
 export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
   const styleLine = visualStyleToggleCommand(input.visualStyle);
   const shadowsLine = shadowsToggleCommand(input.shadows);
   const scale = scaleReadout(input.scale);
   const scaleLine = scale.name === null ? null : scaleCommand(scale.name);
+  const detailValue = input.detailLevel !== undefined
+    ? input.detailLevel
+    : input.detail !== undefined
+      ? statusDetailLevel(input.detail)
+      : statusDetailLevel(input.scale);
+  const detailToken = detailLevelToken(detailValue);
   const documentOpen = input.documentOpen === true;
   const items: ViewBarItem[] = [
     {
@@ -300,6 +403,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       action: null,
       hintKey: null,
       pendingKey: scale.pendingKey,
+      select: null,
+      detailToken: null,
     },
     {
       id: 'detail',
@@ -308,7 +413,9 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       command: null,
       action: null,
       hintKey: null,
-      pendingKey: 'bim.viewbar.detail.pending',
+      pendingKey: detailToken === null ? DETAIL_PENDING_KEY : null,
+      select: detailToken === null ? null : 'detail',
+      detailToken,
     },
     {
       id: 'visualStyle',
@@ -318,6 +425,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       action: null,
       hintKey: null,
       pendingKey: styleLine === null ? 'bim.viewbar.visual_style.unreadable' : null,
+      select: null,
+      detailToken: null,
     },
     {
       id: 'shadows',
@@ -329,6 +438,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       pendingKey: shadowsLine === null
         ? (input.shadows.phase === 'error' ? 'bim.viewbar.shadows.error' : 'bim.viewbar.shadows.loading')
         : null,
+      select: null,
+      detailToken: null,
     },
     {
       id: 'crop',
@@ -338,6 +449,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       action: documentOpen ? SHELL_ACTIONS.viewRange : null,
       hintKey: documentOpen ? 'bim.viewbar.crop.panel' : null,
       pendingKey: documentOpen ? null : 'bim.viewbar.crop.panel',
+      select: null,
+      detailToken: null,
     },
     {
       id: 'hide',
@@ -347,6 +460,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       action: null,
       hintKey: null,
       pendingKey: null,
+      select: null,
+      detailToken: null,
     },
     {
       id: 'isolate',
@@ -356,6 +471,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       action: null,
       hintKey: null,
       pendingKey: null,
+      select: null,
+      detailToken: null,
     },
     {
       id: 'unhide',
@@ -365,6 +482,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       action: null,
       hintKey: null,
       pendingKey: null,
+      select: null,
+      detailToken: null,
     },
   ];
   return Object.freeze(items.map(item => Object.freeze(item)));
@@ -379,6 +498,11 @@ export function viewBarDisabledReason(
   canCommand: (command: string) => boolean,
 ): ViewBarDisabledReason {
   if (item.pendingKey !== null) return 'pending';
+  // A live detail selector may carry no single command line: it is admitted
+  // when at least one real `DETAIL <LEVEL>` line is admitted by the shell.
+  if (item.select === 'detail') {
+    return detailOptions().some(option => canCommand(option.command)) ? null : 'unavailable';
+  }
   // A chrome-local shell action never rides the CAD command lane, so the
   // command admission cannot disable it.
   if (item.action !== null) return null;
