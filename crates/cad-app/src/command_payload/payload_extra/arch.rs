@@ -154,6 +154,9 @@ pub enum ArchCommand {
     KeynoteKey(KeynoteKeyInput),
     SetType(SetTypeInput),
     SpotCoordinate(SpotCoordinateInput),
+    /// Round-20 BIM: the static area-tag and space-tag annotations.
+    AreaTag(AreaTagInput),
+    SpaceTag(SpaceTagInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -826,6 +829,25 @@ pub struct ScopeCropInput {
 /// annotation and its trimmed room name (may contain internal spaces).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoomTagInput {
+    pub x: f64,
+    pub y: f64,
+    pub name: String,
+}
+
+/// `AREATAG <x> <y> <name...>`: the left/bottom anchor of one static area-tag
+/// annotation and its trimmed area name (may contain internal spaces).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AreaTagInput {
+    pub x: f64,
+    pub y: f64,
+    pub name: String,
+}
+
+/// `SPACETAG <x> <y> <name...>`: the left/bottom anchor of one static
+/// space-tag annotation and its trimmed space name (may contain internal
+/// spaces).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpaceTagInput {
     pub x: f64,
     pub y: f64,
     pub name: String,

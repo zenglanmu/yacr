@@ -11443,5 +11443,15 @@
   "bim.keynotelib.empty": "No keynote keys",
   "bim.keynotelib.invalid": "Enter a valid key and text.",
   "bim.item.set_type": "Change Type",
-  "bim.item.spot_coordinate": "Spot Coordinate"
+  "bim.item.spot_coordinate": "Spot Coordinate",
+  "bim.datumtools.title": "Datums and Scope",
+  "bim.datumtools.hint": "Set the project base point, survey point, scope box, section box, or crop a view to a scope box.",
+  "bim.datumtools.name": "Scope box name (optional)",
+  "bim.datumtools.crop_name": "Scope box name for crop",
+  "bim.datumtools.z1": "Start Z",
+  "bim.datumtools.z2": "End Z",
+  "bim.datumtools.invalid": "Enter valid numbers and names.",
+  "bim.dock.properties.type_value_invalid": "Enter a valid parameter value.",
+  "bim.item.area_tag": "Area Tag",
+  "bim.item.space_tag": "Space Tag"
 }

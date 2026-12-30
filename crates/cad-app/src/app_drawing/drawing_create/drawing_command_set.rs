@@ -146,6 +146,8 @@ impl Application {
             CommandId::GlobalParam => self.global_param(session, command),
             CommandId::SectionBox => self.section_box(session, command),
             CommandId::RoomTag => self.room_tag(session, command),
+            CommandId::AreaTag => self.area_tag(session, command),
+            CommandId::SpaceTag => self.space_tag(session, command),
             CommandId::KeynoteLeader => self.keynote_leader(session, command),
             CommandId::SpotElevation => self.spot_elevation(session, command),
             CommandId::KeynoteKey => self.keynote_key(session, command),

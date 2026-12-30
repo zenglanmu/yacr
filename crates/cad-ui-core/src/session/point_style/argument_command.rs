@@ -512,6 +512,13 @@ impl CadSession {
             super::super::commands::SPOTCOORDINATE_SELECTOR => {
                 self.spot_coordinate_argument(argument, text)
             }
+            // The round-20 BIM typed lines.
+            super::super::commands::AREATAG_SELECTOR => {
+                self.area_tag_argument(argument, text)
+            }
+            super::super::commands::SPACETAG_SELECTOR => {
+                self.space_tag_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

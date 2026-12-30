@@ -206,6 +206,8 @@ command_selector_contract! {
     KeynoteKey => "KEYNOTEKEY",
     SetType => "SETTYPE",
     SpotCoordinate => "SPOTCOORDINATE",
+    AreaTag => "AREATAG",
+    SpaceTag => "SPACETAG",
     CheckSystems => "CHECKSYSTEMS",
     SystemBrowser => "SYSTEMBROWSER",
     MaterialTakeoff => "MATERIALTAKEOFF",

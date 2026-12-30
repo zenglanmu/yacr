@@ -325,5 +325,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'KEYNOTEKEY', labelKey: 'bim.keynotelib.title', icon: 'bimTag', group: 'draw' },
   { id: 'SETTYPE', labelKey: 'bim.item.set_type', icon: 'bimBlock', group: 'draw' },
   { id: 'SPOTCOORDINATE', labelKey: 'bim.item.spot_coordinate', icon: 'bimMeasureDistance', group: 'draw' },
+  // Round-20 BIM: the static area-tag and space-tag annotations. Appended last
+  // so no shipped row moves.
+  { id: 'AREATAG', labelKey: 'bim.item.area_tag', icon: 'bimArea', group: 'draw' },
+  { id: 'SPACETAG', labelKey: 'bim.item.space_tag', icon: 'bimSpace', group: 'draw' },
 
 ]);

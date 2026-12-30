@@ -197,6 +197,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE',
   // Round-19 view detail level (shared base command).
   'DETAIL',
+  // Round-20 BIM area-tag and space-tag annotations.
+  'AREATAG', 'SPACETAG',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

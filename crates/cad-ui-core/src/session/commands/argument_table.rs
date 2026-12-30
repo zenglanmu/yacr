@@ -276,6 +276,12 @@ pub const SETTYPE_SELECTOR: &str = "SETTYPE";
 /// `SPOTCOORDINATE <x> <y>`: create one static model-space spot-coordinate
 /// text annotation.
 pub const SPOTCOORDINATE_SELECTOR: &str = "SPOTCOORDINATE";
+/// `AREATAG <x> <y> <name...>`: create one static model-space area-tag
+/// annotation.
+pub const AREATAG_SELECTOR: &str = "AREATAG";
+/// `SPACETAG <x> <y> <name...>`: create one static model-space space-tag
+/// annotation.
+pub const SPACETAG_SELECTOR: &str = "SPACETAG";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -921,4 +927,8 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-19 DETAIL: the session view detail level (shared base command;
     // appended last so no shipped row moves).
     DETAIL_SELECTOR,
+    // Round-20 BIM: the static area-tag and space-tag annotations (appended
+    // last so no shipped row moves).
+    AREATAG_SELECTOR,
+    SPACETAG_SELECTOR,
 ];

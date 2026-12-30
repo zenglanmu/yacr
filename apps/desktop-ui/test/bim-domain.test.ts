@@ -695,3 +695,35 @@ test('the round-18 keynote library panel opens from the tag row', () => {
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });
+
+test('the datum-and-scope panel opens from the project settings row', () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  const row = items.find(entry => entry.id === 'bim.datum_tools');
+  assert.ok(row, 'bim.datum_tools ribbon row');
+  assert.equal(row.labelKey, 'bim.datumtools.title');
+  assert.equal(row.icon, 'bimReferencePlane');
+  assert.equal(row.action, SHELL_ACTIONS.datumTools);
+  assert.equal(row.command, undefined, 'the row opens a panel, not a bare command');
+  assert.equal(row.pendingKey, undefined, 'the row is live');
+  assert.equal(
+    items.filter(entry => entry.id === 'bim.datum_tools').length,
+    1,
+    'bim.datum_tools row appears once',
+  );
+  const tab = BIM_RIBBON_TABS.find(entry => entry.id === 'bim.manage');
+  const panel = tab?.panels.find(entry => entry.id === 'bim.project_settings');
+  assert.ok(
+    panel?.items.some(entry => entry.id === 'bim.datum_tools'),
+    'bim.datum_tools sits in Manage > Project Settings',
+  );
+  const tray = BIM_TRAY.find(entry => entry.id === 'bim.datum_tools');
+  assert.ok(tray, 'bim.datum_tools tray panel');
+  assert.equal(tray.kind, 'bimDatumTools');
+  assert.equal(tray.titleKey, 'bim.datumtools.title');
+  assert.equal(tray.pendingKey, undefined, 'the tray panel is live');
+  resetDomainStore();
+  PANEL_ACTIONS.datumTools();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.datum_tools');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});

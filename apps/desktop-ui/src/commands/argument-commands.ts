@@ -89,6 +89,8 @@ const {
   SETTYPE: _setTypeGrammar,
   SPOTCOORDINATE: _spotCoordinateGrammar,
   DETAIL: _detailGrammar,
+  AREATAG: _areaTagGrammar,
+  SPACETAG: _spaceTagGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -653,4 +655,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // base view command. Appended last so the table order matches the Rust
   // `ARGUMENT_SELECTORS`.
   DETAIL: ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL,
+  // Round-20 BIM: the static area-tag and space-tag annotations. Appended
+  // after `DETAIL` so the table order matches the Rust `ARGUMENT_SELECTORS`.
+  AREATAG: ARCHITECTURE_ARGUMENT_COMMANDS.AREATAG,
+  SPACETAG: ARCHITECTURE_ARGUMENT_COMMANDS.SPACETAG,
 });

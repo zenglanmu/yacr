@@ -1217,6 +1217,12 @@ pub enum CommandId {
     /// `ROOMTAG <x> <y> <name...>` (Work-only): create one static model-space
     /// room-tag annotation.
     RoomTag,
+    /// `AREATAG <x> <y> <name...>` (Work-only): create one static model-space
+    /// area-tag annotation.
+    AreaTag,
+    /// `SPACETAG <x> <y> <name...>` (Work-only): create one static model-space
+    /// space-tag annotation.
+    SpaceTag,
     /// `KEYNOTELEADER <x> <y> <dx> <dy> <key>` (Work-only): create one static
     /// model-space keynote text plus its leader line.
     KeynoteLeader,

@@ -24,7 +24,7 @@ pub use app_weldment::{
 };
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
-    ArchCommand, AssemblyInsertComponent, BoltsInput, BuildingPadInput, CalloutInput,
+    ArchCommand, AreaTagInput, AssemblyInsertComponent, BoltsInput, BuildingPadInput, CalloutInput,
     ColorFillLegendInput, ColorSchemeInput, ColumnInput, ConnectionInput, CopeInput,
     CopyMonitorInput, CornerCutInput, CurtainByFaceInput, DatumAxisInput, DatumPlaneInput,
     DatumPointInput, DesignOptionsInput, DraftCheckInput, DuctFittingInput, DuctInput,
@@ -37,10 +37,10 @@ pub use command_payload::{
     RampInput, RebarCoverInput, RebarInput, RebarSetInput, RectInput, ReplaceComponentInput,
     RoofByFaceInput, RoomInput, RoomTagInput, ScheduleInput, ScopeBoxInput, ScopeCropInput,
     SectionBoxInput, SetTypeInput, ShortenInput, SiteSplitInput, SketchDimensionKind, SlabInput,
-    SlabOpeningInput, SpotCoordinateInput, SpotElevationInput, StairInput, SteelAutomationInput,
-    StructuralConnectionInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
-    ViewFilterInput, ViewTemplateInput, WallByFaceInput, WallFoundationInput, WallInput,
-    WeldSymbolInput, WeldsInput, WorkPlaneSetInput, WorkPlaneShowInput, WorksetsInput,
+    SlabOpeningInput, SpaceTagInput, SpotCoordinateInput, SpotElevationInput, StairInput,
+    SteelAutomationInput, StructuralConnectionInput, SymbolInput, TagInput, ToposurfaceInput,
+    TrussInput, ViewFilterInput, ViewTemplateInput, WallByFaceInput, WallFoundationInput,
+    WallInput, WeldSymbolInput, WeldsInput, WorkPlaneSetInput, WorkPlaneShowInput, WorksetsInput,
 };
 pub use command_payload::{
     BalloonInput, BalloonShape, BalloonSize, BalloonStackDirection, BalloonStackInput,

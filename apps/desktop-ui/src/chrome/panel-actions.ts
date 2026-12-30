@@ -122,6 +122,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Architecture > Build opening-tools row: show the tray and open the
   // opening tools panel, which dispatches `OPENINGPROFILE`/`OPENINGPROFILESLAB`/`OPENINGFREE`.
   openingTools: () => focusTrayPanel('bim.opening_tools'),
+  // The BIM Manage > Project Settings datum-and-scope row: show the tray and
+  // open the datum tools panel, which dispatches `PROJECTBASEPOINT`,
+  // `SURVEYPOINT`, `SCOPEBOX`, `SECTIONBOX` and `SCOPECROP`.
+  datumTools: () => focusTrayPanel('bim.datum_tools'),
   // The BIM Analyze > Schedules placement-tables row: show the tray and open
   // the placement tables panel, which dispatches `SCHEDULE`/`LEGEND`.
   placementTables: () => focusTrayPanel('bim.placement_tables'),
