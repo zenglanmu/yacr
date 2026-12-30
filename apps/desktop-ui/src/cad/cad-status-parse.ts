@@ -31,6 +31,7 @@ import { parseStatusFonts } from './cad-status-parse-fonts.ts';
 import { parseUiConfigBlock } from './quick-properties-config.ts';
 import { isViewStatus } from './cad-status-parse-views.ts';
 import { isWeldProfiles } from './cad-status-parse-weld-profile.ts';
+import { isAssemblies } from './cad-status-parse-assemblies.ts';
 import { IMPORT_PHASES, PENDING_PROMPT_KINDS, REFERENCE_KINDS, isBimFamily, isBimFamilyParameter, isBimFamilyType, isBlockAttributeBlock, isBlockAttributeDefinition, isBlockAttributeFlags, isBlockAttributes, isBlockStatus, isCamera, isGroupMember, isGroupStatus, isImageAdjust, isImageClip, isInsertAttributeValue, isLevel, isNamedUcs, isNonEmptyString, isPixelSize, isReferenceStatus, isRuntimeAlias, isScaleStatus, isSelectedInsertAttributes, isSourceSurface, isTextStyleStatus, isWorldPoint, nonNegativeInteger, parseCadPendingPrompt, parseCadUcs, parseCadViewExtent, parseCadViewOrientation, parseCadViewRange, parseImportProgress } from "./view-orientation.ts";
 import { PERFORMANCE_FIELDS, isActiveScaleStatus, isImageStatus, isMultilineStyleStatus, isOptionalMetric, isSystemVariableStatus, parsePerformance } from "./active-scale.ts";
 
@@ -368,6 +369,13 @@ export function parseCadStatus(value: unknown): CadStatus {
   // (and by an older host); a present block is strictly validated so a
   // malformed row never becomes a listed profile.
   if (status.weldProfiles !== undefined && !isWeldProfiles(status.weldProfiles)) {
+    throw Error('CAD_STATUS_INVALID');
+  }
+  // Additive: the document assembly rows (`{ name, memberCount }`) are always
+  // an array from the current host (empty when none), and an older host omits
+  // the key. When present, a non-array or any malformed row is a contract
+  // violation, never coerced into an empty list.
+  if (status.assemblies !== undefined && !isAssemblies(status.assemblies)) {
     throw Error('CAD_STATUS_INVALID');
   }
   // Additive: omitted without a document (and by an older host). A present

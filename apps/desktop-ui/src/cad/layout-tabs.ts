@@ -417,6 +417,12 @@ export interface CadStatus {
   /** Document weldment profiles (`tables/weldment-profiles.json`); absent means `[]`. */
   readonly weldProfiles?: readonly CadWeldProfileStatus[];
   /**
+   * Document assemblies (`cad_status.assemblies`, the `assembly` category BIM
+   * elements in ascending entity-id order); absent on an older host means
+   * `[]`. The current host always sends an array (empty with no assembly).
+   */
+  readonly assemblies?: readonly { name: string; memberCount: number }[];
+  /**
    * The block-attribute read model (definitions per block + the selected
    * `INSERT`'s values); absent without a document or on an older host.
    */

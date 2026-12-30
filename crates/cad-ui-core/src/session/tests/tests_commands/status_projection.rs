@@ -7,6 +7,7 @@ use crate::session::status::{document_capabilities, DocumentCapabilities};
 
 mod active_view_filter_projection;
 mod advertised_capabilities;
+mod assembly_projection;
 mod design_options_projection;
 mod document_capabilities_follow_the_host_flags_and;
 mod document_kind_projection;
@@ -33,6 +34,10 @@ pub(crate) use advertised_capabilities::{
     document_status_reports_counts_and_camera, empty_start_projects_the_start_page,
     no_capabilities, resource_diagnostics_are_technical_not_ui_text,
     status_error_is_locale_neutral,
+};
+pub(crate) use assembly_projection::{
+    assemblies_is_always_an_array_without_a_document_or_assemblies,
+    assemblies_project_category_rows_in_ascending_entity_id_order,
 };
 pub(crate) use design_options_projection::{
     active_design_option_is_absent_without_a_design_options_record,

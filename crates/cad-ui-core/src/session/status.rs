@@ -28,6 +28,7 @@ pub use super::reference_status::CadReferenceStatus;
 pub use super::scene_load::CadSceneLoad;
 
 mod block_attributes;
+mod assembly_status;
 mod classic;
 mod document_properties;
 mod hatch_edit;
@@ -45,6 +46,7 @@ pub use self::block_attributes::{
     CadBlockAttributes, CadInsertAttributePropertiesStatus, CadInsertAttributeTextStatus,
     CadInsertAttributeValueStatus, CadSelectedInsertAttributesStatus,
 };
+pub use self::assembly_status::CadAssemblyStatus;
 pub use self::classic::{
     CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,
     CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,
@@ -102,6 +104,22 @@ mod tests {
         assert!(status.bim_families.is_empty());
         let value = serde_json::to_value(&status).expect("the status serializes");
         assert_eq!(value["bimFamilies"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn an_empty_status_serializes_an_assembly_array() {
+        let status = unsupported_status(None);
+        assert!(status.assemblies.is_empty());
+        let value = serde_json::to_value(&status).expect("the status serializes");
+        assert_eq!(
+            value["assemblies"],
+            serde_json::json!([]),
+            "the assemblies block is always an array, even without a document"
+        );
+        assert!(
+            value.get("assemblies").is_some(),
+            "the block is present and never omitted"
+        );
     }
 
     #[test]

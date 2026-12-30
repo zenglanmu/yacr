@@ -7,10 +7,10 @@
 
 use super::*;
 use crate::session::status::{
-    CadBimFamilyStatus, CadDynamicInput, CadGripSession, CadGripSize, CadGripSuppression,
-    CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking, CadQuickPropertiesConfig,
-    CadSelectionCycleCandidate, CadSelectionCycling, CadSourceSurfaceStatus, CadUiConfig,
-    CadWeldProfileStatus,
+    CadAssemblyStatus, CadBimFamilyStatus, CadDynamicInput, CadGripSession, CadGripSize,
+    CadGripSuppression, CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking,
+    CadQuickPropertiesConfig, CadSelectionCycleCandidate, CadSelectionCycling,
+    CadSourceSurfaceStatus, CadUiConfig, CadWeldProfileStatus,
 };
 use cad_domain::SpaceId;
 
@@ -253,6 +253,14 @@ impl CadSession {
                 });
                 rows
             })
+            .unwrap_or_default();
+        // The document assembly rows: `assembly` category BIM elements in
+        // ascending EntityId order, projected from the stored psets. Unlike
+        // the additive optional tables, this block is always an array (empty
+        // without a document or when the document stores no assembly).
+        let assemblies: Vec<CadAssemblyStatus> = drawing
+            .as_deref()
+            .map(CadAssemblyStatus::from_database)
             .unwrap_or_default();
         // The BIM family projection: `type:` definitions carrying a `Family/Name`
         // text property, grouped by `(source connector, family)` with instance
@@ -913,6 +921,10 @@ impl CadSession {
         status.views = views;
         status.source_surfaces = source_surfaces;
         status.levels = levels;
+        // The document's `assembly` category BIM elements in ascending
+        // EntityId order; always an array on the wire (empty when there is no
+        // document or no assembly).
+        status.assemblies = assemblies;
         status.bim_families = bim_families;
         status.images = images;
         // The document-level active project workset (`tables/worksets.json`

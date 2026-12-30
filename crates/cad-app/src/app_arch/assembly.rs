@@ -1,4 +1,5 @@
-//! `ASSEMBLY <name...>`: one static assembly grouping marker.
+//! `ASSEMBLY <name...>` / `ASSEMBLYDELETE <name...>` / `ASSEMBLYLIST`: the
+//! static assembly grouping marker and its management commands.
 //!
 //! The command groups the current selection of whole top-level BIM elements
 //! under a user-supplied name. It writes one selectable model-space `TEXT`
@@ -78,15 +79,65 @@
 //! `assembly.created` diagnostic naming the assembly, the member count, the
 //! member ids in selection order, the anchor and the new entity id.
 //!
-//! Wiring note: the registration change declares `mod assembly;` in
-//! `app_arch.rs`, adds `CommandId::Assembly`,
-//! `ArchCommand::Assembly(AssemblyInput { name })`, the crate-root re-export of
-//! `AssemblyInput`, the command table/dispatch entries calling
-//! `self.assembly(session, command)`, the `ASSEMBLY <name...>` text parser,
-//! and this command's test module from `tests/drawing/mod.rs`.
+//! # Deleting an assembly
+//!
+//! `ASSEMBLYDELETE <name...>` takes the same trimmed `1..=64` character name
+//! (no control characters, internal spaces allowed) and refuses a bad name as
+//! `assemblydelete.name`; any payload other than its own input refuses
+//! `assemblydelete.payload` (both with zero writes). It finds the current
+//! document's `assembly` category BIM elements whose BIM `name` **or**
+//! `Identity Data/Name` equals the requested name exactly (case-sensitive).
+//! No match refuses `assemblydelete.not_found` with zero writes. When several
+//! elements match, the lowest `EntityId` is chosen and the
+//! `assembly.deleted` diagnostic names the candidate count and all candidate
+//! ids, so the choice is never silent.
+//!
+//! The chosen marker entity row and its BIM block are removed together in one
+//! revision and one undo step (the reverse of the create patch: the entity
+//! patch and the paired BIM patch both go from present to absent). Member
+//! entities are never enumerated or touched, no other entity is deleted, and
+//! no other assembly row is changed. The `assembly.deleted` diagnostic carries
+//! the assembly name and the deleted entity id; `objects` reports that entity
+//! id. One undo restores the same TEXT row (id, geometry, layer and
+//! `draw_order`) and its BIM block; redo removes both again. A dangling BIM
+//! row whose entity row is already gone still deletes its BIM block (one
+//! revision, one BIM-only undo step) instead of aborting.
+//!
+//! # Listing assemblies
+//!
+//! `ASSEMBLYLIST` is read-only: it accepts its unit payload
+//! (`ArchCommand::AssemblyList`) or the bare `CommandPayload::None` form and
+//! refuses anything else as `assemblylist.payload`. It reports every
+//! `assembly` category BIM element in ascending `EntityId` order, reading the
+//! name from `Identity Data/Name` first and the BIM `name` second, the member
+//! count from `Assembly Data/MemberCount` (`Integer`) first and the
+//! comma-separated decimal ids in `Assembly Data/Members` second, and the
+//! origin from `Assembly Data` `OriginX/Y/Z` (`Real`). A row with no
+//! non-empty name is skipped and counted; a row missing a usable member count
+//! or origin is still reported with a safe default (`0` members or
+//! `origin=unknown`) and counted. The single `assembly.listed` diagnostic
+//! lists each row's name, member count and origin, or says that the document
+//! stores no assembly. No document write, no change set, no revision and no
+//! undo step; `objects` stays empty like the other report-only list commands.
+//! A row with a `MemberCount` other than a non-negative integer is never
+//! trusted as a count; the `Members` list is used instead.
+//!
+//! Wiring note (not part of this file's shared registration): `app_arch.rs`
+//! already declares `mod assembly;`; the registration change adds
+//! `CommandId::Assembly`, `CommandId::AssemblyDelete` and
+//! `CommandId::AssemblyList`, `ArchCommand::Assembly(AssemblyInput { name })`,
+//! `ArchCommand::AssemblyDelete(AssemblyDeleteInput { name })` and the unit
+//! `ArchCommand::AssemblyList`, the crate-root re-exports of the input structs,
+//! the command table/dispatch entries calling `self.assembly`,
+//! `self.assembly_delete` and `self.assembly_list`, the `ASSEMBLY`,
+//! `ASSEMBLYDELETE` and `ASSEMBLYLIST` text parsers (the parser joins the
+//! remaining tokens with single spaces for the name), and this command's test
+//! module from `tests/drawing/mod.rs`.
 
 use super::tag::ANNOTATION_TEXT_HEIGHT;
 use super::*;
+
+use std::sync::Arc;
 
 use cad_db::{BimProperty, BimValue, DbEntity, DrawingDatabase};
 use cad_domain::{EntityId, SemanticGeometry};
@@ -118,6 +169,24 @@ fn assembly_name(raw: &str) -> CadResult<String> {
     {
         return Err(invalid(
             "assembly.name",
+            format!(
+                "{raw:?} must be 1..={MAX_ASSEMBLY_NAME_CHARS} characters without control \
+                 characters after trimming"
+            ),
+        ));
+    }
+    Ok(name.to_string())
+}
+
+/// Validate the trimmed `ASSEMBLYDELETE` name with its own refusal marker.
+fn assembly_delete_name(raw: &str) -> CadResult<String> {
+    let name = raw.trim();
+    if name.is_empty()
+        || name.chars().count() > MAX_ASSEMBLY_NAME_CHARS
+        || has_control_character(name)
+    {
+        return Err(invalid(
+            "assemblydelete.name",
             format!(
                 "{raw:?} must be 1..={MAX_ASSEMBLY_NAME_CHARS} characters without control \
                  characters after trimming"
@@ -217,6 +286,105 @@ fn ensure_unique_assembly(drawing: &DrawingDatabase, name: &str) -> CadResult<()
         }
     }
     Ok(())
+}
+
+/// Every `assembly` category BIM element matching `name` exactly (through its
+/// BIM `name` or its `Identity Data/Name`), in ascending `EntityId` order.
+fn matching_assembly_ids(drawing: &DrawingDatabase, name: &str) -> Vec<EntityId> {
+    let mut ids: Vec<EntityId> = drawing
+        .bim_elements()
+        .iter()
+        .filter(|(_, element)| element.category.as_deref() == Some(ASSEMBLY_CATEGORY))
+        .filter(|(_, element)| {
+            element.pset_text("Identity Data", "Name") == Some(name)
+                || element.name.as_deref() == Some(name)
+        })
+        .map(|(id, _)| *id)
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// The stored display name of one `assembly` element: `Identity Data/Name`
+/// first, then the BIM `name`; `None` when neither is a non-empty text value.
+fn assembly_element_name(element: &cad_db::BimElement) -> Option<String> {
+    if let Some(name) = element.pset_text("Identity Data", "Name") {
+        if !name.is_empty() {
+            return Some(name.to_string());
+        }
+    }
+    element
+        .name
+        .as_deref()
+        .filter(|name| !name.is_empty())
+        .map(str::to_string)
+}
+
+/// Read the `Assembly Data/MemberCount` integer when it is a non-negative
+/// `Integer`; any other stored value is not trusted as a count.
+fn assembly_stored_member_count(element: &cad_db::BimElement) -> Option<u64> {
+    match element.pset_value("Assembly Data", "MemberCount") {
+        Some(BimValue::Integer(value)) if *value >= 0 => Some(*value as u64),
+        _ => None,
+    }
+}
+
+/// Count the decimal member ids in `Assembly Data/Members`: comma-separated
+/// tokens that parse as a `u128` entity id. Empty or non-decimal tokens are
+/// not members, so a malformed list never inflates the count.
+fn assembly_members_count(element: &cad_db::BimElement) -> Option<u64> {
+    element
+        .pset_text("Assembly Data", "Members")
+        .map(|members| {
+            members
+                .split(',')
+                .filter(|token| token.trim().parse::<u128>().is_ok())
+                .count() as u64
+        })
+}
+
+/// The member count for a list/status row plus whether a fallback was needed.
+/// `MemberCount` wins when it is a non-negative integer; otherwise the
+/// `Members` list provides the count; otherwise the safe default is `0`.
+fn assembly_member_count(element: &cad_db::BimElement) -> (u64, bool) {
+    if let Some(count) = assembly_stored_member_count(element) {
+        return (count, false);
+    }
+    (assembly_members_count(element).unwrap_or(0), true)
+}
+
+/// The stored `Assembly Data` origin when all three `Real` values are finite.
+fn assembly_origin(element: &cad_db::BimElement) -> Option<Point3> {
+    let x = element.pset_real("Assembly Data", "OriginX")?;
+    let y = element.pset_real("Assembly Data", "OriginY")?;
+    let z = element.pset_real("Assembly Data", "OriginZ")?;
+    (x.is_finite() && y.is_finite() && z.is_finite()).then_some(Point3 { x, y, z })
+}
+
+/// One reported `ASSEMBLYLIST` row.
+struct AssemblyListRow {
+    id: EntityId,
+    name: String,
+    member_count: u64,
+    origin: Option<Point3>,
+    /// A safe default was used because the member count or origin was
+    /// missing or malformed.
+    degraded: bool,
+}
+
+/// Project one `assembly` element into a list row; `None` when it has no
+/// non-empty stored name (the row is skipped and counted by the caller).
+fn assembly_list_row(id: EntityId, element: &cad_db::BimElement) -> Option<AssemblyListRow> {
+    let name = assembly_element_name(element)?;
+    let (member_count, count_fallback) = assembly_member_count(element);
+    let origin = assembly_origin(element);
+    Some(AssemblyListRow {
+        id,
+        name,
+        member_count,
+        origin,
+        degraded: count_fallback || origin.is_none(),
+    })
 }
 
 /// The 3D bounds of one row, or `None` when it has no finite extent this
@@ -426,5 +594,216 @@ impl Application {
             ),
         }];
         Ok(outcome)
+    }
+
+    /// `ASSEMBLYDELETE <name...>`: delete one assembly grouping marker.
+    pub(crate) fn assembly_delete(
+        &mut self,
+        _session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::Architecture(ArchCommand::AssemblyDelete(input)) => input,
+            _ => {
+                return Err(invalid(
+                    "assemblydelete.payload",
+                    format!(
+                        "ASSEMBLYDELETE takes <name...>: the name is \
+                         1..={MAX_ASSEMBLY_NAME_CHARS} characters"
+                    ),
+                ))
+            }
+        };
+        let name = assembly_delete_name(&input.name)?;
+        let document_id = command.document;
+        let (chosen, candidates, old_entity, old_display, old_element) = {
+            let drawing = self.drawing(document_id)?;
+            let candidates = matching_assembly_ids(drawing, &name);
+            let Some(&chosen) = candidates.first() else {
+                return Err(invalid(
+                    "assemblydelete.not_found",
+                    format!("no assembly named `{name}` is stored in this document"),
+                ));
+            };
+            let old_element = drawing.bim_element(chosen).cloned().ok_or_else(|| {
+                invalid(
+                    "assemblydelete.not_found",
+                    format!(
+                        "assembly `{name}` at entity {} has no BIM block",
+                        chosen.0
+                    ),
+                )
+            })?;
+            let old_entity = drawing.entity(chosen).cloned();
+            let old_display = old_entity
+                .as_ref()
+                .map(|_| drawing.entity_display_state(chosen));
+            (chosen, candidates, old_entity, old_display, old_element)
+        };
+        let entity_present = old_entity.is_some();
+        let mut candidate = self
+            .workspace
+            .documents
+            .get(&document_id)
+            .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
+            .drawing
+            .as_ref()
+            .clone();
+        let mut entity_changes: Vec<(EntityId, Option<DbEntity>)> = Vec::new();
+        let mut patches = Vec::new();
+        if let (Some(entity), Some(state)) = (old_entity, old_display) {
+            entity_changes.push((chosen, None));
+            patches.push(cad_history::drawing_patch_deleted(chosen, entity, state));
+        }
+        let transaction = crate::app_drawing::next_transaction_id();
+        let change_set = candidate.apply_entity_changes_with_bim(
+            "ASSEMBLYDELETE",
+            transaction,
+            entity_changes,
+            &[(chosen, None)],
+        )?;
+        self.publish_candidate_with_bim(
+            document_id,
+            candidate,
+            DrawingUndoRecord {
+                transaction: change_set.transaction,
+                label: "ASSEMBLYDELETE".into(),
+                patches,
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+            vec![BimPatch {
+                id: chosen,
+                before: Some(old_element),
+                after: None,
+            }],
+        )?;
+        let mut message = if entity_present {
+            format!(
+                "ASSEMBLYDELETE: deleted assembly `{name}` at entity {}; its marker TEXT and \
+                 BIM block were removed and its members were left untouched",
+                chosen.0
+            )
+        } else {
+            format!(
+                "ASSEMBLYDELETE: deleted assembly `{name}` at entity {}; its marker entity row \
+                 was already absent, its BIM block was removed and its members were left \
+                 untouched",
+                chosen.0
+            )
+        };
+        if candidates.len() > 1 {
+            let ids = candidates
+                .iter()
+                .map(|id| id.0.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            message.push_str(&format!(
+                "; {} assembly elements matched and the lowest entity id was chosen \
+                 (candidates: {ids})",
+                candidates.len()
+            ));
+        }
+        Ok(CommandOutcome {
+            objects: vec![ObjectId(chosen.0)],
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: Some(ObjectId(chosen.0)),
+                code: "assembly.deleted".into(),
+                message,
+            }],
+            measurement: None,
+            point_report: None,
+        })
+    }
+
+    /// `ASSEMBLYLIST`: read-only report of the stored assembly markers.
+    pub(crate) fn assembly_list(
+        &self,
+        _session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        if !matches!(
+            command.payload,
+            CommandPayload::None | CommandPayload::Architecture(ArchCommand::AssemblyList)
+        ) {
+            return Err(invalid(
+                "assemblylist.payload",
+                "ASSEMBLYLIST takes no arguments",
+            ));
+        }
+        let drawing = self.drawing(command.document)?;
+        let mut rows = Vec::new();
+        let mut skipped = 0usize;
+        for (id, element) in drawing.bim_elements() {
+            if element.category.as_deref() != Some(ASSEMBLY_CATEGORY) {
+                continue;
+            }
+            match assembly_list_row(*id, element) {
+                Some(row) => rows.push(row),
+                None => skipped += 1,
+            }
+        }
+        rows.sort_by_key(|row| row.id);
+        let degraded = rows.iter().filter(|row| row.degraded).count();
+        let message = if rows.is_empty() {
+            if skipped == 0 {
+                "ASSEMBLYLIST: no assemblies are stored in this document".to_string()
+            } else {
+                format!(
+                    "ASSEMBLYLIST: no assemblies are stored in this document; {skipped} \
+                     malformed `assembly` BIM row(s) were skipped"
+                )
+            }
+        } else {
+            let listed: Vec<String> = rows
+                .iter()
+                .map(|row| {
+                    let origin = match row.origin {
+                        Some(origin) => {
+                            format!("({}, {}, {})", origin.x, origin.y, origin.z)
+                        }
+                        None => "unknown".to_string(),
+                    };
+                    format!(
+                        "{} (members={}, origin={origin})",
+                        row.name, row.member_count
+                    )
+                })
+                .collect();
+            let mut message = format!(
+                "ASSEMBLYLIST: {} assembly(ies): {}",
+                rows.len(),
+                listed.join("; ")
+            );
+            if skipped > 0 {
+                message.push_str(&format!(
+                    "; {skipped} malformed `assembly` BIM row(s) were skipped"
+                ));
+            }
+            if degraded > 0 {
+                message.push_str(&format!(
+                    "; {degraded} row(s) used a safe default for a missing or invalid member \
+                     count or origin"
+                ));
+            }
+            message
+        };
+        Ok(CommandOutcome {
+            objects: Vec::new(),
+            changes: None,
+            diagnostics: vec![Diagnostic {
+                object: None,
+                code: "assembly.listed".into(),
+                message,
+            }],
+            measurement: None,
+            point_report: None,
+        })
     }
 }
