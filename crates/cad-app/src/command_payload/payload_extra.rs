@@ -8,6 +8,8 @@ use super::xplode::XPlodeSettings;
 use crate::grips::GripId;
 
 mod arch;
+mod assembly;
+pub use assembly::AssemblyInput;
 mod component_pattern;
 mod family_type;
 pub use family_type::FamilyTypeInput;

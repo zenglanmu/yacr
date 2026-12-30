@@ -11478,5 +11478,10 @@
   "bim.projectinfo.field.address": "项目地址",
   "bim.projectinfo.field.status": "项目状态",
   "bim.projectinfo.field.issue_date": "发布日期",
-  "bim.projectinfo.field.author": "作者"
+  "bim.projectinfo.field.author": "作者",
+  "bim.assembly.title": "装配",
+  "bim.assembly.hint": "选择 BIM 图元并输入名称以创建装配。",
+  "bim.assembly.name": "装配名称",
+  "bim.assembly.create": "创建装配",
+  "bim.assembly.invalid": "请输入有效的装配名称。"
 }

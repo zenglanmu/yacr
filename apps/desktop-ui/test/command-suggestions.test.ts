@@ -192,6 +192,15 @@ test('round-25 PROJECTINFO is suggested by prefix and marked supported', () => {
   }
 });
 
+test('round-26 ASSEMBLY is suggested by prefix and marked supported', () => {
+  for (const query of ['ASSEMBLY', 'ASSEMBL', 'ASS']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'ASSEMBLY');
+    assert.ok(row, `ASSEMBLY is suggested for ${query}`);
+    assert.equal(row.supported, true, `ASSEMBLY is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

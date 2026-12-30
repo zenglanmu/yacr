@@ -227,6 +227,7 @@ impl Application {
             | CommandId::LegendRefresh
             | CommandId::FamilyType
             | CommandId::ProjectInfo
+            | CommandId::Assembly
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

@@ -343,5 +343,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // row moves; the label is the panel's own title and the icon reuses the
   // parameter glyph.
   { id: 'PROJECTINFO', labelKey: 'bim.projectinfo.title', icon: 'bimParameters', group: 'draw' },
+  // Round-26 BIM: the static assembly grouping marker. Appended last so no
+  // shipped row moves; the label is the panel's own title and the icon reuses
+  // the block glyph.
+  { id: 'ASSEMBLY', labelKey: 'bim.assembly.title', icon: 'bimBlock', group: 'draw' },
 
 ]);

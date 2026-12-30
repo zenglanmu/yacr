@@ -25,7 +25,8 @@ pub use app_weldment::{
 };
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
-    ArchCommand, AreaTagInput, AssemblyInsertComponent, BoltsInput, BuildingPadInput, CalloutInput,
+    ArchCommand, AreaTagInput, AssemblyInput, AssemblyInsertComponent, BoltsInput,
+    BuildingPadInput, CalloutInput,
     ColorFillLegendInput, ColorSchemeInput, ColumnInput, ConnectionInput, CopeInput,
     CopyMonitorInput, CornerCutInput, CurtainByFaceInput, DatumAxisInput, DatumPlaneInput,
     DatumPointInput, DesignOptionsInput, DraftCheckInput, DuctFittingInput, DuctInput,

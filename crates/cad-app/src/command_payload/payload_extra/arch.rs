@@ -2,7 +2,7 @@
 //! plus the hosted `DOOR`/`WINDOW`/`OPENING` and the profile-based
 //! `FLOOR`/`ROOF`).
 
-use super::family_type::FamilyTypeInput;
+use super::{assembly::AssemblyInput, family_type::FamilyTypeInput};
 use super::project_info::ProjectInfoInput;
 use cad_domain::Point3;
 
@@ -167,6 +167,8 @@ pub enum ArchCommand {
     FamilyType(FamilyTypeInput),
     /// Round-25 BIM: document-level project information.
     ProjectInfo(ProjectInfoInput),
+    /// Round-26 BIM: one static assembly grouping marker.
+    Assembly(AssemblyInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -215,7 +217,6 @@ pub struct PipeInput {
     pub diameter: f64,
     pub name: Option<String>,
 }
-
 /// `BEAM|BRACE <x1> <y1> <z1> <x2> <y2> <z2> <width> <height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MemberInput {
@@ -225,7 +226,6 @@ pub struct MemberInput {
     pub height: f64,
     pub name: Option<String>,
 }
-
 /// `COLUMN <height> [name]`: one closed profile extruded up by `height`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColumnInput {

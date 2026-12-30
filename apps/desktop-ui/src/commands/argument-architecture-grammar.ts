@@ -139,8 +139,12 @@
 //   seven fields and a `1..=256`-character value, `CLEAR` one field; the
 //   action and field tokens are case-insensitive and values keep their case
 //   and inner spaces)
+// * `ASSEMBLY <name...>` (at least one token; the tokens join with one space
+//   and trim to a `1..=64`-character name without control characters; quotes
+//   are ordinary characters; the host owns every semantic refusal)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
+  isAssemblyArgument,
   isFamilyTypeArgument,
   isFamilyTypeEditArgument,
   isProjectInfoArgument,
@@ -729,5 +733,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   PROJECTINFO: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isProjectInfoArgument(argument),
+  }),
+  // Round-26 BIM: the static assembly grouping marker.
+  ASSEMBLY: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isAssemblyArgument(argument),
   }),
 });

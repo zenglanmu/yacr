@@ -35,7 +35,7 @@ import {
   isBalloonArgument, isBalloonStackArgument, isDashParametersArgument, isDatumFeatureArgument, isGeomTolArgument,
   isHoleCalloutArgument, isRevisionArgument, isSurfaceFinishArgument,
   isDesignTablePathArgument, isLoadFamilyGeomPathArgument, isLoadFamilyPathArgument, isLoadFamilyTypeArgument,
-  isLinkIfcPathArgument, isLinkRevitPathArgument,
+  isLinkIfcPathArgument, isLinkRevitPathArgument, isAssemblyArgument,
 } from './argument-extras-grammar.ts';
 import { isAddSelectedArgument, isAliasEditArgument, isMvSetupArgument } from './argument-record-grammar.ts';
 import { ACTION_RECORDER_ARGUMENT_COMMANDS } from './argument-recorder-commands.ts';
@@ -95,6 +95,7 @@ const {
   LEGENDREFRESH: _legendRefreshGrammar,
   FAMILYTYPE: _familyTypeGrammar,
   PROJECTINFO: _projectInfoGrammar,
+  ASSEMBLY: _assemblyGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -675,4 +676,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // Round-25 BIM: the document project information. Appended after `FAMILYTYPE`
   // so the table order matches the Rust `ARGUMENT_SELECTORS`.
   PROJECTINFO: ARCHITECTURE_ARGUMENT_COMMANDS.PROJECTINFO,
+  // Round-26 BIM: the static assembly grouping marker. Appended after
+  // `PROJECTINFO` so the table order matches the Rust `ARGUMENT_SELECTORS`.
+  ASSEMBLY: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLY,
 });
