@@ -222,7 +222,7 @@ test('the selection strip, pending note and footer action match the reference ch
 test('every rule in the Properties block stays on the property palette scope', async () => {
   const css = await readModule('domains/bim/dock.css');
   const props = propertiesBlock(css);
-  const allowed = /^\.bim-dock__(?:properties|type(?:-[a-z]+)*|caption|hint|count|section-title|group|group-title|group-label|pset-title|rows|row|row-label|row-value|row-edit(?:-[a-z]+)*|pending|action)(?![\w-])/;
+  const allowed = /^\.bim-dock__(?:properties|type(?:-[a-z]+)*|caption|hint|count|section-title|group|group-title|group-label|pset(?:-[a-z]+)*|rows|row|row-label|row-value|row-edit(?:-[a-z]+)*|pending|action)(?![\w-])/;
   const list = selectors(props);
   assert.ok(list.length > 20, 'the properties block is parsed');
   for (const selector of list) {
@@ -246,6 +246,9 @@ test('markup, ARIA, keys and interactions of the properties body are preserved',
   assert.ok(source.includes('className="bim-dock__group-title"'));
   assert.ok(source.includes('className="bim-dock__group-label"'));
   assert.ok(source.includes('<Icon name="chevronUp" size={11} />'));
+  assert.ok(source.includes('className="bim-dock__pset-toggle"'));
+  assert.ok(source.includes('aria-expanded={!collapsed}'));
+  assert.ok(source.includes('aria-controls={listId}'));
   assert.ok(source.includes('className="bim-dock__row-label"'));
   assert.ok(source.includes("'bim-dock__row-value',"));
   assert.ok(source.includes('className="bim-dock__hint bim-dock__count"'));

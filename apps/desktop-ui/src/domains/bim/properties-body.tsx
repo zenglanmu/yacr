@@ -17,7 +17,15 @@ import { bimFamiliesOf } from '../../cad/cad-status-shape.ts';
 import { invoke } from '../../host/invoke.ts';
 import { propertyEditMessage, setSelectedProperty } from '../../properties/properties.ts';
 import { EMPTY_VALUE, groupSelectionRows, selectionValue } from './dock-model.ts';
-import { groupBimPsetRows, psetParameterLabel } from './properties-groups.ts';
+import {
+  EMPTY_BIM_PSET_COLLAPSED,
+  bimPsetIsCollapsed,
+  bimPsetSectionId,
+  bimPsetToggleCollapsed,
+  groupBimPsetRows,
+  psetParameterLabel,
+} from './properties-groups.ts';
+import type { BimPsetCollapsedState } from './properties-groups.ts';
 import {
   EMPTY_BIM_PROPERTY_EDITS,
   bimPropertyAcceptedEntry,
@@ -143,6 +151,12 @@ export function BimPropertiesBody() {
     EMPTY_BIM_PROPERTY_EDITS,
   );
   const rowEditsRef = useRef<BimPropertyEditState>(EMPTY_BIM_PROPERTY_EDITS);
+  // Which pset sub-sections the user folded away. Purely local, keyed by the
+  // owning host group plus the pset name, never persisted and never written to
+  // the host status; every pset starts expanded.
+  const [collapsedPsets, setCollapsedPsets] = useState<BimPsetCollapsedState>(
+    EMPTY_BIM_PSET_COLLAPSED,
+  );
   const selection = (shell.status?.selection ?? null) as CadSelection | null;
   const empty = selection === null || selection.empty || selection.count === 0;
   const groups = empty ? [] : groupBimPsetRows(groupSelectionRows(selection.rows));
@@ -252,10 +266,10 @@ export function BimPropertiesBody() {
   }
 
   // One row inside a host group's plain block or a pset block. The pset
-  // heading is data text only; inside a pset block the visible label drops the
-  // redundant `{pset}.` prefix while the full source label stays in the
-  // tooltip/accessible name. The row keeps its existing editor and
-  // error/mixed rendering.
+  // heading text is source data (never a catalog key); inside a pset block the
+  // visible label drops the redundant `{pset}.` prefix while the full source
+  // label stays in the tooltip/accessible name. The row keeps its existing
+  // editor and error/mixed rendering, independent of section collapse state.
   function renderRow(row: CadSelectionRow, pset: string | null) {
     const label = bimPropertyLabel(t, row);
     const psetLabel = psetParameterLabel(row, pset);
@@ -396,16 +410,49 @@ export function BimPropertiesBody() {
                 <Icon name="chevronUp" size={11} />
               </div>
               <ul className="bim-dock__rows">
-                {group.blocks.map((block, index) => (
-                  <Fragment key={`${group.group}:${block.pset ?? 'plain'}:${index}`}>
-                    {block.pset === null ? null : (
-                      <li>
-                        <h5 className="bim-dock__pset-title">{block.pset}</h5>
+                {group.blocks.map((block, index) => {
+                  const pset = block.pset;
+                  if (pset === null) {
+                    return (
+                      <Fragment key={`${group.group}:plain:${index}`}>
+                        {block.rows.map(row => renderRow(row, null))}
+                      </Fragment>
+                    );
+                  }
+                  const collapsed = bimPsetIsCollapsed(collapsedPsets, group.group, pset);
+                  const listId = bimPsetSectionId(group.group, pset, index);
+                  return (
+                    <Fragment key={`${group.group}:${pset}:${index}`}>
+                      <li className="bim-dock__pset-head">
+                        <h5 className="bim-dock__pset-title">
+                          <button
+                            type="button"
+                            className="bim-dock__pset-toggle"
+                            aria-expanded={!collapsed}
+                            aria-controls={listId}
+                            onClick={() => {
+                              setCollapsedPsets(current => bimPsetToggleCollapsed(
+                                current,
+                                group.group,
+                                pset,
+                              ));
+                            }}
+                          >
+                            <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={11} />
+                            <span className="bim-dock__pset-label">{pset}</span>
+                          </button>
+                        </h5>
                       </li>
-                    )}
-                    {block.rows.map(row => renderRow(row, block.pset))}
-                  </Fragment>
-                ))}
+                      {collapsed ? null : (
+                        <li className="bim-dock__pset-body">
+                          <ul className="bim-dock__pset-rows" id={listId}>
+                            {block.rows.map(row => renderRow(row, pset))}
+                          </ul>
+                        </li>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </ul>
             </section>
           ))}
