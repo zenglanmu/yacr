@@ -136,13 +136,16 @@ fn makedrawing_ansi_c_writes_its_exact_frame_view_region_and_title_block() {
         assert!(lines.contains(&(a, b)), "missing line {a:?}->{b:?}");
     }
     let texts = paper_text_rows(&app, layout);
-    assert_eq!(texts.len(), 5);
+    assert_eq!(texts.len(), 8);
     assert_eq!(texts[0], (left + 3.0, 33.0, "YACR DRAWING".to_string()));
     assert_eq!(texts[1], (left + 66.0, 33.0, "SHEET 1/1".to_string()));
     assert_eq!((texts[2].0, texts[2].1), (left + 3.0, 15.0));
     assert!(texts[2].2.starts_with("SCALE 1:"), "{}", texts[2].2);
     assert_eq!(texts[3], (left + 66.0, 15.0, "PROJECT".to_string()));
     assert_eq!(texts[4], (left + 66.0, 24.0, "AUTHOR".to_string()));
+    assert_eq!(texts[5], (left + 3.0, 42.0, "PROJECT NO.".to_string()));
+    assert_eq!(texts[6], (left + 3.0, 24.0, "CLIENT".to_string()));
+    assert_eq!(texts[7], (left + 66.0, 42.0, "ISSUE DATE".to_string()));
 }
 
 #[test]
@@ -173,12 +176,15 @@ fn newsheet_ansi_a_appends_a_second_sheet_and_keeps_the_first_a4() {
     clean::assert_only_template(&app, second, SheetFormat::AnsiA);
     let left = SheetFormat::AnsiA.width() - 130.0;
     let texts = paper_text_rows(&app, second);
-    assert_eq!(texts.len(), 5);
+    assert_eq!(texts.len(), 8);
     assert_eq!(texts[0], (left + 3.0, 33.0, "YACR DRAWING".to_string()));
     assert_eq!(texts[1], (left + 66.0, 33.0, "SHEET 2/2".to_string()));
     assert_eq!((texts[2].0, texts[2].1), (left + 3.0, 15.0));
     assert_eq!(texts[3], (left + 66.0, 15.0, "PROJECT".to_string()));
     assert_eq!(texts[4], (left + 66.0, 24.0, "AUTHOR".to_string()));
+    assert_eq!(texts[5], (left + 3.0, 42.0, "PROJECT NO.".to_string()));
+    assert_eq!(texts[6], (left + 3.0, 24.0, "CLIENT".to_string()));
+    assert_eq!(texts[7], (left + 66.0, 42.0, "ISSUE DATE".to_string()));
     // The first sheet keeps its A4 template and is renumbered as sheet 1/2.
     assert_eq!(all::paper_lines(&app, first).len(), 14);
     assert!(paper_text_rows(&app, first)

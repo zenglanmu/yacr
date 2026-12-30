@@ -168,8 +168,8 @@ fn drawtitle_after_sheetformat_uses_the_new_format_anchors() {
     let fields = crate::drawing_title_fields(drawing(&app), layout);
     assert_eq!(
         fields.len(),
-        5,
-        "all five fields are found at the A3 anchors"
+        8,
+        "all eight fields are found at the A3 anchors"
     );
     assert_eq!(fields[0].value, "My Part");
     assert_eq!(fields[1].value, "SHEET 2/2");
@@ -178,6 +178,12 @@ fn drawtitle_after_sheetformat_uses_the_new_format_anchors() {
     assert_eq!(fields[3].value, "PROJECT");
     assert_eq!(fields[4].field, "author");
     assert_eq!(fields[4].value, "AUTHOR");
+    assert_eq!(fields[5].field, "project_number");
+    assert_eq!(fields[5].value, "PROJECT NO.");
+    assert_eq!(fields[6].field, "client");
+    assert_eq!(fields[6].value, "CLIENT");
+    assert_eq!(fields[7].field, "issue_date");
+    assert_eq!(fields[7].value, "ISSUE DATE");
     assert_eq!(
         text_at(&app, layout, 293.0, 33.0).as_deref(),
         Some("My Part")
@@ -192,6 +198,15 @@ fn drawtitle_after_sheetformat_uses_the_new_format_anchors() {
     );
     assert_eq!(text_at(&app, layout, 356.0, 15.0).as_deref(), Some("PROJECT"));
     assert_eq!(text_at(&app, layout, 356.0, 24.0).as_deref(), Some("AUTHOR"));
+    assert_eq!(
+        text_at(&app, layout, 293.0, 42.0).as_deref(),
+        Some("PROJECT NO.")
+    );
+    assert_eq!(text_at(&app, layout, 293.0, 24.0).as_deref(), Some("CLIENT"));
+    assert_eq!(
+        text_at(&app, layout, 356.0, 42.0).as_deref(),
+        Some("ISSUE DATE")
+    );
     assert_eq!(text_at(&app, layout, 170.0, 33.0), None);
 }
 
@@ -338,8 +353,8 @@ fn sheetformat_skips_a_title_text_the_user_moved_off_its_anchor() {
     let outcome = sheetformat(&mut app, &mut session, crate::SheetFormat::A3).expect("SHEETFORMAT");
     assert_eq!(
         outcome.objects.len(),
-        18,
-        "14 new lines plus the four title texts still at their anchors"
+        21,
+        "14 new lines plus the seven title texts still at their anchors"
     );
     assert_eq!(
         text_at(&app, layout, 20.0, 20.0).as_deref(),
@@ -356,6 +371,15 @@ fn sheetformat_skips_a_title_text_the_user_moved_off_its_anchor() {
         .is_some_and(|text| text.starts_with("SCALE 1:")));
     assert_eq!(text_at(&app, layout, 356.0, 15.0).as_deref(), Some("PROJECT"));
     assert_eq!(text_at(&app, layout, 356.0, 24.0).as_deref(), Some("AUTHOR"));
+    assert_eq!(
+        text_at(&app, layout, 293.0, 42.0).as_deref(),
+        Some("PROJECT NO.")
+    );
+    assert_eq!(text_at(&app, layout, 293.0, 24.0).as_deref(), Some("CLIENT"));
+    assert_eq!(
+        text_at(&app, layout, 356.0, 42.0).as_deref(),
+        Some("ISSUE DATE")
+    );
 }
 
 #[test]
@@ -403,8 +427,8 @@ fn sheetformat_skips_a_missing_old_view_frame_line_and_writes_the_target_frame()
 
     assert_eq!(
         outcome.objects.len(),
-        19,
-        "the target always writes 14 lines plus the five moved title texts"
+        22,
+        "the target always writes 14 lines plus the eight moved title texts"
     );
     none_present(&app, layout, &a4_view_frame());
     all_present(&app, layout, &a3_view_frame());

@@ -122,7 +122,7 @@ fn newsheet_appends_named_a4_sheets_and_switches_to_the_new_one() {
         .entities()
         .filter(|entity| entity.space == SpaceId::Paper(sheets[1].0))
         .count();
-    assert_eq!(paper_entities, 19, "frame + title block + five TEXT rows");
+    assert_eq!(paper_entities, 22, "frame + title block + eight TEXT rows");
     run(
         &mut app,
         &mut session,

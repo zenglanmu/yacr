@@ -325,9 +325,9 @@ fn sheetformat_a4_to_a3_relocates_border_title_block_and_texts() {
         "one revision"
     );
     assert_eq!(undo_depth(&app), before_undo + 1, "one undo step");
-    // 14 new template lines (4 border + 4 view frame + 6 title block) and 5
+    // 14 new template lines (4 border + 4 view frame + 6 title block) and 8
     // moved title texts.
-    assert_eq!(outcome.objects.len(), 19);
+    assert_eq!(outcome.objects.len(), 22);
     assert!(outcome.diagnostics.iter().any(|diagnostic| {
         diagnostic.code == "drawing.sheet_format"
             && diagnostic.message.contains("A4 -> A3")
@@ -386,9 +386,9 @@ fn sheetformat_a4_to_a3_relocates_border_title_block_and_texts() {
         "the derived sheet size follows the new frame"
     );
 
-    // The five title texts moved to the A3 anchors and kept their content.
+    // The eight title texts moved to the A3 anchors and kept their content.
     let texts = texts_of(&app, layout);
-    assert_eq!(texts.len(), 5);
+    assert_eq!(texts.len(), 8);
     assert_eq!(
         text_at(&app, layout, 293.0, 33.0).as_deref(),
         Some("My Part"),
@@ -414,11 +414,29 @@ fn sheetformat_a4_to_a3_relocates_border_title_block_and_texts() {
         Some("AUTHOR"),
         "the author field moved to the new anchor"
     );
+    assert_eq!(
+        text_at(&app, layout, 293.0, 42.0).as_deref(),
+        Some("PROJECT NO."),
+        "the project number field moved to the new anchor"
+    );
+    assert_eq!(
+        text_at(&app, layout, 293.0, 24.0).as_deref(),
+        Some("CLIENT"),
+        "the client field moved to the new anchor"
+    );
+    assert_eq!(
+        text_at(&app, layout, 356.0, 42.0).as_deref(),
+        Some("ISSUE DATE"),
+        "the issue date field moved to the new anchor"
+    );
     assert_eq!(text_at(&app, layout, 170.0, 33.0), None);
     assert_eq!(text_at(&app, layout, 233.0, 33.0), None);
     assert_eq!(text_at(&app, layout, 170.0, 15.0), None);
     assert_eq!(text_at(&app, layout, 233.0, 15.0), None);
     assert_eq!(text_at(&app, layout, 233.0, 24.0), None);
+    assert_eq!(text_at(&app, layout, 170.0, 42.0), None);
+    assert_eq!(text_at(&app, layout, 170.0, 24.0), None);
+    assert_eq!(text_at(&app, layout, 233.0, 42.0), None);
 }
 
 #[test]

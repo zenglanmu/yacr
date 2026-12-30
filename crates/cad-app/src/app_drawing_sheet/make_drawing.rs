@@ -187,6 +187,21 @@ impl Application {
             .and_then(|info| info.author.as_deref())
             .filter(|value| !value.is_empty())
             .map(str::to_string);
+        let project_number = project_info
+            .as_ref()
+            .and_then(|info| info.number.as_deref())
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        let project_client = project_info
+            .as_ref()
+            .and_then(|info| info.client.as_deref())
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        let project_issue_date = project_info
+            .as_ref()
+            .and_then(|info| info.issue_date.as_deref())
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
         for field in crate::drawing_title::DrawingTitleField::ALL {
             let id = candidate.allocate_entity_id();
             let text = match field {
@@ -197,6 +212,15 @@ impl Application {
                     .clone()
                     .unwrap_or_else(|| field.default_text(scale)),
                 crate::drawing_title::DrawingTitleField::Author => project_author
+                    .clone()
+                    .unwrap_or_else(|| field.default_text(scale)),
+                crate::drawing_title::DrawingTitleField::ProjectNumber => project_number
+                    .clone()
+                    .unwrap_or_else(|| field.default_text(scale)),
+                crate::drawing_title::DrawingTitleField::Client => project_client
+                    .clone()
+                    .unwrap_or_else(|| field.default_text(scale)),
+                crate::drawing_title::DrawingTitleField::IssueDate => project_issue_date
                     .clone()
                     .unwrap_or_else(|| field.default_text(scale)),
                 _ => field.default_text(scale),
