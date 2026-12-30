@@ -326,6 +326,7 @@ const MODEL_BY_FACE = panel('bim.model_by_face', 'bim.panel.model_by_face', [
   { id: 'bim.wall_by_face', labelKey: 'bim.item.wall_by_face', icon: 'bimWallByFace', command: 'WALLBYFACE', large: true },
   { id: 'bim.roof_by_face', labelKey: 'bim.item.roof_by_face', icon: 'bimRoofByFace', command: 'ROOFBYFACE' },
   { id: 'bim.curtain_by_face', labelKey: 'bim.item.curtain_by_face', icon: 'bimCurtainByFace', command: 'CURTAINBYFACE' },
+  { id: 'bim.mullion', labelKey: 'bim.mullion.title', icon: 'bimCurtainByFace', action: SHELL_ACTIONS.mullion },
 ]);
 
 const SITE = panel('bim.site', 'bim.panel.site', [

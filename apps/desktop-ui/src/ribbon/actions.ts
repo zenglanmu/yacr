@@ -213,6 +213,8 @@ export const SHELL_ACTIONS = Object.freeze({
   designOptions: 'designOptions',
   /** Opens the BIM tray's opening-tools panel (non-rectangular/slab/free openings). */
   openingTools: 'openingTools',
+  /** Opens the BIM tray's mullion-tools panel (`MULLION <x> <y> <z> <height> <width> <depth> [name]`). */
+  mullion: 'mullion',
   /** Opens the BIM tray's datum-and-scope panel (base point, survey point, scope/section boxes, crop). */
   datumTools: 'datumTools',
   /** Opens the BIM tray's placement-tables panel (`SCHEDULE`/`LEGEND` lines). */

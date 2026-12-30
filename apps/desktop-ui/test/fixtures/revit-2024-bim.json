@@ -120,6 +120,7 @@
     "bim.link",
     "bim.load_family",
     "bim.assembly",
+    "bim.mullion",
     "bim.phasing",
     "bim.project_info",
     "bim.worksets",

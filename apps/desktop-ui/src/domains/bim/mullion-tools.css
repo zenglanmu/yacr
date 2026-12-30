@@ -1,0 +1,40 @@
+/* The BIM mullion-tools panel (`MULLION <x> <y> <z> <height> <width> <depth> [name]`). */
+.bim-mullion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.bim-mullion__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.bim-mullion__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-mullion__field .bim-mullion__input {
+  width: 5.5rem;
+  max-width: 100%;
+  min-width: 0;
+  height: 22px;
+}
+.bim-mullion__field--name .bim-mullion__input {
+  width: 10rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.bim-mullion__error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

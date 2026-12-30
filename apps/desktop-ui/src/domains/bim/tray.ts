@@ -27,6 +27,9 @@
 //     commands;
 //   * Assembly tools build `ASSEMBLY <name...>` from the current selection and
 //     a typed name; the host validates the selection and creates the assembly;
+//   * Mullion tools build `MULLION <x> <y> <z> <height> <width> <depth>
+//     [name...]` from typed position/section fields and dispatch it on the one
+//     command funnel; the host creates the vertical mullion solid;
 //   * Sheets and Title Block & Dimensions reuse the shared drawing panels over
 //     the host's `cad_status.layouts` rows and existing sheet/title commands
 //     (`SPACE`, `NEWSHEET`, `SHEETFORMAT`, `LAYOUT ...`, `DRAWTITLE`, `DRAWDIM`);
@@ -51,6 +54,7 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.link', titleKey: 'bim.link.title', kind: 'bimLink' },
   { id: 'bim.load_family', titleKey: 'bim.item.load_family', kind: 'bimLoadFamily' },
   { id: 'bim.assembly', titleKey: 'bim.assembly.title', kind: 'bimAssembly' },
+  { id: 'bim.mullion', titleKey: 'bim.mullion.title', kind: 'bimMullion' },
   { id: 'bim.phasing', titleKey: 'bim.item.phasing', kind: 'bimPhasing' },
   { id: 'bim.project_info', titleKey: 'bim.projectinfo.title', kind: 'bimProjectInfo' },
   { id: 'bim.worksets', titleKey: 'bim.item.worksets', kind: 'bimWorksets' },
