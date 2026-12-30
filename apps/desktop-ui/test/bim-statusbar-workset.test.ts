@@ -36,6 +36,11 @@ test('the BIM status bar declares the workset readout and the registry accepts i
     readouts.indexOf('workset') > readouts.indexOf('space'),
     'the workset readout follows the active-space readout',
   );
+  assert.ok(readouts.includes('designOption'), 'BIM_STATUS_BAR.readouts must include designOption');
+  assert.ok(
+    readouts.indexOf('designOption') > readouts.indexOf('workset'),
+    'the design-option readout follows the workset readout',
+  );
   resetDomainUi();
   assert.doesNotThrow(() => registerDomainUi('bim', {
     statusBar: { id: 'test.workset', ariaLabelKey: 'bim.status.aria', readouts: ['workset'] },

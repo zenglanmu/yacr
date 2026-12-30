@@ -1,0 +1,35 @@
+/* The BIM status bar's active-design-option dropdown.
+ *
+ * Kept in its own file so the shared domain status bar stylesheet stays
+ * untouched; it reuses the strip's quiet text-control look and matches the
+ * 22px / 11px status-bar select rhythm. Every rule stays scoped to the
+ * design-option select class. */
+
+.domain-statusbar__designoption-select {
+  height: 22px;
+  max-width: 18ch;
+  padding: 0 2px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #3c3c3c;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.domain-statusbar__designoption-select:hover:not(:disabled) {
+  background: #ddeef6;
+  border-color: #b9c8d9;
+}
+
+.domain-statusbar__designoption-select:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.domain-statusbar__designoption-select:disabled {
+  color: #a6a6a6;
+  cursor: default;
+}
