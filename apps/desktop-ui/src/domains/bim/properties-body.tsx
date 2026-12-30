@@ -17,7 +17,7 @@ import { bimFamiliesOf } from '../../cad/cad-status-shape.ts';
 import { invoke } from '../../host/invoke.ts';
 import { propertyEditMessage, setSelectedProperty } from '../../properties/properties.ts';
 import { EMPTY_VALUE, groupSelectionRows, selectionValue } from './dock-model.ts';
-import { groupBimPsetRows } from './properties-groups.ts';
+import { groupBimPsetRows, psetParameterLabel } from './properties-groups.ts';
 import {
   EMPTY_BIM_PROPERTY_EDITS,
   bimPropertyAcceptedEntry,
@@ -252,16 +252,23 @@ export function BimPropertiesBody() {
   }
 
   // One row inside a host group's plain block or a pset block. The pset
-  // heading is data text only; the row keeps its existing label, editor and
+  // heading is data text only; inside a pset block the visible label drops the
+  // redundant `{pset}.` prefix while the full source label stays in the
+  // tooltip/accessible name. The row keeps its existing editor and
   // error/mixed rendering.
-  function renderRow(row: CadSelectionRow) {
+  function renderRow(row: CadSelectionRow, pset: string | null) {
     const label = bimPropertyLabel(t, row);
+    const psetLabel = psetParameterLabel(row, pset);
+    const display = psetLabel.display !== null && psetLabel.display !== ''
+      ? psetLabel.display
+      : label;
+    const title = pset === null ? undefined : (psetLabel.full ?? undefined);
     const editor = bimPropertyEditor(row, t);
     if (editor.kind === 'value') {
       const value = selectionValue(row);
       return (
         <li className="bim-dock__row" key={row.key}>
-          <span className="bim-dock__row-label">{label}</span>
+          <span className="bim-dock__row-label" title={title}>{display}</span>
           <span
             className={[
               'bim-dock__row-value',
@@ -291,7 +298,7 @@ export function BimPropertiesBody() {
       : (message ? message.code : undefined);
     return (
       <li className="bim-dock__row is-editable" key={row.key}>
-        <label className="bim-dock__row-label" htmlFor={fieldId}>{label}</label>
+        <label className="bim-dock__row-label" htmlFor={fieldId} title={title}>{display}</label>
         <div
           className={[
             'bim-dock__row-edit',
@@ -327,7 +334,7 @@ export function BimPropertiesBody() {
               disabled={view.pending}
               autoComplete="off"
               spellCheck={false}
-              placeholder={label}
+              placeholder={display}
               aria-label={editLabel}
               aria-invalid={view.error !== null ? true : undefined}
               title={fieldTitle}
@@ -396,7 +403,7 @@ export function BimPropertiesBody() {
                         <h5 className="bim-dock__pset-title">{block.pset}</h5>
                       </li>
                     )}
-                    {block.rows.map(row => renderRow(row))}
+                    {block.rows.map(row => renderRow(row, block.pset))}
                   </Fragment>
                 ))}
               </ul>
