@@ -179,10 +179,17 @@ fn a_patch_replays_the_whole_slot_with_its_sides_swapped() {
     )
     .expect("inverse");
     assert_eq!(db.view_templates(), None);
+    // Redo is the ordinary forward replay: before (None) is the current slot.
+    db.apply_view_templates_patches(std::slice::from_ref(&patch), TransactionId(3), "redo")
+        .expect("redo");
+    assert_eq!(db.view_templates(), Some(next.clone()));
+    // Replaying the same forward patch now that the slot already holds its
+    // after side is stale: before (None) no longer matches the table.
+    let revision = db.revision();
     let stale = db
         .apply_view_templates_patches(
             std::slice::from_ref(&patch),
-            TransactionId(3),
+            TransactionId(4),
             "already applied",
         )
         .expect_err("stale before slot");
@@ -190,6 +197,8 @@ fn a_patch_replays_the_whole_slot_with_its_sides_swapped() {
         format!("{stale:?}").contains("viewtemplates.stale_patch"),
         "{stale:?}"
     );
+    assert_eq!(db.revision(), revision);
+    assert_eq!(db.view_templates(), Some(next.clone()));
 }
 
 #[test]

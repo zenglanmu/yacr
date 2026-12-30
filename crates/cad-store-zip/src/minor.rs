@@ -136,7 +136,11 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_WORKSETS, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(
+            FORMAT_MINOR_VIEW_TEMPLATES,
+            cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(FORMAT_MINOR_WORKSETS, FORMAT_MINOR_VIEW_TEMPLATES - 1);
         assert_eq!(FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_WORKSETS - 1);
         assert_eq!(FORMAT_MINOR_PHASING, FORMAT_MINOR_COLOR_SCHEME - 1);
         assert_eq!(FORMAT_MINOR_REBAR_COVER, FORMAT_MINOR_PHASING - 1);
