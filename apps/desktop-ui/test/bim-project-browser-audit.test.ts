@@ -575,7 +575,7 @@ test('the browser body wires real commands, selection I/O, titles, styling and k
   assert.match(body, /const documentLabel = shell\.documentLabel \?\? null;/);
   assert.match(
     body,
-    /buildBrowserTree\(\s*shell\.status as BrowserHostStatus \| null,\s*documentLabel !== null,\s*\)/,
+    /buildBrowserTree\(\s*shell\.status as BrowserHostStatus \| null,\s*documentLabel !== null\s*\)/,
   );
   assert.match(body, /t\('bim\.dock\.browser\.no_document'\)/);
   assert.match(body, /t\('bim\.dock\.browser\.no_match'\)/);
