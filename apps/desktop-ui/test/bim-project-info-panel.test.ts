@@ -96,7 +96,8 @@ test('PROJECTINFO SET sends the canonical lowercase field token and trimmed valu
   );
   assert.equal(
     projectInfoSetCommand('address', '  12  Main   Street  '),
-    'PROJECTINFO SET address 12  Main   Street',
+    'PROJECTINFO SET address 12 Main Street',
+    'inner whitespace collapses to the host parser token join',
   );
   assert.equal(
     projectInfoSetCommand('CLIENT', 'Acme'),
@@ -142,7 +143,7 @@ test('blank, overlong and control-character values are refused', () => {
   assert.equal(projectInfoValueError('a'.repeat(PROJECT_INFO_VALUE_MAX_CHARS)), null);
 });
 
-test('value length counts characters, keeps inner spaces and the input case', () => {
+test('value length counts code points after collapsing inner whitespace and keeps the input case', () => {
   assert.equal(normalizedProjectInfoValue('  Shared - Level 1  '), 'Shared - Level 1');
   assert.equal(normalizedProjectInfoValue('\u56fe'.repeat(PROJECT_INFO_VALUE_MAX_CHARS)), '\u56fe'.repeat(PROJECT_INFO_VALUE_MAX_CHARS));
   assert.equal(normalizedProjectInfoValue('\u56fe'.repeat(PROJECT_INFO_VALUE_MAX_CHARS + 1)), null);
@@ -151,8 +152,17 @@ test('value length counts characters, keeps inner spaces and the input case', ()
     '\u{1F600}'.repeat(PROJECT_INFO_VALUE_MAX_CHARS),
   );
   assert.equal(normalizedProjectInfoValue('\u{1F600}'.repeat(PROJECT_INFO_VALUE_MAX_CHARS + 1)), null);
-  assert.equal(normalizedProjectInfoValue('  Me  You  '), 'Me  You');
-  assert.equal(projectInfoSetCommand('name', '  me  you  '), 'PROJECTINFO SET name me  you');
+  assert.equal(normalizedProjectInfoValue('  Me  You  '), 'Me You');
+  assert.equal(projectInfoSetCommand('name', '  me  you  '), 'PROJECTINFO SET name me you');
+  // The host parser collapses whitespace runs before counting, so a raw value
+  // longer than 256 that collapses to 256 is accepted, and the reverse bites.
+  const spaced = `${'a'.repeat(120)}${' '.repeat(40)}${'b'.repeat(120)}`;
+  assert.equal(normalizedProjectInfoValue(spaced), `${'a'.repeat(120)} ${'b'.repeat(120)}`);
+  assert.equal(
+    projectInfoSetCommand('name', spaced),
+    `PROJECTINFO SET name ${'a'.repeat(120)} ${'b'.repeat(120)}`,
+  );
+  assert.equal(normalizedProjectInfoValue(`${'a'.repeat(128)} ${'b'.repeat(128)}`), null);
 });
 
 test('PROJECTINFO CLEAR sends only the canonical field token', () => {
