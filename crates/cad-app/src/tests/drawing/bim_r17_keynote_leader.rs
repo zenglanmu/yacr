@@ -248,9 +248,7 @@ fn assert_keynote_leader_element(
         .collect();
     assert_eq!(
         names,
-        [
-            "Category", "Name", "Key", "Text", "X", "Y", "LeaderX", "LeaderY"
-        ]
+        ["Category", "Name", "Key", "Text", "X", "Y", "LeaderX", "LeaderY"]
     );
     assert_text(element, "Identity Data", "Category", "keynote");
     assert_text(element, "Identity Data", "Name", name);
@@ -288,13 +286,21 @@ fn keynote_leader_creates_text_and_leader_with_bim_and_one_undo_step() {
     );
     assert_eq!(depths(&app), (0, 0));
 
-    let outcome =
-        run(&mut app, &mut session, payload(1.25, -2.5, 4.0, 3.0, "EW-1")).expect("KEYNOTELEADER");
+    let outcome = run(
+        &mut app,
+        &mut session,
+        payload(1.25, -2.5, 4.0, 3.0, "EW-1"),
+    )
+    .expect("KEYNOTELEADER");
     let ids = entity_ids(&outcome);
     assert_eq!(ids.len(), 2, "one TEXT + one leader LINE per keynote");
     assert_eq!(
         ids,
-        outcome.objects.iter().map(|id| EntityId(id.0)).collect::<Vec<_>>(),
+        outcome
+            .objects
+            .iter()
+            .map(|id| EntityId(id.0))
+            .collect::<Vec<_>>(),
         "objects reports [TEXT, LINE]"
     );
     let (text_id, leader_id) = (ids[0], ids[1]);
@@ -359,7 +365,10 @@ fn keynote_leader_creates_text_and_leader_with_bim_and_one_undo_step() {
     // One undo removes the TEXT, the LINE and the BIM block; the fixture LINE
     // survives.
     step(&mut app, &mut session, CommandId::Undo);
-    assert!(drawing(&app).entity(text_id).is_none(), "undo removes the TEXT");
+    assert!(
+        drawing(&app).entity(text_id).is_none(),
+        "undo removes the TEXT"
+    );
     assert!(
         drawing(&app).entity(leader_id).is_none(),
         "undo removes the leader LINE"
@@ -413,8 +422,12 @@ fn keynote_leader_auto_names_increment_and_each_call_creates_new_pair() {
     let first = run(&mut app, &mut session, payload(0.0, 0.0, 2.0, 1.0, "A1"))
         .expect("first KEYNOTELEADER");
     let first_ids = entity_ids(&first);
-    let second = run(&mut app, &mut session, payload(10.0, 20.0, -1.0, 5.0, "1.2"))
-        .expect("second KEYNOTELEADER");
+    let second = run(
+        &mut app,
+        &mut session,
+        payload(10.0, 20.0, -1.0, 5.0, "1.2"),
+    )
+    .expect("second KEYNOTELEADER");
     let second_ids = entity_ids(&second);
     assert_eq!(first_ids.len(), 2);
     assert_eq!(second_ids.len(), 2);
@@ -535,12 +548,8 @@ fn keynote_leader_accepts_positive_negative_zero_and_boundary_offsets() {
 
     // Zero offset is allowed: label on anchor, zero-length leader LINE, both
     // rows and the BIM identity are still created.
-    let zero = run(
-        &mut app,
-        &mut session,
-        payload(2.0, 3.0, 0.0, 0.0, "ZERO"),
-    )
-    .expect("zero offset is a degenerate leader, not a refusal");
+    let zero = run(&mut app, &mut session, payload(2.0, 3.0, 0.0, 0.0, "ZERO"))
+        .expect("zero offset is a degenerate leader, not a refusal");
     let zero_ids = entity_ids(&zero);
     assert_eq!(zero_ids.len(), 2, "both rows are still created");
     assert_text_entity(
@@ -572,7 +581,13 @@ fn keynote_leader_accepts_positive_negative_zero_and_boundary_offsets() {
     let bound = run(
         &mut app,
         &mut session,
-        payload(1_000_000.0, -1_000_000.0, 1_000_000.0, -1_000_000.0, "BOUND"),
+        payload(
+            1_000_000.0,
+            -1_000_000.0,
+            1_000_000.0,
+            -1_000_000.0,
+            "BOUND",
+        ),
     )
     .expect("label position up to ±2e6 is accepted");
     let bound_ids = entity_ids(&bound);
@@ -639,13 +654,17 @@ fn keynote_leader_accepts_64_character_punctuated_and_trimmed_keys() {
     .expect("trimmed punctuated key");
     let second_ids = entity_ids(&second);
     assert_text_entity(
-        drawing(&app).entity(second_ids[0]).expect("punctuated TEXT"),
+        drawing(&app)
+            .entity(second_ids[0])
+            .expect("punctuated TEXT"),
         "EW-1.2/A_9:#",
         -4.5,
         4.75,
     );
     assert_leader_line(
-        drawing(&app).entity(second_ids[1]).expect("punctuated LINE"),
+        drawing(&app)
+            .entity(second_ids[1])
+            .expect("punctuated LINE"),
         p(-3.5, 4.25, 0.0),
         p(-4.5, 4.75, 0.0),
     );
@@ -672,7 +691,9 @@ fn keynote_leader_accepts_64_character_punctuated_and_trimmed_keys() {
     let third_ids = entity_ids(&third);
     let trimmed64 = "A".repeat(64);
     assert_text_entity(
-        drawing(&app).entity(third_ids[0]).expect("padded 64-char TEXT"),
+        drawing(&app)
+            .entity(third_ids[0])
+            .expect("padded 64-char TEXT"),
         &trimmed64,
         1.5,
         0.5,
@@ -715,7 +736,10 @@ fn keynote_leader_refuses_invalid_input_without_writing() {
         (payload(0.0, f64::NAN, 0.0, 0.0, "A1"), "keynoteleader.y"),
         (payload(0.0, 0.0, f64::NAN, 0.0, "A1"), "keynoteleader.dx"),
         (payload(0.0, 0.0, 0.0, f64::NAN, "A1"), "keynoteleader.dy"),
-        (payload(f64::INFINITY, 0.0, 0.0, 0.0, "A1"), "keynoteleader.x"),
+        (
+            payload(f64::INFINITY, 0.0, 0.0, 0.0, "A1"),
+            "keynoteleader.x",
+        ),
         (
             payload(0.0, f64::NEG_INFINITY, 0.0, 0.0, "A1"),
             "keynoteleader.y",
@@ -729,10 +753,7 @@ fn keynote_leader_refuses_invalid_input_without_writing() {
             "keynoteleader.dy",
         ),
         // Values beyond the ±1_000_000 extent.
-        (
-            payload(1_000_000.5, 0.0, 0.0, 0.0, "A1"),
-            "keynoteleader.x",
-        ),
+        (payload(1_000_000.5, 0.0, 0.0, 0.0, "A1"), "keynoteleader.x"),
         (
             payload(0.0, -1_000_000.5, 0.0, 0.0, "A1"),
             "keynoteleader.y",
@@ -746,15 +767,9 @@ fn keynote_leader_refuses_invalid_input_without_writing() {
             "keynoteleader.dy",
         ),
         (payload(f64::MAX, 0.0, 0.0, 0.0, "A1"), "keynoteleader.x"),
-        (
-            payload(0.0, -f64::MAX, 0.0, 0.0, "A1"),
-            "keynoteleader.y",
-        ),
+        (payload(0.0, -f64::MAX, 0.0, 0.0, "A1"), "keynoteleader.y"),
         (payload(0.0, 0.0, f64::MAX, 0.0, "A1"), "keynoteleader.dx"),
-        (
-            payload(0.0, 0.0, 0.0, -f64::MAX, "A1"),
-            "keynoteleader.dy",
-        ),
+        (payload(0.0, 0.0, 0.0, -f64::MAX, "A1"), "keynoteleader.dy"),
         // Empty/blank key (missing key at the command layer).
         (payload(0.0, 0.0, 1.0, 1.0, ""), "keynoteleader.key"),
         (payload(0.0, 0.0, 1.0, 1.0, "   "), "keynoteleader.key"),
@@ -769,14 +784,8 @@ fn keynote_leader_refuses_invalid_input_without_writing() {
         (payload(0.0, 0.0, 1.0, 1.0, "A\u{0}B"), "keynoteleader.key"),
         (payload(0.0, 0.0, 1.0, 1.0, "A\tB"), "keynoteleader.key"),
         (payload(0.0, 0.0, 1.0, 1.0, "A\nB"), "keynoteleader.key"),
-        (
-            payload(0.0, 0.0, 1.0, 1.0, "A\u{7f}B"),
-            "keynoteleader.key",
-        ),
-        (
-            payload(0.0, 0.0, 1.0, 1.0, "A\u{85}B"),
-            "keynoteleader.key",
-        ),
+        (payload(0.0, 0.0, 1.0, 1.0, "A\u{7f}B"), "keynoteleader.key"),
+        (payload(0.0, 0.0, 1.0, 1.0, "A\u{85}B"), "keynoteleader.key"),
         // Internal whitespace: the key must be a single non-blank token.
         (payload(0.0, 0.0, 1.0, 1.0, "A B"), "keynoteleader.key"),
         // Missing or wrong payloads.
@@ -878,8 +887,7 @@ fn keynote_leader_round_trips_through_snapshot_and_reopen() {
             ("Keynote 1", "EW-1", 12.5, -3.25, 4.0, -2.0, 16.5, -5.25),
             ("Keynote 2", "1.2", -4.0, 9.5, -1.5, 2.25, -5.5, 11.75),
         ];
-        for (index, (name, key, x, y, dx, dy, label_x, label_y)) in
-            expected.into_iter().enumerate()
+        for (index, (name, key, x, y, dx, dy, label_x, label_y)) in expected.into_iter().enumerate()
         {
             let (id, element) = rows[index];
             assert_keynote_leader_element(element, name, key, x, y, dx, dy);
@@ -898,10 +906,7 @@ fn keynote_leader_round_trips_through_snapshot_and_reopen() {
         assert_eq!(lines.len(), 2, "two persisted leader LINE rows");
         lines.sort_by_key(|entity| entity.id.0);
         let expected_lines = [
-            (
-                p(12.5, -3.25, 0.0),
-                p(16.5, -5.25, 0.0),
-            ),
+            (p(12.5, -3.25, 0.0), p(16.5, -5.25, 0.0)),
             (p(-4.0, 9.5, 0.0), p(-5.5, 11.75, 0.0)),
         ];
         for (line, (start, end)) in lines.iter().zip(expected_lines) {

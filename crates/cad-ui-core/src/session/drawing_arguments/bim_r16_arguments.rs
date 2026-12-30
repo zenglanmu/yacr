@@ -14,9 +14,7 @@
 //! The host owns every semantic check (coordinate range, viewport lookup,
 //! layer resolution and writes).
 
-use cad_app::{
-    ArchCommand, CommandId, CommandPayload, KeynoteLeaderInput, SpotElevationInput,
-};
+use cad_app::{ArchCommand, CommandId, CommandPayload, KeynoteLeaderInput, SpotElevationInput};
 
 /// Longest accepted keynote-leader key, in characters (after trimming).
 const KEYNOTELEADER_KEY_MAX_CHARS: usize = 64;

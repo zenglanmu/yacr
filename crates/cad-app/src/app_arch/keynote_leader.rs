@@ -160,17 +160,13 @@ impl Application {
         if !label_x.is_finite() {
             return Err(invalid(
                 "keynoteleader.x",
-                format!(
-                    "the KEYNOTELEADER label x (x + dx = {x} + {dx}) must be finite"
-                ),
+                format!("the KEYNOTELEADER label x (x + dx = {x} + {dx}) must be finite"),
             ));
         }
         if !label_y.is_finite() {
             return Err(invalid(
                 "keynoteleader.y",
-                format!(
-                    "the KEYNOTELEADER label y (y + dy = {y} + {dy}) must be finite"
-                ),
+                format!("the KEYNOTELEADER label y (y + dy = {y} + {dy}) must be finite"),
             ));
         }
         let anchor = Point3 { x, y, z: 0.0 };
@@ -201,8 +197,7 @@ impl Application {
             )],
         );
         // Fixed order: TEXT first (carries the BIM identity), LINE second.
-        let text =
-            text_entry(label, key.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
+        let text = text_entry(label, key.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
         let leader = ArchitectureEntry::new(SemanticGeometry::Line {
             start: anchor,
             end: label,

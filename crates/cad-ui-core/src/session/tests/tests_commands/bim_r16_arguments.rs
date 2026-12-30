@@ -83,7 +83,14 @@ fn keynote_leader_parser_takes_five_tokens_and_preserves_the_key_case() {
         ("1 2 3 4 A1", 1.0, 2.0, 3.0, 4.0, "A1"),
         ("-1.5 +2 3.25 4 EW-1", -1.5, 2.0, 3.25, 4.0, "EW-1"),
         ("0 0 0 0 Aa-9_2", 0.0, 0.0, 0.0, 0.0, "Aa-9_2"),
-        ("1000000 -1000000 1000000 1000000 K", 1000000.0, -1000000.0, 1000000.0, 1000000.0, "K"),
+        (
+            "1000000 -1000000 1000000 1000000 K",
+            1000000.0,
+            -1000000.0,
+            1000000.0,
+            1000000.0,
+            "K",
+        ),
     ] {
         assert_eq!(
             architecture(
@@ -127,7 +134,10 @@ fn keynote_leader_parser_takes_five_tokens_and_preserves_the_key_case() {
         ),
         &long_key,
     );
-    assert!(reason.starts_with("keynoteleader.key"), "{long_key:?}: {reason}");
+    assert!(
+        reason.starts_with("keynoteleader.key"),
+        "{long_key:?}: {reason}"
+    );
     for argument in [
         "",
         "1 2 3 4",
@@ -154,7 +164,10 @@ fn keynote_leader_parser_takes_five_tokens_and_preserves_the_key_case() {
         parse_keynote_leader_argument(control, &format!("KEYNOTELEADER {control}")),
         control,
     );
-    assert!(reason.starts_with("keynoteleader.key"), "{control:?}: {reason}");
+    assert!(
+        reason.starts_with("keynoteleader.key"),
+        "{control:?}: {reason}"
+    );
 }
 
 #[test]
@@ -174,16 +187,7 @@ fn spot_elevation_parser_takes_exactly_two_signed_decimals() {
             "{argument}"
         );
     }
-    for argument in [
-        "",
-        "1",
-        "1 2 3",
-        "x 2",
-        "1 y",
-        "NaN 2",
-        "1 2x",
-        "1.5.2 3",
-    ] {
+    for argument in ["", "1", "1 2 3", "x 2", "1 y", "NaN 2", "1 2x", "1.5.2 3"] {
         let reason = refusal(
             parse_spot_elevation_argument(argument, &format!("SPOTELEVATION {argument}")),
             argument,
@@ -200,9 +204,7 @@ fn the_session_round17_argument_methods_route_their_typed_lines() {
     let session = session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
     }));
-    if let Err(error) =
-        session.keynote_leader_argument("1 2 3 4 A1", "KEYNOTELEADER 1 2 3 4 A1")
-    {
+    if let Err(error) = session.keynote_leader_argument("1 2 3 4 A1", "KEYNOTELEADER 1 2 3 4 A1") {
         assert!(!error.starts_with("keynoteleader."), "{error}");
     }
     if let Err(error) = session.spot_elevation_argument("1 2", "SPOTELEVATION 1 2") {
