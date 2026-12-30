@@ -52,6 +52,7 @@ import { useNavRailState } from '../layout/nav-rail-state.ts';
 import { NavRail } from './NavRail.tsx';
 import { ThemeToggle } from './ThemeToggle.tsx';
 import { DomainSwitcher } from './DomainSwitcher.tsx';
+import './navigation-dock.css';
 
 export function NavigationDock() {
   const { t } = useI18n();

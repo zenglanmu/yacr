@@ -13,11 +13,11 @@
 // ring and a highlighted face, drawn from the host's own camera basis
 // (`cad_status.view` through the volatile store, so a free orbit re-renders only
 // this leaf and never the shell). Every application domain uses the same
-// AutoCAD-style cube — there is no domain-dependent shape branch. A new `Vec3`
+// reference-style cube — there is no domain-dependent shape branch. A new `Vec3`
 // basis per host frame is the only redraw trigger; there is no animation loop
 // and no invented camera.
 //
-// Interaction is split in two, like AutoCAD's own cube:
+// Interaction is split in two, like the reference cube:
 //
 //   * a click on a visible face (a pointer movement under `CLICK_SLOP_PX`) is the
 //     corresponding **standard view**, sent through `runStandardView` with the

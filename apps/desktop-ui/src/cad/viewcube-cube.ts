@@ -1,7 +1,7 @@
-// The AutoCAD-style orientation cube with compass: the same six standard views,
+// The reference-style orientation cube with compass: the same six standard views,
 // projected as quad faces with per-face shading, an inner bevel, upright face
 // labels and a decorative compass ring. It is the widget for **every** domain —
-// AutoCAD's ViewCube is a cube, never a sphere.
+// the orientation widget is a cube, never a sphere.
 import type { StandardViewName } from './view3d.ts';
 import type { Vec3, ViewCubeBasis } from './viewcube.ts';
 import { FRONT_DEPTH_EPSILON, SPHERE_DIRECTIONS, boxSize } from './viewcube-sphere.ts';
@@ -36,8 +36,8 @@ export function drawCube(
   drawCompass(ctx, basis, size, palette, fontFamily);
 
   const faces = projectCube(basis, size);
-  const cornerRadius = Math.max(1.5, size * 0.022);
-  const baseFont = Math.max(7, Math.min(11, Math.round(size * 0.088)));
+  const cornerRadius = Math.max(1.5, size * 0.03);
+  const baseFont = Math.max(8, Math.min(12, Math.round(size * 0.086)));
   for (const face of faces) {
     if (!face.visible) continue;
     const label = state.labels?.[face.id] ?? face.label;
@@ -94,7 +94,7 @@ export function drawCube(
     const maxWidth = shortestEdge(face.polygon) * 0.82;
     const fontSize = fitLabelFont(ctx, label, baseFont, maxWidth, fontFamily);
     ctx.save();
-    ctx.font = `600 ${fontSize}px ${fontFamily}`;
+    ctx.font = `700 ${fontSize}px ${fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isDisabled ? palette.textDisabled : palette.text;
