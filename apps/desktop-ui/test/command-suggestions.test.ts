@@ -234,6 +234,15 @@ test('round-31 MULLION is suggested by the MUL prefix and marked supported', () 
   }
 });
 
+test('round-36 MULLIONH is suggested by the MULLIONH prefix and marked supported', () => {
+  for (const query of ['MULLIONH', 'MULLION', 'MULLIO', 'MULLI', 'MULL', 'MUL']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'MULLIONH');
+    assert.ok(row, `MULLIONH is suggested for ${query}`);
+    assert.equal(row.supported, true, `MULLIONH is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

@@ -34,7 +34,7 @@ pub use command_payload::{
     EquipmentInput, FamilyTypeEditInput, FamilyTypeInput, FootingInput, GlobalParamInput,
     GridInput, HostedOpeningInput, KeynoteInput, KeynoteKeyInput, KeynoteLeaderInput, LegendInput,
     LegendRefreshInput, LevelEditInput, LevelInput, LineInput, MassInput, MemberInput, MiterInput,
-    ModifyConnectionInput, MullionInput, OpeningFreeInput, OpeningProfileInput,
+    ModifyConnectionInput, MullionHInput, MullionInput, OpeningFreeInput, OpeningProfileInput,
     OpeningProfileSlabInput, PhasingInput, PileFoundationInput, PipeFittingInput, PipeInput,
     PlateInput, PrecastConnectionInput, PrecastElementInput, PrecastSegmentInput, ProjectInfoInput,
     RailingInput, RampInput, RebarCoverInput, RebarInput, RebarSetInput, RectInput,

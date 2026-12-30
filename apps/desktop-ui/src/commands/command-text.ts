@@ -363,6 +363,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // name is user data stored verbatim, so the tail keeps its typed spelling,
   // case and inner spaces.
   MULLION: () => true,
+  // `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]`: the optional
+  // name is user data stored verbatim, so the tail keeps its typed spelling,
+  // case and inner spaces.
+  MULLIONH: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

@@ -77,6 +77,7 @@ pub(crate) use bim_r23_arguments::parse_assembly_argument;
 pub(crate) use bim_r24_arguments::{parse_assembly_delete_argument, parse_assembly_list_argument};
 pub(crate) use bim_r25_arguments::parse_assembly_rename_argument;
 pub(crate) use bim_r26_arguments::parse_mullion_argument;
+pub(crate) use bim_r26_arguments::parse_mullion_h_argument;
 pub(crate) use bim_r2_arguments::{
     parse_bim_zone_argument, parse_building_pad_argument, parse_callout_argument,
     parse_color_fill_legend_argument, parse_duplicate_view_argument, parse_hvac_zone_argument,

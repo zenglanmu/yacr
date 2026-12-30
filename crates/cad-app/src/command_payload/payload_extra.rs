@@ -12,6 +12,8 @@ mod assembly;
 pub use assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
 mod mullion;
 pub use mullion::MullionInput;
+mod mullion_h;
+pub use mullion_h::MullionHInput;
 mod component_pattern;
 mod family_type;
 pub use family_type::FamilyTypeInput;

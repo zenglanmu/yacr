@@ -160,6 +160,7 @@ import {
   isFamilyTypeArgument,
   isFamilyTypeEditArgument,
   isMullionArgument,
+  isMullionHArgument,
   isProjectInfoArgument,
   isSetTypeArgument,
 } from './argument-extras-grammar.ts';
@@ -769,5 +770,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   MULLION: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isMullionArgument(argument),
+  }),
+  // Round-36 BIM: one exact horizontal mullion solid.
+  MULLIONH: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isMullionHArgument(argument),
   }),
 });

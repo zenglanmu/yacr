@@ -564,4 +564,14 @@ export function isMullionArgument(argument: string): boolean {
   const name = parts.slice(6).join(' ').trim();
   return name.length > 0 && Array.from(name).length <= 64;
 }
+
+/**
+ * `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]`: the same local
+ * shape as `MULLION` — six finite signed decimals plus an optional
+ * `1..=64`-character name without control characters. The coordinate/size
+ * bounds and the name rules stay the host's (`mullionh.*`).
+ */
+export function isMullionHArgument(argument: string): boolean {
+  return isMullionArgument(argument);
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

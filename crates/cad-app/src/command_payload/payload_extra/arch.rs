@@ -3,8 +3,8 @@
 //! `FLOOR`/`ROOF`).
 use super::assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
 use super::family_type::FamilyTypeInput;
-use super::mullion::MullionInput;
 use super::project_info::ProjectInfoInput;
+use super::{mullion::MullionInput, mullion_h::MullionHInput};
 use cad_domain::Point3;
 /// The architecture/datum/view command payloads.
 ///
@@ -176,6 +176,8 @@ pub enum ArchCommand {
     AssemblyRename(AssemblyRenameInput),
     /// Round-31 BIM: one exact vertical mullion solid.
     Mullion(MullionInput),
+    /// Round-36 BIM: one exact horizontal mullion solid.
+    MullionH(MullionHInput),
 }
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
@@ -283,7 +285,6 @@ pub struct GridInput {
 pub struct RoomInput {
     pub name: String,
 }
-
 /// `RAILING <x1> <y1> <x2> <y2> <height> <spacing> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RailingInput {
@@ -293,7 +294,6 @@ pub struct RailingInput {
     pub spacing: f64,
     pub name: Option<String>,
 }
-
 /// `TRUSS <x1> <y1> <x2> <y2> <height> <panels> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrussInput {

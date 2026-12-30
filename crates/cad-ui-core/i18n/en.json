@@ -11495,7 +11495,7 @@
   "bim.assembly.rename": "Rename Assembly",
   "bim.assembly.rename_apply": "OK",
   "bim.mullion.title": "Mullion",
-  "bim.mullion.hint": "Enter the position and section size to create a vertical mullion.",
+  "bim.mullion.hint": "Enter the position and section size to create a vertical or horizontal mullion.",
   "bim.mullion.x": "X",
   "bim.mullion.y": "Y",
   "bim.mullion.z": "Z",
@@ -11504,5 +11504,10 @@
   "bim.mullion.depth": "Depth",
   "bim.mullion.name": "Name (optional)",
   "bim.mullion.create": "Create Mullion",
-  "bim.mullion.invalid": "Enter valid mullion coordinates, sizes and name."
+  "bim.mullion.invalid": "Enter valid mullion coordinates, sizes and name.",
+  "bim.mullion.orientation": "Orientation",
+  "bim.mullion.vertical": "Vertical",
+  "bim.mullion.horizontal": "Horizontal",
+  "bim.mullion.length": "Length",
+  "bim.mullion.horizontal_title": "Horizontal Mullion"
 }
