@@ -240,7 +240,7 @@ test('a status object refresh keeps the draft; sheet id or host value changes re
 test('changing sheets clears the previous error, notice and failed-field mark', async () => {
   const source = await readModule(PATH);
   const match = source.match(
-    /useEffect\(\(\) => \{\s*(setError\(''\);)\s*(setNotice\(''\);)\s*(setFailedField\(null\);)\s*\}, \[sheetId\]\);/,
+    /useEffect\(\(\) => \{\s*(setError\(''\);\s*setNotice\(''\);\s*setFailedField\(null\);)\s*\}, \[sheetId\]\);/,
   );
   assert.ok(match, 'the sheet-switch feedback reset effect stays extractable');
   const calls = [];
