@@ -11,12 +11,16 @@
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
+  annotationTagName,
   areaBoundaryCommand,
   areaBoundaryInputError,
   areaTagCommand,
   areaTagInputError,
+  isAnnotationCoordinate,
+  isPropertyLineSize,
   keynoteCommand,
   keynoteInputError,
+  keynoteKey,
   keynoteLeaderCommand,
   keynoteLeaderInputError,
   propertyLineCommand,
@@ -38,10 +42,15 @@ interface AnnotationFieldProps {
   readonly onChange: (value: string) => void;
   readonly inputMode?: 'decimal' | 'text';
   readonly wide?: boolean;
+  readonly invalid?: boolean;
+}
+
+function anyTyped(...values: string[]): boolean {
+  return values.some(value => value.trim() !== '');
 }
 
 function AnnotationField(props: AnnotationFieldProps) {
-  const { label, value, onChange, inputMode, wide } = props;
+  const { label, value, onChange, inputMode, wide, invalid } = props;
   return (
     <label
       className={
@@ -56,7 +65,9 @@ function AnnotationField(props: AnnotationFieldProps) {
         type="text"
         inputMode={inputMode ?? 'decimal'}
         value={value}
+        title={label}
         aria-label={label}
+        aria-invalid={invalid ? true : undefined}
         onChange={event => onChange(event.currentTarget.value)}
       />
     </label>
@@ -123,6 +134,16 @@ export function BimAnnotationToolsBody() {
   const spaceTagError = spaceTagInputError(spaceTagX, spaceTagY, spaceTagName);
   const roomTagError = roomTagInputError(roomTagX, roomTagY, roomTagName);
 
+  const roomTyped = anyTyped(roomX1, roomY1, roomX2, roomY2);
+  const areaTyped = anyTyped(areaX1, areaY1, areaX2, areaY2);
+  const propertyTyped = anyTyped(propertyX, propertyY, propertyWidth, propertyHeight);
+  const keynoteTyped = anyTyped(keynoteX, keynoteY, keynoteKey);
+  const leaderTyped = anyTyped(leaderX, leaderY, leaderDx, leaderDy, leaderKey);
+  const spotTyped = anyTyped(spotX, spotY);
+  const areaTagTyped = anyTyped(areaTagX, areaTagY, areaTagName);
+  const spaceTagTyped = anyTyped(spaceTagX, spaceTagY, spaceTagName);
+  const roomTagTyped = anyTyped(roomTagX, roomTagY, roomTagName);
+
   return (
     <div className="bim-annotationtools">
       <h3 className="bim-annotationtools__title">{t('bim.annotationtools.title')}</h3>
@@ -131,13 +152,36 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group" aria-label={t('bim.annotationtools.roomseparator')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.annotationtools.roomseparator')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x1')} value={roomX1} onChange={setRoomX1} />
-          <AnnotationField label={t('bim.annotationtools.y1')} value={roomY1} onChange={setRoomY1} />
-          <AnnotationField label={t('bim.annotationtools.x2')} value={roomX2} onChange={setRoomX2} />
-          <AnnotationField label={t('bim.annotationtools.y2')} value={roomY2} onChange={setRoomY2} />
+          <AnnotationField
+            label={t('bim.annotationtools.x1')}
+            value={roomX1}
+            onChange={setRoomX1}
+            invalid={roomTyped && !isAnnotationCoordinate(roomX1)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y1')}
+            value={roomY1}
+            onChange={setRoomY1}
+            invalid={roomTyped && !isAnnotationCoordinate(roomY1)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.x2')}
+            value={roomX2}
+            onChange={setRoomX2}
+            invalid={roomTyped && !isAnnotationCoordinate(roomX2)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y2')}
+            value={roomY2}
+            onChange={setRoomY2}
+            invalid={roomTyped && !isAnnotationCoordinate(roomY2)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={roomCommand === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.annotationtools.roomseparator')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.annotationtools.roomseparator')} ${t('bim.annotationtools.apply')}`}
             disabled={roomCommand === null}
             onClick={() => {
@@ -155,13 +199,36 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group" aria-label={t('bim.annotationtools.areaboundary')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.annotationtools.areaboundary')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x1')} value={areaX1} onChange={setAreaX1} />
-          <AnnotationField label={t('bim.annotationtools.y1')} value={areaY1} onChange={setAreaY1} />
-          <AnnotationField label={t('bim.annotationtools.x2')} value={areaX2} onChange={setAreaX2} />
-          <AnnotationField label={t('bim.annotationtools.y2')} value={areaY2} onChange={setAreaY2} />
+          <AnnotationField
+            label={t('bim.annotationtools.x1')}
+            value={areaX1}
+            onChange={setAreaX1}
+            invalid={areaTyped && !isAnnotationCoordinate(areaX1)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y1')}
+            value={areaY1}
+            onChange={setAreaY1}
+            invalid={areaTyped && !isAnnotationCoordinate(areaY1)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.x2')}
+            value={areaX2}
+            onChange={setAreaX2}
+            invalid={areaTyped && !isAnnotationCoordinate(areaX2)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y2')}
+            value={areaY2}
+            onChange={setAreaY2}
+            invalid={areaTyped && !isAnnotationCoordinate(areaY2)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={areaCommand === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.annotationtools.areaboundary')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.annotationtools.areaboundary')} ${t('bim.annotationtools.apply')}`}
             disabled={areaCommand === null}
             onClick={() => {
@@ -179,13 +246,36 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group" aria-label={t('bim.annotationtools.propertyline')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.annotationtools.propertyline')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x')} value={propertyX} onChange={setPropertyX} />
-          <AnnotationField label={t('bim.annotationtools.y')} value={propertyY} onChange={setPropertyY} />
-          <AnnotationField label={t('bim.annotationtools.width')} value={propertyWidth} onChange={setPropertyWidth} />
-          <AnnotationField label={t('bim.annotationtools.height')} value={propertyHeight} onChange={setPropertyHeight} />
+          <AnnotationField
+            label={t('bim.annotationtools.x')}
+            value={propertyX}
+            onChange={setPropertyX}
+            invalid={propertyTyped && !isAnnotationCoordinate(propertyX)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y')}
+            value={propertyY}
+            onChange={setPropertyY}
+            invalid={propertyTyped && !isAnnotationCoordinate(propertyY)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.width')}
+            value={propertyWidth}
+            onChange={setPropertyWidth}
+            invalid={propertyTyped && !isPropertyLineSize(propertyWidth)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.height')}
+            value={propertyHeight}
+            onChange={setPropertyHeight}
+            invalid={propertyTyped && !isPropertyLineSize(propertyHeight)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={propertyCommand === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.annotationtools.propertyline')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.annotationtools.propertyline')} ${t('bim.annotationtools.apply')}`}
             disabled={propertyCommand === null}
             onClick={() => {
@@ -203,17 +293,31 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group" aria-label={t('bim.annotationtools.keynote')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.annotationtools.keynote')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x')} value={keynoteX} onChange={setKeynoteX} />
-          <AnnotationField label={t('bim.annotationtools.y')} value={keynoteY} onChange={setKeynoteY} />
+          <AnnotationField
+            label={t('bim.annotationtools.x')}
+            value={keynoteX}
+            onChange={setKeynoteX}
+            invalid={keynoteTyped && !isAnnotationCoordinate(keynoteX)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y')}
+            value={keynoteY}
+            onChange={setKeynoteY}
+            invalid={keynoteTyped && !isAnnotationCoordinate(keynoteY)}
+          />
           <AnnotationField
             label={t('bim.annotationtools.key')}
             value={keynoteKey}
             onChange={setKeynoteKey}
             inputMode="text"
+            invalid={keynoteTyped && keynoteKey(keynoteKey) === null}
           />
           <button
             type="button"
             className="concept-panel__action"
+            title={noteCommand === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.annotationtools.keynote')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.annotationtools.keynote')} ${t('bim.annotationtools.apply')}`}
             disabled={noteCommand === null}
             onClick={() => {
@@ -231,19 +335,43 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group bim-annotationtools__group--leader" aria-label={t('bim.item.keynote_leader')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.item.keynote_leader')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x')} value={leaderX} onChange={setLeaderX} />
-          <AnnotationField label={t('bim.annotationtools.y')} value={leaderY} onChange={setLeaderY} />
-          <AnnotationField label={t('bim.annotationtools.dx')} value={leaderDx} onChange={setLeaderDx} />
-          <AnnotationField label={t('bim.annotationtools.dy')} value={leaderDy} onChange={setLeaderDy} />
+          <AnnotationField
+            label={t('bim.annotationtools.x')}
+            value={leaderX}
+            onChange={setLeaderX}
+            invalid={leaderTyped && !isAnnotationCoordinate(leaderX)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y')}
+            value={leaderY}
+            onChange={setLeaderY}
+            invalid={leaderTyped && !isAnnotationCoordinate(leaderY)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.dx')}
+            value={leaderDx}
+            onChange={setLeaderDx}
+            invalid={leaderTyped && !isAnnotationCoordinate(leaderDx)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.dy')}
+            value={leaderDy}
+            onChange={setLeaderDy}
+            invalid={leaderTyped && !isAnnotationCoordinate(leaderDy)}
+          />
           <AnnotationField
             label={t('bim.annotationtools.key')}
             value={leaderKey}
             onChange={setLeaderKey}
             inputMode="text"
+            invalid={leaderTyped && keynoteKey(leaderKey) === null}
           />
           <button
             type="button"
             className="concept-panel__action"
+            title={leaderCommand === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.item.keynote_leader')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.keynote_leader')} ${t('bim.annotationtools.apply')}`}
             disabled={leaderCommand === null}
             onClick={() => {
@@ -261,11 +389,24 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group bim-annotationtools__group--spot" aria-label={t('bim.item.spot_coordinate')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.item.spot_coordinate')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x')} value={spotX} onChange={setSpotX} />
-          <AnnotationField label={t('bim.annotationtools.y')} value={spotY} onChange={setSpotY} />
+          <AnnotationField
+            label={t('bim.annotationtools.x')}
+            value={spotX}
+            onChange={setSpotX}
+            invalid={spotTyped && !isAnnotationCoordinate(spotX)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y')}
+            value={spotY}
+            onChange={setSpotY}
+            invalid={spotTyped && !isAnnotationCoordinate(spotY)}
+          />
           <button
             type="button"
             className="concept-panel__action"
+            title={spotCommand === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.item.spot_coordinate')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.spot_coordinate')} ${t('bim.annotationtools.apply')}`}
             disabled={spotCommand === null}
             onClick={() => {
@@ -283,18 +424,32 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group bim-annotationtools__group--areatag" aria-label={t('bim.item.area_tag')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.item.area_tag')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x')} value={areaTagX} onChange={setAreaTagX} />
-          <AnnotationField label={t('bim.annotationtools.y')} value={areaTagY} onChange={setAreaTagY} />
+          <AnnotationField
+            label={t('bim.annotationtools.x')}
+            value={areaTagX}
+            onChange={setAreaTagX}
+            invalid={areaTagTyped && !isAnnotationCoordinate(areaTagX)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y')}
+            value={areaTagY}
+            onChange={setAreaTagY}
+            invalid={areaTagTyped && !isAnnotationCoordinate(areaTagY)}
+          />
           <AnnotationField
             label={t('bim.annotationtools.name')}
             value={areaTagName}
             onChange={setAreaTagName}
             inputMode="text"
             wide
+            invalid={areaTagTyped && annotationTagName(areaTagName) === null}
           />
           <button
             type="button"
             className="concept-panel__action"
+            title={areaTagLine === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.item.area_tag')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.area_tag')} ${t('bim.annotationtools.apply')}`}
             disabled={areaTagLine === null}
             onClick={() => {
@@ -312,18 +467,32 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group bim-annotationtools__group--spacetag" aria-label={t('bim.item.space_tag')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.item.space_tag')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x')} value={spaceTagX} onChange={setSpaceTagX} />
-          <AnnotationField label={t('bim.annotationtools.y')} value={spaceTagY} onChange={setSpaceTagY} />
+          <AnnotationField
+            label={t('bim.annotationtools.x')}
+            value={spaceTagX}
+            onChange={setSpaceTagX}
+            invalid={spaceTagTyped && !isAnnotationCoordinate(spaceTagX)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y')}
+            value={spaceTagY}
+            onChange={setSpaceTagY}
+            invalid={spaceTagTyped && !isAnnotationCoordinate(spaceTagY)}
+          />
           <AnnotationField
             label={t('bim.annotationtools.name')}
             value={spaceTagName}
             onChange={setSpaceTagName}
             inputMode="text"
             wide
+            invalid={spaceTagTyped && annotationTagName(spaceTagName) === null}
           />
           <button
             type="button"
             className="concept-panel__action"
+            title={spaceTagLine === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.item.space_tag')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.space_tag')} ${t('bim.annotationtools.apply')}`}
             disabled={spaceTagLine === null}
             onClick={() => {
@@ -341,18 +510,32 @@ export function BimAnnotationToolsBody() {
       <section className="bim-annotationtools__group bim-annotationtools__group--roomtag" aria-label={t('bim.item.room_tag')}>
         <h4 className="bim-annotationtools__group-title">{t('bim.item.room_tag')}</h4>
         <div className="bim-annotationtools__fields">
-          <AnnotationField label={t('bim.annotationtools.x')} value={roomTagX} onChange={setRoomTagX} />
-          <AnnotationField label={t('bim.annotationtools.y')} value={roomTagY} onChange={setRoomTagY} />
+          <AnnotationField
+            label={t('bim.annotationtools.x')}
+            value={roomTagX}
+            onChange={setRoomTagX}
+            invalid={roomTagTyped && !isAnnotationCoordinate(roomTagX)}
+          />
+          <AnnotationField
+            label={t('bim.annotationtools.y')}
+            value={roomTagY}
+            onChange={setRoomTagY}
+            invalid={roomTagTyped && !isAnnotationCoordinate(roomTagY)}
+          />
           <AnnotationField
             label={t('bim.annotationtools.name')}
             value={roomTagName}
             onChange={setRoomTagName}
             inputMode="text"
             wide
+            invalid={roomTagTyped && annotationTagName(roomTagName) === null}
           />
           <button
             type="button"
             className="concept-panel__action"
+            title={roomTagLine === null
+              ? t('bim.annotationtools.invalid')
+              : `${t('bim.item.room_tag')} ${t('bim.annotationtools.apply')}`}
             aria-label={`${t('bim.item.room_tag')} ${t('bim.annotationtools.apply')}`}
             disabled={roomTagLine === null}
             onClick={() => {

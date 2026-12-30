@@ -19,6 +19,9 @@ export const DATUM_TOOLS_INVALID_KEY = 'bim.datumtools.invalid';
 /** Longest accepted scope-box name, in characters (after trimming). */
 export const DATUM_NAME_MAX_CHARS = 64;
 
+/** Largest absolute coordinate the host accepts. */
+export const DATUM_TOOLS_MAX_EXTENT = 1_000_000;
+
 /** The project-base-point and survey-point groups' raw field text. */
 export interface DatumPointInput {
   readonly x: string;
@@ -69,6 +72,20 @@ function signedToken(text: string): string | null {
   return isSignedDecimal(trimmed) ? trimmed : null;
 }
 
+function boundedSignedToken(text: string): string | null {
+  const token = signedToken(text);
+  if (token === null) return null;
+  return Math.abs(Number(token)) <= DATUM_TOOLS_MAX_EXTENT ? token : null;
+}
+
+/**
+ * Whether `text` is one finite signed decimal within the host's
+ * `±1_000_000` architecture extent. The raw field is trimmed first.
+ */
+export function isDatumCoordinate(text: string): boolean {
+  return boundedSignedToken(text) !== null;
+}
+
 function anyTyped(values: readonly string[]): boolean {
   return values.some(value => value.trim() !== '');
 }
@@ -76,53 +93,56 @@ function anyTyped(values: readonly string[]): boolean {
 /**
  * Trimmed scope-box name, or null when it violates the host's name contract:
  * 1..=64 characters (code points) without control characters. Spaces are
- * allowed inside the name; the host accepts the trimmed remainder as one
- * multi-token name.
+ * allowed inside the name; internal whitespace runs collapse to one space so
+ * `SCOPEBOX` (whose host parser joins the remaining tokens with single
+ * spaces) and `SCOPECROP` (whose host parser keeps the remainder verbatim)
+ * address the same stored name.
  */
 export function datumName(raw: string): string | null {
   const name = raw.trim();
   if (name === '') return null;
-  if ([...name].length > DATUM_NAME_MAX_CHARS) return null;
   if (CONTROL_CHARACTER.test(name)) return null;
-  return name;
+  const collapsed = name.split(/\s+/u).join(' ');
+  if ([...collapsed].length > DATUM_NAME_MAX_CHARS) return null;
+  return collapsed;
 }
 
 /**
  * `PROJECTBASEPOINT <x> <y> <z>`, or null when any field is not a finite
- * signed decimal.
+ * signed decimal within `±1_000_000`.
  */
 export function projectBasePointCommand(input: DatumPointInput): string | null {
-  const x = signedToken(input.x);
-  const y = signedToken(input.y);
-  const z = signedToken(input.z);
+  const x = boundedSignedToken(input.x);
+  const y = boundedSignedToken(input.y);
+  const z = boundedSignedToken(input.z);
   if (x === null || y === null || z === null) return null;
   return `PROJECTBASEPOINT ${x} ${y} ${z}`;
 }
 
 /**
  * `SURVEYPOINT <x> <y> <z>`, or null when any field is not a finite signed
- * decimal.
+ * decimal within `±1_000_000`.
  */
 export function surveyPointCommand(input: DatumPointInput): string | null {
-  const x = signedToken(input.x);
-  const y = signedToken(input.y);
-  const z = signedToken(input.z);
+  const x = boundedSignedToken(input.x);
+  const y = boundedSignedToken(input.y);
+  const z = boundedSignedToken(input.z);
   if (x === null || y === null || z === null) return null;
   return `SURVEYPOINT ${x} ${y} ${z}`;
 }
 
 /**
  * `SCOPEBOX <x1> <y1> <x2> <y2> [name...]`, or null when any coordinate is
- * not a finite signed decimal, both X corners (or both Y corners) are
- * numerically equal (zero width/height), or a non-blank name violates the
- * name contract. A blank name omits the trailing name; the host then
- * auto-names the box.
+ * not a finite signed decimal within `±1_000_000`, both X corners (or both Y
+ * corners) are numerically equal (zero width/height), or a non-blank name
+ * violates the name contract. A blank name omits the trailing name; the host
+ * then auto-names the box.
  */
 export function scopeBoxCommand(input: ScopeBoxInput): string | null {
-  const x1 = signedToken(input.x1);
-  const y1 = signedToken(input.y1);
-  const x2 = signedToken(input.x2);
-  const y2 = signedToken(input.y2);
+  const x1 = boundedSignedToken(input.x1);
+  const y1 = boundedSignedToken(input.y1);
+  const x2 = boundedSignedToken(input.x2);
+  const y2 = boundedSignedToken(input.y2);
   if (x1 === null || y1 === null || x2 === null || y2 === null) return null;
   if (Number(x1) === Number(x2)) return null;
   if (Number(y1) === Number(y2)) return null;
@@ -135,16 +155,16 @@ export function scopeBoxCommand(input: ScopeBoxInput): string | null {
 
 /**
  * `SECTIONBOX <x1> <y1> <z1> <x2> <y2> <z2>`, or null when any coordinate is
- * not a finite signed decimal or any axis has zero thickness (the two corner
- * values along that axis are numerically equal).
+ * not a finite signed decimal within `±1_000_000` or any axis has zero
+ * thickness (the two corner values along that axis are numerically equal).
  */
 export function sectionBoxCommand(input: SectionBoxInput): string | null {
-  const x1 = signedToken(input.x1);
-  const y1 = signedToken(input.y1);
-  const z1 = signedToken(input.z1);
-  const x2 = signedToken(input.x2);
-  const y2 = signedToken(input.y2);
-  const z2 = signedToken(input.z2);
+  const x1 = boundedSignedToken(input.x1);
+  const y1 = boundedSignedToken(input.y1);
+  const z1 = boundedSignedToken(input.z1);
+  const x2 = boundedSignedToken(input.x2);
+  const y2 = boundedSignedToken(input.y2);
+  const z2 = boundedSignedToken(input.z2);
   if (x1 === null || y1 === null || z1 === null || x2 === null || y2 === null || z2 === null) {
     return null;
   }
