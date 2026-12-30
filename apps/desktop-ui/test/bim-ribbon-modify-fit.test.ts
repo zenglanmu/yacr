@@ -90,8 +90,12 @@ function declarations(body) {
 }
 
 function px(value) {
-  const match = /(-?\d+(?:\.\d+)?)px/.exec(value ?? '');
+  // CSS shorthands write a zero length as bare `0` (`padding: 2px 4px 0`,
+  // `padding: 0 5px`), so accept unitless zero alongside `Npx`; any other
+  // unitless number is still rejected rather than silently read as px.
+  const match = /^(-?\d+(?:\.\d+)?)(px)?(?:\s|$)/.exec(String(value ?? '').trim());
   assert.ok(match, `expected a px value, got: ${value}`);
+  assert.ok(match[2] === 'px' || Number(match[1]) === 0, `expected a px value, got: ${value}`);
   return Number(match[1]);
 }
 
