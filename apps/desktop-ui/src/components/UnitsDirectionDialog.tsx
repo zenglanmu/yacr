@@ -7,7 +7,7 @@
 // `UNITS ANGLE DIRECTION <preset|other X> <CW|CCW>` (preserving the document's
 // current clockwise sense). Pick an Angle needs interactive picking and has no
 // host model, so it stays disabled without inventing a value.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -37,27 +37,85 @@ function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirectionDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
   const [draft, setDraft] = useState<DirectionDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const initialRef = useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const activeDraft = draft ?? (units ? directionDraft(units) : null);
   const plan = units && activeDraft ? directionPlan(units, activeDraft) : null;
   const errorKey = activeDraft ? directionDraftErrorKey(activeDraft) : null;
 
   useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    (initialRef.current ?? dialogRef.current)?.focus?.({ preventScroll: true });
+    return () => {
+      const target = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (target && document.contains(target) && typeof target.focus === 'function') {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          // The opener may have unmounted with the dialog owner.
+        }
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') {
+        if (busy) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const node = dialogRef.current;
+      if (!node) return;
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        node.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && node.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        event.stopPropagation();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        event.stopPropagation();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [busy, onClose]);
 
   function update(next: Partial<DirectionDraft>) {
     if (!units || !activeDraft) return;
@@ -92,24 +150,33 @@ export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirecti
   }
 
   const disabled = busy || units === null || activeDraft === null;
+  const describedBy = [
+    errorKey !== null ? 'units-direction-plan-error' : null,
+    error !== null ? 'units-direction-error' : null,
+  ].filter(Boolean).join(' ');
 
   return createPortal(
     <div
       className="units-direction__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
     >
       <section
+        ref={dialogRef}
         className="units-direction"
         role="dialog"
         aria-modal="true"
         aria-labelledby="units-direction-heading"
+        aria-describedby={describedBy.length > 0 ? describedBy : undefined}
         data-testid="units-direction-dialog"
+        tabIndex={-1}
       >
         <header className="units-direction__head">
           <h2 id="units-direction-heading">
             <Icon name="settings" size={15} />{t('units_direction.title')}
           </h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+          <IconButton icon="close" size="xs" label={t('dialog.options.close')} disabled={busy} onClick={onClose} />
         </header>
         <div className="units-direction__body">
           {units === null || activeDraft === null ? (
@@ -118,9 +185,10 @@ export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirecti
             <form id="units-direction-form" className="units-direction__form" onSubmit={event => { void apply(event); }}>
               <fieldset className="units-direction__group">
                 <legend>{t('units_direction.base_angle')}</legend>
-                {BASE_ANGLE_OPTIONS.map(option => (
+                {BASE_ANGLE_OPTIONS.map((option, index) => (
                   <label className="units-direction__radio" key={option.preset}>
                     <input
+                      ref={index === 0 ? initialRef : undefined}
                       type="radio"
                       name="units-direction-preset"
                       value={option.preset}
@@ -162,10 +230,10 @@ export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirecti
                 </div>
               </fieldset>
               {errorKey !== null ? (
-                <p className="units-direction__error" role="alert">{t(errorKey)}</p>
+                <p id="units-direction-plan-error" className="units-direction__error" role="alert">{t(errorKey)}</p>
               ) : null}
               {error !== null ? (
-                <p className="units-direction__error" role="alert">{error}</p>
+                <p id="units-direction-error" className="units-direction__error" role="alert">{error}</p>
               ) : null}
               <footer className="units-direction__footer">
                 <Button
@@ -189,7 +257,7 @@ export function UnitsDirectionDialog({ units, onClose, onApplied }: UnitsDirecti
                 >
                   {t('dialog.options.ok')}
                 </Button>
-                <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+                <Button type="button" disabled={busy} onClick={onClose}>{t('dialog.options.cancel')}</Button>
               </footer>
             </form>
           )}

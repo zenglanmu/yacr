@@ -46,6 +46,15 @@ export interface DrawingPropertiesDialogProps {
   readonly onClose: () => void;
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
@@ -56,6 +65,10 @@ export function DrawingPropertiesDialog({ onClose }: DrawingPropertiesDialogProp
   const current = useMemo(() => drawingPropertiesSnapshot(shell.status), [shell.status?.documentProperties]);
   const initial = useRef(current).current;
   const firstRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const addButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const addWasOpenRef = useRef(false);
   const [tab, setTab] = useState<DrawingPropertyTab>('summary');
   const [fields, setFields] = useState<DrawingPropertyFields>(() => ({ ...initial.fields }));
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
@@ -68,24 +81,89 @@ export function DrawingPropertiesDialog({ onClose }: DrawingPropertiesDialogProp
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
 
   useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    ((hasDocument ? firstRef.current : null) ?? dialogRef.current)?.focus?.({ preventScroll: true });
+    return () => {
+      const target = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (target && document.contains(target) && typeof target.focus === 'function') {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+          // The opener may have unmounted with the dialog owner.
+        }
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (hasDocument) firstRef.current?.focus?.({ preventScroll: true });
   }, [hasDocument]);
 
   useEffect(() => {
+    if (addOpen) {
+      addWasOpenRef.current = true;
+      return;
+    }
+    if (!addWasOpenRef.current) return;
+    addWasOpenRef.current = false;
+    const target = addButtonRef.current;
+    if (target && document.contains(target) && !target.disabled) {
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        // Focus is best-effort when the owner is going away.
+      }
+    }
+  }, [addOpen]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (addOpen) {
-        setAddOpen(false);
-        setError(null);
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') {
+        if (busy) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (addOpen) {
+          setAddOpen(false);
+          setError(null);
+          return;
+        }
+        onClose();
         return;
       }
-      onClose();
+      if (event.key !== 'Tab') return;
+      const node = addOpen
+        ? document.querySelector<HTMLElement>('[data-testid="add-custom-property"]')
+        : dialogRef.current;
+      if (!node) return;
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        node.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && node.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        event.stopPropagation();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        event.stopPropagation();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [addOpen, onClose]);
+  }, [addOpen, busy, onClose]);
 
   const visibleCustom = current.custom.filter(row => !removed.includes(row.name));
   const existingCustomNames = [
@@ -191,18 +269,25 @@ export function DrawingPropertiesDialog({ onClose }: DrawingPropertiesDialogProp
     <>
       <div
         className="drawing-properties__backdrop"
-        onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+        onPointerDown={event => {
+          if (event.target === event.currentTarget && !busy) onClose();
+        }}
       >
         <section
+          ref={dialogRef}
           className="drawing-properties"
           role="dialog"
           aria-modal="true"
           aria-labelledby="drawing-properties-heading"
+          aria-describedby={error !== null
+            ? 'drawing-properties-hint drawing-properties-error'
+            : 'drawing-properties-hint'}
           data-testid="drawing-properties"
+          tabIndex={-1}
         >
           <header className="drawing-properties__head">
             <h2 id="drawing-properties-heading"><Icon name="properties" size={15} />{t('drawing_properties.title')}</h2>
-            <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+            <IconButton icon="close" size="xs" label={t('dialog.options.close')} disabled={busy} onClick={onClose} />
           </header>
           <form className="drawing-properties__form" onSubmit={event => { void submit(event); }}>
             <div className="drawing-properties__tabs" role="tablist" aria-label={t('drawing_properties.tabs_label')}>
@@ -227,7 +312,7 @@ export function DrawingPropertiesDialog({ onClose }: DrawingPropertiesDialogProp
               })}
             </div>
             <div className="drawing-properties__body">
-              <p className="drawing-properties__hint">{t('drawing_properties.hint')}</p>
+              <p id="drawing-properties-hint" className="drawing-properties__hint">{t('drawing_properties.hint')}</p>
               {hasDocument ? null : (
                 <p className="drawing-properties__notice" role="status">{t('drawing_properties.no_document')}</p>
               )}
@@ -425,6 +510,7 @@ export function DrawingPropertiesDialog({ onClose }: DrawingPropertiesDialogProp
                   </div>
                   <div className="drawing-properties__custom-actions">
                     <Button
+                      ref={addButtonRef}
                       size="xs"
                       icon="plus"
                       iconSize={13}
@@ -446,7 +532,7 @@ export function DrawingPropertiesDialog({ onClose }: DrawingPropertiesDialogProp
                 </div>
               </div>
 
-              {error !== null ? <p className="drawing-properties__error" role="alert">{error}</p> : null}
+              {error !== null ? <p id="drawing-properties-error" className="drawing-properties__error" role="alert">{error}</p> : null}
             </div>
             <footer className="drawing-properties__footer">
               <Button
@@ -459,7 +545,7 @@ export function DrawingPropertiesDialog({ onClose }: DrawingPropertiesDialogProp
               </Button>
               <span id="drawing-properties-help-pending" className="sr-only">{t('dialog.options.help_pending')}</span>
               <span className="drawing-properties__spacer" />
-              <Button onClick={onClose}>{t('dialog.options.cancel')}</Button>
+              <Button disabled={busy} onClick={onClose}>{t('dialog.options.cancel')}</Button>
               <Button
                 type="submit"
                 variant="solid"

@@ -50,17 +50,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.drawing-properties__form { display: flex; flex-direction: column; min-height: 0; }
+.drawing-properties__head .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
+.drawing-properties__form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 .drawing-properties__tabs {
   flex: 0 0 auto;
   display: flex;
   align-items: flex-end;
   gap: 2px;
+  min-width: 0;
   padding: 6px 10px 0;
   background: var(--chrome-3);
   border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .drawing-properties__tab {
+  flex: 0 0 auto;
   min-height: 24px;
   padding: 3px 10px;
   background: transparent;
@@ -108,6 +121,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 22px;
   color: var(--text-muted);
   font-family: var(--font-ui);
   font-size: 10.5px;
@@ -116,6 +130,7 @@
 .drawing-properties__body {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 9px;
   min-height: 0;
   padding: 10px 12px;
@@ -160,7 +175,7 @@
   font-family: var(--font-ui);
   font-size: 11.5px;
 }
-textarea.drawing-properties__control { resize: vertical; line-height: 1.4; }
+.drawing-properties textarea.drawing-properties__control { resize: vertical; line-height: 1.4; }
 .drawing-properties__control:focus-visible {
   outline: none;
   border-color: var(--focus);
@@ -211,6 +226,7 @@ textarea.drawing-properties__control { resize: vertical; line-height: 1.4; }
   flex-direction: column;
   gap: 4px;
 }
+.drawing-properties__custom-actions .ui-button { min-height: 22px; }
 .drawing-properties__custom-head {
   display: flex;
   align-items: center;
@@ -226,6 +242,7 @@ textarea.drawing-properties__control { resize: vertical; line-height: 1.4; }
   display: flex;
   align-items: center;
   min-width: 0;
+  min-height: 22px;
   padding: 0;
   background: transparent;
   border: 0;
