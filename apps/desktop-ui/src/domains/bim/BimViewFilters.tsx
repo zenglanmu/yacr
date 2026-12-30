@@ -5,8 +5,9 @@
 // local copy and never paints an optimistic list or selection. Pressing a row
 // fills the name field; the four buttons build
 // `VIEWFILTER ADD|APPLY|DELETE|CLEAR` through `./view-filters-model.ts` and
-// dispatch on the shell's one command funnel. The next status push is the real
-// list.
+// dispatch on the shell's one command funnel. The optional parameter/value
+// pair adds `PARAM <parameter> <value>` to ADD when both are filled. The next
+// status push is the real list.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
@@ -23,16 +24,18 @@ export function BimViewFiltersBody() {
   const shell = useShell();
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
+  const [parameter, setParameter] = useState('');
+  const [value, setValue] = useState('');
   const rawFilters = shell.status?.viewFilters;
   const filters = Array.isArray(rawFilters)
     ? rawFilters.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
     : [];
   const normalizedName = normalizedViewFilterName(name);
-  const addCommand = viewFilterAddCommand(name, category);
+  const addCommand = viewFilterAddCommand(name, category, parameter, value);
   const applyCommand = viewFilterNameCommand('APPLY', name);
   const deleteCommand = viewFilterNameCommand('DELETE', name);
   const clearCommand = viewFilterClearCommand();
-  const error = viewFilterInputError(name, category);
+  const error = viewFilterInputError(name, category, parameter, value);
 
   return (
     <div className="bim-viewfilters">
@@ -57,6 +60,28 @@ export function BimViewFiltersBody() {
             placeholder="*"
             aria-label={t('bim.viewfilters.category')}
             onChange={event => setCategory(event.currentTarget.value)}
+          />
+        </label>
+      </div>
+      <div className="bim-viewfilters__fields bim-viewfilters__params">
+        <label className="bim-viewfilters__field">
+          <span>{t('bim.viewfilters.parameter')}</span>
+          <input
+            className="bim-viewfilters__parameter"
+            type="text"
+            value={parameter}
+            aria-label={t('bim.viewfilters.parameter')}
+            onChange={event => setParameter(event.currentTarget.value)}
+          />
+        </label>
+        <label className="bim-viewfilters__field">
+          <span>{t('bim.viewfilters.value')}</span>
+          <input
+            className="bim-viewfilters__value"
+            type="text"
+            value={value}
+            aria-label={t('bim.viewfilters.value')}
+            onChange={event => setValue(event.currentTarget.value)}
           />
         </label>
       </div>
