@@ -92,7 +92,7 @@ test('the style row is a live selector for admitted host tokens', () => {
   assert.equal(alias.visualStyleToken, 'XRAY');
   assert.equal(alias.pendingKey, null);
   assert.equal(styleItem({ visualStyle: ' 2d ' }).visualStyleToken, 'WIREFRAME');
-  assert.equal(visualStyleReadout('X-RAY'), { token: 'XRAY', raw: 'X-RAY' });
+  assert.deepEqual(visualStyleReadout('X-RAY'), { token: 'XRAY', raw: 'X-RAY' });
 });
 
 test('missing or unknown style keeps the pending row, disabled', () => {
