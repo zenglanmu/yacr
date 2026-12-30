@@ -433,7 +433,7 @@ command_selector_contract! {
     HatchSetBoundary => "HATCHSETBOUNDARY", HatchSetOrigin => "HATCHSETORIGIN",
     XdList => "XDLIST",
     Sketch => "SKETCH", Trace => "TRACE", Mocoro => "MOCORO", MStretch => "MSTRETCH",
-    ViewRes => "VIEWRES", VisualStyle => "VSCURRENT", Ibl => "IBL", WipeoutFrame => "WIPEOUTFRAME",
+    ViewRes => "VIEWRES", DetailLevel => "DETAIL", VisualStyle => "VSCURRENT", Ibl => "IBL", WipeoutFrame => "WIPEOUTFRAME",
     Linetype => "LINETYPE",
     Slot => "SLOT",
     SketchFillet => "SKETCHFILLET",

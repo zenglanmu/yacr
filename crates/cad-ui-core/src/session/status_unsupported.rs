@@ -43,6 +43,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         active_design_option: None,
         design_options: None,
         visual_style: None,
+        // No session means no detail-level token at all, never a fabricated
+        // default.
+        detail_level: None,
         msaa_mode: None,
         guide_style: None,
         body_edges: None,

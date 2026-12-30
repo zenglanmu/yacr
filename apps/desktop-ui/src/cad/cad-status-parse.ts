@@ -170,6 +170,16 @@ export function parseCadStatus(value: unknown): CadStatus {
       || status.designOptions.some(entry => typeof entry !== 'string'))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The session view detail level is optional for older hosts and omitted when
+  // there is no session, but when present it must be one of the three real
+  // tokens: `null`, another string or a non-string never becomes a guessed
+  // highlight.
+  if (status.detailLevel !== undefined
+    && status.detailLevel !== 'coarse'
+    && status.detailLevel !== 'medium'
+    && status.detailLevel !== 'fine') {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The canvas anti-aliasing token is optional for older hosts, but a present
   // value must be one of the three real schema tokens: a guess would show a
   // wrong anti-aliasing state in Model Info.

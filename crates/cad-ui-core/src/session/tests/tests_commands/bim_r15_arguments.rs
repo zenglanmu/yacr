@@ -71,14 +71,14 @@ fn round16_selectors_are_canonical_and_admitted_for_arguments() {
     assert!(CommandId::SectionBox.requires_work_mode());
     assert!(CommandId::RoomTag.requires_work_mode());
     assert!(!CommandId::ScopeCrop.requires_work_mode());
-    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 5];
+    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 10..ARGUMENT_SELECTORS.len() - 6];
     assert_eq!(
         round16,
         &["GLOBALPARAM", "SECTIONBOX", "SCOPECROP", "ROOMTAG"][..]
     );
-    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 5..ARGUMENT_SELECTORS.len() - 3];
+    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 4];
     assert_eq!(round17, &["KEYNOTELEADER", "SPOTELEVATION"][..]);
-    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..];
+    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 1];
     assert_eq!(round18, &["KEYNOTEKEY", "SETTYPE", "SPOTCOORDINATE"][..]);
 }
 

@@ -95,6 +95,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         active_design_option: None,
         design_options: None,
         visual_style: Some("SHADED".into()),
+        detail_level: Some("medium".into()),
         msaa_mode: None,
         guide_style: None,
         body_edges: None,

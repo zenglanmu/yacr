@@ -2,7 +2,7 @@
 //!
 //! These are **argument forms of canonical selectors**, never new IPC:
 //! [`PAN_SELECTOR`] (`-PAN`), [`TRACE_SELECTOR`], [`MOCORO_SELECTOR`],
-//! [`MSTRETCH_SELECTOR`], [`VIEWRES_SELECTOR`], [`VSCURRENT_SELECTOR`],
+//! [`MSTRETCH_SELECTOR`], [`VIEWRES_SELECTOR`], [`DETAIL_SELECTOR`], [`VSCURRENT_SELECTOR`],
 //! [`IBL_SELECTOR`], [`WIPEOUTFRAME_SELECTOR`], [`CVPORT_SELECTOR`],
 //! [`ELEV_SELECTOR`], [`FSMODE_SELECTOR`], [`COLOR_SELECTOR`] (`-COLOR` is the
 //! same token) and [`LINETYPE_SELECTOR`] are admitted by
@@ -23,6 +23,8 @@
 //!   `MOCORO SCALE <bx> <by> <factor>`;
 //! * `MSTRETCH <base_x> <base_y> <delta_x> <delta_y> <x1> <y1> <x2> <y2> […]`;
 //! * `VIEWRES <integer 1..=1000>`;
+//! * `DETAIL <COARSE|MEDIUM|FINE>` (the session detail level; this build
+//!   approximates it as a curve chord-segment-density multiplier);
 //! * `VSCURRENT <WIREFRAME|2DWIREFRAME|2D|SHADED|SHADEDWITHEDGES>` (the command
 //!   layer names the unsupported styles);
 //! * `IBL ON|OFF` (also `1`/`0`; the session PBR environment-lighting switch —
@@ -43,7 +45,7 @@
 //!   the same grammar and the same handler.
 
 #![allow(unused_imports, unused_macros)]
-use cad_app::{CommandPayload, LinetypeCommand, MocoroCommand};
+use cad_app::{CommandPayload, DetailLevel, LinetypeCommand, MocoroCommand};
 use cad_domain::Point3;
 
 use super::arguments::parse_signed_decimal;
@@ -54,10 +56,11 @@ pub(crate) use pan_selector::{
     color_out_of_domain_reason, parse_linetype_create, BY_BLOCK_ACI, BY_LAYER_ACI,
 };
 pub use pan_selector::{
-    parse_color_argument, parse_cvport_argument, parse_elev_argument, parse_ibl_argument,
-    parse_linetype_argument, parse_mocoro_argument, parse_pan_argument, parse_trace_argument,
-    parse_viewres_argument, parse_vscurrent_argument, parse_wipeoutframe_argument, COLOR_SELECTOR,
-    CVPORT_SELECTOR, DASH_COLOR_SELECTOR, ELEV_SELECTOR, FSMODE_SELECTOR, IBL_SELECTOR,
+    parse_color_argument, parse_cvport_argument, parse_detail_level_argument,
+    parse_elev_argument, parse_ibl_argument, parse_linetype_argument, parse_mocoro_argument,
+    parse_pan_argument, parse_trace_argument, parse_viewres_argument,
+    parse_vscurrent_argument, parse_wipeoutframe_argument, COLOR_SELECTOR, CVPORT_SELECTOR,
+    DASH_COLOR_SELECTOR, DETAIL_SELECTOR, ELEV_SELECTOR, FSMODE_SELECTOR, IBL_SELECTOR,
     LINETYPE_SELECTOR, MOCORO_SELECTOR, MSTRETCH_SELECTOR, PAN_SELECTOR, TRACE_SELECTOR,
     VIEWRES_SELECTOR, VSCURRENT_SELECTOR, WIPEOUTFRAME_SELECTOR,
 };

@@ -553,6 +553,9 @@ pub enum CommandPayload {
     },
     /// `VIEWRES`: the session circle-tessellation percentage (`1..=1000`).
     ViewRes(u32),
+    /// `DETAIL`: the session view detail level (`COARSE`/`MEDIUM`/`FINE`). Session-only;
+    /// the display build approximates it as a curve chord-segment-density multiplier.
+    DetailLevel(crate::DetailLevel),
     /// `VSCURRENT`: the session 3D-body visual-style token (session-only).
     VisualStyle(String),
     /// `IBL`: session PBR image-based-lighting switch (`true` = IBL, `false` = LEGACY).

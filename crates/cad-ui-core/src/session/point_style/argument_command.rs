@@ -651,6 +651,7 @@ impl CadSession {
             | MOCORO_SELECTOR
             | MSTRETCH_SELECTOR
             | VIEWRES_SELECTOR
+            | DETAIL_SELECTOR
             | VSCURRENT_SELECTOR
             | IBL_SELECTOR
             | WIPEOUTFRAME_SELECTOR

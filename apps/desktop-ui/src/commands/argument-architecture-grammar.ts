@@ -118,6 +118,8 @@
 //   `FAMILYTYPEEDIT` quoting rules; each trimmed field is `1..=64` characters
 //   without control characters)
 // * `SPOTCOORDINATE <x> <y>` (exactly two signed decimals)
+// * `DETAIL <COARSE|MEDIUM|FINE>` (exactly one case-insensitive level token;
+//   the host stays the authority for the session token and its display effect)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument, isSetTypeArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -627,6 +629,15 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     parse: (argument: string) => {
       const parts = tokens(argument);
       return parts.length === 2 && parts.every(isSignedDecimal);
+    },
+  }),
+  // Round-19 DETAIL: the session view detail level. One token, case-insensitive;
+  // the host owns the session token and the display effect.
+  DETAIL: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 1 && ['COARSE', 'MEDIUM', 'FINE'].includes(parts[0].toUpperCase());
     },
   }),
 });

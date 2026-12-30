@@ -458,6 +458,12 @@ pub(super) const ROWS: &[Row] = &[
     ("MOCORO", CommandId::Mocoro),
     ("MSTRETCH", CommandId::MStretch),
     ("VIEWRES", CommandId::ViewRes),
+    // DETAIL is the session view detail level. `DETAIL <COARSE|MEDIUM|FINE>`
+    // stores it (session state only: no database write, revision, history
+    // entry or undo step). The bare selector is refused (the typed argument is
+    // its only form). This build approximates detail level by curve
+    // chord-segment density.
+    ("DETAIL", CommandId::DetailLevel),
     ("VSCURRENT", CommandId::VisualStyle),
     // IBL is the session PBR environment-lighting switch. The bare selector
     // toggles; `IBL ON|OFF` (and `1`/`0`) sets it explicitly. Session state only:

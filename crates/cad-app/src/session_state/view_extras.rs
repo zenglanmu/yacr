@@ -1,8 +1,8 @@
 //! Session-only display tokens from the 2026-11-07 extras batch: `VIEWRES`,
-//! `VSCURRENT` and `IBL`.
+//! `VSCURRENT` and `IBL`, plus the round-19 `DETAIL` detail-level token.
 //!
-//! All three are **session view state only**: no database write, revision bump,
-//! `cad-history` entry or `ChangeSet`.
+//! All of them are **session view state only**: no database write, revision
+//! bump, `cad-history` entry or `ChangeSet`.
 //!
 //! * `VIEWRES` is **consumed** by the display build: the percentage becomes a
 //!   ceiling on chord segments per curve
@@ -18,6 +18,14 @@
 //!   [`cad_representation::RepresentationContext::body_xray`]). The token is
 //!   session-only and affects 3D bodies only; other geometry keeps its display.
 //!   No pixel/GPU effect is claimed or verified for these tokens.
+//! * `DETAIL` stores a view **detail level** (`COARSE`/`MEDIUM`/
+//!   `FINE`). This build approximates detail level by **curve chord segment
+//!   density**: the display build scales the `VIEWRES` chord-segment ceiling
+//!   (or the default 4096 budget) by 0.5/1.0/2.0, clamped to `2..=4096`.
+//!   That is a declared approximation, not AutoCAD's full detail-level
+//!   semantics (which also govern annotation display and hidden-line
+//!   detail); only chord-tessellated curves change, analytic circles/arcs/
+//!   ellipses keep their analytic display. No pixel/GPU effect is claimed.
 
 use cad_domain::{CadError, CadResult};
 
@@ -27,6 +35,60 @@ pub const VIEWRES_MIN: u32 = 1;
 pub const VIEWRES_MAX: u32 = 1000;
 /// This build's declared default: AutoCAD's modern default of 1000.
 pub const VIEWRES_DEFAULT: u32 = 1000;
+
+/// This build's view **detail level** token (`DETAIL <COARSE|MEDIUM|FINE>`).
+///
+/// AutoCAD's detail level controls how much annotation/curve detail a view
+/// shows. This build implements it as a **curve chord-segment density**
+/// approximation: the display build multiplies the chord-segment ceiling by
+/// [`Self::scale`] (`Coarse` 0.5, `Medium` 1.0, `Fine` 2.0), clamped to
+/// `2..=4096`. Only chord-tessellated curves (splines, polyline bulge arcs,
+/// chord-fallback conics, wide-polyline bands) change; analytic circles, arcs
+/// and ellipses stay analytic. The token is session-only: no database write,
+/// revision bump, `cad-history` entry, `ChangeSet` or persisted preference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DetailLevel {
+    /// Coarse: half the chord-segment budget (scale `0.5`).
+    Coarse,
+    /// Medium: the build's unchanged chord budget (scale `1.0`, the default).
+    #[default]
+    Medium,
+    /// Fine: twice the chord-segment budget (scale `2.0`).
+    Fine,
+}
+
+impl DetailLevel {
+    /// The stable lower-case token a host reads (`cad_status.detailLevel`).
+    pub const fn as_token(self) -> &'static str {
+        match self {
+            Self::Coarse => "coarse",
+            Self::Medium => "medium",
+            Self::Fine => "fine",
+        }
+    }
+
+    /// The chord-segment-budget multiplier this build applies.
+    pub const fn scale(self) -> f64 {
+        match self {
+            Self::Coarse => 0.5,
+            Self::Medium => 1.0,
+            Self::Fine => 2.0,
+        }
+    }
+
+    /// Parse one token case-insensitively (`COARSE`/`MEDIUM`/`FINE`).
+    pub fn from_token(value: &str) -> Option<Self> {
+        if value.eq_ignore_ascii_case("COARSE") {
+            Some(Self::Coarse)
+        } else if value.eq_ignore_ascii_case("MEDIUM") {
+            Some(Self::Medium)
+        } else if value.eq_ignore_ascii_case("FINE") {
+            Some(Self::Fine)
+        } else {
+            None
+        }
+    }
+}
 
 /// The visual styles `VSCURRENT` can store.
 ///
@@ -118,6 +180,10 @@ pub struct ViewExtras {
     /// UI from the active viewport's authoritative `work_plane`; this flag
     /// never writes the drawing.
     pub work_plane_visible: bool,
+    /// `DETAIL` view detail-level token (`COARSE`/`MEDIUM`/`FINE`), default
+    /// `Medium`. Consumed by the display build as a chord-segment-density
+    /// multiplier (see [`DetailLevel`]).
+    pub detail_level: DetailLevel,
 }
 
 impl Default for ViewExtras {
@@ -135,6 +201,9 @@ impl Default for ViewExtras {
             // Hidden until `WORKPLANESHOW ON`/`TOGGLE`: the pre-command scene
             // draws no work-plane grid.
             work_plane_visible: false,
+            // Medium is the pre-`DETAIL` chord budget (scale 1.0), so the
+            // default keeps existing curve output unchanged.
+            detail_level: DetailLevel::Medium,
         }
     }
 }
@@ -151,6 +220,30 @@ impl ViewExtras {
         }
         self.viewres_percent = percent;
         Ok(())
+    }
+
+    /// Store one `DETAIL` level token (`COARSE`/`MEDIUM`/`FINE`,
+    /// case-insensitive).
+    ///
+    /// Any other spelling is refused by name (`detaillevel.value`), never
+    /// coerced to a nearby level; a refused value leaves the current token
+    /// untouched. Session-only: the drawing is not written and no revision,
+    /// history entry or `ChangeSet` is produced.
+    pub fn set_detail_level(&mut self, value: &str) -> CadResult<()> {
+        let token = value.trim();
+        let Some(level) = DetailLevel::from_token(token) else {
+            return Err(CadError::InvalidInput(format!(
+                "detaillevel.value: DETAIL accepts COARSE, MEDIUM or FINE (case-insensitive), \
+                 got `{value}`; nothing was changed"
+            )));
+        };
+        self.detail_level = level;
+        Ok(())
+    }
+
+    /// The current session detail level (`cad_status.detailLevel`).
+    pub const fn detail_level(&self) -> DetailLevel {
+        self.detail_level
     }
 
     /// Store one `VSCURRENT` style token.

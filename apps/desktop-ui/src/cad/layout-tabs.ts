@@ -109,6 +109,13 @@ export interface CadStatus {
   readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */
   readonly visualStyle?: string | null;
+  /**
+   * The session's view detail level (`coarse`/`medium`/`fine`, default
+   * `medium`), when reported; absent without a session or on an older host.
+   * Set by `DETAIL <COARSE|MEDIUM|FINE>`; `parseCadStatus` strictly validates
+   * the three token spellings.
+   */
+  readonly detailLevel?: 'coarse' | 'medium' | 'fine';
   /** The persisted canvas anti-aliasing token (`off`/`2x`/`4x`); absent on older hosts. */
   readonly msaaMode?: 'off' | '2x' | '4x';
   readonly bodyEdges?: boolean | null; readonly bodyEdgeColor?: readonly [number, number, number] | null;

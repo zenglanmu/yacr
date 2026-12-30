@@ -145,17 +145,17 @@ test('the four round-16 commands are host-admitted, catalogued, BIM-owned and in
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 413, 'the argument table now has 413 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 414, 'the argument table now has 414 entries');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-9, -5),
+    Object.keys(ARGUMENT_COMMANDS).slice(-10, -6),
     ['GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-5, -3),
+    Object.keys(ARGUMENT_COMMANDS).slice(-6, -4),
     ['KEYNOTELEADER', 'SPOTELEVATION'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-3),
+    Object.keys(ARGUMENT_COMMANDS).slice(-4, -1),
     ['KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE'],
   );
 });

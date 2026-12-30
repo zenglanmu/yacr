@@ -1,5 +1,5 @@
-//! The 2026-11-07 extras batch view-only commands: `VIEWRES`, `VSCURRENT`,
-//! `IBL`, `WIPEOUTFRAME` and `CVPORT`.
+//! The 2026-11-07 extras batch view-only commands: `VIEWRES`, `DETAIL`,
+//! `VSCURRENT`, `IBL`, `WIPEOUTFRAME` and `CVPORT`.
 //!
 //! All of them mutate [`SessionState`] only: no database write, revision bump,
 //! `cad-history` entry, `ChangeSet` or `ZOOM PREVIOUS` snapshot. `-PAN` is
@@ -79,6 +79,54 @@ impl Application {
                  analytic conics and are unaffected, and because the value is a ceiling on the \
                  display tolerance any value above what the tolerance already needs changes \
                  nothing"
+            ),
+        ))
+    }
+
+    /// `DETAIL <COARSE|MEDIUM|FINE>`: store the session view detail level.
+    ///
+    /// Session-only: no database write, revision bump, `cad-history` entry or
+    /// undo step. This build approximates detail level by **curve chord-segment
+    /// density**: `DisplaySettings` turns the token into a scale (Coarse 0.5,
+    /// Medium 1.0, Fine 2.0) applied to the `VIEWRES` chord-segment ceiling (or
+    /// the default 4096 budget), clamped to `2..=4096`. Only chord-tessellated
+    /// curves change; analytic circles/arcs/ellipses stay analytic. That is a
+    /// declared approximation of AutoCAD's detail-level concept, not full
+    /// annotation/hidden-line detail control.
+    pub(crate) fn detail_level(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let CommandPayload::DetailLevel(level) = &command.payload else {
+            return Err(CadError::InvalidInput(
+                "detaillevel.payload: DETAIL needs one level token (COARSE, MEDIUM or FINE)"
+                    .into(),
+            ));
+        };
+        let token = level.as_token();
+        session.view_extras.set_detail_level(token)?;
+        let active = session.view_extras.detail_level();
+        let ceiling = cad_representation::viewres_segment_ceiling(
+            session.view_extras.viewres_percent,
+        );
+        let budget = ((ceiling as f64) * active.scale()).round() as usize;
+        let budget = budget.clamp(2, 4096);
+        Ok(view_outcome(
+            "detaillevel.set",
+            format!(
+                "DETAIL: detail level is now {} (token `{token}`; session state only; the drawing \
+                 was not written and no revision or history entry was recorded) — this build \
+                 approximates detail level by curve chord-segment density: the chord-segment \
+                 budget is scaled by {}, so this session now caps chord-tessellated curves at \
+                 {budget} segment(s) (clamped to 2..=4096; analytic circles, arcs and ellipses \
+                 keep their analytic display)",
+                match active {
+                    DetailLevel::Coarse => "COARSE",
+                    DetailLevel::Medium => "MEDIUM",
+                    DetailLevel::Fine => "FINE",
+                },
+                active.scale(),
             ),
         ))
     }

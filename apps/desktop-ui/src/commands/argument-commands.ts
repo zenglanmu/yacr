@@ -88,6 +88,7 @@ const {
   KEYNOTEKEY: _keynoteKeyGrammar,
   SETTYPE: _setTypeGrammar,
   SPOTCOORDINATE: _spotCoordinateGrammar,
+  DETAIL: _detailGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -648,4 +649,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   KEYNOTEKEY: ARCHITECTURE_ARGUMENT_COMMANDS.KEYNOTEKEY,
   SETTYPE: ARCHITECTURE_ARGUMENT_COMMANDS.SETTYPE,
   SPOTCOORDINATE: ARCHITECTURE_ARGUMENT_COMMANDS.SPOTCOORDINATE,
+  // Round-19 view detail level (`DETAIL <COARSE|MEDIUM|FINE>`): the shared
+  // base view command. Appended last so the table order matches the Rust
+  // `ARGUMENT_SELECTORS`.
+  DETAIL: ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL,
 });

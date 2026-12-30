@@ -480,6 +480,14 @@ pub struct CadStatus {
     /// absent without a document; session state only, and the Styles tray highlights it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visual_style: Option<String>,
+    /// The session's view detail-level token (`coarse`/`medium`/`fine`, the
+    /// default `medium`), or absent when no session/status state exists.
+    ///
+    /// Session-only and additive: `DETAIL <COARSE|MEDIUM|FINE>` writes it, and
+    /// the BIM view bar reads it to highlight the active level. This build
+    /// approximates detail level by curve chord-segment density.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail_level: Option<String>,
     /// Canvas anti-aliasing token (`off`/`2x`/`4x`); absent without one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub msaa_mode: Option<String>,
