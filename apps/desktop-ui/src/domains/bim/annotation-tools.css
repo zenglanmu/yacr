@@ -1,0 +1,41 @@
+/* The BIM annotation-tools panel (`ROOMSEPARATOR` / `AREABOUNDARY` / `PROPERTYLINE` / `KEYNOTE`). */
+.bim-annotationtools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bim-annotationtools__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.bim-annotationtools__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bim-annotationtools__group-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bim-annotationtools__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-annotationtools__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-annotationtools__field .bim-annotationtools__input {
+  width: 5.5rem;
+}
+.bim-annotationtools__error {
+  margin: 0;
+}

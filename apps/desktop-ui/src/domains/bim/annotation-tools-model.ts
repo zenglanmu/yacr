@@ -1,0 +1,167 @@
+// The BIM annotation-tools panel's pure model: validation and command
+// construction.
+//
+// The host owns the document semantics, the annotation geometry and every
+// refusal. These helpers only answer whether one group of typed fields has a
+// usable shape and build the typed line:
+//
+//   * `ROOMSEPARATOR <x1> <y1> <x2> <y2>`
+//   * `AREABOUNDARY <x1> <y1> <x2> <y2>`
+//   * `PROPERTYLINE <x> <y> <width> <height>`
+//   * `KEYNOTE <x> <y> <key>`
+//
+// No DOM, no React, no I/O, no local file access and no command-parser import.
+
+/** The i18n key shown when a typed annotation group is unusable. */
+export const ANNOTATION_TOOLS_INVALID_KEY = 'bim.annotationtools.invalid';
+
+/** Longest accepted keynote key, in characters (after trimming). */
+export const KEYNOTE_KEY_MAX_CHARS = 64;
+
+/** The room-separator and area-boundary groups' raw field text. */
+export interface AnnotationLineInput {
+  readonly x1: string;
+  readonly y1: string;
+  readonly x2: string;
+  readonly y2: string;
+}
+
+/** The property-line group's raw field text. */
+export interface PropertyLineInput {
+  readonly x: string;
+  readonly y: string;
+  readonly width: string;
+  readonly height: string;
+}
+
+/** The keynote group's raw field text. */
+export interface KeynoteInput {
+  readonly x: string;
+  readonly y: string;
+  readonly key: string;
+}
+
+const SIGNED_DECIMAL = /^[+-]?[0-9]+(\.[0-9]+)?$/;
+
+/**
+ * Whether `text` is one finite signed decimal (`1`, `-2`, `+3.5`, `0.25`).
+ *
+ * Mirrors the command grammar's `isSignedDecimal`: no exponent, no bare
+ * `.`/`1.`, no whitespace inside the token and no value that overflows to
+ * `Infinity`. Callers trim the raw field first.
+ */
+export function isSignedDecimal(text: string): boolean {
+  return SIGNED_DECIMAL.test(text) && Number.isFinite(Number(text));
+}
+
+function signedToken(text: string): string | null {
+  const trimmed = text.trim();
+  return isSignedDecimal(trimmed) ? trimmed : null;
+}
+
+function positiveToken(text: string): string | null {
+  const token = signedToken(text);
+  if (token === null) return null;
+  return Number(token) > 0 ? token : null;
+}
+
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
+const WHITESPACE = /\s/u;
+
+/**
+ * Trimmed keynote key, or null when it is not one non-whitespace token of
+ * 1..=64 characters without control characters (`U+0000..=U+001F` and
+ * `U+007F..=U+009F`). Letters, digits and punctuation are accepted unchanged;
+ * internal whitespace is refused instead of being rewritten.
+ */
+export function keynoteKey(raw: string): string | null {
+  const key = raw.trim();
+  if (key === '') return null;
+  if ([...key].length > KEYNOTE_KEY_MAX_CHARS) return null;
+  if (CONTROL_CHARACTER.test(key)) return null;
+  if (WHITESPACE.test(key)) return null;
+  return key;
+}
+
+/**
+ * `ROOMSEPARATOR <x1> <y1> <x2> <y2>`, or null when any field is not a finite
+ * signed decimal.
+ */
+export function roomSeparatorCommand(input: AnnotationLineInput): string | null {
+  const x1 = signedToken(input.x1);
+  const y1 = signedToken(input.y1);
+  const x2 = signedToken(input.x2);
+  const y2 = signedToken(input.y2);
+  if (x1 === null || y1 === null || x2 === null || y2 === null) return null;
+  return `ROOMSEPARATOR ${x1} ${y1} ${x2} ${y2}`;
+}
+
+/**
+ * `AREABOUNDARY <x1> <y1> <x2> <y2>`, or null when any field is not a finite
+ * signed decimal.
+ */
+export function areaBoundaryCommand(input: AnnotationLineInput): string | null {
+  const x1 = signedToken(input.x1);
+  const y1 = signedToken(input.y1);
+  const x2 = signedToken(input.x2);
+  const y2 = signedToken(input.y2);
+  if (x1 === null || y1 === null || x2 === null || y2 === null) return null;
+  return `AREABOUNDARY ${x1} ${y1} ${x2} ${y2}`;
+}
+
+/**
+ * `PROPERTYLINE <x> <y> <width> <height>`, or null when a coordinate is not a
+ * finite signed decimal or the width/height is not strictly positive.
+ */
+export function propertyLineCommand(input: PropertyLineInput): string | null {
+  const x = signedToken(input.x);
+  const y = signedToken(input.y);
+  const width = positiveToken(input.width);
+  const height = positiveToken(input.height);
+  if (x === null || y === null || width === null || height === null) return null;
+  return `PROPERTYLINE ${x} ${y} ${width} ${height}`;
+}
+
+/**
+ * `KEYNOTE <x> <y> <key>`, or null when a coordinate is not a finite signed
+ * decimal or the key violates the one-token contract.
+ */
+export function keynoteCommand(input: KeynoteInput): string | null {
+  const x = signedToken(input.x);
+  const y = signedToken(input.y);
+  const key = keynoteKey(input.key);
+  if (x === null || y === null || key === null) return null;
+  return `KEYNOTE ${x} ${y} ${key}`;
+}
+
+function anyTyped(values: readonly string[]): boolean {
+  return values.some(value => value.trim() !== '');
+}
+
+/**
+ * The i18n key for an unusable room-separator group: null while the fields
+ * are still all empty (quiet before typing) and null when the built command is
+ * valid.
+ */
+export function roomSeparatorInputError(input: AnnotationLineInput): string | null {
+  if (!anyTyped([input.x1, input.y1, input.x2, input.y2])) return null;
+  return roomSeparatorCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
+
+/** The i18n key for an unusable area-boundary group, or null. */
+export function areaBoundaryInputError(input: AnnotationLineInput): string | null {
+  if (!anyTyped([input.x1, input.y1, input.x2, input.y2])) return null;
+  return areaBoundaryCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
+
+/** The i18n key for an unusable property-line group, or null. */
+export function propertyLineInputError(input: PropertyLineInput): string | null {
+  if (!anyTyped([input.x, input.y, input.width, input.height])) return null;
+  return propertyLineCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
+
+/** The i18n key for an unusable keynote group, or null. */
+export function keynoteInputError(input: KeynoteInput): string | null {
+  if (!anyTyped([input.x, input.y, input.key])) return null;
+  return keynoteCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
