@@ -195,6 +195,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'KEYNOTELEADER', 'SPOTELEVATION',
   // Round-18 BIM: the keynote library, type selector and spot coordinate.
   'KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE',
+  // Round-19 view detail level (shared base command).
+  'DETAIL',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

@@ -4,7 +4,7 @@
 //!
 //! * `SKETCH` / `TRACE` / `MOCORO` / `MSTRETCH` / `LINETYPE` — `app_drawing`
 //!   (`extras_batch`, `mstretch`), because they create or edit entity rows;
-//! * `VIEWRES` / `VSCURRENT` / `IBL` / `WIPEOUTFRAME` / `CVPORT` —
+//! * `VIEWRES` / `DETAIL` / `VSCURRENT` / `IBL` / `WIPEOUTFRAME` / `CVPORT` —
 //!   `app_view_extras`, session display tokens only.
 //!
 //! `-PAN` and `REGEN3` have **no** `CommandId` here: they are spellings that
@@ -22,6 +22,7 @@ pub(crate) fn is_extras(id: CommandId) -> bool {
             | CommandId::Mocoro
             | CommandId::MStretch
             | CommandId::ViewRes
+            | CommandId::DetailLevel
             | CommandId::VisualStyle
             | CommandId::Ibl
             | CommandId::WipeoutFrame
@@ -44,6 +45,7 @@ impl Application {
             CommandId::Mocoro => self.mocoro(session, command),
             CommandId::MStretch => self.mstretch_entities(session, command),
             CommandId::ViewRes => self.viewres(session, command),
+            CommandId::DetailLevel => self.detail_level(session, command),
             CommandId::VisualStyle => self.vscurrent(session, command),
             CommandId::Ibl => self.ibl(session, command),
             CommandId::WipeoutFrame => self.wipeout_frame(session, command),

@@ -109,6 +109,9 @@ pub(crate) fn assemble_status(
         // options record.
         design_options: None,
         visual_style: None,
+        // Projected by `CadSession::snapshot` from the session detail level
+        // (the default is `medium`); no session means absent.
+        detail_level: None,
         msaa_mode: None,
         guide_style: None,
         body_edges: None,

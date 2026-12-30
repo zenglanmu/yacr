@@ -1074,6 +1074,10 @@ pub enum CommandId {
     MStretch,
     /// `VIEWRES` (Viewer-legal): store the session circle-tessellation percentage.
     ViewRes,
+    /// `DETAIL <COARSE|MEDIUM|FINE>` (Viewer-legal): store the session view detail level
+    /// (session-only; this build approximates it by curve chord-segment density). Contract:
+    /// [`crate::command_id::extras`].
+    DetailLevel,
     /// `WIPEOUTFRAME [0|1|2]` (Viewer-legal): the session frame state every wipeout uses; contract: [`crate::command_id::extras`].
     WipeoutFrame,
     /// `VSCURRENT` (Viewer-legal): store the session 3D-body visual-style token.

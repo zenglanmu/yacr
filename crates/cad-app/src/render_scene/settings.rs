@@ -5,6 +5,15 @@
 //! change rebuilds the base while an unchanged value stays a no-op.
 
 use super::*;
+use crate::DetailLevel;
+
+/// Floor of the effective chord-segment budget after the detail scale is applied.
+pub const DETAIL_CURVE_SEGMENTS_MIN: usize = 2;
+/// Ceiling of the effective chord-segment budget after the detail scale is applied.
+pub const DETAIL_CURVE_SEGMENTS_MAX: usize = 4096;
+/// The build's default chord-segment budget when `VIEWRES` is absent
+/// ([`cad_geometry::TessellationParams`]'s own `max_segments`).
+const DEFAULT_CHORD_SEGMENT_BUDGET: usize = 4096;
 
 /// The **session display tokens** that change the derived base without touching
 /// `cad-db`.
@@ -20,6 +29,11 @@ use super::*;
 /// * [`Self::qtext`] — `QTEXT`: shaped text draws one placeholder rectangle;
 /// * [`Self::curve_segments`] — `VIEWRES`: a ceiling on chord segments per
 ///   curve (`None` keeps the build's own tessellation budget);
+/// * [`Self::detail_level`] — `DETAIL`: the session detail-level token. This
+///   build **approximates detail level by curve chord-segment density**: the
+///   `VIEWRES` ceiling (or the default 4096 budget) is multiplied by the
+///   level's scale (Coarse 0.5, Medium 1.0, Fine 2.0) and clamped to
+///   `2..=4096`. Medium leaves the budget byte-identical;
 /// * [`Self::body_wireframe`] — `VSCURRENT`: `WIREFRAME`/`2DWIREFRAME`/`2D`
 ///   draw 3D bodies as edge segments only, `SHADED`/`SHADEDWITHEDGES` (the
 ///   default) keep the filled mesh plus stored edges. Only `Body3d` display
@@ -61,7 +75,18 @@ pub struct DisplaySettings {
     /// rebuilds the base; it never writes `cad-db`.
     pub attdisp: cad_representation::AttributeDisplay,
     /// `VIEWRES` chord-segment ceiling per curve; `None` = build default.
+    ///
+    /// This is the **base** ceiling before the detail-level scale; the value
+    /// reaching [`cad_representation::RepresentationContext::curve_segments`]
+    /// is [`Self::effective_curve_segments`] (the base multiplied by
+    /// [`Self::detail_scale`] and clamped to `2..=4096`).
     pub curve_segments: Option<usize>,
+    /// The session `DETAIL` view detail level (default `Medium`).
+    ///
+    /// Part of `SceneVersion`, so a change rebuilds the base. This build
+    /// approximates detail level by curve chord-segment density (see
+    /// [`Self::effective_curve_segments`]); it never writes `cad-db`.
+    pub detail_level: DetailLevel,
     /// Draw 3D bodies as edge segments only (`VSCURRENT WIREFRAME`).
     ///
     /// `false` is the session default (`SHADED`) and the pre-`VSCURRENT`
@@ -119,6 +144,9 @@ impl Default for DisplaySettings {
             qtext: false,
             attdisp: cad_representation::AttributeDisplay::Normal,
             curve_segments: None,
+            // Medium is the pre-`DETAIL` chord budget: scale 1.0, so existing
+            // curve output is byte-identical behind the default.
+            detail_level: DetailLevel::Medium,
             // The session visual style starts at `SHADED` (this build's
             // deliberate divergence from AutoCAD's 2D-wireframe initial value),
             // which is the pre-`VSCURRENT` filled body display.
@@ -146,11 +174,42 @@ impl DisplaySettings {
             .with_fill(self.fill)
             .with_qtext(self.qtext)
             .with_attdisp(self.attdisp)
-            .with_curve_segments(self.curve_segments)
+            .with_curve_segments(self.effective_curve_segments())
             .with_body_wireframe(self.body_wireframe)
             .with_body_xray(self.body_xray)
             .with_body_edges(self.body_edges)
             .with_edge_color(self.edge_color)
+    }
+    /// The chord-segment multiplier for this settings' detail level
+    /// (`Coarse` 0.5, `Medium` 1.0, `Fine` 2.0).
+    pub const fn detail_scale(&self) -> f64 {
+        self.detail_level.scale()
+    }
+
+    /// The final chord-segment ceiling the display build receives.
+    ///
+    /// This build **approximates detail level by curve chord-segment density**:
+    ///
+    /// * `Medium` with no `VIEWRES` ceiling keeps `None` (the build's own
+    ///   tessellation budget, byte-identical to the pre-`DETAIL` scene);
+    /// * otherwise the base is the `VIEWRES` ceiling when present, or the
+    ///   default 4096 budget when absent, multiplied by [`Self::detail_scale`]
+    ///   (`0.5`/`1.0`/`2.0`), rounded and clamped to `2..=4096`.
+    ///
+    /// Only chord-tessellated curves read this budget; analytic circles, arcs
+    /// and ellipses stay analytic.
+    pub fn effective_curve_segments(&self) -> Option<usize> {
+        if self.detail_level == DetailLevel::Medium && self.curve_segments.is_none() {
+            return None;
+        }
+        let base = self
+            .curve_segments
+            .unwrap_or(DEFAULT_CHORD_SEGMENT_BUDGET) as f64;
+        let scaled = (base * self.detail_scale()).round() as usize;
+        Some(scaled.clamp(
+            DETAIL_CURVE_SEGMENTS_MIN,
+            DETAIL_CURVE_SEGMENTS_MAX,
+        ))
     }
 }
 
@@ -230,6 +289,16 @@ impl CadSceneController {
         self.set_display_setting(|settings| {
             settings.curve_segments = percent.map(cad_representation::viewres_segment_ceiling);
         })
+    }
+
+    /// Set the session `DETAIL` view detail level. Returns whether the token
+    /// changed.
+    ///
+    /// The token is part of `SceneVersion`, so a flip rebuilds the base; the
+    /// display build then scales the chord-segment budget by 0.5/1.0/2.0.
+    /// Session-only: it never writes `cad-db`.
+    pub fn set_detail_level(&mut self, level: DetailLevel) -> bool {
+        self.set_display_setting(|settings| settings.detail_level = level)
     }
 
     /// Replace every display token at once. Returns whether anything changed.

@@ -131,6 +131,15 @@ test('round-18 BIM selectors are suggested by prefix and marked supported', () =
   }
 });
 
+test('round-19 DETAIL is suggested by prefix and marked supported', () => {
+  for (const query of ['DE', 'DETAIL']) {
+    const rows = filterCommandSuggestions(query);
+    const row = rows.find(suggestion => suggestion.id === 'DETAIL');
+    assert.ok(row, `DETAIL is suggested for ${query}`);
+    assert.equal(row.supported, true, `DETAIL is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

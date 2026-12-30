@@ -9,7 +9,8 @@ use super::*;
 /// display draws the frame for `ON` and `Display but not plot`; the plot path
 /// resolves its own value), `FILL`/`QTEXT` are the two session toggles their
 /// commands flip, `VIEWRES` is the validated 1..=1000 percentage the base
-/// build turns into a chord-segment ceiling, and `VSCURRENT` maps to
+/// build turns into a chord-segment ceiling, `DETAIL` scales that ceiling by
+/// the view detail level (`0.5`/`1.0`/`2.0`), and `VSCURRENT` maps to
 /// `body_wireframe` (only `Wireframe` sets it; the default `Shaded` keeps the
 /// filled body display) and `body_xray` (only `XRay` sets it), with
 /// `body_wireframe` taking precedence for a plan view.
@@ -41,6 +42,10 @@ pub(crate) fn display_settings(
         curve_segments: Some(cad_representation::viewres_segment_ceiling(
             session.view_extras.viewres_percent,
         )),
+        // `DETAIL`: the view detail level. This build approximates it by curve
+        // chord-segment density: `DisplaySettings` scales the `VIEWRES` ceiling
+        // by 0.5/1.0/2.0 (Medium is the byte-identical default). Session-only.
+        detail_level: session.view_extras.detail_level(),
         body_wireframe: view_range.is_some()
             || session.view_extras.visual_style == cad_app::VisualStyleToken::Wireframe,
         body_xray: view_range.is_none()

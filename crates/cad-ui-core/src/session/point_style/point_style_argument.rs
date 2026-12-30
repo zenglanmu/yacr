@@ -79,6 +79,7 @@ impl CadSession {
             ),
             MOCORO_SELECTOR => (CommandId::Mocoro, parse_mocoro_argument(argument)),
             VIEWRES_SELECTOR => (CommandId::ViewRes, parse_viewres_argument(argument)),
+            DETAIL_SELECTOR => (CommandId::DetailLevel, parse_detail_level_argument(argument)),
             VSCURRENT_SELECTOR => (CommandId::VisualStyle, parse_vscurrent_argument(argument)),
             IBL_SELECTOR => (CommandId::Ibl, parse_ibl_argument(argument)),
             WIPEOUTFRAME_SELECTOR => (

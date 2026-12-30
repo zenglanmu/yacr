@@ -670,6 +670,19 @@ impl CadSession {
                 .name()
                 .to_string(),
         );
+        // The session view detail level (`DETAIL`); session state only, so it
+        // is present even without a document. The stable lower-case token is
+        // what the BIM view bar highlights; the default is `medium`.
+        status.detail_level = Some(
+            self.core
+                .controller
+                .borrow()
+                .session
+                .view_extras
+                .detail_level()
+                .as_token()
+                .to_string(),
+        );
         // The persisted canvas anti-aliasing mode (`view.msaa.mode`): the
         // effective settings token verbatim, never a UI-side default.
         status.msaa_mode = Some(msaa_mode);

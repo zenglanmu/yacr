@@ -294,6 +294,7 @@ fn display_settings_batch_is_one_rebuild_and_a_repeat_is_a_no_op() {
         qtext: true,
         attdisp: cad_representation::AttributeDisplay::Off,
         curve_segments: Some(250),
+        detail_level: crate::DetailLevel::Medium,
         body_wireframe: true,
         body_xray: false,
         body_edges: true,

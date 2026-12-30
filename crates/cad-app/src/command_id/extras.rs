@@ -34,6 +34,16 @@
 //! entry or `ZOOM PREVIOUS` step. `REGEN3` is an **alias** of `REGEN` (same
 //! `CommandId`), not a second regeneration path.
 //!
+//! `DETAIL <COARSE|MEDIUM|FINE>` stores the session view detail level
+//! (`SessionState::view_extras.detail_level`, default `MEDIUM`; invalid
+//! spellings are refused by name as `detaillevel.value`, never coerced). It is
+//! session-only and projects to `cad_status.detailLevel`. This build
+//! **approximates detail level by curve chord-segment density**: the display
+//! build scales the `VIEWRES` chord-segment ceiling (or the default 4096
+//! budget) by 0.5/1.0/2.0, clamped to `2..=4096`. Only chord-tessellated
+//! curves change; analytic circles, arcs and ellipses keep their analytic
+//! display. That limit is declared, not hidden.
+//!
 //! `VIEWRES <1..=1000>` stores a session percentage and it **reaches the
 //! display**: the base build turns it into a ceiling on chord segments per curve
 //! ([`cad_representation::viewres_segment_ceiling`]). The command reports the

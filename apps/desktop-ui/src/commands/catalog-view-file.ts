@@ -25,6 +25,9 @@ export const VIEW_FILE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   { id: 'MSTRETCH', labelKey: 'draw.kind.mstretch', icon: 'stretch', group: 'modify' },
   { id: 'VIEWRES', labelKey: 'draw.kind.viewres', icon: 'view', group: 'view' },
   { id: 'VSCURRENT', labelKey: 'draw.kind.vscurrent', icon: 'viewTop', group: 'view' },
+  // Round-19 view detail level (`DETAIL <COARSE|MEDIUM|FINE>`): shared base
+  // command; the label key is the existing BIM view-bar detail label.
+  { id: 'DETAIL', labelKey: 'bim.viewbar.detail', icon: 'bimVisualStyle', group: 'view' },
   { id: 'LINETYPE', labelKey: 'draw.kind.linetype', icon: 'properties', group: 'properties' },
 
   // The 2026-11-09 pilot batch of payload-free command-line names. QTEXT/FILL/

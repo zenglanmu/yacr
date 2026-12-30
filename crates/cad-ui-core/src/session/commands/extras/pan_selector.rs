@@ -9,6 +9,8 @@ pub const TRACE_SELECTOR: &str = "TRACE";
 pub const MOCORO_SELECTOR: &str = "MOCORO";
 /// `VIEWRES <1..=1000>`.
 pub const VIEWRES_SELECTOR: &str = "VIEWRES";
+/// `DETAIL <COARSE|MEDIUM|FINE>` — the session view detail level.
+pub const DETAIL_SELECTOR: &str = "DETAIL";
 /// `VSCURRENT <WIREFRAME|2DWIREFRAME|2D|SHADED|SHADEDWITHEDGES>`.
 pub const VSCURRENT_SELECTOR: &str = "VSCURRENT";
 /// `IBL ON|OFF` (also `1`/`0`) — the session PBR environment-lighting switch.
@@ -142,6 +144,29 @@ pub fn parse_viewres_argument(argument: &str) -> Result<CommandPayload, String> 
         ));
     }
     Ok(CommandPayload::ViewRes(percent))
+}
+/// `DETAIL <COARSE|MEDIUM|FINE>`: the session view detail level.
+///
+/// Exactly one token, case-insensitive. Any other value is the named
+/// `detaillevel.value` refusal, never a silent fallback to Medium; a wrong
+/// token count is `detaillevel.payload`. Session-only: the token is projected to
+/// `cad_status.detailLevel` and scales the display chord-segment budget.
+pub fn parse_detail_level_argument(argument: &str) -> Result<CommandPayload, String> {
+    let tokens = tokens(argument);
+    let [value] = tokens.as_slice() else {
+        return Err(
+            "detaillevel.payload: DETAIL needs exactly one token (COARSE, MEDIUM or FINE); \
+             nothing was changed"
+                .into(),
+        );
+    };
+    match DetailLevel::from_token(value) {
+        Some(level) => Ok(CommandPayload::DetailLevel(level)),
+        None => Err(format!(
+            "detaillevel.value: DETAIL accepts COARSE, MEDIUM or FINE (case-insensitive), got \
+             '{value}'; nothing was changed"
+        )),
+    }
 }
 /// `VSCURRENT <style>`: the parser admits one word; the command maps the
 /// accepted spellings and refuses every other style by name.

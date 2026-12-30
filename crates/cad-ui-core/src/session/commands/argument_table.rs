@@ -918,4 +918,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     KEYNOTEKEY_SELECTOR,
     SETTYPE_SELECTOR,
     SPOTCOORDINATE_SELECTOR,
+    // Round-19 DETAIL: the session view detail level (shared base command;
+    // appended last so no shipped row moves).
+    DETAIL_SELECTOR,
 ];

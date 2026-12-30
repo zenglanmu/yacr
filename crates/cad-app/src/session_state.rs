@@ -84,7 +84,7 @@ pub(crate) use navigation::NavigationStepKind;
 pub use refedit::{RefEditActive, RefEditMember, RefEditSession};
 pub use sysvar_monitor::SysVarMonitor;
 pub use ucs::{NamedUcs, UcsState, UCS_NAME_MAX_CHARS, UCS_PREVIOUS_CAP};
-pub use view_extras::{PbrEnvironment, ViewExtras, VisualStyleToken};
+pub use view_extras::{DetailLevel, PbrEnvironment, ViewExtras, VisualStyleToken};
 pub use viewport_marker::{LayoutViewportRef, ViewportMarkers};
 pub use viewport_overrides_mode::current_viewport_has_layer_overrides;
 
