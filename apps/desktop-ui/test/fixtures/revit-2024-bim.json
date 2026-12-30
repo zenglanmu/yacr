@@ -121,6 +121,9 @@
     "bim.phasing",
     "bim.worksets",
     "bim.color_scheme",
+    "bim.view_templates",
+    "bim.opening_tools",
+    "bim.placement_tables",
     "bim.instructor"
   ],
   "pendingTools": []

@@ -64,6 +64,7 @@ const MODEL = panel('bim.model', 'bim.panel.model', [
   { id: 'bim.ceiling', labelKey: 'bim.item.ceiling', icon: 'bimCeiling', command: 'CEILING' },
   { id: 'bim.roof', labelKey: 'bim.item.roof', icon: 'bimRoof', command: 'ROOF' },
   { id: 'bim.opening', labelKey: 'bim.item.opening', hintKey: 'bim.item.opening.hint', icon: 'bimOpening', command: 'OPENING' },
+  { id: 'bim.opening_tools', labelKey: 'bim.openingtools.title', icon: 'bimOpening', action: SHELL_ACTIONS.openingTools },
 ]);
 
 // `ROOM` binds the selected closed boundary as a named room (area label +
@@ -295,6 +296,7 @@ const SCHEDULES = panel('bim.schedules', 'bim.panel.schedules', [
   { id: 'bim.browse', labelKey: 'bim.panel', icon: 'bimBrowse', action: BIM_ACTION, large: true },
   { id: 'bim.schedule', labelKey: 'bim.item.schedule', icon: 'bimSchedule', action: SHELL_ACTIONS.schedule, large: true },
   { id: 'bim.material_takeoff', labelKey: 'bim.item.material_takeoff', icon: 'bimMaterialTakeoff', command: 'MATERIALTAKEOFF' },
+  { id: 'bim.placement_tables', labelKey: 'bim.placement.tables.title', icon: 'bimSchedule', action: SHELL_ACTIONS.placementTables },
 ]);
 
 const MEASURE = panel('bim.measure', 'bim.panel.measure', [
@@ -432,6 +434,7 @@ const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
 const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settings', [
   { id: 'bim.units', labelKey: 'bim.item.project_units', icon: 'bimUnits', command: 'UNITS', large: true },
   { id: 'bim.phasing', labelKey: 'bim.item.phasing', icon: 'bimPhasing', action: SHELL_ACTIONS.phasing },
+  { id: 'bim.view_templates', labelKey: 'bim.viewtemplates.title', icon: 'bimVisualStyle', action: SHELL_ACTIONS.viewTemplates, large: true },
 ]);
 
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [

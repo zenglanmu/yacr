@@ -197,6 +197,12 @@ export const SHELL_ACTIONS = Object.freeze({
    * value-less command.
    */
   viewRange: 'viewRange',
+  /** Opens the BIM tray's view-templates panel (`VIEWTEMPLATE SAVE|APPLY|DELETE <name>`). */
+  viewTemplates: 'viewTemplates',
+  /** Opens the BIM tray's opening-tools panel (non-rectangular/slab/free openings). */
+  openingTools: 'openingTools',
+  /** Opens the BIM tray's placement-tables panel (`SCHEDULE`/`LEGEND` lines). */
+  placementTables: 'placementTables',
   /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.

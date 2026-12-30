@@ -42,5 +42,8 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.phasing', titleKey: 'bim.item.phasing', kind: 'bimPhasing' },
   { id: 'bim.worksets', titleKey: 'bim.item.worksets', kind: 'bimWorksets' },
   { id: 'bim.color_scheme', titleKey: 'bim.item.color_scheme', kind: 'bimColorScheme' },
+  { id: 'bim.view_templates', titleKey: 'bim.viewtemplates.title', kind: 'bimViewTemplates' },
+  { id: 'bim.opening_tools', titleKey: 'bim.openingtools.title', kind: 'bimOpeningTools' },
+  { id: 'bim.placement_tables', titleKey: 'bim.placement.tables.title', kind: 'bimPlacementTables' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);
