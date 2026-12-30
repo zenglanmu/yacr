@@ -128,6 +128,7 @@ impl CadSession {
         let view_filters = projected.view_filters;
         let active_view_filters = projected.active_view_filters;
         let keynote_library = projected.keynote_library;
+        let project_info = projected.project_info;
         let global_parameters = projected.global_parameters;
         let active_design_option = projected.active_design_option;
         let design_options = projected.design_options;
@@ -939,6 +940,10 @@ impl CadSession {
         // sorted by key, `key = text`), or absent without a table/document.
         // The BIM Keynote Library panel lists them from this projection.
         status.keynote_library = keynote_library;
+        // The document's project information (`tables/project-info.json`), or
+        // absent without a non-empty record/document. Unset nested fields stay
+        // omitted on the wire.
+        status.project_info = project_info;
         // The document's global parameters (`tables/global-parameters.json`
         // rows, sorted by name, `name = value`), or absent without a
         // table/document. The BIM Global Parameters panel lists them from this

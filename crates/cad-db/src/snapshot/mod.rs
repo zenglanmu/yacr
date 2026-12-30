@@ -38,6 +38,7 @@ pub(crate) mod keynote_library;
 pub(crate) mod material;
 pub(crate) mod parameters;
 pub(crate) mod phasing;
+pub(crate) mod project_info;
 pub(crate) mod rebar_cover;
 pub(crate) mod relations;
 pub(crate) mod relations_in_context;

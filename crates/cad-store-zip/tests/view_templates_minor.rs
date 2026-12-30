@@ -149,7 +149,7 @@ fn library_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_view_templates_is_minor_one_hundred_six() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 113);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 114);
     let rows = template_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 106);
@@ -309,7 +309,7 @@ fn a_document_with_only_old_view_template_rows_keeps_minor_one_hundred_six() {
 
 #[test]
 fn a_document_with_view_template_filters_is_minor_one_hundred_thirteen() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 113);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 114);
     let rows = filter_template_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 113);

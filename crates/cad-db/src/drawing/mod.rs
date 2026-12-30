@@ -60,6 +60,7 @@ pub(crate) mod param;
 pub(crate) mod param_build;
 mod phasing;
 mod point_style;
+mod project_info;
 mod rebar_cover;
 mod scale_edit;
 mod scene;
@@ -144,6 +145,9 @@ pub use param::{
     PARAM_MAX_CONFIG_BYTES, PARAM_MAX_TABLE_BYTES,
 };
 pub use phasing::{Phasing, PhasingPatch, PHASING_MAX_PHASES, PHASING_NAME_MAX_CHARS};
+pub use project_info::{
+    ProjectInfo, ProjectInfoField, ProjectInfoPatch, PROJECT_INFO_VALUE_MAX_CHARS,
+};
 pub use rebar_cover::{
     RebarCover, RebarCoverPatch, REBAR_COVER_DEFAULT_NAME, REBAR_COVER_MAX_DISTANCE,
     REBAR_COVER_NAME_MAX_CHARS,

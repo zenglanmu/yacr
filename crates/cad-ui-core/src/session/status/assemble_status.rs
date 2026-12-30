@@ -100,6 +100,10 @@ pub(crate) fn assemble_status(
         // without a keynote library table.
         keynote_library: None,
         // Derived by `CadSession::snapshot` from the drawing's
+        // `tables/project-info.json` record; `None` without a document or
+        // without a project information record.
+        project_info: None,
+        // Derived by `CadSession::snapshot` from the drawing's
         // `tables/global-parameters.json` rows; `None` without a document or
         // without a global parameter table.
         global_parameters: None,

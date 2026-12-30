@@ -66,6 +66,7 @@ impl DrawingDatabase {
             super::super::global_parameters::decode_global_parameters(&snapshot.tables)?;
         let keynote_library =
             super::super::keynote_library::decode_keynote_library(&snapshot.tables)?;
+        let project_info = super::super::project_info::decode_project_info(&snapshot.tables)?;
         let guides = super::super::guide::decode_guides(&snapshot.tables)?;
         if !parameters.is_empty() {
             checked(
@@ -185,6 +186,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_keynote_library(Some(keynote_library)),
                 table_entry(TableKind::KeynoteLibrary),
+            )?;
+        }
+        if let Some(project_info) = project_info {
+            checked(
+                builder.set_project_info(Some(project_info)),
+                table_entry(TableKind::ProjectInfo),
             )?;
         }
         for layer in tables.layers.values() {

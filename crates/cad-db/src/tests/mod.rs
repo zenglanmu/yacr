@@ -40,6 +40,7 @@ mod pbr;
 mod plot;
 mod point_cloud;
 mod point_style;
+mod project_info;
 mod rebar_cover;
 mod resources;
 mod scale;

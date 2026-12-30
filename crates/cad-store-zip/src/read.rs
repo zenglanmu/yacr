@@ -148,6 +148,7 @@ mod tests {
             TableKind::ViewFilters,
             TableKind::GlobalParameters,
             TableKind::KeynoteLibrary,
+            TableKind::ProjectInfo,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -212,6 +213,7 @@ mod tests {
                 TableKind::ViewFilters => "ViewFilters",
                 TableKind::GlobalParameters => "GlobalParameters",
                 TableKind::KeynoteLibrary => "KeynoteLibrary",
+                TableKind::ProjectInfo => "ProjectInfo",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -287,6 +289,7 @@ mod midpoint_arc_gate;
 mod phasing_gate;
 mod pierce_arc_gate;
 mod pierce_ellipse_segment_gate;
+mod project_info_gate;
 mod rebar_cover_gate;
 mod table_kind_for_entry;
 mod view_filters_gate;
