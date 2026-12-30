@@ -410,7 +410,9 @@
 }
 /* Type parameter rows: the selected family type's real parameters in the same
    compact 22px table rhythm as the instance rows (52% label column, hairline
-   divider, ellipsis with the full text in the title attribute). */
+   divider, ellipsis with the full text in the title attribute). Each value is
+   a real text input plus a compact "Update Parameter" action below it; the
+   action stays disabled until a changed value forms a legal command. */
 .bim-dock__type-params {
   display: flex;
   flex-direction: column;
@@ -444,17 +446,62 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bim-dock__type-param-value {
+.bim-dock__type-param-edit {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
   min-width: 0;
-  overflow: hidden;
-  padding: 0 4px;
+  padding: 2px 4px 3px;
+}
+.bim-dock__type-param-value {
+  width: 100%;
+  min-width: 0;
+  height: 21px;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge);
+  border-radius: 2px;
+  background: #ffffff;
   color: var(--bim-dock-ink);
+  font: inherit;
   font-size: 11px;
   line-height: 21px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.bim-dock__type-param-value:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.bim-dock__type-param-value[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.bim-dock__type-param-apply {
+  align-self: flex-end;
+  min-height: 21px;
+  padding: 0 7px;
+  border: 1px solid var(--bim-dock-field-edge);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--bim-dock-ink);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.bim-dock__type-param-apply:hover { background: #e9e9e9; }
+.bim-dock__type-param-apply:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.bim-dock__type-param-apply:disabled {
+  opacity: 0.5;
+  background: #ffffff;
+  cursor: default;
+}
+.bim-dock__type-param-error {
+  margin: 0;
+  padding: 2px 2px 0;
+  color: var(--danger);
+  font-size: 10.5px;
+  line-height: 1.4;
 }
 .bim-dock__action {
   min-height: 24px;

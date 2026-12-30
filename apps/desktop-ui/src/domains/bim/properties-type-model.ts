@@ -5,13 +5,18 @@
 // `cad_status.bimFamilies` projection. It returns that type's real parameter
 // rows (stored order; family identity, metadata and duplicate names dropped
 // like the family edit helper) or `null` when the selection is empty, mixed or
-// has no matching loaded type. No React, no DOM, no I/O and no local status
-// writes.
+// has no matching loaded type. It also builds the `FAMILYTYPEEDIT` line for
+// one edited parameter value through the shared family edit quoting/validation
+// helper and tracks transient user drafts by type and parameter name. No
+// React, no DOM, no I/O and no local status writes.
 import type {
   CadBimFamilyParameterStatus,
   CadBimFamilyStatus,
 } from '../../cad/cad-status-drawing.ts';
-import { FAMILY_EDIT_SKIPPED_GROUPS } from './family-edit-model.ts';
+import {
+  FAMILY_EDIT_SKIPPED_GROUPS,
+  familyTypeEditCommand,
+} from './family-edit-model.ts';
 import {
   typeSelectorCurrentValue,
   typeSelectorOptions,
@@ -40,7 +45,39 @@ export interface TypePropertySelectionState {
   readonly mixed?: boolean;
 }
 
+/** The i18n key shown when a changed parameter value cannot form a command. */
+export const TYPE_PARAMETER_INVALID_KEY = 'bim.dock.properties.type_value_invalid';
+
+/** One parameter row's editable state derived from status and user drafts. */
+export interface TypeParameterEdit {
+  /** The input value: the user's draft, or the status value when untouched. */
+  readonly value: string;
+  /** The legal `FAMILYTYPEEDIT` line when changed and valid, else `null`. */
+  readonly command: string | null;
+  /** True when a changed value cannot form a legal command. */
+  readonly invalid: boolean;
+}
+
+/**
+ * Per-type transient drafts. `typeKey` scopes the map to the
+ * `(family, type)` pair it was typed for, so switching the selected type never
+ * applies an old draft to a same-named parameter.
+ */
+export interface TypeParameterDraftState {
+  readonly typeKey: string;
+  readonly values: Readonly<Record<string, string>>;
+}
+
+/** No drafts; also the initial state before the user types anything. */
+export const EMPTY_TYPE_PARAMETER_DRAFTS: TypeParameterDraftState = Object.freeze({
+  typeKey: '',
+  values: Object.freeze({} as Record<string, string>),
+});
+
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
+
+const hasOwn = (values: Readonly<Record<string, string>>, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(values, key);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -119,4 +156,86 @@ export function typePropertyInfo(
     }
   }
   return null;
+}
+
+/** A stable key for one loaded family type, unambiguous for names with `:`. */
+export function typePropertyKey(info: TypePropertyInfo): string {
+  return JSON.stringify([info.family, info.type]);
+}
+
+/**
+ * The `FAMILYTYPEEDIT` line for one parameter value, only when it differs from
+ * the host's current status value.
+ *
+ * Quoting and validation are exactly `familyTypeEditCommand`'s: whitespace,
+ * `"` and `\` are quoted/escaped, an empty value is allowed, and control
+ * characters are refused. Unchanged values never produce a command, so the
+ * row's update action stays disabled until the user really edits it.
+ */
+export function typeParameterEditCommand(
+  info: TypePropertyInfo,
+  parameter: TypePropertyParameter,
+  value: string,
+): string | null {
+  if (value === parameter.value) return null;
+  return familyTypeEditCommand({
+    family: info.family,
+    typeName: info.type,
+    parameter: parameter.name,
+    value,
+  });
+}
+
+/** The editable input/command facts of one parameter row. */
+export function typeParameterEdit(
+  info: TypePropertyInfo,
+  parameter: TypePropertyParameter,
+  draft: string | undefined,
+): TypeParameterEdit {
+  const value = draft === undefined ? parameter.value : draft;
+  const command = typeParameterEditCommand(info, parameter, value);
+  return {
+    value,
+    command,
+    invalid: command === null && value !== parameter.value,
+  };
+}
+
+/** The draft overriding `parameter` in this type scope, or `undefined`. */
+export function typeParameterDraft(
+  state: TypeParameterDraftState,
+  typeKey: string,
+  parameter: string,
+): string | undefined {
+  if (state.typeKey !== typeKey || !hasOwn(state.values, parameter)) return undefined;
+  return state.values[parameter];
+}
+
+/**
+ * Store the user's typed value for one parameter. Drafts from another selected
+ * type are dropped, so the map always belongs to the current type scope.
+ */
+export function setTypeParameterDraft(
+  state: TypeParameterDraftState,
+  typeKey: string,
+  parameter: string,
+  value: string,
+): TypeParameterDraftState {
+  const values = state.typeKey === typeKey ? state.values : {};
+  return { typeKey, values: { ...values, [parameter]: value } };
+}
+
+/**
+ * Remove one parameter's draft after the command is dispatched, so the field
+ * falls back to the next host status value. Other parameters keep their drafts.
+ */
+export function clearTypeParameterDraft(
+  state: TypeParameterDraftState,
+  typeKey: string,
+  parameter: string,
+): TypeParameterDraftState {
+  if (state.typeKey !== typeKey || !hasOwn(state.values, parameter)) return state;
+  const values = { ...state.values };
+  delete values[parameter];
+  return { typeKey, values };
 }
