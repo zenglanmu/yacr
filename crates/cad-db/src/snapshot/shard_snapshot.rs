@@ -197,6 +197,8 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::ViewTemplates => "tables/view-templates.json",
         // Document-level design options (minor 107).
         TableKind::DesignOptions => "tables/design-options.json",
+        // Document-level view filters (minor 108).
+        TableKind::ViewFilters => "tables/view-filters.json",
     }
 }
 /// The archive entry carrying model metadata.

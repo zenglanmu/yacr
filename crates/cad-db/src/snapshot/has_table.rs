@@ -543,4 +543,12 @@ impl DocumentSnapshot {
             .get(TableKind::DesignOptions)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries view filters
+    /// (`tables/view-filters.json`, minor 108).
+    pub fn has_view_filters(&self) -> bool {
+        self.tables
+            .get(TableKind::ViewFilters)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

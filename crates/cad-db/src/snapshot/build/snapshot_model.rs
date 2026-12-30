@@ -61,6 +61,7 @@ impl DrawingDatabase {
         let worksets = super::super::worksets::decode_worksets(&snapshot.tables)?;
         let view_templates = super::super::view_templates::decode_view_templates(&snapshot.tables)?;
         let design_options = super::super::design_options::decode_design_options(&snapshot.tables)?;
+        let view_filters = super::super::view_filters::decode_view_filters(&snapshot.tables)?;
         let guides = super::super::guide::decode_guides(&snapshot.tables)?;
         if !parameters.is_empty() {
             checked(
@@ -162,6 +163,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_design_options(Some(design_options)),
                 table_entry(TableKind::DesignOptions),
+            )?;
+        }
+        if let Some(view_filters) = view_filters {
+            checked(
+                builder.set_view_filters(Some(view_filters)),
+                table_entry(TableKind::ViewFilters),
             )?;
         }
         for layer in tables.layers.values() {

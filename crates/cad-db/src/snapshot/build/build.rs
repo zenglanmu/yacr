@@ -183,6 +183,12 @@ impl DrawingDatabase {
         if !design_options.is_empty() {
             tables.set(TableKind::DesignOptions, design_options);
         }
+        // Document-level view filters (minor 108). Written only when a table
+        // exists, so a document without view filters keeps its lower minor.
+        let view_filters = super::super::view_filters::encode_view_filters(self);
+        if !view_filters.is_empty() {
+            tables.set(TableKind::ViewFilters, view_filters);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

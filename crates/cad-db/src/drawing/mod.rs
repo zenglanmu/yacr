@@ -66,6 +66,7 @@ mod source_surfaces;
 mod style_edit;
 mod transaction;
 mod units_display;
+mod view_filters;
 mod view_templates;
 mod views;
 mod worksets;
@@ -143,6 +144,10 @@ pub use style_edit::{
 };
 pub use transaction::DrawingTransaction;
 pub use units_display::{AngleFormat, LengthFormat, UnitsDisplay, UNITS_MAX_PRECISION};
+pub use view_filters::{
+    ViewFilter, ViewFilters, ViewFiltersPatch, VIEW_FILTERS_CATEGORY_MAX_CHARS,
+    VIEW_FILTERS_MAX_FILTERS, VIEW_FILTERS_NAME_MAX_CHARS, VIEW_FILTERS_WILDCARD,
+};
 pub use view_templates::{
     ViewTemplate, ViewTemplates, ViewTemplatesPatch, VIEW_TEMPLATES_MAX_TEMPLATES,
     VIEW_TEMPLATES_NAME_MAX_CHARS, VIEW_TEMPLATE_VISUAL_STYLES,

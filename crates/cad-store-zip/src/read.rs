@@ -145,6 +145,7 @@ mod tests {
             TableKind::Worksets,
             TableKind::ViewTemplates,
             TableKind::DesignOptions,
+            TableKind::ViewFilters,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -206,6 +207,7 @@ mod tests {
                 TableKind::Worksets => "Worksets",
                 TableKind::ViewTemplates => "ViewTemplates",
                 TableKind::DesignOptions => "DesignOptions",
+                TableKind::ViewFilters => "ViewFilters",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -281,6 +283,7 @@ mod pierce_arc_gate;
 mod pierce_ellipse_segment_gate;
 mod rebar_cover_gate;
 mod table_kind_for_entry;
+mod view_filters_gate;
 mod view_templates_gate;
 mod worksets_gate;
 pub(crate) use max_entry_bytes::{

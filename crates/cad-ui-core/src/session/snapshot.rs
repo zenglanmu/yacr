@@ -125,6 +125,7 @@ impl CadSession {
         let active_workset = projected.active_workset;
         let worksets = projected.worksets;
         let view_templates = projected.view_templates;
+        let view_filters = projected.view_filters;
         let active_design_option = projected.active_design_option;
         let design_options = projected.design_options;
         let multiline_styles = projected.multiline_styles;
@@ -910,6 +911,10 @@ impl CadSession {
         // rows, sorted by name), or absent without a table/document. The BIM
         // View Templates panel lists them from this projection.
         status.view_templates = view_templates;
+        // The document's view-filter names (`tables/view-filters.json` rows,
+        // sorted by name), or absent without a table/document. The BIM View
+        // Filters panel lists them from this projection.
+        status.view_filters = view_filters;
         // The document's active design option (`tables/design-options.json`
         // active name), or absent when the drawing stores no design options
         // record (or no document). The BIM status bar shows it as a live

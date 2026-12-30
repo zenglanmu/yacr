@@ -266,6 +266,12 @@ pub enum TableKind {
     /// Document content like [`TableKind::Sections`]; contributes the minor-107
     /// tier and is written only when a record exists.
     DesignOptions,
+    /// Document-level view filters (`tables/view-filters.json`): a row array
+    /// of named BIM category filters `{ name, category }` sorted by name.
+    /// Document content like [`TableKind::Sections`]; contributes the
+    /// minor-108 tier and is written only when the table holds at least one
+    /// filter.
+    ViewFilters,
 }
 /// The set of persisted rows one commit made stale.
 ///
