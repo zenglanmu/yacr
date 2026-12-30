@@ -1,4 +1,4 @@
-/* The BIM annotation-tools panel (`ROOMSEPARATOR` / `AREABOUNDARY` / `PROPERTYLINE` / `KEYNOTE` / `KEYNOTELEADER` / `SPOTCOORDINATE`). */
+/* The BIM annotation-tools panel (`ROOMSEPARATOR` / `AREABOUNDARY` / `PROPERTYLINE` / `KEYNOTE` / `KEYNOTELEADER` / `SPOTCOORDINATE` / `AREATAG` / `SPACETAG`). */
 .bim-annotationtools {
   display: flex;
   flex-direction: column;
@@ -44,4 +44,8 @@
 }
 .bim-annotationtools__group--spot .bim-annotationtools__field .bim-annotationtools__input {
   width: 5.5rem;
+}
+.bim-annotationtools__group--areatag .bim-annotationtools__field--wide .bim-annotationtools__input,
+.bim-annotationtools__group--spacetag .bim-annotationtools__field--wide .bim-annotationtools__input {
+  width: 10rem;
 }
