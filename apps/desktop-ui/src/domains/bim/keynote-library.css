@@ -1,7 +1,13 @@
 /* The BIM keynote library panel (`KEYNOTEKEY ADD|DELETE`).
-   Compact 2026 dock rhythm: 10.5px labels, 21px fields and 18px list rows.
+   Compact 2026 dock rhythm: 10.5px labels, 22px fields and 22px list rows.
    Every selector stays inside the panel's own `.bim-keynotelib` block. */
-.bim-keynotelib { display: flex; flex-direction: column; gap: 6px; }
+.bim-keynotelib {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
 .bim-keynotelib__fields {
   display: flex;
   flex-wrap: wrap;
@@ -13,12 +19,14 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
   font-size: 10.5px;
 }
 .bim-keynotelib__key,
 .bim-keynotelib__text {
-  height: 21px;
+  height: 22px;
+  max-width: 100%;
   min-width: 0;
   padding: 0 5px;
   border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
@@ -40,12 +48,12 @@
   max-height: 12rem;
   overflow-y: auto;
 }
-.bim-keynotelib__item { min-height: 18px; }
+.bim-keynotelib__item { min-height: 22px; }
 .bim-keynotelib__pick {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 18px;
+  min-height: 22px;
   padding: 0 4px;
   border: 0;
   border-radius: 2px;
@@ -67,5 +75,8 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.bim-keynotelib__error { color: var(--danger); }
+.bim-keynotelib__error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
 .bim-keynotelib__empty { margin: 0; }

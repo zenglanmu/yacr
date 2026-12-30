@@ -39,13 +39,12 @@ export function normalizedKeynoteKey(key: string): string | null {
 }
 
 /**
- * Normalize one keynote display text: trim the edges, then require 1..=128
- * characters without control characters (`U+0000..=U+001F`,
- * `U+007F..=U+009F`). Inner spaces are kept verbatim; the host joins the
- * command's remainder tokens with single spaces. A blank or unusable text
- * returns null.
+ * Trim one keynote display text and require 1..=128 code points without
+ * control characters (`U+0000..=U+001F`, `U+007F..=U+009F`), keeping inner
+ * whitespace verbatim. This is the list-entry projection: the host's
+ * `"Key = Text"` rows carry the stored text as-is.
  */
-export function normalizedKeynoteText(text: string): string | null {
+function trimmedKeynoteText(text: string): string | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;
   if (CONTROL_CHARACTER.test(trimmed)) return null;
@@ -54,9 +53,26 @@ export function normalizedKeynoteText(text: string): string | null {
 }
 
 /**
+ * Normalize one keynote display text for the typed `KEYNOTEKEY ADD` line:
+ * trim the edges, collapse inner whitespace runs to one space (the host joins
+ * the command's remainder tokens with single spaces), then require 1..=128
+ * code points without control characters (`U+0000..=U+001F`,
+ * `U+007F..=U+009F`). A blank or unusable text returns null.
+ */
+export function normalizedKeynoteText(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  if (CONTROL_CHARACTER.test(trimmed)) return null;
+  const collapsed = trimmed.split(/\s+/u).join(' ');
+  if ([...collapsed].length > KEYNOTE_LIBRARY_TEXT_MAX_CHARS) return null;
+  return collapsed;
+}
+
+/**
  * `KEYNOTEKEY ADD <key> <text...>`, or null when either the key or the
- * display text is unusable. The text is the trailing remainder (inner spaces
- * are part of it and no quotes are added). The host still owns the
+ * display text is unusable. The text is the trailing remainder with inner
+ * whitespace runs collapsed to one space (matching the host parser joining the
+ * remainder tokens, and no quotes are added). The host still owns the
  * authoritative validation and the refusal sentence.
  */
 export function keynoteKeyAddCommand(key: string, text: string): string | null {
@@ -79,28 +95,48 @@ export function keynoteKeyDeleteCommand(key: string): string | null {
 }
 
 /**
+ * Split one host list entry (`"Key = Text"`) at the separator the host writes,
+ * `" = "`. A key may itself contain `=` (it is one non-whitespace token), so
+ * the first spaced separator is the only unambiguous boundary; a legacy or
+ * hand-written entry without the spaced separator falls back to the first `=`,
+ * and an entry with no `=` at all is treated as a key-only entry.
+ */
+function splitKeynoteEntry(entry: string): { key: string; text: string | null } {
+  const spaced = entry.indexOf(' = ');
+  if (spaced >= 0) {
+    return { key: entry.slice(0, spaced), text: entry.slice(spaced + 3) };
+  }
+  const equals = entry.indexOf('=');
+  if (equals >= 0) {
+    return { key: entry.slice(0, equals), text: entry.slice(equals + 1) };
+  }
+  return { key: entry, text: null };
+}
+
+/**
  * Extract the key from one host list entry (`"Key = Text"`): the trimmed text
- * before the first `=`, falling back to the whole trimmed entry when no `=`
- * is present. Returns null when the extracted key is unusable.
+ * before the host's `" = "` separator (or before the first `=`, or the whole
+ * trimmed entry when no `=` is present). Returns null when the extracted key
+ * is unusable.
  */
 export function keynoteKeyEntry(entry: string): string | null {
   if (typeof entry !== 'string') return null;
-  const equals = entry.indexOf('=');
-  const candidate = equals < 0 ? entry : entry.slice(0, equals);
-  return normalizedKeynoteKey(candidate);
+  return normalizedKeynoteKey(splitKeynoteEntry(entry).key);
 }
 
 /**
  * Extract the display text from one host list entry (`"Key = Text"`): the
- * normalized text after the first `=`, or null when there is no `=` or the
- * text is unusable. The key part is not re-checked here; callers pair this
- * with `keynoteKeyEntry` so a pick only fills both fields for a usable entry.
+ * trimmed stored text after the host's `" = "` separator (or after the first
+ * `=`), with inner whitespace kept verbatim, or null when there is no
+ * separator or the text is unusable. The key part is not re-checked here;
+ * callers pair this with `keynoteKeyEntry` so a pick only fills both fields
+ * for a usable entry.
  */
 export function keynoteEntryText(entry: string): string | null {
   if (typeof entry !== 'string') return null;
-  const equals = entry.indexOf('=');
-  if (equals < 0) return null;
-  return normalizedKeynoteText(entry.slice(equals + 1));
+  const split = splitKeynoteEntry(entry);
+  if (split.text === null) return null;
+  return trimmedKeynoteText(split.text);
 }
 
 /**

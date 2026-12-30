@@ -10,12 +10,14 @@
 //   * `SCHEDULEREFRESH <name>`
 //   * `LEGENDREFRESH <name>`
 //
-// The optional title is trimmed and appended verbatim (it may contain spaces)
-// only when non-empty; the numeric tokens stay in front. The schedule name is
-// also trimmed and appended verbatim (inner spaces and case preserved) when it
-// is 1..=64 code points without control characters; the legend name follows
-// the same rule. No DOM, no React, no I/O, no local file access and no
-// command-parser import.
+// The optional title is trimmed, inner whitespace runs collapse to one space
+// (the host parser joins the remaining tokens with single spaces) and it is
+// appended only when non-empty and 1..=64 code points without control
+// characters; the numeric tokens stay in front. The refresh schedule/legend
+// name is trimmed and appended verbatim (inner spaces and case preserved) when
+// it is 1..=64 code points without control characters (the host keeps the
+// whole argument verbatim and only trims the edges). No DOM, no React, no I/O,
+// no local file access and no command-parser import.
 
 /** The placement tables panel's raw field text. */
 export interface PlacementTablesInput {
@@ -32,6 +34,9 @@ export const PLACEMENT_TABLES_TITLE_INVALID_KEY = 'bim.placement.tables.title_in
 
 /** Longest schedule name the host accepts for a refresh, in code points. */
 export const SCHEDULE_REFRESH_NAME_MAX_CHARS = 64;
+
+/** Longest optional placement title the host accepts, in code points. */
+export const PLACEMENT_TABLES_TITLE_MAX_CHARS = 64;
 
 /** The i18n key for the refresh schedule name field. */
 export const PLACEMENT_TABLES_REFRESH_NAME_KEY = 'bim.placement.tables.refresh_name';
@@ -74,14 +79,21 @@ function signedToken(text: string): string | null {
 }
 
 /**
- * The trimmed optional title: `''` when the user left it blank (omit it from
- * the command), the trimmed text when usable, or null when it carries a
- * control character that would break the typed line.
+ * The normalized optional title: `''` when the user left it blank (omit it
+ * from the command), the trimmed text with inner whitespace runs collapsed to
+ * one space when usable, or null when it carries a control character or
+ * exceeds 64 code points.
+ *
+ * Mirrors the host's `SCHEDULE`/`LEGEND` title rule: the typed-line parser
+ * joins the remaining tokens with single spaces, then the host trims and
+ * requires 1..=64 characters without control characters.
  */
 export function normalizedPlacementTitle(title: string): string | null {
   const trimmed = title.trim();
   if (CONTROL_CHARS.test(trimmed)) return null;
-  return trimmed;
+  const collapsed = trimmed.split(/\s+/u).join(' ');
+  if ([...collapsed].length > PLACEMENT_TABLES_TITLE_MAX_CHARS) return null;
+  return collapsed;
 }
 
 function placementCommand(word: 'SCHEDULE' | 'LEGEND', input: PlacementTablesInput): string | null {
