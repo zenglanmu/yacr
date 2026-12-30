@@ -18,9 +18,10 @@
 //   * Schedules are a live report over the same `cad_bim_query` answer the
 //     browse panel reads: the host's facet summary is the group list and a
 //     drill-down selects that component's geometry;
-//   * Families lists the host's imported family definitions/types/parameters and
+//   * Families lists the host's imported family definitions/types/parameters,
 //     selects a type's drawing instances through `cad_bim_query` +
-//     `cad_select_entities`;
+//     `cad_select_entities`, and edits a type parameter through
+//     `FAMILYTYPEEDIT`;
 //   * Instructor names the active tool and its real next step.
 import type { TrayPanel } from '../ui/slots.ts';
 

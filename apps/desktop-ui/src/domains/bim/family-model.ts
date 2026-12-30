@@ -2,7 +2,9 @@
 //
 // The list is the host's own `cad_status.bimFamilies` projection. Sorting is
 // presentation-only (family name then source, type name then id) and parameter
-// rows keep the host's order; the panel never edits or invents a family.
+// rows keep the host's order; the panel never invents a family or writes the
+// projection locally (parameter edits go through the host `FAMILYTYPEEDIT`
+// command and arrive back on the next status push).
 import type {
   CadBimFamilyParameterStatus,
   CadBimFamilyStatus,

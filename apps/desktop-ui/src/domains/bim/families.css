@@ -39,3 +39,50 @@
 .bim-families__param:last-child { border-bottom: 0; }
 .bim-families__param-group { color: var(--text-muted); }
 .bim-families__param-value { overflow-wrap: anywhere; }
+
+/* The family type parameter edit section (`FAMILYTYPEEDIT`): the same compact
+   10.5px label / 21px field rhythm as the worksets and load-family panels. */
+.bim-families__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--bim-dock-rule, #ececec);
+}
+.bim-families__edit-title { margin: 0; font-size: 11px; font-weight: 600; }
+.bim-families__edit-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 6px;
+}
+.bim-families__edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-families__edit-input {
+  height: 21px;
+  min-width: 0;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 11px;
+}
+.bim-families__edit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bim-families__pick {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bim-families__pick:hover { text-decoration: underline; }
+.bim-families__pick[aria-pressed="true"] { color: var(--bim-dock-accent, #0078d4); }
+.bim-families__pick:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
