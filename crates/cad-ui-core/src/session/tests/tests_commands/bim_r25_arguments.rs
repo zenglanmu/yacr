@@ -91,7 +91,8 @@ fn round28_typed_line_splits_its_selector_and_preserves_the_argument() {
     );
     assert_eq!(
         typed_command_argument("ASSEMBLYRENAME   Old   New  "),
-        Some(("ASSEMBLYRENAME", "Old   New  "))
+        Some(("ASSEMBLYRENAME", "Old   New")),
+        "inner whitespace runs are kept; the separator and trailing whitespace are trimmed"
     );
     assert!(
         typed_command_argument("ASSEMBLYRENAME").is_none(),
