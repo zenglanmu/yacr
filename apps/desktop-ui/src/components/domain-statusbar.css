@@ -29,6 +29,7 @@
 .domain-statusbar__group {
   display: flex;
   align-items: center;
+  flex: 0 1 auto;
   gap: 8px;
   min-width: 0;
 }
@@ -39,27 +40,35 @@
    "Select" when no tool is active. It uses the same #3c3c3c ink as the
    reference bar; readouts step down to #666666. */
 .domain-statusbar__hint {
+  min-width: 0;
   color: #3c3c3c;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .domain-statusbar__readout {
+  min-width: 0;
   color: #666666;
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .domain-statusbar__spacer { flex: 1 1 auto; }
 
 /* Text commands, not pill toggles: the reference bar draws them as quiet
-   links that only gain a pale-blue wash on hover. */
+   links that only gain a pale-blue wash on hover. The reference 20px cell keeps
+   a 22px minimum so every pointer target in the row meets the touch size. */
 .domain-statusbar__item {
   display: inline-flex;
   align-items: center;
+  flex: 0 1 auto;
   gap: 4px;
   height: 20px;
+  min-width: 0;
+  min-height: 22px;
   padding: 0 5px;
   border: 0;
   border-radius: 2px;
@@ -79,6 +88,12 @@
 .domain-statusbar__item:active:not(:disabled) { background: #d3e2ef; color: #1a1a1a; }
 .domain-statusbar__item:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .domain-statusbar__item:disabled { color: #a6a6a6; cursor: default; }
+.domain-statusbar__item > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* The live workset chooser is a compact 22px text-like field: transparent
    until hovered (or keyboard-focused), so the status row never gains a
@@ -127,6 +142,7 @@
 
 .domain-statusbar__error {
   max-width: 44ch;
+  min-height: 22px;
   border: 0;
   border-radius: 2px;
   background: transparent;
@@ -136,9 +152,12 @@
 .domain-statusbar__error .icon,
 .domain-statusbar__notice .icon { width: 14px; height: 14px; }
 .domain-statusbar__error span,
-.domain-statusbar__notice span {
+.domain-statusbar__notice span,
+.domain-statusbar__progress > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .domain-statusbar__error:hover { text-decoration: underline; }
 .domain-statusbar__error:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
