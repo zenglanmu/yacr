@@ -23,6 +23,8 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { useI18n, useShell } from '../../context.ts';
 import { ContextMenu } from '../../components/ContextMenu.tsx';
 import { QuickAccessToolbar } from '../../components/QuickAccessToolbar.tsx';
+import { Backstage } from '../../components/Backstage.tsx';
+import { isBackstageTab, nextBackstageOpen, nextRibbonActiveTab } from '../../chrome/backstage.ts';
 import {
   OverflowCue,
   RibbonPanelView,
@@ -136,6 +138,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
   // `file`: a band whose default view is a file menu hides the work.
   const [activeId, setActiveId] = useState(() => (tabs.find(entry => !entry.accent) ?? tabs[0])?.id ?? '');
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  // The BIM File tab opens the full-area backstage instead of a ribbon page.
+  // The active ribbon tab above stays untouched, so closing the overlay shows
+  // the previous tab again; other profiles never match the File tab id.
+  const [backstageOpen, setBackstageOpen] = useState(false);
   // CommandManager tab visibility, tab order and the large-buttons-with-text
   // mode are session presentation state (the official right-click Tabs list and
   // display toggle). The shared store keeps the choice across a domain switch
@@ -232,6 +238,10 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
   useEffect(() => {
     if (!visibleTabs.some(entry => entry.id === activeId)) setActiveId(visibleTabs[0]?.id ?? '');
   }, [visibleTabs, activeId]);
+  const hasBimFileTab = visibleTabs.some(entry => isBackstageTab(entry));
+  useEffect(() => {
+    if (!hasBimFileTab) setBackstageOpen(false);
+  }, [hasBimFileTab]);
 
   // The mechanical CommandManager's tab strip sits below the band, and its
   // official shortcut is Ctrl+Page Up / Ctrl+Page Down. Only that below
@@ -431,6 +441,13 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
           role="tab"
           aria-selected={entry.id === active.id}
           className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.contextual ? 'is-contextual' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
+          onClickCapture={event => {
+            if (!isBackstageTab(entry) && !backstageOpen) return;
+            event.stopPropagation();
+            setOpenMenu(null);
+            setBackstageOpen(open => nextBackstageOpen(open, entry));
+            setActiveId(current => nextRibbonActiveTab(current, entry));
+          }}
           onClick={() => { setOpenMenu(null); setActiveId(entry.id); }}
           onContextMenu={event => {
             if (!below) return;
@@ -494,6 +511,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
         </button>
       ) : null}
       {customizeDialog}
+      {backstageOpen && hasBimFileTab ? <Backstage onClose={() => setBackstageOpen(false)} /> : null}
       {below && tabMenu ? (
         <ContextMenu
           menu={{
