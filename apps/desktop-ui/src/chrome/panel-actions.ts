@@ -139,6 +139,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Manage > Project Settings title-block row: show the tray and open
   // the shared title-fields panel, which dispatches `DRAWTITLE`/`DRAWDIM`.
   titleFields: () => focusTrayPanel('bim.title_fields'),
+  // The BIM Manage > Settings materials row: show the tray and open the shared
+  // material browser/editor, which reads `cad_materials` and edits through the
+  // shared `PAINT`/`MATERIAL`/`MATERIALS` commands.
+  materials: () => focusTrayPanel('bim.materials'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),

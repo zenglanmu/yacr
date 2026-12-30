@@ -431,6 +431,7 @@ const PROJECT = panel('bim.project', 'bim.panel.project', [
 const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
   { id: 'bim.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'bimDimStyle', command: 'DIMSTYLE', large: true },
   { id: 'bim.sysvdlg', labelKey: 'draw.kind.sysvdlg', icon: 'bimSystemVariables', command: 'SYSVDLG' },
+  { id: 'bim.materials', labelKey: 'concept.panel.materials', icon: 'bimMaterialTag', action: SHELL_ACTIONS.materials },
 ]);
 
 const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settings', [

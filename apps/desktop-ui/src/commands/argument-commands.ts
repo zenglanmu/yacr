@@ -161,8 +161,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `NEWVIEW <name>` / `NEWVIEW WINDOW <name> <x1> <y1> <x2> <y2>`: the typed
   // named-view form. Appended last so no shipped row moves.
   NEWVIEW: NEWVIEW_ARGUMENT_SPEC,
-  // `PAINT <name>` and `MATERIAL <name> …` are dispatched by the concept
-  // Materials tray. The host parsers already existed (`paint_grammar.rs`,
+  // `PAINT <name>` and `MATERIAL <name> …` are dispatched by the concept and
+  // BIM Materials trays. The host parsers already existed (`paint_grammar.rs`,
   // `material_grammar.rs`); without these rows `admitCommandText` answered
   // `command.unsupported` locally and the swatch/edit buttons never reached
   // `cad_command`. Appended last so no shipped row moves.

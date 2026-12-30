@@ -361,7 +361,11 @@ test('the Materials panel wires Select/Edit tabs and every real command path', a
   assert.match(tray, /export \{ MaterialsBody \} from '\.\.\/concept\/MaterialsPanel\.tsx'/);
   assert.doesNotMatch(tray, /readMaterials\(invoke\)/, 'the tray wrapper no longer owns the read');
   const body = await readModule('domains/ui/tray-body.tsx');
-  assert.match(body, /case 'materials': return <MaterialsBody \/>;/);
+  // The concept Default Tray supplies `.concept-tray--default
+  // .concept-tray__body` itself, so only the BIM tray entry wraps the body.
+  assert.match(body, /case 'materials': return panel\.id === 'bim\.materials'/);
+  assert.match(body, /<div className="concept-tray--default bim-materials-tray">/);
+  assert.match(body, /:\s*<MaterialsBody \/>;/);
 });
 
 test('the panel stylesheet keeps the reference metrics, 5 columns and the blue selection frame', async () => {

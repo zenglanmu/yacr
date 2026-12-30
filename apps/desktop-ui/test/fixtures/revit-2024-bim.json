@@ -116,6 +116,7 @@
     "bim.view_range",
     "bim.levels",
     "bim.families",
+    "bim.materials",
     "bim.link",
     "bim.load_family",
     "bim.assembly",

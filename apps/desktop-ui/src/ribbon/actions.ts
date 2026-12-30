@@ -222,6 +222,12 @@ export const SHELL_ACTIONS = Object.freeze({
   /** Opens the BIM tray's shared title-block and dimension panel (`DRAWTITLE`/`DRAWDIM`). */
   titleFields: 'titleFields',
   /**
+   * Opens the BIM tray's shared material browser/editor (Manage > Materials).
+   * Chrome-local like the other BIM panels: the panel reads `cad_materials`
+   * and paints/edits through the shared `PAINT`/`MATERIAL`/`MATERIALS` commands.
+   */
+  materials: 'materials',
+  /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.
    */

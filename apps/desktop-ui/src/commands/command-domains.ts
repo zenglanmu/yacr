@@ -26,6 +26,8 @@
 // host still accepts the names it always accepted. The one funnel
 // (`queueCadCommand`) and the shared `canCommand` both read this rule, so the
 // command line, the ribbon, accelerators and the completion list cannot disagree.
+// `PAINT` is part of the shared base: the concept Materials panel and the BIM
+// Materials tray both dispatch `PAINT <name>` for the current selection.
 
 import type { DomainId } from '../domains/domains.ts';
 import { aliasTarget } from './command-aliases.ts';
@@ -134,7 +136,7 @@ const BIM_COMMANDS = set([
  */
 const CONCEPT_COMMANDS = set([
   'FOLLOWME', 'OUTERSHELL', 'TRIMSOLID', 'SPLITSOLID',
-  'PAINT', 'SOFTENEDGES', 'SHADOWS', 'FOG', 'SCENE', 'TEXT3D',
+  'SOFTENEDGES', 'SHADOWS', 'FOG', 'SCENE', 'TEXT3D',
   'FLIP', 'GUIDE', 'WALK', 'LOOKAROUND', 'MATCHPHOTO', 'OVERLAYS',
   'MAKE2D', 'PIE', 'PROTRACTOR', 'ARC2POINT',
   // Shared with mechanical: replace the selected component instance(s) with a

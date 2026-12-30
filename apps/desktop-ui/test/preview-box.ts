@@ -72,7 +72,9 @@ test('the preview box and Select gallery are named components imported and rende
   // The tray entry still reaches the same named body export.
   assert.ok(trayPanels.includes("export { MaterialsBody } from '../concept/MaterialsPanel.tsx';"));
   assert.match(panel, /export function MaterialsBody\(\)/);
-  assert.match(trayBody, /case 'materials': return <MaterialsBody \/>;/);
+  assert.match(trayBody, /case 'materials': return panel\.id === 'bim\.materials'/);
+  assert.match(trayBody, /<div className="concept-tray--default bim-materials-tray">/);
+  assert.match(trayBody, /:\s*<MaterialsBody \/>;/);
 
   // The body binds its existing state, handlers and display values as props.
   for (const needle of [
