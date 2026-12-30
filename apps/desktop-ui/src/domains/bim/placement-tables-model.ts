@@ -1,15 +1,19 @@
 // The BIM placement-tables panel's pure model: validation and command construction.
 //
-// The host owns the table geometry, the paper/model-space semantics and every
-// refusal. These helpers only answer whether the typed x/y coordinates and
-// optional title have a usable shape and build the typed line:
+// The host owns the table geometry, the paper/model-space semantics, the
+// schedule lookup behind a refresh and every refusal. These helpers only
+// answer whether the typed x/y coordinates, optional title and schedule name
+// have a usable shape and build the typed lines:
 //
 //   * `SCHEDULE <x> <y> [title]`
 //   * `LEGEND <x> <y> [title]`
+//   * `SCHEDULEREFRESH <name>`
 //
 // The optional title is trimmed and appended verbatim (it may contain spaces)
-// only when non-empty; the numeric tokens stay in front. No DOM, no React, no
-// I/O, no local file access and no command-parser import.
+// only when non-empty; the numeric tokens stay in front. The schedule name is
+// also trimmed and appended verbatim (inner spaces and case preserved) when it
+// is 1..=64 code points without control characters. No DOM, no React, no I/O,
+// no local file access and no command-parser import.
 
 /** The placement tables panel's raw field text. */
 export interface PlacementTablesInput {
@@ -23,6 +27,18 @@ export const PLACEMENT_TABLES_INVALID_KEY = 'bim.placement.tables.invalid';
 
 /** The i18n key shown when the optional title carries illegal characters. */
 export const PLACEMENT_TABLES_TITLE_INVALID_KEY = 'bim.placement.tables.title_invalid';
+
+/** Longest schedule name the host accepts for a refresh, in code points. */
+export const SCHEDULE_REFRESH_NAME_MAX_CHARS = 64;
+
+/** The i18n key for the refresh schedule name field. */
+export const PLACEMENT_TABLES_REFRESH_NAME_KEY = 'bim.placement.tables.refresh_name';
+
+/** The i18n key for the refresh schedule button. */
+export const PLACEMENT_TABLES_REFRESH_KEY = 'bim.placement.tables.refresh';
+
+/** The i18n key shown when the typed schedule name is unusable. */
+export const PLACEMENT_TABLES_REFRESH_INVALID_KEY = 'bim.placement.tables.refresh_invalid';
 
 const SIGNED_DECIMAL = /^[+-]?[0-9]+(\.[0-9]+)?$/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
@@ -82,4 +98,36 @@ export function placementTablesInputError(input: PlacementTablesInput): string |
   if (normalizedPlacementTitle(input.title) === null) return PLACEMENT_TABLES_TITLE_INVALID_KEY;
   if (signedToken(input.x) === null || signedToken(input.y) === null) return PLACEMENT_TABLES_INVALID_KEY;
   return null;
+}
+
+/**
+ * Normalize one schedule name for `SCHEDULEREFRESH`: trim the edges, then
+ * require 1..=64 code points without control characters (0x00-0x1f,
+ * 0x7f-0x9f). Inner spaces and the input's letter case are preserved. A
+ * blank or unusable name returns null.
+ */
+export function normalizedScheduleName(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed === '') return null;
+  if ([...trimmed].length > SCHEDULE_REFRESH_NAME_MAX_CHARS) return null;
+  if (CONTROL_CHARS.test(trimmed)) return null;
+  return trimmed;
+}
+
+/**
+ * `SCHEDULEREFRESH <name>`, or null for an unusable name.
+ *
+ * The whole trimmed name is the trailing argument (inner spaces are part of
+ * it and no quotes are added). The host still owns the authoritative schedule
+ * lookup, table rebuild and refusal sentence.
+ */
+export function scheduleRefreshCommand(name: string): string | null {
+  const normalized = normalizedScheduleName(name);
+  if (normalized === null) return null;
+  return `SCHEDULEREFRESH ${normalized}`;
+}
+
+/** The i18n key for an unusable schedule name, or null when the name is usable. */
+export function scheduleRefreshInputError(name: string): string | null {
+  return normalizedScheduleName(name) === null ? PLACEMENT_TABLES_REFRESH_INVALID_KEY : null;
 }
