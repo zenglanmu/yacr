@@ -205,6 +205,28 @@ export async function bimRibbonMetrics() {
   };
 }
 
+/** Selector of a tab's large-tile override (the base rule stays untouched). */
+export function bimTabLargeButtonSelector(tabId) {
+  return `${BIM_SCOPE} .domain-ribbon .ribbon__panels[data-tab="${tabId}"] .ribbon-panel__group.is-large .ribbon-button`;
+}
+
+/**
+ * The shared BIM metrics plus any tab-scoped override declared in the BIM
+ * stylesheet. The Architecture tab lowers only its large-tile minimum so its
+ * seven panels keep headroom at 1920px; callers that measure the base metrics
+ * (`bimRibbonMetrics`) and the Modify/Manage contracts still see 60px.
+ */
+export async function bimTabRibbonMetrics(tabId) {
+  const m = await bimRibbonMetrics();
+  const override = rules(m.css).find(entry => entry.selector === bimTabLargeButtonSelector(tabId));
+  if (override) {
+    const decls = declarations(override.body);
+    if (decls.has('min-width')) m.largeMin = px(decls.get('min-width'));
+    if (decls.has('max-width')) m.largeMax = px(decls.get('max-width'));
+  }
+  return m;
+}
+
 /** Width of one panel in the flex row, from the model items and CSS metrics. */
 export function panelWidth(panel, catalog, m, last) {
   const groups = itemGroups(panel.items);

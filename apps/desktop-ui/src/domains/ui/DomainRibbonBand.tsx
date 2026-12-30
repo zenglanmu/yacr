@@ -470,7 +470,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
       className="ribbon__band"
       style={{ '--ribbon-cue-start': `${reserve.start}px`, '--ribbon-cue-end': `${reserve.end}px` } as React.CSSProperties}
     >
-      <div className="ribbon__panels" role="tabpanel" aria-label={tabLabel(t, active)} ref={panelsRef}>
+      <div className="ribbon__panels" role="tabpanel" aria-label={tabLabel(t, active)} data-tab={active.id} ref={panelsRef}>
         {panels.map(panel => (
           <RibbonPanelView key={panel.id} panel={panel} openMenu={openMenu} setOpenMenu={setOpenMenu} />
         ))}
