@@ -591,31 +591,73 @@ fn keynote_round_trips_through_snapshot_and_reopen() {
         .expect("install");
 
     let reopened_document = reopened.document_id;
+    // `draw_order` is runtime state: the snapshot decoder hydrates 0 for it and
+    // display order is rebuilt from id order (see cad-db `snapshot/elements.rs`
+    // and the existing `hidden_view_rotation_records` round-trip contract), so
+    // the reopened rows are compared on identity, layer, space, geometry and
+    // psets, never on the live draw order.
+    let max_existing_order = {
+        let db: &DrawingDatabase =
+            &reopened.application.workspace.documents[&reopened_document].drawing;
+        let mut rows: Vec<(EntityId, &BimElement)> = db
+            .bim_elements()
+            .iter()
+            .filter(|(_, element)| element.category.as_deref() == Some("keynote"))
+            .map(|(id, element)| (*id, element))
+            .collect();
+        rows.sort_by_key(|(id, _)| id.0);
+        assert_eq!(rows.len(), 2, "two persisted keynote identities");
+
+        let expected = [
+            ("Keynote 1", "EW-1", 12.5, -3.25),
+            ("Keynote 2", "1.2", -4.0, 9.5),
+        ];
+        for (index, (name, key, x, y)) in expected.into_iter().enumerate() {
+            let (id, element) = rows[index];
+            assert_keynote_element(element, name, key, x, y);
+            let entity = db.entity(id).expect("persisted keynote TEXT");
+            assert_eq!(entity.space, SpaceId::Model);
+            assert_eq!(entity.layer, LayerId(0));
+            assert_text_entity(entity, key, x, y);
+        }
+        db.entities()
+            .filter(|entity| entity.space == SpaceId::Model)
+            .map(|entity| entity.draw_order)
+            .max()
+            .unwrap_or(0)
+    };
+
+    // The reopened document is still replayable: another KEYNOTE creates a new
+    // annotation whose draw_order follows the reopened model maximum + 1 and
+    // whose auto name continues from the persisted keynote identities.
+    let third = reopened
+        .application
+        .execute(
+            &mut reopened.session,
+            host_command(
+                reopened_document,
+                reopened.viewport_id,
+                CommandId::Keynote,
+                payload(1.0, 2.0, "AFTER"),
+            ),
+        )
+        .expect("KEYNOTE after reopen");
+    assert_eq!(third.objects.len(), 1, "one new TEXT after reopen");
+    let third_id = EntityId(third.objects[0].0);
     let db: &DrawingDatabase =
         &reopened.application.workspace.documents[&reopened_document].drawing;
-    let mut rows: Vec<(EntityId, &BimElement)> = db
-        .bim_elements()
-        .iter()
-        .filter(|(_, element)| element.category.as_deref() == Some("keynote"))
-        .map(|(id, element)| (*id, element))
-        .collect();
-    rows.sort_by_key(|(id, _)| id.0);
-    assert_eq!(rows.len(), 2, "two persisted keynote identities");
-
-    let expected = [
-        ("Keynote 1", "EW-1", 12.5, -3.25),
-        ("Keynote 2", "1.2", -4.0, 9.5),
-    ];
-    for (index, (name, key, x, y)) in expected.into_iter().enumerate() {
-        let (id, element) = rows[index];
-        assert_keynote_element(element, name, key, x, y);
-        let entity = db.entity(id).expect("persisted keynote TEXT");
-        assert_eq!(entity.space, SpaceId::Model);
-        assert_eq!(entity.layer, LayerId(0));
-        assert_eq!(
-            entity.draw_order, index as i64,
-            "draw orders 0 then 1 survive the round trip"
-        );
-        assert_text_entity(entity, key, x, y);
-    }
+    let third_entity = db.entity(third_id).expect("new keynote TEXT after reopen");
+    assert_eq!(third_entity.layer, LayerId(0));
+    assert_eq!(third_entity.space, SpaceId::Model);
+    assert_eq!(
+        third_entity.draw_order,
+        max_existing_order + 1,
+        "the new keynote follows the current model maximum draw_order"
+    );
+    assert_text_entity(third_entity, "AFTER", 1.0, 2.0);
+    let third_element = db
+        .bim_element(third_id)
+        .expect("new keynote identity after reopen");
+    assert_keynote_element(third_element, "Keynote 3", "AFTER", 1.0, 2.0);
+    assert_eq!(db.bim_elements().len(), 3, "two persisted + one new identity");
 }
