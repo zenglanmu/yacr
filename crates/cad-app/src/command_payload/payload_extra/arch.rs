@@ -2,8 +2,8 @@
 //! plus the hosted `DOOR`/`WINDOW`/`OPENING` and the profile-based
 //! `FLOOR`/`ROOF`).
 
-use super::{assembly::AssemblyInput, family_type::FamilyTypeInput};
 use super::project_info::ProjectInfoInput;
+use super::{assembly::AssemblyInput, family_type::FamilyTypeInput};
 use cad_domain::Point3;
 
 /// The architecture/datum/view command payloads.
