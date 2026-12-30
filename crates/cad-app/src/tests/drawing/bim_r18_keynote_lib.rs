@@ -83,6 +83,22 @@ fn run(
     execute(app, session, CommandId::KeynoteKey, request)
 }
 
+fn run_keynote(
+    app: &mut Application,
+    session: &mut SessionState,
+    request: CommandPayload,
+) -> CadResult<CommandOutcome> {
+    execute(app, session, CommandId::Keynote, request)
+}
+
+fn run_keynote_leader(
+    app: &mut Application,
+    session: &mut SessionState,
+    request: CommandPayload,
+) -> CadResult<CommandOutcome> {
+    execute(app, session, CommandId::KeynoteLeader, request)
+}
+
 fn step(app: &mut Application, session: &mut SessionState, id: CommandId) {
     execute(app, session, id, CommandPayload::None).expect("history step");
 }
@@ -403,7 +419,7 @@ fn keynote_key_refuses_invalid_input_without_writing() {
         (add_payload("A1", &long_text), "keynotekey.text"),
         (add_payload("A1", "Wall\nOther"), "keynotekey.text"),
         (add_payload("A1", "Wall\u{0007}"), "keynotekey.text"),
-        (add_payload("A1", "Wall\u{0085}"), "keynotekey.text"),
+        (add_payload("A1", "Wall\u{0085}Other"), "keynotekey.text"),
         (
             CommandPayload::Architecture(ArchCommand::KeynoteKey(KeynoteKeyInput {
                 action: "DELETE".into(),
@@ -549,7 +565,8 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
 
     // KEYNOTE with a matching key renders the library text; the Key pset keeps
     // the key, and the diagnostic appends `text=...`.
-    let keynote = run(&mut app, &mut session, keynote_payload(1.0, 2.0, "A1")).expect("KEYNOTE A1");
+    let keynote =
+        run_keynote(&mut app, &mut session, keynote_payload(1.0, 2.0, "A1")).expect("KEYNOTE A1");
     let keynote_id = entity_ids(&keynote)[0];
     assert_eq!(depths(&app), (1, 0));
     let entity = drawing(&app).entity(keynote_id).expect("keynote TEXT");
@@ -567,7 +584,8 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
     );
 
     // A key not in the library keeps the key as text and the old diagnostic.
-    let miss = run(&mut app, &mut session, keynote_payload(3.0, 4.0, "B9")).expect("KEYNOTE miss");
+    let miss =
+        run_keynote(&mut app, &mut session, keynote_payload(3.0, 4.0, "B9")).expect("KEYNOTE miss");
     let miss_id = entity_ids(&miss)[0];
     assert_text_entity(
         drawing(&app).entity(miss_id).expect("miss TEXT"),
@@ -586,7 +604,7 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
 
     // KEYNOTELEADER with a matching key: library text on the TEXT, geometry
     // and leader LINE unchanged.
-    let leader = run(
+    let leader = run_keynote_leader(
         &mut app,
         &mut session,
         keynote_leader_payload(5.0, 6.0, 2.0, 1.0, "A2"),
@@ -643,8 +661,8 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
 
     // Deleting the row restores the key for a new annotation.
     run(&mut app, &mut session, delete_payload("A1")).expect("DELETE A1");
-    let after_delete =
-        run(&mut app, &mut session, keynote_payload(8.0, 9.0, "A1")).expect("KEYNOTE after delete");
+    let after_delete = run_keynote(&mut app, &mut session, keynote_payload(8.0, 9.0, "A1"))
+        .expect("KEYNOTE after delete");
     let after_id = entity_ids(&after_delete)[0];
     assert_text_entity(
         drawing(&app).entity(after_id).expect("after-delete TEXT"),
