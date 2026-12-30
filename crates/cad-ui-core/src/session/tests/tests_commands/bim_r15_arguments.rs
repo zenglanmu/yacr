@@ -280,7 +280,13 @@ fn room_tag_parser_takes_two_decimals_and_a_spaced_name() {
         );
     }
     let long = "R".repeat(65);
-    for argument in [long.as_str(), "1 2 Room\u{0007}101", "1 2 Room\t101"] {
+    let reason = refusal(
+        parse_room_tag_argument(&long, &format!("ROOMTAG {long}")),
+        &long,
+    );
+    assert!(reason.starts_with("roomtag.payload"), "{long:?}: {reason}");
+    let long_named = format!("1 2 {long}");
+    for argument in [long_named.as_str(), "1 2 Room\u{0007}101", "1 2 Room\t101"] {
         let reason = refusal(
             parse_room_tag_argument(argument, &format!("ROOMTAG {argument}")),
             argument,
