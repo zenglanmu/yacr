@@ -52,6 +52,7 @@ mod legend_object;
 mod level_edit;
 mod link_ifc;
 mod link_revit;
+mod load_family_geom;
 mod mass;
 mod material_tag;
 mod material_takeoff;

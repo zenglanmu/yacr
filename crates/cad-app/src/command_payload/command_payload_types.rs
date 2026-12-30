@@ -354,6 +354,9 @@ pub enum CommandPayload {
     /// `LOADFAMILY <path.rfa>` / `LOADFAMILYTYPE <path.rfa> <type-name>`: the
     /// host-read family bytes and the optional single type selector.
     LoadFamily(crate::LoadFamilyCommand),
+    /// `LOADFAMILYGEOM <path.rfa|rvt>`: the host-read family/model bytes and
+    /// the typed source path for the real-geometry family load.
+    LoadFamilyGeom(crate::LoadFamilyGeomCommand),
     /// `LINKIFC <path.ifc>` / `LINKIFCMODEL <path.ifc>`: the host-read IFC
     /// model bytes and the typed source path.
     LinkIfc(crate::LinkIfcCommand),

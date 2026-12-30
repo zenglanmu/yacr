@@ -206,6 +206,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   DESIGNTABLEIMPORT: () => true,
   LOADFAMILY: () => true,
   LOADFAMILYTYPE: () => true,
+  LOADFAMILYGEOM: () => true,
   // The schedule/legend titles are user content stored verbatim, while the
   // coordinates are numbers (case-preserving is a no-op for them).
   SCHEDULE: () => true,

@@ -194,6 +194,7 @@ impl CadSession {
             "DESIGNTABLEIMPORT" => self.design_table_import_argument(argument, text),
             "LOADFAMILY" => self.load_family_argument(selector, argument, text),
             "LOADFAMILYTYPE" => self.load_family_argument(selector, argument, text),
+            "LOADFAMILYGEOM" => self.load_family_geom_argument(selector, argument, text),
             crate::session::link_model::LINKIFC_SELECTOR
             | crate::session::link_model::LINKIFCMODEL_SELECTOR
             | crate::session::link_model::LINKREVIT_SELECTOR

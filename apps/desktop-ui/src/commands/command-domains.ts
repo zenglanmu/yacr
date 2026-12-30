@@ -77,6 +77,8 @@ const BIM_COMMANDS = set([
   'BIMTABLE',
   // The Revit family loader (PartAtom metadata into the BIM definition table).
   'LOADFAMILY', 'LOADFAMILYTYPE',
+  // The Revit family/model real-geometry loader (local block definition).
+  'LOADFAMILYGEOM',
   // The link-model commands (IFC/Revit models from a user-named file).
   'LINKIFC', 'LINKIFCMODEL', 'LINKREVIT', 'LINKREVITMODEL',
   // The worksharing commands (worksets, local sync and reload latest).

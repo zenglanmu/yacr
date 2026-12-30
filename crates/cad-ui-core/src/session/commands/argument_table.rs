@@ -830,4 +830,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     "MATEFLIP",
     // `LOFT [CLOSED]`: the optional closed-loft token (bare keeps the open tool).
     "LOFT",
+    // `LOADFAMILYGEOM <path.rfa|rvt>`: load one family/model's real geometry
+    // into the document as a local block (appended last so no shipped row moves).
+    "LOADFAMILYGEOM",
 ];

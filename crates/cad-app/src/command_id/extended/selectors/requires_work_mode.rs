@@ -43,6 +43,9 @@ impl ExtendedCommandId {
                 // LOADFAMILY/LOADFAMILYTYPE write the BIM definition table.
                 | Self::LoadFamily
                 | Self::LoadFamilyType
+                // LOADFAMILYGEOM writes a local block, its member entities,
+                // one model-space INSERT and any missing source layers.
+                | Self::LoadFamilyGeom
                 // LINKIFC/LINKIFCMODEL/LINKREVIT/LINKREVITMODEL write the
                 // document's link table (Work-only, like LOADFAMILY).
                 | Self::LinkIfc

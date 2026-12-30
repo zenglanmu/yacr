@@ -123,6 +123,10 @@ pub(super) const ROWS: &[Row] = &[
         CommandId::Extended(ExtendedCommandId::LoadFamilyType),
     ),
     (
+        "LOADFAMILYGEOM",
+        CommandId::Extended(ExtendedCommandId::LoadFamilyGeom),
+    ),
+    (
         "LINKIFC",
         CommandId::Extended(ExtendedCommandId::LinkIfc),
     ),

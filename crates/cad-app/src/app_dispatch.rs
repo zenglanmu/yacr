@@ -425,6 +425,18 @@ impl Application {
             ExtendedCommandId::LoadFamily | ExtendedCommandId::LoadFamilyType => {
                 self.load_family(session, command)?
             }
+            // `LOADFAMILYGEOM <path.rfa|rvt>`: import one family/model file's
+            // real geometry as a local block definition plus one model-space
+            // INSERT (one revision / one undo step).
+            ExtendedCommandId::LoadFamilyGeom => {
+                let CommandPayload::LoadFamilyGeom(payload) = &command.payload else {
+                    return Err(CadError::InvalidInput(
+                        "loadfamilygeom.payload: LOADFAMILYGEOM needs a LoadFamilyGeom payload"
+                            .into(),
+                    ));
+                };
+                self.load_family_geom(session, command, payload)?
+            }
             // `LINKIFC`/`LINKIFCMODEL` and `LINKREVIT`/`LINKREVITMODEL`: link
             // one external model from the host-read bytes (one revision / one
             // undo step; the link modules own the document write).
