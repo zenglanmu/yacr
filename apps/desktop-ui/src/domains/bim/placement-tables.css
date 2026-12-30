@@ -1,4 +1,4 @@
-/* The BIM placement-tables panel (`SCHEDULE` / `LEGEND` / `SCHEDULEREFRESH`). */
+/* The BIM placement-tables panel (`SCHEDULE` / `LEGEND` / `SCHEDULEREFRESH` / `LEGENDREFRESH`). */
 .bim-placement-tables {
   display: flex;
   flex-direction: column;
@@ -27,6 +27,11 @@
   width: 14rem;
 }
 .bim-placement-tables__refresh {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bim-placement-tables__legend-refresh {
   display: flex;
   flex-direction: column;
   gap: 6px;

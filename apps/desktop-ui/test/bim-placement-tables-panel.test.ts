@@ -5,13 +5,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  LEGEND_REFRESH_NAME_MAX_CHARS,
   PLACEMENT_TABLES_INVALID_KEY,
+  PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY,
   PLACEMENT_TABLES_REFRESH_INVALID_KEY,
   PLACEMENT_TABLES_TITLE_INVALID_KEY,
   SCHEDULE_REFRESH_NAME_MAX_CHARS,
   isSignedDecimalText,
   legendPlacementCommand,
+  legendRefreshCommand,
+  legendRefreshInputError,
   normalizedPlacementTitle,
+  normalizedLegendName,
   normalizedScheduleName,
   placementTablesInputError,
   scheduleRefreshCommand,
@@ -146,6 +151,7 @@ test('the panel dispatches both placement buttons through useShell and uses the 
   const css = await readModule('domains/bim/placement-tables.css');
   assert.match(css, /\.bim-placement-tables\b/);
   assert.match(css, /\.bim-placement-tables__refresh\b/);
+  assert.match(css, /\.bim-placement-tables__legend-refresh\b/);
   assert.match(css, /\.bim-placement-tables__name\b/);
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const selectors = withoutComments
@@ -244,7 +250,7 @@ test('the panel adds the refresh schedule group with a gated dispatch and the re
   // It is enabled only for a usable name and dispatches on the one funnel.
   assert.match(source, /disabled=\{refreshCommand === null\}/);
   assert.match(source, /shell\.runCommand\(refreshCommand\)/);
-  assert.equal((source.match(/shell\.runCommand\(/g) ?? []).length, 3);
+  assert.equal((source.match(/shell\.runCommand\(/g) ?? []).length, 4);
   // The two placement buttons keep their own gates and commands.
   assert.match(source, /schedulePlacementCommand\(input\)/);
   assert.match(source, /legendPlacementCommand\(input\)/);
@@ -270,4 +276,120 @@ test('the panel adds the refresh schedule group with a gated dispatch and the re
   // The model stays pure and never carries localized copy.
   assert.doesNotMatch(model, /from ['"]/);
   assert.doesNotMatch(model, /[\u4e00-\u9fff]/);
+});
+
+test('the legend refresh button emits LEGENDREFRESH <trimmed name> for a 1..=64 code-point legend name', () => {
+  assert.equal(legendRefreshCommand('Room Types'), 'LEGENDREFRESH Room Types');
+  assert.equal(legendRefreshCommand('  Room Types  '), 'LEGENDREFRESH Room Types');
+  assert.equal(
+    legendRefreshCommand('Wall   Legend'),
+    'LEGENDREFRESH Wall   Legend',
+    'inner spaces belong to the name and no quotes are added',
+  );
+  assert.equal(
+    legendRefreshCommand('  Wall Legend  '),
+    'LEGENDREFRESH Wall Legend',
+    'only the edges are trimmed',
+  );
+  assert.equal(legendRefreshCommand('myLegend'), 'LEGENDREFRESH myLegend');
+  assert.equal(legendRefreshCommand('MYLEGEND'), 'LEGENDREFRESH MYLEGEND');
+  const max = 'a'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS);
+  assert.equal(LEGEND_REFRESH_NAME_MAX_CHARS, 64);
+  assert.equal(legendRefreshCommand(max), `LEGENDREFRESH ${max}`);
+  assert.equal(
+    legendRefreshCommand(`  ${max}  `),
+    `LEGENDREFRESH ${max}`,
+    'padding around a full-length name still trims to 64 code points',
+  );
+  assert.equal(normalizedLegendName('  Room 2  '), 'Room 2');
+  assert.equal(normalizedLegendName('Room   Types'), 'Room   Types');
+  assert.equal(
+    normalizedLegendName('\u56fe'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS)),
+    '\u56fe'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS),
+  );
+  assert.equal(
+    normalizedLegendName('\u{1F600}'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS)),
+    '\u{1F600}'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS),
+  );
+  assert.equal(LEGEND_REFRESH_NAME_MAX_CHARS, SCHEDULE_REFRESH_NAME_MAX_CHARS);
+});
+
+test('the legend refresh command refuses blank, over-long and control-character names', () => {
+  const bad = [
+    '',
+    '   ',
+    '\t\n',
+    'a'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS + 1),
+    '\u56fe'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS + 1),
+    '\u{1F600}'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS + 1),
+    '\u0000',
+    'Bad\nName',
+    'Bad\tName',
+    'Bad\rName',
+    '\u007f',
+    '\u0080',
+    '\u009f',
+    'A\u001fB',
+    'A\u0000B',
+  ];
+  for (const name of bad) {
+    assert.equal(legendRefreshCommand(name), null, JSON.stringify(name));
+    assert.equal(normalizedLegendName(name), null, JSON.stringify(name));
+  }
+});
+
+test('the legend refresh error gate reports the legend refresh invalid key for every unusable name', () => {
+  assert.equal(legendRefreshInputError('Room Types'), null);
+  assert.equal(legendRefreshInputError('  Room Types  '), null);
+  assert.equal(legendRefreshInputError(''), PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY);
+  assert.equal(legendRefreshInputError('   '), PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY);
+  assert.equal(legendRefreshInputError('Bad\nName'), PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY);
+  assert.equal(
+    legendRefreshInputError('a'.repeat(LEGEND_REFRESH_NAME_MAX_CHARS + 1)),
+    PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY,
+  );
+  assert.equal(PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY, 'bim.placement.tables.legend_refresh_invalid');
+});
+
+test('the panel adds the refresh legend group with a gated dispatch and the legend refresh keys', async () => {
+  const source = await readModule('domains/bim/BimPlacementTables.tsx');
+  const model = await readModule('domains/bim/placement-tables-model.ts');
+  // The legend refresh input owns its own text state and builds its command
+  // from that state.
+  assert.match(source, /const \[legendRefreshName, setLegendRefreshName\] = useState\(''\)/);
+  assert.match(source, /value=\{legendRefreshName\}/);
+  assert.match(source, /setLegendRefreshName\(event\.currentTarget\.value\)/);
+  assert.match(source, /legendRefreshCommand\(legendRefreshName\)/);
+  assert.match(source, /legendRefreshInputError\(legendRefreshName\)/);
+  // It is enabled only for a usable name and dispatches on the one funnel.
+  assert.match(source, /disabled=\{legendRefresh === null\}/);
+  assert.match(source, /shell\.runCommand\(legendRefresh\)/);
+  // The other three buttons keep their own gates and commands.
+  assert.match(source, /schedulePlacementCommand\(input\)/);
+  assert.match(source, /legendPlacementCommand\(input\)/);
+  assert.match(source, /scheduleRefreshCommand\(refreshName\)/);
+  assert.equal((source.match(/shell\.runCommand\(/g) ?? []).length, 4);
+  // The legend refresh labels and error key are contracted.
+  for (const key of ['bim.placement.tables.legend_refresh_name', 'bim.placement.tables.legend_refresh']) {
+    assert.ok(source.includes(`'${key}'`), `component missing i18n key ${key}`);
+  }
+  assert.ok(model.includes("'bim.placement.tables.legend_refresh_invalid'"));
+  assert.match(source, /role="alert"/);
+  assert.match(source, /\{t\(legendRefreshError\)\}/);
+  // The new group rides the panel's own styling classes.
+  assert.match(source, /className="bim-placement-tables__legend-refresh"/);
+  assert.match(source, /bim-placement-tables__name/);
+  // No hard-coded copy, product name, status write, optimistic state or I/O.
+  assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
+  assert.doesNotMatch(source, /AutoCAD|2024|SolidWorks|SketchUp|Revit/i);
+  assert.doesNotMatch(source, /shell\.status/);
+  assert.doesNotMatch(source, /invoke\(|fetch\(|readFile|pickFile|XMLHttpRequest/);
+  // The model stays pure and never carries localized copy.
+  assert.doesNotMatch(model, /from ['"]/);
+  assert.doesNotMatch(model, /[\u4e00-\u9fff]/);
+  // The legend refresh group is scoped to the panel root like the others.
+  const css = await readModule('domains/bim/placement-tables.css');
+  assert.match(css, /\.bim-placement-tables__legend-refresh\b/);
+  assert.match(css, /\.bim-placement-tables__fields\b/);
+  assert.match(css, /\.bim-placement-tables__name\b/);
 });

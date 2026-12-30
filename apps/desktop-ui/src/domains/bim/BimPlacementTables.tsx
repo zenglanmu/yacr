@@ -4,15 +4,18 @@
 // schedule lookup behind a refresh and every refusal: `SCHEDULE` places an
 // independent schedule table, `LEGEND` places an independent legend table at
 // the typed coordinates and `SCHEDULEREFRESH` refreshes the detail table of
-// the named schedule. This panel only reads the typed fields, builds the
-// command through `./placement-tables-model.ts`, and dispatches it on the
-// shell's one command funnel. It never writes a table or a file locally, never
-// paints an optimistic result and never reports success on its own; the host's
-// command status and error channel own the outcome.
+// the named schedule; `LEGENDREFRESH` refreshes the table of the named legend.
+// This panel only reads the typed fields, builds the command through
+// `./placement-tables-model.ts`, and dispatches it on the shell's one command
+// funnel. It never writes a table or a file locally, never paints an
+// optimistic result and never reports success on its own; the host's command
+// status and error channel own the outcome.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
   legendPlacementCommand,
+  legendRefreshCommand,
+  legendRefreshInputError,
   placementTablesInputError,
   scheduleRefreshCommand,
   scheduleRefreshInputError,
@@ -27,12 +30,15 @@ export function BimPlacementTablesBody() {
   const [y, setY] = useState('');
   const [title, setTitle] = useState('');
   const [refreshName, setRefreshName] = useState('');
+  const [legendRefreshName, setLegendRefreshName] = useState('');
   const input = { x, y, title };
   const scheduleCommand = schedulePlacementCommand(input);
   const legendCommand = legendPlacementCommand(input);
   const error = placementTablesInputError(input);
   const refreshCommand = scheduleRefreshCommand(refreshName);
   const refreshError = scheduleRefreshInputError(refreshName);
+  const legendRefresh = legendRefreshCommand(legendRefreshName);
+  const legendRefreshError = legendRefreshInputError(legendRefreshName);
 
   return (
     <div className="bim-placement-tables">
@@ -119,6 +125,33 @@ export function BimPlacementTablesBody() {
         </div>
         {refreshError === null ? null : (
           <p className="concept-panel__hint bim-placement-tables__error" role="alert">{t(refreshError)}</p>
+        )}
+      </div>
+      <div className="bim-placement-tables__legend-refresh">
+        <div className="bim-placement-tables__fields">
+          <label className="bim-placement-tables__field">
+            <span>{t('bim.placement.tables.legend_refresh_name')}</span>
+            <input
+              className="bim-schedule__input bim-placement-tables__input bim-placement-tables__name"
+              type="text"
+              value={legendRefreshName}
+              aria-label={t('bim.placement.tables.legend_refresh_name')}
+              onChange={event => setLegendRefreshName(event.currentTarget.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="concept-panel__action"
+            disabled={legendRefresh === null}
+            onClick={() => {
+              if (legendRefresh !== null) shell.runCommand(legendRefresh);
+            }}
+          >
+            {t('bim.placement.tables.legend_refresh')}
+          </button>
+        </div>
+        {legendRefreshError === null ? null : (
+          <p className="concept-panel__hint bim-placement-tables__error" role="alert">{t(legendRefreshError)}</p>
         )}
       </div>
     </div>
