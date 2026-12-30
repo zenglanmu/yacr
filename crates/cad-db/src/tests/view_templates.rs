@@ -410,15 +410,15 @@ fn detail_level_round_trips_and_old_rows_omit_the_key() {
     assert!(with_detail.has_detail_level());
     db.apply_view_templates(with_detail.clone(), TransactionId(1), "detail")
         .expect("apply");
-    let snapshot = snapshot(&db);
-    assert!(snapshot.has_view_template_detail_level());
-    let rows = snapshot
+    let decoded = snapshot(&db);
+    assert!(decoded.has_view_template_detail_level());
+    let rows = decoded
         .tables
         .get(TableKind::ViewTemplates)
         .expect("table entry");
     assert!(rows[0].get("detail_level").is_none(), "{:?}", rows[0]);
     assert_eq!(rows[1]["detail_level"], serde_json::json!("fine"));
-    let loaded = DrawingDatabase::from_snapshot(&snapshot).expect("load");
+    let loaded = DrawingDatabase::from_snapshot(&decoded).expect("load");
     assert_eq!(loaded.view_templates(), Some(with_detail.clone()));
 
     let plain = table(vec![old]);
