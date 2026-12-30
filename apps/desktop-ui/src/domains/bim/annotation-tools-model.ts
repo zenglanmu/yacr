@@ -9,6 +9,8 @@
 //   * `AREABOUNDARY <x1> <y1> <x2> <y2>`
 //   * `PROPERTYLINE <x> <y> <width> <height>`
 //   * `KEYNOTE <x> <y> <key>`
+//   * `KEYNOTELEADER <x> <y> <dx> <dy> <key>`
+//   * `SPOTCOORDINATE <x> <y>`
 //
 // No DOM, no React, no I/O, no local file access and no command-parser import.
 
@@ -39,6 +41,21 @@ export interface KeynoteInput {
   readonly x: string;
   readonly y: string;
   readonly key: string;
+}
+
+/** The keynote-with-leader group's raw field text. */
+export interface KeynoteLeaderInput {
+  readonly x: string;
+  readonly y: string;
+  readonly dx: string;
+  readonly dy: string;
+  readonly key: string;
+}
+
+/** The spot-coordinate group's raw field text. */
+export interface SpotCoordinateInput {
+  readonly x: string;
+  readonly y: string;
 }
 
 const SIGNED_DECIMAL = /^[+-]?[0-9]+(\.[0-9]+)?$/;
@@ -134,6 +151,34 @@ export function keynoteCommand(input: KeynoteInput): string | null {
   return `KEYNOTE ${x} ${y} ${key}`;
 }
 
+/**
+ * `KEYNOTELEADER <x> <y> <dx> <dy> <key>`, or null when a coordinate/offset
+ * is not a finite signed decimal, the key violates the one-token contract or
+ * the leader offset is zero (`dx == 0 && dy == 0`, refused by the host as
+ * `keynoteleader.offset`).
+ */
+export function keynoteLeaderCommand(input: KeynoteLeaderInput): string | null {
+  const x = signedToken(input.x);
+  const y = signedToken(input.y);
+  const dx = signedToken(input.dx);
+  const dy = signedToken(input.dy);
+  const key = keynoteKey(input.key);
+  if (x === null || y === null || dx === null || dy === null || key === null) return null;
+  if (Number(dx) === 0 && Number(dy) === 0) return null;
+  return `KEYNOTELEADER ${x} ${y} ${dx} ${dy} ${key}`;
+}
+
+/**
+ * `SPOTCOORDINATE <x> <y>`, or null when a coordinate is not a finite signed
+ * decimal.
+ */
+export function spotCoordinateCommand(input: SpotCoordinateInput): string | null {
+  const x = signedToken(input.x);
+  const y = signedToken(input.y);
+  if (x === null || y === null) return null;
+  return `SPOTCOORDINATE ${x} ${y}`;
+}
+
 function anyTyped(values: readonly string[]): boolean {
   return values.some(value => value.trim() !== '');
 }
@@ -164,4 +209,16 @@ export function propertyLineInputError(input: PropertyLineInput): string | null 
 export function keynoteInputError(input: KeynoteInput): string | null {
   if (!anyTyped([input.x, input.y, input.key])) return null;
   return keynoteCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
+
+/** The i18n key for an unusable keynote-leader group, or null. */
+export function keynoteLeaderInputError(input: KeynoteLeaderInput): string | null {
+  if (!anyTyped([input.x, input.y, input.dx, input.dy, input.key])) return null;
+  return keynoteLeaderCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
+
+/** The i18n key for an unusable spot-coordinate group, or null. */
+export function spotCoordinateInputError(input: SpotCoordinateInput): string | null {
+  if (!anyTyped([input.x, input.y])) return null;
+  return spotCoordinateCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
 }

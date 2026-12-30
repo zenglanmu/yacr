@@ -14,10 +14,14 @@ import {
   keynoteCommand,
   keynoteInputError,
   keynoteKey,
+  keynoteLeaderCommand,
+  keynoteLeaderInputError,
   propertyLineCommand,
   propertyLineInputError,
   roomSeparatorCommand,
   roomSeparatorInputError,
+  spotCoordinateCommand,
+  spotCoordinateInputError,
 } from '../src/domains/bim/annotation-tools-model.ts';
 import { readModule } from './helpers.ts';
 
@@ -43,6 +47,13 @@ const PANEL_KEYS = [
   'bim.annotationtools.height',
   'bim.annotationtools.key',
   'bim.annotationtools.apply',
+  'bim.annotationtools.dx',
+  'bim.annotationtools.dy',
+];
+
+const SECTION_TITLE_KEYS = [
+  'bim.item.keynote_leader',
+  'bim.item.spot_coordinate',
 ];
 
 test('signed decimal validation matches the grammar and rejects non-finite text', () => {
@@ -153,6 +164,70 @@ test('keynote emits KEYNOTE <x> <y> <key> with a trimmed one-token key', () => {
   }
 });
 
+test('keynote leader emits KEYNOTELEADER <x> <y> <dx> <dy> <key> with a non-zero offset', () => {
+  assert.equal(
+    keynoteLeaderCommand({ x: '1.25', y: '-2.5', dx: '-10', dy: '+4.5', key: 'EW-1' }),
+    'KEYNOTELEADER 1.25 -2.5 -10 +4.5 EW-1',
+  );
+  assert.equal(
+    keynoteLeaderCommand({ x: ' 0 ', y: ' -0 ', dx: ' 3.5 ', dy: ' -0 ', key: ' A1 ' }),
+    'KEYNOTELEADER 0 -0 3.5 -0 A1',
+  );
+  assert.equal(
+    keynoteLeaderCommand({ x: '-100.25', y: '-0.5', dx: '+0', dy: '0.25', key: 'k_1' }),
+    'KEYNOTELEADER -100.25 -0.5 +0 0.25 k_1',
+  );
+  // dx == 0 && dy == 0 is a zero-length leader, refused by the host as
+  // `keynoteleader.offset`; the front end rejects the same shape.
+  for (const [dx, dy] of [
+    ['0', '0'], ['0', '-0'], ['-0', '0'], ['+0', '-0'], ['0.0', '0.0'], ['000', '-0.00'],
+  ]) {
+    assert.equal(
+      keynoteLeaderCommand({ x: '1', y: '2', dx, dy, key: 'A1' }),
+      null,
+      `offset ${JSON.stringify(dx)},${JSON.stringify(dy)} must not be accepted`,
+    );
+  }
+  for (const field of ['x', 'y', 'dx', 'dy']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(
+        keynoteLeaderCommand({ x: '1', y: '2', dx: '3', dy: '4', key: 'A1', [field]: bad }),
+        null,
+        `${field}=${JSON.stringify(bad)}`,
+      );
+    }
+  }
+  // The key follows the same one-token contract as KEYNOTE.
+  for (const key of ['A1', 'EW-1', 'A/B:C', '#42', '😀'.repeat(64)]) {
+    assert.equal(
+      keynoteLeaderCommand({ x: '1', y: '2', dx: '3', dy: '4', key }),
+      `KEYNOTELEADER 1 2 3 4 ${key}`,
+      JSON.stringify(key),
+    );
+  }
+  for (const bad of [
+    '', '   ', '\t\n', 'a'.repeat(65), '😀'.repeat(65), 'EW 1', 'EW\t1', 'EW\n1',
+    'EW\u00a01', 'A\u0000B', '\u0000', 'A\u001fB', '\u007f', 'A\u0080B', 'A\u009fB',
+  ]) {
+    assert.equal(
+      keynoteLeaderCommand({ x: '1', y: '2', dx: '3', dy: '4', key: bad }),
+      null,
+      JSON.stringify(bad),
+    );
+  }
+});
+
+test('spot coordinate emits SPOTCOORDINATE <x> <y> with signed decimals', () => {
+  assert.equal(spotCoordinateCommand({ x: '1.25', y: '-2.5' }), 'SPOTCOORDINATE 1.25 -2.5');
+  assert.equal(spotCoordinateCommand({ x: ' 0 ', y: ' -0 ' }), 'SPOTCOORDINATE 0 -0');
+  assert.equal(spotCoordinateCommand({ x: '+3', y: '+0.5' }), 'SPOTCOORDINATE +3 +0.5');
+  for (const field of ['x', 'y']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(spotCoordinateCommand({ x: '1', y: '2', [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
+    }
+  }
+});
+
 test('each annotation group is quiet when empty and reports the shared invalid key', () => {
   assert.equal(ANNOTATION_TOOLS_INVALID_KEY, 'bim.annotationtools.invalid');
 
@@ -186,6 +261,29 @@ test('each annotation group is quiet when empty and reports the shared invalid k
   assert.equal(keynoteInputError({ ...emptyNote, key: 'A1' }), ANNOTATION_TOOLS_INVALID_KEY);
   assert.equal(keynoteInputError({ x: '1', y: '2', key: 'A1' }), null);
   assert.equal(keynoteInputError({ x: '1', y: '2', key: 'A 1' }), ANNOTATION_TOOLS_INVALID_KEY);
+
+  const emptyLeader = { x: '', y: '', dx: '', dy: '', key: '' };
+  assert.equal(keynoteLeaderInputError(emptyLeader), null);
+  assert.equal(keynoteLeaderInputError({ ...emptyLeader, key: '   ' }), null, 'blank-only key is still an empty group');
+  assert.equal(keynoteLeaderInputError({ ...emptyLeader, x: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteLeaderInputError({ ...emptyLeader, dx: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteLeaderInputError({ x: '1', y: '2', dx: '3', dy: '4', key: 'A1' }), null);
+  assert.equal(keynoteLeaderInputError({ x: '1', y: '2', dx: '0', dy: '0', key: 'A1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteLeaderInputError({ x: '1', y: '2', dx: '0', dy: '-0', key: 'A1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteLeaderInputError({ x: '1', y: '2', dx: '0', dy: '0.5', key: 'A1' }), null);
+  assert.equal(keynoteLeaderInputError({ x: '1', y: '2', dx: 'NaN', dy: '4', key: 'A1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteLeaderInputError({ x: '1', y: '2', dx: '3', dy: 'Infinity', key: 'A1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteLeaderInputError({ x: '1', y: '2', dx: '3', dy: '4', key: 'A 1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteLeaderInputError({ x: '', y: '', dx: '0', dy: '0', key: '' }), ANNOTATION_TOOLS_INVALID_KEY);
+
+  const emptySpot = { x: '', y: '' };
+  assert.equal(spotCoordinateInputError(emptySpot), null);
+  assert.equal(spotCoordinateInputError({ ...emptySpot, x: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(spotCoordinateInputError({ ...emptySpot, y: '2' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(spotCoordinateInputError({ x: '1', y: '2' }), null);
+  assert.equal(spotCoordinateInputError({ x: '1e3', y: '2' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(spotCoordinateInputError({ x: 'NaN', y: '2' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(spotCoordinateInputError({ x: '1', y: '-Infinity' }), ANNOTATION_TOOLS_INVALID_KEY);
 });
 
 test('the panel dispatches each group through useShell and uses the contracted i18n keys', async () => {
@@ -199,14 +297,20 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(source, /shell\.runCommand\(areaCommand\)/);
   assert.match(source, /shell\.runCommand\(propertyCommand\)/);
   assert.match(source, /shell\.runCommand\(noteCommand\)/);
+  assert.match(source, /shell\.runCommand\(leaderCommand\)/);
+  assert.match(source, /shell\.runCommand\(spotCommand\)/);
   assert.match(source, /disabled=\{roomCommand === null\}/);
   assert.match(source, /disabled=\{areaCommand === null\}/);
   assert.match(source, /disabled=\{propertyCommand === null\}/);
   assert.match(source, /disabled=\{noteCommand === null\}/);
+  assert.match(source, /disabled=\{leaderCommand === null\}/);
+  assert.match(source, /disabled=\{spotCommand === null\}/);
   assert.match(source, /roomSeparatorCommand\(roomInput\)/);
   assert.match(source, /areaBoundaryCommand\(areaInput\)/);
   assert.match(source, /propertyLineCommand\(propertyInput\)/);
   assert.match(source, /keynoteCommand\(keynoteInput\)/);
+  assert.match(source, /keynoteLeaderCommand\(leaderInput\)/);
+  assert.match(source, /spotCoordinateCommand\(spotInput\)/);
   for (const key of PANEL_KEYS) {
     assert.ok(source.includes(`'${key}'`), `panel uses ${key}`);
   }
@@ -220,6 +324,18 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(source, /t\(areaError\)/);
   assert.match(source, /t\(propertyError\)/);
   assert.match(source, /t\(noteError\)/);
+  assert.match(source, /t\(leaderError\)/);
+  assert.match(source, /t\(spotError\)/);
+  // The two new sections use the existing item keys as their titles and the
+  // two new offset labels as field labels; these are referenced by key only
+  // (the component never depends on a catalog entry being present).
+  for (const key of SECTION_TITLE_KEYS) {
+    assert.ok(source.includes(`'${key}'`), `panel uses ${key}`);
+  }
+  assert.match(source, /t\('bim\.item\.keynote_leader'\)/);
+  assert.match(source, /t\('bim\.item\.spot_coordinate'\)/);
+  assert.match(source, /bim-annotationtools__group--leader/);
+  assert.match(source, /bim-annotationtools__group--spot/);
   const model = await readModule('domains/bim/annotation-tools-model.ts');
   assert.ok(model.includes("'bim.annotationtools.invalid'"));
   assert.ok(model.includes('ANNOTATION_TOOLS_INVALID_KEY'));
@@ -239,6 +355,8 @@ test('the panel dispatches each group through useShell and uses the contracted i
   // The CSS is scoped to the panel root.
   const css = await readModule('domains/bim/annotation-tools.css');
   assert.match(css, /\.bim-annotationtools\b/);
+  assert.match(css, /\.bim-annotationtools__group--leader\b/);
+  assert.match(css, /\.bim-annotationtools__group--spot\b/);
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const selectors = withoutComments
     .split('}')
