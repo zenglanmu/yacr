@@ -68,3 +68,61 @@
   outline-offset: 1px;
 }
 .bim-assembly__empty { margin: 0; }
+
+/* Inline rename row (`ASSEMBLYRENAME <old> <new>`). */
+.bim-assembly__rename-editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.bim-assembly__rename-input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 22px;
+  padding: 2px 4px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  box-sizing: border-box;
+}
+.bim-assembly__rename-input:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.bim-assembly__rename,
+.bim-assembly__rename-apply,
+.bim-assembly__rename-cancel {
+  flex: 0 0 auto;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.bim-assembly__rename:hover:not(:disabled),
+.bim-assembly__rename-apply:hover:not(:disabled),
+.bim-assembly__rename-cancel:hover:not(:disabled) { background: #f0f0f0; }
+.bim-assembly__rename:disabled,
+.bim-assembly__rename-apply:disabled { opacity: 0.5; cursor: default; }
+.bim-assembly__rename:focus-visible,
+.bim-assembly__rename-apply:focus-visible,
+.bim-assembly__rename-cancel:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.bim-assembly__rename-error {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}

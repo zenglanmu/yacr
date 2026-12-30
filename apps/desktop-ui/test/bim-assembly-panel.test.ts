@@ -1,5 +1,6 @@
-// The BIM assembly tools panel: pure command construction + component source
-// contract + CSS scoping + tray/fixture wiring.
+// The BIM assembly tools panel: pure command construction (create, delete and
+// inline rename) + component source contract + CSS scoping + tray/fixture
+// wiring.
 //
 // The host owns the current selection, assembly semantics and every refusal.
 // These tests pin only the line the panel emits, the invalid-input gate, the
@@ -15,12 +16,18 @@ import {
   ASSEMBLY_INVALID_KEY,
   ASSEMBLY_MEMBERS_KEY,
   ASSEMBLY_NAME_MAX_CHARS,
+  ASSEMBLY_RENAME_APPLY_KEY,
+  ASSEMBLY_RENAME_CANCEL_KEY,
+  ASSEMBLY_RENAME_KEY,
   assemblyCommand,
   assemblyDeleteCommand,
   assemblyInputError,
   assemblyMembersText,
+  assemblyRenameCommand,
+  assemblyRenameInputError,
   assemblyRows,
   normalizedAssemblyName,
+  quoteAssemblyRenameField,
 } from '../src/domains/bim/assembly-tools-model.ts';
 import { BIM_TRAY } from '../src/domains/bim/tray.ts';
 import { readModule } from './helpers.ts';
@@ -133,6 +140,88 @@ test('assembly delete rejects blanks, overlong names and every control range', (
   }
 });
 
+test('assembly rename quoting keeps bare tokens and escapes only quoted fields', () => {
+  assert.equal(quoteAssemblyRenameField('Plain'), 'Plain');
+  assert.equal(quoteAssemblyRenameField('图元装配'), '图元装配');
+  assert.equal(quoteAssemblyRenameField('Assembly 1'), '"Assembly 1"');
+  assert.equal(quoteAssemblyRenameField('图元 装配'), '"图元 装配"');
+  assert.equal(quoteAssemblyRenameField('A"B'), '"A\\"B"');
+  assert.equal(quoteAssemblyRenameField('A\\B'), '"A\\\\B"');
+  assert.equal(quoteAssemblyRenameField('  padded  '), '"  padded  "');
+  assert.equal(quoteAssemblyRenameField('a'.repeat(ASSEMBLY_NAME_MAX_CHARS)), 'a'.repeat(ASSEMBLY_NAME_MAX_CHARS));
+  assert.equal(quoteAssemblyRenameField(''), '""');
+  assert.equal(quoteAssemblyRenameField('tab\tname'), '"tab\tname"');
+});
+
+test('assembly rename emits ASSEMBLYRENAME <old> <new> with exact field quoting', () => {
+  assert.equal(
+    assemblyRenameCommand('Assembly 1', 'Assembly 2'),
+    'ASSEMBLYRENAME "Assembly 1" "Assembly 2"',
+  );
+  assert.equal(assemblyRenameCommand('Plain', 'Renamed'), 'ASSEMBLYRENAME Plain Renamed');
+  assert.equal(assemblyRenameCommand('  Old  ', '  New  '), 'ASSEMBLYRENAME Old New');
+  assert.equal(
+    assemblyRenameCommand('图元 装配', '图元 装配 2'),
+    'ASSEMBLYRENAME "图元 装配" "图元 装配 2"',
+  );
+  assert.equal(
+    assemblyRenameCommand('图元装配', '图元装配2'),
+    'ASSEMBLYRENAME 图元装配 图元装配2',
+  );
+  assert.equal(
+    assemblyRenameCommand('A"B', 'C:\\D'),
+    'ASSEMBLYRENAME "A\\"B" "C:\\\\D"',
+  );
+  assert.equal(
+    assemblyRenameCommand('a'.repeat(ASSEMBLY_NAME_MAX_CHARS), 'b'.repeat(ASSEMBLY_NAME_MAX_CHARS)),
+    `ASSEMBLYRENAME ${'a'.repeat(ASSEMBLY_NAME_MAX_CHARS)} ${'b'.repeat(ASSEMBLY_NAME_MAX_CHARS)}`,
+  );
+  const longSpaced = `${'a'.repeat(31)} ${'b'.repeat(32)}`;
+  assert.equal(
+    assemblyRenameCommand(longSpaced, 'Short'),
+    `ASSEMBLYRENAME "${longSpaced}" Short`,
+  );
+
+  assert.equal(ASSEMBLY_RENAME_KEY, 'bim.assembly.rename');
+  assert.equal(ASSEMBLY_RENAME_APPLY_KEY, 'bim.assembly.rename_apply');
+  // The cancel button reuses the shared tool.cancel key.
+  assert.equal(ASSEMBLY_RENAME_CANCEL_KEY, 'tool.cancel');
+});
+
+test('assembly rename rejects blanks, overlong names, controls and unchanged names', () => {
+  const cases = [
+    ['', 'New'],
+    ['   ', 'New'],
+    ['Old', ''],
+    ['Old', '   '],
+    ['Old', 'bad\nname'],
+    ['Old', 'bad\tname'],
+    ['Old', 'bad\rname'],
+    ['Old', 'bad\u0000name'],
+    ['Old', 'bad\u001fname'],
+    ['Old', 'bad\u007fname'],
+    ['Old', 'bad\u0085name'],
+    ['Old', 'bad\u009fname'],
+    ['Old', 'a'.repeat(ASSEMBLY_NAME_MAX_CHARS + 1)],
+    ['a'.repeat(ASSEMBLY_NAME_MAX_CHARS + 1), 'New'],
+    ['Old', 'Old'],
+    ['  Old  ', 'Old'],
+    ['bad\nname', 'New'],
+    ['图'.repeat(ASSEMBLY_NAME_MAX_CHARS + 1), 'New'],
+  ];
+  for (const [oldName, newName] of cases) {
+    const label = `${JSON.stringify(oldName)} -> ${JSON.stringify(newName)}`;
+    assert.equal(assemblyRenameCommand(oldName, newName), null, label);
+    assert.equal(assemblyRenameInputError(oldName, newName), ASSEMBLY_INVALID_KEY, label);
+  }
+  assert.equal(assemblyRenameInputError('Old', 'New'), null);
+  assert.equal(assemblyRenameInputError('  Old  ', '  New  '), null);
+  assert.equal(
+    assemblyRenameInputError('图'.repeat(ASSEMBLY_NAME_MAX_CHARS), 'New'),
+    null,
+  );
+});
+
 test('assembly rows keep valid host entries in order and drop unusable ones', () => {
   assert.equal(ASSEMBLY_DELETE_KEY, 'bim.assembly.delete');
   assert.equal(ASSEMBLY_EMPTY_KEY, 'bim.assembly.empty');
@@ -198,8 +287,11 @@ test('the panel dispatches through useShell and uses the contracted i18n keys', 
     'bim.assembly.name',
     'bim.assembly.create',
     'bim.assembly.delete',
+    'bim.assembly.rename',
+    'bim.assembly.rename_apply',
     'bim.assembly.empty',
     'bim.assembly.members',
+    'tool.cancel',
   ]) {
     assert.ok(source.includes(`'${key}'`), `missing i18n key ${key}`);
   }
@@ -223,8 +315,52 @@ test('the panel renders the name input, create button, disabled gate and invalid
   assert.match(source, /disabled=\{command === null\}/);
   assert.match(source, /role="alert"/);
   assert.match(source, /t\(error\)/);
-  assert.equal((source.match(/<button\b/g) ?? []).length, 2);
+  // Create plus the per-row rename/apply/cancel/delete buttons.
+  assert.equal((source.match(/<button\b/g) ?? []).length, 5);
   assert.match(source, /if \(command !== null\) shell\.runCommand\(command\)/);
+});
+
+test('each assembly row renames inline through ASSEMBLYRENAME and shell.runCommand', async () => {
+  const source = await readModule('domains/bim/BimAssemblyTools.tsx');
+  assert.match(source, /import \{[\s\S]*?assemblyRenameCommand[\s\S]*?\} from '\.\/assembly-tools-model\.ts'/);
+  assert.match(source, /import \{[\s\S]*?assemblyRenameInputError[\s\S]*?\} from '\.\/assembly-tools-model\.ts'/);
+  // One inline editor at a time, keyed by the host row name.
+  assert.match(source, /const \[renameTarget, setRenameTarget\] = useState<string \| null>\(null\)/);
+  assert.match(source, /const \[renameDraft, setRenameDraft\] = useState\(''\)/);
+  assert.match(source, /const editing = renameTarget === row\.name/);
+  assert.match(source, /const renameCommand = assemblyRenameCommand\(row\.name, renameDraft\)/);
+  assert.match(source, /const renameError = assemblyRenameInputError\(row\.name, renameDraft\)/);
+  // The row rename button prefills the draft with the current host name.
+  assert.match(source, /className="bim-assembly__rename"/);
+  assert.match(source, /title=\{t\('bim\.assembly\.rename'\)\}/);
+  assert.match(source, /aria-label=\{t\('bim\.assembly\.rename'\)\}/);
+  assert.match(source, /setRenameTarget\(row\.name\)/);
+  assert.match(source, /setRenameDraft\(row\.name\)/);
+  // Editor input, guarded apply dispatch, cancel restore and Enter/Escape.
+  assert.match(source, /className="bim-assembly__rename-input"/);
+  assert.match(source, /type="text"[\s\S]*?value=\{renameDraft\}/);
+  assert.match(source, /autoFocus/);
+  assert.match(source, /onChange=\{event => setRenameDraft\(event\.currentTarget\.value\)\}/);
+  assert.match(source, /className="bim-assembly__rename-apply"/);
+  assert.match(source, /disabled=\{renameCommand === null\}/);
+  assert.match(source, /shell\.runCommand\(renameCommand\)/);
+  assert.match(source, /className="bim-assembly__rename-cancel"/);
+  assert.match(source, /onClick=\{cancelRename\}/);
+  assert.match(source, /setRenameTarget\(null\)/);
+  assert.match(source, /event\.key === 'Enter'/);
+  assert.match(source, /event\.key === 'Escape'/);
+  // Invalid/unchanged text shows the shared alert; no optimistic name paint.
+  assert.match(source, /className="concept-panel__hint bim-assembly__rename-error" role="alert">\{t\(renameError\)\}/);
+  assert.doesNotMatch(source, />\{renameDraft\}</);
+  // Normal rows still render name, members, rename and delete; create stays.
+  assert.match(source, /<span className="bim-assembly__name" title=\{row\.name\}>\{row\.name\}<\/span>/);
+  assert.match(source, /const deleteCommand = assemblyDeleteCommand\(row\.name\)/);
+  assert.match(source, /className="bim-assembly__delete"/);
+  assert.match(source, /if \(deleteCommand !== null\) shell\.runCommand\(deleteCommand\)/);
+  assert.match(source, /className="concept-panel__action bim-assembly__create"/);
+  // No local status writes, optimistic row/name state or I/O.
+  assert.doesNotMatch(source, /setRows|setAssemblies|setSelection/);
+  assert.doesNotMatch(source, /\bfetch\s*\(|\binvoke\s*\(|XMLHttpRequest|localStorage|sessionStorage/);
 });
 
 test('the panel lists shell.status.assemblies rows and deletes through shell.runCommand', async () => {
@@ -297,11 +433,26 @@ test('the assembly stylesheet stays scoped to the panel root', async () => {
   for (const block of ['list', 'item', 'name', 'members', 'delete', 'empty']) {
     assert.match(stripped, new RegExp(`\\.bim-assembly__${block}\\b`), `missing .bim-assembly__${block}`);
   }
+  for (const block of ['rename', 'rename-editor', 'rename-input', 'rename-apply', 'rename-cancel', 'rename-error']) {
+    assert.match(stripped, new RegExp(`\\.bim-assembly__${block}\\b`), `missing .bim-assembly__${block}`);
+  }
   // The delete target stays at least 22px in both directions.
   const deleteRule = /\.bim-assembly__delete\s*\{([\s\S]*?)\}/.exec(stripped);
   assert.ok(deleteRule, 'missing .bim-assembly__delete block');
   assert.match(deleteRule[1], /min-width:\s*(?:2[2-9]|[3-9]\d)px/);
   assert.match(deleteRule[1], /min-height:\s*(?:2[2-9]|[3-9]\d)px/);
+  // Rename buttons and the input also stay at least 22px, and the editor wraps.
+  const renameButtons = /\.bim-assembly__rename,\s*\.bim-assembly__rename-apply,\s*\.bim-assembly__rename-cancel\s*\{([\s\S]*?)\}/.exec(stripped);
+  assert.ok(renameButtons, 'missing rename button block');
+  assert.match(renameButtons[1], /min-width:\s*(?:2[2-9]|[3-9]\d)px/);
+  assert.match(renameButtons[1], /min-height:\s*(?:2[2-9]|[3-9]\d)px/);
+  const renameInput = /\.bim-assembly__rename-input\s*\{([\s\S]*?)\}/.exec(stripped);
+  assert.ok(renameInput, 'missing .bim-assembly__rename-input block');
+  assert.match(renameInput[1], /min-width:\s*0/);
+  assert.match(renameInput[1], /min-height:\s*(?:2[2-9]|[3-9]\d)px/);
+  const renameEditor = /\.bim-assembly__rename-editor\s*\{([\s\S]*?)\}/.exec(stripped);
+  assert.ok(renameEditor, 'missing .bim-assembly__rename-editor block');
+  assert.match(renameEditor[1], /flex-wrap:\s*wrap/);
 });
 
 test('the BIM tray registers assembly and the fixture follows it', async () => {
