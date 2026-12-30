@@ -9,6 +9,10 @@
 //     characters 0x00-0x1f or 0x7f-0x9f, spaces kept verbatim, never quoted)
 //   * `ASSEMBLYDELETE <name...>` (the same name rules; the whole trimmed name
 //     is the argument, inner spaces kept verbatim and never quoted)
+//   * `ASSEMBLYRENAME <old> <new>` (two whitespace-separated fields; each
+//     trimmed field is 1..=64 characters without control characters; a field
+//     carrying whitespace, `"` or `\` is double quoted with `\"` and `\\`
+//     escapes, otherwise it is a bare token; an unchanged name is refused)
 //   * `shell.status.assemblies` rows (missing, null or non-array reads as an
 //     empty list; non-object entries and unusable names are dropped; the host's
 //     order is kept; a non-negative integer `memberCount` is kept, anything
@@ -37,6 +41,17 @@ export const ASSEMBLY_EMPTY_KEY = 'bim.assembly.empty';
 
 /** The i18n key of the member count template (`{count}`). */
 export const ASSEMBLY_MEMBERS_KEY = 'bim.assembly.members';
+
+/** The i18n key of the per-row rename action and its editor label. */
+export const ASSEMBLY_RENAME_KEY = 'bim.assembly.rename';
+
+/** The i18n key of the inline rename confirm button. */
+export const ASSEMBLY_RENAME_APPLY_KEY = 'bim.assembly.rename_apply';
+
+/** The shared cancel key the inline rename editor reuses. */
+export const ASSEMBLY_RENAME_CANCEL_KEY = 'tool.cancel';
+
+const RENAME_NEEDS_QUOTES = /[\s"\\]/;
 
 /**
  * Normalize one assembly name: trim the edges, then require 1..=64 characters
@@ -74,6 +89,47 @@ export function assemblyCommand(name: string): string | null {
 export function assemblyDeleteCommand(name: string): string | null {
   const normalized = normalizedAssemblyName(name);
   return normalized === null ? null : `ASSEMBLYDELETE ${normalized}`;
+}
+
+/**
+ * Quote one field for `ASSEMBLYRENAME`'s two-field tail.
+ *
+ * The field is kept verbatim: a non-empty field with no whitespace, `"` or `\`
+ * stays a bare token; anything else (including the empty field) is wrapped in
+ * double quotes, where `"` becomes `\"` and `\` becomes `\\` -- the only two
+ * escapes the host grammar defines. No trimming happens here; the command
+ * builder validates and trims its fields before quoting them.
+ */
+export function quoteAssemblyRenameField(name: string): string {
+  if (name !== '' && !RENAME_NEEDS_QUOTES.test(name)) return name;
+  let quoted = '"';
+  for (const char of name) {
+    if (char === '"' || char === '\\') quoted += `\\${char}`;
+    else quoted += char;
+  }
+  return `${quoted}"`;
+}
+
+/**
+ * `ASSEMBLYRENAME <old> <new>`, or null when either field is unusable or the
+ * two trimmed names are identical.
+ *
+ * Both fields follow the assembly name rules (trimmed 1..=64 characters, no
+ * control characters); the trimmed values are quoted as needed and separated
+ * by one space. The host still owns the authoritative existence check, the
+ * duplicate-name refusal and the write.
+ */
+export function assemblyRenameCommand(oldName: string, newName: string): string | null {
+  const oldField = normalizedAssemblyName(oldName);
+  const newField = normalizedAssemblyName(newName);
+  if (oldField === null || newField === null) return null;
+  if (oldField === newField) return null;
+  return `ASSEMBLYRENAME ${quoteAssemblyRenameField(oldField)} ${quoteAssemblyRenameField(newField)}`;
+}
+
+/** The i18n key for an unusable or unchanged rename, or null when usable. */
+export function assemblyRenameInputError(oldName: string, newName: string): string | null {
+  return assemblyRenameCommand(oldName, newName) === null ? ASSEMBLY_INVALID_KEY : null;
 }
 
 /** The i18n key for an unusable name, or null when the name is usable. */
