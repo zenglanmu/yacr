@@ -65,16 +65,18 @@ fn newsheet_accepts_a_sheet_format_and_bare_newsheet_stays_a4() {
             _ => None,
         })
         .collect();
-    assert_eq!(texts.len(), 3);
+    assert_eq!(texts.len(), 5);
     assert_eq!(texts[0], (467.0, 33.0, "YACR DRAWING".to_string()));
     assert_eq!(texts[1], (530.0, 33.0, "SHEET 2/2".to_string()));
     assert_eq!((texts[2].0, texts[2].1), (467.0, 15.0));
     assert!(texts[2].2.starts_with("SCALE 1:"), "{}", texts[2].2);
+    assert_eq!(texts[3], (530.0, 15.0, "PROJECT".to_string()));
+    assert_eq!(texts[4], (530.0, 24.0, "AUTHOR".to_string()));
     let paper_entities = drawing
         .entities()
         .filter(|entity| entity.space == SpaceId::Paper(sheet2))
         .count();
-    assert_eq!(paper_entities, 17, "frame + title block + three TEXT rows");
+    assert_eq!(paper_entities, 19, "frame + title block + five TEXT rows");
     let clip = &drawing.layout(sheet2).expect("A2 sheet").viewports[0].clip;
     assert_eq!((clip[0].x, clip[0].y), (30.0, 60.0));
     assert_eq!((clip[2].x, clip[2].y), (574.0, 400.0));

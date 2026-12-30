@@ -166,8 +166,8 @@ fn all_migrates_makedrawing_sheets_and_keeps_every_viewport() {
     assert!(outcome.changes.is_some());
     assert_eq!(
         outcome.objects.len(),
-        34,
-        "2 x 14 lines plus 2 x 3 moved default title texts"
+        38,
+        "2 x 14 lines plus 2 x 5 moved default title texts"
     );
     assert_eq!(revision(&app), Revision(before_revision.0 + 1));
     assert_eq!(undo_depth(&app), before_undo + 1);
@@ -205,6 +205,18 @@ fn all_migrates_makedrawing_sheets_and_keeps_every_viewport() {
         Some("YACR DRAWING"),
         "the default title moved to the A2 anchor"
     );
+    for layout in [first, second] {
+        assert_eq!(
+            text_at(&app, layout, 530.0, 15.0).as_deref(),
+            Some("PROJECT"),
+            "the default project moved to the A2 anchor"
+        );
+        assert_eq!(
+            text_at(&app, layout, 530.0, 24.0).as_deref(),
+            Some("AUTHOR"),
+            "the default author moved to the A2 anchor"
+        );
+    }
 
     execute(
         &mut app,

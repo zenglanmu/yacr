@@ -176,12 +176,29 @@ impl Application {
             push(&mut candidate, a, b);
         }
         let scale = 1.0 / paper_per_model;
+        let project_info = candidate.project_info();
+        let project_name = project_info
+            .as_ref()
+            .and_then(|info| info.name.as_deref())
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        let project_author = project_info
+            .as_ref()
+            .and_then(|info| info.author.as_deref())
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
         for field in crate::drawing_title::DrawingTitleField::ALL {
             let id = candidate.allocate_entity_id();
             let text = match field {
                 crate::drawing_title::DrawingTitleField::Sheet => {
                     crate::drawing_title::sheet_number_text(total_sheets, total_sheets)
                 }
+                crate::drawing_title::DrawingTitleField::Project => project_name
+                    .clone()
+                    .unwrap_or_else(|| field.default_text(scale)),
+                crate::drawing_title::DrawingTitleField::Author => project_author
+                    .clone()
+                    .unwrap_or_else(|| field.default_text(scale)),
                 _ => field.default_text(scale),
             };
             entities.push(crate::drawing_title::text_entity(

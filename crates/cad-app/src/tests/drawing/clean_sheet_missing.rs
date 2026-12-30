@@ -192,7 +192,7 @@ fn same_format_overlap_of_a_makedrawing_sheet_keeps_its_viewport() {
     let viewports_before = viewport_clips(&app, layout);
     assert_eq!(viewports_before.len(), 1, "MAKEDRAWING writes one viewport");
     assert_eq!(paper_lines(&app, layout).len(), 28);
-    assert_eq!(texts_of(&app, layout).len(), 6);
+    assert_eq!(texts_of(&app, layout).len(), 8);
 
     let outcome = sheetformat(&mut app, &mut session, SheetFormat::A4).expect("clean A4");
 
@@ -208,7 +208,7 @@ fn same_format_overlap_of_a_makedrawing_sheet_keeps_its_viewport() {
         viewports_before,
         "viewports keep their coordinates"
     );
-    assert_eq!(texts_of(&app, layout).len(), 3);
+    assert_eq!(texts_of(&app, layout).len(), 5);
     assert_eq!(
         text_at(&app, layout, 170.0, 33.0).as_deref(),
         Some("YACR DRAWING"),
@@ -247,7 +247,7 @@ fn same_format_overlap_of_a_makedrawing_sheet_keeps_its_viewport() {
     )
     .expect("undo");
     assert_eq!(paper_lines(&app, layout).len(), 28, "both frames restored");
-    assert_eq!(texts_of(&app, layout).len(), 6, "both title sets restored");
+    assert_eq!(texts_of(&app, layout).len(), 8, "both title sets restored");
     assert_eq!(
         text_at(&app, layout, 170.0, 33.0).as_deref(),
         Some("YACR DRAWING")
@@ -290,7 +290,7 @@ fn missing_same_format_border_is_repaired_and_idempotent() {
     assert_eq!(
         outcome.objects.len(),
         14,
-        "14 target lines; the three title texts already sit at the A3 anchors"
+        "14 target lines; the five title texts already sit at the A3 anchors"
     );
     assert_eq!(
         revision(&app),
@@ -311,7 +311,7 @@ fn missing_same_format_border_is_repaired_and_idempotent() {
         "the missing border line is restored"
     );
     assert_only_template(&app, layout, SheetFormat::A3);
-    assert_eq!(texts_of(&app, layout).len(), 3);
+    assert_eq!(texts_of(&app, layout).len(), 5);
     assert_eq!(
         text_at(&app, layout, 293.0, 33.0).as_deref(),
         Some("YACR DRAWING")
@@ -345,7 +345,7 @@ fn missing_same_format_border_is_repaired_and_idempotent() {
     );
     assert_eq!(paper_lines(&app, layout).len(), 13);
     assert_eq!(drawing(&app).entity_count(), before_entities);
-    assert_eq!(texts_of(&app, layout).len(), 3);
+    assert_eq!(texts_of(&app, layout).len(), 5);
 }
 
 #[test]

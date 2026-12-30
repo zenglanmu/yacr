@@ -459,8 +459,8 @@ fn overlapping_frames_keep_viewports_and_default_title_texts() {
 
     assert_eq!(
         outcome.objects.len(),
-        17,
-        "14 target lines plus 3 moved texts"
+        19,
+        "14 target lines plus 5 moved texts"
     );
     assert_only_template(&app, layout, SheetFormat::A3);
     assert_eq!(
@@ -469,7 +469,7 @@ fn overlapping_frames_keep_viewports_and_default_title_texts() {
         "viewports keep their coordinates"
     );
     assert_eq!(sheet_size(drawing(&app), layout), (420.0, 297.0));
-    assert_eq!(texts_of(&app, layout).len(), 3);
+    assert_eq!(texts_of(&app, layout).len(), 5);
     assert_eq!(
         text_at(&app, layout, 293.0, 33.0).as_deref(),
         Some("YACR DRAWING"),
@@ -483,4 +483,6 @@ fn overlapping_frames_keep_viewports_and_default_title_texts() {
     assert!(text_at(&app, layout, 293.0, 15.0)
         .as_deref()
         .is_some_and(|text| text.starts_with("SCALE 1:")));
+    assert_eq!(text_at(&app, layout, 356.0, 15.0).as_deref(), Some("PROJECT"));
+    assert_eq!(text_at(&app, layout, 356.0, 24.0).as_deref(), Some("AUTHOR"));
 }

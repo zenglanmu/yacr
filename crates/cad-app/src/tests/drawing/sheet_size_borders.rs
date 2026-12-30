@@ -369,6 +369,8 @@ fn drawtitle_finds_and_rewrites_a_title_field_when_the_lower_border_is_deleted()
             crate::drawing_title::DrawingTitleField::Title => "OLD TITLE",
             crate::drawing_title::DrawingTitleField::Sheet => "SHEET 1/1",
             crate::drawing_title::DrawingTitleField::Scale => "SCALE 1:2.00",
+            crate::drawing_title::DrawingTitleField::Project => "PROJECT",
+            crate::drawing_title::DrawingTitleField::Author => "AUTHOR",
         };
         builder
             .insert_entity(crate::drawing_title::text_entity(
@@ -399,12 +401,16 @@ fn drawtitle_finds_and_rewrites_a_title_field_when_the_lower_border_is_deleted()
     let fields = crate::drawing_title_fields(drawing, LAYOUT);
     assert_eq!(
         fields.len(),
-        3,
-        "all three title fields match the A3 anchors"
+        5,
+        "all five title fields match the A3 anchors"
     );
     assert_eq!(fields[0].value, "A3 BOTTOM DELETED");
     assert_eq!(fields[1].value, "SHEET 1/1");
     assert_eq!(fields[2].value, "SCALE 1:2.00");
+    assert_eq!(fields[3].field, "project");
+    assert_eq!(fields[3].value, "PROJECT");
+    assert_eq!(fields[4].field, "author");
+    assert_eq!(fields[4].value, "AUTHOR");
     let entity = drawing.entity(EntityId(100)).expect("title row");
     let SemanticGeometry::Text { position, text, .. } = &entity.geometry else {
         panic!("the title row must stay a TEXT entity");

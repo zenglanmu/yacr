@@ -19,7 +19,7 @@ impl Application {
                 invalid(
                     "drawing.title_field",
                     format!(
-                        "unknown title field {:?} (expected title, sheet or scale)",
+                        "unknown title field {:?} (expected title, sheet, scale, project or author)",
                         input.field
                     ),
                 )

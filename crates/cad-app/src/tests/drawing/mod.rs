@@ -438,6 +438,9 @@ mod draw2_batch;
 // MEASURE (the interval drawing command) reuses DIVIDE's curve helpers.
 mod draw2_donut;
 mod drawing_sheet;
+// Title-block project name and author fields: PROJECTINFO defaults and
+// `DRAWTITLE PROJECT|AUTHOR`.
+mod drawing_title_project;
 // Paper-space observation: creating/switching to/fitting a sheet from a 3D
 // observation lands in the 2D paper plan.
 mod paper_view;
