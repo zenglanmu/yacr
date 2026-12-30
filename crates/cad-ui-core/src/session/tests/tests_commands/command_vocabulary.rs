@@ -186,6 +186,7 @@ command_selector_contract! {
     FamilyTypeEdit => "FAMILYTYPEEDIT",
     OpeningProfileSlab => "OPENINGPROFILESLAB",
     Schedule => "SCHEDULE",
+    ScheduleRefresh => "SCHEDULEREFRESH",
     Legend => "LEGEND",
     ViewTemplate => "VIEWTEMPLATE",
     DesignOptions => "DESIGNOPTIONS",

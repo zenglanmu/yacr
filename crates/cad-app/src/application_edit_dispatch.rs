@@ -223,6 +223,7 @@ impl Application {
             | CommandId::RoomTag
             | CommandId::AreaTag
             | CommandId::SpaceTag
+            | CommandId::ScheduleRefresh
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

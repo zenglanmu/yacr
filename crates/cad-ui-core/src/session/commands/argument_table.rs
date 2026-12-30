@@ -282,6 +282,9 @@ pub const AREATAG_SELECTOR: &str = "AREATAG";
 /// `SPACETAG <x> <y> <name...>`: create one static model-space space-tag
 /// annotation.
 pub const SPACETAG_SELECTOR: &str = "SPACETAG";
+/// `SCHEDULEREFRESH <name...>`: rebuild one static model-space schedule table
+/// in place.
+pub const SCHEDULEREFRESH_SELECTOR: &str = "SCHEDULEREFRESH";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -931,4 +934,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // last so no shipped row moves).
     AREATAG_SELECTOR,
     SPACETAG_SELECTOR,
+    // Round-21 BIM: the in-place schedule refresh (appended last so no shipped
+    // row moves).
+    SCHEDULEREFRESH_SELECTOR,
 ];

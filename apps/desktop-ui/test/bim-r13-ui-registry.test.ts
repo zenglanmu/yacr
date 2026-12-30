@@ -89,6 +89,12 @@ const NEW_KEYS = {
   'bim.placement.tables.legend': { zh: '放置图例', en: 'Place Legend' },
   'bim.placement.tables.invalid': { zh: '请输入有效的 X、Y 坐标。', en: 'Enter valid X and Y coordinates.' },
   'bim.placement.tables.title_invalid': { zh: '标题包含非法字符。', en: 'Title contains invalid characters.' },
+  'bim.placement.tables.refresh_name': { zh: '明细表名称', en: 'Schedule name' },
+  'bim.placement.tables.refresh': { zh: '刷新明细表', en: 'Refresh Schedule' },
+  'bim.placement.tables.refresh_invalid': {
+    zh: '请输入有效的明细表名称。',
+    en: 'Enter a valid schedule name.',
+  },
 };
 
 function rowInBimTabs(id) {
@@ -171,12 +177,12 @@ test('the fixture keeps the tray order and has no pending BIM tool', async () =>
   }
 });
 
-test('the 34 new keys exist in both catalogs with the exact contracted copy', async () => {
-  assert.equal(Object.keys(NEW_KEYS).length, 34, 'the round adds exactly 34 keys');
+test('the 37 new keys exist in both catalogs with the exact contracted copy', async () => {
+  assert.equal(Object.keys(NEW_KEYS).length, 37, 'the round adds exactly 37 keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11455, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11455, 'en key count');
+  assert.equal(Object.keys(zh).length, 11459, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11459, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   for (const [key, copy] of Object.entries(NEW_KEYS)) {
@@ -208,7 +214,7 @@ test('every new key used by the three panels and models resolves in both catalog
   assert.deepEqual(
     [...referenced].sort(),
     [...expected].sort(),
-    'the panels and models reference the 31 non-title new keys',
+    'the panels and models reference the 34 non-title new keys',
   );
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');

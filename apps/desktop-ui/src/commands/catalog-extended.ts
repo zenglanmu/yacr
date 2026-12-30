@@ -329,5 +329,8 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // so no shipped row moves.
   { id: 'AREATAG', labelKey: 'bim.item.area_tag', icon: 'bimArea', group: 'draw' },
   { id: 'SPACETAG', labelKey: 'bim.item.space_tag', icon: 'bimSpace', group: 'draw' },
+  // Round-21 BIM: the in-place schedule refresh. Appended last so no shipped
+  // row moves.
+  { id: 'SCHEDULEREFRESH', labelKey: 'bim.placement.tables.refresh', icon: 'bimSchedule', group: 'draw' },
 
 ]);

@@ -151,9 +151,9 @@ test('the section panel adds the hatch pattern select and passes it to the helpe
   assert.ok(physicalLines(source) <= 1000, 'the panel stays within the code-file size gate');
 });
 
-test('both catalogs carry the four pattern keys with exact copy and the 11455-key set', () => {
-  assert.equal(Object.keys(zh).length, 11455);
-  assert.equal(Object.keys(en).length, 11455);
+test('both catalogs carry the four pattern keys with exact copy and the 11459-key set', () => {
+  assert.equal(Object.keys(zh).length, 11459);
+  assert.equal(Object.keys(en).length, 11459);
   assert.equal(zh['drawing.section.pattern'], '剖面线图案');
   assert.equal(en['drawing.section.pattern'], 'Hatch pattern');
   assert.equal(zh['drawing.section.pattern_ansi31'], 'ANSI31');
