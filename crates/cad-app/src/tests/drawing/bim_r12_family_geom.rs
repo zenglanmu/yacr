@@ -216,9 +216,7 @@ fn empty_imported_family() -> ImportedDrawing {
         report: ImportReport {
             identity: DocumentIdentity::Sha256([7u8; 32]),
             capabilities: Vec::new(),
-            completeness: Completeness::Partial(vec![
-                "import.rvt.family_metadata_only".into()
-            ]),
+            completeness: Completeness::Partial(vec!["import.rvt.family_metadata_only".into()]),
             diagnostics: vec![Diagnostic {
                 object: None,
                 code: "import.rvt.family_metadata_only".into(),
@@ -407,7 +405,11 @@ fn load_family_geom_merges_imported_drawing_as_local_block_and_undoes_in_one_ste
         before.entities + 3,
         "two block members + one placement INSERT"
     );
-    assert_eq!(after.blocks, before.blocks + 1, "one local block definition");
+    assert_eq!(
+        after.blocks,
+        before.blocks + 1,
+        "one local block definition"
+    );
     assert_eq!(
         after.layers,
         before.layers + 1,
@@ -421,10 +423,7 @@ fn load_family_geom_merges_imported_drawing_as_local_block_and_undoes_in_one_ste
         applied.contains("local block definition"),
         "the message states the load is a local block: {applied}"
     );
-    assert!(
-        applied.contains("2 member entity row(s)"),
-        "{applied}"
-    );
+    assert!(applied.contains("2 member entity row(s)"), "{applied}");
     assert!(applied.contains("imported 2 entity row(s)"), "{applied}");
     // The import diagnostics are preserved and summarized.
     assert!(applied.contains("import.rvt.preview_geometry"), "{applied}");
@@ -496,12 +495,23 @@ fn load_family_geom_merges_imported_drawing_as_local_block_and_undoes_in_one_ste
     )
     .expect("undo");
     let after_undo = snapshot(&app);
-    assert_eq!(after_undo.entities, before.entities, "undo removes the members");
+    assert_eq!(
+        after_undo.entities, before.entities,
+        "undo removes the members"
+    );
     assert_eq!(after_undo.xrefs, before.xrefs, "no xref row appears");
-    assert_eq!(after_undo.blocks, before.blocks, "undo removes the local block");
-    assert_eq!(after_undo.layers, before.layers, "undo removes the new local layer");
+    assert_eq!(
+        after_undo.blocks, before.blocks,
+        "undo removes the local block"
+    );
+    assert_eq!(
+        after_undo.layers, before.layers,
+        "undo removes the new local layer"
+    );
     assert_eq!(after_undo.undo, before.undo, "one undo step consumed");
-    assert!(db(&app).block_metadata_entries().all(|(_, metadata)| metadata.name != "FAMILY_family"));
+    assert!(db(&app)
+        .block_metadata_entries()
+        .all(|(_, metadata)| metadata.name != "FAMILY_family"));
     assert!(db(&app).layer_id_by_name("A-WALL").is_none());
 
     // Redo restores the same local block rows in one step.
@@ -513,10 +523,19 @@ fn load_family_geom_merges_imported_drawing_as_local_block_and_undoes_in_one_ste
     )
     .expect("redo");
     let after_redo = snapshot(&app);
-    assert_eq!(after_redo.entities, after.entities, "redo restores the members");
+    assert_eq!(
+        after_redo.entities, after.entities,
+        "redo restores the members"
+    );
     assert_eq!(after_redo.xrefs, after.xrefs, "still no xref row");
-    assert_eq!(after_redo.blocks, after.blocks, "redo restores the local block");
-    assert_eq!(after_redo.layers, after.layers, "redo restores the new local layer");
+    assert_eq!(
+        after_redo.blocks, after.blocks,
+        "redo restores the local block"
+    );
+    assert_eq!(
+        after_redo.layers, after.layers,
+        "redo restores the new local layer"
+    );
     assert_eq!(after_redo.undo, after.undo, "one redo step consumed");
     assert!(db(&app)
         .block_metadata_entries()

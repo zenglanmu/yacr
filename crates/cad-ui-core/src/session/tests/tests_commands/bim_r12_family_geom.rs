@@ -168,7 +168,9 @@ fn loadfamilygeom_parser_enforces_the_rfa_rvt_grammar() {
 #[test]
 fn loadfamilygeom_refuses_bare_bad_paths_missing_files_and_a_carrier_without_a_filesystem() {
     let session = session_with_resources(Rc::new(FakeResources));
-    let error = session.command("LOADFAMILYGEOM").expect_err("a bare selector");
+    let error = session
+        .command("LOADFAMILYGEOM")
+        .expect_err("a bare selector");
     assert!(error.contains("loadfamilygeom.payload"), "{error}");
     for bad in [
         "LOADFAMILYGEOM table.ifc",

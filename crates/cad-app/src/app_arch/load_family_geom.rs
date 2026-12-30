@@ -716,9 +716,7 @@ fn unique_family_block_name(drawing: &DrawingDatabase, path: &str) -> String {
 fn geometry_references_block(geometry: &SemanticGeometry) -> bool {
     match geometry {
         SemanticGeometry::Insert { .. } => true,
-        SemanticGeometry::Compound(children) => {
-            children.iter().any(geometry_references_block)
-        }
+        SemanticGeometry::Compound(children) => children.iter().any(geometry_references_block),
         SemanticGeometry::Dimension(dimension) => {
             dimension.display().iter().any(geometry_references_block)
         }

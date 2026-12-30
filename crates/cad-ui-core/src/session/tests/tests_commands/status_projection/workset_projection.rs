@@ -52,10 +52,7 @@ pub(crate) fn active_workset_is_absent_without_a_document() {
         status.active_workset, None,
         "no document means no active workset"
     );
-    assert_eq!(
-        status.worksets, None,
-        "no document means no workset list"
-    );
+    assert_eq!(status.worksets, None, "no document means no workset list");
     let wire = serde_json::to_value(&status).expect("the status serializes");
     assert!(
         wire.get("activeWorkset").is_none(),
