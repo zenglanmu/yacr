@@ -88,7 +88,8 @@ test('the rail is presentational: it takes `open` and owns no state or copy', as
   // Only the five view commands plus the gated palette toggles.
   assert.ok(rail.includes("const NAV_ITEMS = ['FIT', 'ZOOMIN', 'ZOOMOUT', 'PAN', 'ORBIT'];"));
   assert.ok(rail.includes('shell.canCommand(id)'));
-  assert.ok(rail.includes("t('command.unsupported', { command: t(command.labelKey) })"));
+  assert.ok(rail.includes("unavailableReasonKey(id, { status: shell.status, pending: shell.pending, domain })"));
+  assert.ok(rail.includes('title={reason ?? label}'));
   // The palette gate survives the rewrite: one helper, all four toggles inside it.
   assert.ok(rail.includes("import { palettesOffered } from '../cad/surface.ts';"));
   assert.ok(rail.includes('const palettes = palettesOffered(shell);'));

@@ -78,6 +78,10 @@
   border-radius: 6px;
   color: var(--navdock-icon);
 }
+.navrail__button.navrail__button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
 .navrail__button.navrail__button svg { width: 20px; height: 20px; }
 .navrail__button.navrail__button:hover:not(:disabled) {
   background: var(--navdock-icon-hover-bg);
