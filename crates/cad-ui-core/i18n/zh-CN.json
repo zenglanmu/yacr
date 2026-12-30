@@ -11463,5 +11463,20 @@
   "bim.placement.tables.legend_refresh_invalid": "请输入有效的图例名称。",
   "bim.families.new_type_name": "新类型名称",
   "bim.families.rename_type": "重命名类型",
-  "bim.families.delete_type": "删除类型"
+  "bim.families.delete_type": "删除类型",
+  "bim.projectinfo.title": "项目信息",
+  "bim.projectinfo.hint": "选择字段并输入值以设置项目信息；清除会移除该字段。",
+  "bim.projectinfo.field": "字段",
+  "bim.projectinfo.value": "值",
+  "bim.projectinfo.apply": "应用",
+  "bim.projectinfo.clear": "清除",
+  "bim.projectinfo.invalid": "请输入有效的项目信息值。",
+  "bim.projectinfo.empty": "尚未设置",
+  "bim.projectinfo.field.name": "项目名称",
+  "bim.projectinfo.field.number": "项目编号",
+  "bim.projectinfo.field.client": "客户名称",
+  "bim.projectinfo.field.address": "项目地址",
+  "bim.projectinfo.field.status": "项目状态",
+  "bim.projectinfo.field.issue_date": "发布日期",
+  "bim.projectinfo.field.author": "作者"
 }

@@ -76,6 +76,7 @@ mod phasing;
 mod plate;
 mod precast;
 mod precast_connections;
+mod project_info;
 mod railing;
 mod rebar;
 mod rebar_cover;

@@ -460,4 +460,37 @@ export function isFamilyTypeArgument(argument: string): boolean {
     return trimmed.length > 0 && Array.from(trimmed).length <= 64;
   });
 }
+
+const PROJECT_INFO_FIELDS = new Set([
+  'name', 'number', 'client', 'address', 'status', 'issue_date', 'author',
+]);
+const PROJECT_INFO_VALUE_MAX_CHARS = 256;
+
+/**
+ * `PROJECTINFO LIST` / `PROJECTINFO SET <field> <value...>` /
+ * `PROJECTINFO CLEAR <field>`: whitespace-split tokens, with double quotes
+ * treated as ordinary characters (neither delimiters nor swallowed), matching
+ * the host parser. `LIST` takes no argument; `SET` takes one of the seven
+ * fields (case-insensitive) plus at least one value token whose tokens join
+ * with one space into `1..=256` characters; `CLEAR` takes exactly one of the
+ * seven fields. The action is case-insensitive; a raw control character
+ * refuses the line.
+ */
+export function isProjectInfoArgument(argument: string): boolean {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
+  const parts = tokens(argument);
+  if (parts.length === 0) return false;
+  const action = parts[0].toUpperCase();
+  if (action === 'LIST') return parts.length === 1;
+  if (action === 'CLEAR') {
+    return parts.length === 2 && PROJECT_INFO_FIELDS.has(parts[1].toLowerCase());
+  }
+  if (action === 'SET') {
+    if (parts.length < 3) return false;
+    if (!PROJECT_INFO_FIELDS.has(parts[1].toLowerCase())) return false;
+    const value = parts.slice(2).join(' ').trim();
+    return value.length > 0 && Array.from(value).length <= PROJECT_INFO_VALUE_MAX_CHARS;
+  }
+  return false;
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

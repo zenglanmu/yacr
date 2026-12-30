@@ -873,6 +873,7 @@ mod bim_r21_schedule_refresh;
 mod bim_r22_legend_refresh;
 mod bim_r22_view_template_filters;
 mod bim_r23_family_type_manage;
+mod bim_r25_project_info;
 mod bim_r5_precast_a;
 mod bim_r5_precast_b;
 mod bim_r5_sitesplit;

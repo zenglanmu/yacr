@@ -527,6 +527,10 @@ impl CadSession {
             super::super::commands::FAMILYTYPE_SELECTOR => {
                 self.family_type_argument(argument, text)
             }
+            // The round-25 BIM typed line.
+            super::super::commands::PROJECTINFO_SELECTOR => {
+                self.project_info_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

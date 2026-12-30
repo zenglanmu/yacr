@@ -99,11 +99,12 @@ test('the round-21 command is host-admitted, catalogued, BIM-owned and in the ar
   assert.ok(ARGUMENT_COMMANDS[ROW.command], `${ROW.command} in ARGUMENT_COMMANDS`);
   assert.equal(ARGUMENT_COMMANDS[ROW.command].requiresArgument, true, `${ROW.command} requires an argument`);
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command], `${ROW.command} architecture grammar`);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 419, 'the argument table now has 419 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'SCHEDULEREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'SPACETAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 420, 'the argument table now has 420 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'SPACETAG');
 });
 
 test('round-21 typed lines are admitted in the BIM domain only', () => {
@@ -168,8 +169,8 @@ test('the four round-21 keys exist in both catalogs with the exact contracted co
   assert.equal(Object.keys(NEW_KEYS).length, 4, 'the round adds exactly four new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11465, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11465, 'en key count');
+  assert.equal(Object.keys(zh).length, 11480, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11480, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;

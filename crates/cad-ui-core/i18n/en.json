@@ -11463,5 +11463,20 @@
   "bim.placement.tables.legend_refresh_invalid": "Enter a valid legend name.",
   "bim.families.new_type_name": "New type name",
   "bim.families.rename_type": "Rename Type",
-  "bim.families.delete_type": "Delete Type"
+  "bim.families.delete_type": "Delete Type",
+  "bim.projectinfo.title": "Project Information",
+  "bim.projectinfo.hint": "Choose a field and enter a value to set project information; Clear removes that field.",
+  "bim.projectinfo.field": "Field",
+  "bim.projectinfo.value": "Value",
+  "bim.projectinfo.apply": "Apply",
+  "bim.projectinfo.clear": "Clear",
+  "bim.projectinfo.invalid": "Enter a valid project information value.",
+  "bim.projectinfo.empty": "Not set",
+  "bim.projectinfo.field.name": "Project Name",
+  "bim.projectinfo.field.number": "Project Number",
+  "bim.projectinfo.field.client": "Client Name",
+  "bim.projectinfo.field.address": "Project Address",
+  "bim.projectinfo.field.status": "Project Status",
+  "bim.projectinfo.field.issue_date": "Issue Date",
+  "bim.projectinfo.field.author": "Author"
 }

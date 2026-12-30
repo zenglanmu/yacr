@@ -183,6 +183,15 @@ test('round-23 FAMILYTYPE is suggested by prefix and marked supported', () => {
   }
 });
 
+test('round-25 PROJECTINFO is suggested by prefix and marked supported', () => {
+  for (const query of ['PROJECTINFO', 'PROJECTINF', 'PRO', 'PROJECT']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'PROJECTINFO');
+    assert.ok(row, `PROJECTINFO is suggested for ${query}`);
+    assert.equal(row.supported, true, `PROJECTINFO is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;
