@@ -290,7 +290,7 @@ test('the Entity Info and Instructor bodies read the one shell snapshot', async 
   assert.doesNotMatch(instructorBody, /useState|useEffect|useReducer/);
   assert.match(instructorHelper, /export function instructorToolModel\(\s*tool: CadTool/);
   assert.match(instructorHelper, /toolLabelKey\(key\)/);
-  assert.match(instructorHelper, /toolStepPromptKey\(tool\)/);
+  assert.match(instructorHelper, /toolStepPromptKey\(canonicalTool\)/);
   // Tags is a real open action, never a local copy of the layers model.
   assert.match(tray, /shell\.canCommand\('LAYER'\)/);
   assert.match(tray, /shell\.runCommand\('LAYER'\)/);
