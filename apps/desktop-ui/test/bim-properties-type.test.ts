@@ -360,11 +360,12 @@ test('the Type Properties section renders editable parameter rows and keeps the 
   assert.match(source, /const value = event\.currentTarget\.value;/);
   assert.match(
     source,
-    /setDraftState\(current => setTypeParameterDraft\(\s*current,\s*typeKey,\s*parameter\.name,\s*value,/,
+    /setDraftState\(current => typeParameterDraftInput\(\s*current,\s*typeKey,\s*parameter,\s*value,/,
   );
   assert.match(source, /className="bim-dock__type-param-apply"/);
-  assert.ok(source.includes('disabled={edit.command === null}'));
-  assert.ok(source.includes('if (edit.command === null) return;'));
+  assert.match(source, /const canApply = edit\.command !== null\s*&& shell\.canCommand\(edit\.command\);/);
+  assert.ok(source.includes('disabled={!canApply}'));
+  assert.ok(source.includes('if (edit.command === null || !shell.canCommand(edit.command)) return;'));
   assert.ok(source.includes('shell.runCommand(edit.command)'));
   assert.match(
     source,

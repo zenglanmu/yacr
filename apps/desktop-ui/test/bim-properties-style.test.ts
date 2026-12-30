@@ -248,7 +248,7 @@ test('markup, ARIA, keys and interactions of the properties body are preserved',
   assert.ok(source.includes('<Icon name="chevronUp" size={11} />'));
   assert.ok(source.includes('className="bim-dock__pset-toggle"'));
   assert.ok(source.includes('aria-expanded={!collapsed}'));
-  assert.ok(source.includes('aria-controls={listId}'));
+  assert.ok(source.includes('aria-controls={collapsed ? undefined : listId}'));
   assert.ok(source.includes('className="bim-dock__row-label"'));
   assert.ok(source.includes("'bim-dock__row-value',"));
   assert.ok(source.includes('className="bim-dock__hint bim-dock__count"'));

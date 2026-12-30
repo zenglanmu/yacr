@@ -59,8 +59,8 @@ import {
   EMPTY_TYPE_PARAMETER_DRAFTS,
   TYPE_PARAMETER_INVALID_KEY,
   clearTypeParameterDraft,
-  setTypeParameterDraft,
   typeParameterDraft,
+  typeParameterDraftInput,
   typeParameterEdit,
   typePropertyInfo,
   typePropertyKey,
@@ -276,7 +276,7 @@ export function BimPropertiesBody() {
     const display = psetLabel.display !== null && psetLabel.display !== ''
       ? psetLabel.display
       : label;
-    const title = pset === null ? undefined : (psetLabel.full ?? undefined);
+    const title = psetLabel.full ?? label;
     const editor = bimPropertyEditor(row, t);
     if (editor.kind === 'value') {
       const value = selectionValue(row);
@@ -306,10 +306,11 @@ export function BimPropertiesBody() {
       ? null
       : propertyEditMessage(view.error, t);
     const fieldId = `bim-dock-row-${row.key}`;
+    const errorId = message ? `${fieldId}-error` : undefined;
     const editLabel = t('properties.value.edit', { property: label });
     const fieldTitle = view.pending
       ? t('properties.edit.pending')
-      : (message ? message.code : undefined);
+      : (message ? message.code : (current === '' ? undefined : current));
     return (
       <li className="bim-dock__row is-editable" key={row.key}>
         <label className="bim-dock__row-label" htmlFor={fieldId} title={title}>{display}</label>
@@ -318,6 +319,7 @@ export function BimPropertiesBody() {
             'bim-dock__row-edit',
             view.pending ? 'is-pending' : '',
           ].filter(Boolean).join(' ')}
+          aria-busy={view.pending ? true : undefined}
         >
           {editor.kind === 'select' ? (
             <select
@@ -327,6 +329,7 @@ export function BimPropertiesBody() {
               disabled={view.pending}
               aria-label={editLabel}
               aria-invalid={view.error !== null ? true : undefined}
+              aria-describedby={errorId}
               title={fieldTitle}
               onChange={event => {
                 void submitRow(row, event.currentTarget.value);
@@ -351,6 +354,7 @@ export function BimPropertiesBody() {
               placeholder={display}
               aria-label={editLabel}
               aria-invalid={view.error !== null ? true : undefined}
+              aria-describedby={errorId}
               title={fieldTitle}
               onChange={event => changeRow(row, event.currentTarget.value)}
               onKeyDown={event => {
@@ -372,6 +376,7 @@ export function BimPropertiesBody() {
           {message ? (
             <p
               className="bim-dock__row-edit-error"
+              id={errorId}
               role="alert"
               title={message.code}
             >
@@ -429,7 +434,7 @@ export function BimPropertiesBody() {
                             type="button"
                             className="bim-dock__pset-toggle"
                             aria-expanded={!collapsed}
-                            aria-controls={listId}
+                            aria-controls={collapsed ? undefined : listId}
                             onClick={() => {
                               setCollapsedPsets(current => bimPsetToggleCollapsed(
                                 current,
@@ -481,6 +486,17 @@ export function BimPropertiesBody() {
                   {typeInfo.parameters.map(parameter => {
                     const draft = typeParameterDraft(draftState, typeKey, parameter.name);
                     const edit = typeParameterEdit(typeInfo, parameter, draft);
+                    const canApply = edit.command !== null
+                      && shell.canCommand(edit.command);
+                    const apply = () => {
+                      if (edit.command === null || !shell.canCommand(edit.command)) return;
+                      shell.runCommand(edit.command);
+                      setDraftState(current => clearTypeParameterDraft(
+                        current,
+                        typeKey,
+                        parameter.name,
+                      ));
+                    };
                     return (
                       <li
                         className="bim-dock__type-param"
@@ -501,30 +517,41 @@ export function BimPropertiesBody() {
                             aria-label={parameter.name}
                             aria-invalid={edit.invalid}
                             title={edit.value}
+                            autoComplete="off"
+                            spellCheck={false}
                             onChange={event => {
                               const value = event.currentTarget.value;
-                              setDraftState(current => setTypeParameterDraft(
+                              setDraftState(current => typeParameterDraftInput(
                                 current,
                                 typeKey,
-                                parameter.name,
+                                parameter,
                                 value,
                               ));
+                            }}
+                            onKeyDown={event => {
+                              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                              if (event.key === 'Escape') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setDraftState(current => clearTypeParameterDraft(
+                                  current,
+                                  typeKey,
+                                  parameter.name,
+                                ));
+                                return;
+                              }
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                apply();
+                              }
                             }}
                           />
                           <button
                             type="button"
                             className="bim-dock__type-param-apply"
-                            disabled={edit.command === null}
+                            disabled={!canApply}
                             aria-label={`${t('bim.family.edit.apply')}: ${parameter.name}`}
-                            onClick={() => {
-                              if (edit.command === null) return;
-                              shell.runCommand(edit.command);
-                              setDraftState(current => clearTypeParameterDraft(
-                                current,
-                                typeKey,
-                                parameter.name,
-                              ));
-                            }}
+                            onClick={apply}
                           >
                             {t('bim.family.edit.apply')}
                           </button>
