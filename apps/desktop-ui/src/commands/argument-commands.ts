@@ -99,6 +99,7 @@ const {
   ASSEMBLYDELETE: _assemblyDeleteGrammar,
   ASSEMBLYLIST: _assemblyListGrammar,
   ASSEMBLYRENAME: _assemblyRenameGrammar,
+  MULLION: _mullionGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -690,4 +691,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // after `ASSEMBLYLIST` so the table order matches the Rust
   // `ARGUMENT_SELECTORS`.
   ASSEMBLYRENAME: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLYRENAME,
+  // Round-31 BIM: one exact vertical mullion solid. Appended after
+  // `ASSEMBLYRENAME` so the table order matches the Rust `ARGUMENT_SELECTORS`.
+  MULLION: ARCHITECTURE_ARGUMENT_COMMANDS.MULLION,
 });

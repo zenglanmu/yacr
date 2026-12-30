@@ -357,5 +357,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // no shipped row moves; the label is the panel's rename copy and the icon
   // reuses the edit glyph.
   { id: 'ASSEMBLYRENAME', labelKey: 'bim.assembly.rename', icon: 'bimBedit', group: 'draw' },
+  // Round-31 BIM: create one exact vertical mullion solid. Appended last so no
+  // shipped row moves; the label is the panel's own title and the icon reuses
+  // the curtain-wall grid glyph.
+  { id: 'MULLION', labelKey: 'bim.mullion.title', icon: 'bimCurtainByFace', group: 'draw' },
 
 ]);

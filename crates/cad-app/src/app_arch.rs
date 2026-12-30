@@ -68,6 +68,7 @@ mod mass;
 mod material_tag;
 mod material_takeoff;
 mod mep;
+mod mullion;
 mod opening;
 mod opening_free;
 mod opening_profile;

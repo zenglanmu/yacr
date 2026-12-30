@@ -11488,5 +11488,16 @@
   "bim.assembly.empty": "No assemblies",
   "bim.assembly.members": "{count} members",
   "bim.assembly.rename": "Rename Assembly",
-  "bim.assembly.rename_apply": "OK"
+  "bim.assembly.rename_apply": "OK",
+  "bim.mullion.title": "Mullion",
+  "bim.mullion.hint": "Enter the position and section size to create a vertical mullion.",
+  "bim.mullion.x": "X",
+  "bim.mullion.y": "Y",
+  "bim.mullion.z": "Z",
+  "bim.mullion.height": "Height",
+  "bim.mullion.width": "Width",
+  "bim.mullion.depth": "Depth",
+  "bim.mullion.name": "Name (optional)",
+  "bim.mullion.create": "Create Mullion",
+  "bim.mullion.invalid": "Enter valid mullion coordinates, sizes and name."
 }

@@ -537,6 +537,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "ASSEMBLYLIST",
             // Round-28 BIM assembly rename.
             "ASSEMBLYRENAME",
+            // Round-31 BIM vertical mullion.
+            "MULLION",
         ]
     );
     assert_eq!(

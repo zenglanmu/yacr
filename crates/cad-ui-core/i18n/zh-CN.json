@@ -11488,5 +11488,16 @@
   "bim.assembly.empty": "暂无装配",
   "bim.assembly.members": "{count} 个成员",
   "bim.assembly.rename": "重命名装配",
-  "bim.assembly.rename_apply": "确定"
+  "bim.assembly.rename_apply": "确定",
+  "bim.mullion.title": "竖梃",
+  "bim.mullion.hint": "输入位置与截面尺寸以创建竖直竖梃。",
+  "bim.mullion.x": "X",
+  "bim.mullion.y": "Y",
+  "bim.mullion.z": "Z",
+  "bim.mullion.height": "高度",
+  "bim.mullion.width": "宽度",
+  "bim.mullion.depth": "深度",
+  "bim.mullion.name": "名称（可选）",
+  "bim.mullion.create": "创建竖梃",
+  "bim.mullion.invalid": "请输入有效的竖梃坐标、尺寸与名称。"
 }

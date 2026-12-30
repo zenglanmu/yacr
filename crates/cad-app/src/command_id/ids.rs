@@ -1193,6 +1193,9 @@ pub enum CommandId {
     /// `ASSEMBLYRENAME <old> <new>` (Work-only): rename one static model-space
     /// assembly grouping marker in place.
     AssemblyRename,
+    /// `MULLION <x> <y> <z> <height> <width> <depth> [name...]` (Work-only):
+    /// create one exact vertical mullion solid with its BIM identity.
+    Mullion,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

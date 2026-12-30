@@ -3,6 +3,7 @@
 //! `FLOOR`/`ROOF`).
 use super::assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
 use super::family_type::FamilyTypeInput;
+use super::mullion::MullionInput;
 use super::project_info::ProjectInfoInput;
 use cad_domain::Point3;
 /// The architecture/datum/view command payloads.
@@ -173,6 +174,8 @@ pub enum ArchCommand {
     AssemblyList,
     /// Round-28 BIM: rename one static assembly grouping marker.
     AssemblyRename(AssemblyRenameInput),
+    /// Round-31 BIM: one exact vertical mullion solid.
+    Mullion(MullionInput),
 }
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
@@ -254,7 +257,6 @@ pub struct LevelInput {
     pub elevation: f64,
     pub name: Option<String>,
 }
-
 /// `LEVELEDIT <name> ELEVATION <value>` / `NAME <new-name>` / `DELETE`.
 ///
 /// The name is matched case-insensitively against the stored level's
@@ -267,7 +269,6 @@ pub enum LevelEditInput {
     Rename { name: String, new_name: String },
     Delete { name: String },
 }
-
 /// `GRID <x1> <y1> <x2> <y2> [name]`: one named vertical grid line in the XY
 /// plane, drawn with a bubble label at its midpoint.
 #[derive(Debug, Clone, PartialEq)]
@@ -276,7 +277,6 @@ pub struct GridInput {
     pub end: Point3,
     pub name: Option<String>,
 }
-
 /// `ROOM <name>`: bind the selected closed model-space boundary as one room,
 /// writing its area label and BIM identity.
 #[derive(Debug, Clone, PartialEq)]

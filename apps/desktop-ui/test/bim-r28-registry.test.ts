@@ -104,12 +104,13 @@ test('round-28 command is host-admitted, catalogued, BIM-owned and in the argume
     true,
     'ASSEMBLYRENAME requires an argument',
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 424, 'the argument table now has 424 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYRENAME');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'ASSEMBLYLIST');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'ASSEMBLYDELETE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 425, 'the argument table now has 425 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'ASSEMBLYRENAME');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'MULLION');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'ASSEMBLYLIST');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLYDELETE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'PROJECTINFO');
   const icons = await readModule('icons.tsx');
   assert.ok(icons.includes('bimBedit:'), 'bimBedit is an existing colored icon');
 });
@@ -188,8 +189,8 @@ test('the two round-28 keys exist in both catalogs with the exact contracted cop
   assert.equal(Object.keys(NEW_KEYS).length, 2, 'the round adds exactly two new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11490, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11490, 'en key count');
+  assert.equal(Object.keys(zh).length, 11501, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11501, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
