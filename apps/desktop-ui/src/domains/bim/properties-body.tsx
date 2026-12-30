@@ -22,6 +22,7 @@ import {
   typeSelectorValue,
 } from './type-selector-model.ts';
 import type { TypeSelectorOption } from './type-selector-model.ts';
+import { typePropertyInfo } from './properties-type-model.ts';
 import './dock.css';
 
 /**
@@ -82,8 +83,10 @@ function TypeSelector({
  * `cad_status.selection` is the only property source. Rows keep the host's own
  * `group`/`key`/`value` metadata; the browser labels them through the shared
  * property catalog. The Type Selector lists the host's loaded family types and
- * dispatches `SETTYPE` for the current selection; the "Type Properties" lane
- * stays an explicit pending sentence.
+ * dispatches `SETTYPE` for the current selection; the "Type Properties" section
+ * shows the matching loaded type's real parameter rows from
+ * `cad_status.bimFamilies`, with an explicit pending sentence when no type
+ * parameters can be shown.
  */
 export function BimPropertiesBody() {
   const { t } = useI18n();
@@ -99,6 +102,11 @@ export function BimPropertiesBody() {
     ? typeRow.value
     : null;
   const options = typeSelectorOptions(bimFamiliesOf(shell.status));
+  const typeInfo = typePropertyInfo(
+    bimFamiliesOf(shell.status),
+    typeValue,
+    { empty, mixed: typeRow?.mixed === true },
+  );
   // `SETTYPE` takes two fields, so its bare name is not an admitted command
   // line. Gate the select on the real quoted command for a loaded option; the
   // host command admission (`admitCommandText`) checks the argument grammar.
@@ -160,7 +168,45 @@ export function BimPropertiesBody() {
 
       <section className="bim-dock__type-section">
         <h4 className="bim-dock__section-title">{t('bim.dock.properties.type')}</h4>
-        <p className="bim-dock__pending" role="status">{t('bim.dock.properties.type_pending')}</p>
+        {typeInfo === null ? (
+          <p className="bim-dock__pending" role="status">{t('bim.dock.properties.type_pending')}</p>
+        ) : (
+          <>
+            <p
+              className="bim-dock__caption"
+              title={`${typeInfo.family}: ${typeInfo.type}`}
+            >
+              {`${typeInfo.family}: ${typeInfo.type}`}
+            </p>
+            {typeInfo.parameters.length === 0 ? (
+              <p className="bim-dock__pending" role="status">
+                {t('bim.dock.properties.type_pending')}
+              </p>
+            ) : (
+              <ul className="bim-dock__type-params">
+                {typeInfo.parameters.map(parameter => (
+                  <li
+                    className="bim-dock__type-param"
+                    key={`${parameter.group}:${parameter.name}`}
+                  >
+                    <span
+                      className="bim-dock__type-param-label"
+                      title={parameter.name}
+                    >
+                      {parameter.name}
+                    </span>
+                    <span
+                      className="bim-dock__type-param-value"
+                      title={parameter.value}
+                    >
+                      {parameter.value}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
         <button
           type="button"
           className="bim-dock__action"
