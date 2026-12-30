@@ -11385,6 +11385,8 @@
   "bim.viewfilters.title": "视图过滤器",
   "bim.viewfilters.hint": "按 BIM 类别隐藏图元，或管理视图过滤器。",
   "bim.viewfilters.name": "过滤器名称",
+  "bim.viewfilters.parameter": "参数（可选）",
+  "bim.viewfilters.value": "值（可选）",
   "bim.viewfilters.category": "类别",
   "bim.viewfilters.add": "添加/更新",
   "bim.viewfilters.apply": "应用",
@@ -11395,6 +11397,7 @@
   "bim.item.room_separator": "房间分隔线",
   "bim.item.area_boundary": "面积边界",
   "bim.item.property_line": "地界线",
+  "bim.item.keynote_leader": "带引线注释标记",
   "bim.item.keynote": "注释标记",
   "bim.globalparams.title": "全局参数",
   "bim.globalparams.hint": "定义或更新全局参数公式，或删除已有参数。",
@@ -11424,5 +11427,6 @@
   "bim.annotationtools.invalid": "请输入有效的数值/键。",
   "bim.item.section_box": "剖面框",
   "bim.item.scope_crop": "范围框裁剪",
+  "bim.item.spot_elevation": "标高符号",
   "bim.item.room_tag": "房间标记"
 }

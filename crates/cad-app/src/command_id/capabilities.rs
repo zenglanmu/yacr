@@ -276,6 +276,10 @@ impl CommandId {
                 | Self::GlobalParam
                 | Self::SectionBox
                 | Self::RoomTag
+                // The round-17 BIM writes: the leadered keynote and the spot
+                // elevation both write the document.
+                | Self::KeynoteLeader
+                | Self::SpotElevation
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

@@ -98,6 +98,8 @@ const BIM_COMMANDS = set([
   // The round-16 BIM global parameters, section box, scope-box view crop and
   // room tag.
   'GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG',
+  // The round-17 BIM leadered keynote and spot elevation.
+  'KEYNOTELEADER', 'SPOTELEVATION',
 ]);
 
 /**

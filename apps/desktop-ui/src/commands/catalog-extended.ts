@@ -316,5 +316,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'SECTIONBOX', labelKey: 'bim.item.section_box', icon: 'bimSection', group: 'draw' },
   { id: 'SCOPECROP', labelKey: 'bim.item.scope_crop', icon: 'bimViewports', group: 'draw' },
   { id: 'ROOMTAG', labelKey: 'bim.item.room_tag', icon: 'bimTag', group: 'draw' },
+  // Round-17 BIM: the leadered keynote and the spot elevation. Appended last
+  // so no shipped row moves.
+  { id: 'KEYNOTELEADER', labelKey: 'bim.item.keynote_leader', icon: 'bimLeader', group: 'draw' },
+  { id: 'SPOTELEVATION', labelKey: 'bim.item.spot_elevation', icon: 'bimElevation', group: 'draw' },
 
 ]);

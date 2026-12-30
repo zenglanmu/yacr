@@ -191,6 +191,8 @@ export const HOST_NAMES_TAIL: string[] = [
   // Round-16 BIM: global parameters, section box, scope-box view crop and room
   // tag.
   'GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG',
+  // Round-17 BIM: the leadered keynote and the spot elevation.
+  'KEYNOTELEADER', 'SPOTELEVATION',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

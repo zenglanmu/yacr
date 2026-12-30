@@ -497,6 +497,13 @@ impl CadSession {
             }
             super::super::commands::SCOPECROP_SELECTOR => self.scope_crop_argument(argument, text),
             super::super::commands::ROOMTAG_SELECTOR => self.room_tag_argument(argument, text),
+            // The round-17 BIM typed lines.
+            super::super::commands::KEYNOTELEADER_SELECTOR => {
+                self.keynote_leader_argument(argument, text)
+            }
+            super::super::commands::SPOTELEVATION_SELECTOR => {
+                self.spot_elevation_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

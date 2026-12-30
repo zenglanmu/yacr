@@ -106,6 +106,9 @@
 // * `SCOPECROP <name...>` (at least one token; the name is the whole remainder)
 // * `ROOMTAG <x> <y> <name...>` (two signed decimals plus at least one name
 //   token)
+// * `KEYNOTELEADER <x> <y> <dx> <dy> <key>` (four signed decimals plus one
+//   non-empty key token)
+// * `SPOTELEVATION <x> <y>` (exactly two signed decimals)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -563,6 +566,21 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     parse: (argument: string) => {
       const parts = tokens(argument);
       return parts.length >= 3 && isSignedDecimal(parts[0]) && isSignedDecimal(parts[1]);
+    },
+  }),
+  KEYNOTELEADER: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length !== 5) return false;
+      if (!parts.slice(0, 4).every(isSignedDecimal)) return false;
+      const key = parts[4];
+      return key.length > 0 && !/[\u0000-\u001f\u007f-\u009f]/.test(key);
+    },
+  }),
+  SPOTELEVATION: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 2 && parts.every(isSignedDecimal);
     },
   }),
 });
