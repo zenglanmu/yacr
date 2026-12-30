@@ -1,0 +1,40 @@
+/* About dialog additions. Every selector is scoped to the About overlay/card;
+   the shared popup chrome and other dialog kinds keep their own metrics. */
+
+/* The overlay chrome owns the header, so its close glyph is sized here only
+   when the open popup is the About one (`data-yacr-popup` is set by the
+   overlay). 22px is the minimum target used by the other dialog audits. */
+.popup-overlay[data-yacr-popup="about"] .popup-dialog > .palette__head .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
+
+/* A narrow card keeps the body as the scroll container and lets the footer
+   wrap instead of pushing the card past the viewport. */
+.about-dialog__body {
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.about-dialog__intro {
+  overflow-wrap: anywhere;
+}
+
+.about-dialog__footer {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.about-dialog__error {
+  flex: 1 1 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.about-dialog__body .ui-button,
+.about-dialog__footer .ui-button {
+  min-height: 22px;
+}

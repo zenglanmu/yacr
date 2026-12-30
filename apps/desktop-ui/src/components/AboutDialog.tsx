@@ -9,13 +9,12 @@
 // translates the current status, never upgrades it (only `up-to-date` says the
 // app is current) and never hides a reason the store reported.
 //
-// Styling: `style.css` is not part of this change, so the dialog reuses the
-// existing chrome classes (`.palette__head`, `.mono`, the shared Button
-// primitives) and reads its layout metrics from `popup-layout.ts` — one
-// content edge, one padding rhythm, and a vertically centred body, shared with
-// the unknown-kind dialog so the two cannot drift. The update section is inline
-// style data for the same reason.
-import React, { useEffect, useState } from 'react';
+// Styling: the dialog reuses the existing chrome classes (`.palette__head`, the
+// shared Button primitives) and reads its layout metrics from `popup-layout.ts`
+// — one content edge, one padding rhythm, and a vertically centred body, shared
+// with the unknown-kind dialog so the two cannot drift. `about-dialog.css` adds
+// only About-scoped touch targets and narrow-card rules.
+import React, { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Icon } from '../icons.tsx';
 import { Button } from './primitives.tsx';
@@ -30,6 +29,16 @@ import {
   openReleasePage,
   useUpdateStatus,
 } from '../update/store.ts';
+import './about-dialog.css';
+
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
 
 // The same square mark the title bar uses, in token colours only.
 const MARK = {
@@ -151,6 +160,8 @@ interface AboutDialogProps {
 export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
   const { t } = useI18n();
   const status = useUpdateStatus();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [opening, setOpening] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
@@ -166,6 +177,73 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
     setOpenFailed(false);
     setCopyState('idle');
   }, [status.kind]);
+
+  // The overlay owns the dialog card, the title and Escape. This effect adds
+  // the About-specific keyboard contract around that shared chrome: name the
+  // dialog from its real heading and intro, start focus on the safe Close
+  // action, keep Tab inside the card, and hand focus back to the opener when
+  // the dialog leaves the document. Escape is deliberately left to the overlay
+  // so it is handled once (and only once) while the popup is open.
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const body = bodyRef.current;
+    const dialog = body?.closest<HTMLElement>('[role="dialog"]') ?? null;
+    if (dialog === null) return undefined;
+    const previous = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const heading = dialog.querySelector<HTMLElement>('h2');
+    const previousHeadingId = heading?.id ?? '';
+    if (heading !== null) {
+      if (heading.id === '') heading.id = 'about-dialog-title';
+      dialog.setAttribute('aria-labelledby', heading.id);
+    }
+    const description = dialog.querySelector<HTMLElement>('#about-dialog-description');
+    if (description !== null) dialog.setAttribute('aria-describedby', description.id);
+    closeRef.current?.focus({ preventScroll: true });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        body?.focus({ preventScroll: true });
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && dialog.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (dialog.isConnected) {
+        dialog.removeAttribute('aria-labelledby');
+        dialog.removeAttribute('aria-describedby');
+        if (heading !== null) {
+          if (previousHeadingId === '') heading.removeAttribute('id');
+          else heading.id = previousHeadingId;
+        }
+      } else if (previous !== null && previous.isConnected) {
+        try {
+          previous.focus({ preventScroll: true });
+        } catch {
+          // The opener may have unmounted with the dialog.
+        }
+      }
+    };
+  }, []);
 
   // The brand is the part of `app.title` before the tagline separator, exactly
   // as the title bar derives it.
@@ -252,7 +330,7 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
 
   return (
     <>
-      <div style={DIALOG_BODY}>
+      <div ref={bodyRef} className="about-dialog__body" style={DIALOG_BODY} tabIndex={-1}>
         <div style={DIALOG_CONTENT}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={MARK} aria-hidden="true"><Icon name="app" size={22} /></span>
@@ -284,6 +362,7 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
                       icon="launcher"
                       iconSize={14}
                       disabled={opening}
+                      title={opening ? t(POPUP_KEYS.openDownload) : undefined}
                       onClick={() => { void handleOpenDownload(); }}
                     >
                       {t(POPUP_KEYS.openDownload)}
@@ -291,7 +370,7 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
                   </div>
                   {openFailed ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <p style={UPDATE_HINT}>{t('update.open.failed')}</p>
+                      <p role="alert" style={UPDATE_HINT}>{t('update.open.failed')}</p>
                       <code style={UPDATE_URL}>{RELEASE_PAGE_URL}</code>
                       <div style={UPDATE_ACTIONS}>
                         <Button
@@ -307,7 +386,7 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
                           <span style={COPY_STATE_OK}>{t('update.copy.copied')}</span>
                         ) : null}
                         {copyState === 'failed' ? (
-                          <span style={COPY_STATE_FAILED}>{t('update.copy.failed')}</span>
+                          <span role="alert" style={COPY_STATE_FAILED}>{t('update.copy.failed')}</span>
                         ) : null}
                       </div>
                     </div>
@@ -320,7 +399,11 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
             <p style={{ margin: 0, color: 'var(--accent-text)', fontSize: 12, fontWeight: 600, letterSpacing: '.2px' }}>
               {t(POPUP_KEYS.subtitle)}
             </p>
-            <p style={{ margin: 0, color: 'var(--text-dim)', fontSize: 12, lineHeight: 1.5 }}>
+            <p
+              id="about-dialog-description"
+              className="about-dialog__intro"
+              style={{ margin: 0, color: 'var(--text-dim)', fontSize: 12, lineHeight: 1.5 }}
+            >
               {t(POPUP_KEYS.intro)}
             </p>
             <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 11.5, lineHeight: 1.45 }}>
@@ -337,6 +420,7 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
                 icon="launcher"
                 iconSize={14}
                 disabled={landingOpening}
+                title={landingOpening ? t(POPUP_KEYS.openLanding) : undefined}
                 onClick={() => { void handleOpenLanding(); }}
               >
                 {t(POPUP_KEYS.openLanding)}
@@ -354,21 +438,22 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
                 <span style={COPY_STATE_OK}>{t('update.copy.copied')}</span>
               ) : null}
               {landingCopy === 'failed' ? (
-                <span style={COPY_STATE_FAILED}>{t('update.copy.failed')}</span>
+                <span role="alert" style={COPY_STATE_FAILED}>{t('update.copy.failed')}</span>
               ) : null}
             </div>
             {landingOpenFailed ? (
-              <p style={LANDING_FAILURE}>{t('update.open.failed')}</p>
+              <p role="alert" style={LANDING_FAILURE}>{t('update.open.failed')}</p>
             ) : null}
           </div>
         </div>
       </div>
-      <footer style={DIALOG_FOOT}>
+      <footer className="about-dialog__footer" style={DIALOG_FOOT}>
         {failure ? (
           <p
-            className="palette__error"
+            className="palette__error about-dialog__error"
             role="alert"
-            style={{ margin: '0 auto 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            title={failure}
+            style={{ margin: '0 auto 0 0', minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' }}
           >
             {failure}
           </p>
@@ -377,10 +462,11 @@ export function AboutDialog({ view, onClose, failure }: AboutDialogProps) {
           variant="chip"
           onClick={handleCheck}
           disabled={status.kind === 'checking'}
+          title={status.kind === 'checking' ? t(POPUP_KEYS.updateChecking) : undefined}
         >
           {t(POPUP_KEYS.updateCheck)}
         </Button>
-        <Button variant="solid" onClick={onClose}>{t(POPUP_KEYS.close)}</Button>
+        <Button ref={closeRef} variant="solid" onClick={onClose}>{t(POPUP_KEYS.close)}</Button>
       </footer>
     </>
   );
