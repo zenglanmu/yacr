@@ -141,10 +141,7 @@ mod tests {
             FORMAT_MINOR_DESIGN_OPTIONS,
             cad_domain::ymodel::FORMAT_MINOR
         );
-        assert_eq!(
-            FORMAT_MINOR_VIEW_TEMPLATES,
-            FORMAT_MINOR_DESIGN_OPTIONS - 1
-        );
+        assert_eq!(FORMAT_MINOR_VIEW_TEMPLATES, FORMAT_MINOR_DESIGN_OPTIONS - 1);
         assert_eq!(FORMAT_MINOR_WORKSETS, FORMAT_MINOR_VIEW_TEMPLATES - 1);
         assert_eq!(FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_WORKSETS - 1);
         assert_eq!(FORMAT_MINOR_PHASING, FORMAT_MINOR_COLOR_SCHEME - 1);
