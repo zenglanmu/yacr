@@ -31,6 +31,17 @@ export function DrawingFieldsBody() {
   const active = activeSpaceOf(shell.status);
   const activeId = active.kind === 'paper' ? active.id : null;
   const sheet = layouts.find(layout => layout.id === activeId) ?? null;
+  const sheetId = sheet?.id ?? null;
+  // A fresh `cad_status` object identity is not a sheet change. Key the title
+  // re-read on the sheet id plus the host-reported values, so an unrelated
+  // status update keeps an unsent draft while a sheet switch or a host write
+  // re-syncs the five inputs.
+  const fieldKey = sheet === null
+    ? ''
+    : `${sheet.id}:${JSON.stringify(FIELDS.map(field => [
+        field,
+        (sheet.titleFields ?? []).find(item => item.field === field)?.value ?? '',
+      ]))}`;
   const [values, setValues] = useState<Record<FieldToken, string>>({
     title: '', sheet: '', scale: '', project: '', author: '',
   });
@@ -52,7 +63,15 @@ export function DrawingFieldsBody() {
       }
     }
     setValues(next);
-  }, [sheet]);
+  }, [fieldKey]);
+
+  // Switching sheets (or leaving paper space) drops the previous sheet's
+  // error mark and success notice. Same-sheet host refreshes keep them.
+  useEffect(() => {
+    setError('');
+    setNotice('');
+    setFailedField(null);
+  }, [sheetId]);
 
   const run = async (command: string, field: FieldToken | null = null) => {
     setError('');
@@ -74,8 +93,11 @@ export function DrawingFieldsBody() {
     void run(`DRAWTITLE ${field.toUpperCase()} ${values[field]}`, field);
   };
   const applyDimension = () => {
-    const numbers = [x1, y1, x2, y2].map(Number);
-    if (numbers.some(value => !Number.isFinite(value))) {
+    const parts = [x1, y1, x2, y2].map(text => text.trim());
+    const numbers = parts.map(Number);
+    if (parts.some(text => text === '') || numbers.some(value => !Number.isFinite(value))) {
+      setNotice('');
+      setFailedField(null);
       setError(t('drawing.fields.dimension_invalid'));
       return;
     }
@@ -86,7 +108,7 @@ export function DrawingFieldsBody() {
     <div className="drawing-fields">
       {sheet === null ? <p className="concept-panel__hint">{t('drawing.fields.no_sheet')}</p> : null}
       {error !== '' ? <p className="concept-panel__hint" role="alert">{error}</p> : null}
-      {notice !== '' ? <p className="concept-panel__hint">{notice}</p> : null}
+      {notice !== '' ? <p className="concept-panel__hint" role="status">{notice}</p> : null}
       {FIELDS.map(field => {
         const label = t(LABEL_KEYS[field]);
         return (
@@ -101,7 +123,14 @@ export function DrawingFieldsBody() {
                 aria-label={label}
                 aria-invalid={failedField === field}
                 disabled={sheet === null}
-                onChange={event => setValues(current => ({ ...current, [field]: event.currentTarget.value }))}
+                onChange={event => {
+                  const value = event.currentTarget.value;
+                  setValues(current => ({ ...current, [field]: value }));
+                  if (failedField === field) {
+                    setFailedField(null);
+                    setError('');
+                  }
+                }}
               />
               <button
                 type="button"
