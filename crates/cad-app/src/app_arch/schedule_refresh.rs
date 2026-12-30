@@ -103,14 +103,6 @@ struct RefreshTarget {
     candidates: usize,
 }
 
-/// A malformed or absent `Schedule Data` entity record.
-enum EntityRecordError {
-    /// No `Schedule Data` pset or no `Entities` property: a pre-refresh table.
-    Legacy,
-    /// The record exists but cannot be trusted.
-    Invalid(String),
-}
-
 /// Find the target `schedule` element by name, then by title.
 ///
 /// The BIM element map is a `BTreeMap`, so iteration is ascending by entity id
@@ -511,7 +503,7 @@ impl Application {
         )?;
         let mut patches: Vec<cad_history::DrawingPatch> =
             Vec::with_capacity(old_entities.len() + built.entities.len());
-        for (id, entity) in old_ids.iter().zip(old_entities.into_iter()) {
+        for (id, entity) in old_ids.iter().zip(old_entities) {
             patches.push(drawing_patch(*id, Some(entity), None));
         }
         for entity in &built.entities {
