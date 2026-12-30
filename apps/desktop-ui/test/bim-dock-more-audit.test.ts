@@ -9,6 +9,7 @@
 // fix added no i18n key, literal copy, product name, I/O or host write.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { readModule } from './helpers.ts';
 
 function escapeRegExp(text) {
@@ -188,7 +189,14 @@ test('the dock renders every remaining panel in order inside the labelled more s
 });
 
 test('the dock edit adds no i18n key, hard-coded copy, product name, I/O or host write', async () => {
-  const source = await readModule('domains/bim/BimDock.tsx');
+  // Read the raw dock file rather than the logical module: `readModule`
+  // concatenates split siblings (`properties-body.tsx`, `project-browser.tsx`)
+  // that carry their own existing i18n keys. This test pins the literal keys
+  // and writes of BimDock.tsx itself.
+  const source = await readFile(
+    new URL('../src/domains/bim/BimDock.tsx', import.meta.url),
+    'utf8',
+  );
   const css = await readModule('domains/bim/dock.css');
   const code = stripComments(source);
 
