@@ -67,12 +67,13 @@ test('keynote keys are one non-whitespace token of 1..=64 characters', () => {
   }
 });
 
-test('keynote text trims, keeps inner spaces and caps at 128 characters', () => {
+test('keynote text trims, collapses inner whitespace runs and caps at 128 characters', () => {
   assert.equal(KEYNOTE_LIBRARY_TEXT_MAX_CHARS, 128);
   assert.equal(normalizedKeynoteText('Exterior wall'), 'Exterior wall');
   assert.equal(normalizedKeynoteText('  Exterior wall  '), 'Exterior wall');
-  // Inner spaces are kept verbatim; the host joins the remainder tokens.
-  assert.equal(normalizedKeynoteText('a   b'), 'a   b');
+  // Inner whitespace runs collapse to one space, matching the host parser
+  // joining the remainder tokens with single spaces.
+  assert.equal(normalizedKeynoteText('a   b'), 'a b');
   assert.equal(
     normalizedKeynoteText('x'.repeat(KEYNOTE_LIBRARY_TEXT_MAX_CHARS)),
     'x'.repeat(KEYNOTE_LIBRARY_TEXT_MAX_CHARS),
@@ -118,7 +119,7 @@ test('KEYNOTEKEY ADD <key> <text...> builds only for a valid key and text', () =
   );
   assert.equal(
     keynoteKeyAddCommand('A-1', 'a   b'),
-    'KEYNOTEKEY ADD A-1 a   b',
+    'KEYNOTEKEY ADD A-1 a b',
   );
   assert.equal(
     keynoteKeyAddCommand('K', 'x'.repeat(KEYNOTE_LIBRARY_TEXT_MAX_CHARS)),

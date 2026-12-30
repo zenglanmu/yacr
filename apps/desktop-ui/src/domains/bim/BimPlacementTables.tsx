@@ -13,9 +13,12 @@
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
+  PLACEMENT_TABLES_INVALID_KEY,
+  isSignedDecimalText,
   legendPlacementCommand,
   legendRefreshCommand,
   legendRefreshInputError,
+  normalizedPlacementTitle,
   placementTablesInputError,
   scheduleRefreshCommand,
   scheduleRefreshInputError,
@@ -35,6 +38,11 @@ export function BimPlacementTablesBody() {
   const scheduleCommand = schedulePlacementCommand(input);
   const legendCommand = legendPlacementCommand(input);
   const error = placementTablesInputError(input);
+  const xInvalid =
+    x.trim() !== '' ? !isSignedDecimalText(x.trim()) : error === PLACEMENT_TABLES_INVALID_KEY;
+  const yInvalid =
+    y.trim() !== '' ? !isSignedDecimalText(y.trim()) : error === PLACEMENT_TABLES_INVALID_KEY;
+  const titleInvalid = normalizedPlacementTitle(title) === null;
   const refreshCommand = scheduleRefreshCommand(refreshName);
   const refreshError = scheduleRefreshInputError(refreshName);
   const legendRefresh = legendRefreshCommand(legendRefreshName);
@@ -51,7 +59,9 @@ export function BimPlacementTablesBody() {
             type="text"
             inputMode="decimal"
             value={x}
+            title={t('bim.placement.tables.x')}
             aria-label={t('bim.placement.tables.x')}
+            aria-invalid={xInvalid ? true : undefined}
             onChange={event => setX(event.currentTarget.value)}
           />
         </label>
@@ -62,7 +72,9 @@ export function BimPlacementTablesBody() {
             type="text"
             inputMode="decimal"
             value={y}
+            title={t('bim.placement.tables.y')}
             aria-label={t('bim.placement.tables.y')}
+            aria-invalid={yInvalid ? true : undefined}
             onChange={event => setY(event.currentTarget.value)}
           />
         </label>
@@ -72,13 +84,16 @@ export function BimPlacementTablesBody() {
             className="bim-schedule__input bim-placement-tables__input bim-placement-tables__title"
             type="text"
             value={title}
+            title={t('bim.placement.tables.title_field')}
             aria-label={t('bim.placement.tables.title_field')}
+            aria-invalid={titleInvalid ? true : undefined}
             onChange={event => setTitle(event.currentTarget.value)}
           />
         </label>
         <button
           type="button"
           className="concept-panel__action"
+          title={scheduleCommand === null ? t(error ?? PLACEMENT_TABLES_INVALID_KEY) : t('bim.placement.tables.schedule')}
           disabled={scheduleCommand === null}
           onClick={() => {
             if (scheduleCommand !== null) shell.runCommand(scheduleCommand);
@@ -89,6 +104,7 @@ export function BimPlacementTablesBody() {
         <button
           type="button"
           className="concept-panel__action"
+          title={legendCommand === null ? t(error ?? PLACEMENT_TABLES_INVALID_KEY) : t('bim.placement.tables.legend')}
           disabled={legendCommand === null}
           onClick={() => {
             if (legendCommand !== null) shell.runCommand(legendCommand);
@@ -108,13 +124,16 @@ export function BimPlacementTablesBody() {
               className="bim-schedule__input bim-placement-tables__input bim-placement-tables__name"
               type="text"
               value={refreshName}
+              title={t('bim.placement.tables.refresh_name')}
               aria-label={t('bim.placement.tables.refresh_name')}
+              aria-invalid={refreshError === null ? undefined : true}
               onChange={event => setRefreshName(event.currentTarget.value)}
             />
           </label>
           <button
             type="button"
             className="concept-panel__action"
+            title={refreshCommand === null ? t('bim.placement.tables.refresh_invalid') : t('bim.placement.tables.refresh')}
             disabled={refreshCommand === null}
             onClick={() => {
               if (refreshCommand !== null) shell.runCommand(refreshCommand);
@@ -135,13 +154,16 @@ export function BimPlacementTablesBody() {
               className="bim-schedule__input bim-placement-tables__input bim-placement-tables__name"
               type="text"
               value={legendRefreshName}
+              title={t('bim.placement.tables.legend_refresh_name')}
               aria-label={t('bim.placement.tables.legend_refresh_name')}
+              aria-invalid={legendRefreshError === null ? undefined : true}
               onChange={event => setLegendRefreshName(event.currentTarget.value)}
             />
           </label>
           <button
             type="button"
             className="concept-panel__action"
+            title={legendRefresh === null ? t('bim.placement.tables.legend_refresh_invalid') : t('bim.placement.tables.legend_refresh')}
             disabled={legendRefresh === null}
             onClick={() => {
               if (legendRefresh !== null) shell.runCommand(legendRefresh);
