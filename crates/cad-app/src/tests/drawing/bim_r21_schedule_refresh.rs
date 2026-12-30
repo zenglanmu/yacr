@@ -26,7 +26,7 @@ use super::*;
 use crate::command_payload::{ScheduleInput, ScheduleRefreshInput};
 use crate::host::HostController;
 use crate::PersistenceState;
-use cad_db::{BimElement, BimValue, DatabaseId, DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
+use cad_db::{BimElement, BimValue, DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 use std::sync::Arc;
 
 fn schedule(x: f64, y: f64, title: Option<&str>) -> CommandPayload {
@@ -182,7 +182,7 @@ fn set_schedule_property(element: &mut BimElement, property: &str, value: BimVal
 
 /// Create one schedule in a wall-only document, then mutate its schedule BIM
 /// element before rebuilding the harness (for legacy/malformed fixtures).
-fn schedule_fixture_with(wall_id: u128, mutate: impl FnOnce(&mut BimElement)) -> Harness {
+fn schedule_fixture_with(wall_id: u128, mut mutate: impl FnMut(&mut BimElement)) -> Harness {
     let mut h = base_harness(wall_id);
     h.run(CommandId::Schedule, schedule(0.0, 0.0, Some("Fixture")))
         .expect("SCHEDULE");
