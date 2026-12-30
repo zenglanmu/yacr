@@ -394,7 +394,7 @@ test('setSelectedProperty queues exactly the two-string payload on the one IPC a
     await setSelectedProperty(async () => {
       throw Error('something odd');
     }, 'k', 'v'),
-    { kind: 'refused', code: 'something odd' },
+    { kind: 'refused', code: 'Error: something odd' },
   );
 });
 
