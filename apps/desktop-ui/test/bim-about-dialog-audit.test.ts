@@ -198,7 +198,14 @@ test('About uses only existing catalog keys and carries no hardcoded copy', asyn
   for (const file of files) {
     const source = await readModule(file);
     assert.equal(CJK.test(source), false, `${file}: hardcoded CJK`);
-    assert.equal(PRODUCT.test(stripComments(source)), false, `${file}: product name in shipped copy`);
+    // `data-yacr-popup` is the overlay's internal attribute hook (it scopes
+    // this stylesheet to the About popup), not user-visible copy. Strip that
+    // attribute selector before checking for a hardcoded product name; any
+    // product name in a declaration value or text still fails.
+    const shipped = file.endsWith('.css')
+      ? stripComments(source).replace(/\[data-yacr-popup="about"\]/g, '')
+      : stripComments(source);
+    assert.equal(PRODUCT.test(shipped), false, `${file}: product name in shipped copy`);
     assert.equal(DEV_NOTE.test(source), false, `${file}: development note marker`);
   }
   const source = await readModule('components/AboutDialog.tsx');
@@ -268,7 +275,8 @@ test('the About stylesheet stays scoped, scrolls on narrow cards and keeps targe
   assert.equal(error['min-width'], '0');
   assert.equal(error['white-space'], 'normal');
   assert.equal(error['overflow-wrap'], 'anywhere');
-  assert.ok(readCss().includes('max-height: calc(100dvh - 16px)'));
+  const baseCss = await readCss();
+  assert.ok(baseCss.includes('max-height: calc(100dvh - 16px)'));
 
   // Touch targets: the About buttons and the overlay's header close button.
   const touch = [
