@@ -17,7 +17,8 @@
 // - with no active sheet the eight field inputs/Apply buttons, the four
 //   coordinate inputs and the dimension button all disable, and Enter has no
 //   implicit submit path;
-// - no new IPC/status writes/I/O/catalog keys, and the `drawing-fields*`
+// - no new IPC/status writes/I/O, every referenced catalog key exists in both
+//   catalogs (the three added rows with exact copy), and the `drawing-fields*`
 //   styles stay scoped to mechanical/BIM with narrow-tray overflow guards.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -426,7 +427,7 @@ test('the panel has no implicit Enter submit path', async () => {
   assert.ok(source.includes('type="button"'), 'every button is an explicit type=button');
 });
 
-test('the panel keeps one cad_command IPC, no status write, no I/O and no new catalog keys', async () => {
+test('the panel keeps one cad_command IPC, no status write, no I/O and its catalog keys exist in both catalogs', async () => {
   const source = await readModule(PATH);
   assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one invoke call site');
   assert.deepEqual(
@@ -451,20 +452,25 @@ test('the panel keeps one cad_command IPC, no status write, no I/O and no new ca
   );
   const referenced = [...source.matchAll(/'(drawing\.fields\.[a-z_]+)'/g)].map(match => match[1]);
   assert.ok(referenced.length > 0, 'the panel references the shared title-field catalog keys');
-  // The three new catalog rows are owned by the backend/i18n change and land
-  // in both catalogs together; this UI change only references their keys.
-  const pendingCatalogKeys = new Set([
+  const addedKeys = new Set([
     'drawing.fields.project_number',
     'drawing.fields.client',
     'drawing.fields.issue_date',
   ]);
-  for (const key of pendingCatalogKeys) {
+  for (const key of addedKeys) {
     assert.ok(referenced.includes(key), `the panel references ${key}`);
   }
   for (const key of referenced) {
-    if (pendingCatalogKeys.has(key)) continue;
     assert.ok(key in zh, `zh-CN carries ${key}`);
     assert.ok(key in en, `en carries ${key}`);
+  }
+  for (const [key, zhCopy, enCopy] of [
+    ['drawing.fields.project_number', '项目编号', 'Project Number'],
+    ['drawing.fields.client', '客户名称', 'Client Name'],
+    ['drawing.fields.issue_date', '发布日期', 'Issue Date'],
+  ]) {
+    assert.equal(zh[key], zhCopy, `zh-CN ${key} has exact copy`);
+    assert.equal(en[key], enCopy, `en ${key} has exact copy`);
   }
 });
 

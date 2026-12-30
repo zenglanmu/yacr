@@ -2,7 +2,7 @@
 //
 // The pure builder is executed, the command-line predicate is executed
 // directly, and the panel JSX is read as text (no JSX loader in the Node
-// runner). The catalogs keep the new note-panel key and the 11503-key set.
+// runner). The catalogs keep the new note-panel key and the 11506-key set.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
@@ -110,10 +110,10 @@ test('the note panel exposes the padding input and keeps one cad_command funnel'
   );
 });
 
-test('both catalogs carry the padding key and the 11503-key set', () => {
+test('both catalogs carry the padding key and the 11506-key set', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort());
-  assert.equal(Object.keys(zh).length, 11503);
-  assert.equal(Object.keys(en).length, 11503);
+  assert.equal(Object.keys(zh).length, 11506);
+  assert.equal(Object.keys(en).length, 11506);
   assert.equal(zh['drawing.note_panel.padding'], '边框内边距（mm，可选）');
   assert.equal(en['drawing.note_panel.padding'], 'Border padding (mm, optional)');
   assert.match(zh['drawing.note_panel.hint'], /PADDING/);

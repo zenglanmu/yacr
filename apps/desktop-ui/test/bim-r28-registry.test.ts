@@ -189,8 +189,8 @@ test('the two round-28 keys exist in both catalogs with the exact contracted cop
   assert.equal(Object.keys(NEW_KEYS).length, 2, 'the round adds exactly two new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11503, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11503, 'en key count');
+  assert.equal(Object.keys(zh).length, 11506, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11506, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
