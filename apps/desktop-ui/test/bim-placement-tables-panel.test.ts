@@ -6,11 +6,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PLACEMENT_TABLES_INVALID_KEY,
+  PLACEMENT_TABLES_REFRESH_INVALID_KEY,
   PLACEMENT_TABLES_TITLE_INVALID_KEY,
+  SCHEDULE_REFRESH_NAME_MAX_CHARS,
   isSignedDecimalText,
   legendPlacementCommand,
   normalizedPlacementTitle,
+  normalizedScheduleName,
   placementTablesInputError,
+  scheduleRefreshCommand,
+  scheduleRefreshInputError,
   schedulePlacementCommand,
 } from '../src/domains/bim/placement-tables-model.ts';
 import { readModule } from './helpers.ts';
@@ -140,6 +145,8 @@ test('the panel dispatches both placement buttons through useShell and uses the 
   // The CSS is scoped to the panel root.
   const css = await readModule('domains/bim/placement-tables.css');
   assert.match(css, /\.bim-placement-tables\b/);
+  assert.match(css, /\.bim-placement-tables__refresh\b/);
+  assert.match(css, /\.bim-placement-tables__name\b/);
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const selectors = withoutComments
     .split('}')
@@ -151,4 +158,116 @@ test('the panel dispatches both placement buttons through useShell and uses the 
       assert.ok(part.trim().startsWith('.bim-placement-tables'), `unscoped selector: ${part.trim()}`);
     }
   }
+});
+
+test('the refresh button emits SCHEDULEREFRESH <trimmed name> for a 1..=64 code-point schedule name', () => {
+  assert.equal(scheduleRefreshCommand('Level 1'), 'SCHEDULEREFRESH Level 1');
+  assert.equal(scheduleRefreshCommand('  Level 1  '), 'SCHEDULEREFRESH Level 1');
+  assert.equal(
+    scheduleRefreshCommand('Wall   Schedule'),
+    'SCHEDULEREFRESH Wall   Schedule',
+    'inner spaces belong to the name and no quotes are added',
+  );
+  assert.equal(
+    scheduleRefreshCommand('  Wall Schedule  '),
+    'SCHEDULEREFRESH Wall Schedule',
+    'only the edges are trimmed',
+  );
+  assert.equal(scheduleRefreshCommand('mySchedule'), 'SCHEDULEREFRESH mySchedule');
+  assert.equal(scheduleRefreshCommand('MYSCHEDULE'), 'SCHEDULEREFRESH MYSCHEDULE');
+  const max = 'a'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS);
+  assert.equal(SCHEDULE_REFRESH_NAME_MAX_CHARS, 64);
+  assert.equal(scheduleRefreshCommand(max), `SCHEDULEREFRESH ${max}`);
+  assert.equal(
+    scheduleRefreshCommand(`  ${max}  `),
+    `SCHEDULEREFRESH ${max}`,
+    'padding around a full-length name still trims to 64 code points',
+  );
+  assert.equal(normalizedScheduleName('  Level 2  '), 'Level 2');
+  assert.equal(normalizedScheduleName('Plan   Level 2'), 'Plan   Level 2');
+  assert.equal(
+    normalizedScheduleName('\u56fe'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS)),
+    '\u56fe'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS),
+  );
+  assert.equal(
+    normalizedScheduleName('\u{1F600}'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS)),
+    '\u{1F600}'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS),
+  );
+});
+
+test('the refresh command refuses blank, over-long and control-character names', () => {
+  const bad = [
+    '',
+    '   ',
+    '\t\n',
+    'a'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS + 1),
+    '\u56fe'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS + 1),
+    '\u{1F600}'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS + 1),
+    '\u0000',
+    'Bad\nName',
+    'Bad\tName',
+    'Bad\rName',
+    '\u007f',
+    '\u0080',
+    '\u009f',
+    'A\u001fB',
+    'A\u0000B',
+  ];
+  for (const name of bad) {
+    assert.equal(scheduleRefreshCommand(name), null, JSON.stringify(name));
+    assert.equal(normalizedScheduleName(name), null, JSON.stringify(name));
+  }
+});
+
+test('the refresh name error gate reports the refresh invalid key for every unusable name', () => {
+  assert.equal(scheduleRefreshInputError('Level 1'), null);
+  assert.equal(scheduleRefreshInputError('  Level 1  '), null);
+  assert.equal(scheduleRefreshInputError(''), PLACEMENT_TABLES_REFRESH_INVALID_KEY);
+  assert.equal(scheduleRefreshInputError('   '), PLACEMENT_TABLES_REFRESH_INVALID_KEY);
+  assert.equal(scheduleRefreshInputError('Bad\nName'), PLACEMENT_TABLES_REFRESH_INVALID_KEY);
+  assert.equal(
+    scheduleRefreshInputError('a'.repeat(SCHEDULE_REFRESH_NAME_MAX_CHARS + 1)),
+    PLACEMENT_TABLES_REFRESH_INVALID_KEY,
+  );
+  assert.equal(PLACEMENT_TABLES_REFRESH_INVALID_KEY, 'bim.placement.tables.refresh_invalid');
+});
+
+test('the panel adds the refresh schedule group with a gated dispatch and the refresh keys', async () => {
+  const source = await readModule('domains/bim/BimPlacementTables.tsx');
+  const model = await readModule('domains/bim/placement-tables-model.ts');
+  // The refresh input owns its text state and builds its command from it.
+  assert.match(source, /const \[refreshName, setRefreshName\] = useState\(''\)/);
+  assert.match(source, /value=\{refreshName\}/);
+  assert.match(source, /setRefreshName\(event\.currentTarget\.value\)/);
+  assert.match(source, /scheduleRefreshCommand\(refreshName\)/);
+  assert.match(source, /scheduleRefreshInputError\(refreshName\)/);
+  // It is enabled only for a usable name and dispatches on the one funnel.
+  assert.match(source, /disabled=\{refreshCommand === null\}/);
+  assert.match(source, /shell\.runCommand\(refreshCommand\)/);
+  assert.equal((source.match(/shell\.runCommand\(/g) ?? []).length, 3);
+  // The two placement buttons keep their own gates and commands.
+  assert.match(source, /schedulePlacementCommand\(input\)/);
+  assert.match(source, /legendPlacementCommand\(input\)/);
+  assert.match(source, /shell\.runCommand\(scheduleCommand\)/);
+  assert.match(source, /shell\.runCommand\(legendCommand\)/);
+  assert.match(source, /disabled=\{scheduleCommand === null\}/);
+  assert.match(source, /disabled=\{legendCommand === null\}/);
+  // The refresh labels and error key are contracted.
+  for (const key of ['bim.placement.tables.refresh_name', 'bim.placement.tables.refresh']) {
+    assert.ok(source.includes(`'${key}'`), `component missing i18n key ${key}`);
+  }
+  assert.ok(model.includes("'bim.placement.tables.refresh_invalid'"));
+  assert.match(source, /role="alert"/);
+  assert.match(source, /\{t\(refreshError\)\}/);
+  // The new group rides the panel's own styling classes.
+  assert.match(source, /className="bim-placement-tables__refresh"/);
+  assert.match(source, /bim-placement-tables__name/);
+  // No hard-coded copy, product name, status write, optimistic state or I/O.
+  assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
+  assert.doesNotMatch(source, /AutoCAD|2024|SolidWorks|SketchUp|Revit/i);
+  assert.doesNotMatch(source, /shell\.status/);
+  assert.doesNotMatch(source, /invoke\(|fetch\(|readFile|pickFile|XMLHttpRequest/);
+  // The model stays pure and never carries localized copy.
+  assert.doesNotMatch(model, /from ['"]/);
+  assert.doesNotMatch(model, /[\u4e00-\u9fff]/);
 });
