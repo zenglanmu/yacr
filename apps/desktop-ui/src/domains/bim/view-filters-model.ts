@@ -12,6 +12,10 @@ export type ViewFilterNameAction = 'APPLY' | 'DELETE';
 export const VIEW_FILTER_NAME_MAX_CHARS = 64;
 /** Longest filter category token the host accepts, in characters. */
 export const VIEW_FILTER_CATEGORY_MAX_CHARS = 64;
+/** Longest filter parameter token the host accepts, in characters. */
+export const VIEW_FILTER_PARAMETER_MAX_CHARS = 64;
+/** Longest filter parameter value the host accepts, in characters. */
+export const VIEW_FILTER_VALUE_MAX_CHARS = 128;
 /** The i18n key shown when either input is unusable. */
 export const VIEW_FILTER_INVALID_KEY = 'bim.viewfilters.invalid';
 
@@ -55,17 +59,65 @@ export function normalizedViewFilterCategory(category: string): string | null {
 }
 
 /**
- * `VIEWFILTER ADD <name> <category>`, or null when either input is unusable.
+ * Normalize the optional `PARAM` parameter token: trim the edges, then require
+ * a single token of 1..=64 characters without control characters
+ * (0x00-0x1f, 0x7f-0x9f). Inner whitespace is refused; the input's letter case
+ * is preserved.
+ */
+export function normalizedViewFilterParameter(parameter: string): string | null {
+  const trimmed = parameter.trim();
+  if (trimmed === '') return null;
+  if ([...trimmed].length > VIEW_FILTER_PARAMETER_MAX_CHARS) return null;
+  if (hasControlCharacter(trimmed)) return null;
+  if (/\s/u.test(trimmed)) return null;
+  return trimmed;
+}
+
+/**
+ * Normalize the optional `PARAM` value: trim the edges, then require
+ * 1..=128 characters without control characters (0x00-0x1f, 0x7f-0x9f).
+ * Inner spaces and the input's letter case are preserved; the whole trimmed
+ * value is the trailing argument (no quotes are added).
+ */
+export function normalizedViewFilterValue(value: string): string | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  if ([...trimmed].length > VIEW_FILTER_VALUE_MAX_CHARS) return null;
+  if (hasControlCharacter(trimmed)) return null;
+  return trimmed;
+}
+
+/**
+ * `VIEWFILTER ADD <name> <category>`, or with both optional inputs filled
+ * `VIEWFILTER ADD <name> <category> PARAM <parameter> <value>`. Returns null
+ * when either input is unusable, when only one of parameter/value is filled,
+ * or when a filled parameter/value is invalid.
  *
  * The whole trimmed name is the joined tokens before the category (inner
  * spaces are part of it and no quotes are added). The host still owns the
  * authoritative validation and the refusal sentence.
  */
-export function viewFilterAddCommand(name: string, category: string): string | null {
+export function viewFilterAddCommand(
+  name: string,
+  category: string,
+  parameter?: string,
+  value?: string,
+): string | null {
   const normalizedName = normalizedViewFilterName(name);
   const normalizedCategory = normalizedViewFilterCategory(category);
   if (normalizedName === null || normalizedCategory === null) return null;
-  return `VIEWFILTER ADD ${normalizedName} ${normalizedCategory}`;
+  const parameterText = parameter ?? '';
+  const valueText = value ?? '';
+  const hasParameter = parameterText.trim() !== '';
+  const hasValue = valueText.trim() !== '';
+  if (!hasParameter && !hasValue) {
+    return `VIEWFILTER ADD ${normalizedName} ${normalizedCategory}`;
+  }
+  if (!hasParameter || !hasValue) return null;
+  const normalizedParameter = normalizedViewFilterParameter(parameterText);
+  const normalizedValue = normalizedViewFilterValue(valueText);
+  if (normalizedParameter === null || normalizedValue === null) return null;
+  return `VIEWFILTER ADD ${normalizedName} ${normalizedCategory} PARAM ${normalizedParameter} ${normalizedValue}`;
 }
 
 /**
@@ -111,9 +163,25 @@ export function viewFilterCategoryError(category: string): string | null {
 
 /**
  * The i18n key for a pair of unusable inputs, or null when the ADD fields are
- * both usable. APPLY/DELETE gate on the name alone; the panel disables the
- * ADD button when either input fails.
+ * both usable and the optional parameter/value pair is either fully blank or
+ * fully valid. APPLY/DELETE gate on the name alone; the panel disables the
+ * ADD button when this returns a key.
  */
-export function viewFilterInputError(name: string, category: string): string | null {
-  return viewFilterNameError(name) ?? viewFilterCategoryError(category);
+export function viewFilterInputError(
+  name: string,
+  category: string,
+  parameter?: string,
+  value?: string,
+): string | null {
+  const base = viewFilterNameError(name) ?? viewFilterCategoryError(category);
+  if (base !== null) return base;
+  const parameterText = parameter ?? '';
+  const valueText = value ?? '';
+  const hasParameter = parameterText.trim() !== '';
+  const hasValue = valueText.trim() !== '';
+  if (!hasParameter && !hasValue) return null;
+  if (!hasParameter || !hasValue) return VIEW_FILTER_INVALID_KEY;
+  if (normalizedViewFilterParameter(parameterText) === null) return VIEW_FILTER_INVALID_KEY;
+  if (normalizedViewFilterValue(valueText) === null) return VIEW_FILTER_INVALID_KEY;
+  return null;
 }

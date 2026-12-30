@@ -11,8 +11,12 @@ import {
   VIEW_FILTER_CATEGORY_MAX_CHARS,
   VIEW_FILTER_INVALID_KEY,
   VIEW_FILTER_NAME_MAX_CHARS,
+  VIEW_FILTER_PARAMETER_MAX_CHARS,
+  VIEW_FILTER_VALUE_MAX_CHARS,
   normalizedViewFilterCategory,
   normalizedViewFilterName,
+  normalizedViewFilterParameter,
+  normalizedViewFilterValue,
   viewFilterAddCommand,
   viewFilterCategoryError,
   viewFilterClearCommand,
@@ -71,6 +75,142 @@ test('the view filters panel emits VIEWFILTER APPLY|DELETE <name> and CLEAR/LIST
   assert.equal(viewFilterNameCommand('DELETE', max), `VIEWFILTER DELETE ${max}`);
   assert.equal(viewFilterClearCommand(), 'VIEWFILTER CLEAR');
   assert.equal(viewFilterListCommand(), 'VIEWFILTER LIST');
+});
+
+test('the view filters panel adds an optional PARAM condition only when both inputs are filled', () => {
+  // Both optional inputs empty (undefined, empty, or blank) keep the
+  // category-only command.
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls'), 'VIEWFILTER ADD Coordination Walls');
+  assert.equal(
+    viewFilterAddCommand('Coordination', 'Walls', undefined, undefined),
+    'VIEWFILTER ADD Coordination Walls',
+  );
+  assert.equal(
+    viewFilterAddCommand('Coordination', 'Walls', '', ''),
+    'VIEWFILTER ADD Coordination Walls',
+  );
+  assert.equal(
+    viewFilterAddCommand('Coordination', 'Walls', '   ', '  '),
+    'VIEWFILTER ADD Coordination Walls',
+  );
+  assert.equal(
+    viewFilterAddCommand('  Plan Level 1  ', '  Walls  ', ' ', ''),
+    'VIEWFILTER ADD Plan Level 1 Walls',
+  );
+  // Both inputs filled and valid add PARAM <parameter> <value>.
+  assert.equal(
+    viewFilterAddCommand('Coordination', 'Walls', 'Level', '1'),
+    'VIEWFILTER ADD Coordination Walls PARAM Level 1',
+  );
+  assert.equal(
+    viewFilterAddCommand('Coordination', 'Walls', '  Level  ', '  First Floor  '),
+    'VIEWFILTER ADD Coordination Walls PARAM Level First Floor',
+  );
+  // The value keeps inner spaces and case; the parameter is one token.
+  assert.equal(
+    viewFilterAddCommand('Coordination', 'Walls', 'Name', 'Fire Wall   Type A'),
+    'VIEWFILTER ADD Coordination Walls PARAM Name Fire Wall   Type A',
+  );
+  assert.equal(
+    viewFilterAddCommand('myFilter', 'myCategory', 'myParam', 'myValue'),
+    'VIEWFILTER ADD myFilter myCategory PARAM myParam myValue',
+  );
+  assert.equal(
+    viewFilterAddCommand('MYFILTER', 'WALLS', 'MYPARAM', 'MYVALUE'),
+    'VIEWFILTER ADD MYFILTER WALLS PARAM MYPARAM MYVALUE',
+  );
+  assert.equal(
+    viewFilterAddCommand('Coordination', '*', 'Category', '*'),
+    'VIEWFILTER ADD Coordination * PARAM Category *',
+  );
+  // Exactly one of the optional inputs filled yields no command.
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', 'Level', undefined), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', 'Level', ''), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', 'Level', '   '), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', undefined, '1'), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', '', '1'), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', '   ', '1'), null);
+  // Invalid parameter or value rejects the whole command.
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', 'Bad Param', '1'), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', 'Level', 'bad\nvalue'), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Walls', 'bad\u0000param', '1'), null);
+  assert.equal(
+    viewFilterAddCommand(
+      'Coordination',
+      'Walls',
+      'a'.repeat(VIEW_FILTER_PARAMETER_MAX_CHARS + 1),
+      '1',
+    ),
+    null,
+  );
+  assert.equal(
+    viewFilterAddCommand(
+      'Coordination',
+      'Walls',
+      'Level',
+      'v'.repeat(VIEW_FILTER_VALUE_MAX_CHARS + 1),
+    ),
+    null,
+  );
+  // Maximum lengths are accepted and emitted verbatim.
+  const maxParameter = 'p'.repeat(VIEW_FILTER_PARAMETER_MAX_CHARS);
+  const maxValue = 'v'.repeat(VIEW_FILTER_VALUE_MAX_CHARS);
+  assert.equal(
+    viewFilterAddCommand('Coordination', 'Walls', maxParameter, maxValue),
+    `VIEWFILTER ADD Coordination Walls PARAM ${maxParameter} ${maxValue}`,
+  );
+  // A valid name/category pair is still required with a PARAM condition.
+  assert.equal(viewFilterAddCommand('', 'Walls', 'Level', '1'), null);
+  assert.equal(viewFilterAddCommand('Coordination', 'Wa lls', 'Level', '1'), null);
+});
+
+test('filter parameters and values normalize like the host validation', () => {
+  assert.equal(normalizedViewFilterParameter('  Level  '), 'Level');
+  assert.equal(normalizedViewFilterParameter('Category'), 'Category');
+  assert.equal(normalizedViewFilterParameter('myParam'), 'myParam');
+  assert.equal(normalizedViewFilterParameter('Param-1_2'), 'Param-1_2');
+  assert.equal(normalizedViewFilterParameter('*'), '*');
+  assert.equal(
+    normalizedViewFilterParameter('\u56fe'.repeat(VIEW_FILTER_PARAMETER_MAX_CHARS)),
+    '\u56fe'.repeat(VIEW_FILTER_PARAMETER_MAX_CHARS),
+  );
+  assert.equal(
+    normalizedViewFilterParameter('\u56fe'.repeat(VIEW_FILTER_PARAMETER_MAX_CHARS + 1)),
+    null,
+  );
+  assert.equal(normalizedViewFilterParameter(''), null);
+  assert.equal(normalizedViewFilterParameter('   '), null);
+  assert.equal(normalizedViewFilterParameter('Bad Param'), null);
+  assert.equal(normalizedViewFilterParameter('Bad\tParam'), null);
+  assert.equal(normalizedViewFilterParameter('Bad\nParam'), null);
+  assert.equal(normalizedViewFilterParameter('bad\u0000param'), null);
+  assert.equal(normalizedViewFilterParameter('bad\u001fparam'), null);
+  assert.equal(normalizedViewFilterParameter('bad\u007fparam'), null);
+  assert.equal(normalizedViewFilterParameter('bad\u009fparam'), null);
+
+  assert.equal(normalizedViewFilterValue('  First Floor  '), 'First Floor');
+  assert.equal(normalizedViewFilterValue('1'), '1');
+  assert.equal(normalizedViewFilterValue('*'), '*');
+  assert.equal(normalizedViewFilterValue('myValue'), 'myValue');
+  assert.equal(normalizedViewFilterValue('Fire   Wall  Type A'), 'Fire   Wall  Type A');
+  assert.equal(
+    normalizedViewFilterValue('\u56fe'.repeat(VIEW_FILTER_VALUE_MAX_CHARS)),
+    '\u56fe'.repeat(VIEW_FILTER_VALUE_MAX_CHARS),
+  );
+  assert.equal(
+    normalizedViewFilterValue('\u56fe'.repeat(VIEW_FILTER_VALUE_MAX_CHARS + 1)),
+    null,
+  );
+  assert.equal(normalizedViewFilterValue(''), null);
+  assert.equal(normalizedViewFilterValue('   '), null);
+  assert.equal(normalizedViewFilterValue('bad\nvalue'), null);
+  assert.equal(normalizedViewFilterValue('bad\tvalue'), null);
+  assert.equal(normalizedViewFilterValue('bad\u0000value'), null);
+  assert.equal(normalizedViewFilterValue('bad\u001fvalue'), null);
+  assert.equal(normalizedViewFilterValue('bad\u007fvalue'), null);
+  assert.equal(normalizedViewFilterValue('bad\u009fvalue'), null);
+  assert.equal(VIEW_FILTER_PARAMETER_MAX_CHARS, 64);
+  assert.equal(VIEW_FILTER_VALUE_MAX_CHARS, 128);
 });
 
 test('invalid filter names and categories yield no command for every action', () => {
@@ -188,6 +328,22 @@ test('the invalid key is the panel gate', () => {
   assert.equal(viewFilterInputError('', 'Walls'), VIEW_FILTER_INVALID_KEY);
   assert.equal(viewFilterInputError('Plan Level 1', ''), VIEW_FILTER_INVALID_KEY);
   assert.equal(viewFilterInputError('', 'Wa lls'), VIEW_FILTER_INVALID_KEY);
+  // The optional parameter/value pair gates the ADD action: blank is fine,
+  // half-filled or invalid shows the same invalid key.
+  assert.equal(viewFilterInputError('Plan Level 1', 'Walls', '', ''), null);
+  assert.equal(viewFilterInputError('Plan Level 1', 'Walls', '  ', '  '), null);
+  assert.equal(viewFilterInputError('Plan Level 1', 'Walls', 'Level', '1'), null);
+  assert.equal(viewFilterInputError('Plan Level 1', 'Walls', 'Level', 'First Floor'), null);
+  assert.equal(viewFilterInputError('Plan Level 1', 'Walls', 'Level', ''), VIEW_FILTER_INVALID_KEY);
+  assert.equal(viewFilterInputError('Plan Level 1', 'Walls', '', '1'), VIEW_FILTER_INVALID_KEY);
+  assert.equal(
+    viewFilterInputError('Plan Level 1', 'Walls', 'Bad Param', '1'),
+    VIEW_FILTER_INVALID_KEY,
+  );
+  assert.equal(
+    viewFilterInputError('Plan Level 1', 'Walls', 'Level', 'bad\nvalue'),
+    VIEW_FILTER_INVALID_KEY,
+  );
   assert.equal(VIEW_FILTER_INVALID_KEY, 'bim.viewfilters.invalid');
 });
 
@@ -198,7 +354,7 @@ test('the panel dispatches all four commands through useShell with disabled gate
   assert.match(source, /useShell\(\)/);
   // Exactly four command dispatches: add, apply, delete, clear.
   assert.equal((source.match(/shell\.runCommand\(/g) ?? []).length, 4);
-  assert.match(source, /viewFilterAddCommand\(name, category\)/);
+  assert.match(source, /viewFilterAddCommand\(name, category, parameter, value\)/);
   assert.match(source, /viewFilterNameCommand\('APPLY', name\)/);
   assert.match(source, /viewFilterNameCommand\('DELETE', name\)/);
   assert.match(source, /viewFilterClearCommand\(\)/);
@@ -215,11 +371,19 @@ test('the panel dispatches all four commands through useShell with disabled gate
 
 test('the panel reads the status filter list and fills the name field from a row', async () => {
   const source = await readModule('domains/bim/BimViewFilters.tsx');
-  assert.equal((source.match(/type="text"/g) ?? []).length, 2);
+  assert.equal((source.match(/type="text"/g) ?? []).length, 4);
   assert.match(source, /value=\{name\}/);
   assert.match(source, /value=\{category\}/);
+  assert.match(source, /value=\{parameter\}/);
+  assert.match(source, /value=\{value\}/);
   assert.match(source, /setName\(event\.currentTarget\.value\)/);
   assert.match(source, /setCategory\(event\.currentTarget\.value\)/);
+  assert.match(source, /setParameter\(event\.currentTarget\.value\)/);
+  assert.match(source, /setValue\(event\.currentTarget\.value\)/);
+  assert.match(source, /className="bim-viewfilters__parameter"/);
+  assert.match(source, /className="bim-viewfilters__value"/);
+  assert.match(source, /aria-label=\{t\('bim\.viewfilters\.parameter'\)\}/);
+  assert.match(source, /aria-label=\{t\('bim\.viewfilters\.value'\)\}/);
   assert.match(source, /placeholder="\*"/);
   // The list comes from the host status and is treated as absent/empty when
   // the projection is missing.
@@ -231,13 +395,15 @@ test('the panel reads the status filter list and fills the name field from a row
   assert.match(source, /t\('bim\.viewfilters\.empty'\)/);
 });
 
-test('the component and model use the nine panel i18n keys', async () => {
+test('the component and model use the eleven panel i18n keys', async () => {
   const source = await readModule('domains/bim/BimViewFilters.tsx');
   const model = await readModule('domains/bim/view-filters-model.ts');
   const keys = [
     'bim.viewfilters.hint',
     'bim.viewfilters.name',
     'bim.viewfilters.category',
+    'bim.viewfilters.parameter',
+    'bim.viewfilters.value',
     'bim.viewfilters.add',
     'bim.viewfilters.apply',
     'bim.viewfilters.delete',
@@ -245,7 +411,7 @@ test('the component and model use the nine panel i18n keys', async () => {
     'bim.viewfilters.empty',
     'bim.viewfilters.invalid',
   ];
-  for (const key of keys.slice(0, 8)) {
+  for (const key of keys.slice(0, 10)) {
     assert.ok(source.includes(`'${key}'`), `component missing i18n key ${key}`);
   }
   assert.ok(model.includes("'bim.viewfilters.invalid'"));
@@ -269,7 +435,7 @@ test('the panel has no hard-coded copy, product name, I/O or status writes', asy
   assert.doesNotMatch(source, /shell\.status\.\w+\s*=(?!=)/);
   assert.doesNotMatch(source, /shell\.status\s*\[[^\]]*\]\s*=(?!=)/);
   assert.doesNotMatch(source, /setFilters|useEffect/);
-  assert.equal((source.match(/useState\(/g) ?? []).length, 2);
+  assert.equal((source.match(/useState\(/g) ?? []).length, 4);
   // The model is pure: no imports, no I/O, no store.
   assert.doesNotMatch(model, /from ['"]|require\s*\(/);
   assert.doesNotMatch(model, /readFile|writeFile|node:fs/);
@@ -281,6 +447,9 @@ test('the view filters stylesheet targets only the panel root', async () => {
   assert.match(css, /\.bim-viewfilters\b/);
   assert.match(css, /\.bim-viewfilters__name\b/);
   assert.match(css, /\.bim-viewfilters__category\b/);
+  assert.match(css, /\.bim-viewfilters__parameter\b/);
+  assert.match(css, /\.bim-viewfilters__value\b/);
+  assert.match(css, /\.bim-viewfilters__params\b/);
   assert.match(css, /\.bim-viewfilters__list\b/);
   assert.match(css, /\.bim-viewfilters__pick\b/);
   const body = css.replace(/\/\*[\s\S]*?\*\//g, '');

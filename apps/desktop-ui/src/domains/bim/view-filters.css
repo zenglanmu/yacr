@@ -17,7 +17,9 @@
   font-size: 10.5px;
 }
 .bim-viewfilters__name,
-.bim-viewfilters__category {
+.bim-viewfilters__category,
+.bim-viewfilters__parameter,
+.bim-viewfilters__value {
   height: 21px;
   min-width: 0;
   padding: 0 5px;
@@ -29,6 +31,9 @@
 }
 .bim-viewfilters__name { width: 12rem; }
 .bim-viewfilters__category { width: 8rem; }
+.bim-viewfilters__params { min-width: 0; }
+.bim-viewfilters__parameter { width: 10rem; max-width: 100%; }
+.bim-viewfilters__value { width: 14rem; max-width: 100%; }
 .bim-viewfilters__list-wrap { min-width: 0; }
 .bim-viewfilters__list {
   list-style: none;
