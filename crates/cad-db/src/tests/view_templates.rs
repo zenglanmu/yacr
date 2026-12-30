@@ -171,7 +171,7 @@ fn a_patch_replays_the_whole_slot_with_its_sides_swapped() {
         "VIEWTEMPLATE SAVE",
     )
     .expect("forward");
-    assert_eq!(db.view_templates(), Some(next));
+    assert_eq!(db.view_templates(), Some(next.clone()));
     db.apply_view_templates_patches(
         std::slice::from_ref(&patch.inverse()),
         TransactionId(2),
