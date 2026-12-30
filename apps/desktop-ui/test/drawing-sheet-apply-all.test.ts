@@ -77,15 +77,34 @@ test('the Sheet List switches dispatch, aria label and enabled rule with the opt
 
 test('the apply-all checkbox alignment CSS is shared by the mechanical and BIM profiles', async () => {
   const css = await readModule('style.css');
+  const rules = (text) => {
+    const stripped = text.replace(/\/\*[\s\S]*?\*\//g, '');
+    const out = [];
+    for (const chunk of stripped.split('}')) {
+      const open = chunk.indexOf('{');
+      if (open < 0) continue;
+      const selectors = chunk.slice(0, open).split(',').map(selector => selector.trim()).filter(Boolean);
+      out.push({ selectors, body: chunk.slice(open + 1).replace(/\s+/g, ' ').trim() });
+    }
+    return out;
+  };
+  const declarations = (selector) => {
+    const rule = rules(css).find(entry => entry.selectors.includes(selector));
+    assert.ok(rule, `missing rule: ${selector}`);
+    const out = {};
+    for (const part of rule.body.split(';')) {
+      const colon = part.indexOf(':');
+      if (colon < 0) continue;
+      out[part.slice(0, colon).trim()] = part.slice(colon + 1).trim();
+    }
+    return out;
+  };
   for (const domain of ['mechanical', 'bim']) {
-    assert.ok(
-      css.includes(`:root[data-domain="${domain}"] .drawing-sheet-format__apply,`)
-        || css.includes(`:root[data-domain="${domain}"] .drawing-sheet-format__apply {`),
-      `the apply-all row is scoped to ${domain}`,
-    );
-    assert.ok(
-      css.includes(`:root[data-domain="${domain}"] .drawing-sheet-format__apply input {`),
-      `the apply-all checkbox keeps its alignment in ${domain}`,
-    );
+    const apply = declarations(`:root[data-domain="${domain}"] .drawing-sheet-format__apply`);
+    assert.equal(apply.display, 'inline-flex', `the apply-all row layout is scoped to ${domain}`);
+    assert.equal(apply['align-items'], 'center', `the apply-all row aligns its controls in ${domain}`);
+    assert.equal(apply['white-space'], 'nowrap', `the apply-all label stays on one line in ${domain}`);
+    const input = declarations(`:root[data-domain="${domain}"] .drawing-sheet-format__apply input`);
+    assert.equal(input.margin, '0', `the apply-all checkbox keeps its alignment in ${domain}`);
   }
 });

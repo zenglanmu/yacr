@@ -357,7 +357,6 @@ test('every Markup and Layout command is a real mechanical-admitted command and 
     ['GEOMTOL', 'GEOMTOL'],
     ['SURFACEFINISH', 'SURFACEFINISH'],
     ['HOLECALLOUT', 'HOLECALLOUT'],
-    ['NEWSHEET', 'NEWSHEET'],
     ['DRAWBOM', 'DRAWBOM'],
     ['WELDSYMBOL', 'WELDSYMBOL'],
     ['DRAWSMARTDIM', 'DRAWSMARTDIM'],
@@ -365,6 +364,14 @@ test('every Markup and Layout command is a real mechanical-admitted command and 
     ['DRAWVIEW STANDARD', 'DRAWVIEW STANDARD'],
   ] as const) {
     assert.deepEqual([...commandOwnerDomains(command)], ['mechanical'], `${id} stays mechanical-owned`);
+  }
+  // The shared sheet/title commands drive the same panels in mechanical and BIM,
+  // so they are base commands: no domain owner and admitted from every profile.
+  for (const command of ['NEWSHEET', 'SHEETFORMAT', 'DRAWTITLE', 'DRAWDIM']) {
+    assert.deepEqual([...commandOwnerDomains(command)], [], `${command} is a shared base command`);
+    for (const domain of ['cad2d', 'bim', 'concept', 'mechanical'] as const) {
+      assert.equal(commandAllowedInDomain(command, domain), true, `${command} admits in ${domain}`);
+    }
   }
   for (const command of [
     'CENTERMARK', 'CENTERLINE', 'LAYOUT LIST', 'REVCLOUD', 'REVCLOUDPROPERTIES',
