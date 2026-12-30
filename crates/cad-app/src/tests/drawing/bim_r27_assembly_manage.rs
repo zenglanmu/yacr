@@ -447,7 +447,10 @@ fn assembly_delete_removes_the_marker_text_and_bim_block_with_one_revision_and_o
     assert!(outcome.changes.is_some(), "one committed change set");
 
     // Marker TEXT + BIM block removed; every member and every other entity stay.
-    assert!(harness.drawing().entity(id).is_none(), "marker TEXT removed");
+    assert!(
+        harness.drawing().entity(id).is_none(),
+        "marker TEXT removed"
+    );
     assert!(
         harness.drawing().bim_element(id).is_none(),
         "BIM block removed"
@@ -513,7 +516,10 @@ fn assembly_delete_matches_the_bim_name_and_the_identity_name_case_sensitively()
     // Case-sensitive: a different spelling never matches.
     let mut harness = Harness::new();
     let before = harness.state();
-    harness.refuse_delete(delete_payload("seeded bim name"), "assemblydelete.not_found");
+    harness.refuse_delete(
+        delete_payload("seeded bim name"),
+        "assemblydelete.not_found",
+    );
     assert_eq!(harness.state(), before);
 }
 
@@ -554,7 +560,12 @@ fn assembly_delete_picks_the_lowest_entity_id_when_several_assemblies_match() {
         .expect("delete duplicate assembly");
     assert_deleted_diagnostic(&outcome, "Duplicate Name", EntityId(70));
     let message = &outcome.diagnostics[0].message;
-    for expected in ["2 assembly elements matched", "lowest entity id", "70", "80"] {
+    for expected in [
+        "2 assembly elements matched",
+        "lowest entity id",
+        "70",
+        "80",
+    ] {
         assert!(
             message.contains(expected),
             "missing {expected:?} in {message:?}"
@@ -592,10 +603,18 @@ fn assembly_delete_refuses_missing_names_bad_names_and_bad_payloads_without_writ
     let before = harness.state();
 
     // Missing name and a case-different spelling: not found.
-    harness.refuse_delete(delete_payload("Missing Assembly"), "assemblydelete.not_found");
+    harness.refuse_delete(
+        delete_payload("Missing Assembly"),
+        "assemblydelete.not_found",
+    );
     harness.refuse_delete(delete_payload("tower a"), "assemblydelete.not_found");
     // Empty, whitespace-only and over-long names: name refusal.
-    for name in [String::new(), "   ".to_string(), "\t\n ".to_string(), "A".repeat(65)] {
+    for name in [
+        String::new(),
+        "   ".to_string(),
+        "\t\n ".to_string(),
+        "A".repeat(65),
+    ] {
         harness.refuse_delete(delete_payload(&name), "assemblydelete.name");
     }
     // Control characters in the declared ranges.
@@ -709,7 +728,10 @@ fn assembly_list_reports_rows_read_only_and_accepts_the_empty_forms() {
         "rows follow ascending EntityId order: {message:?}"
     );
     assert!(outcome.changes.is_none(), "read-only: no change set");
-    assert!(outcome.objects.is_empty(), "reports through diagnostics only");
+    assert!(
+        outcome.objects.is_empty(),
+        "reports through diagnostics only"
+    );
     assert_eq!(
         harness.state(),
         before,
@@ -742,71 +764,56 @@ fn assembly_list_skips_nameless_rows_and_uses_safe_defaults_for_missing_counts()
     add_layers(&mut builder);
     let rows: Vec<(u128, BimElement)> = vec![
         // id 100: complete assembly row.
-        (
-            100,
-            {
-                let mut element = bim_element("assembly", "Complete");
-                element.psets = vec![
-                    pset_of("Identity Data", vec![prop_text("Name", "Complete")]),
-                    pset_of(
-                        "Assembly Data",
-                        vec![
-                            prop_integer("MemberCount", 2),
-                            prop_text("Members", "10, 11"),
-                            prop_real("OriginX", 1.0),
-                            prop_real("OriginY", 2.0),
-                            prop_real("OriginZ", 3.0),
-                        ],
-                    ),
-                ];
-                element
-            },
-        ),
-        // id 110: no MemberCount, Members has 3 decimal ids plus one junk
-        // token; no origin -> members=3, origin unknown, safe default counted.
-        (
-            110,
-            {
-                let mut element = bim_element("assembly", "");
-                element.name = None;
-                element.psets = vec![
-                    pset_of("Identity Data", vec![prop_text("Name", "Fallback Count")]),
-                    pset_of(
-                        "Assembly Data",
-                        vec![prop_text("Members", "1, 2, 3, x")],
-                    ),
-                ];
-                element
-            },
-        ),
-        // id 120: valid BIM row with no stored name at all (`bim.name` is
-        // absent and there is no `Identity Data/Name`) -> skipped and counted.
-        (
-            120,
-            {
-                let mut element = bim_element("assembly", "placeholder");
-                element.name = None;
-                element
-            },
-        ),
-        // id 130: negative MemberCount is not trusted; Members provides 2.
-        (
-            130,
-            {
-                let mut element = bim_element("assembly", "Negative Count");
-                element.psets = vec![pset_of(
+        (100, {
+            let mut element = bim_element("assembly", "Complete");
+            element.psets = vec![
+                pset_of("Identity Data", vec![prop_text("Name", "Complete")]),
+                pset_of(
                     "Assembly Data",
                     vec![
-                        prop_integer("MemberCount", -5),
-                        prop_text("Members", "9, 8"),
+                        prop_integer("MemberCount", 2),
+                        prop_text("Members", "10, 11"),
                         prop_real("OriginX", 1.0),
-                        prop_real("OriginY", 1.0),
-                        prop_real("OriginZ", 1.0),
+                        prop_real("OriginY", 2.0),
+                        prop_real("OriginZ", 3.0),
                     ],
-                )];
-                element
-            },
-        ),
+                ),
+            ];
+            element
+        }),
+        // id 110: no MemberCount, Members has 3 decimal ids plus one junk
+        // token; no origin -> members=3, origin unknown, safe default counted.
+        (110, {
+            let mut element = bim_element("assembly", "");
+            element.name = None;
+            element.psets = vec![
+                pset_of("Identity Data", vec![prop_text("Name", "Fallback Count")]),
+                pset_of("Assembly Data", vec![prop_text("Members", "1, 2, 3, x")]),
+            ];
+            element
+        }),
+        // id 120: valid BIM row with no stored name at all (`bim.name` is
+        // absent and there is no `Identity Data/Name`) -> skipped and counted.
+        (120, {
+            let mut element = bim_element("assembly", "placeholder");
+            element.name = None;
+            element
+        }),
+        // id 130: negative MemberCount is not trusted; Members provides 2.
+        (130, {
+            let mut element = bim_element("assembly", "Negative Count");
+            element.psets = vec![pset_of(
+                "Assembly Data",
+                vec![
+                    prop_integer("MemberCount", -5),
+                    prop_text("Members", "9, 8"),
+                    prop_real("OriginX", 1.0),
+                    prop_real("OriginY", 1.0),
+                    prop_real("OriginZ", 1.0),
+                ],
+            )];
+            element
+        }),
     ];
     for (id, element) in rows {
         builder
@@ -836,7 +843,11 @@ fn assembly_list_skips_nameless_rows_and_uses_safe_defaults_for_missing_counts()
     }
     assert!(outcome.changes.is_none());
     assert!(outcome.objects.is_empty());
-    assert_eq!(harness.state(), before, "literal ASSEMBLYLIST writes nothing");
+    assert_eq!(
+        harness.state(),
+        before,
+        "literal ASSEMBLYLIST writes nothing"
+    );
 }
 
 #[test]
@@ -924,10 +935,7 @@ fn assembly_delete_and_list_work_after_snapshot_and_reopen() {
         .application
         .execute(
             &mut reopened.session,
-            command(
-                CommandId::AssemblyDelete,
-                delete_payload("Core & Shell"),
-            ),
+            command(CommandId::AssemblyDelete, delete_payload("Core & Shell")),
         )
         .expect("ASSEMBLYDELETE after reopen");
     assert_deleted_diagnostic(&deleted, "Core & Shell", id);
@@ -935,7 +943,10 @@ fn assembly_delete_and_list_work_after_snapshot_and_reopen() {
         let db: &DrawingDatabase =
             &reopened.application.workspace.documents[&reopened_document].drawing;
         assert!(db.entity(id).is_none(), "marker TEXT removed after reopen");
-        assert!(db.bim_element(id).is_none(), "BIM block removed after reopen");
+        assert!(
+            db.bim_element(id).is_none(),
+            "BIM block removed after reopen"
+        );
         for member in [WALL, DOOR, WINDOW] {
             assert!(
                 db.entity(EntityId(member)).is_some(),
