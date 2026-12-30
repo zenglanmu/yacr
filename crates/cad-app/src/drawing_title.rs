@@ -1,11 +1,11 @@
 //! The drawing title block's editable text fields.
 //!
-//! `MAKEDRAWING` writes three ordinary paper-space TEXT rows at fixed anchors in
-//! the title block: the document title, the sheet number and the view scale. They
-//! are **document geometry** (not a side table), so they persist, plot and undo
-//! like any other text row. `DRAWTITLE <FIELD> <text>` rewrites one of them by
-//! locating its anchor; the read projection used by the status wire returns the
-//! three current values.
+//! `MAKEDRAWING` writes five ordinary paper-space TEXT rows at fixed anchors in
+//! the title block: the document title, the sheet number, the view scale, the
+//! project name and the author. They are **document geometry** (not a side
+//! table), so they persist, plot and undo like any other text row.
+//! `DRAWTITLE <FIELD> <text>` rewrites one of them by locating its anchor; the
+//! read projection used by the status wire returns the current values.
 //!
 //! The field identity is the anchor, deliberately: a user who moves the text away
 //! from the title block loses the field binding (and the command refuses with
@@ -23,10 +23,18 @@ pub enum DrawingTitleField {
     Title,
     Sheet,
     Scale,
+    Project,
+    Author,
 }
 
 impl DrawingTitleField {
-    pub const ALL: [Self; 3] = [Self::Title, Self::Sheet, Self::Scale];
+    pub const ALL: [Self; 5] = [
+        Self::Title,
+        Self::Sheet,
+        Self::Scale,
+        Self::Project,
+        Self::Author,
+    ];
 
     /// The persisted/UI token.
     pub const fn token(self) -> &'static str {
@@ -34,6 +42,8 @@ impl DrawingTitleField {
             Self::Title => "title",
             Self::Sheet => "sheet",
             Self::Scale => "scale",
+            Self::Project => "project",
+            Self::Author => "author",
         }
     }
 
@@ -43,6 +53,8 @@ impl DrawingTitleField {
             "title" => Some(Self::Title),
             "sheet" => Some(Self::Sheet),
             "scale" => Some(Self::Scale),
+            "project" => Some(Self::Project),
+            "author" => Some(Self::Author),
             _ => None,
         }
     }
@@ -50,8 +62,11 @@ impl DrawingTitleField {
     /// The paper-space anchor for a sheet frame whose paper width is
     /// `sheet_width` millimetres. The title block is anchored to the lower-right
     /// corner: its left edge is `sheet_width - 130` and its right edge
-    /// `sheet_width - 10`, so the A4 anchors are `(170, 33)`, `(233, 33)` and
-    /// `(170, 15)`.
+    /// `sheet_width - 10`, so the A4 anchors are `(170, 33)`, `(233, 33)`,
+    /// `(170, 15)`, `(233, 15)` and `(233, 24)`. The project name and author
+    /// rows sit in the right-hand lower cell (`x = left + 63 .. right`,
+    /// `y = 10 .. 29`): both are 4 mm high, so baseline 15 (top 19) and baseline
+    /// 24 (top 28) do not overlap.
     pub fn anchor_on(self, sheet_width: f64) -> Point3 {
         let left = sheet_width - 130.0;
         match self {
@@ -70,6 +85,16 @@ impl DrawingTitleField {
                 y: 15.0,
                 z: 0.0,
             },
+            Self::Project => Point3 {
+                x: left + 66.0,
+                y: 15.0,
+                z: 0.0,
+            },
+            Self::Author => Point3 {
+                x: left + 66.0,
+                y: 24.0,
+                z: 0.0,
+            },
         }
     }
 
@@ -86,6 +111,8 @@ impl DrawingTitleField {
             Self::Title => "YACR DRAWING".to_string(),
             Self::Sheet => sheet_number_text(1, 1),
             Self::Scale => format!("SCALE 1:{scale:.2}"),
+            Self::Project => "PROJECT".to_string(),
+            Self::Author => "AUTHOR".to_string(),
         }
     }
 }

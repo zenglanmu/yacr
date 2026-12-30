@@ -11,11 +11,11 @@
 //! and title block of the ISO A4 through A0 and ANSI_A through ANSI_E formats)
 //! and writes the target format's template, so an overlapping or residual
 //! standard frame never duplicates or survives the migration; non-template paper
-//! lines are kept. For the three anchored title-block TEXT rows, the first row at
-//! the old format's anchor (else the first row already at the target anchor, else
-//! the first row at any standard anchor) becomes the field's one row at the
-//! target anchor, and every other row at a standard format's anchor for that
-//! field is deleted as stale.
+//! lines are kept. For the five anchored title-block TEXT rows (title, sheet,
+//! scale, project, author), the first row at the old format's anchor (else the
+//! first row already at the target anchor, else the first row at any standard
+//! anchor) becomes the field's one row at the target anchor, and every other row
+//! at a standard format's anchor for that field is deleted as stale.
 //!
 //! Every format's template geometry is generated from its exact paper width and
 //! height: the 10 mm sheet border, the view-region frame at `(30, 60)` to

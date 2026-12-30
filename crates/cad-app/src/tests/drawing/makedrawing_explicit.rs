@@ -43,9 +43,12 @@ fn makedrawing_explicit_a4_matches_the_bare_default_entity_for_entity() {
         .collect();
     assert_eq!(bare_clip, explicit_clip);
     let texts = paper_text_rows(&bare_app);
+    assert_eq!(texts.len(), 5);
     assert_eq!(texts[0], (170.0, 33.0, "YACR DRAWING".to_string()));
     assert_eq!(texts[1], (233.0, 33.0, "SHEET 1/1".to_string()));
     assert_eq!((texts[2].0, texts[2].1), (170.0, 15.0));
+    assert_eq!(texts[3], (233.0, 15.0, "PROJECT".to_string()));
+    assert_eq!(texts[4], (233.0, 24.0, "AUTHOR".to_string()));
 }
 
 #[test]
