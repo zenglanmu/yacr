@@ -344,7 +344,7 @@ fn makedrawing_and_newsheet_fill_project_number_client_and_issue_date_from_proje
         let layout = layout_ids(&app)[0];
         assert_eq!(
             field_value(&app, layout, "project_number").as_deref(),
-            number
+            Some(number)
         );
         assert_eq!(field_value(&app, layout, "client").as_deref(), Some(client));
         assert_eq!(
