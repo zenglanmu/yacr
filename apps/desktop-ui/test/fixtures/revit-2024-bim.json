@@ -119,6 +119,7 @@
     "bim.link",
     "bim.load_family",
     "bim.phasing",
+    "bim.project_info",
     "bim.worksets",
     "bim.color_scheme",
     "bim.view_templates",

@@ -25,6 +25,8 @@
 //   * Sheets and Title Block & Dimensions reuse the shared drawing panels over
 //     the host's `cad_status.layouts` rows and existing sheet/title commands
 //     (`SPACE`, `NEWSHEET`, `SHEETFORMAT`, `LAYOUT ...`, `DRAWTITLE`, `DRAWDIM`);
+//   * Project Information edits the host's `shell.status.projectInfo` block
+//     through `PROJECTINFO SET`/`CLEAR` and never paints a local value;
 //   * Instructor names the active tool and its real next step.
 import type { TrayPanel } from '../ui/slots.ts';
 
@@ -43,6 +45,7 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.link', titleKey: 'bim.link.title', kind: 'bimLink' },
   { id: 'bim.load_family', titleKey: 'bim.item.load_family', kind: 'bimLoadFamily' },
   { id: 'bim.phasing', titleKey: 'bim.item.phasing', kind: 'bimPhasing' },
+  { id: 'bim.project_info', titleKey: 'bim.projectinfo.title', kind: 'bimProjectInfo' },
   { id: 'bim.worksets', titleKey: 'bim.item.worksets', kind: 'bimWorksets' },
   { id: 'bim.color_scheme', titleKey: 'bim.item.color_scheme', kind: 'bimColorScheme' },
   { id: 'bim.view_templates', titleKey: 'bim.viewtemplates.title', kind: 'bimViewTemplates' },

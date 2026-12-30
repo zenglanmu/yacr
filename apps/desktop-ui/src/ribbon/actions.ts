@@ -177,6 +177,8 @@ export const SHELL_ACTIONS = Object.freeze({
   cover: 'cover',
   /** Opens the BIM tray's phasing panel (`PHASING <name>`). */
   phasing: 'phasing',
+  /** Opens the BIM tray's project information panel (`PROJECTINFO SET`/`CLEAR`). */
+  projectInfo: 'projectInfo',
   /** Opens the BIM tray's color scheme panel (`COLORSCHEME <label> <min> <max> <color>`). */
   colorScheme: 'colorScheme',
   /**

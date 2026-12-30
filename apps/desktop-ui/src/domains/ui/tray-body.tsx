@@ -52,6 +52,7 @@ import { BimSystemBrowserBody } from '../bim/BimSystemBrowser.tsx';
 import { BimAddinsBody } from '../bim/BimAddins.tsx';
 import { BimCoverBody } from '../bim/BimCover.tsx';
 import { BimPhasingBody } from '../bim/BimPhasing.tsx';
+import { BimProjectInfoBody } from '../bim/BimProjectInfo.tsx';
 import { BimColorSchemeBody } from '../bim/BimColorScheme.tsx';
 import { BimLoadFamilyBody } from '../bim/BimLoadFamily.tsx';
 import { BimLinkBody } from '../bim/BimLink.tsx';
@@ -82,6 +83,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimAddins': return <BimAddinsBody />;
     case 'bimCover': return <BimCoverBody />;
     case 'bimPhasing': return <BimPhasingBody />;
+    case 'bimProjectInfo': return <BimProjectInfoBody />;
     case 'bimColorScheme': return <BimColorSchemeBody />;
     case 'bimLoadFamily': return <BimLoadFamilyBody />;
     case 'bimLink': return <BimLinkBody />;
