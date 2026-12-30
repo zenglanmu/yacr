@@ -142,6 +142,7 @@ export type TrayPanelKind =
   | 'bimKeynoteLibrary'
   | 'bimDatumTools'
   | 'bimOpeningTools'
+  | 'bimMullion'
   | 'bimPlacementTables'
   | 'bimAssembly'
   | 'mechanicalTree'

@@ -125,6 +125,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Architecture > Build opening-tools row: show the tray and open the
   // opening tools panel, which dispatches `OPENINGPROFILE`/`OPENINGPROFILESLAB`/`OPENINGFREE`.
   openingTools: () => focusTrayPanel('bim.opening_tools'),
+  // The BIM Massing & Site > Model by Face mullion row: show the tray and open
+  // the mullion tools panel, which dispatches `MULLION ...`.
+  mullion: () => focusTrayPanel('bim.mullion'),
   // The BIM Manage > Project Settings datum-and-scope row: show the tray and
   // open the datum tools panel, which dispatches `PROJECTBASEPOINT`,
   // `SURVEYPOINT`, `SCOPEBOX`, `SECTIONBOX` and `SCOPECROP`.
