@@ -503,6 +503,12 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "AREABOUNDARY",
             "PROPERTYLINE",
             "KEYNOTE",
+            // The round-16 BIM global parameters, section box, scope crop and
+            // room tag.
+            "GLOBALPARAM",
+            "SECTIONBOX",
+            "SCOPECROP",
+            "ROOMTAG",
         ]
     );
     assert_eq!(

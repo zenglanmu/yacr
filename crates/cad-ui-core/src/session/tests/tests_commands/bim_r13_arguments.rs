@@ -71,7 +71,7 @@ fn round14_selectors_are_canonical_work_only_and_admitted_for_arguments() {
     // The round-14 rows stay contiguous right before the later additions; take
     // them by explicit slice so a later round appends after `SCOPEBOX` instead
     // of shifting this contract.
-    let round14 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 5];
+    let round14 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 13..ARGUMENT_SELECTORS.len() - 9];
     assert_eq!(
         round14,
         &[
@@ -81,10 +81,10 @@ fn round14_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "SCOPEBOX"
         ][..]
     );
-    // The tail after `SCOPEBOX` is the round-15 batch, in its table order.
-    let tail = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 5..];
+    // The round-15 batch follows in its table order.
+    let round15 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 5];
     assert_eq!(
-        tail,
+        round15,
         &[
             "VIEWFILTER",
             "ROOMSEPARATOR",
@@ -92,6 +92,12 @@ fn round14_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "PROPERTYLINE",
             "KEYNOTE"
         ][..]
+    );
+    // The tail is the round-16 batch, in its table order.
+    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..];
+    assert_eq!(
+        round16,
+        &["GLOBALPARAM", "SECTIONBOX", "SCOPECROP", "ROOMTAG"][..]
     );
 }
 

@@ -107,6 +107,12 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Manage > Project Settings view-filters row: show the tray and open
   // the view filters panel, which dispatches `VIEWFILTER`.
   viewFilters: () => focusTrayPanel('bim.view_filters'),
+  // The BIM Manage > Project Settings global-parameters row: show the tray and
+  // open the global parameters panel, which dispatches `GLOBALPARAM`.
+  globalParameters: () => focusTrayPanel('bim.global_parameters'),
+  // The BIM Annotate > Tag annotation-tools row: show the tray and open the
+  // annotation tools panel, which dispatches the annotation lines.
+  annotationTools: () => focusTrayPanel('bim.annotation_tools'),
   // The BIM Manage > Project Settings design-options row: show the tray and
   // open the design options panel, which dispatches `DESIGNOPTIONS`.
   designOptions: () => focusTrayPanel('bim.design_options'),

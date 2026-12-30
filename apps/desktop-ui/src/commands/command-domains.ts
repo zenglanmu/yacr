@@ -95,6 +95,9 @@ const BIM_COMMANDS = set([
   'DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX',
   // The round-15 BIM view filters, reference boundary lines and keynote.
   'VIEWFILTER', 'ROOMSEPARATOR', 'AREABOUNDARY', 'PROPERTYLINE', 'KEYNOTE',
+  // The round-16 BIM global parameters, section box, scope-box view crop and
+  // room tag.
+  'GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG',
 ]);
 
 /**

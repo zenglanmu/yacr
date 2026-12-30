@@ -127,10 +127,14 @@ test('the five round-15 commands are host-admitted, catalogued, BIM-owned and in
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 404, 'the argument table grows by five');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 408, 'the argument table grows by nine');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-5),
+    Object.keys(ARGUMENT_COMMANDS).slice(-9, -4),
     ['VIEWFILTER', 'ROOMSEPARATOR', 'AREABOUNDARY', 'PROPERTYLINE', 'KEYNOTE'],
+  );
+  assert.deepEqual(
+    Object.keys(ARGUMENT_COMMANDS).slice(-4),
+    ['GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG'],
   );
 });
 
@@ -318,8 +322,8 @@ test('the fourteen new keys exist in both catalogs with the exact contracted cop
   assert.equal(Object.keys(NEW_KEYS).length, 14, 'the round adds exactly 14 keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11397, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11397, 'en key count');
+  assert.equal(Object.keys(zh).length, 11426, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11426, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;

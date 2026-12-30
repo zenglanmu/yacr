@@ -269,6 +269,13 @@ impl CommandId {
                 | Self::AreaBoundary
                 | Self::PropertyLine
                 | Self::Keynote
+                // The round-16 BIM writes: global parameters, the section-box
+                // wireframe reference frame and the room-tag annotation write
+                // the document. `SCOPECROP` is view state only, so it stays
+                // Viewer-legal like `ViewRange`.
+                | Self::GlobalParam
+                | Self::SectionBox
+                | Self::RoomTag
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

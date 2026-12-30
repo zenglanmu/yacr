@@ -95,6 +95,14 @@
 //   case-insensitive)
 // * `ROOMSEPARATOR|AREABOUNDARY|PROPERTYLINE` (exactly four signed decimals)
 // * `KEYNOTE <x> <y> <key>` (two signed decimals plus one non-empty key token)
+// * `GLOBALPARAM [ADD|SET <name> <formula...>|DELETE <name>|LIST]` (bare and
+//   `LIST` take no argument; `DELETE` takes exactly one name token; `ADD`/`SET`
+//   take a one-token name plus at least one formula token; actions are
+//   case-insensitive)
+// * `SECTIONBOX <x1> <y1> <z1> <x2> <y2> <z2>` (six signed decimals)
+// * `SCOPECROP <name...>` (at least one token; the name is the whole remainder)
+// * `ROOMTAG <x> <y> <name...>` (two signed decimals plus at least one name
+//   token)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -517,6 +525,32 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
       if (!isSignedDecimal(parts[0]) || !isSignedDecimal(parts[1])) return false;
       const key = parts[2];
       return key.length > 0 && !/[\u0000-\u001f\u007f-\u009f]/.test(key);
+    },
+  }),
+  GLOBALPARAM: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length === 0) return true;
+      const action = parts[0].toUpperCase();
+      if (action === 'LIST') return parts.length === 1;
+      if (action === 'DELETE') return parts.length === 2;
+      if (action === 'ADD' || action === 'SET') return parts.length >= 3;
+      return false;
+    },
+  }),
+  SECTIONBOX: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 6 && parts.every(isSignedDecimal);
+    },
+  }),
+  SCOPECROP: Object.freeze({
+    parse: (argument: string) => tokens(argument).length >= 1,
+  }),
+  ROOMTAG: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 3 && isSignedDecimal(parts[0]) && isSignedDecimal(parts[1]);
     },
   }),
 });

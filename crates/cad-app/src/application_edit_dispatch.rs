@@ -218,6 +218,9 @@ impl Application {
             | CommandId::AreaBoundary
             | CommandId::PropertyLine
             | CommandId::Keynote
+            | CommandId::GlobalParam
+            | CommandId::SectionBox
+            | CommandId::RoomTag
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

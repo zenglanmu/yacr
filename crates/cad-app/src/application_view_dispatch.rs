@@ -114,6 +114,7 @@ impl Application {
             CommandId::ViewGo => self.view_go(session, command),
             CommandId::ViewSource => self.view_source(session, command),
             CommandId::ViewRange => self.view_range(session, command),
+            CommandId::ScopeCrop => self.scope_crop(session, command),
             // `WORKPLANESET`/`WORKPLANESHOW`: session/view state only (Viewer-legal).
             CommandId::WorkPlaneSet => self.work_plane_set_command(session, command),
             CommandId::WorkPlaneShow => self.work_plane_show_command(session, command),

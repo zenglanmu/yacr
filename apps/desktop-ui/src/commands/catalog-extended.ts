@@ -310,5 +310,11 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   { id: 'AREABOUNDARY', labelKey: 'bim.item.area_boundary', icon: 'bimArea', group: 'draw' },
   { id: 'PROPERTYLINE', labelKey: 'bim.item.property_line', icon: 'bimSection', group: 'draw' },
   { id: 'KEYNOTE', labelKey: 'bim.item.keynote', icon: 'bimTag', group: 'draw' },
+  // Round-16 BIM: global parameters, the section box, the scope-box view crop
+  // and the room tag. Appended last so no shipped row moves.
+  { id: 'GLOBALPARAM', labelKey: 'bim.globalparams.title', icon: 'bimParameters', group: 'draw' },
+  { id: 'SECTIONBOX', labelKey: 'bim.item.section_box', icon: 'bimSection', group: 'draw' },
+  { id: 'SCOPECROP', labelKey: 'bim.item.scope_crop', icon: 'bimViewports', group: 'draw' },
+  { id: 'ROOMTAG', labelKey: 'bim.item.room_tag', icon: 'bimTag', group: 'draw' },
 
 ]);

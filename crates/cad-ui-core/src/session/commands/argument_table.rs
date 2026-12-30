@@ -249,6 +249,18 @@ pub const AREABOUNDARY_SELECTOR: &str = "AREABOUNDARY";
 pub const PROPERTYLINE_SELECTOR: &str = "PROPERTYLINE";
 /// `KEYNOTE <x> <y> <key>`: create one static model-space keynote annotation.
 pub const KEYNOTE_SELECTOR: &str = "KEYNOTE";
+/// `GLOBALPARAM ADD|SET|DELETE|LIST`: manage the document's global-parameter
+/// formulas stored in `tables/global-parameters.json`.
+pub const GLOBALPARAM_SELECTOR: &str = "GLOBALPARAM";
+/// `SECTIONBOX <x1> <y1> <z1> <x2> <y2> <z2>`: create one static 3D
+/// section-box wireframe reference frame.
+pub const SECTIONBOX_SELECTOR: &str = "SECTIONBOX";
+/// `SCOPECROP <name...>`: crop the active 2D plan viewport to a named scope
+/// box's XY rectangle (view state only).
+pub const SCOPECROP_SELECTOR: &str = "SCOPECROP";
+/// `ROOMTAG <x> <y> <name...>`: create one static model-space room-tag
+/// annotation.
+pub const ROOMTAG_SELECTOR: &str = "ROOMTAG";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -876,4 +888,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     AREABOUNDARY_SELECTOR,
     PROPERTYLINE_SELECTOR,
     KEYNOTE_SELECTOR,
+    // Round-16 BIM: global parameters, the section box, the scope-box view
+    // crop and the room tag (appended last so no shipped row moves).
+    GLOBALPARAM_SELECTOR,
+    SECTIONBOX_SELECTOR,
+    SCOPECROP_SELECTOR,
+    ROOMTAG_SELECTOR,
 ];

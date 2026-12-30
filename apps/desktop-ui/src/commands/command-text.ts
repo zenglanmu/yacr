@@ -316,6 +316,16 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `KEYNOTE <x> <y> <key>`: the key is stored and displayed verbatim, so the
   // tail keeps its typed spelling (the coordinates are numbers).
   KEYNOTE: () => true,
+  // `GLOBALPARAM ...`: the parameter name and formula are stored verbatim (the
+  // action word stays case-insensitive in the host parser), so the tail keeps
+  // its typed spelling.
+  GLOBALPARAM: () => true,
+  // `SCOPECROP <name...>`: the scope-box name is user data matched verbatim, so
+  // the tail keeps its typed spelling/spaces.
+  SCOPECROP: () => true,
+  // `ROOMTAG <x> <y> <name...>`: the room name is stored and displayed
+  // verbatim, so the tail keeps its typed spelling/spaces.
+  ROOMTAG: () => true,
   // `FAMILYTYPEEDIT <family> <type> <parameter> <value>`: the family, type,
   // parameter and value are stored text matched exactly, so the tail keeps its
   // typed spelling, spaces and quotes byte for byte.

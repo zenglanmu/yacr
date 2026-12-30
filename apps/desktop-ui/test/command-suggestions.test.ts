@@ -104,6 +104,15 @@ test('default suggestion index highlights an exact match, else the first row', (
   assert.equal(defaultSuggestionIndex([], ''), -1);
 });
 
+test('round-16 BIM selectors are suggested by prefix and marked supported', () => {
+  for (const id of ['GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG']) {
+    const rows = filterCommandSuggestions(id);
+    const row = rows.find(suggestion => suggestion.id === id);
+    assert.ok(row, `${id} is suggested`);
+    assert.equal(row.supported, true, `${id} is supported`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;
