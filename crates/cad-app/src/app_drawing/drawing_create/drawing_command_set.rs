@@ -132,6 +132,7 @@ impl Application {
             CommandId::FamilyTypeEdit => self.family_type_edit(session, command),
             CommandId::OpeningProfileSlab => self.opening_profile_slab(session, command),
             CommandId::Schedule => self.build_schedule(session, command),
+            CommandId::ScheduleRefresh => self.schedule_refresh(session, command),
             CommandId::Legend => self.build_legend(session, command),
             CommandId::ViewTemplate => self.view_template(session, command),
             CommandId::DesignOptions => self.set_design_options(session, command),

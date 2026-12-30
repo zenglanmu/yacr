@@ -104,6 +104,8 @@ const BIM_COMMANDS = set([
   'KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE',
   // The round-20 BIM area-tag and space-tag annotations.
   'AREATAG', 'SPACETAG',
+  // The round-21 BIM in-place schedule refresh.
+  'SCHEDULEREFRESH',
 ]);
 
 /**

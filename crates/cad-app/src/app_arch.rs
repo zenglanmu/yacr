@@ -80,6 +80,7 @@ mod rebar_cover;
 mod region;
 mod room_tag;
 mod schedule_object;
+mod schedule_refresh;
 mod scope_box;
 mod section_box;
 pub mod set_type;

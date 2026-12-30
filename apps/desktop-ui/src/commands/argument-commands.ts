@@ -91,6 +91,7 @@ const {
   DETAIL: _detailGrammar,
   AREATAG: _areaTagGrammar,
   SPACETAG: _spaceTagGrammar,
+  SCHEDULEREFRESH: _scheduleRefreshGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -659,4 +660,7 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // after `DETAIL` so the table order matches the Rust `ARGUMENT_SELECTORS`.
   AREATAG: ARCHITECTURE_ARGUMENT_COMMANDS.AREATAG,
   SPACETAG: ARCHITECTURE_ARGUMENT_COMMANDS.SPACETAG,
+  // Round-21 BIM: the in-place schedule refresh. Appended after `SPACETAG` so
+  // the table order matches the Rust `ARGUMENT_SELECTORS`.
+  SCHEDULEREFRESH: ARCHITECTURE_ARGUMENT_COMMANDS.SCHEDULEREFRESH,
 });

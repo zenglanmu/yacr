@@ -123,6 +123,9 @@
 // * `AREATAG <x> <y> <name...>` / `SPACETAG <x> <y> <name...>` (two signed
 //   decimals plus at least one name token; the trimmed name is `1..=64`
 //   characters without control characters)
+// * `SCHEDULEREFRESH <name...>` (the trimmed rest of the line is the schedule
+//   name, `1..=64` characters without control characters; spaces and case are
+//   preserved)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument, isSetTypeArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -147,6 +150,17 @@ function isTagPlacementArgument(argument: string): boolean {
   if (parts.length < 3) return false;
   if (!isSignedDecimal(parts[0]) || !isSignedDecimal(parts[1])) return false;
   const name = parts.slice(2).join(' ').trim();
+  return name.length > 0
+    && Array.from(name).length <= 64
+    && !/[\u0000-\u001f\u007f-\u009f]/.test(name);
+}
+
+/**
+ * `SCHEDULEREFRESH <name...>`: the trimmed remainder is a `1..=64`-character
+ * schedule name without control characters (spaces and case preserved).
+ */
+function isScheduleRefreshArgument(argument: string): boolean {
+  const name = argument.trim();
   return name.length > 0
     && Array.from(name).length <= 64
     && !/[\u0000-\u001f\u007f-\u009f]/.test(name);
@@ -666,5 +680,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   SPACETAG: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isTagPlacementArgument(argument),
+  }),
+  // Round-21 BIM: the in-place schedule refresh.
+  SCHEDULEREFRESH: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isScheduleRefreshArgument(argument),
   }),
 });

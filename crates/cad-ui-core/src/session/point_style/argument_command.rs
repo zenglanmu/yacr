@@ -515,6 +515,10 @@ impl CadSession {
             // The round-20 BIM typed lines.
             super::super::commands::AREATAG_SELECTOR => self.area_tag_argument(argument, text),
             super::super::commands::SPACETAG_SELECTOR => self.space_tag_argument(argument, text),
+            // The round-21 BIM typed line.
+            super::super::commands::SCHEDULEREFRESH_SELECTOR => {
+                self.schedule_refresh_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

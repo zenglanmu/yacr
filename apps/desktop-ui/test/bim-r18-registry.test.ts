@@ -149,18 +149,22 @@ test('the three round-18 commands are host-admitted, catalogued, BIM-owned and i
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 416, 'the argument table now has 416 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 417, 'the argument table now has 417 entries');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-6, -3),
+    Object.keys(ARGUMENT_COMMANDS).slice(-7, -4),
     ['KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-3, -2),
+    Object.keys(ARGUMENT_COMMANDS).slice(-4, -3),
     ['DETAIL'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-2),
+    Object.keys(ARGUMENT_COMMANDS).slice(-3, -1),
     ['AREATAG', 'SPACETAG'],
+  );
+  assert.deepEqual(
+    Object.keys(ARGUMENT_COMMANDS).slice(-1),
+    ['SCHEDULEREFRESH'],
   );
 });
 
@@ -338,8 +342,8 @@ test('the 10 new keys exist in both catalogs with the exact contracted copy', as
   assert.equal(Object.keys(NEW_KEYS).length, 10, 'the round adds exactly 10 keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11455, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11455, 'en key count');
+  assert.equal(Object.keys(zh).length, 11459, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11459, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;

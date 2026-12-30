@@ -47,8 +47,9 @@ test('DETAIL takes exactly one case-insensitive level token and requires it', ()
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL, 'DETAIL architecture grammar');
   assert.equal(ARGUMENT_COMMANDS.DETAIL.requiresArgument, true);
   assert.equal(ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL.requiresArgument, true);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 416);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SPACETAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 417);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'SPACETAG');
   const parse = ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL.parse;
   for (const argument of ['COARSE', 'coarse', 'Medium', 'FINE', '  fine  ']) {
     assert.equal(parse(argument), true, JSON.stringify(argument));

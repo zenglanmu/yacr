@@ -156,6 +156,15 @@ test('round-20 AREATAG and SPACETAG are suggested by prefix and marked supported
   }
 });
 
+test('round-21 SCHEDULEREFRESH is suggested by prefix and marked supported', () => {
+  for (const query of ['SCHEDULEREFRESH', 'SCHEDUL', 'SCH']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'SCHEDULEREFRESH');
+    assert.ok(row, `SCHEDULEREFRESH is suggested for ${query}`);
+    assert.equal(row.supported, true, `SCHEDULEREFRESH is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

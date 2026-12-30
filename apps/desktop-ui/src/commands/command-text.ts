@@ -334,6 +334,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // displayed verbatim, so the tail keeps its typed spelling/spaces.
   AREATAG: () => true,
   SPACETAG: () => true,
+  // `SCHEDULEREFRESH <name...>`: the schedule name is user data matched
+  // verbatim, so the tail keeps its typed spelling/spaces.
+  SCHEDULEREFRESH: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

@@ -523,6 +523,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The round-20 BIM area-tag and space-tag annotations.
             "AREATAG",
             "SPACETAG",
+            // The round-21 BIM in-place schedule refresh.
+            "SCHEDULEREFRESH",
         ]
     );
     assert_eq!(

@@ -199,6 +199,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'DETAIL',
   // Round-20 BIM area-tag and space-tag annotations.
   'AREATAG', 'SPACETAG',
+  // Round-21 BIM in-place schedule refresh.
+  'SCHEDULEREFRESH',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

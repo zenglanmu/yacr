@@ -157,6 +157,8 @@ pub enum ArchCommand {
     /// Round-20 BIM: the static area-tag and space-tag annotations.
     AreaTag(AreaTagInput),
     SpaceTag(SpaceTagInput),
+    /// Round-21 BIM: in-place refresh of one static schedule table.
+    ScheduleRefresh(ScheduleRefreshInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -705,6 +707,13 @@ pub struct ScheduleInput {
     pub x: f64,
     pub y: f64,
     pub title: Option<String>,
+}
+
+/// `SCHEDULEREFRESH <name...>`: rebuild one static model-space category/count
+/// schedule in place.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScheduleRefreshInput {
+    pub name: String,
 }
 
 /// `LEGEND <x> <y> [title]`: one static model-space family/type legend.
