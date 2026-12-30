@@ -201,7 +201,11 @@ fn assert_keynote_element(element: &BimElement, name: &str, key: &str, x: f64, y
     assert_eq!(element.psets.len(), 1, "one Identity Data pset");
     let set = &element.psets[0];
     assert_eq!(set.name, "Identity Data");
-    let names: Vec<&str> = set.properties.iter().map(|prop| prop.name.as_str()).collect();
+    let names: Vec<&str> = set
+        .properties
+        .iter()
+        .map(|prop| prop.name.as_str())
+        .collect();
     assert_eq!(names, ["Category", "Name", "Key", "Text", "X", "Y"]);
     assert_text(element, "Identity Data", "Category", "keynote");
     assert_text(element, "Identity Data", "Name", name);
@@ -288,7 +292,10 @@ fn keynote_creates_one_text_annotation_with_bim_and_one_undo_step() {
     assert_eq!(drawing(&app).bim_elements().len(), 0);
     assert_eq!(depths(&app), (before.3, 1));
     assert_eq!(
-        drawing(&app).entities().map(|entity| entity.id).collect::<Vec<_>>(),
+        drawing(&app)
+            .entities()
+            .map(|entity| entity.id)
+            .collect::<Vec<_>>(),
         vec![EntityId(FIXTURE_LINE)],
         "the fixture LINE is untouched by undo"
     );
@@ -328,7 +335,10 @@ fn keynote_auto_names_increment_and_each_call_creates_a_new_annotation() {
     assert_eq!(drawing(&app).entity(first_id).unwrap().draw_order, 6);
     assert_eq!(drawing(&app).entity(second_id).unwrap().draw_order, 7);
     assert_eq!(drawing(&app).entity(second_id).unwrap().layer, LayerId(3));
-    assert_eq!(drawing(&app).entity(second_id).unwrap().space, SpaceId::Model);
+    assert_eq!(
+        drawing(&app).entity(second_id).unwrap().space,
+        SpaceId::Model
+    );
 
     assert_keynote_element(
         drawing(&app).bim_element(first_id).expect("first identity"),
@@ -338,7 +348,9 @@ fn keynote_auto_names_increment_and_each_call_creates_a_new_annotation() {
         0.0,
     );
     assert_keynote_element(
-        drawing(&app).bim_element(second_id).expect("second identity"),
+        drawing(&app)
+            .bim_element(second_id)
+            .expect("second identity"),
         "Keynote 2",
         "1.2",
         10.0,
@@ -391,7 +403,9 @@ fn keynote_accepts_64_character_punctuated_and_trimmed_keys() {
         1.0,
         2.0,
     );
-    let first_element = drawing(&app).bim_element(first_id).expect("64-char identity");
+    let first_element = drawing(&app)
+        .bim_element(first_id)
+        .expect("64-char identity");
     assert_keynote_element(first_element, "Keynote 1", &key64, 1.0, 2.0);
     assert_eq!(
         first_element.pset_text("Identity Data", "Key"),
@@ -401,8 +415,8 @@ fn keynote_accepts_64_character_punctuated_and_trimmed_keys() {
 
     // Punctuation, digits and surrounding whitespace: trimmed, case preserved.
     let padded = "  EW-1.2/A_9:#  ";
-    let second = run(&mut app, &mut session, payload(-3.5, 4.25, padded))
-        .expect("trimmed punctuated key");
+    let second =
+        run(&mut app, &mut session, payload(-3.5, 4.25, padded)).expect("trimmed punctuated key");
     let second_id = entity_ids(&second)[0];
     assert_text_entity(
         drawing(&app).entity(second_id).expect("punctuated TEXT"),
@@ -411,7 +425,9 @@ fn keynote_accepts_64_character_punctuated_and_trimmed_keys() {
         4.25,
     );
     assert_keynote_element(
-        drawing(&app).bim_element(second_id).expect("punctuated identity"),
+        drawing(&app)
+            .bim_element(second_id)
+            .expect("punctuated identity"),
         "Keynote 2",
         "EW-1.2/A_9:#",
         -3.5,
@@ -420,8 +436,8 @@ fn keynote_accepts_64_character_punctuated_and_trimmed_keys() {
 
     // Padding around a 64-character key trims down to exactly 64 characters.
     let padded64 = format!("  {}  ", "A".repeat(64));
-    let third = run(&mut app, &mut session, payload(0.5, -0.5, &padded64))
-        .expect("padded 64-char key");
+    let third =
+        run(&mut app, &mut session, payload(0.5, -0.5, &padded64)).expect("padded 64-char key");
     let third_id = entity_ids(&third)[0];
     let trimmed64 = "A".repeat(64);
     assert_text_entity(
@@ -431,7 +447,9 @@ fn keynote_accepts_64_character_punctuated_and_trimmed_keys() {
         -0.5,
     );
     assert_keynote_element(
-        drawing(&app).bim_element(third_id).expect("padded 64-char identity"),
+        drawing(&app)
+            .bim_element(third_id)
+            .expect("padded 64-char identity"),
         "Keynote 3",
         &trimmed64,
         0.5,

@@ -213,10 +213,7 @@ fn view_filter_parser_handles_actions_names_with_spaces_and_bare_list() {
     let argument = format!("ADD {long_name} wall");
     let text = format!("VIEWFILTER {argument}");
     let reason = refusal(parse_view_filter_argument(&argument, &text), &argument);
-    assert!(
-        reason.starts_with("viewfilter.name"),
-        "long name: {reason}"
-    );
+    assert!(reason.starts_with("viewfilter.name"), "long name: {reason}");
     let long_category = "C".repeat(65);
     let argument = format!("ADD Walls {long_category}");
     let text = format!("VIEWFILTER {argument}");
@@ -227,7 +224,10 @@ fn view_filter_parser_handles_actions_names_with_spaces_and_bare_list() {
     );
     let control_name = format!("ADD Wall\u{0007} wall");
     let text = format!("VIEWFILTER {control_name}");
-    let reason = refusal(parse_view_filter_argument(&control_name, &text), "control name");
+    let reason = refusal(
+        parse_view_filter_argument(&control_name, &text),
+        "control name",
+    );
     assert!(
         reason.starts_with("viewfilter.name"),
         "control name: {reason}"
@@ -269,11 +269,8 @@ fn boundary_and_property_line_parsers_take_exactly_four_signed_decimals() {
     );
     assert_eq!(
         architecture(
-            parse_room_separator_argument(
-                "-1.5 +2 3.25 4",
-                "ROOMSEPARATOR -1.5 +2 3.25 4"
-            )
-            .expect("signed room separator")
+            parse_room_separator_argument("-1.5 +2 3.25 4", "ROOMSEPARATOR -1.5 +2 3.25 4")
+                .expect("signed room separator")
         ),
         ArchCommand::RoomSeparator(LineInput {
             x1: -1.5,
@@ -308,8 +305,7 @@ fn boundary_and_property_line_parsers_take_exactly_four_signed_decimals() {
     );
     assert_eq!(
         architecture(
-            parse_property_line_argument("1 2 3 4", "PROPERTYLINE 1 2 3 4")
-                .expect("property line")
+            parse_property_line_argument("1 2 3 4", "PROPERTYLINE 1 2 3 4").expect("property line")
         ),
         ArchCommand::PropertyLine(RectInput {
             x: 1.0,
@@ -331,7 +327,15 @@ fn boundary_and_property_line_parsers_take_exactly_four_signed_decimals() {
         })
     );
     for argument in [
-        "", "1", "1 2", "1 2 3", "1 2 3 4 5", "1 2 x 4", "1 2 3 4x", "NaN 2 3 4", "1 2 3 inf",
+        "",
+        "1",
+        "1 2",
+        "1 2 3",
+        "1 2 3 4 5",
+        "1 2 x 4",
+        "1 2 3 4x",
+        "NaN 2 3 4",
+        "1 2 3 inf",
     ] {
         let text = format!("ROOMSEPARATOR {argument}");
         let reason = refusal(parse_room_separator_argument(argument, &text), argument);
@@ -366,8 +370,7 @@ fn keynote_parser_takes_three_tokens_and_validates_the_key() {
     );
     assert_eq!(
         architecture(
-            parse_keynote_argument("-1.5 +2 EW-1", "KEYNOTE -1.5 +2 EW-1")
-                .expect("signed keynote")
+            parse_keynote_argument("-1.5 +2 EW-1", "KEYNOTE -1.5 +2 EW-1").expect("signed keynote")
         ),
         ArchCommand::Keynote(KeynoteInput {
             x: -1.5,
@@ -434,24 +437,16 @@ fn the_session_round15_argument_methods_route_their_typed_lines() {
     if let Err(error) = session.view_filter_argument("LIST", "VIEWFILTER LIST") {
         assert!(!error.starts_with("viewfilter."), "{error}");
     }
-    if let Err(error) =
-        session.view_filter_argument("", "VIEWFILTER")
-    {
+    if let Err(error) = session.view_filter_argument("", "VIEWFILTER") {
         assert!(!error.starts_with("viewfilter."), "{error}");
     }
-    if let Err(error) =
-        session.room_separator_argument("1 2 3 4", "ROOMSEPARATOR 1 2 3 4")
-    {
+    if let Err(error) = session.room_separator_argument("1 2 3 4", "ROOMSEPARATOR 1 2 3 4") {
         assert!(!error.starts_with("roomseparator.payload"), "{error}");
     }
-    if let Err(error) =
-        session.area_boundary_argument("1 2 3 4", "AREABOUNDARY 1 2 3 4")
-    {
+    if let Err(error) = session.area_boundary_argument("1 2 3 4", "AREABOUNDARY 1 2 3 4") {
         assert!(!error.starts_with("areaboundary.payload"), "{error}");
     }
-    if let Err(error) =
-        session.property_line_argument("1 2 3 4", "PROPERTYLINE 1 2 3 4")
-    {
+    if let Err(error) = session.property_line_argument("1 2 3 4", "PROPERTYLINE 1 2 3 4") {
         assert!(!error.starts_with("propertyline.payload"), "{error}");
     }
     if let Err(error) = session.keynote_argument("1 2 A1", "KEYNOTE 1 2 A1") {

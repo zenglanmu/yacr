@@ -143,8 +143,7 @@ impl Application {
                 ],
             )],
         );
-        let entry =
-            text_entry(position, key.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
+        let entry = text_entry(position, key.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
         let mut outcome = self.insert_with_bim(session, command, vec![entry], "keynote")?;
         let entity_id = outcome.objects.first().copied();
         let count = outcome.objects.len();

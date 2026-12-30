@@ -41,10 +41,7 @@ fn has_control_character(value: &str) -> bool {
 /// characters); a refusal carries `viewfilter.name`.
 fn view_filter_name(raw: &str, text: &str) -> Result<String, String> {
     let name = raw.trim();
-    if name.is_empty()
-        || name.chars().count() > TEXT_MAX_CHARS
-        || has_control_character(name)
-    {
+    if name.is_empty() || name.chars().count() > TEXT_MAX_CHARS || has_control_character(name) {
         return Err(format!(
             "viewfilter.name: the filter name must be 1..={TEXT_MAX_CHARS} characters without \
              control characters; got {text}"
@@ -236,10 +233,7 @@ pub(crate) fn parse_property_line_argument(
 }
 
 /// Parse one `KEYNOTE <x> <y> <key>` line.
-pub(crate) fn parse_keynote_argument(
-    argument: &str,
-    text: &str,
-) -> Result<CommandPayload, String> {
+pub(crate) fn parse_keynote_argument(argument: &str, text: &str) -> Result<CommandPayload, String> {
     let parts: Vec<&str> = argument.split_whitespace().collect();
     if parts.len() != 3 {
         return Err(format!(
@@ -290,11 +284,7 @@ impl super::super::CadSession {
     }
 
     /// Apply one typed `ROOMSEPARATOR <x1> <y1> <x2> <y2>` line.
-    pub(crate) fn room_separator_argument(
-        &self,
-        argument: &str,
-        text: &str,
-    ) -> Result<(), String> {
+    pub(crate) fn room_separator_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_room_separator_argument(argument, text) {
             Ok(payload) => {
                 self.dispatch_typed_argument("ROOMSEPARATOR", CommandId::RoomSeparator, payload)

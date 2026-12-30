@@ -16,10 +16,10 @@ use super::bim_r1_foundation::{
     assert_native_element, assert_real, assert_text, drawing, execute, p, undo_depth,
 };
 use super::*;
-use crate::PersistenceState;
 use crate::command_payload::{LineInput, RectInput};
 use crate::host::HostController;
 use crate::tests::inquiry::app_from_builder;
+use crate::PersistenceState;
 use cad_db::{DbEntity, DbObject, DrawingDatabase, DrawingDatabaseBuilder, Layer};
 use cad_domain::{
     DatabaseId, DocumentId, EntityId, LayerId, ObjectId, Revision, SemanticGeometry, SpaceId,
