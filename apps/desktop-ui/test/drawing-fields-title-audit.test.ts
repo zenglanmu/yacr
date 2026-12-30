@@ -1,0 +1,170 @@
+// Round-32 title-block audit: the shared Title Block & Dimensions panel edits
+// the five title-block fields the host reports, including the two rows the
+// backend added (`project` and `author`; wire tokens `project` / `author`).
+// The panel reads `cad_status.layouts[].titleFields` and writes through the
+// existing `cad_command` lane with `DRAWTITLE PROJECT <value>` /
+// `DRAWTITLE AUTHOR <value>`. This suite pins the field order, the status
+// mapping, the exact command text, the catalog-key references, the accessible
+// names and the source hygiene (no new IPC, no status writes, no I/O).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readModule } from './helpers.ts';
+
+const PATH = 'domains/drawing/DrawingFields.tsx';
+const FIELDS = ['title', 'sheet', 'scale', 'project', 'author'];
+const LABEL_KEYS = [
+  'drawing.fields.title',
+  'drawing.fields.sheet',
+  'drawing.fields.scale',
+  'drawing.fields.project',
+  'drawing.fields.author',
+];
+
+function fieldTokens(source: string): string[] {
+  const match = source.match(/const FIELDS = \[([^\]]*)\] as const;/);
+  assert.ok(match, 'FIELDS stays a literal const tuple');
+  return [...match[1].matchAll(/'([^']+)'/g)].map(item => item[1]);
+}
+
+function emptyMap(literal: string): Record<string, string> {
+  return Object.fromEntries(
+    [...literal.matchAll(/([a-z]+):\s*'([^']*)'/g)].map(item => [item[1], item[2]]),
+  );
+}
+
+function sheetEffect(source: string): string {
+  const match = source.match(
+    /useEffect\(\(\) => \{\s*(const next: Record<FieldToken, string> = \{[\s\S]*?setValues\(next\);)\s*\}, \[sheet\]\);/,
+  );
+  assert.ok(match, 'the sheet effect stays extractable');
+  return match[1]
+    .replace('const next: Record<FieldToken, string> =', 'const next =')
+    .replace('(FIELDS as readonly string[])', '(FIELDS)')
+    .replace('field.field as FieldToken', 'field.field');
+}
+
+function runEffect(body: string, fields: string[], sheet: unknown): Record<string, string> | null {
+  let captured: Record<string, string> | null = null;
+  const effect = new Function('FIELDS', 'sheet', 'setValues', body);
+  effect(fields, sheet, (next: Record<string, string>) => {
+    captured = next;
+  });
+  return captured;
+}
+
+test('the title-block panel lists the five fields in title-sheet-scale-project-author order', async () => {
+  const source = await readModule(PATH);
+  assert.deepEqual(fieldTokens(source), FIELDS);
+});
+
+test('every field resolves its own catalog key, including project and author', async () => {
+  const source = await readModule(PATH);
+  for (const key of LABEL_KEYS) {
+    assert.ok(source.includes(`'${key}'`), `missing title-field label key ${key}`);
+  }
+  assert.ok(source.includes('t(LABEL_KEYS[field])'), 'the per-field label key is translated');
+  assert.ok(source.includes("t('drawing.fields.apply')"), 'Apply reuses the existing key');
+});
+
+test('the status mapping reads project and author from titleFields and defaults missing fields to empty', async () => {
+  const source = await readModule(PATH);
+  const fields = fieldTokens(source);
+  const empty = Object.fromEntries(FIELDS.map(field => [field, '']));
+
+  const initial = source.match(/useState<Record<FieldToken, string>>\(\{([^}]*)\}\)/);
+  assert.ok(initial, 'the value state keeps a literal initial record');
+  assert.deepEqual(emptyMap(initial[1]), empty, 'all five values start empty');
+
+  const next = source.match(/const next: Record<FieldToken, string> = \{([^}]*)\};/);
+  assert.ok(next, 'the sheet effect resets to a literal record');
+  assert.deepEqual(emptyMap(next[1]), empty, 'each re-read starts from five empty values');
+
+  const body = sheetEffect(source);
+  const mapped = runEffect(body, fields, {
+    titleFields: [
+      { field: 'title', value: 'Main' },
+      { field: 'sheet', value: 'A-101' },
+      { field: 'scale', value: 'SCALE 1:50' },
+      { field: 'project', value: 'Pump Station 2' },
+      { field: 'author', value: 'Jane Q. Public' },
+    ],
+  });
+  assert.deepEqual(mapped, {
+    title: 'Main',
+    sheet: 'A-101',
+    scale: 'SCALE 1:50',
+    project: 'Pump Station 2',
+    author: 'Jane Q. Public',
+  });
+
+  const legacy = runEffect(body, fields, {
+    titleFields: [
+      { field: 'title', value: 'Legacy' },
+      { field: 'sheet', value: 'A-101' },
+      { field: 'scale', value: 'SCALE 1:1' },
+    ],
+  });
+  assert.deepEqual(legacy, {
+    title: 'Legacy',
+    sheet: 'A-101',
+    scale: 'SCALE 1:1',
+    project: '',
+    author: '',
+  }, 'an older titleFields row set leaves project/author empty, not invented');
+
+  assert.deepEqual(runEffect(body, fields, {}), empty);
+  assert.deepEqual(runEffect(body, fields, null), empty);
+});
+
+test('Apply sends DRAWTITLE PROJECT/AUTHOR with the raw value, spaces preserved and unquoted', async () => {
+  const source = await readModule(PATH);
+  const template = source.match(/`(DRAWTITLE \$\{field\.toUpperCase\(\)\} \$\{values\[field\]\})`/);
+  assert.ok(template, 'applyField builds DRAWTITLE from the field token and raw value');
+  const commandFor = new Function('field', 'values', 'return `' + template[1] + '`;');
+  assert.equal(commandFor('title', { title: 'Main' }), 'DRAWTITLE TITLE Main');
+  assert.equal(commandFor('project', { project: 'Pump Station 2' }), 'DRAWTITLE PROJECT Pump Station 2');
+  assert.equal(commandFor('author', { author: 'Jane Q. Public' }), 'DRAWTITLE AUTHOR Jane Q. Public');
+  assert.equal(
+    commandFor('author', { author: '  Jane  Q.  Public  ' }),
+    'DRAWTITLE AUTHOR   Jane  Q.  Public  ',
+    'the raw value keeps its internal and edge spaces without quoting',
+  );
+  assert.ok(source.includes('void run(`DRAWTITLE ${field.toUpperCase()} ${values[field]}`, field);'));
+  assert.ok(source.includes('DRAWDIM '), 'the dimension command stays on the same lane');
+  assert.ok(source.includes('layoutTabsOf(shell.status)'), 'the panel reads the host layouts');
+  assert.ok(source.includes('activeSpaceOf(shell.status)'), 'the panel reads the active space');
+});
+
+test('the field inputs and Apply buttons expose accessible names, titles and an alert', async () => {
+  const source = await readModule(PATH);
+  assert.match(source, /<input[\s\S]*?title=\{label\}[\s\S]*?aria-label=\{label\}/);
+  assert.match(source, /aria-invalid=\{failedField === field\}/);
+  assert.match(source, /role="alert"/);
+  assert.ok(source.includes('onClick={() => applyField(field)}'), 'one Apply per field');
+
+  const buttons = source.match(/<button\b[\s\S]*?>/g) ?? [];
+  assert.equal(buttons.length, 2, 'one mapped field button and one dimension button');
+  for (const button of buttons) {
+    assert.ok(button.includes('type="button"'), 'every button is type=button');
+    assert.ok(button.includes('title='), 'every button carries a title');
+  }
+  assert.ok(
+    source.includes("title={`${t('drawing.fields.apply')} ${label}`}"),
+    'each Apply title names the field it writes',
+  );
+  assert.equal(FIELDS.length, 5, 'five fields share the mapped Apply button');
+});
+
+test('the panel adds no IPC channel, no status write, no storage, no I/O and no hardcoded copy', async () => {
+  const source = await readModule(PATH);
+  const channels = [...source.matchAll(/invoke\('([^']+)'/g)].map(item => item[1]);
+  assert.equal((source.match(/invoke\(/g) ?? []).length, 1, 'one invoke call site');
+  assert.deepEqual([...new Set(channels)], ['cad_command']);
+  assert.doesNotMatch(source, /@tauri-apps/);
+  assert.doesNotMatch(source, /\bsetStatus\s*\(/);
+  assert.doesNotMatch(source, /shell\.status\s*=/);
+  assert.doesNotMatch(source, /localStorage|sessionStorage/);
+  assert.doesNotMatch(source, /readFile|writeFile|node:fs|\bfetch\s*\(/);
+  assert.doesNotMatch(source, /[\u4e00-\u9fff]/, 'no hardcoded CJK copy');
+  assert.doesNotMatch(source, /autocad|revit|yacr/i, 'no product names');
+});
