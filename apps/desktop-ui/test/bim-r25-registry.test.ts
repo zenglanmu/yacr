@@ -17,6 +17,10 @@ import { isSupportedCommand } from '../src/commands/command-support.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import { BIM_TRAY } from '../src/domains/bim/tray.ts';
 import { BIM_RIBBON_TABS } from '../src/domains/bim/ribbon.ts';
+import {
+  PROJECT_INFO_FIELD_LABEL_KEYS,
+  PROJECT_INFO_FIELDS,
+} from '../src/domains/bim/project-info-model.ts';
 import { AGENT_DOMAIN_COMMANDS } from '../../../plugins/ai-agent/src/domains/command-ownership.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -235,17 +239,44 @@ test('the project information panel, tray entry and Manage row reference the fif
     'domains/bim/bim-tabs.ts',
   ];
   const referenced = new Set();
+  let dynamicFieldTemplate = false;
   for (const file of files) {
     const source = await readModule(file);
-    for (const match of source.matchAll(/bim\.projectinfo\.[a-z0-9_]+/g)) {
+    // Keys may have several dotted segments (`bim.projectinfo.field.name`),
+    // and the panel may build a field key from a template literal such as
+    // `bim.projectinfo.field.${field}`; record the fixed prefix in that case
+    // and let the exported field table below assert the seven concrete keys.
+    if (/bim\.projectinfo\.field\.\$\{/.test(source)) dynamicFieldTemplate = true;
+    for (const match of source.matchAll(/bim\.projectinfo\.[a-z0-9_]+(?:\.[a-z0-9_]+)*/g)) {
       referenced.add(match[0]);
     }
   }
-  for (const key of Object.keys(NEW_KEYS)) {
+  const fieldKeys = PROJECT_INFO_FIELDS.map(field => `bim.projectinfo.field.${field}`);
+  const fixedKeys = Object.keys(NEW_KEYS).filter(key => !fieldKeys.includes(key));
+  assert.equal(fieldKeys.length, 7, 'seven field label keys');
+  assert.equal(fixedKeys.length, 8, 'eight fixed project information keys');
+  for (const key of fixedKeys) {
     assert.ok(referenced.has(key), `${key} is referenced by the panel or tray/Manage row`);
   }
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
+  assert.deepEqual(
+    [...PROJECT_INFO_FIELDS],
+    ['name', 'number', 'client', 'address', 'status', 'issue_date', 'author'],
+    'the seven field tokens stay in order',
+  );
+  for (const field of PROJECT_INFO_FIELDS) {
+    const key = PROJECT_INFO_FIELD_LABEL_KEYS[field];
+    assert.equal(key, `bim.projectinfo.field.${field}`, `field ${field} label key`);
+    assert.ok(
+      referenced.has(key) || dynamicFieldTemplate,
+      `${key} is referenced by the panel's field table or dynamic field template`,
+    );
+    assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
+    assert.equal(typeof en[key], 'string', `en ${key}`);
+    assert.ok(zh[key].trim().length > 0, `zh-CN ${key} is not empty`);
+    assert.ok(en[key].trim().length > 0, `en ${key} is not empty`);
+  }
   for (const key of referenced) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
