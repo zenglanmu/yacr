@@ -202,14 +202,9 @@ impl DisplaySettings {
         if self.detail_level == DetailLevel::Medium && self.curve_segments.is_none() {
             return None;
         }
-        let base = self
-            .curve_segments
-            .unwrap_or(DEFAULT_CHORD_SEGMENT_BUDGET) as f64;
+        let base = self.curve_segments.unwrap_or(DEFAULT_CHORD_SEGMENT_BUDGET) as f64;
         let scaled = (base * self.detail_scale()).round() as usize;
-        Some(scaled.clamp(
-            DETAIL_CURVE_SEGMENTS_MIN,
-            DETAIL_CURVE_SEGMENTS_MAX,
-        ))
+        Some(scaled.clamp(DETAIL_CURVE_SEGMENTS_MIN, DETAIL_CURVE_SEGMENTS_MAX))
     }
 }
 

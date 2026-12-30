@@ -87,7 +87,10 @@ fn detail_parser_takes_one_case_insensitive_token() {
         typed_command_argument("detail Fine"),
         Some(("DETAIL", "Fine"))
     );
-    assert!(typed_command_argument("DETAIL").is_none(), "bare DETAIL has no argument");
+    assert!(
+        typed_command_argument("DETAIL").is_none(),
+        "bare DETAIL has no argument"
+    );
 }
 
 #[test]

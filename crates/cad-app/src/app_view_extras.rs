@@ -100,16 +100,14 @@ impl Application {
     ) -> CadResult<CommandOutcome> {
         let CommandPayload::DetailLevel(level) = &command.payload else {
             return Err(CadError::InvalidInput(
-                "detaillevel.payload: DETAIL needs one level token (COARSE, MEDIUM or FINE)"
-                    .into(),
+                "detaillevel.payload: DETAIL needs one level token (COARSE, MEDIUM or FINE)".into(),
             ));
         };
         let token = level.as_token();
         session.view_extras.set_detail_level(token)?;
         let active = session.view_extras.detail_level();
-        let ceiling = cad_representation::viewres_segment_ceiling(
-            session.view_extras.viewres_percent,
-        );
+        let ceiling =
+            cad_representation::viewres_segment_ceiling(session.view_extras.viewres_percent);
         let budget = ((ceiling as f64) * active.scale()).round() as usize;
         let budget = budget.clamp(2, 4096);
         Ok(view_outcome(

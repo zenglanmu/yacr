@@ -13,9 +13,9 @@
 use super::*;
 use crate::layers::LayerOverrideSet;
 use cad_app::render_scene::{CadSceneController, DisplaySettings};
-use cad_representation::SpaceSelection;
 use cad_db::DrawingDatabaseBuilder;
 use cad_domain::{DatabaseId, ObjectId, Revision};
+use cad_representation::SpaceSelection;
 
 fn document_drawing(app: &Application) -> &DrawingDatabase {
     &app.workspace.documents[&DocumentId(1)].drawing
@@ -295,7 +295,10 @@ fn detail_level_changes_the_built_chord_batch_and_rebuilds_the_base() {
     settings.detail_level = DetailLevel::Fine;
     assert!(!controller.set_display_settings(settings));
     prepare(&mut controller, &db);
-    assert_eq!(controller.ready.as_ref().unwrap().base_revision, fine_revision);
+    assert_eq!(
+        controller.ready.as_ref().unwrap().base_revision,
+        fine_revision
+    );
 }
 
 #[test]
