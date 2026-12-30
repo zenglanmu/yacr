@@ -298,6 +298,9 @@ impl CommandId {
                 // The round-27 BIM write: deleting an assembly marker removes
                 // its TEXT row and BIM block, so it is Work-only.
                 | Self::AssemblyDelete
+                // The round-28 BIM write: renaming an assembly marker updates
+                // its TEXT row and BIM block, so it is Work-only.
+                | Self::AssemblyRename
                 // The round-17 BIM writes: the leadered keynote and the spot
                 // elevation both write the document.
                 | Self::KeynoteLeader

@@ -11486,5 +11486,7 @@
   "bim.assembly.invalid": "请输入有效的装配名称。",
   "bim.assembly.delete": "删除装配",
   "bim.assembly.empty": "暂无装配",
-  "bim.assembly.members": "{count} 个成员"
+  "bim.assembly.members": "{count} 个成员",
+  "bim.assembly.rename": "重命名装配",
+  "bim.assembly.rename_apply": "确定"
 }

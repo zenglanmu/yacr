@@ -1,6 +1,7 @@
 pub use api::{
     ApiOutcome, ApiRequest, ApiTarget, EntityEdit, NewEntity, RawCommandTrace, TracedCommandOutcome,
 };
+pub use app_arch::assembly::{parse_assembly_rename_argument, AssemblyRenameArgumentError};
 pub use app_arch::family_type_edit::{
     parse_family_type_edit_argument, FamilyTypeEditArgumentError,
 };
@@ -26,12 +27,12 @@ pub use app_weldment::{
 pub use assembly::{AssemblyMate, AssemblyMateSpec};
 pub use command_payload::{
     ArchCommand, AreaTagInput, AssemblyDeleteInput, AssemblyInput, AssemblyInsertComponent,
-    BoltsInput, BuildingPadInput, CalloutInput, ColorFillLegendInput, ColorSchemeInput,
-    ColumnInput, ConnectionInput, CopeInput, CopyMonitorInput, CornerCutInput, CurtainByFaceInput,
-    DatumAxisInput, DatumPlaneInput, DatumPointInput, DesignOptionsInput, DraftCheckInput,
-    DuctFittingInput, DuctInput, DuplicateViewInput, ElevationInput, EquipmentInput,
-    FamilyTypeEditInput, FamilyTypeInput, FootingInput, GlobalParamInput, GridInput,
-    HostedOpeningInput, KeynoteInput, KeynoteKeyInput, KeynoteLeaderInput, LegendInput,
+    AssemblyRenameInput, BoltsInput, BuildingPadInput, CalloutInput, ColorFillLegendInput,
+    ColorSchemeInput, ColumnInput, ConnectionInput, CopeInput, CopyMonitorInput, CornerCutInput,
+    CurtainByFaceInput, DatumAxisInput, DatumPlaneInput, DatumPointInput, DesignOptionsInput,
+    DraftCheckInput, DuctFittingInput, DuctInput, DuplicateViewInput, ElevationInput,
+    EquipmentInput, FamilyTypeEditInput, FamilyTypeInput, FootingInput, GlobalParamInput,
+    GridInput, HostedOpeningInput, KeynoteInput, KeynoteKeyInput, KeynoteLeaderInput, LegendInput,
     LegendRefreshInput, LevelEditInput, LevelInput, LineInput, MassInput, MemberInput, MiterInput,
     ModifyConnectionInput, OpeningFreeInput, OpeningProfileInput, OpeningProfileSlabInput,
     PhasingInput, PileFoundationInput, PipeFittingInput, PipeInput, PlateInput,

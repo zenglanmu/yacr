@@ -11486,5 +11486,7 @@
   "bim.assembly.invalid": "Enter a valid assembly name.",
   "bim.assembly.delete": "Delete Assembly",
   "bim.assembly.empty": "No assemblies",
-  "bim.assembly.members": "{count} members"
+  "bim.assembly.members": "{count} members",
+  "bim.assembly.rename": "Rename Assembly",
+  "bim.assembly.rename_apply": "OK"
 }

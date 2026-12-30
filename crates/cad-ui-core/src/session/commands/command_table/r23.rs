@@ -13,4 +13,6 @@ pub(super) const ROWS: &[Row] = &[
     ("ASSEMBLYDELETE", CommandId::AssemblyDelete),
     // `ASSEMBLYLIST`: read-only report of the stored assembly markers.
     ("ASSEMBLYLIST", CommandId::AssemblyList),
+    // `ASSEMBLYRENAME <old> <new>`: rename one stored assembly marker.
+    ("ASSEMBLYRENAME", CommandId::AssemblyRename),
 ];

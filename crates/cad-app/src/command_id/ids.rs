@@ -1190,6 +1190,9 @@ pub enum CommandId {
     AssemblyDelete,
     /// `ASSEMBLYLIST` (read-only): list the stored assembly markers.
     AssemblyList,
+    /// `ASSEMBLYRENAME <old> <new>` (Work-only): rename one static model-space
+    /// assembly grouping marker in place.
+    AssemblyRename,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

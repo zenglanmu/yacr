@@ -528,4 +528,22 @@ export function isAssemblyDeleteArgument(argument: string): boolean {
 export function isAssemblyListArgument(argument: string): boolean {
   return argument.trim().length === 0;
 }
+
+/**
+ * `ASSEMBLYRENAME <old> <new>`: exactly two whitespace-separated fields with
+ * the same quoted/unquoted rules as `FAMILYTYPEEDIT` — an unquoted token (a
+ * non-leading `"` stays literal) or a double-quoted field where `\"` yields `"`
+ * and `\\` yields `\`, with a closing quote followed by whitespace or the end.
+ * Raw control characters and a missing, empty or extra field are refused
+ * locally; each trimmed field must be `1..=64` characters (the host owns the
+ * row lookup, the duplicate/no-op rules and the write).
+ */
+export function isAssemblyRenameArgument(argument: string): boolean {
+  const fields = quotedFields(argument, 2);
+  if (fields === null || fields.length !== 2) return false;
+  return fields.every(field => {
+    const trimmed = field.trim();
+    return trimmed.length > 0 && Array.from(trimmed).length <= 64;
+  });
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

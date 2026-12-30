@@ -120,6 +120,8 @@ const BIM_COMMANDS = set([
   'ASSEMBLY',
   // The round-27 BIM assembly delete and list management commands.
   'ASSEMBLYDELETE', 'ASSEMBLYLIST',
+  // The round-28 BIM assembly rename command.
+  'ASSEMBLYRENAME',
 ]);
 
 /**

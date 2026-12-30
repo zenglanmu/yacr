@@ -193,6 +193,7 @@ command_selector_contract! {
     Assembly => "ASSEMBLY",
     AssemblyDelete => "ASSEMBLYDELETE",
     AssemblyList => "ASSEMBLYLIST",
+    AssemblyRename => "ASSEMBLYRENAME",
     Legend => "LEGEND",
     ViewTemplate => "VIEWTEMPLATE",
     DesignOptions => "DESIGNOPTIONS",

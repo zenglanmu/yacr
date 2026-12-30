@@ -229,6 +229,7 @@ impl Application {
             | CommandId::ProjectInfo
             | CommandId::Assembly
             | CommandId::AssemblyDelete
+            | CommandId::AssemblyRename
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

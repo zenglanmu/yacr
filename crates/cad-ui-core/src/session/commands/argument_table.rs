@@ -304,6 +304,9 @@ pub const ASSEMBLYDELETE_SELECTOR: &str = "ASSEMBLYDELETE";
 /// `ASSEMBLYLIST`: list the stored static model-space assembly grouping
 /// markers (read-only).
 pub const ASSEMBLYLIST_SELECTOR: &str = "ASSEMBLYLIST";
+/// `ASSEMBLYRENAME <old> <new>`: rename one static model-space assembly
+/// grouping marker in place.
+pub const ASSEMBLYRENAME_SELECTOR: &str = "ASSEMBLYRENAME";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -972,4 +975,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // (appended last so no shipped row moves).
     ASSEMBLYDELETE_SELECTOR,
     ASSEMBLYLIST_SELECTOR,
+    // Round-28 BIM: rename a stored assembly grouping marker in place
+    // (appended last so no shipped row moves).
+    ASSEMBLYRENAME_SELECTOR,
 ];

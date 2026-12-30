@@ -98,6 +98,7 @@ const {
   ASSEMBLY: _assemblyGrammar,
   ASSEMBLYDELETE: _assemblyDeleteGrammar,
   ASSEMBLYLIST: _assemblyListGrammar,
+  ASSEMBLYRENAME: _assemblyRenameGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -685,4 +686,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // after `ASSEMBLY` so the table order matches the Rust `ARGUMENT_SELECTORS`.
   ASSEMBLYDELETE: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLYDELETE,
   ASSEMBLYLIST: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLYLIST,
+  // Round-28 BIM: rename a stored assembly grouping marker in place. Appended
+  // after `ASSEMBLYLIST` so the table order matches the Rust
+  // `ARGUMENT_SELECTORS`.
+  ASSEMBLYRENAME: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLYRENAME,
 });

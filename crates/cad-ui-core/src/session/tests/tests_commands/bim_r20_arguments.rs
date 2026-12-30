@@ -45,7 +45,7 @@ fn round22_selector_is_canonical_work_only_and_admitted_for_arguments() {
         "the command id owns exactly one table row"
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 5],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 7..ARGUMENT_SELECTORS.len() - 6],
         &[LEGENDREFRESH_SELECTOR][..],
         "the round-22 selector stays directly before the round-23 selector"
     );

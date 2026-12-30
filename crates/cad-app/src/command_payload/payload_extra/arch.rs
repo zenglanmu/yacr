@@ -1,12 +1,10 @@
 //! Typed payloads of the architecture commands (`WALL`, `LEVEL`, `GRID`, `ROOM`,
 //! plus the hosted `DOOR`/`WINDOW`/`OPENING` and the profile-based
 //! `FLOOR`/`ROOF`).
-
-use super::assembly::{AssemblyDeleteInput, AssemblyInput};
+use super::assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
 use super::family_type::FamilyTypeInput;
 use super::project_info::ProjectInfoInput;
 use cad_domain::Point3;
-
 /// The architecture/datum/view command payloads.
 ///
 /// One nested enum keeps `CommandPayload` (a file at the 1000-line gate) to a
@@ -173,6 +171,8 @@ pub enum ArchCommand {
     /// Round-27 BIM: delete an assembly marker or list the stored assemblies.
     AssemblyDelete(AssemblyDeleteInput),
     AssemblyList,
+    /// Round-28 BIM: rename one static assembly grouping marker.
+    AssemblyRename(AssemblyRenameInput),
 }
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
