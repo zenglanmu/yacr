@@ -374,6 +374,7 @@ export function MaterialsBody() {
           query={query}
           paletteSource={paletteSource}
           available={available}
+          hasDocument={documentLabel !== null}
           canEditMaterial={canEditMaterial}
           canCreate={newCommand !== null}
           canCopy={copyCommand !== null}

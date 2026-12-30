@@ -28,6 +28,9 @@ function MaterialOpacityField({ percent, disabled, label, onCommit }: OpacityFie
   useEffect(() => {
     setText(String(percent));
   }, [percent]);
+  const numeric = text.trim() === '' ? null : Number(text);
+  const textInvalid = numeric !== null
+    && (!Number.isFinite(numeric) || numeric < 0 || numeric > 100);
   return (
     <div className="concept-materialsPanel__group">
       <span className="concept-materialsPanel__groupTitle">{label}</span>
@@ -54,6 +57,7 @@ function MaterialOpacityField({ percent, disabled, label, onCommit }: OpacityFie
           value={text}
           disabled={disabled}
           aria-label={label}
+          aria-invalid={textInvalid}
           onChange={event => {
             const raw = event.currentTarget.value;
             setText(raw);
