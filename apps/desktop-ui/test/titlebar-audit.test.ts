@@ -203,7 +203,12 @@ test('QAT buttons dispatch real router commands and enable only through shared a
   assert.ok(qat.includes('disabled={!enabled}'));
   assert.ok(qat.includes('title={enabled ? t(item.labelKey) : `${t(item.labelKey)} — ${refusal(item)}`}'));
   assert.ok(qat.includes('onClick={item.action}'));
-  assert.equal(/item\.id === '(NEW|OPEN|SAVE|PLOT|UNDO|REDO)'/.test(qat), false, 'no per-entry gate');
+  // The only per-item id comparison that may survive is the viewer's OPEN
+  // filter; admission itself is asked with `item.id`, never a literal id.
+  assert.ok(qat.includes("const visibleQat = viewer ? qat.filter(item => item.id === 'OPEN') : qat;"));
+  const admissionSource = qat.split('\n').filter(line => !line.includes('visibleQat')).join('\n');
+  assert.equal(/item\.id === '(NEW|OPEN|SAVE|PLOT|UNDO|REDO)'/.test(admissionSource), false, 'no per-entry gate');
+  assert.equal(/canCommand\('(NEW|OPEN|SAVE|PLOT|UNDO|REDO)'\)/.test(admissionSource), false, 'no per-entry admission check');
   assert.equal(/disabled=\{(?!\!enabled\})/.test(qat), false, 'no second disabled condition');
 
   // The disabled tooltip is the shared refusal table with the same
