@@ -96,7 +96,7 @@ fn type_source(id: &str) -> BimSource {
 
 /// One `Type` definition with a `Family` pset whose `Name` text is `family`
 /// (a `Categories` property precedes `Name` so lookup is by name, not order).
-fn type_row(id: &str, name: &str, family: Option<&str>) -> BimDefinition {
+pub(crate) fn type_row(id: &str, name: &str, family: Option<&str>) -> BimDefinition {
     BimDefinition::Type {
         id: id.to_string(),
         name: name.to_string(),
@@ -140,7 +140,7 @@ fn unset_family_type_row() -> BimDefinition {
     }
 }
 
-fn level_row() -> BimDefinition {
+pub(crate) fn level_row() -> BimDefinition {
     BimDefinition::Level {
         id: "level:ifc:doc-1:L1".into(),
         name: "Level 1".into(),
@@ -474,6 +474,60 @@ fn legend_lists_loaded_family_types_with_swatches_texts_and_one_bim_element() {
         Some(&BimValue::Integer(9)),
         "nine Type rows; level and material rows are skipped"
     );
+    let ids_text = ids
+        .iter()
+        .map(|id| id.0.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        element.psets,
+        vec![
+            pset(
+                "Dimensions",
+                vec![
+                    BimProperty {
+                        name: "OriginX".into(),
+                        value: BimValue::Real {
+                            value: origin_x,
+                            ifc_type: None,
+                            unit: None,
+                        },
+                    },
+                    BimProperty {
+                        name: "OriginY".into(),
+                        value: BimValue::Real {
+                            value: origin_y,
+                            ifc_type: None,
+                            unit: None,
+                        },
+                    },
+                    BimProperty {
+                        name: "EntryCount".into(),
+                        value: BimValue::Integer(9),
+                    },
+                ],
+            ),
+            pset(
+                "Identity Data",
+                vec![
+                    text_property("Category", "legend"),
+                    text_property("Name", "Legend 1"),
+                    text_property("Title", "Legend"),
+                ],
+            ),
+            pset(
+                "Legend Data",
+                vec![
+                    BimProperty {
+                        name: "EntityCount".into(),
+                        value: BimValue::Integer(19),
+                    },
+                    text_property("Entities", &ids_text),
+                ],
+            ),
+        ],
+        "exact legend psets; the entity record lists every id in insertion order"
+    );
     for other in &ids[1..] {
         assert!(
             h.drawing().bim_element(*other).is_none(),
@@ -537,6 +591,14 @@ fn legend_lists_loaded_family_types_with_swatches_texts_and_one_bim_element() {
         redone.pset_value("Dimensions", "EntryCount"),
         Some(&BimValue::Integer(9))
     );
+    assert_eq!(
+        redone.pset_value("Legend Data", "EntityCount"),
+        Some(&BimValue::Integer(19))
+    );
+    assert_eq!(
+        redone.pset_text("Legend Data", "Entities"),
+        Some(ids_text.as_str())
+    );
 }
 
 #[test]
@@ -572,6 +634,27 @@ fn legend_uses_explicit_trimmed_title_default_title_and_auto_names_each_legend()
         element.pset_value("Dimensions", "EntryCount"),
         Some(&BimValue::Integer(2))
     );
+    let ids_text = ids
+        .iter()
+        .map(|id| id.0.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        element
+            .psets
+            .iter()
+            .map(|set| set.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Dimensions", "Identity Data", "Legend Data"]
+    );
+    assert_eq!(
+        element.pset_value("Legend Data", "EntityCount"),
+        Some(&BimValue::Integer(5))
+    );
+    assert_eq!(
+        element.pset_text("Legend Data", "Entities"),
+        Some(ids_text.as_str())
+    );
     let created = &outcome.diagnostics[0];
     assert_eq!(created.code, "legend.created");
     assert!(created.message.contains("Legend 1"), "{}", created.message);
@@ -604,6 +687,19 @@ fn legend_uses_explicit_trimmed_title_default_title_and_auto_names_each_legend()
         element.pset_value("Dimensions", "EntryCount"),
         Some(&BimValue::Integer(2))
     );
+    let second_ids_text = second_ids
+        .iter()
+        .map(|id| id.0.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        element.pset_value("Legend Data", "EntityCount"),
+        Some(&BimValue::Integer(5))
+    );
+    assert_eq!(
+        element.pset_text("Legend Data", "Entities"),
+        Some(second_ids_text.as_str())
+    );
 
     // A 64-character explicit title is the accepted boundary.
     let long_title = "T".repeat(64);
@@ -621,6 +717,19 @@ fn legend_uses_explicit_trimmed_title_default_title_and_auto_names_each_legend()
     assert_eq!(
         element.pset_text("Identity Data", "Title"),
         Some(long_title.as_str())
+    );
+    let third_ids_text = third_ids
+        .iter()
+        .map(|id| id.0.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        element.pset_value("Legend Data", "EntityCount"),
+        Some(&BimValue::Integer(5))
+    );
+    assert_eq!(
+        element.pset_text("Legend Data", "Entities"),
+        Some(third_ids_text.as_str())
     );
 }
 
