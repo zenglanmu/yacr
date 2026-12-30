@@ -84,6 +84,7 @@ import {
   commandLineCanSubmit,
   commandLineDisabled,
   commandLineHistoryStep,
+  commandLineImeOwnsKey,
   commandLineListOpen,
   commandLineNavIntent,
   commandLineOptionId,
@@ -191,6 +192,10 @@ export function useCommandLine(): CommandLineController {
   const [focused, setFocused] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const [cursor, setCursor] = useState<number | null>(null);
+  // The draft that was in the field when the history walk started. Up/Down put
+  // history entries into the same input, so without saving it once the typed
+  // line would be gone as soon as the walk returns to the draft.
+  const historyDraft = useRef('');
   // The suggestion list opens after `suggestionDelayMs` of typing (0 = at
   // once). `listReady` is the timer's answer; `listOpen` is the gate the whole
   // controller (navigation, Enter, aria) reads.
@@ -292,6 +297,13 @@ export function useCommandLine(): CommandLineController {
     if (textMode) return;
     setHighlight(defaultSuggestionIndex(suggestions, shell.command));
   }, [textMode, shell.command, suggestions]);
+
+  // A programmatic draft change (a suggestion, a recalled row, a cleared line
+  // after submit) ends the history walk: the next Up starts from the draft.
+  useEffect(() => {
+    if (cursor === null) return;
+    if (shell.history[cursor] !== shell.command) setCursor(null);
+  }, [cursor, shell.command, shell.history]);
 
   // Leaving the text step (the command completed, or the tool was cancelled)
   // drops the draft, so the field is a command line again — never a stale prompt.
@@ -523,6 +535,7 @@ export function useCommandLine(): CommandLineController {
   }
 
   function submit() {
+    setCursor(null);
     if (promptMode) {
       sendPromptAnswer(promptDraft);
       return;
@@ -585,12 +598,13 @@ export function useCommandLine(): CommandLineController {
   }
 
   function onKeyDown(event: ComposingKeyEvent<HTMLInputElement>) {
+    const imeOwns = commandLineImeOwnsKey({ composing: event.isComposing, keyCode: event.keyCode });
     if (promptMode) {
       // Escape cancels the prompt itself: the host has no other owner for the
       // key here, so the shell's panel-closing branch must not also run. The IME
       // keeps its own Escape while composing.
       if (event.key === 'Escape') {
-        if (event.isComposing) {
+        if (imeOwns) {
           event.stopPropagation();
           return;
         }
@@ -605,11 +619,18 @@ export function useCommandLine(): CommandLineController {
       return;
     }
     if (!textMode) {
+      // The IME owns Escape while composing: keep it away from the global
+      // handler, which would blur the field mid-composition.
+      if (imeOwns && event.key === 'Escape') {
+        event.stopPropagation();
+        return;
+      }
       const intent = commandLineNavIntent({
         key: event.key,
         listOpen,
         suggestionCount: suggestions.length,
         highlight,
+        composing: imeOwns,
       });
       if (intent?.kind === 'suggestion') {
         event.preventDefault();
@@ -622,7 +643,15 @@ export function useCommandLine(): CommandLineController {
         return;
       }
       if (intent?.kind === 'history') {
-        const step = commandLineHistoryStep({ history: shell.history, cursor, delta: intent.delta, draft: '' });
+        // Capture the draft once, at the start of the walk: later Up/Down steps
+        // read history entries and must not overwrite what the user typed.
+        if (cursor === null) historyDraft.current = shell.command;
+        const step = commandLineHistoryStep({
+          history: shell.history,
+          cursor,
+          delta: intent.delta,
+          draft: historyDraft.current,
+        });
         if (step.changed) {
           event.preventDefault();
           setCursor(step.cursor);
@@ -639,7 +668,7 @@ export function useCommandLine(): CommandLineController {
       // The IME owns Escape while composing (it cancels the composition). Keep it
       // away from the global handler, which would blur the field in the middle of
       // a composition.
-      if (event.isComposing) {
+      if (imeOwns) {
         event.stopPropagation();
         return;
       }
@@ -704,6 +733,10 @@ export function useCommandLine(): CommandLineController {
     },
     onKeyDown,
     submit,
-    choose: (id: string) => { shell.setCommand(id); inputRef.current?.focus(); },
+    choose: (id: string) => {
+      setCursor(null);
+      shell.setCommand(id);
+      inputRef.current?.focus();
+    },
   };
 }

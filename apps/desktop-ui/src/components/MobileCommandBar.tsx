@@ -37,7 +37,7 @@ import { useI18n, useShell } from '../context.ts';
 import { useCommandLine } from '../commands/use-command-line.ts';
 import { usePluginEcho } from '../commands/use-plugin-echo.ts';
 import { PROMPT_KEYWORDS_LABEL_KEY } from '../commands/plugin-prompt.ts';
-import { mobileHistoryRows } from '../commands/command-line-model.ts';
+import { COMMAND_SUGGESTIONS_ID, mobileHistoryRows } from '../commands/command-line-model.ts';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { commandHistoryText, isHistoryCopyChord } from '../commands/history-copy.ts';
 import { useHistoryCopy } from '../commands/use-history-copy.ts';
@@ -271,19 +271,20 @@ export function MobileCommandBar() {
           ) : line.suggestions.length === 0 ? (
             <div className="mobile-sheet__empty">{t('command.no_matches')}</div>
           ) : (
-            <div className="mobile-sheet__rows" role="listbox" aria-label={t('command.completions')}>
+            <div className="mobile-sheet__rows" role="listbox" id={COMMAND_SUGGESTIONS_ID} aria-label={t('command.completions')}>
               {line.suggestions.map((suggestion, index) => (
                 <button
                   key={suggestion.id}
                   type="button"
                   role="option"
                   id={line.optionId(suggestion)}
+                  tabIndex={-1}
                   aria-selected={index === line.highlight}
                   className={['completion', index === line.highlight ? 'is-highlight' : '', suggestion.supported ? 'is-supported' : ''].filter(Boolean).join(' ')}
                   onMouseEnter={() => line.setHighlight(index)}
                   onMouseDown={event => event.preventDefault()}
                   onClick={() => line.choose(suggestion.id)}
-                  title={suggestion.supported ? undefined : t(unavailableReasonKey(suggestion.id), { command: suggestion.id })}
+                  title={suggestion.supported ? undefined : t(suggestion.reasonKey ?? unavailableReasonKey(suggestion.id), { command: suggestion.id })}
                 >
                   <Icon name={suggestion.icon as IconName} size={18} />
                   <span className="completion__id">{suggestion.id}</span>

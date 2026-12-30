@@ -46,6 +46,24 @@ export function commandLineValue(textMode: boolean, command: string, textDraft: 
   return textMode ? textDraft : command;
 }
 
+/** The IME facts a key event exposes: the modern flag and the legacy `229`. */
+export interface CommandLineImeInput {
+  readonly composing?: boolean;
+  readonly keyCode?: number;
+}
+
+/**
+ * Whether an IME composition owns the key.
+ *
+ * Both markers are honoured because implementations disagree: modern WebViews
+ * set `isComposing`, older ones only report `keyCode === 229`. While composing,
+ * arrows/Tab belong to the candidate list and Escape cancels the composition —
+ * the command line must neither navigate nor blur on those presses.
+ */
+export function commandLineImeOwnsKey({ composing = false, keyCode }: CommandLineImeInput): boolean {
+  return composing || keyCode === 229;
+}
+
 /** One key event, reduced to the facts the type-ahead rule reads. */
 export interface CommandLineTypeAheadInput {
   readonly key: string;
@@ -89,7 +107,7 @@ export function commandLineTypeAhead({
 }: CommandLineTypeAheadInput): boolean {
   if (typing || modal || disabled) return false;
   if (ctrlKey || metaKey || altKey) return false;
-  if (composing || keyCode === 229) return false;
+  if (commandLineImeOwnsKey({ composing, keyCode })) return false;
   return typeof key === 'string' && key.length === 1 && key !== ' ';
 }
 
@@ -203,6 +221,9 @@ export function commandLineOptionId(suggestion: { readonly id: string }): string
   return `completion-${suggestion.id.replace(/\s+/g, '-')}`;
 }
 
+/** The DOM id of the suggestion listbox the command field controls. */
+export const COMMAND_SUGGESTIONS_ID = 'command-suggestions';
+
 /**
  * What ArrowUp/ArrowDown/Tab should do with the field's current state.
  *
@@ -221,11 +242,14 @@ export interface CommandLineNavInput {
   readonly listOpen: boolean;
   readonly suggestionCount: number;
   readonly highlight: number;
+  /** The IME is composing: arrows and Tab belong to its candidate list. */
+  readonly composing?: boolean;
 }
 
 export function commandLineNavIntent({
-  key, listOpen, suggestionCount, highlight,
+  key, listOpen, suggestionCount, highlight, composing = false,
 }: CommandLineNavInput): CommandLineNavIntent | null {
+  if (composing) return null;
   const delta = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0;
   if (delta !== 0) {
     return listOpen && suggestionCount > 0

@@ -46,6 +46,7 @@ import { useI18n, useShell } from '../context.ts';
 import { useCommandLine } from '../commands/use-command-line.ts';
 import { usePluginEcho } from '../commands/use-plugin-echo.ts';
 import { PROMPT_KEYWORDS_LABEL_KEY } from '../commands/plugin-prompt.ts';
+import { COMMAND_SUGGESTIONS_ID } from '../commands/command-line-model.ts';
 import { commandWindowRows } from '../commands/command-window.ts';
 import { unavailableReasonKey } from '../commands/commands.ts';
 import { commandWindowText, entryText, isHistoryCopyChord } from '../commands/history-copy.ts';
@@ -106,6 +107,7 @@ export function CommandLine() {
   // bounded strip; it has exactly one source (`commands/plugin-message-echo.ts`).
   const echo = usePluginEcho();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const completionsRef = useRef<HTMLDivElement | null>(null);
   // Read once so the hand-off effect depends on the boolean, not on the
   // controller object it is rebuilt into on every render.
   const focused = line.focused;
@@ -233,7 +235,7 @@ export function CommandLine() {
   // Shift+F10 / the ContextMenu key opens the same menu at the field, so the
   // menu is reachable without a pointing device.
   function onCommandLineKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
     const target = event.target as Element | null;
     if (target !== null && typeof target.closest === 'function' && target.closest('.history-panel') !== null) return;
@@ -410,6 +412,15 @@ export function CommandLine() {
     return releaseFocusOnOutsidePress(rootRef.current as unknown as FocusReleaseRoot | null, () => input?.blur());
   }, [focused]);
 
+  // Keyboard selection can move the highlight past the bounded list's visible
+  // edge. Keep the active option inside the scroller; `block: 'nearest'` moves
+  // only this overlay, never the drawing or the command row.
+  useEffect(() => {
+    if (!line.listOpen) return;
+    const active = completionsRef.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
+    active?.scrollIntoView({ block: 'nearest' });
+  }, [line.listOpen, line.highlight, line.activeOptionId]);
+
   // The popup's scroller: the user owns the position once they scroll up, and it
   // is never yanked back. Opening the panel always starts at the newest row (the
   // list runs oldest → newest, so "newest" is the bottom — AutoCAD's order), and
@@ -556,16 +567,23 @@ export function CommandLine() {
         // An overlay above the row (see `style.css`), the same containing block as
         // the popup: a flow child here would add up to 176px under the input and
         // push the status bar off the screen on every keystroke.
-        <div className="completions" role="listbox" aria-label={t('command.completions')}>
+        <div
+          ref={completionsRef}
+          className="completions"
+          role={line.suggestions.length > 0 ? 'listbox' : undefined}
+          id={line.suggestions.length > 0 ? COMMAND_SUGGESTIONS_ID : undefined}
+          aria-label={line.suggestions.length > 0 ? t('command.completions') : undefined}
+        >
           <div className="completions__title">{t('command.category.commands')}</div>
           {line.suggestions.length === 0 ? (
-            <div className="completions__empty">{t('command.no_matches')}</div>
+            <div className="completions__empty" role="status">{t('command.no_matches')}</div>
           ) : line.suggestions.map((suggestion, index) => (
             <button
               key={suggestion.id}
               type="button"
               role="option"
               id={line.optionId(suggestion)}
+              tabIndex={-1}
               aria-selected={index === line.highlight}
               className={['completion', index === line.highlight ? 'is-highlight' : '', suggestion.supported ? 'is-supported' : ''].filter(Boolean).join(' ')}
               onMouseEnter={() => line.setHighlight(index)}
@@ -603,6 +621,7 @@ export function CommandLine() {
         <div
           className="history-panel"
           ref={panelRef}
+          role="region"
           aria-label={t('command.history')}
           data-more-below={moreBelow ? 'true' : undefined}
           onPointerEnter={() => { hovered.current = true; }}
@@ -657,7 +676,7 @@ export function CommandLine() {
                         type="button"
                         className="history-panel__entry"
                         title={row.code ?? undefined}
-                        onClick={() => { if (recall !== null) shell.setCommand(recall); }}
+                        onClick={() => { if (recall !== null) line.choose(recall); }}
                       >
                         <span className="history-panel__prompt">{t('command.log.prompt')}</span>
                         {' '}
