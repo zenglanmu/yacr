@@ -147,6 +147,9 @@ export function LayersFilterPane({
   }, [renameId]);
 
   const openFilterMenu = (event: React.MouseEvent<HTMLElement>) => {
+    // The inline filter-name field keeps its native text menu, the same rule
+    // the layer row's rename field follows.
+    if (event.target instanceof HTMLInputElement) return;
     event.preventDefault();
     event.stopPropagation();
     setMenuAnchor({ x: event.clientX, y: event.clientY });
@@ -434,7 +437,7 @@ export function LayersFilterPane({
                 value={rename.draft}
                 aria-label={t('layers.filter_props.filter_name')}
                 aria-invalid={rename.error !== null ? true : undefined}
-                style={{ flex: '1 1 auto', width: 'auto' }}
+                style={{ flex: '1 1 auto', width: 'auto', minWidth: 0 }}
                 onChange={event => {
                   const value = event.target.value;
                   setRename(current => (current === null ? current : { ...current, draft: value, error: null }));
