@@ -145,11 +145,15 @@
 // * `ASSEMBLYDELETE <name...>` (the same name grammar as `ASSEMBLY`; the host
 //   owns every semantic refusal)
 // * `ASSEMBLYLIST` (no argument; only an empty tail is admitted)
+// * `ASSEMBLYRENAME <old> <new>` (two quoted/unquoted fields with the
+//   `FAMILYTYPEEDIT` rules; each trimmed field is `1..=64` characters
+//   without control characters)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isAssemblyArgument,
   isAssemblyDeleteArgument,
   isAssemblyListArgument,
+  isAssemblyRenameArgument,
   isFamilyTypeArgument,
   isFamilyTypeEditArgument,
   isProjectInfoArgument,
@@ -751,5 +755,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   }),
   ASSEMBLYLIST: Object.freeze({
     parse: (argument: string) => isAssemblyListArgument(argument),
+  }),
+  // Round-28 BIM: rename one static assembly grouping marker in place.
+  ASSEMBLYRENAME: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isAssemblyRenameArgument(argument),
   }),
 });

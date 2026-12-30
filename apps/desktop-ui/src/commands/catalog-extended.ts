@@ -353,5 +353,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // glyph.
   { id: 'ASSEMBLYDELETE', labelKey: 'bim.assembly.delete', icon: 'bimErase', group: 'draw' },
   { id: 'ASSEMBLYLIST', labelKey: 'bim.assembly.title', icon: 'bimBlock', group: 'draw' },
+  // Round-28 BIM: rename a stored assembly grouping marker. Appended last so
+  // no shipped row moves; the label is the panel's rename copy and the icon
+  // reuses the edit glyph.
+  { id: 'ASSEMBLYRENAME', labelKey: 'bim.assembly.rename', icon: 'bimBedit', group: 'draw' },
 
 ]);

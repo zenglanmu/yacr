@@ -9,7 +9,7 @@ use crate::grips::GripId;
 
 mod arch;
 mod assembly;
-pub use assembly::{AssemblyDeleteInput, AssemblyInput};
+pub use assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
 mod component_pattern;
 mod family_type;
 pub use family_type::FamilyTypeInput;

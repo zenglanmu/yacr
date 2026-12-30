@@ -216,6 +216,15 @@ test('round-27 ASSEMBLYDELETE and ASSEMBLYLIST are suggested by prefix and marke
   }
 });
 
+test('round-28 ASSEMBLYRENAME is suggested by prefix and marked supported', () => {
+  for (const query of ['ASSEMBLYRENAME', 'ASSEMBLYREN', 'ASSEMBLYR', 'ASSEMBLY', 'ASSEMBL', 'ASS']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'ASSEMBLYRENAME');
+    assert.ok(row, `ASSEMBLYRENAME is suggested for ${query}`);
+    assert.equal(row.supported, true, `ASSEMBLYRENAME is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

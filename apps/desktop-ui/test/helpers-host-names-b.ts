@@ -211,6 +211,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'ASSEMBLY',
   // Round-27 BIM assembly delete and list management.
   'ASSEMBLYDELETE', 'ASSEMBLYLIST',
+  // Round-28 BIM assembly rename.
+  'ASSEMBLYRENAME',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

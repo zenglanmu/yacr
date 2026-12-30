@@ -535,6 +535,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // Round-27 BIM assembly delete and list.
             "ASSEMBLYDELETE",
             "ASSEMBLYLIST",
+            // Round-28 BIM assembly rename.
+            "ASSEMBLYRENAME",
         ]
     );
     assert_eq!(
