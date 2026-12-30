@@ -1,0 +1,21 @@
+/* The BIM assembly panel (`ASSEMBLY <name...>`). */
+.bim-assembly {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bim-assembly__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-assembly__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-assembly__name { width: 12rem; }
+.bim-assembly__error { margin: 0; }
