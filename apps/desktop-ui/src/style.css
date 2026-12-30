@@ -5309,6 +5309,22 @@ button, input, select { font: inherit; color: inherit; }
 :root[data-domain="bim"] .drawing-sheets__row { flex-direction: column; align-items: stretch; padding-left: 0; }
 :root[data-domain="mechanical"] .drawing-sheets__row.is-active,
 :root[data-domain="bim"] .drawing-sheets__row.is-active { background: var(--row-hover); }
+:root[data-domain="mechanical"] .drawing-sheets__toolbar,
+:root[data-domain="bim"] .drawing-sheets__toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+:root[data-domain="mechanical"] .drawing-sheets__toolbar .sw-tree__count,
+:root[data-domain="bim"] .drawing-sheets__toolbar .sw-tree__count {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 :root[data-domain="mechanical"] .drawing-sheets__select,
 :root[data-domain="bim"] .drawing-sheets__select {
   display: flex;
@@ -5331,9 +5347,16 @@ button, input, select { font: inherit; color: inherit; }
 :root[data-domain="mechanical"] .drawing-sheets__row.is-active .drawing-sheets__name,
 :root[data-domain="bim"] .drawing-sheets__row.is-active .drawing-sheets__name { font-weight: 600; }
 :root[data-domain="mechanical"] .drawing-sheets__meta,
-:root[data-domain="bim"] .drawing-sheets__meta { margin-left: auto; color: var(--text-muted); font-size: 10px; }
+:root[data-domain="bim"] .drawing-sheets__meta {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
 :root[data-domain="mechanical"] .drawing-sheets__format,
 :root[data-domain="bim"] .drawing-sheets__format {
+  flex: 0 0 auto;
   margin-left: auto;
   height: 20px;
   min-width: 0;
@@ -5348,7 +5371,12 @@ button, input, select { font: inherit; color: inherit; }
 :root[data-domain="mechanical"] .drawing-sheets__format:focus-visible,
 :root[data-domain="bim"] .drawing-sheets__format:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 :root[data-domain="mechanical"] .drawing-sheets__new,
-:root[data-domain="bim"] .drawing-sheets__new { margin-left: 2px; }
+:root[data-domain="bim"] .drawing-sheets__new {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+}
 :root[data-domain="mechanical"] .drawing-sheets__line,
 :root[data-domain="bim"] .drawing-sheets__line { display: flex; align-items: center; gap: 2px; min-width: 0; }
 :root[data-domain="mechanical"] .drawing-sheets__line .drawing-sheets__select,
@@ -5358,10 +5386,12 @@ button, input, select { font: inherit; color: inherit; }
 :root[data-domain="mechanical"] .drawing-sheets__action,
 :root[data-domain="bim"] .drawing-sheets__action {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -5395,19 +5425,24 @@ button, input, select { font: inherit; color: inherit; }
 :root[data-domain="mechanical"] .drawing-sheet-format,
 :root[data-domain="bim"] .drawing-sheet-format {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  gap: 4px 6px;
+  min-width: 0;
   padding: 2px 0;
 }
 :root[data-domain="mechanical"] .drawing-sheet-format__label,
 :root[data-domain="bim"] .drawing-sheet-format__label {
+  flex: 0 0 auto;
   margin-right: auto;
   color: var(--text-muted);
   font-size: 10px;
+  white-space: nowrap;
 }
 :root[data-domain="mechanical"] .drawing-sheet-format__apply,
 :root[data-domain="bim"] .drawing-sheet-format__apply {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 4px;
   color: var(--text-muted);
@@ -5417,16 +5452,29 @@ button, input, select { font: inherit; color: inherit; }
 }
 :root[data-domain="mechanical"] .drawing-sheet-format__apply input,
 :root[data-domain="bim"] .drawing-sheet-format__apply input { margin: 0; }
+:root[data-domain="mechanical"] .drawing-sheet-format__grid,
+:root[data-domain="bim"] .drawing-sheet-format__grid {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 0;
+}
 :root[data-domain="mechanical"] .drawing-sheet-format__button,
 :root[data-domain="bim"] .drawing-sheet-format__button {
-  height: 20px;
-  padding: 0 4px;
+  min-width: 0;
+  min-height: 24px;
+  height: 24px;
+  padding: 0 2px;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: var(--field);
   color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 :root[data-domain="mechanical"] .drawing-sheet-format__button:hover:not(:disabled),
@@ -5444,9 +5492,11 @@ button, input, select { font: inherit; color: inherit; }
 }
 :root[data-domain="mechanical"] .drawing-sheet-format__current,
 :root[data-domain="bim"] .drawing-sheet-format__current {
-  margin-left: 2px;
+  flex: 0 0 auto;
+  margin-left: 0;
   color: var(--text-muted);
   font-size: 10px;
+  white-space: nowrap;
 }
 :root[data-domain="mechanical"] .drawing-fields,
 :root[data-domain="bim"] .drawing-fields { display: flex; flex-direction: column; gap: 5px; }
