@@ -135,6 +135,15 @@ export function parseCadStatus(value: unknown): CadStatus {
       || status.viewFilters.some(entry => typeof entry !== 'string'))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The session's active view-filter names are optional for older hosts and
+  // omitted when no filter is active. When present they must be an array of
+  // strings (an empty array is legal); `null`, a non-array or any non-string
+  // element is refused, never coerced.
+  if (status.activeViewFilters !== undefined
+    && (!Array.isArray(status.activeViewFilters)
+      || status.activeViewFilters.some(entry => typeof entry !== 'string'))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The document global parameters are optional for older hosts and omitted
   // when the drawing stores no global-parameter table. When present they must
   // be an array of `name = value` strings (an empty array is legal); `null`, a

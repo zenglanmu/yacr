@@ -870,6 +870,7 @@ mod bim_r19_detail_level;
 mod bim_r20_area_tag;
 mod bim_r20_view_template_detail;
 mod bim_r21_schedule_refresh;
+mod bim_r22_view_template_filters;
 mod bim_r5_precast_a;
 mod bim_r5_precast_b;
 mod bim_r5_sitesplit;

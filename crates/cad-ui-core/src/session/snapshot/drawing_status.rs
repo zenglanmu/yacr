@@ -51,6 +51,9 @@ pub(super) struct DrawingStatus {
     /// The drawing's view-filter names (`tables/view-filters.json` rows, sorted
     /// by name), or `None` without a view filter table/document.
     pub(super) view_filters: Option<Vec<String>>,
+    /// The session's active view-filter names (sorted by name, unique), or
+    /// `None` when no filter is active.
+    pub(super) active_view_filters: Option<Vec<String>>,
     /// The drawing's keynote library (`tables/keynote-library.json` rows,
     /// sorted by key) as `key = text` entries, or `None` without a keynote
     /// library table/document.
@@ -377,6 +380,17 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.view_filters())
             .map(|table| table.names());
+        let active_view_filters = {
+            let active = &c.session.active_view_filters;
+            if active.is_empty() {
+                None
+            } else {
+                let mut sorted = active.clone();
+                sorted.sort();
+                sorted.dedup();
+                Some(sorted)
+            }
+        };
         let keynote_library = drawing
             .as_deref()
             .and_then(|database| database.keynote_library())
@@ -545,6 +559,7 @@ impl CadSession {
             worksets,
             view_templates,
             view_filters,
+            active_view_filters,
             keynote_library,
             global_parameters,
             active_design_option,

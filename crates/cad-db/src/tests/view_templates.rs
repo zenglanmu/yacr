@@ -554,3 +554,219 @@ fn detail_level_participates_in_noop_and_patch_inverse() {
         Some("coarse")
     );
 }
+
+fn filter_template(name: &str, filters: Vec<&str>) -> ViewTemplate {
+    template(name)
+        .with_filters(Some(filters.into_iter().map(str::to_string).collect()))
+        .expect("valid filters")
+}
+
+#[test]
+fn filters_round_trip_and_old_rows_omit_the_key() {
+    let mut db = empty_db();
+    let old = template("Old");
+    let old_row = old.to_json();
+    assert!(
+        old_row.get("filters").is_none(),
+        "an old row never writes filters: {old_row}"
+    );
+    assert_eq!(
+        ViewTemplate::from_json(&old_row).expect("old row"),
+        old,
+        "a row without filters decodes as None"
+    );
+
+    let filtered = filter_template("Plan", vec!["Alpha", "Zeta"]);
+    let row = filtered.to_json();
+    assert_eq!(row["filters"], serde_json::json!(["Alpha", "Zeta"]));
+    assert_eq!(
+        ViewTemplate::from_json(&row).expect("filter row round-trip"),
+        filtered
+    );
+    // A recorded empty list is distinct from an old row with no key and still
+    // writes an empty array.
+    let empty = template("Empty")
+        .with_filters(Some(Vec::new()))
+        .expect("empty list");
+    let empty_row = empty.to_json();
+    assert_eq!(empty_row["filters"], serde_json::json!([]));
+    let decoded_empty = ViewTemplate::from_json(&empty_row).expect("empty list round-trip");
+    assert_eq!(decoded_empty, empty);
+    assert!(
+        decoded_empty.filters.is_some(),
+        "an explicit empty list stays Some([]), never None"
+    );
+    let mut without_key = empty_row.clone();
+    without_key.as_object_mut().unwrap().remove("filters");
+    assert_eq!(
+        ViewTemplate::from_json(&without_key)
+            .expect("old row")
+            .filters,
+        None
+    );
+
+    let with_filters = table(vec![old.clone(), filtered.clone()]);
+    assert!(with_filters.has_filters());
+    db.apply_view_templates(with_filters.clone(), TransactionId(1), "filters")
+        .expect("apply");
+    let decoded = snapshot(&db);
+    assert!(decoded.has_view_template_filters());
+    let rows = decoded
+        .tables
+        .get(TableKind::ViewTemplates)
+        .expect("table entry");
+    assert!(rows[0].get("filters").is_none(), "{:?}", rows[0]);
+    assert_eq!(rows[1]["filters"], serde_json::json!(["Alpha", "Zeta"]));
+    let loaded = DrawingDatabase::from_snapshot(&decoded).expect("load");
+    assert_eq!(loaded.view_templates(), Some(with_filters.clone()));
+
+    let plain = table(vec![old]);
+    assert!(!plain.has_filters());
+    let mut plain_db = empty_db();
+    plain_db
+        .apply_view_templates(plain, TransactionId(1), "old rows")
+        .expect("apply old rows");
+    let plain_snapshot = snapshot(&plain_db);
+    assert!(plain_snapshot.has_view_templates());
+    assert!(!plain_snapshot.has_view_template_detail_level());
+    assert!(!plain_snapshot.has_view_template_filters());
+}
+
+#[test]
+fn invalid_template_filters_are_refused_by_the_codec() {
+    let good = serde_json::json!({
+        "name": "Plan",
+        "visual_style": "SHADED",
+        "shadows_enabled": true,
+        "shadows_cast": false,
+        "scale": null,
+        "view_range": null
+    });
+    let too_many: Vec<String> = (0..65).map(|index| format!("F{index:03}")).collect();
+    let long_name = "a".repeat(65);
+    for (label, bad) in [
+        ("string", serde_json::json!("Alpha")),
+        ("null", serde_json::Value::Null),
+        ("number", serde_json::json!(1)),
+        ("object", serde_json::json!({ "Alpha": true })),
+        ("non-string element", serde_json::json!(["Alpha", 1])),
+        ("unsorted", serde_json::json!(["Zeta", "Alpha"])),
+        ("duplicate", serde_json::json!(["Alpha", "Alpha"])),
+        ("empty name", serde_json::json!([""])),
+        ("padded name", serde_json::json!([" Alpha"])),
+        ("control character", serde_json::json!(["bad\nname"])),
+        ("long name", serde_json::json!([long_name])),
+        ("too many", serde_json::json!(too_many)),
+    ] {
+        let mut row = good.clone();
+        row.as_object_mut()
+            .unwrap()
+            .insert("filters".into(), bad.clone());
+        let error =
+            ViewTemplate::from_json(&row).expect_err(&format!("{label} filters are refused"));
+        let text = format!("{error:?}");
+        assert!(
+            text.contains("viewtemplates.") && text.contains("filters"),
+            "{label}: {text}"
+        );
+    }
+    // Direct construction validates the same rules.
+    let error = template("Plan")
+        .with_filters(Some(vec!["Zeta".into(), "Alpha".into()]))
+        .expect_err("unsorted filters are refused");
+    assert!(
+        format!("{error:?}").contains("viewtemplates.filters"),
+        "{error:?}"
+    );
+    let error = template("Plan")
+        .with_filters(Some(vec!["Alpha".into(), "Alpha".into()]))
+        .expect_err("duplicate filters are refused");
+    assert!(
+        format!("{error:?}").contains("viewtemplates.filters"),
+        "{error:?}"
+    );
+
+    let mut db = empty_db();
+    db.apply_view_templates(
+        table(vec![filter_template("Plan", vec!["Alpha"])]),
+        TransactionId(1),
+        "seed",
+    )
+    .unwrap();
+    let mut bad_snapshot = snapshot(&db);
+    let mut row = bad_snapshot.tables.get(TableKind::ViewTemplates).unwrap()[0].clone();
+    row.as_object_mut()
+        .unwrap()
+        .insert("filters".into(), serde_json::json!(["Zeta", "Alpha"]));
+    bad_snapshot.tables.set(TableKind::ViewTemplates, vec![row]);
+    let error = DrawingDatabase::from_snapshot(&bad_snapshot).expect_err("unsorted filters");
+    assert!(
+        format!("{error:?}").contains("tables/view-templates.json"),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn filters_participate_in_noop_and_patch_inverse() {
+    let mut db = empty_db();
+    let alpha = table(vec![filter_template("Plan", vec!["Alpha"])]);
+    db.apply_view_templates(alpha.clone(), TransactionId(1), "first")
+        .unwrap();
+    let revision = db.revision();
+    let error = db
+        .apply_view_templates(alpha, TransactionId(2), "same")
+        .expect_err("identical filter content is a no-op");
+    assert!(
+        format!("{error:?}").contains("viewtemplates.no_change"),
+        "{error:?}"
+    );
+    assert_eq!(db.revision(), revision);
+    // Adding a second name and clearing the list are both distinct content.
+    let both = table(vec![filter_template("Plan", vec!["Alpha", "Zeta"])]);
+    let patch = ViewTemplatesPatch {
+        before: db.view_templates(),
+        after: Some(both.clone()),
+    };
+    db.apply_view_templates_patches(std::slice::from_ref(&patch), TransactionId(3), "add filter")
+        .expect("forward");
+    assert_eq!(
+        db.view_templates().unwrap().get("Plan").unwrap().filters,
+        Some(vec!["Alpha".to_string(), "Zeta".to_string()])
+    );
+    db.apply_view_templates_patches(
+        std::slice::from_ref(&patch.inverse()),
+        TransactionId(4),
+        "undo",
+    )
+    .expect("inverse");
+    assert_eq!(
+        db.view_templates().unwrap().get("Plan").unwrap().filters,
+        Some(vec!["Alpha".to_string()])
+    );
+    // Clearing the list (Some([])) is expressible and reversible too.
+    let cleared = table(vec![filter_template("Plan", vec![])]);
+    let clear_patch = ViewTemplatesPatch {
+        before: db.view_templates(),
+        after: Some(cleared.clone()),
+    };
+    db.apply_view_templates_patches(
+        std::slice::from_ref(&clear_patch),
+        TransactionId(5),
+        "clear filters",
+    )
+    .expect("clear");
+    assert_eq!(
+        db.view_templates().unwrap().get("Plan").unwrap().filters,
+        Some(Vec::new())
+    );
+    db.apply_view_templates_patches(
+        std::slice::from_ref(&clear_patch.inverse()),
+        TransactionId(6),
+        "undo clear",
+    )
+    .expect("undo clear");
+    assert_eq!(
+        db.view_templates().unwrap().get("Plan").unwrap().filters,
+        Some(vec!["Alpha".to_string()])
+    );
+}

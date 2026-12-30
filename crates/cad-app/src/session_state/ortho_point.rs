@@ -24,6 +24,7 @@ impl SessionState {
             feature_history: Vec::new(),
             layer_overrides: LayerOverrideSet::new(),
             hidden_entities: SelectionSet::new(),
+            active_view_filters: Vec::new(),
             refedit: RefEditSession::default(),
             ssx_filter: crate::ssx::SsxFilter::default(),
             layer_history: LayerOverrideHistory::new(),

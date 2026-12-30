@@ -97,6 +97,8 @@ export interface CadStatus {
   readonly viewTemplates?: readonly string[];
   /** Document view-filter names (`tables/view-filters.json` rows) in table order (sorted by name); absent without a view-filter table/document or on an older host. */
   readonly viewFilters?: readonly string[];
+  /** Session active view-filter names (sorted by name, unique); absent when no view filter is active in this session or on an older host. */
+  readonly activeViewFilters?: readonly string[];
   /** Document global parameters (`tables/global-parameters.json` rows) as `name = value` entries in table order (sorted by name); absent without a global-parameter table/document or on an older host. */
   readonly globalParameters?: readonly string[];
   /** Document keynote library (`tables/keynote-library.json` rows) as `key = text` entries in table order (sorted by key); absent without a keynote-library table/document or on an older host. */

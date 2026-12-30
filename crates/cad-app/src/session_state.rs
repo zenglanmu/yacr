@@ -56,6 +56,9 @@ mod sysvar_monitor;
 mod toggles;
 mod ucs;
 mod view_extras;
+// Session active view-filter names (`cad_status.activeViewFilters`), split out
+// so this file stays inside the code-size gate.
+mod view_filters;
 // The session `CVPORT` marker (one current viewport per paper layout), split
 // out so this file stays inside the code-size gate.
 mod viewport_marker;

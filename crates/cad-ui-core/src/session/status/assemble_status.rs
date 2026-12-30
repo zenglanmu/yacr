@@ -92,6 +92,9 @@ pub(crate) fn assemble_status(
         // `tables/view-filters.json` rows; `None` without a document or
         // without a view filter table.
         view_filters: None,
+        // Derived by `CadSession::snapshot` from the session active view-filter
+        // list; `None` when no filter is active.
+        active_view_filters: None,
         // Derived by `CadSession::snapshot` from the drawing's
         // `tables/keynote-library.json` rows; `None` without a document or
         // without a keynote library table.

@@ -123,6 +123,13 @@ fn detail_template_rows() -> Vec<Value> {
     rows
 }
 
+fn filter_template_rows() -> Vec<Value> {
+    let mut rows = template_rows();
+    rows[0]["filters"] = json!(["Alpha", "Zeta"]);
+    rows[1]["filters"] = json!([]);
+    rows
+}
+
 fn global_parameter_rows() -> Vec<Value> {
     vec![json!({ "name": "Width", "formula": "2 + 3", "value": 5.0 })]
 }
@@ -142,7 +149,7 @@ fn library_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_view_templates_is_minor_one_hundred_six() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 112);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 113);
     let rows = template_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 106);
@@ -297,6 +304,133 @@ fn a_document_with_only_old_view_template_rows_keeps_minor_one_hundred_six() {
     let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
     assert!(loaded.snapshot.has_view_templates());
     assert!(!loaded.snapshot.has_view_template_detail_level());
+    assert!(!loaded.snapshot.has_view_template_filters());
+}
+
+#[test]
+fn a_document_with_view_template_filters_is_minor_one_hundred_thirteen() {
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 113);
+    let rows = filter_template_rows();
+    let bytes = write_bytes(&snapshot(rows.clone()));
+    assert_eq!(manifest(&bytes)["format"]["minor"], 113);
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_view_templates());
+    assert!(loaded.snapshot.has_view_template_filters());
+    assert!(!loaded.snapshot.has_view_template_detail_level());
+    let stored = loaded
+        .snapshot
+        .tables
+        .get(TableKind::ViewTemplates)
+        .expect("view template rows");
+    assert_eq!(stored, rows.as_slice());
+    assert_eq!(stored[0]["filters"], json!(["Alpha", "Zeta"]));
+    assert_eq!(stored[1]["filters"], json!([]));
+}
+
+#[test]
+fn detail_rows_without_filters_still_keep_minor_one_hundred_twelve() {
+    let bytes = write_bytes(&snapshot(detail_template_rows()));
+    assert_eq!(manifest(&bytes)["format"]["minor"], 112);
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_view_template_detail_level());
+    assert!(!loaded.snapshot.has_view_template_filters());
+}
+
+#[test]
+fn a_document_with_older_tables_and_view_template_filters_is_minor_one_hundred_thirteen() {
+    let mut document = empty_snapshot();
+    document
+        .tables
+        .set(TableKind::GlobalParameters, global_parameter_rows());
+    document
+        .tables
+        .set(TableKind::ViewFilters, parameter_view_filter_rows());
+    document
+        .tables
+        .set(TableKind::KeynoteLibrary, library_rows());
+    let mut rows = filter_template_rows();
+    rows[0]["detail_level"] = json!("fine");
+    document.tables.set(TableKind::ViewTemplates, rows);
+    let bytes = write_bytes(&document);
+    assert_eq!(
+        manifest(&bytes)["format"]["minor"],
+        113,
+        "filters sit on the top tier above detail(112)/keynote(111)/view-filter params(110)/\
+         global params(109)"
+    );
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_global_parameters());
+    assert!(loaded.snapshot.has_view_filter_params());
+    assert!(loaded.snapshot.has_keynote_library());
+    assert!(loaded.snapshot.has_view_template_detail_level());
+    assert!(loaded.snapshot.has_view_template_filters());
+}
+
+#[test]
+fn a_minor_one_hundred_twelve_archive_with_view_template_filters_is_refused() {
+    let bytes = with_minor(&write_bytes(&snapshot(filter_template_rows())), 112);
+    let mut source = MemorySource::new(bytes);
+    let error = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("a minor-112 archive carrying filters is refused");
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{error}"
+    );
+    let message = format!("{error}");
+    assert!(
+        message.contains("view-templates.json"),
+        "the refusal names the table: {message}"
+    );
+    assert!(
+        message.contains("113"),
+        "the refusal names the minor-113 tier: {message}"
+    );
+}
+
+#[test]
+fn a_minor_one_hundred_eleven_archive_with_view_template_filters_reports_one_hundred_thirteen() {
+    let mut rows = filter_template_rows();
+    rows[0]["detail_level"] = json!("fine");
+    let bytes = with_minor(&write_bytes(&snapshot(rows)), 111);
+    let mut source = MemorySource::new(bytes);
+    let error = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect_err("a pre-113 archive carrying filters is refused");
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{error}"
+    );
+    let message = format!("{error}");
+    assert!(
+        message.contains("view-templates.json") && message.contains("113"),
+        "the filters gate runs first and names the minor-113 tier: {message}"
+    );
+}
+
+#[test]
+fn a_minor_one_hundred_twelve_archive_with_old_or_detail_view_template_rows_still_opens() {
+    let old = with_minor(&write_bytes(&snapshot(template_rows())), 112);
+    let mut source = MemorySource::new(old);
+    let loaded = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect("old rows at 112 open");
+    assert!(loaded.snapshot.has_view_templates());
+    assert!(!loaded.snapshot.has_view_template_detail_level());
+    assert!(!loaded.snapshot.has_view_template_filters());
+
+    let detail = with_minor(&write_bytes(&snapshot(detail_template_rows())), 112);
+    let mut source = MemorySource::new(detail);
+    let loaded = ZipDocumentStore::new()
+        .read(&mut source)
+        .expect("detail rows without filters at 112 open");
+    assert!(loaded.snapshot.has_view_template_detail_level());
+    assert!(!loaded.snapshot.has_view_template_filters());
 }
 
 #[test]

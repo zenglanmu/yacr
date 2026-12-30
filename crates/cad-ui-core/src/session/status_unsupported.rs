@@ -35,6 +35,7 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No document means no view templates either.
         view_templates: None,
         view_filters: None,
+        active_view_filters: None,
         // No document means no keynote library either.
         keynote_library: None,
         // No document means no global parameters either.

@@ -1,5 +1,6 @@
 //! `tables/view-templates.json` row-array codec (document-level view templates,
-//! `.ymodel` minor 106; rows carrying `detail_level` require minor 112).
+//! `.ymodel` minor 106; rows carrying `detail_level` require minor 112 and rows
+//! carrying `filters` require minor 113).
 //!
 //! The table is one row array of named view templates (see [`ViewTemplates`]).
 //! The writer emits the table only when a table exists, so an absent table
