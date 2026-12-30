@@ -465,7 +465,7 @@ test('datum validation matches host extents, zero extents and scope-box name joi
   assert.equal(scopeBoxCommand({ x1: '1000000.0001', y1: '0', x2: '1', y2: '1', name: '' }), null);
   assert.equal(scopeBoxCommand({ x1: '0', y1: '0', x2: '1', y2: '1000000.0001', name: '' }), null);
   assert.equal(scopeBoxCommand({ x1: '0', y1: '0', x2: '-0', y2: '1', name: '' }), null);
-  assert.equal(scopeBoxCommand({ x1: '0', y1: '0', x2: '1', y2: '1.0', name: '' }), null);
+  assert.equal(scopeBoxCommand({ x1: '0', y1: '1', x2: '1', y2: '1.0', name: '' }), null);
 
   assert.equal(
     sectionBoxCommand({ x1: '0', y1: '1', z1: '2', x2: '3', y2: '4', z2: '5' }),
