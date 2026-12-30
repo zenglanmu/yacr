@@ -145,7 +145,7 @@ fn set_detail(app: &mut Application, session: &mut SessionState, level: DetailLe
     .expect("DETAIL");
 }
 
-fn detail(app: &Application, session: &SessionState, name: &str) -> Option<String> {
+fn detail(app: &Application, _session: &SessionState, name: &str) -> Option<String> {
     stored(app)
         .and_then(|table| table.get(name).cloned())
         .and_then(|template| template.detail_level)
