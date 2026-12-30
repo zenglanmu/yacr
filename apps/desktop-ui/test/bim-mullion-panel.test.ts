@@ -403,7 +403,7 @@ test('the panel dispatches through useShell and keeps the contracted source shap
     assert.match(select, /value=\{orientation\}/);
     assert.match(select, /title=\{t\('bim\.mullion\.orientation'\)\}/);
     assert.match(select, /aria-label=\{t\('bim\.mullion\.orientation'\)\}/);
-    assert.match(select, /onChange=\{event => changeOrientation/);
+    assert.match(select, /onChange=\{event =>\s*changeOrientation/);
   }
   const options = tags(source, 'option');
   assert.equal(options.length, 2, 'two orientation options');
