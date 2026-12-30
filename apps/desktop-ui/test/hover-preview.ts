@@ -311,7 +311,8 @@ test('the status bar renders the read-only space chip after the coordinates and 
   const source = await readModule('components/StatusBar.tsx');
   assert.ok(source.includes('statusBarSpaceLabel(shell.status, t)'));
   assert.ok(source.includes('className="statusbar__space"'));
-  assert.ok(source.includes("aria-label={t('status.space.aria')}"));
+  assert.ok(source.includes("aria-label={`${t('status.space.aria')}: ${spaceLabel}`}"),
+    'the space chip announces the active space name with its generic label');
   assert.ok(source.includes("title={`${t('status.space.aria')}: ${spaceLabel}`}"));
   const at = needle => {
     const index = source.indexOf(needle);
