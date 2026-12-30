@@ -390,9 +390,13 @@ test('row and header controls expose titles, aria states, busy guards and stable
   assert.ok(palette.includes('visibleColumns.map(key => {'));
   assert.ok(palette.includes('<span\n                    key={key}') || palette.includes('key={key}'));
   assert.ok(row.includes('{columns.map(key => <React.Fragment key={key}>{renderCell(key)}</React.Fragment>)}'));
-  assert.ok(row.includes('key={flag.key}'));
-  assert.ok(row.includes('key={attribute.key}'));
   assert.equal(row.includes('key={index}'), false, 'the row never keys by index');
+  // The flag and read-only-attribute maps live in `LayerDetails`, keyed by
+  // their own stable identity fields, never by the array index.
+  const details = await readModule('components/LayerDetails.tsx');
+  assert.ok(details.includes('key={flag.key}'));
+  assert.ok(details.includes('key={attribute.key}'));
+  assert.equal(details.includes('key={index}'), false, 'the details line never keys by index');
   const pane = await readModule('components/LayersFilterPane.tsx');
   assert.ok(pane.includes('key={entry.id}'));
   assert.ok(pane.includes('key={key}'));
@@ -483,7 +487,7 @@ test('the BIM Visibility/Graphics entry opens the real LAYER palette only with a
   // own and reads no store directly.
   assert.equal(bodies.includes('sharedLayersStore'), false);
   assert.equal(DIRECT_INVOKE.test(stripComments(bodies)), false);
-  assert.equal(bodies.includes('cad_'), false);
+  assert.equal(stripComments(bodies).includes('cad_'), false);
 });
 
 // --- CSS ----------------------------------------------------------------
