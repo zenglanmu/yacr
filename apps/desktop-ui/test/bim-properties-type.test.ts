@@ -174,6 +174,15 @@ test('the Type Properties section renders real parameters and falls back to the 
   assert.equal(source.includes('type_no_parameters'), false);
   assert.ok(source.includes("t('bim.dock.properties.type')"));
   assert.ok(source.includes('onClick={() => shell.runAction(SHELL_ACTIONS.properties)}'));
+  // The fallback sentence names the live Type Selector instead of denying
+  // type switching.
+  for (const locale of ['zh-CN', 'en']) {
+    const catalog = await readCatalog(locale);
+    const copy = catalog['bim.dock.properties.type_pending'];
+    assert.ok(copy.trim().length > 0, `${locale} keeps the fallback copy`);
+    assert.doesNotMatch(copy, /暂不支持|not supported/i, `${locale} denies no capability`);
+    assert.match(copy, locale === 'zh-CN' ? /类型选择器/ : /Type Selector/i);
+  }
 });
 
 test('the Type Properties model and markup do no I/O, write no local state and use no product names', async () => {
