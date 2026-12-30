@@ -19,7 +19,7 @@ export function normalizedPhasingName(name: string): string | null {
   if ([...trimmed].length > PHASING_NAME_MAX_CHARS) return null;
   for (let index = 0; index < trimmed.length; index += 1) {
     const code = trimmed.charCodeAt(index);
-    if (code < 0x20 || code === 0x7f) return null;
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return null;
   }
   return trimmed;
 }

@@ -31,7 +31,7 @@ export function normalizedColorSchemeLabel(label: string): string | null {
   if (chars.length > COLOR_SCHEME_LABEL_MAX_CHARS) return null;
   for (const char of chars) {
     const code = char.codePointAt(0) ?? 0;
-    if (code < 0x20 || code === 0x7f) return null;
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return null;
   }
   return trimmed;
 }

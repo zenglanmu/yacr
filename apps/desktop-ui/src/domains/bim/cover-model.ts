@@ -40,10 +40,10 @@ export function parseCoverDistance(input: number | string): number | null {
 function normalizedName(name: string): string | null {
   const trimmed = name.trim();
   if (trimmed.length === 0) return '';
-  if (trimmed.length > COVER_NAME_MAX_CHARS) return null;
+  if ([...trimmed].length > COVER_NAME_MAX_CHARS) return null;
   for (let index = 0; index < trimmed.length; index += 1) {
     const code = trimmed.charCodeAt(index);
-    if (code < 0x20 || code === 0x7f) return null;
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return null;
   }
   return trimmed;
 }

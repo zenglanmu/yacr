@@ -35,7 +35,11 @@ test('the color scheme panel emits COLORSCHEME <label> <min> <max> <color>', () 
 test('rule labels, bounds and colors normalize like the host validation', () => {
   assert.equal(normalizedColorSchemeLabel('  Small  '), 'Small');
   assert.equal(normalizedColorSchemeLabel('a'.repeat(COLOR_SCHEME_LABEL_MAX_CHARS)), 'a'.repeat(COLOR_SCHEME_LABEL_MAX_CHARS));
-  for (const bad of ['', '   ', 'bad\nlabel', 'bad\u0001label', 'a'.repeat(COLOR_SCHEME_LABEL_MAX_CHARS + 1)]) {
+  for (const bad of [
+    '', '   ', 'bad\nlabel', 'bad\u0001label',
+    'bad\u007flabel', 'bad\u0080label', 'bad\u009flabel',
+    'a'.repeat(COLOR_SCHEME_LABEL_MAX_CHARS + 1),
+  ]) {
     assert.equal(normalizedColorSchemeLabel(bad), null, JSON.stringify(bad));
   }
   assert.equal(normalizedColorSchemeColor('#3c6e9a'), '#3C6E9A');

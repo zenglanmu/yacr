@@ -20,7 +20,10 @@ test('the phasing panel emits PHASING <name>', () => {
   assert.equal(phasingCommand('  Existing  '), 'PHASING Existing');
   assert.equal(phasingCommand('As-Built'), 'PHASING As-Built');
   assert.equal(phasingCommand('a'.repeat(PHASING_NAME_MAX_CHARS)), `PHASING ${'a'.repeat(PHASING_NAME_MAX_CHARS)}`);
-  for (const bad of ['', '   ', '\t\n', 'a'.repeat(PHASING_NAME_MAX_CHARS + 1), 'bad\nname', 'bad\u0001name']) {
+  for (const bad of [
+    '', '   ', '\t\n', 'a'.repeat(PHASING_NAME_MAX_CHARS + 1), 'bad\nname', 'bad\u0001name',
+    'bad\u007fname', 'bad\u0080name', 'bad\u009fname',
+  ]) {
     assert.equal(phasingCommand(bad), null, JSON.stringify(bad));
   }
 });
@@ -31,6 +34,9 @@ test('phase names normalize like the host validation', () => {
   assert.equal(normalizedPhasingName(''), null);
   assert.equal(normalizedPhasingName('   '), null);
   assert.equal(normalizedPhasingName('bad\nname'), null);
+  assert.equal(normalizedPhasingName('bad\u007fname'), null);
+  assert.equal(normalizedPhasingName('bad\u0080name'), null);
+  assert.equal(normalizedPhasingName('bad\u009fname'), null);
   assert.equal(normalizedPhasingName('a'.repeat(PHASING_NAME_MAX_CHARS + 1)), null);
 });
 
