@@ -13,9 +13,9 @@
 use super::*;
 use crate::layers::LayerOverrideSet;
 use crate::render_scene::{CadSceneController, DisplaySettings};
-use cad_representation::SpaceSelection;
 use cad_db::{DrawingDatabase, DrawingDatabaseBuilder};
 use cad_domain::{DatabaseId, ObjectId, Revision};
+use cad_representation::SpaceSelection;
 
 fn document_drawing(app: &Application) -> &DrawingDatabase {
     &app.workspace.documents[&DocumentId(1)].drawing
