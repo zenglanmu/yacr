@@ -96,6 +96,8 @@ const {
   FAMILYTYPE: _familyTypeGrammar,
   PROJECTINFO: _projectInfoGrammar,
   ASSEMBLY: _assemblyGrammar,
+  ASSEMBLYDELETE: _assemblyDeleteGrammar,
+  ASSEMBLYLIST: _assemblyListGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -679,4 +681,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // Round-26 BIM: the static assembly grouping marker. Appended after
   // `PROJECTINFO` so the table order matches the Rust `ARGUMENT_SELECTORS`.
   ASSEMBLY: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLY,
+  // Round-27 BIM: the assembly delete and list management commands. Appended
+  // after `ASSEMBLY` so the table order matches the Rust `ARGUMENT_SELECTORS`.
+  ASSEMBLYDELETE: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLYDELETE,
+  ASSEMBLYLIST: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLYLIST,
 });

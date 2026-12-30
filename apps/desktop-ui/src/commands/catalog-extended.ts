@@ -347,5 +347,11 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // shipped row moves; the label is the panel's own title and the icon reuses
   // the block glyph.
   { id: 'ASSEMBLY', labelKey: 'bim.assembly.title', icon: 'bimBlock', group: 'draw' },
+  // Round-27 BIM: the assembly delete and list management commands. Appended
+  // last so no shipped row moves; the delete row uses the panel's delete
+  // copy and the erase glyph, the list row reuses the panel title and block
+  // glyph.
+  { id: 'ASSEMBLYDELETE', labelKey: 'bim.assembly.delete', icon: 'bimErase', group: 'draw' },
+  { id: 'ASSEMBLYLIST', labelKey: 'bim.assembly.title', icon: 'bimBlock', group: 'draw' },
 
 ]);

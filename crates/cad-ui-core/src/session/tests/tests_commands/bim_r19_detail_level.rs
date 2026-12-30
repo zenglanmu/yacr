@@ -43,22 +43,22 @@ fn detail_is_a_canonical_shared_base_command_with_one_table_row() {
     );
     assert!(ARGUMENT_SELECTORS.contains(&DETAIL_SELECTOR));
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 8..ARGUMENT_SELECTORS.len() - 7],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 10..ARGUMENT_SELECTORS.len() - 9],
         &[DETAIL_SELECTOR][..],
         "DETAIL stays directly before the round-20 selectors so no shipped selector row moves"
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 7..ARGUMENT_SELECTORS.len() - 5],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 7],
         &["AREATAG", "SPACETAG"][..],
         "the round-20 selectors stay in place"
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 5..ARGUMENT_SELECTORS.len() - 4],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 7..ARGUMENT_SELECTORS.len() - 6],
         &["SCHEDULEREFRESH"][..],
         "the round-21 selector stays in place"
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 3],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 5],
         &["LEGENDREFRESH"][..],
         "the round-22 selector is appended last"
     );

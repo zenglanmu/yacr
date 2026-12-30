@@ -875,6 +875,7 @@ mod bim_r22_view_template_filters;
 mod bim_r23_family_type_manage;
 mod bim_r25_project_info;
 mod bim_r26_assembly;
+mod bim_r27_assembly_manage;
 mod bim_r5_precast_a;
 mod bim_r5_precast_b;
 mod bim_r5_sitesplit;

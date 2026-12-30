@@ -209,6 +209,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'PROJECTINFO',
   // Round-26 BIM assembly grouping marker.
   'ASSEMBLY',
+  // Round-27 BIM assembly delete and list management.
+  'ASSEMBLYDELETE', 'ASSEMBLYLIST',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

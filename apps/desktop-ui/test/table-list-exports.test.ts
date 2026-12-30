@@ -70,12 +70,12 @@ test('the list-export builders keep the typed path and mirror the host .csv gram
 });
 
 test('both selectors are admitted argument commands with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 421);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 423);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'SCHEDULEREFRESH');
   for (const { id } of COMMANDS) {
     assert.ok(id in ARGUMENT_COMMANDS, id);
     assert.equal(ARGUMENT_COMMANDS[id].parse('out.csv'), true, id);
@@ -132,8 +132,8 @@ test('the catalog advertises both list exports with bilingual labels', async () 
     );
     assert.equal(zh[labelKey], zhCopy, `zh ${labelKey}`);
     assert.equal(en[labelKey], enCopy, `en ${labelKey}`);
-  assert.equal(Object.keys(zh).length, 11485);
-  assert.equal(Object.keys(en).length, 11485);
+  assert.equal(Object.keys(zh).length, 11488);
+  assert.equal(Object.keys(en).length, 11488);
   }
 });
 

@@ -47,6 +47,9 @@ impl Application {
             CommandId::CheckSystems => self.check_systems(session, command),
             CommandId::SystemBrowser => self.system_browser(session, command),
             CommandId::MaterialTakeoff => self.material_takeoff(session, command),
+            // `ASSEMBLYLIST` is a read-only report (Viewer-legal): no write,
+            // change set, revision or undo step.
+            CommandId::AssemblyList => self.assembly_list(session, command),
             CommandId::MeasureGeom => self.measure_geom(session, command),
             CommandId::FitDrawing => self.fit_drawing(session, command),
             CommandId::RestoreLayers => {

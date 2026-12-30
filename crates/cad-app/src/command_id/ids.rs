@@ -1185,6 +1185,11 @@ pub enum CommandId {
     /// `ASSEMBLY <name...>` (Work-only): create one static model-space
     /// assembly grouping marker for the selected BIM elements.
     Assembly,
+    /// `ASSEMBLYDELETE <name...>` (Work-only): delete one static model-space
+    /// assembly grouping marker and its BIM block.
+    AssemblyDelete,
+    /// `ASSEMBLYLIST` (read-only): list the stored assembly markers.
+    AssemblyList,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

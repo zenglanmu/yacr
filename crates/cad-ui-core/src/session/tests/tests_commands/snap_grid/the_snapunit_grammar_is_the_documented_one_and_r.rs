@@ -532,6 +532,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The round-25 BIM document project information.
             "PROJECTINFO",
             "ASSEMBLY",
+            // Round-27 BIM assembly delete and list.
+            "ASSEMBLYDELETE",
+            "ASSEMBLYLIST",
         ]
     );
     assert_eq!(

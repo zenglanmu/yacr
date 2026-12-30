@@ -298,6 +298,12 @@ pub const PROJECTINFO_SELECTOR: &str = "PROJECTINFO";
 /// `ASSEMBLY <name...>`: create one static model-space assembly grouping
 /// marker for the selected BIM elements.
 pub const ASSEMBLY_SELECTOR: &str = "ASSEMBLY";
+/// `ASSEMBLYDELETE <name...>`: delete one static model-space assembly grouping
+/// marker and its BIM block.
+pub const ASSEMBLYDELETE_SELECTOR: &str = "ASSEMBLYDELETE";
+/// `ASSEMBLYLIST`: list the stored static model-space assembly grouping
+/// markers (read-only).
+pub const ASSEMBLYLIST_SELECTOR: &str = "ASSEMBLYLIST";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -962,4 +968,8 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-26 BIM: the static assembly grouping marker (appended last so no
     // shipped row moves).
     ASSEMBLY_SELECTOR,
+    // Round-27 BIM: delete and list the static assembly grouping markers
+    // (appended last so no shipped row moves).
+    ASSEMBLYDELETE_SELECTOR,
+    ASSEMBLYLIST_SELECTOR,
 ];

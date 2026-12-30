@@ -1,4 +1,5 @@
-//! The round-26 BIM command row: the static assembly grouping marker.
+//! The round-26/27 BIM command rows: the static assembly grouping marker and
+//! its delete/list management commands.
 
 use super::Row;
 use cad_app::CommandId;
@@ -7,4 +8,9 @@ pub(super) const ROWS: &[Row] = &[
     // `ASSEMBLY <name...>`: create one static model-space assembly grouping
     // marker for the selected BIM elements.
     ("ASSEMBLY", CommandId::Assembly),
+    // `ASSEMBLYDELETE <name...>`: delete one stored assembly grouping marker
+    // and its BIM block.
+    ("ASSEMBLYDELETE", CommandId::AssemblyDelete),
+    // `ASSEMBLYLIST`: read-only report of the stored assembly markers.
+    ("ASSEMBLYLIST", CommandId::AssemblyList),
 ];

@@ -11483,5 +11483,8 @@
   "bim.assembly.hint": "Select BIM elements and enter a name to create an assembly.",
   "bim.assembly.name": "Assembly name",
   "bim.assembly.create": "Create Assembly",
-  "bim.assembly.invalid": "Enter a valid assembly name."
+  "bim.assembly.invalid": "Enter a valid assembly name.",
+  "bim.assembly.delete": "Delete Assembly",
+  "bim.assembly.empty": "No assemblies",
+  "bim.assembly.members": "{count} members"
 }

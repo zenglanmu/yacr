@@ -2,8 +2,9 @@
 //! plus the hosted `DOOR`/`WINDOW`/`OPENING` and the profile-based
 //! `FLOOR`/`ROOF`).
 
+use super::assembly::{AssemblyDeleteInput, AssemblyInput};
+use super::family_type::FamilyTypeInput;
 use super::project_info::ProjectInfoInput;
-use super::{assembly::AssemblyInput, family_type::FamilyTypeInput};
 use cad_domain::Point3;
 
 /// The architecture/datum/view command payloads.
@@ -169,8 +170,10 @@ pub enum ArchCommand {
     ProjectInfo(ProjectInfoInput),
     /// Round-26 BIM: one static assembly grouping marker.
     Assembly(AssemblyInput),
+    /// Round-27 BIM: delete an assembly marker or list the stored assemblies.
+    AssemblyDelete(AssemblyDeleteInput),
+    AssemblyList,
 }
-
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StairInput {
@@ -208,7 +211,6 @@ pub struct DuctInput {
     pub height: f64,
     pub name: Option<String>,
 }
-
 /// `PIPE|CONDUIT <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PipeInput {
@@ -232,7 +234,6 @@ pub struct ColumnInput {
     pub height: f64,
     pub name: Option<String>,
 }
-
 /// `WALL <x1> <y1> <x2> <y2> <thickness> <height> [name]`.
 ///
 /// The baseline is the wall's centre line; the footprint is `thickness` wide
@@ -247,7 +248,6 @@ pub struct WallInput {
     pub height: f64,
     pub name: Option<String>,
 }
-
 /// `LEVEL <elevation> [name]`: one named horizontal datum at `z = elevation`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LevelInput {

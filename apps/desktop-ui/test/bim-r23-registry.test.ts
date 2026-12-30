@@ -127,12 +127,12 @@ test('the round-23 command is host-admitted, catalogued, BIM-owned and in the ar
     ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command],
     `${ROW.command} shares the architecture grammar row`,
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 421, 'the argument table now has 421 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 423, 'the argument table now has 423 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'SCHEDULEREFRESH');
   const icons = await readModule('icons.tsx');
   assert.ok(icons.includes(`${ROW.icon}:`), `${ROW.icon} is an existing colored icon`);
 });
@@ -207,8 +207,8 @@ test('the six round-23 keys exist in both catalogs with the exact contracted cop
   assert.equal(Object.keys(NEW_KEYS).length, 6, 'the round adds exactly six new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11485, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11485, 'en key count');
+  assert.equal(Object.keys(zh).length, 11488, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11488, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh[ROW.labelKey], '族', 'the reused zh-CN families label');
   assert.equal(en[ROW.labelKey], 'Families', 'the reused en families label');

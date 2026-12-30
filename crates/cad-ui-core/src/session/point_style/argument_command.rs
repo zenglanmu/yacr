@@ -533,6 +533,13 @@ impl CadSession {
             }
             // The round-26 BIM typed line.
             super::super::commands::ASSEMBLY_SELECTOR => self.assembly_argument(argument, text),
+            // The round-27 BIM typed lines.
+            super::super::commands::ASSEMBLYDELETE_SELECTOR => {
+                self.assembly_delete_argument(argument, text)
+            }
+            super::super::commands::ASSEMBLYLIST_SELECTOR => {
+                self.assembly_list_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)
