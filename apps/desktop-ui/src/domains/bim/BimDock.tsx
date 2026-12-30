@@ -48,6 +48,14 @@ function MorePanel({
     details.current?.scrollIntoView({ block: 'nearest' });
     clearFocusedTrayPanel();
   }, [focused, panel.id]);
+  // A click expands the panel in place; scroll it into view after the open
+  // state commits so a panel near the bottom of the bounded strip does not
+  // grow below the visible fold.
+  useEffect(() => {
+    if (!open) return;
+    details.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
+  const title = panel.title ?? t(panel.titleKey);
   return (
     <details
       ref={details}
@@ -55,8 +63,12 @@ function MorePanel({
       open={open}
       onToggle={event => setOpen(event.currentTarget.open)}
     >
-      <summary className="bim-dock__more-summary">
-        {panel.title ?? t(panel.titleKey)}
+      <summary
+        className="bim-dock__more-summary"
+        aria-expanded={open}
+        title={title}
+      >
+        <span className="bim-dock__more-title">{title}</span>
       </summary>
       {open ? <div className="bim-dock__more-body">{renderPanel(panel)}</div> : null}
     </details>

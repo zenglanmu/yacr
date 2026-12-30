@@ -314,28 +314,43 @@ test('Project Browser pins a 25px search, 22px group lines and 20px item lines',
   assert.equal(activeGroup['box-shadow'], 'inset 0 0 0 1px #c4c4c4');
 });
 
-test('remaining tray panels use the same 20px title bars, chevrons and 21px inputs', async () => {
+test('remaining tray panels use 24px summary bars, fixed chevrons and 21px inputs', async () => {
   const css = await readModule('domains/bim/dock.css');
 
   const more = declarations(css, '.bim-dock__more');
+  assert.equal(more.flex, '0 1 auto');
+  assert.equal(more['min-height'], '0');
+  assert.equal(more['max-height'], '38%');
+  assert.equal(more['overflow-x'], 'hidden');
+  assert.equal(more['overflow-y'], 'auto');
+  assert.equal(more['overscroll-behavior'], 'contain');
   assert.equal(more['border-top'], '1px solid var(--bim-dock-head-rule)');
   assert.equal(more.background, 'var(--bim-dock-body-bg)');
 
   const panel = declarations(css, '.bim-dock__more-panel');
+  assert.equal(panel['min-width'], '0');
   assert.equal(panel['border-bottom'], '1px solid var(--bim-dock-head-rule)');
 
   const summary = declarations(css, '.bim-dock__more-summary');
-  assert.equal(summary['min-height'], '20px');
-  assert.equal(summary.padding, '0 6px 0 18px');
+  assert.equal(summary['min-width'], '0');
+  assert.equal(summary['min-height'], '24px');
+  assert.equal(summary.padding, '0 6px');
   assert.equal(summary.background, 'var(--bim-dock-head-bg)');
   assert.equal(summary.color, 'var(--bim-dock-head-ink)');
   assert.equal(summary['font-size'], '11px');
   assert.equal(summary['font-weight'], '500');
   assert.equal(summary['list-style'], 'none');
   assert.equal(summary['letter-spacing'], '0');
+  assert.equal(summary['white-space'], 'nowrap');
+  assert.equal(summary.overflow, 'hidden');
+  assert.equal(summary['text-overflow'], 'ellipsis');
 
   const chevron = declarations(css, '.bim-dock__more-summary::before');
   assert.equal(chevron.content, "''");
+  assert.equal(chevron.flex, '0 0 auto');
+  assert.equal(chevron.width, '9px');
+  assert.equal(chevron.height, '9px');
+  assert.equal(chevron.position, undefined, 'the chevron is an in-flow flex item');
   assert.match(chevron.background ?? '', /^center \/ 9px 9px no-repeat url\("data:image\/svg\+xml,/);
   assert.ok(
     css.includes('.bim-dock__more-panel[open] > .bim-dock__more-summary::before { transform: rotate(90deg); }'),
@@ -345,6 +360,13 @@ test('remaining tray panels use the same 20px title bars, chevrons and 21px inpu
     css.includes('.bim-dock__more-summary::-webkit-details-marker { display: none; }'),
     'the native disclosure marker is replaced, not doubled',
   );
+
+  const title = declarations(css, '.bim-dock__more-title');
+  assert.equal(title.flex, '1 1 auto');
+  assert.equal(title['min-width'], '0');
+  assert.equal(title.overflow, 'hidden');
+  assert.equal(title['text-overflow'], 'ellipsis');
+  assert.equal(title['white-space'], 'nowrap');
 
   const openSummary = declarations(css, '.bim-dock__more-panel[open] > .bim-dock__more-summary');
   assert.equal(openSummary.background, '#d0d0d0');
@@ -358,7 +380,9 @@ test('remaining tray panels use the same 20px title bars, chevrons and 21px inpu
   assert.equal(focusedSummary['box-shadow'], 'inset 2px 0 0 var(--bim-dock-accent)');
 
   const moreBody = declarations(css, '.bim-dock__more-body');
+  assert.equal(moreBody['min-width'], '0');
   assert.equal(moreBody.padding, '4px 6px 8px');
+  assert.equal(moreBody['overflow-x'], 'hidden');
   assert.equal(moreBody.background, 'var(--bim-dock-body-bg)');
 
   const panelHint = declarations(css, '.bim-dock .concept-panel__hint');
