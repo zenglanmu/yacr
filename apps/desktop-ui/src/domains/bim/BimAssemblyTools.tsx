@@ -18,6 +18,7 @@ import {
   assemblyInputError,
   assemblyRenameCommand,
   assemblyRenameInputError,
+  assemblyRowKey,
   assemblyRows,
 } from './assembly-tools-model.ts';
 import './assembly-tools.css';
@@ -30,12 +31,16 @@ export function BimAssemblyToolsBody() {
   const [renameDraft, setRenameDraft] = useState('');
   const command = assemblyCommand(name);
   const error = assemblyInputError(name);
+  // Quiet before anything is typed: an empty input must not paint the invalid
+  // alert (the model still reports the key for the disabled gate).
+  const showError = error !== null && name !== '';
   const rows = assemblyRows(shell.status?.assemblies);
 
   const commitRename = (renameCommand: string | null) => {
     if (renameCommand === null) return;
     shell.runCommand(renameCommand);
     setRenameTarget(null);
+    setRenameDraft('');
   };
   const cancelRename = () => {
     setRenameTarget(null);
@@ -52,13 +57,17 @@ export function BimAssemblyToolsBody() {
             className="bim-schedule__input bim-assembly__name"
             type="text"
             value={name}
+            title={t('bim.assembly.name')}
             aria-label={t('bim.assembly.name')}
+            aria-invalid={showError ? true : undefined}
             onChange={event => setName(event.currentTarget.value)}
           />
         </label>
         <button
           type="button"
           className="concept-panel__action bim-assembly__create"
+          title={command === null ? t('bim.assembly.invalid') : t('bim.assembly.create')}
+          aria-label={t('bim.assembly.create')}
           disabled={command === null}
           onClick={() => {
             if (command !== null) shell.runCommand(command);
@@ -67,27 +76,34 @@ export function BimAssemblyToolsBody() {
           {t('bim.assembly.create')}
         </button>
       </div>
-      {error === null ? null : (
+      {error !== null && name !== '' ? (
         <p className="concept-panel__hint bim-assembly__error" role="alert">{t(error)}</p>
-      )}
+      ) : null}
       {rows.length === 0 ? (
         <p className="concept-panel__hint bim-assembly__empty">{t('bim.assembly.empty')}</p>
       ) : (
         <ul className="bim-assembly__list">
           {rows.map((row, index) => {
+            const rowKey = assemblyRowKey(rows, index);
             const deleteCommand = assemblyDeleteCommand(row.name);
-            const editing = renameTarget === row.name;
+            const editing = renameTarget === rowKey;
             const renameCommand = assemblyRenameCommand(row.name, renameDraft);
             const renameError = assemblyRenameInputError(row.name, renameDraft);
+            // Opening the editor prefills the current name; that unchanged
+            // state disables Apply but is not an invalid input, so stay quiet
+            // until the draft really changes.
+            const renameShowError = renameError !== null && renameDraft.trim() !== row.name;
             return (
-              <li className="bim-assembly__item" key={`${row.name}:${index}`}>
+              <li className="bim-assembly__item" key={rowKey}>
                 {editing ? (
                   <div className="bim-assembly__rename-editor">
                     <input
                       className="bim-assembly__rename-input"
                       type="text"
                       value={renameDraft}
+                      title={t('bim.assembly.rename')}
                       aria-label={t('bim.assembly.rename')}
+                      aria-invalid={renameShowError ? true : undefined}
                       autoFocus
                       onChange={event => setRenameDraft(event.currentTarget.value)}
                       onKeyDown={event => {
@@ -103,6 +119,8 @@ export function BimAssemblyToolsBody() {
                     <button
                       type="button"
                       className="bim-assembly__rename-apply"
+                      title={t('bim.assembly.rename_apply')}
+                      aria-label={t('bim.assembly.rename_apply')}
                       disabled={renameCommand === null}
                       onClick={() => commitRename(renameCommand)}
                     >
@@ -111,13 +129,15 @@ export function BimAssemblyToolsBody() {
                     <button
                       type="button"
                       className="bim-assembly__rename-cancel"
+                      title={t('tool.cancel')}
+                      aria-label={t('tool.cancel')}
                       onClick={cancelRename}
                     >
                       {t('tool.cancel')}
                     </button>
-                    {renameError === null ? null : (
+                    {renameError !== null && renameDraft.trim() !== row.name ? (
                       <p className="concept-panel__hint bim-assembly__rename-error" role="alert">{t(renameError)}</p>
-                    )}
+                    ) : null}
                   </div>
                 ) : (
                   <>
@@ -131,7 +151,7 @@ export function BimAssemblyToolsBody() {
                       title={t('bim.assembly.rename')}
                       aria-label={t('bim.assembly.rename')}
                       onClick={() => {
-                        setRenameTarget(row.name);
+                        setRenameTarget(rowKey);
                         setRenameDraft(row.name);
                       }}
                     >
@@ -140,6 +160,8 @@ export function BimAssemblyToolsBody() {
                     <button
                       type="button"
                       className="bim-assembly__delete"
+                      title={t('bim.assembly.delete')}
+                      aria-label={t('bim.assembly.delete')}
                       disabled={deleteCommand === null}
                       onClick={() => {
                         if (deleteCommand !== null) shell.runCommand(deleteCommand);

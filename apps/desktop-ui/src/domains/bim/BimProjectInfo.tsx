@@ -42,6 +42,10 @@ export function BimProjectInfoBody() {
   const command = projectInfoSetCommand(field, draft);
   const clearCommand = projectInfoClearCommand(field);
   const error = projectInfoValueError(draft);
+  // Quiet until the draft differs from the host's stored value: an empty
+  // field is initially seeded with the authoritative value (often empty), and
+  // that state must not paint an invalid alert before the user types.
+  const showError = error !== null && draft !== current;
   const rows = projectInfoRows(shell.status?.projectInfo);
 
   return (
@@ -53,6 +57,7 @@ export function BimProjectInfoBody() {
           <select
             className="bim-projectinfo__field"
             value={field}
+            title={t('bim.projectinfo.field')}
             aria-label={t('bim.projectinfo.field')}
             onChange={event => {
               const next = projectInfoField(event.currentTarget.value) ?? DEFAULT_FIELD;
@@ -73,7 +78,9 @@ export function BimProjectInfoBody() {
             className="bim-schedule__input bim-projectinfo__input"
             type="text"
             value={draft}
+            title={t('bim.projectinfo.value')}
             aria-label={t('bim.projectinfo.value')}
+            aria-invalid={showError ? true : undefined}
             onChange={event => setDraft(event.currentTarget.value)}
           />
         </label>
@@ -82,6 +89,8 @@ export function BimProjectInfoBody() {
         <button
           type="button"
           className="concept-panel__action bim-projectinfo__apply"
+          title={command === null ? t('bim.projectinfo.invalid') : t('bim.projectinfo.apply')}
+          aria-label={t('bim.projectinfo.apply')}
           disabled={command === null}
           onClick={() => {
             if (command !== null) shell.runCommand(command);
@@ -92,6 +101,8 @@ export function BimProjectInfoBody() {
         <button
           type="button"
           className="concept-panel__action bim-projectinfo__clear"
+          title={t('bim.projectinfo.clear')}
+          aria-label={t('bim.projectinfo.clear')}
           disabled={current === ''}
           onClick={() => {
             if (clearCommand !== null) shell.runCommand(clearCommand);
@@ -114,9 +125,9 @@ export function BimProjectInfoBody() {
           </div>
         ))}
       </dl>
-      {error === null ? null : (
+      {error !== null && draft !== current ? (
         <p className="concept-panel__hint bim-projectinfo__error" role="alert">{t(error)}</p>
-      )}
+      ) : null}
     </section>
   );
 }

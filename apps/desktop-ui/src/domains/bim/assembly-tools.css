@@ -3,22 +3,37 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 .bim-assembly__fields {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 .bim-assembly__field {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
   font-size: 10.5px;
 }
 .bim-assembly__name { width: 12rem; }
-.bim-assembly__error { margin: 0; }
+.bim-assembly__field .bim-assembly__name {
+  height: 22px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.bim-assembly__error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .bim-assembly__list {
   list-style: none;
   margin: 0;
@@ -26,13 +41,17 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
+  max-width: 100%;
   max-height: 12rem;
   overflow-y: auto;
 }
 .bim-assembly__item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   min-height: 22px;
   font-size: 11px;
 }
@@ -67,7 +86,10 @@
   outline: 1px solid var(--focus);
   outline-offset: 1px;
 }
-.bim-assembly__empty { margin: 0; }
+.bim-assembly__empty {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 
 /* Inline rename row (`ASSEMBLYRENAME <old> <new>`). */
 .bim-assembly__rename-editor {
@@ -80,6 +102,7 @@
 }
 .bim-assembly__rename-input {
   flex: 1 1 8rem;
+  max-width: 100%;
   min-width: 0;
   min-height: 22px;
   padding: 2px 4px;

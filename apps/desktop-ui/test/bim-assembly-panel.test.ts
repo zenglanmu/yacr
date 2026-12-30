@@ -25,6 +25,7 @@ import {
   assemblyMembersText,
   assemblyRenameCommand,
   assemblyRenameInputError,
+  assemblyRowKey,
   assemblyRows,
   normalizedAssemblyName,
   quoteAssemblyRenameField,
@@ -44,14 +45,25 @@ test('the assembly panel emits ASSEMBLY <name...> with the trimmed name unquoted
     assemblyCommand('a'.repeat(ASSEMBLY_NAME_MAX_CHARS)),
     `ASSEMBLY ${'a'.repeat(ASSEMBLY_NAME_MAX_CHARS)}`,
   );
-  // The line never introduces quotes around a name with spaces.
+  // The line never introduces quotes around a name with spaces, and inner
+  // whitespace runs collapse to the single-space token join the host parser
+  // applies to the typed argument.
   assert.doesNotMatch(assemblyCommand('A  B'), /["']/);
+  assert.equal(assemblyCommand('A  B'), 'ASSEMBLY A B');
 });
 
 test('assembly names normalize to 1..=64 characters and reject blanks/overlong text', () => {
   assert.equal(normalizedAssemblyName('  Existing  '), 'Existing');
   assert.equal(normalizedAssemblyName('New Assembly'), 'New Assembly');
-  assert.equal(normalizedAssemblyName('  Me  You  '), 'Me  You');
+  assert.equal(normalizedAssemblyName('  Me  You  '), 'Me You');
+  assert.equal(normalizedAssemblyName('A  B'), 'A B');
+  // The host collapses before its 64-code-point check, so a long raw name
+  // that collapses to 64 is accepted while 65 collapsed characters are not.
+  assert.equal(
+    normalizedAssemblyName(`${'a'.repeat(31)}${' '.repeat(10)}${'b'.repeat(32)}`),
+    `${'a'.repeat(31)} ${'b'.repeat(32)}`,
+  );
+  assert.equal(normalizedAssemblyName(`${'a'.repeat(32)} ${'b'.repeat(32)}`), null);
   assert.equal(normalizedAssemblyName(''), null);
   assert.equal(normalizedAssemblyName('   '), null);
   assert.equal(normalizedAssemblyName('\t\n'), null);
@@ -116,9 +128,13 @@ test('assembly delete emits ASSEMBLYDELETE <name...> with the trimmed name unquo
     assemblyDeleteCommand('a'.repeat(ASSEMBLY_NAME_MAX_CHARS)),
     `ASSEMBLYDELETE ${'a'.repeat(ASSEMBLY_NAME_MAX_CHARS)}`,
   );
-  // The whole trailing name is the argument and is never quoted.
-  assert.doesNotMatch(assemblyDeleteCommand('A  B'), /["']/);
-  assert.equal(assemblyDeleteCommand('A  B'), 'ASSEMBLYDELETE A  B');
+  // The whole trailing name is the argument and is never quoted. A stored
+  // name whose inner whitespace would be collapsed by the host parser is not
+  // addressable by ASSEMBLYDELETE and must not be rewritten into another
+  // assembly's name (for example deleting "A  B" must not target "A B").
+  assert.equal(assemblyDeleteCommand('A B'), 'ASSEMBLYDELETE A B');
+  assert.equal(assemblyDeleteCommand('A  B'), null);
+  assert.equal(assemblyDeleteCommand('A\tB'), null);
 });
 
 test('assembly delete rejects blanks, overlong names and every control range', () => {
@@ -180,6 +196,12 @@ test('assembly rename emits ASSEMBLYRENAME <old> <new> with exact field quoting'
   assert.equal(
     assemblyRenameCommand(longSpaced, 'Short'),
     `ASSEMBLYRENAME "${longSpaced}" Short`,
+  );
+  // The quoted rename grammar preserves inner whitespace verbatim (unlike the
+  // ASSEMBLY/ASSEMBLYDELETE token join), and the panel emits it unchanged.
+  assert.equal(
+    assemblyRenameCommand('A  B', 'New  Name'),
+    'ASSEMBLYRENAME "A  B" "New  Name"',
   );
 
   assert.equal(ASSEMBLY_RENAME_KEY, 'bim.assembly.rename');
@@ -250,6 +272,8 @@ test('assembly rows keep valid host entries in order and drop unusable ones', ()
     { name: 'NaN Count', memberCount: Number.NaN },
     { name: 'Infinite Count', memberCount: Number.POSITIVE_INFINITY },
     { name: 'Zero Count', memberCount: 0 },
+    { name: 'Huge Count', memberCount: Number.MAX_SAFE_INTEGER + 1 },
+    { name: 'Inner  Space', memberCount: 1 },
   ];
   const snapshot = JSON.stringify(host);
   assert.deepEqual(assemblyRows(host), [
@@ -262,9 +286,28 @@ test('assembly rows keep valid host entries in order and drop unusable ones', ()
     { name: 'NaN Count', memberCount: 0 },
     { name: 'Infinite Count', memberCount: 0 },
     { name: 'Zero Count', memberCount: 0 },
+    { name: 'Huge Count', memberCount: 0 },
+    { name: 'Inner  Space', memberCount: 1 },
   ]);
   // The host's array is read-only input: rows never mutate it.
   assert.equal(JSON.stringify(host), snapshot);
+});
+
+test('assembly row keys are name-derived and stay unique for duplicate names', () => {
+  const rows = [
+    { name: 'Tower', memberCount: 1 },
+    { name: 'Tower', memberCount: 2 },
+    { name: '1:Tower', memberCount: 0 },
+  ];
+  assert.equal(assemblyRowKey(rows, 0), '0:Tower');
+  assert.equal(assemblyRowKey(rows, 1), '1:Tower');
+  assert.equal(assemblyRowKey(rows, 2), '0:1:Tower');
+  assert.notEqual(assemblyRowKey(rows, 0), assemblyRowKey(rows, 2));
+  // Removing an unrelated earlier row leaves the remaining key unchanged
+  // (a bare array index key would have shifted).
+  const afterDelete = [rows[0], rows[2]];
+  assert.equal(assemblyRowKey(afterDelete, 1), '0:1:Tower');
+  assert.equal(assemblyRowKey([], 0), '');
 });
 
 test('assembly member labels return the key and a sanitized count only', () => {
@@ -324,17 +367,18 @@ test('each assembly row renames inline through ASSEMBLYRENAME and shell.runComma
   const source = await readModule('domains/bim/BimAssemblyTools.tsx');
   assert.match(source, /import \{[\s\S]*?assemblyRenameCommand[\s\S]*?\} from '\.\/assembly-tools-model\.ts'/);
   assert.match(source, /import \{[\s\S]*?assemblyRenameInputError[\s\S]*?\} from '\.\/assembly-tools-model\.ts'/);
-  // One inline editor at a time, keyed by the host row name.
+  // One inline editor at a time, keyed by the stable host row key.
   assert.match(source, /const \[renameTarget, setRenameTarget\] = useState<string \| null>\(null\)/);
   assert.match(source, /const \[renameDraft, setRenameDraft\] = useState\(''\)/);
-  assert.match(source, /const editing = renameTarget === row\.name/);
+  assert.match(source, /const rowKey = assemblyRowKey\(rows, index\)/);
+  assert.match(source, /const editing = renameTarget === rowKey/);
   assert.match(source, /const renameCommand = assemblyRenameCommand\(row\.name, renameDraft\)/);
   assert.match(source, /const renameError = assemblyRenameInputError\(row\.name, renameDraft\)/);
   // The row rename button prefills the draft with the current host name.
   assert.match(source, /className="bim-assembly__rename"/);
   assert.match(source, /title=\{t\('bim\.assembly\.rename'\)\}/);
   assert.match(source, /aria-label=\{t\('bim\.assembly\.rename'\)\}/);
-  assert.match(source, /setRenameTarget\(row\.name\)/);
+  assert.match(source, /setRenameTarget\(rowKey\)/);
   assert.match(source, /setRenameDraft\(row\.name\)/);
   // Editor input, guarded apply dispatch, cancel restore and Enter/Escape.
   assert.match(source, /className="bim-assembly__rename-input"/);
@@ -349,7 +393,7 @@ test('each assembly row renames inline through ASSEMBLYRENAME and shell.runComma
   assert.match(source, /setRenameTarget\(null\)/);
   assert.match(source, /event\.key === 'Enter'/);
   assert.match(source, /event\.key === 'Escape'/);
-  // Invalid/unchanged text shows the shared alert; no optimistic name paint.
+  // Invalid text shows the shared alert (unchanged stays quiet); no optimistic name paint.
   assert.match(source, /className="concept-panel__hint bim-assembly__rename-error" role="alert">\{t\(renameError\)\}/);
   assert.doesNotMatch(source, />\{renameDraft\}</);
   // Normal rows still render name, members, rename and delete; create stays.
@@ -374,7 +418,7 @@ test('the panel lists shell.status.assemblies rows and deletes through shell.run
   // Each host row renders its name, member count and delete action.
   assert.match(source, /<ul className="bim-assembly__list">/);
   assert.match(source, /rows\.map\(\(row, index\) =>/);
-  assert.match(source, /<li className="bim-assembly__item" key=\{`\$\{row\.name\}:\$\{index\}`\}>/);
+  assert.match(source, /<li className="bim-assembly__item" key=\{rowKey\}>/);
   assert.match(source, /<span className="bim-assembly__name" title=\{row\.name\}>\{row\.name\}<\/span>/);
   assert.match(source, /<span className="bim-assembly__members">/);
   assert.match(source, /t\('bim\.assembly\.members', \{ count: row\.memberCount \}\)/);

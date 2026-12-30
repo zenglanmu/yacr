@@ -84,28 +84,31 @@ export function projectInfoField(token: string): ProjectInfoField | null {
     : null;
 }
 
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f-\u009f]/;
+
 /**
- * Normalize one field value: trim the edges, then require 1..=256 characters
- * without control characters (0x00-0x1f, 0x7f-0x9f). Inner spaces and the
- * input's letter case are preserved. A blank or unusable value returns null.
+ * Normalize one field value: trim the edges, reject control characters
+ * (0x00-0x1f, 0x7f-0x9f), collapse inner whitespace runs to one space (the
+ * host typed parser joins the value tokens with single spaces), then require
+ * 1..=256 code points. The input's letter case is preserved. A blank or
+ * unusable value returns null.
  */
 export function normalizedProjectInfoValue(value: string): string | null {
   const trimmed = value.trim();
   if (trimmed === '') return null;
-  if ([...trimmed].length > PROJECT_INFO_VALUE_MAX_CHARS) return null;
-  for (let index = 0; index < trimmed.length; index += 1) {
-    const code = trimmed.charCodeAt(index);
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return null;
-  }
-  return trimmed;
+  if (CONTROL_CHARACTER.test(trimmed)) return null;
+  const collapsed = trimmed.split(/\s+/u).join(' ');
+  if ([...collapsed].length > PROJECT_INFO_VALUE_MAX_CHARS) return null;
+  return collapsed;
 }
 
 /**
  * `PROJECTINFO SET <field> <value...>`, or null for an unusable field/value.
  *
- * The whole trimmed value is the argument (inner spaces are part of it and no
- * quotes are added). The host still owns the authoritative validation and the
- * refusal sentence.
+ * The whole trimmed value is the argument, with inner whitespace runs
+ * collapsed to one space to match the host parser's token join; no quotes are
+ * added. The host still owns the authoritative validation and the refusal
+ * sentence.
  */
 export function projectInfoSetCommand(field: string, value: string): string | null {
   const token = projectInfoField(field);
