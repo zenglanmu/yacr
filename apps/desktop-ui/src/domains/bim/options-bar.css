@@ -6,12 +6,20 @@
  * The palette follows the BIM light tokens from `ribbon.css`; the bar itself
  * carries no product name and no fake controls. Empty content keeps the same
  * height so switching selection/tool never reflows the drawing area.
+ *
+ * Every rule is scoped to `:root[data-domain="bim"]`: the optionsBar slot is
+ * only registered by the BIM profile, and scoping keeps the drafting and
+ * mechanical chrome (which share the `region`/`status-*` vocabulary) unable
+ * to inherit anything from this sheet. Values are measured from the 2026
+ * light reference: #f5f5f5 band, #c9c9c9 hairline and control edge, white
+ * 20px controls, #3c3c3c ink, the #e7edf3 / #d3e2ef hover/pressed steps and
+ * the contextual #eaefe3 wash from the contextual-tab family.
  */
 :root[data-domain="bim"] {
   --bim-optionsbar-h: 26px;
 }
 
-.bim-optionsbar {
+:root[data-domain="bim"] .bim-optionsbar {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
@@ -20,15 +28,16 @@
   padding: 0 8px;
   background: var(--bim-band-bg, var(--chrome-3));
   border-bottom: 1px solid var(--bim-edge, var(--line));
-  color: var(--text-dim);
+  color: #3c3c3c;
   font-size: 12px;
   line-height: 1;
   user-select: none;
 }
 
 /* Docked at the bottom: the strip sits directly above the status bar, so the
-   hairline moves to its top edge. */
-.bim-optionsbar--bottom {
+   hairline moves to its top edge. Height, padding, fill and the row metrics
+   stay shared with the top mount — only the border side flips. */
+:root[data-domain="bim"] .bim-optionsbar--bottom {
   border-bottom: 0;
   border-top: 1px solid var(--bim-edge, var(--line));
 }
@@ -36,11 +45,11 @@
 /* Contextual tint: the 2026 reference paints the options bar pale green
    (#eaefe3, sampled) while a selection or tool gives it content, matching the
    green contextual tab. The empty resting bar keeps the band fill above. */
-.bim-optionsbar.is-context {
+:root[data-domain="bim"] .bim-optionsbar.is-context {
   background: #eaefe3;
 }
 
-.bim-optionsbar__row {
+:root[data-domain="bim"] .bim-optionsbar__row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -50,40 +59,43 @@
   overflow: hidden;
 }
 
-.bim-optionsbar__title {
+:root[data-domain="bim"] .bim-optionsbar__title {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: #1a1a1a;
+  color: #3c3c3c;
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.bim-optionsbar__sep {
+:root[data-domain="bim"] .bim-optionsbar__sep {
   flex: 0 0 auto;
   width: 1px;
   height: 14px;
   background: #c9c9c9;
 }
 
-.bim-optionsbar__tool {
+:root[data-domain="bim"] .bim-optionsbar__tool {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  color: #3c3c3c;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.bim-optionsbar__tool .icon {
+:root[data-domain="bim"] .bim-optionsbar__tool .icon {
   flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
   color: var(--bim-icon, var(--text-dim));
 }
 
-.bim-optionsbar__spacer {
+:root[data-domain="bim"] .bim-optionsbar__spacer {
   flex: 1 1 auto;
 }
 
@@ -93,7 +105,7 @@
    tool that projects more controls than fit scrolls horizontally inside it
    (hidden scrollbar; the wheel scrolls it) and the right-hand actions never
    leave the row. */
-.bim-optionsbar__params {
+:root[data-domain="bim"] .bim-optionsbar__params {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -105,24 +117,85 @@
   scrollbar-width: none;
 }
 
-.bim-optionsbar__params::-webkit-scrollbar {
+:root[data-domain="bim"] .bim-optionsbar__params::-webkit-scrollbar {
   display: none;
 }
 
-.bim-optionsbar__params > * {
+:root[data-domain="bim"] .bim-optionsbar__params > * {
   flex: 0 0 auto;
 }
 
-.bim-optionsbar__button {
+/* Inside the light options band the shared parameter chips take the bar's
+   own neutral edge and white face instead of the drafting bar's blue-grey
+   cell: the same 20px height, #c9c9c9 edge, white fill and #3c3c3c ink as
+   the action buttons. A toggle that is ON keeps its accent fill, and the
+   shared danger border still marks a refused typed value. */
+:root[data-domain="bim"] .bim-optionsbar__params .status-stepper,
+:root[data-domain="bim"] .bim-optionsbar__params .status-choices,
+:root[data-domain="bim"] .bim-optionsbar__params .status-swatch,
+:root[data-domain="bim"] .bim-optionsbar__params .status-grid__trigger {
+  height: 20px;
+  border-color: var(--bim-edge, #c9c9c9);
+  border-radius: 2px;
+  background: var(--bim-face, #ffffff);
+  color: #3c3c3c;
+}
+
+:root[data-domain="bim"] .bim-optionsbar__params .status-toggle:not(.is-on) {
+  border-color: var(--bim-edge, #c9c9c9);
+  border-radius: 2px;
+  background: var(--bim-face, #ffffff);
+  color: #3c3c3c;
+}
+
+:root[data-domain="bim"] .bim-optionsbar__params .status-stepper__label,
+:root[data-domain="bim"] .bim-optionsbar__params .status-choices__label,
+:root[data-domain="bim"] .bim-optionsbar__params .status-swatch__label,
+:root[data-domain="bim"] .bim-optionsbar__params .status-grid__label { color: #666666; }
+
+:root[data-domain="bim"] .bim-optionsbar__params .status-stepper__value,
+:root[data-domain="bim"] .bim-optionsbar__params .status-grid__value { color: #3c3c3c; }
+
+/* The shared muted states outrank the label/value ink above: a scoped-out or
+   pending chip stays visibly quiet, and a refused typed value keeps the
+   shared danger border. */
+:root[data-domain="bim"] .bim-optionsbar__params .status-choices.is-inactive .status-choices__label,
+:root[data-domain="bim"] .bim-optionsbar__params .status-grid.is-inactive .status-grid__label,
+:root[data-domain="bim"] .bim-optionsbar__params .status-grid.is-inactive .status-grid__value,
+:root[data-domain="bim"] .bim-optionsbar__params .status-swatch.is-inactive .status-swatch__label,
+:root[data-domain="bim"] .bim-optionsbar__params .status-stepper.is-disabled .status-stepper__label {
+  color: var(--bim-disabled-ink, #a6a6a6);
+}
+
+:root[data-domain="bim"] .bim-optionsbar__params .status-stepper.is-invalid {
+  border-color: var(--danger);
+}
+
+:root[data-domain="bim"] .bim-optionsbar__params .status-grid__trigger:hover:not(:disabled),
+:root[data-domain="bim"] .bim-optionsbar__params .status-toggle:hover:not(:disabled) {
+  background: var(--bim-hover-bg, var(--hover));
+  color: #1a1a1a;
+}
+
+:root[data-domain="bim"] .bim-optionsbar__params .status-stepper.is-disabled,
+:root[data-domain="bim"] .bim-optionsbar__params .status-stepper.is-disabled .status-stepper__value,
+:root[data-domain="bim"] .bim-optionsbar__params .status-grid__trigger:disabled,
+:root[data-domain="bim"] .bim-optionsbar__params .status-toggle:disabled {
+  border-color: #d9d9d9;
+  background: transparent;
+  color: var(--bim-disabled-ink, #a6a6a6);
+}
+
+:root[data-domain="bim"] .bim-optionsbar__button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
   height: 20px;
   padding: 0 7px;
-  border: 1px solid #b0b0b0;
+  border: 1px solid var(--bim-edge, #c9c9c9);
   border-radius: 2px;
-  background: #ffffff;
+  background: var(--bim-face, #ffffff);
   color: #2b2b2b;
   font-size: 12px;
   line-height: 1;
@@ -130,24 +203,33 @@
   cursor: pointer;
 }
 
-.bim-optionsbar__button:hover:not(:disabled) {
+:root[data-domain="bim"] .bim-optionsbar__button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+:root[data-domain="bim"] .bim-optionsbar__button:hover:not(:disabled) {
   background: var(--bim-hover-bg, var(--hover));
-  border-color: #7a9cc0;
-  color: var(--text);
+  border-color: var(--bim-hover-edge, #b9c8d9);
+  color: #1a1a1a;
 }
 
-.bim-optionsbar__button:active:not(:disabled) {
+:root[data-domain="bim"] .bim-optionsbar__button:active:not(:disabled) {
   background: var(--bim-pressed-bg, var(--pressed));
+  border-color: var(--bim-active-edge, #77c3e6);
 }
 
-.bim-optionsbar__button:focus-visible {
+:root[data-domain="bim"] .bim-optionsbar__button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
-.bim-optionsbar__button:disabled {
-  border-color: #d2d2d2;
+/* A pending action (Cancel while the host does not admit CANCEL, or any
+   button the renderer disables) keeps the white face out and the ink muted,
+   so its pending title is the only thing left to read. */
+:root[data-domain="bim"] .bim-optionsbar__button:disabled {
+  border-color: #d9d9d9;
   background: transparent;
-  color: #a6a6a6;
+  color: var(--bim-disabled-ink, #a6a6a6);
   cursor: default;
 }

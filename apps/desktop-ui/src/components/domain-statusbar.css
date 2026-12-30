@@ -1,10 +1,14 @@
-/* A domain-owned status bar (the BIM profile's Revit-style strip).
+/* A domain-owned status bar (the BIM profile's reference-style strip).
  *
  * One flat row, 24px (the 2026 reference height), no drafting chips: a live
- * hint on the left, quiet readouts, and text commands on the right. The fill is
- * the reference's neutral #f5f5f5 and the ink #3c3c3c. Scoped to the
- * component's own `domain-statusbar` block; the drafting `StatusBar` is
- * untouched. */
+ * hint on the left, quiet readouts, and text commands on the right. Values are
+ * measured from the 2026 help "Status Bar" screenshot (24px row, #f5f5f5 fill,
+ * #c4c4c4 hairline, 12px #3c3c3c ink, #666666 secondary readouts, 16px line
+ * icons, 20px command cells and the pale-blue #ddeef6 hover wash).
+ *
+ * Entirely scoped to the component's own `domain-statusbar` block: only the
+ * BIM profile registers the `statusBar` slot and mounts this renderer (the
+ * drafting `StatusBar` is untouched). No selector here leaves that prefix. */
 
 .domain-statusbar {
   display: flex;
@@ -15,7 +19,9 @@
   background: #f5f5f5;
   border-top: 1px solid #c4c4c4;
   color: #3c3c3c;
-  font-size: 11px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -30,15 +36,17 @@
 .domain-statusbar__group--end { gap: 2px; }
 
 /* The left hint is the bar's anchor: the active tool's real next step, or
-   "Select" when no tool is active. */
+   "Select" when no tool is active. It uses the same #3c3c3c ink as the
+   reference bar; readouts step down to #666666. */
 .domain-statusbar__hint {
-  color: #2b2b2b;
+  color: #3c3c3c;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .domain-statusbar__readout {
   color: #666666;
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -46,75 +54,102 @@
 .domain-statusbar__spacer { flex: 1 1 auto; }
 
 /* Text commands, not pill toggles: the reference bar draws them as quiet
-   links that only gain a wash on hover. */
+   links that only gain a pale-blue wash on hover. */
 .domain-statusbar__item {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  height: 18px;
+  gap: 4px;
+  height: 20px;
   padding: 0 5px;
   border: 0;
   border-radius: 2px;
   background: transparent;
   color: #3c3c3c;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1;
   cursor: pointer;
 }
 
-.domain-statusbar__item:hover:not(:disabled) { background: #e3edf5; color: #1a1a1a; }
+/* The command glyphs are 16px cells in the reference status bar. The shared
+   Icon asks for 13px through its width/height attributes, so the cell size is
+   set here without touching the component. */
+.domain-statusbar__item .icon { width: 16px; height: 16px; }
+
+.domain-statusbar__item:hover:not(:disabled) { background: #ddeef6; color: #1a1a1a; }
+.domain-statusbar__item:active:not(:disabled) { background: #d3e2ef; color: #1a1a1a; }
 .domain-statusbar__item:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
-.domain-statusbar__item:disabled { color: #a6a6a6; cursor: not-allowed; }
+.domain-statusbar__item:disabled { color: #a6a6a6; cursor: default; }
 
-.domain-statusbar__error {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 44ch;
-  height: 20px;
-  padding: 0 6px;
-  border: 0;
+/* The live workset chooser is a compact 22px text-like field: transparent
+   until hovered (or keyboard-focused), so the status row never gains a
+   bordered form control. The same styling covers any bare `select` the
+   renderer places in the bar. */
+.domain-statusbar__workset-select,
+.domain-statusbar select {
+  height: 22px;
+  margin: 0;
+  padding: 0 2px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 2px;
   background: transparent;
-  color: var(--danger);
+  color: #3c3c3c;
+  font-family: inherit;
   font-size: 11px;
+  line-height: 1;
   cursor: pointer;
-  overflow: hidden;
 }
+.domain-statusbar__workset-select:hover:not(:disabled),
+.domain-statusbar select:hover:not(:disabled) { background: #ddeef6; border-color: #b9c8d9; }
+.domain-statusbar__workset-select:focus-visible,
+.domain-statusbar select:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+.domain-statusbar__workset-select:disabled,
+.domain-statusbar select:disabled { color: #a6a6a6; cursor: default; }
 
-.domain-statusbar__error span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.domain-statusbar__error:hover { text-decoration: underline; }
-.domain-statusbar__error:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
-
-.domain-statusbar__notice {
+/* Error, notice and background-job progress share the row height and the
+   12px text scale. Each is a quiet inline chip that only takes its own ink
+   tone, never a filled banner; the row's flex spacer is the only grouping
+   hairline the reference bar draws. */
+.domain-statusbar__error,
+.domain-statusbar__notice,
+.domain-statusbar__progress {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 44ch;
+  flex: 0 1 auto;
+  min-width: 0;
   height: 20px;
   padding: 0 6px;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1;
   overflow: hidden;
   white-space: nowrap;
 }
+
+.domain-statusbar__error {
+  max-width: 44ch;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+.domain-statusbar__error .icon,
+.domain-statusbar__notice .icon { width: 14px; height: 14px; }
+.domain-statusbar__error span,
 .domain-statusbar__notice span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.domain-statusbar__error:hover { text-decoration: underline; }
+.domain-statusbar__error:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+
+.domain-statusbar__notice { max-width: 44ch; }
 .domain-statusbar__notice--success { color: var(--ok); }
 .domain-statusbar__notice--notice { color: var(--text-dim); }
 
 .domain-statusbar__progress {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
   max-width: 32ch;
-  padding: 0 6px;
   color: var(--accent-text);
-  font-size: 11px;
-  overflow: hidden;
+  font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
