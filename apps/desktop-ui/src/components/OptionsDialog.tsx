@@ -86,6 +86,16 @@ import './options.css';
 
 const PANEL_ID = 'cad-options-panel';
 
+/** Every stop the dialog's Tab cycle may land on (hidden controls excluded). */
+const FOCUSABLE = [
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[href]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 /** How often the dialog re-reads `cad_settings` while the host has no session. */
 const LOAD_RETRY_MS = 250;
 
@@ -133,6 +143,10 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const localeRef = useRef<Locale>(locale);
   const dirtyRef = useRef(false);
+  // The synchronous half of the busy gate: two clicks in the same tick must not
+  // both reach `writeAll`, because the React state update is not visible yet.
+  const committingRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   // The host's latest `cad_status.error`, read only when an apply did not become
   // visible: a durable-store refusal is reported there (the queue acknowledgement
   // cannot carry it, and the host rolls the value back).
@@ -181,6 +195,58 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
       clearTimeout(retryTimer.current);
     };
   }, [load]);
+
+  // Move focus into the dialog once on mount (the selected tab is its natural
+  // first stop) and hand it back to the opener on unmount when that element is
+  // still connected. Without this the overlay leaves focus on the page behind
+  // it, and closing the dialog drops the keyboard user at the top of the shell.
+  useEffect(() => {
+    const previous = document.activeElement;
+    const selected = activeTab === null ? null : document.getElementById(`options-tab-${activeTab}`);
+    const card = dialogRef.current?.closest<HTMLElement>('[role="dialog"]') ?? dialogRef.current;
+    (selected ?? card)?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus({ preventScroll: true });
+      }
+    };
+    // The initial tab is fixed by the first render; the effect is mount/unmount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Tab stays inside the dialog card. The overlay chrome (the header close
+  // button) is part of the card but outside this shell, so the cycle is computed
+  // on the nearest `role="dialog"` ancestor and a focus that has fallen outside
+  // is pulled back to the first (or last, with Shift) stop.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.defaultPrevented) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      const root = dialogRef.current;
+      if (root === null) return;
+      const card = root.closest<HTMLElement>('[role="dialog"]') ?? root;
+      const focusable = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        card.querySelector<HTMLElement>('[role="tabpanel"]')?.focus({ preventScroll: true });
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && card.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
 
   const update = useCallback((id: string, value: string | boolean) => {
     setDraft(prev => (prev ? { ...prev, [id]: value } : prev));
@@ -248,7 +314,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
    * claims success the host has not confirmed.
    */
   const commit = useCallback(async (after: 'apply' | 'close') => {
-    if (!draft || !settings || busy) return;
+    if (!draft || !settings || busy || committingRef.current) return;
     const errors = validateDraft(draft);
     const firstInvalid = OPTIONS_FIELDS.find(field => errors[field.id]);
     if (firstInvalid) {
@@ -265,12 +331,17 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
       if (after === 'close') onClose();
       return;
     }
+    committingRef.current = true;
     setBusy(true);
     setNotice(null);
     setFieldErrors({});
     const written = await writeAll(invoke, entries);
-    if (!alive.current) return;
+    if (!alive.current) {
+      committingRef.current = false;
+      return;
+    }
     if (written.kind === 'failed') {
+      committingRef.current = false;
       setBusy(false);
       setFieldErrors({ [written.field]: written.code });
       setNotice(optionsErrorView(written.code, t));
@@ -284,7 +355,11 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
       setBaselineLocale(language as Locale);
     }
     const settled = await settleSettings(invoke, entries);
-    if (!alive.current) return;
+    if (!alive.current) {
+      committingRef.current = false;
+      return;
+    }
+    committingRef.current = false;
     setBusy(false);
     if (settled.kind !== 'ok') {
       // The writes were accepted but the snapshot does not show them (or could
@@ -428,7 +503,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
 
   return (
     <>
-      <div className="options-shell options-body">
+      <div className="options-shell options-body" ref={dialogRef}>
         <div className="options-info">
           <div className="options-info__item">
             <Icon name="app" size={14} />
@@ -480,6 +555,7 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
           role="tabpanel"
           aria-labelledby={tab ? `options-tab-${tab}` : undefined}
           aria-label={tab ? undefined : label}
+          aria-busy={busy || undefined}
           tabIndex={-1}
           className="options-content"
           style={OPTIONS_CONTENT}
@@ -498,7 +574,11 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
           ) : phase.kind === 'failed' ? (
             <div style={OPTIONS_STATE}>
               <Icon name="alert" size={22} style={{ color: 'var(--danger)' }} />
-              <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-dim)' }} title={phase.error}>
+              <p
+                role="alert"
+                style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--text-dim)' }}
+                title={phase.error}
+              >
                 {t(OPTIONS_KEYS.errorLoad)}
               </p>
               <Button icon="undo" onClick={() => { void load(); }}>{t(OPTIONS_KEYS.retry)}</Button>
@@ -573,7 +653,11 @@ export function OptionsDialog({ onClose, closeFailure }: OptionsDialogProps) {
             {failure.text}
           </p>
         ) : null}
-        {busy ? <span style={OPTIONS_UNIT}>{t(OPTIONS_KEYS.saving)}</span> : null}
+        {busy ? (
+          <span role="status" aria-live="polite" style={OPTIONS_UNIT}>
+            {t(OPTIONS_KEYS.saving)}
+          </span>
+        ) : null}
         <Button
           variant="solid"
           // OK keeps closing when the settings snapshot could not be read: the

@@ -73,6 +73,9 @@ export function OptionsFilesView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FilesError | null>(null);
   const alive = useRef(true);
+  // The synchronous half of the busy gate: two actions in the same tick must
+  // not both start a whole-list write before React renders the disabled state.
+  const inFlight = useRef(false);
 
   useEffect(() => {
     alive.current = true;
@@ -111,20 +114,29 @@ export function OptionsFilesView({
     next: readonly string[],
     nextSelection?: FilesSelection,
   ): Promise<boolean> => {
-    if (busy) return false;
+    if (busy || inFlight.current) return false;
     const previous = paths;
     const expected = supportPathsPayload(next);
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     const written = await writeSetting(invoke, SUPPORT_FILE_SEARCH_PATHS_KEY, expected);
-    if (!alive.current) return false;
+    if (!alive.current) {
+      inFlight.current = false;
+      return false;
+    }
     if (written.kind !== 'accepted') {
+      inFlight.current = false;
       setBusy(false);
       showError(written.code);
       return false;
     }
     const settled = await settleSupportPaths(invoke, expected);
-    if (!alive.current) return false;
+    if (!alive.current) {
+      inFlight.current = false;
+      return false;
+    }
+    inFlight.current = false;
     setBusy(false);
     if (settled.kind === 'ok') {
       const confirmed = supportPathsFromSettings(settled.settings);
@@ -280,6 +292,7 @@ export function OptionsFilesView({
     <section
       className="options-files"
       aria-label={t('options.files.tree_label')}
+      aria-busy={busy || undefined}
       data-options-files="true"
     >
       <div className="options-files__layout">
