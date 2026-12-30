@@ -19,6 +19,7 @@ import { activeSpaceOf } from '../cad/cad-status.ts';
 import { toolStepPromptKey } from '../cad/cad.ts';
 import { viewModeReadout } from '../cad/view-mode.ts';
 import { worksetSelectOptions, worksetSwitchCommand } from '../cad/workset-select.ts';
+import { designOptionSelectOptions, designOptionSwitchCommand } from '../cad/design-option-select.ts';
 import { statusBannerText } from '../host/notice.ts';
 import { bannerTone } from '../host/notice.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
@@ -28,6 +29,7 @@ import { reportError } from '../errors/error-report.ts';
 import type { StatusBarItem, StatusBarReadout, StatusBarSpec } from '../domains/ui/slots.ts';
 import './domain-statusbar.css';
 import './workset-select.css';
+import './design-option-select.css';
 
 function Readout({ kind }: { readonly kind: StatusBarReadout }) {
   const { t } = useI18n();
@@ -96,6 +98,53 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
             // Selecting sends the ordinary `WORKSETS <name>` command and waits
             // for the host status; there is no local mirror of the active name.
             const command = worksetSwitchCommand(event.currentTarget.value);
+            if (command !== null && admitted) shell.runCommand(command);
+          }}
+        >
+          {choices.map(choice => (
+            <option
+              key={choice.name}
+              value={choice.name}
+              disabled={choice.disabled}
+              title={choice.titleKey === null ? undefined : t(choice.titleKey)}
+            >
+              {choice.name}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    case 'designOption': {
+      const name = shell.status?.activeDesignOption;
+      if (typeof name !== 'string' || name.length === 0) return null;
+      // The dropdown is offered only over the host's stored design-option
+      // list. With no list (or an empty one) the active name stays the static
+      // readout.
+      const choices = designOptionSelectOptions({
+        activeDesignOption: name,
+        designOptions: shell.status?.designOptions,
+      });
+      if (choices.length === 0) {
+        return (
+          <span className="domain-statusbar__readout">
+            {`${t('bim.designoptions.title')}: ${name}`}
+          </span>
+        );
+      }
+      const admitted = shell.canCommand('DESIGNOPTIONS');
+      const selectable = admitted && choices.some(choice => !choice.disabled);
+      return (
+        <select
+          className="domain-statusbar__designoption-select"
+          aria-label={t('bim.designoptions.title')}
+          title={`${t('bim.designoptions.title')}: ${name}`}
+          value={name}
+          disabled={!selectable}
+          onChange={event => {
+            // Selecting sends the ordinary `DESIGNOPTIONS <name>` command and
+            // waits for the host status; there is no local mirror of the
+            // active option.
+            const command = designOptionSwitchCommand(event.currentTarget.value);
             if (command !== null && admitted) shell.runCommand(command);
           }}
         >

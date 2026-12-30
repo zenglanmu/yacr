@@ -113,7 +113,7 @@ function validTrayPanel(value: unknown): value is TrayPanel {
 
 /** The readout bindings the renderer knows how to answer from `cad_status`. */
 const STATUS_BAR_READOUTS: readonly string[] = Object.freeze([
-  'toolStep', 'selection', 'viewMode', 'space', 'workset',
+  'toolStep', 'selection', 'viewMode', 'space', 'workset', 'designOption',
 ]);
 
 function validStatusItem(value: unknown): value is StatusBarItem {
