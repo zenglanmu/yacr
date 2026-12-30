@@ -99,7 +99,8 @@ fn the_session_schedule_refresh_method_routes_the_typed_line_to_the_host() {
     }));
     // A well-formed name is not refused by the local parser; it reaches the
     // host, which reports the missing table (or the missing document).
-    if let Err(error) = session.schedule_refresh_argument("Schedule 1", "SCHEDULEREFRESH Schedule 1")
+    if let Err(error) =
+        session.schedule_refresh_argument("Schedule 1", "SCHEDULEREFRESH Schedule 1")
     {
         assert!(!error.contains("schedulerefresh.name"), "{error}");
         assert!(!error.contains("schedulerefresh.payload"), "{error}");
