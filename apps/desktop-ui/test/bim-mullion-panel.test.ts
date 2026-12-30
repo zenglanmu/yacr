@@ -396,15 +396,17 @@ test('the panel dispatches through useShell and keeps the contracted source shap
     /setX\(|setY\(|setZ\(|setName\(/,
     'switching orientation keeps the position and name drafts',
   );
-  const selects = tags(source, 'select');
-  assert.equal(selects.length, 1, 'one orientation select');
-  for (const select of selects) {
-    assert.match(select, /className="bim-mullion__orientation"/);
-    assert.match(select, /value=\{orientation\}/);
-    assert.match(select, /title=\{t\('bim\.mullion\.orientation'\)\}/);
-    assert.match(select, /aria-label=\{t\('bim\.mullion\.orientation'\)\}/);
-    assert.match(select, /onChange=\{event =>\s*changeOrientation/);
-  }
+  assert.equal((source.match(/<select\b/g) ?? []).length, 1, 'one orientation select');
+  const selectStart = source.indexOf('<select');
+  const selectEnd = source.indexOf('</select>', selectStart);
+  assert.ok(selectStart >= 0, 'orientation select opens');
+  assert.ok(selectEnd > selectStart, 'orientation select closes');
+  const select = source.slice(selectStart, selectEnd + '</select>'.length);
+  assert.match(select, /className="bim-mullion__orientation"/);
+  assert.match(select, /value=\{orientation\}/);
+  assert.match(select, /title=\{t\('bim\.mullion\.orientation'\)\}/);
+  assert.match(select, /aria-label=\{t\('bim\.mullion\.orientation'\)\}/);
+  assert.match(select, /onChange=\{event =>\s*changeOrientation/);
   const options = tags(source, 'option');
   assert.equal(options.length, 2, 'two orientation options');
   assert.ok(options.some(option => /value="vertical"/.test(option)));
