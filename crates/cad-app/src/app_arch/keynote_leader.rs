@@ -20,10 +20,11 @@
 //! place and no duplicate suppression, so each accepted command creates a new
 //! annotation pair.
 //!
-//! A zero offset (`dx == 0` and `dy == 0`) is **accepted**: the label sits on
-//! the anchor and the leader LINE is a zero-length line from the anchor to the
-//! same point. Both entities and the BIM identity are still created (this is a
-//! degenerate leader, not a refusal).
+//! A zero offset (`dx == 0` and `dy == 0`) is **refused** with
+//! `keynoteleader.offset` before any write: the label would coincide with the
+//! anchor and the leader would be a zero-length line, which the database
+//! rejects as invalid geometry (`line is zero length`). The refusal writes no
+//! revision, no undo step, no entity and no BIM row.
 //!
 //! # Syntax, key and label bounds
 //!
@@ -66,8 +67,9 @@
 //! entities and zero BIM rows): `keynoteleader.payload` (the command did not
 //! carry a `KeynoteLeaderInput`), `keynoteleader.x` / `keynoteleader.y` /
 //! `keynoteleader.dx` / `keynoteleader.dy` (non-finite or outside `±1000000`),
-//! and `keynoteleader.key` (blank after trimming, longer than 64 characters,
-//! containing a control character, or containing internal whitespace). A
+//! `keynoteleader.key` (blank after trimming, longer than 64 characters,
+//! containing a control character, or containing internal whitespace), and
+//! `keynoteleader.offset` (`dx == 0` and `dy == 0`, a zero-length leader). A
 //! session active layer that does not exist is refused by the shared insert
 //! path with `arch.layer_missing`.
 //!
@@ -152,6 +154,13 @@ impl Application {
         let dx = keynote_leader_coordinate("dx", input.dx)?;
         let dy = keynote_leader_coordinate("dy", input.dy)?;
         let key = keynote_leader_key(&input.key)?;
+        if dx == 0.0 && dy == 0.0 {
+            return Err(invalid(
+                "keynoteleader.offset",
+                "the KEYNOTELEADER leader offset (dx, dy) must not be zero: a zero-length \
+                 leader line is refused",
+            ));
+        }
         // Label position: x + dx, y + dy. Each summand is within ±1e6, so the
         // sum lies in ±2e6; the explicit finiteness guard keeps the insert path
         // from ever seeing a non-finite point.

@@ -22,15 +22,14 @@
 //!   revision +1, one undo step removing TEXT + LINE + BIM, redo restoring
 //!   all three);
 //! * auto names increment and each call creates a new annotation pair;
-//! * positive and negative offsets, an allowed zero offset (degenerate
-//!   zero-length leader), and boundary coordinates where the label reaches
-//!   `±2_000_000`;
+//! * positive and negative offsets, and boundary coordinates where the label
+//!   reaches `±2_000_000`;
 //! * the 64-character key boundary (including padded input), punctuation and
 //!   numeric keys, and trimming of surrounding whitespace;
 //! * every refusal (`keynoteleader.payload`, `keynoteleader.x`,
 //!   `keynoteleader.y`, `keynoteleader.dx`, `keynoteleader.dy`,
-//!   `keynoteleader.key`) leaves revision, entities, BIM rows and undo history
-//!   untouched;
+//!   `keynoteleader.key`, `keynoteleader.offset` for a zero offset) leaves
+//!   revision, entities, BIM rows and undo history untouched;
 //! * a snapshot save/reopen round trip through `HostController` (draw order is
 //!   runtime state and is not asserted after reopen).
 //!
@@ -522,7 +521,7 @@ fn keynote_leader_auto_names_increment_and_each_call_creates_new_pair() {
 }
 
 #[test]
-fn keynote_leader_accepts_positive_negative_zero_and_boundary_offsets() {
+fn keynote_leader_accepts_positive_negative_and_boundary_offsets() {
     let (mut app, mut session) = app_plain();
 
     // Negative dx/dy: the label lies left/below the anchor; the leader still
@@ -546,35 +545,27 @@ fn keynote_leader_accepts_positive_negative_zero_and_boundary_offsets() {
         p(7.0, 16.0, 0.0),
     );
 
-    // Zero offset is allowed: label on anchor, zero-length leader LINE, both
-    // rows and the BIM identity are still created.
-    let zero = run(&mut app, &mut session, payload(2.0, 3.0, 0.0, 0.0, "ZERO"))
-        .expect("zero offset is a degenerate leader, not a refusal");
-    let zero_ids = entity_ids(&zero);
-    assert_eq!(zero_ids.len(), 2, "both rows are still created");
-    assert_text_entity(
-        drawing(&app).entity(zero_ids[0]).expect("zero TEXT"),
-        "ZERO",
-        2.0,
-        3.0,
-    );
-    assert_leader_line(
-        drawing(&app).entity(zero_ids[1]).expect("zero LINE"),
-        p(2.0, 3.0, 0.0),
-        p(2.0, 3.0, 0.0),
-    );
-    assert_keynote_leader_element(
-        drawing(&app)
-            .bim_element(zero_ids[0])
-            .expect("zero identity"),
-        "Keynote 2",
-        "ZERO",
-        2.0,
-        3.0,
-        0.0,
-        0.0,
-    );
-    assert!(drawing(&app).bim_element(zero_ids[1]).is_none());
+    // Zero offset is refused before any write: a zero-length leader LINE is
+    // invalid geometry. Zero write: no revision, entity, BIM row or undo step.
+    for zero_offset in [
+        payload(2.0, 3.0, 0.0, 0.0, "ZERO"),
+        payload(2.0, 3.0, -0.0, 0.0, "ZERO"),
+        payload(2.0, 3.0, 0.0, -0.0, "ZERO"),
+    ] {
+        let before = snapshot(&app);
+        let error = run(&mut app, &mut session, zero_offset)
+            .expect_err("zero offset must be refused");
+        let text = format!("{error:?}");
+        assert!(
+            text.contains("keynoteleader.offset"),
+            "expected `keynoteleader.offset` in {text}"
+        );
+        assert_eq!(
+            snapshot(&app),
+            before,
+            "zero-offset refusal writes no revision/entity/BIM/undo"
+        );
+    }
 
     // Boundary anchor ±1e6 with boundary offsets ±1e6: the label reaches
     // ±2e6 and is still accepted (only finiteness of the label is required).
@@ -606,7 +597,7 @@ fn keynote_leader_accepts_positive_negative_zero_and_boundary_offsets() {
         drawing(&app)
             .bim_element(bound_ids[0])
             .expect("bound identity"),
-        "Keynote 3",
+        "Keynote 2",
         "BOUND",
         1_000_000.0,
         -1_000_000.0,
@@ -614,9 +605,9 @@ fn keynote_leader_accepts_positive_negative_zero_and_boundary_offsets() {
         -1_000_000.0,
     );
 
-    assert_eq!(entity_count(&app), 6, "three TEXT/LINE pairs");
-    assert_eq!(drawing(&app).bim_elements().len(), 3);
-    assert_eq!(depths(&app), (3, 0));
+    assert_eq!(entity_count(&app), 4, "two TEXT/LINE pairs");
+    assert_eq!(drawing(&app).bim_elements().len(), 2);
+    assert_eq!(depths(&app), (2, 0));
 }
 
 #[test]
@@ -788,6 +779,10 @@ fn keynote_leader_refuses_invalid_input_without_writing() {
         (payload(0.0, 0.0, 1.0, 1.0, "A\u{85}B"), "keynoteleader.key"),
         // Internal whitespace: the key must be a single non-blank token.
         (payload(0.0, 0.0, 1.0, 1.0, "A B"), "keynoteleader.key"),
+        // Zero leader offset (including negative zero): refused before writing.
+        (payload(0.0, 0.0, 0.0, 0.0, "A1"), "keynoteleader.offset"),
+        (payload(5.0, -7.0, -0.0, 0.0, "A1"), "keynoteleader.offset"),
+        (payload(5.0, -7.0, 0.0, -0.0, "A1"), "keynoteleader.offset"),
         // Missing or wrong payloads.
         (CommandPayload::None, "keynoteleader.payload"),
         (
