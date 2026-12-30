@@ -35,6 +35,7 @@
 .bim-dock.concept-tray {
   display: flex;
   flex-direction: column;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -162,27 +163,36 @@
  * Schedules, Instructor) stay reachable below the two palettes. They are closed
  * by default and scroll inside this bounded strip when expanded. */
 .bim-dock__more {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-height: 0;
   max-height: 38%;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-top: 1px solid var(--bim-dock-head-rule);
   background: var(--bim-dock-body-bg);
 }
-.bim-dock__more-panel { border-bottom: 1px solid var(--bim-dock-head-rule); }
+.bim-dock__more-panel {
+  min-width: 0;
+  border-bottom: 1px solid var(--bim-dock-head-rule);
+}
 .bim-dock__more-summary {
   position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 20px;
-  padding: 0 6px 0 18px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 6px;
   background: var(--bim-dock-head-bg);
   color: var(--bim-dock-head-ink);
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0;
   line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   list-style: none;
   cursor: pointer;
   user-select: none;
@@ -190,14 +200,18 @@
 .bim-dock__more-summary::-webkit-details-marker { display: none; }
 .bim-dock__more-summary::before {
   content: '';
-  position: absolute;
-  left: 5px;
-  top: 50%;
+  flex: 0 0 auto;
   width: 9px;
   height: 9px;
-  margin-top: -5px;
   background: center / 9px 9px no-repeat
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9' viewBox='0 0 9 9'%3E%3Cpath d='M3 1.5l3 3-3 3' fill='none' stroke='%235c5c5c' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.bim-dock__more-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bim-dock__more-panel[open] > .bim-dock__more-summary::before { transform: rotate(90deg); }
 .bim-dock__more-summary:hover { background: #d0d0d0; color: #1f1f1f; }
@@ -211,7 +225,9 @@
 }
 .bim-dock__more-summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .bim-dock__more-body {
+  min-width: 0;
   padding: 4px 6px 8px;
+  overflow-x: hidden;
   background: var(--bim-dock-body-bg);
 }
 
