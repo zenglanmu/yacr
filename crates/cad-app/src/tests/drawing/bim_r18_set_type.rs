@@ -282,9 +282,9 @@ fn expect_refusal(
     match set_type(app, session, family, type_name) {
         Ok(_) => panic!("expected `{marker}`, SETTYPE succeeded"),
         Err(error) => {
-            let text = error.to_string();
-            assert!(text.contains(marker), "expected `{marker}` in {text}");
-            text
+            let reason = error.to_string();
+            assert!(reason.contains(marker), "expected `{marker}` in {reason}");
+            reason
         }
     }
 }
@@ -513,14 +513,14 @@ fn settype_refuses_bad_selections_with_zero_writes() {
     // More than 64 references.
     session.selection =
         SelectionSet::from_refs((0..65u128).map(|offset| ref_of_entity(9000 + offset)));
-    let text = expect_refusal(
+    let message = expect_refusal(
         &mut app,
         &mut session,
         "Family A",
         "Type A",
         "settype.selection",
     );
-    assert!(text.contains("65"), "{text}");
+    assert!(message.contains("65"), "{message}");
     assert_eq!(state(&app), before);
 }
 
@@ -531,26 +531,26 @@ fn settype_refuses_a_selection_containing_an_entity_without_bim_with_zero_writes
 
     // E3 is a plain entity with no bim block.
     select(&mut session, &[E3]);
-    let text = expect_refusal(
+    let message = expect_refusal(
         &mut app,
         &mut session,
         "Family A",
         "Type A",
         "settype.not_bim",
     );
-    assert!(text.contains(&E3.to_string()), "{text}");
+    assert!(message.contains(&E3.to_string()), "{message}");
     assert_eq!(state(&app), before);
 
     // Mixed selection: the whole command refuses, so E1 is not written either.
     select(&mut session, &[E1, E3]);
-    let text = expect_refusal(
+    let message = expect_refusal(
         &mut app,
         &mut session,
         "Family A",
         "Type A",
         "settype.not_bim",
     );
-    assert!(text.contains(&E3.to_string()), "{text}");
+    assert!(message.contains(&E3.to_string()), "{message}");
     assert_eq!(state(&app), before);
     assert_eq!(element_type(&app, E1), None);
 }
@@ -572,15 +572,15 @@ fn settype_refuses_unknown_family_type_and_near_matches_with_zero_writes() {
         ("Family", "A"),
         ("Family A:Type A", "Type A"),
     ] {
-        let text = expect_refusal(
+        let message = expect_refusal(
             &mut app,
             &mut session,
             family,
             type_name,
             "settype.not_found",
         );
-        assert!(text.contains(family.trim()), "{text}");
-        assert!(text.contains(type_name.trim()), "{text}");
+        assert!(message.contains(family.trim()), "{message}");
+        assert!(message.contains(type_name.trim()), "{message}");
         assert_eq!(state(&app), before, "{family:?}/{type_name:?}");
     }
 }
@@ -656,10 +656,10 @@ fn settype_refuses_ambiguous_and_malformed_type_definitions_with_zero_writes() {
     let (mut app, mut session) = fixture_with(ambiguous);
     select(&mut session, &[E1]);
     let before = state(&app);
-    let text = expect_refusal(&mut app, &mut session, "Family A", "Type A", "settype.type");
+    let message = expect_refusal(&mut app, &mut session, "Family A", "Type A", "settype.type");
     assert!(
-        text.contains("2 loaded type definitions") || text.contains("requires exactly one"),
-        "{text}"
+        message.contains("2 loaded type definitions") || message.contains("requires exactly one"),
+        "{message}"
     );
     assert_eq!(state(&app), before);
 
@@ -682,10 +682,10 @@ fn settype_refuses_ambiguous_and_malformed_type_definitions_with_zero_writes() {
     let (mut app, mut session) = fixture_with(conflicting);
     select(&mut session, &[E1]);
     let before = state(&app);
-    let text = expect_refusal(&mut app, &mut session, "Family A", "Type A", "settype.type");
+    let message = expect_refusal(&mut app, &mut session, "Family A", "Type A", "settype.type");
     assert!(
-        text.contains("conflicting Family/Name") || text.contains("malformed"),
-        "{text}"
+        message.contains("conflicting Family/Name") || message.contains("malformed"),
+        "{message}"
     );
     assert_eq!(state(&app), before);
 
@@ -714,10 +714,10 @@ fn settype_refuses_ambiguous_and_malformed_type_definitions_with_zero_writes() {
     let (mut app, mut session) = fixture_with(non_text);
     select(&mut session, &[E1]);
     let before = state(&app);
-    let text = expect_refusal(&mut app, &mut session, "Family A", "Type A", "settype.type");
+    let message = expect_refusal(&mut app, &mut session, "Family A", "Type A", "settype.type");
     assert!(
-        text.contains("non-text Family/Name") || text.contains("malformed"),
-        "{text}"
+        message.contains("non-text Family/Name") || message.contains("malformed"),
+        "{message}"
     );
     assert_eq!(state(&app), before);
 }
