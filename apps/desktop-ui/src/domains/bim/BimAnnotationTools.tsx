@@ -2,8 +2,8 @@
 //
 // The host owns every geometry check, document refusal and annotation write:
 // `ROOMSEPARATOR`, `AREABOUNDARY`, `PROPERTYLINE`, `KEYNOTE`,
-// `KEYNOTELEADER`, `SPOTCOORDINATE`, `AREATAG` and `SPACETAG` create the
-// static model-space annotations. This panel only reads the typed fields, builds one command
+// `KEYNOTELEADER`, `SPOTCOORDINATE`, `AREATAG`, `SPACETAG` and `ROOMTAG` create
+// the static model-space annotations. This panel only reads the typed fields, builds one command
 // line per group through `./annotation-tools-model.ts`, and dispatches it on
 // the shell's one command funnel. It never writes geometry, never reads or
 // writes a file and never reports success on its own; the host's command
@@ -23,6 +23,8 @@ import {
   propertyLineInputError,
   roomSeparatorCommand,
   roomSeparatorInputError,
+  roomTagCommand,
+  roomTagInputError,
   spaceTagCommand,
   spaceTagInputError,
   spotCoordinateCommand,
@@ -92,6 +94,9 @@ export function BimAnnotationToolsBody() {
   const [spaceTagX, setSpaceTagX] = useState('');
   const [spaceTagY, setSpaceTagY] = useState('');
   const [spaceTagName, setSpaceTagName] = useState('');
+  const [roomTagX, setRoomTagX] = useState('');
+  const [roomTagY, setRoomTagY] = useState('');
+  const [roomTagName, setRoomTagName] = useState('');
 
   const roomInput = { x1: roomX1, y1: roomY1, x2: roomX2, y2: roomY2 };
   const areaInput = { x1: areaX1, y1: areaY1, x2: areaX2, y2: areaY2 };
@@ -101,6 +106,7 @@ export function BimAnnotationToolsBody() {
   const spotInput = { x: spotX, y: spotY };
   const areaTagLine = areaTagCommand(areaTagX, areaTagY, areaTagName);
   const spaceTagLine = spaceTagCommand(spaceTagX, spaceTagY, spaceTagName);
+  const roomTagLine = roomTagCommand(roomTagX, roomTagY, roomTagName);
   const roomCommand = roomSeparatorCommand(roomInput);
   const areaCommand = areaBoundaryCommand(areaInput);
   const propertyCommand = propertyLineCommand(propertyInput);
@@ -115,6 +121,7 @@ export function BimAnnotationToolsBody() {
   const spotError = spotCoordinateInputError(spotInput);
   const areaTagError = areaTagInputError(areaTagX, areaTagY, areaTagName);
   const spaceTagError = spaceTagInputError(spaceTagX, spaceTagY, spaceTagName);
+  const roomTagError = roomTagInputError(roomTagX, roomTagY, roomTagName);
 
   return (
     <div className="bim-annotationtools">
@@ -328,6 +335,35 @@ export function BimAnnotationToolsBody() {
         </div>
         {spaceTagError === null ? null : (
           <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(spaceTagError)}</p>
+        )}
+      </section>
+
+      <section className="bim-annotationtools__group bim-annotationtools__group--roomtag" aria-label={t('bim.item.room_tag')}>
+        <h4 className="bim-annotationtools__group-title">{t('bim.item.room_tag')}</h4>
+        <div className="bim-annotationtools__fields">
+          <AnnotationField label={t('bim.annotationtools.x')} value={roomTagX} onChange={setRoomTagX} />
+          <AnnotationField label={t('bim.annotationtools.y')} value={roomTagY} onChange={setRoomTagY} />
+          <AnnotationField
+            label={t('bim.annotationtools.name')}
+            value={roomTagName}
+            onChange={setRoomTagName}
+            inputMode="text"
+            wide
+          />
+          <button
+            type="button"
+            className="concept-panel__action"
+            aria-label={`${t('bim.item.room_tag')} ${t('bim.annotationtools.apply')}`}
+            disabled={roomTagLine === null}
+            onClick={() => {
+              if (roomTagLine !== null) shell.runCommand(roomTagLine);
+            }}
+          >
+            {t('bim.annotationtools.apply')}
+          </button>
+        </div>
+        {roomTagError === null ? null : (
+          <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(roomTagError)}</p>
         )}
       </section>
     </div>
