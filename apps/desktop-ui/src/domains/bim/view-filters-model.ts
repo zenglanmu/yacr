@@ -1,9 +1,11 @@
-// The BIM view filters panel's pure model: validation and command construction.
+// The BIM view filters panel's pure model: validation, command construction
+// and the applied-filter projection comparison.
 //
 // The host owns the document's view-filter store and every refusal; these
 // helpers only answer whether the typed filter name and category have a usable
-// shape and which command line the panel should dispatch. No DOM, no React, no
-// I/O and no local filter store.
+// shape, which command line the panel should dispatch, and which stored filter
+// names the host reports as applied. No DOM, no React, no I/O and no local
+// filter store.
 
 /** The name-carrying actions the panel can dispatch besides ADD. */
 export type ViewFilterNameAction = 'APPLY' | 'DELETE';
@@ -85,6 +87,44 @@ export function normalizedViewFilterValue(value: string): string | null {
   if ([...trimmed].length > VIEW_FILTER_VALUE_MAX_CHARS) return null;
   if (hasControlCharacter(trimmed)) return null;
   return trimmed;
+}
+
+/**
+ * The host's `cad_status.activeViewFilters` projection: the applied view
+ * filter names, in host order. Each entry is normalized with the same name
+ * rule as a stored filter name (trim, then 1..=64 characters without control
+ * characters); non-strings, blanks and unusable names are ignored, and a
+ * repeated normalized name keeps its first occurrence. A missing, null or
+ * non-array value reads as an empty list. The result is a fresh array; the
+ * input is never mutated.
+ */
+export function normalizedActiveViewFilters(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return [];
+  const active: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry !== 'string') continue;
+    const normalized = normalizedViewFilterName(entry);
+    if (normalized === null) continue;
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    active.push(normalized);
+  }
+  return active;
+}
+
+/**
+ * True when `name` is one of the host's applied view filter names. Both sides
+ * are compared exactly as stored: the name is not trimmed or case-folded here,
+ * and the list is expected to come from `normalizedActiveViewFilters`. A
+ * missing, null or empty list reads as "nothing applied".
+ */
+export function viewFilterIsActive(
+  name: string,
+  active: readonly string[] | null | undefined,
+): boolean {
+  if (!Array.isArray(active) || active.length === 0) return false;
+  return active.includes(name);
 }
 
 /**
