@@ -564,4 +564,12 @@
 /// parameter-bearing row is stamped `110`. A pre-110 reader would drop the
 /// parameter condition and hide too many elements, so the read gate refuses a
 /// lower-minor archive carrying such a row.
-pub const FORMAT_MINOR: u32 = 110;
+///
+/// `111` adds `tables/keynote-library.json`: one row array
+/// `[{ "key": <String>, "text": <String> }, ...]` holding the document's
+/// annotation key/text library sorted by key. The writer emits the table only
+/// when it holds at least one entry, so a document without a keynote library
+/// keeps its lower minor. A pre-111 reader does not model the table and would
+/// drop the saved keynote library, so the read gate refuses a lower-minor
+/// archive carrying it.
+pub const FORMAT_MINOR: u32 = 111;

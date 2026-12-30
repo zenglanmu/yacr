@@ -93,6 +93,10 @@ pub(crate) fn assemble_status(
         // without a view filter table.
         view_filters: None,
         // Derived by `CadSession::snapshot` from the drawing's
+        // `tables/keynote-library.json` rows; `None` without a document or
+        // without a keynote library table.
+        keynote_library: None,
+        // Derived by `CadSession::snapshot` from the drawing's
         // `tables/global-parameters.json` rows; `None` without a document or
         // without a global parameter table.
         global_parameters: None,

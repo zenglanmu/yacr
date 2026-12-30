@@ -23,6 +23,7 @@ mod guides;
 mod header_geometry;
 mod history_replay;
 mod identity;
+mod keynote_library;
 mod layer_attributes;
 mod layer_inherit;
 mod layer_patch;

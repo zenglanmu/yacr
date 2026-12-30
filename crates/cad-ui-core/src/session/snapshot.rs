@@ -126,6 +126,7 @@ impl CadSession {
         let worksets = projected.worksets;
         let view_templates = projected.view_templates;
         let view_filters = projected.view_filters;
+        let keynote_library = projected.keynote_library;
         let global_parameters = projected.global_parameters;
         let active_design_option = projected.active_design_option;
         let design_options = projected.design_options;
@@ -916,6 +917,10 @@ impl CadSession {
         // sorted by name), or absent without a table/document. The BIM View
         // Filters panel lists them from this projection.
         status.view_filters = view_filters;
+        // The document's keynote library (`tables/keynote-library.json` rows,
+        // sorted by key, `key = text`), or absent without a table/document.
+        // The BIM Keynote Library panel lists them from this projection.
+        status.keynote_library = keynote_library;
         // The document's global parameters (`tables/global-parameters.json`
         // rows, sorted by name, `name = value`), or absent without a
         // table/document. The BIM Global Parameters panel lists them from this

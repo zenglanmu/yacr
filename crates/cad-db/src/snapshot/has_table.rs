@@ -567,4 +567,12 @@ impl DocumentSnapshot {
             .get(TableKind::GlobalParameters)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries a keynote library
+    /// (`tables/keynote-library.json`, minor 111).
+    pub fn has_keynote_library(&self) -> bool {
+        self.tables
+            .get(TableKind::KeynoteLibrary)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

@@ -278,6 +278,12 @@ pub enum TableKind {
     /// minor-109 tier and is written only when the table holds at least one
     /// parameter.
     GlobalParameters,
+    /// Document-level keynote library (`tables/keynote-library.json`): a row
+    /// array of annotation key/text pairs `{ key, text }` sorted by key.
+    /// Document content like [`TableKind::Sections`]; contributes the
+    /// minor-111 tier and is written only when the table holds at least one
+    /// entry.
+    KeynoteLibrary,
 }
 /// The set of persisted rows one commit made stale.
 ///

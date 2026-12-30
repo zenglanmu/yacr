@@ -433,6 +433,12 @@ pub struct CadStatus {
     /// when this is a present non-empty string.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_workset: Option<String>,
+    /// The document's stored keynote library (`tables/keynote-library.json`
+    /// rows, sorted by key) as `key = text` entries, or **absent** when the
+    /// document stores no keynote library (or on an older host). Additive:
+    /// the BIM Keynote Library panel lists them from this projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keynote_library: Option<Vec<String>>,
     /// The document's ordered project workset list (`tables/worksets.json`
     /// `worksets`), in the record's own order, or **absent** when the document
     /// stores no worksets record (or on an older host). Additive: the BIM

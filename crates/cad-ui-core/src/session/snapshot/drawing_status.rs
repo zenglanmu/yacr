@@ -51,6 +51,10 @@ pub(super) struct DrawingStatus {
     /// The drawing's view-filter names (`tables/view-filters.json` rows, sorted
     /// by name), or `None` without a view filter table/document.
     pub(super) view_filters: Option<Vec<String>>,
+    /// The drawing's keynote library (`tables/keynote-library.json` rows,
+    /// sorted by key) as `key = text` entries, or `None` without a keynote
+    /// library table/document.
+    pub(super) keynote_library: Option<Vec<String>>,
     /// The drawing's global parameters (`tables/global-parameters.json` rows,
     /// sorted by name) as `name = value` entries, or `None` without a global
     /// parameter table/document.
@@ -373,6 +377,10 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.view_filters())
             .map(|table| table.names());
+        let keynote_library = drawing
+            .as_deref()
+            .and_then(|database| database.keynote_library())
+            .map(|table| table.listed_rows());
         let global_parameters = drawing
             .as_deref()
             .and_then(|database| database.global_parameters())
@@ -537,6 +545,7 @@ impl CadSession {
             worksets,
             view_templates,
             view_filters,
+            keynote_library,
             global_parameters,
             active_design_option,
             design_options,

@@ -20,6 +20,13 @@
 //! place and no duplicate suppression, so each accepted command creates a new
 //! annotation pair.
 //!
+//! When the document's keynote library (`tables/keynote-library.json`) holds an
+//! entry whose `key` equals the supplied key exactly, the rendered TEXT content
+//! and the pset `Text` field use the library `text`; the pset `Key` still
+//! stores the key and the applied diagnostic appends `, text=<text>`. Without a
+//! library or on a key miss the key itself is shown and the diagnostic is
+//! unchanged.
+//!
 //! A zero offset (`dx == 0` and `dy == 0`) is **refused** with
 //! `keynoteleader.offset` before any write: the label would coincide with the
 //! anchor and the leader would be a zero-length line, which the database
@@ -184,10 +191,15 @@ impl Application {
             y: label_y,
             z: 0.0,
         };
-        let name = {
+        let (name, library_text) = {
             let drawing = self.drawing(command.document)?;
-            auto_name(drawing, "keynote", "Keynote")
+            let name = auto_name(drawing, "keynote", "Keynote");
+            let library_text = drawing
+                .keynote_library()
+                .and_then(|library| library.get(&key).map(|entry| entry.text.clone()));
+            (name, library_text)
         };
+        let display_text = library_text.clone().unwrap_or_else(|| key.clone());
         let element = native_element(
             "keynote",
             &name,
@@ -197,7 +209,7 @@ impl Application {
                     text_property("Category", "keynote"),
                     text_property("Name", &name),
                     text_property("Key", &key),
-                    text_property("Text", &key),
+                    text_property("Text", &display_text),
                     real_property("X", x),
                     real_property("Y", y),
                     real_property("LeaderX", dx),
@@ -206,7 +218,8 @@ impl Application {
             )],
         );
         // Fixed order: TEXT first (carries the BIM identity), LINE second.
-        let text = text_entry(label, key.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
+        let text =
+            text_entry(label, display_text.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
         let leader = ArchitectureEntry::new(SemanticGeometry::Line {
             start: anchor,
             end: label,
@@ -220,13 +233,17 @@ impl Application {
             id.map(|id| id.0.to_string())
                 .unwrap_or_else(|| "?".to_string())
         };
+        let text_note = library_text
+            .as_ref()
+            .map(|_| format!(", text={display_text}"))
+            .unwrap_or_default();
         outcome.diagnostics = vec![Diagnostic {
             object: text_id,
             code: "keynoteleader.applied".into(),
             message: format!(
                 "KEYNOTELEADER: created `{name}` with key `{key}` from anchor ({x}, {y}) to \
                  label ({label_x}, {label_y}) as entity {} (TEXT) and entity {} (LINE) \
-                 ({count} entities)",
+                 ({count} entities){text_note}",
                 id_text(text_id),
                 id_text(leader_id),
             ),

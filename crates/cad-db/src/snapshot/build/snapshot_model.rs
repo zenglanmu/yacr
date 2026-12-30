@@ -64,6 +64,8 @@ impl DrawingDatabase {
         let view_filters = super::super::view_filters::decode_view_filters(&snapshot.tables)?;
         let global_parameters =
             super::super::global_parameters::decode_global_parameters(&snapshot.tables)?;
+        let keynote_library =
+            super::super::keynote_library::decode_keynote_library(&snapshot.tables)?;
         let guides = super::super::guide::decode_guides(&snapshot.tables)?;
         if !parameters.is_empty() {
             checked(
@@ -177,6 +179,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_global_parameters(Some(global_parameters)),
                 table_entry(TableKind::GlobalParameters),
+            )?;
+        }
+        if let Some(keynote_library) = keynote_library {
+            checked(
+                builder.set_keynote_library(Some(keynote_library)),
+                table_entry(TableKind::KeynoteLibrary),
             )?;
         }
         for layer in tables.layers.values() {

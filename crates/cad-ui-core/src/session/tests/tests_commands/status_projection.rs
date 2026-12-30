@@ -13,6 +13,7 @@ mod dyn_input_projection;
 mod global_parameters_projection;
 mod grip_session_projection;
 mod grips_projection;
+mod keynote_library_projection;
 mod sheet_format_projection;
 mod view_filter_projection;
 mod view_template_projection;
@@ -66,6 +67,11 @@ pub(crate) use grips_projection::{
     a_locked_layer_selected_object_projects_the_locked_count_only,
     an_over_limit_selection_projects_the_additive_block_and_omits_it_when_clear,
     the_effective_grip_size_is_projected_verbatim_and_follows_a_write,
+};
+pub(crate) use keynote_library_projection::{
+    keynote_library_is_absent_without_a_document,
+    keynote_library_is_absent_without_a_keynote_library_table,
+    keynote_library_projects_the_documents_sorted_rows,
 };
 pub(crate) use sheet_format_projection::{
     sheet_format_follows_sheetformat_between_a4_and_a3,

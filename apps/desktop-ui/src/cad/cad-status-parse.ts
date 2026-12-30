@@ -144,6 +144,15 @@ export function parseCadStatus(value: unknown): CadStatus {
       || status.globalParameters.some(entry => typeof entry !== 'string'))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The document keynote library is optional for older hosts and omitted when
+  // the drawing stores no keynote-library table. When present it must be an
+  // array of `key = text` strings (an empty array is legal); `null`, a
+  // non-array or any non-string element is refused, never coerced.
+  if (status.keynoteLibrary !== undefined
+    && (!Array.isArray(status.keynoteLibrary)
+      || status.keynoteLibrary.some(entry => typeof entry !== 'string'))) {
+    throw Error('CAD_STATUS_INVALID');
+  }
   // The active design option name is optional for older hosts and omitted when
   // the drawing stores no design-options record. A present value must be a
   // string (the host's stored name is validated); `null` reads as "no design

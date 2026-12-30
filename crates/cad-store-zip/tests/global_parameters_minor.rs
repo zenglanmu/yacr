@@ -102,7 +102,7 @@ fn view_filter_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_global_parameters_is_minor_one_hundred_nine() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 110);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 111);
     let rows = parameter_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 109);
