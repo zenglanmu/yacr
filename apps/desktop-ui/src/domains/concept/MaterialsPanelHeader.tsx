@@ -24,6 +24,9 @@ export function MaterialsPanelHeader({
   onNameChange,
 }: MaterialsPanelHeaderProps) {
   const { t } = useI18n();
+  const nameText = nameDraft !== null ? nameDraft.name : (selectedName ?? '');
+  const nameInvalid = nameDraft !== null && canEditMaterial
+    && (nameDraft.name.trim() === '' || /["\r\n]/.test(nameDraft.name));
   return (
     <label className="concept-materialsPanel__nameRow">
       <span className="concept-materialsPanel__nameLabel">{t('concept.materials.edit_name')}</span>
@@ -33,6 +36,8 @@ export function MaterialsPanelHeader({
         value={nameDraft !== null ? nameDraft.name : (selectedName ?? '')}
         readOnly={nameDraft === null || !canEditMaterial}
         aria-readonly={nameDraft === null || !canEditMaterial}
+        aria-invalid={nameInvalid}
+        title={nameText}
         aria-label={t('concept.materials.edit_name')}
         onChange={event => {
           if (nameDraft === null || !canEditMaterial) return;

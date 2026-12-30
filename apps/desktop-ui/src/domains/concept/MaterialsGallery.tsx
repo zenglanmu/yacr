@@ -27,6 +27,7 @@ interface MaterialsGalleryProps {
   readonly query: string;
   readonly paletteSource: MaterialPaletteSource;
   readonly available: boolean;
+  readonly hasDocument: boolean;
   readonly canEditMaterial: boolean;
   readonly canCreate: boolean;
   readonly canCopy: boolean;
@@ -60,6 +61,7 @@ export function MaterialsGallery({
   query,
   paletteSource,
   available,
+  hasDocument,
   canEditMaterial,
   canCreate,
   canCopy,
@@ -79,6 +81,11 @@ export function MaterialsGallery({
   onPaintEntry,
 }: MaterialsGalleryProps) {
   const { t } = useI18n();
+  const paintSelectedLabel = !hasDocument
+    ? t('concept.materials.no_document')
+    : selectedEntry === null
+      ? t('concept.materials.empty')
+      : t('concept.materials.paint', { name: selectedEntry.name });
   return (
     <div
       className="concept-materialsPanel__select"
@@ -149,12 +156,8 @@ export function MaterialsGallery({
           type="button"
           className="concept-materialsPanel__iconButton"
           disabled={!available || selectedEntry === null}
-          title={selectedEntry === null
-            ? t('concept.materials.no_document')
-            : t('concept.materials.paint', { name: selectedEntry.name })}
-          aria-label={selectedEntry === null
-            ? t('concept.materials.no_document')
-            : t('concept.materials.paint', { name: selectedEntry.name })}
+          title={paintSelectedLabel}
+          aria-label={paintSelectedLabel}
           onClick={onPaintSelected}
         >
           <Icon name="matchprop" size={14} />
@@ -196,7 +199,7 @@ export function MaterialsGallery({
                   data-origin={entry.origin}
                   data-preview={shape}
                   title={entry.name}
-                  aria-label={available
+                  aria-label={hasDocument
                     ? t('concept.materials.paint', { name: entry.name })
                     : t('concept.materials.no_document')}
                   aria-pressed={isSelected}
