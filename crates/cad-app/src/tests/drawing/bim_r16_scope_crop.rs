@@ -85,18 +85,28 @@ fn plan_range(app: &Application) -> Option<ViewRange> {
         .view_range
 }
 
-/// Revision, entity ids in order, BIM element count, undo depth and the active
-/// viewport's plan range — everything `SCOPECROP` must leave untouched on a
-/// refusal or a document snapshot it must not change on success.
-fn doc_snapshot(app: &Application) -> (Revision, Vec<EntityId>, usize, usize, Option<ViewRange>) {
+/// The persistent document state only: revision, entity ids in order, BIM
+/// element count and undo depth. `SCOPECROP` means to change the view state
+/// (the active viewport's `view_range` crop), so a successful command is
+/// compared against this snapshot to prove it writes nothing to the document.
+fn doc_snapshot(app: &Application) -> (Revision, Vec<EntityId>, usize, usize) {
     let drawing = drawing(app);
     (
         drawing.revision(),
         drawing.entities().map(|entity| entity.id).collect(),
         drawing.bim_elements().len(),
         undo_depth(app),
-        plan_range(app),
     )
+}
+
+/// The persistent document state plus the active viewport's plan range:
+/// everything a refusal must leave untouched (neither document nor view state
+/// may change when `SCOPECROP` refuses).
+fn refusal_snapshot(
+    app: &Application,
+) -> (Revision, Vec<EntityId>, usize, usize, Option<ViewRange>) {
+    let (revision, entities, bim_elements, undo) = doc_snapshot(app);
+    (revision, entities, bim_elements, undo, plan_range(app))
 }
 
 fn box_crop(min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> ViewCrop {
@@ -224,19 +234,19 @@ fn scope_crop_refuses_a_3d_viewport_and_leaves_the_view_unchanged() {
         ProjectionKind::TwoD,
         "SETVIEW Overview leaves the 2D plan"
     );
-    let before = doc_snapshot(&app);
+    let before = refusal_snapshot(&app);
 
     let error = run_scope_crop(&mut app, &mut session, "Box A").expect_err("3D refusal");
     let text = format!("{error:?}");
     assert!(text.contains("scopecrop.requires_2d"), "{text}");
-    assert_eq!(doc_snapshot(&app), before);
+    assert_eq!(refusal_snapshot(&app), before);
 }
 
 #[test]
 fn scope_crop_refuses_an_unknown_viewport() {
     let (mut app, mut session) = app();
     add_scope_box(&mut app, &mut session, 0.0, 0.0, 10.0, 5.0, "Box A");
-    let before = doc_snapshot(&app);
+    let before = refusal_snapshot(&app);
     let command = Command {
         schema_version: 1,
         id: CommandId::ScopeCrop,
@@ -248,7 +258,7 @@ fn scope_crop_refuses_an_unknown_viewport() {
         .execute(&mut session, command)
         .expect_err("unknown viewport");
     assert!(format!("{error:?}").contains("unknown viewport"));
-    assert_eq!(doc_snapshot(&app), before);
+    assert_eq!(refusal_snapshot(&app), before);
 }
 
 #[test]
@@ -256,7 +266,7 @@ fn scope_crop_refuses_unknown_empty_overlong_and_control_names_without_change() 
     let (mut app, mut session) = app();
     add_scope_box(&mut app, &mut session, 0.0, 0.0, 10.0, 5.0, "Box A");
     let overlong = "x".repeat(65);
-    let before = doc_snapshot(&app);
+    let before = refusal_snapshot(&app);
     for (name, marker) in [
         ("Missing", "scopecrop.not_found"),
         ("Box B", "scopecrop.not_found"),
@@ -274,7 +284,7 @@ fn scope_crop_refuses_unknown_empty_overlong_and_control_names_without_change() 
             "name {name:?}: expected `{marker}` in {text}"
         );
         assert_eq!(
-            doc_snapshot(&app),
+            refusal_snapshot(&app),
             before,
             "name {name:?} changes neither document nor view"
         );
@@ -423,7 +433,7 @@ fn malformed_bounds_app() -> (Application, SessionState) {
 #[test]
 fn scope_crop_refuses_missing_or_malformed_bounds_without_any_change() {
     let (mut app, mut session) = malformed_bounds_app();
-    let before = doc_snapshot(&app);
+    let before = refusal_snapshot(&app);
     assert_eq!(before.4, None, "fixture starts without a plan range");
     for name in [
         "NoDimensions",
@@ -439,7 +449,7 @@ fn scope_crop_refuses_missing_or_malformed_bounds_without_any_change() {
             "name {name:?}: expected scopecrop.scope_bounds in {text}"
         );
         assert_eq!(
-            doc_snapshot(&app),
+            refusal_snapshot(&app),
             before,
             "name {name:?} changes neither document nor view"
         );
