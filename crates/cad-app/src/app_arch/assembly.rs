@@ -103,6 +103,12 @@
 //! row whose entity row is already gone still deletes its BIM block (one
 //! revision, one BIM-only undo step) instead of aborting.
 //!
+//! # Renaming an assembly
+//!
+//! `ASSEMBLYRENAME <old> <new>` renames one stored marker in place; its two
+//! quoted/unquoted fields, lookup, duplicate/no-op rules and one-revision
+//! update are documented on the `assembly_manage` module.
+//!
 //! # Listing assemblies
 //!
 //! `ASSEMBLYLIST` is read-only: it accepts its unit payload
@@ -123,16 +129,19 @@
 //! trusted as a count; the `Members` list is used instead.
 //!
 //! Wiring note (not part of this file's shared registration): `app_arch.rs`
-//! already declares `mod assembly;`; the registration change adds
-//! `CommandId::Assembly`, `CommandId::AssemblyDelete` and
-//! `CommandId::AssemblyList`, `ArchCommand::Assembly(AssemblyInput { name })`,
-//! `ArchCommand::AssemblyDelete(AssemblyDeleteInput { name })` and the unit
-//! `ArchCommand::AssemblyList`, the crate-root re-exports of the input structs,
-//! the command table/dispatch entries calling `self.assembly`,
-//! `self.assembly_delete` and `self.assembly_list`, the `ASSEMBLY`,
-//! `ASSEMBLYDELETE` and `ASSEMBLYLIST` text parsers (the parser joins the
-//! remaining tokens with single spaces for the name), and this command's test
-//! module from `tests/drawing/mod.rs`.
+//! declares `mod assembly;`; the registration change adds
+//! `CommandId::Assembly`, `CommandId::AssemblyDelete`,
+//! `CommandId::AssemblyList` and `CommandId::AssemblyRename`,
+//! `ArchCommand::Assembly(AssemblyInput { name })`,
+//! `ArchCommand::AssemblyDelete(AssemblyDeleteInput { name })`,
+//! `ArchCommand::AssemblyRename(AssemblyRenameInput { old_name, new_name })`
+//! and the unit `ArchCommand::AssemblyList`, the crate-root re-exports of the
+//! input structs and [`parse_assembly_rename_argument`], the command
+//! table/dispatch entries calling `self.assembly`, `self.assembly_delete`,
+//! `self.assembly_list` and `self.assembly_rename`, the `ASSEMBLY`,
+//! `ASSEMBLYDELETE`, `ASSEMBLYLIST` and `ASSEMBLYRENAME` text parsers (the
+//! parser joins the remaining tokens with single spaces for the delete name),
+//! and this command's test modules from `tests/drawing/mod.rs`.
 
 use super::tag::ANNOTATION_TEXT_HEIGHT;
 use super::*;
@@ -141,6 +150,11 @@ use std::sync::Arc;
 
 use cad_db::{BimProperty, BimValue, DbEntity, DrawingDatabase};
 use cad_domain::{EntityId, SemanticGeometry};
+
+#[path = "assembly_manage.rs"]
+mod assembly_manage;
+
+pub use assembly_manage::{parse_assembly_rename_argument, AssemblyRenameArgumentError};
 
 /// Largest selection `ASSEMBLY` groups, in whole entities.
 const MAX_ASSEMBLY_MEMBERS: usize = 64;
