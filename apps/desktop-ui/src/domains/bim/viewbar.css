@@ -190,6 +190,39 @@
   opacity: .75;
 }
 
+/* The visual-style selector: the same flat, 22px text-like <select> treatment
+ * as the detail selector, over the host's real `visualStyle` token. */
+:root[data-domain="bim"] .bim-viewbar__style-select {
+  flex: 0 1 auto;
+  height: 22px;
+  max-width: 10ch;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #3c3c3c;
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+:root[data-domain="bim"] .bim-viewbar__style-select:hover:not(:disabled) {
+  background: #e5f1fb;
+  border-color: #b3d7f2;
+}
+
+:root[data-domain="bim"] .bim-viewbar__style-select:focus-visible {
+  outline: 2px solid #0078d4;
+  outline-offset: 0;
+}
+
+:root[data-domain="bim"] .bim-viewbar__style-select:disabled {
+  color: #8a8a8a;
+  cursor: default;
+  opacity: .75;
+}
+
 :root[data-domain="bim"] .bim-viewbar__readout {
   max-width: 9ch;
   overflow: hidden;

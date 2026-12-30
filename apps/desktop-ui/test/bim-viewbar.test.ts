@@ -11,12 +11,10 @@ import assert from 'node:assert/strict';
 import {
   VIEWBAR_ORDER,
   itemEnabled,
-  nextStyleToken,
   shadowsToggleCommand,
   viewBarDisabledReason,
   viewBarItems,
   visualStyleReadout,
-  visualStyleToggleCommand,
 } from '../src/domains/bim/viewbar-model.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
@@ -91,7 +89,7 @@ test('every item carries at most one of command, action and pendingKey', () => {
         tokens.length <= 1,
         `${item.id} must not carry two dispatch tokens or a dispatch and a pending key`,
       );
-      if (item.id !== 'scale' && item.select !== 'detail') {
+      if (item.id !== 'scale' && item.select !== 'detail' && item.select !== 'visualStyle') {
         assert.equal(
           tokens.length,
           1,
@@ -101,6 +99,10 @@ test('every item carries at most one of command, action and pendingKey', () => {
       if (item.select === 'detail') {
         assert.equal(tokens.length, 0, 'a live detail selector carries no dispatch token');
         assert.ok(item.detailToken !== null && item.detailToken !== undefined);
+      }
+      if (item.select === 'visualStyle') {
+        assert.equal(tokens.length, 0, 'a live style selector carries no dispatch token');
+        assert.ok(item.visualStyleToken !== null && item.visualStyleToken !== undefined);
       }
     }
   }
@@ -113,15 +115,17 @@ test('an unknown visual style is never guessed', () => {
   assert.deepEqual(visualStyleReadout('SKETCHY'), { token: null, raw: 'SKETCHY' });
   assert.deepEqual(visualStyleReadout('  '), { token: null, raw: null });
   assert.deepEqual(visualStyleReadout(null), { token: null, raw: null });
-  assert.equal(visualStyleToggleCommand('SKETCHY'), null);
-  assert.equal(visualStyleToggleCommand(undefined), null);
-  assert.equal(visualStyleToggleCommand('XRAY'), 'VSCURRENT SHADED');
-  assert.equal(visualStyleToggleCommand('X-RAY'), 'VSCURRENT SHADED');
 
   const unknown = byId('visualStyle', { visualStyle: 'SKETCHY' });
   assert.equal(unknown.command, null);
   assert.equal(unknown.pendingKey, 'bim.viewbar.visual_style.unreadable');
-  assert.equal(byId('visualStyle', { visualStyle: 'X-RAY' }).command, 'VSCURRENT SHADED');
+  assert.equal(unknown.select, null);
+  assert.equal(unknown.visualStyleToken, null);
+  const alias = byId('visualStyle', { visualStyle: 'X-RAY' });
+  assert.equal(alias.command, null);
+  assert.equal(alias.pendingKey, null);
+  assert.equal(alias.select, 'visualStyle');
+  assert.equal(alias.visualStyleToken, 'XRAY');
 });
 
 test('pending rows are disabled even when every command is admitted', () => {
@@ -178,14 +182,13 @@ test('the scale row is live over the drawing scale list, not unconditionally pen
 });
 
 test('the dispatch lines are exact', () => {
-  assert.equal(byId('visualStyle', { visualStyle: 'WIREFRAME' }).command, 'VSCURRENT XRAY');
-  assert.equal(byId('visualStyle', { visualStyle: 'SHADED' }).command, 'VSCURRENT WIREFRAME');
-  assert.equal(byId('visualStyle', { visualStyle: 'XRAY' }).command, 'VSCURRENT SHADED');
-  assert.equal(nextStyleToken('SHADED'), 'WIREFRAME');
-  assert.equal(nextStyleToken('WIREFRAME'), 'XRAY');
-  assert.equal(nextStyleToken('XRAY'), 'SHADED');
-  // The three-token cycle is deterministic and returns to its start.
-  assert.equal(nextStyleToken(nextStyleToken(nextStyleToken('SHADED'))), 'SHADED');
+  // The visual-style row is a live selector: it carries no cycle command and
+  // exposes the host's current token for the option list in `visualStyleOptions`.
+  assert.equal(byId('visualStyle', { visualStyle: 'WIREFRAME' }).command, null);
+  assert.equal(byId('visualStyle', { visualStyle: 'WIREFRAME' }).visualStyleToken, 'WIREFRAME');
+  assert.equal(byId('visualStyle', { visualStyle: 'SHADED' }).visualStyleToken, 'SHADED');
+  assert.equal(byId('visualStyle', { visualStyle: 'XRAY' }).visualStyleToken, 'XRAY');
+  assert.equal(byId('visualStyle', { visualStyle: 'XRAY' }).select, 'visualStyle');
 
   assert.equal(byId('shadows', { shadows: SHADOWS_ON }).command, 'SHADOWS OFF');
   assert.equal(byId('shadows', { shadows: SHADOWS_OFF }).command, 'SHADOWS ON');

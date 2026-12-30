@@ -135,7 +135,7 @@ test('the live detail row changes no other control', () => {
     [
       ['scale', 'CANNOSCALE 1:100', null, null],
       ['detail', null, null, null],
-      ['visualStyle', 'VSCURRENT WIREFRAME', null, null],
+      ['visualStyle', null, null, null],
       ['shadows', 'SHADOWS OFF', null, null],
       ['crop', null, 'viewRange', null],
       ['hide', 'HIDEOBJECTS', null, null],
