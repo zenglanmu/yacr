@@ -34,7 +34,7 @@ function emptyMap(literal: string): Record<string, string> {
 
 function sheetEffect(source: string): string {
   const match = source.match(
-    /useEffect\(\(\) => \{\s*(const next: Record<FieldToken, string> = \{[\s\S]*?setValues\(next\);)\s*\}, \[sheet\]\);/,
+    /useEffect\(\(\) => \{\s*(const next: Record<FieldToken, string> = \{[\s\S]*?setValues\(next\);)\s*\}, \[fieldKey\]\);/,
   );
   assert.ok(match, 'the sheet effect stays extractable');
   return match[1]
@@ -69,8 +69,11 @@ test('every field resolves its own catalog key, including project and author', a
 test('both catalogs carry the project and author title-field keys with exact copy', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11503, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11503, 'en key count');
+  assert.deepEqual(
+    Object.keys(zh).sort(),
+    Object.keys(en).sort(),
+    'zh-CN and en carry the same catalog key set',
+  );
   assert.equal(zh['drawing.fields.project'], '项目名称');
   assert.equal(en['drawing.fields.project'], 'Project Name');
   assert.equal(zh['drawing.fields.author'], '作者');
