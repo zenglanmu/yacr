@@ -1,0 +1,47 @@
+/* The BIM datum-and-scope panel (`PROJECTBASEPOINT` / `SURVEYPOINT` / `SCOPEBOX` / `SECTIONBOX` / `SCOPECROP`). */
+.bim-datumtools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bim-datumtools__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.bim-datumtools__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bim-datumtools__group-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bim-datumtools__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-datumtools__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-datumtools__field .bim-datumtools__input {
+  width: 5.5rem;
+}
+.bim-datumtools__field--name .bim-datumtools__input {
+  width: 10rem;
+}
+.bim-datumtools__group--section .bim-datumtools__field .bim-datumtools__input {
+  width: 4.75rem;
+}
+.bim-datumtools__error {
+  margin: 0;
+}
