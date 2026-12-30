@@ -36,7 +36,9 @@ test('DocTabs wires right-click through the shared menu and command funnel', asy
   assert.ok(component.includes('setMenu({ x: event.clientX, y: event.clientY });'));
   assert.ok(component.includes('menu={docTabMenu(command => shell.canCommand(command))}'));
   assert.ok(component.includes('if (item.command !== null) shell.runCommand(item.command);'));
-  assert.ok(component.includes('onDismiss={() => setMenu(null)}'));
+  assert.ok(component.includes('onDismiss={({ restoreFocus }) => {'));
+  assert.ok(component.includes('setMenu(null);'));
+  assert.ok(component.includes('if (restoreFocus) tabRef.current?.focus?.({ preventScroll: true });'));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(component), false, 'no hardcoded CJK');
   for (const key of ['qat.new', 'file.open', 'qat.save', 'file.plot', 'file.export', 'doctabs.close']) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);

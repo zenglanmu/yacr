@@ -6,7 +6,7 @@
 // determinate bar when the importer exposed an entity total, an indeterminate
 // one otherwise, with the live count/bytes and a cancel control only while
 // cancellation is still possible.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
@@ -36,6 +36,9 @@ export function DocTabs() {
   const scene = sceneLoadView(sceneBlock, t);
   const sceneAcknowledged = useSceneLoadAck(sceneBlock);
   const [menu, setMenu] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  // The document tab is the anchor the shared ContextMenu hands keyboard focus
+  // back to when Escape/Tab dismisses it.
+  const tabRef = useRef<HTMLDivElement | null>(null);
   if (shell.viewerMode) return null;
   const bar = progress ?? scene;
   const showSceneAck = !progress && !scene && sceneAcknowledged;
@@ -56,11 +59,24 @@ export function DocTabs() {
         </button>
         {label ? (
           <div
+            ref={tabRef}
             role="tab"
             aria-selected
+            aria-label={fullLabel ?? label}
+            aria-haspopup="menu"
+            aria-expanded={menu !== null}
             tabIndex={0}
             className="doc-tab doc-tab--document is-active"
             title={fullLabel ?? label}
+            onKeyDown={event => {
+              // The drawing tab's context menu is also reachable without a
+              // pointer: the keyboard context-menu key / Shift+F10 anchors the
+              // shared menu just below the tab's own box.
+              if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+              event.preventDefault();
+              const rect = event.currentTarget.getBoundingClientRect();
+              setMenu({ x: rect.left, y: rect.bottom });
+            }}
             onContextMenu={event => {
               event.preventDefault();
               setMenu({ x: event.clientX, y: event.clientY });
@@ -117,6 +133,7 @@ export function DocTabs() {
               icon="close"
               size="xs"
               label={t('import.cancel')}
+              className="doctabs__cancel"
               onClick={() => shell.cancelImport()}
             />
           ) : null}
@@ -140,7 +157,10 @@ export function DocTabs() {
             setMenu(null);
             if (item.command !== null) shell.runCommand(item.command);
           }}
-          onDismiss={() => setMenu(null)}
+          onDismiss={({ restoreFocus }) => {
+            setMenu(null);
+            if (restoreFocus) tabRef.current?.focus?.({ preventScroll: true });
+          }}
         />
       ) : null}
     </div>
