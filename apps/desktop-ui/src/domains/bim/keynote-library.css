@@ -1,0 +1,71 @@
+/* The BIM keynote library panel (`KEYNOTEKEY ADD|DELETE`).
+   Compact 2026 dock rhythm: 10.5px labels, 21px fields and 18px list rows.
+   Every selector stays inside the panel's own `.bim-keynotelib` block. */
+.bim-keynotelib { display: flex; flex-direction: column; gap: 6px; }
+.bim-keynotelib__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-keynotelib__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-keynotelib__key,
+.bim-keynotelib__text {
+  height: 21px;
+  min-width: 0;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 11px;
+}
+.bim-keynotelib__key { width: 10rem; }
+.bim-keynotelib__text { width: 14rem; }
+.bim-keynotelib__list-wrap { min-width: 0; }
+.bim-keynotelib__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.bim-keynotelib__item { min-height: 18px; }
+.bim-keynotelib__pick {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bim-keynotelib__pick:hover { background: #f0f0f0; }
+.bim-keynotelib__pick:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.bim-keynotelib__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bim-keynotelib__error { color: var(--danger); }
+.bim-keynotelib__empty { margin: 0; }
