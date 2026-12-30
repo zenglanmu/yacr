@@ -26,6 +26,8 @@ import {
   propertyLineInputError,
   roomSeparatorCommand,
   roomSeparatorInputError,
+  roomTagCommand,
+  roomTagInputError,
   spaceTagCommand,
   spaceTagInputError,
   spotCoordinateCommand,
@@ -65,6 +67,7 @@ const SECTION_TITLE_KEYS = [
   'bim.item.spot_coordinate',
   'bim.item.area_tag',
   'bim.item.space_tag',
+  'bim.item.room_tag',
 ];
 
 test('signed decimal validation matches the grammar and rejects non-finite text', () => {
@@ -330,6 +333,72 @@ test('area and space tag groups are quiet when empty and report the shared inval
   assert.equal(annotationTagInputError('AREATAG', '1', '2', 'a'.repeat(65)), ANNOTATION_TOOLS_INVALID_KEY);
 });
 
+test('room tag emits ROOMTAG <x> <y> <name...> with signed decimals and a spaced name', () => {
+  assert.equal(roomTagCommand('1.25', '-2.5', 'Room 101'), 'ROOMTAG 1.25 -2.5 Room 101');
+  assert.equal(
+    roomTagCommand(' +0 ', ' -0 ', '  Lobby  '),
+    'ROOMTAG +0 -0 Lobby',
+  );
+  assert.equal(
+    roomTagCommand('-100.25', '+0.5', 'Kitchen   &   Dining'),
+    'ROOMTAG -100.25 +0.5 Kitchen & Dining',
+    'internal whitespace runs collapse to one space like the host join',
+  );
+  assert.equal(
+    roomTagCommand('3', '4', 'Open\u00a0Office'),
+    'ROOMTAG 3 4 Open Office',
+  );
+  assert.equal(
+    annotationTagCommand('ROOMTAG', '1', '2', 'Room 101'),
+    'ROOMTAG 1 2 Room 101',
+  );
+  for (const field of ['x', 'y']) {
+    for (const bad of BAD_DECIMALS) {
+      const args: [string, string, string] = field === 'x' ? [bad, '2', 'Room'] : ['1', bad, 'Room'];
+      assert.equal(roomTagCommand(...args), null, `ROOMTAG ${field}=${JSON.stringify(bad)}`);
+      assert.equal(annotationTagCommand('ROOMTAG', ...args), null, `shared ROOMTAG ${field}=${JSON.stringify(bad)}`);
+    }
+  }
+  // Names share the AREATAG/SPACETAG contract: 1..=64 characters, spaces
+  // allowed, control characters and over-long names refused.
+  assert.equal(roomTagCommand('1', '2', 'a'.repeat(64)), `ROOMTAG 1 2 ${'a'.repeat(64)}`);
+  assert.equal(roomTagCommand('1', '2', 'a'.repeat(65)), null);
+  assert.equal(roomTagCommand('1', '2', '😀'.repeat(64)), `ROOMTAG 1 2 ${'😀'.repeat(64)}`);
+  assert.equal(roomTagCommand('1', '2', '😀'.repeat(65)), null);
+  for (const bad of [
+    '', '   ', '\t\n', 'a'.repeat(65), '😀'.repeat(65),
+    'A\u0000B', '\u0000', 'A\u001fB', '\u007f', 'A\u0080B', 'A\u009fB',
+    'A\tB', 'A\nB', 'A\rB',
+  ]) {
+    assert.equal(roomTagCommand('1', '2', bad), null, `ROOMTAG ${JSON.stringify(bad)}`);
+  }
+  // Case and punctuation are preserved.
+  for (const name of ['A1', 'EW-1', 'A/B:C', '(x)', '#42', 'a,b;c', 'R&D', '1.2']) {
+    assert.equal(roomTagCommand('1', '2', name), `ROOMTAG 1 2 ${name}`, JSON.stringify(name));
+  }
+});
+
+test('room tag group is quiet when empty and reports the shared invalid key', () => {
+  assert.equal(roomTagInputError('', '', ''), null);
+  assert.equal(roomTagInputError('  ', ' ', '   '), null);
+  assert.equal(annotationTagInputError('ROOMTAG', '', '', ''), null);
+
+  assert.equal(roomTagInputError('1', '', ''), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('', '2', ''), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('', '', 'Room 101'), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('NaN', '2', 'Room'), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('1', '1e3', 'Room'), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('1', '2', ''), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('1', '2', 'a\tb'), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('1', '2', 'a'.repeat(65)), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(roomTagInputError('1', '2', 'A\u009fB'), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(annotationTagInputError('ROOMTAG', '1', '2', 'a'.repeat(65)), ANNOTATION_TOOLS_INVALID_KEY);
+
+  assert.equal(roomTagInputError('1', '2', 'Room 101'), null);
+  assert.equal(roomTagInputError('-1', '+2.5', 'Open Office'), null);
+  assert.equal(annotationTagInputError('ROOMTAG', '0', '0', 'Room'), null);
+});
+
 test('each annotation group is quiet when empty and reports the shared invalid key', () => {
   assert.equal(ANNOTATION_TOOLS_INVALID_KEY, 'bim.annotationtools.invalid');
 
@@ -403,6 +472,7 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(source, /shell\.runCommand\(spotCommand\)/);
   assert.match(source, /shell\.runCommand\(areaTagLine\)/);
   assert.match(source, /shell\.runCommand\(spaceTagLine\)/);
+  assert.match(source, /shell\.runCommand\(roomTagLine\)/);
   assert.match(source, /disabled=\{roomCommand === null\}/);
   assert.match(source, /disabled=\{areaCommand === null\}/);
   assert.match(source, /disabled=\{propertyCommand === null\}/);
@@ -411,6 +481,7 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(source, /disabled=\{spotCommand === null\}/);
   assert.match(source, /disabled=\{areaTagLine === null\}/);
   assert.match(source, /disabled=\{spaceTagLine === null\}/);
+  assert.match(source, /disabled=\{roomTagLine === null\}/);
   assert.match(source, /roomSeparatorCommand\(roomInput\)/);
   assert.match(source, /areaBoundaryCommand\(areaInput\)/);
   assert.match(source, /propertyLineCommand\(propertyInput\)/);
@@ -419,8 +490,10 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(source, /spotCoordinateCommand\(spotInput\)/);
   assert.match(source, /areaTagCommand\(areaTagX, areaTagY, areaTagName\)/);
   assert.match(source, /spaceTagCommand\(spaceTagX, spaceTagY, spaceTagName\)/);
+  assert.match(source, /roomTagCommand\(roomTagX, roomTagY, roomTagName\)/);
   assert.match(source, /areaTagInputError\(areaTagX, areaTagY, areaTagName\)/);
   assert.match(source, /spaceTagInputError\(spaceTagX, spaceTagY, spaceTagName\)/);
+  assert.match(source, /roomTagInputError\(roomTagX, roomTagY, roomTagName\)/);
   for (const key of PANEL_KEYS) {
     assert.ok(source.includes(`'${key}'`), `panel uses ${key}`);
   }
@@ -438,9 +511,10 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(source, /t\(spotError\)/);
   assert.match(source, /t\(areaTagError\)/);
   assert.match(source, /t\(spaceTagError\)/);
-  // The two new sections use the existing item keys as their titles and the
-  // two new offset labels as field labels; these are referenced by key only
-  // (the component never depends on a catalog entry being present).
+  assert.match(source, /t\(roomTagError\)/);
+  // The tag sections reuse the existing item keys as their titles and the
+  // existing offset/name labels as field labels; these are referenced by key
+  // only (the component never depends on a catalog entry being present).
   for (const key of SECTION_TITLE_KEYS) {
     assert.ok(source.includes(`'${key}'`), `panel uses ${key}`);
   }
@@ -448,12 +522,14 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(source, /t\('bim\.item\.spot_coordinate'\)/);
   assert.match(source, /t\('bim\.item\.area_tag'\)/);
   assert.match(source, /t\('bim\.item\.space_tag'\)/);
+  assert.match(source, /t\('bim\.item\.room_tag'\)/);
   assert.ok(source.includes("t('bim.annotationtools.name')"), 'panel uses bim.annotationtools.name');
   assert.match(source, /bim-annotationtools__group--leader/);
   assert.match(source, /bim-annotationtools__group--spot/);
   assert.match(source, /bim-annotationtools__group--areatag/);
   assert.match(source, /bim-annotationtools__group--spacetag/);
-  assert.equal((source.match(/<section /g) ?? []).length, 8, 'all eight annotation groups render');
+  assert.match(source, /bim-annotationtools__group--roomtag/);
+  assert.equal((source.match(/<section /g) ?? []).length, 9, 'all nine annotation groups render');
   const model = await readModule('domains/bim/annotation-tools-model.ts');
   assert.ok(model.includes("'bim.annotationtools.invalid'"));
   assert.ok(model.includes('ANNOTATION_TOOLS_INVALID_KEY'));
@@ -477,6 +553,7 @@ test('the panel dispatches each group through useShell and uses the contracted i
   assert.match(css, /\.bim-annotationtools__group--spot\b/);
   assert.match(css, /\.bim-annotationtools__group--areatag\b/);
   assert.match(css, /\.bim-annotationtools__group--spacetag\b/);
+  assert.match(css, /\.bim-annotationtools__group--roomtag\b/);
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const selectors = withoutComments
     .split('}')
