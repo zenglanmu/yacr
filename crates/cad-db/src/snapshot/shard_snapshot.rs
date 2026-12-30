@@ -201,6 +201,8 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::ViewFilters => "tables/view-filters.json",
         // Document-level global parameters (minor 109).
         TableKind::GlobalParameters => "tables/global-parameters.json",
+        // Document-level keynote library (minor 111).
+        TableKind::KeynoteLibrary => "tables/keynote-library.json",
     }
 }
 /// The archive entry carrying model metadata.

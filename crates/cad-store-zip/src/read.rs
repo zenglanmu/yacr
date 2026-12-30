@@ -147,6 +147,7 @@ mod tests {
             TableKind::DesignOptions,
             TableKind::ViewFilters,
             TableKind::GlobalParameters,
+            TableKind::KeynoteLibrary,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -210,6 +211,7 @@ mod tests {
                 TableKind::DesignOptions => "DesignOptions",
                 TableKind::ViewFilters => "ViewFilters",
                 TableKind::GlobalParameters => "GlobalParameters",
+                TableKind::KeynoteLibrary => "KeynoteLibrary",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -277,6 +279,7 @@ mod feature_history_loft_closed_gate;
 mod feature_history_opening_gate;
 mod feature_history_sweep_settings_gate;
 mod global_parameters_gate;
+mod keynote_library_gate;
 mod max_entry_bytes;
 mod max_entry_bytes_gate;
 mod max_entry_bytes_table;

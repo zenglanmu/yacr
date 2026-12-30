@@ -469,6 +469,9 @@ pub struct DrawingDatabase {
     /// Document-level global parameters (`tables/global-parameters.json`,
     /// minor 109). `None` when the document has no global parameter table.
     pub(crate) global_parameters: Option<GlobalParameters>,
+    /// Document-level keynote library (`tables/keynote-library.json`, minor
+    /// 111). `None` when the document has no keynote library table.
+    pub(crate) keynote_library: Option<KeynoteLibrary>,
     /// Document-level design options (`tables/design-options.json`, minor 107).
     /// `None` when the document has no design options record.
     pub(crate) design_options: Option<DesignOptions>,

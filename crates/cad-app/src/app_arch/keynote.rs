@@ -9,6 +9,13 @@
 //! command creates a **new** annotation row; there is no update-in-place and
 //! no duplicate suppression.
 //!
+//! When the document's keynote library (`tables/keynote-library.json`) holds an
+//! entry whose `key` equals the supplied key exactly, the rendered TEXT content
+//! and the pset `Text` field use the library `text`; the pset `Key` still
+//! stores the key and the applied diagnostic appends `, text=<text>`. Without a
+//! library or on a key miss the key itself is shown and the diagnostic is
+//! unchanged.
+//!
 //! # Syntax and key
 //!
 //! `KEYNOTE <x> <y> <key>` takes exactly three tokens: the signed decimal
@@ -124,10 +131,15 @@ impl Application {
         let y = keynote_coordinate("y", input.y)?;
         let key = keynote_key(&input.key)?;
         let position = Point3 { x, y, z: 0.0 };
-        let name = {
+        let (name, library_text) = {
             let drawing = self.drawing(command.document)?;
-            auto_name(drawing, "keynote", "Keynote")
+            let name = auto_name(drawing, "keynote", "Keynote");
+            let library_text = drawing
+                .keynote_library()
+                .and_then(|library| library.get(&key).map(|entry| entry.text.clone()));
+            (name, library_text)
         };
+        let display_text = library_text.clone().unwrap_or_else(|| key.clone());
         let element = native_element(
             "keynote",
             &name,
@@ -137,23 +149,28 @@ impl Application {
                     text_property("Category", "keynote"),
                     text_property("Name", &name),
                     text_property("Key", &key),
-                    text_property("Text", &key),
+                    text_property("Text", &display_text),
                     real_property("X", x),
                     real_property("Y", y),
                 ],
             )],
         );
-        let entry = text_entry(position, key.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
+        let entry = text_entry(position, display_text.clone(), ANNOTATION_TEXT_HEIGHT)
+            .with_element(element);
         let mut outcome = self.insert_with_bim(session, command, vec![entry], "keynote")?;
         let entity_id = outcome.objects.first().copied();
         let count = outcome.objects.len();
         let noun = if count == 1 { "entity" } else { "entities" };
+        let text_note = library_text
+            .as_ref()
+            .map(|_| format!(", text={display_text}"))
+            .unwrap_or_default();
         outcome.diagnostics = vec![Diagnostic {
             object: entity_id,
             code: "keynote.applied".into(),
             message: format!(
                 "KEYNOTE: created `{name}` with key `{key}` at ({x}, {y}) as entity {} \
-                 ({count} {noun})",
+                 ({count} {noun}){text_note}",
                 entity_id
                     .map(|id| id.0.to_string())
                     .unwrap_or_else(|| "?".to_string())

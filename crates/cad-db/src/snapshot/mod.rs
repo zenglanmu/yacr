@@ -34,6 +34,7 @@ pub(crate) mod field;
 pub(crate) mod global_parameters;
 pub(crate) mod groups;
 mod guide;
+pub(crate) mod keynote_library;
 pub(crate) mod material;
 pub(crate) mod parameters;
 pub(crate) mod phasing;

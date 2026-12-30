@@ -398,6 +398,13 @@ pub(crate) const FORMAT_MINOR_GLOBAL_PARAMETERS: u32 = 109;
 /// elements, so the read gate refuses a lower-minor archive carrying such a
 /// row.
 pub(crate) const FORMAT_MINOR_VIEW_FILTER_PARAMS: u32 = 110;
+/// Document-level keynote library (`tables/keynote-library.json`, minor 111):
+/// a row array of `{ key, text }` annotation entries sorted by key. The writer
+/// emits the table only when it holds at least one entry, so a document
+/// without a keynote library keeps its lower minor. A pre-111 reader does not
+/// model the table and would silently drop the saved keynote library, so the
+/// read gate refuses a lower-minor archive carrying it.
+pub(crate) const FORMAT_MINOR_KEYNOTE_LIBRARY: u32 = 111;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -472,6 +479,7 @@ const _: () = assert!(FORMAT_MINOR_DESIGN_OPTIONS == FORMAT_MINOR_VIEW_TEMPLATES
 const _: () = assert!(FORMAT_MINOR_VIEW_FILTERS == FORMAT_MINOR_DESIGN_OPTIONS + 1);
 const _: () = assert!(FORMAT_MINOR_GLOBAL_PARAMETERS == FORMAT_MINOR_VIEW_FILTERS + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_FILTER_PARAMS == FORMAT_MINOR_GLOBAL_PARAMETERS + 1);
+const _: () = assert!(FORMAT_MINOR_KEYNOTE_LIBRARY == FORMAT_MINOR_VIEW_FILTER_PARAMS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -517,6 +525,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // The keynote library is the newest tier (111): a pre-111 reader does not
+    // model `tables/keynote-library.json` and would drop the saved keynote
+    // library. A document without the table keeps its lower minor.
+    if snapshot.has_keynote_library() {
+        return FORMAT_MINOR_KEYNOTE_LIBRARY;
+    }
     // View-filter parameter conditions are the newest tier (110): a pre-110
     // reader does not model `parameter`/`value` rows in
     // `tables/view-filters.json` and would drop the condition (hiding too many

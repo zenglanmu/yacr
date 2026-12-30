@@ -196,6 +196,13 @@ impl DrawingDatabase {
         if !global_parameters.is_empty() {
             tables.set(TableKind::GlobalParameters, global_parameters);
         }
+        // Document-level keynote library (minor 111). Written only when a
+        // table exists, so a document without a keynote library keeps its lower
+        // minor.
+        let keynote_library = super::super::keynote_library::encode_keynote_library(self);
+        if !keynote_library.is_empty() {
+            tables.set(TableKind::KeynoteLibrary, keynote_library);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

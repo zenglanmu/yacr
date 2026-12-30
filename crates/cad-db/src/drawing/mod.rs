@@ -41,6 +41,7 @@ pub(crate) mod hatch_rebind;
 mod header_geometry;
 mod header_meta;
 mod header_values;
+mod keynote_library;
 mod layer_edit;
 mod layer_inherit;
 mod layer_patch;
@@ -108,6 +109,10 @@ pub(crate) use group::validate_groups;
 pub use group::{GroupPatch, GroupRow, GroupSeq};
 pub use guide::GuidePatch;
 pub use header_values::HeaderValuesPatch;
+pub use keynote_library::{
+    KeynoteLibrary, KeynoteLibraryEntry, KeynoteLibraryPatch, KEYNOTE_LIBRARY_KEY_MAX_CHARS,
+    KEYNOTE_LIBRARY_MAX_ENTRIES, KEYNOTE_LIBRARY_TEXT_MAX_CHARS,
+};
 pub use layer_edit::{DEFAULT_LAYER_NAME, ILLEGAL_LAYER_NAME_CHARS};
 pub use layer_inherit::LayerScope;
 pub use layer_patch::{LayerPatch, LayerRow};
