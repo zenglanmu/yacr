@@ -76,6 +76,7 @@
 //! | area color scheme (`tables/color-schemes.json`) | `104` | the `"Area"` scheme's ordered rules |
 //! | project worksets (`tables/worksets.json`) | `105` | the workset list, assignments and `SYNC` checkpoint |
 //! | view templates (`tables/view-templates.json`) | `106` | the named view-state templates |
+//! | design options (`tables/design-options.json`) | `107` | the active/option list and entity assignments |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -410,6 +411,7 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_CONCENTRIC_MATE,
     FORMAT_MINOR_CONFIG_DESCRIPTIONS, FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_CONSTRUCTION,
     FORMAT_MINOR_COORDINATE_DIMENSIONS, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
+    FORMAT_MINOR_DESIGN_OPTIONS,
     FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM,
     FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
     FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_DRAWING_REVISIONS,

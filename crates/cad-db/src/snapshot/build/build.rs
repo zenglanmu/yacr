@@ -176,6 +176,13 @@ impl DrawingDatabase {
         if !view_templates.is_empty() {
             tables.set(TableKind::ViewTemplates, view_templates);
         }
+        // Document-level design options (minor 107). Written only when a
+        // record exists, so a document without design options keeps its lower
+        // minor.
+        let design_options = super::super::design_options::encode_design_options(self);
+        if !design_options.is_empty() {
+            tables.set(TableKind::DesignOptions, design_options);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

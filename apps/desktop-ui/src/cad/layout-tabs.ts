@@ -95,6 +95,10 @@ export interface CadStatus {
   readonly worksets?: readonly string[];
   /** Document view-template names (`tables/view-templates.json` rows) in table order (sorted by name); absent without a view-template table/document or on an older host. */
   readonly viewTemplates?: readonly string[];
+  /** Document active design option (`tables/design-options.json` active name); absent without a design-options record/document or on an older host. */
+  readonly activeDesignOption?: string | null;
+  /** Document design option list (`tables/design-options.json` `options`) in stored order; absent without a design-options record/document or on an older host. */
+  readonly designOptions?: readonly string[];
   readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
   readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */

@@ -144,6 +144,7 @@ mod tests {
             TableKind::ColorScheme,
             TableKind::Worksets,
             TableKind::ViewTemplates,
+            TableKind::DesignOptions,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -204,6 +205,7 @@ mod tests {
                 TableKind::ColorScheme => "ColorScheme",
                 TableKind::Worksets => "Worksets",
                 TableKind::ViewTemplates => "ViewTemplates",
+                TableKind::DesignOptions => "DesignOptions",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -265,6 +267,7 @@ mod tests {
     }
 }
 mod color_scheme_gate;
+mod design_options_gate;
 mod drawing_view_rotations_gate;
 mod feature_history_loft_closed_gate;
 mod feature_history_opening_gate;

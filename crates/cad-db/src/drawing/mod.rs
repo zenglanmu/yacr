@@ -27,6 +27,7 @@ mod bim_edit;
 mod block_edit;
 mod bounds;
 mod color_scheme;
+mod design_options;
 mod display;
 mod document_metadata;
 mod document_times;
@@ -80,6 +81,9 @@ pub use block_edit::{BlockPatch, BlockRow};
 pub use color_scheme::{
     normalize_color, ColorScheme, ColorSchemePatch, ColorSchemeRule, COLOR_SCHEME_LABEL_MAX_CHARS,
     COLOR_SCHEME_MAX_AREA, COLOR_SCHEME_MAX_RULES, COLOR_SCHEME_NAME,
+};
+pub use design_options::{
+    DesignOptions, DesignOptionsPatch, DESIGN_OPTIONS_MAX_OPTIONS, DESIGN_OPTIONS_NAME_MAX_CHARS,
 };
 pub use display::DisplayPatch;
 pub use document_metadata::{DocumentMetadata, DocumentMetadataField};

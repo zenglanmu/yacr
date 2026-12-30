@@ -26,6 +26,7 @@ pub(crate) mod bim;
 pub(crate) mod build;
 pub(crate) mod color_scheme;
 pub(crate) mod configurations;
+pub(crate) mod design_options;
 pub(crate) mod display;
 pub(crate) mod elements;
 pub(crate) mod features;

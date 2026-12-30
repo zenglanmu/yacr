@@ -100,6 +100,13 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         manifest.format.minor,
         &snapshot,
     )?;
+    // A lower-minor archive carrying design options came from a writer that did
+    // not model the table: keeping it would reopen without the saved design
+    // options and assignments. Refuse instead (ADR-0037 D11/D13).
+    super::design_options_gate::reject_design_options_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive that asks for cast shadows came from a writer that
     // did not model the flag: keeping it would silently accept a document no
     // reader of that minor could have produced, and dropping it would lose the

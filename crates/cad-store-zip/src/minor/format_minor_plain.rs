@@ -367,6 +367,14 @@ pub(crate) const FORMAT_MINOR_WORKSETS: u32 = 105;
 /// silently drop the saved view templates, so the read gate refuses a
 /// lower-minor archive carrying it.
 pub(crate) const FORMAT_MINOR_VIEW_TEMPLATES: u32 = 106;
+/// Document-level design options (`tables/design-options.json`, minor 107):
+/// one singleton row `{ active, options, assignments }` holding the active
+/// design option, the ordered option list and the entity assignments. The
+/// writer emits the table only when a record exists, so a document without
+/// design options keeps its lower minor. A pre-107 reader does not model the
+/// table and would silently drop the design-option configuration, so the read
+/// gate refuses a lower-minor archive carrying it.
+pub(crate) const FORMAT_MINOR_DESIGN_OPTIONS: u32 = 107;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -437,6 +445,7 @@ const _: () = assert!(FORMAT_MINOR_PHASING == FORMAT_MINOR_REBAR_COVER + 1);
 const _: () = assert!(FORMAT_MINOR_COLOR_SCHEME == FORMAT_MINOR_PHASING + 1);
 const _: () = assert!(FORMAT_MINOR_WORKSETS == FORMAT_MINOR_COLOR_SCHEME + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATES == FORMAT_MINOR_WORKSETS + 1);
+const _: () = assert!(FORMAT_MINOR_DESIGN_OPTIONS == FORMAT_MINOR_VIEW_TEMPLATES + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -482,6 +491,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Design options are the newest tier (107): a pre-107 reader does not
+    // model `tables/design-options.json` and would drop the design-option
+    // configuration. A document without the table keeps its lower minor.
+    if snapshot.has_design_options() {
+        return FORMAT_MINOR_DESIGN_OPTIONS;
+    }
     // View templates are the newest tier (106): a pre-106 reader does not model
     // `tables/view-templates.json` and would drop the saved view templates. A
     // document without the table keeps its lower minor.
