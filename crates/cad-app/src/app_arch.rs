@@ -48,6 +48,7 @@ mod datum_points;
 mod design_options;
 mod equipment;
 pub mod family_type_edit;
+pub(crate) mod family_type_manage;
 mod fitting;
 mod footing;
 mod foundation;

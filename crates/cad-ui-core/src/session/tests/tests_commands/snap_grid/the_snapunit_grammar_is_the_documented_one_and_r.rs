@@ -527,6 +527,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "SCHEDULEREFRESH",
             // The round-22 BIM in-place legend refresh.
             "LEGENDREFRESH",
+            // The round-23 BIM family type row lifecycle.
+            "FAMILYTYPE",
         ]
     );
     assert_eq!(

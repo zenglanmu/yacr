@@ -288,6 +288,9 @@ pub const SCHEDULEREFRESH_SELECTOR: &str = "SCHEDULEREFRESH";
 /// `LEGENDREFRESH <name...>`: rebuild one static model-space legend table in
 /// place.
 pub const LEGENDREFRESH_SELECTOR: &str = "LEGENDREFRESH";
+/// `FAMILYTYPE DELETE <family> <type>` / `FAMILYTYPE RENAME <family> <type>
+/// <new-type>`: rename or delete one loaded family type row.
+pub const FAMILYTYPE_SELECTOR: &str = "FAMILYTYPE";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -943,4 +946,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-22 BIM: the in-place legend refresh (appended last so no shipped
     // row moves).
     LEGENDREFRESH_SELECTOR,
+    // Round-23 BIM: the family type row lifecycle (appended last so no shipped
+    // row moves).
+    FAMILYTYPE_SELECTOR,
 ];

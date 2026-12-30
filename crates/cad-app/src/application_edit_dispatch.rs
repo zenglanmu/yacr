@@ -225,6 +225,7 @@ impl Application {
             | CommandId::SpaceTag
             | CommandId::ScheduleRefresh
             | CommandId::LegendRefresh
+            | CommandId::FamilyType
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

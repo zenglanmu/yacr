@@ -2,6 +2,7 @@
 //! plus the hosted `DOOR`/`WINDOW`/`OPENING` and the profile-based
 //! `FLOOR`/`ROOF`).
 
+use super::family_type::FamilyTypeInput;
 use cad_domain::Point3;
 
 /// The architecture/datum/view command payloads.
@@ -161,6 +162,8 @@ pub enum ArchCommand {
     ScheduleRefresh(ScheduleRefreshInput),
     /// Round-22 BIM: in-place refresh of one static legend table.
     LegendRefresh(LegendRefreshInput),
+    /// Round-23 BIM: rename or delete one loaded family type row.
+    FamilyType(FamilyTypeInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.

@@ -11457,5 +11457,11 @@
   "bim.datumtools.invalid": "Enter valid numbers and names.",
   "bim.dock.properties.type_value_invalid": "Enter a valid parameter value.",
   "bim.item.area_tag": "Area Tag",
-  "bim.item.space_tag": "Space Tag"
+  "bim.item.space_tag": "Space Tag",
+  "bim.placement.tables.legend_refresh_name": "Legend name",
+  "bim.placement.tables.legend_refresh": "Refresh Legend",
+  "bim.placement.tables.legend_refresh_invalid": "Enter a valid legend name.",
+  "bim.families.new_type_name": "New type name",
+  "bim.families.rename_type": "Rename Type",
+  "bim.families.delete_type": "Delete Type"
 }

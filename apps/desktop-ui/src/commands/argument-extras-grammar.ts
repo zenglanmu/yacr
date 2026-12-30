@@ -440,4 +440,24 @@ export function isSetTypeArgument(argument: string): boolean {
     return trimmed.length > 0 && Array.from(trimmed).length <= 64;
   });
 }
+
+/**
+ * `FAMILYTYPE DELETE <family> <type>` /
+ * `FAMILYTYPE RENAME <family> <type> <new-type>`: the same quoted/unquoted
+ * field rules as `FAMILYTYPEEDIT`. The action is matched case-insensitively
+ * against `DELETE`/`RENAME`; `DELETE` takes two name fields and `RENAME` three,
+ * each trimmed to `1..=64` characters (the host owns the row lookup, the
+ * duplicate/in-use refusals and the definition-table write).
+ */
+export function isFamilyTypeArgument(argument: string): boolean {
+  const fields = quotedFields(argument, 4);
+  if (fields === null) return false;
+  const action = fields[0].trim().toUpperCase();
+  const expected = action === 'DELETE' ? 3 : action === 'RENAME' ? 4 : -1;
+  if (fields.length !== expected) return false;
+  return fields.slice(1).every(field => {
+    const trimmed = field.trim();
+    return trimmed.length > 0 && Array.from(trimmed).length <= 64;
+  });
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

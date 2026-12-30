@@ -203,6 +203,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'SCHEDULEREFRESH',
   // Round-22 BIM in-place legend refresh.
   'LEGENDREFRESH',
+  // Round-23 BIM family type row lifecycle.
+  'FAMILYTYPE',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

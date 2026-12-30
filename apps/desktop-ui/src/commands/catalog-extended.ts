@@ -335,5 +335,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // Round-22 BIM: the in-place legend refresh. Appended last so no shipped
   // row moves.
   { id: 'LEGENDREFRESH', labelKey: 'bim.dock.tabs.legends', icon: 'bimColorFillLegend', group: 'draw' },
+  // Round-23 BIM: the family type row lifecycle. Appended last so no shipped
+  // row moves; the label reuses the existing BIM Families tab copy and the
+  // icon reuses the existing family-type glyph.
+  { id: 'FAMILYTYPE', labelKey: 'bim.dock.tabs.families', icon: 'bimLoadFamilyType', group: 'draw' },
 
 ]);
