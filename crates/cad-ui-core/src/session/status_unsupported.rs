@@ -35,6 +35,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No document means no view templates either.
         view_templates: None,
         view_filters: None,
+        // No document means no global parameters either.
+        global_parameters: None,
         // No document means no design options record either.
         active_design_option: None,
         design_options: None,

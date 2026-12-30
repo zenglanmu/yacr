@@ -452,6 +452,12 @@ pub struct CadStatus {
     /// lists them from this projection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view_filters: Option<Vec<String>>,
+    /// The document's stored global parameters (`tables/global-parameters.json`
+    /// rows, sorted by name) as `name = value` entries, or **absent** when the
+    /// document stores no global parameters (or on an older host). Additive:
+    /// the BIM Global Parameters panel lists them from this projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub global_parameters: Option<Vec<String>>,
     /// The document's active design option (`tables/design-options.json`
     /// active name), or **absent** when the document stores no design options
     /// record (or on an older host). Additive: the BIM UI renders the readout

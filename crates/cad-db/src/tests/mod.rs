@@ -18,6 +18,7 @@ mod domain;
 mod drawing;
 mod drawing_clip;
 mod drawing_display;
+mod global_parameters;
 mod guides;
 mod header_geometry;
 mod history_replay;

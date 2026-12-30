@@ -382,6 +382,14 @@ pub(crate) const FORMAT_MINOR_DESIGN_OPTIONS: u32 = 107;
 /// not model the table and would silently drop the saved view filters, so the
 /// read gate refuses a lower-minor archive carrying it.
 pub(crate) const FORMAT_MINOR_VIEW_FILTERS: u32 = 108;
+/// Document-level global parameters (`tables/global-parameters.json`, minor
+/// 109): a row array of named formula parameters
+/// `{ name, formula, value }` sorted by name. The writer emits the table only
+/// when it holds at least one parameter, so a document without global
+/// parameters keeps its lower minor. A pre-109 reader does not model the table
+/// and would silently drop the saved global parameters, so the read gate
+/// refuses a lower-minor archive carrying it.
+pub(crate) const FORMAT_MINOR_GLOBAL_PARAMETERS: u32 = 109;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -454,6 +462,7 @@ const _: () = assert!(FORMAT_MINOR_WORKSETS == FORMAT_MINOR_COLOR_SCHEME + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATES == FORMAT_MINOR_WORKSETS + 1);
 const _: () = assert!(FORMAT_MINOR_DESIGN_OPTIONS == FORMAT_MINOR_VIEW_TEMPLATES + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_FILTERS == FORMAT_MINOR_DESIGN_OPTIONS + 1);
+const _: () = assert!(FORMAT_MINOR_GLOBAL_PARAMETERS == FORMAT_MINOR_VIEW_FILTERS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -499,6 +508,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Global parameters are the newest tier (109): a pre-109 reader does not
+    // model `tables/global-parameters.json` and would drop the saved global
+    // parameters. A document without the table keeps its lower minor.
+    if snapshot.has_global_parameters() {
+        return FORMAT_MINOR_GLOBAL_PARAMETERS;
+    }
     // View filters are the newest tier (108): a pre-108 reader does not model
     // `tables/view-filters.json` and would drop the saved view filters. A
     // document without the table keeps its lower minor.

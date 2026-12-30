@@ -551,4 +551,12 @@ impl DocumentSnapshot {
             .get(TableKind::ViewFilters)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries global parameters
+    /// (`tables/global-parameters.json`, minor 109).
+    pub fn has_global_parameters(&self) -> bool {
+        self.tables
+            .get(TableKind::GlobalParameters)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

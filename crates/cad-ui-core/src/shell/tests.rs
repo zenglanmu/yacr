@@ -90,6 +90,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         worksets: None,
         view_templates: None,
         view_filters: None,
+        global_parameters: None,
         active_design_option: None,
         design_options: None,
         visual_style: Some("SHADED".into()),

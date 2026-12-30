@@ -11,7 +11,7 @@ use super::*;
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 55] = [
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 56] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -128,4 +128,7 @@ pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 55] = [
     // Document-level view filters (minor 108). Opaque rows here: `cad-db`
     // owns the row-array shape and validation.
     (TableKind::ViewFilters, "tables/view-filters.json"),
+    // Document-level global parameters (minor 109). Opaque rows here: `cad-db`
+    // owns the row-array shape, formula evaluation and stored-value validation.
+    (TableKind::GlobalParameters, "tables/global-parameters.json"),
 ];

@@ -466,6 +466,9 @@ pub struct DrawingDatabase {
     /// Document-level view filters (`tables/view-filters.json`, minor 108).
     /// `None` when the document has no view filter table.
     pub(crate) view_filters: Option<ViewFilters>,
+    /// Document-level global parameters (`tables/global-parameters.json`,
+    /// minor 109). `None` when the document has no global parameter table.
+    pub(crate) global_parameters: Option<GlobalParameters>,
     /// Document-level design options (`tables/design-options.json`, minor 107).
     /// `None` when the document has no design options record.
     pub(crate) design_options: Option<DesignOptions>,
