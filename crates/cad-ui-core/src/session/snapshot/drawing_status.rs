@@ -42,6 +42,9 @@ pub(super) struct DrawingStatus {
     /// The drawing's active project workset (`tables/worksets.json` active
     /// name), or `None` without a worksets record/document.
     pub(super) active_workset: Option<String>,
+    /// The drawing's ordered project workset list (`tables/worksets.json`
+    /// `worksets`), or `None` without a worksets record/document.
+    pub(super) worksets: Option<Vec<String>>,
     /// The session-only multiline style store rows, with the current flag.
     pub(super) multiline_styles: Vec<CadMultilineStyleStatus>,
     /// The durable runtime command aliases (`ALIASEDIT ADD`).
@@ -341,10 +344,11 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.active_annotation_scale())
             .and_then(CadActiveScaleStatus::from_active);
-        let active_workset = drawing
-            .as_deref()
-            .and_then(|database| database.worksets())
-            .map(|worksets| worksets.active);
+        let worksets_record = drawing.as_deref().and_then(|database| database.worksets());
+        let active_workset = worksets_record
+            .as_ref()
+            .map(|worksets| worksets.active.clone());
+        let worksets = worksets_record.map(|worksets| worksets.worksets);
         let multiline_styles = if drawing.is_some() {
             let current = c.session.ml_styles.current_name().to_string();
             c.session
@@ -495,6 +499,7 @@ impl CadSession {
             scales,
             active_scale,
             active_workset,
+            worksets,
             multiline_styles,
             runtime_aliases,
             system_variables,

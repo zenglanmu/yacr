@@ -30,6 +30,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         sheet_format: None,
         // No document means no worksets record either.
         active_workset: None,
+        // No document means no workset list either.
+        worksets: None,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

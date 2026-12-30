@@ -1,0 +1,31 @@
+/* The BIM status bar's active-workset dropdown.
+ *
+ * Kept in its own file so the shared domain status bar stylesheet stays
+ * untouched; it reuses the strip's quiet text-control look. */
+
+.domain-statusbar__workset-select {
+  height: 18px;
+  max-width: 18ch;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #3c3c3c;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.domain-statusbar__workset-select:hover:not(:disabled) {
+  background: #e3edf5;
+  border-color: #b3d7f2;
+}
+
+.domain-statusbar__workset-select:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.domain-statusbar__workset-select:disabled {
+  color: #a6a6a6;
+  cursor: not-allowed;
+}

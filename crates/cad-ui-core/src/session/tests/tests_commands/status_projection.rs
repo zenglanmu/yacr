@@ -63,4 +63,5 @@ pub(crate) use workset_projection::{
     active_workset_is_absent_without_a_document,
     active_workset_is_absent_without_a_worksets_record,
     active_workset_projects_the_documents_active_record,
+    workset_list_keeps_the_documents_order_after_a_switch_back,
 };
