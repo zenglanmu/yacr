@@ -13,6 +13,7 @@ import { useI18n, useShell } from '../../context.ts';
 import {
   designOptionNameError,
   designOptionsCommand,
+  normalizedDesignOptionName,
 } from './design-options-model.ts';
 import './design-options.css';
 
@@ -31,6 +32,7 @@ export function BimDesignOptionsBody() {
   const activeOption = typeof rawActive === 'string' ? rawActive : null;
   const command = designOptionsCommand({ name, assign });
   const error = designOptionNameError(name);
+  const normalizedName = normalizedDesignOptionName(name);
 
   return (
     <section className="bim-designoptions" aria-label={t('bim.designoptions.title')}>
@@ -42,7 +44,9 @@ export function BimDesignOptionsBody() {
             className="bim-schedule__input bim-designoptions__name"
             type="text"
             value={name}
+            title={t('bim.designoptions.name')}
             aria-label={t('bim.designoptions.name')}
+            aria-invalid={error === null ? undefined : true}
             onChange={event => setName(event.currentTarget.value)}
           />
         </label>
@@ -50,6 +54,7 @@ export function BimDesignOptionsBody() {
           <input
             type="checkbox"
             checked={assign}
+            title={t('bim.designoptions.assign')}
             onChange={event => setAssign(event.currentTarget.checked)}
           />
           <span>{t('bim.designoptions.assign')}</span>
@@ -57,7 +62,7 @@ export function BimDesignOptionsBody() {
       </div>
       <div className="bim-designoptions__list-wrap">
         {options.length === 0 ? (
-          <p className="concept-panel__hint bim-designoptions__empty">
+          <p className="concept-panel__hint bim-designoptions__empty" role="status">
             {t('bim.designoptions.empty')}
           </p>
         ) : (
@@ -70,6 +75,7 @@ export function BimDesignOptionsBody() {
                     type="button"
                     className="bim-designoptions__pick"
                     title={option}
+                    aria-pressed={normalizedName === option}
                     aria-current={isActive ? 'true' : undefined}
                     onClick={() => setName(option)}
                   >
@@ -85,6 +91,7 @@ export function BimDesignOptionsBody() {
         <button
           type="button"
           className="concept-panel__action"
+          title={command === null ? t('bim.designoptions.invalid') : t('bim.designoptions.apply')}
           disabled={command === null}
           onClick={() => {
             if (command !== null) shell.runCommand(command);

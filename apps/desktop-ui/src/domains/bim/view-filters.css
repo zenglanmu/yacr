@@ -1,5 +1,5 @@
 /* The BIM view filters panel (`VIEWFILTER ADD|APPLY|DELETE|CLEAR`).
-   Compact 2026 dock rhythm: 10.5px labels, 21px fields and 18px list rows.
+   Compact 2026 dock rhythm: 10.5px labels, 22px fields and 22px list rows.
    Every selector stays inside the panel's own `.bim-viewfilters` block. */
 .bim-viewfilters { display: flex; flex-direction: column; gap: 6px; }
 .bim-viewfilters__fields {
@@ -13,6 +13,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
   font-size: 10.5px;
 }
@@ -20,7 +21,8 @@
 .bim-viewfilters__category,
 .bim-viewfilters__parameter,
 .bim-viewfilters__value {
-  height: 21px;
+  height: 22px;
+  max-width: 100%;
   min-width: 0;
   padding: 0 5px;
   border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
@@ -45,12 +47,12 @@
   max-height: 12rem;
   overflow-y: auto;
 }
-.bim-viewfilters__item { min-height: 18px; }
+.bim-viewfilters__item { min-height: 22px; }
 .bim-viewfilters__pick {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 18px;
+  min-height: 22px;
   padding: 0 4px;
   border: 0;
   border-radius: 2px;
