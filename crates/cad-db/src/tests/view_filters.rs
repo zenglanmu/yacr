@@ -251,10 +251,10 @@ fn a_parameter_table_is_sorted_round_trips_and_carries_the_param_predicate() {
     ]);
     db.apply_view_filters(next.clone(), TransactionId(1), "VIEWFILTER ADD")
         .unwrap();
-    let snapshot = snapshot(&db);
-    assert!(snapshot.has_view_filters());
-    assert!(snapshot.has_view_filter_params());
-    let rows = snapshot
+    let roundtrip = snapshot(&db);
+    assert!(roundtrip.has_view_filters());
+    assert!(roundtrip.has_view_filter_params());
+    let rows = roundtrip
         .tables
         .get(TableKind::ViewFilters)
         .expect("table entry");
@@ -271,7 +271,7 @@ fn a_parameter_table_is_sorted_round_trips_and_carries_the_param_predicate() {
             "value": "1h"
         })
     );
-    let loaded = DrawingDatabase::from_snapshot(&snapshot).unwrap();
+    let loaded = DrawingDatabase::from_snapshot(&roundtrip).unwrap();
     assert_eq!(loaded.view_filters(), Some(next));
     // A category-only table does not carry the parameter predicate.
     let mut plain = empty_db();
