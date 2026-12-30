@@ -130,6 +130,8 @@
     "bim.annotation_tools",
     "bim.keynote_library",
     "bim.datum_tools",
+    "bim.sheets",
+    "bim.title_fields",
     "bim.instructor"
   ],
   "pendingTools": []
