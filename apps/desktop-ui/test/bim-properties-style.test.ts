@@ -66,7 +66,7 @@ test('the properties tokens keep the sampled light grey surfaces', async () => {
   assert.equal(error.color, 'var(--danger)', 'the semantic error colour stays available');
 });
 
-test('the Type Selector is a white hairline well with a 26px read-only field', async () => {
+test('the Type Selector is a white hairline well with a 26px select field', async () => {
   const props = propertiesBlock(await readModule('domains/bim/dock.css'));
 
   const well = declarations(props, '.bim-dock__type');
@@ -89,6 +89,8 @@ test('the Type Selector is a white hairline well with a 26px read-only field', a
   assert.equal(field.border, '1px solid var(--bim-dock-field-edge)');
   assert.equal(field['border-radius'], '0');
   assert.equal(field['background-color'], '#ffffff');
+  assert.equal(field.appearance, 'none');
+  assert.equal(field['-webkit-appearance'], 'none');
   assert.equal(field['background-position'], 'right 7px center');
   assert.equal(field['background-size'], '10px 6px');
   assert.match(field['background-image'] ?? '', /^url\("data:image\/svg\+xml,/);
@@ -240,6 +242,7 @@ test('markup, ARIA, keys and interactions of the properties body are preserved',
   assert.ok(source.includes('className="bim-dock__type"'));
   assert.ok(source.includes('className="bim-dock__caption"'));
   assert.ok(source.includes('className="bim-dock__type-field"'));
+  assert.ok(source.includes('<select'));
   assert.ok(source.includes('className="bim-dock__group-title"'));
   assert.ok(source.includes('className="bim-dock__group-label"'));
   assert.ok(source.includes('<Icon name="chevronUp" size={11} />'));
@@ -255,8 +258,9 @@ test('markup, ARIA, keys and interactions of the properties body are preserved',
   assert.ok(source.includes("aria-label={t('bim.dock.properties.type_selector')}"));
   assert.ok(source.includes('aria-describedby="bim-dock-type-pending"'));
   assert.ok(source.includes('id="bim-dock-type-pending"'));
-  assert.ok(source.includes('readOnly'));
-  assert.ok(source.includes('disabled'));
+  assert.equal(source.includes('readOnly'), false, 'the Type Selector is no longer a read-only input');
+  assert.ok(source.includes('disabled={disabled}'));
+  assert.ok(source.includes('value={value}'));
   assert.ok(source.includes('role="status"'));
   assert.ok(source.includes('onClick={() => shell.runAction(SHELL_ACTIONS.properties)}'));
   assert.ok(source.includes('data-palette={id}'));

@@ -3668,7 +3668,7 @@
   "bim.dock.properties.type": "Type Properties",
   "bim.dock.properties.type_pending": "Imported family types are listed in the Families panel; type parameters and switching a selected element's type are not supported yet.",
   "bim.dock.properties.type_selector": "Type Selector",
-  "bim.dock.properties.type_selector_pending": "Imported family types are listed in the Families panel; switching a selected element's type is not supported yet.",
+  "bim.dock.properties.type_selector_pending": "Choose a loaded family type to change the selected element; when no family type is available, only the selected element's type is shown.",
   "bim.dock.properties.type_selector_value": "No family type",
   "bim.dock.ref.browser_unavailable": "Browser unavailable",
   "bim.dock.ref.cycle": "Cycle",
