@@ -7,7 +7,7 @@
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
-use crate::minor::{FORMAT_MINOR_VIEW_TEMPLATE_DETAIL, FORMAT_MINOR_VIEW_TEMPLATES};
+use crate::minor::{FORMAT_MINOR_VIEW_TEMPLATES, FORMAT_MINOR_VIEW_TEMPLATE_DETAIL};
 
 /// Refuse a lower-minor archive carrying a view-template row with a captured
 /// `detail_level`: a pre-112 reader does not model the key and would silently

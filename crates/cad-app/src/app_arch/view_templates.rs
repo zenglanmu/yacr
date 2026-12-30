@@ -179,11 +179,7 @@ impl Application {
                 .viewports
                 .get(&command.viewport)
                 .and_then(|viewport| viewport.view_range);
-            let detail_level = session
-                .view_extras
-                .detail_level()
-                .as_token()
-                .to_string();
+            let detail_level = session.view_extras.detail_level().as_token().to_string();
             let template = ViewTemplate::new_with_detail_level(
                 name,
                 visual_style,
@@ -306,9 +302,9 @@ impl Application {
         let before_style = session.view_extras.visual_style;
         let style_changed = before_style.name() != template.visual_style.as_str();
         let detail_change = match &template.detail_level {
-            Some(detail_level) => Some(
-                session.view_extras.detail_level().as_token() != detail_level.as_str(),
-            ),
+            Some(detail_level) => {
+                Some(session.view_extras.detail_level().as_token() != detail_level.as_str())
+            }
             None => None,
         };
         let viewport_exists = self.workspace.viewports.contains_key(&command.viewport);

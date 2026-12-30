@@ -275,8 +275,11 @@ fn saving_over_an_old_template_records_detail_level_with_the_other_fields() {
     };
     session.view_extras.set_visual_style("WIREFRAME").unwrap();
     set_detail(&mut app, &mut session, DetailLevel::Fine);
-    app.workspace.viewports.get_mut(&ViewportId(1)).unwrap().view_range =
-        Some(range(2400.0, true));
+    app.workspace
+        .viewports
+        .get_mut(&ViewportId(1))
+        .unwrap()
+        .view_range = Some(range(2400.0, true));
     let before = revision(&app);
     run(&mut app, &mut session, "SAVE", Some("Plan")).expect("SAVE over old row");
     assert_eq!(revision(&app), Revision(before.0 + 1));
@@ -293,17 +296,22 @@ fn saving_over_an_old_template_records_detail_level_with_the_other_fields() {
     assert_eq!(rows[0]["shadows_cast"], serde_json::json!(false));
     assert_eq!(rows[0]["scale"], serde_json::json!("1:100"));
     assert_eq!(rows[0]["detail_level"], serde_json::json!("fine"));
-    assert_eq!(
-        rows[0]["view_range"]["top"],
-        serde_json::json!(2400.0)
-    );
-    assert!(stored(&app).unwrap().get("Plan").unwrap().detail_level.is_some());
+    assert_eq!(rows[0]["view_range"]["top"], serde_json::json!(2400.0));
+    assert!(stored(&app)
+        .unwrap()
+        .get("Plan")
+        .unwrap()
+        .detail_level
+        .is_some());
 
     // Move every field away, then APPLY restores all of them, including detail.
     session.view_extras.set_visual_style("SHADED").unwrap();
     set_detail(&mut app, &mut session, DetailLevel::Coarse);
-    app.workspace.viewports.get_mut(&ViewportId(1)).unwrap().view_range =
-        Some(range(100.0, false));
+    app.workspace
+        .viewports
+        .get_mut(&ViewportId(1))
+        .unwrap()
+        .view_range = Some(range(100.0, false));
     let outcome = run(&mut app, &mut session, "APPLY", Some("Plan")).expect("APPLY migrated row");
     let message = diagnostic_message(&outcome, "viewtemplate.applied");
     assert!(message.contains("detail level changed"), "{message}");
@@ -322,17 +330,13 @@ fn identical_save_is_a_noop_and_a_detail_change_alone_writes() {
     run(&mut app, &mut session, "SAVE", Some("Plan")).expect("first");
     let before = revision(&app);
     let outcome = run(&mut app, &mut session, "SAVE", Some("Plan")).expect("same");
-    assert!(
-        diagnostic_message(&outcome, "viewtemplate.saved").contains("nothing was written")
-    );
+    assert!(diagnostic_message(&outcome, "viewtemplate.saved").contains("nothing was written"));
     assert_eq!(revision(&app), before);
     assert_eq!(detail(&app, &session, "Plan").as_deref(), Some("coarse"));
 
     set_detail(&mut app, &mut session, DetailLevel::Fine);
     let outcome = run(&mut app, &mut session, "SAVE", Some("Plan")).expect("changed detail");
-    assert!(
-        !diagnostic_message(&outcome, "viewtemplate.saved").contains("nothing was written")
-    );
+    assert!(!diagnostic_message(&outcome, "viewtemplate.saved").contains("nothing was written"));
     assert_eq!(revision(&app), Revision(before.0 + 1));
     assert_eq!(detail(&app, &session, "Plan").as_deref(), Some("fine"));
 }
@@ -400,7 +404,10 @@ fn old_and_new_rows_round_trip_through_save_and_reopen() {
         .drawing
         .view_templates()
         .expect("reloaded table");
-    assert_eq!(loaded.get("Fine").unwrap().detail_level.as_deref(), Some("fine"));
+    assert_eq!(
+        loaded.get("Fine").unwrap().detail_level.as_deref(),
+        Some("fine")
+    );
     assert_eq!(loaded.get("Legacy").unwrap().detail_level, None);
     assert!(loaded.has_detail_level());
 }
@@ -454,7 +461,12 @@ fn invalid_detail_tokens_are_refused_and_old_rows_stay_valid() {
         .set(TableKind::ViewTemplates, vec![old_row]);
     let loaded = DrawingDatabase::from_snapshot(&old_snapshot).expect("old rows stay valid");
     assert_eq!(
-        loaded.view_templates().unwrap().get("Plan").unwrap().detail_level,
+        loaded
+            .view_templates()
+            .unwrap()
+            .get("Plan")
+            .unwrap()
+            .detail_level,
         None
     );
 }

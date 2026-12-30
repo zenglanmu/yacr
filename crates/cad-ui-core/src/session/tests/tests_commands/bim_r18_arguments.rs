@@ -9,9 +9,7 @@ use cad_app::{ArchCommand, AreaTagInput, CommandId, CommandPayload, SpaceTagInpu
 use crate::session::commands::{
     AREATAG_SELECTOR, ARGUMENT_SELECTORS, COMMAND_TABLE, SPACETAG_SELECTOR,
 };
-use crate::session::drawing_arguments::{
-    parse_area_tag_argument, parse_space_tag_argument,
-};
+use crate::session::drawing_arguments::{parse_area_tag_argument, parse_space_tag_argument};
 
 fn architecture(payload: CommandPayload) -> ArchCommand {
     match payload {
@@ -98,8 +96,7 @@ fn area_tag_parser_builds_the_exact_payload_and_preserves_case() {
     ] {
         assert_eq!(
             architecture(
-                parse_area_tag_argument(argument, &format!("AREATAG {argument}"))
-                    .expect(argument)
+                parse_area_tag_argument(argument, &format!("AREATAG {argument}")).expect(argument)
             ),
             ArchCommand::AreaTag(AreaTagInput {
                 x,
@@ -111,9 +108,7 @@ fn area_tag_parser_builds_the_exact_payload_and_preserves_case() {
     }
     // The inner whitespace of the name collapses to single spaces.
     assert_eq!(
-        architecture(
-            parse_area_tag_argument("1 2 A   B", "AREATAG 1 2 A   B").expect("spaces")
-        ),
+        architecture(parse_area_tag_argument("1 2 A   B", "AREATAG 1 2 A   B").expect("spaces")),
         ArchCommand::AreaTag(AreaTagInput {
             x: 1.0,
             y: 2.0,

@@ -455,8 +455,8 @@ fn invalid_detail_level_tokens_are_refused_by_the_codec() {
         row.as_object_mut()
             .unwrap()
             .insert("detail_level".into(), bad.clone());
-        let error = ViewTemplate::from_json(&row)
-            .expect_err(&format!("{bad} is not a valid detail_level"));
+        let error =
+            ViewTemplate::from_json(&row).expect_err(&format!("{bad} is not a valid detail_level"));
         let text = format!("{error:?}");
         assert!(
             text.contains("viewtemplates.invalid") && text.contains("detail_level"),
@@ -529,7 +529,12 @@ fn detail_level_participates_in_noop_and_patch_inverse() {
     .expect("forward");
     assert_eq!(db.view_templates(), Some(fine.clone()));
     assert_eq!(
-        db.view_templates().unwrap().get("Plan").unwrap().detail_level.as_deref(),
+        db.view_templates()
+            .unwrap()
+            .get("Plan")
+            .unwrap()
+            .detail_level
+            .as_deref(),
         Some("fine")
     );
     db.apply_view_templates_patches(
@@ -540,7 +545,12 @@ fn detail_level_participates_in_noop_and_patch_inverse() {
     .expect("inverse");
     assert_eq!(db.view_templates(), before);
     assert_eq!(
-        db.view_templates().unwrap().get("Plan").unwrap().detail_level.as_deref(),
+        db.view_templates()
+            .unwrap()
+            .get("Plan")
+            .unwrap()
+            .detail_level
+            .as_deref(),
         Some("coarse")
     );
 }
