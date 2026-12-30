@@ -281,10 +281,14 @@ test('the properties Type Selector is a live select dispatching SETTYPE through 
   assert.match(source, /typeSelectorCommand\(selection\.family, selection\.type\)/);
   assert.match(source, /shell\.runCommand\(command\)/);
 
-  // No read-only input remains; the controlled value follows the status push.
-  assert.equal(/readOnly|type="text"/.test(source), false);
-  assert.equal(/<input/.test(source), false);
-  assert.doesNotMatch(source, /useState/);
+  // The select stays the only type switcher: no read-only input remains, and
+  // the only text input is the editable type-parameter value with its own
+  // transient draft state (no local status write).
+  assert.equal(/readOnly/.test(source), false);
+  assert.match(source, /<input/);
+  assert.match(source, /type="text"/);
+  assert.match(source, /useState<TypeParameterDraftState>/);
+  assert.doesNotMatch(source, /useEffect/);
   assert.doesNotMatch(source, /shell\.status\s*=/);
   assert.doesNotMatch(source, /localStorage/);
   assert.doesNotMatch(source, /invoke\(|fetch\(|readFile|pickFile|XMLHttpRequest/);

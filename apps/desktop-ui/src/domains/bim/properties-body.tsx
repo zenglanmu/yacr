@@ -6,6 +6,7 @@
 // `project-browser.tsx`. Properties come only from the host's
 // `cad_status.selection` rows; the Type Selector options come only from the
 // host's `cad_status.bimFamilies` projection and a pick dispatches `SETTYPE`.
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
@@ -22,7 +23,17 @@ import {
   typeSelectorValue,
 } from './type-selector-model.ts';
 import type { TypeSelectorOption } from './type-selector-model.ts';
-import { typePropertyInfo } from './properties-type-model.ts';
+import {
+  EMPTY_TYPE_PARAMETER_DRAFTS,
+  TYPE_PARAMETER_INVALID_KEY,
+  clearTypeParameterDraft,
+  setTypeParameterDraft,
+  typeParameterDraft,
+  typeParameterEdit,
+  typePropertyInfo,
+  typePropertyKey,
+} from './properties-type-model.ts';
+import type { TypeParameterDraftState } from './properties-type-model.ts';
 import './dock.css';
 
 /**
@@ -85,12 +96,18 @@ function TypeSelector({
  * property catalog. The Type Selector lists the host's loaded family types and
  * dispatches `SETTYPE` for the current selection; the "Type Properties" section
  * shows the matching loaded type's real parameter rows from
- * `cad_status.bimFamilies`, with an explicit pending sentence when no type
- * parameters can be shown.
+ * `cad_status.bimFamilies` and lets the user edit one parameter value at a
+ * time. Typed values live only in a transient draft keyed by the selected
+ * `(family, type)` and parameter name; "Update Parameter" dispatches
+ * `FAMILYTYPEEDIT` and clears that draft so the next host status push is what
+ * the field shows. No local status write and no optimistic value.
  */
 export function BimPropertiesBody() {
   const { t } = useI18n();
   const shell = useShell();
+  const [draftState, setDraftState] = useState<TypeParameterDraftState>(
+    EMPTY_TYPE_PARAMETER_DRAFTS,
+  );
   const selection = (shell.status?.selection ?? null) as CadSelection | null;
   const empty = selection === null || selection.empty || selection.count === 0;
   const groups = empty ? [] : groupSelectionRows(selection.rows);
@@ -107,6 +124,11 @@ export function BimPropertiesBody() {
     typeValue,
     { empty, mixed: typeRow?.mixed === true },
   );
+  const typeKey = typeInfo === null ? '' : typePropertyKey(typeInfo);
+  const typeParameterInvalid = typeInfo !== null && typeInfo.parameters.some(parameter => {
+    const draft = typeParameterDraft(draftState, typeKey, parameter.name);
+    return typeParameterEdit(typeInfo, parameter, draft).invalid;
+  });
   // `SETTYPE` takes two fields, so its bare name is not an admitted command
   // line. Gate the select on the real quoted command for a loaded option; the
   // host command admission (`admitCommandText`) checks the argument grammar.
@@ -183,27 +205,69 @@ export function BimPropertiesBody() {
                 {t('bim.dock.properties.type_pending')}
               </p>
             ) : (
-              <ul className="bim-dock__type-params">
-                {typeInfo.parameters.map(parameter => (
-                  <li
-                    className="bim-dock__type-param"
-                    key={`${parameter.group}:${parameter.name}`}
-                  >
-                    <span
-                      className="bim-dock__type-param-label"
-                      title={parameter.name}
-                    >
-                      {parameter.name}
-                    </span>
-                    <span
-                      className="bim-dock__type-param-value"
-                      title={parameter.value}
-                    >
-                      {parameter.value}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="bim-dock__type-params">
+                  {typeInfo.parameters.map(parameter => {
+                    const draft = typeParameterDraft(draftState, typeKey, parameter.name);
+                    const edit = typeParameterEdit(typeInfo, parameter, draft);
+                    return (
+                      <li
+                        className="bim-dock__type-param"
+                        key={`${parameter.group}:${parameter.name}`}
+                      >
+                        <span
+                          className="bim-dock__type-param-label"
+                          title={parameter.name}
+                        >
+                          {parameter.name}
+                        </span>
+                        <div className="bim-dock__type-param-edit">
+                          <input
+                            className="bim-dock__type-param-value"
+                            type="text"
+                            value={edit.value}
+                            placeholder={t('bim.family.edit.value')}
+                            aria-label={parameter.name}
+                            aria-invalid={edit.invalid}
+                            title={edit.value}
+                            onChange={event => {
+                              const value = event.currentTarget.value;
+                              setDraftState(current => setTypeParameterDraft(
+                                current,
+                                typeKey,
+                                parameter.name,
+                                value,
+                              ));
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="bim-dock__type-param-apply"
+                            disabled={edit.command === null}
+                            aria-label={`${t('bim.family.edit.apply')}: ${parameter.name}`}
+                            onClick={() => {
+                              if (edit.command === null) return;
+                              shell.runCommand(edit.command);
+                              setDraftState(current => clearTypeParameterDraft(
+                                current,
+                                typeKey,
+                                parameter.name,
+                              ));
+                            }}
+                          >
+                            {t('bim.family.edit.apply')}
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {typeParameterInvalid ? (
+                  <p className="bim-dock__type-param-error" role="alert">
+                    {t(TYPE_PARAMETER_INVALID_KEY)}
+                  </p>
+                ) : null}
+              </>
             )}
           </>
         )}
