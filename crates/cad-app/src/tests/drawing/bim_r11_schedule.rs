@@ -5,7 +5,10 @@
 //! `Category`/`Count` header and one row per case-insensitive BIM `category`
 //! (displayed lowercase, sorted ascending). One `schedule` BIM element is
 //! attached to the title TEXT; the table does not update after later changes,
-//! and needs no solid modeler. Refusals write nothing.
+//! and needs no solid modeler. The identity also records every table entity
+//! id in `Schedule Data` (`EntityCount` plus comma-separated `Entities`) so
+//! `SCHEDULEREFRESH` can replace the table without leaving orphan rows.
+//! Refusals write nothing.
 
 #![allow(unused_imports, unused_macros)]
 use super::bim_r2_legend::{bim_element, Harness};
@@ -221,6 +224,28 @@ fn schedule_creates_table_with_texts_lines_bim_and_one_undo() {
         .pset_real("Dimensions", "TableHeight")
         .expect("TableHeight");
     assert_close(height, 6.3);
+    // The pset list is exact: the identity, dimensions and the entity record.
+    assert_eq!(
+        element
+            .psets
+            .iter()
+            .map(|set| set.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Identity Data", "Dimensions", "Schedule Data"]
+    );
+    assert_eq!(
+        element.pset_value("Schedule Data", "EntityCount"),
+        Some(&BimValue::Integer(18))
+    );
+    let recorded = ids
+        .iter()
+        .map(|id| id.0.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(
+        element.pset_text("Schedule Data", "Entities"),
+        Some(recorded.as_str())
+    );
     for other in &ids[1..] {
         assert!(h.drawing().bim_element(*other).is_none());
     }

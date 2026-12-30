@@ -65,6 +65,13 @@
 //! * `Dimensions`: `OriginX`, `OriginY` (reals), `RowCount` (integer: title row
 //!   plus header row plus category rows = `n + 2`), `CategoryCount`
 //!   (integer: `n`), `TableWidth`, `TableHeight` (reals).
+//! * `Schedule Data`: `EntityCount` (integer: the number of table entities) and
+//!   `Entities` (text: the table's entity ids as comma-separated ascending
+//!   unsigned decimals in insertion order, so the first id is the title row
+//!   that carries this BIM identity). When the joined id text would exceed the
+//!   4 KiB BIM string budget it spills into `Entities 2`, `Entities 3`, ...
+//!   chunks split at id boundaries; `SCHEDULEREFRESH` reads this record to
+//!   replace the table's old entities instead of leaving orphans behind.
 //!
 //! The effective title is the trimmed explicit title when one is supplied, or
 //! the default title `Schedule` when `title` is absent.
@@ -85,7 +92,11 @@
 //! count.
 
 use super::*;
+use cad_db::{BimElement, BimProperty, DbEntity, DbObject, DrawingDatabase};
+use cad_domain::{EntityId, ObjectId, Revision, SpaceId};
+use cad_history::{drawing_patch, DrawingUndoRecord};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Default title when `SCHEDULE` is called without one.
 const SCHEDULE_DEFAULT_TITLE: &str = "Schedule";
@@ -107,6 +118,14 @@ const SCHEDULE_CATEGORY_COL_WIDTH: f64 = 8.0;
 const SCHEDULE_COUNT_COL_WIDTH: f64 = 4.0;
 /// Total table width (drawing units).
 const SCHEDULE_TABLE_WIDTH: f64 = SCHEDULE_CATEGORY_COL_WIDTH + SCHEDULE_COUNT_COL_WIDTH;
+/// Pset recording the table's entity ids for `SCHEDULEREFRESH`.
+pub(crate) const SCHEDULE_DATA_PSET: &str = "Schedule Data";
+/// First (and usually only) property holding the comma-separated entity ids.
+pub(crate) const SCHEDULE_ENTITIES_PROPERTY: &str = "Entities";
+/// Property holding the number of recorded entity ids.
+pub(crate) const SCHEDULE_ENTITY_COUNT_PROPERTY: &str = "EntityCount";
+/// Prefix of the overflow id chunk properties (`Entities 2`, `Entities 3`, ...).
+pub(crate) const SCHEDULE_ENTITIES_CHUNK_PREFIX: &str = "Entities ";
 
 fn integer_property(name: &str, value: i64) -> BimProperty {
     BimProperty {
@@ -154,6 +173,273 @@ fn schedule_title(title: Option<&str>) -> CadResult<Option<String>> {
     Ok(Some(trimmed))
 }
 
+/// Count the document's non-blank BIM categories like `SCHEDULE` does.
+///
+/// Categories are trimmed, lowercased and grouped in ascending key order; a
+/// `None` or blank category is skipped and counted. `exclude` removes one BIM
+/// element from the count: `SCHEDULEREFRESH` passes the table's own identity so
+/// the table being replaced does not count itself.
+pub(crate) fn schedule_groups(
+    drawing: &DrawingDatabase,
+    exclude: Option<EntityId>,
+) -> (BTreeMap<String, usize>, usize) {
+    let mut groups: BTreeMap<String, usize> = BTreeMap::new();
+    let mut skipped = 0usize;
+    for (id, element) in drawing.bim_elements() {
+        if Some(*id) == exclude {
+            continue;
+        }
+        let Some(category) = element
+            .category
+            .as_deref()
+            .map(str::trim)
+            .filter(|category| !category.is_empty())
+        else {
+            skipped += 1;
+            continue;
+        };
+        let key = category.to_lowercase();
+        *groups.entry(key).or_insert(0) += 1;
+    }
+    (groups, skipped)
+}
+
+/// The `Schedule Data` properties recording every table entity id.
+///
+/// `EntityCount` carries the count; `Entities` carries the comma-separated
+/// unsigned decimals in insertion order. When the joined list would exceed the
+/// BIM string budget, further chunks named `Entities 2`, `Entities 3`, ... are
+/// added at id boundaries (never splitting an id), so no single text property
+/// is over budget.
+fn schedule_entity_properties(entity_ids: &[EntityId]) -> Vec<BimProperty> {
+    let mut chunks: Vec<String> = Vec::new();
+    let mut current = String::new();
+    for id in entity_ids {
+        let token = id.0.to_string();
+        if !current.is_empty() && current.len() + 1 + token.len() > cad_db::BIM_MAX_STRING_BYTES {
+            chunks.push(std::mem::take(&mut current));
+        }
+        if !current.is_empty() {
+            current.push(',');
+        }
+        current.push_str(&token);
+    }
+    if !current.is_empty() {
+        chunks.push(current);
+    }
+    let mut properties = vec![integer_property(
+        SCHEDULE_ENTITY_COUNT_PROPERTY,
+        entity_ids.len() as i64,
+    )];
+    for (index, chunk) in chunks.into_iter().enumerate() {
+        let chunk_index = index + 1;
+        let name = if index == 0 {
+            SCHEDULE_ENTITIES_PROPERTY.to_string()
+        } else {
+            format!("{SCHEDULE_ENTITIES_CHUNK_PREFIX}{chunk_index}")
+        };
+        properties.push(text_property(&name, chunk));
+    }
+    properties
+}
+
+/// The deterministic table rows for `origin`, `title` and category `groups`.
+///
+/// The first entry is the title TEXT, which carries the BIM identity once the
+/// caller has allocated the entity ids and attached the element.
+pub(crate) fn schedule_table_entries(
+    origin: Point3,
+    title: &str,
+    groups: &BTreeMap<String, usize>,
+) -> Vec<ArchitectureEntry> {
+    let category_count = groups.len();
+    let header_top = origin.y - SCHEDULE_TITLE_BAND;
+    let table_bottom = header_top - SCHEDULE_ROW_HEIGHT * (category_count as f64 + 1.0);
+    let count_x = origin.x + SCHEDULE_CATEGORY_COL_WIDTH;
+    let mut entries: Vec<ArchitectureEntry> = Vec::with_capacity(9 + 3 * category_count);
+    // 1. Title TEXT (carries the schedule's BIM identity below).
+    entries.push(text_entry(
+        Point3 {
+            x: origin.x,
+            y: origin.y - SCHEDULE_TITLE_BASELINE_OFFSET,
+            z: 0.0,
+        },
+        title.to_string(),
+        SCHEDULE_TITLE_HEIGHT,
+    ));
+    // 2. Horizontal rules: table top, title band bottom, then one at the
+    //    bottom of the header row and of every category row.
+    entries.push(horizontal_rule(origin.x, origin.y));
+    entries.push(horizontal_rule(origin.x, header_top));
+    for index in 1..=category_count + 1 {
+        let y = header_top - SCHEDULE_ROW_HEIGHT * index as f64;
+        entries.push(horizontal_rule(origin.x, y));
+    }
+    // 3. Vertical rules: left edge, column separator, right edge.
+    entries.push(vertical_rule(origin.x, origin.y, table_bottom));
+    entries.push(vertical_rule(count_x, origin.y, table_bottom));
+    entries.push(vertical_rule(
+        origin.x + SCHEDULE_TABLE_WIDTH,
+        origin.y,
+        table_bottom,
+    ));
+    // 4. Header row texts.
+    let header_baseline = header_top - SCHEDULE_ROW_BASELINE_OFFSET;
+    entries.push(text_entry(
+        Point3 {
+            x: origin.x,
+            y: header_baseline,
+            z: 0.0,
+        },
+        "Category".to_string(),
+        SCHEDULE_ROW_TEXT_HEIGHT,
+    ));
+    entries.push(text_entry(
+        Point3 {
+            x: count_x,
+            y: header_baseline,
+            z: 0.0,
+        },
+        "Count".to_string(),
+        SCHEDULE_ROW_TEXT_HEIGHT,
+    ));
+    // 5. One row per category, in ascending lowercase-key order.
+    for (index, (category, count)) in groups.iter().enumerate() {
+        let row_top = header_top - SCHEDULE_ROW_HEIGHT * (index as f64 + 1.0);
+        let baseline = row_top - SCHEDULE_ROW_BASELINE_OFFSET;
+        entries.push(text_entry(
+            Point3 {
+                x: origin.x,
+                y: baseline,
+                z: 0.0,
+            },
+            category.clone(),
+            SCHEDULE_ROW_TEXT_HEIGHT,
+        ));
+        entries.push(text_entry(
+            Point3 {
+                x: count_x,
+                y: baseline,
+                z: 0.0,
+            },
+            count.to_string(),
+            SCHEDULE_ROW_TEXT_HEIGHT,
+        ));
+    }
+    entries
+}
+
+/// The `schedule` BIM identity for a table of `groups` with `entity_ids`.
+pub(crate) fn schedule_element(
+    name: &str,
+    origin: Point3,
+    title: &str,
+    groups: &BTreeMap<String, usize>,
+    entity_ids: &[EntityId],
+) -> BimElement {
+    let category_count = groups.len();
+    let row_count = category_count + 2;
+    let table_height = SCHEDULE_TITLE_BAND + SCHEDULE_ROW_HEIGHT * (category_count as f64 + 1.0);
+    let psets = vec![
+        pset(
+            "Identity Data",
+            vec![
+                text_property("Category", "schedule"),
+                text_property("Name", name),
+                text_property("Title", title),
+            ],
+        ),
+        pset(
+            "Dimensions",
+            vec![
+                real_property("OriginX", origin.x),
+                real_property("OriginY", origin.y),
+                integer_property("RowCount", row_count as i64),
+                integer_property("CategoryCount", category_count as i64),
+                real_property("TableWidth", SCHEDULE_TABLE_WIDTH),
+                real_property("TableHeight", table_height),
+            ],
+        ),
+        pset(SCHEDULE_DATA_PSET, schedule_entity_properties(entity_ids)),
+    ];
+    native_element("schedule", name, psets)
+}
+
+/// One freshly built table on a candidate database: the new entity rows and
+/// the BIM identity (attached to the first row by the caller's batch).
+pub(crate) struct BuiltSchedule {
+    pub(crate) entities: Vec<DbEntity>,
+    pub(crate) element: BimElement,
+    pub(crate) category_count: usize,
+    pub(crate) row_count: usize,
+}
+
+/// Allocate the table's entity ids and build its rows and BIM identity.
+///
+/// The ids are allocated before the psets are built because `Schedule Data`
+/// records every id. The entity rows are Model-space rows on the session's
+/// active layer, with consecutive `draw_order` values after the current model
+/// maximum, exactly like the shared `insert_with_bim` create path.
+pub(crate) fn build_schedule_rows(
+    candidate: &mut DrawingDatabase,
+    session: &SessionState,
+    origin: Point3,
+    title: &str,
+    name: &str,
+    groups: &BTreeMap<String, usize>,
+) -> CadResult<BuiltSchedule> {
+    let layer = session.active_layer;
+    if candidate.layer(layer).is_none() {
+        return Err(invalid(
+            "arch.layer_missing",
+            format!("the active layer {} does not exist", layer.0),
+        ));
+    }
+    let base_order = candidate
+        .entities()
+        .filter(|entity| entity.space == SpaceId::Model)
+        .map(|entity| entity.draw_order)
+        .max()
+        .map(|order| order.saturating_add(1))
+        .unwrap_or(0);
+    let entries = schedule_table_entries(origin, title, groups);
+    let mut entity_ids: Vec<EntityId> = Vec::with_capacity(entries.len());
+    for _ in 0..entries.len() {
+        entity_ids.push(candidate.allocate_entity_id());
+    }
+    let element = schedule_element(name, origin, title, groups, &entity_ids);
+    let entities: Vec<DbEntity> = entries
+        .into_iter()
+        .zip(entity_ids)
+        .enumerate()
+        .map(|(index, (entry, id))| {
+            let type_key = entry
+                .type_key
+                .map(str::to_string)
+                .unwrap_or_else(|| crate::app_drawing::class_name(&entry.geometry).to_string());
+            DbEntity {
+                object: DbObject {
+                    id: ObjectId(id.0),
+                    type_key,
+                    revision: Revision(0),
+                    source_handle: None,
+                },
+                id,
+                layer,
+                space: SpaceId::Model,
+                geometry: entry.geometry,
+                draw_order: base_order + index as i64,
+            }
+        })
+        .collect();
+    Ok(BuiltSchedule {
+        entities,
+        element,
+        category_count: groups.len(),
+        row_count: groups.len() + 2,
+    })
+}
+
 impl Application {
     /// `SCHEDULE <x> <y> [title]`.
     pub(crate) fn build_schedule(
@@ -180,21 +466,7 @@ impl Application {
         let title = explicit_title.unwrap_or_else(|| SCHEDULE_DEFAULT_TITLE.to_string());
         let (groups, skipped, el_name) = {
             let drawing = self.drawing(command.document)?;
-            let mut groups: BTreeMap<String, usize> = BTreeMap::new();
-            let mut skipped = 0usize;
-            for element in drawing.bim_elements().values() {
-                let Some(category) = element
-                    .category
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|category| !category.is_empty())
-                else {
-                    skipped += 1;
-                    continue;
-                };
-                let key = category.to_lowercase();
-                *groups.entry(key).or_insert(0) += 1;
-            }
+            let (groups, skipped) = schedule_groups(drawing, None);
             let el_name = auto_name(drawing, "schedule", "Schedule");
             (groups, skipped, el_name)
         };
@@ -211,117 +483,77 @@ impl Application {
                 },
             ));
         }
-        let category_count = groups.len();
-        let row_count = category_count + 2;
-        let table_height =
-            SCHEDULE_TITLE_BAND + SCHEDULE_ROW_HEIGHT * (category_count as f64 + 1.0);
-        let header_top = origin.y - SCHEDULE_TITLE_BAND;
-        let table_bottom = header_top - SCHEDULE_ROW_HEIGHT * (category_count as f64 + 1.0);
-        let count_x = origin.x + SCHEDULE_CATEGORY_COL_WIDTH;
-        let psets = vec![
-            pset(
-                "Identity Data",
-                vec![
-                    text_property("Category", "schedule"),
-                    text_property("Name", &el_name),
-                    text_property("Title", &title),
-                ],
-            ),
-            pset(
-                "Dimensions",
-                vec![
-                    real_property("OriginX", origin.x),
-                    real_property("OriginY", origin.y),
-                    integer_property("RowCount", row_count as i64),
-                    integer_property("CategoryCount", category_count as i64),
-                    real_property("TableWidth", SCHEDULE_TABLE_WIDTH),
-                    real_property("TableHeight", table_height),
-                ],
-            ),
-        ];
-        let mut entries: Vec<ArchitectureEntry> = Vec::with_capacity(9 + 3 * category_count);
-        // 1. Title TEXT (carries the schedule's BIM identity below).
-        entries.push(text_entry(
-            Point3 {
-                x: origin.x,
-                y: origin.y - SCHEDULE_TITLE_BASELINE_OFFSET,
-                z: 0.0,
-            },
-            title.clone(),
-            SCHEDULE_TITLE_HEIGHT,
-        ));
-        // 2. Horizontal rules: table top, title band bottom, then one at the
-        //    bottom of the header row and of every category row.
-        entries.push(horizontal_rule(origin.x, origin.y));
-        entries.push(horizontal_rule(origin.x, header_top));
-        for index in 1..=category_count + 1 {
-            let y = header_top - SCHEDULE_ROW_HEIGHT * index as f64;
-            entries.push(horizontal_rule(origin.x, y));
-        }
-        // 3. Vertical rules: left edge, column separator, right edge.
-        entries.push(vertical_rule(origin.x, origin.y, table_bottom));
-        entries.push(vertical_rule(count_x, origin.y, table_bottom));
-        entries.push(vertical_rule(
-            origin.x + SCHEDULE_TABLE_WIDTH,
-            origin.y,
-            table_bottom,
-        ));
-        // 4. Header row texts.
-        let header_baseline = header_top - SCHEDULE_ROW_BASELINE_OFFSET;
-        entries.push(text_entry(
-            Point3 {
-                x: origin.x,
-                y: header_baseline,
-                z: 0.0,
-            },
-            "Category".to_string(),
-            SCHEDULE_ROW_TEXT_HEIGHT,
-        ));
-        entries.push(text_entry(
-            Point3 {
-                x: count_x,
-                y: header_baseline,
-                z: 0.0,
-            },
-            "Count".to_string(),
-            SCHEDULE_ROW_TEXT_HEIGHT,
-        ));
-        // 5. One row per category, in ascending lowercase-key order.
-        for (index, (category, count)) in groups.iter().enumerate() {
-            let row_top = header_top - SCHEDULE_ROW_HEIGHT * (index as f64 + 1.0);
-            let baseline = row_top - SCHEDULE_ROW_BASELINE_OFFSET;
-            entries.push(text_entry(
-                Point3 {
-                    x: origin.x,
-                    y: baseline,
-                    z: 0.0,
-                },
-                category.clone(),
-                SCHEDULE_ROW_TEXT_HEIGHT,
-            ));
-            entries.push(text_entry(
-                Point3 {
-                    x: count_x,
-                    y: baseline,
-                    z: 0.0,
-                },
-                count.to_string(),
-                SCHEDULE_ROW_TEXT_HEIGHT,
-            ));
-        }
-        let element = native_element("schedule", &el_name, psets);
-        entries[0].element = Some(element);
-        let mut outcome = self.insert_with_bim(session, command, entries, "schedule")?;
-        outcome.diagnostics = vec![Diagnostic {
-            object: outcome.objects.first().copied(),
-            code: "schedule.created".into(),
-            message: format!(
-                "SCHEDULE: created `{el_name}` titled `{title}` with {category_count} \
-                 category(ies), {row_count} row(s) at ({}, {}), {skipped} unclassified \
-                 element(s) skipped",
-                origin.x, origin.y
-            ),
+        let mut candidate = self.drawing(command.document)?.clone();
+        let built =
+            build_schedule_rows(&mut candidate, session, origin, &title, &el_name, &groups)?;
+        let category_count = built.category_count;
+        let row_count = built.row_count;
+        let entity_changes: Vec<(EntityId, Option<DbEntity>)> = built
+            .entities
+            .iter()
+            .map(|entity| (entity.id, Some(entity.clone())))
+            .collect();
+        let bim_changes: Vec<(EntityId, Option<BimElement>)> =
+            vec![(built.entities[0].id, Some(built.element.clone()))];
+        let transaction = crate::app_drawing::next_transaction_id();
+        let change_set = candidate.apply_entity_changes_with_bim(
+            "schedule",
+            transaction,
+            entity_changes,
+            &bim_changes,
+        )?;
+        let patches: Vec<cad_history::DrawingPatch> = built
+            .entities
+            .iter()
+            .map(|entity| {
+                let stored = candidate
+                    .entity(entity.id)
+                    .cloned()
+                    .unwrap_or_else(|| entity.clone());
+                drawing_patch(entity.id, None, Some(stored))
+            })
+            .collect();
+        let bim_patches = vec![BimPatch {
+            id: built.entities[0].id,
+            before: None,
+            after: Some(built.element.clone()),
         }];
-        Ok(outcome)
+        self.publish_candidate_with_bim(
+            command.document,
+            candidate,
+            DrawingUndoRecord {
+                transaction: change_set.transaction,
+                label: "schedule".to_string(),
+                patches,
+                block_patches: Vec::new(),
+                layer_patches: Vec::new(),
+                style_patches: Vec::new(),
+                dim_style_patches: Vec::new(),
+                mleader_style_patches: Vec::new(),
+                layout_patches: Vec::new(),
+                merge_key: None,
+            },
+            bim_patches,
+        )?;
+        Ok(CommandOutcome {
+            objects: built
+                .entities
+                .iter()
+                .map(|entity| ObjectId(entity.id.0))
+                .collect(),
+            changes: Some(Arc::new(change_set)),
+            diagnostics: vec![Diagnostic {
+                object: built.entities.first().map(|entity| ObjectId(entity.id.0)),
+                code: "schedule.created".into(),
+                message: format!(
+                    "SCHEDULE: created `{el_name}` titled `{title}` with {category_count} \
+                     category(ies), {row_count} row(s) at ({}, {}), {skipped} unclassified \
+                     element(s) skipped",
+                    origin.x, origin.y
+                ),
+            }],
+            measurement: None,
+            point_report: None,
+        })
     }
 }
