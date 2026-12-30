@@ -74,14 +74,14 @@ test('the Manage tab fits 1920px with no overflow cue', async () => {
   //   Parameters      69.5 + 4 + 60 + 16 + 1                 = 150.5
   //   Project         104 + 16 + 1                           = 121
   //   Project Settings 60 + 4 + 104 + 4 + 60 + 4 + 210 + 16 + 1 = 463
-  //   Settings        72 + 4 + 104 + 16 + 1                  = 197
+  //   Settings        60 + 4 + 104 + 16 + 1                  = 185
   //   Inquiry         104 + 16                              = 120
   assert.equal(byId.get('bim.parameters'), 150.5);
   assert.equal(byId.get('bim.project'), 121);
   assert.equal(byId.get('bim.project_settings'), 463);
-  assert.equal(byId.get('bim.settings'), 197);
+  assert.equal(byId.get('bim.settings'), 185);
   assert.equal(byId.get('bim.inquiry'), 120);
-  assert.equal(total, 1059.5, 'Manage tab width at the current CSS metrics');
+  assert.equal(total, 1047.5, 'Manage tab width at the current CSS metrics');
   assert.ok(total <= 1920, `Manage tab needs ${total}px at 1920`);
   // Leave real headroom for browser glyph-metric rounding: the tab uses well
   // under half the band, so CJK/label-width estimates cannot push it over.
