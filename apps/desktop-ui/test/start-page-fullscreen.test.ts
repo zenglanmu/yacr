@@ -102,11 +102,11 @@ test('the start panel uses a left rail and one content view, with compact stacki
     assert.equal(panel.includes(forbidden), false, `start page must not invent ${forbidden}`);
   }
 
-  const css = await readCss();
-  const body = css.match(/\.start-panel__body\s*\{([^}]*)\}/);
-  assert.ok(body && /grid-template-columns: minmax\(210px, 240px\) minmax\(0, 1fr\)/.test(body[1]));
-  assert.ok(css.includes('@media (max-width: 900px)'));
-  assert.ok(css.includes('grid-template-columns: minmax(0, 1fr)'));
+  const startCss = await readModule('components/start-panel.css');
+  const body = startCss.match(/\.start-panel__body\s*\{([^}]*)\}/);
+  assert.ok(body && /grid-template-columns: minmax\(236px, 264px\) minmax\(0, 1fr\)/.test(body[1]));
+  assert.ok(startCss.includes('@media (max-width: 900px)'));
+  assert.ok(startCss.includes('grid-template-columns: minmax(0, 1fr)'));
   const recentCss = await readModule('files/recent.css');
   assert.ok(recentCss.includes('.recent-files__header'));
   assert.ok(recentCss.includes('.recent-files__type'));

@@ -1,0 +1,284 @@
+/* Start / welcome page -----------------------------------------------------
+ * The page owns the whole workspace while no drawing is visible. It follows
+ * the start-tab anatomy: a narrow rail with the brand, the real Open/New
+ * actions and the Recent/Recovery navigation, beside one content card that
+ * shows the selected view. The light theme sits the page on a quiet grey
+ * gradient and lifts white cards off it; the dark theme reuses the same
+ * surface ladder from the shared chrome tokens. Every selector is scoped to
+ * `.start-panel` (or to the recent list inside it), so no chrome rule outside
+ * the start page is affected.
+ *
+ * Surfaces:
+ *   page      --start-page-top / --start-page-bottom  (two-step grey ramp)
+ *   card      --start-card                            (white field surface)
+ *   recessed  --start-card-soft                       (rows, search, states)
+ * The brand tile, primary action and pinned markers keep the accent tokens so
+ * both themes stay consistent. No external images are used. */
+
+.start-panel {
+  --start-page-top: var(--chrome-2);
+  --start-page-bottom: var(--chrome-3);
+  --start-card: var(--field);
+  --start-card-soft: var(--stripe);
+  --start-border: var(--line-soft);
+  --start-hairline: var(--line);
+  --start-ink: var(--text);
+  --start-muted: var(--text-dim);
+  --start-shadow: 0 1px 2px rgba(var(--shadow-rgb), .08),
+    0 24px 48px -32px rgba(var(--shadow-rgb), .55);
+  display: flex; flex: 1 1 auto; flex-direction: column;
+  width: 100%; height: 100%; min-width: 0; min-height: 0;
+  background: linear-gradient(180deg, var(--start-page-top) 0%, var(--start-page-bottom) 100%);
+  color: var(--start-ink);
+  animation: fade var(--t-med) both;
+}
+
+/* The light theme pins the page to a near-white grey and the cards to pure
+   white, matching the modern start-tab reading surface. Dark keeps the token
+   ladder above. */
+:root[data-theme="light"] .start-panel {
+  --start-page-top: #f3f5f8;
+  --start-page-bottom: #e8ecf2;
+  --start-card: #ffffff;
+  --start-card-soft: #f4f6f9;
+  --start-border: #d5dce6;
+  --start-hairline: #e2e7ef;
+}
+
+/* One centred measure: a fixed-feeling rail and a flexible card. */
+.start-panel__body {
+  flex: 1 1 auto; min-height: 0; overflow: auto;
+  width: 100%; max-width: 1080px; margin: 0 auto;
+  padding: 36px 40px 32px;
+  display: grid;
+  grid-template-columns: minmax(236px, 264px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.start-panel__body--viewer {
+  grid-template-columns: minmax(0, 460px);
+  justify-content: center;
+  align-content: center;
+  padding-top: 48px; padding-bottom: 48px;
+}
+
+/* Left rail: brand, the two creation actions and the view navigation. */
+.start-panel__lead {
+  display: flex; flex-direction: column; min-width: 0;
+  padding: 4px 0;
+}
+.start-panel__body--viewer .start-panel__lead {
+  padding: 32px 34px 30px;
+  border: 1px solid var(--start-border); border-radius: 12px;
+  background: var(--start-card);
+  box-shadow: var(--start-shadow);
+}
+
+/* Brand block: a gradient mark beside the short product name and the one-line
+   start hint from the catalog. */
+.start-panel__hero { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; }
+.start-panel__mark {
+  display: grid; place-items: center;
+  width: 46px; height: 46px; flex: 0 0 auto;
+  border: 1px solid transparent; border-radius: 12px;
+  background: linear-gradient(145deg, var(--brand-from) 0%, var(--brand-to) 100%);
+  color: var(--brand-ink);
+  box-shadow: 0 8px 18px -10px rgba(var(--shadow-rgb), .65),
+    inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.start-panel__identity { min-width: 0; }
+.start-panel__brand {
+  margin: 0; font-size: 24px; font-weight: 600; letter-spacing: .2px;
+  line-height: 1.2; color: var(--start-ink);
+}
+.start-panel__tagline {
+  margin: 4px 0 0; font-size: 11.5px; line-height: 1.45;
+  color: var(--start-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Creation actions: full-width white cards in the rail with one accented
+   primary button. The solid Open button keeps the shared accent tokens. */
+.start-panel__quick { display: flex; flex-direction: column; min-width: 0; }
+.start-panel__actions {
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  width: 100%; max-width: none;
+}
+.start-panel__actions .ui-button {
+  justify-content: flex-start; width: 100%; height: 40px;
+  gap: 10px; padding: 0 14px;
+  border: 1px solid var(--start-border); border-radius: 8px;
+  background: var(--start-card); color: var(--start-ink);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb), .06);
+  transition: background var(--t-fast), border-color var(--t-fast),
+    color var(--t-fast), box-shadow var(--t-fast);
+}
+.start-panel__actions .ui-button:hover:not(:disabled) {
+  background: var(--row-hover); border-color: var(--accent-strong);
+}
+.start-panel__actions .ui-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.start-panel__actions .ui-button--solid {
+  background: var(--accent-strong); border-color: transparent; color: var(--on-text);
+  box-shadow: 0 8px 18px -12px rgba(var(--shadow-rgb), .8);
+}
+.start-panel__actions .ui-button--solid:hover:not(:disabled) {
+  background: var(--accent-hover); color: var(--on-text); border-color: transparent;
+}
+.start-panel__actions .ui-button:disabled {
+  background: var(--start-card); color: var(--text-disabled);
+  border-color: var(--start-hairline); box-shadow: none;
+}
+
+/* View navigation: the active view is a raised white row on the grey rail. */
+.start-panel__nav {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-top: 22px; padding-top: 16px;
+  border-top: 1px solid var(--start-hairline);
+}
+.start-panel__nav-item {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; min-height: 36px; padding: 0 12px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--start-muted);
+  font-size: 12.5px; text-align: left; cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+.start-panel__nav-item:hover { background: var(--row-hover); color: var(--start-ink); }
+.start-panel__nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.start-panel__nav-item.is-active {
+  background: var(--start-card); border-color: var(--start-border);
+  color: var(--start-ink); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb), .08);
+}
+.start-panel__nav-item.is-active .icon { color: var(--accent-text); }
+
+/* Content card: the selected view sits on one white surface with a quiet
+   border and a soft elevation shadow. */
+.start-panel__content {
+  display: flex; flex-direction: column; gap: 20px; min-width: 0;
+  min-height: 360px;
+  padding: 22px 24px 24px;
+  border: 1px solid var(--start-border); border-radius: 12px;
+  background: var(--start-card);
+  box-shadow: var(--start-shadow);
+}
+.start-panel__panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.start-panel__title {
+  margin: 0; font-size: 19px; font-weight: 600; letter-spacing: .1px;
+  color: var(--start-ink);
+}
+.start-panel__search {
+  position: relative; display: flex; align-items: center;
+  width: min(280px, 100%);
+}
+.start-panel__search > .icon {
+  position: absolute; left: 10px; color: var(--text-muted); pointer-events: none;
+}
+.start-panel__search input {
+  width: 100%; height: 32px; padding: 0 10px 0 32px;
+  border: 1px solid var(--start-border); border-radius: 8px;
+  background: var(--start-card-soft); color: var(--start-ink); font-size: 12px;
+}
+.start-panel__search input::placeholder { color: var(--start-muted); }
+.start-panel__search input:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 1px;
+  background: var(--start-card);
+}
+.start-panel__content .recent-files {
+  display: flex; flex-direction: column; min-width: 0;
+}
+.start-panel__note {
+  margin: 0 0 22px; font-size: 13px; line-height: 1.55;
+  color: var(--start-muted);
+}
+
+/* Recent / recovery list inside the content card. The base list keeps its
+   four-column grid and 44px touch rows from `files/recent.css`; these are the
+   start-card skin overrides only (higher specificity, no layout change). */
+.start-panel .recent-files__header {
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--start-hairline);
+  color: var(--text-muted);
+}
+.start-panel .recent-files__list { gap: 2px; padding-top: 8px; }
+.start-panel .recent-files__row {
+  min-height: 46px; padding: 6px 10px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+.start-panel .recent-files__row:hover:not(:disabled) {
+  background: var(--start-card-soft); border-color: var(--start-border);
+}
+.start-panel .recent-files__row:active:not(:disabled) { background: var(--pressed); }
+.start-panel .recent-files__icon {
+  width: 32px; height: 32px;
+  border: 1px solid var(--start-hairline); border-radius: 8px;
+  background: var(--start-card-soft); color: var(--accent-text);
+}
+.start-panel .recent-files__row:hover:not(:disabled) .recent-files__icon {
+  background: var(--start-card); border-color: var(--accent-strong);
+  color: var(--accent-text);
+}
+.start-panel .recent-files__name { font-size: 12.5px; }
+.start-panel .recent-files__type { font-size: 11px; }
+.start-panel .recent-files__pin.is-pinned {
+  background: var(--start-card-soft); border-color: var(--start-border);
+  color: var(--accent);
+}
+.start-panel .recent-files__state {
+  min-height: 96px; padding: 18px 16px;
+  border: 1px dashed var(--start-border); border-radius: 10px;
+  background: var(--start-card-soft);
+  color: var(--text-muted);
+}
+.start-panel .recent-files__state--error {
+  border-style: solid;
+  border-left: 2px solid var(--danger);
+  background: var(--start-card-soft);
+  color: var(--danger);
+}
+
+/* Narrow windows: the rail stacks above the card. */
+@media (max-width: 900px) {
+  .start-panel__body {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 720px; padding: 32px 24px 28px; gap: 20px;
+  }
+  .start-panel__lead {
+    padding: 0 0 20px;
+    border-bottom: 1px solid var(--start-hairline);
+  }
+  .start-panel__body--viewer { grid-template-columns: minmax(0, 1fr); max-width: 560px; }
+  .start-panel__body--viewer .start-panel__lead {
+    padding: 24px 24px 22px;
+    border: 1px solid var(--start-border); border-radius: 12px;
+  }
+  .start-panel__actions { flex-direction: row; flex-wrap: wrap; max-width: none; }
+  .start-panel__actions .ui-button { width: auto; flex: 1 1 180px; min-width: 140px; }
+  .start-panel__nav { flex-direction: row; flex-wrap: wrap; margin-top: 16px; padding-top: 12px; }
+  .start-panel__nav-item { width: auto; }
+  .start-panel__content { padding: 18px 16px 20px; min-height: 0; }
+}
+@media (max-width: 640px) {
+  .start-panel__body { padding: 24px 16px 20px; }
+  .start-panel__hero { margin-bottom: 18px; }
+  .start-panel__brand { font-size: 21px; }
+  .start-panel__title { font-size: 18px; }
+  .start-panel__search { width: 100%; }
+  .start-panel__content { padding: 16px 12px 18px; }
+  /* The Last Opened column gives way on a phone: name, type and the pinned
+     toggle keep their touch targets instead of squeezing into one another. */
+  .start-panel .recent-files__header,
+  .start-panel .recent-files__row:not(.recent-files__row--recovery) {
+    grid-template-columns: minmax(0, 1fr) minmax(44px, .5fr) 32px;
+  }
+  .start-panel .recent-files__header > span:nth-child(3),
+  .start-panel .recent-files__header > span:nth-child(4),
+  .start-panel .recent-files__opened { display: none; }
+}
