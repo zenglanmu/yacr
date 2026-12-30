@@ -78,10 +78,13 @@ export function isBimPsetRow(row: {
  * (`pset` null/undefined/empty) come back unchanged.
  */
 export function psetParameterLabel(
-  row: { readonly label?: string | null },
+  row: unknown,
   pset: string | null | undefined,
 ): BimPsetParameterLabel {
-  const label = typeof row.label === 'string' ? row.label : null;
+  const raw = typeof row === 'object' && row !== null
+    ? (row as { readonly label?: unknown }).label
+    : undefined;
+  const label = typeof raw === 'string' ? raw : null;
   if (label === null) return { display: null, full: null };
   if (typeof pset !== 'string' || pset === '') return { display: label, full: label };
   const prefix = `${pset}.`;

@@ -204,6 +204,10 @@ test('pset parameter labels drop only the owning pset prefix and keep the full s
   assert.deepEqual(psetParameterLabel({}, 'Pset'), { display: null, full: null });
   assert.deepEqual(psetParameterLabel({ label: null }, 'Pset'), { display: null, full: null });
   assert.deepEqual(psetParameterLabel({ label: undefined }, 'Pset'), { display: null, full: null });
+  // A row without a string label field (including non-object input) stays missing.
+  assert.deepEqual(psetParameterLabel({ label: 42 }, 'Pset'), { display: null, full: null });
+  assert.deepEqual(psetParameterLabel(null, 'Pset'), { display: null, full: null });
+  assert.deepEqual(psetParameterLabel('Pset.Value', 'Pset'), { display: null, full: null });
   // The input row is never rewritten.
   const source = row({ key: 'bim.pset.0.0', label: 'Dimensions.Width' });
   assert.deepEqual(
