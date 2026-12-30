@@ -56,8 +56,8 @@ test('the revision-table export builder keeps the typed path and mirrors the hos
 });
 
 test('the selector is an admitted argument command with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 408);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ROOMTAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 410);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SPOTELEVATION');
   assert.ok(ID in ARGUMENT_COMMANDS, ID);
   assert.equal(ARGUMENT_COMMANDS[ID].parse('out.csv'), true);
   assert.equal(ARGUMENT_COMMANDS[ID].parse('C:\\Work\\Plan.CSV'), true);
@@ -108,8 +108,8 @@ test('the catalog advertises the revision-table export with bilingual labels', a
   );
   assert.equal(zh[LABEL_KEY], '导出修订表');
   assert.equal(en[LABEL_KEY], 'Export Revision Table');
-  assert.equal(Object.keys(zh).length, 11426);
-  assert.equal(Object.keys(en).length, 11426);
+  assert.equal(Object.keys(zh).length, 11430);
+  assert.equal(Object.keys(en).length, 11430);
 });
 
 test('the Drawing Tables panel wires the revision-table export to the one command funnel', async () => {

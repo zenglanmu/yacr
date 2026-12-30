@@ -221,6 +221,8 @@ impl Application {
             | CommandId::GlobalParam
             | CommandId::SectionBox
             | CommandId::RoomTag
+            | CommandId::KeynoteLeader
+            | CommandId::SpotElevation
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

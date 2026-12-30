@@ -860,6 +860,8 @@ mod bim_r16_global_parameters;
 mod bim_r16_room_tag;
 mod bim_r16_scope_crop;
 mod bim_r16_section_box;
+mod bim_r17_keynote_leader;
+mod bim_r17_spot_elevation;
 mod bim_r17_view_filter_params;
 mod bim_r5_precast_a;
 mod bim_r5_precast_b;

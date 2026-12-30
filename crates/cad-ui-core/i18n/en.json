@@ -11385,6 +11385,8 @@
   "bim.viewfilters.title": "View Filters",
   "bim.viewfilters.hint": "Hide elements by BIM category or manage view filters.",
   "bim.viewfilters.name": "Filter name",
+  "bim.viewfilters.parameter": "Parameter (optional)",
+  "bim.viewfilters.value": "Value (optional)",
   "bim.viewfilters.category": "Category",
   "bim.viewfilters.add": "Add / Update",
   "bim.viewfilters.apply": "Apply",
@@ -11395,6 +11397,7 @@
   "bim.item.room_separator": "Room Separator",
   "bim.item.area_boundary": "Area Boundary",
   "bim.item.property_line": "Property Line",
+  "bim.item.keynote_leader": "Keynote with Leader",
   "bim.item.keynote": "Keynote",
   "bim.globalparams.title": "Global Parameters",
   "bim.globalparams.hint": "Define or update a global parameter formula, or delete an existing parameter.",
@@ -11424,5 +11427,6 @@
   "bim.annotationtools.invalid": "Enter valid numbers or key.",
   "bim.item.section_box": "Section Box",
   "bim.item.scope_crop": "Scope Box Crop",
+  "bim.item.spot_elevation": "Spot Elevation",
   "bim.item.room_tag": "Room Tag"
 }

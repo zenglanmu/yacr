@@ -1213,6 +1213,12 @@ pub enum CommandId {
     /// `ROOMTAG <x> <y> <name...>` (Work-only): create one static model-space
     /// room-tag annotation.
     RoomTag,
+    /// `KEYNOTELEADER <x> <y> <dx> <dy> <key>` (Work-only): create one static
+    /// model-space keynote text plus its leader line.
+    KeynoteLeader,
+    /// `SPOTELEVATION <x> <y>` (Work-only): create one static model-space spot
+    /// elevation text from the active viewport work-plane elevation.
+    SpotElevation,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

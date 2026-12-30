@@ -201,6 +201,8 @@ command_selector_contract! {
     SectionBox => "SECTIONBOX",
     ScopeCrop => "SCOPECROP",
     RoomTag => "ROOMTAG",
+    KeynoteLeader => "KEYNOTELEADER",
+    SpotElevation => "SPOTELEVATION",
     CheckSystems => "CHECKSYSTEMS",
     SystemBrowser => "SYSTEMBROWSER",
     MaterialTakeoff => "MATERIALTAKEOFF",

@@ -509,6 +509,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "SECTIONBOX",
             "SCOPECROP",
             "ROOMTAG",
+            // The round-17 BIM leadered keynote and spot elevation.
+            "KEYNOTELEADER",
+            "SPOTELEVATION",
         ]
     );
     assert_eq!(

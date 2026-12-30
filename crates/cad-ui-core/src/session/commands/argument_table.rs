@@ -261,6 +261,12 @@ pub const SCOPECROP_SELECTOR: &str = "SCOPECROP";
 /// `ROOMTAG <x> <y> <name...>`: create one static model-space room-tag
 /// annotation.
 pub const ROOMTAG_SELECTOR: &str = "ROOMTAG";
+/// `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: create one static model-space
+/// keynote text plus its leader line.
+pub const KEYNOTELEADER_SELECTOR: &str = "KEYNOTELEADER";
+/// `SPOTELEVATION <x> <y>`: create one static model-space spot-elevation text
+/// whose value comes from the active viewport work plane.
+pub const SPOTELEVATION_SELECTOR: &str = "SPOTELEVATION";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -894,4 +900,8 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     SECTIONBOX_SELECTOR,
     SCOPECROP_SELECTOR,
     ROOMTAG_SELECTOR,
+    // Round-17 BIM: the leadered keynote and the spot elevation (appended last
+    // so no shipped row moves).
+    KEYNOTELEADER_SELECTOR,
+    SPOTELEVATION_SELECTOR,
 ];

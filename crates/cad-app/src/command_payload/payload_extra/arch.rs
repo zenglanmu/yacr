@@ -146,6 +146,9 @@ pub enum ArchCommand {
     SectionBox(SectionBoxInput),
     ScopeCrop(ScopeCropInput),
     RoomTag(RoomTagInput),
+    /// Round-17 BIM: the leadered keynote annotation and the spot elevation.
+    KeynoteLeader(KeynoteLeaderInput),
+    SpotElevation(SpotElevationInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -821,6 +824,25 @@ pub struct RoomTagInput {
     pub x: f64,
     pub y: f64,
     pub name: String,
+}
+
+/// `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the anchor `(x, y)`, the label
+/// offset `(dx, dy)` and the single-token key (case preserved).
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeynoteLeaderInput {
+    pub x: f64,
+    pub y: f64,
+    pub dx: f64,
+    pub dy: f64,
+    pub key: String,
+}
+
+/// `SPOTELEVATION <x> <y>`: the insertion point of one static spot-elevation
+/// annotation (the elevation comes from the active viewport work plane).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpotElevationInput {
+    pub x: f64,
+    pub y: f64,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

@@ -19,6 +19,7 @@ mod bim_r12_arguments;
 mod bim_r13_arguments;
 mod bim_r14_arguments;
 mod bim_r15_arguments;
+mod bim_r16_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;
@@ -52,6 +53,9 @@ pub(crate) use bim_r14_arguments::{
 pub(crate) use bim_r15_arguments::{
     parse_global_param_argument, parse_room_tag_argument, parse_scope_crop_argument,
     parse_section_box_argument,
+};
+pub(crate) use bim_r16_arguments::{
+    parse_keynote_leader_argument, parse_spot_elevation_argument,
 };
 pub(crate) use bim_r2_arguments::{
     parse_bim_zone_argument, parse_building_pad_argument, parse_callout_argument,

@@ -55,6 +55,8 @@ const NEW_KEYS = {
   },
   'bim.viewfilters.name': { zh: '过滤器名称', en: 'Filter name' },
   'bim.viewfilters.category': { zh: '类别', en: 'Category' },
+  'bim.viewfilters.parameter': { zh: '参数（可选）', en: 'Parameter (optional)' },
+  'bim.viewfilters.value': { zh: '值（可选）', en: 'Value (optional)' },
   'bim.viewfilters.add': { zh: '添加/更新', en: 'Add / Update' },
   'bim.viewfilters.apply': { zh: '应用', en: 'Apply' },
   'bim.viewfilters.delete': { zh: '删除', en: 'Delete' },
@@ -144,14 +146,18 @@ test('the five round-15 commands are host-admitted, catalogued, BIM-owned and in
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 408, 'the argument table grows by nine');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 410, 'the argument table now has 410 entries');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-9, -4),
+    Object.keys(ARGUMENT_COMMANDS).slice(-11, -6),
     ['VIEWFILTER', 'ROOMSEPARATOR', 'AREABOUNDARY', 'PROPERTYLINE', 'KEYNOTE'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-4),
+    Object.keys(ARGUMENT_COMMANDS).slice(-6, -2),
     ['GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG'],
+  );
+  assert.deepEqual(
+    Object.keys(ARGUMENT_COMMANDS).slice(-2),
+    ['KEYNOTELEADER', 'SPOTELEVATION'],
   );
 });
 
@@ -347,12 +353,17 @@ test('the fixture keeps the tray order and has no pending BIM tool', async () =>
   assert.deepEqual(pending, [], 'no BIM ribbon row is pending');
 });
 
-test('the fourteen new keys exist in both catalogs with the exact contracted copy', async () => {
-  assert.equal(Object.keys(NEW_KEYS).length, 14, 'the round adds exactly 14 keys');
+test('the sixteen new keys exist in both catalogs with the exact contracted copy', async () => {
+  assert.equal(Object.keys(NEW_KEYS).length, 16, 'the round adds 16 keys (including the two optional filter condition labels)');
+  assert.equal(
+    Object.keys(NEW_KEYS).filter(key => key.startsWith('bim.viewfilters.')).length,
+    12,
+    'twelve view filters keys including the title',
+  );
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11426, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11426, 'en key count');
+  assert.equal(Object.keys(zh).length, 11430, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11430, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
@@ -368,7 +379,7 @@ test('the fourteen new keys exist in both catalogs with the exact contracted cop
   assert.equal(typeof en['bim.pending.kernel'], 'string', 'the existing pending sentence remains');
 });
 
-test('the view filters panel and model reference exactly the nine body keys', async () => {
+test('the view filters panel and model reference exactly the eleven body keys', async () => {
   const files = [
     'domains/bim/BimViewFilters.tsx',
     'domains/bim/view-filters-model.ts',
@@ -382,6 +393,7 @@ test('the view filters panel and model reference exactly the nine body keys', as
   }
   const expected = Object.keys(NEW_KEYS).filter(key =>
     key.startsWith('bim.viewfilters.') && key !== 'bim.viewfilters.title');
+  assert.equal(expected.length, 11, 'eleven body keys excluding the title');
   assert.deepEqual([...referenced].sort(), [...expected].sort());
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');

@@ -146,6 +146,8 @@ impl Application {
             CommandId::GlobalParam => self.global_param(session, command),
             CommandId::SectionBox => self.section_box(session, command),
             CommandId::RoomTag => self.room_tag(session, command),
+            CommandId::KeynoteLeader => self.keynote_leader(session, command),
+            CommandId::SpotElevation => self.spot_elevation(session, command),
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),
