@@ -1,0 +1,65 @@
+/* The BIM project information panel (`PROJECTINFO SET`/`CLEAR`).
+   Compact 2026 dock rhythm: 10.5px labels, a 21px field and 18px list rows.
+   Every selector stays inside the panel's own `.bim-projectinfo` block. */
+.bim-projectinfo { display: flex; flex-direction: column; gap: 6px; }
+.bim-projectinfo__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bim-projectinfo__field-wrap,
+.bim-projectinfo__input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-projectinfo__field,
+.bim-projectinfo__input {
+  height: 21px;
+  min-width: 0;
+  padding: 0 5px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 11px;
+}
+.bim-projectinfo__field { width: 8rem; }
+.bim-projectinfo__input { width: 12rem; }
+.bim-projectinfo__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bim-projectinfo__values {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.bim-projectinfo__row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 18px;
+}
+.bim-projectinfo__label {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-projectinfo__current {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.bim-projectinfo__empty { color: var(--text-muted); }
+.bim-projectinfo__error { color: var(--danger); }

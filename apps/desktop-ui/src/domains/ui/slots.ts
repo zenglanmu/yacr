@@ -126,6 +126,7 @@ export type TrayPanelKind =
   | 'bimAddins'
   | 'bimCover'
   | 'bimPhasing'
+  | 'bimProjectInfo'
   | 'bimColorScheme'
   | 'bimLoadFamily'
   | 'bimLink'

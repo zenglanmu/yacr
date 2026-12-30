@@ -435,6 +435,7 @@ const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
 
 const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settings', [
   { id: 'bim.units', labelKey: 'bim.item.project_units', icon: 'bimUnits', command: 'UNITS', large: true },
+  { id: 'bim.project_info', labelKey: 'bim.projectinfo.title', icon: 'bimParameters', action: SHELL_ACTIONS.projectInfo },
   { id: 'bim.phasing', labelKey: 'bim.item.phasing', icon: 'bimPhasing', action: SHELL_ACTIONS.phasing },
   { id: 'bim.view_templates', labelKey: 'bim.viewtemplates.title', icon: 'bimVisualStyle', action: SHELL_ACTIONS.viewTemplates, large: true },
   { id: 'bim.view_filters', labelKey: 'bim.viewfilters.title', icon: 'bimVisualStyle', action: SHELL_ACTIONS.viewFilters },

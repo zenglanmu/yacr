@@ -85,6 +85,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Manage > Project Settings phasing row: show the tray and open the
   // phasing panel, which dispatches `PHASING <name>`.
   phasing: () => focusTrayPanel('bim.phasing'),
+  // The BIM Manage > Project Settings project-information row: show the tray
+  // and open the panel, which dispatches `PROJECTINFO SET`/`CLEAR`.
+  projectInfo: () => focusTrayPanel('bim.project_info'),
   // The BIM Architecture > Rooms color scheme row: show the tray and open the
   // color scheme panel, which dispatches `COLORSCHEME <label> <min> <max> <color>`.
   colorScheme: () => focusTrayPanel('bim.color_scheme'),

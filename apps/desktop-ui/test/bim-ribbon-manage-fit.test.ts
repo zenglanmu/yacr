@@ -2,13 +2,13 @@
 //
 // Round 22 added the Project Settings rows (project units, phasing, view
 // templates, view filters, global parameters, design options, datum & scope,
-// sheets, title block & dimensions) to the Manage tab. This contract reads the
-// real layout from the BIM stylesheet metrics and the model's item groups (each
-// large item is its own group, consecutive small items share one three-row
-// column grid) and runs the shared overflow predicate: 1920 must show every
-// Manage panel and tool with no start/end cue, while a narrow window still
-// pages. It also proves every row resolves a catalog label (zh-CN and en) and
-// an icon-map glyph.
+// sheets, title block & dimensions) to the Manage tab; round 25 adds project
+// information next to project units. This contract reads the real layout from
+// the BIM stylesheet metrics and the model's item groups (each large item is
+// its own group, consecutive small items share one three-row column grid) and
+// runs the shared overflow predicate: 1920 must show every Manage panel and
+// tool with no start/end cue, while a narrow window still pages. It also proves
+// every row resolves a catalog label (zh-CN and en) and an icon-map glyph.
 //
 // The metrics and panel-width arithmetic are shared with
 // `bim-ribbon-modify-fit.test.ts` through `helpers-bim-ribbon.ts`, so the
@@ -33,7 +33,7 @@ function manageTab() {
   return tab;
 }
 
-test('the Manage tab carries the five panels and the nine Project Settings rows', () => {
+test('the Manage tab carries the five panels and the ten Project Settings rows', () => {
   const tab = manageTab();
   assert.deepEqual(
     tab.panels.map(panel => panel.id),
@@ -44,19 +44,19 @@ test('the Manage tab carries the five panels and the nine Project Settings rows'
   assert.deepEqual(
     settings.items.map(item => item.id),
     [
-      'bim.units', 'bim.phasing', 'bim.view_templates', 'bim.view_filters',
+      'bim.units', 'bim.project_info', 'bim.phasing', 'bim.view_templates', 'bim.view_filters',
       'bim.global_parameters', 'bim.design_options', 'bim.datum_tools',
       'bim.sheets', 'bim.title_fields',
     ],
   );
-  // Only units and view templates are large tiles; the other seven rows share
-  // the small grid (phase is its own group between the two large tiles, the
-  // remaining six form a two-column grid).
+  // Only units and view templates are large tiles; the other eight rows share
+  // the small grid (project information and phasing share one column between
+  // the two large tiles, the remaining six form a two-column grid).
   assert.deepEqual(
     settings.items.filter(item => item.large).map(item => item.id),
     ['bim.units', 'bim.view_templates'],
   );
-  assert.equal(settings.items.length, 9, 'all nine Project Settings rows remain in the panel');
+  assert.equal(settings.items.length, 10, 'all ten Project Settings rows remain in the panel');
 });
 
 test('the Manage tab fits 1920px with no overflow cue', async () => {
@@ -74,6 +74,8 @@ test('the Manage tab fits 1920px with no overflow cue', async () => {
   //   Parameters      69.5 + 4 + 60 + 16 + 1                 = 150.5
   //   Project         104 + 16 + 1                           = 121
   //   Project Settings 60 + 4 + 104 + 4 + 60 + 4 + 210 + 16 + 1 = 463
+  //   (project information sits in phasing's small column, so the panel keeps
+  //   the same width: 2 small rows still fit the three-row grid in one column)
   //   Settings        60 + 4 + 104 + 16 + 1                  = 185
   //   Inquiry         104 + 16                              = 120
   assert.equal(byId.get('bim.parameters'), 150.5);
