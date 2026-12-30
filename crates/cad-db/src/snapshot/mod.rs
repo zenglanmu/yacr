@@ -31,6 +31,7 @@ pub(crate) mod display;
 pub(crate) mod elements;
 pub(crate) mod features;
 pub(crate) mod field;
+pub(crate) mod global_parameters;
 pub(crate) mod groups;
 mod guide;
 pub(crate) mod material;

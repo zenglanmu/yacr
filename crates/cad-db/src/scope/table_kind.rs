@@ -272,6 +272,12 @@ pub enum TableKind {
     /// minor-108 tier and is written only when the table holds at least one
     /// filter.
     ViewFilters,
+    /// Document-level global parameters (`tables/global-parameters.json`): a
+    /// row array of named formula parameters `{ name, formula, value }` sorted
+    /// by name. Document content like [`TableKind::Sections`]; contributes the
+    /// minor-109 tier and is written only when the table holds at least one
+    /// parameter.
+    GlobalParameters,
 }
 /// The set of persisted rows one commit made stale.
 ///

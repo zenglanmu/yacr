@@ -547,4 +547,12 @@
 /// lower minor. A pre-108 reader does not model the table and would drop the
 /// saved view filters, so the read gate refuses a lower-minor archive carrying
 /// it.
-pub const FORMAT_MINOR: u32 = 108;
+///
+/// `109` adds `tables/global-parameters.json`: one row array
+/// `[{ "name": <String>, "formula": <String>, "value": <f64> }, ...]` holding
+/// the document's named global parameters sorted by name. The writer emits the
+/// table only when it holds at least one parameter, so a document without
+/// global parameters keeps its lower minor. A pre-109 reader does not model the
+/// table and would drop the saved global parameters, so the read gate refuses a
+/// lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 109;

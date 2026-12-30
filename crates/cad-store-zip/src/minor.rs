@@ -78,6 +78,7 @@
 //! | view templates (`tables/view-templates.json`) | `106` | the named view-state templates |
 //! | design options (`tables/design-options.json`) | `107` | the active/option list and entity assignments |
 //! | view filters (`tables/view-filters.json`) | `108` | the named BIM category filters |
+//! | global parameters (`tables/global-parameters.json`) | `109` | the named formula parameters and their evaluated values |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -138,7 +139,14 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
-        assert_eq!(FORMAT_MINOR_VIEW_FILTERS, cad_domain::ymodel::FORMAT_MINOR);
+        assert_eq!(
+            FORMAT_MINOR_GLOBAL_PARAMETERS,
+            cad_domain::ymodel::FORMAT_MINOR
+        );
+        assert_eq!(
+            FORMAT_MINOR_VIEW_FILTERS,
+            FORMAT_MINOR_GLOBAL_PARAMETERS - 1
+        );
         assert_eq!(FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_VIEW_FILTERS - 1);
         assert_eq!(FORMAT_MINOR_VIEW_TEMPLATES, FORMAT_MINOR_DESIGN_OPTIONS - 1);
         assert_eq!(FORMAT_MINOR_WORKSETS, FORMAT_MINOR_VIEW_TEMPLATES - 1);
@@ -419,12 +427,12 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
     FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
     FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS,
-    FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES,
-    FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_HATCH_ASSOC,
-    FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
-    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES,
-    FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES, FORMAT_MINOR_MATE_ALIGNMENT,
-    FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MIDPOINT_ARC,
+    FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GLOBAL_PARAMETERS, FORMAT_MINOR_GROUPS,
+    FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
+    FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_LAYER_SETTINGS,
+    FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS,
+    FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES,
+    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MIDPOINT_ARC,
     FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
     FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PARAMS,
     FORMAT_MINOR_PHASING, FORMAT_MINOR_PIERCE_ARC, FORMAT_MINOR_PIERCE_CONSTRAINT,

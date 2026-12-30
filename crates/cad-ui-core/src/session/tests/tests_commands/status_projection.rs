@@ -10,6 +10,7 @@ mod design_options_projection;
 mod document_capabilities_follow_the_host_flags_and;
 mod document_kind_projection;
 mod dyn_input_projection;
+mod global_parameters_projection;
 mod grip_session_projection;
 mod grips_projection;
 mod sheet_format_projection;
@@ -51,6 +52,11 @@ pub(crate) use dyn_input_projection::{
     a_live_capture_projects_the_fields_the_base_and_the_delta,
     a_pick_step_projects_pick_only_and_no_field, an_idle_session_omits_the_dynamic_input_block,
     the_delta_is_volatile_and_the_fields_and_base_are_not,
+};
+pub(crate) use global_parameters_projection::{
+    global_parameters_is_absent_without_a_document,
+    global_parameters_is_absent_without_a_global_parameter_table,
+    global_parameters_projects_the_documents_sorted_rows,
 };
 pub(crate) use grip_session_projection::{
     an_idle_session_omits_the_block_and_a_click_projects_it,

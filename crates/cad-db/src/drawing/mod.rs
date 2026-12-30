@@ -34,6 +34,7 @@ mod document_times;
 mod edit;
 mod field;
 mod file_settings;
+mod global_parameters;
 mod group;
 mod guide;
 pub(crate) mod hatch_rebind;
@@ -95,6 +96,13 @@ pub use file_settings::{
     DEFAULT_CURRENT_LINETYPE, DEFAULT_CURRENT_LINEWEIGHT, DEFAULT_CURRENT_TEXT_STYLE,
     DEFAULT_CURRENT_TRANSPARENCY, DEFAULT_SNAP_UNIT, DEFAULT_TEXT_SIZE, DEFAULT_WIPEOUT_FRAME,
     NAMED_UCS_NAME_MAX_CHARS,
+};
+pub use global_parameters::{
+    evaluate_global_parameters, format_global_parameter_value, is_global_parameter_identifier,
+    GlobalParameter, GlobalParameterEvalError, GlobalParameterEvalErrorKind, GlobalParameters,
+    GlobalParametersPatch, GLOBAL_PARAMETERS_FORMULA_MAX_CHARS, GLOBAL_PARAMETERS_MAX_PARAMETERS,
+    GLOBAL_PARAMETERS_NAME_MAX_CHARS, GLOBAL_PARAMETERS_VALUE_LIMIT,
+    GLOBAL_PARAMETERS_VALUE_TOLERANCE,
 };
 pub(crate) use group::validate_groups;
 pub use group::{GroupPatch, GroupRow, GroupSeq};

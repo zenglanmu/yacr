@@ -118,7 +118,7 @@ fn template_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_view_templates_is_minor_one_hundred_six() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 108);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 109);
     let rows = template_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 106);

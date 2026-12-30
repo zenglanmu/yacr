@@ -189,6 +189,13 @@ impl DrawingDatabase {
         if !view_filters.is_empty() {
             tables.set(TableKind::ViewFilters, view_filters);
         }
+        // Document-level global parameters (minor 109). Written only when a
+        // table exists, so a document without global parameters keeps its lower
+        // minor.
+        let global_parameters = super::super::global_parameters::encode_global_parameters(self);
+        if !global_parameters.is_empty() {
+            tables.set(TableKind::GlobalParameters, global_parameters);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

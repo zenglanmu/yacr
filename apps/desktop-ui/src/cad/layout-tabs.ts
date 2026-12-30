@@ -97,6 +97,8 @@ export interface CadStatus {
   readonly viewTemplates?: readonly string[];
   /** Document view-filter names (`tables/view-filters.json` rows) in table order (sorted by name); absent without a view-filter table/document or on an older host. */
   readonly viewFilters?: readonly string[];
+  /** Document global parameters (`tables/global-parameters.json` rows) as `name = value` entries in table order (sorted by name); absent without a global-parameter table/document or on an older host. */
+  readonly globalParameters?: readonly string[];
   /** Document active design option (`tables/design-options.json` active name); absent without a design-options record/document or on an older host. */
   readonly activeDesignOption?: string | null;
   /** Document design option list (`tables/design-options.json` `options`) in stored order; absent without a design-options record/document or on an older host. */

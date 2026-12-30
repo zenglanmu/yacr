@@ -51,6 +51,10 @@ pub(super) struct DrawingStatus {
     /// The drawing's view-filter names (`tables/view-filters.json` rows, sorted
     /// by name), or `None` without a view filter table/document.
     pub(super) view_filters: Option<Vec<String>>,
+    /// The drawing's global parameters (`tables/global-parameters.json` rows,
+    /// sorted by name) as `name = value` entries, or `None` without a global
+    /// parameter table/document.
+    pub(super) global_parameters: Option<Vec<String>>,
     /// The drawing's active design option (`tables/design-options.json` active
     /// name), or `None` without a design options record/document.
     pub(super) active_design_option: Option<String>,
@@ -369,6 +373,10 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.view_filters())
             .map(|table| table.names());
+        let global_parameters = drawing
+            .as_deref()
+            .and_then(|database| database.global_parameters())
+            .map(|table| table.listed_rows());
         let design_options_record = drawing
             .as_deref()
             .and_then(|database| database.design_options());
@@ -529,6 +537,7 @@ impl CadSession {
             worksets,
             view_templates,
             view_filters,
+            global_parameters,
             active_design_option,
             design_options,
             multiline_styles,

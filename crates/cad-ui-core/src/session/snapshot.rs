@@ -126,6 +126,7 @@ impl CadSession {
         let worksets = projected.worksets;
         let view_templates = projected.view_templates;
         let view_filters = projected.view_filters;
+        let global_parameters = projected.global_parameters;
         let active_design_option = projected.active_design_option;
         let design_options = projected.design_options;
         let multiline_styles = projected.multiline_styles;
@@ -915,6 +916,11 @@ impl CadSession {
         // sorted by name), or absent without a table/document. The BIM View
         // Filters panel lists them from this projection.
         status.view_filters = view_filters;
+        // The document's global parameters (`tables/global-parameters.json`
+        // rows, sorted by name, `name = value`), or absent without a
+        // table/document. The BIM Global Parameters panel lists them from this
+        // projection.
+        status.global_parameters = global_parameters;
         // The document's active design option (`tables/design-options.json`
         // active name), or absent when the drawing stores no design options
         // record (or no document). The BIM status bar shows it as a live
