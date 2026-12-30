@@ -14,7 +14,10 @@
 //!   optional `crop`), or `null` when the active viewport has none (or is
 //!   unknown); view range is view state, never drawing data;
 //! * the drawing's active annotation scale name (`CANNOSCALE`), or `null` when
-//!   the header stores none.
+//!   the header stores none. SAVE captures the name only when it resolves in
+//!   the drawing's `ACAD_SCALELIST`; an active scale absent from the table is
+//!   not captured (stored as `null`) and is reported with the
+//!   `viewtemplate.scale_unlisted` diagnostic.
 //! * the session view detail level (`session.view_extras.detail_level()`,
 //!   stored as its lower-case `DetailLevel::as_token()` spelling `coarse`,
 //!   `medium` or `fine`). New saves always write the key (minor 112); old rows
@@ -29,8 +32,11 @@
 //!
 //! * `SAVE <name>`: validate the name (`1..=64` characters, trimmed, no control
 //!   characters, `viewtemplate.name`), capture the current state and upsert the
-//!   row by name. Writing the identical row is a no-op (no revision); otherwise
-//!   the whole table is replaced as one revision with one
+//!   row by name. An active annotation scale that is not in the drawing's
+//!   `ACAD_SCALELIST` is not captured (`scale: null`) and reports
+//!   `viewtemplate.scale_unlisted`, so SAVE never stores a name APPLY could not
+//!   interpret on the same drawing. Writing the identical row is a no-op (no
+//!   revision); otherwise the whole table is replaced as one revision with one
 //!   `TableKind::ViewTemplates` dirty mark and no undo step. Answers
 //!   `viewtemplate.saved`.
 //! * `APPLY <name>`: require the template (`viewtemplate.not_found`), validate
@@ -41,12 +47,21 @@
 //!   switches to the document display record through the ordinary display write
 //!   path (`write_display`; one revision and one undo step when they change) and
 //!   the active annotation scale to the drawing header (`CANNOSCALE`'s setter;
-//!   one header revision, no undo step). A stored scale name that does not
-//!   resolve in the drawing's `ACAD_SCALELIST` refuses the whole command with
-//!   `viewtemplate.scale` and zero state changes. Every filter name stored in
-//!   `filters` must resolve in the drawing's `tables/view-filters.json`; a
-//!   missing name (or missing table) refuses the whole command with
-//!   `viewtemplate.filter_missing` and zero state changes. A template with
+//!   one header revision, no undo step). A stored scale name that resolves in
+//!   the drawing's `ACAD_SCALELIST` is applied, or skipped as unchanged when
+//!   it already equals the active named scale. A stored scale name that does
+//!   not resolve in the table but exactly equals the drawing's current active
+//!   annotation scale name is also treated as unchanged: the header already
+//!   holds that unlisted scale (for example the default `1:1` on a drawing
+//!   whose `ACAD_SCALELIST` has no `1:1` row), so APPLY leaves the header, the
+//!   revision and the undo state untouched without failing. That path exists
+//!   for templates saved before SAVE stopped capturing unlisted active scales.
+//!   Any other stored scale name that does not resolve refuses the whole
+//!   command with `viewtemplate.scale` and zero state changes. Every filter
+//!   name stored in `filters` must resolve in the drawing's
+//!   `tables/view-filters.json`; a missing name (or missing table) refuses the
+//!   whole command with `viewtemplate.filter_missing` and zero state changes.
+//!   A template with
 //!   `scale: null` or `view_range: null` records "not captured" and leaves the
 //!   current value untouched. Because the display and header writers are two
 //!   separate database writes, an APPLY that changes both raises two revisions
@@ -191,9 +206,20 @@ impl Application {
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?
                 .drawing;
             let shadows = drawing.display_settings().shadows;
-            let scale = drawing
-                .active_annotation_scale()
-                .map(|active| active.name.clone());
+            // Capture the active annotation scale only when its name resolves
+            // in this drawing's ACAD_SCALELIST. An unlisted active scale (for
+            // example an imported header naming a default `1:1` while the
+            // table has no `1:1` row) cannot be re-applied through
+            // `set_active_annotation_scale`, so the template stores `null` and
+            // reports the skipped capture instead of saving a name that APPLY
+            // would have to refuse.
+            let (scale, unlisted_scale) = match drawing.active_annotation_scale() {
+                Some(active) if drawing.scale_by_name(&active.name).is_some() => {
+                    (Some(active.name.clone()), None)
+                }
+                Some(active) => (None, Some(active.name.clone())),
+                None => (None, None),
+            };
             let visual_style = session.view_extras.visual_style.name().to_string();
             let view_range = self
                 .workspace
@@ -215,10 +241,23 @@ impl Application {
             )
             .and_then(|template| template.with_filters(Some(filters)))
             .map_err(|error| invalid("viewtemplate.template", error.to_string()))?;
-            (drawing.view_templates(), template)
+            (drawing.view_templates(), template, unlisted_scale)
         };
-        let (current, template) = current;
+        let (current, template, unlisted_scale) = current;
         let message = describe_saved(&template);
+        let mut capture_diagnostics = Vec::new();
+        if let Some(scale) = unlisted_scale {
+            capture_diagnostics.push(Diagnostic {
+                object: None,
+                code: "viewtemplate.scale_unlisted".into(),
+                message: format!(
+                    "VIEWTEMPLATE: the active annotation scale {:?} is not in this drawing's \
+                     ACAD_SCALELIST; template `{}` stores no scale and APPLY will leave the \
+                     current active scale unchanged",
+                    scale, template.name
+                ),
+            });
+        }
         let mut templates = current
             .as_ref()
             .map(|table| table.templates.clone())
@@ -236,7 +275,7 @@ impl Application {
             return Ok(view_template_outcome(
                 "viewtemplate.saved",
                 format!("{message}; nothing was written"),
-                Vec::new(),
+                capture_diagnostics,
             ));
         }
         let transaction = crate::app_drawing::next_transaction_id();
@@ -253,7 +292,7 @@ impl Application {
         Ok(view_template_outcome(
             "viewtemplate.saved",
             message,
-            Vec::new(),
+            capture_diagnostics,
         ))
     }
 
@@ -287,35 +326,40 @@ impl Application {
         }
         // Resolve the stored scale against the drawing's scale table before any
         // write: an unknown name refuses the whole APPLY with zero changes.
-        let scale_target = match &template.scale {
-            Some(scale) => {
-                let resolved = drawing.scale_by_name(scale).map(|row| row.name.clone());
-                let resolved = resolved.ok_or_else(|| {
-                    invalid(
+        // A name absent from the table but exactly equal to the drawing's
+        // current active annotation scale is not an error: the header already
+        // holds that unlisted scale (for example an old template that captured
+        // a default `1:1` before SAVE stopped storing unlisted names), so the
+        // scale is treated as unchanged and no header write happens.
+        let scale_change: Option<String> = match &template.scale {
+            Some(scale) => match drawing.scale_by_name(scale) {
+                Some(row) => {
+                    let resolved = row.name.clone();
+                    let factor = row.factor();
+                    let unchanged = drawing.active_annotation_scale().is_some_and(|active| {
+                        active.name == resolved && active.value == factor && active.named
+                    });
+                    (!unchanged).then_some(resolved)
+                }
+                None if drawing
+                    .active_annotation_scale()
+                    .is_some_and(|active| active.name == *scale) =>
+                {
+                    None
+                }
+                None => {
+                    return Err(invalid(
                         "viewtemplate.scale",
                         format!(
                             "view template `{}` stores scale {:?}, which is not in this \
-                             drawing's ACAD_SCALELIST; nothing was changed",
+                             drawing's ACAD_SCALELIST and is not the active annotation \
+                             scale; nothing was changed",
                             template.name, scale
                         ),
-                    )
-                })?;
-                Some(resolved)
-            }
+                    ));
+                }
+            },
             None => None,
-        };
-        let scale_change = match (&scale_target, &template.scale) {
-            (Some(resolved), Some(scale)) => {
-                let factor = drawing
-                    .scale_by_name(scale)
-                    .map(|row| row.factor())
-                    .unwrap_or(1.0);
-                let unchanged = drawing.active_annotation_scale().is_some_and(|active| {
-                    active.name == *resolved && active.value == factor && active.named
-                });
-                (!unchanged).then(|| resolved.clone())
-            }
-            _ => None,
         };
         // Resolve every stored filter name before touching any state: a
         // missing filter (or missing table) refuses the whole APPLY. Matching

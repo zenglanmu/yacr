@@ -96,6 +96,20 @@ fn fixture() -> (Application, SessionState) {
     (app, session)
 }
 
+/// A default-like drawing whose header names the `1:1` active annotation
+/// scale while its `ACAD_SCALELIST` has no `1:1` row: the unlisted active
+/// scale a source drawing can carry.
+fn unlisted_active_scale_builder() -> DrawingDatabaseBuilder {
+    let mut builder = base_builder();
+    builder.set_active_annotation_scale("1:1", 1.0).unwrap();
+    builder
+}
+
+fn unlisted_fixture_with(builder: DrawingDatabaseBuilder) -> (Application, SessionState) {
+    let (app, session, _) = crate::tests::inquiry::app_from_builder(builder);
+    (app, session)
+}
+
 fn stored(app: &Application) -> Option<ViewTemplates> {
     app.workspace.documents[&DocumentId(1)]
         .drawing
@@ -449,6 +463,213 @@ fn apply_refuses_an_unknown_scale_with_zero_changes() {
     );
     assert_eq!(shadows(&app), shadow_before);
     assert_eq!(active_scale(&app).as_deref(), Some("1:100"));
+}
+
+#[test]
+fn save_with_an_unlisted_active_scale_stores_null_and_diagnoses() {
+    let (mut app, mut session) = unlisted_fixture_with(unlisted_active_scale_builder());
+    let before = revision(&app);
+    let outcome = run(&mut app, &mut session, "SAVE", Some("Default")).expect("SAVE");
+    let message = diagnostic_message(&outcome, "viewtemplate.saved");
+    assert!(message.contains("scale unset"), "{message}");
+    let unlisted = diagnostic_message(&outcome, "viewtemplate.scale_unlisted");
+    assert!(unlisted.contains("1:1"), "{unlisted}");
+    assert!(unlisted.contains("ACAD_SCALELIST"), "{unlisted}");
+    assert!(unlisted.contains("Default"), "{unlisted}");
+    assert_eq!(revision(&app), Revision(before.0 + 1));
+    let rows = snapshot(&app)
+        .tables
+        .get(TableKind::ViewTemplates)
+        .expect("rows")
+        .to_vec();
+    assert_eq!(rows[0]["scale"], serde_json::json!(null));
+    assert_eq!(active_scale(&app).as_deref(), Some("1:1"));
+}
+
+#[test]
+fn save_and_apply_on_a_drawing_with_an_unlisted_active_scale_succeeds() {
+    let (mut app, mut session) = unlisted_fixture_with(unlisted_active_scale_builder());
+    session.view_extras.set_visual_style("WIREFRAME").unwrap();
+    session.view_extras.set_detail_level("fine").unwrap();
+    set_view_range(&mut app, Some(range(2400.0, true)));
+    let saved = run(&mut app, &mut session, "SAVE", Some("Default")).expect("SAVE");
+    assert!(saved
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == "viewtemplate.scale_unlisted"));
+    assert_eq!(
+        stored(&app).unwrap().get("Default").unwrap().scale,
+        None,
+        "an unlisted active scale is not captured"
+    );
+    // Move away from every captured value.
+    session.view_extras.set_visual_style("SHADED").unwrap();
+    session.view_extras.set_detail_level("medium").unwrap();
+    set_view_range(&mut app, None);
+    let before = revision(&app);
+    let outcome = run(&mut app, &mut session, "APPLY", Some("Default")).expect("APPLY");
+    let message = diagnostic_message(&outcome, "viewtemplate.applied");
+    assert!(message.contains("scale not recorded"), "{message}");
+    assert!(message.contains("visual style changed"), "{message}");
+    assert!(message.contains("detail level changed"), "{message}");
+    assert!(message.contains("view range changed"), "{message}");
+    assert!(
+        message.contains("no document state was written"),
+        "{message}"
+    );
+    assert_eq!(revision(&app), before);
+    assert_eq!(active_scale(&app).as_deref(), Some("1:1"));
+    assert_eq!(session.view_extras.visual_style.name(), "WIREFRAME");
+    assert_eq!(session.view_extras.detail_level(), DetailLevel::Fine);
+    assert_eq!(
+        app.workspace.viewports[&ViewportId(1)].view_range,
+        Some(range(2400.0, true))
+    );
+}
+
+#[test]
+fn apply_old_template_with_unlisted_active_scale_equal_to_active_succeeds() {
+    let mut builder = unlisted_active_scale_builder();
+    builder
+        .set_view_templates(Some(
+            ViewTemplates::new(vec![ViewTemplate::new_with_detail_level(
+                "Legacy",
+                "WIREFRAME",
+                false,
+                false,
+                Some("1:1".into()),
+                Some(range(2400.0, true)),
+                Some("fine".into()),
+            )
+            .unwrap()
+            .with_filters(Some(Vec::new()))
+            .unwrap()])
+            .unwrap(),
+        ))
+        .unwrap();
+    let (mut app, mut session) = unlisted_fixture_with(builder);
+    session.view_extras.set_visual_style("SHADED").unwrap();
+    session.view_extras.set_detail_level("coarse").unwrap();
+    set_view_range(&mut app, None);
+    let before = revision(&app);
+    let undo = undo_depth(&app);
+    let outcome = run(&mut app, &mut session, "APPLY", Some("Legacy")).expect("APPLY");
+    let message = diagnostic_message(&outcome, "viewtemplate.applied");
+    assert!(message.contains("scale unchanged"), "{message}");
+    assert!(message.contains("visual style changed"), "{message}");
+    assert!(message.contains("detail level changed"), "{message}");
+    assert!(message.contains("view range changed"), "{message}");
+    assert!(message.contains("filters applied 0 filter(s)"), "{message}");
+    assert!(
+        message.contains("no document state was written"),
+        "{message}"
+    );
+    assert_eq!(
+        revision(&app),
+        before,
+        "the equal-active scale writes nothing"
+    );
+    assert_eq!(undo_depth(&app), undo);
+    let active = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .active_annotation_scale()
+        .expect("active scale");
+    assert_eq!(active.name, "1:1");
+    assert_eq!(active.value, 1.0);
+    assert!(!active.named, "the header scale is still unlisted");
+    assert_eq!(session.view_extras.visual_style.name(), "WIREFRAME");
+    assert_eq!(session.view_extras.detail_level(), DetailLevel::Fine);
+    assert_eq!(
+        app.workspace.viewports[&ViewportId(1)].view_range,
+        Some(range(2400.0, true))
+    );
+}
+
+#[test]
+fn apply_refuses_an_unlisted_scale_that_is_not_the_active_scale_with_zero_changes() {
+    let mut builder = unlisted_active_scale_builder();
+    builder
+        .set_view_templates(Some(
+            ViewTemplates::new(vec![ViewTemplate::new_with_detail_level(
+                "Stale",
+                "WIREFRAME",
+                false,
+                false,
+                Some("1:999".into()),
+                Some(range(2400.0, true)),
+                Some("fine".into()),
+            )
+            .unwrap()
+            .with_filters(Some(Vec::new()))
+            .unwrap()])
+            .unwrap(),
+        ))
+        .unwrap();
+    let (mut app, mut session) = unlisted_fixture_with(builder);
+    session.view_extras.set_visual_style("SHADED").unwrap();
+    session.view_extras.set_detail_level("coarse").unwrap();
+    set_view_range(&mut app, Some(range(100.0, false)));
+    let before = revision(&app);
+    let undo = undo_depth(&app);
+    let shadow_before = shadows(&app);
+    let error = run(&mut app, &mut session, "APPLY", Some("Stale"))
+        .expect_err("an unlisted scale unequal to the active scale refuses");
+    assert!(
+        format!("{error:?}").contains("viewtemplate.scale"),
+        "{error:?}"
+    );
+    assert_eq!(revision(&app), before);
+    assert_eq!(undo_depth(&app), undo);
+    assert_eq!(shadows(&app), shadow_before);
+    assert_eq!(active_scale(&app).as_deref(), Some("1:1"));
+    assert_eq!(session.view_extras.visual_style.name(), "SHADED");
+    assert_eq!(session.view_extras.detail_level(), DetailLevel::Coarse);
+    assert_eq!(
+        app.workspace.viewports[&ViewportId(1)].view_range,
+        Some(range(100.0, false))
+    );
+}
+
+#[test]
+fn apply_resolves_a_listed_scale_on_a_drawing_with_an_unlisted_active_scale() {
+    let mut builder = base_builder();
+    builder
+        .insert_scale(Scale {
+            id: ScaleId(1),
+            name: "1:100".into(),
+            paper_units: 1.0,
+            drawing_units: 100.0,
+        })
+        .unwrap();
+    builder.set_active_annotation_scale("1:1", 1.0).unwrap();
+    builder
+        .set_view_templates(Some(
+            ViewTemplates::new(vec![ViewTemplate::new(
+                "Listed",
+                "SHADED",
+                false,
+                false,
+                Some("1:100".into()),
+                None,
+            )
+            .unwrap()])
+            .unwrap(),
+        ))
+        .unwrap();
+    let (mut app, mut session) = unlisted_fixture_with(builder);
+    let before = revision(&app);
+    let outcome = run(&mut app, &mut session, "APPLY", Some("Listed")).expect("APPLY");
+    let message = diagnostic_message(&outcome, "viewtemplate.applied");
+    assert!(message.contains("scale changed"), "{message}");
+    assert!(message.contains("shadows unchanged"), "{message}");
+    assert_eq!(revision(&app), Revision(before.0 + 1));
+    let active = app.workspace.documents[&DocumentId(1)]
+        .drawing
+        .active_annotation_scale()
+        .expect("active scale");
+    assert_eq!(active.name, "1:100");
+    assert_eq!(active.value, 0.01);
+    assert!(active.named, "the listed scale resolves in the table");
 }
 
 #[test]

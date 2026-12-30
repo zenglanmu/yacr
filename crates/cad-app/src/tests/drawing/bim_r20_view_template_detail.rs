@@ -88,6 +88,14 @@ fn fixture() -> (Application, SessionState) {
     (app, session)
 }
 
+/// A default-like drawing whose header names the `1:1` active annotation
+/// scale while its `ACAD_SCALELIST` has no `1:1` row.
+fn unlisted_active_scale_builder() -> DrawingDatabaseBuilder {
+    let mut builder = base_builder();
+    builder.set_active_annotation_scale("1:1", 1.0).unwrap();
+    builder
+}
+
 fn stored(app: &Application) -> Option<ViewTemplates> {
     app.workspace.documents[&DocumentId(1)]
         .drawing
@@ -416,6 +424,135 @@ fn old_and_new_rows_round_trip_through_save_and_reopen() {
     );
     assert_eq!(loaded.get("Legacy").unwrap().detail_level, None);
     assert!(loaded.has_detail_level());
+}
+
+#[test]
+fn an_unlisted_active_scale_template_round_trips_and_applies_after_reopen() {
+    let mut builder = unlisted_active_scale_builder();
+    builder
+        .set_view_templates(Some(
+            ViewTemplates::new(vec![ViewTemplate::new_with_detail_level(
+                "Legacy",
+                "XRAY",
+                false,
+                false,
+                Some("1:1".into()),
+                Some(range(900.0, false)),
+                Some("coarse".into()),
+            )
+            .unwrap()
+            .with_filters(Some(Vec::new()))
+            .unwrap()])
+            .unwrap(),
+        ))
+        .unwrap();
+    let mut host = HostController::with_blank_document([800.0, 600.0]).expect("blank");
+    let document = host.document_id;
+    host.application
+        .workspace
+        .documents
+        .get_mut(&document)
+        .expect("document")
+        .drawing = Arc::new(builder.finish().unwrap());
+    host.session
+        .view_extras
+        .set_visual_style("WIREFRAME")
+        .unwrap();
+    set_detail(&mut host.application, &mut host.session, DetailLevel::Fine);
+    host.application
+        .execute(
+            &mut host.session,
+            Command {
+                schema_version: 1,
+                id: CommandId::ViewTemplate,
+                document,
+                viewport: host.viewport_id,
+                payload: payload("SAVE", Some("Saved")),
+            },
+        )
+        .expect("VIEWTEMPLATE SAVE");
+    let snapshot = host.snapshot_document().expect("snapshot");
+    let rows = snapshot
+        .tables
+        .get(TableKind::ViewTemplates)
+        .expect("view template rows");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["name"], serde_json::json!("Legacy"));
+    assert_eq!(rows[0]["scale"], serde_json::json!("1:1"));
+    assert_eq!(rows[1]["name"], serde_json::json!("Saved"));
+    assert_eq!(rows[1]["scale"], serde_json::json!(null));
+
+    let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("reopen");
+    reopened
+        .install_snapshot(
+            &snapshot,
+            PersistenceState::untitled(),
+            Some("viewtemplates-unlisted.ymodel".into()),
+        )
+        .expect("install");
+    reopened
+        .session
+        .view_extras
+        .set_visual_style("SHADED")
+        .unwrap();
+    let outcome = reopened
+        .application
+        .execute(
+            &mut reopened.session,
+            Command {
+                schema_version: 1,
+                id: CommandId::ViewTemplate,
+                document: reopened.document_id,
+                viewport: reopened.viewport_id,
+                payload: payload("APPLY", Some("Saved")),
+            },
+        )
+        .expect("APPLY Saved after reopen");
+    let message = diagnostic_message(&outcome, "viewtemplate.applied");
+    assert!(message.contains("scale not recorded"), "{message}");
+    assert!(message.contains("visual style changed"), "{message}");
+    assert!(message.contains("detail level changed"), "{message}");
+    assert_eq!(
+        reopened.session.view_extras.visual_style.name(),
+        "WIREFRAME"
+    );
+    assert_eq!(
+        reopened.session.view_extras.detail_level(),
+        DetailLevel::Fine
+    );
+
+    let outcome = reopened
+        .application
+        .execute(
+            &mut reopened.session,
+            Command {
+                schema_version: 1,
+                id: CommandId::ViewTemplate,
+                document: reopened.document_id,
+                viewport: reopened.viewport_id,
+                payload: payload("APPLY", Some("Legacy")),
+            },
+        )
+        .expect("APPLY Legacy after reopen");
+    let message = diagnostic_message(&outcome, "viewtemplate.applied");
+    assert!(message.contains("scale unchanged"), "{message}");
+    assert!(message.contains("visual style changed"), "{message}");
+    assert!(message.contains("detail level changed"), "{message}");
+    assert!(
+        message.contains("no document state was written"),
+        "{message}"
+    );
+    assert_eq!(reopened.session.view_extras.visual_style.name(), "XRAY");
+    assert_eq!(
+        reopened.session.view_extras.detail_level(),
+        DetailLevel::Coarse
+    );
+    let active = reopened.application.workspace.documents[&reopened.document_id]
+        .drawing
+        .active_annotation_scale()
+        .expect("active scale");
+    assert_eq!(active.name, "1:1");
+    assert!(!active.named);
 }
 
 #[test]

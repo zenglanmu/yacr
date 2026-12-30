@@ -465,6 +465,73 @@ fn viewtemplate_apply_hides_matches_and_replaces_the_active_filter_list() {
 }
 
 #[test]
+fn viewtemplate_with_an_unlisted_active_scale_still_applies_filters_and_other_fields() {
+    let mut builder = seeded_bim_builder();
+    builder.set_active_annotation_scale("1:1", 1.0).unwrap();
+    let (mut app, mut session) = fixture_with_builder(builder);
+    add_filter(&mut app, &mut session, "Walls", "IfcWall");
+    apply_filter(&mut app, &mut session, "Walls");
+    session.view_extras.set_visual_style("WIREFRAME").unwrap();
+    session.view_extras.set_detail_level("fine").unwrap();
+    app.workspace
+        .viewports
+        .get_mut(&ViewportId(1))
+        .unwrap()
+        .view_range = Some(range(2400.0));
+
+    let outcome = view_template(&mut app, &mut session, "SAVE", Some("Default")).expect("SAVE");
+    let unlisted = diagnostic_message(&outcome, "viewtemplate.scale_unlisted");
+    assert!(unlisted.contains("1:1"), "{unlisted}");
+    let rows = snapshot(&app)
+        .tables
+        .get(TableKind::ViewTemplates)
+        .expect("view template rows")
+        .to_vec();
+    assert_eq!(rows[0]["scale"], serde_json::json!(null));
+    assert_eq!(rows[0]["visual_style"], serde_json::json!("WIREFRAME"));
+    assert_eq!(rows[0]["detail_level"], serde_json::json!("fine"));
+    assert_eq!(rows[0]["filters"], serde_json::json!(["Walls"]));
+
+    // Move away from every captured session/workspace value.
+    view_filter(&mut app, &mut session, "CLEAR", None, None).expect("CLEAR");
+    session.view_extras.set_visual_style("SHADED").unwrap();
+    session.view_extras.set_detail_level("medium").unwrap();
+    app.workspace
+        .viewports
+        .get_mut(&ViewportId(1))
+        .unwrap()
+        .view_range = None;
+    assert!(session.hidden_entities.is_empty());
+    assert!(active(&session).is_empty());
+
+    let before = revision(&app);
+    let outcome = view_template(&mut app, &mut session, "APPLY", Some("Default")).expect("APPLY");
+    let message = diagnostic_message(&outcome, "viewtemplate.applied");
+    assert!(message.contains("scale not recorded"), "{message}");
+    assert!(message.contains("visual style changed"), "{message}");
+    assert!(message.contains("detail level changed"), "{message}");
+    assert!(message.contains("view range changed"), "{message}");
+    assert!(
+        message.contains("filters applied 1 filter(s), matched 1, newly hidden 1"),
+        "{message}"
+    );
+    assert!(
+        message.contains("no document state was written"),
+        "{message}"
+    );
+    assert_eq!(revision(&app), before);
+    assert_eq!(active_scale(&app).as_deref(), Some("1:1"));
+    assert_eq!(session.view_extras.visual_style.name(), "WIREFRAME");
+    assert_eq!(session.view_extras.detail_level(), DetailLevel::Fine);
+    assert_eq!(
+        app.workspace.viewports[&ViewportId(1)].view_range,
+        Some(range(2400.0))
+    );
+    assert_eq!(active(&session), strings(&["Walls"]));
+    assert!(session.hidden_entities.contains(&model_ref(EntityId(1))));
+}
+
+#[test]
 fn an_old_template_without_filters_leaves_active_and_hidden_unchanged() {
     let mut builder = seeded_bim_builder();
     builder
