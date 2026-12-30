@@ -1,10 +1,11 @@
-// The BIM view filters panel: pure command construction + component source
-// contract.
+// The BIM view filters panel: pure command construction, the applied-filter
+// projection comparison + component source contract.
 //
 // The host owns the document's view-filter list (`cad_status.viewFilters`) and
-// every semantic refusal. These tests pin only the lines the panel emits, the
-// name/category gate, the status-driven list read and the source-level facts a
-// UI edit could otherwise break.
+// applied set (`cad_status.activeViewFilters`) and every semantic refusal.
+// These tests pin only the lines the panel emits, the name/category gate, the
+// status-driven list read, the active markers and the source-level facts a UI
+// edit could otherwise break.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -13,6 +14,7 @@ import {
   VIEW_FILTER_NAME_MAX_CHARS,
   VIEW_FILTER_PARAMETER_MAX_CHARS,
   VIEW_FILTER_VALUE_MAX_CHARS,
+  normalizedActiveViewFilters,
   normalizedViewFilterCategory,
   normalizedViewFilterName,
   normalizedViewFilterParameter,
@@ -21,6 +23,7 @@ import {
   viewFilterCategoryError,
   viewFilterClearCommand,
   viewFilterInputError,
+  viewFilterIsActive,
   viewFilterListCommand,
   viewFilterNameCommand,
   viewFilterNameError,
@@ -308,6 +311,69 @@ test('filter names and categories normalize like the host validation', () => {
   assert.equal(VIEW_FILTER_CATEGORY_MAX_CHARS, 64);
 });
 
+test('the applied view filter projection keeps valid names in host order', () => {
+  // Missing, null, non-array and empty projections read as nothing applied.
+  assert.deepEqual(normalizedActiveViewFilters(undefined), []);
+  assert.deepEqual(normalizedActiveViewFilters(null), []);
+  assert.deepEqual(normalizedActiveViewFilters('Alpha'), []);
+  assert.deepEqual(normalizedActiveViewFilters(42), []);
+  assert.deepEqual(normalizedActiveViewFilters({ Alpha: true }), []);
+  assert.deepEqual(normalizedActiveViewFilters([]), []);
+  // Host order is preserved and entries normalize like stored names.
+  assert.deepEqual(normalizedActiveViewFilters(['Alpha', 'Zeta']), ['Alpha', 'Zeta']);
+  assert.deepEqual(
+    normalizedActiveViewFilters(['  Alpha  ', ' Plan Level 1 ']),
+    ['Alpha', 'Plan Level 1'],
+  );
+  // Duplicates keep their first occurrence; letter case stays distinct.
+  assert.deepEqual(
+    normalizedActiveViewFilters(['Alpha', ' Zeta ', 'Alpha', 'zeta', 'Zeta']),
+    ['Alpha', 'Zeta', 'zeta'],
+  );
+  // Non-strings, blanks and unusable names are ignored, never coerced.
+  const tooLong = 'a'.repeat(VIEW_FILTER_NAME_MAX_CHARS + 1);
+  assert.deepEqual(
+    normalizedActiveViewFilters([
+      'Alpha',
+      7,
+      null,
+      '',
+      '   ',
+      'bad\nname',
+      'bad\u0000name',
+      tooLong,
+      'Zeta',
+    ]),
+    ['Alpha', 'Zeta'],
+  );
+  // The input array is not mutated and a fresh array is returned.
+  const input = ['Alpha', 'Alpha', 3 as unknown];
+  const snapshot = [...input];
+  const normalized = normalizedActiveViewFilters(input);
+  assert.deepEqual(normalized, ['Alpha']);
+  assert.deepEqual(input, snapshot);
+  assert.notEqual(normalized, input);
+});
+
+test('viewFilterIsActive compares stored names exactly against the applied list', () => {
+  const active = normalizedActiveViewFilters(['Alpha', 'Plan Level 1']);
+  assert.equal(viewFilterIsActive('Alpha', active), true);
+  assert.equal(viewFilterIsActive('Plan Level 1', active), true);
+  // No trimming or case folding on either side.
+  assert.equal(viewFilterIsActive('alpha', active), false);
+  assert.equal(viewFilterIsActive(' Alpha ', active), false);
+  assert.equal(viewFilterIsActive(' Plan Level 1', active), false);
+  assert.equal(viewFilterIsActive('Beta', active), false);
+  // Nothing applied: empty list or missing/non-array projection.
+  assert.equal(viewFilterIsActive('Alpha', []), false);
+  assert.equal(viewFilterIsActive('Alpha', undefined), false);
+  assert.equal(viewFilterIsActive('Alpha', null), false);
+  assert.equal(viewFilterIsActive('Alpha', 'Alpha' as unknown as readonly string[]), false);
+  // A hand-built list is compared verbatim; this helper never re-normalizes.
+  assert.equal(viewFilterIsActive(' Alpha ', [' Alpha ']), true);
+  assert.equal(viewFilterIsActive('Alpha', [' Alpha ']), false);
+});
+
 test('the invalid key is the panel gate', () => {
   assert.equal(viewFilterNameError('Plan Level 1'), null);
   assert.equal(viewFilterNameError('  Plan Level 1  '), null);
@@ -395,6 +461,26 @@ test('the panel reads the status filter list and fills the name field from a row
   assert.match(source, /t\('bim\.viewfilters\.empty'\)/);
 });
 
+test('the panel marks host-applied filters without disturbing the name selection', async () => {
+  const source = await readModule('domains/bim/BimViewFilters.tsx');
+  // Applied filters are a read-only host projection normalized through the
+  // pure model; the panel keeps no local applied state.
+  assert.match(source, /shell\.status\?\.activeViewFilters/);
+  assert.match(source, /normalizedActiveViewFilters\(shell\.status\?\.activeViewFilters\)/);
+  assert.match(source, /const applied = viewFilterIsActive\(filter, activeFilters\);/);
+  // An applied row carries the item class, a data hook and an aria-current
+  // marker in addition to (never instead of) the aria-pressed selection.
+  assert.match(
+    source,
+    /applied \? 'bim-viewfilters__item is-active' : 'bim-viewfilters__item'/,
+  );
+  assert.match(source, /data-applied=\{applied \? 'true' : undefined\}/);
+  assert.match(source, /aria-current=\{applied \? 'true' : undefined\}/);
+  assert.match(source, /aria-pressed=\{normalizedName === filter\}/);
+  assert.equal((source.match(/useState\(/g) ?? []).length, 4);
+  assert.doesNotMatch(source, /setActiveFilters|setApplied/);
+});
+
 test('the component and model use the eleven panel i18n keys', async () => {
   const source = await readModule('domains/bim/BimViewFilters.tsx');
   const model = await readModule('domains/bim/view-filters-model.ts');
@@ -417,6 +503,30 @@ test('the component and model use the eleven panel i18n keys', async () => {
   assert.ok(model.includes("'bim.viewfilters.invalid'"));
   assert.match(source, /role="alert"/);
   assert.match(source, /\{t\(error\)\}/);
+});
+
+test('the panel adds no i18n key for the applied marker', async () => {
+  const source = await readModule('domains/bim/BimViewFilters.tsx');
+  const known = new Set([
+    'bim.viewfilters.hint',
+    'bim.viewfilters.name',
+    'bim.viewfilters.category',
+    'bim.viewfilters.parameter',
+    'bim.viewfilters.value',
+    'bim.viewfilters.add',
+    'bim.viewfilters.apply',
+    'bim.viewfilters.delete',
+    'bim.viewfilters.clear',
+    'bim.viewfilters.empty',
+    'bim.viewfilters.invalid',
+  ]);
+  const literalKeys = [...source.matchAll(/t\('([^']+)'\)/g)].map(match => match[1]);
+  assert.ok(literalKeys.length > 0);
+  for (const key of literalKeys) {
+    assert.ok(known.has(key), `unexpected i18n key ${key}`);
+  }
+  // The applied marker is text-free: no visible label and no new key.
+  assert.ok(source.includes("'bim.viewfilters.apply'"));
 });
 
 test('the panel has no hard-coded copy, product name, I/O or status writes', async () => {
@@ -452,6 +562,11 @@ test('the view filters stylesheet targets only the panel root', async () => {
   assert.match(css, /\.bim-viewfilters__params\b/);
   assert.match(css, /\.bim-viewfilters__list\b/);
   assert.match(css, /\.bim-viewfilters__pick\b/);
+  // Applied rows have an item-level style distinct from the pressed
+  // selection; both can appear on the same row.
+  assert.match(css, /\.bim-viewfilters__item\.is-active\b/);
+  assert.match(css, /\.bim-viewfilters__item\.is-active\s+\.bim-viewfilters__pick::before/);
+  assert.match(css, /\.bim-viewfilters__pick\[aria-pressed="true"\]/);
   const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
   for (const chunk of body.split('}')) {
     const selector = chunk.split('{')[0].trim();

@@ -1,20 +1,23 @@
 // The BIM view filters panel.
 //
 // The host owns the document's view-filter store and every refusal. The filter
-// list is the host's shell.status.viewFilters projection; this panel keeps no
-// local copy and never paints an optimistic list or selection. Pressing a row
-// fills the name field; the four buttons build
+// list is the host's shell.status.viewFilters projection and the applied
+// filters are shell.status.activeViewFilters; this panel keeps no local copy
+// and never paints an optimistic list, selection or applied marker. Pressing a
+// row fills the name field; the four buttons build
 // `VIEWFILTER ADD|APPLY|DELETE|CLEAR` through `./view-filters-model.ts` and
 // dispatch on the shell's one command funnel. The optional parameter/value
 // pair adds `PARAM <parameter> <value>` to ADD when both are filled. The next
-// status push is the real list.
+// status push is the real list and the real applied set.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
+  normalizedActiveViewFilters,
   normalizedViewFilterName,
   viewFilterAddCommand,
   viewFilterClearCommand,
   viewFilterInputError,
+  viewFilterIsActive,
   viewFilterNameCommand,
 } from './view-filters-model.ts';
 import './view-filters.css';
@@ -30,6 +33,7 @@ export function BimViewFiltersBody() {
   const filters = Array.isArray(rawFilters)
     ? rawFilters.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
     : [];
+  const activeFilters = normalizedActiveViewFilters(shell.status?.activeViewFilters);
   const normalizedName = normalizedViewFilterName(name);
   const addCommand = viewFilterAddCommand(name, category, parameter, value);
   const applyCommand = viewFilterNameCommand('APPLY', name);
@@ -92,19 +96,27 @@ export function BimViewFiltersBody() {
           </p>
         ) : (
           <ul className="bim-viewfilters__list">
-            {filters.map((filter, index) => (
-              <li className="bim-viewfilters__item" key={`${filter}:${index}`}>
-                <button
-                  type="button"
-                  className="bim-viewfilters__pick"
-                  title={filter}
-                  aria-pressed={normalizedName === filter}
-                  onClick={() => setName(filter)}
+            {filters.map((filter, index) => {
+              const applied = viewFilterIsActive(filter, activeFilters);
+              return (
+                <li
+                  className={applied ? 'bim-viewfilters__item is-active' : 'bim-viewfilters__item'}
+                  data-applied={applied ? 'true' : undefined}
+                  key={`${filter}:${index}`}
                 >
-                  {filter}
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    className="bim-viewfilters__pick"
+                    title={filter}
+                    aria-pressed={normalizedName === filter}
+                    aria-current={applied ? 'true' : undefined}
+                    onClick={() => setName(filter)}
+                  >
+                    {filter}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

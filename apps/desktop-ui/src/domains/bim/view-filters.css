@@ -67,6 +67,26 @@
   color: var(--bim-dock-accent, #0078d4);
   font-weight: 600;
 }
+/* Applied filters (`cad_status.activeViewFilters`): a left accent bar, a
+   light background and a leading dot, independent of the name-field
+   selection (`aria-pressed`). Both markers can show on the same row. */
+.bim-viewfilters__item.is-active {
+  background: #eaf3fb;
+  box-shadow: inset 2px 0 0 var(--bim-dock-accent, #0078d4);
+}
+.bim-viewfilters__item.is-active .bim-viewfilters__pick { font-weight: 600; }
+.bim-viewfilters__item.is-active .bim-viewfilters__pick:hover {
+  background: rgba(0, 120, 212, 0.08);
+}
+.bim-viewfilters__item.is-active .bim-viewfilters__pick::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--bim-dock-accent, #0078d4);
+}
 .bim-viewfilters__pick:focus-visible {
   outline: 1px solid var(--focus);
   outline-offset: 1px;
