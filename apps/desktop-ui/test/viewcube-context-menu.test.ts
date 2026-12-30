@@ -185,7 +185,7 @@ test('ViewCube wires right-click through a portalled shared menu and routes stan
 
   const view = await readModule('components/ViewCube.tsx');
   assert.ok(view.includes("import { useViewCubeContextMenu } from './ViewCubeContextMenu.tsx'"));
-  assert.ok(view.includes('const cubeMenu = useViewCubeContextMenu();'));
+  assert.ok(view.includes('const cubeMenu = useViewCubeContextMenu(visible);'));
   assert.ok(view.includes('onContextMenu={cubeMenu.onContextMenu}'));
   assert.ok(view.includes('onContextMenu={menu.onContextMenu}'));
   assert.ok(view.includes('{menu.menu}'));

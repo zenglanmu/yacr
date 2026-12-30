@@ -129,12 +129,13 @@ export function ViewCube() {
     volatileStatusStore.getView,
     volatileStatusStore.getView,
   );
-  const cubeMenu = useViewCubeContextMenu();
-  if (!shell.status) return null;
   // The start page has no drawing and therefore no authoritative viewport;
   // there is nothing for the cube to orient. The rail still renders beside it.
-  if (!shell.documentVisible) return null;
-  if (!viewCubeVisible(view, navigationSettings(shell.status.navigation))) return null;
+  const visible = Boolean(shell.status)
+    && shell.documentVisible
+    && viewCubeVisible(view, navigationSettings(shell.status?.navigation));
+  const cubeMenu = useViewCubeContextMenu(visible);
+  if (!visible) return null;
   const title = t('viewcube.title');
   const basis = viewCubeBasis(view);
   if (!view || !basis) {
@@ -144,6 +145,7 @@ export function ViewCube() {
         role="group"
         aria-label={title}
         onContextMenu={cubeMenu.onContextMenu}
+        onKeyDown={cubeMenu.onKeyDown}
       >
         <Fallback message={t('viewcube.orientation_unavailable')} />
         <HomeButton />
@@ -384,6 +386,7 @@ function CubeStage({ basis, view, menu }: {
       title={groupTitle}
       data-shape="cube"
       onContextMenu={menu.onContextMenu}
+      onKeyDown={menu.onKeyDown}
     >
       {failed || (themeRead && !palette) ? (
         <Fallback message={t('viewcube.render_unavailable')} />

@@ -59,6 +59,44 @@ export function standardViewForMenuId(id: string): StandardViewName | null {
   return null;
 }
 
+/**
+ * Which keyboard gesture opens the ViewCube context menu.
+ *
+ * `ContextMenu` and `Shift+F10` are the two standard shortcuts; modified
+ * chords, other keys and an IME composition stay with the focused control.
+ */
+export type ViewCubeMenuKey = 'context-menu' | 'shift-f10' | null;
+
+export interface ViewCubeMenuKeyModifiers {
+  readonly shift?: boolean;
+  readonly ctrl?: boolean;
+  readonly alt?: boolean;
+  readonly meta?: boolean;
+}
+
+export function viewCubeMenuKey(
+  key: string,
+  modifiers: ViewCubeMenuKeyModifiers = {},
+  composing = false,
+): ViewCubeMenuKey {
+  if (composing) return null;
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta) return null;
+  if (key === 'ContextMenu' && !modifiers.shift) return 'context-menu';
+  if (key === 'F10' && modifiers.shift) return 'shift-f10';
+  return null;
+}
+
+/**
+ * The viewport anchor of a keyboard-opened ViewCube menu: the lower-left
+ * corner of the real control box that received the gesture. The shared
+ * `placeContextMenu` then flips/clamps it inside the viewport.
+ */
+export function viewCubeMenuAnchor(
+  rect: { readonly left: number; readonly bottom: number },
+): { readonly x: number; readonly y: number } {
+  return { x: rect.left, y: rect.bottom };
+}
+
 function item(
   id: string,
   key: string,

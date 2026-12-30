@@ -94,6 +94,10 @@ export function drawCube(
     const maxWidth = shortestEdge(face.polygon) * 0.82;
     const fontSize = fitLabelFont(ctx, label, baseFont, maxWidth, fontFamily);
     ctx.save();
+    // Even after the font shrink, a long localized label stays inside its own
+    // face instead of spilling onto a neighbouring face or the compass.
+    traceRoundedPolygon(ctx, face.polygon, cornerRadius);
+    ctx.clip();
     ctx.font = `700 ${fontSize}px ${fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
