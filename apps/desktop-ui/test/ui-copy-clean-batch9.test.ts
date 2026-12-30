@@ -185,27 +185,24 @@ test('BIM copy keeps live commands, pending tools and real export limits', async
   assert.match(zh['bim.pending.kernel'], /Schedules 面板与 BIMEXPORT <path\.csv> 也可用/);
   assert.match(zh['bim.pending.kernel'], /栏杆、桁架、条形基础与桩基础、钢筋/);
   assert.match(zh['bim.pending.kernel'], /机械设备、卫浴洁具、电气设备、灯具、风管管件、管道管件、标记与符号也可用/);
-  assert.match(zh['bim.pending.kernel'], /族几何加载暂不可用/);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /族几何加载/);
   assert.doesNotMatch(zh['bim.pending.kernel'], /图例数据|独立明细表对象/);
   assert.doesNotMatch(zh['bim.pending.kernel'], /非矩形\/独立洞口|族类型编辑/);
-  assert.match(zh['bim.pending.kernel'], /暂不可用/);
+  assert.match(zh['bim.pending.kernel'], /^此工具暂不可用：/);
   assert.match(zh['bim.pending.kernel'], /矩形洞口可开在墙、楼板与屋顶上/);
   assert.match(zh['bim.pending.kernel'], /不会创建或修改任何对象/);
   assert.match(en['bim.pending.kernel'], /walls, doors\/windows, rectangular openings, floors, roofs, rooms and family-library browse\/select have working commands/i);
   assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> also work/i);
   assert.match(en['bim.pending.kernel'], /railings, trusses, wall and pile foundations, rebar/i);
   assert.match(en['bim.pending.kernel'], /mechanical equipment, plumbing fixtures, electrical equipment, lighting fixtures, duct fittings, pipe fittings, tags and symbols also work/i);
-  assert.match(
-    en['bim.pending.kernel'],
-    /family geometry loading is not available yet/i,
-  );
+  assert.doesNotMatch(en['bim.pending.kernel'], /family geometry loading/i);
   assert.doesNotMatch(
     en['bim.pending.kernel'],
     /legend data|independent schedule objects/i,
   );
   assert.doesNotMatch(en['bim.pending.kernel'], /non-rectangular\/freestanding|family type editing/i);
   assert.match(en['bim.pending.kernel'], /rectangular openings can be cut in walls, floors and roofs/i);
-  assert.match(en['bim.pending.kernel'], /not available yet/i);
+  assert.match(en['bim.pending.kernel'], /^This tool is not available yet:/);
   assert.match(en['bim.pending.kernel'], /creates or modifies nothing/i);
   assert.match(
     zh['bim.pending.kernel'],
@@ -228,13 +225,12 @@ test('BIM copy keeps live commands, pending tools and real export limits', async
   assert.doesNotMatch(zh['bim.pending.kernel'], /颜色方案、连接/);
   assert.doesNotMatch(en['bim.pending.kernel'], /color schemes, connections/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
-  // Family metadata loading (LOADFAMILY/LOADFAMILYTYPE) and the family type
-  // parameter edit (FAMILYTYPEEDIT) are live now: the pending sentence may
-  // only list family geometry loading.
-  assert.match(zh['bim.pending.kernel'], /族几何加载/);
-  assert.match(en['bim.pending.kernel'], /family geometry loading/i);
-  assert.doesNotMatch(zh['bim.pending.kernel'], /族加载/);
-  assert.doesNotMatch(en['bim.pending.kernel'], /family loading/i);
+  // Family metadata loading (LOADFAMILY/LOADFAMILYTYPE), the family type
+  // parameter edit (FAMILYTYPEEDIT) and family geometry loading
+  // (LOADFAMILYGEOM) are live now: the pending copy must not name any family
+  // loader as unavailable.
+  assert.doesNotMatch(zh['bim.pending.kernel'], /族几何加载|族加载/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /family geometry loading|family loading/i);
   assert.match(zh['bim.pending.steel'], /工作平面工具已有可用命令/);
   assert.doesNotMatch(zh['bim.pending.steel'], /工作平面工具暂不支持/);
   assert.match(en['bim.pending.steel'], /work plane tools can be created/i);

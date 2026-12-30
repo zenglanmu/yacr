@@ -42,10 +42,10 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.match(zh['bim.pending.kernel'], /墙体、门窗、矩形洞口、楼板、屋顶、房间与族库浏览已有可用命令/);
   assert.match(zh['bim.pending.kernel'], /栏杆、桁架、条形基础与桩基础、钢筋/);
   assert.match(zh['bim.pending.kernel'], /机械设备、卫浴洁具、电气设备、灯具、风管管件、管道管件、标记与符号也可用/);
-  assert.match(zh['bim.pending.kernel'], /族几何加载暂不可用/);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /族几何加载/);
   assert.doesNotMatch(zh['bim.pending.kernel'], /图例数据|独立明细表对象/);
   assert.doesNotMatch(zh['bim.pending.kernel'], /非矩形\/独立洞口|族类型编辑/);
-  assert.match(zh['bim.pending.kernel'], /暂不可用/);
+  assert.match(zh['bim.pending.kernel'], /^此工具暂不可用：/);
   assert.match(zh['bim.pending.kernel'], /矩形洞口可开在墙、楼板与屋顶上/);
   assert.match(
     en['bim.pending.kernel'],
@@ -57,16 +57,13 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
     en['bim.pending.kernel'],
     /mechanical equipment, plumbing fixtures, electrical equipment, lighting fixtures, duct fittings, pipe fittings, tags and symbols also work/i,
   );
-  assert.match(
-    en['bim.pending.kernel'],
-    /family geometry loading is not available yet/i,
-  );
+  assert.doesNotMatch(en['bim.pending.kernel'], /family geometry loading/i);
   assert.doesNotMatch(
     en['bim.pending.kernel'],
     /legend data|independent schedule objects/i,
   );
   assert.doesNotMatch(en['bim.pending.kernel'], /non-rectangular\/freestanding|family type editing/i);
-  assert.match(en['bim.pending.kernel'], /is not available yet/i);
+  assert.match(en['bim.pending.kernel'], /^This tool is not available yet:/);
   assert.match(en['bim.pending.kernel'], /the Schedules panel and BIMEXPORT <path\.csv> also work/i);
   assert.match(zh['bim.pending.kernel'], /Schedules 面板与 BIMEXPORT <path\.csv> 也可用/);
   assert.match(
@@ -88,37 +85,35 @@ test('bim.pending.kernel names what stays unimplemented instead of denying live 
   assert.match(en['bim.pending.kernel'], /system browser\/check reports are available/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /钢筋保护层/);
   assert.doesNotMatch(en['bim.pending.kernel'], /rebar cover/i);
-  // Curtain systems by face and phasing are live now: the pending sentence
-  // must not list them among the unsupported operations.
-  const zhUnavailable = zh['bim.pending.kernel']
-    .split('。')
-    .find(sentence => sentence.includes('族几何加载') && sentence.includes('暂不可用')) ?? '';
-  const enUnavailable = en['bim.pending.kernel']
-    .split('.')
-    .find(sentence => sentence.includes('Family geometry loading') && sentence.includes('not available yet')) ?? '';
-  assert.ok(zhUnavailable.length > 0, 'zh pending sentence is present');
-  assert.ok(enUnavailable.length > 0, 'en pending sentence is present');
-  assert.doesNotMatch(zhUnavailable, /按面建幕墙/);
-  assert.doesNotMatch(zhUnavailable, /阶段/);
-  assert.doesNotMatch(enUnavailable, /face-based curtains/i);
-  assert.doesNotMatch(enUnavailable, /phasing/i);
+  // The enumerated family-geometry gap is gone; the only "unavailable" wording
+  // left is the generic opening clause, which must not name live commands.
+  assert.match(zh['bim.pending.kernel'], /^此工具暂不可用：它需要当前软件尚不支持的 BIM 操作。/);
+  assert.match(
+    en['bim.pending.kernel'],
+    /^This tool is not available yet: it needs BIM operations that the current application does not support\./,
+  );
+  // Curtain systems by face and phasing are live now: the copy must not list
+  // them among the unsupported operations.
+  assert.doesNotMatch(zh['bim.pending.kernel'], /按面建幕墙/);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /阶段/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /face-based curtains/i);
+  assert.doesNotMatch(en['bim.pending.kernel'], /phasing/i);
   // Link-model commands and worksharing (worksets, sync, reload latest) are
   // live now: neither may be listed among the unavailable operations.
-  assert.doesNotMatch(zhUnavailable, /链接|工作共享/);
-  assert.doesNotMatch(enUnavailable, /links|worksharing/i);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /链接|工作共享/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /links|worksharing/i);
   // Color schemes, connections, copy/monitor and coordination review are live
   // now: none of them may be listed among the unsupported operations.
-  assert.doesNotMatch(zhUnavailable, /颜色方案|连接|复制监视|协调审查/);
-  assert.doesNotMatch(enUnavailable, /color schemes|connections|copy\/monitor|coordination review/i);
+  assert.doesNotMatch(zh['bim.pending.kernel'], /颜色方案|连接|复制监视|协调审查/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /color schemes|connections|copy\/monitor|coordination review/i);
   assert.doesNotMatch(zh['bim.pending.kernel'], /按面建墙\/屋顶/);
   assert.doesNotMatch(en['bim.pending.kernel'], /face-based walls\/roofs/i);
-  // Family metadata loading (LOADFAMILY/LOADFAMILYTYPE) and the family type
-  // parameter edit (FAMILYTYPEEDIT) are live now: the pending sentence may
-  // only list family geometry loading.
-  assert.match(zh['bim.pending.kernel'], /族几何加载/);
-  assert.match(en['bim.pending.kernel'], /family geometry loading/i);
-  assert.doesNotMatch(zh['bim.pending.kernel'], /族加载/);
-  assert.doesNotMatch(en['bim.pending.kernel'], /family loading/i);
+  // Family metadata loading (LOADFAMILY/LOADFAMILYTYPE), the family type
+  // parameter edit (FAMILYTYPEEDIT) and family geometry loading
+  // (LOADFAMILYGEOM) are live now: the pending copy must not name any family
+  // loader as unavailable.
+  assert.doesNotMatch(zh['bim.pending.kernel'], /族几何加载|族加载/);
+  assert.doesNotMatch(en['bim.pending.kernel'], /family geometry loading|family loading/i);
   assert.doesNotMatch(zh['bim.pending.mep'], /分区/);
   assert.doesNotMatch(en['bim.pending.mep'], /\bzones\b/i);
   assert.doesNotMatch(en['bim.pending.kernel'], /tags\/legends\/schedules/i);

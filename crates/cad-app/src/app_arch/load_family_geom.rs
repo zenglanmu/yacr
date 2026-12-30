@@ -423,8 +423,6 @@ impl Application {
             .unwrap_or(0);
         let placement_id = EntityId(alloc.next_entity);
         let placement_object = ObjectId(alloc.next_object);
-        alloc.next_entity += 1;
-        alloc.next_object += 1;
         let placement_entity = DbEntity {
             object: DbObject {
                 id: placement_object,
