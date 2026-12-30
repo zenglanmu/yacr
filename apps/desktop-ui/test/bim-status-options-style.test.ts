@@ -67,9 +67,15 @@ function rules(css) {
 
 function rule(css, selector) {
   const needle = selector.replace(/\s+/g, ' ').trim();
-  const found = rules(css).find(entry => entry.selector === needle);
-  assert.ok(found, `missing rule: ${selector}`);
-  return found.body;
+  const found = rules(css).filter(entry => entry.selector === needle);
+  assert.ok(found.length > 0, `missing rule: ${selector}`);
+  // One selector can be named in a grouped rule and refined by a later rule
+  // with the same selector (the shared 20px chip declarations come from the
+  // grouped error/notice/progress rule, while the per-tone ink lives in the
+  // standalone rule). The contract asserts the effective cascade, so every
+  // matching rule body is merged in source order instead of stopping at the
+  // first match.
+  return found.map(entry => entry.body).join('\n');
 }
 
 function hasRule(css, selector) {
