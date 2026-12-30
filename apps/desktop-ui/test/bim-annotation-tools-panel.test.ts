@@ -1,0 +1,253 @@
+// The BIM annotation-tools panel: pure command construction + component source
+// contract. The host owns the annotation geometry, the document semantics and
+// every semantic refusal; these tests pin only the line the panel emits per
+// group, the input gates, the keynote key contract and the source-level facts
+// a UI edit could otherwise break.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ANNOTATION_TOOLS_INVALID_KEY,
+  KEYNOTE_KEY_MAX_CHARS,
+  areaBoundaryCommand,
+  areaBoundaryInputError,
+  isSignedDecimal,
+  keynoteCommand,
+  keynoteInputError,
+  keynoteKey,
+  propertyLineCommand,
+  propertyLineInputError,
+  roomSeparatorCommand,
+  roomSeparatorInputError,
+} from '../src/domains/bim/annotation-tools-model.ts';
+import { readModule } from './helpers.ts';
+
+const BAD_DECIMALS = [
+  '', '   ', 'NaN', 'Infinity', '-Infinity', '1e3', '1E3', '1e-3', '.5', '1.',
+  '--1', '1 2', '0x10', '1,5', '1_000', '\u0000', '\n', '\t', '9'.repeat(400),
+];
+
+const PANEL_KEYS = [
+  'bim.annotationtools.title',
+  'bim.annotationtools.hint',
+  'bim.annotationtools.roomseparator',
+  'bim.annotationtools.areaboundary',
+  'bim.annotationtools.propertyline',
+  'bim.annotationtools.keynote',
+  'bim.annotationtools.x1',
+  'bim.annotationtools.y1',
+  'bim.annotationtools.x2',
+  'bim.annotationtools.y2',
+  'bim.annotationtools.x',
+  'bim.annotationtools.y',
+  'bim.annotationtools.width',
+  'bim.annotationtools.height',
+  'bim.annotationtools.key',
+  'bim.annotationtools.apply',
+];
+
+test('signed decimal validation matches the grammar and rejects non-finite text', () => {
+  for (const good of ['0', '1', '+1', '-1', '-1.25', '+0.5', '0001.50', '-0', '999999.999']) {
+    assert.equal(isSignedDecimal(good), true, JSON.stringify(good));
+  }
+  for (const bad of BAD_DECIMALS) {
+    assert.equal(isSignedDecimal(bad), false, JSON.stringify(bad));
+  }
+  for (const bad of ['+', '-', '.', '1.2.3', '--0.5', '+ 1', '1\r']) {
+    assert.equal(isSignedDecimal(bad), false, JSON.stringify(bad));
+  }
+});
+
+test('room separator emits ROOMSEPARATOR <x1> <y1> <x2> <y2>', () => {
+  assert.equal(
+    roomSeparatorCommand({ x1: '0', y1: '1', x2: '-2.5', y2: '+3' }),
+    'ROOMSEPARATOR 0 1 -2.5 +3',
+  );
+  assert.equal(
+    roomSeparatorCommand({ x1: ' 10 ', y1: ' -20.5 ', x2: ' 30 ', y2: ' 40.25 ' }),
+    'ROOMSEPARATOR 10 -20.5 30 40.25',
+  );
+  assert.equal(
+    roomSeparatorCommand({ x1: '-100.25', y1: '-0.5', x2: '+0', y2: '-0' }),
+    'ROOMSEPARATOR -100.25 -0.5 +0 -0',
+  );
+  const base = { x1: '0', y1: '1', x2: '2', y2: '3' };
+  for (const field of ['x1', 'y1', 'x2', 'y2']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(roomSeparatorCommand({ ...base, [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
+    }
+  }
+});
+
+test('area boundary emits AREABOUNDARY <x1> <y1> <x2> <y2>', () => {
+  assert.equal(
+    areaBoundaryCommand({ x1: '1.5', y1: '-2', x2: '3', y2: '+4.25' }),
+    'AREABOUNDARY 1.5 -2 3 +4.25',
+  );
+  assert.equal(
+    areaBoundaryCommand({ x1: ' -0 ', y1: ' 0.5 ', x2: ' -10.25 ', y2: ' 20 ' }),
+    'AREABOUNDARY -0 0.5 -10.25 20',
+  );
+  const base = { x1: '0', y1: '1', x2: '2', y2: '3' };
+  for (const field of ['x1', 'y1', 'x2', 'y2']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(areaBoundaryCommand({ ...base, [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
+    }
+  }
+});
+
+test('property line emits PROPERTYLINE <x> <y> <width> <height> with positive sizes', () => {
+  assert.equal(
+    propertyLineCommand({ x: '1', y: '-2.5', width: '3.25', height: '+4' }),
+    'PROPERTYLINE 1 -2.5 3.25 +4',
+  );
+  assert.equal(
+    propertyLineCommand({ x: ' 0 ', y: ' 0 ', width: ' 0.0001 ', height: ' 1000000 ' }),
+    'PROPERTYLINE 0 0 0.0001 1000000',
+  );
+  const base = { x: '1', y: '2', width: '3', height: '4' };
+  for (const field of ['x', 'y']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(propertyLineCommand({ ...base, [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
+    }
+  }
+  for (const field of ['width', 'height']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(propertyLineCommand({ ...base, [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
+    }
+    for (const nonPositive of ['0', '-0', '+0', '0.0', '-0.0', '-1', '-2.5', '-0.0001']) {
+      assert.equal(
+        propertyLineCommand({ ...base, [field]: nonPositive }),
+        null,
+        `${field}=${JSON.stringify(nonPositive)} must not be accepted`,
+      );
+    }
+  }
+});
+
+test('keynote emits KEYNOTE <x> <y> <key> with a trimmed one-token key', () => {
+  assert.equal(keynoteCommand({ x: '1.25', y: '-2.5', key: 'EW-1' }), 'KEYNOTE 1.25 -2.5 EW-1');
+  assert.equal(keynoteCommand({ x: ' 0 ', y: ' -0 ', key: '  A1  ' }), 'KEYNOTE 0 -0 A1');
+  // Letters, digits and punctuation are accepted unchanged (case preserved);
+  // only whitespace and control characters split or poison the token.
+  for (const key of ['A1', '1.2', 'EW-1', 'A/B:C', 'k_1', '(x)', '#42', 'a,b;c', '%', '+-#', '.', '/', '-', ',']) {
+    assert.equal(keynoteCommand({ x: '1', y: '2', key }), `KEYNOTE 1 2 ${key}`, JSON.stringify(key));
+  }
+  // Length is counted in characters (code points), matching the host.
+  assert.equal(KEYNOTE_KEY_MAX_CHARS, 64);
+  assert.equal(keynoteKey('a'.repeat(64)), 'a'.repeat(64));
+  assert.equal(keynoteKey('a'.repeat(65)), null);
+  assert.equal(keynoteKey('😀'.repeat(64)), '😀'.repeat(64), '64 astral characters fit');
+  assert.equal(keynoteKey('😀'.repeat(65)), null, '65 astral characters are too long');
+  // Blank, control characters and internal whitespace are refused.
+  for (const bad of [
+    '', '   ', '\t\n', 'EW 1', 'EW\t1', 'EW\n1', 'EW\r1', 'EW\u00a01',
+    'A\u0000B', '\u0000', 'A\u001fB', '\u007f', 'A\u0080B', 'A\u009fB',
+  ]) {
+    assert.equal(keynoteKey(bad), null, JSON.stringify(bad));
+    assert.equal(keynoteCommand({ x: '1', y: '2', key: bad }), null, JSON.stringify(bad));
+  }
+  for (const field of ['x', 'y']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(keynoteCommand({ x: '1', y: '2', key: 'A1', [field]: bad }), null, `${field}=${JSON.stringify(bad)}`);
+    }
+  }
+});
+
+test('each annotation group is quiet when empty and reports the shared invalid key', () => {
+  assert.equal(ANNOTATION_TOOLS_INVALID_KEY, 'bim.annotationtools.invalid');
+
+  const emptyRoom = { x1: '', y1: '', x2: '', y2: '' };
+  assert.equal(roomSeparatorInputError(emptyRoom), null);
+  assert.equal(roomSeparatorInputError({ ...emptyRoom, x1: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(
+    roomSeparatorCommand({ x1: '1', y1: '2', x2: '3', y2: '4' }),
+    'ROOMSEPARATOR 1 2 3 4',
+  );
+  assert.equal(roomSeparatorInputError({ x1: '1', y1: '2', x2: '3', y2: '4' }), null);
+  assert.equal(roomSeparatorInputError({ x1: 'NaN', y1: '2', x2: '3', y2: '4' }), ANNOTATION_TOOLS_INVALID_KEY);
+
+  const emptyArea = { x1: '', y1: '', x2: '', y2: '' };
+  assert.equal(areaBoundaryInputError(emptyArea), null);
+  assert.equal(areaBoundaryInputError({ ...emptyArea, y2: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(areaBoundaryInputError({ x1: '1', y1: '2', x2: '3', y2: '4' }), null);
+  assert.equal(areaBoundaryInputError({ x1: '1e2', y1: '2', x2: '3', y2: '4' }), ANNOTATION_TOOLS_INVALID_KEY);
+
+  const emptyProperty = { x: '', y: '', width: '', height: '' };
+  assert.equal(propertyLineInputError(emptyProperty), null);
+  assert.equal(propertyLineInputError({ ...emptyProperty, width: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(propertyLineInputError({ x: '0', y: '0', width: '1', height: '1' }), null);
+  assert.equal(propertyLineInputError({ x: '0', y: '0', width: '0', height: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(propertyLineInputError({ x: '0', y: '0', width: '1', height: '-1' }), ANNOTATION_TOOLS_INVALID_KEY);
+
+  const emptyNote = { x: '', y: '', key: '' };
+  assert.equal(keynoteInputError(emptyNote), null);
+  assert.equal(keynoteInputError({ ...emptyNote, key: '   ' }), null, 'blank-only key is still an empty group');
+  assert.equal(keynoteInputError({ ...emptyNote, x: '1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteInputError({ ...emptyNote, key: 'A1' }), ANNOTATION_TOOLS_INVALID_KEY);
+  assert.equal(keynoteInputError({ x: '1', y: '2', key: 'A1' }), null);
+  assert.equal(keynoteInputError({ x: '1', y: '2', key: 'A 1' }), ANNOTATION_TOOLS_INVALID_KEY);
+});
+
+test('the panel dispatches each group through useShell and uses the contracted i18n keys', async () => {
+  const source = await readModule('domains/bim/BimAnnotationTools.tsx');
+  assert.match(source, /export function BimAnnotationToolsBody\(\)/);
+  assert.match(source, /useI18n\(\)/);
+  assert.match(source, /useShell\(\)/);
+  // Every group builds its own command from the model and dispatches it on the
+  // one command funnel; each button is gated by its own group's command.
+  assert.match(source, /shell\.runCommand\(roomCommand\)/);
+  assert.match(source, /shell\.runCommand\(areaCommand\)/);
+  assert.match(source, /shell\.runCommand\(propertyCommand\)/);
+  assert.match(source, /shell\.runCommand\(noteCommand\)/);
+  assert.match(source, /disabled=\{roomCommand === null\}/);
+  assert.match(source, /disabled=\{areaCommand === null\}/);
+  assert.match(source, /disabled=\{propertyCommand === null\}/);
+  assert.match(source, /disabled=\{noteCommand === null\}/);
+  assert.match(source, /roomSeparatorCommand\(roomInput\)/);
+  assert.match(source, /areaBoundaryCommand\(areaInput\)/);
+  assert.match(source, /propertyLineCommand\(propertyInput\)/);
+  assert.match(source, /keynoteCommand\(keynoteInput\)/);
+  for (const key of PANEL_KEYS) {
+    assert.ok(source.includes(`'${key}'`), `panel uses ${key}`);
+  }
+  // Only the contracted keys appear in the component; the invalid key lives in
+  // the model and is rendered through `t(error)`.
+  const referenced = new Set(
+    [...source.matchAll(/bim\.annotationtools\.[a-z0-9]+/g)].map(match => match[0]),
+  );
+  assert.deepEqual([...referenced].sort(), [...PANEL_KEYS].sort());
+  assert.match(source, /t\(roomError\)/);
+  assert.match(source, /t\(areaError\)/);
+  assert.match(source, /t\(propertyError\)/);
+  assert.match(source, /t\(noteError\)/);
+  const model = await readModule('domains/bim/annotation-tools-model.ts');
+  assert.ok(model.includes("'bim.annotationtools.invalid'"));
+  assert.ok(model.includes('ANNOTATION_TOOLS_INVALID_KEY'));
+  // No hard-coded copy, no product name, no shell status write and no local
+  // I/O or claimed outcome; the host's command status owns the result.
+  assert.doesNotMatch(source, /[\u4e00-\u9fff]/);
+  assert.doesNotMatch(source, /AutoCAD|2024|SolidWorks|SketchUp|Revit/i);
+  assert.doesNotMatch(source, /shell\.status/);
+  assert.doesNotMatch(source, /invoke\(|fetch\(|readFile|pickFile|XMLHttpRequest|writeFile/);
+  // The component imports the model and stylesheet with explicit extensions.
+  assert.match(source, /from '\.\/annotation-tools-model\.ts'/);
+  assert.match(source, /import '\.\/annotation-tools\.css'/);
+  // The model is pure: no imports, no I/O and no localized copy.
+  assert.doesNotMatch(model, /from ['"]/);
+  assert.doesNotMatch(model, /invoke\(|fetch\(|readFile|XMLHttpRequest|writeFile/);
+  assert.doesNotMatch(model, /[\u4e00-\u9fff]/);
+  // The CSS is scoped to the panel root.
+  const css = await readModule('domains/bim/annotation-tools.css');
+  assert.match(css, /\.bim-annotationtools\b/);
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = withoutComments
+    .split('}')
+    .map(chunk => chunk.split('{')[0].trim())
+    .filter(Boolean);
+  assert.ok(selectors.length > 0);
+  for (const selector of selectors) {
+    for (const part of selector.split(',')) {
+      assert.ok(part.trim().startsWith('.bim-annotationtools'), `unscoped selector: ${part.trim()}`);
+    }
+  }
+});
