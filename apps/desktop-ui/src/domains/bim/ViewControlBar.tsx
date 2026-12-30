@@ -10,11 +10,13 @@
 // space, so the native partition rect is unchanged, and only the bar's own
 // bounds take pointer input.
 //
-// Every live button dispatches through `shell.runCommand` and is gated by
-// `shell.canCommand`; every pending row is disabled and its tooltip is the
-// sentence that names the missing capability. The bar never guesses a state:
-// an unrecognised `visualStyle` or an unreadable `cad_display` answer produces a
-// pending sentence, not a fake toggle.
+// Every live command button dispatches through `shell.runCommand` and is gated
+// by `shell.canCommand`; the crop row is a chrome-local `shell.runAction` that
+// opens the BIM tray View range panel (which owns the crop fields and the real
+// `VIEWRANGE CROP ...` lines). Every pending row is disabled and its tooltip is
+// the sentence that names the missing capability. The bar never guesses a
+// state: an unrecognised `visualStyle` or an unreadable `cad_display` answer
+// produces a pending sentence, not a fake toggle.
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../../icons.tsx';
 import { useI18n, useShell } from '../../context.ts';
@@ -96,7 +98,12 @@ export function ViewControlBar() {
   if (!active) return null;
 
   const style = visualStyleReadout(shell.status?.visualStyle);
-  const items = viewBarItems({ visualStyle: shell.status?.visualStyle, shadows, scale: shell.status });
+  const items = viewBarItems({
+    visualStyle: shell.status?.visualStyle,
+    shadows,
+    scale: shell.status,
+    documentOpen: shell.documentOpen,
+  });
   const scaleItem = items.find(item => item.id === 'scale') as ViewBarItem;
   const styleItem = items.find(item => item.id === 'visualStyle') as ViewBarItem;
   const shadowNote = shadows.phase === 'error'
@@ -107,6 +114,9 @@ export function ViewControlBar() {
 
   const pendingLabel = (item: ViewBarItem): string => (
     item.pendingKey === null ? t(item.labelKey) : t(item.pendingKey)
+  );
+  const itemTitle = (item: ViewBarItem): string => (
+    item.pendingKey === null && item.hintKey !== null ? t(item.hintKey) : pendingLabel(item)
   );
 
   const commitCut = () => {
@@ -123,17 +133,19 @@ export function ViewControlBar() {
   const renderButton = (item: ViewBarItem) => {
     const pending = item.pendingKey !== null;
     const label = pendingLabel(item);
+    const title = itemTitle(item);
     return (
       <button
         key={item.id}
         type="button"
         className={['bim-viewbar__button', pending ? 'is-pending' : ''].filter(Boolean).join(' ')}
-        title={label}
+        title={title}
         aria-label={label}
         disabled={viewBarDisabledReason(item, shell.canCommand) !== null}
         data-pending={pending ? 'true' : undefined}
         onClick={() => {
-          if (item.command !== null) shell.runCommand(item.command);
+          if (item.action !== null) shell.runAction(item.action);
+          else if (item.command !== null) shell.runCommand(item.command);
         }}
       >
         <Icon name={item.icon} size={16} />
