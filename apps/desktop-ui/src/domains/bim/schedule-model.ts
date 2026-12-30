@@ -15,6 +15,7 @@ import type {
   BimFacet,
   BimFacetGroupKind,
   BimFilter,
+  BimPhase,
   BimRow,
   BimSummary,
 } from '../../bim/bim-query.ts';
@@ -51,6 +52,46 @@ export interface ScheduleRow {
   readonly view: BimRowView;
   readonly group: BimFieldView;
   readonly entityIds: readonly number[];
+}
+
+/**
+ * The one visible state of the Schedules panel.
+ *
+ * `no-document` is not inferred from an empty answer: the host answers a query
+ * with no open document as an empty page, so only the shell's document fact can
+ * tell "no drawing" from "a drawing with no BIM data". `loading` is the first
+ * read (a later filter refresh keeps the rows on screen and stays `ready`);
+ * `error` is reserved for a failure with nothing left to show — a failed refresh
+ * keeps the old rows and still surfaces its error beside them. Staleness is a
+ * flag on the shown page, not a separate phase, so it can accompany `ready`,
+ * `empty` or `filtered-empty`.
+ */
+export type SchedulePanelPhase =
+  | 'no-document'
+  | 'loading'
+  | 'unsupported'
+  | 'waiting'
+  | 'error'
+  | 'empty'
+  | 'filtered-empty'
+  | 'ready';
+
+/** Decide which panel state the current store snapshot is in. */
+export function schedulePanelPhase(input: {
+  readonly documentOpen: boolean;
+  readonly phase: BimPhase;
+  readonly page: { readonly stale: boolean } | null;
+  readonly summary: BimSummary | null;
+  readonly rows: readonly unknown[];
+}): SchedulePanelPhase {
+  if (!input.documentOpen) return 'no-document';
+  if (input.phase === 'unsupported') return 'unsupported';
+  if (input.phase === 'waiting') return 'waiting';
+  if ((input.phase === 'idle' || input.phase === 'loading') && input.page === null) return 'loading';
+  if (input.phase === 'error' && input.summary === null && input.rows.length === 0) return 'error';
+  if (input.phase === 'empty') return 'empty';
+  if (input.phase === 'filtered-empty') return 'filtered-empty';
+  return 'ready';
 }
 
 /** The catalog key of one group field (shared with the browse panel's chips). */
