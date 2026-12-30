@@ -493,4 +493,19 @@ export function isProjectInfoArgument(argument: string): boolean {
   }
   return false;
 }
+
+/**
+ * `ASSEMBLY <name...>`: at least one token; the remaining tokens join with one
+ * space and are trimmed into a `1..=64`-character name without control
+ * characters. Case and inner spaces are preserved and double quotes are
+ * ordinary characters, matching the host parser's whitespace split. The host
+ * owns the semantic refusals (`assembly.name`, selection, duplicates, bounds).
+ */
+export function isAssemblyArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length === 0) return false;
+  const name = parts.join(' ').trim();
+  if (name.length === 0 || Array.from(name).length > 64) return false;
+  return !/[\u0000-\u001f\u007f-\u009f]/.test(name);
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

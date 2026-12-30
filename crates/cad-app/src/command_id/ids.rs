@@ -1182,6 +1182,9 @@ pub enum CommandId {
     /// read or edit the document-level project information in
     /// `tables/project-info.json`.
     ProjectInfo,
+    /// `ASSEMBLY <name...>` (Work-only): create one static model-space
+    /// assembly grouping marker for the selected BIM elements.
+    Assembly,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

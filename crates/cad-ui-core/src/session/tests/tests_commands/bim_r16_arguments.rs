@@ -51,17 +51,17 @@ fn round17_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "{selector}: one command-table row"
         );
     }
-    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 12..ARGUMENT_SELECTORS.len() - 10];
+    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 13..ARGUMENT_SELECTORS.len() - 11];
     assert_eq!(round17, &["KEYNOTELEADER", "SPOTELEVATION"][..]);
-    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 10..ARGUMENT_SELECTORS.len() - 7];
+    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 11..ARGUMENT_SELECTORS.len() - 8];
     assert_eq!(round18, &["KEYNOTEKEY", "SETTYPE", "SPOTCOORDINATE"][..]);
-    let round19 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 7..ARGUMENT_SELECTORS.len() - 6];
+    let round19 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 8..ARGUMENT_SELECTORS.len() - 7];
     assert_eq!(round19, &["DETAIL"][..]);
-    let round20 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 4];
+    let round20 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 7..ARGUMENT_SELECTORS.len() - 5];
     assert_eq!(round20, &["AREATAG", "SPACETAG"][..]);
-    let round21 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 3];
+    let round21 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 5..ARGUMENT_SELECTORS.len() - 4];
     assert_eq!(round21, &["SCHEDULEREFRESH"][..]);
-    let round22 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..ARGUMENT_SELECTORS.len() - 2];
+    let round22 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 3];
     assert_eq!(round22, &["LEGENDREFRESH"][..]);
 }
 

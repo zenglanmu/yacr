@@ -207,6 +207,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'FAMILYTYPE',
   // Round-25 BIM document project information.
   'PROJECTINFO',
+  // Round-26 BIM assembly grouping marker.
+  'ASSEMBLY',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

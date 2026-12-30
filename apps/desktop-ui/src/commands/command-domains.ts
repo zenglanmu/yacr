@@ -116,6 +116,8 @@ const BIM_COMMANDS = set([
   'FAMILYTYPE',
   // The round-25 BIM document project information.
   'PROJECTINFO',
+  // The round-26 BIM assembly grouping marker.
+  'ASSEMBLY',
 ]);
 
 /**

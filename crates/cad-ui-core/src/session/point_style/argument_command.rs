@@ -531,6 +531,8 @@ impl CadSession {
             super::super::commands::PROJECTINFO_SELECTOR => {
                 self.project_info_argument(argument, text)
             }
+            // The round-26 BIM typed line.
+            super::super::commands::ASSEMBLY_SELECTOR => self.assembly_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

@@ -137,6 +137,7 @@ impl Application {
             CommandId::LegendRefresh => self.legend_refresh(session, command),
             CommandId::FamilyType => self.family_type(session, command),
             CommandId::ProjectInfo => self.project_info(session, command),
+            CommandId::Assembly => self.assembly(session, command),
             CommandId::ViewTemplate => self.view_template(session, command),
             CommandId::DesignOptions => self.set_design_options(session, command),
             CommandId::ProjectBasePoint => self.project_base_point(session, command),

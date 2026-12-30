@@ -190,6 +190,7 @@ command_selector_contract! {
     LegendRefresh => "LEGENDREFRESH",
     FamilyType => "FAMILYTYPE",
     ProjectInfo => "PROJECTINFO",
+    Assembly => "ASSEMBLY",
     Legend => "LEGEND",
     ViewTemplate => "VIEWTEMPLATE",
     DesignOptions => "DESIGNOPTIONS",

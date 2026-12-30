@@ -349,6 +349,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // inner spaces are content, and the field token is matched
   // case-insensitively by the host parser.
   PROJECTINFO: () => true,
+  // `ASSEMBLY <name...>`: the assembly name is stored verbatim, so the tail
+  // keeps its typed spelling, case and inner spaces.
+  ASSEMBLY: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

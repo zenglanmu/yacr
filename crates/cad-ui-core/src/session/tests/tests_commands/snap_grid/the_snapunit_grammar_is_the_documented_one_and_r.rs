@@ -531,6 +531,7 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "FAMILYTYPE",
             // The round-25 BIM document project information.
             "PROJECTINFO",
+            "ASSEMBLY",
         ]
     );
     assert_eq!(

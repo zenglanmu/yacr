@@ -295,6 +295,9 @@ pub const FAMILYTYPE_SELECTOR: &str = "FAMILYTYPE";
 /// `PROJECTINFO CLEAR <field>`: read or edit the document-level project
 /// information.
 pub const PROJECTINFO_SELECTOR: &str = "PROJECTINFO";
+/// `ASSEMBLY <name...>`: create one static model-space assembly grouping
+/// marker for the selected BIM elements.
+pub const ASSEMBLY_SELECTOR: &str = "ASSEMBLY";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -956,4 +959,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-25 BIM: the document project information (appended last so no
     // shipped row moves).
     PROJECTINFO_SELECTOR,
+    // Round-26 BIM: the static assembly grouping marker (appended last so no
+    // shipped row moves).
+    ASSEMBLY_SELECTOR,
 ];
