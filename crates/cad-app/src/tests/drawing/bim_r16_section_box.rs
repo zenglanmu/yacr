@@ -576,18 +576,9 @@ fn sectionbox_refuses_invalid_input_without_writing() {
             "sectionbox.origin",
         ),
         // Zero thickness on each axis.
-        (
-            payload(1.0, 0.0, 0.0, 1.0, 5.0, 5.0),
-            "sectionbox.bounds",
-        ),
-        (
-            payload(0.0, 2.0, 0.0, 5.0, 2.0, 5.0),
-            "sectionbox.bounds",
-        ),
-        (
-            payload(0.0, 0.0, 3.0, 5.0, 5.0, 3.0),
-            "sectionbox.bounds",
-        ),
+        (payload(1.0, 0.0, 0.0, 1.0, 5.0, 5.0), "sectionbox.bounds"),
+        (payload(0.0, 2.0, 0.0, 5.0, 2.0, 5.0), "sectionbox.bounds"),
+        (payload(0.0, 0.0, 3.0, 5.0, 5.0, 3.0), "sectionbox.bounds"),
     ];
     for (request, marker) in requests {
         refuse(&mut app, &mut session, request, marker);
