@@ -11,6 +11,8 @@
 //   * `KEYNOTE <x> <y> <key>`
 //   * `KEYNOTELEADER <x> <y> <dx> <dy> <key>`
 //   * `SPOTCOORDINATE <x> <y>`
+//   * `AREATAG <x> <y> <name...>`
+//   * `SPACETAG <x> <y> <name...>`
 //
 // No DOM, no React, no I/O, no local file access and no command-parser import.
 
@@ -19,6 +21,9 @@ export const ANNOTATION_TOOLS_INVALID_KEY = 'bim.annotationtools.invalid';
 
 /** Longest accepted keynote key, in characters (after trimming). */
 export const KEYNOTE_KEY_MAX_CHARS = 64;
+
+/** Longest accepted area/space tag name, in characters (after trimming). */
+export const ANNOTATION_TAG_NAME_MAX_CHARS = 64;
 
 /** The room-separator and area-boundary groups' raw field text. */
 export interface AnnotationLineInput {
@@ -179,6 +184,53 @@ export function spotCoordinateCommand(input: SpotCoordinateInput): string | null
   return `SPOTCOORDINATE ${x} ${y}`;
 }
 
+/** The two typed tag markers this panel emits. */
+export type AnnotationTagKind = 'AREATAG' | 'SPACETAG';
+
+/**
+ * Trimmed area/space tag name, or null when it is not 1..=64 characters
+ * without control characters (`U+0000..=U+001F` and `U+007F..=U+009F`).
+ * Internal whitespace runs collapse to one space, matching the host parser
+ * joining the remaining tokens with single spaces; letters, digits and
+ * punctuation are kept verbatim (case is preserved).
+ */
+export function annotationTagName(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  if (CONTROL_CHARACTER.test(trimmed)) return null;
+  const name = trimmed.split(/\s+/u).join(' ');
+  if ([...name].length > ANNOTATION_TAG_NAME_MAX_CHARS) return null;
+  return name;
+}
+
+/**
+ * `AREATAG <x> <y> <name...>` or `SPACETAG <x> <y> <name...>`, or null when
+ * a coordinate is not a finite signed decimal or the name violates the
+ * 1..=64-character, no-control-character contract.
+ */
+export function annotationTagCommand(
+  kind: AnnotationTagKind,
+  x: string,
+  y: string,
+  name: string,
+): string | null {
+  const xToken = signedToken(x);
+  const yToken = signedToken(y);
+  const nameToken = annotationTagName(name);
+  if (xToken === null || yToken === null || nameToken === null) return null;
+  return `${kind} ${xToken} ${yToken} ${nameToken}`;
+}
+
+/** `AREATAG <x> <y> <name...>`, or null when any field is unusable. */
+export function areaTagCommand(x: string, y: string, name: string): string | null {
+  return annotationTagCommand('AREATAG', x, y, name);
+}
+
+/** `SPACETAG <x> <y> <name...>`, or null when any field is unusable. */
+export function spaceTagCommand(x: string, y: string, name: string): string | null {
+  return annotationTagCommand('SPACETAG', x, y, name);
+}
+
 function anyTyped(values: readonly string[]): boolean {
   return values.some(value => value.trim() !== '');
 }
@@ -221,4 +273,29 @@ export function keynoteLeaderInputError(input: KeynoteLeaderInput): string | nul
 export function spotCoordinateInputError(input: SpotCoordinateInput): string | null {
   if (!anyTyped([input.x, input.y])) return null;
   return spotCoordinateCommand(input) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
+
+/**
+ * The i18n key for an unusable area/space tag group: null while the fields
+ * are still all empty (quiet before typing) and null when the built command is
+ * valid.
+ */
+export function annotationTagInputError(
+  kind: AnnotationTagKind,
+  x: string,
+  y: string,
+  name: string,
+): string | null {
+  if (!anyTyped([x, y, name])) return null;
+  return annotationTagCommand(kind, x, y, name) === null ? ANNOTATION_TOOLS_INVALID_KEY : null;
+}
+
+/** The i18n key for an unusable area-tag group, or null. */
+export function areaTagInputError(x: string, y: string, name: string): string | null {
+  return annotationTagInputError('AREATAG', x, y, name);
+}
+
+/** The i18n key for an unusable space-tag group, or null. */
+export function spaceTagInputError(x: string, y: string, name: string): string | null {
+  return annotationTagInputError('SPACETAG', x, y, name);
 }

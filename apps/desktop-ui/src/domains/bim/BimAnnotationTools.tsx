@@ -2,8 +2,8 @@
 //
 // The host owns every geometry check, document refusal and annotation write:
 // `ROOMSEPARATOR`, `AREABOUNDARY`, `PROPERTYLINE`, `KEYNOTE`,
-// `KEYNOTELEADER` and `SPOTCOORDINATE` create the static model-space
-// annotations. This panel only reads the typed fields, builds one command
+// `KEYNOTELEADER`, `SPOTCOORDINATE`, `AREATAG` and `SPACETAG` create the
+// static model-space annotations. This panel only reads the typed fields, builds one command
 // line per group through `./annotation-tools-model.ts`, and dispatches it on
 // the shell's one command funnel. It never writes geometry, never reads or
 // writes a file and never reports success on its own; the host's command
@@ -13,6 +13,8 @@ import { useI18n, useShell } from '../../context.ts';
 import {
   areaBoundaryCommand,
   areaBoundaryInputError,
+  areaTagCommand,
+  areaTagInputError,
   keynoteCommand,
   keynoteInputError,
   keynoteLeaderCommand,
@@ -21,6 +23,8 @@ import {
   propertyLineInputError,
   roomSeparatorCommand,
   roomSeparatorInputError,
+  spaceTagCommand,
+  spaceTagInputError,
   spotCoordinateCommand,
   spotCoordinateInputError,
 } from './annotation-tools-model.ts';
@@ -31,12 +35,19 @@ interface AnnotationFieldProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly inputMode?: 'decimal' | 'text';
+  readonly wide?: boolean;
 }
 
 function AnnotationField(props: AnnotationFieldProps) {
-  const { label, value, onChange, inputMode } = props;
+  const { label, value, onChange, inputMode, wide } = props;
   return (
-    <label className="bim-annotationtools__field">
+    <label
+      className={
+        wide
+          ? 'bim-annotationtools__field bim-annotationtools__field--wide'
+          : 'bim-annotationtools__field'
+      }
+    >
       <span>{label}</span>
       <input
         className="bim-schedule__input bim-annotationtools__input"
@@ -75,6 +86,12 @@ export function BimAnnotationToolsBody() {
   const [leaderKey, setLeaderKey] = useState('');
   const [spotX, setSpotX] = useState('');
   const [spotY, setSpotY] = useState('');
+  const [areaTagX, setAreaTagX] = useState('');
+  const [areaTagY, setAreaTagY] = useState('');
+  const [areaTagName, setAreaTagName] = useState('');
+  const [spaceTagX, setSpaceTagX] = useState('');
+  const [spaceTagY, setSpaceTagY] = useState('');
+  const [spaceTagName, setSpaceTagName] = useState('');
 
   const roomInput = { x1: roomX1, y1: roomY1, x2: roomX2, y2: roomY2 };
   const areaInput = { x1: areaX1, y1: areaY1, x2: areaX2, y2: areaY2 };
@@ -82,6 +99,8 @@ export function BimAnnotationToolsBody() {
   const keynoteInput = { x: keynoteX, y: keynoteY, key: keynoteKey };
   const leaderInput = { x: leaderX, y: leaderY, dx: leaderDx, dy: leaderDy, key: leaderKey };
   const spotInput = { x: spotX, y: spotY };
+  const areaTagLine = areaTagCommand(areaTagX, areaTagY, areaTagName);
+  const spaceTagLine = spaceTagCommand(spaceTagX, spaceTagY, spaceTagName);
   const roomCommand = roomSeparatorCommand(roomInput);
   const areaCommand = areaBoundaryCommand(areaInput);
   const propertyCommand = propertyLineCommand(propertyInput);
@@ -94,6 +113,8 @@ export function BimAnnotationToolsBody() {
   const noteError = keynoteInputError(keynoteInput);
   const leaderError = keynoteLeaderInputError(leaderInput);
   const spotError = spotCoordinateInputError(spotInput);
+  const areaTagError = areaTagInputError(areaTagX, areaTagY, areaTagName);
+  const spaceTagError = spaceTagInputError(spaceTagX, spaceTagY, spaceTagName);
 
   return (
     <div className="bim-annotationtools">
@@ -249,6 +270,64 @@ export function BimAnnotationToolsBody() {
         </div>
         {spotError === null ? null : (
           <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(spotError)}</p>
+        )}
+      </section>
+
+      <section className="bim-annotationtools__group bim-annotationtools__group--areatag" aria-label={t('bim.item.area_tag')}>
+        <h4 className="bim-annotationtools__group-title">{t('bim.item.area_tag')}</h4>
+        <div className="bim-annotationtools__fields">
+          <AnnotationField label={t('bim.annotationtools.x')} value={areaTagX} onChange={setAreaTagX} />
+          <AnnotationField label={t('bim.annotationtools.y')} value={areaTagY} onChange={setAreaTagY} />
+          <AnnotationField
+            label={t('bim.annotationtools.name')}
+            value={areaTagName}
+            onChange={setAreaTagName}
+            inputMode="text"
+            wide
+          />
+          <button
+            type="button"
+            className="concept-panel__action"
+            aria-label={`${t('bim.item.area_tag')} ${t('bim.annotationtools.apply')}`}
+            disabled={areaTagLine === null}
+            onClick={() => {
+              if (areaTagLine !== null) shell.runCommand(areaTagLine);
+            }}
+          >
+            {t('bim.annotationtools.apply')}
+          </button>
+        </div>
+        {areaTagError === null ? null : (
+          <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(areaTagError)}</p>
+        )}
+      </section>
+
+      <section className="bim-annotationtools__group bim-annotationtools__group--spacetag" aria-label={t('bim.item.space_tag')}>
+        <h4 className="bim-annotationtools__group-title">{t('bim.item.space_tag')}</h4>
+        <div className="bim-annotationtools__fields">
+          <AnnotationField label={t('bim.annotationtools.x')} value={spaceTagX} onChange={setSpaceTagX} />
+          <AnnotationField label={t('bim.annotationtools.y')} value={spaceTagY} onChange={setSpaceTagY} />
+          <AnnotationField
+            label={t('bim.annotationtools.name')}
+            value={spaceTagName}
+            onChange={setSpaceTagName}
+            inputMode="text"
+            wide
+          />
+          <button
+            type="button"
+            className="concept-panel__action"
+            aria-label={`${t('bim.item.space_tag')} ${t('bim.annotationtools.apply')}`}
+            disabled={spaceTagLine === null}
+            onClick={() => {
+              if (spaceTagLine !== null) shell.runCommand(spaceTagLine);
+            }}
+          >
+            {t('bim.annotationtools.apply')}
+          </button>
+        </div>
+        {spaceTagError === null ? null : (
+          <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(spaceTagError)}</p>
         )}
       </section>
     </div>
