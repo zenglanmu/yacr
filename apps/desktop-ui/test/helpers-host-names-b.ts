@@ -201,6 +201,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'AREATAG', 'SPACETAG',
   // Round-21 BIM in-place schedule refresh.
   'SCHEDULEREFRESH',
+  // Round-22 BIM in-place legend refresh.
+  'LEGENDREFRESH',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

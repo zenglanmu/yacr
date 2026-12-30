@@ -332,5 +332,8 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // Round-21 BIM: the in-place schedule refresh. Appended last so no shipped
   // row moves.
   { id: 'SCHEDULEREFRESH', labelKey: 'bim.placement.tables.refresh', icon: 'bimSchedule', group: 'draw' },
+  // Round-22 BIM: the in-place legend refresh. Appended last so no shipped
+  // row moves.
+  { id: 'LEGENDREFRESH', labelKey: 'bim.dock.tabs.legends', icon: 'bimColorFillLegend', group: 'draw' },
 
 ]);

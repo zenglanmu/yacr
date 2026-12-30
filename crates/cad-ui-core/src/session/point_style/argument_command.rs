@@ -519,6 +519,10 @@ impl CadSession {
             super::super::commands::SCHEDULEREFRESH_SELECTOR => {
                 self.schedule_refresh_argument(argument, text)
             }
+            // The round-22 BIM typed line.
+            super::super::commands::LEGENDREFRESH_SELECTOR => {
+                self.legend_refresh_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

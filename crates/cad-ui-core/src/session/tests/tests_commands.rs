@@ -26,6 +26,7 @@ mod bim_r17_arguments;
 mod bim_r18_arguments;
 mod bim_r19_arguments;
 mod bim_r19_detail_level;
+mod bim_r20_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;

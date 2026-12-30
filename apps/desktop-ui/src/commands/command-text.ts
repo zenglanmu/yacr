@@ -337,6 +337,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `SCHEDULEREFRESH <name...>`: the schedule name is user data matched
   // verbatim, so the tail keeps its typed spelling/spaces.
   SCHEDULEREFRESH: () => true,
+  // `LEGENDREFRESH <name...>`: the legend name is user data matched verbatim,
+  // so the tail keeps its typed spelling/spaces.
+  LEGENDREFRESH: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

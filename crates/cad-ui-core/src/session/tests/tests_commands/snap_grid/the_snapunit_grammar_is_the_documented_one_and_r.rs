@@ -525,6 +525,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "SPACETAG",
             // The round-21 BIM in-place schedule refresh.
             "SCHEDULEREFRESH",
+            // The round-22 BIM in-place legend refresh.
+            "LEGENDREFRESH",
         ]
     );
     assert_eq!(
