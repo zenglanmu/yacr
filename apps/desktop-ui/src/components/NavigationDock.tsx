@@ -21,10 +21,10 @@
 // on a phone), so anything that must be reachable without scrolling cannot live
 // there — at 960x600 the five view commands already fill the visible part. The
 // head is the fixed part, so the switch sits with the chevron; it is
-// also why it is mounted here and not inside the rail's `tool bar|导航` landmark,
-// whose items are CAD view tools rather than chrome appearance. Compact only: the
-// desktop title row owns its one switch, so the desktop column never grows a
-// second one.
+// also why it is mounted here and not inside the rail's labelled navigation
+// toolbar landmark, whose items are CAD view tools rather than chrome appearance.
+// Compact only: the desktop title row owns its one switch, so the desktop column
+// never grows a second one.
 //
 // Head order is **theme -> chevron**: the chevron acts on the rail, so it stays
 // the last control, immediately above the thing it expands; the theme switch (on
@@ -67,7 +67,7 @@ export function NavigationDock() {
         {shell.viewerMode ? null : <DomainSwitcher />}
         {shell.mobile ? (
           // Chrome appearance, reachable without scrolling, outside the rail's
-          // `tool bar|导航` landmark. `ThemeToggle` remains the one owner of the
+          // navigation-toolbar landmark. `ThemeToggle` remains the one owner of the
           // setting; this is only a mount point.
           <div className="navdock__theme">
             <ThemeToggle />
@@ -79,6 +79,7 @@ export function NavigationDock() {
           type="button"
           className="navdock__toggle"
           aria-expanded={open}
+          aria-controls={open ? 'navrail' : undefined}
           aria-label={label}
           title={label}
           onClick={toggle}
