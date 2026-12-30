@@ -1,12 +1,13 @@
 /* The BIM dock's family list: a compact nested list with the same 11px/18px
    rhythm as the Properties rows. Selectors stay on their own `.bim-families*`
    block, so no other tray picks these rules up. */
-.bim-families { display: flex; flex-direction: column; gap: 5px; }
-.bim-families__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bim-families { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.bim-families__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .bim-families__family {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
   padding-bottom: 5px;
   border-bottom: 1px solid var(--bim-dock-rule, #ececec);
 }
@@ -17,16 +18,18 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
-.bim-families__name { font-weight: 600; font-size: 11px; }
-.bim-families__meta { color: var(--text-muted); font-size: 10.5px; }
-.bim-families__types { list-style: none; margin: 0; padding: 0 0 0 12px; display: flex; flex-direction: column; gap: 5px; }
-.bim-families__type { display: flex; flex-direction: column; gap: 2px; }
+.bim-families__name { font-weight: 600; font-size: 11px; min-width: 0; overflow-wrap: anywhere; }
+.bim-families__meta { color: var(--text-muted); font-size: 10.5px; min-width: 0; overflow-wrap: anywhere; }
+.bim-families__types { list-style: none; margin: 0; padding: 0 0 0 12px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.bim-families__type { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bim-families__type-name { font-weight: 500; font-size: 11px; }
-.bim-families__error { color: var(--error); }
+.bim-families__error { color: var(--error); overflow-wrap: anywhere; }
+.bim-families__empty { overflow-wrap: anywhere; }
 .bim-families__params { font-size: 10.5px; }
-.bim-families__params summary { cursor: pointer; }
-.bim-families__param-list { list-style: none; margin: 3px 0 0; padding: 0 0 0 8px; display: flex; flex-direction: column; gap: 1px; }
+.bim-families__params summary { cursor: pointer; min-height: 22px; overflow-wrap: anywhere; }
+.bim-families__param-list { list-style: none; margin: 3px 0 0; padding: 0 0 0 8px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .bim-families__param {
   display: grid;
   grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1fr);
@@ -37,7 +40,8 @@
   line-height: 1.4;
 }
 .bim-families__param:last-child { border-bottom: 0; }
-.bim-families__param-group { color: var(--text-muted); }
+.bim-families__param-group { color: var(--text-muted); overflow-wrap: anywhere; }
+.bim-families__param-name { overflow-wrap: anywhere; }
 .bim-families__param-value { overflow-wrap: anywhere; }
 
 /* The family type parameter edit section (`FAMILYTYPEEDIT`): the same compact
@@ -54,18 +58,21 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 4px 6px;
+  min-width: 0;
 }
 .bim-families__edit-field {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
   font-size: 10.5px;
 }
 .bim-families__edit-input {
   height: 21px;
   min-width: 0;
+  max-width: 100%;
   padding: 0 5px;
   border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
   border-radius: 2px;
@@ -73,8 +80,12 @@
   color: var(--text);
   font-size: 11px;
 }
-.bim-families__edit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bim-families__edit-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .bim-families__pick {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 22px;
   background: none;
   border: 0;
   padding: 0;
@@ -82,6 +93,7 @@
   font-family: inherit;
   text-align: left;
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .bim-families__pick:hover { text-decoration: underline; }
 .bim-families__pick[aria-pressed="true"] { color: var(--bim-dock-accent, #0078d4); }
@@ -92,6 +104,7 @@
 .bim-families__manage {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 4px;
   padding-bottom: 5px;
   border-bottom: 1px solid var(--bim-dock-rule, #ececec);
@@ -102,7 +115,8 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
   font-size: 10.5px;
 }
-.bim-families__manage-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bim-families__manage-actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }

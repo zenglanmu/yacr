@@ -166,30 +166,51 @@ export function familyTypeRenameCommand(input: FamilyTypeRenameInput): string | 
   return `FAMILYTYPE RENAME ${tail}`;
 }
 
-/** Editable parameter names of one type, first-seen order, duplicates dropped. */
-export function editableFamilyParameterNames(
+/**
+ * The editable parameter rows of one type, first-seen order, duplicate names
+ * dropped.
+ *
+ * This mirrors the host's editable scope: the `Family` identity set and the
+ * `Revit Type Parameter Metadata` set are not edit targets, and blank or
+ * control-character names are not addressable by `FAMILYTYPEEDIT`. Keeping one
+ * helper for both the offered names and the current value means the panel
+ * never prefills a value from a set the host will not edit.
+ */
+function editableFamilyParameters(
   parameters: readonly CadBimFamilyParameterStatus[] | null | undefined,
-): readonly string[] {
+): readonly CadBimFamilyParameterStatus[] {
   const list = Array.isArray(parameters) ? parameters : [];
-  const names: string[] = [];
+  const rows: CadBimFamilyParameterStatus[] = [];
   const seen = new Set<string>();
   for (const parameter of list) {
     if (FAMILY_EDIT_SKIPPED_GROUPS.includes(parameter.group)) continue;
     if (parameter.name.trim() === '' || CONTROL_CHARS.test(parameter.name)) continue;
     if (seen.has(parameter.name)) continue;
     seen.add(parameter.name);
-    names.push(parameter.name);
+    rows.push(parameter);
   }
-  return names;
+  return rows;
 }
 
-/** The status display value of `parameter`, or null when the type has no such row. */
+/** Editable parameter names of one type, first-seen order, duplicates dropped. */
+export function editableFamilyParameterNames(
+  parameters: readonly CadBimFamilyParameterStatus[] | null | undefined,
+): readonly string[] {
+  return editableFamilyParameters(parameters).map(parameter => parameter.name);
+}
+
+/**
+ * The status display value of the editable `parameter` row, or null when the
+ * type has no such editable row. Identity and metadata rows are skipped like
+ * the host's lookup, so a metadata row with the same name never becomes the
+ * shown current value.
+ */
 export function familyParameterCurrentValue(
   parameters: readonly CadBimFamilyParameterStatus[] | null | undefined,
   parameter: string,
 ): string | null {
-  const list = Array.isArray(parameters) ? parameters : [];
-  const match = list.find(entry => entry.name === parameter);
+  const match = editableFamilyParameters(parameters)
+    .find(entry => entry.name === parameter);
   return match ? match.value : null;
 }
 
