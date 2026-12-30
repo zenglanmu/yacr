@@ -205,6 +205,8 @@ export const SHELL_ACTIONS = Object.freeze({
   globalParameters: 'globalParameters',
   /** Opens the BIM tray's annotation-tools panel (`ROOMSEPARATOR`/`AREABOUNDARY`/`PROPERTYLINE`/`KEYNOTE` lines). */
   annotationTools: 'annotationTools',
+  /** Opens the BIM tray's keynote-library panel (`KEYNOTEKEY ADD|DELETE`). */
+  keynoteLibrary: 'keynoteLibrary',
   /** Opens the BIM tray's design-options panel (`DESIGNOPTIONS <name> [ASSIGN]`). */
   designOptions: 'designOptions',
   /** Opens the BIM tray's opening-tools panel (non-rectangular/slab/free openings). */

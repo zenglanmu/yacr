@@ -280,6 +280,11 @@ impl CommandId {
                 // elevation both write the document.
                 | Self::KeynoteLeader
                 | Self::SpotElevation
+                // The round-18 BIM writes: the keynote library rows, the
+                // type-selector switch and the spot-coordinate annotation.
+                | Self::KeynoteKey
+                | Self::SetType
+                | Self::SpotCoordinate
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle

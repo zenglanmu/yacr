@@ -85,6 +85,9 @@ const {
   ROOMTAG: _roomTagGrammar,
   KEYNOTELEADER: _keynoteLeaderGrammar,
   SPOTELEVATION: _spotElevationGrammar,
+  KEYNOTEKEY: _keynoteKeyGrammar,
+  SETTYPE: _setTypeGrammar,
+  SPOTCOORDINATE: _spotCoordinateGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -639,4 +642,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `ROOMTAG` so the table order matches the Rust `ARGUMENT_SELECTORS`.
   KEYNOTELEADER: ARCHITECTURE_ARGUMENT_COMMANDS.KEYNOTELEADER,
   SPOTELEVATION: ARCHITECTURE_ARGUMENT_COMMANDS.SPOTELEVATION,
+  // Round-18 BIM: the keynote library, the type selector and the
+  // spot-coordinate annotation. Appended after `SPOTELEVATION` so the table
+  // order matches the Rust `ARGUMENT_SELECTORS`.
+  KEYNOTEKEY: ARCHITECTURE_ARGUMENT_COMMANDS.KEYNOTEKEY,
+  SETTYPE: ARCHITECTURE_ARGUMENT_COMMANDS.SETTYPE,
+  SPOTCOORDINATE: ARCHITECTURE_ARGUMENT_COMMANDS.SPOTCOORDINATE,
 });

@@ -49,5 +49,6 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.placement_tables', titleKey: 'bim.placement.tables.title', kind: 'bimPlacementTables' },
   { id: 'bim.global_parameters', titleKey: 'bim.globalparams.title', kind: 'bimGlobalParameters' },
   { id: 'bim.annotation_tools', titleKey: 'bim.annotationtools.title', kind: 'bimAnnotationTools' },
+  { id: 'bim.keynote_library', titleKey: 'bim.keynotelib.title', kind: 'bimKeynoteLibrary' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);

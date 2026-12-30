@@ -275,6 +275,7 @@ const TAG = panel('bim.tag', 'bim.panel.tag', [
   { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'bimLeader', command: 'MLEADER' },
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'bimQleader', command: 'QLEADER' },
   { id: 'bim.annotation_tools', labelKey: 'bim.annotationtools.title', icon: 'bimTag', action: SHELL_ACTIONS.annotationTools },
+  { id: 'bim.keynote_library', labelKey: 'bim.keynotelib.title', icon: 'bimTag', action: SHELL_ACTIONS.keynoteLibrary },
 ]);
 
 const SYMBOL = panel('bim.symbol', 'bim.panel.symbol', [

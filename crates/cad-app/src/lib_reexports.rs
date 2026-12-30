@@ -4,6 +4,7 @@ pub use api::{
 pub use app_arch::family_type_edit::{
     parse_family_type_edit_argument, FamilyTypeEditArgumentError,
 };
+pub use app_arch::set_type::{parse_set_type_argument, SetTypeArgumentError};
 pub use app_drawing_bom_columns::BomColumnInput;
 pub use app_drawing_detail::DetailViewInput;
 pub use app_drawing_note::{BorderShape, DrawNoteInput};
@@ -28,16 +29,15 @@ pub use command_payload::{
     CopyMonitorInput, CornerCutInput, CurtainByFaceInput, DatumAxisInput, DatumPlaneInput,
     DatumPointInput, DesignOptionsInput, DraftCheckInput, DuctFittingInput, DuctInput,
     DuplicateViewInput, ElevationInput, EquipmentInput, FamilyTypeEditInput, FootingInput,
-    GlobalParamInput, GridInput, HostedOpeningInput, KeynoteInput, KeynoteLeaderInput,
-    LegendInput, LevelEditInput, LevelInput, LineInput, MassInput, MemberInput, MiterInput,
-    ModifyConnectionInput,
-    OpeningFreeInput, OpeningProfileInput, OpeningProfileSlabInput, PhasingInput,
-    PileFoundationInput, PipeFittingInput, PipeInput, PlateInput, PrecastConnectionInput,
-    PrecastElementInput, PrecastSegmentInput, RailingInput, RampInput, RebarCoverInput, RebarInput,
-    RebarSetInput, RectInput, ReplaceComponentInput, RoofByFaceInput, RoomInput, RoomTagInput,
-    ScheduleInput, ScopeBoxInput, ScopeCropInput, SectionBoxInput, ShortenInput, SiteSplitInput,
-    SketchDimensionKind, SlabInput, SlabOpeningInput, SpotElevationInput, StairInput,
-    SteelAutomationInput,
+    GlobalParamInput, GridInput, HostedOpeningInput, KeynoteInput, KeynoteKeyInput,
+    KeynoteLeaderInput, LegendInput, LevelEditInput, LevelInput, LineInput, MassInput, MemberInput,
+    MiterInput, ModifyConnectionInput, OpeningFreeInput, OpeningProfileInput,
+    OpeningProfileSlabInput, PhasingInput, PileFoundationInput, PipeFittingInput, PipeInput,
+    PlateInput, PrecastConnectionInput, PrecastElementInput, PrecastSegmentInput, RailingInput,
+    RampInput, RebarCoverInput, RebarInput, RebarSetInput, RectInput, ReplaceComponentInput,
+    RoofByFaceInput, RoomInput, RoomTagInput, ScheduleInput, ScopeBoxInput, ScopeCropInput,
+    SectionBoxInput, SetTypeInput, ShortenInput, SiteSplitInput, SketchDimensionKind, SlabInput,
+    SlabOpeningInput, SpotCoordinateInput, SpotElevationInput, StairInput, SteelAutomationInput,
     StructuralConnectionInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
     ViewFilterInput, ViewTemplateInput, WallByFaceInput, WallFoundationInput, WallInput,
     WeldSymbolInput, WeldsInput, WorkPlaneSetInput, WorkPlaneShowInput, WorksetsInput,

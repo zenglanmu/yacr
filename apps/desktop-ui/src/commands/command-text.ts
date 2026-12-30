@@ -248,6 +248,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // Scale names are stored verbatim (case and spaces), so the tail is kept.
   CANNOSCALE: () => true,
   MLSTYLE: () => true,
+  // `KEYNOTEKEY ADD <key> <text...>` / `SETTYPE <family> <type>`: keys, texts
+  // and family/type names are stored and matched by exact case.
+  KEYNOTEKEY: () => true,
+  SETTYPE: () => true,
   // `PURGE <KIND> <name>...`: object names are stored verbatim; the kind word
   // is matched case-insensitively by the host parser, so the tail keeps its
   // typed spelling byte for byte.

@@ -149,6 +149,11 @@ pub enum ArchCommand {
     /// Round-17 BIM: the leadered keynote annotation and the spot elevation.
     KeynoteLeader(KeynoteLeaderInput),
     SpotElevation(SpotElevationInput),
+    /// Round-18 BIM: the keynote library rows, the type-selector switch and
+    /// the spot-coordinate annotation.
+    KeynoteKey(KeynoteKeyInput),
+    SetType(SetTypeInput),
+    SpotCoordinate(SpotCoordinateInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -841,6 +846,31 @@ pub struct KeynoteLeaderInput {
 /// annotation (the elevation comes from the active viewport work plane).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpotElevationInput {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// `KEYNOTEKEY ADD <key> <text...>|DELETE <key>|LIST`: the action word and the
+/// optional key/text selector of the document keynote-library write.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeynoteKeyInput {
+    pub action: String,
+    pub key: Option<String>,
+    pub text: Option<String>,
+}
+
+/// `SETTYPE <family> <type>`: the family/type selector pair for switching the
+/// selected BIM elements to a loaded family type definition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SetTypeInput {
+    pub family: String,
+    pub type_name: String,
+}
+
+/// `SPOTCOORDINATE <x> <y>`: the model-space insertion point of one static
+/// spot-coordinate annotation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpotCoordinateInput {
     pub x: f64,
     pub y: f64,
 }

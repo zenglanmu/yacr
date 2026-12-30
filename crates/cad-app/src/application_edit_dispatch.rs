@@ -223,6 +223,9 @@ impl Application {
             | CommandId::RoomTag
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
+            | CommandId::KeynoteKey
+            | CommandId::SetType
+            | CommandId::SpotCoordinate
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

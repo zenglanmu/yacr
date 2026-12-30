@@ -113,6 +113,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Annotate > Tag annotation-tools row: show the tray and open the
   // annotation tools panel, which dispatches the annotation lines.
   annotationTools: () => focusTrayPanel('bim.annotation_tools'),
+  // The BIM Annotate > Tag keynote-library row: show the tray and open the
+  // keynote library panel, which dispatches `KEYNOTEKEY ADD`/`DELETE`.
+  keynoteLibrary: () => focusTrayPanel('bim.keynote_library'),
   // The BIM Manage > Project Settings design-options row: show the tray and
   // open the design options panel, which dispatches `DESIGNOPTIONS`.
   designOptions: () => focusTrayPanel('bim.design_options'),

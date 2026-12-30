@@ -358,19 +358,15 @@ export function isLinkRevitPathArgument(argument: string): boolean {
 }
 
 /**
- * The `FAMILYTYPEEDIT <family> <type> <parameter> <value>` grammar: exactly
- * four whitespace-separated fields. Each field is either an unquoted run of
- * non-whitespace characters or a double-quoted field (which may contain
- * spaces; `\"` yields `"` and `\\` yields `\`, every other backslash stays
- * literal). A closing quote must be followed by whitespace or the end, a raw
- * control character is refused, and empty / unterminated / extra / missing
- * fields are refused. This mirrors `cad_app::parse_family_type_edit_argument`
- * so the local gate never accepts a line the host parser rejects; an empty
- * quoted field is still syntactically valid here (the host owns the empty
- * family/type/parameter refusals and allows an empty value).
+ * Split the `FAMILYTYPEEDIT`/`SETTYPE` quoted-field grammar: whitespace-separated
+ * fields, each an unquoted run of non-whitespace characters or a double-quoted
+ * field (which may contain spaces; `\"` yields `"` and `\\` yields `\`,
+ * every other backslash stays literal). A closing quote must be followed by
+ * whitespace or the end, a raw control character returns null, and more than
+ * `limit` fields returns null. An empty quoted field is preserved.
  */
-export function isFamilyTypeEditArgument(argument: string): boolean {
-  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
+function quotedFields(argument: string, limit: number): string[] | null {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return null;
   const chars = Array.from(argument);
   const isWhitespace = (ch: string) => /\s/.test(ch);
   const fields: string[] = [];
@@ -403,8 +399,8 @@ export function isFamilyTypeEditArgument(argument: string): boolean {
           field += ch;
         }
       }
-      if (!closed) return false;
-      if (index < chars.length && !isWhitespace(chars[index])) return false;
+      if (!closed) return null;
+      if (index < chars.length && !isWhitespace(chars[index])) return null;
     } else {
       while (index < chars.length && !isWhitespace(chars[index])) {
         field += chars[index];
@@ -412,8 +408,36 @@ export function isFamilyTypeEditArgument(argument: string): boolean {
       }
     }
     fields.push(field);
-    if (fields.length > 4) return false;
+    if (fields.length > limit) return null;
   }
-  return fields.length === 4;
+  return fields;
+}
+
+/**
+ * The `FAMILYTYPEEDIT <family> <type> <parameter> <value>` grammar: exactly
+ * four whitespace-separated fields with the quoted/unquoted rules above; empty
+ * / unterminated / extra / missing fields are refused. This mirrors
+ * `cad_app::parse_family_type_edit_argument` so the local gate never accepts a
+ * line the host parser rejects; an empty quoted field is still syntactically
+ * valid here (the host owns the empty family/type/parameter refusals and allows
+ * an empty value).
+ */
+export function isFamilyTypeEditArgument(argument: string): boolean {
+  const fields = quotedFields(argument, 4);
+  return fields !== null && fields.length === 4;
+}
+
+/**
+ * `SETTYPE <family> <type>`: exactly two fields with the same quoted/unquoted
+ * grammar as `FAMILYTYPEEDIT`; each trimmed field must be `1..=64` characters
+ * without control characters (the host owns row lookup and selection).
+ */
+export function isSetTypeArgument(argument: string): boolean {
+  const fields = quotedFields(argument, 2);
+  if (fields === null || fields.length !== 2) return false;
+  return fields.every(field => {
+    const trimmed = field.trim();
+    return trimmed.length > 0 && Array.from(trimmed).length <= 64;
+  });
 }
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

@@ -122,6 +122,15 @@ test('round-17 BIM selectors are suggested by prefix and marked supported', () =
   }
 });
 
+test('round-18 BIM selectors are suggested by prefix and marked supported', () => {
+  for (const id of ['KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE']) {
+    const rows = filterCommandSuggestions(id);
+    const row = rows.find(suggestion => suggestion.id === id);
+    assert.ok(row, `${id} is suggested`);
+    assert.equal(row.supported, true, `${id} is supported`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

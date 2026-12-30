@@ -193,6 +193,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG',
   // Round-17 BIM: the leadered keynote and the spot elevation.
   'KEYNOTELEADER', 'SPOTELEVATION',
+  // Round-18 BIM: the keynote library, type selector and spot coordinate.
+  'KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',
