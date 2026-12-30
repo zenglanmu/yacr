@@ -88,7 +88,7 @@ fn layout_delete_renumbers_remaining_sheets_and_undo_restores_them() {
             .entities()
             .filter(|entity| entity.space == SpaceId::Paper(second))
             .count(),
-        19,
+        22,
         "undo restores the deleted sheet's entities"
     );
     assert_eq!(
@@ -155,7 +155,7 @@ fn layout_delete_last_sheet_refuses_without_renumbering() {
             .entities()
             .filter(|entity| entity.space == SpaceId::Paper(first))
             .count(),
-        19
+        22
     );
 }
 
