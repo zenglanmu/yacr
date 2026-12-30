@@ -26,6 +26,8 @@ import {
 import type { ContextMenuModel, ContextMenuItem, MenuPlacement } from '../commands/context-menu.ts';
 
 const ITEM_ID_PREFIX = 'cad-context-item-';
+/** Bare modifier keys are not chords; pressing one leaves the menu open. */
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Alt', 'AltGraph', 'Control', 'Meta', 'OS']);
 
 /** What the app hands the open shortcut menu. */
 interface ContextMenuProps {
@@ -67,9 +69,18 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
     () => new Map(items.map((item, index) => [item.id, index])),
     [items],
   );
+  const activeId = items[activeIndex]?.id ? `${ITEM_ID_PREFIX}${items[activeIndex].id}` : undefined;
+  // A replaced menu (another row or phase opened over the same mounted overlay)
+  // starts with no active row: a stale index could land on an unrelated or
+  // disabled item. Only a real row/enabled change resets it, so a parent
+  // re-render carrying an equivalent model keeps the keyboard position.
+  const itemStateKey = items
+    .map(item => `${item.id}:${item.enabled ? '1' : '0'}`)
+    .join('|');
 
-  // Measure once per open (and again if a locale/label change resizes it), then
-  // place it inside the window with `placeContextMenu`'s flip-then-clamp rule.
+  // Measure once per open (and again if a locale/label/header change resizes
+  // it), then place it inside the window with `placeContextMenu`'s
+  // flip-then-clamp rule.
   useLayoutEffect(() => {
     const node = rootRef.current;
     if (!node) return;
@@ -79,7 +90,7 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
       size: { width: rect.width, height: rect.height },
       viewport: { width: window.innerWidth, height: window.innerHeight },
     }));
-  }, [anchor, items, t]);
+  }, [anchor, items, leading, t]);
 
   // The menu owns the keyboard while it is open; the root is the focused node
   // (items are driven by `aria-activedescendant`, so focus never leaves it and
@@ -89,19 +100,27 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
   }, []);
 
   useEffect(() => {
+    setActiveIndex(-1);
+  }, [itemStateKey]);
+
+  // A long menu scrolls inside itself; keyboard navigation must keep the
+  // active row visible instead of moving the highlight below the fold.
+  useEffect(() => {
+    if (!activeId || typeof document === 'undefined') return;
+    document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // An IME composition owns its keys (Enter/Escape included).
       if (event.isComposing || event.keyCode === 229) return;
       const key = event.key;
-      // A header toolbar is real interactive content. Enter/Space on a focused
-      // header button belongs to that button, not to the menu's active item, so
-      // those keys are left to native activation while the menu still owns
-      // Escape/Tab and arrow navigation.
       const target = event.target;
+      // A header popup (Quick Configurations / Quick Mates) owns its keys while
+      // focus is inside it; it is not the menu's item list.
       if (
-        (key === 'Enter' || key === ' ' || key === 'Spacebar')
-        && target instanceof Element
-        && target.closest('[data-context-menu-leading]') !== null
+        target instanceof Element
+        && target.closest('[data-context-menu-child]') !== null
       ) return;
       const close = () => {
         event.preventDefault();
@@ -112,6 +131,26 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
         close();
         return;
       }
+      // A chord with Ctrl/Alt/Meta belongs to the shell/browser shortcut table,
+      // not to the menu: close without preventing or stopping the key so the
+      // chord still reaches its real handler. A bare modifier press is not a
+      // chord and leaves the menu open.
+      if (
+        (event.ctrlKey || event.altKey || event.metaKey)
+        && !MODIFIER_KEYS.has(key)
+      ) {
+        onDismiss({ restoreFocus: true });
+        return;
+      }
+      // A header toolbar is real interactive content. Enter/Space on a focused
+      // header button belongs to that button, not to the menu's active item, so
+      // those keys are left to native activation while the menu still owns
+      // Escape/Tab and arrow navigation.
+      if (
+        (key === 'Enter' || key === ' ' || key === 'Spacebar')
+        && target instanceof Element
+        && target.closest('[data-context-menu-leading]') !== null
+      ) return;
       if (key === 'ArrowDown' || key === 'ArrowUp') {
         event.preventDefault();
         event.stopPropagation();
@@ -168,7 +207,6 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
     };
   }, [onDismiss]);
 
-  const activeId = items[activeIndex]?.id ? `${ITEM_ID_PREFIX}${items[activeIndex].id}` : undefined;
   const sections = menu?.sections ?? [];
 
   return (
@@ -229,7 +267,7 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
                 {/* The repeat item names the command it would repeat: the name is
                     the machine identifier every other affordance already shows. */}
                 {item.id === 'repeat.last' && item.command ? (
-                  <span className="context-menu__command">{item.command}</span>
+                  <span className="context-menu__command" title={item.command}>{item.command}</span>
                 ) : null}
               </button>
             );

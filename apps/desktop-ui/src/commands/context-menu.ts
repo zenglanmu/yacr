@@ -293,7 +293,7 @@ export function buildContextMenu({
 /** Every item of the menu, section after section (the overlay's flat order). */
 export function menuItems(menu: ContextMenuModel | null | undefined): ContextMenuItem[] {
   const sections = Array.isArray(menu?.sections) ? menu.sections : [];
-  return sections.flatMap(section => (Array.isArray(section.items) ? section.items : []));
+  return sections.flatMap(section => (Array.isArray(section?.items) ? section.items : []));
 }
 
 /**
