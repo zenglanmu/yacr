@@ -13,6 +13,7 @@
 import React from 'react';
 import { useI18n } from '../context.ts';
 import { TEXT_STEP_PROMPT_KEY } from '../tools/text.ts';
+import { COMMAND_SUGGESTIONS_ID } from '../commands/command-line-model.ts';
 import type { CommandLineController } from '../commands/use-command-line.ts';
 
 export interface CommandFieldProps {
@@ -27,6 +28,9 @@ export interface CommandFieldProps {
 
 export function CommandField({ id, className, line, enterKeyHint }: CommandFieldProps) {
   const { t } = useI18n();
+  // The field is a combobox only while command names are being suggested; in
+  // text and prompt mode it is an ordinary text box and must not claim a popup.
+  const suggests = line.autoComplete === 'list';
   return (
     <>
       <label className="sr-only" htmlFor={id}>
@@ -47,6 +51,9 @@ export function CommandField({ id, className, line, enterKeyHint }: CommandField
         spellCheck={false}
         disabled={line.disabled}
         enterKeyHint={enterKeyHint}
+        role={suggests ? 'combobox' : undefined}
+        aria-haspopup={suggests ? 'listbox' : undefined}
+        aria-controls={line.expanded ? COMMAND_SUGGESTIONS_ID : undefined}
         aria-autocomplete={line.autoComplete}
         aria-expanded={line.expanded}
         aria-activedescendant={line.activeOptionId}

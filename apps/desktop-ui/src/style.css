@@ -2054,7 +2054,10 @@ button, input, select { font: inherit; color: inherit; }
    portalled to `body` at 50–60, so they still win, and the ribbon's own popovers
    live inside the band, which these cannot reach. */
 .region--cmdline { position: relative; z-index: 30; }
-.commandline__row { display: flex; align-items: center; gap: 6px; }
+.commandline__row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* The row's icon-only controls use the shared `sm` button; the command line
+   keeps the 22px touch floor without changing the 26px field row. */
+.commandline .ui-icon-button.ui-button--sm { width: 22px; height: 22px; }
 /* The prompt glyph is the row's affordance: muted accent at rest, full focus
    colour while the field owns the keyboard. It keeps its 15px box, so the
    overlay anchor (`left: 24px`) still clears it exactly. */
@@ -2064,7 +2067,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .commandline:focus-within .commandline__prompt { color: var(--focus); }
 .commandline__input {
-  flex: 1 1 auto; min-width: 80px; height: 26px; padding: 0 10px;
+  flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 10px;
   background: var(--field); color: var(--text);
   border: 1px solid var(--line); border-radius: var(--radius);
   font-family: var(--font-mono); font-size: 12px;
@@ -2112,7 +2115,8 @@ button, input, select { font: inherit; color: inherit; }
 .commandline__keywords::-webkit-scrollbar { display: none; }
 .commandline__keyword {
   flex: 0 0 auto;
-  height: 20px; padding: 0 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 22px; padding: 0 8px;
   border: 1px solid var(--line-soft); border-radius: 999px;
   background: transparent; color: var(--accent-text);
   font-family: var(--font-mono); font-size: 11px; line-height: 1;
@@ -2158,6 +2162,7 @@ button, input, select { font: inherit; color: inherit; }
   position: absolute;
   left: 24px; right: 8px;
   bottom: calc(100% + 4px);
+  min-width: 0;
   margin: 0; padding: 3px;
   background: var(--chrome-3); border: 1px solid var(--line-soft); border-radius: var(--radius);
   max-height: 176px; overflow: auto;
@@ -2165,16 +2170,30 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: 0 12px 28px rgba(var(--shadow-rgb), .45);
   animation: rise var(--t-fast) both;
 }
-.completions__title { padding: 3px 8px; color: var(--text-muted); font-size: 10.5px; letter-spacing: .5px; text-transform: uppercase; }
+.completions__title {
+  padding: 3px 8px; color: var(--text-muted); font-size: 10.5px; letter-spacing: .5px; text-transform: uppercase;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .completions__empty { padding: 6px 8px; color: var(--text-muted); }
 .completion {
   display: flex; align-items: center; gap: 8px; width: 100%;
+  min-width: 0; min-height: 22px;
   padding: 4px 8px; border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text-dim); text-align: left; cursor: pointer;
 }
 .completion.is-highlight { background: var(--hover); color: var(--text); }
-.completion__id { font-family: var(--font-mono); }
-.completion__label { color: var(--text-muted); }
+.completion:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.completion__id {
+  flex: 0 1 auto; min-width: 0;
+  font-family: var(--font-mono);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.completion__label {
+  flex: 1 1 auto; min-width: 0;
+  color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.completion__badge { flex: none; white-space: nowrap; }
 .completion.is-supported .completion__id { color: var(--accent-text); }
 /* The history popup: the session's **single** record. One row per command, with
    the output that command produced underneath it, oldest first so the newest line
@@ -2282,6 +2301,7 @@ button, input, select { font: inherit; color: inherit; }
 .history-panel__row { margin: 0; }
 .history-panel__entry {
   display: block; width: 100%;
+  min-height: 22px;
   margin: 0; padding: 2px 8px;
   border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text-dim); text-align: left; cursor: pointer;
@@ -2306,6 +2326,7 @@ button, input, select { font: inherit; color: inherit; }
    `--chrome-3` is 6.3:1. */
 .history-panel__entry.is-error {
   margin: 0;
+  min-height: 0;
   color: var(--danger);
   font-family: var(--font-ui);
   font-size: 11.5px;
