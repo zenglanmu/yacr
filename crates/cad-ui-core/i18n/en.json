@@ -3982,6 +3982,8 @@
   "drawing.fields.title": "Title",
   "drawing.fields.sheet": "Sheet",
   "drawing.fields.scale": "Scale",
+  "drawing.fields.project": "Project Name",
+  "drawing.fields.author": "Author",
   "drawing.fields.apply": "Apply",
   "drawing.fields.no_sheet": "Switch to a sheet first.",
   "drawing.fields.refused": "The drawing write was refused.",

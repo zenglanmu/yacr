@@ -3982,6 +3982,8 @@
   "drawing.fields.title": "标题",
   "drawing.fields.sheet": "图号",
   "drawing.fields.scale": "比例",
+  "drawing.fields.project": "项目名称",
+  "drawing.fields.author": "作者",
   "drawing.fields.apply": "应用",
   "drawing.fields.no_sheet": "先切换到一张图纸。",
   "drawing.fields.refused": "工程图写入被拒绝。",

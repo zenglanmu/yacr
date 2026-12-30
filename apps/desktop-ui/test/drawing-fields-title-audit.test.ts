@@ -8,7 +8,7 @@
 // names and the source hygiene (no new IPC, no status writes, no I/O).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readModule } from './helpers.ts';
+import { readCatalog, readModule } from './helpers.ts';
 
 const PATH = 'domains/drawing/DrawingFields.tsx';
 const FIELDS = ['title', 'sheet', 'scale', 'project', 'author'];
@@ -64,6 +64,17 @@ test('every field resolves its own catalog key, including project and author', a
   }
   assert.ok(source.includes('t(LABEL_KEYS[field])'), 'the per-field label key is translated');
   assert.ok(source.includes("t('drawing.fields.apply')"), 'Apply reuses the existing key');
+});
+
+test('both catalogs carry the project and author title-field keys with exact copy', async () => {
+  const zh = await readCatalog('zh-CN');
+  const en = await readCatalog('en');
+  assert.equal(Object.keys(zh).length, 11503, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11503, 'en key count');
+  assert.equal(zh['drawing.fields.project'], '项目名称');
+  assert.equal(en['drawing.fields.project'], 'Project Name');
+  assert.equal(zh['drawing.fields.author'], '作者');
+  assert.equal(en['drawing.fields.author'], 'Author');
 });
 
 test('the status mapping reads project and author from titleFields and defaults missing fields to empty', async () => {

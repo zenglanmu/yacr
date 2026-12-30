@@ -134,8 +134,8 @@ test('the catalog advertises both list exports with bilingual labels', async () 
     );
     assert.equal(zh[labelKey], zhCopy, `zh ${labelKey}`);
     assert.equal(en[labelKey], enCopy, `en ${labelKey}`);
-  assert.equal(Object.keys(zh).length, 11501);
-  assert.equal(Object.keys(en).length, 11501);
+  assert.equal(Object.keys(zh).length, 11503);
+  assert.equal(Object.keys(en).length, 11503);
   }
 });
 
