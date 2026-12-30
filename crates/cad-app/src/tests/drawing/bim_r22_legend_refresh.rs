@@ -490,7 +490,6 @@ fn legendrefresh_matches_name_then_title_lowest_id_spaces_and_64_char_boundary()
             "old entities 3 -> new entities 3",
         ],
     );
-    // B and C are untouched.
     assert_eq!(text_rows(&h, &b_ids), b_before);
     assert_eq!(text_rows(&h, &c_ids), c_before);
 
@@ -959,7 +958,8 @@ fn legendrefresh_round_trips_through_snapshot_and_reopen() {
     }
     for (index, id) in new_ids.iter().enumerate() {
         let entity = db.entity(*id).expect("new row");
-        assert_eq!((entity.layer, entity.space), (LayerId(0), SpaceId::Model));
+        assert_eq!(entity.layer, LayerId(0));
+        assert_eq!(entity.space, SpaceId::Model);
         assert_eq!(db.bim_element(*id).is_some(), index == 0);
     }
     assert_refreshed_identity(db, &new_ids, &old_element, 3);
