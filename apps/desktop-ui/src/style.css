@@ -3472,7 +3472,10 @@ button, input, select { font: inherit; color: inherit; }
   position: fixed;
   z-index: 50;
   display: flex; flex-direction: column; gap: 1px;
-  min-width: 208px; max-width: 300px;
+  /* A narrow viewport wins over the preferred 208-300px band, so a menu the
+     placement rule clamped to the margin never paints past the window edge. */
+  min-width: min(208px, calc(100vw - 16px));
+  max-width: min(300px, calc(100vw - 16px));
   /* `CONTEXT_MENU_MARGIN` (8px) on both sides: a menu taller than the window
      scrolls inside itself instead of running past the edge. */
   max-height: calc(100vh - 16px);
@@ -3490,7 +3493,10 @@ button, input, select { font: inherit; color: inherit; }
 .context-menu.is-unplaced { visibility: hidden; }
 .context-menu__item {
   display: flex; align-items: center; gap: 10px;
-  width: 100%; padding: 5px 9px;
+  /* Rows never shrink (the menu scrolls instead) and keep a 22px touch target
+     even when a label is empty or the UI font is small. */
+  flex: none;
+  width: 100%; min-height: 22px; padding: 5px 9px;
   border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text-dim);
   text-align: left; cursor: pointer;
@@ -3514,17 +3520,20 @@ button, input, select { font: inherit; color: inherit; }
 }
 /* The command the repeat item would run: machine text, never a second label. */
 .context-menu__command {
-  flex: none; color: var(--text-muted);
+  flex: 0 1 auto; min-width: 0; max-width: 45%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-muted);
   font-family: var(--font-mono); font-size: 10.5px;
 }
 .context-menu__item[aria-disabled="true"] .context-menu__command { color: var(--text-disabled); }
-.context-menu__separator { height: 1px; margin: 3px 2px; background: var(--line-soft); opacity: .5; }
+.context-menu__separator { flex: none; height: 1px; margin: 3px 2px; background: var(--line-soft); opacity: .5; }
 /* Optional header above the sections (the mechanical selection context
    toolbar). It is a quiet strip inside the menu; unlike a menu item it carries
    its own toolbar buttons, and the menu keeps its focus/aria-activedescendant
    model on the item list below. */
 .context-menu__leading {
   display: flex; align-items: center; justify-content: center;
+  flex: none;
   min-width: 0; padding: 2px 2px 4px;
 }
 
