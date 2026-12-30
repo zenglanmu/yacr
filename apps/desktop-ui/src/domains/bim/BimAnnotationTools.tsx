@@ -1,12 +1,13 @@
 // The BIM annotation-tools panel.
 //
 // The host owns every geometry check, document refusal and annotation write:
-// `ROOMSEPARATOR`, `AREABOUNDARY`, `PROPERTYLINE` and `KEYNOTE` create the
-// static model-space annotations. This panel only reads the typed fields,
-// builds one command line per group through `./annotation-tools-model.ts`,
-// and dispatches it on the shell's one command funnel. It never writes
-// geometry, never reads or writes a file and never reports success on its own;
-// the host's command status and error channel own the outcome.
+// `ROOMSEPARATOR`, `AREABOUNDARY`, `PROPERTYLINE`, `KEYNOTE`,
+// `KEYNOTELEADER` and `SPOTCOORDINATE` create the static model-space
+// annotations. This panel only reads the typed fields, builds one command
+// line per group through `./annotation-tools-model.ts`, and dispatches it on
+// the shell's one command funnel. It never writes geometry, never reads or
+// writes a file and never reports success on its own; the host's command
+// status and error channel own the outcome.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
@@ -14,10 +15,14 @@ import {
   areaBoundaryInputError,
   keynoteCommand,
   keynoteInputError,
+  keynoteLeaderCommand,
+  keynoteLeaderInputError,
   propertyLineCommand,
   propertyLineInputError,
   roomSeparatorCommand,
   roomSeparatorInputError,
+  spotCoordinateCommand,
+  spotCoordinateInputError,
 } from './annotation-tools-model.ts';
 import './annotation-tools.css';
 
@@ -63,19 +68,32 @@ export function BimAnnotationToolsBody() {
   const [keynoteX, setKeynoteX] = useState('');
   const [keynoteY, setKeynoteY] = useState('');
   const [keynoteKey, setKeynoteKey] = useState('');
+  const [leaderX, setLeaderX] = useState('');
+  const [leaderY, setLeaderY] = useState('');
+  const [leaderDx, setLeaderDx] = useState('');
+  const [leaderDy, setLeaderDy] = useState('');
+  const [leaderKey, setLeaderKey] = useState('');
+  const [spotX, setSpotX] = useState('');
+  const [spotY, setSpotY] = useState('');
 
   const roomInput = { x1: roomX1, y1: roomY1, x2: roomX2, y2: roomY2 };
   const areaInput = { x1: areaX1, y1: areaY1, x2: areaX2, y2: areaY2 };
   const propertyInput = { x: propertyX, y: propertyY, width: propertyWidth, height: propertyHeight };
   const keynoteInput = { x: keynoteX, y: keynoteY, key: keynoteKey };
+  const leaderInput = { x: leaderX, y: leaderY, dx: leaderDx, dy: leaderDy, key: leaderKey };
+  const spotInput = { x: spotX, y: spotY };
   const roomCommand = roomSeparatorCommand(roomInput);
   const areaCommand = areaBoundaryCommand(areaInput);
   const propertyCommand = propertyLineCommand(propertyInput);
   const noteCommand = keynoteCommand(keynoteInput);
+  const leaderCommand = keynoteLeaderCommand(leaderInput);
+  const spotCommand = spotCoordinateCommand(spotInput);
   const roomError = roomSeparatorInputError(roomInput);
   const areaError = areaBoundaryInputError(areaInput);
   const propertyError = propertyLineInputError(propertyInput);
   const noteError = keynoteInputError(keynoteInput);
+  const leaderError = keynoteLeaderInputError(leaderInput);
+  const spotError = spotCoordinateInputError(spotInput);
 
   return (
     <div className="bim-annotationtools">
@@ -179,6 +197,58 @@ export function BimAnnotationToolsBody() {
         </div>
         {noteError === null ? null : (
           <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(noteError)}</p>
+        )}
+      </section>
+
+      <section className="bim-annotationtools__group bim-annotationtools__group--leader" aria-label={t('bim.item.keynote_leader')}>
+        <h4 className="bim-annotationtools__group-title">{t('bim.item.keynote_leader')}</h4>
+        <div className="bim-annotationtools__fields">
+          <AnnotationField label={t('bim.annotationtools.x')} value={leaderX} onChange={setLeaderX} />
+          <AnnotationField label={t('bim.annotationtools.y')} value={leaderY} onChange={setLeaderY} />
+          <AnnotationField label={t('bim.annotationtools.dx')} value={leaderDx} onChange={setLeaderDx} />
+          <AnnotationField label={t('bim.annotationtools.dy')} value={leaderDy} onChange={setLeaderDy} />
+          <AnnotationField
+            label={t('bim.annotationtools.key')}
+            value={leaderKey}
+            onChange={setLeaderKey}
+            inputMode="text"
+          />
+          <button
+            type="button"
+            className="concept-panel__action"
+            aria-label={`${t('bim.item.keynote_leader')} ${t('bim.annotationtools.apply')}`}
+            disabled={leaderCommand === null}
+            onClick={() => {
+              if (leaderCommand !== null) shell.runCommand(leaderCommand);
+            }}
+          >
+            {t('bim.annotationtools.apply')}
+          </button>
+        </div>
+        {leaderError === null ? null : (
+          <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(leaderError)}</p>
+        )}
+      </section>
+
+      <section className="bim-annotationtools__group bim-annotationtools__group--spot" aria-label={t('bim.item.spot_coordinate')}>
+        <h4 className="bim-annotationtools__group-title">{t('bim.item.spot_coordinate')}</h4>
+        <div className="bim-annotationtools__fields">
+          <AnnotationField label={t('bim.annotationtools.x')} value={spotX} onChange={setSpotX} />
+          <AnnotationField label={t('bim.annotationtools.y')} value={spotY} onChange={setSpotY} />
+          <button
+            type="button"
+            className="concept-panel__action"
+            aria-label={`${t('bim.item.spot_coordinate')} ${t('bim.annotationtools.apply')}`}
+            disabled={spotCommand === null}
+            onClick={() => {
+              if (spotCommand !== null) shell.runCommand(spotCommand);
+            }}
+          >
+            {t('bim.annotationtools.apply')}
+          </button>
+        </div>
+        {spotError === null ? null : (
+          <p className="concept-panel__hint bim-annotationtools__error" role="alert">{t(spotError)}</p>
         )}
       </section>
     </div>
