@@ -212,7 +212,8 @@ test('qat-customize.css uses chrome tokens and leaves the 30px title row untouch
   const menuRule = css.match(/\.qat-customize-menu\s*\{([^}]*)\}/);
   assert.ok(menuRule, 'the menu rule exists');
   assert.match(menuRule[1], /position:\s*fixed;/);
-  assert.match(menuRule[1], /min-width:\s*220px;/);
+  assert.match(menuRule[1], /min-width:\s*min\(220px,\s*calc\(100vw - 16px\)\);/);
+  assert.match(menuRule[1], /max-width:\s*min\(320px,\s*calc\(100vw - 16px\)\);/);
   assert.match(menuRule[1], /max-height:/);
   assert.match(menuRule[1], /overflow-y:\s*auto;/);
   assert.match(menuRule[1], /background:\s*var\(--chrome-2\);/);

@@ -131,7 +131,8 @@ test('the menu row carries the app brand for mechanical only, using the shared r
 
 test('the mechanical QAT appends PLOT after SAVE and before UNDO through shared admission', async () => {
   const qatSource = await readModule('components/QuickAccessToolbar.tsx');
-  assert.ok(qatSource.includes("const mechanical = useRenderedDomain(shell.status) === 'mechanical';"));
+  assert.ok(qatSource.includes('const domain = useRenderedDomain(shell.status);'));
+  assert.ok(qatSource.includes("const mechanical = domain === 'mechanical';"));
   assert.ok(qatSource.includes("import { useRenderedDomain } from '../domains/ui/use-domain.ts';"));
   assert.match(
     qatSource,

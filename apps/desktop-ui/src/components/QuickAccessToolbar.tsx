@@ -29,7 +29,8 @@ interface QatItem {
 export function QuickAccessToolbar() {
   const { t } = useI18n();
   const shell = useShell();
-  const mechanical = useRenderedDomain(shell.status) === 'mechanical';
+  const domain = useRenderedDomain(shell.status);
+  const mechanical = domain === 'mechanical';
   const viewer = shell.viewerMode;
 
   // `NEW`/`SAVE` carry real router actions now, exactly like `OPEN`: their
@@ -55,7 +56,7 @@ export function QuickAccessToolbar() {
   const visibleQat = viewer ? qat.filter(item => item.id === 'OPEN') : qat;
 
   const refusal = (item: Pick<QatItem, 'id' | 'labelKey'>) => t(
-    unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending }),
+    unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending, domain }),
     { command: t(item.labelKey) },
   );
 

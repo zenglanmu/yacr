@@ -128,7 +128,7 @@ test('the QAT keeps NEW/OPEN/SAVE as real router actions gated by shared admissi
     );
   }
   // The refusal hint is the shared reason key, not a hardcoded sentence.
-  assert.ok(source.includes('unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending })'));
+  assert.ok(source.includes('unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending, domain })'));
   assert.ok(source.includes('disabled={!enabled}'));
 });
 

@@ -215,7 +215,8 @@ test('the shared QAT keeps the command order, groups, admission, viewer filter a
   assert.ok(
     qat.includes("id: 'REDO', icon: 'redo', labelKey: 'toolbar.redo', action: () => shell.runCommand('REDO'), group: 'history'"),
   );
-  assert.ok(qat.includes("const mechanical = useRenderedDomain(shell.status) === 'mechanical';"));
+  assert.ok(qat.includes('const domain = useRenderedDomain(shell.status);'));
+  assert.ok(qat.includes("const mechanical = domain === 'mechanical';"));
   assert.ok(qat.includes("...(mechanical ? [{ id: 'PLOT'"));
   assert.ok(qat.includes("const visibleQat = viewer ? qat.filter(item => item.id === 'OPEN') : qat;"));
   assert.ok(qat.includes("const enabled = Boolean(item.action) && shell.canCommand(item.id);"));
@@ -226,7 +227,7 @@ test('the shared QAT keeps the command order, groups, admission, viewer filter a
     qat.indexOf('{viewer ? null : (') < qat.indexOf('<QatCustomizeMenu />'),
     'the customize menu stays hidden from the read-only viewer',
   );
-  assert.ok(qat.includes('unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending })'));
+  assert.ok(qat.includes('unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending, domain })'));
 });
 
 test('the Toolbars page QAT section exposes the real placement radio group over the store', async () => {

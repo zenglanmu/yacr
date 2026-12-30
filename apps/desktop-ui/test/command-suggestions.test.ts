@@ -471,6 +471,6 @@ test('the QAT undo/redo buttons dispatch real commands, gated by admission only'
   // the name yet, and the tooltip says so with the shared reason key.
   setCommandCatalog([]);
   assert.equal(admitCommandText('UNDO', { status: loaded }).kind, 'unsupported');
-  assert.ok(titlebar.includes('unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending })'));
+  assert.ok(titlebar.includes('unavailableReasonKey(item.id, { status: shell.status, pending: shell.pending, domain })'));
   setCommandCatalog(HOST_NAMES);
 });
