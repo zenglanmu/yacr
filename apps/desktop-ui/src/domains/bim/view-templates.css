@@ -1,5 +1,5 @@
 /* The BIM view templates panel (`VIEWTEMPLATE SAVE|APPLY|DELETE`).
-   Compact 2026 dock rhythm: 10.5px labels, a 21px field and 18px list rows.
+   Compact 2026 dock rhythm: 10.5px labels, a 22px field and 22px list rows.
    Every selector stays inside the panel's own `.bim-viewtemplates` block. */
 .bim-viewtemplates { display: flex; flex-direction: column; gap: 6px; }
 .bim-viewtemplates__fields {
@@ -13,12 +13,14 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
   font-size: 10.5px;
 }
 .bim-viewtemplates__name {
   width: 12rem;
-  height: 21px;
+  max-width: 100%;
+  height: 22px;
   min-width: 0;
   padding: 0 5px;
   border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
@@ -38,12 +40,12 @@
   max-height: 12rem;
   overflow-y: auto;
 }
-.bim-viewtemplates__item { min-height: 18px; }
+.bim-viewtemplates__item { min-height: 22px; }
 .bim-viewtemplates__pick {
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 18px;
+  min-height: 22px;
   padding: 0 4px;
   border: 0;
   border-radius: 2px;

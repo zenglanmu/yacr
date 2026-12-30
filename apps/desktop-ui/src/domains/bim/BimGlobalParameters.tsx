@@ -12,7 +12,10 @@ import { useI18n, useShell } from '../../context.ts';
 import {
   globalParamCommand,
   globalParamEntryName,
+  globalParamFormulaError,
   globalParamInputError,
+  globalParamNameError,
+  normalizedGlobalParamName,
 } from './global-parameters-model.ts';
 import './global-parameters.css';
 
@@ -31,6 +34,9 @@ export function BimGlobalParametersBody() {
   const setCommand = globalParamCommand('SET', name, formula);
   const deleteCommand = globalParamCommand('DELETE', name);
   const error = globalParamInputError(name, formula);
+  const normalizedName = normalizedGlobalParamName(name);
+  const nameInvalid = globalParamNameError(name) !== null;
+  const formulaInvalid = globalParamFormulaError(formula) !== null;
 
   return (
     <section className="bim-globalparams" aria-label={t('bim.globalparams.title')}>
@@ -42,7 +48,9 @@ export function BimGlobalParametersBody() {
             className="bim-globalparams__name"
             type="text"
             value={name}
+            title={t('bim.globalparams.name')}
             aria-label={t('bim.globalparams.name')}
+            aria-invalid={nameInvalid ? true : undefined}
             onChange={event => setName(event.currentTarget.value)}
           />
         </label>
@@ -52,33 +60,38 @@ export function BimGlobalParametersBody() {
             className="bim-globalparams__formula"
             type="text"
             value={formula}
+            title={t('bim.globalparams.formula')}
             aria-label={t('bim.globalparams.formula')}
+            aria-invalid={formulaInvalid ? true : undefined}
             onChange={event => setFormula(event.currentTarget.value)}
           />
         </label>
       </div>
       <div className="bim-globalparams__list-wrap">
         {parameters.length === 0 ? (
-          <p className="concept-panel__hint bim-globalparams__empty">
+          <p className="concept-panel__hint bim-globalparams__empty" role="status">
             {t('bim.globalparams.empty')}
           </p>
         ) : (
           <ul className="bim-globalparams__list">
-            {parameters.map((entry, index) => (
-              <li className="bim-globalparams__item" key={`${entry}:${index}`}>
-                <button
-                  type="button"
-                  className="bim-globalparams__pick"
-                  title={entry}
-                  onClick={() => {
-                    const picked = globalParamEntryName(entry);
-                    if (picked !== null) setName(picked);
-                  }}
-                >
-                  {entry}
-                </button>
-              </li>
-            ))}
+            {parameters.map((entry, index) => {
+              const picked = globalParamEntryName(entry);
+              return (
+                <li className="bim-globalparams__item" key={`${entry}:${index}`}>
+                  <button
+                    type="button"
+                    className="bim-globalparams__pick"
+                    title={entry}
+                    aria-pressed={picked !== null && normalizedName === picked}
+                    onClick={() => {
+                      if (picked !== null) setName(picked);
+                    }}
+                  >
+                    {entry}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -86,6 +99,7 @@ export function BimGlobalParametersBody() {
         <button
           type="button"
           className="concept-panel__action bim-globalparams__add"
+          title={addCommand === null ? t('bim.globalparams.invalid') : t('bim.globalparams.add')}
           disabled={addCommand === null}
           onClick={() => {
             if (addCommand !== null) shell.runCommand(addCommand);
@@ -96,6 +110,7 @@ export function BimGlobalParametersBody() {
         <button
           type="button"
           className="concept-panel__action bim-globalparams__set"
+          title={setCommand === null ? t('bim.globalparams.invalid') : t('bim.globalparams.set')}
           disabled={setCommand === null}
           onClick={() => {
             if (setCommand !== null) shell.runCommand(setCommand);
@@ -106,6 +121,7 @@ export function BimGlobalParametersBody() {
         <button
           type="button"
           className="concept-panel__action bim-globalparams__delete"
+          title={deleteCommand === null ? t('bim.globalparams.invalid') : t('bim.globalparams.delete')}
           disabled={deleteCommand === null}
           onClick={() => {
             if (deleteCommand !== null) shell.runCommand(deleteCommand);

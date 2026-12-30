@@ -14,10 +14,14 @@ import { useI18n, useShell } from '../../context.ts';
 import {
   normalizedActiveViewFilters,
   normalizedViewFilterName,
+  normalizedViewFilterParameter,
+  normalizedViewFilterValue,
   viewFilterAddCommand,
+  viewFilterCategoryError,
   viewFilterClearCommand,
   viewFilterInputError,
   viewFilterIsActive,
+  viewFilterNameError,
   viewFilterNameCommand,
 } from './view-filters-model.ts';
 import './view-filters.css';
@@ -40,6 +44,12 @@ export function BimViewFiltersBody() {
   const deleteCommand = viewFilterNameCommand('DELETE', name);
   const clearCommand = viewFilterClearCommand();
   const error = viewFilterInputError(name, category, parameter, value);
+  const nameInvalid = viewFilterNameError(name) !== null;
+  const categoryInvalid = viewFilterCategoryError(category) !== null;
+  const parameterInvalid = parameter.trim() !== ''
+    && (normalizedViewFilterParameter(parameter) === null || value.trim() === '');
+  const valueInvalid = value.trim() !== ''
+    && (normalizedViewFilterValue(value) === null || parameter.trim() === '');
 
   return (
     <div className="bim-viewfilters">
@@ -51,7 +61,9 @@ export function BimViewFiltersBody() {
             className="bim-viewfilters__name"
             type="text"
             value={name}
+            title={t('bim.viewfilters.name')}
             aria-label={t('bim.viewfilters.name')}
+            aria-invalid={nameInvalid ? true : undefined}
             onChange={event => setName(event.currentTarget.value)}
           />
         </label>
@@ -62,7 +74,9 @@ export function BimViewFiltersBody() {
             type="text"
             value={category}
             placeholder="*"
+            title={t('bim.viewfilters.category')}
             aria-label={t('bim.viewfilters.category')}
+            aria-invalid={categoryInvalid ? true : undefined}
             onChange={event => setCategory(event.currentTarget.value)}
           />
         </label>
@@ -74,7 +88,9 @@ export function BimViewFiltersBody() {
             className="bim-viewfilters__parameter"
             type="text"
             value={parameter}
+            title={t('bim.viewfilters.parameter')}
             aria-label={t('bim.viewfilters.parameter')}
+            aria-invalid={parameterInvalid ? true : undefined}
             onChange={event => setParameter(event.currentTarget.value)}
           />
         </label>
@@ -84,14 +100,16 @@ export function BimViewFiltersBody() {
             className="bim-viewfilters__value"
             type="text"
             value={value}
+            title={t('bim.viewfilters.value')}
             aria-label={t('bim.viewfilters.value')}
+            aria-invalid={valueInvalid ? true : undefined}
             onChange={event => setValue(event.currentTarget.value)}
           />
         </label>
       </div>
       <div className="bim-viewfilters__list-wrap">
         {filters.length === 0 ? (
-          <p className="concept-panel__hint bim-viewfilters__empty">
+          <p className="concept-panel__hint bim-viewfilters__empty" role="status">
             {t('bim.viewfilters.empty')}
           </p>
         ) : (
@@ -124,6 +142,7 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__add"
+          title={addCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.add')}
           disabled={addCommand === null}
           onClick={() => {
             if (addCommand !== null) shell.runCommand(addCommand);
@@ -134,6 +153,7 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__apply"
+          title={applyCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.apply')}
           disabled={applyCommand === null}
           onClick={() => {
             if (applyCommand !== null) shell.runCommand(applyCommand);
@@ -144,6 +164,7 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__delete"
+          title={deleteCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.delete')}
           disabled={deleteCommand === null}
           onClick={() => {
             if (deleteCommand !== null) shell.runCommand(deleteCommand);
@@ -154,6 +175,7 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__clear"
+          title={t('bim.viewfilters.clear')}
           onClick={() => shell.runCommand(clearCommand)}
         >
           {t('bim.viewfilters.clear')}

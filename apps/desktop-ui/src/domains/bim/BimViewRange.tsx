@@ -11,6 +11,7 @@ import './viewrange.css';
 
 const FIELDS = ['top', 'cut', 'bottom', 'depth'] as const;
 type Field = typeof FIELDS[number];
+const CROP_FIELDS = ['minX', 'minY', 'maxX', 'maxY'] as const;
 
 function fieldLabelKey(field: Field): string {
   switch (field) {
@@ -51,48 +52,84 @@ export function BimViewRangeBody() {
   }, [range?.crop?.minX, range?.crop?.minY, range?.crop?.maxX, range?.crop?.maxY]);
 
   const parsed = FIELDS.map(field => Number(fields[field]));
-  const valid = FIELDS.every(field => fields[field].trim() !== ''
-    && Number.isFinite(Number(fields[field])));
+  const fieldReady = (field: Field): boolean => {
+    const text = fields[field].trim();
+    return text !== '' && Number.isFinite(Number(text));
+  };
+  const valid = FIELDS.every(fieldReady);
   const setCommand = valid
     ? `VIEWRANGE SET ${parsed.join(' ')}`
     : null;
   const cropValues = crop.map(Number);
+  const cropEntered = crop.some(value => value.trim() !== '');
   const cropValid = crop.every(value => value.trim() !== '')
     && cropValues.every(Number.isFinite);
   const cropCommand = cropValid && cropValues[2] > cropValues[0] && cropValues[3] > cropValues[1]
     ? `VIEWRANGE CROP ${cropValues.join(' ')}`
     : null;
+  // Name the first field that blocks Apply so a disabled button is never a
+  // silent dead end. The host still owns the range-ordering rule and its
+  // refusal sentence; the shell reports that next status/error.
+  let blockedName: string | null = null;
+  if (enabled) {
+    const missingField = FIELDS.find(field => !fieldReady(field));
+    if (missingField !== undefined) {
+      blockedName = t(fieldLabelKey(missingField));
+    } else if (cropEntered && cropCommand === null) {
+      const missingCrop = crop.findIndex(value => {
+        const text = value.trim();
+        return text === '' || !Number.isFinite(Number(text));
+      });
+      const orderingCrop = cropValues[2] <= cropValues[0] ? 2 : 3;
+      blockedName = `${t('bim.viewrange.crop')} ${CROP_FIELDS[missingCrop < 0 ? orderingCrop : missingCrop]}`;
+    }
+  }
+  const pendingTitle = t('bim.viewrange.pending');
+  const rangeApplyTitle = enabled
+    ? `${t('bim.viewrange.apply')} ${t('bim.viewrange.title')}`
+    : pendingTitle;
+  const cropApplyTitle = enabled
+    ? `${t('bim.viewrange.apply')} ${t('bim.viewrange.crop')}`
+    : pendingTitle;
 
   return (
-    <div className="bim-viewrange">
+    <section className="bim-viewrange" aria-label={t('bim.viewrange.title')}>
       {!enabled ? (
         <p className="bim-viewrange__pending" role="status">
           {t('bim.viewrange.pending')}
         </p>
       ) : null}
       <div className="bim-viewrange__grid">
-        {FIELDS.map(field => (
-          <label className="bim-viewrange__field" key={field}>
-            <span>{t(fieldLabelKey(field))}</span>
-            <input
-              className="bim-viewrange__input"
-              type="number"
-              step="any"
-              value={fields[field]}
-              disabled={!enabled}
-              aria-label={t(fieldLabelKey(field))}
-              onChange={event => {
-                const value = event.currentTarget.value;
-                setFields(current => ({ ...current, [field]: value }));
-              }}
-            />
-          </label>
-        ))}
+        {FIELDS.map(field => {
+          const invalid = fields[field].trim() !== ''
+            && !Number.isFinite(Number(fields[field]));
+          return (
+            <label className="bim-viewrange__field" key={field}>
+              <span>{t(fieldLabelKey(field))}</span>
+              <input
+                className="bim-viewrange__input"
+                type="number"
+                step="any"
+                value={fields[field]}
+                disabled={!enabled}
+                title={t(fieldLabelKey(field))}
+                aria-label={t(fieldLabelKey(field))}
+                aria-invalid={invalid ? true : undefined}
+                onChange={event => {
+                  const value = event.currentTarget.value;
+                  setFields(current => ({ ...current, [field]: value }));
+                }}
+              />
+            </label>
+          );
+        })}
       </div>
       <div className="bim-viewrange__actions">
         <button
           type="button"
           className="concept-panel__action"
+          title={rangeApplyTitle}
+          aria-label={rangeApplyTitle}
           disabled={!enabled || setCommand === null}
           onClick={() => { if (setCommand !== null) shell.runCommand(setCommand); }}
         >
@@ -101,6 +138,8 @@ export function BimViewRangeBody() {
         <button
           type="button"
           className="concept-panel__action"
+          title={enabled ? t('bim.viewrange.off') : pendingTitle}
+          aria-label={enabled ? t('bim.viewrange.off') : pendingTitle}
           disabled={!enabled || range === null}
           onClick={() => shell.runCommand('VIEWRANGE OFF')}
         >
@@ -110,32 +149,40 @@ export function BimViewRangeBody() {
 
       <h4 className="bim-viewrange__title">{t('bim.viewrange.crop')}</h4>
       <div className="bim-viewrange__grid">
-        {(['minX', 'minY', 'maxX', 'maxY'] as const).map((key, index) => (
-          <label className="bim-viewrange__field" key={key}>
-            <span>{key}</span>
-            <input
-              className="bim-viewrange__input"
-              type="number"
-              step="any"
-              value={crop[index]}
-              disabled={!enabled}
-              aria-label={`${t('bim.viewrange.crop')} ${key}`}
-              onChange={event => {
-                const value = event.currentTarget.value;
-                setCrop(current => {
-                  const next = [...current] as [string, string, string, string];
-                  next[index] = value;
-                  return next;
-                });
-              }}
-            />
-          </label>
-        ))}
+        {CROP_FIELDS.map((key, index) => {
+          const invalid = crop[index].trim() !== ''
+            && !Number.isFinite(Number(crop[index]));
+          return (
+            <label className="bim-viewrange__field" key={key}>
+              <span>{key}</span>
+              <input
+                className="bim-viewrange__input"
+                type="number"
+                step="any"
+                value={crop[index]}
+                disabled={!enabled}
+                title={`${t('bim.viewrange.crop')} ${key}`}
+                aria-label={`${t('bim.viewrange.crop')} ${key}`}
+                aria-invalid={invalid ? true : undefined}
+                onChange={event => {
+                  const value = event.currentTarget.value;
+                  setCrop(current => {
+                    const next = [...current] as [string, string, string, string];
+                    next[index] = value;
+                    return next;
+                  });
+                }}
+              />
+            </label>
+          );
+        })}
       </div>
       <div className="bim-viewrange__actions">
         <button
           type="button"
           className="concept-panel__action"
+          title={cropApplyTitle}
+          aria-label={cropApplyTitle}
           disabled={!enabled || cropCommand === null}
           onClick={() => { if (cropCommand !== null) shell.runCommand(cropCommand); }}
         >
@@ -144,12 +191,19 @@ export function BimViewRangeBody() {
         <button
           type="button"
           className="concept-panel__action"
+          title={enabled ? t('bim.viewrange.crop_off') : pendingTitle}
+          aria-label={enabled ? t('bim.viewrange.crop_off') : pendingTitle}
           disabled={!enabled || range?.crop == null}
           onClick={() => shell.runCommand('VIEWRANGE CROP OFF')}
         >
           {t('bim.viewrange.crop_off')}
         </button>
       </div>
-    </div>
+      {blockedName === null ? null : (
+        <p className="bim-viewrange__error" role="alert">
+          {t('status.tool_parameter.invalid', { name: blockedName })}
+        </p>
+      )}
+    </section>
   );
 }

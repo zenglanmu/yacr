@@ -40,14 +40,16 @@ export function BimViewTemplatesBody() {
             className="bim-schedule__input bim-viewtemplates__name"
             type="text"
             value={name}
+            title={t('bim.viewtemplates.name')}
             aria-label={t('bim.viewtemplates.name')}
+            aria-invalid={error === null ? undefined : true}
             onChange={event => setName(event.currentTarget.value)}
           />
         </label>
       </div>
       <div className="bim-viewtemplates__list-wrap">
         {templates.length === 0 ? (
-          <p className="concept-panel__hint bim-viewtemplates__empty">
+          <p className="concept-panel__hint bim-viewtemplates__empty" role="status">
             {t('bim.viewtemplates.empty')}
           </p>
         ) : (
@@ -72,6 +74,7 @@ export function BimViewTemplatesBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewtemplates__save"
+          title={saveCommand === null ? t('bim.viewtemplates.invalid') : t('bim.viewtemplates.save')}
           disabled={saveCommand === null}
           onClick={() => {
             if (saveCommand !== null) shell.runCommand(saveCommand);
@@ -82,6 +85,7 @@ export function BimViewTemplatesBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewtemplates__apply"
+          title={applyCommand === null ? t('bim.viewtemplates.invalid') : t('bim.viewtemplates.apply')}
           disabled={applyCommand === null}
           onClick={() => {
             if (applyCommand !== null) shell.runCommand(applyCommand);
@@ -92,6 +96,7 @@ export function BimViewTemplatesBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewtemplates__delete"
+          title={deleteCommand === null ? t('bim.viewtemplates.invalid') : t('bim.viewtemplates.delete')}
           disabled={deleteCommand === null}
           onClick={() => {
             if (deleteCommand !== null) shell.runCommand(deleteCommand);
