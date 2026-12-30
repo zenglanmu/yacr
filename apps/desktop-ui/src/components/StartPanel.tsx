@@ -177,7 +177,7 @@ function FullStartPanel() {
               {recovery.state.kind === 'loading' ? (
                 <div className="recent-files__state recent-files__state--loading" role="status" aria-busy="true">
                   <Icon name="spinner" size={16} className="spin" />
-                  <span className="sr-only">{t('start.recovery')}</span>
+                  <span className="sr-only">{t('fileinfo.row.loading')}</span>
                 </div>
               ) : recovery.state.kind === 'unsupported' ? (
                 <div className="recent-files__state">
@@ -203,6 +203,7 @@ function FullStartPanel() {
                     const saved = entry.savedAtMs > 0
                       ? t('start.recovery_saved', { time: new Date(entry.savedAtMs).toLocaleString() })
                       : '';
+                    const meta = saved ? `${saved} \u00b7 ${revision}` : revision;
                     return (
                       <li key={entry.key}>
                         <button
@@ -217,8 +218,8 @@ function FullStartPanel() {
                             <Icon name="save" size={16} />
                           </span>
                           <span className="recent-files__text">
-                            <span className="recent-files__name">{name}</span>
-                            <span className="recent-files__path">{saved ? `${saved} \u00b7 ${revision}` : revision}</span>
+                            <span className="recent-files__name" title={name}>{name}</span>
+                            <span className="recent-files__path" title={meta}>{meta}</span>
                           </span>
                         </button>
                       </li>
@@ -258,7 +259,7 @@ function FullStartPanel() {
               {recent.state.kind === 'loading' ? (
                 <div className="recent-files__state recent-files__state--loading" role="status" aria-busy="true">
                   <Icon name="spinner" size={16} className="spin" />
-                  <span className="sr-only">{t('start.recent')}</span>
+                  <span className="sr-only">{t('fileinfo.row.loading')}</span>
                 </div>
               ) : recent.state.kind === 'unsupported' ? (
                 <div className="recent-files__state">
@@ -290,13 +291,13 @@ function FullStartPanel() {
                     </div>
                   ) : (
                     <ul className="recent-files__list">
-                      {visibleEntries.map((entry, index) => {
+                      {visibleEntries.map(entry => {
                         const openLabel = t('start.recent_open', { name: entry.displayName });
                         const pinLabel = entry.pinned
                           ? t('start.unpin', { name: entry.displayName })
                           : t('start.pin', { name: entry.displayName });
                         return (
-                          <li key={`${index}:${entry.opaque}`} className="recent-files__item">
+                          <li key={entry.opaque} className="recent-files__item">
                             <button
                               type="button"
                               className="recent-files__row"
@@ -309,7 +310,7 @@ function FullStartPanel() {
                                 <span className="recent-files__icon" aria-hidden="true">
                                   <Icon name="drawing" size={16} />
                                 </span>
-                                <span className="recent-files__name" title={entry.location ?? entry.displayName}>
+                                <span className="recent-files__name" title={entry.location || entry.displayName}>
                                   {entry.displayName}
                                 </span>
                               </span>

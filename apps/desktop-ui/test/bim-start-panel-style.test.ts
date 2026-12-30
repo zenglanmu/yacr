@@ -245,6 +245,7 @@ test('the start page adds no catalog keys; every referenced key already exists i
   const allowed = new Set([
     'app.title',
     'file.open',
+    'fileinfo.row.loading',
     'start.column_file_type',
     'start.column_last_opened',
     'start.column_name',
