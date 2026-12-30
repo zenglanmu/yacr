@@ -359,7 +359,7 @@ export function StatusBar() {
           className="statusbar__space"
           data-space={activeSpaceOf(shell.status).kind}
           title={`${t('status.space.aria')}: ${spaceLabel}`}
-          aria-label={t('status.space.aria')}
+          aria-label={`${t('status.space.aria')}: ${spaceLabel}`}
         >
           {spaceLabel}
         </output>
@@ -373,7 +373,7 @@ export function StatusBar() {
           data-grip-copy={gripBadge.copy ? 'on' : 'off'}
           data-grip-base={gripBadge.basePicking ? 'picking' : gripBadge.base !== null ? 'picked' : 'selected'}
           title={statusBarGripTitle(gripBadge, t)}
-          aria-label={t('status.grip_session.aria')}
+          aria-label={`${t('status.grip_session.aria')}: ${statusBarGripTitle(gripBadge, t)}`}
         >
           <Icon name="select" size={13} />
           <span>{t(gripBadge.labelKey)}</span>
@@ -577,6 +577,7 @@ export function StatusBar() {
         // and the displayed value is read back from `cad_status` — never
         // optimistically mirrored. SCALELISTEDIT stays the scale-list editor.
         <span
+          role="group"
           className="statusbar__scale"
           data-scale-active={annotationScale === null ? 'unset' : scaleNamed ? 'named' : 'fallback'}
           title={t('status.annotation_scale.title')}
@@ -672,7 +673,7 @@ export function StatusBar() {
             className="statusbar__error"
             role="alert"
             title={shell.errorText}
-            aria-label={t('error.status.open')}
+            aria-label={`${t('error.status.open')}: ${bannerText}`}
             onClick={() => reportError({ kind: 'host', message: shell.errorText, detail: shell.errorText })}
           >
             <Icon name="alert" size={13} />
