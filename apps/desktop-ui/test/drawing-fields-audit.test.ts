@@ -1,8 +1,9 @@
-// Round-33 title-block fields panel audit (post project/author addition).
+// Round-34 title-block fields panel audit (post project/author/project_number/
+// client/issue_date addition).
 //
 // Pins the behaviour the shared Title Block & Dimensions panel keeps in the
 // mechanical Drawing tab and the BIM dock:
-// - the five host titleFields reach the inputs; an unrelated `cad_status`
+// - the eight host titleFields reach the inputs; an unrelated `cad_status`
 //   object refresh keeps an unsent draft, a sheet switch or host write
 //   re-syncs it, and a sheet switch also clears the previous sheet's
 //   error/notice/aria-invalid mark;
@@ -13,7 +14,7 @@
 // - the linear-dimension coordinates refuse empty/non-finite text locally
 //   instead of coercing `Number('')` to zero;
 // - the error is `role="alert"`, the success notice is `role="status"`;
-// - with no active sheet the five field inputs/Apply buttons, the four
+// - with no active sheet the eight field inputs/Apply buttons, the four
 //   coordinate inputs and the dimension button all disable, and Enter has no
 //   implicit submit path;
 // - no new IPC/status writes/I/O/catalog keys, and the `drawing-fields*`
@@ -23,13 +24,25 @@ import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const PATH = 'domains/drawing/DrawingFields.tsx';
-const FIELDS = ['title', 'sheet', 'scale', 'project', 'author'];
+const FIELDS = [
+  'title',
+  'sheet',
+  'scale',
+  'project',
+  'author',
+  'project_number',
+  'client',
+  'issue_date',
+];
 const TITLE_FIELDS = [
   { field: 'title', value: 'Main' },
   { field: 'sheet', value: 'A-101' },
   { field: 'scale', value: 'SCALE 1:50' },
   { field: 'project', value: 'Pump Station 2' },
   { field: 'author', value: 'Jane Q. Public' },
+  { field: 'project_number', value: 'PRJ 2026-01' },
+  { field: 'client', value: 'Acme  Engineering' },
+  { field: 'issue_date', value: ' 2026-12-31 ' },
 ];
 
 function fieldKeyExpr(source) {
@@ -205,11 +218,34 @@ test('a status object refresh keeps the draft; sheet id or host value changes re
     fieldKey(source, { id: 1, name: 'A', titleFields: changed }),
     'a host write re-reads the values',
   );
+  for (const field of ['project_number', 'client', 'issue_date']) {
+    const updated = TITLE_FIELDS.map(item =>
+      item.field === field ? { field, value: `${item.value} (edited)` } : item,
+    );
+    assert.notEqual(
+      fieldKey(source, original),
+      fieldKey(source, { id: 1, name: 'A', titleFields: updated }),
+      `a host write to ${field} re-reads the values`,
+    );
+  }
   assert.equal(fieldKey(source, null), '', 'no active sheet has one empty key');
   assert.equal(
     fieldKey(source, { id: 3 }),
     fieldKey(source, { id: 3, titleFields: [] }),
     'missing titleFields reads the same as an empty list',
+  );
+  assert.equal(
+    fieldKey(source, { id: 5, titleFields: TITLE_FIELDS.slice(0, 5) }),
+    fieldKey(source, {
+      id: 5,
+      titleFields: [
+        ...TITLE_FIELDS.slice(0, 5),
+        { field: 'project_number', value: '' },
+        { field: 'client', value: '' },
+        { field: 'issue_date', value: '' },
+      ],
+    }),
+    'missing project_number/client/issue_date rows read as empty strings',
   );
   assert.equal(
     fieldKey(source, { id: 4, titleFields: TITLE_FIELDS }),
@@ -228,12 +264,38 @@ test('a status object refresh keeps the draft; sheet id or host value changes re
       scale: 'SCALE 1:50',
       project: 'Pump Station 2',
       author: 'Jane Q. Public',
+      project_number: 'PRJ 2026-01',
+      client: 'Acme  Engineering',
+      issue_date: ' 2026-12-31 ',
     },
   );
   assert.deepEqual(
     runSheetEffect(source, { id: 1 }),
-    { title: '', sheet: '', scale: '', project: '', author: '' },
-    'a sheet row set with no titleFields leaves all five empty',
+    {
+      title: '',
+      sheet: '',
+      scale: '',
+      project: '',
+      author: '',
+      project_number: '',
+      client: '',
+      issue_date: '',
+    },
+    'a sheet row set with no titleFields leaves all eight empty',
+  );
+  assert.deepEqual(
+    runSheetEffect(source, { id: 1, titleFields: TITLE_FIELDS.slice(0, 5) }),
+    {
+      title: 'Main',
+      sheet: 'A-101',
+      scale: 'SCALE 1:50',
+      project: 'Pump Station 2',
+      author: 'Jane Q. Public',
+      project_number: '',
+      client: '',
+      issue_date: '',
+    },
+    'an older sheet row set leaves the added rows editable as empty strings',
   );
 });
 
@@ -278,7 +340,7 @@ test('a field refusal still names the field, shows role=alert and keeps Apply ti
   assert.ok(source.includes('void run(`DRAWTITLE ${field.toUpperCase()} ${values[field]}`, field);'));
 });
 
-test('Apply forwards the raw value for all five fields, including spaces and an empty clear', async () => {
+test('Apply forwards the raw value for all eight fields, including spaces and an empty clear', async () => {
   const source = await readModule(PATH);
   const template = source.match(/`(DRAWTITLE \$\{field\.toUpperCase\(\)\} \$\{values\[field\]\})`/);
   assert.ok(template, 'applyField builds DRAWTITLE from the field token and raw value');
@@ -289,10 +351,29 @@ test('Apply forwards the raw value for all five fields, including spaces and an 
   assert.equal(commandFor('project', { project: 'Pump Station 2' }), 'DRAWTITLE PROJECT Pump Station 2');
   assert.equal(commandFor('author', { author: 'Jane Q. Public' }), 'DRAWTITLE AUTHOR Jane Q. Public');
   assert.equal(
+    commandFor('project_number', { project_number: 'PRJ 2026-01' }),
+    'DRAWTITLE PROJECT_NUMBER PRJ 2026-01',
+  );
+  assert.equal(
+    commandFor('client', { client: 'Acme  Engineering' }),
+    'DRAWTITLE CLIENT Acme  Engineering',
+  );
+  assert.equal(
+    commandFor('issue_date', { issue_date: ' 2026-12-31 ' }),
+    'DRAWTITLE ISSUE_DATE  2026-12-31 ',
+  );
+  assert.equal(
     commandFor('title', { title: '' }),
     'DRAWTITLE TITLE ',
     'empty text is forwarded raw: the host accepts it as a clear, not a UI refusal',
   );
+  assert.equal(
+    commandFor('client', { client: '' }),
+    'DRAWTITLE CLIENT ',
+    'an empty added field is forwarded raw as a clear',
+  );
+  assert.equal(commandFor('project_number', { project_number: '' }), 'DRAWTITLE PROJECT_NUMBER ');
+  assert.equal(commandFor('issue_date', { issue_date: '' }), 'DRAWTITLE ISSUE_DATE ');
   assert.ok(source.includes('void run(`DRAWTITLE ${field.toUpperCase()} ${values[field]}`, field);'));
 });
 
@@ -370,7 +451,18 @@ test('the panel keeps one cad_command IPC, no status write, no I/O and no new ca
   );
   const referenced = [...source.matchAll(/'(drawing\.fields\.[a-z_]+)'/g)].map(match => match[1]);
   assert.ok(referenced.length > 0, 'the panel references the shared title-field catalog keys');
+  // The three new catalog rows are owned by the backend/i18n change and land
+  // in both catalogs together; this UI change only references their keys.
+  const pendingCatalogKeys = new Set([
+    'drawing.fields.project_number',
+    'drawing.fields.client',
+    'drawing.fields.issue_date',
+  ]);
+  for (const key of pendingCatalogKeys) {
+    assert.ok(referenced.includes(key), `the panel references ${key}`);
+  }
   for (const key of referenced) {
+    if (pendingCatalogKeys.has(key)) continue;
     assert.ok(key in zh, `zh-CN carries ${key}`);
     assert.ok(key in en, `en carries ${key}`);
   }

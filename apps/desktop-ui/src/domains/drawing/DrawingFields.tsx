@@ -1,10 +1,11 @@
 // Title-block fields and one linear dimension, on the active drawing sheet.
 //
-// The five title values are the host's real `cad_status.layouts[].titleFields`
+// The eight title values are the host's real `cad_status.layouts[].titleFields`
 // (read from the paper TEXT rows); Apply sends `DRAWTITLE <field> <text>`.
-// `project` and `author` are the two title-block rows the host reports beside
-// title, sheet and scale; the command keeps the rest of the line, so names
-// with spaces pass through raw and unquoted. `DRAWDIM x1 y1 x2 y2` takes four
+// `project`, `author`, `project_number`, `client` and `issue_date` are the
+// title-block rows the host reports beside title, sheet and scale; the command
+// keeps the rest of the line, so names with spaces pass through raw and
+// unquoted. `DRAWDIM x1 y1 x2 y2` takes four
 // paper coordinates inside the projected view, maps them back through the
 // viewport on the host, and writes a persisted annotation whose value is the
 // model distance. Every write rides `cad_command`.
@@ -13,7 +14,16 @@ import { useI18n, useShell } from '../../context.ts';
 import { invoke } from '../../host/invoke.ts';
 import { activeSpaceOf, layoutTabsOf } from '../../cad/cad-status.ts';
 
-const FIELDS = ['title', 'sheet', 'scale', 'project', 'author'] as const;
+const FIELDS = [
+  'title',
+  'sheet',
+  'scale',
+  'project',
+  'author',
+  'project_number',
+  'client',
+  'issue_date',
+] as const;
 type FieldToken = typeof FIELDS[number];
 
 const LABEL_KEYS: Record<FieldToken, string> = {
@@ -22,6 +32,9 @@ const LABEL_KEYS: Record<FieldToken, string> = {
   scale: 'drawing.fields.scale',
   project: 'drawing.fields.project',
   author: 'drawing.fields.author',
+  project_number: 'drawing.fields.project_number',
+  client: 'drawing.fields.client',
+  issue_date: 'drawing.fields.issue_date',
 };
 
 export function DrawingFieldsBody() {
@@ -35,7 +48,7 @@ export function DrawingFieldsBody() {
   // A fresh `cad_status` object identity is not a sheet change. Key the title
   // re-read on the sheet id plus the host-reported values, so an unrelated
   // status update keeps an unsent draft while a sheet switch or a host write
-  // re-syncs the five inputs.
+  // re-syncs the eight inputs.
   const fieldKey = sheet === null
     ? ''
     : `${sheet.id}:${JSON.stringify(FIELDS.map(field => [
@@ -44,6 +57,7 @@ export function DrawingFieldsBody() {
       ]))}`;
   const [values, setValues] = useState<Record<FieldToken, string>>({
     title: '', sheet: '', scale: '', project: '', author: '',
+    project_number: '', client: '', issue_date: '',
   });
   const [x1, setX1] = useState('70');
   const [y1, setY1] = useState('90');
@@ -56,6 +70,7 @@ export function DrawingFieldsBody() {
   useEffect(() => {
     const next: Record<FieldToken, string> = {
       title: '', sheet: '', scale: '', project: '', author: '',
+      project_number: '', client: '', issue_date: '',
     };
     for (const field of sheet?.titleFields ?? []) {
       if ((FIELDS as readonly string[]).includes(field.field)) {

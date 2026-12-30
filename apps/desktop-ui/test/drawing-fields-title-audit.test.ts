@@ -1,23 +1,36 @@
-// Round-32 title-block audit: the shared Title Block & Dimensions panel edits
-// the five title-block fields the host reports, including the two rows the
-// backend added (`project` and `author`; wire tokens `project` / `author`).
-// The panel reads `cad_status.layouts[].titleFields` and writes through the
-// existing `cad_command` lane with `DRAWTITLE PROJECT <value>` /
-// `DRAWTITLE AUTHOR <value>`. This suite pins the field order, the status
-// mapping, the exact command text, the catalog-key references, the accessible
-// names and the source hygiene (no new IPC, no status writes, no I/O).
+// Round-34 title-block audit: the shared Title Block & Dimensions panel edits
+// the eight title-block fields the host reports, including the five rows the
+// backend added (`project`, `author`, `project_number`, `client` and
+// `issue_date`; wire tokens `project` / `author` / `project_number` /
+// `client` / `issue_date`). The panel reads
+// `cad_status.layouts[].titleFields` and writes through the existing
+// `cad_command` lane. This suite pins the field order, the label-key mapping,
+// the status mapping, the exact command text, the accessible names and the
+// source hygiene (no new IPC, no status writes, no I/O).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readCatalog, readModule } from './helpers.ts';
 
 const PATH = 'domains/drawing/DrawingFields.tsx';
-const FIELDS = ['title', 'sheet', 'scale', 'project', 'author'];
+const FIELDS = [
+  'title',
+  'sheet',
+  'scale',
+  'project',
+  'author',
+  'project_number',
+  'client',
+  'issue_date',
+];
 const LABEL_KEYS = [
   'drawing.fields.title',
   'drawing.fields.sheet',
   'drawing.fields.scale',
   'drawing.fields.project',
   'drawing.fields.author',
+  'drawing.fields.project_number',
+  'drawing.fields.client',
+  'drawing.fields.issue_date',
 ];
 
 function fieldTokens(source: string): string[] {
@@ -28,7 +41,15 @@ function fieldTokens(source: string): string[] {
 
 function emptyMap(literal: string): Record<string, string> {
   return Object.fromEntries(
-    [...literal.matchAll(/([a-z]+):\s*'([^']*)'/g)].map(item => [item[1], item[2]]),
+    [...literal.matchAll(/([a-z_]+):\s*'([^']*)'/g)].map(item => [item[1], item[2]]),
+  );
+}
+
+function labelKeys(source: string): Record<string, string> {
+  const match = source.match(/const LABEL_KEYS: Record<FieldToken, string> = \{([\s\S]*?)\n\};/);
+  assert.ok(match, 'LABEL_KEYS stays a literal record');
+  return Object.fromEntries(
+    [...match[1].matchAll(/([a-z_]+):\s*'([^']+)'/g)].map(item => [item[1], item[2]]),
   );
 }
 
@@ -52,13 +73,19 @@ function runEffect(body: string, fields: string[], sheet: unknown): Record<strin
   return captured;
 }
 
-test('the title-block panel lists the five fields in title-sheet-scale-project-author order', async () => {
+test('the title-block panel lists the eight fields in title-sheet-scale-project-author-project_number-client-issue_date order', async () => {
   const source = await readModule(PATH);
   assert.deepEqual(fieldTokens(source), FIELDS);
+  assert.equal(FIELDS.length, 8, 'eight host title fields');
 });
 
-test('every field resolves its own catalog key, including project and author', async () => {
+test('every field resolves its own catalog key, including the five added rows', async () => {
   const source = await readModule(PATH);
+  assert.deepEqual(
+    labelKeys(source),
+    Object.fromEntries(FIELDS.map(field => [field, `drawing.fields.${field}`])),
+    'LABEL_KEYS maps all eight tokens to their catalog keys',
+  );
   for (const key of LABEL_KEYS) {
     assert.ok(source.includes(`'${key}'`), `missing title-field label key ${key}`);
   }
@@ -80,18 +107,18 @@ test('both catalogs carry the project and author title-field keys with exact cop
   assert.equal(en['drawing.fields.author'], 'Author');
 });
 
-test('the status mapping reads project and author from titleFields and defaults missing fields to empty', async () => {
+test('the status mapping reads all eight fields from titleFields and defaults missing fields to empty', async () => {
   const source = await readModule(PATH);
   const fields = fieldTokens(source);
   const empty = Object.fromEntries(FIELDS.map(field => [field, '']));
 
   const initial = source.match(/useState<Record<FieldToken, string>>\(\{([^}]*)\}\)/);
   assert.ok(initial, 'the value state keeps a literal initial record');
-  assert.deepEqual(emptyMap(initial[1]), empty, 'all five values start empty');
+  assert.deepEqual(emptyMap(initial[1]), empty, 'all eight values start empty');
 
   const next = source.match(/const next: Record<FieldToken, string> = \{([^}]*)\};/);
   assert.ok(next, 'the sheet effect resets to a literal record');
-  assert.deepEqual(emptyMap(next[1]), empty, 'each re-read starts from five empty values');
+  assert.deepEqual(emptyMap(next[1]), empty, 'each re-read starts from eight empty values');
 
   const body = sheetEffect(source);
   const mapped = runEffect(body, fields, {
@@ -101,6 +128,9 @@ test('the status mapping reads project and author from titleFields and defaults 
       { field: 'scale', value: 'SCALE 1:50' },
       { field: 'project', value: 'Pump Station 2' },
       { field: 'author', value: 'Jane Q. Public' },
+      { field: 'project_number', value: 'PRJ 2026-01' },
+      { field: 'client', value: 'Acme  Engineering' },
+      { field: 'issue_date', value: ' 2026-12-31 ' },
     ],
   });
   assert.deepEqual(mapped, {
@@ -109,6 +139,9 @@ test('the status mapping reads project and author from titleFields and defaults 
     scale: 'SCALE 1:50',
     project: 'Pump Station 2',
     author: 'Jane Q. Public',
+    project_number: 'PRJ 2026-01',
+    client: 'Acme  Engineering',
+    issue_date: ' 2026-12-31 ',
   });
 
   const legacy = runEffect(body, fields, {
@@ -124,13 +157,16 @@ test('the status mapping reads project and author from titleFields and defaults 
     scale: 'SCALE 1:1',
     project: '',
     author: '',
-  }, 'an older titleFields row set leaves project/author empty, not invented');
+    project_number: '',
+    client: '',
+    issue_date: '',
+  }, 'an older titleFields row set leaves the added rows empty, not invented');
 
   assert.deepEqual(runEffect(body, fields, {}), empty);
   assert.deepEqual(runEffect(body, fields, null), empty);
 });
 
-test('Apply sends DRAWTITLE PROJECT/AUTHOR with the raw value, spaces preserved and unquoted', async () => {
+test('Apply sends each token with the raw value, spaces preserved and unquoted', async () => {
   const source = await readModule(PATH);
   const template = source.match(/`(DRAWTITLE \$\{field\.toUpperCase\(\)\} \$\{values\[field\]\})`/);
   assert.ok(template, 'applyField builds DRAWTITLE from the field token and raw value');
@@ -138,6 +174,24 @@ test('Apply sends DRAWTITLE PROJECT/AUTHOR with the raw value, spaces preserved 
   assert.equal(commandFor('title', { title: 'Main' }), 'DRAWTITLE TITLE Main');
   assert.equal(commandFor('project', { project: 'Pump Station 2' }), 'DRAWTITLE PROJECT Pump Station 2');
   assert.equal(commandFor('author', { author: 'Jane Q. Public' }), 'DRAWTITLE AUTHOR Jane Q. Public');
+  assert.equal(
+    commandFor('project_number', { project_number: 'PRJ 2026-01' }),
+    'DRAWTITLE PROJECT_NUMBER PRJ 2026-01',
+  );
+  assert.equal(
+    commandFor('client', { client: 'Acme  Engineering' }),
+    'DRAWTITLE CLIENT Acme  Engineering',
+  );
+  assert.equal(
+    commandFor('issue_date', { issue_date: ' 2026-12-31 ' }),
+    'DRAWTITLE ISSUE_DATE  2026-12-31 ',
+    'the raw value keeps its edge spaces without quoting',
+  );
+  assert.equal(
+    commandFor('client', { client: '' }),
+    'DRAWTITLE CLIENT ',
+    'an empty value stays an unquoted clear',
+  );
   assert.equal(
     commandFor('author', { author: '  Jane  Q.  Public  ' }),
     'DRAWTITLE AUTHOR   Jane  Q.  Public  ',
@@ -166,7 +220,7 @@ test('the field inputs and Apply buttons expose accessible names, titles and an 
     source.includes("title={`${t('drawing.fields.apply')} ${label}`}"),
     'each Apply title names the field it writes',
   );
-  assert.equal(FIELDS.length, 5, 'five fields share the mapped Apply button');
+  assert.equal(FIELDS.length, 8, 'eight fields share the mapped Apply button');
 });
 
 test('the panel adds no IPC channel, no status write, no storage, no I/O and no hardcoded copy', async () => {
