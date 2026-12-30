@@ -458,6 +458,12 @@ pub struct CadStatus {
     /// lists them from this projection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view_filters: Option<Vec<String>>,
+    /// The session's active view-filter names (sorted by name, unique), or
+    /// **absent** when no view filter is active (or on an older host). Additive:
+    /// the BIM View Filters panel highlights the active rows from this
+    /// projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_view_filters: Option<Vec<String>>,
     /// The document's stored global parameters (`tables/global-parameters.json`
     /// rows, sorted by name) as `name = value` entries, or **absent** when the
     /// document stores no global parameters (or on an older host). Additive:

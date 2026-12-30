@@ -121,7 +121,7 @@ fn design_options_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_view_filters_is_minor_one_hundred_eight() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 112);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 113);
     let rows = filter_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 108);

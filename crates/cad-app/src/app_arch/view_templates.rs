@@ -1,8 +1,9 @@
 //! `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`: named
 //! view templates (`tables/view-templates.json`, `.ymodel` minor 106; a saved
-//! row records the session detail level and therefore requires minor 112).
+//! row records the session detail level and active view filters and therefore
+//! requires minor 113).
 //!
-//! A template captures five pieces of current view state:
+//! A template captures six pieces of current view state:
 //!
 //! * the session 3D-body visual style (`session.view_extras.visual_style`,
 //!   stored as its canonical `VisualStyleToken` spellings `SHADED`, `WIREFRAME`
@@ -18,6 +19,11 @@
 //!   stored as its lower-case `DetailLevel::as_token()` spelling `coarse`,
 //!   `medium` or `fine`). New saves always write the key (minor 112); old rows
 //!   without the key stay readable and APPLY leaves the session level untouched.
+//! * the session's active view-filter names (`session.active_view_filters`,
+//!   sorted and unique). New saves always write the `filters` array (even when
+//!   empty, raising the row to minor 113); old rows without the key stay
+//!   readable and APPLY leaves the active filter list and the session hidden
+//!   set untouched.
 //!
 //! # Actions
 //!
@@ -37,16 +43,31 @@
 //!   the active annotation scale to the drawing header (`CANNOSCALE`'s setter;
 //!   one header revision, no undo step). A stored scale name that does not
 //!   resolve in the drawing's `ACAD_SCALELIST` refuses the whole command with
-//!   `viewtemplate.scale` and zero state changes. A template with `scale: null`
-//!   or `view_range: null` records "not captured" and leaves the current value
-//!   untouched. Because the display and header writers are two separate
-//!   database writes, an APPLY that changes both raises two revisions and
-//!   records one undo step for the display write; when neither changes, no
+//!   `viewtemplate.scale` and zero state changes. Every filter name stored in
+//!   `filters` must resolve in the drawing's `tables/view-filters.json`; a
+//!   missing name (or missing table) refuses the whole command with
+//!   `viewtemplate.filter_missing` and zero state changes. A template with
+//!   `scale: null` or `view_range: null` records "not captured" and leaves the
+//!   current value untouched. Because the display and header writers are two
+//!   separate database writes, an APPLY that changes both raises two revisions
+//!   and records one undo step for the display write; when neither changes, no
 //!   revision is raised. Answers `viewtemplate.applied`.
 //!   The stored detail level is applied to the session with the visual style;
 //!   an old template row without `detail_level` is reported as skipped (not
 //!   recorded) and leaves the current detail level unchanged. The session
 //!   write raises no revision.
+//!   The stored filter list is applied to the session after the other fields:
+//!   for each name the current drawing's filter matches BIM elements (the same
+//!   `ViewFilter::matches` semantics as `VIEWFILTER APPLY`) and their model-space
+//!   `SelectionRef`s are inserted into `session.hidden_entities` (no document
+//!   write, no revision); the session active filter list is **replaced** with
+//!   the template's list (even when `filters` is empty). This is deliberately
+//!   additive for the hidden set: existing hidden entities from previously
+//!   applied filters are not un-hidden (the hidden set has no per-filter
+//!   attribution), so `VIEWFILTER CLEAR` or `UNISOLATEOBJECTS` is needed to
+//!   clear them. An old template row without `filters` is reported as skipped
+//!   (not recorded); its APPLY leaves both the active filter list and the
+//!   hidden set unchanged.
 //! * `DELETE <name>`: remove the row; an empty table drops the slot (`None`),
 //!   one revision, no undo step; an absent name refuses `viewtemplate.not_found`.
 //!   Answers `viewtemplate.deleted`.
@@ -180,6 +201,9 @@ impl Application {
                 .get(&command.viewport)
                 .and_then(|viewport| viewport.view_range);
             let detail_level = session.view_extras.detail_level().as_token().to_string();
+            let mut filters = session.active_view_filters.clone();
+            filters.sort();
+            filters.dedup();
             let template = ViewTemplate::new_with_detail_level(
                 name,
                 visual_style,
@@ -189,6 +213,7 @@ impl Application {
                 view_range,
                 Some(detail_level),
             )
+            .and_then(|template| template.with_filters(Some(filters)))
             .map_err(|error| invalid("viewtemplate.template", error.to_string()))?;
             (drawing.view_templates(), template)
         };
@@ -292,6 +317,50 @@ impl Application {
             }
             _ => None,
         };
+        // Resolve every stored filter name before touching any state: a
+        // missing filter (or missing table) refuses the whole APPLY. Matching
+        // is pure, so the hidden-set inserts happen after the other writes.
+        let filter_plan: Option<Vec<(String, Vec<cad_domain::EntityId>)>> = match &template.filters
+        {
+            Some(names) => {
+                let filters = drawing.view_filters();
+                let mut plan = Vec::with_capacity(names.len());
+                for name in names {
+                    let filter = filters
+                        .as_ref()
+                        .and_then(|table| table.get(name))
+                        .ok_or_else(|| {
+                            invalid(
+                                "viewtemplate.filter_missing",
+                                format!(
+                                    "view template `{}` stores view filter {:?}, which is \
+                                         not in this drawing's tables/view-filters.json; \
+                                         nothing was changed",
+                                    template.name, name
+                                ),
+                            )
+                        })?;
+                    let matched: Vec<cad_domain::EntityId> = drawing
+                        .bim_elements()
+                        .iter()
+                        .filter(|(_, element)| filter.matches(element))
+                        .map(|(id, _)| *id)
+                        .collect();
+                    plan.push((name.clone(), matched));
+                }
+                Some(plan)
+            }
+            None => None,
+        };
+        let filter_matched: usize = filter_plan
+            .as_ref()
+            .map(|plan| plan.iter().map(|(_, matched)| matched.len()).sum())
+            .unwrap_or(0);
+        let filter_name_count = template
+            .filters
+            .as_ref()
+            .map(|names| names.len())
+            .unwrap_or(0);
         let current_display = drawing.display_settings();
         let mut next_display = current_display;
         next_display.shadows.enabled = template.shadows_enabled;
@@ -406,15 +475,43 @@ impl Application {
         } else {
             "unchanged"
         };
+        // Apply the template's active view filters last. The active list is
+        // replaced with the template's list; the session hidden set is additive
+        // (existing hiding is never undone by an APPLY).
+        let filters_status = match &filter_plan {
+            Some(plan) => {
+                let mut newly_hidden = 0_usize;
+                for (_, matched) in plan {
+                    for entity in matched {
+                        let reference = crate::selection::model_ref(command.document, *entity);
+                        if session.hidden_entities.insert(reference) {
+                            newly_hidden += 1;
+                        }
+                    }
+                }
+                if newly_hidden > 0 {
+                    session.begin_selecting();
+                }
+                if let Some(names) = &template.filters {
+                    session.replace_active_view_filters(names.iter().cloned());
+                }
+                format!(
+                    "applied {filter_name_count} filter(s), matched {filter_matched}, newly \
+                     hidden {newly_hidden}; existing hidden entities are not cleared"
+                )
+            }
+            None => "skipped (not recorded)".to_string(),
+        };
         let mut message = format!(
             "VIEWTEMPLATE: applied `{}` (visual style {}, shadows {}, scale {}, view range {}, \
-             detail level {})",
+             detail level {}, filters {})",
             template.name,
             style_status,
             shadows_status,
             scale_status,
             view_range_status,
-            detail_status
+            detail_status,
+            filters_status
         );
         if !wrote_document {
             message.push_str("; no document state was written");
@@ -530,10 +627,15 @@ fn describe_saved(template: &ViewTemplate) -> String {
         None => "unset".to_string(),
     };
     let detail_level = template.detail_level.as_deref().unwrap_or("unset");
+    let filters = match &template.filters {
+        Some(list) if list.is_empty() => "none".to_string(),
+        Some(list) => format!("{} filter(s)", list.len()),
+        None => "none".to_string(),
+    };
     format!(
         "VIEWTEMPLATE: saved `{}` (visual style {}, shadows {}, cast {}, scale {}, view range {}, \
-         detail level {})",
-        template.name, template.visual_style, shadows, cast, scale, range, detail_level
+         detail level {}, filters {})",
+        template.name, template.visual_style, shadows, cast, scale, range, detail_level, filters
     )
 }
 

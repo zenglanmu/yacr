@@ -5,6 +5,7 @@ use super::super::super::*;
 use super::super::test_support::*;
 use crate::session::status::{document_capabilities, DocumentCapabilities};
 
+mod active_view_filter_projection;
 mod advertised_capabilities;
 mod design_options_projection;
 mod document_capabilities_follow_the_host_flags_and;
@@ -18,6 +19,12 @@ mod sheet_format_projection;
 mod view_filter_projection;
 mod view_template_projection;
 mod workset_projection;
+pub(crate) use active_view_filter_projection::{
+    active_view_filters_is_absent_without_a_document,
+    active_view_filters_is_absent_without_applied_filters,
+    active_view_filters_tracks_apply_delete_and_clear,
+    view_template_apply_projects_the_templates_active_filters,
+};
 pub(crate) use advertised_capabilities::{
     a_recovery_snapshot_offer_reaches_the_user_but_ordinary_status_does_not,
     advertised_capabilities, blank_status_reports_no_document_capabilities,

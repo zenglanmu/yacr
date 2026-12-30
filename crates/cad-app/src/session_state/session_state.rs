@@ -47,6 +47,11 @@ pub struct SessionState {
     pub layer_overrides: LayerOverrideSet,
     /// Session hidden set (`HIDEOBJECTS`/`ISOLATEOBJECTS`); never persisted; filtered from picking and published as `OverlayInputs.hidden`.
     pub hidden_entities: SelectionSet,
+    /// Session active view-filter names (`VIEWFILTER APPLY`/`CLEAR`/
+    /// `DELETE`; `VIEWTEMPLATE APPLY`); never persisted. Kept strictly sorted
+    /// and unique; projected as `cad_status.activeViewFilters`. An empty list
+    /// projects as absent (`None`).
+    pub active_view_filters: Vec<String>,
     /// Bounded session-only in-place block edit (`REFEDIT`); contract: [`crate::app_refedit`].
     pub refedit: RefEditSession,
     /// The `SSX` Express-Tool selection filter being edited; session-only and applied by replacing [`Self::selection`].

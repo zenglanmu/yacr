@@ -579,4 +579,12 @@
 /// `106`; a document with any detail-bearing row is stamped `112`. A pre-112
 /// reader would drop the saved detail level, so the read gate refuses a
 /// lower-minor archive carrying such a row.
-pub const FORMAT_MINOR: u32 = 112;
+///
+/// `113` extends `tables/view-templates.json` row objects with an optional
+/// `filters` array of active view-filter names. Rows without the field keep
+/// the pre-113 shape and a table of only such rows still writes its lower
+/// tier; a document with any filter-bearing row is stamped `113` (the
+/// `VIEWTEMPLATE SAVE` command always records the array, even when empty). A
+/// pre-113 reader would drop the captured filter list, so the read gate
+/// refuses a lower-minor archive carrying such a row.
+pub const FORMAT_MINOR: u32 = 113;

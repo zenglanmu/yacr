@@ -126,6 +126,7 @@ impl CadSession {
         let worksets = projected.worksets;
         let view_templates = projected.view_templates;
         let view_filters = projected.view_filters;
+        let active_view_filters = projected.active_view_filters;
         let keynote_library = projected.keynote_library;
         let global_parameters = projected.global_parameters;
         let active_design_option = projected.active_design_option;
@@ -930,6 +931,10 @@ impl CadSession {
         // sorted by name), or absent without a table/document. The BIM View
         // Filters panel lists them from this projection.
         status.view_filters = view_filters;
+        // The session's active view-filter names (sorted, unique), or absent
+        // when no filter is active. The BIM View Filters panel highlights the
+        // active rows from this session projection.
+        status.active_view_filters = active_view_filters;
         // The document's keynote library (`tables/keynote-library.json` rows,
         // sorted by key, `key = text`), or absent without a table/document.
         // The BIM Keynote Library panel lists them from this projection.

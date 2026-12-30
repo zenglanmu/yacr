@@ -162,6 +162,7 @@ fn save_captures_the_default_medium_detail_and_apply_restores_it() {
     assert!(snapshot.has_view_template_detail_level());
     let rows = snapshot.tables.get(TableKind::ViewTemplates).unwrap();
     assert_eq!(rows[0]["detail_level"], serde_json::json!("medium"));
+    assert_eq!(rows[0]["filters"], serde_json::json!([]));
 
     set_detail(&mut app, &mut session, DetailLevel::Fine);
     assert_eq!(session.view_extras.detail_level(), DetailLevel::Fine);
@@ -195,6 +196,7 @@ fn detail_fine_is_saved_and_later_restored_by_apply() {
         .unwrap()
         .to_vec();
     assert_eq!(rows[0]["detail_level"], serde_json::json!("fine"));
+    assert_eq!(rows[0]["filters"], serde_json::json!([]));
 
     set_detail(&mut app, &mut session, DetailLevel::Coarse);
     let outcome = run(&mut app, &mut session, "APPLY", Some("Fine")).expect("APPLY Fine");
@@ -230,6 +232,7 @@ fn an_old_template_without_detail_level_leaves_the_current_level_unchanged() {
         .unwrap()
         .to_vec();
     assert!(rows[0].get("detail_level").is_none(), "{:?}", rows[0]);
+    assert!(rows[0].get("filters").is_none(), "{:?}", rows[0]);
     assert!(!snapshot(&app).has_view_template_detail_level());
 
     set_detail(&mut app, &mut session, DetailLevel::Fine);
@@ -296,6 +299,7 @@ fn saving_over_an_old_template_records_detail_level_with_the_other_fields() {
     assert_eq!(rows[0]["shadows_cast"], serde_json::json!(false));
     assert_eq!(rows[0]["scale"], serde_json::json!("1:100"));
     assert_eq!(rows[0]["detail_level"], serde_json::json!("fine"));
+    assert_eq!(rows[0]["filters"], serde_json::json!([]));
     assert_eq!(rows[0]["view_range"]["top"], serde_json::json!(2400.0));
     assert!(stored(&app)
         .unwrap()
@@ -389,8 +393,10 @@ fn old_and_new_rows_round_trip_through_save_and_reopen() {
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0]["name"], serde_json::json!("Fine"));
     assert_eq!(rows[0]["detail_level"], serde_json::json!("fine"));
+    assert_eq!(rows[0]["filters"], serde_json::json!([]));
     assert_eq!(rows[1]["name"], serde_json::json!("Legacy"));
     assert!(rows[1].get("detail_level").is_none(), "{:?}", rows[1]);
+    assert!(rows[1].get("filters").is_none(), "{:?}", rows[1]);
 
     let mut reopened = HostController::with_blank_document([800.0, 600.0]).expect("reopen");
     reopened

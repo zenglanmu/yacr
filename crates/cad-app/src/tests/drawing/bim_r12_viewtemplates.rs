@@ -257,6 +257,8 @@ fn save_captures_the_current_view_state() {
         Some(range(2400.0, true)),
         Some("medium".into()),
     )
+    .unwrap()
+    .with_filters(Some(Vec::new()))
     .unwrap()])
     .unwrap();
     assert_eq!(stored(&app), Some(expected));
@@ -273,6 +275,7 @@ fn save_captures_the_current_view_state() {
     assert_eq!(rows[0]["shadows_cast"], serde_json::json!(false));
     assert_eq!(rows[0]["scale"], serde_json::json!("1:100"));
     assert_eq!(rows[0]["detail_level"], serde_json::json!("medium"));
+    assert_eq!(rows[0]["filters"], serde_json::json!([]));
 }
 
 #[test]
@@ -294,6 +297,7 @@ fn save_without_range_or_scale_stores_nulls() {
     assert_eq!(rows[0]["scale"], serde_json::json!(null));
     assert_eq!(rows[0]["view_range"], serde_json::json!(null));
     assert_eq!(rows[0]["detail_level"], serde_json::json!("medium"));
+    assert_eq!(rows[0]["filters"], serde_json::json!([]));
 }
 
 #[test]

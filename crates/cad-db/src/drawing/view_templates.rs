@@ -1,6 +1,6 @@
 //! Document-level view templates (`tables/view-templates.json`, `.ymodel`
 //! minor 106; a row carrying an optional `detail_level` token requires minor
-//! 112).
+//! 112 and a row carrying an optional `filters` array requires minor 113).
 //!
 //! The table holds one row array of named view-state templates, sorted by
 //! `name`:
@@ -20,7 +20,8 @@
 //!       "depth": -1200.0,
 //!       "crop": null
 //!     },
-//!     "detail_level": "medium"
+//!     "detail_level": "medium",
+//!     "filters": ["Filter A", "Filter B"]
 //!   }
 //! ]
 //! ```
@@ -49,13 +50,22 @@
 //!   three strings. Only rows carrying the key require `.ymodel` minor 112 (a
 //!   table of rows without it keeps minor 106); the read gate is owned by
 //!   `cad-store-zip` through `DocumentSnapshot::has_view_template_detail_level`.
+//! * `filters` is an optional captured list of active view-filter names (the
+//!   session's active view-filter list at `VIEWTEMPLATE SAVE`). Old rows omit
+//!   the key and decode as `None`; a row that stores the key must hold a JSON
+//!   array of `0..=64` names, each `1..=64` characters, trimmed, free of
+//!   control characters, strictly sorted by name with no duplicates. Only rows
+//!   carrying the key require `.ymodel` minor 113 (a table of rows without it
+//!   keeps its lower minor); the read gate is owned by `cad-store-zip` through
+//!   `DocumentSnapshot::has_view_template_filters`.
 //!
 //! The codec is strict: a present table must hold at least one row, every row
 //! object must carry exactly the six keys (`name`, `visual_style`,
 //! `shadows_enabled`, `shadows_cast`, `scale`, `view_range`) plus the optional
-//! seventh key `detail_level`, `scale` is a string or `null`, `view_range` is
-//! an object or `null`, unknown/missing keys and malformed values are refused
-//! rather than defaulted, and the rows must be strictly sorted by name.
+//! `detail_level` and `filters` keys, `scale` is a string or `null`,
+//! `view_range` is an object or `null`, unknown/missing keys and malformed
+//! values are refused rather than defaulted, and the rows must be strictly
+//! sorted by name.
 //!
 //! A write replaces the whole slot as **one** revision and one
 //! `tables/view-templates.json` dirty mark; an identical write is refused as
@@ -85,6 +95,10 @@ use crate::{ChangeScope, ChangeSet};
 pub const VIEW_TEMPLATES_NAME_MAX_CHARS: usize = 64;
 /// Largest accepted number of view templates in one document.
 pub const VIEW_TEMPLATES_MAX_TEMPLATES: usize = 256;
+/// Largest accepted number of view-filter names captured by one template.
+pub const VIEW_TEMPLATE_FILTERS_MAX: usize = 64;
+/// Longest accepted view-filter name captured by one template, in characters.
+pub const VIEW_TEMPLATE_FILTER_NAME_MAX_CHARS: usize = 64;
 
 /// The canonical visual-style tokens a template stores.
 pub const VIEW_TEMPLATE_VISUAL_STYLES: [&str; 3] = ["SHADED", "WIREFRAME", "XRAY"];
@@ -109,6 +123,9 @@ pub struct ViewTemplate {
     /// Captured session detail level (`coarse`, `medium` or `fine`), or `None`
     /// for an old row that never recorded one.
     pub detail_level: Option<String>,
+    /// Captured active view-filter names (strictly sorted, unique), or `None`
+    /// for an old row that never recorded the list.
+    pub filters: Option<Vec<String>>,
 }
 
 impl ViewTemplate {
@@ -151,6 +168,7 @@ impl ViewTemplate {
             scale,
             view_range,
             detail_level,
+            filters: None,
         };
         template.validate()?;
         Ok(template)
@@ -159,6 +177,13 @@ impl ViewTemplate {
     /// Set or clear the captured detail level token and revalidate.
     pub fn with_detail_level(mut self, detail_level: Option<String>) -> CadResult<Self> {
         self.detail_level = detail_level;
+        self.validate()?;
+        Ok(self)
+    }
+
+    /// Set or clear the captured active view-filter names and revalidate.
+    pub fn with_filters(mut self, filters: Option<Vec<String>>) -> CadResult<Self> {
+        self.filters = filters;
         self.validate()?;
         Ok(self)
     }
@@ -197,12 +222,16 @@ impl ViewTemplate {
                 )));
             }
         }
+        if let Some(filters) = &self.filters {
+            validate_stored_filters(filters)?;
+        }
         Ok(())
     }
 
     /// Encode one row: exactly `name`, `visual_style`, `shadows_enabled`,
     /// `shadows_cast`, `scale` and `view_range`, plus `detail_level` when the
-    /// template recorded one (old rows omit the key).
+    /// template recorded one and `filters` when the template recorded a filter
+    /// list (old rows omit both keys; a recorded empty list still writes `[]`).
     pub fn to_json(&self) -> Value {
         let mut row = Map::new();
         row.insert("name".into(), Value::from(self.name.clone()));
@@ -229,6 +258,12 @@ impl ViewTemplate {
         if let Some(detail_level) = &self.detail_level {
             row.insert("detail_level".into(), Value::from(detail_level.clone()));
         }
+        if let Some(filters) = &self.filters {
+            row.insert(
+                "filters".into(),
+                Value::Array(filters.iter().cloned().map(Value::from).collect()),
+            );
+        }
         Value::Object(row)
     }
 
@@ -248,6 +283,7 @@ impl ViewTemplate {
                     | "scale"
                     | "view_range"
                     | "detail_level"
+                    | "filters"
             )
         }) {
             return Err(invalid(format!("unknown field {key:?}")));
@@ -288,6 +324,20 @@ impl ViewTemplate {
                 ));
             }
         };
+        let filters = match row.get("filters") {
+            None => None,
+            Some(Value::Array(items)) => {
+                let mut filters = Vec::with_capacity(items.len());
+                for item in items {
+                    let name = item
+                        .as_str()
+                        .ok_or_else(|| invalid("filters: expected an array of strings"))?;
+                    filters.push(name.to_string());
+                }
+                Some(filters)
+            }
+            Some(_) => return Err(invalid("filters: expected an array of strings")),
+        };
         let template = ViewTemplate {
             name: name.to_string(),
             visual_style: visual_style.to_string(),
@@ -296,6 +346,7 @@ impl ViewTemplate {
             scale,
             view_range,
             detail_level,
+            filters,
         };
         template.validate()?;
         Ok(template)
@@ -371,6 +422,14 @@ impl ViewTemplates {
             .any(|template| template.detail_level.is_some())
     }
 
+    /// Whether any stored template carries a captured view-filter list (the
+    /// minor-113 evidence).
+    pub fn has_filters(&self) -> bool {
+        self.templates
+            .iter()
+            .any(|template| template.filters.is_some())
+    }
+
     /// Encode the row array.
     pub fn to_json(&self) -> Vec<Value> {
         self.templates.iter().map(ViewTemplate::to_json).collect()
@@ -436,6 +495,46 @@ fn validate_stored_name(name: &str) -> CadResult<()> {
                  without control characters or surrounding whitespace"
             ),
         ));
+    }
+    Ok(())
+}
+
+fn validate_stored_filters(filters: &[String]) -> CadResult<()> {
+    if filters.len() > VIEW_TEMPLATE_FILTERS_MAX {
+        return Err(invalid_code(
+            "viewtemplates.filters",
+            format!(
+                "a view template stores {} filter names, more than the \
+                 {VIEW_TEMPLATE_FILTERS_MAX} allowed",
+                filters.len()
+            ),
+        ));
+    }
+    for name in filters {
+        if name != name.trim()
+            || name.is_empty()
+            || name.chars().count() > VIEW_TEMPLATE_FILTER_NAME_MAX_CHARS
+            || name.chars().any(char::is_control)
+        {
+            return Err(invalid_code(
+                "viewtemplates.filters",
+                format!(
+                    "a captured view-filter name must be 1..={VIEW_TEMPLATE_FILTER_NAME_MAX_CHARS} \
+                     characters without control characters or surrounding whitespace"
+                ),
+            ));
+        }
+    }
+    for pair in filters.windows(2) {
+        if pair[0].cmp(&pair[1]).is_ge() {
+            return Err(invalid_code(
+                "viewtemplates.filters",
+                format!(
+                    "the captured view-filter names are not strictly sorted: {:?} precedes {:?}",
+                    pair[0], pair[1]
+                ),
+            ));
+        }
     }
     Ok(())
 }

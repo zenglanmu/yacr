@@ -543,6 +543,14 @@ impl DocumentSnapshot {
             .is_some_and(|rows| rows.iter().any(|row| row.get("detail_level").is_some()))
     }
 
+    /// Whether any stored view-template row carries a captured view-filter list
+    /// (`filters` in `tables/view-templates.json`, minor 113).
+    pub fn has_view_template_filters(&self) -> bool {
+        self.tables
+            .get(TableKind::ViewTemplates)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("filters").is_some()))
+    }
+
     /// Whether this document carries design options
     /// (`tables/design-options.json`, minor 107).
     pub fn has_design_options(&self) -> bool {

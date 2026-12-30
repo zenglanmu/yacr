@@ -33,21 +33,25 @@
 //!   current session's matching BIM elements by inserting their model-space
 //!   `SelectionRef`s into `session.hidden_entities` — the same session set
 //!   `HIDEOBJECTS`/`ISOLATEOBJECTS` write. Session state only: no document
-//!   write and no revision. Elements already in the hidden set are counted in
-//!   `matched`; elements newly inserted are counted in `newly_hidden`, and
-//!   `hidden` is the session hidden-set size after the apply. A filter with no
-//!   matching element succeeds and reports `matched 0` / `newly_hidden 0`.
-//!   Answers `viewfilter.applied` with `name`, `category`, `matched`, `hidden`
-//!   and `newly_hidden`, plus `parameter`/`value` when the filter carries a
-//!   condition; `outcome.objects` lists the matched entity ids in
-//!   ascending entity-id order (the BIM table is a `BTreeMap` keyed by
+//!   write and no revision. The filter name is also recorded in the session's
+//!   sorted active view-filter list (`session.active_view_filters`, projected as
+//!   `cad_status.activeViewFilters`), even when no element matches. Elements
+//!   already in the hidden set are counted in `matched`; elements newly
+//!   inserted are counted in `newly_hidden`, and `hidden` is the session
+//!   hidden-set size after the apply. A filter with no matching element
+//!   succeeds and reports `matched 0` / `newly_hidden 0` and still becomes
+//!   active. Answers `viewfilter.applied` with `name`, `category`, `matched`,
+//!   `hidden`, `newly_hidden` and `active`, plus `parameter`/`value` when the
+//!   filter carries a condition; `outcome.objects` lists the matched entity ids
+//!   in ascending entity-id order (the BIM table is a `BTreeMap` keyed by
 //!   entity id). `CommandOutcome.objects` has no cap in this crate, so every
 //!   match is reported, never truncated.
-//! * `CLEAR`: clear the current session hidden set (`session.hidden_entities`),
-//!   the same session set `UNISOLATEOBJECTS` clears. View-filter hiding is not
-//!   tracked separately from other session hiding, so CLEAR clears the whole
-//!   session hidden set and the `viewfilter.cleared` diagnostic says so. No
-//!   document write and no revision; with nothing hidden it is a successful
+//! * `CLEAR`: clear the current session hidden set (`session.hidden_entities`)
+//!   **and** the active view-filter list (`session.active_view_filters`), the
+//!   same session set `UNISOLATEOBJECTS` clears. View-filter hiding is not
+//!   attributed per filter, so CLEAR clears the whole session hidden set and
+//!   the `viewfilter.cleared` diagnostic says so. No document write and no
+//!   revision; with nothing hidden and no active filter it is a successful
 //!   no-op. Answers `viewfilter.cleared`.
 //! * `LIST` (also the bare `VIEWFILTER`): read-only report of the stored
 //!   `name (category)` rows in table order (sorted by name); a row with a
@@ -68,7 +72,9 @@
 //! ADD/DELETE raise one revision and record no undo step (`cad_history` owns
 //! the future per-table patch lane; `ViewFiltersPatch` /
 //! `apply_view_filters_patches` exist for it). APPLY and CLEAR only touch
-//! session state and raise no revision.
+//! session state and raise no revision. DELETE removes the deleted filter name
+//! from the session active list after the table write succeeds; ADD and LIST
+//! leave the active list untouched.
 
 use std::sync::Arc;
 
@@ -148,7 +154,7 @@ impl Application {
                 })?;
                 let name = validate_name(raw_name)?;
                 match action.as_str() {
-                    "DELETE" => self.delete_view_filter(command, &name),
+                    "DELETE" => self.delete_view_filter(session, command, &name),
                     "APPLY" => self.apply_view_filter(session, command, &name),
                     _ => unreachable!("the action word was matched above"),
                 }
@@ -263,7 +269,12 @@ impl Application {
     }
 
     /// `VIEWFILTER DELETE <name>`: remove one stored filter row.
-    fn delete_view_filter(&mut self, command: &Command, name: &str) -> CadResult<CommandOutcome> {
+    fn delete_view_filter(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+        name: &str,
+    ) -> CadResult<CommandOutcome> {
         let current = self
             .workspace
             .documents
@@ -302,6 +313,8 @@ impl Application {
             transaction,
             "VIEWFILTER DELETE",
         )?;
+        // A deleted filter can no longer be "active"; drop the dangling name.
+        session.remove_active_view_filter(name);
         Ok(view_filter_outcome(
             "viewfilter.deleted",
             format!("VIEWFILTER: deleted `{name}`; {remaining} filter(s) remain"),
@@ -350,7 +363,10 @@ impl Application {
         if newly_hidden > 0 {
             session.begin_selecting();
         }
+        // APPLY succeeds even with zero matches: the filter is active.
+        session.add_active_view_filter(&filter.name);
         let hidden = session.hidden_entities.len();
+        let active = session.active_view_filters.len();
         let objects: Vec<ObjectId> = matched_ids
             .iter()
             .map(|entity| ObjectId(entity.0))
@@ -359,7 +375,7 @@ impl Application {
             "viewfilter.applied",
             format!(
                 "VIEWFILTER: applied `{}` (category {}{}, matched {matched}, hidden {hidden}, \
-                 newly hidden {newly_hidden})",
+                 newly hidden {newly_hidden}, active {active})",
                 filter.name,
                 filter.category,
                 condition_suffix(&filter)
@@ -379,16 +395,18 @@ impl Application {
             return Err(CadError::InvalidInput("document not open".into()));
         }
         let cleared = session.hidden_entities.len();
+        let cleared_filters = session.clear_active_view_filters();
         session.hidden_entities.clear();
         if cleared > 0 {
             session.begin_selecting();
         }
-        let message = if cleared == 0 {
+        let message = if cleared == 0 && cleared_filters == 0 {
             "VIEWFILTER: nothing was hidden in this session; nothing changed".to_string()
         } else {
             format!(
-                "VIEWFILTER: cleared {cleared} session-hidden object(s); the whole session \
-                 hidden set was cleared because view-filter hiding is not tracked separately"
+                "VIEWFILTER: cleared {cleared} session-hidden object(s) and {cleared_filters} \
+                 active filter(s); the whole session hidden set was cleared because \
+                 view-filter hiding is not attributed per filter"
             )
         };
         Ok(view_filter_outcome(
