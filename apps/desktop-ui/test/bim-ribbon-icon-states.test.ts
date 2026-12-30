@@ -1,7 +1,8 @@
 // BIM ribbon glyph states: the color palette is carried by the glyph itself,
 // so a disabled row has to flatten it in CSS. The same stylesheet keeps the
-// colored glyphs on one shared 26px large-button / 16px small-row scale that
-// matches the shared `RibbonButton` size.
+// colored glyphs on the 2026 reference scale — 32px large tiles, 16px small
+// rows — while the shared `RibbonButton` keeps its 26px default for the other
+// profiles (the BIM scope overrides the box in CSS).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readModule } from './helpers.ts';
@@ -57,17 +58,18 @@ function splitSelectors(selectorList) {
   return out.filter(selector => selector !== '');
 }
 
-test('the color glyph sizes match the large-button 26px and small-row 16px scale', async () => {
+test('the BIM color glyph sizes are 32px on large tiles and 16px on small rows', async () => {
   const css = await readModule(CSS);
   const large = ruleContaining(css, '.ribbon-panel__group.is-large .ribbon-button .icon');
-  assert.ok(large.body.includes('width: 26px;'));
-  assert.ok(large.body.includes('height: 26px;'));
+  assert.ok(large.body.includes('width: 32px;'));
+  assert.ok(large.body.includes('height: 32px;'));
+  assert.ok(large.selector.includes(':root[data-domain="bim"]'), 'the 32px override stays BIM-scoped');
   const small = ruleContaining(css, '.ribbon-panel__group.is-small .ribbon-button .icon');
   assert.ok(small.body.includes('width: 16px;'));
   assert.ok(small.body.includes('height: 16px;'));
 
   const button = await readModule('components/primitives.tsx');
-  assert.ok(button.includes('<Icon name={icon} size={26} />'), 'the large-button prop matches the CSS size');
+  assert.ok(button.includes('<Icon name={icon} size={26} />'), 'the shared RibbonButton keeps its 26px default for other domains');
 });
 
 test('disabled ribbon color glyphs are flattened to grey without touching live icons', async () => {
