@@ -211,13 +211,7 @@ fn horizontal_coordinate(axis: &str, value: f64) -> CadResult<f64> {
 ///
 /// Depth runs along Y and height along Z, so the edge order in `(y, z)` is
 /// `(-,-) -> (+,-) -> (+,+) -> (-,+)` at `x`.
-fn horizontal_footprint_curves(
-    x: f64,
-    y: f64,
-    z: f64,
-    height: f64,
-    depth: f64,
-) -> Vec<BrepCurve> {
+fn horizontal_footprint_curves(x: f64, y: f64, z: f64, height: f64, depth: f64) -> Vec<BrepCurve> {
     let half_height = height * 0.5;
     let half_depth = depth * 0.5;
     let corners = [
@@ -375,11 +369,7 @@ impl Application {
             "the horizontal mullion height",
             input.height,
         )?;
-        let depth = validate_length(
-            "mullionh.size",
-            "the horizontal mullion depth",
-            input.depth,
-        )?;
+        let depth = validate_length("mullionh.size", "the horizontal mullion depth", input.depth)?;
         let name = match input.name.as_deref() {
             Some(raw) => validate_name("mullionh.name", raw)?,
             None => auto_name(self.drawing(command.document)?, CATEGORY, NAME_PREFIX),

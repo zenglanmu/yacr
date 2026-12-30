@@ -140,7 +140,12 @@ fn state(app: &Application) -> State {
     }
 }
 
-fn refuse(app: &mut Application, session: &mut SessionState, payload: CommandPayload, marker: &str) {
+fn refuse(
+    app: &mut Application,
+    session: &mut SessionState,
+    payload: CommandPayload,
+    marker: &str,
+) {
     let before = state(app);
     let error = execute(app, session, CommandId::MullionH, payload).expect_err("must refuse");
     let text = format!("{error:?}");
@@ -159,7 +164,10 @@ fn category_ids(db: &DrawingDatabase, category: &str) -> Vec<EntityId> {
 fn assert_points_close(actual: &[Point3], expected: &[Point3]) {
     assert_eq!(actual.len(), expected.len(), "point count");
     for (index, (a, e)) in actual.iter().zip(expected).enumerate() {
-        let delta = (a.x - e.x).abs().max((a.y - e.y).abs()).max((a.z - e.z).abs());
+        let delta = (a.x - e.x)
+            .abs()
+            .max((a.y - e.y).abs())
+            .max((a.z - e.z).abs());
         assert!(
             delta <= 1e-9,
             "point {index}: expected ({}, {}, {}), got ({}, {}, {})",
@@ -354,7 +362,11 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
     )
     .expect("MULLIONH");
 
-    assert_eq!(outcome.objects.len(), 1, "one created horizontal mullion entity");
+    assert_eq!(
+        outcome.objects.len(),
+        1,
+        "one created horizontal mullion entity"
+    );
     let id = EntityId(outcome.objects[0].0);
     let after = state(&app);
     assert_eq!(after.revision, Revision(before.revision.0 + 1));
@@ -401,9 +413,15 @@ fn mullionh_creates_one_exact_horizontal_solid_with_bim_and_one_undo() {
             assert_eq!(end.x, 10.0, "section corner on the YZ plane at x");
         }
         let (first_start, first_end) = line_edge(&call.profile[0]);
-        assert!(first_end.y - first_start.y > 0.0, "first edge runs along +Y");
+        assert!(
+            first_end.y - first_start.y > 0.0,
+            "first edge runs along +Y"
+        );
         let (second_start, second_end) = line_edge(&call.profile[1]);
-        assert!(second_end.z - second_start.z > 0.0, "second edge runs along +Z");
+        assert!(
+            second_end.z - second_start.z > 0.0,
+            "second edge runs along +Z"
+        );
         let e1 = [
             first_end.x - first_start.x,
             first_end.y - first_start.y,
