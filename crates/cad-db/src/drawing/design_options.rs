@@ -191,10 +191,7 @@ impl DesignOptions {
             let option = value
                 .as_str()
                 .ok_or_else(|| invalid(format!("assignments[{key:?}]: expected a string")))?;
-            if assignments
-                .insert(entity, option.to_string())
-                .is_some()
-            {
+            if assignments.insert(entity, option.to_string()).is_some() {
                 return Err(invalid(format!(
                     "assignments: entity {} appears more than once",
                     entity.0

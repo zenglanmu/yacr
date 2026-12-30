@@ -18,11 +18,7 @@ fn empty_db() -> DrawingDatabase {
         .expect("an empty database")
 }
 
-fn design_options(
-    active: &str,
-    options: &[&str],
-    assignments: &[(u128, &str)],
-) -> DesignOptions {
+fn design_options(active: &str, options: &[&str], assignments: &[(u128, &str)]) -> DesignOptions {
     let assignments: BTreeMap<EntityId, String> = assignments
         .iter()
         .map(|(id, option)| (EntityId(*id), option.to_string()))
@@ -58,11 +54,7 @@ fn an_empty_document_has_no_design_options_table() {
 fn a_design_options_write_is_one_revision_and_one_table_dirty_mark() {
     let mut db = empty_db();
     let before = db.revision();
-    let next = design_options(
-        "Option A",
-        &["Main Model", "Option A"],
-        &[(10, "Option A")],
-    );
+    let next = design_options("Option A", &["Main Model", "Option A"], &[(10, "Option A")]);
     let changes = db
         .apply_design_options(next.clone(), TransactionId(1), "DESIGNOPTIONS")
         .expect("apply");
@@ -129,8 +121,12 @@ fn a_patch_replays_the_whole_slot_with_its_sides_swapped() {
         before: None,
         after: Some(next.clone()),
     };
-    db.apply_design_options_patches(std::slice::from_ref(&patch), TransactionId(1), "DESIGNOPTIONS")
-        .unwrap();
+    db.apply_design_options_patches(
+        std::slice::from_ref(&patch),
+        TransactionId(1),
+        "DESIGNOPTIONS",
+    )
+    .unwrap();
     assert_eq!(db.design_options(), Some(next));
     db.apply_design_options_patches(
         std::slice::from_ref(&patch.inverse()),
@@ -212,18 +208,10 @@ fn invalid_records_are_refused() {
 #[test]
 fn malformed_extra_duplicate_or_invalid_rows_are_refused() {
     let mut db = empty_db();
-    let next = design_options(
-        "Option A",
-        &["Main Model", "Option A"],
-        &[(1, "Option A")],
-    );
+    let next = design_options("Option A", &["Main Model", "Option A"], &[(1, "Option A")]);
     db.apply_design_options(next, TransactionId(1), "DESIGNOPTIONS")
         .unwrap();
-    let row = snapshot(&db)
-        .tables
-        .get(TableKind::DesignOptions)
-        .unwrap()[0]
-        .clone();
+    let row = snapshot(&db).tables.get(TableKind::DesignOptions).unwrap()[0].clone();
 
     let mut two_rows = snapshot(&db);
     two_rows
@@ -236,9 +224,7 @@ fn malformed_extra_duplicate_or_invalid_rows_are_refused() {
     );
 
     let mut empty_table = snapshot(&db);
-    empty_table
-        .tables
-        .set(TableKind::DesignOptions, Vec::new());
+    empty_table.tables.set(TableKind::DesignOptions, Vec::new());
     let error = DrawingDatabase::from_snapshot(&empty_table).expect_err("empty table");
     assert!(
         format!("{error:?}").contains("tables/design-options.json"),

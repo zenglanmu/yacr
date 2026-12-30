@@ -174,14 +174,7 @@ fn assert_real(element: &BimElement, set: &str, name: &str, expected: f64) {
     }
 }
 
-fn assert_datum_element(
-    element: &BimElement,
-    category: &str,
-    name: &str,
-    x: f64,
-    y: f64,
-    z: f64,
-) {
+fn assert_datum_element(element: &BimElement, category: &str, name: &str, x: f64, y: f64, z: f64) {
     assert_eq!(element.category.as_deref(), Some(category));
     assert_eq!(element.name.as_deref(), Some(name));
     assert_eq!(element.source.connector, "native");
@@ -221,11 +214,7 @@ fn assert_refused(
         *before_state,
         "a refusal changes revision, entity/BIM counts or undo history"
     );
-    assert_eq!(
-        snapshot(app),
-        *before_snapshot,
-        "a refusal writes nothing"
-    );
+    assert_eq!(snapshot(app), *before_snapshot, "a refusal writes nothing");
 }
 
 fn marker_ids(db: &DrawingDatabase, category: &str) -> Vec<EntityId> {
@@ -603,10 +592,7 @@ fn invalid_payloads_and_coordinates_are_refused_with_zero_writes() {
             project_payload(0.0, 0.0, f64::NEG_INFINITY),
             "projectbasepoint.z",
         ),
-        (
-            project_payload(1_000_000.5, 0.0, 0.0),
-            "projectbasepoint.x",
-        ),
+        (project_payload(1_000_000.5, 0.0, 0.0), "projectbasepoint.x"),
         (
             project_payload(0.0, -1_000_000.5, 0.0),
             "projectbasepoint.y",
@@ -776,6 +762,5 @@ fn datum_points_round_trip_through_snapshot_and_reopen() {
         300.0,
     );
 }
-
 
 include!("bim_r14_datum_points/duplicates.rs");

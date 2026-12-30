@@ -6,8 +6,8 @@ use super::super::test_support::*;
 use crate::session::status::{document_capabilities, DocumentCapabilities};
 
 mod advertised_capabilities;
-mod document_capabilities_follow_the_host_flags_and;
 mod design_options_projection;
+mod document_capabilities_follow_the_host_flags_and;
 mod document_kind_projection;
 mod dyn_input_projection;
 mod grip_session_projection;
@@ -23,6 +23,12 @@ pub(crate) use advertised_capabilities::{
     no_capabilities, resource_diagnostics_are_technical_not_ui_text,
     status_error_is_locale_neutral,
 };
+pub(crate) use design_options_projection::{
+    active_design_option_is_absent_without_a_design_options_record,
+    active_design_option_is_absent_without_a_document,
+    active_design_option_projects_the_documents_active_record,
+    design_option_list_keeps_the_documents_order_after_a_switch_back,
+};
 pub(crate) use document_capabilities_follow_the_host_flags_and::{
     an_armed_grip_drag_reaches_the_status_flag_and_cancel_drops_it,
     document_capabilities_follow_the_host_flags_and_the_live_session_state,
@@ -33,12 +39,6 @@ pub(crate) use document_capabilities_follow_the_host_flags_and::{
     session_status_projects_the_real_save_pending_state_onto_can_save,
     the_status_carries_the_grip_drag_flag_on_the_wire_in_both_states,
     the_status_wire_carries_the_open_pipeline_keys,
-};
-pub(crate) use design_options_projection::{
-    active_design_option_is_absent_without_a_design_options_record,
-    active_design_option_is_absent_without_a_document,
-    active_design_option_projects_the_documents_active_record,
-    design_option_list_keeps_the_documents_order_after_a_switch_back,
 };
 pub(crate) use document_kind_projection::{
     document_kind_is_absent_without_a_document,

@@ -146,7 +146,11 @@ fn an_ordinary_document_keeps_the_lower_tier() {
     let mut source = MemorySource::new(bytes);
     let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
     assert!(!loaded.snapshot.has_design_options());
-    assert!(loaded.snapshot.tables.get(TableKind::DesignOptions).is_none());
+    assert!(loaded
+        .snapshot
+        .tables
+        .get(TableKind::DesignOptions)
+        .is_none());
 }
 
 #[test]

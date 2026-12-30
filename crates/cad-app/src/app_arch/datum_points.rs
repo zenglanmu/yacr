@@ -407,7 +407,10 @@ fn updated_element(old: &BimElement, point: Point3, kind: DatumKind) -> BimEleme
         .name
         .clone()
         .filter(|name| !name.trim().is_empty())
-        .or_else(|| old.pset_text(IDENTITY_DATA, "Name").map(|name| name.to_string()))
+        .or_else(|| {
+            old.pset_text(IDENTITY_DATA, "Name")
+                .map(|name| name.to_string())
+        })
         .unwrap_or_else(|| kind.default_name().to_string());
     element.category = Some(kind.category().to_string());
     element.name = Some(name.clone());
