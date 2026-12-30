@@ -743,13 +743,17 @@ pub struct ScopeBoxInput {
 }
 
 /// `VIEWFILTER ADD|DELETE|APPLY|CLEAR|LIST`: the action word (matched
-/// case-insensitively by the host) plus the optional filter name and the
-/// optional category (`ADD` carries both; `DELETE`/`APPLY` carry a name only).
+/// case-insensitively by the host) plus the optional filter name, category and
+/// optional `PARAM <parameter> <value>` condition pair (`ADD` carries name and
+/// category, plus both parameter and value or neither; `DELETE`/`APPLY` carry a
+/// name only; `CLEAR`/`LIST` carry nothing).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewFilterInput {
     pub action: String,
     pub name: Option<String>,
     pub category: Option<String>,
+    pub parameter: Option<String>,
+    pub value: Option<String>,
 }
 
 /// `ROOMSEPARATOR|AREABOUNDARY <x1> <y1> <x2> <y2>`: the two plan endpoints of

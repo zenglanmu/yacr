@@ -91,7 +91,10 @@
 //   optional name that may contain spaces)
 // * `VIEWFILTER [ADD|DELETE|APPLY|CLEAR|LIST ...]` (bare/`LIST`/`CLEAR` take
 //   no argument; `DELETE|APPLY <name...>` takes at least one name token;
-//   `ADD <name...> <category>` takes at least three tokens; action words are
+//   `ADD <name...> <category> [PARAM <parameter> <value...>]` takes at least
+//   three tokens, or with a case-insensitive `PARAM` token at least two tokens
+//   before it (`name` and `category`) and at least two after it (`parameter`
+//   and one value token), at most one `PARAM`; action words are
 //   case-insensitive)
 // * `ROOMSEPARATOR|AREABOUNDARY|PROPERTYLINE` (exactly four signed decimals)
 // * `KEYNOTE <x> <y> <key>` (two signed decimals plus one non-empty key token)
@@ -496,7 +499,16 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
       const action = parts[0].toUpperCase();
       if (action === 'LIST' || action === 'CLEAR') return parts.length === 1;
       if (action === 'DELETE' || action === 'APPLY') return parts.length >= 2;
-      if (action === 'ADD') return parts.length >= 3;
+      if (action === 'ADD') {
+        const params: number[] = [];
+        for (let index = 1; index < parts.length; index += 1) {
+          if (parts[index].toUpperCase() === 'PARAM') params.push(index);
+        }
+        if (params.length === 0) return parts.length >= 3;
+        if (params.length > 1) return false;
+        const paramIndex = params[0];
+        return paramIndex >= 3 && parts.length - paramIndex - 1 >= 2;
+      }
       return false;
     },
   }),

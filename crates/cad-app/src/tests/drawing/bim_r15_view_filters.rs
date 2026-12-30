@@ -27,6 +27,8 @@ fn payload(action: &str, name: Option<&str>, category: Option<&str>) -> CommandP
         action: action.to_string(),
         name: name.map(str::to_string),
         category: category.map(str::to_string),
+        parameter: None,
+        value: None,
     }))
 }
 

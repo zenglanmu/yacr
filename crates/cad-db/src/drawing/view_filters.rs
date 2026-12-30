@@ -1,5 +1,6 @@
 //! Document-level view filters (`tables/view-filters.json`, `.ymodel` minor
-//! 108).
+//! 108 for category-only rows, minor 110 when any row carries a parameter
+//! condition).
 //!
 //! The table holds one row array of named view filters, sorted by `name`:
 //!
@@ -12,6 +13,12 @@
 //!   {
 //!     "name": "Everything",
 //!     "category": "*"
+//!   },
+//!   {
+//!     "name": "Fire walls",
+//!     "category": "IfcWall",
+//!     "parameter": "FireRating",
+//!     "value": "2h"
 //!   }
 //! ]
 //! ```
@@ -25,11 +32,25 @@
 //!   that matches every BIM element. Category matching is ASCII
 //!   case-insensitive (`eq_ignore_ascii_case`); `*` matches every BIM element
 //!   regardless of its category (including elements that store no category).
+//! * `parameter` and `value` are an optional condition pair: either both keys
+//!   are present as strings or both are absent (category-only rows keep the
+//!   pre-110 shape). `parameter` is `1..=64` characters, `value` is `1..=128`
+//!   characters, both stored trimmed without control characters. When present,
+//!   the filter additionally requires the element to have at least one pset
+//!   property whose key (`property.name`) equals `parameter` exactly
+//!   (case-sensitive) and whose value text equals `value` after trimming the
+//!   value text. Value text is `Text` as stored, `Integer` via `Display`, `Real`
+//!   via the shortest `Display` form (not including any unit token), `Bool` as
+//!   `true`/`false`; `Null` never matches. An element with no psets, or no
+//!   property with that key, does not match. A parameter condition combined
+//!   with the wildcard category `*` therefore matches every BIM element that
+//!   carries the property/value, regardless of category.
 //!
 //! The codec is strict: a present table must hold at least one row, every row
-//! object must carry exactly the two keys (`name`, `category`), both strings,
-//! unknown/missing keys and malformed values are refused rather than
-//! defaulted, and the rows must be strictly sorted by name.
+//! object must carry exactly `name` and `category` (both strings) plus either
+//! neither or both of `parameter` and `value` (strings), unknown/missing keys,
+//! half-pairs and malformed values are refused rather than defaulted, and the
+//! rows must be strictly sorted by name.
 //!
 //! A write replaces the whole slot as **one** revision and one
 //! `tables/view-filters.json` dirty mark; an identical write is refused as
@@ -54,12 +75,16 @@ use serde_json::{Map, Value};
 
 use super::DrawingDatabase;
 use crate::scope::TableKind;
-use crate::{ChangeScope, ChangeSet};
+use crate::{BimElement, BimValue, ChangeScope, ChangeSet};
 
 /// Longest accepted view-filter name, in characters.
 pub const VIEW_FILTERS_NAME_MAX_CHARS: usize = 64;
 /// Longest accepted view-filter category, in characters.
 pub const VIEW_FILTERS_CATEGORY_MAX_CHARS: usize = 64;
+/// Longest accepted view-filter parameter key, in characters.
+pub const VIEW_FILTERS_PARAMETER_MAX_CHARS: usize = 64;
+/// Longest accepted view-filter value, in characters.
+pub const VIEW_FILTERS_VALUE_MAX_CHARS: usize = 128;
 /// Largest accepted number of view filters in one document.
 pub const VIEW_FILTERS_MAX_FILTERS: usize = 256;
 /// The wildcard category that matches every BIM element.
@@ -72,6 +97,10 @@ pub struct ViewFilter {
     pub name: String,
     /// BIM category matched by the filter, or [`VIEW_FILTERS_WILDCARD`].
     pub category: String,
+    /// Optional pset property key the element must carry (paired with `value`).
+    pub parameter: Option<String>,
+    /// Optional pset property value text (paired with `parameter`).
+    pub value: Option<String>,
 }
 
 impl ViewFilter {
@@ -80,6 +109,26 @@ impl ViewFilter {
         let filter = ViewFilter {
             name: name.into(),
             category: category.into(),
+            parameter: None,
+            value: None,
+        };
+        filter.validate()?;
+        Ok(filter)
+    }
+
+    /// Build and validate one filter with a pset parameter/value condition from
+    /// already-trimmed spellings.
+    pub fn with_parameter(
+        name: impl Into<String>,
+        category: impl Into<String>,
+        parameter: impl Into<String>,
+        value: impl Into<String>,
+    ) -> CadResult<Self> {
+        let filter = ViewFilter {
+            name: name.into(),
+            category: category.into(),
+            parameter: Some(parameter.into()),
+            value: Some(value.into()),
         };
         filter.validate()?;
         Ok(filter)
@@ -89,6 +138,18 @@ impl ViewFilter {
     pub fn validate(&self) -> CadResult<()> {
         validate_stored_name(&self.name)?;
         validate_stored_category(&self.category)?;
+        match (&self.parameter, &self.value) {
+            (None, None) => {}
+            (Some(parameter), Some(value)) => {
+                validate_stored_parameter(parameter)?;
+                validate_stored_value(value)?;
+            }
+            _ => {
+                return Err(invalid(
+                    "parameter and value must both be present or both be absent",
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -103,11 +164,37 @@ impl ViewFilter {
         category.is_some_and(|category| self.category.eq_ignore_ascii_case(category))
     }
 
-    /// Encode one row: exactly `name` and `category`.
+    /// Whether this filter selects `element`: the category matches and, when
+    /// the filter carries a parameter condition, at least one pset property has
+    /// the exact key (`property.name == parameter`) and its value text equals
+    /// `value` after trimming the value text.
+    pub fn matches(&self, element: &BimElement) -> bool {
+        if !self.matches_category(element.category.as_deref()) {
+            return false;
+        }
+        match (&self.parameter, &self.value) {
+            (None, None) => true,
+            (Some(parameter), Some(value)) => element.psets.iter().any(|set| {
+                set.properties.iter().any(|property| {
+                    property.name == *parameter
+                        && property_value_text(&property.value)
+                            .is_some_and(|text| text.trim() == value)
+                })
+            }),
+            _ => false,
+        }
+    }
+
+    /// Encode one row: `name` and `category`, plus `parameter` and `value` when
+    /// the filter carries a condition.
     pub fn to_json(&self) -> Value {
         let mut row = Map::new();
         row.insert("name".into(), Value::from(self.name.clone()));
         row.insert("category".into(), Value::from(self.category.clone()));
+        if let (Some(parameter), Some(value)) = (&self.parameter, &self.value) {
+            row.insert("parameter".into(), Value::from(parameter.clone()));
+            row.insert("value".into(), Value::from(value.clone()));
+        }
         Value::Object(row)
     }
 
@@ -119,7 +206,7 @@ impl ViewFilter {
         };
         if let Some(key) = row
             .keys()
-            .find(|key| !matches!(key.as_str(), "name" | "category"))
+            .find(|key| !matches!(key.as_str(), "name" | "category" | "parameter" | "value"))
         {
             return Err(invalid(format!("unknown field {key:?}")));
         }
@@ -131,9 +218,34 @@ impl ViewFilter {
             .get("category")
             .and_then(Value::as_str)
             .ok_or_else(|| invalid("category: expected a string"))?;
+        let parameter = match row.get("parameter") {
+            None => None,
+            Some(value) => Some(
+                value
+                    .as_str()
+                    .ok_or_else(|| invalid("parameter: expected a string"))?
+                    .to_string(),
+            ),
+        };
+        let value = match row.get("value") {
+            None => None,
+            Some(value) => Some(
+                value
+                    .as_str()
+                    .ok_or_else(|| invalid("value: expected a string"))?
+                    .to_string(),
+            ),
+        };
+        if parameter.is_some() != value.is_some() {
+            return Err(invalid(
+                "parameter and value must both be present or both be absent",
+            ));
+        }
         let filter = ViewFilter {
             name: name.to_string(),
             category: category.to_string(),
+            parameter,
+            value,
         };
         filter.validate()?;
         Ok(filter)
@@ -285,6 +397,52 @@ fn validate_stored_category(category: &str) -> CadResult<()> {
         ));
     }
     Ok(())
+}
+
+fn validate_stored_parameter(parameter: &str) -> CadResult<()> {
+    if parameter != parameter.trim()
+        || parameter.is_empty()
+        || parameter.chars().count() > VIEW_FILTERS_PARAMETER_MAX_CHARS
+        || parameter.chars().any(char::is_control)
+    {
+        return Err(invalid_code(
+            "viewfilters.parameter",
+            format!(
+                "a view filter parameter must be 1..={VIEW_FILTERS_PARAMETER_MAX_CHARS} \
+                 characters without control characters or surrounding whitespace"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_stored_value(value: &str) -> CadResult<()> {
+    if value != value.trim()
+        || value.is_empty()
+        || value.chars().count() > VIEW_FILTERS_VALUE_MAX_CHARS
+        || value.chars().any(char::is_control)
+    {
+        return Err(invalid_code(
+            "viewfilters.value",
+            format!(
+                "a view filter value must be 1..={VIEW_FILTERS_VALUE_MAX_CHARS} characters \
+                 without control characters or surrounding whitespace"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// The display text of one stored property value, or `None` for an explicit
+/// null (which never matches a parameter condition).
+fn property_value_text(value: &BimValue) -> Option<String> {
+    match value {
+        BimValue::Text(text) => Some(text.clone()),
+        BimValue::Integer(integer) => Some(integer.to_string()),
+        BimValue::Real { value, .. } => Some(format!("{value}")),
+        BimValue::Bool(boolean) => Some(boolean.to_string()),
+        BimValue::Null => None,
+    }
 }
 
 impl DrawingDatabase {
