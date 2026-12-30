@@ -31,6 +31,11 @@ const DOC = {
   selection: null,
 };
 
+const SELECTED_DOC = {
+  ...DOC,
+  selection: { count: 1, empty: false, rows: [], mixedKeys: [] },
+};
+
 test('the domain tables name the reference-profile additions, and DATUMPLANE overlaps', () => {
   // Drafting keeps the shared base: LINE is not owned by any profile.
   assert.deepEqual(commandOwnerDomains('LINE'), []);
@@ -58,6 +63,12 @@ test('the domain tables name the reference-profile additions, and DATUMPLANE ove
   assert.deepEqual(commandOwnerDomains('FOLLOWME'), ['concept']);
   assert.equal(commandAllowedInDomain('FOLLOWME', 'cad2d'), false);
   assert.equal(commandAllowedInDomain('FOLLOWME', 'concept'), true);
+  // PAINT is shared base: the concept and BIM Materials panels both dispatch
+  // `PAINT <name>` for the current selection.
+  assert.deepEqual(commandOwnerDomains('PAINT'), []);
+  for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+    assert.equal(commandAllowedInDomain('PAINT', domain), true, `PAINT in ${domain}`);
+  }
   // A real overlap: both reference profiles expose reference planes.
   assert.deepEqual(commandOwnerDomains('DATUMPLANE'), ['bim', 'mechanical']);
   assert.equal(commandAllowedInDomain('DATUMPLANE', 'cad2d'), false);
@@ -219,7 +230,7 @@ test('an alias inherits its target domain', () => {
 test('admission refuses another domain command and keeps the shared base', () => {
   setCommandCatalog([
     'LINE', 'WALL', 'MAKEDRAWING', 'FOLLOWME', 'DATUMPLANE', 'REPLACECOMPONENT',
-    'SHADOWS', 'FOG', 'NEWSHEET', 'SHEETFORMAT', 'DRAWTITLE', 'DRAWDIM',
+    'SHADOWS', 'FOG', 'NEWSHEET', 'SHEETFORMAT', 'DRAWTITLE', 'DRAWDIM', 'PAINT',
   ]);
   assert.deepEqual(admitCommandText('LINE', { status: DOC, domain: 'cad2d' }), {
     kind: 'admitted', command: 'LINE', reasonKey: null,
@@ -255,6 +266,23 @@ test('admission refuses another domain command and keeps the shared base', () =>
     assert.equal(admitCommandText(line, { status: DOC, domain: 'mechanical' }).kind, 'admitted', line);
     assert.equal(admitCommandText(line, { status: DOC, domain: 'cad2d' }).reasonKey, 'command.domain', line);
     assert.equal(admitCommandText(line, { status: DOC, domain: 'bim' }).reasonKey, 'command.domain', line);
+  }
+  // PAINT is admitted from every profile now that the BIM Materials panel
+  // dispatches it too; without a single selection it stays selection-gated,
+  // never domain-refused.
+  for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+    assert.deepEqual(
+      admitCommandText('PAINT Red', { status: SELECTED_DOC, domain }),
+      { kind: 'admitted', command: 'PAINT Red', reasonKey: null },
+      `PAINT Red in ${domain}`,
+    );
+  }
+  for (const domain of ['bim', 'concept']) {
+    assert.equal(
+      admitCommandText('PAINT', { status: DOC, domain }).reasonKey,
+      'draw.kind.paint.hint',
+      `PAINT selection gate in ${domain}`,
+    );
   }
   // No domain keeps the historical host-only admission (the pure helper path).
   assert.equal(admitCommandText('WALL', { status: DOC }).kind, 'admitted');

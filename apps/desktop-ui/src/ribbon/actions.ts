@@ -224,7 +224,7 @@ export const SHELL_ACTIONS = Object.freeze({
   /**
    * Opens the BIM tray's shared material browser/editor (Manage > Materials).
    * Chrome-local like the other BIM panels: the panel reads `cad_materials`
-   * and edits through the existing `MATERIAL`/`MATERIALS` commands.
+   * and paints/edits through the shared `PAINT`/`MATERIAL`/`MATERIALS` commands.
    */
   materials: 'materials',
   /**

@@ -231,6 +231,33 @@
   background: var(--bim-dock-body-bg);
 }
 
+/* The shared Materials body styles itself under `.concept-tray--default
+ * .concept-tray__body`; the BIM dock supplies those two ancestors only for
+ * the `bim.materials` tray entry (see `Body` in `tray-body.tsx`) and
+ * neutralises the concept tray column geometry so the panel fits the left
+ * dock, matching the mechanical DisplayManager wrapper. */
+.bim-dock__more-body .bim-materials-tray {
+  flex: 0 0 auto;
+  width: auto;
+  padding-right: 0;
+  overflow: visible;
+  border-left: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+}
+.bim-dock__more-body .bim-materials-tray > .concept-tray__body {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.bim-dock__more-body .bim-materials-tray .concept-materialsPanel {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* Properties -------------------------------------------------------------
    2026 light palette: the Properties body is #f5f5f5 with a white, hairline
    framed Type Selector well, a light-grey category band (#f0f0f0, hairline

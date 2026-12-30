@@ -129,7 +129,19 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'drawingViewPalette': return <ViewPaletteBody />;
     case 'drawingTables': return <DrawingTablesPanel />;
     case 'make2d': return <Make2dBody />;
-    case 'materials': return <MaterialsBody />;
+    // The BIM dock mounts the shared Materials body directly in its More slot;
+    // the shipped concept stylesheet is scoped to `.concept-tray--default
+    // .concept-tray__body`, so only the BIM tray entry supplies those two
+    // ancestors (the concept Default Tray already provides them itself, and
+    // the mechanical managers render MaterialsBody directly with their own
+    // wrapper).
+    case 'materials': return panel.id === 'bim.materials'
+      ? (
+        <div className="concept-tray--default bim-materials-tray">
+          <div className="concept-tray__body"><MaterialsBody /></div>
+        </div>
+      )
+      : <MaterialsBody />;
     case 'scenes': return <ScenesBody />;
     case 'soften': return <SoftenBody />;
     case 'shadows': return <DisplayBody part="shadows" />;

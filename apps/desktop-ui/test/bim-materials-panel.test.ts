@@ -1,7 +1,7 @@
 // Round-30 BIM materials browser contracts: the BIM domain exposes the shared
 // Materials tray panel through its left dock and a Manage > Settings row. The
 // panel reuses the existing `cad_materials` host read and the shared
-// `MATERIAL`/`MATERIALS` command funnel, so no new command, IPC channel,
+// `PAINT`/`MATERIAL`/`MATERIALS` command funnel, so no new command, IPC channel,
 // catalog key or i18n key is added; the fixture tray follows BIM_TRAY in order.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +13,9 @@ import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
 import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
+import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
+import { isSupportedCommand } from '../src/commands/command-support.ts';
 import {
   commandAllowedInDomain,
   commandOwnerDomains,
@@ -54,7 +57,27 @@ test('the BIM tray registers the shared materials panel after Families and the f
 
 test('the tray dispatcher, slot union and UI registry accept the shared materials kind in BIM', async () => {
   const body = await readModule('domains/ui/tray-body.tsx');
-  assert.ok(body.includes("case 'materials': return <MaterialsBody />;"), 'Body renders the shared MaterialsBody');
+  const materialsCase = body.slice(
+    body.indexOf("case 'materials':"),
+    body.indexOf("case 'scenes':"),
+  );
+  assert.ok(materialsCase.length > 0, 'Body keeps the materials case');
+  assert.match(materialsCase, /panel\.id === 'bim\.materials'/, 'only the BIM tray entry branches');
+  assert.equal(
+    (materialsCase.match(/className="concept-tray--default bim-materials-tray"/g) ?? []).length,
+    1,
+    'the BIM tray entry supplies the concept style ancestors once',
+  );
+  assert.ok(
+    materialsCase.includes('<div className="concept-tray__body"><MaterialsBody /></div>'),
+    'the wrapper nests the shared body inside the concept tray body',
+  );
+  assert.match(materialsCase, /:\s*<MaterialsBody \/>;/, 'the concept tray entry stays unwrapped');
+  assert.equal(
+    (materialsCase.match(/<MaterialsBody \/>/g) ?? []).length,
+    2,
+    'one rendered body in the BIM wrapper and one plain concept path',
+  );
   const trayPanels = await readModule('domains/ui/tray-panels.tsx');
   assert.ok(trayPanels.includes("export { MaterialsBody } from '../concept/MaterialsPanel.tsx';"));
 
@@ -75,6 +98,66 @@ test('the tray dispatcher, slot union and UI registry accept the shared material
     );
   } finally {
     resetDomainUi();
+  }
+});
+
+test('the mechanical managers keep rendering MaterialsBody directly with their own wrapper', async () => {
+  for (const file of [
+    'domains/mechanical/MechanicalDisplayManager.tsx',
+    'domains/mechanical/MechanicalTaskPane.tsx',
+  ]) {
+    const source = await readModule(file);
+    assert.ok(
+      source.includes("import { MaterialsBody } from '../concept/MaterialsPanel.tsx';"),
+      `${file} keeps the direct shared import`,
+    );
+    assert.ok(source.includes('<MaterialsBody />'), `${file} renders the body directly`);
+    assert.ok(
+      source.includes('className="concept-tray--default'),
+      `${file} keeps its own concept scope wrapper`,
+    );
+    assert.equal(source.includes("case 'materials'"), false, `${file} never goes through tray-body`);
+  }
+});
+
+test('the BIM dock wrapper scopes the concept panel styles to the materials tray only', async () => {
+  const css = await readModule('domains/bim/dock.css');
+  for (const selector of [
+    '.bim-dock__more-body .bim-materials-tray',
+    '.bim-dock__more-body .bim-materials-tray > .concept-tray__body',
+    '.bim-dock__more-body .bim-materials-tray .concept-materialsPanel',
+  ]) {
+    assert.ok(css.includes(`${selector} {`), `dock.css scopes ${selector}`);
+  }
+  assert.match(
+    css,
+    /\.bim-dock__more-body \.bim-materials-tray \{[^}]*width: auto;[^}]*background: transparent;/,
+    'the wrapper neutralises the concept tray column geometry',
+  );
+  assert.match(
+    css,
+    /\.bim-dock__more-body \.bim-materials-tray > \.concept-tray__body \{[^}]*padding: 0;/,
+    'the nested body keeps the dock padding only',
+  );
+  assert.match(
+    css,
+    /\.bim-dock__more-body \.bim-materials-tray \.concept-materialsPanel \{[^}]*max-width: 100%;/,
+    'the panel is capped at the dock width',
+  );
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = stripped
+    .split('}')
+    .map(rule => rule.split('{')[0].trim())
+    .filter(Boolean);
+  const scoped = selectors.filter(selector => selector.includes('bim-materials-tray'));
+  assert.ok(scoped.length >= 3, 'the new materials rules are present');
+  for (const selector of scoped) {
+    for (const one of selector.split(',')) {
+      assert.ok(
+        one.trim().startsWith('.bim-dock__more-body .bim-materials-tray'),
+        `materials dock rule escaped its BIM dock scope: ${one.trim()}`,
+      );
+    }
   }
 });
 
@@ -146,6 +229,10 @@ test('the shared MaterialsBody depends only on shared shell state, cad_materials
   assert.ok(panel.includes("import { openMaterialsBrowser } from '../../chrome/surfaces.ts';"));
   assert.ok(panel.includes('readMaterials(invoke)'), 'document rows come from the shared cad_materials read');
   assert.ok(panel.includes('shell.status?.documentLabel'), 'the panel watches the host status document');
+  assert.ok(
+    panel.includes("const available = shell.canCommand('PAINT');"),
+    'the paint and tile-selection gate reads the shared PAINT admission',
+  );
   assert.ok(panel.includes("shell.canCommand('MATERIAL')"), 'material edits use the shared MATERIAL command');
   assert.ok(panel.includes("shell.canCommand('MATERIALS')"), 'the report uses the shared MATERIALS command');
   assert.ok(panel.includes("shell.runCommand('MATERIALS')"));
@@ -243,4 +330,39 @@ test('browsing and editing ride shared commands admitted from BIM', () => {
     assert.equal(admission.kind, 'admitted', line);
     assert.equal(admission.reasonKey, null, line);
   }
+});
+
+test('PAINT is shared base so the BIM materials panel can select and paint', () => {
+  const selected = {
+    ...DOC_STATUS,
+    selection: { count: 1, empty: false, rows: [], mixedKeys: [] },
+  };
+  assert.deepEqual(commandOwnerDomains('PAINT'), [], 'PAINT is no longer concept-owned');
+  for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+    assert.equal(commandAllowedInDomain('PAINT', domain), true, `PAINT in ${domain}`);
+    // `shell.canCommand('PAINT')` is exactly this admission call, so the BIM
+    // Materials body's paint/tile-selection gate is open with a selection.
+    assert.deepEqual(
+      admitCommandText('PAINT', { status: selected, domain }),
+      { kind: 'admitted', command: 'PAINT', reasonKey: null },
+      `bare PAINT in ${domain}`,
+    );
+    assert.equal(
+      admitCommandText('PAINT Red', { status: selected, domain }).kind,
+      'admitted',
+      `PAINT Red in ${domain}`,
+    );
+  }
+  // The grammar, catalog row and host vocabulary of PAINT are unchanged.
+  assert.ok(ARGUMENT_COMMANDS.PAINT, 'PAINT keeps its argument grammar');
+  assert.equal(ARGUMENT_COMMANDS.PAINT.parse('Red'), true);
+  assert.equal(ARGUMENT_COMMANDS.PAINT.parse('   '), false);
+  assert.ok(COMMAND_CATALOG.some(entry => entry.id === 'PAINT'), 'PAINT stays catalogued');
+  assert.ok(HOST_NAMES.includes('PAINT'), 'PAINT stays in the host vocabulary');
+  assert.equal(isSupportedCommand('PAINT'), true);
+  // Without a selection the tile gate stays selection-gated (same as the
+  // concept panel), never domain-refused.
+  const blocked = admitCommandText('PAINT', { status: DOC_STATUS, domain: 'bim' });
+  assert.equal(blocked.kind, 'unavailable');
+  assert.equal(blocked.reasonKey, 'draw.kind.paint.hint');
 });

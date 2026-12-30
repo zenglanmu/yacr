@@ -23,8 +23,8 @@
 //     `cad_select_entities`, and edits a type parameter through
 //     `FAMILYTYPEEDIT`;
 //   * Materials reuses the shared material browser/editor over the host's
-//     `cad_materials` rows and the existing `MATERIAL`/`MATERIALS` commands
-//     (the concept-owned `PAINT` tool stays disabled here);
+//     `cad_materials` rows and the shared `PAINT`/`MATERIAL`/`MATERIALS`
+//     commands;
 //   * Assembly tools build `ASSEMBLY <name...>` from the current selection and
 //     a typed name; the host validates the selection and creates the assembly;
 //   * Sheets and Title Block & Dimensions reuse the shared drawing panels over
