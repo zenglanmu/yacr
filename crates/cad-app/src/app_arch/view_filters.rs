@@ -1,21 +1,31 @@
 //! `VIEWFILTER ADD|DELETE|APPLY <...>` / `VIEWFILTER CLEAR|LIST`: document-level
-//! BIM view filters (`tables/view-filters.json`, `.ymodel` minor 108).
+//! BIM view filters (`tables/view-filters.json`, `.ymodel` minor 108 for
+//! category-only rows and minor 110 when any row carries a parameter condition).
 //!
-//! A view filter is one named BIM category selector: `{ name, category }`,
-//! stored in the document's `tables/view-filters.json` row array sorted by name
-//! (the `cad-db` codec owns that shape). The wildcard category `*` selects
-//! every BIM element; any other category is matched ASCII case-insensitively
-//! against the element's `BimElement.category` (`eq_ignore_ascii_case`).
+//! A view filter is one named BIM selector: `{ name, category }` with an
+//! optional `{ parameter, value }` pset property condition, stored in the
+//! document's `tables/view-filters.json` row array sorted by name (the
+//! `cad-db` codec owns that shape). The wildcard category `*` selects every BIM
+//! element; any other category is matched ASCII case-insensitively against the
+//! element's `BimElement.category` (`eq_ignore_ascii_case`). A parameter
+//! condition additionally requires the element to have at least one pset
+//! property whose key equals `parameter` exactly (case-sensitive) and whose
+//! value text equals `value` after trimming the value text (see
+//! [`cad_db::ViewFilter::matches`]).
 //!
 //! # Actions
 //!
-//! * `ADD <name> <category>`: validate the name and category (`1..=64`
-//!   characters, trimmed, no control characters; `viewfilter.name` /
-//!   `viewfilter.category`) and upsert the row by name. Replacing a row with a
-//!   different category, or creating the first row (which creates the table),
-//!   is one revision with one `TableKind::ViewFilters` dirty mark and no undo
-//!   step. Adding the identical row is a no-op: no revision is raised. Answers
-//!   `viewfilter.added`.
+//! * `ADD <name> <category> [PARAM <parameter> <value...>]`: validate the name
+//!   and category (`1..=64` characters, trimmed, no control characters;
+//!   `viewfilter.name` / `viewfilter.category`), then the optional condition
+//!   (`parameter` `1..=64` and `value` `1..=128` characters, trimmed, no
+//!   control characters; `viewfilter.parameter` / `viewfilter.value`), and
+//!   upsert the row by name. `parameter` and `value` must be supplied together
+//!   or not at all (`viewfilter.payload`). Replacing a row with different
+//!   content, or creating the first row (which creates the table), is one
+//!   revision with one `TableKind::ViewFilters` dirty mark and no undo step.
+//!   Adding the identical row (including an identical condition) is a no-op: no
+//!   revision is raised. Answers `viewfilter.added`.
 //! * `DELETE <name>`: remove the row; an empty table drops the slot (`None`),
 //!   one revision, no undo step. An absent name (or absent table) refuses
 //!   `viewfilter.not_found` with zero changes. Answers `viewfilter.deleted`.
@@ -28,7 +38,8 @@
 //!   `hidden` is the session hidden-set size after the apply. A filter with no
 //!   matching element succeeds and reports `matched 0` / `newly_hidden 0`.
 //!   Answers `viewfilter.applied` with `name`, `category`, `matched`, `hidden`
-//!   and `newly_hidden`; `outcome.objects` lists the matched entity ids in
+//!   and `newly_hidden`, plus `parameter`/`value` when the filter carries a
+//!   condition; `outcome.objects` lists the matched entity ids in
 //!   ascending entity-id order (the BIM table is a `BTreeMap` keyed by
 //!   entity id). `CommandOutcome.objects` has no cap in this crate, so every
 //!   match is reported, never truncated.
@@ -39,7 +50,9 @@
 //!   document write and no revision; with nothing hidden it is a successful
 //!   no-op. Answers `viewfilter.cleared`.
 //! * `LIST` (also the bare `VIEWFILTER`): read-only report of the stored
-//!   `name (category)` rows in table order (sorted by name). Answers
+//!   `name (category)` rows in table order (sorted by name); a row with a
+//!   condition is reported as `name (category, parameter=<key>,
+//!   value=<text>)`. Answers
 //!   `viewfilter.listed`; an absent table lists nothing. No table change and no
 //!   revision.
 //!
@@ -96,13 +109,35 @@ impl Application {
                 })?;
                 let name = validate_name(raw_name)?;
                 let category = validate_category(raw_category)?;
-                self.add_view_filter(command, &name, &category)
+                let condition = match (input.parameter.as_deref(), input.value.as_deref()) {
+                    (None, None) => None,
+                    (Some(parameter), Some(value)) => {
+                        Some((validate_parameter(parameter)?, validate_value(value)?))
+                    }
+                    _ => {
+                        return Err(invalid(
+                            "viewfilter.payload",
+                            "VIEWFILTER ADD parameter and value must be given together",
+                        ));
+                    }
+                };
+                self.add_view_filter(
+                    command,
+                    &name,
+                    &category,
+                    condition
+                        .as_ref()
+                        .map(|(parameter, value)| (parameter.as_str(), value.as_str())),
+                )
             }
             "DELETE" | "APPLY" => {
-                if input.category.is_some() {
+                if input.category.is_some() || input.parameter.is_some() || input.value.is_some() {
                     return Err(invalid(
                         "viewfilter.payload",
-                        format!("VIEWFILTER {action} takes only a filter name, not a category"),
+                        format!(
+                            "VIEWFILTER {action} takes only a filter name, not a category or \
+                             parameter condition"
+                        ),
                     ));
                 }
                 let raw_name = input.name.as_deref().ok_or_else(|| {
@@ -119,10 +154,16 @@ impl Application {
                 }
             }
             "CLEAR" | "LIST" => {
-                if input.name.is_some() || input.category.is_some() {
+                if input.name.is_some()
+                    || input.category.is_some()
+                    || input.parameter.is_some()
+                    || input.value.is_some()
+                {
                     return Err(invalid(
                         "viewfilter.payload",
-                        format!("VIEWFILTER {action} takes no name or category"),
+                        format!(
+                            "VIEWFILTER {action} takes no name, category or parameter condition"
+                        ),
                     ));
                 }
                 match action.as_str() {
@@ -141,15 +182,22 @@ impl Application {
         }
     }
 
-    /// `VIEWFILTER ADD <name> <category>`: upsert one filter row.
+    /// `VIEWFILTER ADD <name> <category> [PARAM <parameter> <value...>]`:
+    /// upsert one filter row.
     fn add_view_filter(
         &mut self,
         command: &Command,
         name: &str,
         category: &str,
+        condition: Option<(&str, &str)>,
     ) -> CadResult<CommandOutcome> {
-        let filter = ViewFilter::new(name, category)
-            .map_err(|error| invalid("viewfilter.filter", error.to_string()))?;
+        let filter = match condition {
+            Some((parameter, value)) => {
+                ViewFilter::with_parameter(name, category, parameter, value)
+            }
+            None => ViewFilter::new(name, category),
+        }
+        .map_err(|error| invalid("viewfilter.filter", error.to_string()))?;
         let current = self
             .workspace
             .documents
@@ -180,8 +228,10 @@ impl Application {
             return Ok(view_filter_outcome(
                 "viewfilter.added",
                 format!(
-                    "VIEWFILTER: `{}` already filters category {}; nothing was written",
-                    filter.name, filter.category
+                    "VIEWFILTER: `{}` already filters category {}{}; nothing was written",
+                    filter.name,
+                    filter.category,
+                    condition_suffix(&filter)
                 ),
                 Vec::new(),
                 Vec::new(),
@@ -202,8 +252,10 @@ impl Application {
         Ok(view_filter_outcome(
             "viewfilter.added",
             format!(
-                "VIEWFILTER: {verb} `{}` (category {})",
-                filter.name, filter.category
+                "VIEWFILTER: {verb} `{}` (category {}{})",
+                filter.name,
+                filter.category,
+                condition_suffix(&filter)
             ),
             Vec::new(),
             Vec::new(),
@@ -282,7 +334,7 @@ impl Application {
                 .drawing
                 .bim_elements()
                 .iter()
-                .filter(|(_, element)| filter.matches_category(element.category.as_deref()))
+                .filter(|(_, element)| filter.matches(element))
                 .map(|(id, _)| *id)
                 .collect();
             (filter, matched_ids)
@@ -306,9 +358,11 @@ impl Application {
         Ok(view_filter_outcome(
             "viewfilter.applied",
             format!(
-                "VIEWFILTER: applied `{}` (category {}, matched {matched}, hidden {hidden}, \
+                "VIEWFILTER: applied `{}` (category {}{}, matched {matched}, hidden {hidden}, \
                  newly hidden {newly_hidden})",
-                filter.name, filter.category
+                filter.name,
+                filter.category,
+                condition_suffix(&filter)
             ),
             objects,
             Vec::new(),
@@ -361,7 +415,13 @@ impl Application {
         } else {
             let listed: Vec<String> = rows
                 .iter()
-                .map(|filter| format!("{} ({})", filter.name, filter.category))
+                .map(|filter| match (&filter.parameter, &filter.value) {
+                    (Some(parameter), Some(value)) => format!(
+                        "{} ({}, parameter={}, value={})",
+                        filter.name, filter.category, parameter, value
+                    ),
+                    _ => format!("{} ({})", filter.name, filter.category),
+                })
                 .collect();
             format!(
                 "VIEWFILTER: {} filter(s): {}",
@@ -413,6 +473,55 @@ fn validate_category(raw: &str) -> CadResult<String> {
         ));
     }
     Ok(category.to_string())
+}
+
+fn validate_parameter(raw: &str) -> CadResult<String> {
+    let parameter = raw.trim();
+    if parameter.is_empty()
+        || parameter.chars().count() > cad_db::VIEW_FILTERS_PARAMETER_MAX_CHARS
+        || parameter.chars().any(char::is_control)
+    {
+        return Err(invalid(
+            "viewfilter.parameter",
+            format!(
+                "a view filter parameter must be 1..={} characters without control characters, \
+                 got {:?}",
+                cad_db::VIEW_FILTERS_PARAMETER_MAX_CHARS,
+                raw
+            ),
+        ));
+    }
+    Ok(parameter.to_string())
+}
+
+fn validate_value(raw: &str) -> CadResult<String> {
+    let value = raw.trim();
+    if value.is_empty()
+        || value.chars().count() > cad_db::VIEW_FILTERS_VALUE_MAX_CHARS
+        || value.chars().any(char::is_control)
+    {
+        return Err(invalid(
+            "viewfilter.value",
+            format!(
+                "a view filter value must be 1..={} characters without control characters, got \
+                 {:?}",
+                cad_db::VIEW_FILTERS_VALUE_MAX_CHARS,
+                raw
+            ),
+        ));
+    }
+    Ok(value.to_string())
+}
+
+/// `, parameter=<key>, value=<text>` for a filter carrying a condition, or an
+/// empty suffix for a category-only filter.
+fn condition_suffix(filter: &ViewFilter) -> String {
+    match (&filter.parameter, &filter.value) {
+        (Some(parameter), Some(value)) => {
+            format!(", parameter={parameter}, value={value}")
+        }
+        _ => String::new(),
+    }
 }
 
 fn not_found(name: &str) -> CadError {

@@ -81,6 +81,9 @@ const ACCEPTED = {
     'ADD Walls wall',
     'add Door Plan *',
     'ADD   Two   Words   wall',
+    'ADD Fire walls IfcWall PARAM FireRating 2h',
+    'add Fire walls * param FireRating 2h rated',
+    'ADD Walls wall PARAM FireRating 2h',
     'DELETE Door Plan',
     'apply Door Plan',
   ],
@@ -91,7 +94,21 @@ const ACCEPTED = {
 } as const;
 
 const REFUSED = {
-  VIEWFILTER: ['ADD', 'ADD Walls', 'CLEAR extra', 'LIST Poll', 'DELETE', 'APPLY', 'BOGUS', 'RENAME Walls'],
+  VIEWFILTER: [
+    'ADD',
+    'ADD Walls',
+    'CLEAR extra',
+    'LIST Poll',
+    'DELETE',
+    'APPLY',
+    'BOGUS',
+    'RENAME Walls',
+    'ADD Walls IfcWall PARAM',
+    'ADD Walls IfcWall PARAM FireRating',
+    'ADD Walls PARAM FireRating 2h',
+    'ADD PARAM FireRating 2h',
+    'ADD Walls IfcWall PARAM FireRating 2h PARAM Other 1h',
+  ],
   ROOMSEPARATOR: ['', '1', '1 2 3', '1 2 3 4 5', '1 2 x 4', '1 2 3 4x', 'NaN 2 3 4'],
   AREABOUNDARY: ['', '1', '1 2 3', '1 2 3 4 5', '1 2 x 4', '1 2 3 4x', 'NaN 2 3 4'],
   PROPERTYLINE: ['', '1', '1 2 3', '1 2 3 4 5', '1 2 x 4', '1 2 3 4x', 'NaN 2 3 4'],
@@ -144,6 +161,7 @@ test('round-15 typed lines are admitted in the BIM domain only', () => {
     'VIEWFILTER LIST',
     'VIEWFILTER CLEAR',
     'VIEWFILTER ADD Door Plan wall',
+    'VIEWFILTER ADD Fire walls IfcWall PARAM FireRating 2h',
     'VIEWFILTER DELETE Door Plan',
     'VIEWFILTER APPLY Door Plan',
     'ROOMSEPARATOR 1 2 3 4',
@@ -166,6 +184,10 @@ test('round-15 typed lines are admitted in the BIM domain only', () => {
   for (const bad of [
     'VIEWFILTER ADD',
     'VIEWFILTER ADD Walls',
+    'VIEWFILTER ADD Walls IfcWall PARAM',
+    'VIEWFILTER ADD Walls IfcWall PARAM FireRating',
+    'VIEWFILTER ADD Walls PARAM FireRating 2h',
+    'VIEWFILTER ADD Walls IfcWall PARAM FireRating 2h PARAM Other 1h',
     'VIEWFILTER CLEAR extra',
     'VIEWFILTER LIST Poll',
     'VIEWFILTER DELETE',
@@ -201,6 +223,12 @@ test('the round-15 grammars match the host line shapes', () => {
   // A 65-character filter name/category is also the host's bound, not the
   // grammar's.
   assert.equal(parse('VIEWFILTER', `ADD ${'N'.repeat(65)} wall`), true);
+  // The parameter/value bounds are the host's too: the grammar accepts long
+  // tokens and the host answers `viewfilter.parameter`/`viewfilter.value`.
+  assert.equal(
+    parse('VIEWFILTER', `ADD Walls wall PARAM ${'P'.repeat(65)} ${'V'.repeat(129)}`),
+    true,
+  );
 });
 
 test('VIEWFILTER and KEYNOTE keep the typed case of their user content for the host', () => {
@@ -208,6 +236,7 @@ test('VIEWFILTER and KEYNOTE keep the typed case of their user content for the h
     ['viewfilter list', 'VIEWFILTER list'],
     ['viewfilter clear', 'VIEWFILTER clear'],
     ['viewfilter add Door Plan *', 'VIEWFILTER add Door Plan *'],
+    ['viewfilter add Door Plan * param FireRating 2h', 'VIEWFILTER add Door Plan * param FireRating 2h'],
     ['viewfilter delete Plan Level 1', 'VIEWFILTER delete Plan Level 1'],
     ['viewfilter apply myFilter', 'VIEWFILTER apply myFilter'],
   ]) {

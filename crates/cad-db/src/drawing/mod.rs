@@ -154,7 +154,8 @@ pub use transaction::DrawingTransaction;
 pub use units_display::{AngleFormat, LengthFormat, UnitsDisplay, UNITS_MAX_PRECISION};
 pub use view_filters::{
     ViewFilter, ViewFilters, ViewFiltersPatch, VIEW_FILTERS_CATEGORY_MAX_CHARS,
-    VIEW_FILTERS_MAX_FILTERS, VIEW_FILTERS_NAME_MAX_CHARS, VIEW_FILTERS_WILDCARD,
+    VIEW_FILTERS_MAX_FILTERS, VIEW_FILTERS_NAME_MAX_CHARS, VIEW_FILTERS_PARAMETER_MAX_CHARS,
+    VIEW_FILTERS_VALUE_MAX_CHARS, VIEW_FILTERS_WILDCARD,
 };
 pub use view_templates::{
     ViewTemplate, ViewTemplates, ViewTemplatesPatch, VIEW_TEMPLATES_MAX_TEMPLATES,

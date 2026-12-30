@@ -555,4 +555,13 @@
 /// global parameters keeps its lower minor. A pre-109 reader does not model the
 /// table and would drop the saved global parameters, so the read gate refuses a
 /// lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 109;
+///
+/// `110` extends `tables/view-filters.json` row objects with an optional
+/// parameter condition pair
+/// `{ "name": <String>, "category": <String>, "parameter": <String>,
+/// "value": <String> }` (both extra keys appear together or neither appears).
+/// Category-only rows still write minor `108`; a document with any
+/// parameter-bearing row is stamped `110`. A pre-110 reader would drop the
+/// parameter condition and hide too many elements, so the read gate refuses a
+/// lower-minor archive carrying such a row.
+pub const FORMAT_MINOR: u32 = 110;

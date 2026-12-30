@@ -107,6 +107,13 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         manifest.format.minor,
         &snapshot,
     )?;
+    // A lower-minor archive carrying view-filter parameter conditions came from
+    // a writer that did not model them: keeping it would drop the condition and
+    // hide too many elements. Refuse instead (ADR-0037 D11/D13).
+    super::view_filters_gate::reject_view_filter_params_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive carrying view filters came from a writer that did
     // not model the table: keeping it would reopen without the saved view
     // filters. Refuse instead (ADR-0037 D11/D13).

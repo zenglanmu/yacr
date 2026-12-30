@@ -1,5 +1,4 @@
 impl DocumentSnapshot {
-
     /// Whether any `cad:Table` style snapshot carries a minor-69 field: a
     /// non-default table `direction` (`up`) or a row-level `format` triple
     /// (`data_row_format` on the style, or `format` on a title/header row).
@@ -550,6 +549,15 @@ impl DocumentSnapshot {
         self.tables
             .get(TableKind::ViewFilters)
             .is_some_and(|rows| !rows.is_empty())
+    }
+
+    /// Whether any stored view-filter row carries a parameter condition
+    /// (`parameter`/`value` in `tables/view-filters.json`, minor 110).
+    pub fn has_view_filter_params(&self) -> bool {
+        self.tables.get(TableKind::ViewFilters).is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row.get("parameter").is_some() || row.get("value").is_some())
+        })
     }
 
     /// Whether this document carries global parameters

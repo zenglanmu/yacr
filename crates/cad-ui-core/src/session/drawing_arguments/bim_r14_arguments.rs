@@ -3,14 +3,23 @@
 //! <width> <height>` and `KEYNOTE <x> <y> <key>`.
 //!
 //! * `VIEWFILTER` (and the bare selector) requests the report (`LIST`). Action
-//!   words are case-insensitive and stored upper-cased. `ADD` takes at least
-//!   three tokens: the action, the name tokens joined by one space and the
-//!   trailing single-token category; the name/category must be `1..=64`
+//!   words are case-insensitive and stored upper-cased. `ADD` takes
+//!   `<name> <category>` (at least three tokens: the action, the name tokens
+//!   joined by one space and the trailing single-token category), optionally
+//!   followed by `PARAM <parameter> <value...>`: the `PARAM` token is
+//!   case-insensitive, at least two tokens must precede it (`name` and
+//!   `category`, with the last token before `PARAM` the category), and after
+//!   it the first token is the single-token `parameter` and every remaining
+//!   token is joined with one space as `value` (which may contain spaces).
+//!   A second `PARAM` token or fewer than two tokens after the first one is a
+//!   `viewfilter.payload` refusal. The name/category must be `1..=64`
 //!   characters without control characters (`viewfilter.name` /
-//!   `viewfilter.category`). `DELETE`/`APPLY` join every remaining token as the
-//!   name (`viewfilter.name` when missing or invalid). `CLEAR`/`LIST` take no
-//!   extra token (`viewfilter.payload`). An unknown action refuses
-//!   `viewfilter.action`.
+//!   `viewfilter.category`); the parameter must be one token of `1..=64`
+//!   characters (`viewfilter.parameter`) and the value `1..=128` characters
+//!   (`viewfilter.value`), both without control characters. `DELETE`/`APPLY`
+//!   join every remaining token as the name (`viewfilter.name` when missing or
+//!   invalid). `CLEAR`/`LIST` take no extra token (`viewfilter.payload`). An
+//!   unknown action refuses `viewfilter.action`.
 //! * `ROOMSEPARATOR`/`AREABOUNDARY`/`PROPERTYLINE` take exactly four signed
 //!   decimals (`roomseparator.payload` / `areaboundary.payload` /
 //!   `propertyline.payload`).
@@ -26,8 +35,11 @@ use cad_app::{
     ArchCommand, CommandId, CommandPayload, KeynoteInput, LineInput, RectInput, ViewFilterInput,
 };
 
-/// Longest accepted view-filter name/category and keynote key, in characters.
+/// Longest accepted view-filter name/category/parameter and keynote key, in
+/// characters.
 const TEXT_MAX_CHARS: usize = 64;
+/// Longest accepted view-filter value, in characters.
+const VIEW_FILTER_VALUE_MAX_CHARS: usize = 128;
 
 /// Whether `value` contains a control character in the declared range
 /// `U+0000..=U+001F` or `U+007F..=U+009F`.
@@ -67,6 +79,39 @@ fn view_filter_category(raw: &str, text: &str) -> Result<String, String> {
     Ok(category.to_string())
 }
 
+/// Validate one view-filter parameter (trimmed `1..=64` characters, no control
+/// characters, one token); a refusal carries `viewfilter.parameter`.
+fn view_filter_parameter(raw: &str, text: &str) -> Result<String, String> {
+    let parameter = raw.trim();
+    if parameter.is_empty()
+        || parameter.chars().count() > TEXT_MAX_CHARS
+        || has_control_character(parameter)
+        || parameter.chars().any(char::is_whitespace)
+    {
+        return Err(format!(
+            "viewfilter.parameter: the filter parameter must be one token of 1..={TEXT_MAX_CHARS} \
+             characters without control characters; got {text}"
+        ));
+    }
+    Ok(parameter.to_string())
+}
+
+/// Validate one view-filter value (trimmed `1..=128` characters, no control
+/// characters); a refusal carries `viewfilter.value`.
+fn view_filter_value(raw: &str, text: &str) -> Result<String, String> {
+    let value = raw.trim();
+    if value.is_empty()
+        || value.chars().count() > VIEW_FILTER_VALUE_MAX_CHARS
+        || has_control_character(value)
+    {
+        return Err(format!(
+            "viewfilter.value: the filter value must be 1..={VIEW_FILTER_VALUE_MAX_CHARS} \
+             characters without control characters; got {text}"
+        ));
+    }
+    Ok(value.to_string())
+}
+
 /// Parse one `VIEWFILTER [ADD|DELETE|APPLY|CLEAR|LIST ...]` line.
 pub(crate) fn parse_view_filter_argument(
     argument: &str,
@@ -79,12 +124,55 @@ pub(crate) fn parse_view_filter_argument(
                 action: "LIST".to_string(),
                 name: None,
                 category: None,
+                parameter: None,
+                value: None,
             },
         )));
     }
     let action = parts[0].to_ascii_uppercase();
     match action.as_str() {
         "ADD" => {
+            let param_index = parts
+                .iter()
+                .enumerate()
+                .skip(1)
+                .find(|(_, part)| part.eq_ignore_ascii_case("PARAM"))
+                .map(|(index, _)| index);
+            if let Some(index) = param_index {
+                if index < 3 {
+                    return Err(format!(
+                        "viewfilter.payload: VIEWFILTER ADD takes <name> <category> before \
+                         PARAM; got {text}"
+                    ));
+                }
+                let after = &parts[index + 1..];
+                if after.iter().any(|part| part.eq_ignore_ascii_case("PARAM")) {
+                    return Err(format!(
+                        "viewfilter.payload: VIEWFILTER ADD takes at most one PARAM; got {text}"
+                    ));
+                }
+                if after.len() < 2 {
+                    return Err(format!(
+                        "viewfilter.payload: VIEWFILTER ADD PARAM takes <parameter> <value>; got \
+                         {text}"
+                    ));
+                }
+                let raw_name = parts[1..index - 1].join(" ");
+                let raw_category = parts[index - 1];
+                let name = view_filter_name(&raw_name, text)?;
+                let category = view_filter_category(raw_category, text)?;
+                let parameter = view_filter_parameter(after[0], text)?;
+                let value = view_filter_value(&after[1..].join(" "), text)?;
+                return Ok(CommandPayload::Architecture(ArchCommand::ViewFilter(
+                    ViewFilterInput {
+                        action,
+                        name: Some(name),
+                        category: Some(category),
+                        parameter: Some(parameter),
+                        value: Some(value),
+                    },
+                )));
+            }
             if parts.len() < 3 {
                 return Err(format!(
                     "viewfilter.payload: VIEWFILTER ADD takes <name> <category>; got {text}"
@@ -99,6 +187,8 @@ pub(crate) fn parse_view_filter_argument(
                     action,
                     name: Some(name),
                     category: Some(category),
+                    parameter: None,
+                    value: None,
                 },
             )))
         }
@@ -114,6 +204,8 @@ pub(crate) fn parse_view_filter_argument(
                     action,
                     name: Some(name),
                     category: None,
+                    parameter: None,
+                    value: None,
                 },
             )))
         }
@@ -128,6 +220,8 @@ pub(crate) fn parse_view_filter_argument(
                     action,
                     name: None,
                     category: None,
+                    parameter: None,
+                    value: None,
                 },
             )))
         }

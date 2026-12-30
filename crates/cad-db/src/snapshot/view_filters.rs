@@ -1,5 +1,6 @@
 //! `tables/view-filters.json` row-array codec (document-level view filters,
-//! `.ymodel` minor 108).
+//! `.ymodel` minor 108 for category-only rows and minor 110 when any row
+//! carries a parameter condition).
 //!
 //! The table is one row array of named BIM category filters (see
 //! [`ViewFilters`]). The writer emits the table only when a table exists, so an
