@@ -433,6 +433,13 @@ pub struct CadStatus {
     /// when this is a present non-empty string.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_workset: Option<String>,
+    /// The document's ordered project workset list (`tables/worksets.json`
+    /// `worksets`), in the record's own order, or **absent** when the document
+    /// stores no worksets record (or on an older host). Additive: the BIM
+    /// status bar offers the active-workset selector from this list and keeps
+    /// the static active readout when it is missing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub worksets: Option<Vec<String>>,
     /// The session's 3D **body** visual-style token (`WIREFRAME`/`SHADED`), or
     /// absent without a document; session state only, and the Styles tray highlights it.
     #[serde(skip_serializing_if = "Option::is_none")]

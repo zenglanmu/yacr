@@ -81,6 +81,9 @@ pub(crate) fn assemble_status(
         // `tables/worksets.json` record; `None` without a document or without a
         // worksets record.
         active_workset: None,
+        // Derived by `CadSession::snapshot` from the same worksets record's
+        // ordered list; `None` without a document or without a worksets record.
+        worksets: None,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

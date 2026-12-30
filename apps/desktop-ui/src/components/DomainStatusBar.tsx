@@ -18,6 +18,7 @@ import { useI18n, useShell } from '../context.ts';
 import { activeSpaceOf } from '../cad/cad-status.ts';
 import { toolStepPromptKey } from '../cad/cad.ts';
 import { viewModeReadout } from '../cad/view-mode.ts';
+import { worksetSelectOptions, worksetSwitchCommand } from '../cad/workset-select.ts';
 import { statusBannerText } from '../host/notice.ts';
 import { bannerTone } from '../host/notice.ts';
 import { make2dProgressView } from '../cad/make2d-progress.ts';
@@ -26,6 +27,7 @@ import { recoveryProgressView } from '../cad/recovery-progress.ts';
 import { reportError } from '../errors/error-report.ts';
 import type { StatusBarItem, StatusBarReadout, StatusBarSpec } from '../domains/ui/slots.ts';
 import './domain-statusbar.css';
+import './workset-select.css';
 
 function Readout({ kind }: { readonly kind: StatusBarReadout }) {
   const { t } = useI18n();
@@ -68,10 +70,46 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
     case 'workset': {
       const name = shell.status?.activeWorkset;
       if (typeof name !== 'string' || name.length === 0) return null;
+      // The dropdown is offered only over the host's stored workset list. With
+      // no list (or an empty one) the active name stays the static readout.
+      const choices = worksetSelectOptions({
+        activeWorkset: name,
+        worksets: shell.status?.worksets,
+      });
+      if (choices.length === 0) {
+        return (
+          <span className="domain-statusbar__readout">
+            {`${t('bim.item.worksets')}: ${name}`}
+          </span>
+        );
+      }
+      const admitted = shell.canCommand('WORKSETS');
+      const selectable = admitted && choices.some(choice => !choice.disabled);
       return (
-        <span className="domain-statusbar__readout">
-          {`${t('bim.item.worksets')}: ${name}`}
-        </span>
+        <select
+          className="domain-statusbar__workset-select"
+          aria-label={t('bim.item.worksets')}
+          title={`${t('bim.item.worksets')}: ${name}`}
+          value={name}
+          disabled={!selectable}
+          onChange={event => {
+            // Selecting sends the ordinary `WORKSETS <name>` command and waits
+            // for the host status; there is no local mirror of the active name.
+            const command = worksetSwitchCommand(event.currentTarget.value);
+            if (command !== null && admitted) shell.runCommand(command);
+          }}
+        >
+          {choices.map(choice => (
+            <option
+              key={choice.name}
+              value={choice.name}
+              disabled={choice.disabled}
+              title={choice.titleKey === null ? undefined : t(choice.titleKey)}
+            >
+              {choice.name}
+            </option>
+          ))}
+        </select>
       );
     }
     default:
