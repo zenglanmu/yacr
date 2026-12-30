@@ -256,6 +256,7 @@ fn room_tag_parser_takes_two_decimals_and_a_spaced_name() {
         ("-1.5 +2 Conference Room A", -1.5, 2.0, "Conference Room A"),
         ("0 0 Lobby", 0.0, 0.0, "Lobby"),
         ("  0.5   -0.5   Padded   Name  ", 0.5, -0.5, "Padded Name"),
+        ("1 2 Room\t101", 1.0, 2.0, "Room 101"),
     ] {
         assert_eq!(
             architecture(
@@ -286,7 +287,7 @@ fn room_tag_parser_takes_two_decimals_and_a_spaced_name() {
     );
     assert!(reason.starts_with("roomtag.payload"), "{long:?}: {reason}");
     let long_named = format!("1 2 {long}");
-    for argument in [long_named.as_str(), "1 2 Room\u{0007}101", "1 2 Room\t101"] {
+    for argument in [long_named.as_str(), "1 2 Room\u{0007}101"] {
         let reason = refusal(
             parse_room_tag_argument(argument, &format!("ROOMTAG {argument}")),
             argument,
