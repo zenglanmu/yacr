@@ -72,6 +72,33 @@
 //! or unparseable extra tokens as `mullion.payload`, and joining the remaining
 //! name tokens with single spaces), and `mod bim_r31_mullion;` in
 //! `tests/drawing/mod.rs`.
+//!
+//! # Horizontal mullion (`MULLIONH`)
+//!
+//! `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]` creates the same
+//! kind of exact solid, but along `+X`: the cross-section sits in the YZ plane
+//! at `x`, centered on `(y, z)` with `depth` along Y and `height` along Z
+//! (corners wound counter-clockwise about `+X`, i.e. `(-,-) -> (+,-) -> (+,+)
+//! -> (-,+)` in `(y, z)`), extruded through `exact_solid` by `length` along
+//! `(1, 0, 0)`. Validation mirrors the vertical command with the `mullionh.*`
+//! error markers (`mullionh.x/y/z`, `mullionh.size`, `mullionh.name`,
+//! `mullionh.payload`, `mullionh.kernel_busy`, `mullionh.solid`).
+//!
+//! It shares the vertical mullion's BIM category `mullion`, and therefore its
+//! `Dimensions` pset uses `Length`/`Height`/`Depth` (`Volume = length * height
+//! * depth`) instead of `Width`. Auto-naming still calls `auto_name(drawing,
+//! "mullion", "Mullion")`, so vertical and horizontal mullions advance one
+//! shared count; explicit duplicate names remain allowed. The success
+//! diagnostic stays on `mullion.created` and names `MULLIONH`, the element,
+//! position, dimensions, volume and entity id.
+//!
+//! Wiring for the horizontal form: add `CommandId::MullionH`,
+//! `ArchCommand::MullionH(MullionHInput { x, y, z, length, height, depth, name })`,
+//! the crate-root `MullionHInput` re-export, the command table/dispatch entry
+//! calling `self.mullion_horizontal(session, command)`, the parser for
+//! `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]` (same
+//! joining/trimming and `mullionh.payload` reporting as `MULLION`), and
+//! `mod bim_r36_mullion_horizontal;` in `tests/drawing/mod.rs`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -82,6 +109,8 @@ const MARKER: &str = "mullion";
 const COMMAND: &str = "MULLION";
 const CATEGORY: &str = "mullion";
 const NAME_PREFIX: &str = "Mullion";
+const HORIZONTAL_MARKER: &str = "mullionh";
+const HORIZONTAL_COMMAND: &str = "MULLIONH";
 
 fn invalid_mullion(suffix: &str, detail: impl std::fmt::Display) -> CadError {
     invalid(&format!("{MARKER}.{suffix}"), detail)
@@ -138,11 +167,11 @@ fn footprint_curves(x: f64, y: f64, z: f64, width: f64, depth: f64) -> Vec<BrepC
 }
 
 /// Confirm the modeler answered one exact solid shell with faces.
-fn single_closed_solid(body: &Body3d) -> CadResult<()> {
+fn single_closed_solid(body: &Body3d, marker: &str, noun: &str) -> CadResult<()> {
     let Some(brep) = body.exact_brep() else {
-        return Err(invalid_mullion(
-            "solid",
-            "the solid modeler returned no exact B-Rep for the mullion",
+        return Err(invalid(
+            &format!("{marker}.solid"),
+            format!("the solid modeler returned no exact B-Rep for {noun}"),
         ));
     };
     let shells = brep.shells.len();
@@ -150,12 +179,75 @@ fn single_closed_solid(body: &Body3d) -> CadResult<()> {
     if body.kind == BodyKind::Solid && shells == 1 && faces > 0 {
         return Ok(());
     }
-    Err(invalid_mullion(
-        "solid",
+    Err(invalid(
+        &format!("{marker}.solid"),
         format!(
             "the solid modeler must return exactly one closed solid body; got {shells} shell(s) with {faces} face(s)"
         ),
     ))
+}
+
+/// A `mullionh.*` named refusal.
+fn invalid_horizontal(suffix: &str, detail: impl std::fmt::Display) -> CadError {
+    invalid(&format!("{HORIZONTAL_MARKER}.{suffix}"), detail)
+}
+
+/// A finite coordinate within the architecture extent bound, reported as
+/// `mullionh.<axis>`.
+fn horizontal_coordinate(axis: &str, value: f64) -> CadResult<f64> {
+    if !value.is_finite() || value.abs() > MAX_ELEMENT_EXTENT {
+        return Err(invalid_horizontal(
+            axis,
+            format!(
+                "the horizontal mullion {axis} coordinate must be finite and within ±{MAX_ELEMENT_EXTENT}, got {value}"
+            ),
+        ));
+    }
+    Ok(value)
+}
+
+/// The cross-section rectangle in the YZ plane at `x`, wound counter-clockwise
+/// about `+X`.
+///
+/// Depth runs along Y and height along Z, so the edge order in `(y, z)` is
+/// `(-,-) -> (+,-) -> (+,+) -> (-,+)` at `x`.
+fn horizontal_footprint_curves(
+    x: f64,
+    y: f64,
+    z: f64,
+    height: f64,
+    depth: f64,
+) -> Vec<BrepCurve> {
+    let half_height = height * 0.5;
+    let half_depth = depth * 0.5;
+    let corners = [
+        Point3 {
+            x,
+            y: y - half_depth,
+            z: z - half_height,
+        },
+        Point3 {
+            x,
+            y: y + half_depth,
+            z: z - half_height,
+        },
+        Point3 {
+            x,
+            y: y + half_depth,
+            z: z + half_height,
+        },
+        Point3 {
+            x,
+            y: y - half_depth,
+            z: z + half_height,
+        },
+    ];
+    (0..corners.len())
+        .map(|index| BrepCurve::Line {
+            start: corners[index],
+            end: corners[(index + 1) % corners.len()],
+        })
+        .collect()
 }
 
 impl Application {
@@ -198,7 +290,7 @@ impl Application {
             height,
             MARKER,
         )?;
-        single_closed_solid(&body)?;
+        single_closed_solid(&body, MARKER, "the mullion")?;
         let volume = width * depth * height;
         let psets = {
             let drawing = self.drawing(command.document)?;
@@ -246,6 +338,113 @@ impl Application {
             code: format!("{MARKER}.created"),
             message: format!(
                 "{COMMAND}: created `{name}` at ({x}, {y}, {z}) with width {width}, depth {depth}, height {height} and volume {volume} (entity {entity})"
+            ),
+        }];
+        Ok(outcome)
+    }
+
+    /// `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]`: create one
+    /// exact horizontal mullion (along `+X`) with its BIM identity in one
+    /// transaction.
+    pub(crate) fn mullion_horizontal(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::Architecture(ArchCommand::MullionH(input)) => input,
+            _ => {
+                return Err(invalid_horizontal(
+                    "payload",
+                    format!(
+                        "{HORIZONTAL_COMMAND} takes <x> <y> <z> <length> <height> <depth> [name...]"
+                    ),
+                ))
+            }
+        };
+        let x = horizontal_coordinate("x", input.x)?;
+        let y = horizontal_coordinate("y", input.y)?;
+        let z = horizontal_coordinate("z", input.z)?;
+        let length = validate_length(
+            "mullionh.size",
+            "the horizontal mullion length",
+            input.length,
+        )?;
+        let height = validate_length(
+            "mullionh.size",
+            "the horizontal mullion height",
+            input.height,
+        )?;
+        let depth = validate_length(
+            "mullionh.size",
+            "the horizontal mullion depth",
+            input.depth,
+        )?;
+        let name = match input.name.as_deref() {
+            Some(raw) => validate_name("mullionh.name", raw)?,
+            None => auto_name(self.drawing(command.document)?, CATEGORY, NAME_PREFIX),
+        };
+        let curves = horizontal_footprint_curves(x, y, z, height, depth);
+        let body = self.exact_solid(
+            session,
+            command,
+            &curves,
+            Point3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            length,
+            HORIZONTAL_MARKER,
+        )?;
+        single_closed_solid(&body, HORIZONTAL_MARKER, "the horizontal mullion")?;
+        let volume = length * height * depth;
+        let psets = {
+            let drawing = self.drawing(command.document)?;
+            let mut psets = vec![
+                pset(
+                    "Dimensions",
+                    vec![
+                        real_property("X", x),
+                        real_property("Y", y),
+                        real_property("Z", z),
+                        real_property("Length", length),
+                        real_property("Height", height),
+                        real_property("Depth", depth),
+                        real_property("Volume", volume),
+                    ],
+                ),
+                pset(
+                    "Identity Data",
+                    vec![
+                        text_property("Category", CATEGORY),
+                        text_property("Name", &name),
+                        text_property("Title", &name),
+                    ],
+                ),
+            ];
+            if let Some(level) = level_pset_for_z(drawing, z) {
+                psets.push(level);
+            }
+            psets
+        };
+        let element = native_element(CATEGORY, &name, psets);
+        let mut outcome = self.insert_with_bim(
+            session,
+            command,
+            vec![ArchitectureEntry::typed(
+                SemanticGeometry::Body3d(Box::new(body)),
+                crate::app_drawing::solids::SOLID_TYPE_KEY,
+            )
+            .with_element(element)],
+            HORIZONTAL_MARKER,
+        )?;
+        let entity = outcome.objects.first().map_or(0, |object| object.0);
+        outcome.diagnostics = vec![Diagnostic {
+            object: outcome.objects.first().copied(),
+            code: format!("{MARKER}.created"),
+            message: format!(
+                "{HORIZONTAL_COMMAND}: created `{name}` at ({x}, {y}, {z}) with length {length}, height {height}, depth {depth} and volume {volume} (entity {entity})"
             ),
         }];
         Ok(outcome)
