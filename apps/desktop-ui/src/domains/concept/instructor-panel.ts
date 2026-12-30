@@ -33,6 +33,7 @@ export const INSTRUCTOR_TOOL_ICONS: Readonly<Record<string, IconName>> = Object.
   'draw.copy': 'copy',
   'draw.copybase': 'copy',
   'draw.cutbase': 'cut',
+  'draw.datumplane': 'bimReferencePlane',
   'draw.dimaligned': 'dimaligned',
   'draw.dimangular': 'dimangular',
   'draw.dimbaseline': 'dimbaseline',
@@ -54,6 +55,7 @@ export const INSTRUCTOR_TOOL_ICONS: Readonly<Record<string, IconName>> = Object.
   'draw.hatchpoint': 'hatch',
   'draw.lengthen': 'extend',
   'draw.line': 'line',
+  'draw.loft': 'bimLoft',
   'draw.mirror': 'mirror',
   'draw.mleader': 'mleader',
   'draw.move': 'move',
@@ -69,11 +71,13 @@ export const INSTRUCTOR_TOOL_ICONS: Readonly<Record<string, IconName>> = Object.
   'draw.ray': 'ray',
   'draw.rectang': 'rectang',
   'draw.rectangrotated': 'rectang',
+  'draw.revolve': 'bimRevolve',
   'draw.rotate': 'rotate',
   'draw.scale': 'scale',
   'draw.scaletext': 'text',
   'draw.spline': 'spline',
   'draw.stretch': 'stretch',
+  'draw.sweep': 'bimSweep',
   'draw.text': 'text',
   'draw.textedit': 'text',
   'draw.trim': 'trim',
@@ -100,9 +104,17 @@ export function instructorToolIcon(toolKey: unknown): IconName {
  * tool key maps to no catalog command. Only a live help row may be linked.
  */
 export function instructorHelpCommand(tool: CadTool | null | undefined): string | null {
+  const key = normalizedToolKey(tool);
+  if (key === null) return null;
+  return conceptHelpEntryForToolKey(key)?.command ?? null;
+}
+
+/** The canonical machine key for one host tool snapshot, or `null`. */
+function normalizedToolKey(tool: CadTool | null | undefined): string | null {
   if (tool === null || tool === undefined || typeof tool !== 'object') return null;
   if (typeof tool.key !== 'string') return null;
-  return conceptHelpEntryForToolKey(tool.key)?.command ?? null;
+  const key = tool.key.trim().toLowerCase();
+  return key === '' ? null : key;
 }
 
 /** The real content keys the panel may render for one active tool. */
@@ -135,19 +147,12 @@ export function instructorToolModel(
   tool: CadTool | null | undefined,
   hasKey: (key: string) => boolean = () => true,
 ): InstructorModel {
-  if (
-    tool === null ||
-    tool === undefined ||
-    typeof tool !== 'object' ||
-    typeof tool.key !== 'string' ||
-    tool.key.trim() === ''
-  ) {
-    return { kind: 'idle' };
-  }
-  const key = tool.key.trim();
+  const key = normalizedToolKey(tool);
+  if (key === null || tool === null || tool === undefined) return { kind: 'idle' };
+  const canonicalTool: CadTool = { ...tool, key };
   const labelKey = toolLabelKey(key);
   const nameKey = labelKey !== null && hasKey(labelKey) ? labelKey : null;
-  const rawStep = toolStepPromptKey(tool);
+  const rawStep = toolStepPromptKey(canonicalTool);
   const stepKey = rawStep !== null && hasKey(rawStep) ? rawStep : null;
   const rawHint = CONCEPT_TOOL_HINTS[key] ?? null;
   const hintKey = rawHint !== null && hasKey(rawHint) ? rawHint : null;

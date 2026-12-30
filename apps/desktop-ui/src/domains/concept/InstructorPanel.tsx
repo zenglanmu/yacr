@@ -70,10 +70,10 @@ export function InstructorPanel() {
         {stepText !== null ? (
           <div className="concept-utility__step">
             <span className="concept-utility__step-badge">{t('concept.instructor.next_step')}</span>
-            <p className="concept-utility__step-text">{stepText}</p>
+            <p className="concept-utility__step-text" role="status">{stepText}</p>
           </div>
         ) : (
-          <p className="concept-utility__hint">{t('concept.instructor.active')}</p>
+          <p className="concept-utility__hint" role="status">{t('concept.instructor.active')}</p>
         )}
       </section>
       <section className="concept-utility__section">
