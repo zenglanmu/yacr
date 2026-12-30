@@ -46,6 +46,15 @@ test('the domain tables name the reference-profile additions, and DATUMPLANE ove
   assert.deepEqual(commandOwnerDomains('MAKEDRAWING'), ['mechanical']);
   assert.equal(commandAllowedInDomain('MAKEDRAWING', 'cad2d'), false);
   assert.equal(commandAllowedInDomain('MAKEDRAWING', 'mechanical'), true);
+  // The shared drawing sheet/title commands are base: mechanical's Drawing tab
+  // and the BIM dock render the same panels, so all four profiles admit them.
+  for (const command of ['NEWSHEET', 'SHEETFORMAT', 'DRAWTITLE', 'DRAWDIM']) {
+    assert.deepEqual(commandOwnerDomains(command), [], `${command} is shared base`);
+    assert.deepEqual(commandOwnerDomains(command.toLowerCase()), [], `${command} case-insensitive`);
+    for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+      assert.equal(commandAllowedInDomain(command, domain), true, `${command} in ${domain}`);
+    }
+  }
   assert.deepEqual(commandOwnerDomains('FOLLOWME'), ['concept']);
   assert.equal(commandAllowedInDomain('FOLLOWME', 'cad2d'), false);
   assert.equal(commandAllowedInDomain('FOLLOWME', 'concept'), true);
@@ -210,7 +219,7 @@ test('an alias inherits its target domain', () => {
 test('admission refuses another domain command and keeps the shared base', () => {
   setCommandCatalog([
     'LINE', 'WALL', 'MAKEDRAWING', 'FOLLOWME', 'DATUMPLANE', 'REPLACECOMPONENT',
-    'SHADOWS', 'FOG',
+    'SHADOWS', 'FOG', 'NEWSHEET', 'SHEETFORMAT', 'DRAWTITLE', 'DRAWDIM',
   ]);
   assert.deepEqual(admitCommandText('LINE', { status: DOC, domain: 'cad2d' }), {
     kind: 'admitted', command: 'LINE', reasonKey: null,
@@ -221,6 +230,17 @@ test('admission refuses another domain command and keeps the shared base', () =>
   assert.equal(admitCommandText('WALL', { status: DOC, domain: 'bim' }).kind, 'admitted');
   assert.equal(admitCommandText('MAKEDRAWING', { status: DOC, domain: 'mechanical' }).kind, 'admitted');
   assert.equal(admitCommandText('MAKEDRAWING', { status: DOC, domain: 'cad2d' }).reasonKey, 'command.domain');
+  // The shared sheet/title commands are admitted from every profile, including
+  // BIM's command line (the panels and their host lines are shared).
+  for (const line of ['NEWSHEET A3', 'SHEETFORMAT A3 ALL', 'DRAWTITLE TITLE MAIN', 'DRAWDIM 0 0 10 0']) {
+    for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+      assert.deepEqual(
+        admitCommandText(line, { status: DOC, domain }),
+        { kind: 'admitted', command: line, reasonKey: null },
+        `${line} in ${domain}`,
+      );
+    }
+  }
   assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'bim' }).kind, 'admitted');
   assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'mechanical' }).kind, 'admitted');
   assert.equal(admitCommandText('DATUMPLANE', { status: DOC, domain: 'concept' }).reasonKey, 'command.domain');

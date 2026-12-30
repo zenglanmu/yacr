@@ -5,6 +5,10 @@
 // the drafting/modeling primitives). The three reference-style profiles add
 // their own commands on top of that base: BIM has the building/datum tools,
 // concept has the SketchUp tools, mechanical has the part/assembly/drawing tools.
+// The shared drawing sheet/title commands (`NEWSHEET`, `SHEETFORMAT`,
+// `DRAWTITLE`, `DRAWDIM`) are part of that base: the mechanical Drawing tab and
+// the BIM dock render the same `SheetList`/`DrawingFields` bodies, so both
+// profiles admit them on the command line.
 //
 // The tables below list exactly those **additions**. A command named here is
 // refused in every other domain by `admitCommandText`; a command absent from all
@@ -148,8 +152,10 @@ const MECHANICAL_COMMANDS = set([
   'SLOT',
   'SKETCHFILLET',
   'SKETCHCHAMFER',
-  'MAKEDRAWING', 'NEWSHEET', 'SHEETFORMAT',
-  'DRAWTITLE', 'DRAWDIM', 'DRAWMODELITEMS', 'DRAWSMARTDIM', 'DRAWBOM',
+  // `NEWSHEET`/`SHEETFORMAT`/`DRAWTITLE`/`DRAWDIM` are shared base commands:
+  // they drive the shared sheet/title panels both mechanical and BIM expose.
+  'MAKEDRAWING',
+  'DRAWMODELITEMS', 'DRAWSMARTDIM', 'DRAWBOM',
   'DRAWVIEW', 'SECTIONVIEW', 'DETAILVIEW', 'DRAWNOTE',
   'REVISION', 'REVISIONTABLE',
   // The Sketch tab's construction-geometry toggle (mechanical-only).

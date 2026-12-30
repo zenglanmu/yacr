@@ -74,12 +74,12 @@ test('SHEETFORMAT accepts an ISO or ANSI format token and an optional ALL keywor
   }
 });
 
-test('SHEETFORMAT is mechanical-only and carries one catalog label in both catalogs', async () => {
-  assert.deepEqual(commandOwnerDomains('SHEETFORMAT'), ['mechanical']);
-  assert.equal(commandAllowedInDomain('SHEETFORMAT', 'mechanical'), true);
-  for (const domain of ['cad2d', 'bim', 'concept'] as const) {
-    assert.equal(commandAllowedInDomain('SHEETFORMAT', domain), false, domain);
+test('SHEETFORMAT is a shared base command and carries one catalog label in both catalogs', async () => {
+  assert.deepEqual(commandOwnerDomains('SHEETFORMAT'), []);
+  for (const domain of ['cad2d', 'bim', 'concept', 'mechanical'] as const) {
+    assert.equal(commandAllowedInDomain('SHEETFORMAT', domain), true, domain);
   }
+  assert.equal(commandAllowedInDomain('sheetformat', 'bim'), true, 'case-insensitive');
   const rows = COMMAND_CATALOG.filter(entry => entry.id === 'SHEETFORMAT');
   assert.equal(rows.length, 1, 'SHEETFORMAT is catalogued once');
   assert.equal(rows[0].labelKey, 'draw.kind.sheetformat');
