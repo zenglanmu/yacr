@@ -184,6 +184,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND',
   // Round-13 BIM: named view templates.
   'VIEWTEMPLATE',
+  // Round-14 BIM: design options, datum points and scope boxes.
+  'DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

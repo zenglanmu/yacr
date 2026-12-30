@@ -91,6 +91,8 @@ const BIM_COMMANDS = set([
   'OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND',
   // The round-13 BIM named view templates.
   'VIEWTEMPLATE',
+  // The round-14 BIM design options, datum points and scope boxes.
+  'DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX',
 ]);
 
 /**

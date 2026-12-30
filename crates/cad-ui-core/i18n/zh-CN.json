@@ -11371,5 +11371,15 @@
   "bim.placement.tables.schedule": "放置明细表",
   "bim.placement.tables.legend": "放置图例",
   "bim.placement.tables.invalid": "请输入有效的 X、Y 坐标。",
-  "bim.placement.tables.title_invalid": "标题包含非法字符。"
+  "bim.placement.tables.title_invalid": "标题包含非法字符。",
+  "bim.designoptions.title": "设计选项",
+  "bim.designoptions.hint": "输入设计选项名称，设为当前选项或将所选图元分配给该选项。",
+  "bim.designoptions.name": "选项名称",
+  "bim.designoptions.assign": "分配给所选",
+  "bim.designoptions.apply": "应用",
+  "bim.designoptions.empty": "暂无设计选项",
+  "bim.designoptions.invalid": "请输入有效的设计选项名称。",
+  "bim.item.project_base_point": "项目基点",
+  "bim.item.survey_point": "测量点",
+  "bim.item.scope_box": "范围框"
 }

@@ -209,6 +209,10 @@ impl Application {
             | CommandId::Schedule
             | CommandId::Legend
             | CommandId::ViewTemplate
+            | CommandId::DesignOptions
+            | CommandId::ProjectBasePoint
+            | CommandId::SurveyPoint
+            | CommandId::ScopeBox
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

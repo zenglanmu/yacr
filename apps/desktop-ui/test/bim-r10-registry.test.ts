@@ -68,14 +68,18 @@ test('round-10 commands are host-admitted, catalogued, BIM-owned and in the argu
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'VIEWTEMPLATE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SCOPEBOX');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-9, -5),
+    Object.keys(ARGUMENT_COMMANDS).slice(-13, -9),
     ['RELOADLATEST', 'OPENINGPROFILE', 'OPENINGFREE', 'FAMILYTYPEEDIT'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-5, -2),
+    Object.keys(ARGUMENT_COMMANDS).slice(-9, -6),
     ['OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND'],
+  );
+  assert.deepEqual(
+    Object.keys(ARGUMENT_COMMANDS).slice(-4),
+    ['DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX'],
   );
 });
 

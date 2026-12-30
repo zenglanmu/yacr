@@ -18,6 +18,7 @@ mod bim_r10_arguments;
 mod bim_r11_arguments;
 mod bim_r12_arguments;
 mod bim_r12_family_geom;
+mod bim_r13_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;

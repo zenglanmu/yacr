@@ -122,6 +122,7 @@
     "bim.worksets",
     "bim.color_scheme",
     "bim.view_templates",
+    "bim.design_options",
     "bim.opening_tools",
     "bim.placement_tables",
     "bim.instructor"

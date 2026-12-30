@@ -302,6 +302,13 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // stored verbatim and matched exactly, so the tail keeps its typed
   // spelling/spaces (the action keyword stays case-insensitive in the host).
   VIEWTEMPLATE: () => true,
+  // `DESIGNOPTIONS <name> [ASSIGN]`: the option name is user data stored
+  // verbatim, so the tail keeps its typed spelling/spaces (the trailing
+  // `ASSIGN` keyword stays case-insensitive in the host).
+  DESIGNOPTIONS: () => true,
+  // `SCOPEBOX <x1> <y1> <x2> <y2> [name]`: the optional box name is user data
+  // stored verbatim, so the tail keeps its typed spelling/spaces.
+  SCOPEBOX: () => true,
   // `FAMILYTYPEEDIT <family> <type> <parameter> <value>`: the family, type,
   // parameter and value are stored text matched exactly, so the tail keeps its
   // typed spelling, spaces and quotes byte for byte.

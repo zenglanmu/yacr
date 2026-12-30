@@ -1171,6 +1171,19 @@ pub enum CommandId {
     /// (Work-only): persist, apply, delete or list named view templates in
     /// `tables/view-templates.json`.
     ViewTemplate,
+    /// `DESIGNOPTIONS <name> [ASSIGN]` (Work-only): set the active design
+    /// option, add a new option and optionally assign the current selection
+    /// to it (`tables/design-options.json`).
+    DesignOptions,
+    /// `PROJECTBASEPOINT <x> <y> <z>` (Work-only): create or move the project
+    /// base point marker.
+    ProjectBasePoint,
+    /// `SURVEYPOINT <x> <y> <z>` (Work-only): create or move the survey point
+    /// marker.
+    SurveyPoint,
+    /// `SCOPEBOX <x1> <y1> <x2> <y2> [name]` (Work-only): create one static
+    /// named scope-box reference entity.
+    ScopeBox,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

@@ -491,7 +491,12 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The round-12 BIM family geometry loader.
             "LOADFAMILYGEOM",
             // The round-13 BIM view templates.
-            "VIEWTEMPLATE"
+            "VIEWTEMPLATE",
+            // The round-14 BIM design options, datum points and scope box.
+            "DESIGNOPTIONS",
+            "PROJECTBASEPOINT",
+            "SURVEYPOINT",
+            "SCOPEBOX",
         ]
     );
     assert_eq!(

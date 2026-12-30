@@ -255,6 +255,12 @@ impl CommandId {
                 // The round-13 BIM write: named view templates capture and
                 // apply document display/scale state, so it is Work-only.
                 | Self::ViewTemplate
+                // The round-14 BIM writes: design options, the datum points and
+                // the scope-box reference entity all write the document.
+                | Self::DesignOptions
+                | Self::ProjectBasePoint
+                | Self::SurveyPoint
+                | Self::ScopeBox
                 | Self::MakeDrawing
                 | Self::Make2D
                 | Self::DrawTitle
