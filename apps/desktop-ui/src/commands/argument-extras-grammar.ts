@@ -451,7 +451,7 @@ export function isSetTypeArgument(argument: string): boolean {
  */
 export function isFamilyTypeArgument(argument: string): boolean {
   const fields = quotedFields(argument, 4);
-  if (fields === null) return false;
+  if (fields === null || fields.length === 0) return false;
   const action = fields[0].trim().toUpperCase();
   const expected = action === 'DELETE' ? 3 : action === 'RENAME' ? 4 : -1;
   if (fields.length !== expected) return false;
