@@ -162,6 +162,22 @@ export function parseCadStatus(value: unknown): CadStatus {
       || status.keynoteLibrary.some(entry => typeof entry !== 'string'))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The document project information is optional for older hosts and omitted
+  // when the drawing stores no project-info record; `null` reads as "no
+  // project information". When present it must be a plain object whose
+  // present known fields are strings; a non-object or a non-string field is
+  // refused, never coerced. Unknown keys are ignored for forward compatibility.
+  if (status.projectInfo !== undefined && status.projectInfo !== null) {
+    if (typeof status.projectInfo !== 'object' || Array.isArray(status.projectInfo)) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+    const info = status.projectInfo as Record<string, unknown>;
+    for (const field of ['name', 'number', 'client', 'address', 'status', 'issueDate', 'author']) {
+      if (info[field] !== undefined && typeof info[field] !== 'string') {
+        throw Error('CAD_STATUS_INVALID');
+      }
+    }
+  }
   // The active design option name is optional for older hosts and omitted when
   // the drawing stores no design-options record. A present value must be a
   // string (the host's stored name is validated); `null` reads as "no design

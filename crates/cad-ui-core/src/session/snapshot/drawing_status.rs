@@ -11,9 +11,9 @@ use cad_db::DrawingDatabase;
 
 use super::super::status::{
     CadActiveScaleStatus, CadBomColumn, CadBomDerivedColumn, CadBomRow, CadDrawingBom,
-    CadMultilineStyleStatus, CadRevisionStatus, CadRuntimeAliasStatus, CadScaleStatus,
-    CadSystemVariableStatus, CadTableCellFormatStatus, CadTableCellStatus, CadTableStyleRowStatus,
-    CadTableStyleStatus, CadUcs,
+    CadMultilineStyleStatus, CadProjectInfoStatus, CadRevisionStatus, CadRuntimeAliasStatus,
+    CadScaleStatus, CadSystemVariableStatus, CadTableCellFormatStatus, CadTableCellStatus,
+    CadTableStyleRowStatus, CadTableStyleStatus, CadUcs,
 };
 use super::super::*;
 
@@ -58,6 +58,10 @@ pub(super) struct DrawingStatus {
     /// sorted by key) as `key = text` entries, or `None` without a keynote
     /// library table/document.
     pub(super) keynote_library: Option<Vec<String>>,
+    /// The drawing's stored project information
+    /// (`tables/project-info.json`), or `None` without a project information
+    /// record/document (or when every field is unset).
+    pub(super) project_info: Option<CadProjectInfoStatus>,
     /// The drawing's global parameters (`tables/global-parameters.json` rows,
     /// sorted by name) as `name = value` entries, or `None` without a global
     /// parameter table/document.
@@ -395,6 +399,10 @@ impl CadSession {
             .as_deref()
             .and_then(|database| database.keynote_library())
             .map(|table| table.listed_rows());
+        let project_info = drawing
+            .as_deref()
+            .and_then(|database| database.project_info())
+            .and_then(|info| CadProjectInfoStatus::from_project_info(&info));
         let global_parameters = drawing
             .as_deref()
             .and_then(|database| database.global_parameters())
@@ -561,6 +569,7 @@ impl CadSession {
             view_filters,
             active_view_filters,
             keynote_library,
+            project_info,
             global_parameters,
             active_design_option,
             design_options,

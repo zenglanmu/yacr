@@ -15,6 +15,7 @@ mod global_parameters_projection;
 mod grip_session_projection;
 mod grips_projection;
 mod keynote_library_projection;
+mod project_info_projection;
 mod sheet_format_projection;
 mod view_filter_projection;
 mod view_template_projection;
@@ -79,6 +80,11 @@ pub(crate) use keynote_library_projection::{
     keynote_library_is_absent_without_a_document,
     keynote_library_is_absent_without_a_keynote_library_table,
     keynote_library_projects_the_documents_sorted_rows,
+};
+pub(crate) use project_info_projection::{
+    project_info_is_absent_without_a_document, project_info_is_absent_without_a_project_info_table,
+    project_info_projects_every_field_verbatim,
+    project_info_projects_the_documents_fields_on_the_wire,
 };
 pub(crate) use sheet_format_projection::{
     sheet_format_follows_sheetformat_between_a4_and_a3,

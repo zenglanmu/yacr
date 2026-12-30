@@ -591,4 +591,14 @@ impl DocumentSnapshot {
             .get(TableKind::KeynoteLibrary)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries project information
+    /// (`tables/project-info.json`, minor 114). An empty object row (every
+    /// field unset) is treated as no table.
+    pub fn has_project_info(&self) -> bool {
+        self.tables.get(TableKind::ProjectInfo).is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row.as_object().is_some_and(|object| !object.is_empty()))
+        })
+    }
 }

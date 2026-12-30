@@ -67,6 +67,12 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // A lower-minor archive carrying project information came from a writer
+    // that did not model the table: keeping it would reopen without the
+    // project name/number/client/address/status/issue date/author. Refuse
+    // first so any pre-114 archive carrying the table reports the minor-114
+    // tier.
+    super::project_info_gate::reject_project_info_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive carrying view-rotation rows came from a writer that
     // did not model the table: keeping it would silently drop the persisted
     // DRAWVIEW rotations, and dropping it would reopen the view unrotated.

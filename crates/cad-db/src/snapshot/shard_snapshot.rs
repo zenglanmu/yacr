@@ -203,6 +203,8 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::GlobalParameters => "tables/global-parameters.json",
         // Document-level keynote library (minor 111).
         TableKind::KeynoteLibrary => "tables/keynote-library.json",
+        // Document-level project information (minor 114).
+        TableKind::ProjectInfo => "tables/project-info.json",
     }
 }
 /// The archive entry carrying model metadata.

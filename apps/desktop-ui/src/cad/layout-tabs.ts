@@ -103,6 +103,16 @@ export interface CadStatus {
   readonly globalParameters?: readonly string[];
   /** Document keynote library (`tables/keynote-library.json` rows) as `key = text` entries in table order (sorted by key); absent without a keynote-library table/document or on an older host. */
   readonly keynoteLibrary?: readonly string[];
+  /** Document project information (`tables/project-info.json` record); absent without a project-info record/document or on an older host. Unset fields are omitted; `null` reads as no project information. */
+  readonly projectInfo?: {
+    readonly name?: string;
+    readonly number?: string;
+    readonly client?: string;
+    readonly address?: string;
+    readonly status?: string;
+    readonly issueDate?: string;
+    readonly author?: string;
+  } | null;
   /** Document active design option (`tables/design-options.json` active name); absent without a design-options record/document or on an older host. */
   readonly activeDesignOption?: string | null;
   /** Document design option list (`tables/design-options.json` `options`) in stored order; absent without a design-options record/document or on an older host. */

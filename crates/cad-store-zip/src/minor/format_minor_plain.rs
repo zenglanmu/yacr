@@ -419,6 +419,14 @@ pub(crate) const FORMAT_MINOR_VIEW_TEMPLATE_DETAIL: u32 = 112;
 /// pre-113 reader would silently drop the saved filter list, so the read gate
 /// refuses a lower-minor archive carrying such a row.
 pub(crate) const FORMAT_MINOR_VIEW_TEMPLATE_FILTERS: u32 = 113;
+/// Document-level project information (`tables/project-info.json`, minor 114):
+/// one object row holding the seven optional project-information fields
+/// (`name`, `number`, `client`, `address`, `status`, `issue_date`, `author`).
+/// The writer emits the table only when a non-empty record exists, so a
+/// document without project information keeps its lower minor. A pre-114
+/// reader does not model the table and would silently drop the saved project
+/// information, so the read gate refuses a lower-minor archive carrying it.
+pub(crate) const FORMAT_MINOR_PROJECT_INFO: u32 = 114;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -496,6 +504,7 @@ const _: () = assert!(FORMAT_MINOR_VIEW_FILTER_PARAMS == FORMAT_MINOR_GLOBAL_PAR
 const _: () = assert!(FORMAT_MINOR_KEYNOTE_LIBRARY == FORMAT_MINOR_VIEW_FILTER_PARAMS + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATE_DETAIL == FORMAT_MINOR_KEYNOTE_LIBRARY + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATE_FILTERS == FORMAT_MINOR_VIEW_TEMPLATE_DETAIL + 1);
+const _: () = assert!(FORMAT_MINOR_PROJECT_INFO == FORMAT_MINOR_VIEW_TEMPLATE_FILTERS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -541,6 +550,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Project information is the newest tier (114): a pre-114 reader does not
+    // model `tables/project-info.json` and would drop the saved project
+    // information. A document without the table keeps its lower minor.
+    if snapshot.has_project_info() {
+        return FORMAT_MINOR_PROJECT_INFO;
+    }
     // View-template active filters are the newest tier (113): a pre-113 reader
     // does not model `filters` in `tables/view-templates.json` rows and would
     // drop the saved filter list. Rows without the key keep their lower minor.

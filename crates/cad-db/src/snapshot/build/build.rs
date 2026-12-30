@@ -203,6 +203,13 @@ impl DrawingDatabase {
         if !keynote_library.is_empty() {
             tables.set(TableKind::KeynoteLibrary, keynote_library);
         }
+        // Document-level project information (minor 114). Written only when a
+        // non-empty record exists, so an ordinary document keeps its lower
+        // minor.
+        let project_info = super::super::project_info::encode_project_info(self);
+        if !project_info.is_empty() {
+            tables.set(TableKind::ProjectInfo, project_info);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

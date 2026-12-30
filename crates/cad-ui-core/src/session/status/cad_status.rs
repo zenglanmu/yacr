@@ -439,6 +439,14 @@ pub struct CadStatus {
     /// the BIM Keynote Library panel lists them from this projection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub keynote_library: Option<Vec<String>>,
+    /// The document's stored project information
+    /// (`tables/project-info.json`, one object with optional `name`,
+    /// `number`, `client`, `address`, `status`, `issueDate` and `author`
+    /// fields), or **absent** when the document stores no project-information
+    /// record (or on an older host). Additive: unset fields are omitted from
+    /// the nested object.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_info: Option<CadProjectInfoStatus>,
     /// The document's ordered project workset list (`tables/worksets.json`
     /// `worksets`), in the record's own order, or **absent** when the document
     /// stores no worksets record (or on an older host). Additive: the BIM

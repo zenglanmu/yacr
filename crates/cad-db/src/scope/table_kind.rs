@@ -284,6 +284,12 @@ pub enum TableKind {
     /// minor-111 tier and is written only when the table holds at least one
     /// entry.
     KeynoteLibrary,
+    /// Document-level project information (`tables/project-info.json`): one
+    /// object record holding the seven optional project-information fields
+    /// (`name`, `number`, `client`, `address`, `status`, `issue_date`,
+    /// `author`). Document content like [`TableKind::Sections`]; contributes
+    /// the minor-114 tier and is written only when a non-empty record exists.
+    ProjectInfo,
 }
 /// The set of persisted rows one commit made stale.
 ///

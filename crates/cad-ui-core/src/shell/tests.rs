@@ -92,6 +92,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         view_filters: None,
         active_view_filters: None,
         keynote_library: None,
+        project_info: None,
         global_parameters: None,
         active_design_option: None,
         design_options: None,

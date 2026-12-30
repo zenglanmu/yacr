@@ -38,6 +38,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         active_view_filters: None,
         // No document means no keynote library either.
         keynote_library: None,
+        // No document means no project information either.
+        project_info: None,
         // No document means no global parameters either.
         global_parameters: None,
         // No document means no design options record either.

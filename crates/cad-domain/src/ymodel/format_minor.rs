@@ -587,4 +587,12 @@
 /// `VIEWTEMPLATE SAVE` command always records the array, even when empty). A
 /// pre-113 reader would drop the captured filter list, so the read gate
 /// refuses a lower-minor archive carrying such a row.
-pub const FORMAT_MINOR: u32 = 113;
+///
+/// `114` adds `tables/project-info.json`: one object row carrying the seven
+/// optional project-information fields (`name`, `number`, `client`, `address`,
+/// `status`, `issue_date`, `author`). The writer emits the table only when a
+/// non-empty record exists, so a document without project information keeps
+/// its lower minor. A pre-114 reader does not model the table and would drop
+/// the saved project information, so the read gate refuses a lower-minor
+/// archive carrying it.
+pub const FORMAT_MINOR: u32 = 114;

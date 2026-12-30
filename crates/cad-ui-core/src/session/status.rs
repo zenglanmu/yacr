@@ -32,6 +32,7 @@ mod classic;
 mod document_properties;
 mod hatch_edit;
 mod multiline_style_status;
+mod project_info;
 mod scale_status;
 mod style_status;
 mod tool;
@@ -55,6 +56,7 @@ pub use self::hatch_edit::{
     CadHatchEditTransparency,
 };
 pub use self::multiline_style_status::CadMultilineStyleStatus;
+pub use self::project_info::CadProjectInfoStatus;
 pub use self::scale_status::{CadActiveScaleStatus, CadScaleStatus};
 pub use self::style_status::{CadDimStyleStatus, CadMLeaderStyleStatus, CadTextStyleStatus};
 pub(in crate::session) use self::tool::cad_tool;
