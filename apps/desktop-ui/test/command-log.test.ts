@@ -445,9 +445,19 @@ test('the expanded history renders the host echo inside the one record', async (
   assert.ok(source.includes("node.scrollTop = node.scrollHeight"));
   assert.ok(source.includes('stick.current'));
   assert.ok(source.includes('onScroll={trackScroll}'));
-  // Output, not a control: the list is a log and the scrollback takes no tab stop.
+  // Output, not a control: the list is a log and the scrollback takes no tab
+  // stop. Suggestion options may carry the non-tab-stop `tabIndex={-1}` (the
+  // combobox keeps the real focus), but the log list itself has no tabIndex and
+  // no element in the region carries a positive tab stop.
   assert.ok(source.includes('role="log"'));
-  assert.ok(!source.includes('tabIndex'), 'the scrollback must stay unreachable by keyboard');
+  const listAt = source.indexOf('className="history-panel__list"');
+  assert.notEqual(listAt, -1, 'the history list is rendered');
+  const listTag = source.slice(listAt, source.indexOf('>', listAt));
+  assert.equal(listTag.includes('tabIndex'), false, 'the scrollback list itself takes no tab stop');
+  const tabIndexAttrs = [...source.matchAll(/\btabIndex=(\{[^}]*\}|"[^"]*"|'[^']*')/g)]
+    .map(match => match[1].replace(/\s+/g, ''));
+  assert.ok(tabIndexAttrs.every(value => value === '{-1}'),
+    'no element in the command-line region is a keyboard tab stop');
   assert.ok(!source.includes('commandLogClear'));
   assert.ok(!source.includes('command.log.clear'));
   // The diagnostic code survives only as the hover title.
