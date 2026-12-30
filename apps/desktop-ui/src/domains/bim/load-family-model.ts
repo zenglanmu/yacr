@@ -19,7 +19,13 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
 function isFamilyPath(path: string): boolean {
   if (path === '' || CONTROL_CHARS.test(path)) return false;
   const lower = path.toLowerCase();
-  return lower.endsWith('.rfa') || lower.endsWith('.rft');
+  if (!lower.endsWith('.rfa') && !lower.endsWith('.rft')) return false;
+  // The host checks the extension with `Path::extension`, where a bare
+  // `.rfa`/`.rft` file name has no extension at all; refuse it here so the
+  // panel never enables a line the host parser rejects.
+  const segment = path.split(/[\\/]/).pop() ?? '';
+  const segmentLower = segment.toLowerCase();
+  return segmentLower !== '.rfa' && segmentLower !== '.rft';
 }
 
 /** Trim and validate a family path; null when it is not a usable .rfa/.rft path. */
@@ -28,7 +34,8 @@ export function normalizedLoadFamilyPath(path: string): string | null {
   return isFamilyPath(trimmed) ? trimmed : null;
 }
 
-function normalizedFamilyTypeName(name: string): string | null {
+/** Trim and validate a type name; null when it is blank or has control characters. */
+export function normalizedLoadFamilyTypeName(name: string): string | null {
   const trimmed = name.trim();
   if (trimmed === '' || CONTROL_CHARS.test(trimmed)) return null;
   return trimmed;
@@ -67,7 +74,7 @@ export function loadFamilyCommand(input: LoadFamilyInput): string | null {
  */
 export function loadFamilyTypeCommand(input: LoadFamilyInput): string | null {
   const path = normalizedLoadFamilyPath(input.path);
-  const typeName = normalizedFamilyTypeName(input.typeName ?? '');
+  const typeName = normalizedLoadFamilyTypeName(input.typeName ?? '');
   if (path === null || typeName === null) return null;
   // Reject a combination whose first `.rfa`/`.rft` boundary would split at a
   // different boundary than the two fields the user typed.

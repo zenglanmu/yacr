@@ -13,6 +13,7 @@ import {
   loadFamilyCommand,
   loadFamilyPathError,
   loadFamilyTypeCommand,
+  normalizedLoadFamilyTypeName,
 } from './load-family-model.ts';
 import './load-family.css';
 
@@ -25,6 +26,7 @@ export function BimLoadFamilyBody() {
   const loadCommand = loadFamilyCommand(input);
   const typeOnlyCommand = loadFamilyTypeCommand(input);
   const error = loadFamilyPathError(path);
+  const typeInvalid = typeName.trim() !== '' && normalizedLoadFamilyTypeName(typeName) === null;
 
   return (
     <div className="bim-load-family">
@@ -37,7 +39,9 @@ export function BimLoadFamilyBody() {
             type="text"
             value={path}
             placeholder=".rfa / .rft"
+            title={t('bim.loadfamily.path')}
             aria-label={t('bim.loadfamily.path')}
+            aria-invalid={error === null ? undefined : true}
             onChange={event => setPath(event.currentTarget.value)}
           />
         </label>
@@ -47,7 +51,9 @@ export function BimLoadFamilyBody() {
             className="bim-schedule__input bim-load-family__type"
             type="text"
             value={typeName}
+            title={t('bim.loadfamily.type')}
             aria-label={t('bim.loadfamily.type')}
+            aria-invalid={typeInvalid ? true : undefined}
             onChange={event => setTypeName(event.currentTarget.value)}
           />
         </label>
@@ -56,6 +62,7 @@ export function BimLoadFamilyBody() {
         <button
           type="button"
           className="concept-panel__action"
+          title={loadCommand === null ? t('bim.loadfamily.invalid') : t('bim.loadfamily.load')}
           disabled={loadCommand === null}
           onClick={() => {
             if (loadCommand !== null) shell.runCommand(loadCommand);
@@ -66,6 +73,7 @@ export function BimLoadFamilyBody() {
         <button
           type="button"
           className="concept-panel__action"
+          title={typeOnlyCommand === null ? t('bim.loadfamily.invalid') : t('bim.loadfamily.load_type')}
           disabled={typeOnlyCommand === null}
           onClick={() => {
             if (typeOnlyCommand !== null) shell.runCommand(typeOnlyCommand);
@@ -75,7 +83,7 @@ export function BimLoadFamilyBody() {
         </button>
       </div>
       {error === null ? null : (
-        <p className="concept-panel__hint" role="alert">{t(error)}</p>
+        <p className="concept-panel__hint bim-load-family__error" role="alert">{t(error)}</p>
       )}
     </div>
   );

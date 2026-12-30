@@ -1,18 +1,22 @@
 /* The BIM load-family panel (`LOADFAMILY` / `LOADFAMILYTYPE`). */
-.bim-load-family { display: flex; flex-direction: column; gap: 6px; }
+.bim-load-family { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .bim-load-family__fields {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 6px;
+  min-width: 0;
 }
 .bim-load-family__field {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  max-width: 100%;
   color: var(--text-muted);
   font-size: 10.5px;
 }
-.bim-load-family__path { width: 14rem; }
-.bim-load-family__type { width: 10rem; }
-.bim-load-family__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.bim-load-family__path { width: 14rem; min-width: 0; max-width: 100%; }
+.bim-load-family__type { width: 10rem; min-width: 0; max-width: 100%; }
+.bim-load-family__actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.bim-load-family__error { overflow-wrap: anywhere; }
