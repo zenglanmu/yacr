@@ -133,7 +133,7 @@ impl Application {
         let point = Point3 { x, y, z };
 
         let document_id = command.document;
-        let mut candidate = self
+        let candidate = self
             .workspace
             .documents
             .get(&document_id)
