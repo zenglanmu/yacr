@@ -199,13 +199,7 @@ fn assert_text_entity(entity: &DbEntity, text: &str, x: f64, y: f64) {
 
 /// Pin the spot-coordinate BIM element: category/name/source/evidence and the
 /// exact single `Identity Data` property list.
-fn assert_spot_coordinate_element(
-    element: &BimElement,
-    name: &str,
-    text: &str,
-    x: f64,
-    y: f64,
-) {
+fn assert_spot_coordinate_element(element: &BimElement, name: &str, text: &str, x: f64, y: f64) {
     assert_native_element(element, "spot_coordinate", name);
     assert_eq!(element.psets.len(), 1, "one Identity Data pset");
     let set = &element.psets[0];
@@ -362,11 +356,7 @@ fn spot_coordinate_formats_two_decimals_and_normalises_negative_zero() {
         (-1.25, 4.75, "X: -1.25, Y: 4.75"),
         (3.4567, -3.4567, "X: 3.46, Y: -3.46"),
         (0.1, 100.0, "X: 0.10, Y: 100.00"),
-        (
-            -1_000_000.0,
-            1_000_000.0,
-            "X: -1000000.00, Y: 1000000.00",
-        ),
+        (-1_000_000.0, 1_000_000.0, "X: -1000000.00, Y: 1000000.00"),
     ];
     for (index, (x, y, text)) in cases.into_iter().enumerate() {
         let outcome = run(&mut app, &mut session, payload(x, y)).expect("SPOTCOORDINATE");
@@ -378,9 +368,7 @@ fn spot_coordinate_formats_two_decimals_and_normalises_negative_zero() {
             y,
         );
         assert_spot_coordinate_element(
-            drawing(&app)
-                .bim_element(id)
-                .expect("formatted identity"),
+            drawing(&app).bim_element(id).expect("formatted identity"),
             &format!("Spot Coordinate {}", index + 1),
             text,
             x,
@@ -416,8 +404,7 @@ fn spot_coordinate_auto_names_increment_and_each_call_creates_a_new_annotation()
 
     let first = run(&mut app, &mut session, payload(0.0, 0.0)).expect("first SPOTCOORDINATE");
     let first_id = entity_ids(&first)[0];
-    let second =
-        run(&mut app, &mut session, payload(10.0, -20.5)).expect("second SPOTCOORDINATE");
+    let second = run(&mut app, &mut session, payload(10.0, -20.5)).expect("second SPOTCOORDINATE");
     let second_id = entity_ids(&second)[0];
     assert_ne!(first_id, second_id, "each call creates a new annotation");
     assert_eq!(entity_count(&app), 3, "fixture LINE + two TEXT rows");

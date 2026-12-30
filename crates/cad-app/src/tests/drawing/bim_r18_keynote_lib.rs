@@ -173,7 +173,10 @@ fn assert_text_entity(entity: &DbEntity, text: &str, x: f64, y: f64) {
 fn assert_leader_line(entity: &DbEntity, start: cad_domain::Point3, end: cad_domain::Point3) {
     assert_eq!(entity.object.type_key, "AcDbLine");
     match &entity.geometry {
-        SemanticGeometry::Line { start: actual, end: actual_end } => {
+        SemanticGeometry::Line {
+            start: actual,
+            end: actual_end,
+        } => {
             assert_eq!(*actual, start);
             assert_eq!(*actual_end, end);
         }
@@ -208,21 +211,24 @@ fn keynote_key_add_creates_upserts_and_noops() {
     assert!(first.diagnostics[0].message.contains("A1"));
     assert!(first.diagnostics[0].message.contains("Wall"));
     assert_eq!(drawing(&app).revision(), Revision(1));
-    assert_eq!(depths(&app), (0, 0), "the library write records no undo step");
+    assert_eq!(
+        depths(&app),
+        (0, 0),
+        "the library write records no undo step"
+    );
     let library = drawing(&app).keynote_library().expect("library table");
     assert_eq!(library.entries.len(), 1);
     assert_eq!(library.get("A1").map(|e| e.text.as_str()), Some("Wall"));
 
-    let second = run(&mut app, &mut session, add_payload("Zeta", "Last label"))
-        .expect("ADD Zeta");
+    let second = run(&mut app, &mut session, add_payload("Zeta", "Last label")).expect("ADD Zeta");
     assert!(second.diagnostics[0].message.contains("added"));
     assert_eq!(drawing(&app).revision(), Revision(2));
     let library = drawing(&app).keynote_library().expect("library table");
     let keys: Vec<&str> = library.entries.iter().map(|e| e.key.as_str()).collect();
     assert_eq!(keys, ["A1", "Zeta"], "entries are sorted by key");
 
-    let updated = run(&mut app, &mut session, add_payload("A1", "Updated wall"))
-        .expect("ADD updates A1");
+    let updated =
+        run(&mut app, &mut session, add_payload("A1", "Updated wall")).expect("ADD updates A1");
     assert_eq!(updated.diagnostics[0].code, "keynotekey.added");
     assert!(updated.diagnostics[0].message.contains("updated"));
     assert_eq!(drawing(&app).revision(), Revision(3));
@@ -240,16 +246,26 @@ fn keynote_key_add_creates_upserts_and_noops() {
         .expect("same content is a no-op");
     assert_eq!(unchanged.diagnostics[0].code, "keynotekey.added");
     assert!(
-        unchanged.diagnostics[0].message.contains("nothing was written"),
+        unchanged.diagnostics[0]
+            .message
+            .contains("nothing was written"),
         "{:?}",
         unchanged.diagnostics[0].message
     );
-    assert_eq!(drawing(&app).revision(), Revision(3), "no revision for a no-op");
+    assert_eq!(
+        drawing(&app).revision(),
+        Revision(3),
+        "no revision for a no-op"
+    );
     assert_eq!(depths(&app), (0, 0));
 
     // Surrounding whitespace is trimmed before storing.
-    let padded = run(&mut app, &mut session, add_payload("  B2  ", "  Fire Wall  "))
-        .expect("trimmed ADD");
+    let padded = run(
+        &mut app,
+        &mut session,
+        add_payload("  B2  ", "  Fire Wall  "),
+    )
+    .expect("trimmed ADD");
     assert!(padded.diagnostics[0].message.contains("added"));
     assert_eq!(drawing(&app).revision(), Revision(4));
     let library = drawing(&app).keynote_library().expect("library table");
@@ -279,7 +295,12 @@ fn keynote_key_delete_removes_rows_and_clears_the_slot() {
     assert_eq!(depths(&app), (0, 0));
 
     // Deleting an absent key writes nothing.
-    refuse(&mut app, &mut session, delete_payload("A1"), "keynotekey.not_found");
+    refuse(
+        &mut app,
+        &mut session,
+        delete_payload("A1"),
+        "keynotekey.not_found",
+    );
 
     let cleared = run(&mut app, &mut session, delete_payload("B2")).expect("DELETE B2");
     assert!(cleared.diagnostics[0].message.contains("0 entry(s) remain"));
@@ -290,7 +311,12 @@ fn keynote_key_delete_removes_rows_and_clears_the_slot() {
         "deleting the last row removes the table slot"
     );
     // An absent table refuses DELETE with zero writes.
-    refuse(&mut app, &mut session, delete_payload("B2"), "keynotekey.not_found");
+    refuse(
+        &mut app,
+        &mut session,
+        delete_payload("B2"),
+        "keynotekey.not_found",
+    );
 }
 
 #[test]
@@ -298,7 +324,9 @@ fn keynote_key_list_is_read_only_and_sorted() {
     let (mut app, mut session) = app_plain();
     let empty = run(&mut app, &mut session, list_payload("LIST", None, None)).expect("LIST");
     assert_eq!(empty.diagnostics[0].code, "keynotekey.listed");
-    assert!(empty.diagnostics[0].message.contains("no keynote library entries"));
+    assert!(empty.diagnostics[0]
+        .message
+        .contains("no keynote library entries"));
     assert_eq!(drawing(&app).revision(), Revision(0));
     let bare_empty = run(&mut app, &mut session, list_payload("", None, None)).expect("bare LIST");
     assert_eq!(bare_empty.diagnostics[0].code, "keynotekey.listed");
@@ -315,8 +343,16 @@ fn keynote_key_list_is_read_only_and_sorted() {
     let alpha = message.find("A1 = Wall").expect("A1 row");
     let zeta = message.find("Zeta = Last label").expect("Zeta row");
     assert!(alpha < zeta, "LIST reports rows sorted by key: {message}");
-    assert_eq!(drawing(&app).revision(), revision, "LIST raises no revision");
-    assert_eq!(drawing(&app).keynote_library(), library, "LIST changes no table");
+    assert_eq!(
+        drawing(&app).revision(),
+        revision,
+        "LIST raises no revision"
+    );
+    assert_eq!(
+        drawing(&app).keynote_library(),
+        library,
+        "LIST changes no table"
+    );
 
     let bare = run(&mut app, &mut session, list_payload("", None, None)).expect("bare LIST");
     assert_eq!(bare.diagnostics[0].code, "keynotekey.listed");
@@ -386,7 +422,10 @@ fn keynote_key_refuses_invalid_input_without_writing() {
         ),
         (delete_payload(""), "keynotekey.key"),
         (list_payload("LIST", Some("A1"), None), "keynotekey.payload"),
-        (list_payload("LIST", None, Some("Wall")), "keynotekey.payload"),
+        (
+            list_payload("LIST", None, Some("Wall")),
+            "keynotekey.payload",
+        ),
         (list_payload("", Some("A1"), None), "keynotekey.payload"),
         (
             CommandPayload::Architecture(ArchCommand::KeynoteKey(KeynoteKeyInput {
@@ -492,7 +531,12 @@ fn keynote_library_round_trips_through_snapshot_and_reopen() {
 fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
     let (mut app, mut session) = app_plain();
     run(&mut app, &mut session, add_payload("A1", "Wall")).unwrap();
-    run(&mut app, &mut session, add_payload("A2", "Load Bearing Wall")).unwrap();
+    run(
+        &mut app,
+        &mut session,
+        add_payload("A2", "Load Bearing Wall"),
+    )
+    .unwrap();
     let library_after_adds = drawing(&app).keynote_library().expect("library");
     assert_eq!(
         library_after_adds.listed_rows(),
@@ -505,8 +549,7 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
 
     // KEYNOTE with a matching key renders the library text; the Key pset keeps
     // the key, and the diagnostic appends `text=...`.
-    let keynote = run(&mut app, &mut session, keynote_payload(1.0, 2.0, "A1"))
-        .expect("KEYNOTE A1");
+    let keynote = run(&mut app, &mut session, keynote_payload(1.0, 2.0, "A1")).expect("KEYNOTE A1");
     let keynote_id = entity_ids(&keynote)[0];
     assert_eq!(depths(&app), (1, 0));
     let entity = drawing(&app).entity(keynote_id).expect("keynote TEXT");
@@ -524,8 +567,7 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
     );
 
     // A key not in the library keeps the key as text and the old diagnostic.
-    let miss = run(&mut app, &mut session, keynote_payload(3.0, 4.0, "B9"))
-        .expect("KEYNOTE miss");
+    let miss = run(&mut app, &mut session, keynote_payload(3.0, 4.0, "B9")).expect("KEYNOTE miss");
     let miss_id = entity_ids(&miss)[0];
     assert_text_entity(
         drawing(&app).entity(miss_id).expect("miss TEXT"),
@@ -569,7 +611,9 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
     assert_text(leader_element, "Identity Data", "Key", "A2");
     assert_text(leader_element, "Identity Data", "Text", "Load Bearing Wall");
     assert!(
-        leader.diagnostics[0].message.contains("text=Load Bearing Wall"),
+        leader.diagnostics[0]
+            .message
+            .contains("text=Load Bearing Wall"),
         "{:?}",
         leader.diagnostics[0].message
     );
@@ -595,15 +639,12 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
         7.0,
         7.0,
     );
-    assert_eq!(
-        drawing(&app).keynote_library(),
-        Some(library_after_adds)
-    );
+    assert_eq!(drawing(&app).keynote_library(), Some(library_after_adds));
 
     // Deleting the row restores the key for a new annotation.
     run(&mut app, &mut session, delete_payload("A1")).expect("DELETE A1");
-    let after_delete = run(&mut app, &mut session, keynote_payload(8.0, 9.0, "A1"))
-        .expect("KEYNOTE after delete");
+    let after_delete =
+        run(&mut app, &mut session, keynote_payload(8.0, 9.0, "A1")).expect("KEYNOTE after delete");
     let after_id = entity_ids(&after_delete)[0];
     assert_text_entity(
         drawing(&app).entity(after_id).expect("after-delete TEXT"),
@@ -611,7 +652,9 @@ fn keynote_and_keynote_leader_use_library_text_and_survive_undo_and_delete() {
         8.0,
         9.0,
     );
-    let after_element = drawing(&app).bim_element(after_id).expect("after-delete BIM");
+    let after_element = drawing(&app)
+        .bim_element(after_id)
+        .expect("after-delete BIM");
     assert_text(after_element, "Identity Data", "Key", "A1");
     assert_text(after_element, "Identity Data", "Text", "A1");
     assert!(

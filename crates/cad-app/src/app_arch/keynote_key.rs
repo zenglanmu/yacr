@@ -134,7 +134,10 @@ impl Application {
             .as_ref()
             .map(|table| table.entries.clone())
             .unwrap_or_default();
-        let existed = match entries.iter_mut().find(|existing| existing.key == entry.key) {
+        let existed = match entries
+            .iter_mut()
+            .find(|existing| existing.key == entry.key)
+        {
             Some(existing) => {
                 if existing.text == entry.text {
                     return Ok(keynote_key_outcome(
@@ -242,11 +245,7 @@ impl Application {
         let message = if rows.is_empty() {
             "KEYNOTEKEY: no keynote library entries are stored in this document".to_string()
         } else {
-            format!(
-                "KEYNOTEKEY: {} entry(s): {}",
-                rows.len(),
-                rows.join(", ")
-            )
+            format!("KEYNOTEKEY: {} entry(s): {}", rows.len(), rows.join(", "))
         };
         Ok(keynote_key_outcome("keynotekey.listed", message))
     }

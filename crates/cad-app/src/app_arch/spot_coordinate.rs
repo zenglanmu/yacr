@@ -133,8 +133,7 @@ impl Application {
         );
         let entry =
             text_entry(position, text.clone(), ANNOTATION_TEXT_HEIGHT).with_element(element);
-        let mut outcome =
-            self.insert_with_bim(session, command, vec![entry], "spotcoordinate")?;
+        let mut outcome = self.insert_with_bim(session, command, vec![entry], "spotcoordinate")?;
         let entity_id = outcome.objects.first().copied();
         let count = outcome.objects.len();
         let noun = if count == 1 { "entity" } else { "entities" };
