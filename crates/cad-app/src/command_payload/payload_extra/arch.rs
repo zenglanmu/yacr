@@ -140,6 +140,12 @@ pub enum ArchCommand {
     AreaBoundary(LineInput),
     PropertyLine(RectInput),
     Keynote(KeynoteInput),
+    /// Round-16 BIM: global parameters, the section-box wireframe frame, the
+    /// scope-box view crop and the room-tag annotation.
+    GlobalParam(GlobalParamInput),
+    SectionBox(SectionBoxInput),
+    ScopeCrop(ScopeCropInput),
+    RoomTag(RoomTagInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -773,6 +779,44 @@ pub struct KeynoteInput {
     pub x: f64,
     pub y: f64,
     pub key: String,
+}
+
+/// `GLOBALPARAM ADD|SET <name> <formula...>` / `DELETE <name>` / `LIST`: the
+/// action word (matched case-insensitively by the host) plus the optional
+/// parameter name and formula.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GlobalParamInput {
+    pub action: String,
+    pub name: Option<String>,
+    pub formula: Option<String>,
+}
+
+/// `SECTIONBOX <x1> <y1> <z1> <x2> <y2> <z2>`: the two opposite corners of
+/// one static axis-aligned section-box reference frame.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SectionBoxInput {
+    pub x1: f64,
+    pub y1: f64,
+    pub z1: f64,
+    pub x2: f64,
+    pub y2: f64,
+    pub z2: f64,
+}
+
+/// `SCOPECROP <name...>`: the trimmed name of the scope box whose plan bounds
+/// crop the active 2D viewport (may contain internal spaces).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScopeCropInput {
+    pub name: String,
+}
+
+/// `ROOMTAG <x> <y> <name...>`: the left/bottom anchor of one static room-tag
+/// annotation and its trimmed room name (may contain internal spaces).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoomTagInput {
+    pub x: f64,
+    pub y: f64,
+    pub name: String,
 }
 
 /// `DOOR <offset> <width> <height>` / `WINDOW <offset> <width> <height> <sill>` /

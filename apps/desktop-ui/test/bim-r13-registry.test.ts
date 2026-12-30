@@ -68,10 +68,10 @@ test('VIEWTEMPLATE is host-admitted, catalogued, BIM-owned and in the argument t
   }
   assert.ok(ARGUMENT_COMMANDS[ROW.command], 'VIEWTEMPLATE in ARGUMENT_COMMANDS');
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command], 'VIEWTEMPLATE architecture grammar');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'KEYNOTE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'SCOPEBOX');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'VIEWTEMPLATE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'LOADFAMILYGEOM');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ROOMTAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'SCOPEBOX');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-14), 'VIEWTEMPLATE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-15), 'LOADFAMILYGEOM');
 });
 
 test('the reused label exists in both catalogs', async () => {

@@ -274,6 +274,7 @@ const TAG = panel('bim.tag', 'bim.panel.tag', [
   { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'bimMaterialTag', command: 'MATERIALTAG' },
   { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'bimLeader', command: 'MLEADER' },
   { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'bimQleader', command: 'QLEADER' },
+  { id: 'bim.annotation_tools', labelKey: 'bim.annotationtools.title', icon: 'bimTag', action: SHELL_ACTIONS.annotationTools },
 ]);
 
 const SYMBOL = panel('bim.symbol', 'bim.panel.symbol', [
@@ -436,6 +437,7 @@ const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settin
   { id: 'bim.phasing', labelKey: 'bim.item.phasing', icon: 'bimPhasing', action: SHELL_ACTIONS.phasing },
   { id: 'bim.view_templates', labelKey: 'bim.viewtemplates.title', icon: 'bimVisualStyle', action: SHELL_ACTIONS.viewTemplates, large: true },
   { id: 'bim.view_filters', labelKey: 'bim.viewfilters.title', icon: 'bimVisualStyle', action: SHELL_ACTIONS.viewFilters },
+  { id: 'bim.global_parameters', labelKey: 'bim.globalparams.title', icon: 'bimParameters', action: SHELL_ACTIONS.globalParameters },
   { id: 'bim.design_options', labelKey: 'bim.designoptions.title', icon: 'bimDomainTray', action: SHELL_ACTIONS.designOptions },
 ]);
 

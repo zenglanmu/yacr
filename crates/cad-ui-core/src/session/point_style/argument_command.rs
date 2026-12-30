@@ -488,6 +488,15 @@ impl CadSession {
                 self.property_line_argument(argument, text)
             }
             super::super::commands::KEYNOTE_SELECTOR => self.keynote_argument(argument, text),
+            // The round-16 BIM typed lines.
+            super::super::commands::GLOBALPARAM_SELECTOR => {
+                self.global_param_argument(argument, text)
+            }
+            super::super::commands::SECTIONBOX_SELECTOR => {
+                self.section_box_argument(argument, text)
+            }
+            super::super::commands::SCOPECROP_SELECTOR => self.scope_crop_argument(argument, text),
+            super::super::commands::ROOMTAG_SELECTOR => self.room_tag_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

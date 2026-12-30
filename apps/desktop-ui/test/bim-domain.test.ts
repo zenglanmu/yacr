@@ -611,3 +611,55 @@ test('the round-15 view filters panel opens from the project settings row', () =
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });
+
+test('the round-16 global parameters and annotation tools panels open from their rows', () => {
+  const expected = [
+    {
+      id: 'bim.global_parameters',
+      kind: 'bimGlobalParameters',
+      titleKey: 'bim.globalparams.title',
+      action: 'globalParameters',
+      tab: 'bim.manage',
+      panel: 'bim.project_settings',
+      icon: 'bimParameters',
+    },
+    {
+      id: 'bim.annotation_tools',
+      kind: 'bimAnnotationTools',
+      titleKey: 'bim.annotationtools.title',
+      action: 'annotationTools',
+      tab: 'bim.annotate',
+      panel: 'bim.tag',
+      icon: 'bimTag',
+    },
+  ] as const;
+  const items = allItems(BIM_RIBBON_TABS);
+  for (const row of expected) {
+    const item = items.find(entry => entry.id === row.id);
+    assert.ok(item, `${row.id} ribbon row`);
+    assert.equal(item.labelKey, row.titleKey);
+    assert.equal(item.icon, row.icon);
+    assert.equal(item.action, SHELL_ACTIONS[row.action]);
+    assert.equal(item.command, undefined, 'the row opens a panel, not a bare command');
+    assert.equal(item.pendingKey, undefined, 'the row is live');
+    assert.equal(
+      items.filter(entry => entry.id === row.id).length,
+      1,
+      `${row.id} row appears once`,
+    );
+    const tab = BIM_RIBBON_TABS.find(entry => entry.id === row.tab);
+    assert.ok(tab, `${row.tab} tab`);
+    const panel = tab.panels.find(entry => entry.id === row.panel);
+    assert.ok(panel?.items.some(entry => entry.id === row.id), `${row.id} sits in ${row.tab} > ${row.panel}`);
+    const tray = BIM_TRAY.find(entry => entry.id === row.id);
+    assert.ok(tray, `${row.id} tray panel`);
+    assert.equal(tray.kind, row.kind);
+    assert.equal(tray.titleKey, row.titleKey);
+    assert.equal(tray.pendingKey, undefined, 'the tray panel is live');
+    resetDomainStore();
+    PANEL_ACTIONS[row.action]();
+    assert.equal(domainStoreSnapshot().focusedPanel, row.id);
+    assert.equal(domainStoreSnapshot().trayHidden, false);
+    resetDomainStore();
+  }
+});

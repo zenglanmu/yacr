@@ -201,6 +201,10 @@ export const SHELL_ACTIONS = Object.freeze({
   viewTemplates: 'viewTemplates',
   /** Opens the BIM tray's view-filters panel (`VIEWFILTER ADD|DELETE|APPLY|CLEAR|LIST`). */
   viewFilters: 'viewFilters',
+  /** Opens the BIM tray's global-parameters panel (`GLOBALPARAM ADD|SET|DELETE|LIST`). */
+  globalParameters: 'globalParameters',
+  /** Opens the BIM tray's annotation-tools panel (`ROOMSEPARATOR`/`AREABOUNDARY`/`PROPERTYLINE`/`KEYNOTE` lines). */
+  annotationTools: 'annotationTools',
   /** Opens the BIM tray's design-options panel (`DESIGNOPTIONS <name> [ASSIGN]`). */
   designOptions: 'designOptions',
   /** Opens the BIM tray's opening-tools panel (non-rectangular/slab/free openings). */

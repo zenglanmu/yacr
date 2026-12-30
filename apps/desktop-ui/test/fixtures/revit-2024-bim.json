@@ -126,6 +126,8 @@
     "bim.view_filters",
     "bim.opening_tools",
     "bim.placement_tables",
+    "bim.global_parameters",
+    "bim.annotation_tools",
     "bim.instructor"
   ],
   "pendingTools": []

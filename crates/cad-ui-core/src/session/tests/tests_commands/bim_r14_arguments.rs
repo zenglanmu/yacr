@@ -66,9 +66,9 @@ fn round15_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "{selector}: one command-table row"
         );
     }
-    let tail = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 5..];
+    let round15 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 5];
     assert_eq!(
-        tail,
+        round15,
         &[
             "VIEWFILTER",
             "ROOMSEPARATOR",
@@ -76,6 +76,11 @@ fn round15_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "PROPERTYLINE",
             "KEYNOTE"
         ][..]
+    );
+    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..];
+    assert_eq!(
+        round16,
+        &["GLOBALPARAM", "SECTIONBOX", "SCOPECROP", "ROOMTAG"][..]
     );
 }
 

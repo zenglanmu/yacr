@@ -1200,6 +1200,19 @@ pub enum CommandId {
     /// `KEYNOTE <x> <y> <key>` (Work-only): create one static model-space
     /// keynote annotation.
     Keynote,
+    /// `GLOBALPARAM ADD|SET <name> <formula...>` / `DELETE <name>` / `LIST`
+    /// (Work-only): manage the document's global-parameter formulas
+    /// (`tables/global-parameters.json`).
+    GlobalParam,
+    /// `SECTIONBOX <x1> <y1> <z1> <x2> <y2> <z2>` (Work-only): create one
+    /// static 3D section-box wireframe reference frame.
+    SectionBox,
+    /// `SCOPECROP <name...>` (view state only): crop the active 2D plan
+    /// viewport to a named scope box's XY rectangle.
+    ScopeCrop,
+    /// `ROOMTAG <x> <y> <name...>` (Work-only): create one static model-space
+    /// room-tag annotation.
+    RoomTag,
     /// The sustained extended-command wrapper batch (payload-free 2D/session/ report commands). Contract: [`crate::command_id::extended`].
     Extended(ExtendedCommandId),
 }

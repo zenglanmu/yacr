@@ -231,6 +231,7 @@ impl super::super::CadSession {
             "RELOADLATEST" => Some(self.reload_latest_argument("", text)),
             "VIEWTEMPLATE" => Some(self.view_template_argument("", text)),
             "VIEWFILTER" => Some(self.view_filter_argument("", text)),
+            "GLOBALPARAM" => Some(self.global_param_argument("", text)),
             _ => None,
         }
     }

@@ -188,6 +188,9 @@ export const HOST_NAMES_TAIL: string[] = [
   'DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX',
   // Round-15 BIM: view filters, reference boundary lines and keynote.
   'VIEWFILTER', 'ROOMSEPARATOR', 'AREABOUNDARY', 'PROPERTYLINE', 'KEYNOTE',
+  // Round-16 BIM: global parameters, section box, scope-box view crop and room
+  // tag.
+  'GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',
