@@ -35,6 +35,7 @@ use cad_kernel_adapter::{
 };
 
 mod annotation_lines;
+mod area_tag;
 mod bolts;
 mod building_pad;
 mod by_face;

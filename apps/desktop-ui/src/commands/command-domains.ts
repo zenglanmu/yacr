@@ -102,6 +102,8 @@ const BIM_COMMANDS = set([
   'KEYNOTELEADER', 'SPOTELEVATION',
   // The round-18 BIM keynote library, type selector and spot coordinate.
   'KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE',
+  // The round-20 BIM area-tag and space-tag annotations.
+  'AREATAG', 'SPACETAG',
 ]);
 
 /**

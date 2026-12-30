@@ -11443,5 +11443,15 @@
   "bim.keynotelib.empty": "暂无注释标记键",
   "bim.keynotelib.invalid": "请输入有效的键和文本。",
   "bim.item.set_type": "更改类型",
-  "bim.item.spot_coordinate": "坐标符号"
+  "bim.item.spot_coordinate": "坐标符号",
+  "bim.datumtools.title": "基准与范围",
+  "bim.datumtools.hint": "设置项目基点、测量点、范围框、剖面框，或将范围框应用为视图裁剪。",
+  "bim.datumtools.name": "范围框名称（可选）",
+  "bim.datumtools.crop_name": "要裁剪到的范围框名称",
+  "bim.datumtools.z1": "起点 Z",
+  "bim.datumtools.z2": "终点 Z",
+  "bim.datumtools.invalid": "请输入有效的数值与名称。",
+  "bim.dock.properties.type_value_invalid": "请输入有效的参数值。",
+  "bim.item.area_tag": "面积标记",
+  "bim.item.space_tag": "空间标记"
 }

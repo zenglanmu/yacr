@@ -520,6 +520,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // The round-19 DETAIL session token (shared base command; the
             // selector table appends it last so no shipped row moves).
             "DETAIL",
+            // The round-20 BIM area-tag and space-tag annotations.
+            "AREATAG",
+            "SPACETAG",
         ]
     );
     assert_eq!(

@@ -50,5 +50,6 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.global_parameters', titleKey: 'bim.globalparams.title', kind: 'bimGlobalParameters' },
   { id: 'bim.annotation_tools', titleKey: 'bim.annotationtools.title', kind: 'bimAnnotationTools' },
   { id: 'bim.keynote_library', titleKey: 'bim.keynotelib.title', kind: 'bimKeynoteLibrary' },
+  { id: 'bim.datum_tools', titleKey: 'bim.datumtools.title', kind: 'bimDatumTools' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);

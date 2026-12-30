@@ -140,6 +140,22 @@ test('round-19 DETAIL is suggested by prefix and marked supported', () => {
   }
 });
 
+test('round-20 AREATAG and SPACETAG are suggested by prefix and marked supported', () => {
+  for (const [query, id] of [
+    ['AREATAG', 'AREATAG'],
+    ['AREA', 'AREATAG'],
+    ['AR', 'AREATAG'],
+    ['SPACETAG', 'SPACETAG'],
+    ['SPAC', 'SPACETAG'],
+    ['SP', 'SPACETAG'],
+  ]) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === id);
+    assert.ok(row, `${id} is suggested for ${query}`);
+    assert.equal(row.supported, true, `${id} is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

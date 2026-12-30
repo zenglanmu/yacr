@@ -51,10 +51,14 @@ fn round17_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "{selector}: one command-table row"
         );
     }
-    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 4];
+    let round17 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 8..ARGUMENT_SELECTORS.len() - 6];
     assert_eq!(round17, &["KEYNOTELEADER", "SPOTELEVATION"][..]);
-    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..ARGUMENT_SELECTORS.len() - 1];
+    let round18 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 6..ARGUMENT_SELECTORS.len() - 3];
     assert_eq!(round18, &["KEYNOTEKEY", "SETTYPE", "SPOTCOORDINATE"][..]);
+    let round19 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..ARGUMENT_SELECTORS.len() - 2];
+    assert_eq!(round19, &["DETAIL"][..]);
+    let round20 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 2..];
+    assert_eq!(round20, &["AREATAG", "SPACETAG"][..]);
 }
 
 #[test]

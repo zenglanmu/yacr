@@ -120,6 +120,9 @@
 // * `SPOTCOORDINATE <x> <y>` (exactly two signed decimals)
 // * `DETAIL <COARSE|MEDIUM|FINE>` (exactly one case-insensitive level token;
 //   the host stays the authority for the session token and its display effect)
+// * `AREATAG <x> <y> <name...>` / `SPACETAG <x> <y> <name...>` (two signed
+//   decimals plus at least one name token; the trimmed name is `1..=64`
+//   characters without control characters)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument, isSetTypeArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -132,6 +135,21 @@ function numericPrefix(parts: readonly string[], count: number): boolean {
 /** Whether one token is a non-negative digit run (host owns the zero/range check). */
 function isDigits(text: string): boolean {
   return /^[0-9]+$/.test(text);
+}
+
+/**
+ * `AREATAG`/`SPACETAG <x> <y> <name...>`: at least three tokens, the first
+ * two finite signed decimals and the trimmed remainder a `1..=64`-character
+ * name without control characters (the same contract the host parser holds).
+ */
+function isTagPlacementArgument(argument: string): boolean {
+  const parts = tokens(argument);
+  if (parts.length < 3) return false;
+  if (!isSignedDecimal(parts[0]) || !isSignedDecimal(parts[1])) return false;
+  const name = parts.slice(2).join(' ').trim();
+  return name.length > 0
+    && Array.from(name).length <= 64
+    && !/[\u0000-\u001f\u007f-\u009f]/.test(name);
 }
 
 const ELEVATION_DIRECTIONS = new Set(['FRONT', 'BACK', 'LEFT', 'RIGHT', 'TOP', 'PLAN']);
@@ -639,5 +657,14 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
       const parts = tokens(argument);
       return parts.length === 1 && ['COARSE', 'MEDIUM', 'FINE'].includes(parts[0].toUpperCase());
     },
+  }),
+  // Round-20 BIM: the static area-tag and space-tag annotations.
+  AREATAG: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isTagPlacementArgument(argument),
+  }),
+  SPACETAG: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isTagPlacementArgument(argument),
   }),
 });

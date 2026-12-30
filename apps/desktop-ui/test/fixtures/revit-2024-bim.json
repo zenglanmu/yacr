@@ -129,6 +129,7 @@
     "bim.global_parameters",
     "bim.annotation_tools",
     "bim.keynote_library",
+    "bim.datum_tools",
     "bim.instructor"
   ],
   "pendingTools": []

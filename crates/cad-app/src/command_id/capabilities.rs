@@ -276,6 +276,10 @@ impl CommandId {
                 | Self::GlobalParam
                 | Self::SectionBox
                 | Self::RoomTag
+                // The round-20 BIM writes: the area-tag and space-tag
+                // annotations write the document.
+                | Self::AreaTag
+                | Self::SpaceTag
                 // The round-17 BIM writes: the leadered keynote and the spot
                 // elevation both write the document.
                 | Self::KeynoteLeader

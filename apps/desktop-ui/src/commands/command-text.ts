@@ -330,6 +330,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `ROOMTAG <x> <y> <name...>`: the room name is stored and displayed
   // verbatim, so the tail keeps its typed spelling/spaces.
   ROOMTAG: () => true,
+  // `AREATAG`/`SPACETAG <x> <y> <name...>`: the annotation name is stored and
+  // displayed verbatim, so the tail keeps its typed spelling/spaces.
+  AREATAG: () => true,
+  SPACETAG: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,
