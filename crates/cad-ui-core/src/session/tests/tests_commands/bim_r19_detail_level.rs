@@ -43,9 +43,14 @@ fn detail_is_a_canonical_shared_base_command_with_one_table_row() {
     );
     assert!(ARGUMENT_SELECTORS.contains(&DETAIL_SELECTOR));
     assert_eq!(
-        ARGUMENT_SELECTORS.last().copied(),
-        Some(DETAIL_SELECTOR),
-        "DETAIL is appended last so no shipped selector row moves"
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 3..ARGUMENT_SELECTORS.len() - 2],
+        &[DETAIL_SELECTOR][..],
+        "DETAIL stays directly before the round-20 selectors so no shipped selector row moves"
+    );
+    assert_eq!(
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 2..],
+        &["AREATAG", "SPACETAG"][..],
+        "the round-20 selectors are appended last"
     );
 }
 
