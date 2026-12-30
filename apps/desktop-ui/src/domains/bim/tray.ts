@@ -22,6 +22,9 @@
 //     selects a type's drawing instances through `cad_bim_query` +
 //     `cad_select_entities`, and edits a type parameter through
 //     `FAMILYTYPEEDIT`;
+//   * Sheets and Title Block & Dimensions reuse the shared drawing panels over
+//     the host's `cad_status.layouts` rows and existing sheet/title commands
+//     (`SPACE`, `NEWSHEET`, `SHEETFORMAT`, `LAYOUT ...`, `DRAWTITLE`, `DRAWDIM`);
 //   * Instructor names the active tool and its real next step.
 import type { TrayPanel } from '../ui/slots.ts';
 
@@ -51,5 +54,7 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.annotation_tools', titleKey: 'bim.annotationtools.title', kind: 'bimAnnotationTools' },
   { id: 'bim.keynote_library', titleKey: 'bim.keynotelib.title', kind: 'bimKeynoteLibrary' },
   { id: 'bim.datum_tools', titleKey: 'bim.datumtools.title', kind: 'bimDatumTools' },
+  { id: 'bim.sheets', titleKey: 'drawing.panel.sheets', kind: 'drawingSheets' },
+  { id: 'bim.title_fields', titleKey: 'drawing.panel.fields', kind: 'drawingFields' },
   { id: 'bim.instructor', titleKey: 'bim.panel.instructor', kind: 'instructor' },
 ]);

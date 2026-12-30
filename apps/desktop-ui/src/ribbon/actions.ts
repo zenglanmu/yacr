@@ -215,6 +215,10 @@ export const SHELL_ACTIONS = Object.freeze({
   datumTools: 'datumTools',
   /** Opens the BIM tray's placement-tables panel (`SCHEDULE`/`LEGEND` lines). */
   placementTables: 'placementTables',
+  /** Opens the BIM tray's shared sheet-management panel (`NEWSHEET`/`SHEETFORMAT`/`LAYOUT ...`). */
+  sheets: 'sheets',
+  /** Opens the BIM tray's shared title-block and dimension panel (`DRAWTITLE`/`DRAWDIM`). */
+  titleFields: 'titleFields',
   /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.

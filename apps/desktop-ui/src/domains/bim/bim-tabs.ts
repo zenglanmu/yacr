@@ -441,6 +441,8 @@ const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settin
   { id: 'bim.global_parameters', labelKey: 'bim.globalparams.title', icon: 'bimParameters', action: SHELL_ACTIONS.globalParameters },
   { id: 'bim.design_options', labelKey: 'bim.designoptions.title', icon: 'bimDomainTray', action: SHELL_ACTIONS.designOptions },
   { id: 'bim.datum_tools', labelKey: 'bim.datumtools.title', icon: 'bimReferencePlane', action: SHELL_ACTIONS.datumTools },
+  { id: 'bim.sheets', labelKey: 'drawing.panel.sheets', icon: 'bimViewports', action: SHELL_ACTIONS.sheets },
+  { id: 'bim.title_fields', labelKey: 'drawing.panel.fields', icon: 'bimBlockList', action: SHELL_ACTIONS.titleFields },
 ]);
 
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [

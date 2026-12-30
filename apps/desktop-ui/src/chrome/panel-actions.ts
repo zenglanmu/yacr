@@ -129,6 +129,13 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Analyze > Schedules placement-tables row: show the tray and open
   // the placement tables panel, which dispatches `SCHEDULE`/`LEGEND`.
   placementTables: () => focusTrayPanel('bim.placement_tables'),
+  // The BIM Manage > Project Settings sheets row: show the tray and open the
+  // shared sheet-management panel, which dispatches the existing
+  // `SPACE`/`NEWSHEET`/`SHEETFORMAT`/`LAYOUT ...` lines.
+  sheets: () => focusTrayPanel('bim.sheets'),
+  // The BIM Manage > Project Settings title-block row: show the tray and open
+  // the shared title-fields panel, which dispatches `DRAWTITLE`/`DRAWDIM`.
+  titleFields: () => focusTrayPanel('bim.title_fields'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),
