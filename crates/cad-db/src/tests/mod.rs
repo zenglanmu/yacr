@@ -52,6 +52,7 @@ mod table_validation;
 mod text_transform;
 mod textures;
 mod validate_geometry;
+mod view_templates;
 mod viewport_p2;
 mod views;
 mod visibility;

@@ -1,4 +1,3 @@
-
 /// Feature level inside one `Read.Write` version pair.
 ///
 /// A document whose `manifest.format.minor` is greater than [`FORMAT_MINOR`]
@@ -519,4 +518,15 @@
 /// its lower minor. A pre-105 reader does not model the table and would drop
 /// the workset configuration (and the `RELOADLATEST` checkpoint), so the read
 /// gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 105;
+///
+/// `106` adds `tables/view-templates.json`: one row array
+/// `[{ "name": <String>, "visual_style": <String>, "shadows_enabled": <bool>,
+/// "shadows_cast": <bool>, "scale": <String|null>,
+/// "view_range": null | { "top": <f64>, "cut": <f64>, "bottom": <f64>,
+/// "depth": <f64>, "crop": null | { "min_x": <f64>, "min_y": <f64>,
+/// "max_x": <f64>, "max_y": <f64> } } }, ...]` holding the document's named
+/// view templates sorted by name. The writer emits the table only when it holds
+/// at least one template, so a document without templates keeps its lower
+/// minor. A pre-106 reader does not model the table and would drop the saved
+/// view templates, so the read gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 106;

@@ -89,6 +89,8 @@ const BIM_COMMANDS = set([
   // The round-11 BIM slab profile openings, the static schedule and the
   // static legend.
   'OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND',
+  // The round-13 BIM named view templates.
+  'VIEWTEMPLATE',
 ]);
 
 /**

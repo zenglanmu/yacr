@@ -133,6 +133,7 @@ impl Application {
             CommandId::OpeningProfileSlab => self.opening_profile_slab(session, command),
             CommandId::Schedule => self.build_schedule(session, command),
             CommandId::Legend => self.build_legend(session, command),
+            CommandId::ViewTemplate => self.view_template(session, command),
             CommandId::MakeDrawing => self.make_drawing(session, command),
             CommandId::Make2D => self.make_2d(session, command),
             CommandId::NewSheet => self.new_sheet(session, command),

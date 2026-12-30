@@ -459,6 +459,10 @@ impl CadSession {
             }
             super::super::commands::SCHEDULE_SELECTOR => self.schedule_argument(argument, text),
             super::super::commands::LEGEND_SELECTOR => self.legend_argument(argument, text),
+            // The round-13 BIM view templates.
+            super::super::commands::VIEWTEMPLATE_SELECTOR => {
+                self.view_template_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

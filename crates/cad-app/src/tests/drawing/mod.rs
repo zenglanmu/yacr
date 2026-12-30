@@ -849,6 +849,7 @@ mod bim_r11_legend;
 mod bim_r11_opening_profile_slab;
 mod bim_r11_schedule;
 mod bim_r12_family_geom;
+mod bim_r12_viewtemplates;
 mod bim_r5_precast_a;
 mod bim_r5_precast_b;
 mod bim_r5_sitesplit;

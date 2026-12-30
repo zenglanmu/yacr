@@ -84,6 +84,10 @@ pub(crate) fn assemble_status(
         // Derived by `CadSession::snapshot` from the same worksets record's
         // ordered list; `None` without a document or without a worksets record.
         worksets: None,
+        // Derived by `CadSession::snapshot` from the drawing's
+        // `tables/view-templates.json` rows; `None` without a document or
+        // without a view template table.
+        view_templates: None,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

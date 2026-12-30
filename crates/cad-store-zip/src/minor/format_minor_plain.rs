@@ -359,6 +359,14 @@ pub(crate) const FORMAT_MINOR_COLOR_SCHEME: u32 = 104;
 /// the `RELOADLATEST` checkpoint), so the read gate refuses a lower-minor
 /// archive carrying it.
 pub(crate) const FORMAT_MINOR_WORKSETS: u32 = 105;
+/// Document-level view templates (`tables/view-templates.json`, minor 106): a
+/// row array of named view states (visual style, shadow switches, annotation
+/// scale and plan view range) sorted by name. The writer emits the table only
+/// when it holds at least one template, so a document without templates keeps
+/// its lower minor. A pre-106 reader does not model the table and would
+/// silently drop the saved view templates, so the read gate refuses a
+/// lower-minor archive carrying it.
+pub(crate) const FORMAT_MINOR_VIEW_TEMPLATES: u32 = 106;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -428,6 +436,7 @@ const _: () = assert!(FORMAT_MINOR_REBAR_COVER == FORMAT_MINOR_FEATURE_HISTORY_S
 const _: () = assert!(FORMAT_MINOR_PHASING == FORMAT_MINOR_REBAR_COVER + 1);
 const _: () = assert!(FORMAT_MINOR_COLOR_SCHEME == FORMAT_MINOR_PHASING + 1);
 const _: () = assert!(FORMAT_MINOR_WORKSETS == FORMAT_MINOR_COLOR_SCHEME + 1);
+const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATES == FORMAT_MINOR_WORKSETS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -473,6 +482,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // View templates are the newest tier (106): a pre-106 reader does not model
+    // `tables/view-templates.json` and would drop the saved view templates. A
+    // document without the table keeps its lower minor.
+    if snapshot.has_view_templates() {
+        return FORMAT_MINOR_VIEW_TEMPLATES;
+    }
     // Project worksets are the newest tier (105): a pre-105 reader does not
     // model `tables/worksets.json` and would drop the document's workset
     // configuration and its `SYNC` checkpoint. A document without the

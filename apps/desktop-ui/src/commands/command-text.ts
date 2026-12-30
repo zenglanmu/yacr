@@ -298,6 +298,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `WORKSETS <name> [ASSIGN]`: the workset name is user data stored verbatim
   // and matched exactly, so the tail keeps its typed spelling/spaces.
   WORKSETS: () => true,
+  // `VIEWTEMPLATE SAVE|APPLY|DELETE <name>`: the template name is user data
+  // stored verbatim and matched exactly, so the tail keeps its typed
+  // spelling/spaces (the action keyword stays case-insensitive in the host).
+  VIEWTEMPLATE: () => true,
   // `FAMILYTYPEEDIT <family> <type> <parameter> <value>`: the family, type,
   // parameter and value are stored text matched exactly, so the tail keeps its
   // typed spelling, spaces and quotes byte for byte.

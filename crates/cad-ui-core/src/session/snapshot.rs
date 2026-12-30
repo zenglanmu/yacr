@@ -124,6 +124,7 @@ impl CadSession {
         let active_scale = projected.active_scale;
         let active_workset = projected.active_workset;
         let worksets = projected.worksets;
+        let view_templates = projected.view_templates;
         let multiline_styles = projected.multiline_styles;
         let runtime_aliases = projected.runtime_aliases;
         let system_variables = projected.system_variables;
@@ -903,6 +904,10 @@ impl CadSession {
         // `worksets`), or absent without a worksets record/document. The BIM
         // status bar offers the active-workset selector from it.
         status.worksets = worksets;
+        // The document's view-template names (`tables/view-templates.json`
+        // rows, sorted by name), or absent without a table/document. The BIM
+        // View Templates panel lists them from this projection.
+        status.view_templates = view_templates;
         // The document weldment profile catalog (`tables/weldment-profiles.json`),
         // projected from the session in insertion order; empty (and omitted from
         // the wire) without a document or a defined profile.

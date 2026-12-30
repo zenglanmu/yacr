@@ -93,6 +93,8 @@ export interface CadStatus {
   readonly activeWorkset?: string | null;
   /** Document project workset list (`tables/worksets.json` `worksets`) in stored order; absent without a worksets record/document or on an older host. */
   readonly worksets?: readonly string[];
+  /** Document view-template names (`tables/view-templates.json` rows) in table order (sorted by name); absent without a view-template table/document or on an older host. */
+  readonly viewTemplates?: readonly string[];
   readonly constraintGlyphs?: readonly { readonly kind: string; readonly x: number; readonly y: number; readonly text?: string }[];
   readonly constraintCount?: number;
   /** The session's 3D body style token (`WIREFRAME`/`SHADED`), when reported. */

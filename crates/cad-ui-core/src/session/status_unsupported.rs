@@ -32,6 +32,8 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         active_workset: None,
         // No document means no workset list either.
         worksets: None,
+        // No document means no view templates either.
+        view_templates: None,
         visual_style: None,
         msaa_mode: None,
         guide_style: None,

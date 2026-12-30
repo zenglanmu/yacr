@@ -527,4 +527,12 @@ impl DocumentSnapshot {
             .get(TableKind::Worksets)
             .is_some_and(|rows| !rows.is_empty())
     }
+
+    /// Whether this document carries view templates
+    /// (`tables/view-templates.json`, minor 106).
+    pub fn has_view_templates(&self) -> bool {
+        self.tables
+            .get(TableKind::ViewTemplates)
+            .is_some_and(|rows| !rows.is_empty())
+    }
 }

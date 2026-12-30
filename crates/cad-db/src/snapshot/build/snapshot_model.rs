@@ -59,6 +59,7 @@ impl DrawingDatabase {
         let phasing = super::super::phasing::decode_phasing(&snapshot.tables)?;
         let color_scheme = super::super::color_scheme::decode_color_scheme(&snapshot.tables)?;
         let worksets = super::super::worksets::decode_worksets(&snapshot.tables)?;
+        let view_templates = super::super::view_templates::decode_view_templates(&snapshot.tables)?;
         let guides = super::super::guide::decode_guides(&snapshot.tables)?;
         if !parameters.is_empty() {
             checked(
@@ -148,6 +149,12 @@ impl DrawingDatabase {
             checked(
                 builder.set_worksets(Some(worksets)),
                 table_entry(TableKind::Worksets),
+            )?;
+        }
+        if let Some(view_templates) = view_templates {
+            checked(
+                builder.set_view_templates(Some(view_templates)),
+                table_entry(TableKind::ViewTemplates),
             )?;
         }
         for layer in tables.layers.values() {

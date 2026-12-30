@@ -208,6 +208,7 @@ impl Application {
             | CommandId::OpeningProfileSlab
             | CommandId::Schedule
             | CommandId::Legend
+            | CommandId::ViewTemplate
             | CommandId::MakeDrawing
             | CommandId::Make2D
             | CommandId::DrawTitle

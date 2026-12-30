@@ -33,7 +33,7 @@ pub use command_payload::{
     RoofByFaceInput, RoomInput, ScheduleInput, ShortenInput, SiteSplitInput,
     SketchDimensionKind, SlabInput, SlabOpeningInput, StairInput, SteelAutomationInput,
     StructuralConnectionInput, SymbolInput, TagInput, ToposurfaceInput, TrussInput,
-    WallByFaceInput, WallFoundationInput, WallInput, WeldSymbolInput, WeldsInput,
+    ViewTemplateInput, WallByFaceInput, WallFoundationInput, WallInput, WeldSymbolInput, WeldsInput,
     WorkPlaneSetInput, WorkPlaneShowInput, WorksetsInput,
 };
 pub use app_arch::family_type_edit::{
