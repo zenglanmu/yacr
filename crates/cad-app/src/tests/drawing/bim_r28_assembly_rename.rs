@@ -249,6 +249,10 @@ impl Harness {
         &self.app.workspace.documents[&DocumentId(1)].drawing
     }
 
+    fn depths(&self) -> (usize, usize) {
+        depths_of(&self.app)
+    }
+
     fn state(&self) -> (Revision, Vec<EntityId>, usize, (usize, usize)) {
         let drawing = self.drawing();
         (
