@@ -84,6 +84,11 @@
 // * `LEGEND <x> <y> [title]` (title may contain spaces)
 // * `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]` (action
 //   case-insensitive; name is the whole remaining text and may contain spaces)
+// * `DESIGNOPTIONS <name> [ASSIGN]` (name may contain spaces; a trailing
+//   `ASSIGN` token is case-insensitive and needs a non-empty name before it)
+// * `PROJECTBASEPOINT|SURVEYPOINT <x> <y> <z>` (three signed decimals)
+// * `SCOPEBOX <x1> <y1> <x2> <y2> [name]` (four signed decimals plus an
+//   optional name that may contain spaces)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { isFamilyTypeEditArgument } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
@@ -440,6 +445,34 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
       if (action === 'LIST') return parts.length === 1;
       if (action === 'SAVE' || action === 'APPLY' || action === 'DELETE') return parts.length >= 2;
       return false;
+    },
+  }),
+  DESIGNOPTIONS: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      if (parts.length === 0) return false;
+      // A trailing `ASSIGN` (case-insensitive) needs at least one name token
+      // before it; without it the whole non-empty remainder is the name.
+      if (parts[parts.length - 1].toUpperCase() === 'ASSIGN') return parts.length > 1;
+      return true;
+    },
+  }),
+  PROJECTBASEPOINT: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 3 && parts.every(isSignedDecimal);
+    },
+  }),
+  SURVEYPOINT: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length === 3 && parts.every(isSignedDecimal);
+    },
+  }),
+  SCOPEBOX: Object.freeze({
+    parse: (argument: string) => {
+      const parts = tokens(argument);
+      return parts.length >= 4 && parts.slice(0, 4).every(isSignedDecimal);
     },
   }),
 });

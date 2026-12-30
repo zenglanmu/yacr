@@ -104,6 +104,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Manage > Project Settings view-templates row: show the tray and
   // open the view templates panel, which dispatches `VIEWTEMPLATE`.
   viewTemplates: () => focusTrayPanel('bim.view_templates'),
+  // The BIM Manage > Project Settings design-options row: show the tray and
+  // open the design options panel, which dispatches `DESIGNOPTIONS`.
+  designOptions: () => focusTrayPanel('bim.design_options'),
   // The BIM Architecture > Build opening-tools row: show the tray and open the
   // opening tools panel, which dispatches `OPENINGPROFILE`/`OPENINGPROFILESLAB`/`OPENINGFREE`.
   openingTools: () => focusTrayPanel('bim.opening_tools'),

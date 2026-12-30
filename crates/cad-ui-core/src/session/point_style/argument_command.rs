@@ -463,6 +463,17 @@ impl CadSession {
             super::super::commands::VIEWTEMPLATE_SELECTOR => {
                 self.view_template_argument(argument, text)
             }
+            // The round-14 BIM design options, datum points and scope box.
+            super::super::commands::DESIGNOPTIONS_SELECTOR => {
+                self.design_options_argument(argument, text)
+            }
+            super::super::commands::PROJECTBASEPOINT_SELECTOR => {
+                self.project_base_point_argument(argument, text)
+            }
+            super::super::commands::SURVEYPOINT_SELECTOR => {
+                self.survey_point_argument(argument, text)
+            }
+            super::super::commands::SCOPEBOX_SELECTOR => self.scope_box_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

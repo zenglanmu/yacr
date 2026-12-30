@@ -33,8 +33,8 @@ const loaded = {
 
 test('DESIGNTABLEIMPORT is an admitted argument command with the .csv path grammar', () => {
   assert.ok('DESIGNTABLEIMPORT' in ARGUMENT_COMMANDS);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 395);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'VIEWTEMPLATE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 399);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'SCOPEBOX');
   const parse = ARGUMENT_COMMANDS.DESIGNTABLEIMPORT.parse;
   for (const ok of ['in.csv', '/tmp/Design Table.csv', 'C:\\Work\\Plan.CSV', 'a b/c.csv']) {
     assert.equal(parse(ok), true, ok);

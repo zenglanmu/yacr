@@ -228,6 +228,15 @@ pub const LEGEND_SELECTOR: &str = "LEGEND";
 /// `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`: named view
 /// templates stored in `tables/view-templates.json`.
 pub const VIEWTEMPLATE_SELECTOR: &str = "VIEWTEMPLATE";
+/// `DESIGNOPTIONS <name> [ASSIGN]`: set the active design option, add a new
+/// option and optionally assign the current selection to it.
+pub const DESIGNOPTIONS_SELECTOR: &str = "DESIGNOPTIONS";
+/// `PROJECTBASEPOINT <x> <y> <z>`: create or move the project base point.
+pub const PROJECTBASEPOINT_SELECTOR: &str = "PROJECTBASEPOINT";
+/// `SURVEYPOINT <x> <y> <z>`: create or move the survey point.
+pub const SURVEYPOINT_SELECTOR: &str = "SURVEYPOINT";
+/// `SCOPEBOX <x1> <y1> <x2> <y2> [name]`: create one static named scope box.
+pub const SCOPEBOX_SELECTOR: &str = "SCOPEBOX";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -839,4 +848,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // `VIEWTEMPLATE SAVE|APPLY|DELETE <name>` / `VIEWTEMPLATE [LIST]`: named
     // view templates (appended last so no shipped row moves).
     VIEWTEMPLATE_SELECTOR,
+    // `DESIGNOPTIONS <name> [ASSIGN]`, `PROJECTBASEPOINT <x> <y> <z>`,
+    // `SURVEYPOINT <x> <y> <z>` and `SCOPEBOX <x1> <y1> <x2> <y2> [name]`:
+    // round-14 BIM lines (appended last so no shipped row moves).
+    DESIGNOPTIONS_SELECTOR,
+    PROJECTBASEPOINT_SELECTOR,
+    SURVEYPOINT_SELECTOR,
+    SCOPEBOX_SELECTOR,
 ];

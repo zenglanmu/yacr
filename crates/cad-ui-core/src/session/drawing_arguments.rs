@@ -16,6 +16,7 @@ mod bim_extra_arguments;
 mod bim_r10_arguments;
 mod bim_r11_arguments;
 mod bim_r12_arguments;
+mod bim_r13_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;
@@ -38,6 +39,10 @@ pub(crate) use bim_r11_arguments::{
     parse_legend_argument, parse_opening_profile_slab_argument, parse_schedule_argument,
 };
 pub(crate) use bim_r12_arguments::parse_view_template_argument;
+pub(crate) use bim_r13_arguments::{
+    parse_design_options_argument, parse_project_base_point_argument, parse_scope_box_argument,
+    parse_survey_point_argument,
+};
 pub(crate) use bim_r2_arguments::{
     parse_bim_zone_argument, parse_building_pad_argument, parse_callout_argument,
     parse_color_fill_legend_argument, parse_duplicate_view_argument, parse_hvac_zone_argument,

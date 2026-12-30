@@ -127,6 +127,12 @@ pub enum ArchCommand {
     /// Round-13 BIM: named view templates (`VIEWTEMPLATE SAVE|APPLY|DELETE
     /// <name>` / `VIEWTEMPLATE [LIST]`).
     ViewTemplate(ViewTemplateInput),
+    /// Round-14 BIM: design options, the official datum points and the scope
+    /// box reference entity.
+    DesignOptions(DesignOptionsInput),
+    ProjectBasePoint(DatumPointInput),
+    SurveyPoint(DatumPointInput),
+    ScopeBox(ScopeBoxInput),
 }
 
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
@@ -691,6 +697,35 @@ pub struct LegendInput {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewTemplateInput {
     pub action: String,
+    pub name: Option<String>,
+}
+
+/// `DESIGNOPTIONS <name> [ASSIGN]`: the option name (trimmed, may contain
+/// spaces; the parser removes a trailing `ASSIGN`) and whether the current
+/// selection is assigned to it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DesignOptionsInput {
+    pub name: String,
+    pub assign: bool,
+}
+
+/// `PROJECTBASEPOINT <x> <y> <z>` / `SURVEYPOINT <x> <y> <z>`: one datum point
+/// coordinate in drawing units.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DatumPointInput {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+/// `SCOPEBOX <x1> <y1> <x2> <y2> [name]`: the two plan corners and the
+/// optional box name (omitted uses the host's auto name).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScopeBoxInput {
+    pub x1: f64,
+    pub y1: f64,
+    pub x2: f64,
+    pub y2: f64,
     pub name: Option<String>,
 }
 

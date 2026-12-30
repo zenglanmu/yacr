@@ -547,3 +547,35 @@ test('the round-13 tray panels open their bodies from the ribbon rows', async ()
     resetDomainStore();
   }
 });
+
+test('the round-14 design options panel opens from the project settings row', () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  const row = items.find(entry => entry.id === 'bim.design_options');
+  assert.ok(row, 'bim.design_options ribbon row');
+  assert.equal(row.labelKey, 'bim.designoptions.title');
+  assert.equal(row.icon, 'bimDomainTray');
+  assert.equal(row.action, SHELL_ACTIONS.designOptions);
+  assert.equal(row.command, undefined, 'the row opens a panel, not a bare command');
+  assert.equal(row.pendingKey, undefined, 'the row is live');
+  assert.equal(
+    items.filter(entry => entry.id === 'bim.design_options').length,
+    1,
+    'bim.design_options row appears once',
+  );
+  const manage = BIM_RIBBON_TABS.find(tab => tab.id === 'bim.manage');
+  const projectSettings = manage?.panels.find(panel => panel.id === 'bim.project_settings');
+  assert.ok(
+    projectSettings?.items.some(item => item.id === 'bim.design_options'),
+    'bim.design_options sits in Manage > Project Settings',
+  );
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.design_options');
+  assert.ok(panel, 'bim.design_options tray panel');
+  assert.equal(panel.kind, 'bimDesignOptions');
+  assert.equal(panel.titleKey, 'bim.designoptions.title');
+  assert.equal(panel.pendingKey, undefined, 'the tray panel is live');
+  resetDomainStore();
+  PANEL_ACTIONS.designOptions();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.design_options');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});

@@ -297,5 +297,11 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // Round-13 BIM: named view templates (persisted view state). Appended last so
   // no shipped row moves; the label reuses the existing BIM Views catalog key.
   { id: 'VIEWTEMPLATE', labelKey: 'bim.panel.views', icon: 'settings', group: 'draw' },
+  // Round-14 BIM: design options, datum points and scope boxes. Appended last
+  // so no shipped row moves.
+  { id: 'DESIGNOPTIONS', labelKey: 'bim.designoptions.title', icon: 'bimDomainTray', group: 'draw' },
+  { id: 'PROJECTBASEPOINT', labelKey: 'bim.item.project_base_point', icon: 'bimLevel', group: 'draw' },
+  { id: 'SURVEYPOINT', labelKey: 'bim.item.survey_point', icon: 'bimGrid', group: 'draw' },
+  { id: 'SCOPEBOX', labelKey: 'bim.item.scope_box', icon: 'bimSection', group: 'draw' },
 
 ]);

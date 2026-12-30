@@ -435,6 +435,7 @@ const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settin
   { id: 'bim.units', labelKey: 'bim.item.project_units', icon: 'bimUnits', command: 'UNITS', large: true },
   { id: 'bim.phasing', labelKey: 'bim.item.phasing', icon: 'bimPhasing', action: SHELL_ACTIONS.phasing },
   { id: 'bim.view_templates', labelKey: 'bim.viewtemplates.title', icon: 'bimVisualStyle', action: SHELL_ACTIONS.viewTemplates, large: true },
+  { id: 'bim.design_options', labelKey: 'bim.designoptions.title', icon: 'bimDomainTray', action: SHELL_ACTIONS.designOptions },
 ]);
 
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [
