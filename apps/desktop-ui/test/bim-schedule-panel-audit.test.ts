@@ -441,9 +441,15 @@ test('the Schedules panel rules are scoped, narrow-tray safe and keep 22px touch
   assert.ok(selectors.length > 0);
   for (const selector of selectors) {
     assert.ok(
-      selector.startsWith('.bim-schedule'),
+      selector.startsWith('.bim-schedule') || selector.startsWith('.bim-dock .bim-schedule'),
       `schedule selector ${selector} is not scoped to .bim-schedule`,
     );
+    if (/\.(?:concept-panel__|concept-rows)/.test(selector)) {
+      assert.ok(
+        selector.startsWith('.bim-dock '),
+        `shared tray class must be nested under the dock: ${selector}`,
+      );
+    }
   }
   // The group rows are real buttons, not text: at least 22px tall.
   const groupRow = declarations(css, '.bim-schedule__group-row');
@@ -455,18 +461,18 @@ test('the Schedules panel rules are scoped, narrow-tray safe and keep 22px touch
   const row = declarations(css, '.bim-schedule__rows li');
   assert.equal(row['min-width'], '0');
   assert.match(row['grid-template-columns'], /minmax\(0, 1fr\)/);
-  assert.match(css, /\.bim-schedule__rows \.concept-rows__label,\s*\.bim-schedule__rows \.concept-rows__value \{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
+  assert.match(css, /\.bim-dock \.bim-schedule__rows \.concept-rows__label,\s*\.bim-dock \.bim-schedule__rows \.concept-rows__value \{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;/);
   // The stale banner, pager and export rows wrap rather than overflow.
   assert.equal(declarations(css, '.bim-schedule__stale')['flex-wrap'], 'wrap');
   assert.equal(declarations(css, '.bim-schedule__export')['flex-wrap'], 'wrap');
   assert.equal(declarations(css, '.bim-schedule__head')['flex-wrap'], 'wrap');
   assert.equal(declarations(css, '.bim-schedule__pager')['flex-wrap'], 'wrap');
   assert.match(
-    declarations(css, '.bim-schedule__stale .concept-panel__hint')['overflow-wrap'] ?? '',
+    declarations(css, '.bim-dock .bim-schedule__stale .concept-panel__hint')['overflow-wrap'] ?? '',
     /anywhere/,
   );
   assert.match(
-    declarations(css, '.bim-schedule__pager .concept-panel__hint')['overflow-wrap'] ?? '',
+    declarations(css, '.bim-dock .bim-schedule__pager .concept-panel__hint')['overflow-wrap'] ?? '',
     /anywhere/,
   );
   // No fixed width above the dock's inner width.

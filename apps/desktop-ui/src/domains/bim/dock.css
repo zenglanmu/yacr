@@ -970,8 +970,8 @@
   gap: 4px;
   min-width: 0;
 }
-.bim-schedule__rows .concept-rows__label,
-.bim-schedule__rows .concept-rows__value {
+.bim-dock .bim-schedule__rows .concept-rows__label,
+.bim-dock .bim-schedule__rows .concept-rows__value {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -984,7 +984,7 @@
   justify-content: space-between;
   gap: 6px;
 }
-.bim-schedule__stale .concept-panel__hint {
+.bim-dock .bim-schedule__stale .concept-panel__hint {
   flex: 1 1 120px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -996,7 +996,7 @@
   justify-content: space-between;
   gap: 4px;
 }
-.bim-schedule__pager .concept-panel__hint {
+.bim-dock .bim-schedule__pager .concept-panel__hint {
   flex: 1 1 80px;
   min-width: 0;
   overflow-wrap: anywhere;
