@@ -16,10 +16,12 @@ import type { Translator } from '../../i18n.ts';
 import { browserNodeLabel, browserSectionCount } from './dock-model.ts';
 import type { BrowserNode, BrowserNodeKind, BrowserSection } from './dock-model.ts';
 import {
+  browserFilterButtons,
   browserNodeIsActionable,
   browserNodeOpen,
   splitBrowserHighlight,
 } from './project-browser-model.ts';
+import type { BrowserFilter } from './project-browser-model.ts';
 
 function sectionIcon(key: string): IconName {
   switch (key) {
@@ -63,6 +65,48 @@ function HighlightLabel({ text, query }: { readonly text: string; readonly query
         ? <mark key={index} className="bim-dock__match">{part.text}</mark>
         : <span key={index}>{part.text}</span>)}
     </>
+  );
+}
+
+export interface BrowserFilterBarProps {
+  readonly filter: BrowserFilter;
+  readonly onSelect: (filter: BrowserFilter) => void;
+}
+
+/**
+ * The 2025.2-style top icon filter row above the tree.
+ *
+ * One button per root group plus All, in canonical order. Each button reuses
+ * the group title key (or the dock's existing All label) as its accessible
+ * name and title, exposes the single active state with `aria-pressed`, and
+ * reports clicks to the body, which owns the toggle-back-to-All rule.
+ */
+export function BrowserFilterBar({ filter, onSelect }: BrowserFilterBarProps) {
+  const { t } = useI18n();
+  return (
+    <div
+      className="bim-dock__filters"
+      role="toolbar"
+      aria-label={t('bim.panel.project_browser')}
+    >
+      {browserFilterButtons.map(button => {
+        const active = filter === button.filter;
+        const label = t(button.labelKey);
+        return (
+          <button
+            key={button.filter}
+            type="button"
+            className={['bim-dock__filter-button', active ? 'is-active' : ''].filter(Boolean).join(' ')}
+            aria-pressed={active}
+            aria-label={label}
+            title={label}
+            onClick={() => onSelect(button.filter)}
+          >
+            <Icon name={button.icon} size={14} />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

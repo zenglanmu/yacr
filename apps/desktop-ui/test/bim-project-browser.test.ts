@@ -396,7 +396,7 @@ test('the browser source wires the single tree, search, keyboard, menu and Ctrl+
   assert.equal(body.includes('bim-dock__tabs'), false);
   assert.equal(css.includes('.bim-dock__tab'), false, 'the tab stylesheet is gone');
   assert.ok(body.includes('role="tree"'));
-  assert.ok(body.includes('browserTreeForQuery(sections, query, t)'));
+  assert.ok(body.includes('browserTreeForFilter(sections, filter, query, t)'));
   assert.ok(body.includes('flattenVisibleRows('));
   assert.ok(body.includes('clampMenuPosition('));
   assert.ok(body.includes('useLayoutEffect'));

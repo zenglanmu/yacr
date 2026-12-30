@@ -2,18 +2,20 @@
 //
 // The Project Browser palette body with the 2026 interactions: one tree whose
 // root groups (Views, Legends, Schedules, Sheets, Families, Groups, Links) can
-// be expanded and collapsed, the search box at the top filtering every group
+// be expanded and collapsed, the 2025.2-style top icon filter row (All plus one
+// button per root group), the search box at the top filtering every kept group
 // with highlighted matches, keyboard navigation over the visible rows, the
 // right-click expand/collapse menu and Ctrl+wheel list zoom.
 //
 // Data remains honest: the tree is rebuilt from the host's own `cad_status`
 // rows on every render, categories without host data keep their empty sentence,
-// and a row only dispatches a real command/action/entity selection. A non-empty
-// query searches every group; clearing it restores the stored expansion state.
-// While a query is active the result is shown fully expanded and the stored
-// expand/collapse state is preserved for when the query is cleared. The context
-// menu is clamped into the viewport after layout measurement. Zoom is
-// session-local component state, never persisted.
+// and a row only dispatches a real command/action/entity selection. The filter
+// narrows the root groups and a non-empty query searches only the kept groups;
+// clearing the query restores the stored expansion state. While a query is
+// active the result is shown fully expanded and the stored expand/collapse
+// state is preserved for when the query is cleared. The context menu is clamped
+// into the viewport after layout measurement. Filter, query, expansion and zoom
+// are session-local component state, never persisted.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { useI18n, useShell } from '../../context.ts';
@@ -23,7 +25,7 @@ import { selectBimFamilyType } from '../../bim/family-select.ts';
 import { familySelectErrorText } from './family-model.ts';
 import { focusTrayPanel } from '../store.ts';
 import { BIM_ACTION } from '../../ribbon/bim-panel.ts';
-import { browserTreeForQuery, buildBrowserTree } from './dock-model.ts';
+import { buildBrowserTree } from './dock-model.ts';
 import type {
   BrowserHostStatus,
   BrowserNode,
@@ -38,20 +40,23 @@ import {
   browserNodeIsActionable,
   browserRowDomId,
   browserSectionOpen,
+  browserTreeForFilter,
   browserVisibleNodeCount,
   browserZoomMetrics,
   clampMenuPosition,
   collapseAllBrowser,
   expandAllBrowser,
   flattenVisibleRows,
+  nextBrowserFilter,
   stepBrowserActiveRow,
   stepBrowserFont,
 } from './project-browser-model.ts';
 import type {
+  BrowserFilter,
   BrowserMenuCommand,
   BrowserMenuTarget,
 } from './project-browser-model.ts';
-import { BrowserSectionView } from './project-browser-rows.tsx';
+import { BrowserFilterBar, BrowserSectionView } from './project-browser-rows.tsx';
 import './dock.css';
 
 interface BrowserMenuView {
@@ -75,6 +80,7 @@ export function BimBrowserBody() {
   const { t } = useI18n();
   const shell = useShell();
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<BrowserFilter>('all');
   const [collapsedSections, setCollapsedSections] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
   );
@@ -91,7 +97,7 @@ export function BimBrowserBody() {
   const documentLabel = shell.status?.documentLabel ?? null;
   const sections = buildBrowserTree(shell.status as BrowserHostStatus | null);
   const searching = query.trim() !== '';
-  const visible = browserTreeForQuery(sections, query, t);
+  const visible = browserTreeForFilter(sections, filter, query, t);
   const rows = flattenVisibleRows(visible, collapsedSections, expandedNodes, searching);
   const resultCount = browserVisibleNodeCount(rows);
   const rowIds = new Map<string, string>();
@@ -168,6 +174,10 @@ export function BimBrowserBody() {
       else next.add(key);
       return next;
     });
+  };
+  const selectFilter = (clicked: BrowserFilter) => {
+    setFilter(current => nextBrowserFilter(current, clicked));
+    setActiveKey(null);
   };
   const toggleNode = (key: string) => {
     setExpandedNodes(previous => {
@@ -374,6 +384,7 @@ export function BimBrowserBody() {
         }}
         onKeyDown={onSearchKeyDown}
       />
+      <BrowserFilterBar filter={filter} onSelect={selectFilter} />
       {documentLabel === null ? (
         <p className="bim-dock__hint">{t('bim.dock.browser.no_document')}</p>
       ) : null}

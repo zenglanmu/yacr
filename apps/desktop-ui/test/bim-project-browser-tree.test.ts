@@ -327,7 +327,13 @@ test('the browser sources carry no product name and no hard-coded CJK text', asy
     const source = await readFile(new URL(`../src/${path}`, import.meta.url), 'utf8');
     assert.equal(/Revit/i.test(source), false, `${path} has no product name`);
     assert.equal(/[\u4e00-\u9fff]/u.test(source), false, `${path} has no hard-coded CJK`);
-    assert.equal(source.includes('bim.dock.tabs.'), false, `${path} uses no tab keys`);
+    // The top filter row reuses the existing All label (`bim.dock.tabs.all`);
+    // no other old tab key may return to the browser sources.
+    assert.equal(
+      source.replaceAll('bim.dock.tabs.all', '').includes('bim.dock.tabs.'),
+      false,
+      `${path} uses no old tab keys`,
+    );
   }
 });
 

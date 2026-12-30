@@ -14,7 +14,15 @@
 // fully expanded and the stored expand/collapse state is preserved for when
 // the query is cleared. Matches are highlighted in the row label of every
 // visible level.
-import type { BrowserNode, BrowserSection } from './dock-model.ts';
+//
+// Top icon filter row (2025.2-style single-tree enhancement): `all` or one of
+// the seven fixed root groups is active at a time. The filter narrows the root
+// groups first and the search query then matches within the kept groups; an
+// empty query keeps the selected group (and its real count/empty sentence),
+// and a query with no hit yields an empty tree for the existing no-match text.
+import type { BrowserNode, BrowserSection, BrowserTranslate } from './dock-model.ts';
+import { filterBrowserTree, sortBrowserSections } from './dock-model.ts';
+import type { IconName } from '../../icons.tsx';
 
 /** One piece of a rendered label: a plain run or a match of the query. */
 export interface BrowserHighlightPart {
@@ -45,6 +53,93 @@ export function splitBrowserHighlight(text: string, query: string): readonly Bro
   }
   if (cursor < text.length) parts.push({ text: text.slice(cursor), match: false });
   return parts.length === 0 ? [{ text, match: false }] : parts;
+}
+
+/** The active top icon-filter button: `all` or one root group key. */
+export type BrowserFilter =
+  | 'all'
+  | 'views'
+  | 'legends'
+  | 'schedules'
+  | 'sheets'
+  | 'families'
+  | 'groups'
+  | 'links';
+
+/** One top icon-filter button: filter value, existing glyph and label key. */
+export interface BrowserFilterButton {
+  readonly filter: BrowserFilter;
+  /** Existing `icons.tsx` glyph; the category buttons reuse the group icon. */
+  readonly icon: IconName;
+  /** Existing catalog key (no filter-specific key is introduced). */
+  readonly labelKey: string;
+}
+
+/**
+ * The top filter row in canonical button order: All followed by the seven root
+ * groups. Each category button reuses the root group's title key and icon; the
+ * leading All button reuses the dock's existing `bim.dock.tabs.all` label
+ * (kept in the catalogs after the text tab strip was removed) so the add-on
+ * needs no new i18n key.
+ */
+export const browserFilterButtons: readonly BrowserFilterButton[] = Object.freeze([
+  { filter: 'all', icon: 'grid', labelKey: 'bim.dock.tabs.all' },
+  { filter: 'views', icon: 'view', labelKey: 'bim.dock.tree.views' },
+  { filter: 'legends', icon: 'bimColorScheme', labelKey: 'bim.dock.tree.legends' },
+  { filter: 'schedules', icon: 'properties', labelKey: 'bim.dock.tree.schedules' },
+  { filter: 'sheets', icon: 'drawing', labelKey: 'bim.dock.tree.sheets' },
+  { filter: 'families', icon: 'layers', labelKey: 'bim.dock.tree.families' },
+  { filter: 'groups', icon: 'bim', labelKey: 'bim.dock.tree.groups' },
+  { filter: 'links', icon: 'bimLinkIfc', labelKey: 'bim.dock.tree.links' },
+] as const);
+
+/**
+ * Keep only the root group selected by one filter, in canonical order.
+ *
+ * `all` returns every group (unknown future groups keep their input order
+ * after the canonical seven); a concrete category returns just that group so
+ * its nodes, count and honest empty sentence stay untouched. A filter with no
+ * matching group yields an empty list.
+ */
+export function filterBrowserSections(
+  sections: readonly BrowserSection[],
+  filter: BrowserFilter,
+): readonly BrowserSection[] {
+  const ordered = sortBrowserSections(sections);
+  if (filter === 'all') return ordered;
+  return ordered.filter(section => section.key === filter);
+}
+
+/**
+ * The single-tree view for one filter and one search query.
+ *
+ * The filter narrows the root groups first; the query then searches only the
+ * kept groups. An empty query returns the filtered tree unchanged (so the
+ * selected group renders even when it has no rows), while a miss returns an
+ * empty tree which the body shows with the existing no-match sentence.
+ */
+export function browserTreeForFilter(
+  sections: readonly BrowserSection[],
+  filter: BrowserFilter,
+  query: string,
+  t: BrowserTranslate = key => key,
+): readonly BrowserSection[] {
+  return filterBrowserTree(filterBrowserSections(sections, filter), query, t);
+}
+
+/**
+ * The next active filter after a button click.
+ *
+ * Clicking the active category again returns to `all`; clicking `all` always
+ * selects `all`; clicking another category switches to it, keeping exactly
+ * one filter active.
+ */
+export function nextBrowserFilter(
+  current: BrowserFilter,
+  clicked: BrowserFilter,
+): BrowserFilter {
+  if (clicked === 'all') return 'all';
+  return current === clicked ? 'all' : clicked;
 }
 
 /** Whether a category branch is rendered open. */
