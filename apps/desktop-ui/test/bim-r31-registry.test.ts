@@ -46,8 +46,8 @@ const ROW = { id: 'MULLION', labelKey: 'bim.mullion.title', icon: 'bimCurtainByF
 const NEW_KEYS = {
   'bim.mullion.title': { zh: '竖梃', en: 'Mullion' },
   'bim.mullion.hint': {
-    zh: '输入位置与截面尺寸以创建竖直竖梃。',
-    en: 'Enter the position and section size to create a vertical mullion.',
+    zh: '输入位置与截面尺寸以创建竖直或水平竖梃。',
+    en: 'Enter the position and section size to create a vertical or horizontal mullion.',
   },
   'bim.mullion.x': { zh: 'X', en: 'X' },
   'bim.mullion.y': { zh: 'Y', en: 'Y' },
@@ -137,13 +137,14 @@ test('round-31 command is host-admitted, catalogued, BIM-owned and in the argume
     true,
     'MULLION requires an argument',
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 425, 'the argument table now has 425 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'MULLION');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'ASSEMBLYRENAME');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'ASSEMBLYLIST');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLYDELETE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 426, 'the argument table now has 426 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'MULLION');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'MULLIONH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'ASSEMBLYRENAME');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLYLIST');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYDELETE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'PROJECTINFO');
   const icons = await readModule('icons.tsx');
   assert.ok(icons.includes('bimCurtainByFace:'), 'bimCurtainByFace is an existing colored icon');
 });
@@ -216,8 +217,8 @@ test('the eleven round-31 keys exist in both catalogs with the exact contracted 
   assert.equal(Object.keys(NEW_KEYS).length, 11, 'the round adds exactly eleven new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11506, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11506, 'en key count');
+  assert.equal(Object.keys(zh).length, 11511, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11511, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
@@ -241,8 +242,12 @@ test('the mullion panel, tray and Massing row reference copy keys that resolve',
     'bim.mullion.x',
     'bim.mullion.y',
     'bim.mullion.z',
+    'bim.mullion.orientation',
+    'bim.mullion.vertical',
+    'bim.mullion.horizontal',
     'bim.mullion.height',
     'bim.mullion.width',
+    'bim.mullion.length',
     'bim.mullion.depth',
     'bim.mullion.name',
     'bim.mullion.create',

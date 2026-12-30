@@ -126,6 +126,8 @@ const BIM_COMMANDS = set([
   'ASSEMBLYRENAME',
   // The round-31 BIM vertical mullion command.
   'MULLION',
+  // The round-36 BIM horizontal mullion command.
+  'MULLIONH',
 ]);
 
 /**

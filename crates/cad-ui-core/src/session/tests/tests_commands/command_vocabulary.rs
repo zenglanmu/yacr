@@ -195,6 +195,7 @@ command_selector_contract! {
     AssemblyList => "ASSEMBLYLIST",
     AssemblyRename => "ASSEMBLYRENAME",
     Mullion => "MULLION",
+    MullionH => "MULLIONH",
     Legend => "LEGEND",
     ViewTemplate => "VIEWTEMPLATE",
     DesignOptions => "DESIGNOPTIONS",

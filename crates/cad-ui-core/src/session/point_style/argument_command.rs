@@ -546,6 +546,8 @@ impl CadSession {
             }
             // The round-31 BIM typed line.
             super::super::commands::MULLION_SELECTOR => self.mullion_argument(argument, text),
+            // The round-36 BIM typed line.
+            super::super::commands::MULLIONH_SELECTOR => self.mullion_h_argument(argument, text),
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

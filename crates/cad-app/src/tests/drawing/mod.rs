@@ -884,6 +884,7 @@ mod bim_r26_assembly;
 mod bim_r27_assembly_manage;
 mod bim_r28_assembly_rename;
 mod bim_r31_mullion;
+mod bim_r36_mullion_horizontal;
 mod bim_r5_precast_a;
 mod bim_r5_precast_b;
 mod bim_r5_sitesplit;

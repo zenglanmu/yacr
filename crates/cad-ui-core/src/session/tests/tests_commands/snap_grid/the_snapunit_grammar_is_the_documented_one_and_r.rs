@@ -539,6 +539,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "ASSEMBLYRENAME",
             // Round-31 BIM vertical mullion.
             "MULLION",
+            // Round-36 BIM horizontal mullion.
+            "MULLIONH",
         ]
     );
     assert_eq!(

@@ -18,4 +18,7 @@ pub(super) const ROWS: &[Row] = &[
     // `MULLION <x> <y> <z> <height> <width> <depth> [name...]`: create one
     // exact vertical mullion solid.
     ("MULLION", CommandId::Mullion),
+    // `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]`: create one
+    // exact horizontal mullion solid.
+    ("MULLIONH", CommandId::MullionH),
 ];

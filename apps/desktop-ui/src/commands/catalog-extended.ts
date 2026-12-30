@@ -361,5 +361,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // shipped row moves; the label is the panel's own title and the icon reuses
   // the curtain-wall grid glyph.
   { id: 'MULLION', labelKey: 'bim.mullion.title', icon: 'bimCurtainByFace', group: 'draw' },
+  // Round-36 BIM: create one exact horizontal mullion solid. Appended last so
+  // no shipped row moves; the label is the horizontal panel copy and the icon
+  // reuses the curtain-wall grid glyph.
+  { id: 'MULLIONH', labelKey: 'bim.mullion.horizontal_title', icon: 'bimCurtainByFace', group: 'draw' },
 
 ]);

@@ -231,6 +231,7 @@ impl Application {
             | CommandId::AssemblyDelete
             | CommandId::AssemblyRename
             | CommandId::Mullion
+            | CommandId::MullionH
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

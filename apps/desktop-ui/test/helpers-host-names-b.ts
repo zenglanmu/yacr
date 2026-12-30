@@ -215,6 +215,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'ASSEMBLYRENAME',
   // Round-31 BIM vertical mullion.
   'MULLION',
+  // Round-36 BIM horizontal mullion.
+  'MULLIONH',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',

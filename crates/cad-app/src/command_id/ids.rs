@@ -1196,6 +1196,9 @@ pub enum CommandId {
     /// `MULLION <x> <y> <z> <height> <width> <depth> [name...]` (Work-only):
     /// create one exact vertical mullion solid with its BIM identity.
     Mullion,
+    /// `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]` (Work-only):
+    /// create one exact horizontal mullion solid with its BIM identity.
+    MullionH,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

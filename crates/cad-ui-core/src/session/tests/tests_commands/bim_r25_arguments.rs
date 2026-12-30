@@ -60,19 +60,19 @@ fn round28_rename_is_canonical_work_only_and_admitted_for_arguments() {
 fn round28_selector_is_appended_after_assembly_list() {
     let len = ARGUMENT_SELECTORS.len();
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 2..len - 1],
+        &ARGUMENT_SELECTORS[len - 3..len - 2],
         &[ASSEMBLYRENAME_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 3..len - 2],
+        &ARGUMENT_SELECTORS[len - 4..len - 3],
         &[ASSEMBLYLIST_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 4..len - 3],
+        &ARGUMENT_SELECTORS[len - 5..len - 4],
         &[ASSEMBLYDELETE_SELECTOR][..]
     );
-    assert_eq!(&ARGUMENT_SELECTORS[len - 5..len - 4], &["ASSEMBLY"][..]);
-    assert_eq!(&ARGUMENT_SELECTORS[len - 6..len - 5], &["PROJECTINFO"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 6..len - 5], &["ASSEMBLY"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 7..len - 6], &["PROJECTINFO"][..]);
 }
 
 #[test]

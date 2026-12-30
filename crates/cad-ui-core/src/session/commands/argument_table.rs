@@ -310,6 +310,9 @@ pub const ASSEMBLYRENAME_SELECTOR: &str = "ASSEMBLYRENAME";
 /// `MULLION <x> <y> <z> <height> <width> <depth> [name...]`: create one exact
 /// vertical mullion solid with its BIM identity.
 pub const MULLION_SELECTOR: &str = "MULLION";
+/// `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]`: create one
+/// exact horizontal mullion solid with its BIM identity.
+pub const MULLIONH_SELECTOR: &str = "MULLIONH";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -984,4 +987,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-31 BIM: create one exact vertical mullion solid (appended last so
     // no shipped row moves).
     MULLION_SELECTOR,
+    // Round-36 BIM: create one exact horizontal mullion solid (appended last
+    // so no shipped row moves).
+    MULLIONH_SELECTOR,
 ];

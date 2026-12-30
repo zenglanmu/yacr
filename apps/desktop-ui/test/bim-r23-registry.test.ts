@@ -127,12 +127,12 @@ test('the round-23 command is host-admitted, catalogued, BIM-owned and in the ar
     ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command],
     `${ROW.command} shares the architecture grammar row`,
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 425, 'the argument table now has 425 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 426, 'the argument table now has 426 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'SCHEDULEREFRESH');
   const icons = await readModule('icons.tsx');
   assert.ok(icons.includes(`${ROW.icon}:`), `${ROW.icon} is an existing colored icon`);
 });
@@ -207,8 +207,8 @@ test('the six round-23 keys exist in both catalogs with the exact contracted cop
   assert.equal(Object.keys(NEW_KEYS).length, 6, 'the round adds exactly six new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11506, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11506, 'en key count');
+  assert.equal(Object.keys(zh).length, 11511, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11511, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh[ROW.labelKey], '族', 'the reused zh-CN families label');
   assert.equal(en[ROW.labelKey], 'Families', 'the reused en families label');
