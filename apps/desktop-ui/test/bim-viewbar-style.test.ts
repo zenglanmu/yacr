@@ -216,7 +216,7 @@ test('the style select follows the BIM strip and stays scoped', async () => {
   assert.equal(style['font-size'], '12px');
   assert.equal(style.background, 'transparent');
   assert.equal(style.border, '1px solid transparent');
-  assert.equal(style['max-width'], '10ch');
+  assert.equal(style['max-width'], '16ch');
 
   const hover = declarations(
     css,

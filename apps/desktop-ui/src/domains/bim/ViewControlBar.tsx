@@ -117,11 +117,14 @@ export function ViewControlBar() {
   });
   const scaleItem = items.find(item => item.id === 'scale') as ViewBarItem;
   const styleItem = items.find(item => item.id === 'visualStyle') as ViewBarItem;
+  const shadowItem = items.find(item => item.id === 'shadows') as ViewBarItem;
+  const shadowPending = shadowItem.pendingKey !== null;
   const shadowNote = shadows.phase === 'error'
     ? t('bim.viewbar.shadows.error', { reason: shadows.reason })
     : shadows.phase === 'loading' || shadows.enabled === null
       ? t('bim.viewbar.shadows.loading')
       : '';
+  const cutTitle = cutEnabled ? t('bim.viewbar.cut.hint') : t('bim.viewbar.cut.pending');
 
   const pendingLabel = (item: ViewBarItem): string => (
     item.pendingKey === null ? t(item.labelKey) : t(item.pendingKey)
@@ -259,22 +262,21 @@ export function ViewControlBar() {
   const renderStyle = (item: ViewBarItem) => {
     const current = style.token ?? item.visualStyleToken ?? null;
     if (item.select !== 'visualStyle' || current === null) {
+      const pendingTitle = t('bim.viewbar.visual_style.unreadable');
       return (
         <div key={item.id} className="bim-viewbar__group">
           <button
             type="button"
             className="bim-viewbar__button is-pending"
-            title={t(style.raw === null
-              ? 'bim.viewbar.visual_style.unreadable'
-              : 'draw.kind.vscurrent')}
-            aria-label={t('draw.kind.vscurrent')}
+            title={pendingTitle}
+            aria-label={pendingTitle}
             disabled
             data-pending="true"
           >
             <Icon name="view" size={16} />
           </button>
-          <span className="bim-viewbar__readout" title={t('draw.kind.vscurrent')}>
-            {style.raw ?? t('bim.viewbar.visual_style.unreadable')}
+          <span className="bim-viewbar__readout" title={pendingTitle}>
+            {style.raw ?? pendingTitle}
           </span>
         </div>
       );
@@ -316,7 +318,7 @@ export function ViewControlBar() {
           status remains the readout. */}
       <div
         className="bim-viewbar__group"
-        title={cutEnabled ? t('bim.viewbar.cut.hint') : t('bim.viewbar.cut.pending')}
+        title={cutTitle}
       >
         <span className="bim-viewbar__readout">{t('bim.viewbar.cut')}</span>
         <input
@@ -324,6 +326,7 @@ export function ViewControlBar() {
           type="text"
           inputMode="decimal"
           aria-label={t('bim.viewbar.cut')}
+          title={cutTitle}
           value={cutText}
           disabled={!cutEnabled}
           onChange={event => setCutText(event.target.value)}
@@ -355,11 +358,16 @@ export function ViewControlBar() {
       <div className="bim-viewbar__group">
         <button
           type="button"
-          className={['bim-viewbar__button', shadows.phase === 'ready' && shadows.enabled === true ? 'is-on' : ''].filter(Boolean).join(' ')}
+          className={[
+            'bim-viewbar__button',
+            shadows.phase === 'ready' && shadows.enabled === true ? 'is-on' : '',
+            shadowPending ? 'is-pending' : '',
+          ].filter(Boolean).join(' ')}
           title={shadowNote !== '' ? shadowNote : t('draw.kind.shadows')}
           aria-label={shadowNote !== '' ? shadowNote : t('draw.kind.shadows')}
           aria-pressed={shadows.phase === 'ready' && shadows.enabled !== null ? shadows.enabled : undefined}
-          disabled={viewBarDisabledReason(items.find(item => item.id === 'shadows') as ViewBarItem, shell.canCommand) !== null}
+          disabled={viewBarDisabledReason(shadowItem, shell.canCommand) !== null}
+          data-pending={shadowPending ? 'true' : undefined}
           onClick={() => {
             const line = shadowsToggleCommand(shadows);
             if (line !== null) {
@@ -374,7 +382,7 @@ export function ViewControlBar() {
           <span
             className={['bim-viewbar__note', shadows.phase === 'error' ? 'is-error' : ''].filter(Boolean).join(' ')}
             title={shadowNote}
-            role="status"
+            role={shadows.phase === 'error' ? 'alert' : 'status'}
           >
             {shadowNote}
           </span>

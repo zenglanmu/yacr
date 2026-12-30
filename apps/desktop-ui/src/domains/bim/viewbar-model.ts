@@ -331,9 +331,10 @@ export const VIEWBAR_ORDER: readonly ViewBarItemId[] = Object.freeze([
 
 /**
  * One rendered control: a real dispatch line, a chrome-local shell action or a
- * pending explanation. The scale row is a selector row: with a reported scale
- * list it may carry no single dispatch line (its choices live in
- * `scaleOptions`), and it carries the pending sentence only when the host
+ * pending explanation. The scale row is a selector row (`select: 'scale'`,
+ * `optionCommands` carrying the spellable `CANNOSCALE <name>` lines) with a
+ * reported scale list: it may carry no single dispatch line (its choices live
+ * in `scaleOptions`), and it carries the pending sentence only when the host
  * reports no scale data at all. The detail row is a live selector
  * (`select: 'detail'`, current `detailToken`) when `cad_status.detailLevel` is
  * an admitted token — carrying no command, action or pending key — and falls
@@ -357,7 +358,9 @@ export interface ViewBarItem {
   /** The sentence key naming the missing capability/readout, or `null`. */
   readonly pendingKey: string | null;
   /** The live selector model this row renders, or `null` for other rows. */
-  readonly select?: 'detail' | 'visualStyle' | null;
+  readonly select?: 'scale' | 'detail' | 'visualStyle' | null;
+  /** The per-option dispatch lines of a live selector (the scale list rows). */
+  readonly optionCommands?: readonly string[] | null;
   /** The admitted current detail token for the live detail selector, or `null`. */
   readonly detailToken?: DetailLevel | null;
   /** The admitted current visual-style token for the live style selector, or `null`. */
@@ -407,6 +410,11 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
   const style = visualStyleReadout(input.visualStyle);
   const shadowsLine = shadowsToggleCommand(input.shadows);
   const scale = scaleReadout(input.scale);
+  const scaleChoices = scaleOptions(input.scale);
+  const scaleOptionCommands: string[] = [];
+  for (const choice of scaleChoices) {
+    if (choice.command !== null) scaleOptionCommands.push(choice.command);
+  }
   const scaleLine = scale.name === null ? null : scaleCommand(scale.name);
   const detailValue = input.detailLevel !== undefined
     ? input.detailLevel
@@ -424,7 +432,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       action: null,
       hintKey: null,
       pendingKey: scale.pendingKey,
-      select: null,
+      select: scaleChoices.length > 0 ? 'scale' : null,
+      optionCommands: scaleChoices.length > 0 ? Object.freeze(scaleOptionCommands) : null,
       detailToken: null,
       visualStyleToken: null,
     },
@@ -527,6 +536,13 @@ export function viewBarDisabledReason(
   canCommand: (command: string) => boolean,
 ): ViewBarDisabledReason {
   if (item.pendingKey !== null) return 'pending';
+  // A live scale selector is admitted when at least one real
+  // `CANNOSCALE <name>` option is admitted (an unspellable row is never the probe).
+  if (item.select === 'scale') {
+    const commands = [...(item.optionCommands ?? [])];
+    if (item.command !== null) commands.push(item.command);
+    return commands.some(command => canCommand(command)) ? null : 'unavailable';
+  }
   // A live detail selector may carry no single command line: it is admitted
   // when at least one real `DETAIL <LEVEL>` line is admitted by the shell.
   if (item.select === 'detail') {
