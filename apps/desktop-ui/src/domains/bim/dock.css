@@ -719,6 +719,7 @@
   gap: 3px;
   height: 100%;
   min-height: 0;
+  min-width: 0;
 }
 .bim-dock__search {
   flex: 0 0 auto;
@@ -750,6 +751,7 @@
   display: flex;
   align-items: center;
   gap: 1px;
+  min-width: 0;
   min-height: 26px;
   padding: 1px 2px;
   border: 1px solid var(--bim-dock-rule);
@@ -793,6 +795,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
+  min-width: 0;
   min-height: 22px;
   padding: 0 4px 0 2px;
   color: var(--bim-dock-ink);
@@ -804,6 +807,7 @@
 .bim-dock__group-name {
   flex: 0 1 auto;
   min-width: 0;
+  min-height: 22px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -835,6 +839,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
+  min-width: 0;
   min-height: 20px;
   padding-right: 4px;
   border-radius: 0;
@@ -846,8 +851,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -866,6 +871,7 @@
   white-space: nowrap;
 }
 .bim-dock__node-name.is-action {
+  min-height: 22px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -878,9 +884,13 @@
 .bim-dock__node-name.is-action:hover { text-decoration: underline; }
 .bim-dock__node-name.is-action:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .bim-dock__node-meta {
+  flex: 0 1 auto;
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
   color: var(--bim-dock-muted);
   font-size: 9.5px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .bim-dock__visually-hidden {
@@ -1074,6 +1084,7 @@
   flex: 1 1 auto;
   min-height: 0;
   padding-bottom: 4px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: #ffffff;

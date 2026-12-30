@@ -19,6 +19,7 @@ import type {
   CadViewStatus,
 } from '../../cad/cad-status.ts';
 import type { CadLayoutTab, CadSourceSurfaceStatus } from '../../cad/cad-status.ts';
+import { layoutSpaceCommand } from '../../layout/layout-tabs.ts';
 
 /** The host fields the dock reads (the shell status is a superset). */
 export interface BrowserHostStatus {
@@ -210,6 +211,10 @@ function layoutNode(layout: CadLayoutTab, kind: 'layout' | 'view'): BrowserNode 
     kind: 'layout',
     metaKey: 'bim.dock.tree.viewports',
     metaCount: layout.viewportCount,
+    // The host already accepts `SPACE #<id>` for a drawing layout; clicking
+    // the layout row switches to it through that same command. An unsupported
+    // representation layer keeps the row informational (no dead command).
+    ...(layout.supported ? { command: layoutSpaceCommand(layout.id) } : {}),
   };
 }
 
@@ -228,13 +233,14 @@ function layoutNode(layout: CadLayoutTab, kind: 'layout' | 'view'): BrowserNode 
  */
 export function buildBrowserTree(
   status: BrowserHostStatus | null | undefined,
+  documentOpen?: boolean,
 ): readonly BrowserSection[] {
   const layouts = status?.layouts ?? [];
   const blocks = status?.blocks ?? [];
   const groups = status?.groups ?? [];
   const references = status?.references ?? [];
-  const hasDocument = typeof status?.documentLabel === 'string'
-    && status.documentLabel.length > 0;
+  const hasDocument = documentOpen
+    ?? (typeof status?.documentLabel === 'string' && status.documentLabel.length > 0);
 
   // Named views are document rows (`tables/views.json`). A row restores its
   // stored camera through the ordinary `VIEW RESTORE` command; no local camera

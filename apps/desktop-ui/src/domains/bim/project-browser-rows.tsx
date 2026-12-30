@@ -177,16 +177,17 @@ export function BrowserNodeRow({
           <button
             type="button"
             className="bim-dock__node-name is-action"
+            title={label}
             onClick={() => onActivate(node)}
           >
             <HighlightLabel text={label} query={query} />
           </button>
         ) : (
-          <span className="bim-dock__node-name">
+          <span className="bim-dock__node-name" title={label}>
             <HighlightLabel text={label} query={query} />
           </span>
         )}
-        {meta ? <span className="bim-dock__node-meta">{meta}</span> : null}
+        {meta ? <span className="bim-dock__node-meta" title={meta}>{meta}</span> : null}
       </div>
       {open ? (
         <ul className="bim-dock__list" role="group">
@@ -242,6 +243,7 @@ export function BrowserSectionView({
 }: SectionViewProps) {
   const { t } = useI18n();
   const toggleLabel = t(open ? 'bim.dock.tree.collapse' : 'bim.dock.tree.expand');
+  const title = t(section.titleKey);
   const active = activeKey === section.key;
   const count = browserSectionCount(section);
   return (
@@ -269,9 +271,10 @@ export function BrowserSectionView({
         <button
           type="button"
           className="bim-dock__group-name"
+          title={title}
           onClick={() => onToggleSection(section.key)}
         >
-          {t(section.titleKey)}
+          {title}
         </button>
         <span className="bim-dock__group-count">{count}</span>
       </div>
