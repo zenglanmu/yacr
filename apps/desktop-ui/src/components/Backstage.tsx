@@ -24,6 +24,15 @@ import type { RecentFileEntry } from '../files/recent.ts';
 import { DOMAIN_PROFILES, domainOf } from '../domains/domains.ts';
 import './backstage.css';
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 export interface BackstageProps {
   /** Dismiss the overlay and return to the previously active ribbon tab. */
   readonly onClose: () => void;
@@ -61,7 +70,6 @@ function RecentFilesPage() {
     recent.state.kind === 'supported' ? sortRecentEntries(recent.state.entries) : [];
   return (
     <div className="backstage__recent">
-      <h3 className="backstage__content-heading">{t('start.recent')}</h3>
       {recent.openError ? (
         <p className="backstage__recent-error" role="alert">
           {t('start.recent_failed', { name: recent.openError.name, reason: recent.openError.reason })}
@@ -70,7 +78,7 @@ function RecentFilesPage() {
       {recent.state.kind === 'loading' ? (
         <div className="backstage__recent-state backstage__recent-state--loading" role="status" aria-busy="true">
           <Icon name="spinner" size={16} className="spin" />
-          <span className="sr-only">{t('start.recent')}</span>
+          <span className="sr-only">{t('fileinfo.row.loading')}</span>
         </div>
       ) : recent.state.kind === 'unsupported' ? (
         <div className="backstage__recent-state">
@@ -156,9 +164,34 @@ export function Backstage({ onClose }: BackstageProps) {
   }, []);
 
   // Escape closes the backstage and claims the key before the shell's global
-  // shortcut handler (a live host dialog keeps it).
+  // shortcut handler (a live host dialog keeps it). Tab stays inside the modal
+  // while it owns the keyboard; a host dialog above it keeps its own Tab order.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') {
+        if (event.isComposing || popupOpen) return;
+        const node = rootRef.current;
+        if (node === null) return;
+        const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+          .filter(element => element.getClientRects().length > 0 && element.tabIndex >= 0);
+        if (focusable.length === 0) {
+          event.preventDefault();
+          node.focus({ preventScroll: true });
+          return;
+        }
+        const active = document.activeElement;
+        const current = active instanceof HTMLElement ? focusable.indexOf(active) : -1;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && current <= 0) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (current === -1 || current === focusable.length - 1)) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       if (event.key !== 'Escape' || event.isComposing) return;
       if (popupOpen) return;
       event.preventDefault();
@@ -185,6 +218,7 @@ export function Backstage({ onClose }: BackstageProps) {
       <button
         type="button"
         className="backstage__backdrop"
+        tabIndex={-1}
         aria-label={t('dialog.popup.close')}
         onClick={onClose}
       />
@@ -256,7 +290,6 @@ export function Backstage({ onClose }: BackstageProps) {
               <RecentFilesPage />
             ) : (
               <>
-                <h3 className="backstage__content-heading">{t('fileinfo.title')}</h3>
                 {!status ? (
                   <p className="backstage__empty">{t('fileinfo.empty')}</p>
                 ) : (
