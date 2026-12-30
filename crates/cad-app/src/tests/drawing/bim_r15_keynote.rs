@@ -659,5 +659,9 @@ fn keynote_round_trips_through_snapshot_and_reopen() {
         .bim_element(third_id)
         .expect("new keynote identity after reopen");
     assert_keynote_element(third_element, "Keynote 3", "AFTER", 1.0, 2.0);
-    assert_eq!(db.bim_elements().len(), 3, "two persisted + one new identity");
+    assert_eq!(
+        db.bim_elements().len(),
+        3,
+        "two persisted + one new identity"
+    );
 }
