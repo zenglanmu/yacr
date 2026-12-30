@@ -75,8 +75,17 @@ test('the Sheet List switches dispatch, aria label and enabled rule with the opt
   );
 });
 
-test('the apply-all checkbox has mechanical-scoped alignment CSS', async () => {
+test('the apply-all checkbox alignment CSS is shared by the mechanical and BIM profiles', async () => {
   const css = await readModule('style.css');
-  assert.ok(css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__apply {'));
-  assert.ok(css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__apply input {'));
+  for (const domain of ['mechanical', 'bim']) {
+    assert.ok(
+      css.includes(`:root[data-domain="${domain}"] .drawing-sheet-format__apply,`)
+        || css.includes(`:root[data-domain="${domain}"] .drawing-sheet-format__apply {`),
+      `the apply-all row is scoped to ${domain}`,
+    );
+    assert.ok(
+      css.includes(`:root[data-domain="${domain}"] .drawing-sheet-format__apply input {`),
+      `the apply-all checkbox keeps its alignment in ${domain}`,
+    );
+  }
 });

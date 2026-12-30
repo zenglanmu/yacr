@@ -12,6 +12,11 @@ import { BIM_RIBBON_TABS } from '../src/domains/bim/ribbon.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { PANEL_ACTIONS } from '../src/chrome/panel-actions.ts';
 import { domainStoreSnapshot, resetDomainStore } from '../src/domains/store.ts';
+import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
+import {
+  commandAllowedInDomain,
+  commandOwnerDomains,
+} from '../src/commands/command-domains.ts';
 import {
   copySheetCommand,
   deleteSheetCommand,
@@ -21,6 +26,19 @@ import {
 } from '../src/domains/drawing/sheet-actions.ts';
 
 const FIXTURE = new URL('./fixtures/revit-2024-bim.json', import.meta.url);
+
+const DOC_STATUS = {
+  documentLabel: 'untitled',
+  loading: false,
+  canOpen: true,
+  canNew: true,
+  canSave: true,
+  canPlot: true,
+  canFit: true,
+  selection: null,
+};
+
+setCommandCatalog(HOST_NAMES);
 
 async function fixture() {
   return JSON.parse(await readFile(FIXTURE, 'utf8'));
@@ -189,5 +207,26 @@ test('the shared sheet panels ride the existing shell commands with no mechanica
   }
   for (const command of ['DRAWTITLE', 'DRAWDIM', 'SPACE']) {
     assert.ok(HOST_NAMES.includes(command), `${command} is existing host vocabulary`);
+  }
+});
+
+test('the shared sheet and title commands are admitted from the BIM command line', () => {
+  const lines = [
+    newSheetCommand('A4'),
+    newSheetCommand('A3'),
+    sheetFormatApplyCommand('A3', false),
+    sheetFormatApplyCommand('A3', true),
+    'DRAWTITLE TITLE MAIN',
+    'DRAWDIM 70 90 220 90',
+  ];
+  for (const line of lines) {
+    const command = line.split(' ')[0];
+    assert.deepEqual(commandOwnerDomains(command), [], `${command} is shared base`);
+    for (const domain of ['cad2d', 'bim', 'concept', 'mechanical']) {
+      assert.equal(commandAllowedInDomain(command, domain), true, `${command} in ${domain}`);
+    }
+    const admission = admitCommandText(line, { status: DOC_STATUS, domain: 'bim' });
+    assert.equal(admission.kind, 'admitted', line);
+    assert.equal(admission.reasonKey, null, line);
   }
 });

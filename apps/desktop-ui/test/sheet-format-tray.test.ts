@@ -101,26 +101,25 @@ test('the format-row copy exists in both catalogs with the {format} placeholder'
   assert.equal(en['drawing.sheet.format_action_all'], 'Change every sheet to {format}');
 });
 
-test('the format-row CSS is present and scoped to the mechanical profile', async () => {
+test('the format-row CSS is present and shared by the mechanical and BIM profiles', async () => {
   const css = await readModule('style.css');
-  assert.ok(
-    css.includes(':root[data-domain="mechanical"] .drawing-sheet-format {'),
-    'the format row is scoped to the mechanical profile',
-  );
-  assert.ok(
-    css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__button {'),
-    'the format buttons have their own small-button style',
-  );
-  assert.ok(
-    css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__button:focus-visible'),
-    'keyboard focus stays visible',
-  );
-  assert.ok(
-    css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__button.is-active {'),
-    'the active format button has its own highlighted style',
-  );
-  assert.ok(
-    css.includes(':root[data-domain="mechanical"] .drawing-sheet-format__current {'),
-    'the current-format sentence has its own style',
-  );
+  const scoped = (domain, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(
+      `:root\\[data-domain="${domain}"\\]\\s+${escaped.replace(/\\ /g, '\\s+')}\\s*[,{]`,
+    ).test(css);
+  };
+  for (const domain of ['mechanical', 'bim']) {
+    for (const [selector, message] of [
+      ['.drawing-sheet-format', 'the format row'],
+      ['.drawing-sheet-format__button', 'the format buttons small-button style'],
+      ['.drawing-sheet-format__button:focus-visible', 'visible keyboard focus'],
+      ['.drawing-sheet-format__button.is-active', 'the active format button highlight'],
+      ['.drawing-sheet-format__current', 'the current-format sentence'],
+    ]) {
+      assert.ok(scoped(domain, selector), `${message} is scoped to ${domain}`);
+    }
+  }
+  assert.equal(/:root\[data-domain="(?:cad2d|concept)"\]\s+\.drawing-sheet-format/.test(css), false,
+    'the drawing format row never leaks into drafting or concept');
 });
