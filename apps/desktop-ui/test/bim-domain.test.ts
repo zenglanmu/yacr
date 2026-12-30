@@ -510,7 +510,7 @@ test('the round-13 tray panels open their bodies from the ribbon rows', async ()
       titleKey: 'bim.openingtools.title',
       action: 'openingTools',
       tab: 'bim.architecture',
-      panel: 'bim.build',
+      panel: 'bim.model',
       icon: 'bimOpening',
     },
     {

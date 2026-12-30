@@ -30,7 +30,7 @@ const PANELS = [
     action: 'openingTools',
     icon: 'bimOpening',
     tab: 'bim.architecture',
-    panel: 'bim.build',
+    panel: 'bim.model',
     large: undefined,
   },
   {
