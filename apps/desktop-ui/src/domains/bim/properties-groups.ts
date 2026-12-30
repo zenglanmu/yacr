@@ -46,6 +46,89 @@ export interface BimPsetParameterLabel {
   readonly full: string | null;
 }
 
+/**
+ * The local collapse state: a set of `group + NUL + pset` keys currently
+ * collapsed. It is transient UI state only — nothing here persists it, and a
+ * missing key means expanded (the default).
+ */
+export type BimPsetCollapsedState = ReadonlySet<string>;
+
+/** Shared initial state: every pset section starts expanded. */
+export const EMPTY_BIM_PSET_COLLAPSED: BimPsetCollapsedState = new Set<string>();
+
+/**
+ * Unique collapse key for one pset block: the same pset name in two host
+ * groups toggles independently, and a NUL separator keeps names that contain
+ * punctuation from colliding.
+ */
+export function bimPsetCollapseKey(group: string, pset: string): string {
+  return `${group}\u0000${pset}`;
+}
+
+/** Whether the pset block is currently collapsed (default: expanded). */
+export function bimPsetIsCollapsed(
+  state: BimPsetCollapsedState,
+  group: string,
+  pset: string,
+): boolean {
+  return state.has(bimPsetCollapseKey(group, pset));
+}
+
+/**
+ * Return a new state with the pset block collapsed/expanded as asked. The
+ * input state is never mutated and an unchanged request returns it as-is.
+ */
+export function bimPsetSetCollapsed(
+  state: BimPsetCollapsedState,
+  group: string,
+  pset: string,
+  collapsed: boolean,
+): BimPsetCollapsedState {
+  const key = bimPsetCollapseKey(group, pset);
+  if (state.has(key) === collapsed) return state;
+  const next = new Set(state);
+  if (collapsed) next.add(key);
+  else next.delete(key);
+  return next;
+}
+
+/** Toggle one pset block's collapsed state, leaving every other block alone. */
+export function bimPsetToggleCollapsed(
+  state: BimPsetCollapsedState,
+  group: string,
+  pset: string,
+): BimPsetCollapsedState {
+  const key = bimPsetCollapseKey(group, pset);
+  return bimPsetSetCollapsed(state, group, pset, !state.has(key));
+}
+
+function bimPsetIdPart(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    out += /^[A-Za-z0-9]$/.test(ch) ? ch : `-${code.toString(16)}-`;
+  }
+  return out;
+}
+
+/**
+ * Deterministic DOM id for one pset parameter list, derived from the host
+ * group, the pset name and its block index. Every character outside
+ * `[A-Za-z0-9]` is hex-encoded with `-...-`, so the result contains no
+ * whitespace, quotes or other id-breaking characters and distinct inputs map
+ * to distinct ids.
+ */
+export function bimPsetSectionId(
+  group: string,
+  pset: string,
+  index: number,
+): string {
+  const safeIndex = Number.isInteger(index) && index >= 0 ? index : 0;
+  const groupPart = bimPsetIdPart(group) || 'group';
+  const psetPart = bimPsetIdPart(pset) || 'pset';
+  return `bim-dock-pset-${groupPart}-${psetPart}-${safeIndex}`;
+}
+
 /** The pset prefix before the label's first `.`, or `null` when absent. */
 export function bimPsetTitle(row: {
   readonly key?: string;
