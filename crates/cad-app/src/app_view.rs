@@ -26,6 +26,7 @@ mod callout;
 mod duplicate_view;
 mod elevation;
 mod redraw;
+mod scope_crop;
 mod view_range;
 mod vpoint;
 mod walk;
