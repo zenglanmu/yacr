@@ -569,6 +569,7 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   KEYNOTELEADER: Object.freeze({
+    requiresArgument: true,
     parse: (argument: string) => {
       const parts = tokens(argument);
       if (parts.length !== 5) return false;
@@ -578,6 +579,7 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
     },
   }),
   SPOTELEVATION: Object.freeze({
+    requiresArgument: true,
     parse: (argument: string) => {
       const parts = tokens(argument);
       return parts.length === 2 && parts.every(isSignedDecimal);
