@@ -371,6 +371,9 @@ fn drawtitle_finds_and_rewrites_a_title_field_when_the_lower_border_is_deleted()
             crate::drawing_title::DrawingTitleField::Scale => "SCALE 1:2.00",
             crate::drawing_title::DrawingTitleField::Project => "PROJECT",
             crate::drawing_title::DrawingTitleField::Author => "AUTHOR",
+            crate::drawing_title::DrawingTitleField::ProjectNumber => "PROJECT NO.",
+            crate::drawing_title::DrawingTitleField::Client => "CLIENT",
+            crate::drawing_title::DrawingTitleField::IssueDate => "ISSUE DATE",
         };
         builder
             .insert_entity(crate::drawing_title::text_entity(
@@ -401,8 +404,8 @@ fn drawtitle_finds_and_rewrites_a_title_field_when_the_lower_border_is_deleted()
     let fields = crate::drawing_title_fields(drawing, LAYOUT);
     assert_eq!(
         fields.len(),
-        5,
-        "all five title fields match the A3 anchors"
+        8,
+        "all eight title fields match the A3 anchors"
     );
     assert_eq!(fields[0].value, "A3 BOTTOM DELETED");
     assert_eq!(fields[1].value, "SHEET 1/1");
@@ -411,6 +414,12 @@ fn drawtitle_finds_and_rewrites_a_title_field_when_the_lower_border_is_deleted()
     assert_eq!(fields[3].value, "PROJECT");
     assert_eq!(fields[4].field, "author");
     assert_eq!(fields[4].value, "AUTHOR");
+    assert_eq!(fields[5].field, "project_number");
+    assert_eq!(fields[5].value, "PROJECT NO.");
+    assert_eq!(fields[6].field, "client");
+    assert_eq!(fields[6].value, "CLIENT");
+    assert_eq!(fields[7].field, "issue_date");
+    assert_eq!(fields[7].value, "ISSUE DATE");
     let entity = drawing.entity(EntityId(100)).expect("title row");
     let SemanticGeometry::Text { position, text, .. } = &entity.geometry else {
         panic!("the title row must stay a TEXT entity");

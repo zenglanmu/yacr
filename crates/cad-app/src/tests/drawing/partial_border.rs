@@ -138,8 +138,8 @@ fn sheetformat_migrates_a_sheet_whose_border_is_incomplete() {
     assert_eq!(undo_depth(&app), before_undo + 1, "one undo step");
     assert_eq!(
         outcome.objects.len(),
-        19,
-        "14 target template lines plus the 5 title texts"
+        22,
+        "14 target template lines plus the 8 title texts"
     );
     assert!(outcome.diagnostics.iter().any(|diagnostic| {
         diagnostic.code == "drawing.sheet_format"
@@ -187,7 +187,10 @@ fn sheetformat_migrates_a_sheet_whose_border_is_incomplete() {
             ("sheet", "SHEET 1/1"),
             ("scale", "SCALE 2:1"),
             ("project", "PROJECT"),
-            ("author", "AUTHOR")
+            ("author", "AUTHOR"),
+            ("project_number", "PROJECT NO."),
+            ("client", "CLIENT"),
+            ("issue_date", "ISSUE DATE")
         ]
     );
     assert_eq!(
@@ -204,6 +207,15 @@ fn sheetformat_migrates_a_sheet_whose_border_is_incomplete() {
     );
     assert_eq!(text_at(&app, layout, 530.0, 15.0).as_deref(), Some("PROJECT"));
     assert_eq!(text_at(&app, layout, 530.0, 24.0).as_deref(), Some("AUTHOR"));
+    assert_eq!(
+        text_at(&app, layout, 467.0, 42.0).as_deref(),
+        Some("PROJECT NO.")
+    );
+    assert_eq!(text_at(&app, layout, 467.0, 24.0).as_deref(), Some("CLIENT"));
+    assert_eq!(
+        text_at(&app, layout, 530.0, 42.0).as_deref(),
+        Some("ISSUE DATE")
+    );
     assert_eq!(text_at(&app, layout, 293.0, 33.0), None);
     assert_eq!(text_at(&app, layout, 356.0, 33.0), None);
     assert_eq!(text_at(&app, layout, 293.0, 15.0), None);
@@ -295,7 +307,7 @@ fn sheetformat_same_format_repairs_a_partial_frame_and_another_run_is_unchanged(
     assert_eq!(
         outcome.objects.len(),
         14,
-        "14 target lines; the five default title texts already sit at the A3 anchors"
+        "14 target lines; the eight default title texts already sit at the A3 anchors"
     );
     assert_eq!(
         revision(&app),
@@ -490,6 +502,15 @@ fn partial_border_recognition_agrees_with_the_derived_sheet_width() {
             .iter()
             .map(|field| field.field.as_str())
             .collect::<Vec<_>>(),
-        vec!["title", "sheet", "scale", "project", "author"]
+        vec![
+            "title",
+            "sheet",
+            "scale",
+            "project",
+            "author",
+            "project_number",
+            "client",
+            "issue_date"
+        ]
     );
 }

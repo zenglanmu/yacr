@@ -80,8 +80,8 @@ fn makedrawing_creates_one_sheet_title_block_and_projected_view_in_one_undo_step
     assert_eq!(app.history[&DocumentId(1)].undo_depth(), 1, "one undo step");
     assert_eq!(
         outcome.objects.len(),
-        19,
-        "8 frame + 6 title-block lines + 5 TEXT fields"
+        22,
+        "8 frame + 6 title-block lines + 8 TEXT fields"
     );
     let layouts: Vec<_> = drawing.layouts().collect();
     assert_eq!(layouts.len(), 1);
@@ -95,14 +95,14 @@ fn makedrawing_creates_one_sheet_title_block_and_projected_view_in_one_undo_step
     ));
     assert_eq!(
         drawing.entity_count(),
-        before_entities + 19,
+        before_entities + 22,
         "the title block is ordinary paper entities"
     );
     let paper = drawing
         .entities()
         .filter(|entity| matches!(entity.space, cad_domain::SpaceId::Paper(_)))
         .count();
-    assert_eq!(paper, 19);
+    assert_eq!(paper, 22);
     assert!(outcome
         .diagnostics
         .iter()
@@ -169,7 +169,7 @@ fn command(id: CommandId, payload: CommandPayload) -> Command {
 }
 
 #[test]
-fn makedrawing_writes_five_default_title_fields_at_their_anchors() {
+fn makedrawing_writes_eight_default_title_fields_at_their_anchors() {
     let (mut app, mut session) = sheet_app(rectangle(10, 0.0));
     make(&mut app, &mut session);
     let layout = app.workspace.documents[&DocumentId(1)]
@@ -180,7 +180,7 @@ fn makedrawing_writes_five_default_title_fields_at_their_anchors() {
         .id;
     let fields =
         crate::drawing_title_fields(&app.workspace.documents[&DocumentId(1)].drawing, layout);
-    assert_eq!(fields.len(), 5);
+    assert_eq!(fields.len(), 8);
     assert_eq!(fields[0].field, "title");
     assert_eq!(fields[0].value, "YACR DRAWING");
     assert_eq!(fields[1].field, "sheet");
@@ -195,6 +195,12 @@ fn makedrawing_writes_five_default_title_fields_at_their_anchors() {
     assert_eq!(fields[3].value, "PROJECT");
     assert_eq!(fields[4].field, "author");
     assert_eq!(fields[4].value, "AUTHOR");
+    assert_eq!(fields[5].field, "project_number");
+    assert_eq!(fields[5].value, "PROJECT NO.");
+    assert_eq!(fields[6].field, "client");
+    assert_eq!(fields[6].value, "CLIENT");
+    assert_eq!(fields[7].field, "issue_date");
+    assert_eq!(fields[7].value, "ISSUE DATE");
 }
 
 #[test]
@@ -410,7 +416,7 @@ fn makedrawing_a3_draws_its_frame_title_block_and_anchors() {
         .entities()
         .filter(|entity| entity.space == cad_domain::SpaceId::Paper(layout.id))
         .count();
-    assert_eq!(paper_entities, 19, "8 frame + 6 title-block lines + 5 TEXT");
+    assert_eq!(paper_entities, 22, "8 frame + 6 title-block lines + 8 TEXT");
 
     let lines = paper_line_segments(&app);
     // A3 is 420 x 297: the outer border is 10..410 by 10..287. The view frame
@@ -435,13 +441,16 @@ fn makedrawing_a3_draws_its_frame_title_block_and_anchors() {
         assert!(lines.contains(&(a, b)), "missing line {a:?}->{b:?}");
     }
     let texts = paper_text_rows(&app);
-    assert_eq!(texts.len(), 5);
+    assert_eq!(texts.len(), 8);
     assert_eq!(texts[0], (293.0, 33.0, "YACR DRAWING".to_string()));
     assert_eq!(texts[1], (356.0, 33.0, "SHEET 1/1".to_string()));
     assert_eq!((texts[2].0, texts[2].1), (293.0, 15.0));
     assert!(texts[2].2.starts_with("SCALE 1:"), "{}", texts[2].2);
     assert_eq!(texts[3], (356.0, 15.0, "PROJECT".to_string()));
     assert_eq!(texts[4], (356.0, 24.0, "AUTHOR".to_string()));
+    assert_eq!(texts[5], (293.0, 42.0, "PROJECT NO.".to_string()));
+    assert_eq!(texts[6], (293.0, 24.0, "CLIENT".to_string()));
+    assert_eq!(texts[7], (356.0, 42.0, "ISSUE DATE".to_string()));
 }
 
 #[test]
@@ -469,10 +478,13 @@ fn makedrawing_a0_draws_the_largest_frame_and_title_block() {
         assert!(lines.contains(&(a, b)), "missing line {a:?}->{b:?}");
     }
     let texts = paper_text_rows(&app);
-    assert_eq!(texts.len(), 5);
+    assert_eq!(texts.len(), 8);
     assert_eq!(texts[0], (1062.0, 33.0, "YACR DRAWING".to_string()));
     assert_eq!(texts[1], (1125.0, 33.0, "SHEET 1/1".to_string()));
     assert_eq!((texts[2].0, texts[2].1), (1062.0, 15.0));
     assert_eq!(texts[3], (1125.0, 15.0, "PROJECT".to_string()));
     assert_eq!(texts[4], (1125.0, 24.0, "AUTHOR".to_string()));
+    assert_eq!(texts[5], (1062.0, 42.0, "PROJECT NO.".to_string()));
+    assert_eq!(texts[6], (1062.0, 24.0, "CLIENT".to_string()));
+    assert_eq!(texts[7], (1125.0, 42.0, "ISSUE DATE".to_string()));
 }

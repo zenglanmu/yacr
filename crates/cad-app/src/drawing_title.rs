@@ -1,11 +1,12 @@
 //! The drawing title block's editable text fields.
 //!
-//! `MAKEDRAWING` writes five ordinary paper-space TEXT rows at fixed anchors in
+//! `MAKEDRAWING` writes eight ordinary paper-space TEXT rows at fixed anchors in
 //! the title block: the document title, the sheet number, the view scale, the
-//! project name and the author. They are **document geometry** (not a side
-//! table), so they persist, plot and undo like any other text row.
-//! `DRAWTITLE <FIELD> <text>` rewrites one of them by locating its anchor; the
-//! read projection used by the status wire returns the current values.
+//! project name, the author, the project number, the client name and the issue
+//! date. They are **document geometry** (not a side table), so they persist,
+//! plot and undo like any other text row. `DRAWTITLE <FIELD> <text>` rewrites
+//! one of them by locating its anchor; the read projection used by the status
+//! wire returns the current values.
 //!
 //! The field identity is the anchor, deliberately: a user who moves the text away
 //! from the title block loses the field binding (and the command refuses with
@@ -25,15 +26,21 @@ pub enum DrawingTitleField {
     Scale,
     Project,
     Author,
+    ProjectNumber,
+    Client,
+    IssueDate,
 }
 
 impl DrawingTitleField {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Title,
         Self::Sheet,
         Self::Scale,
         Self::Project,
         Self::Author,
+        Self::ProjectNumber,
+        Self::Client,
+        Self::IssueDate,
     ];
 
     /// The persisted/UI token.
@@ -44,6 +51,9 @@ impl DrawingTitleField {
             Self::Scale => "scale",
             Self::Project => "project",
             Self::Author => "author",
+            Self::ProjectNumber => "project_number",
+            Self::Client => "client",
+            Self::IssueDate => "issue_date",
         }
     }
 
@@ -55,6 +65,9 @@ impl DrawingTitleField {
             "scale" => Some(Self::Scale),
             "project" => Some(Self::Project),
             "author" => Some(Self::Author),
+            "project_number" => Some(Self::ProjectNumber),
+            "client" => Some(Self::Client),
+            "issue_date" => Some(Self::IssueDate),
             _ => None,
         }
     }
@@ -63,10 +76,15 @@ impl DrawingTitleField {
     /// `sheet_width` millimetres. The title block is anchored to the lower-right
     /// corner: its left edge is `sheet_width - 130` and its right edge
     /// `sheet_width - 10`, so the A4 anchors are `(170, 33)`, `(233, 33)`,
-    /// `(170, 15)`, `(233, 15)` and `(233, 24)`. The project name and author
-    /// rows sit in the right-hand lower cell (`x = left + 63 .. right`,
-    /// `y = 10 .. 29`): both are 4 mm high, so baseline 15 (top 19) and baseline
-    /// 24 (top 28) do not overlap.
+    /// `(170, 15)`, `(233, 15)`, `(233, 24)`, `(170, 42)`, `(170, 24)` and
+    /// `(233, 42)`. The title block is a 2 x 2 cell grid (horizontal divider
+    /// `y = 29`, vertical divider `x = left + 63`): every cell carries two rows.
+    /// The upper cells (`y = 29 .. 48`) hold Title/ProjectNumber at x = left + 3
+    /// and Sheet/IssueDate at x = left + 66; the lower cells (`y = 10 .. 29`)
+    /// hold Scale/Client at x = left + 3 and Project/Author at x = left + 66.
+    /// All rows are 4 mm high, so the baselines 33 (top 37) and 42 (top 46) fit
+    /// below the `y = 48` cell top, and 15 (top 19) and 24 (top 28) fit below
+    /// the `y = 29` divider without overlapping.
     pub fn anchor_on(self, sheet_width: f64) -> Point3 {
         let left = sheet_width - 130.0;
         match self {
@@ -95,6 +113,21 @@ impl DrawingTitleField {
                 y: 24.0,
                 z: 0.0,
             },
+            Self::ProjectNumber => Point3 {
+                x: left + 3.0,
+                y: 42.0,
+                z: 0.0,
+            },
+            Self::Client => Point3 {
+                x: left + 3.0,
+                y: 24.0,
+                z: 0.0,
+            },
+            Self::IssueDate => Point3 {
+                x: left + 66.0,
+                y: 42.0,
+                z: 0.0,
+            },
         }
     }
 
@@ -113,6 +146,9 @@ impl DrawingTitleField {
             Self::Scale => format!("SCALE 1:{scale:.2}"),
             Self::Project => "PROJECT".to_string(),
             Self::Author => "AUTHOR".to_string(),
+            Self::ProjectNumber => "PROJECT NO.".to_string(),
+            Self::Client => "CLIENT".to_string(),
+            Self::IssueDate => "ISSUE DATE".to_string(),
         }
     }
 }

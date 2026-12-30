@@ -441,6 +441,9 @@ mod drawing_sheet;
 // Title-block project name and author fields: PROJECTINFO defaults and
 // `DRAWTITLE PROJECT|AUTHOR`.
 mod drawing_title_project;
+// Project number, client and issue date title-block fields: cell anchors and
+// `PROJECTINFO` defaults.
+mod drawing_title_more;
 // Paper-space observation: creating/switching to/fitting a sheet from a 3D
 // observation lands in the 2D paper plan.
 mod paper_view;

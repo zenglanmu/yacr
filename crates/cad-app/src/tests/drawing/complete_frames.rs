@@ -416,7 +416,7 @@ fn complete_frames_are_recognized_and_migrate_as_before() {
     make_with_format(&mut app, &mut session, SheetFormat::A3);
     let layout = active_layout(&session);
     let outcome = sheetformat(&mut app, &mut session, SheetFormat::A4).expect("complete A3 -> A4");
-    assert_eq!(outcome.objects.len(), 19);
+    assert_eq!(outcome.objects.len(), 22);
     assert_eq!(paper_lines(&app, layout).len(), 14);
     all_present(&app, layout, &template(SheetFormat::A4));
     none_present(&app, layout, &template(SheetFormat::A3));

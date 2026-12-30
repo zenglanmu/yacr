@@ -98,12 +98,12 @@ fn has_standard_border(drawing: &DrawingDatabase, layout: LayoutId, format: Shee
 /// line, and any other format's template line all fail. Non-template paper
 /// lines (custom geometry) do not count.
 ///
-/// For each title field (title, sheet, scale, project, author), the TEXT rows on
-/// that field's standard anchors (all ten format widths, regardless of layer)
-/// must be zero (the field is absent, which is allowed) or exactly one at the
-/// target anchor. Duplicates and rows left on another format's anchor fail;
-/// text dragged off every standard anchor is not a field row and does not
-/// affect cleanliness.
+/// For each title field (title, sheet, scale, project, author, project number,
+/// client, issue date), the TEXT rows on that field's standard anchors (all ten
+/// format widths, regardless of layer) must be zero (the field is absent, which
+/// is allowed) or exactly one at the target anchor. Duplicates and rows left on
+/// another format's anchor fail; text dragged off every standard anchor is not a
+/// field row and does not affect cleanliness.
 fn sheet_format_is_clean(drawing: &DrawingDatabase, layout: LayoutId, target: SheetFormat) -> bool {
     let expected = template_lines(target);
     let standard_lines: Vec<PaperSegment> = drawing

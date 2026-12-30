@@ -442,8 +442,8 @@ fn layout_copy_renumbers_all_sheets_and_one_undo_restores_two_sheets() {
             .entities()
             .filter(|entity| entity.space == SpaceId::Paper(copy))
             .count(),
-        19,
-        "the copy keeps frame + title block + five TEXT rows"
+        22,
+        "the copy keeps frame + title block + eight TEXT rows"
     );
     assert_eq!(
         drawing(&app).revision(),
