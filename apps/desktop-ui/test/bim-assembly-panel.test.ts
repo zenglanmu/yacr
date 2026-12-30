@@ -10,10 +10,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
+  ASSEMBLY_DELETE_KEY,
+  ASSEMBLY_EMPTY_KEY,
   ASSEMBLY_INVALID_KEY,
+  ASSEMBLY_MEMBERS_KEY,
   ASSEMBLY_NAME_MAX_CHARS,
   assemblyCommand,
+  assemblyDeleteCommand,
   assemblyInputError,
+  assemblyMembersText,
+  assemblyRows,
   normalizedAssemblyName,
 } from '../src/domains/bim/assembly-tools-model.ts';
 import { BIM_TRAY } from '../src/domains/bim/tray.ts';
@@ -93,6 +99,94 @@ test('the invalid message key is the panel gate', () => {
   assert.equal(ASSEMBLY_NAME_MAX_CHARS, 64);
 });
 
+test('assembly delete emits ASSEMBLYDELETE <name...> with the trimmed name unquoted', () => {
+  assert.equal(assemblyDeleteCommand('Assembly 1'), 'ASSEMBLYDELETE Assembly 1');
+  assert.equal(assemblyDeleteCommand('Curtain Wall Assembly'), 'ASSEMBLYDELETE Curtain Wall Assembly');
+  assert.equal(assemblyDeleteCommand('  Assembly 1  '), 'ASSEMBLYDELETE Assembly 1');
+  assert.equal(assemblyDeleteCommand('As-Built'), 'ASSEMBLYDELETE As-Built');
+  assert.equal(assemblyDeleteCommand('Figure Assembly'), 'ASSEMBLYDELETE Figure Assembly');
+  assert.equal(
+    assemblyDeleteCommand('a'.repeat(ASSEMBLY_NAME_MAX_CHARS)),
+    `ASSEMBLYDELETE ${'a'.repeat(ASSEMBLY_NAME_MAX_CHARS)}`,
+  );
+  // The whole trailing name is the argument and is never quoted.
+  assert.doesNotMatch(assemblyDeleteCommand('A  B'), /["']/);
+  assert.equal(assemblyDeleteCommand('A  B'), 'ASSEMBLYDELETE A  B');
+});
+
+test('assembly delete rejects blanks, overlong names and every control range', () => {
+  for (const name of [
+    '',
+    '   ',
+    '\t\n',
+    'a'.repeat(ASSEMBLY_NAME_MAX_CHARS + 1),
+    'bad\nname',
+    'bad\tname',
+    'bad\rname',
+    'bad\u0000name',
+    'bad\u001fname',
+    'bad\u007fname',
+    'bad\u0085name',
+    'bad\u009fname',
+  ]) {
+    assert.equal(assemblyDeleteCommand(name), null, JSON.stringify(name));
+  }
+});
+
+test('assembly rows keep valid host entries in order and drop unusable ones', () => {
+  assert.equal(ASSEMBLY_DELETE_KEY, 'bim.assembly.delete');
+  assert.equal(ASSEMBLY_EMPTY_KEY, 'bim.assembly.empty');
+  assert.equal(ASSEMBLY_MEMBERS_KEY, 'bim.assembly.members');
+
+  for (const raw of [undefined, null, 'assemblies', 42, {}, { length: 1 }]) {
+    assert.deepEqual(assemblyRows(raw), [], JSON.stringify(raw));
+  }
+  const host = [
+    { name: 'Second Assembly', memberCount: 3 },
+    null,
+    'not an object',
+    42,
+    [],
+    { name: '', memberCount: 4 },
+    { name: '   ', memberCount: 5 },
+    { name: 'bad\nname', memberCount: 6 },
+    { name: 'x'.repeat(ASSEMBLY_NAME_MAX_CHARS + 1), memberCount: 7 },
+    { name: 12, memberCount: 8 },
+    { memberCount: 9 },
+    { name: '  Trimmed Name  ', memberCount: 2 },
+    { name: 'First Assembly' },
+    { name: 'Unsafe Count', memberCount: -1 },
+    { name: 'Fractional Count', memberCount: 1.5 },
+    { name: 'String Count', memberCount: '3' },
+    { name: 'NaN Count', memberCount: Number.NaN },
+    { name: 'Infinite Count', memberCount: Number.POSITIVE_INFINITY },
+    { name: 'Zero Count', memberCount: 0 },
+  ];
+  const snapshot = JSON.stringify(host);
+  assert.deepEqual(assemblyRows(host), [
+    { name: 'Second Assembly', memberCount: 3 },
+    { name: 'Trimmed Name', memberCount: 2 },
+    { name: 'First Assembly', memberCount: 0 },
+    { name: 'Unsafe Count', memberCount: 0 },
+    { name: 'Fractional Count', memberCount: 0 },
+    { name: 'String Count', memberCount: 0 },
+    { name: 'NaN Count', memberCount: 0 },
+    { name: 'Infinite Count', memberCount: 0 },
+    { name: 'Zero Count', memberCount: 0 },
+  ]);
+  // The host's array is read-only input: rows never mutate it.
+  assert.equal(JSON.stringify(host), snapshot);
+});
+
+test('assembly member labels return the key and a sanitized count only', () => {
+  assert.deepEqual(assemblyMembersText(4), { key: 'bim.assembly.members', count: 4 });
+  assert.deepEqual(assemblyMembersText(0), { key: 'bim.assembly.members', count: 0 });
+  assert.deepEqual(assemblyMembersText(-2), { key: 'bim.assembly.members', count: 0 });
+  assert.deepEqual(assemblyMembersText(2.5), { key: 'bim.assembly.members', count: 0 });
+  assert.deepEqual(assemblyMembersText(undefined), { key: 'bim.assembly.members', count: 0 });
+  assert.deepEqual(assemblyMembersText('7'), { key: 'bim.assembly.members', count: 0 });
+});
+
 test('the panel dispatches through useShell and uses the contracted i18n keys', async () => {
   const source = await readModule('domains/bim/BimAssemblyTools.tsx');
   assert.match(source, /export function BimAssemblyToolsBody\(\)/);
@@ -103,6 +197,9 @@ test('the panel dispatches through useShell and uses the contracted i18n keys', 
     'bim.assembly.hint',
     'bim.assembly.name',
     'bim.assembly.create',
+    'bim.assembly.delete',
+    'bim.assembly.empty',
+    'bim.assembly.members',
   ]) {
     assert.ok(source.includes(`'${key}'`), `missing i18n key ${key}`);
   }
@@ -126,8 +223,38 @@ test('the panel renders the name input, create button, disabled gate and invalid
   assert.match(source, /disabled=\{command === null\}/);
   assert.match(source, /role="alert"/);
   assert.match(source, /t\(error\)/);
-  assert.equal((source.match(/<button\b/g) ?? []).length, 1);
+  assert.equal((source.match(/<button\b/g) ?? []).length, 2);
   assert.match(source, /if \(command !== null\) shell\.runCommand\(command\)/);
+});
+
+test('the panel lists shell.status.assemblies rows and deletes through shell.runCommand', async () => {
+  const source = await readModule('domains/bim/BimAssemblyTools.tsx');
+  assert.match(source, /import \{[\s\S]*?assemblyDeleteCommand[\s\S]*?\} from '\.\/assembly-tools-model\.ts'/);
+  assert.match(source, /import \{[\s\S]*?assemblyRows[\s\S]*?\} from '\.\/assembly-tools-model\.ts'/);
+  assert.match(source, /const rows = assemblyRows\(shell\.status\?\.assemblies\)/);
+  // Empty and invalid/missing status shows the empty copy, not a crash.
+  assert.match(source, /rows\.length === 0/);
+  assert.match(source, /<p className="concept-panel__hint bim-assembly__empty">\{t\('bim\.assembly\.empty'\)\}<\/p>/);
+  // Each host row renders its name, member count and delete action.
+  assert.match(source, /<ul className="bim-assembly__list">/);
+  assert.match(source, /rows\.map\(\(row, index\) =>/);
+  assert.match(source, /<li className="bim-assembly__item" key=\{`\$\{row\.name\}:\$\{index\}`\}>/);
+  assert.match(source, /<span className="bim-assembly__name" title=\{row\.name\}>\{row\.name\}<\/span>/);
+  assert.match(source, /<span className="bim-assembly__members">/);
+  assert.match(source, /t\('bim\.assembly\.members', \{ count: row\.memberCount \}\)/);
+  assert.match(source, /const deleteCommand = assemblyDeleteCommand\(row\.name\)/);
+  assert.match(source, /className="bim-assembly__delete"/);
+  assert.match(source, /disabled=\{deleteCommand === null\}/);
+  assert.match(source, /if \(deleteCommand !== null\) shell\.runCommand\(deleteCommand\)/);
+  assert.match(source, /t\('bim\.assembly\.delete'\)/);
+  // The create flow stays intact beside the list.
+  assert.match(source, /const command = assemblyCommand\(name\)/);
+  assert.match(source, /className="concept-panel__action bim-assembly__create"/);
+  assert.match(source, /disabled=\{command === null\}/);
+  // No local status writes, optimistic removal or I/O.
+  assert.doesNotMatch(source, /setRows|setAssemblies|setAssembly|setSelection/);
+  assert.doesNotMatch(source, /\bfetch\s*\(|\binvoke\s*\(|XMLHttpRequest|localStorage|sessionStorage/);
+  assert.doesNotMatch(source, /readFile|writeFile|node:fs/);
 });
 
 test('the panel and model carry no hard-coded copy, product name, I/O or status writes', async () => {
@@ -167,6 +294,14 @@ test('the assembly stylesheet stays scoped to the panel root', async () => {
   }
   assert.match(stripped, /\.bim-assembly__name\b/);
   assert.match(stripped, /\.bim-assembly__fields\b/);
+  for (const block of ['list', 'item', 'name', 'members', 'delete', 'empty']) {
+    assert.match(stripped, new RegExp(`\\.bim-assembly__${block}\\b`), `missing .bim-assembly__${block}`);
+  }
+  // The delete target stays at least 22px in both directions.
+  const deleteRule = /\.bim-assembly__delete\s*\{([\s\S]*?)\}/.exec(stripped);
+  assert.ok(deleteRule, 'missing .bim-assembly__delete block');
+  assert.match(deleteRule[1], /min-width:\s*(?:2[2-9]|[3-9]\d)px/);
+  assert.match(deleteRule[1], /min-height:\s*(?:2[2-9]|[3-9]\d)px/);
 });
 
 test('the BIM tray registers assembly and the fixture follows it', async () => {

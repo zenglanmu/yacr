@@ -1,4 +1,4 @@
-/* The BIM assembly panel (`ASSEMBLY <name...>`). */
+/* The BIM assembly panel (`ASSEMBLY <name...>` / `ASSEMBLYDELETE <name...>`). */
 .bim-assembly {
   display: flex;
   flex-direction: column;
@@ -19,3 +19,52 @@
 }
 .bim-assembly__name { width: 12rem; }
 .bim-assembly__error { margin: 0; }
+.bim-assembly__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.bim-assembly__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: 11px;
+}
+.bim-assembly__item .bim-assembly__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  overflow-wrap: anywhere;
+}
+.bim-assembly__members {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.bim-assembly__delete {
+  flex: 0 0 auto;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--bim-dock-field-edge, #a6a6a6);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.bim-assembly__delete:hover:not(:disabled) { background: #f0f0f0; }
+.bim-assembly__delete:disabled { opacity: 0.5; cursor: default; }
+.bim-assembly__delete:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.bim-assembly__empty { margin: 0; }
