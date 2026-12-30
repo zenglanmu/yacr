@@ -190,6 +190,14 @@ export const SHELL_ACTIONS = Object.freeze({
   /** Opens the BIM tray's worksets panel (`WORKSETS`/`SYNC`/`RELOADLATEST`). */
   worksets: 'worksets',
   /**
+   * Opens the BIM tray's View range panel from the view control bar's crop
+   * row. Chrome-local like the other BIM panels: the panel owns the four
+   * view-range elevations and the crop rectangle and sends `VIEWRANGE SET ...`,
+   * `VIEWRANGE CROP ...` and `VIEWRANGE CROP OFF`, so the bar must not fire a
+   * value-less command.
+   */
+  viewRange: 'viewRange',
+  /**
    * Opens the concept Outliner tray panel (the document tree). Chrome-local like
    * Make 2D: the panel is a view over the document and has no router command.
    */

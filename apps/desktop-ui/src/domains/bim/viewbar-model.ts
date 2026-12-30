@@ -2,12 +2,16 @@
 //
 // The reference view control bar sits under the drawing area and names the state
 // of the active view (scale, detail level, visual style, shadows, crop, section
-// box, temporary hide/isolate). This build only has real commands for a subset of
-// those controls; the rest are **pending** rows, disabled and carrying the key of
-// the sentence that says which capability is missing. Nothing here invents a
-// state: an unknown `visualStyle`, a missing scale list or an unreadable
-// `cad_display` answer produces a pending item with no dispatch line, never a
-// guessed toggle target or a default `1:1` scale.
+// box, temporary hide/isolate). This build only has real commands/actions for a
+// subset of those controls; the rest are **pending** rows, disabled and carrying
+// the key of the sentence that says which capability is missing. The crop row is
+// a live chrome-local action over an open document: it opens the existing BIM
+// tray View range panel (which owns the crop fields and dispatches the real
+// `VIEWRANGE CROP ...`/`VIEWRANGE CROP OFF` lines), so it carries no command
+// line of its own. Nothing here invents a state: an unknown `visualStyle`, a
+// missing scale list or an unreadable `cad_display` answer produces a pending
+// item with no dispatch line, never a guessed toggle target or a default `1:1`
+// scale.
 //
 // The module has no React/DOM dependency so `test/bim-viewbar.test.ts` can walk
 // the same list the component renders.
@@ -22,6 +26,7 @@ import {
 } from '../../cad/scale-list.ts';
 import { visualStyleCommand, visualStyleToken } from '../../ribbon/visual-styles-gallery.ts';
 import type { VisualStyleToken } from '../../ribbon/visual-styles-gallery.ts';
+import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 
 /** The host's `cad_status.visualStyle`, read without inventing a default. */
 export interface VisualStyleReadout {
@@ -216,7 +221,7 @@ export type ViewBarItemId =
  *
  * Scale and detail level come first, then visual style, sun/shadows and crop,
  * and finally the temporary hide/isolate run. Only the rows this build can
- * actually service carry a command; the rest are pending.
+ * actually service carry a command or action; the rest are pending.
  */
 export const VIEWBAR_ORDER: readonly ViewBarItemId[] = Object.freeze([
   'scale',
@@ -230,18 +235,23 @@ export const VIEWBAR_ORDER: readonly ViewBarItemId[] = Object.freeze([
 ]);
 
 /**
- * One rendered control: a real dispatch line or a pending explanation. The
- * scale row is the selector row: with a reported scale list it may carry no
- * single dispatch line (its choices live in `scaleOptions`), and it carries the
- * pending sentence only when the host reports no scale data at all.
+ * One rendered control: a real dispatch line, a chrome-local shell action or a
+ * pending explanation. The scale row is the selector row: with a reported scale
+ * list it may carry no single dispatch line (its choices live in
+ * `scaleOptions`), and it carries the pending sentence only when the host
+ * reports no scale data at all.
  */
 export interface ViewBarItem {
   readonly id: ViewBarItemId;
   /** The catalog label used by the tooltip/accessible name. */
   readonly labelKey: string;
   readonly icon: IconName;
-  /** The exact command line, or `null` for an unreadable/pending item. */
+  /** The exact router command line, or `null` for an action/pending item. */
   readonly command: string | null;
+  /** The chrome-local shell action token, or `null` for a command/pending item. */
+  readonly action: string | null;
+  /** An optional tooltip sentence key for a live row (the crop panel hint). */
+  readonly hintKey: string | null;
   /** The sentence key naming the missing capability/readout, or `null`. */
   readonly pendingKey: string | null;
 }
@@ -255,28 +265,40 @@ export interface ViewBarInput {
    * scale data was reported, so the scale row stays pending.
    */
   readonly scale?: Partial<CadStatus> | null;
+  /**
+   * Whether a drawing is open. Only a reported open document admits the crop
+   * row's shell action; absent or `false` keeps that row pending instead of
+   * offering a panel for a document that may not exist.
+   */
+  readonly documentOpen?: boolean;
 }
 
 /**
  * Project the live state into the control list.
  *
- * Every item carries at most one of `command` or `pendingKey`; the scale row is
- * the one selector row that may carry neither (a scale list is reported but no
- * scale is active yet). Pending rows are the detail/crop controls this build
- * models no data for, the scale row only when the host reports no scale data at
- * all, plus a style or shadow toggle whose host state is genuinely unknown.
+ * Every item carries at most one of `command`, `action` or `pendingKey`; the
+ * scale row is the one selector row that may carry none (a scale list is
+ * reported but no scale is active yet). The crop row is the live action that
+ * opens the BIM tray View range panel while a document is open; without a
+ * document it keeps the pending explanation. Pending rows are the detail
+ * control this build models no data for, the scale row only when the host
+ * reports no scale data at all, plus a style or shadow toggle whose host state
+ * is genuinely unknown.
  */
 export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
   const styleLine = visualStyleToggleCommand(input.visualStyle);
   const shadowsLine = shadowsToggleCommand(input.shadows);
   const scale = scaleReadout(input.scale);
   const scaleLine = scale.name === null ? null : scaleCommand(scale.name);
+  const documentOpen = input.documentOpen === true;
   const items: ViewBarItem[] = [
     {
       id: 'scale',
       labelKey: 'bim.viewbar.scale',
       icon: 'scale',
       command: scaleLine,
+      action: null,
+      hintKey: null,
       pendingKey: scale.pendingKey,
     },
     {
@@ -284,6 +306,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       labelKey: 'bim.viewbar.detail',
       icon: 'filter',
       command: null,
+      action: null,
+      hintKey: null,
       pendingKey: 'bim.viewbar.detail.pending',
     },
     {
@@ -291,6 +315,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       labelKey: 'draw.kind.vscurrent',
       icon: 'view',
       command: styleLine,
+      action: null,
+      hintKey: null,
       pendingKey: styleLine === null ? 'bim.viewbar.visual_style.unreadable' : null,
     },
     {
@@ -298,6 +324,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       labelKey: 'draw.kind.shadows',
       icon: 'sun',
       command: shadowsLine,
+      action: null,
+      hintKey: null,
       pendingKey: shadowsLine === null
         ? (input.shadows.phase === 'error' ? 'bim.viewbar.shadows.error' : 'bim.viewbar.shadows.loading')
         : null,
@@ -307,13 +335,17 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       labelKey: 'bim.viewbar.crop',
       icon: 'selectAll',
       command: null,
-      pendingKey: 'bim.viewbar.crop.panel',
+      action: documentOpen ? SHELL_ACTIONS.viewRange : null,
+      hintKey: documentOpen ? 'bim.viewbar.crop.panel' : null,
+      pendingKey: documentOpen ? null : 'bim.viewbar.crop.panel',
     },
     {
       id: 'hide',
       labelKey: 'draw.kind.hideobjects',
       icon: 'clearSelection',
       command: 'HIDEOBJECTS',
+      action: null,
+      hintKey: null,
       pendingKey: null,
     },
     {
@@ -321,6 +353,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       labelKey: 'draw.kind.isolateobjects',
       icon: 'layers',
       command: 'ISOLATEOBJECTS',
+      action: null,
+      hintKey: null,
       pendingKey: null,
     },
     {
@@ -328,6 +362,8 @@ export function viewBarItems(input: ViewBarInput): readonly ViewBarItem[] {
       labelKey: 'draw.kind.unisolateobjects',
       icon: 'eye',
       command: 'UNISOLATEOBJECTS',
+      action: null,
+      hintKey: null,
       pendingKey: null,
     },
   ];
@@ -342,7 +378,11 @@ export function viewBarDisabledReason(
   item: ViewBarItem,
   canCommand: (command: string) => boolean,
 ): ViewBarDisabledReason {
-  if (item.command === null || item.pendingKey !== null) return 'pending';
+  if (item.pendingKey !== null) return 'pending';
+  // A chrome-local shell action never rides the CAD command lane, so the
+  // command admission cannot disable it.
+  if (item.action !== null) return null;
+  if (item.command === null) return 'pending';
   return canCommand(item.command) ? null : 'unavailable';
 }
 

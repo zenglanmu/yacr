@@ -1,11 +1,11 @@
 // BIM View Control Bar: the pure control model.
 //
 // The rendered bar is only as honest as this list: each row must be exactly one
-// live dispatch line or one pending explanation (the scale selector row may be
-// neither while a scale list is reported but no scale is active), the pending
-// rows must be disabled, and an unrecognised visual style or unreadable shadow
-// record must not turn into a guessed toggle. These tests walk the model without
-// a DOM.
+// live dispatch line or chrome action, or one pending explanation (the scale
+// selector row may be neither while a scale list is reported but no scale is
+// active), the pending rows must be disabled, and an unrecognised visual style
+// or unreadable shadow record must not turn into a guessed toggle. These tests
+// walk the model without a DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -18,6 +18,7 @@ import {
   visualStyleReadout,
   visualStyleToggleCommand,
 } from '../src/domains/bim/viewbar-model.ts';
+import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 
 const SHADOWS_ON = { phase: 'ready', enabled: true } as const;
 const SHADOWS_OFF = { phase: 'ready', enabled: false } as const;
@@ -34,6 +35,7 @@ function items(overrides: Record<string, unknown> = {}) {
     visualStyle: 'SHADED',
     shadows: SHADOWS_ON,
     scale: SCALE_READY,
+    documentOpen: true,
     ...overrides,
   });
 }
@@ -67,7 +69,7 @@ test('the control list is in the lane order', () => {
   ]);
 });
 
-test('every item carries at most one of command and pendingKey', () => {
+test('every item carries at most one of command, action and pendingKey', () => {
   const states = [
     items(),
     items({ scale: undefined }),
@@ -76,19 +78,21 @@ test('every item carries at most one of command and pendingKey', () => {
     items({ visualStyle: null }),
     items({ shadows: { phase: 'loading', enabled: null } }),
     items({ shadows: { phase: 'error', enabled: null } }),
+    items({ documentOpen: false }),
   ];
   for (const list of states) {
     for (const item of list) {
-      assert.equal(
-        item.command !== null && item.pendingKey !== null,
-        false,
-        `${item.id} must not carry both a dispatch and a pending key`,
+      const tokens = [item.command, item.action, item.pendingKey]
+        .filter(value => value !== null);
+      assert.ok(
+        tokens.length <= 1,
+        `${item.id} must not carry two dispatch tokens or a dispatch and a pending key`,
       );
       if (item.id !== 'scale') {
         assert.equal(
-          (item.command !== null) !== (item.pendingKey !== null),
-          true,
-          `${item.id} must carry exactly one dispatch or pending key`,
+          tokens.length,
+          1,
+          `${item.id} must carry exactly one dispatch, action or pending key`,
         );
       }
     }
@@ -120,12 +124,18 @@ test('pending rows are disabled even when every command is admitted', () => {
     'detail',
     'visualStyle',
     'shadows',
-    'crop',
   ]);
   for (const item of pending) {
     assert.equal(itemEnabled(item, () => true), false, `${item.id} must stay disabled`);
     assert.equal(viewBarDisabledReason(item, () => true), 'pending');
   }
+
+  // Without a reported open document the crop row stays pending too.
+  const noDocument = byId('crop', { documentOpen: false });
+  assert.equal(noDocument.action, null);
+  assert.equal(noDocument.pendingKey, 'bim.viewbar.crop.panel');
+  assert.equal(itemEnabled(noDocument, () => true), false);
+  assert.equal(viewBarDisabledReason(noDocument, () => true), 'pending');
 
   // The scale row joins the pending run only when no scale data is reported.
   const noScaleData = byId('scale', { scale: undefined });
@@ -198,11 +208,13 @@ test('an unreadable shadow record has no toggle and names the state', () => {
 
 test('the rows with no host data still name their own pending key', () => {
   assert.equal(byId('detail').pendingKey, 'bim.viewbar.detail.pending');
-  assert.equal(byId('crop').pendingKey, 'bim.viewbar.crop.panel');
-  for (const id of ['detail', 'crop']) {
-    assert.equal(byId(id).command, null);
-    assert.ok(byId(id).pendingKey?.startsWith('bim.viewbar.'));
-  }
+  assert.equal(byId('detail').command, null);
+  assert.ok(byId('detail').pendingKey?.startsWith('bim.viewbar.'));
+  // Crop is a live panel action while a document is open, not a pending row.
+  assert.equal(byId('crop').pendingKey, null);
+  assert.equal(byId('crop').command, null);
+  assert.equal(byId('crop').action, SHELL_ACTIONS.viewRange);
+  assert.equal(byId('crop', { documentOpen: false }).pendingKey, 'bim.viewbar.crop.panel');
   assert.equal(byId('scale').pendingKey, null);
   assert.equal(byId('scale').command, 'CANNOSCALE 1:100');
 });

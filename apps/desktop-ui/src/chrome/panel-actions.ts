@@ -97,6 +97,10 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM worksharing rows: show the tray and open the worksets panel, which
   // dispatches `WORKSETS <name> [ASSIGN]`, `SYNC` and `RELOADLATEST`.
   worksets: () => focusTrayPanel('bim.worksets'),
+  // The BIM view control bar's crop row: show the tray and open the view range
+  // panel, which owns the four elevations and the crop rectangle and dispatches
+  // `VIEWRANGE SET ...`, `VIEWRANGE CROP ...` and `VIEWRANGE CROP OFF`.
+  viewRange: () => focusTrayPanel('bim.view_range'),
   // The concept Window > Panels > Outliner row: show the tray and open the
   // document tree panel.
   outliner: () => focusTrayPanel('concept.outliner'),
