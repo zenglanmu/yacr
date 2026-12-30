@@ -22,6 +22,9 @@
 //     selects a type's drawing instances through `cad_bim_query` +
 //     `cad_select_entities`, and edits a type parameter through
 //     `FAMILYTYPEEDIT`;
+//   * Materials reuses the shared material browser/editor over the host's
+//     `cad_materials` rows and the existing `MATERIAL`/`MATERIALS` commands
+//     (the concept-owned `PAINT` tool stays disabled here);
 //   * Assembly tools build `ASSEMBLY <name...>` from the current selection and
 //     a typed name; the host validates the selection and creates the assembly;
 //   * Sheets and Title Block & Dimensions reuse the shared drawing panels over
@@ -44,6 +47,7 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.view_range', titleKey: 'bim.viewrange.title', kind: 'bimViewRange' },
   { id: 'bim.levels', titleKey: 'bim.panel.levels', kind: 'bimLevels' },
   { id: 'bim.families', titleKey: 'bim.panel.families', kind: 'bimFamilies' },
+  { id: 'bim.materials', titleKey: 'concept.panel.materials', kind: 'materials' },
   { id: 'bim.link', titleKey: 'bim.link.title', kind: 'bimLink' },
   { id: 'bim.load_family', titleKey: 'bim.item.load_family', kind: 'bimLoadFamily' },
   { id: 'bim.assembly', titleKey: 'bim.assembly.title', kind: 'bimAssembly' },

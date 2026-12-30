@@ -57,6 +57,21 @@ test('the Manage tab carries the five panels and the ten Project Settings rows',
     ['bim.units', 'bim.view_templates'],
   );
   assert.equal(settings.items.length, 10, 'all ten Project Settings rows remain in the panel');
+
+  // The Settings panel keeps the Dimension Style large tile and groups the
+  // System Variables and Materials small rows in its one small column (the
+  // three-row grid still fits both, so the panel width stays 185px).
+  const settingsPanel = tab.panels.find(panel => panel.id === 'bim.settings');
+  assert.ok(settingsPanel, 'bim.manage > bim.settings exists');
+  assert.deepEqual(
+    settingsPanel.items.map(item => item.id),
+    ['bim.dimstyle', 'bim.sysvdlg', 'bim.materials'],
+  );
+  assert.deepEqual(
+    settingsPanel.items.filter(item => item.large).map(item => item.id),
+    ['bim.dimstyle'],
+    'only Dimension Style is a large tile in Settings',
+  );
 });
 
 test('the Manage tab fits 1920px with no overflow cue', async () => {
@@ -77,6 +92,8 @@ test('the Manage tab fits 1920px with no overflow cue', async () => {
   //   (project information sits in phasing's small column, so the panel keeps
   //   the same width: 2 small rows still fit the three-row grid in one column)
   //   Settings        60 + 4 + 104 + 16 + 1                  = 185
+  //   (System Variables and Materials share the one small column, 2 rows in
+  //   the three-row grid, so adding Materials leaves the width unchanged)
   //   Inquiry         104 + 16                              = 120
   assert.equal(byId.get('bim.parameters'), 150.5);
   assert.equal(byId.get('bim.project'), 121);
