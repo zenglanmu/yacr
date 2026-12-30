@@ -1,0 +1,92 @@
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.33s
+     Running `target/debug/yacr --open fixtures/dwg/synthetic-four-lines.dwg`
+[probe] display backend policy=Auto resolved=Wayland source=exported by host
+[probe] nvidia-quirk: __NV_DISABLE_EXPLICIT_SYNC=1 reason=wayland+nvidia+webkit-explicit-sync (upstream WebKitGTK bug 280210)
+[probe] startup drawing: fixtures/dwg/synthetic-four-lines.dwg
+WARNING: Glycin running without additional sandbox inside snap confinement.
+[probe] top-level native Wayland surface=0x55bde1c67e50 display=0x55bde17b1080
+[probe] pinch: webkit-gesture-neutralised
+[probe] pinch: webkit gesture type=GtkGestureZoom phase_after=None
+[probe] pinch: own event handler attached to WebKitWebView
+[dom-on-top] parent GTK clear=transparent opaque_region=none-on-draw app_paintable=true rgba_visual_available=true composite=NOT_VERIFIED
+[probe] bridge tree: top_level_has_window=true drawing_area_has_window=false
+[probe] bridge window (wayland): wl_display=0x0 parent_wl_surface=0x55bde1c67e50 child_wl_surface=0x0 alloc=1x1 scale=1
+[probe] bridge: webview reparented into the overlay
+[probe] webview size (reparent): requested=1x1 allocated=1x1 at=(0,0) own_window=true native=1x1 native_geom=(0,0,1x1) native_viewable=false native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1x1 window_phys=0x0 skipped=none
+[probe] cad script: enabled delay=10s readback=10s source=file:/tmp/r24-roomtag.js bytes=5103 (synthetic IPC through the real webview, NOT a real mouse; outcomes are read back from the host)
+[probe] full capture: enabled path=docs/evidence/bim-r24-2026-12-30/03-roomtag.png at=24s exit=true
+[probe] webview size (tick): requested=960x600 allocated=960x600 at=(0,0) own_window=true native=960x600 native_geom=(0,0,960x600) native_viewable=false native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1x1 window_phys=960x600 skipped=none
+[probe] WM event: window moved to 0,0
+[probe] WM event: window resized to 1012x689
+[probe] webview size (window-resize): requested=1012x689 allocated=1012x689 at=(0,0) own_window=true native=1012x689 native_geom=(0,0,1012x689) native_viewable=false native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1x1 window_phys=1012x689 skipped=none
+[probe] WM event: window moved to 0,0
+[probe] WM event: window resized to 1905x1100
+[probe] webview size (window-resize): requested=1905x1100 allocated=1905x1100 at=(0,0) own_window=true native=1905x1100 native_geom=(0,0,1905x1100) native_viewable=false native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1x1 window_phys=1905x1100 skipped=none
+[probe] WM event: window moved to 26,23
+[probe] WM event: window resized to 1905x1100
+[probe] webview size (overlay-layout): requested=1905x1063 allocated=1905x1063 at=(0,0) own_window=true native=1905x1063 native_geom=(0,0,1905x1063) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1905x1063 window_phys=0x0 skipped=same-allocation
+[probe] webview size (overlay-layout): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=0x0 skipped=same-allocation
+[probe] WM event: window moved to 0,0
+[probe] WM event: window resized to 1853x1048
+[probe] webview size (window-resize): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=1853x1048 skipped=same-allocation
+[probe] WM event: focused=true
+[probe] WM event: window moved to 0,0
+[probe] WM event: window resized to 1853x1048
+[probe] page_load url=tauri://localhost event=Started
+[probe] canvas session descriptor cleared trigger=reload
+[probe] popup reset trigger=reload; no popup was open
+[probe] page_load url=tauri://localhost event=Finished
+[probe] webview size (overlay-layout): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=0x0 skipped=same-allocation
+[probe] bridge layout: margins top=175 bottom=88 start=0 end=0 origin=Some((0, 212)) physical=1853x748
+[probe] geometry top=1853x1048 container=1853x1011 container_xy=(0,37) dom=1853x748 dom_xy=(0,175) drawing_area=1853x748 origin=(0,212) scale=1 dpr=1 ratio=1.000 dom_physical=1853x748 native_surface=0x0 margins top=175 bottom=88 start=0 end=0 revalidated=true
+[probe] cad session created
+[probe] cad render session bound (generation 0)
+[probe] webview size (tick): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=1853x1048 skipped=same-allocation
+[probe] bridge wayland: attached to the GDK Wayland display
+[probe] bridge waiting: waiting for wl_compositor/wl_subcompositor discovery
+[probe] bridge wayland: globals ready wl_compositor=v4 wl_subcompositor=v1
+[dom-on-top] wayland arrangement=apply child=0x55bde30028c0 parent=0x55bde1c67e50 place_below=parent desync=true empty_input=true parent_commit=GTK-invalidation composite=NOT_VERIFIED
+[dom-on-top] child generation=1 place_below=parent replayed=true desync=true parent_commit=pending
+[probe] bridge wayland surface: wl_display=0x55bde17b1080 child_wl_surface=0x55bde30028c0 pos=(0,212) scale=1 phys=1853x748
+[probe] backend-policy wgpu_backend=auto (vulkan preferred)
+[probe] device-limits adapter_max_buffer_size=4292870144 requested_max_buffer_size=4292870144 granted_max_buffer_size=4292870144 requested_max_storage_buffer_binding_size=134217728 granted_max_storage_buffer_binding_size=134217728 degraded=false reason=-
+[probe] gpu-time requested=Features { features_wgpu: FeaturesWGPU(0x0), features_webgpu: FeaturesWebGPU(0x0) } granted=Features { features_wgpu: FeaturesWGPU(0x0), features_webgpu: FeaturesWebGPU(0x0) } state=disabled
+[probe] present mode requested=MailboxElseImmediate supported=[Mailbox, Fifo] chosen=Mailbox
+[probe] initial configure took 13681 us surface=hwnd
+[probe] bridge wayland presenter ready generation=1 backend=vulkan adapter=Quadro P620 device_type=discrete_gpu present_mode=Mailbox configure_us=13681
+[probe] bridge: render session attached (generation 1)
+[probe] webview size (overlay-layout): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=0x0 skipped=same-allocation
+[probe] bridge layout: margins top=175 bottom=88 start=0 end=0 origin=Some((0, 212)) physical=1853x748
+[probe] geometry top=1853x1048 container=1853x1011 container_xy=(0,37) dom=1853x748 dom_xy=(0,175) drawing_area=1853x748 origin=(0,212) scale=1 dpr=1 ratio=1.000 dom_physical=1853x748 native_surface=1853x748 margins top=175 bottom=88 start=0 end=0 revalidated=true
+[dom-on-top] stacking-wait elapsed_us=186540 place_below=not-yet-applied present=deferred until_parent_commit=1
+[dom-on-top] parent-commit generation=1 since_child_us=188407 first_present_before_parent_commit=false place_below=applied-on-parent-commit desync=true composite=NOT_VERIFIED
+[probe] webview size (tick): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=1853x1048 skipped=same-allocation
+[probe] DOM diag #1: {"ribbon":{"opacity":"1","display":"block","color":"rgb(23, 32, 43)","background":"rgb(238, 242, 247)","visibility":"visible","htmlLen":68033,"rect":[0,30,1853,119],"children":2},"inputs":2,"href":"tauri://localhost","canvas":null,"title":"yacr — 跨平台开源 CAD","errors":[],"dpr":1,"main":{"background":"rgba(0, 0, 0, 0)","children":7,"color":"rgb(23, 32, 43)","display":"flex","visibility":"visible","opacity":"1","rect":[0,0,1853,1011],"htmlLen":89758},"commandBar":{"visibility":"visible","children":1,"display":"flex","background":"rgba(0, 0, 0, 0)","rect":[0,949,1853,36],"color":"rgb(23, 32, 43)","htmlLen":984,"opacity":"1"},"bodyTextLen":464,"canvasBacking":null,"wasmBinding":"undefined","selects":3,"buttons":183,"counts":{"mouseup":0,"pointerdown":0,"pointermove":32,"mousedown":0,"click":0,"wheel":0,"mousemove":32,"contextmenu":0,"keydown":0},"readyState":"complete","viewport":[1853,1011],"root":{"display":"block","color":"rgb(23, 32, 43)","rect":[0,0,1853,1011],"opacity":"1","background":"rgba(0, 0, 0, 0)","visibility":"visible","htmlLen":89785,"children":1}}
+[probe] WM event: focused=false
+[probe] WM event: window moved to 0,0
+[probe] WM event: window resized to 1853x1048
+[probe] cad script: t=10s eval returned -> promise-dispatched
+[probe] webview size (overlay-layout): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=0x0 skipped=same-allocation
+[probe] bridge layout: margins top=203 bottom=86 start=286 end=0 origin=Some((286, 240)) physical=1567x722
+[probe] geometry top=1853x1048 container=1853x1011 container_xy=(0,37) dom=1567x722 dom_xy=(286,203) drawing_area=1567x722 origin=(286,240) scale=1 dpr=1 ratio=1.000 dom_physical=1567x722 native_surface=1853x748 margins top=203 bottom=86 start=286 end=0 revalidated=false
+[probe] resize configure 1567x722 took 8420 us
+[probe] webview size (tick): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=1853x1048 skipped=same-allocation
+[probe] webview size (overlay-layout): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=0x0 skipped=same-allocation
+[probe] bridge layout: margins top=203 bottom=86 start=286 end=0 origin=Some((286, 240)) physical=1567x722
+[probe] geometry top=1853x1048 container=1853x1011 container_xy=(0,37) dom=1567x722 dom_xy=(286,203) drawing_area=1567x722 origin=(286,240) scale=1 dpr=1 ratio=1.000 dom_physical=1567x722 native_surface=1567x722 margins top=203 bottom=86 start=286 end=0 revalidated=false
+[probe] webview size (tick): requested=1853x1011 allocated=1853x1011 at=(0,0) own_window=true native=1853x1011 native_geom=(0,0,1853x1011) native_viewable=true native_xid=none native_state=WindowState(0x0) mapped=true visible=true realizable=true scale=1 container=1853x1011 window_phys=1853x1048 skipped=same-allocation
+[probe] DOM diag #2: {"counts":{"wheel":0,"keydown":0,"mousedown":0,"pointermove":32,"pointerdown":0,"mouseup":0,"click":2,"mousemove":32,"contextmenu":0},"bodyTextLen":958,"canvas":null,"readyState":"complete","ribbon":{"children":2,"display":"block","color":"rgb(26, 36, 48)","opacity":"1","htmlLen":16112,"visibility":"visible","rect":[0,31,1853,120],"background":"rgb(245, 245, 245)"},"href":"tauri://localhost","errors":[],"canvasBacking":null,"viewport":[1853,1011],"buttons":117,"inputs":35,"main":{"background":"rgba(0, 0, 0, 0)","color":"rgb(26, 36, 48)","display":"flex","htmlLen":67499,"visibility":"visible","opacity":"1","children":8,"rect":[0,0,1853,1011]},"dpr":1,"title":"yacr — 跨平台开源 CAD","commandBar":{"children":1,"opacity":"1","color":"rgb(26, 36, 48)","display":"flex","background":"rgba(0, 0, 0, 0)","visibility":"visible","rect":[0,951,1853,36],"htmlLen":984},"wasmBinding":"undefined","selects":4,"root":{"opacity":"1","display":"block","color":"rgb(26, 36, 48)","visibility":"visible","htmlLen":67526,"rect":[0,0,1853,1011],"background":"rgba(0, 0, 0, 0)","children":1}}
+[probe] cad script: t=20s window.__yacr_cad_script -> {"steps":[],"commands":[],"evalResult":"{\"steps\":[],\"commands\":[],\"evalResult\":\"promise-dispatched\",\"mode\":\"roomtag\",\"clickedTab\":\"注释\",\"clickedButton\":\"注释工具\",\"panelPresent\":true,\"groups\":9,\"lastGroupText\":\"房间标记XY名称应用\",\"done\":true}","mode":"roomtag","clickedTab":"注释","clickedButton":"注释工具","panelPresent":true,"groups":9,"lastGroupText":"房间标记XY名称应用","done":true}
+[probe] full capture: settled rounds=1 changed_fraction=0.000000 tolerance=0.001
+[probe] full capture: wrote=docs/evidence/bim-r24-2026-12-30/03-roomtag.png width=1853 height=1011 bytes=141619
+[probe] run event: ExitRequested
+[probe] canvas session descriptor cleared trigger=exit
+[probe] popup reset trigger=process_exit; no popup was open
+[probe] bridge: render session detached (before GPU drop)
+[probe] bridge: GPU released (generation 1; surface before native widgets)
+[probe] bridge: wayland child surface released (before GTK parent unrealize)
+[probe] run event: Exit
+[probe] canvas session descriptor cleared trigger=exit
+[probe] popup reset trigger=process_exit; no popup was open
+[probe] bridge: render session detached (before GPU drop)
+[probe] bridge: render session detached (before GPU drop)
