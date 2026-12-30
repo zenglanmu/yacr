@@ -68,14 +68,29 @@ fn round14_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "{selector}: one command-table row"
         );
     }
-    let tail = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 4..];
+    // The round-14 rows stay contiguous right before the later additions; take
+    // them by explicit slice so a later round appends after `SCOPEBOX` instead
+    // of shifting this contract.
+    let round14 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 5];
     assert_eq!(
-        tail,
+        round14,
         &[
             "DESIGNOPTIONS",
             "PROJECTBASEPOINT",
             "SURVEYPOINT",
             "SCOPEBOX"
+        ][..]
+    );
+    // The tail after `SCOPEBOX` is the round-15 batch, in its table order.
+    let tail = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 5..];
+    assert_eq!(
+        tail,
+        &[
+            "VIEWFILTER",
+            "ROOMSEPARATOR",
+            "AREABOUNDARY",
+            "PROPERTYLINE",
+            "KEYNOTE"
         ][..]
     );
 }
