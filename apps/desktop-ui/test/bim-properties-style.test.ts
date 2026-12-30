@@ -222,7 +222,7 @@ test('the selection strip, pending note and footer action match the reference ch
 test('every rule in the Properties block stays on the property palette scope', async () => {
   const css = await readModule('domains/bim/dock.css');
   const props = propertiesBlock(css);
-  const allowed = /^\.bim-dock__(?:properties|type(?:-[a-z]+)*|caption|hint|count|section-title|group|group-title|group-label|rows|row|row-label|row-value|pending|action)(?![\w-])/;
+  const allowed = /^\.bim-dock__(?:properties|type(?:-[a-z]+)*|caption|hint|count|section-title|group|group-title|group-label|rows|row|row-label|row-value|row-edit(?:-[a-z]+)*|pending|action)(?![\w-])/;
   const list = selectors(props);
   assert.ok(list.length > 20, 'the properties block is parsed');
   for (const selector of list) {
