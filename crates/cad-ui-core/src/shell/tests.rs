@@ -131,6 +131,7 @@ fn sample_status(error: Option<&str>) -> CadStatus {
         views: Vec::new(),
         source_surfaces: Vec::new(),
         levels: Vec::new(),
+        assemblies: Vec::new(),
         bim_families: Vec::new(),
         images: Vec::new(),
         tool: None,

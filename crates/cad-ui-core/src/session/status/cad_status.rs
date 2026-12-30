@@ -641,6 +641,11 @@ pub struct CadStatus {
     /// One row per native `level` BIM element, sorted by elevation then name;
     /// always present, never `null`. The BIM level manager reads this block.
     pub levels: Vec<CadLevelStatus>,
+    /// One row per document `assembly` BIM element (`ASSEMBLY` markers), in
+    /// ascending `EntityId` order; always present, never `null`. Empty without
+    /// a document or when the document stores no assembly. Additive read-only
+    /// projection (see [`CadAssemblyStatus`]).
+    pub assemblies: Vec<CadAssemblyStatus>,
     /// One row per BIM family grouped from the `type:` definitions carrying a
     /// `Family/Name` property; always present, never `null`. Families sort by
     /// `(name, source)` and types by `(name, id)`.

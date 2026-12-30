@@ -160,6 +160,10 @@ pub(crate) fn assemble_status(
         views: Vec::new(),
         source_surfaces: Vec::new(),
         levels: Vec::new(),
+        // The session owns the document: `CadSession::snapshot` projects the
+        // real `assembly` BIM rows onto this field (always an array, empty
+        // without a document or assemblies).
+        assemblies: Vec::new(),
         bim_families: Vec::new(),
         images: Vec::new(),
         tool,
