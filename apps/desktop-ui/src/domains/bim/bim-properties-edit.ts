@@ -314,7 +314,7 @@ export function bimPropertyCommit(row: BimPropertyRowLike, draft: unknown): Prop
   return propertyCommit({
     key: row.key,
     editable: row.editable === true,
-    mixed: row.mixed === true,
+    mixed: row.mixed,
     rawValue: row.value,
     options: Array.isArray(row.options) ? row.options : [],
   }, draft);
