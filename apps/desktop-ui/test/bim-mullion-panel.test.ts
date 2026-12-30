@@ -10,13 +10,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import {
+  MULLION_DIMENSION_LABEL_KEYS,
   MULLION_NAME_MAX_CHARS,
+  MULLION_ORIENTATIONS,
   MULLION_TOOLS_INVALID_KEY,
   MULLION_TOOLS_MAX_EXTENT,
   isMullionCoordinate,
   isMullionPositiveLength,
   isMullionSignedDecimal,
   mullionCommand,
+  mullionDimensionsFor,
   mullionInputError,
   mullionName,
 } from '../src/domains/bim/mullion-tools-model.ts';
@@ -50,17 +53,35 @@ const VALID = {
   name: '',
 };
 
+const VALID_HORIZONTAL = {
+  x: '1',
+  y: '-2',
+  z: '3.5',
+  orientation: 'horizontal',
+  length: '7',
+  height: '4',
+  depth: '6',
+  name: '',
+};
+
 const PANEL_KEYS = [
   'bim.mullion.hint',
   'bim.mullion.x',
   'bim.mullion.y',
   'bim.mullion.z',
-  'bim.mullion.height',
-  'bim.mullion.width',
-  'bim.mullion.depth',
+  'bim.mullion.orientation',
+  'bim.mullion.vertical',
+  'bim.mullion.horizontal',
   'bim.mullion.name',
   'bim.mullion.create',
   'bim.mullion.invalid',
+];
+
+const MODEL_DIMENSION_KEYS = [
+  'bim.mullion.height',
+  'bim.mullion.width',
+  'bim.mullion.depth',
+  'bim.mullion.length',
 ];
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
@@ -95,6 +116,30 @@ test('mullion coordinates and sizes follow the shared decimal and extent contrac
   assert.equal(isMullionPositiveLength('0'), false);
   assert.equal(isMullionPositiveLength('-0'), false);
   assert.equal(isMullionPositiveLength('-1'), false);
+});
+
+test('mullion orientation selects the vertical or horizontal dimension set', () => {
+  assert.deepEqual([...MULLION_ORIENTATIONS], ['vertical', 'horizontal']);
+  assert.deepEqual(
+    mullionDimensionsFor('vertical').map(field => field.key),
+    ['height', 'width', 'depth'],
+  );
+  assert.deepEqual(
+    mullionDimensionsFor('horizontal').map(field => field.key),
+    ['length', 'height', 'depth'],
+  );
+  assert.deepEqual(
+    mullionDimensionsFor('vertical').map(field => field.labelKey),
+    ['bim.mullion.height', 'bim.mullion.width', 'bim.mullion.depth'],
+  );
+  assert.deepEqual(
+    mullionDimensionsFor('horizontal').map(field => field.labelKey),
+    ['bim.mullion.length', 'bim.mullion.height', 'bim.mullion.depth'],
+  );
+  assert.equal(MULLION_DIMENSION_LABEL_KEYS.height, 'bim.mullion.height');
+  assert.equal(MULLION_DIMENSION_LABEL_KEYS.width, 'bim.mullion.width');
+  assert.equal(MULLION_DIMENSION_LABEL_KEYS.length, 'bim.mullion.length');
+  assert.equal(MULLION_DIMENSION_LABEL_KEYS.depth, 'bim.mullion.depth');
 });
 
 test('mullion emits MULLION <x> <y> <z> <height> <width> <depth> [name]', () => {
@@ -142,6 +187,100 @@ test('mullion emits MULLION <x> <y> <z> <height> <width> <depth> [name]', () => 
       assert.equal(mullionCommand({ ...VALID, [field]: bad }), null, `${field}=${bad}`);
     }
   }
+});
+
+test('horizontal mullion emits MULLIONH <x> <y> <z> <length> <height> <depth> [name]', () => {
+  assert.equal(mullionCommand(VALID), 'MULLION 1 -2 3.5 4 +5 6', 'default stays vertical');
+  assert.equal(
+    mullionCommand({ ...VALID, orientation: 'vertical' }),
+    'MULLION 1 -2 3.5 4 +5 6',
+  );
+  assert.equal(mullionCommand(VALID_HORIZONTAL), 'MULLIONH 1 -2 3.5 7 4 6');
+  assert.equal(
+    mullionCommand({ ...VALID_HORIZONTAL, width: '999' }),
+    'MULLIONH 1 -2 3.5 7 4 6',
+    'the horizontal grammar never reads the vertical width field',
+  );
+  assert.equal(
+    mullionCommand({ ...VALID, length: '999' }),
+    'MULLION 1 -2 3.5 4 +5 6',
+    'the vertical grammar never reads the horizontal length field',
+  );
+  assert.equal(
+    mullionCommand({
+      x: ' 1000000 ',
+      y: ' -1000000 ',
+      z: ' 0.0001 ',
+      orientation: 'horizontal',
+      length: ' 1000000 ',
+      height: ' 0.0001 ',
+      depth: ' +2 ',
+      name: '  Corner   Post  ',
+    }),
+    'MULLIONH 1000000 -1000000 0.0001 1000000 0.0001 +2 Corner Post',
+  );
+  assert.equal(
+    mullionCommand({ ...VALID_HORIZONTAL, name: '   ' }),
+    'MULLIONH 1 -2 3.5 7 4 6',
+  );
+  assert.equal(
+    mullionCommand({
+      x: '-0', y: '+0', z: '0', orientation: 'horizontal',
+      length: '1', height: '2', depth: '3', name: '',
+    }),
+    'MULLIONH -0 +0 0 1 2 3',
+  );
+  for (const field of ['x', 'y', 'z']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(
+        mullionCommand({ ...VALID_HORIZONTAL, [field]: bad }),
+        null,
+        `${field}=${JSON.stringify(bad)}`,
+      );
+    }
+    for (const bad of ['1000000.0001', '-1000000.0001']) {
+      assert.equal(
+        mullionCommand({ ...VALID_HORIZONTAL, [field]: bad }),
+        null,
+        `${field}=${bad}`,
+      );
+    }
+  }
+  for (const field of ['length', 'height', 'depth']) {
+    for (const bad of BAD_DECIMALS) {
+      assert.equal(
+        mullionCommand({ ...VALID_HORIZONTAL, [field]: bad }),
+        null,
+        `${field}=${JSON.stringify(bad)}`,
+      );
+    }
+    for (const bad of ['0', '-0', '+0', '-1', '1000000.0001']) {
+      assert.equal(
+        mullionCommand({ ...VALID_HORIZONTAL, [field]: bad }),
+        null,
+        `${field}=${bad}`,
+      );
+    }
+  }
+  assert.equal(
+    mullionCommand({ ...VALID_HORIZONTAL, name: 'Corner ASSIGN' }),
+    'MULLIONH 1 -2 3.5 7 4 6 Corner ASSIGN',
+    'no parser reads a trailing keyword out of the free name',
+  );
+  assert.equal(
+    mullionCommand({ ...VALID_HORIZONTAL, name: 'a'.repeat(64) }),
+    `MULLIONH 1 -2 3.5 7 4 6 ${'a'.repeat(64)}`,
+  );
+  assert.equal(mullionCommand({ ...VALID_HORIZONTAL, name: 'a'.repeat(65) }), null);
+  assert.equal(mullionCommand({ ...VALID_HORIZONTAL, name: '😀'.repeat(65) }), null);
+  for (const bad of ['A\u0000B', 'A\tB', 'A\nB', '\u007f', 'A\u009fB']) {
+    assert.equal(mullionCommand({ ...VALID_HORIZONTAL, name: bad }), null, JSON.stringify(bad));
+  }
+  assert.equal(mullionCommand({ ...VALID, orientation: 'diagonal' }), null);
+  assert.equal(
+    mullionInputError({ ...VALID, orientation: 'diagonal' }),
+    MULLION_TOOLS_INVALID_KEY,
+  );
 });
 
 test('mullion name contract: 1..64 code points, spaces collapse, controls refused', () => {
@@ -197,6 +336,35 @@ test('the mullion group stays quiet when empty and reports the shared invalid ke
   assert.equal(mullionInputError({ ...VALID, name: 'A\u0000B' }), MULLION_TOOLS_INVALID_KEY);
 });
 
+test('the horizontal mullion group stays quiet when empty and reports the shared invalid key', () => {
+  const empty = {
+    x: '', y: '', z: '', orientation: 'horizontal',
+    length: '', height: '', depth: '', name: '',
+  };
+  assert.equal(mullionInputError(empty), null);
+  assert.equal(mullionInputError({ ...empty, name: '   ' }), null);
+  assert.equal(mullionInputError({ ...empty, name: 'Post' }), MULLION_TOOLS_INVALID_KEY);
+  assert.equal(mullionInputError({ ...empty, x: '1' }), MULLION_TOOLS_INVALID_KEY);
+  assert.equal(mullionInputError({ ...empty, length: '2' }), MULLION_TOOLS_INVALID_KEY);
+  assert.equal(mullionInputError(VALID_HORIZONTAL), null);
+  assert.equal(mullionInputError({ ...VALID_HORIZONTAL, length: '0' }), MULLION_TOOLS_INVALID_KEY);
+  assert.equal(mullionInputError({ ...VALID_HORIZONTAL, height: 'NaN' }), MULLION_TOOLS_INVALID_KEY);
+  assert.equal(
+    mullionInputError({ ...VALID_HORIZONTAL, depth: '1000000.0001' }),
+    MULLION_TOOLS_INVALID_KEY,
+  );
+  assert.equal(
+    mullionInputError({ ...VALID_HORIZONTAL, width: 'not-a-size' }),
+    null,
+    'the hidden vertical width field does not make a horizontal group invalid',
+  );
+  assert.equal(
+    mullionInputError({ ...VALID, length: 'not-a-size' }),
+    null,
+    'the hidden horizontal length field does not make a vertical group invalid',
+  );
+});
+
 test('the panel dispatches through useShell and keeps the contracted source shape', async () => {
   const source = await readModule('domains/bim/BimMullionTools.tsx');
   assert.match(source, /export function BimMullionToolsBody\(\)/);
@@ -208,10 +376,47 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.match(source, /disabled=\{command === null\}/);
   assert.match(source, /t\(error\)/);
   assert.match(source, /t\('bim\.mullion\.invalid'\)/);
-  // Six numeric fields plus the optional name, each carrying a label.
+  // The orientation select, coordinates, three orientation-specific dimensions
+  // and the optional name all use the contracted i18n keys.
   for (const key of PANEL_KEYS) {
     assert.ok(source.includes(`'${key}'`), `panel uses ${key}`);
   }
+  assert.match(source, /useState<MullionOrientation>\('vertical'\)/);
+  assert.match(source, /mullionDimensionsFor\(orientation\)/);
+  assert.match(source, /const changeOrientation = \(next: MullionOrientation\) => \{/);
+  assert.match(source, /setOrientation\(next\)/);
+  assert.match(
+    source,
+    /setDimensions\(\{ height: '', width: '', length: '', depth: '' \}\)/,
+  );
+  const switchStart = source.indexOf('const changeOrientation');
+  const switchBody = source.slice(switchStart, source.indexOf('return (', switchStart));
+  assert.doesNotMatch(
+    switchBody,
+    /setX\(|setY\(|setZ\(|setName\(/,
+    'switching orientation keeps the position and name drafts',
+  );
+  const selects = tags(source, 'select');
+  assert.equal(selects.length, 1, 'one orientation select');
+  for (const select of selects) {
+    assert.match(select, /className="bim-mullion__orientation"/);
+    assert.match(select, /value=\{orientation\}/);
+    assert.match(select, /title=\{t\('bim\.mullion\.orientation'\)\}/);
+    assert.match(select, /aria-label=\{t\('bim\.mullion\.orientation'\)\}/);
+    assert.match(select, /onChange=\{event => changeOrientation/);
+  }
+  const options = tags(source, 'option');
+  assert.equal(options.length, 2, 'two orientation options');
+  assert.ok(options.some(option => /value="vertical"/.test(option)));
+  assert.ok(options.some(option => /value="horizontal"/.test(option)));
+  assert.match(
+    source,
+    /<option value="vertical">\{t\('bim\.mullion\.vertical'\)\}<\/option>/,
+  );
+  assert.match(
+    source,
+    /<option value="horizontal">\{t\('bim\.mullion\.horizontal'\)\}<\/option>/,
+  );
   assert.match(source, /inputMode="text"/);
   assert.match(source, /name\s+invalid=\{nameInvalid\}/);
   // The helper input and the create button expose title/aria/invalid/gate.
@@ -241,6 +446,7 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.deepEqual([...referenced].sort(), [...PANEL_KEYS].sort());
   assert.match(source, /from '\.\/mullion-tools-model\.ts'/);
   assert.match(source, /import '\.\/mullion-tools\.css'/);
+  assert.match(source, /const error = mullionInputError\(input\)/);
   assert.doesNotMatch(source, CJK);
   assert.doesNotMatch(source, PRODUCT);
   assert.doesNotMatch(source, /\bTODO\b|\bFIXME\b|\bHACK\b|\bXXX\b/);
@@ -253,6 +459,11 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.ok(model.includes("'bim.mullion.invalid'"));
   assert.ok(model.includes('MULLION_TOOLS_INVALID_KEY'));
   assert.ok(model.includes('MULLION_NAME_MAX_CHARS'));
+  assert.ok(model.includes('MULLIONH'));
+  assert.ok(model.includes('mullionDimensionsFor'));
+  for (const key of MODEL_DIMENSION_KEYS) {
+    assert.ok(model.includes(`'${key}'`), `model maps ${key}`);
+  }
   assert.doesNotMatch(model, /from ['"]|require\s*\(/);
   assert.doesNotMatch(model, IO);
   assert.doesNotMatch(model, CJK);
@@ -287,6 +498,16 @@ test('the mullion stylesheet stays scoped, wraps in a narrow tray and keeps 22px
   assert.ok(px(input.get('height'), inputSelector, 'height') >= 22, 'input height >= 22px');
   assert.equal(input.get('max-width'), '100%');
   assert.equal(input.get('min-width'), '0');
+  const orientationSelector = '.bim-mullion__orientation';
+  const orientation = declarations(bodyOf(css, orientationSelector));
+  assert.equal(
+    px(orientation.get('height'), orientationSelector, 'height'),
+    22,
+    'orientation select keeps the 22px control height',
+  );
+  assert.match(orientation.get('width') ?? '', /^\d+(?:\.\d+)?rem$/);
+  assert.equal(orientation.get('max-width'), '100%');
+  assert.equal(orientation.get('min-width'), '0');
   const nameSelector = '.bim-mullion__field--name .bim-mullion__input';
   const nameInput = declarations(bodyOf(css, nameSelector));
   assert.match(input.get('width') ?? '', /^\d+(?:\.\d+)?rem$/);
