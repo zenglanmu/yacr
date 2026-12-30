@@ -1,43 +1,76 @@
 // Split out of `BimDock.tsx` (piece 2) to keep both files within the 500-line gate.
 //
-// The Properties palette body, its disabled Type Selector stand-in and the
+// The Properties palette body, its live family Type Selector and the
 // collapsible Palette shell shared by both palettes. The Project Browser body
 // (tabs, search, keyboard, zoom) lives in its own split sibling
-// `project-browser.tsx`; nothing here reads a second data source: properties
-// come only from the host's `cad_status.selection` rows.
+// `project-browser.tsx`. Properties come only from the host's
+// `cad_status.selection` rows; the Type Selector options come only from the
+// host's `cad_status.bimFamilies` projection and a pick dispatches `SETTYPE`.
 import type { ReactNode } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import { Icon } from '../../icons.tsx';
 import { SHELL_ACTIONS } from '../../ribbon/actions.ts';
 import { propertyGroupLabel, propertyRowLabel } from '../../properties/property-labels.ts';
 import type { CadSelection } from '../../cad/cad-status.ts';
+import { bimFamiliesOf } from '../../cad/cad-status-shape.ts';
 import { EMPTY_VALUE, groupSelectionRows, selectionValue } from './dock-model.ts';
+import {
+  typeSelectorCommand,
+  typeSelectorCurrentValue,
+  typeSelectorOptions,
+  typeSelectorSelection,
+  typeSelectorValue,
+} from './type-selector-model.ts';
+import type { TypeSelectorOption } from './type-selector-model.ts';
 import './dock.css';
 
 /**
- * The Type Selector row: a disabled field that shows the selected element's
- * `bim_type` row when the host reported one, otherwise the pending placeholder.
- * Switching a selected element's type is not implemented.
+ * The Type Selector row: a select over the loaded family types reported by the
+ * host. Picking one dispatches `SETTYPE <family> <type>` through the shell's
+ * one command funnel; the controlled value comes from the current `bim_type`
+ * row (or the empty placeholder when nothing matches). No local status write.
  */
-function TypeSelector({ typeValue }: { readonly typeValue: string | null }) {
+function TypeSelector({
+  options,
+  currentTypeLabel,
+  disabled,
+}: {
+  readonly options: readonly TypeSelectorOption[];
+  readonly currentTypeLabel: string | null;
+  readonly disabled: boolean;
+}) {
   const { t } = useI18n();
+  const shell = useShell();
   const pending = t('bim.dock.properties.type_selector_pending');
+  const value = typeSelectorCurrentValue(currentTypeLabel, options);
   return (
     <div className="bim-dock__type">
       <label className="bim-dock__caption" htmlFor="bim-dock-type-selector">
         {t('bim.dock.properties.type_selector')}
       </label>
-      <input
+      <select
         id="bim-dock-type-selector"
         className="bim-dock__type-field"
-        type="text"
-        value={typeValue ?? t('bim.dock.properties.type_selector_value')}
-        readOnly
-        disabled
+        value={value}
+        disabled={disabled}
         title={pending}
         aria-label={t('bim.dock.properties.type_selector')}
         aria-describedby="bim-dock-type-pending"
-      />
+        onChange={event => {
+          if (disabled) return;
+          const selection = typeSelectorSelection(event.currentTarget.value, options);
+          if (selection === null) return;
+          const command = typeSelectorCommand(selection.family, selection.type);
+          if (command === null) return;
+          shell.runCommand(command);
+        }}
+      >
+        <option value="" disabled>{t('bim.dock.properties.type_selector_value')}</option>
+        {options.map(option => {
+          const optionValue = typeSelectorValue(option.family, option.type);
+          return <option key={optionValue} value={optionValue}>{option.label}</option>;
+        })}
+      </select>
       <p className="bim-dock__hint" id="bim-dock-type-pending">{pending}</p>
     </div>
   );
@@ -48,9 +81,9 @@ function TypeSelector({ typeValue }: { readonly typeValue: string | null }) {
  *
  * `cad_status.selection` is the only property source. Rows keep the host's own
  * `group`/`key`/`value` metadata; the browser labels them through the shared
- * property catalog. Imported family types are listed in the Families panel; the
- * Type Selector shows the selected element's reported `bim_type` value read-only
- * and the "Type Properties" lane stays an explicit pending sentence.
+ * property catalog. The Type Selector lists the host's loaded family types and
+ * dispatches `SETTYPE` for the current selection; the "Type Properties" lane
+ * stays an explicit pending sentence.
  */
 export function BimPropertiesBody() {
   const { t } = useI18n();
@@ -65,9 +98,17 @@ export function BimPropertiesBody() {
     && typeRow.value.trim() !== ''
     ? typeRow.value
     : null;
+  const options = typeSelectorOptions(bimFamiliesOf(shell.status));
+  const typeDisabled = empty
+    || options.length === 0
+    || !shell.canCommand('SETTYPE');
   return (
     <div className="bim-dock__properties">
-      <TypeSelector typeValue={typeValue} />
+      <TypeSelector
+        options={options}
+        currentTypeLabel={typeValue}
+        disabled={typeDisabled}
+      />
 
       <h4 className="bim-dock__section-title">{t('bim.dock.properties.instance')}</h4>
       {empty ? (

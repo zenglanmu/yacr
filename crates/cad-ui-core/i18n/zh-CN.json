@@ -3668,7 +3668,7 @@
   "bim.dock.properties.type": "类型属性",
   "bim.dock.properties.type_pending": "导入的族类型列在“族”面板中；类型参数与切换所选图元的类型暂不支持。",
   "bim.dock.properties.type_selector": "类型选择器",
-  "bim.dock.properties.type_selector_pending": "导入的族类型列在“族”面板中；切换所选图元的类型暂不支持。",
+  "bim.dock.properties.type_selector_pending": "选择已载入的族类型以更改所选图元；没有可用族类型时仅显示所选图元的类型。",
   "bim.dock.properties.type_selector_value": "无族类型",
   "bim.dock.ref.browser_unavailable": "无法浏览",
   "bim.dock.ref.cycle": "循环引用",
