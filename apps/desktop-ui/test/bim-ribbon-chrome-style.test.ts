@@ -213,7 +213,7 @@ test('panel frame, captions and tool labels follow the reference ink and spacing
   declares(panels, 'box-shadow: none;');
 
   const panel = rule(css, ':root[data-domain="bim"] .domain-ribbon .ribbon-panel');
-  declares(panel, 'padding: 0 10px;');
+  declares(panel, 'padding: 0 8px;');
   declares(panel, 'border-right: 1px solid var(--bim-panel-rule);');
 
   const title = rule(css, ':root[data-domain="bim"] .domain-ribbon .ribbon-panel__title');

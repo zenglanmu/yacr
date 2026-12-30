@@ -22,6 +22,10 @@
  *   * File is a filled blue block at the far left instead of a tinted label;
  *   * panel titles are centred, and small buttons show their label beside the
  *     glyph (the drafting band hides it), three compact rows per column.
+ *   * large glyphs are 32px (the shared `RibbonButton` still renders 26px for
+ *     the other profiles; only this scope overrides the CSS box). The compact
+ *     gutter/column metrics keep the ten-tool Modify panel inside 1920px
+ *     without disabling overflow: a narrow window still pages the strip.
  *   * the title row is the same neutral grey as the tab strip, its Quick Access
  *     buttons are compact 22px cells on hairline separators, and the InfoCenter
  *     field is the reference's recessed grey well;
@@ -441,7 +445,7 @@
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel {
   /* Horizontal padding is the group gutter; the border is the 1px separator. */
-  padding: 0 10px;
+  padding: 0 8px;
   border-right: 1px solid var(--bim-panel-rule);
 }
 
@@ -517,7 +521,10 @@
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button {
-  min-width: 64px;
+  /* 60px is the reference's large-tile width and still leaves a 48px content
+     box for the 32px glyph and a wrapped two-line label. Together with the
+     104px small column it is what lets the ten-tool Modify panel fit 1920px. */
+  min-width: 60px;
   max-width: 72px;
   padding: 4px 5px 3px;
   gap: 4px;
@@ -525,8 +532,12 @@
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-large .ribbon-button .icon {
-  width: 26px;
-  height: 26px;
+  /* The 2026 reference draws large glyphs at ~32px. This is a BIM-scope CSS
+     override of the shared `RibbonButton` (which keeps its 26px default for
+     the other profiles); a 32px glyph + two 13.8px label lines still fits the
+     75px panel body (97px band minus the 2px inset and 20px caption). */
+  width: 32px;
+  height: 32px;
   color: var(--bim-icon);
 }
 
@@ -551,9 +562,12 @@
    instead: three 20px rows, 96–120px wide. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small {
   grid-template-rows: repeat(3, 20px);
-  /* One column width for every cluster, so the glyphs and labels line up like
-     the reference's compact matrices instead of sizing per longest label. */
-  grid-auto-columns: 108px;
+  /* One 104px column width for every cluster so the glyphs and labels line up
+     like the reference's compact matrices. The label box is still 72px
+     (104 - 2 border - 10 padding - 16 glyph - 4 gap), which fits the longest
+     six-character label at 11.5px (~69px), while four columns of the Modify
+     panel now measure 422px instead of 438px. */
+  grid-auto-columns: 104px;
   align-items: stretch;
   align-content: center;
   gap: 1px 2px;
@@ -572,11 +586,11 @@
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
+  gap: 4px;
   min-width: 96px;
   max-width: 120px;
   height: 100%;
-  padding: 0 7px;
+  padding: 0 5px;
   border-radius: 2px;
   color: var(--text);
 }
