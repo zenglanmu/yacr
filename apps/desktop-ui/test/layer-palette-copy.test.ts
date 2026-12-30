@@ -306,7 +306,8 @@ test('create, rename and delete are one inline form each, keyboard and focus inc
   assert.ok(palette.includes("form?.kind === 'create'"), 'the create trigger and the create form agree');
   // A create is only offered for a layer table the host answered, and the open
   // form always keeps its own trigger mounted so Escape has a focus target.
-  assert.ok(palette.includes("const canCreate = state.phase === 'ready' || state.phase === 'empty';"));
+  assert.ok(palette.includes("const canCreate = documentLabel !== null && (state.phase === 'ready' || state.phase === 'empty');"));
+  assert.ok(palette.includes('noDocument={documentLabel === null}'));
   assert.ok(palette.includes("canCreate || form?.kind === 'create'"));
   // Both rename paths are the same call: the double-click shortcut and the pencil.
   assert.equal(occurrences('onOpenRename(layer)'), 2, 'double-click and the explicit pencil both rename');

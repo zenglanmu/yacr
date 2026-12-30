@@ -217,12 +217,19 @@ export function LayersPalette() {
   const currentLayer = state.layers.find(layer => layer.current)?.name ?? null;
   const firstRead = state.phase === 'idle' || state.phase === 'loading';
   const controlsBusy = state.busy;
+  // Document identity is the only honest "a different drawing is open" signal, so
+  // that is what triggers a re-read. It is deliberately not tied to the 250 ms
+  // status poll: a poll that changes nothing must not re-read the layer table.
+  const documentLabel = shell.documentLabel ?? null;
   // A create can only be written into a layer table the host actually answered, so
   // the entry point appears exactly then — the same rule Restore follows ("appears
   // exactly while there is something to clear"). No session, a first read still in
   // flight or a failed read means there is nothing to add to, and a form whose only
   // possible answer is a refusal must not be offered.
-  const canCreate = state.phase === 'ready' || state.phase === 'empty';
+  // An open drawing is required too: with no document the host answers an empty
+  // table (`CadLayers::empty`) and refuses every write with `layer.no_document`,
+  // so an empty answer must not be mistaken for "a drawing with no layers".
+  const canCreate = documentLabel !== null && (state.phase === 'ready' || state.phase === 'empty');
 
   /**
    * Focus a row's own action button, or the search field when that row is gone
@@ -238,10 +245,6 @@ export function LayersPalette() {
     void store.load();
   }, [store]);
 
-  // Document identity is the only honest "a different drawing is open" signal, so
-  // that is what triggers a re-read. It is deliberately not tied to the 250 ms
-  // status poll: a poll that changes nothing must not re-read the layer table.
-  const documentLabel = shell.documentLabel ?? null;
   const seenDocument = useRef(documentLabel);
   useEffect(() => {
     if (seenDocument.current === documentLabel) return;
@@ -771,6 +774,11 @@ export function LayersPalette() {
   const message = layersPaletteMessage(t, draftError, state.error);
   const filterLabel = viewFilters.activeUserFilter?.name
     ?? t(layerFilterLabelKey(viewFilters.stateFilter));
+  const statusLine = t('layers.status_line', {
+    filter: filterLabel,
+    shown: rows.length,
+    total: state.layers.length,
+  });
 
   return (
     <>
@@ -840,6 +848,7 @@ export function LayersPalette() {
           firstRead={firstRead}
           phase={state.phase}
           rowCount={rows.length}
+          noDocument={documentLabel === null}
         />
 
         {rows.length > 0 ? (
@@ -891,7 +900,7 @@ export function LayersPalette() {
               })}
               <span className="layers__column layers__column--actions" />
             </div>
-            <ul className="layers__list" aria-busy={controlsBusy || undefined} onKeyDown={onListKeyDown}>
+            <ul className="layers__list" aria-label={t('layers.panel')} aria-busy={controlsBusy || undefined} onKeyDown={onListKeyDown}>
               {rows.map((layer, index) => (
                 <LayerRowItem
                   key={layer.name}
@@ -934,13 +943,7 @@ export function LayersPalette() {
         ) : null}
       </div>
       </div>
-      <footer className="layers__statusline" data-testid="layers-statusline">
-        {t('layers.status_line', {
-          filter: filterLabel,
-          shown: rows.length,
-          total: state.layers.length,
-        })}
-      </footer>
+      <footer className="layers__statusline" data-testid="layers-statusline" title={statusLine}>{statusLine}</footer>
     </section>
     {vpActions.dialog}
     {layerMenu && menuLayer && menuModel ? createPortal(

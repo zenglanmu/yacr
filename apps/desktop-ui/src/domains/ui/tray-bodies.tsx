@@ -26,7 +26,12 @@ export function StylesBody() {
 export function TagsBody() {
   const { t } = useI18n();
   const shell = useShell();
-  const available = shell.canCommand('LAYER');
+  const documentLabel = shell.status?.documentLabel ?? null;
+  // `LAYER` is a chrome-local selector admitted even on the start page, so
+  // admission alone cannot say whether there is a drawing to inspect. The
+  // button is only live while a document is open; no document is its own
+  // disabled reason (`concept.tags.no_document`), not an empty layer list.
+  const available = shell.canCommand('LAYER') && documentLabel !== null;
   return (
     <>
       <p className="concept-panel__hint">{t('concept.tags.hint')}</p>

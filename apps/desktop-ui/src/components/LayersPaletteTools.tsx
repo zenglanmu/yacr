@@ -99,7 +99,7 @@ export function LayersPaletteTools({
       <div className="layers__tools">
         <div className="layers__current-line">
           <span className="layers__current-label">{t('layers.current_layer')}</span>
-          <span className="layers__current-name" data-testid="layers-current-layer">
+          <span className="layers__current-name" data-testid="layers-current-layer" title={currentLayer ?? undefined}>
             {currentLayer ?? '\u2014'}
           </span>
         </div>

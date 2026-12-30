@@ -40,10 +40,12 @@
 .layers__toolbar {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 .layers__toolbar-left {
   display: inline-flex; align-items: center; gap: 4px;
   flex: 0 1 auto; min-width: 0;
+  flex-wrap: wrap;
 }
 .layers__tool {
   display: inline-flex; align-items: center; gap: 4px;
@@ -188,7 +190,7 @@
 .layers__filter-tool {
   flex: 1 1 100%;
   min-width: 0;
-  min-height: 20px;
+  min-height: 22px;
   padding: 1px 4px;
   background: transparent; color: var(--text-disabled);
   border: 1px dashed var(--line-soft); border-radius: var(--radius);
@@ -214,11 +216,12 @@
 }
 .layers__filter-node { display: flex; }
 .layers__filter-item {
-  display: flex; align-items: center; width: 100%; min-height: 21px;
+  display: flex; align-items: center; width: 100%; min-width: 0; min-height: 22px;
   padding: 0 6px;
   background: transparent; border: 0; border-radius: var(--radius);
   color: var(--text-dim); text-align: left;
   font-family: var(--font-ui); font-size: 11px; line-height: 1.25;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: background var(--t-fast), color var(--t-fast);
 }
@@ -242,6 +245,14 @@
   color: var(--text-muted);
 }
 .layers__filters-toggle { width: 22px; height: 22px; flex: none; }
+/* Icon-only controls in the palette keep a 22px hit target; the shared xs
+   button is 18px, which is too small for a touch press. */
+.layers .palette__head .ui-icon-button,
+.layers__toolbar .ui-icon-button,
+.layers__search .ui-icon-button,
+.layers__details-head .ui-icon-button {
+  width: 22px; height: 22px;
+}
 
 /* Filter List Shortcut Menu cascades: the shared ContextMenu renders a flat
    list, so the official submenu children (Visibility / Lock / Viewport /
@@ -551,7 +562,7 @@
   width: 12px; height: 12px; border-radius: 2px;
 }
 .layers__color .color-field__trigger::after {
-  content: ''; position: absolute; inset: -4px; border-radius: 999px;
+  content: ''; position: absolute; inset: -5px; border-radius: 999px;
 }
 .layers__color-text {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -589,7 +600,7 @@
  * the row keeps its height and nothing below it moves. */
 .layers__rename {
   align-self: center;
-  width: calc(100% - 6px); min-width: 0; height: 20px; margin: 0 3px; padding: 0 4px;
+  width: calc(100% - 6px); min-width: 0; height: 22px; margin: 0 3px; padding: 0 4px;
   background: var(--field); color: var(--text);
   border: 1px solid var(--line-soft); border-radius: var(--radius);
   font-family: var(--font-mono); font-size: 11px;
@@ -618,6 +629,7 @@
 /* Empty-layer indicator: neutral dotted chip, no accent colour. */
 .layers__chip.is-empty { border-style: dotted; padding: 0 2px; line-height: 12px; }
 .layers__chip--action {
+  display: inline-flex; align-items: center; min-height: 22px;
   background: transparent; cursor: pointer;
   transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
@@ -702,3 +714,4 @@
   font-size: 10px; line-height: 1.35; overflow-wrap: anywhere;
 }
 .layers__form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.layers__form-actions .ui-button { min-height: 22px; }

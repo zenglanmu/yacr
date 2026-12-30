@@ -17,6 +17,8 @@ export interface LayersPaletteStatusProps {
   readonly firstRead: boolean;
   readonly phase: string;
   readonly rowCount: number;
+  /** No drawing is open: the host answers an empty table, not a layer list. */
+  readonly noDocument: boolean;
 }
 
 export function LayersPaletteStatus({
@@ -26,6 +28,7 @@ export function LayersPaletteStatus({
   firstRead,
   phase,
   rowCount,
+  noDocument,
 }: LayersPaletteStatusProps) {
   const { t } = useI18n();
   return (
@@ -47,15 +50,19 @@ export function LayersPaletteStatus({
         ) : null}
 
         {!firstRead && phase === 'waiting' ? (
-          <p className="palette__empty">{t('host.poll_not_ready')}</p>
+          <p className="palette__empty" role="status">{t('host.poll_not_ready')}</p>
         ) : null}
 
-        {!firstRead && phase === 'empty' ? (
-          <p className="palette__empty">{t('layers.empty')}</p>
+        {!firstRead && phase !== 'waiting' && noDocument && rowCount === 0 ? (
+          <p className="palette__empty" role="status">{t('concept.tags.no_document')}</p>
         ) : null}
 
-        {!firstRead && phase === 'ready' && rowCount === 0 ? (
-          <p className="palette__empty">{t('layers.no_matches')}</p>
+        {!firstRead && !noDocument && phase === 'empty' ? (
+          <p className="palette__empty" role="status">{t('layers.empty')}</p>
+        ) : null}
+
+        {!firstRead && !noDocument && phase === 'ready' && rowCount === 0 ? (
+          <p className="palette__empty" role="status">{t('layers.no_matches')}</p>
         ) : null}
     </>
   );
