@@ -88,10 +88,10 @@ const DATUM = panel('bim.datum', 'bim.panel.datum', [
 // the real selection commands this build has. It is a permanent panel, not a
 // fake copy of the contextual tab (that one appears only with a selection).
 const SELECT = panel('bim.select', 'bim.panel.select', [
-  { id: 'bim.select_tool', labelKey: 'concept.tool.select', icon: 'select', action: SHELL_ACTIONS.select, large: true },
-  { id: 'bim.select_properties', labelKey: 'properties.panel', icon: 'properties', action: SHELL_ACTIONS.properties, large: true },
-  { id: 'bim.select_similar', labelKey: 'draw.kind.selectsimilar', icon: 'selectAll', command: 'SELECTSIMILAR' },
-  { id: 'bim.qselect', labelKey: 'draw.kind.qselect', icon: 'filter', command: 'QSELECT' },
+  { id: 'bim.select_tool', labelKey: 'concept.tool.select', icon: 'bimSelect', action: SHELL_ACTIONS.select, large: true },
+  { id: 'bim.select_properties', labelKey: 'properties.panel', icon: 'bimSelectProperties', action: SHELL_ACTIONS.properties, large: true },
+  { id: 'bim.select_similar', labelKey: 'draw.kind.selectsimilar', icon: 'bimSelectSimilar', command: 'SELECTSIMILAR' },
+  { id: 'bim.qselect', labelKey: 'draw.kind.qselect', icon: 'bimQuickSelect', command: 'QSELECT' },
 ]);
 
 // Revit's contextual "Modify" tab is a selection-time surface (see
@@ -235,7 +235,7 @@ const LINK = panel('bim.link', 'bim.panel.link', [
 ]);
 
 const IMPORT = panel('bim.import', 'bim.panel.import', [
-  { id: 'bim.import_pdf', labelKey: 'bim.item.import_pdf', icon: 'open', command: 'PDFIMPORT' },
+  { id: 'bim.import_pdf', labelKey: 'bim.item.import_pdf', icon: 'bimImportPdf', command: 'PDFIMPORT' },
   { id: 'bim.import_image', labelKey: 'bim.item.import_image', icon: 'reference', command: 'IMAGEATTACH' },
   { id: 'bim.attach_dgn', labelKey: 'draw.kind.dgnattach', icon: 'reference', command: 'DGNATTACH' },
 ]);
@@ -264,15 +264,15 @@ const DIMENSION = panel('bim.dimension', 'bim.panel.dimension', [
 ]);
 
 const TEXT = panel('bim.text', 'bim.panel.text', [
-  { id: 'bim.text', labelKey: 'draw.kind.text', icon: 'text', command: 'TEXT', large: true },
-  { id: 'bim.mtext', labelKey: 'draw.kind.mtext', icon: 'mtext', command: 'MTEXT', large: true },
+  { id: 'bim.text', labelKey: 'draw.kind.text', icon: 'bimText', command: 'TEXT', large: true },
+  { id: 'bim.mtext', labelKey: 'draw.kind.mtext', icon: 'bimMtext', command: 'MTEXT', large: true },
 ]);
 
 const TAG = panel('bim.tag', 'bim.panel.tag', [
   { id: 'bim.tag', labelKey: 'bim.item.tag', icon: 'bimTag', command: 'TAG', large: true },
   { id: 'bim.material_tag', labelKey: 'bim.item.material_tag', icon: 'bimMaterialTag', command: 'MATERIALTAG' },
   { id: 'bim.mleader', labelKey: 'draw.kind.mleader', icon: 'bimLeader', command: 'MLEADER' },
-  { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'pencil', command: 'QLEADER' },
+  { id: 'bim.qleader', labelKey: 'draw.kind.qleader', icon: 'bimQleader', command: 'QLEADER' },
 ]);
 
 const SYMBOL = panel('bim.symbol', 'bim.panel.symbol', [
@@ -298,9 +298,9 @@ const SCHEDULES = panel('bim.schedules', 'bim.panel.schedules', [
 ]);
 
 const MEASURE = panel('bim.measure', 'bim.panel.measure', [
-  { id: 'bim.dist', labelKey: 'measure.kind.distance', icon: 'distance', command: 'DIST' },
-  { id: 'bim.area_measure', labelKey: 'measure.kind.area', icon: 'area', command: 'AREA' },
-  { id: 'bim.measuregeom', labelKey: 'measure.kind.measuregeom', icon: 'angle', command: 'MEASUREGEOM' },
+  { id: 'bim.dist', labelKey: 'measure.kind.distance', icon: 'bimMeasureDistance', command: 'DIST' },
+  { id: 'bim.area_measure', labelKey: 'measure.kind.area', icon: 'bimMeasureArea', command: 'AREA' },
+  { id: 'bim.measuregeom', labelKey: 'measure.kind.measuregeom', icon: 'bimMeasureAngle', command: 'MEASUREGEOM' },
 ]);
 
 const SPACES = panel('bim.spaces', 'bim.panel.spaces', [
@@ -353,17 +353,17 @@ const LINK_MODELS = panel('bim.link_models', 'bim.panel.link_models', [
 const BIM_VIEWS = panel('bim.views', 'bim.panel.views', [
   { id: 'bim.view_overview', labelKey: 'bim.view.overview', icon: 'bimViewOverview', viewPreset: 'overview', large: true },
   { id: 'bim.view_plan', labelKey: 'bim.view.plan', icon: 'bimViewPlan', viewPreset: 'plan', large: true },
-  { id: 'bim.view_front', labelKey: 'bim.view.front', icon: 'viewFront', viewPreset: 'front' },
-  { id: 'bim.view_back', labelKey: 'bim.view.back', icon: 'viewBack', viewPreset: 'back' },
-  { id: 'bim.view_left', labelKey: 'bim.view.left', icon: 'viewLeft', viewPreset: 'left' },
-  { id: 'bim.view_right', labelKey: 'bim.view.right', icon: 'viewRight', viewPreset: 'right' },
+  { id: 'bim.view_front', labelKey: 'bim.view.front', icon: 'bimViewFront', viewPreset: 'front' },
+  { id: 'bim.view_back', labelKey: 'bim.view.back', icon: 'bimViewBack', viewPreset: 'back' },
+  { id: 'bim.view_left', labelKey: 'bim.view.left', icon: 'bimViewLeft', viewPreset: 'left' },
+  { id: 'bim.view_right', labelKey: 'bim.view.right', icon: 'bimViewRight', viewPreset: 'right' },
 ]);
 
 const GRAPHICS = panel('bim.graphics', 'bim.panel.graphics', [
   { id: 'bim.visual_style', labelKey: 'draw.kind.vscurrent', icon: 'bimVisualStyle', command: 'VSCURRENT', large: true },
   { id: 'bim.projection', labelKey: 'view.projection', icon: 'bimProjection', command: 'PROJECTION' },
-  { id: 'bim.grid_toggle', labelKey: 'overlay.grid', icon: 'grid', command: 'GRID' },
-  { id: 'bim.clean_screen', labelKey: 'status.clean_screen', icon: 'cleanScreen', action: SHELL_ACTIONS.cleanScreen },
+  { id: 'bim.grid_toggle', labelKey: 'overlay.grid', icon: 'bimGridToggle', command: 'GRID' },
+  { id: 'bim.clean_screen', labelKey: 'status.clean_screen', icon: 'bimCleanScreen', action: SHELL_ACTIONS.cleanScreen },
 ]);
 
 // Revit's Create panel: the real view-creation commands this build has. A
@@ -382,13 +382,13 @@ const CREATE = panel('bim.create', 'bim.panel.create', [
 ]);
 
 const NAVIGATE = panel('bim.navigate', 'bim.panel.navigate', [
-  { id: 'bim.orbit', labelKey: 'view.orbit_label', icon: 'orbit', command: 'ORBIT', large: true },
-  { id: 'bim.pan', labelKey: 'toolbar.pan', icon: 'pan', command: 'PAN' },
-  { id: 'bim.zoomin', labelKey: 'toolbar.zoom_in', icon: 'zoomIn', command: 'ZOOMIN' },
-  { id: 'bim.zoomout', labelKey: 'toolbar.zoom_out', icon: 'zoomOut', command: 'ZOOMOUT' },
-  { id: 'bim.fit', labelKey: 'toolbar.zoom_extents', icon: 'fit', command: 'FIT' },
-  { id: 'bim.viewback', labelKey: 'toolbar.zoom_previous', icon: 'zoomPrevious', command: 'VIEWBACK' },
-  { id: 'bim.switch2d3d', labelKey: 'ribbon.command.view_switch2d3d', icon: 'view', command: 'SWITCH2D3D' },
+  { id: 'bim.orbit', labelKey: 'view.orbit_label', icon: 'bimOrbit', command: 'ORBIT', large: true },
+  { id: 'bim.pan', labelKey: 'toolbar.pan', icon: 'bimPan', command: 'PAN' },
+  { id: 'bim.zoomin', labelKey: 'toolbar.zoom_in', icon: 'bimZoomIn', command: 'ZOOMIN' },
+  { id: 'bim.zoomout', labelKey: 'toolbar.zoom_out', icon: 'bimZoomOut', command: 'ZOOMOUT' },
+  { id: 'bim.fit', labelKey: 'toolbar.zoom_extents', icon: 'bimFit', command: 'FIT' },
+  { id: 'bim.viewback', labelKey: 'toolbar.zoom_previous', icon: 'bimZoomPrevious', command: 'VIEWBACK' },
+  { id: 'bim.switch2d3d', labelKey: 'ribbon.command.view_switch2d3d', icon: 'bimSwitch2d3d', command: 'SWITCH2D3D' },
 ]);
 
 const WINDOWS = panel('bim.windows', 'bim.panel.windows', [
@@ -406,7 +406,7 @@ const VISIBILITY = panel('bim.visibility_graphics', 'bim.panel.visibility', [
   // Session visibility for the selected components. `VIEW SAVE` records the
   // resulting hidden set with the view, so restoring a named 3D view restores
   // its component visibility (ADR-0119).
-  { id: 'bim.hide_selection', labelKey: 'draw.kind.hideobjects', icon: 'clearSelection', command: 'HIDEOBJECTS' },
+  { id: 'bim.hide_selection', labelKey: 'draw.kind.hideobjects', icon: 'bimHideSelection', command: 'HIDEOBJECTS' },
   { id: 'bim.isolate_selection', labelKey: 'draw.kind.isolateobjects', icon: 'layers', command: 'ISOLATEOBJECTS' },
   { id: 'bim.unhide_all', labelKey: 'draw.kind.unisolateobjects', icon: 'eye', command: 'UNISOLATEOBJECTS' },
 ]);
@@ -415,18 +415,18 @@ const VISIBILITY = panel('bim.visibility_graphics', 'bim.panel.visibility', [
 
 const PARAMETERS = panel('bim.parameters', 'bim.panel.parameters', [
   { id: 'bim.parameters', labelKey: 'parameters.open', icon: 'properties', action: SHELL_ACTIONS.parameters, large: true },
-  { id: 'bim.properties', labelKey: 'properties.panel', icon: 'properties', action: SHELL_ACTIONS.properties, large: true },
+  { id: 'bim.properties', labelKey: 'properties.panel', icon: 'bimProperties', action: SHELL_ACTIONS.properties, large: true },
 ]);
 
 const PROJECT = panel('bim.project', 'bim.panel.project', [
-  { id: 'bim.purge', labelKey: 'draw.kind.purge', icon: 'trash', command: 'PURGE' },
+  { id: 'bim.purge', labelKey: 'draw.kind.purge', icon: 'bimPurge', command: 'PURGE' },
 ]);
 
 // File info, audit, status and options have one home in the shared File menu;
 // this panel keeps the document-format settings that are BIM-specific.
 const SETTINGS = panel('bim.settings', 'bim.panel.settings', [
-  { id: 'bim.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'dimlinear', command: 'DIMSTYLE', large: true },
-  { id: 'bim.sysvdlg', labelKey: 'draw.kind.sysvdlg', icon: 'terminal', command: 'SYSVDLG' },
+  { id: 'bim.dimstyle', labelKey: 'draw.kind.dimstyle', icon: 'bimDimStyle', command: 'DIMSTYLE', large: true },
+  { id: 'bim.sysvdlg', labelKey: 'draw.kind.sysvdlg', icon: 'bimSystemVariables', command: 'SYSVDLG' },
 ]);
 
 const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settings', [
@@ -435,7 +435,7 @@ const PROJECT_SETTINGS = panel('bim.project_settings', 'bim.panel.project_settin
 ]);
 
 const INQUIRY = panel('bim.inquiry', 'bim.panel.inquiry', [
-  { id: 'bim.layers', labelKey: 'layers.panel', icon: 'layers', command: 'LAYER' },
+  { id: 'bim.layers', labelKey: 'layers.panel', icon: 'bimLayers', command: 'LAYER' },
   { id: 'bim.block_list', labelKey: 'draw.kind.block_list', icon: 'properties', command: 'BLOCK?' },
 ]);
 

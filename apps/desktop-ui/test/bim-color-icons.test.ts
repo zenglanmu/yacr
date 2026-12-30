@@ -46,6 +46,16 @@ const COLOR_ICONS = [
   'bimExtrude', 'bimRevolve', 'bimSweep', 'bimLoft',
   'bimWallByFace', 'bimRoofByFace', 'bimCurtainByFace',
   'bimSteelAutomation', 'bimCornerCut', 'bimCope', 'bimShorten', 'bimMiter',
+  // Round 12: the remaining selection, text/annotation, measurement,
+  // view/navigation and view-management rows.
+  'bimSelect', 'bimSelectProperties', 'bimSelectSimilar', 'bimQuickSelect',
+  'bimProperties', 'bimHideSelection',
+  'bimText', 'bimMtext', 'bimQleader', 'bimDimStyle',
+  'bimMeasureDistance', 'bimMeasureArea', 'bimMeasureAngle',
+  'bimViewFront', 'bimViewBack', 'bimViewLeft', 'bimViewRight',
+  'bimOrbit', 'bimPan', 'bimZoomIn', 'bimZoomOut', 'bimFit',
+  'bimZoomPrevious', 'bimSwitch2d3d', 'bimGridToggle', 'bimCleanScreen',
+  'bimPurge', 'bimLayers', 'bimSystemVariables', 'bimImportPdf',
 ];
 
 // The BIM rows that own a colored glyph. ids/commands/labels stay the domain
@@ -111,8 +121,7 @@ const BIM_COLOR_ROWS = {
   'bim.addin_manifest': 'bimAddin',
   // Round 10 rows: Modify panel (shared by the discipline tabs), Annotate +
   // Detail, View/Graphics/Create, Insert/Library, Collaborate, Manage,
-  // Analyze, Massing & Site and Steel. Generic select/properties/view
-  // navigation and the pure text rows stay on their monochrome glyphs.
+  // Analyze, Massing & Site and Steel.
   'bim.move': 'bimMove',
   'bim.copy': 'bimCopy',
   'bim.rotate': 'bimRotate',
@@ -173,6 +182,40 @@ const BIM_COLOR_ROWS = {
   'bim.cope': 'bimCope',
   'bim.shorten': 'bimShorten',
   'bim.miter': 'bimMiter',
+  // Round-12 rows: selection, text/annotation, measurement, view/navigation
+  // and view-management. Remaining shared chrome (walkthrough, duplicate view,
+  // work-plane show, isolate/unhide, domain tray, block list, etc.) keeps its
+  // monochrome glyph.
+  'bim.select_tool': 'bimSelect',
+  'bim.select_properties': 'bimSelectProperties',
+  'bim.select_similar': 'bimSelectSimilar',
+  'bim.qselect': 'bimQuickSelect',
+  'bim.properties': 'bimProperties',
+  'bim.hide_selection': 'bimHideSelection',
+  'bim.text': 'bimText',
+  'bim.mtext': 'bimMtext',
+  'bim.qleader': 'bimQleader',
+  'bim.dimstyle': 'bimDimStyle',
+  'bim.dist': 'bimMeasureDistance',
+  'bim.area_measure': 'bimMeasureArea',
+  'bim.measuregeom': 'bimMeasureAngle',
+  'bim.view_front': 'bimViewFront',
+  'bim.view_back': 'bimViewBack',
+  'bim.view_left': 'bimViewLeft',
+  'bim.view_right': 'bimViewRight',
+  'bim.orbit': 'bimOrbit',
+  'bim.pan': 'bimPan',
+  'bim.zoomin': 'bimZoomIn',
+  'bim.zoomout': 'bimZoomOut',
+  'bim.fit': 'bimFit',
+  'bim.viewback': 'bimZoomPrevious',
+  'bim.switch2d3d': 'bimSwitch2d3d',
+  'bim.grid_toggle': 'bimGridToggle',
+  'bim.clean_screen': 'bimCleanScreen',
+  'bim.purge': 'bimPurge',
+  'bim.layers': 'bimLayers',
+  'bim.sysvdlg': 'bimSystemVariables',
+  'bim.import_pdf': 'bimImportPdf',
 };
 
 function mapBody(source) {
