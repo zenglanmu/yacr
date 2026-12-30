@@ -20,7 +20,7 @@ import {
   isPropertyLineSize,
   keynoteCommand,
   keynoteInputError,
-  keynoteKey,
+  keynoteKey as validateKeynoteKey,
   keynoteLeaderCommand,
   keynoteLeaderInputError,
   propertyLineCommand,
@@ -310,7 +310,7 @@ export function BimAnnotationToolsBody() {
             value={keynoteKey}
             onChange={setKeynoteKey}
             inputMode="text"
-            invalid={keynoteTyped && keynoteKey(keynoteKey) === null}
+            invalid={keynoteTyped && validateKeynoteKey(keynoteKey) === null}
           />
           <button
             type="button"
@@ -364,7 +364,7 @@ export function BimAnnotationToolsBody() {
             value={leaderKey}
             onChange={setLeaderKey}
             inputMode="text"
-            invalid={leaderTyped && keynoteKey(leaderKey) === null}
+            invalid={leaderTyped && validateKeynoteKey(leaderKey) === null}
           />
           <button
             type="button"
