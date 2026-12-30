@@ -118,6 +118,8 @@ const BIM_COMMANDS = set([
   'PROJECTINFO',
   // The round-26 BIM assembly grouping marker.
   'ASSEMBLY',
+  // The round-27 BIM assembly delete and list management commands.
+  'ASSEMBLYDELETE', 'ASSEMBLYLIST',
 ]);
 
 /**

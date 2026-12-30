@@ -142,9 +142,14 @@
 // * `ASSEMBLY <name...>` (at least one token; the tokens join with one space
 //   and trim to a `1..=64`-character name without control characters; quotes
 //   are ordinary characters; the host owns every semantic refusal)
+// * `ASSEMBLYDELETE <name...>` (the same name grammar as `ASSEMBLY`; the host
+//   owns every semantic refusal)
+// * `ASSEMBLYLIST` (no argument; only an empty tail is admitted)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isAssemblyArgument,
+  isAssemblyDeleteArgument,
+  isAssemblyListArgument,
   isFamilyTypeArgument,
   isFamilyTypeEditArgument,
   isProjectInfoArgument,
@@ -738,5 +743,13 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   ASSEMBLY: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isAssemblyArgument(argument),
+  }),
+  // Round-27 BIM: the assembly delete and list management commands.
+  ASSEMBLYDELETE: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isAssemblyDeleteArgument(argument),
+  }),
+  ASSEMBLYLIST: Object.freeze({
+    parse: (argument: string) => isAssemblyListArgument(argument),
   }),
 });

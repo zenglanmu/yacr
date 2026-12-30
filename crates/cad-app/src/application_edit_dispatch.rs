@@ -228,6 +228,7 @@ impl Application {
             | CommandId::FamilyType
             | CommandId::ProjectInfo
             | CommandId::Assembly
+            | CommandId::AssemblyDelete
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

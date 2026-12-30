@@ -352,6 +352,9 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // `ASSEMBLY <name...>`: the assembly name is stored verbatim, so the tail
   // keeps its typed spelling, case and inner spaces.
   ASSEMBLY: () => true,
+  // `ASSEMBLYDELETE <name...>`: the name is user data matched verbatim, so the
+  // tail keeps its typed spelling, case and inner spaces.
+  ASSEMBLYDELETE: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

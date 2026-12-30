@@ -201,6 +201,21 @@ test('round-26 ASSEMBLY is suggested by prefix and marked supported', () => {
   }
 });
 
+test('round-27 ASSEMBLYDELETE and ASSEMBLYLIST are suggested by prefix and marked supported', () => {
+  for (const query of ['ASSEMBLYDELETE', 'ASSEMBLYDEL', 'ASSEMBLY', 'ASSEMBL', 'ASS']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'ASSEMBLYDELETE');
+    assert.ok(row, `ASSEMBLYDELETE is suggested for ${query}`);
+    assert.equal(row.supported, true, `ASSEMBLYDELETE is supported for ${query}`);
+  }
+  for (const query of ['ASSEMBLYLIST', 'ASSEMBLYL', 'ASSEMBLY', 'ASSEMBL', 'ASS']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'ASSEMBLYLIST');
+    assert.ok(row, `ASSEMBLYLIST is suggested for ${query}`);
+    assert.equal(row.supported, true, `ASSEMBLYLIST is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

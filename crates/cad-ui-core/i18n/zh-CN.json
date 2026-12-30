@@ -11483,5 +11483,8 @@
   "bim.assembly.hint": "选择 BIM 图元并输入名称以创建装配。",
   "bim.assembly.name": "装配名称",
   "bim.assembly.create": "创建装配",
-  "bim.assembly.invalid": "请输入有效的装配名称。"
+  "bim.assembly.invalid": "请输入有效的装配名称。",
+  "bim.assembly.delete": "删除装配",
+  "bim.assembly.empty": "暂无装配",
+  "bim.assembly.members": "{count} 个成员"
 }

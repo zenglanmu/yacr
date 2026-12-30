@@ -508,4 +508,24 @@ export function isAssemblyArgument(argument: string): boolean {
   if (name.length === 0 || Array.from(name).length > 64) return false;
   return !/[\u0000-\u001f\u007f-\u009f]/.test(name);
 }
+
+/**
+ * `ASSEMBLYDELETE <name...>`: the same name grammar as `ASSEMBLY` (at least
+ * one token; the tokens join with one space and trim to a `1..=64`-character
+ * name without control characters; case and inner spaces preserved, quotes are
+ * ordinary characters). The host owns the semantic refusals
+ * (`assemblydelete.name`, lookup, payload).
+ */
+export function isAssemblyDeleteArgument(argument: string): boolean {
+  return isAssemblyArgument(argument);
+}
+
+/**
+ * `ASSEMBLYLIST`: a no-argument command; only an empty (or whitespace-only)
+ * tail is admitted. A non-empty tail is refused locally as
+ * `assemblylist.payload`.
+ */
+export function isAssemblyListArgument(argument: string): boolean {
+  return argument.trim().length === 0;
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

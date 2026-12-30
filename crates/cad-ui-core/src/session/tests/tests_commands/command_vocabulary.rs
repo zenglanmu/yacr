@@ -191,6 +191,8 @@ command_selector_contract! {
     FamilyType => "FAMILYTYPE",
     ProjectInfo => "PROJECTINFO",
     Assembly => "ASSEMBLY",
+    AssemblyDelete => "ASSEMBLYDELETE",
+    AssemblyList => "ASSEMBLYLIST",
     Legend => "LEGEND",
     ViewTemplate => "VIEWTEMPLATE",
     DesignOptions => "DESIGNOPTIONS",
