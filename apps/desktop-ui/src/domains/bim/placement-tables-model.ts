@@ -8,12 +8,14 @@
 //   * `SCHEDULE <x> <y> [title]`
 //   * `LEGEND <x> <y> [title]`
 //   * `SCHEDULEREFRESH <name>`
+//   * `LEGENDREFRESH <name>`
 //
 // The optional title is trimmed and appended verbatim (it may contain spaces)
 // only when non-empty; the numeric tokens stay in front. The schedule name is
 // also trimmed and appended verbatim (inner spaces and case preserved) when it
-// is 1..=64 code points without control characters. No DOM, no React, no I/O,
-// no local file access and no command-parser import.
+// is 1..=64 code points without control characters; the legend name follows
+// the same rule. No DOM, no React, no I/O, no local file access and no
+// command-parser import.
 
 /** The placement tables panel's raw field text. */
 export interface PlacementTablesInput {
@@ -39,6 +41,18 @@ export const PLACEMENT_TABLES_REFRESH_KEY = 'bim.placement.tables.refresh';
 
 /** The i18n key shown when the typed schedule name is unusable. */
 export const PLACEMENT_TABLES_REFRESH_INVALID_KEY = 'bim.placement.tables.refresh_invalid';
+
+/** Longest legend name the host accepts for a refresh, in code points. */
+export const LEGEND_REFRESH_NAME_MAX_CHARS = 64;
+
+/** The i18n key for the refresh legend name field. */
+export const PLACEMENT_TABLES_LEGEND_REFRESH_NAME_KEY = 'bim.placement.tables.legend_refresh_name';
+
+/** The i18n key for the refresh legend button. */
+export const PLACEMENT_TABLES_LEGEND_REFRESH_KEY = 'bim.placement.tables.legend_refresh';
+
+/** The i18n key shown when the typed legend name is unusable. */
+export const PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY = 'bim.placement.tables.legend_refresh_invalid';
 
 const SIGNED_DECIMAL = /^[+-]?[0-9]+(\.[0-9]+)?$/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
@@ -130,4 +144,36 @@ export function scheduleRefreshCommand(name: string): string | null {
 /** The i18n key for an unusable schedule name, or null when the name is usable. */
 export function scheduleRefreshInputError(name: string): string | null {
   return normalizedScheduleName(name) === null ? PLACEMENT_TABLES_REFRESH_INVALID_KEY : null;
+}
+
+/**
+ * Normalize one legend name for `LEGENDREFRESH`: trim the edges, then require
+ * 1..=64 code points without control characters (0x00-0x1f, 0x7f-0x9f). Inner
+ * spaces and the input's letter case are preserved. A blank or unusable name
+ * returns null.
+ */
+export function normalizedLegendName(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed === '') return null;
+  if ([...trimmed].length > LEGEND_REFRESH_NAME_MAX_CHARS) return null;
+  if (CONTROL_CHARS.test(trimmed)) return null;
+  return trimmed;
+}
+
+/**
+ * `LEGENDREFRESH <name>`, or null for an unusable name.
+ *
+ * The whole trimmed name is the trailing argument (inner spaces are part of
+ * it, and no quotes are added). The host still owns the authoritative legend
+ * lookup, table rebuild and refusal sentence.
+ */
+export function legendRefreshCommand(name: string): string | null {
+  const normalized = normalizedLegendName(name);
+  if (normalized === null) return null;
+  return `LEGENDREFRESH ${normalized}`;
+}
+
+/** The i18n key for an unusable legend name, or null when the name is usable. */
+export function legendRefreshInputError(name: string): string | null {
+  return normalizedLegendName(name) === null ? PLACEMENT_TABLES_LEGEND_REFRESH_INVALID_KEY : null;
 }
