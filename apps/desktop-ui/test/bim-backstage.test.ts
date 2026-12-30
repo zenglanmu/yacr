@@ -13,9 +13,11 @@ import { MECHANICAL_RIBBON_TABS } from '../src/domains/mechanical/ribbon.ts';
 import { SHELL_ACTIONS } from '../src/ribbon/actions.ts';
 import { SAVE_FAMILY_COMMANDS } from '../src/commands/save-embed.ts';
 import {
+  BACKSTAGE_DEFAULT_PAGE,
   BACKSTAGE_NAV,
   BIM_FILE_TAB_ID,
   isBackstageTab,
+  isBackstagePage,
   nextBackstageOpen,
   nextRibbonActiveTab,
 } from '../src/chrome/backstage.ts';
@@ -28,6 +30,7 @@ const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
 
 const EXPECTED_IDS = [
   'backstage.info',
+  'backstage.recent',
   'backstage.new',
   'backstage.open',
   'backstage.save',
@@ -40,6 +43,7 @@ const EXPECTED_IDS = [
 
 const EXPECTED_LABELS = [
   'fileinfo.title',
+  'start.recent',
   'qat.new',
   'file.open',
   'qat.save',
@@ -51,7 +55,8 @@ const EXPECTED_LABELS = [
 ];
 
 const EXPECTED_TOKENS = [
-  SHELL_ACTIONS.fileinfo,
+  'page:info',
+  'page:recent',
   'NEW',
   'OPEN',
   'SAVE',
@@ -211,7 +216,7 @@ test('the Backstage component dismisses on Escape, the backdrop, the close butto
 test('the backstage navigation uses shared item admission and dispatch (canCommand/runCommand/runAction)', async () => {
   const source = await readModule(COMPONENT);
   assert.ok(source.includes("import { itemEnabled, runItem, unavailable } from './item-unavailable.tsx';"));
-  assert.ok(source.includes("import { BACKSTAGE_NAV } from '../chrome/backstage.ts';"));
+  assert.ok(source.includes("import { BACKSTAGE_DEFAULT_PAGE, BACKSTAGE_NAV, isBackstagePage } from '../chrome/backstage.ts';"));
   assert.ok(source.includes('{BACKSTAGE_NAV.map(item => {'));
   assert.ok(source.includes('const enabled = itemEnabled(shell, item);'));
   assert.ok(source.includes('disabled={!enabled}'));
@@ -224,6 +229,20 @@ test('the backstage navigation uses shared item admission and dispatch (canComma
   assert.equal(source.includes('shell.runCommand'), false, 'dispatch stays in the shared helper');
   assert.equal(source.includes('shell.runAction'), false, 'dispatch stays in the shared helper');
 
+  // Info and Recent are page rows: clicking switches the content in place and
+  // never dispatches or closes; the overlay opens on the existing Info page.
+  assert.ok(source.includes('const [page, setPage] = useState<BackstagePage>(BACKSTAGE_DEFAULT_PAGE);'));
+  assert.ok(source.includes('if (isBackstagePage(item)) {'));
+  assert.ok(source.includes('onClick={() => setPage(item.page)}'));
+  assert.ok(source.includes("aria-current={active ? 'page' : undefined}"));
+  const pageBranch = between(
+    source,
+    'if (isBackstagePage(item)) {',
+    'const enabled = itemEnabled(shell, item);',
+  );
+  assert.equal(pageBranch.includes('onClose'), false, 'page rows switch the page without closing');
+  assert.equal(pageBranch.includes('runItem'), false, 'page rows never dispatch');
+
   const dispatcher = await readModule('components/item-unavailable.tsx');
   assert.ok(dispatcher.includes('if (item.action) return shell.runAction(item.action);'));
   assert.ok(dispatcher.includes('if (item.command) return shell.runCommand(item.command);'));
@@ -231,11 +250,28 @@ test('the backstage navigation uses shared item admission and dispatch (canComma
 });
 
 test('the navigation column keeps the reference order and real existing keys/actions/commands', () => {
+  assert.equal(BACKSTAGE_NAV.length, 10, 'nine existing rows plus the Recent page');
   assert.deepEqual(BACKSTAGE_NAV.map(item => item.id), EXPECTED_IDS);
   assert.deepEqual(BACKSTAGE_NAV.map(item => item.labelKey), EXPECTED_LABELS);
-  assert.deepEqual(BACKSTAGE_NAV.map(item => item.command ?? item.action), EXPECTED_TOKENS);
+  assert.deepEqual(
+    BACKSTAGE_NAV.map(item => (isBackstagePage(item) ? `page:${item.page}` : (item.command ?? item.action))),
+    EXPECTED_TOKENS,
+  );
+  assert.equal(BACKSTAGE_DEFAULT_PAGE, 'info', 'the existing Info page stays the default');
 
-  for (const item of BACKSTAGE_NAV) {
+  const pageRows = BACKSTAGE_NAV.filter(item => isBackstagePage(item));
+  assert.deepEqual(pageRows.map(item => item.id), ['backstage.info', 'backstage.recent']);
+  assert.deepEqual(pageRows.map(item => item.page), ['info', 'recent']);
+  for (const item of pageRows) {
+    assert.equal('action' in item, false, `${item.id} page row carries no action`);
+    assert.equal('command' in item, false, `${item.id} page row carries no command`);
+    assert.equal(item.pendingKey, undefined, `${item.id} is not a pending row`);
+    assert.equal(item.variants, undefined, `${item.id} has no invented caret rows`);
+    assert.equal(typeof item.icon, 'string');
+  }
+
+  const dispatchRows = BACKSTAGE_NAV.filter(item => !isBackstagePage(item));
+  for (const item of dispatchRows) {
     const hasAction = typeof item.action === 'string';
     const hasCommand = typeof item.command === 'string';
     assert.equal(hasAction !== hasCommand, true, `${item.id} carries exactly one dispatch token`);
@@ -244,8 +280,8 @@ test('the navigation column keeps the reference order and real existing keys/act
     assert.equal(typeof item.icon, 'string');
   }
 
-  const actions = BACKSTAGE_NAV.filter(item => item.action).map(item => item.action);
-  assert.deepEqual(actions, [SHELL_ACTIONS.fileinfo, SHELL_ACTIONS.options]);
+  const actions = dispatchRows.filter(item => item.action).map(item => item.action);
+  assert.deepEqual(actions, [SHELL_ACTIONS.options]);
   for (const action of actions) {
     assert.ok(Object.values(SHELL_ACTIONS).includes(action), `${action} is a real shell action token`);
   }
@@ -253,6 +289,58 @@ test('the navigation column keeps the reference order and real existing keys/act
     assert.ok(HOST_NAMES.includes(command), `${command} is in the host vocabulary mirror`);
   }
   assert.ok(SAVE_FAMILY_COMMANDS.includes('SAVEAS'), 'SAVEAS belongs to the save family');
+});
+
+test('the Recent page uses the real useRecentFiles list and admits opens like the StartPanel', async () => {
+  const source = await readModule(COMPONENT);
+  assert.ok(
+    source.includes("import { recentFileType, recentLastOpened, sortRecentEntries, useRecentFiles } from '../files/recent.ts';"),
+    'the component reuses the shared recent-files hook and formatters',
+  );
+  assert.ok(source.includes('function RecentFilesPage() {'));
+  assert.ok(source.includes('const recent = useRecentFiles();'));
+  assert.ok(source.includes("const canOpen = shell.canCommand('OPEN');"));
+  assert.ok(source.includes('const recentDisabled = shell.loading || !canOpen;'));
+  assert.ok(
+    source.includes("unavailableReasonKey('OPEN', { status: shell.status, pending: shell.pending })"),
+    'the refusal sentence uses the shared OPEN admission reason',
+  );
+  assert.ok(source.includes("command: t('file.open'),"), 'the refusal names the Open action');
+  assert.ok(source.includes('if (!recentDisabled) recent.open(entry);'), 'a held row never dispatches');
+  assert.ok(source.includes('const entries: readonly RecentFileEntry[] ='));
+  assert.ok(
+    source.includes("recent.state.kind === 'supported' ? sortRecentEntries(recent.state.entries) : [];"),
+    'the list comes only from the host answer, pinned rows first',
+  );
+
+  // Only the Recent page renders the list; the Info page stays the default.
+  assert.ok(source.includes('{page === \'recent\' ? ('));
+  assert.ok(source.includes('<RecentFilesPage />'));
+  assert.ok(source.includes("{page === 'recent' ? t('start.recent') : t('fileinfo.title')}"));
+
+  const recentPage = between(source, 'function RecentFilesPage() {', 'export function Backstage(');
+  assert.ok(recentPage.includes("recent.state.kind === 'loading'"));
+  assert.ok(recentPage.includes("recent.state.kind === 'unsupported'"));
+  assert.ok(recentPage.includes("recent.state.kind === 'failed'"));
+  assert.ok(recentPage.includes('entries.length === 0'));
+  assert.ok(recentPage.includes("t('start.recent_empty')"));
+  assert.ok(recentPage.includes("t('start.recent_unavailable')"));
+  assert.ok(recentPage.includes("t('start.recent_failed', { name: t('start.recent'), reason: recent.state.reason })"));
+  assert.ok(recentPage.includes("t('start.recent_failed', { name: recent.openError.name, reason: recent.openError.reason })"));
+  assert.ok(recentPage.includes("t('start.recent_open', { name: entry.displayName })"));
+  assert.ok(recentPage.includes("t('start.column_name')"));
+  assert.ok(recentPage.includes("t('start.column_file_type')"));
+  assert.ok(recentPage.includes("t('start.column_last_opened')"));
+  assert.ok(recentPage.includes('{entry.displayName}'));
+  assert.ok(recentPage.includes('{recentFileType(entry)}'));
+  assert.ok(recentPage.includes('{recentLastOpened(entry.openedAtMs)}'));
+  assert.ok(recentPage.includes('disabled={recentDisabled}'));
+  assert.ok(recentPage.includes('onClick={() => openRecent(entry)}'));
+  assert.equal(recentPage.includes('onClose'), false, 'opening a recent row never closes the backstage');
+  assert.equal(recentPage.includes('runItem'), false, 'a recent row is not a ribbon dispatch');
+  assert.equal(recentPage.includes('invoke('), false, 'the component performs no direct IPC');
+  assert.equal(/displayName:\s*['"`]/.test(recentPage), false, 'no entry is fabricated in the component');
+  assert.equal(/opaque:\s*['"`]/.test(recentPage), false, 'no opaque token is fabricated in the component');
 });
 
 test('every label and title reuses an existing catalog key in both locales and adds no new text', async () => {
@@ -263,7 +351,7 @@ test('every label and title reuses an existing catalog key in both locales and a
   const component = await readModule(COMPONENT);
   const model = await readModule(MODEL);
   const keys = new Set<string>(BACKSTAGE_NAV.map(item => item.labelKey));
-  for (const match of component.matchAll(/\bt\('([^']+)'\)/g)) keys.add(match[1]);
+  for (const match of component.matchAll(/\bt\('([^']+)'/g)) keys.add(match[1]);
   for (const key of [
     'domain.name.bim',
     'domain.name.cad2d',
@@ -333,7 +421,12 @@ test('every stylesheet rule is scoped to .backstage classes and pins the overlay
     '.backstage__surface',
     '.backstage__nav',
     '.backstage__nav-item',
+    '.backstage__nav-item.is-active',
     '.backstage__content',
+    '.backstage__recent-list',
+    '.backstage__recent-row',
+    '.backstage__recent-state',
+    '.backstage__recent-error',
   ]) {
     assert.ok(entries.some(entry => entry.selector === selector), `missing rule ${selector}`);
   }

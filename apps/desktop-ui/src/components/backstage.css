@@ -140,6 +140,12 @@
   background: var(--bim-pressed-bg, #d3e2ef);
 }
 
+.backstage__nav-item.is-active {
+  background: var(--bim-pressed-bg, #d3e2ef);
+  border-color: var(--bim-hover-edge, #b9c8d9);
+  font-weight: 600;
+}
+
 .backstage__nav-item:disabled {
   color: var(--text-disabled, #a6a6a6);
   cursor: not-allowed;
@@ -206,4 +212,176 @@
   margin: 4px 0 0;
   color: var(--text-muted, #6b7280);
   font-size: 12px;
+}
+
+/* Recent page: a real three-column list (Name / File Type / Last Opened) fed
+   by the host read. Every state shares one frame so switching loading /
+   unsupported / empty / failed does not shift the page. */
+.backstage__recent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.backstage__recent-error {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--danger, #b42318);
+  background: var(--field, #f6f8fa);
+  color: var(--danger, #b42318);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.backstage__recent-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 14px 12px;
+  border: 1px dashed var(--line-soft, #d8d8d8);
+  border-radius: var(--radius, 3px);
+  color: var(--text-muted, #6b7280);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.backstage__recent-state > .icon {
+  flex: none;
+}
+
+.backstage__recent-state p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.backstage__recent-state--loading {
+  align-items: center;
+  justify-content: center;
+}
+
+.backstage__recent-state--error {
+  border-style: solid;
+  border-left: 2px solid var(--danger, #b42318);
+  background: var(--field, #f6f8fa);
+  color: var(--danger, #b42318);
+}
+
+.backstage__recent-header,
+.backstage__recent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(56px, 0.6fr) minmax(104px, 0.8fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+
+.backstage__recent-header {
+  margin-top: 10px;
+  border-bottom: 1px solid var(--line-soft, #d8d8d8);
+  color: var(--text-muted, #6b7280);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.backstage__recent-header > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backstage__recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0 0;
+  list-style: none;
+}
+
+.backstage__recent-row {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: var(--radius, 3px);
+  background: transparent;
+  color: var(--text, #1f2328);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.backstage__recent-row:hover:not(:disabled) {
+  background: var(--row-hover, var(--bim-hover-bg, #e7edf3));
+  border-color: var(--line-soft, #d8d8d8);
+}
+
+.backstage__recent-row:active:not(:disabled) {
+  background: var(--pressed, var(--bim-pressed-bg, #d3e2ef));
+}
+
+.backstage__recent-row:focus-visible {
+  outline: 2px solid var(--focus, #2b7bb3);
+  outline-offset: 1px;
+}
+
+.backstage__recent-row:disabled {
+  color: var(--text-disabled, #a6a6a6);
+  cursor: not-allowed;
+}
+
+.backstage__recent-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.backstage__recent-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: 1px solid var(--line-soft, #d8d8d8);
+  border-radius: var(--radius, 3px);
+  background: var(--field, #f6f8fa);
+  color: var(--text-muted, #6b7280);
+}
+
+.backstage__recent-row:hover:not(:disabled) .backstage__recent-icon {
+  color: var(--accent-text, #2b7bb3);
+  border-color: var(--accent-strong, #2b7bb3);
+}
+
+.backstage__recent-row:disabled .backstage__recent-icon {
+  color: var(--text-disabled, #a6a6a6);
+  border-color: var(--line, #c9c9c9);
+  background: transparent;
+}
+
+.backstage__recent-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text, #1f2328);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.backstage__recent-type,
+.backstage__recent-opened {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted, #6b7280);
+  font-size: 11.5px;
 }
