@@ -331,11 +331,13 @@ export function buildShellValue({
           return;
         }
         // INTERFERE's create switch is a command-scoped session flag: the host
-        // has no interactive capture for INTERFERE, so it never echoes the value
-        // in `cad_status.tool.params`. The bar shows this admitted write instead
-        // (the same queue-admission meaning every other toggle has until its
-        // status echo arrives); a refused or failed write returned above and
-        // leaves the shown value untouched.
+        // has no interactive capture for INTERFERE, so it never echoes it in
+        // `cad_status.tool.params`. Its authoritative echo is now the host's
+        // `cad_status.toolParameters` projection (published on the next status),
+        // so this record is only the fallback for a host that does not publish
+        // that block yet — exactly like the pending echo every other toggle
+        // has until its status arrives. A refused or failed write returned above
+        // and leaves the shown value untouched.
         if (key === INTERFERE_CREATE_PARAMETER) recordInterfereCreateWrite(next);
       });
     },

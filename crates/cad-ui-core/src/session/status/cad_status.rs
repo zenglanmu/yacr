@@ -360,13 +360,15 @@ pub struct CadGripSuppression {
 /// exceptions: [`Self::opened_source`] (ADR-0041 D5, only for a reverse-engineered
 /// source), [`Self::make2d_progress`] (while a Make 2D job runs),
 /// [`Self::recovery_progress`] (while the recovery writer runs),
-/// [`Self::find_options`] (omitted without a document) and
-/// [`Self::grip_suppression`] (only while grips are suppressed). `error` is a
-/// technical, locale-neutral host string (a command/completion failure, resource
-/// or render diagnostic), never a localized UI label. `import_progress` carries
-/// the real live open progress (see [`CadImportProgress`]), `selection` the real
-/// current selection (see [`CadSelection`]) and `popup` the host's open modal
-/// popup (see [`CadPopup`]).
+/// [`Self::find_options`] (omitted without a document),
+/// [`Self::tool_parameters`] (omitted without a session — a live session always
+/// publishes the retained Flag set) and [`Self::grip_suppression`] (only while
+/// grips are suppressed). `error` is a technical, locale-neutral host string (a
+/// command/completion failure, resource or render diagnostic), never a
+/// localized UI label. `import_progress` carries the real live open progress
+/// (see [`CadImportProgress`]), `selection` the real current selection (see
+/// [`CadSelection`]) and `popup` the host's open modal popup (see
+/// [`CadPopup`]).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CadStatus {
@@ -657,6 +659,21 @@ pub struct CadStatus {
     pub images: Vec<CadImageStatus>,
     /// The active draw/measurement tool, or `null` when no capture is active.
     pub tool: Option<CadTool>,
+    /// The session-scoped **Flag** tool parameters (`cad_status.toolParameters`),
+    /// projected from the authoritative session parameter store, or **absent**
+    /// when the status is assembled without a session (probe/unsupported).
+    ///
+    /// A live session always publishes the full retained flag set: `alignScale`,
+    /// `arrayRotateItems`, `hatchDouble`, `breakFirstPoint`, `divideUseBlock`,
+    /// `divideAlignBlock` and `interfereCreate`, each the real stored value (its
+    /// documented default before any write; NEW/CLOSE reset them). The transient
+    /// dynamic-input lock keys are not part of this block, and numeric
+    /// parameters stay on `tool.params` while their capture is active.
+    /// `interfereCreate` is the first command-scoped consumer: INTERFERE has no
+    /// capture, so `tool` is `None` while the switch matters and the status-bar
+    /// control reads this projection instead of a local mirror.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_parameters: Option<CadToolParameters>,
     /// Whether idle pointer movement previews (tints) the entity under the
     /// cursor. Session/display state only; defaults to `true`, matching
     /// AutoCAD's `SELECTIONPREVIEW` initial `3` (on when no command is active),

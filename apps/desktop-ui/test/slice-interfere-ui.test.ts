@@ -28,6 +28,7 @@ import {
   resetInterfereCreate,
   subscribeInterfereCreate,
 } from '../src/tools/interference-create.ts';
+import { parseCadStatus } from '../src/cad/cad-status.ts';
 import { HOST_NAMES, readCatalog, readModule } from './helpers.ts';
 
 setCommandCatalog(HOST_NAMES);
@@ -259,6 +260,102 @@ test('the interfereCreate view mirrors the flag and the command admission gate',
   assert.equal(interferenceCreateView(true, null).value, false);
 });
 
+test('the host cad_status projection is authoritative and the accepted write is the fallback', () => {
+  resetInterfereCreate();
+  try {
+    // No projection, no write: the host's documented default (off).
+    assert.equal(interfereCreateEnabled(), false);
+    assert.equal(interfereCreateEnabled(null), false);
+    assert.equal(interfereCreateEnabled({}), false);
+    assert.equal(interfereCreateEnabled({ toolParameters: {} }), false);
+
+    // An accepted write is visible while the host publishes no block/key.
+    recordInterfereCreateWrite(true);
+    assert.equal(interfereCreateEnabled(), true);
+    assert.equal(interfereCreateEnabled({}), true, 'an absent block keeps the accepted write');
+    assert.equal(
+      interfereCreateEnabled({ toolParameters: {} }),
+      true,
+      'an absent key keeps the accepted write',
+    );
+
+    // The published projection wins over the fallback in both directions, so a
+    // refresh shows the real session value (including a NEW/CLOSE reset).
+    assert.equal(interfereCreateEnabled({ toolParameters: { interfereCreate: false } }), false);
+    assert.equal(interfereCreateEnabled({ toolParameters: { interfereCreate: true } }), true);
+    recordInterfereCreateWrite(false);
+    assert.equal(
+      interfereCreateEnabled({ toolParameters: { interfereCreate: true } }),
+      true,
+      'the real session value beats a stale accepted write',
+    );
+    // A non-boolean projection is not evidence of "on": the fallback is used.
+    assert.equal(interfereCreateEnabled({ toolParameters: { interfereCreate: 'yes' } }), false);
+  } finally {
+    resetInterfereCreate();
+  }
+});
+
+test('toolParameters parses tolerantly when absent and strictly when present', () => {
+  const baseStatus = {
+    documentLabel: 'plan.dwg', entityCount: 1, loading: false, importProgress: null,
+    error: null, canOpen: true, canNew: true, gridEnabled: true, snapGridEnabled: false,
+    snapSpacing: 10, orthoEnabled: false, iblEnabled: false, canSave: true, canPlot: true, canFit: true,
+    backend: null, adapter: null, camera: null, importCount: 0, frameCount: 0,
+    cursorWorld: null,
+    selection: { count: 0, empty: true, rows: [], mixedKeys: [] },
+  };
+  // Absent = not published (older host / no session): tolerated as undefined.
+  assert.equal(parseCadStatus({ ...baseStatus }).toolParameters, undefined);
+  // A present block carries real booleans; missing keys (an older host's
+  // smaller flag set) and unknown boolean keys are tolerated.
+  assert.deepEqual(
+    parseCadStatus({ ...baseStatus, toolParameters: { interfereCreate: true, alignScale: false } }).toolParameters,
+    { interfereCreate: true, alignScale: false },
+  );
+  assert.deepEqual(parseCadStatus({ ...baseStatus, toolParameters: {} }).toolParameters, {});
+  assert.deepEqual(
+    parseCadStatus({ ...baseStatus, toolParameters: { futureFlag: true } }).toolParameters,
+    { futureFlag: true },
+  );
+  // A malformed block is a contract violation, never coerced into a switch state.
+  for (const block of [
+    null, [], 'on', 1,
+    { interfereCreate: 1 }, { interfereCreate: 'true' }, { interfereCreate: 0 },
+    { interfereCreate: null }, { alignScale: 'false' }, { futureFlag: 'on' },
+  ]) {
+    assert.throws(
+      () => parseCadStatus({ ...baseStatus, toolParameters: block }),
+      /CAD_STATUS_INVALID/,
+      JSON.stringify(block),
+    );
+  }
+});
+
+test('an accepted toggle records the fallback and the next host projection is the shown value', async () => {
+  resetInterfereCreate();
+  try {
+    const calls = [];
+    const accepted = await setToolParameterFlag(
+      async (...args) => { calls.push(args); return { accepted: true }; },
+      'interfereCreate',
+      true,
+    );
+    assert.deepEqual(accepted, { kind: 'accepted' });
+    assert.deepEqual(calls, [['cad_set_tool_parameter', { parameter: 'interfereCreate', flag: true }]]);
+    // The shell records the accepted write for the unpublished-status fallback.
+    recordInterfereCreateWrite(true);
+    assert.equal(interfereCreateEnabled({}), true, 'the fallback shows the accepted write');
+    // The host's published projection is authoritative once its status lands in
+    // both directions: the written value first, then the real session value
+    // after a reset (NEW/CLOSE) — never the stale accepted write.
+    assert.equal(interfereCreateEnabled({ toolParameters: { interfereCreate: true } }), true);
+    assert.equal(interfereCreateEnabled({ toolParameters: { interfereCreate: false } }), false);
+  } finally {
+    resetInterfereCreate();
+  }
+});
+
 test('only an accepted write changes the shown switch, starting from off', () => {
   resetInterfereCreate();
   assert.equal(interfereCreateEnabled(), false);
@@ -296,6 +393,7 @@ test('the status bar renders the switch and the shell records only accepted writ
   assert.ok(bar.includes("interferenceCreateView(shell.canCommand('INTERFERE'), interfereOn)"));
   assert.ok(bar.includes('subscribeInterfereCreate'));
   assert.ok(bar.includes('interfereCreateEnabled'));
+  assert.ok(bar.includes('() => interfereCreateEnabled(shell.status)'), 'the bar reads the host projection');
   assert.ok(bar.includes('useSyncExternalStore('));
   // It renders only with a drawing open and uses the shared `ParameterFlag`
   // row through the one toggle channel.
@@ -312,5 +410,6 @@ test('the status bar renders the switch and the shell records only accepted writ
   // leaves the shown value untouched.
   assert.ok(shell.includes('setToolParameterFlag(invoke, key, next)'));
   assert.ok(shell.includes('if (key === INTERFERE_CREATE_PARAMETER) recordInterfereCreateWrite(next);'));
+  assert.ok(shell.includes("if (result.kind !== 'accepted')"), 'a refused/failed toggle returns before recording');
   assert.ok(shell.includes("import {\n  INTERFERE_CREATE_PARAMETER,\n  recordInterfereCreateWrite,\n} from '../tools/interference-create.ts';"));
 });

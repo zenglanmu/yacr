@@ -196,10 +196,14 @@ export const TOOL_PARAMETERS: ToolParameterMap = Object.freeze({
  * `interfereCreate` is the first such session parameter: `INTERFERE` reads it
  * when it runs (`ToolParameter::InterfereCreate`, a `Flag` whose default is off)
  * and the host never projects it in `tool.params`, because there is no active
- * tool to attach it to. It is still written through the same one
- * `cad_set_tool_parameter {parameter, flag}` channel and uses the same `'flag'`
- * spec kind, so its control is the same `ParameterFlag` row as an active-tool
- * toggle (see `tools/interference-create.ts`).
+ * tool to attach it to. Since round 60 the host publishes the session's retained
+ * Flag set on `cad_status.toolParameters` (`interfereCreate` among the seven
+ * flags), and that projection is the authoritative value the control reads; a
+ * host that omits the block falls back to the last accepted write. It is still
+ * written through the same one `cad_set_tool_parameter {parameter, flag}`
+ * channel and uses the same `'flag'` spec kind, so its control is the same
+ * `ParameterFlag` row as an active-tool toggle (see
+ * `tools/interference-create.ts`).
  */
 export const SESSION_TOOL_PARAMETERS: Readonly<Record<string, ToolParameterOwner>> = Object.freeze({
   INTERFERE: { command: 'INTERFERE', keys: ['interfereCreate'] },

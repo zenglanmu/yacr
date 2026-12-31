@@ -324,7 +324,9 @@ export const TOOL_PARAMETER_SPECS_GEOMETRY: ToolParameterSpecMap = Object.freeze
   // boolean flag, default off, read by INTERFERE when it runs and written
   // through the one `cad_set_tool_parameter {parameter, flag}` channel. The
   // command is a zero-capture row (it acts on the current selection at once),
-  // so no `cad_status.tool.params` field ever projects it; the owner is
+  // so no `cad_status.tool.params` field ever projects it; since round 60 the
+  // host publishes it in `cad_status.toolParameters` (the session's retained
+  // Flag set), which the control reads as its authoritative value. The owner is
   // `SESSION_TOOL_PARAMETERS.INTERFERE` rather than a `draw.*` tool key, and
   // the control is built by `tools/interference-create.ts` from this spec. The
   // wire key is the host's machine key `interfereCreate`

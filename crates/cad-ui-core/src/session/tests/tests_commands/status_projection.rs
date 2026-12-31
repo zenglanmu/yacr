@@ -19,6 +19,7 @@ mod grips_projection;
 mod keynote_library_projection;
 mod project_info_projection;
 mod sheet_format_projection;
+mod tool_parameters_projection;
 mod view_filter_projection;
 mod view_template_projection;
 mod workset_projection;
@@ -102,6 +103,13 @@ pub(crate) use sheet_format_projection::{
     sheet_format_is_absent_without_a_document,
     sheet_format_is_the_drawn_standard_frame_of_the_active_sheet,
     sheet_format_projects_ansi_formats,
+};
+pub(crate) use tool_parameters_projection::{
+    a_live_session_publishes_every_retained_flag_at_its_default,
+    a_status_without_a_session_omits_the_tool_parameters_block,
+    new_and_close_reset_the_projected_flags_to_their_defaults,
+    setting_interfere_create_projects_the_new_value_and_other_writes_leave_it_alone,
+    the_projection_covers_exactly_the_retained_flag_parameters,
 };
 pub(crate) use view_filter_projection::{
     view_filters_is_absent_without_a_document, view_filters_is_absent_without_a_view_filter_table,

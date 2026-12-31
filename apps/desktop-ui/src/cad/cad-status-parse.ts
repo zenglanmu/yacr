@@ -536,6 +536,23 @@ export function parseCadStatus(value: unknown): CadStatus {
   if (!(status.cursorWorld === null || isWorldPoint(status.cursorWorld))) {
     throw Error('CAD_STATUS_INVALID');
   }
+  // The session-scoped Flag tool parameters (`cad_status.toolParameters`) are
+  // optional for an older host or a no-session status, but a present block is a
+  // flat map of flag machine keys to real booleans: a non-object, an array,
+  // `null` or any non-boolean value is a contract violation, never coerced into
+  // a guessed switch state. Missing keys (an older host's smaller flag set) and
+  // unknown boolean keys are tolerated.
+  if (status.toolParameters !== undefined) {
+    const parameters = status.toolParameters;
+    if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+    for (const value of Object.values(parameters as Record<string, unknown>)) {
+      if (typeof value !== 'boolean') {
+        throw Error('CAD_STATUS_INVALID');
+      }
+    }
+  }
   // The active-tool block is `null`/absent when no tool runs, and an object when
   // one does. Its text-step flag (ADR 0019 A.2) is optional for older hosts, but
   // a present value must be a real boolean: a truthy non-boolean must never open

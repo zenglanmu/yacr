@@ -257,15 +257,19 @@ export function StatusBar() {
     ? []
     : toolParameterViews(shell.status, shell.canCommand, shell.toolParameterPending as ToolParameterPending | null);
   // INTERFERE's create switch is a command-scoped session flag (`interfereCreate`)
-  // with no active capture to project it: the bar shows the last value the
-  // parameter IPC accepted (`tools/interference-create.ts`) and sends every
-  // toggle through the same `shell.toggleToolParameter` channel. It renders
-  // only with a drawing open and is disabled with its own hint until INTERFERE
-  // is admitted (`shell.canCommand`), exactly like an active-tool parameter row.
+  // with no active capture to attach it to `tool.params`. The host publishes it
+  // in `cad_status.toolParameters` (the session's retained Flag set), and that
+  // projection is the authoritative shown value: a refresh shows the real
+  // session value (including the reset NEW/CLOSE causes). The store subscription
+  // only re-reads the unpublished-status fallback (`tools/interference-create.ts`,
+  // the last accepted write) when the block/key is absent. Every toggle goes
+  // through the same `shell.toggleToolParameter` channel. The row renders only
+  // with a drawing open and is disabled with its own hint until INTERFERE is
+  // admitted (`shell.canCommand`), exactly like an active-tool parameter row.
   const interfereOn = useSyncExternalStore(
     subscribeInterfereCreate,
-    interfereCreateEnabled,
-    interfereCreateEnabled,
+    () => interfereCreateEnabled(shell.status),
+    () => interfereCreateEnabled(shell.status),
   );
   const interfereCreate = shell.documentVisible
     ? interferenceCreateView(shell.canCommand('INTERFERE'), interfereOn)

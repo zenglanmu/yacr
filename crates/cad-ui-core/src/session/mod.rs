@@ -323,9 +323,9 @@ pub use self::status::{
     CadSelectedInsertAttributesStatus, CadSelection, CadSelectionRow, CadSpecVisibility, CadStatus,
     CadStatusViewport, CadSystemVariableStatus, CadTableStyleBorderStatus,
     CadTableStyleBordersStatus, CadTableStyleColorStatus, CadTableStyleRowStatus,
-    CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool, CadToolParams, CadUcs,
-    CadUnits, CadViewCameraStatus, CadViewCrop, CadViewOrientation, CadViewRange, CadViewStatus,
-    CadViewWorkPlaneStatus, CadWeldProfileStatus, OpenedSource,
+    CadTableStyleStatus, CadTextStyleStatus, CadTitleField, CadTool, CadToolParameters,
+    CadToolParams, CadUcs, CadUnits, CadViewCameraStatus, CadViewCrop, CadViewOrientation,
+    CadViewRange, CadViewStatus, CadViewWorkPlaneStatus, CadWeldProfileStatus, OpenedSource,
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;

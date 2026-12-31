@@ -4,6 +4,7 @@
 //! type is re-exported there under its original name, so every existing path and
 //! serde shape is unchanged.
 
+use cad_app::ToolParameter;
 use serde::Serialize;
 
 /// The creation-time boundary-option summary of a live `HatchPick` capture
@@ -181,4 +182,64 @@ pub struct CadToolParams {
     /// EXTRUDE/EXTRUDECUT's mid-plane flag (`0` one side, `1` both sides),
     /// projected only while an EXTRUDE capture is active; `null` otherwise.
     pub extrude_symmetric: Option<f64>,
+}
+
+/// The session-scoped **Flag** tool parameters (`cad_status.toolParameters`).
+///
+/// Projected from the authoritative `cad_app::SessionState` parameter store for
+/// every retained [`ToolParameter`] whose kind is a flag — the same seven flags
+/// the session keeps between commands, each at its documented default before
+/// any write. The transient dynamic-input lock keys (`dynLock*`, intercepted by
+/// the session before the store) are not part of this block, and no numeric
+/// parameter is published here: numeric values stay on `tool.params` while
+/// their capture is active.
+///
+/// `interfereCreate` is the first command-scoped consumer: INTERFERE has no
+/// interactive capture, so `cad_status.tool` is `None` while the flag matters
+/// and `tool.params` can never carry it. A live session always publishes this
+/// block (the documented defaults before any write, so a refresh shows the real
+/// session value and a NEW/CLOSE resets it); a status assembled without a
+/// session (`unsupported_status`) omits it entirely.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadToolParameters {
+    /// ALIGN's scale flag (`alignScale`, default `false`).
+    pub align_scale: bool,
+    /// ARRAYPOLAR's rotate-items flag (`arrayRotateItems`, default `false`).
+    pub array_rotate_items: bool,
+    /// HATCH's `HPDOUBLE` flag (`hatchDouble`, default `false`).
+    pub hatch_double: bool,
+    /// BREAK's `F` first-point flag (`breakFirstPoint`, default `false`).
+    pub break_first_point: bool,
+    /// DIVIDE's block option (`divideUseBlock`, default `false`).
+    pub divide_use_block: bool,
+    /// DIVIDE's block-align option (`divideAlignBlock`, default `false`).
+    pub divide_align_block: bool,
+    /// INTERFERE's "Create interference solids?" answer (`interfereCreate`,
+    /// default `false`; `true` creates one exact intersection solid per
+    /// overlapping pair).
+    pub interfere_create: bool,
+}
+
+impl CadToolParameters {
+    /// Project the retained Flag parameters from the authoritative session store.
+    ///
+    /// Each field is the real stored value; the store validates every write
+    /// against the parameter's kind, so a projected flag always reads a
+    /// `ToolValue::Flag`. Every projected flag's documented default is `false`,
+    /// so that is the honest fallback for the unreachable wrong-kind case and
+    /// never invents `true`.
+    pub(in crate::session) fn project(session: &cad_app::SessionState) -> Self {
+        let flag =
+            |parameter: ToolParameter| session.tool_parameter(parameter).flag().unwrap_or(false);
+        Self {
+            align_scale: flag(ToolParameter::AlignScale),
+            array_rotate_items: flag(ToolParameter::ArrayRotateItems),
+            hatch_double: flag(ToolParameter::HatchDouble),
+            break_first_point: flag(ToolParameter::BreakFirstPoint),
+            divide_use_block: flag(ToolParameter::DivideUseBlock),
+            divide_align_block: flag(ToolParameter::DivideAlignBlock),
+            interfere_create: flag(ToolParameter::InterfereCreate),
+        }
+    }
 }
