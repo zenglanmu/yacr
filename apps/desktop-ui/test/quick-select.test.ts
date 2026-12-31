@@ -140,6 +140,12 @@ test('the command builder emits the exact host structured QSELECT line', () => {
   // A double quote has no escape in the host tokenizer: refused before IPC.
   assert.equal(quickSelectErrorKey(draft({ value: 'A"B' })), 'properties.quick_select.quote_unsupported');
   assert.equal(quickSelectCommand(draft({ value: 'A"B' })), null);
+  // The host tokenizer treats unquoted parentheses as standalone tokens while
+  // the chrome tokenizer does not; the builder quotes them so the line reaches
+  // the host as one value.
+  assert.equal(quickSelectCommand(draft({ value: 'A(B)C' })), 'QSELECT COLOR = "A(B)C"');
+  assert.equal(quickSelectCommand(draft({ value: 'A)B' })), 'QSELECT COLOR = "A)B"');
+  assert.equal(quickSelectCommand(draft({ value: '(A B)' })), 'QSELECT COLOR = "(A B)"');
 });
 
 test('frontend admission accepts the legacy and structured QSELECT forms', () => {
@@ -155,6 +161,7 @@ test('frontend admission accepts the legacy and structured QSELECT forms', () =>
     'TYPE = LINE EXCLUDE SELECTION',
     'SPACE = Model APPEND',
     'LINETYPESCALE <= 2 SELECTION',
+    'COLOR = "A(B)C"',
   ]) {
     assert.equal(parse(ok), true, ok);
   }
@@ -177,9 +184,11 @@ test('the dialog follows the AutoCAD 2024 field order and disables unmodeled con
   assert.ok(dialog.includes('document.body'));
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
-  assert.ok(dialog.includes("window.addEventListener('keydown', onKeyDown, true)"));
-  assert.ok(dialog.includes("event.key !== 'Escape'"));
-  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(dialog.includes("import { useConfirmDialogFocus } from './confirm-focus.ts';"));
+  assert.ok(dialog.includes('useConfirmDialogFocus({ dialog: dialogRef, initial: valueRef }, requestClose)'));
+  assert.ok(dialog.includes('const requestClose = useCallback'));
+  assert.ok(dialog.includes('if (busy) return;'));
+  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}'));
   assert.ok(dialog.includes('quickSelectCommand(draft)'));
   assert.ok(dialog.includes('shell.canCommand(command)'));
   assert.ok(dialog.includes('DOCUMENT_SCOPED_COMMANDS'));

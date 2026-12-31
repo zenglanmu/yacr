@@ -211,8 +211,11 @@ export function quickSelectErrorKey(draft: QuickSelectDraft): string | null {
 
 /**
  * The exact command line for one draft, or `null` when the draft is invalid.
- * A value with whitespace is double-quoted (the host tokenizer preserves quoted
- * runs); an embedded quote is refused before reaching the host.
+ * A value with whitespace or parentheses is double-quoted: the host tokenizer
+ * preserves quoted runs, while an unquoted `(`/`)` is a standalone token and
+ * would split the value (the chrome tokenizer does not split parentheses, so
+ * the dialog must quote them before admission). An embedded quote is refused
+ * before reaching the host.
  *
  * `include` maps to no modifier (or `APPEND` when the checkbox is on);
  * `exclude` maps to `EXCLUDE` (append is ignored because the grammar allows
@@ -221,7 +224,7 @@ export function quickSelectErrorKey(draft: QuickSelectDraft): string | null {
 export function quickSelectCommand(draft: QuickSelectDraft): string | null {
   if (quickSelectErrorKey(draft) !== null) return null;
   const rawValue = draft.operator === '*' ? '*' : draft.value.trim();
-  const valueToken = /\s/.test(rawValue) ? `"${rawValue}"` : rawValue;
+  const valueToken = /[\s()]/.test(rawValue) ? `"${rawValue}"` : rawValue;
   let line = `QSELECT ${draft.property} ${draft.operator} ${valueToken}`;
   if (draft.method === 'exclude') line += ' EXCLUDE';
   else if (draft.append) line += ' APPEND';
