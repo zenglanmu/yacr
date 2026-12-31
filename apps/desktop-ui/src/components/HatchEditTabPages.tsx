@@ -30,6 +30,20 @@ export function HatchEditGradientPage({
   effectiveFill,
   update,
 }: HatchEditGradientPageProps) {
+  const disabledTitle = busy
+    ? t('linux.busy')
+    : !hasDocument
+      ? t('hatch_edit.no_document')
+      : undefined;
+  const gradient = edit.gradient;
+  const gradientText = gradient === null
+    ? null
+    : t('hatch_edit.gradient_stored', {
+      name: gradient.name,
+      mode: t(gradient.twoColor
+        ? 'hatch_edit.gradient.two_color'
+        : 'hatch_edit.gradient.one_color'),
+    });
   return (
     <>
       <Group title={t('hatch_edit.group.fill_type')}>
@@ -39,6 +53,7 @@ export function HatchEditGradientPage({
             size="xs"
             pressed={effectiveFill === 'solid'}
             disabled={busy || !hasDocument}
+            title={disabledTitle}
             onClick={() => update({ fill: 'solid' })}
           >
             {t('ribbon.hatch.create.type_solid')}
@@ -48,20 +63,14 @@ export function HatchEditGradientPage({
             size="xs"
             pressed={effectiveFill === 'gradient'}
             disabled={busy || !hasDocument}
+            title={disabledTitle}
             onClick={() => update({ fill: 'gradient' })}
           >
             {t('ribbon.hatch.create.type_gradient')}
           </Button>
         </div>
-        {edit.gradient !== null ? (
-          <p className="hatch-edit__gradient">
-            {t('hatch_edit.gradient_stored', {
-              name: edit.gradient.name,
-              mode: t(edit.gradient.twoColor
-                ? 'hatch_edit.gradient.two_color'
-                : 'hatch_edit.gradient.one_color'),
-            })}
-          </p>
+        {gradientText !== null ? (
+          <p className="hatch-edit__gradient" title={gradientText}>{gradientText}</p>
         ) : null}
       </Group>
 

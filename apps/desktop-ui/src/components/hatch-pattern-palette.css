@@ -53,8 +53,10 @@
 }
 .hatch-palette__body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   min-height: 0;
   padding: 10px 12px;
   overflow-y: auto;
@@ -80,14 +82,19 @@
 .hatch-palette__tabs {
   display: flex;
   gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 1px solid var(--line);
 }
 .hatch-palette__tab {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 5px;
   min-width: 0;
   height: 24px;
+  min-height: 24px;
   padding: 0 9px;
   color: var(--text-muted);
   font-family: var(--font-ui);
@@ -118,11 +125,14 @@
 }
 .hatch-palette__form {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   min-height: 0;
 }
 .hatch-palette__panel {
+  min-width: 0;
   min-height: 132px;
   max-height: 232px;
   padding: 4px;
@@ -137,6 +147,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   min-height: 24px;
   padding: 2px 8px;
   color: var(--text);
@@ -181,6 +192,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
   padding: 8px 10px;
   background: var(--chrome-3);
   border: 1px solid var(--line-soft);
@@ -219,6 +231,7 @@
   font-family: var(--font-ui);
   font-size: 10.5px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .hatch-palette__note {
   margin: 0;
@@ -230,8 +243,12 @@
 .hatch-palette__footer {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
   padding: 6px 2px 0;
   border-top: 1px solid var(--line-soft);
 }
 .hatch-palette__spacer { flex: 1 1 auto; }
+.hatch-palette .ui-button { min-height: 22px; }
+.hatch-palette .ui-icon-button { min-width: 22px; min-height: 22px; }

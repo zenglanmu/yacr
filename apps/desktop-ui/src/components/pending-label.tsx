@@ -28,7 +28,7 @@ export function pendingLabel(id: string): string {
 export function Row({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
   return (
     <div className="hatch-edit__row">
-      <span className="hatch-edit__label">{label}</span>
+      <span className="hatch-edit__label" title={label}>{label}</span>
       <div className="hatch-edit__control">{children}</div>
     </div>
   );
