@@ -20,6 +20,7 @@ import { DESIGN_CENTER_INSERT_ARGUMENT_COMMANDS } from './argument-design-center
 import { DRAWING_SHEET_ARGUMENT_COMMANDS } from './argument-drawing-sheet-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
 import { WBLOCK_ARGUMENT_COMMANDS } from './argument-wblock-grammar.ts';
+import { SPLINEDIT_ARGUMENT_COMMANDS } from './argument-splinedit-grammar.ts';
 import { DIM_ARC_JOG_ARGUMENT_COMMANDS } from './argument-dim-arc-jog-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
 import { BOM_ARGUMENT_COMMANDS, MECHANICAL_DRAWING_ARGUMENT_COMMANDS } from './argument-bom-grammar.ts';
@@ -449,6 +450,9 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // block-definition export; the interactive prompts stay a named refusal.
   // Inserted right after PUBLISH to match the Rust `ARGUMENT_SELECTORS` order.
   ...WBLOCK_ARGUMENT_COMMANDS,
+  // `SPLINEDIT <option>` typed NURBS edits (the host remains the semantic
+  // authority); inserted after WBLOCK to match the Rust ARGUMENT_SELECTORS.
+  ...SPLINEDIT_ARGUMENT_COMMANDS,
   // `DIMARC` / `DIMJOGGED` typed numeric forms (the host remains the semantic
   // authority); inserted after WBLOCK to match the Rust ARGUMENT_SELECTORS.
   ...DIM_ARC_JOG_ARGUMENT_COMMANDS,

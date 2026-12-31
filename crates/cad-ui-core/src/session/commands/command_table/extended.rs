@@ -277,6 +277,8 @@ pub(super) const ROWS: &[Row] = &[
         "-BREPLACE",
         CommandId::Extended(ExtendedCommandId::DashBReplace),
     ),
+    // SPLINEDIT is a typed argument command over one selected model-space
+    // SPLINE: bounded real NURBS edits (R58).
     (
         "SPLINEDIT",
         CommandId::Extended(ExtendedCommandId::SplineEdit),

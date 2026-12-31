@@ -225,6 +225,10 @@ impl CadSession {
             // block definition to a standalone file through the connector
             // export and the host named-file channel (the drawing is untouched).
             "WBLOCK" | "-WBLOCK" => self.wblock_argument(selector, argument, text),
+            // `SPLINEDIT <option>`: bounded NURBS edits of the one selected
+            // model-space SPLINE; the host owns the selection and geometry
+            // refusals (the bare selector keeps its named refusal).
+            super::super::splinedit::SPLINEDIT_SELECTOR => self.splinedit_argument(argument, text),
             // The 2026-11-07 view batch: named views and the camera direction.
             // `-VIEW` normalises to `VIEW` before this dispatch, so it lands on
             // the same arm.

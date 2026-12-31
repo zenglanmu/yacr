@@ -85,6 +85,7 @@ mod recovery_progress;
 mod reference_status;
 mod scene_load;
 mod section_arguments;
+mod splinedit;
 mod walk_arguments;
 // Typed WBLOCK/-WBLOCK block-definition export (session grammar + host write).
 mod wblock;

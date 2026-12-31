@@ -164,6 +164,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // typed block-to-file form (bare selectors keep their refusal).
             "WBLOCK",
             "-WBLOCK",
+            // `SPLINEDIT <option>`: bounded typed NURBS edits of one selected
+            // SPLINE — MOVE/ADD/DELETE/CLOSE/OPEN/REVERSE/WEIGHT (R58).
+            "SPLINEDIT",
             // `DIMARC` / `DIMJOGGED`: the arc-length and jogged large-radius
             // dimension typed forms (R56).
             "DIMARC",

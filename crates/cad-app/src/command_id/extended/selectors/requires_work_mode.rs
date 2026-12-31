@@ -26,6 +26,9 @@ impl ExtendedCommandId {
                 // DIMARC/DIMJOGGED create one Dimension entity each.
                 | Self::DimArc
                 | Self::DimJogged
+                // SPLINEDIT rewrites one selected SPLINE row (control frame,
+                // weights, closed flag) in one transaction / one undo step.
+                | Self::SplineEdit
                 // Wave 9's MULTILEADER edits and the TOLERANCE frame write rows;
                 // `MLEDIT`/`-MLEDIT` edit the two-LINE subset of a multiline.
                 | Self::MLeaderAlign

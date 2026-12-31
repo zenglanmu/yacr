@@ -216,7 +216,11 @@ pub enum ExtendedCommandId {
     BReplace,
     /// `-BREPLACE`: the command-line spelling of the same refusal.
     DashBReplace,
-    /// `SPLINEDIT`: no NURBS edit surface.
+    /// `SPLINEDIT`: bounded typed NURBS edits of one selected model-space
+    /// SPLINE (`app_splinedit`): `MOVE`, `ADD`, `DELETE`, `CLOSE`, `OPEN`,
+    /// `REVERSE` and `WEIGHT`; `ELEVATE`/`FIT` keep a named
+    /// `splinedit.unsupported` refusal; the bare selector refuses
+    /// `splinedit.argument`.
     SplineEdit,
     /// `MLEDIT`: the two-LINE subset of multiline editing
     /// (`app_drawing::mledit`).

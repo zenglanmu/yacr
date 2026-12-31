@@ -158,12 +158,15 @@ impl Application {
             ExtendedCommandId::WBlock | ExtendedCommandId::DashWBlock => {
                 self.wblock_command(session, command, ext)?
             }
+            // Typed `SPLINEDIT <option>`: one selected model-space SPLINE, one
+            // transaction / one undo step per real edit. The bare selector
+            // keeps the named `splinedit.argument` refusal.
+            ExtendedCommandId::SplineEdit => self.spline_edit_command(session, command, ext)?,
             // Wave 4 named refusals: a stable `Unsupported` reason per name.
             ExtendedCommandId::BScale
             | ExtendedCommandId::BlockReplace
             | ExtendedCommandId::BReplace
             | ExtendedCommandId::DashBReplace
-            | ExtendedCommandId::SplineEdit
             | ExtendedCommandId::Region
             | ExtendedCommandId::BSave
             | ExtendedCommandId::BSaveAs => self.extended_refusal4(command, ext)?,

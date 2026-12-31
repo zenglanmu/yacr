@@ -1,6 +1,10 @@
 //! Wave 4 named-refusal contracts: `BSCALE`, `BLOCKREPLACE`, `BREPLACE`,
-//! `-BREPLACE`, `SPLINEDIT`, `REGION`, `WBLOCK`, `-WBLOCK`, `BSAVE`,
-//! `BSAVEAS`.
+//! `-BREPLACE`, `REGION`, `WBLOCK`, `-WBLOCK`, `BSAVE`, `BSAVEAS`.
+//!
+//! `SPLINEDIT` graduated on 2027-01-01 to bounded real NURBS edits
+//! (`app_splinedit`): its contracts live in `tests::splinedit`; the bare
+//! selector answers `splinedit.argument` and the unimplemented `ELEVATE`/`FIT`
+//! options keep `splinedit.unsupported`.
 //!
 //! `BURST` graduated on 2026-11-24 (ADR-0055 M3): it is the EXPLODE
 //! decomposition plus attribute-value-to-TEXT conversion and is no longer part
@@ -28,7 +32,7 @@
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 10] = [
+const REFUSALS: [(ExtendedCommandId, &str); 9] = [
     (
         ExtendedCommandId::BScale,
         "bscale.unsupported: BSCALE needs a factor and an insertion reference; use SCALE on the \
@@ -48,10 +52,6 @@ const REFUSALS: [(ExtendedCommandId, &str); 10] = [
         ExtendedCommandId::DashBReplace,
         "-breplace.unsupported: BREPLACE needs two block definitions; this build has no \
          block-replace editor",
-    ),
-    (
-        ExtendedCommandId::SplineEdit,
-        "splinedit.unsupported: this build has no NURBS edit surface",
     ),
     (
         ExtendedCommandId::Region,

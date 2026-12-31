@@ -134,6 +134,7 @@ mod shell_settings;
 mod snap_grid;
 mod solid_arguments;
 mod space_argument;
+mod splinedit;
 mod standard_view;
 mod status_projection;
 mod style_arguments;

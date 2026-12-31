@@ -127,7 +127,7 @@ test('the round-23 command is host-admitted, catalogued, BIM-owned and in the ar
     ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command],
     `${ROW.command} shares the architecture grammar row`,
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 432, 'the argument table now has 432 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 433, 'the argument table now has 433 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'PROJECTINFO');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'ASSEMBLY');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'FAMILYTYPE');
