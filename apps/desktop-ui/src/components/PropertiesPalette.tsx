@@ -431,7 +431,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
               title={t('properties.topbar.object_type')}
             >
               <Icon name="select" size={12} className="properties__context-icon" />
-              <span className="properties__context-label">{contextLabel}</span>
+              <span className="properties__context-label" title={contextLabel}>{contextLabel}</span>
             </output>
             <span className="properties__head-actions">
               <Button
@@ -495,7 +495,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
             title={t('properties.topbar.object_type')}
           >
             <Icon name="select" size={12} className="properties__context-icon" />
-            <span className="properties__context-label">{contextLabel}</span>
+            <span className="properties__context-label" title={contextLabel}>{contextLabel}</span>
           </output>
           <span className="properties__topbar-actions">
             <IconButton
@@ -844,7 +844,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                         aria-expanded={open}
                         onClick={() => toggleSection(section.group)}
                       >
-                        <span className="properties__group-label">{section.label}</span>
+                        <span className="properties__group-label" title={section.label}>{section.label}</span>
                         <Icon
                           name={open ? 'chevronDown' : 'chevronRight'}
                           size={11}
@@ -917,6 +917,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
           <Button
             variant="ghost"
             size="xs"
+            title={t('quick_properties.open_full')}
             onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}
           >
             {t('quick_properties.open_full')}
