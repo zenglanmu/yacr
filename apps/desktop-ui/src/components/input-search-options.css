@@ -50,6 +50,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.input-search__head .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
 .input-search__body {
   flex: 1 1 auto;
   display: grid;
@@ -78,26 +82,34 @@
   border-radius: var(--radius);
 }
 .input-search__group > legend {
+  max-width: 100%;
   padding: 0 4px;
   color: var(--text-dim);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: .2px;
+  overflow-wrap: anywhere;
 }
 .input-search__subhead {
   margin: 4px 0 0 20px;
   color: var(--text-dim);
   font-size: 10.5px;
+  overflow-wrap: anywhere;
 }
 .input-search__check {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 22px;
   min-width: 0;
   color: var(--text-dim);
   font-size: 11px;
   line-height: 1.5;
   cursor: pointer;
+}
+.input-search__check > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .input-search__check.is-indented { margin-left: 20px; }
 .input-search__check input[type="checkbox"],
@@ -121,6 +133,7 @@
   min-width: 0;
   cursor: not-allowed;
 }
+.input-search__pending .input-search__check { cursor: not-allowed; }
 /* The group itself holding a pending control keeps its border readable; the
    pending state is carried by the disabled inputs and the note, not by hiding
    the group from the layout. */
@@ -133,9 +146,14 @@
   color: var(--text-dim);
   font-size: 11px;
 }
+.input-search__delay > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .input-search__number {
   width: 56px;
   height: 24px;
+  min-height: 22px;
   padding: 0 6px;
   background: var(--field);
   color: var(--text);
@@ -166,6 +184,7 @@
 }
 .input-search__content-head {
   grid-column: 1;
+  min-width: 0;
   padding: 4px 8px;
   background: var(--chrome-3);
   border: 1px solid var(--line-soft);
@@ -173,6 +192,7 @@
   color: var(--text-dim);
   font-size: 10.5px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .input-search__content-list {
   grid-column: 1;
@@ -202,6 +222,8 @@
   justify-content: center;
   width: 24px;
   height: 22px;
+  min-width: 24px;
+  min-height: 22px;
   padding: 0;
   background: var(--field);
   color: var(--text-dim);
@@ -225,14 +247,25 @@
   margin: 0;
   font-size: 10px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .input-search__note { color: var(--text-muted); }
 .input-search__pending-note { color: var(--text-disabled); }
 .input-search__foot {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
   padding: 8px 12px 10px;
 }
-.input-search__foot .ui-button { min-width: 68px; }
+.input-search__foot .ui-button {
+  min-width: 68px;
+  min-height: 22px;
+}
+/* Narrow windows stack the two groups so the fixed right column never
+   squeezes the left one out of the card; the body still scrolls. */
+@media (max-width: 620px) {
+  .input-search__body { grid-template-columns: minmax(0, 1fr); }
+  .input-search__content-list { min-height: 96px; }
+}
