@@ -106,6 +106,7 @@ impl HostCore {
         let previous_recent = self.recent_files.borrow().clone();
         let previous_dyn = self.controller.borrow().session.dyn_input_settings();
         let previous_hatch_assoc = self.controller.borrow().session.hatch_assoc();
+        let previous_dim_assoc = self.controller.borrow().session.dim_assoc();
         let previous_vplayer_overrides_mode =
             self.controller.borrow().session.vplayer_overrides_mode();
         let previous_qp_mode = self.controller.borrow().session.qp_mode();
@@ -126,6 +127,13 @@ impl HostCore {
         // `HPASSOC` is a persisted root preference too: a real clear drops the
         // leaf and returns the session mirror to its documented `1` default.
         self.controller.borrow_mut().session.set_hatch_assoc(true);
+        // `DIMASSOC` is a persisted root preference too: a real clear drops the
+        // leaf and returns the session mirror to its documented `2` default.
+        self.controller
+            .borrow_mut()
+            .session
+            .set_dim_assoc(2)
+            .expect("the documented DIMASSOC default is in 0..=2");
         // `VPLAYEROVERRIDESMODE` is a persisted root preference too: a real
         // clear drops the leaf and returns the session mirror to `1`.
         self.controller
@@ -195,6 +203,11 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_hatch_assoc(previous_hatch_assoc);
+            self.controller
+                .borrow_mut()
+                .session
+                .set_dim_assoc(previous_dim_assoc)
+                .expect("a stored DIMASSOC is in 0..=2");
             self.controller
                 .borrow_mut()
                 .session

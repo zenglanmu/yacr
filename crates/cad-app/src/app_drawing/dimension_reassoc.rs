@@ -17,8 +17,10 @@
 //! **one transaction / one undo step** ([`Application::commit_dimension_changes`]);
 //! when nothing is writable no transaction is opened at all.
 //!
-//! Association to source objects (`DIMASSOC`) is an ADR global-scope gap shared
-//! by every dimension command in this build, not a gap of this command.
+//! Bounded association to one CIRCLE/ARC source exists since R58 and the
+//! creation-time switch `DIMASSOC` (2 default; 0/1 create non-associative) is
+//! modelled since R59; the full object-association graph (`ACAD_DIMASSOC`,
+//! reactors) remains out of scope, not a gap of this command.
 
 use super::dimension_edit::{drawing_of, invalid, rebuild_dimension, resolve_selected_dimensions};
 use super::*;

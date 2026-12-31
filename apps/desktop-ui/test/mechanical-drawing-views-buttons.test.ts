@@ -149,8 +149,8 @@ test('Help Center first occurrences are the two Drawing tab action rows', async 
   assert.equal(mechanicalHelpHintText(tZh, detail), null);
   assert.equal(en['draw.kind.sectionview.hint'], undefined, 'no hint key is added');
   assert.equal(en['draw.kind.detailview.hint'], undefined, 'no hint key is added');
-  assert.equal(Object.keys(en).length, 11535, 'the catalog key count is unchanged');
-  assert.equal(Object.keys(zh).length, 11535, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(en).length, 11536, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(zh).length, 11536, 'the catalog key count is unchanged');
 });
 
 test('SECTIONVIEW and DETAILVIEW remain real commands dispatched by the panels', async () => {

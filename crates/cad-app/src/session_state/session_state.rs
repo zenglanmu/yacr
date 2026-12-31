@@ -108,6 +108,16 @@ pub struct SessionState {
     /// the host syncs a changed value back to the preference store. Never a
     /// drawing value.
     pub(crate) dyn_settings: crate::session_state::DynInputSettings,
+    /// The `DIMASSOC` dimension-associativity switch (`2` default): whether a
+    /// newly created entity-picked radial, diameter, arc-length or jogged
+    /// large-radius dimension records its bounded CIRCLE/ARC source.
+    ///
+    /// Mirrored from the host's persisted `dimAssoc` preference on startup and
+    /// document replacement; the dimension creation paths read this mirror and
+    /// the host settings write (through `SETVAR`/`SYSVDLG`) keeps it in step.
+    /// Never a drawing value; `0`/`1` only stop new records and never clear an
+    /// existing one.
+    pub(crate) dim_assoc: u8,
     /// The `HPASSOC` hatch-associativity switch (`1` default): whether newly
     /// created hatches record their boundary source association.
     ///

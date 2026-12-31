@@ -74,17 +74,17 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 62-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 62);
+test('the metadata table mirrors the host 63-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 63);
   const rust = await readSplitSource(new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url));
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 62\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 63\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 62);
+  assert.equal(hostNames.length, 63);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 62);
+  assert.equal(new Set(hostNames).size, 63);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -110,6 +110,7 @@ test('metadata separates host storage from the reference column', () => {
       'VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES', 'ZOOMWHEEL',
       'LAYEREVALCTL', 'SHOWLAYERUSAGE', 'VISRETAINMODE',
       'CLAYER', 'VIEWRES', 'POLYSIDES', 'FILLETRAD', 'CHAMFERA', 'CHAMFERB',
+      'DIMASSOC',
     ],
   );
   // `ZOOMWHEEL`: registry-scoped mouse-wheel zoom direction, initial 0,
@@ -210,6 +211,17 @@ test('metadata separates host storage from the reference column', () => {
   assert.equal(systemVariableMetadata('FSMODE')?.initial, 'OFF');
   assert.equal(systemVariableMetadata('FSMODE')?.savedIn, 'session');
   assert.equal(systemVariableMetadata('FSMODE')?.referenceSavedIn, null);
+  // `DIMASSOC`: registry-scoped dimension associativity, initial 2, persisted
+  // in this build's preference file and mirrored in the session.
+  assert.equal(systemVariableMetadata('DIMASSOC')?.initial, '2');
+  assert.equal(systemVariableMetadata('DIMASSOC')?.savedIn, 'session');
+  assert.equal(systemVariableMetadata('DIMASSOC')?.referenceSavedIn, 'registry');
+  assert.equal(
+    systemVariableMetadata('DIMASSOC')?.descriptionKey,
+    'system_variables.desc.dimassoc',
+  );
+  assert.match(en[systemVariableMetadata('DIMASSOC')!.descriptionKey], /SETVAR DIMASSOC/);
+  assert.match(zh[systemVariableMetadata('DIMASSOC')!.descriptionKey], /SETVAR DIMASSOC/);
   // `PICKADD`: initial 2; the reference column is User-settings (distinct from
   // the Registry-scoped session tokens) while this build keeps it in-session.
   assert.equal(systemVariableMetadata('PICKADD')?.initial, '2');

@@ -1,4 +1,3 @@
-
 /// `SYSVDLG <name>` / `<name> <value>` / `SAVE|RESTORE <file.json>`: the
 /// command-line forms of the system-variable dialog selector.
 pub const SYSVDLG_SELECTOR: &str = "SYSVDLG";
@@ -84,6 +83,22 @@ impl CadSession {
                     ));
                 };
                 self.write_hatch_assoc(SYSVDLG_SELECTOR, enabled)
+            }
+            // `DIMASSOC` (registry-scoped dimension associativity, default 2):
+            // the single-edit form writes through the same persisted
+            // root-preference path `SETVAR DIMASSOC 0|1|2` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0].name.trim().eq_ignore_ascii_case("DIMASSOC") =>
+            {
+                let value = assignments[0].value.trim();
+                let Some(mode) = cad_app::SessionState::parse_dim_assoc(value) else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: DIMASSOC needs 0, 1 or 2, got '{value}'; nothing \
+                         was written"
+                    ));
+                };
+                self.write_dim_assoc(SYSVDLG_SELECTOR, mode)
             }
             // `QPMODE` (registry-style Quick Properties mode, default `-1`):
             // the single-edit form writes through the same persisted root

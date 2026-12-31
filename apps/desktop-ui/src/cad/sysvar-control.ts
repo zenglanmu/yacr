@@ -39,7 +39,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 62-variable modelled set, in the host's
+ * Reference metadata for the closed 63-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -534,6 +534,17 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'drawing',
     descriptionKey: 'system_variables.desc.chamferb',
+  },
+  // Round 59: the dimension-associativity switch (`2` default, registry-scoped,
+  // `0`/`1`/`2`). Persisted in this build's preference file as the root
+  // `dimAssoc` leaf and mirrored into the session for `SETVAR`/`SYSVDLG` and
+  // the entity-picked dimension creation paths.
+  {
+    name: 'DIMASSOC',
+    initial: '2',
+    savedIn: 'session',
+    referenceSavedIn: 'registry',
+    descriptionKey: 'system_variables.desc.dimassoc',
   },
 ];
 

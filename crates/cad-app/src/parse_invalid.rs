@@ -125,6 +125,12 @@ impl ParsedAssignments {
                             .ok_or_else(|| invalid_value(&name, value, "0 or 1"))?,
                     )
                 }
+                "DIMASSOC" => {
+                    parsed.dim_assoc = Some(
+                        SessionState::parse_dim_assoc(value)
+                            .ok_or_else(|| invalid_value(&name, value, "0, 1 or 2"))?,
+                    )
+                }
                 "VPLAYEROVERRIDES" => {
                     return Err(CadError::InvalidInput(format!(
                         "sysvdlg.read_only_variable: {name} is read-only (whether the current \

@@ -90,6 +90,7 @@ mod selection_phase;
 mod settings;
 mod settings_appearance;
 mod settings_backend;
+mod settings_dim_assoc;
 mod settings_drafting;
 mod settings_dynamic_input;
 mod settings_export;

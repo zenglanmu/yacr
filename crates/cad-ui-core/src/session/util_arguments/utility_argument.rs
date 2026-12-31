@@ -910,6 +910,19 @@ impl CadSession {
                 };
                 self.write_hatch_assoc(SETVAR_SELECTOR, enabled)
             }
+            // `DIMASSOC` (registry-scoped dimension associativity, default 2):
+            // one strict integer in 0..=2, written through the host's validated
+            // root preference so the session mirror and `preference.json` stay
+            // in step; the drawing is untouched.
+            "DIMASSOC" => {
+                let Some(mode) = cad_app::SessionState::parse_dim_assoc(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: DIMASSOC needs 0, 1 or 2, got '{value}'; nothing \
+                         was written"
+                    ));
+                };
+                self.write_dim_assoc(SETVAR_SELECTOR, mode)
+            }
             // `VPLAYEROVERRIDES` is a read-only live query; a write is refused
             // by name and nothing is stored.
             "VPLAYEROVERRIDES" => self.refuse_argument(format!(

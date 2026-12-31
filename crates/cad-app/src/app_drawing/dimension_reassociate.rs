@@ -24,8 +24,10 @@
 //! (`dimreassociate.rebuild`).
 //!
 //! `DIMREASSOC` (restore the measured value) is a different command and keeps
-//! its own behaviour; `DIMDISASSOCIATE`/`DIMREGEN` remain the declared no-op
-//! reports of the dimension-edit batch.
+//! its own behaviour; since R59 `DIMREGEN` (rebuild from current sources) and
+//! `DIMDISASSOCIATE` (clear selected records) are real writes of the
+//! dimension-edit batch. An explicit `DIMREASSOCIATE` attaches a record at any
+//! `DIMASSOC` value (`0`/`1`/`2`).
 
 use super::dimension_edit::invalid;
 use super::*;

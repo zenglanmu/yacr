@@ -279,7 +279,8 @@ export const DRAW_ANNOTATE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Obj
   // The 2026-11-07 dimension-editing batch. These are command-line forms first
   // (the host owns the grammar and every refusal): DIMSTYLE/-DIMSTYLE report the
   // style table, DIMTEDIT/DIMEDIT/DIMOVERRIDE edit selected dimensions, and
-  // DIMREGEN/DIMDISASSOCIATE are explicit non-associative no-op reports.
+  // DIMREGEN (rebuild associated dimensions) / DIMDISASSOCIATE (clear selected
+  // association records) are real writes since R59.
   // QDIM is selection-based; DIMJOGLINE/DIMBREAK are catalogued capability
   // refusals so a typed or clicked attempt names the missing domain field.
   { id: 'DIMSTYLE', labelKey: 'draw.kind.dimstyle', icon: 'properties', group: 'annotate' },

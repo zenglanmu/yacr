@@ -5,9 +5,10 @@
 //! space authority. `STYLE`, `-STYLE`, `MLEADERSTYLE` and `BLOCK?` are read-only
 //! reports over tables this build really stores; a missing table is named, never
 //! invented. `DIMREASSOC` is a real entity write (restore the measured dimension
-//! text; see `app_drawing::dimension_reassoc`), while `DIMREASSOCIATE` keeps
-//! `DIMREGEN`'s contract: this build's dimensions are non-associative, so it is
-//! an explicit no-op.
+//! text; see `app_drawing::dimension_reassoc`); `DIMREASSOCIATE` attaches a
+//! bounded source association record and rebuilds the dimension (R58).
+//! `DIMREGEN`/`DIMDISASSOCIATE` (R59) live in the base dimension-edit batch
+//! and are real writes.
 //!
 //! Apart from `DIMREASSOC`, none of these opens a transaction, bumps the
 //! revision, records a `cad-history` entry or publishes a `ChangeSet`; all of

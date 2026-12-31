@@ -1,4 +1,3 @@
-
 /// Merge the renderer backend choice into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
@@ -123,6 +122,12 @@ impl HostCore {
         self.root_preferences.borrow().hatch_assoc()
     }
 
+    /// The persisted `DIMASSOC` dimension-associativity switch (root
+    /// `dimAssoc` leaf, default `2`).
+    pub fn dim_assoc(&self) -> u8 {
+        self.root_preferences.borrow().dim_assoc()
+    }
+
     /// The persisted `REFPATHTYPE` default for a new external-reference
     /// attachment (root `refPathType` leaf, default `relative`).
     pub fn ref_path_type(&self) -> cad_db::XrefPathType {
@@ -176,6 +181,31 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_hatch_assoc(enabled);
+        Ok(())
+    }
+
+    /// Apply `DIMASSOC 0|1|2`: validate the closed domain, persist the root
+    /// `dimAssoc` leaf and keep the session mirror the dimension creation paths
+    /// read in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and leaves the session mirror untouched, so neither a later status
+    /// read nor a new DIMRADIUS/DIMDIAMETER/DIMARC/DIMJOGGED sees a value that
+    /// would disappear on restart. The drawing is never touched.
+    pub fn apply_dim_assoc(&self, mode: u8) -> CadResult<()> {
+        if mode > 2 {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        }
+        let previous = self.root_preferences.borrow_mut().dim_assoc.replace(mode);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().dim_assoc = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_dim_assoc(mode)
+            .expect("a validated DIMASSOC is in 0..=2");
         Ok(())
     }
 

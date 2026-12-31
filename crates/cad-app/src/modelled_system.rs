@@ -2,7 +2,7 @@
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 62] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 63] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -153,6 +153,14 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 62] = [
     "FILLETRAD",
     "CHAMFERA",
     "CHAMFERB",
+    // Round 59: the dimension-associativity switch (registry-scoped, default
+    // `2`), persisted in this build's `preference.json` as the root `dimAssoc`
+    // leaf and mirrored into the session. `2` records the bounded source
+    // association on newly created entity-picked radial/diameter/arc-length/
+    // jogged dimensions; `0` and `1` create them non-associative (`0`'s
+    // "explode into separate entities" behaviour is not implemented); an
+    // explicit DIMREASSOCIATE still attaches a record at every value.
+    "DIMASSOC",
 ];
 
 /// The modelled system variables that are **read-only**: a write through
@@ -270,6 +278,11 @@ pub fn modelled_system_variable(
             "CHAMFERB",
             "real",
         ),
+        // `DIMASSOC` is the persisted dimension-associativity switch (`0`/`1`/
+        // `2`, default `2`). The session mirror is seeded from the host
+        // preference and written through the settings path, so the report
+        // cannot drift from `preference.json`.
+        "DIMASSOC" => ModelledValue::Value(session.dim_assoc().to_string(), "integer"),
         // The seven dynamic-input preference tokens: stored as persisted
         // `interaction.*` leaves and mirrored into the session for the command
         // layer. Reported one integer each; nothing is fabricated.

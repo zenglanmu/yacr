@@ -13,7 +13,7 @@ use super::RootPreferences;
 use super::*;
 use cad_domain::{CadError, CadResult};
 
-/// Merge the nineteen host-owned leaves into the projected preference document.
+/// Merge the twenty host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -59,6 +59,17 @@ pub(crate) fn merge_root_preferences_into_preference(
             None => {
                 object.remove(key);
             }
+        }
+    }
+    match preferences.dim_assoc {
+        Some(mode) => {
+            object.insert(
+                "dimAssoc".to_string(),
+                serde_json::Value::Number(serde_json::Number::from(mode)),
+            );
+        }
+        None => {
+            object.remove("dimAssoc");
         }
     }
     match preferences.navvcube_display {

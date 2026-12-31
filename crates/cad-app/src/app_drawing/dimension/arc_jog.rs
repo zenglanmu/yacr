@@ -68,20 +68,27 @@ impl Application {
         }
         // R58: the selected-ARC form records the source ARC (centre + radius +
         // start/sweep anchor) so later source edits rebuild the dimension in the
-        // same transaction; the typed payload form stays non-associative.
+        // same transaction; the typed payload form stays non-associative. R59:
+        // only `DIMASSOC = 2` records that association.
         let dimension = match source {
-            Some(source) => dimension.with_associativity(Some(DimensionAssociativity::new(
-                source,
-                DimensionAssocAnchor::CenterRadiusAngles,
-            )))?,
+            Some(source) if session.dim_assoc_creation_associates() => dimension
+                .with_associativity(Some(DimensionAssociativity::new(
+                    source,
+                    DimensionAssocAnchor::CenterRadiusAngles,
+                )))?,
             None => dimension,
+            Some(_) => dimension,
         };
-        self.commit_new_entity(
+        let mut outcome = self.commit_new_entity(
             session,
             command,
             SemanticGeometry::Dimension(Box::new(dimension)),
             "create dimarc",
-        )
+        )?;
+        if source.is_some() {
+            note_dim_assoc_creation_skipped(session, &mut outcome);
+        }
+        Ok(outcome)
     }
 
     /// DIMJOGGED: create one jogged large-radius dimension.
@@ -235,20 +242,26 @@ impl Application {
             })?;
         // R58: the selected-CIRCLE/ARC form records the source (centre + radius +
         // jog/chord direction anchor); the explicit point form stays
-        // non-associative.
+        // non-associative. R59: only `DIMASSOC = 2` records that association.
         let dimension = match source {
-            Some(source) => dimension.with_associativity(Some(DimensionAssociativity::new(
-                source,
-                DimensionAssocAnchor::CenterRadiusChord,
-            )))?,
+            Some(source) if session.dim_assoc_creation_associates() => dimension
+                .with_associativity(Some(DimensionAssociativity::new(
+                    source,
+                    DimensionAssocAnchor::CenterRadiusChord,
+                )))?,
             None => dimension,
+            Some(_) => dimension,
         };
-        self.commit_new_entity(
+        let mut outcome = self.commit_new_entity(
             session,
             command,
             SemanticGeometry::Dimension(Box::new(dimension)),
             "create dimjogged",
-        )
+        )?;
+        if source.is_some() {
+            note_dim_assoc_creation_skipped(session, &mut outcome);
+        }
+        Ok(outcome)
     }
 
     /// Resolve the one selected top-level entity for the payload-free forms.

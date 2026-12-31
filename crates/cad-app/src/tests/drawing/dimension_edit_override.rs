@@ -139,7 +139,7 @@ fn dimoverride_dimtxsty_swaps_the_text_style_from_the_style_table() {
 }
 
 #[test]
-fn dimregen_and_dimdisassociate_are_named_noops() {
+fn dimregen_without_associations_is_a_named_noop_and_dimdisassociate_needs_a_selection() {
     let (mut app, mut session) = dimension_edit_app();
     let before = revision(&app);
 
@@ -150,22 +150,21 @@ fn dimregen_and_dimdisassociate_are_named_noops() {
         CommandPayload::None,
     )
     .unwrap();
-    assert_eq!(out.diagnostics[0].code, "dimregen.non_associative");
+    assert_eq!(out.diagnostics[0].code, "dimregen.none");
     assert!(out.changes.is_none());
     assert!(out.objects.is_empty());
 
-    let out = execute(
+    let error = execute(
         &mut app,
         &mut session,
         CommandId::DimDisassociate,
         CommandPayload::None,
     )
-    .unwrap();
-    assert_eq!(
-        out.diagnostics[0].code,
-        "dimdisassociate.already_non_associative"
+    .unwrap_err();
+    assert!(
+        format!("{error}").contains("dimdisassociate.selection"),
+        "{error}"
     );
-    assert!(out.changes.is_none());
 
     assert_eq!(revision(&app), before);
     assert_eq!(undo_depth(&app), 0);

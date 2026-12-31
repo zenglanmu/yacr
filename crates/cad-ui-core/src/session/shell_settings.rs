@@ -223,6 +223,28 @@ impl CadSession {
         }
     }
 
+    /// Write the persisted `DIMASSOC` mode through the host's validated root
+    /// preference (`dimAssoc`) and accept the new session state.
+    ///
+    /// One funnel for `SETVAR DIMASSOC 0|1|2` and the single-edit `SYSVDLG
+    /// DIMASSOC 0|1|2`, so the durable preference refusal (rolled back in
+    /// memory) and the session error/command record cannot drift between the
+    /// two spellings.
+    pub(super) fn write_dim_assoc(&self, selector: &'static str, mode: u8) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_dim_assoc(mode) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
+
     /// Write the persisted `VPLAYEROVERRIDESMODE` gate through the host's
     /// validated root preference (`vplayerOverridesMode`) and accept the new
     /// session state.

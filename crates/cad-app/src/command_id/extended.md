@@ -57,8 +57,9 @@
 //!   `MLEADERSTYLE`, `BLOCK?`, `DIMREASSOC`, `DIMREASSOCIATE`): two space
 //!   switches that reuse the existing `MODEL`/`SPACE` session path (never a
 //!   second space authority), read-only style/block reports over the tables this
-//!   build really stores, and two non-associative no-op reports mirroring
-//!   `DIMREGEN`.
+//!   build really stores, and the two bounded-association edits (R58):
+//!   `DIMREASSOC` restores measured text and `DIMREASSOCIATE` attaches a source
+//!   record; both are real Work-only writes.
 //! * **Named refusals** (`DIMINSPECT` through `CONSTRAINTSETTINGS`): features
 //!   with no storage model or API in this build, refused with a stable
 //!   `CadError::Unsupported` reason. `DIMJOGGED` graduated to a real jogged

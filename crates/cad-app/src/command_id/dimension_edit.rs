@@ -176,21 +176,27 @@
 //!
 //! # `DIMREGEN`
 //!
-//! Payload-free. R58: this build records bounded associations for radius,
-//! diameter, arc-length and jogged large-radius dimensions and rebuilds them
-//! automatically when their source CIRCLE/ARC changes in the same transaction;
-//! `DIMREGEN` itself is a declared no-op that does not re-run that rebuild. The
-//! command changes nothing and reports `dimregen.non_associative`; it never
-//! claims an update, bumps no revision and records no history. A supplied payload
-//! is `dimregen.payload`. Viewer-legal.
+//! Payload-free (Work-only). R59: rebuilds **every** dimension in the current
+//! document that carries a bounded association record from its current source
+//! CIRCLE/ARC through the domain `rebound_to_source` (R58 anchor semantics),
+//! in one transaction / one undo step. Diagnostics: per-dimension `dim.rebuilt`
+//! and the summary `dim.regen` with the rebuilt/lost/unchanged counts. A
+//! missing or invalid source clears only the record and keeps the stored
+//! geometry/text verbatim (`dim.association_lost`). No associated dimensions →
+//! `dimregen.none`; all already current → `dimregen.unchanged`; neither opens a
+//! transaction, bumps a revision or records history. A supplied payload is
+//! `dimregen.payload`.
 //!
 //! # `DIMDISASSOCIATE`
 //!
-//! Payload-free. R58: this build records bounded associations, but
-//! `DIMDISASSOCIATE` is a declared no-op that does not clear an association
-//! record (`DIMREASSOCIATE` attaches/re-anchors one). The command changes nothing
-//! and reports `dimdisassociate.already_non_associative`; a supplied payload is
-//! `dimdisassociate.payload`. Viewer-legal.
+//! Payload-free (Work-only); the current selection is the input. Every selected
+//! dimension that carries an association record has only that record cleared
+//! (geometry, text, style, layer and display stay exactly as stored) in one
+//! transaction / one undo step; a selected non-associative dimension is skipped
+//! and reported as `dimdisassociate.not_associative`. No selection is the named
+//! `dimdisassociate.selection` refusal; nothing to clear is the named
+//! `dimdisassociate.unchanged` no-op (no transaction/revision/history). A
+//! supplied payload is `dimdisassociate.payload`.
 //!
 //! # `QDIM`
 //!

@@ -56,6 +56,11 @@ impl HostCore {
             }
         }
         if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_dim_assoc_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
+        if result.is_ok() && sync_dyn_preferences {
             if let Err(error) = self.sync_vplayer_overrides_mode_preference() {
                 self.note_post_commit_error(&error);
             }
@@ -146,6 +151,30 @@ impl HostCore {
                 .borrow_mut()
                 .session
                 .set_hatch_assoc(effective);
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persist a `DIMASSOC` session-mirror change made by a multi-assignment
+    /// `SYSVDLG` apply/restore (a single `SETVAR DIMASSOC` / `SYSVDLG DIMASSOC`
+    /// edit already writes through the host setting directly).
+    ///
+    /// No write happens when the mirror already equals the effective root
+    /// preference. A failed persistence restores the mirror so the session does
+    /// not report a value the preference file never stored.
+    fn sync_dim_assoc_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.dim_assoc();
+        let effective = self.dim_assoc();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_dim_assoc(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_dim_assoc(effective)
+                .expect("a stored DIMASSOC is in 0..=2");
             return Err(error);
         }
         Ok(())

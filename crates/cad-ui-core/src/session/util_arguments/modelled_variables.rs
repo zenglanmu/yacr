@@ -155,6 +155,13 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     "FILLETRAD",
     "CHAMFERA",
     "CHAMFERB",
+    // `DIMASSOC` (registry-scoped dimension associativity, default `2`):
+    // persisted in the host's `preference.json` root `dimAssoc` leaf and
+    // mirrored into the session. `SETVAR DIMASSOC 0|1|2` writes through that
+    // settings path; `0`/`1` only stop new creation-time records, `2` enables
+    // the bounded CIRCLE/ARC source record, and an explicit `DIMREASSOCIATE`
+    // attaches a record at every value.
+    "DIMASSOC",
 ];
 /// The three shell settings `SETVAR` can **write** but not read.
 ///
