@@ -373,6 +373,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // the optional material and the optional group name, kept verbatim as typed
   // (keyword, material and name case are preserved).
   CURTAINGRID: () => true,
+  // `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>] [name...]`:
+  // the tail is numbers, the optional keyword and the optional face-group
+  // name, kept verbatim as typed (keyword and name case are preserved).
+  CURTAINBYFACE: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).
   KEYNOTELEADER: () => true,

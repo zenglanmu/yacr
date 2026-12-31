@@ -11519,5 +11519,9 @@
   "bim.curtaingrid.xpos": "X Grid Positions",
   "bim.curtaingrid.zpos": "Z Grid Positions",
   "bim.curtaingrid.material": "Panel Material (optional)",
-  "bim.curtaingrid.name": "Group Name (optional)"
+  "bim.curtaingrid.name": "Group Name (optional)",
+  "bim.curtainbyface.title": "Curtain by Face",
+  "bim.curtainbyface.hint": "Select a planar face, then enter spacing, mullion width, depth and an optional panel thickness to create a curtain grid on the face.",
+  "bim.curtainbyface.create": "Create Curtain Grid on Face",
+  "bim.curtainbyface.invalid": "Enter valid spacing, mullion width, depth, panel thickness and name."
 }

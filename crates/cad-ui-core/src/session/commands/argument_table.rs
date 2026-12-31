@@ -167,8 +167,9 @@ pub const WORKPLANESET_SELECTOR: &str = "WORKPLANESET";
 pub const WORKPLANESHOW_SELECTOR: &str = "WORKPLANESHOW";
 /// `PHASING <name>`: set or add the document's active project phase.
 pub const PHASING_SELECTOR: &str = "PHASING";
-/// `CURTAINBYFACE <spacing> <mullion> <depth> [name]`: a curtain mullion grid
-/// on one selected planar face.
+/// `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>] [name...]`:
+/// a curtain mullion grid on one selected planar face, with an optional panel
+/// fill thickness.
 pub const CURTAINBYFACE_SELECTOR: &str = "CURTAINBYFACE";
 /// `SHORTEN <START|END> <distance>`: trim one end of a selected steel member.
 pub const SHORTEN_SELECTOR: &str = "SHORTEN";

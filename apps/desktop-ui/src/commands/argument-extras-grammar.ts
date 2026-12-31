@@ -674,4 +674,32 @@ export function isCurtainGridArgument(argument: string): boolean {
   }
   return true;
 }
+
+/**
+ * `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>] [name...]`:
+ * three finite signed decimals, then either the legacy trailing name tokens
+ * (all tokens after the depth join into the optional name) or an ASCII
+ * case-insensitive `PANEL` keyword at the first position after the depth with
+ * one finite positive signed decimal thickness (zero, negative, missing,
+ * exponent, bare `.`/`5.` and non-decimal tokens are refused locally). With
+ * `PANEL`, every token after the thickness is the optional name text. The
+ * `PANEL` check reads only the first token after the depth: a `PANEL` token in
+ * any later name position stays name text (including after a `PANEL
+ * <thickness>` pair). Consequently a legacy name whose first token is `PANEL`
+ * is reserved: without a valid thickness it is refused here just like the host
+ * parser reads it as a missing/malformed `PANEL` thickness. Raw control
+ * characters are refused for the whole line. The host owns every semantic
+ * refusal (positive spacing/mullion/depth, the panel thickness bound and the
+ * name rules).
+ */
+export function isCurtainByFaceArgument(argument: string): boolean {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
+  const parts = tokens(argument);
+  if (parts.length < 3) return false;
+  if (!parts.slice(0, 3).every(isSignedDecimal)) return false;
+  if (parts.length === 3) return true;
+  if (!/^[Pp][Aa][Nn][Ee][Ll]$/.test(parts[3])) return true;
+  if (parts.length < 5) return false;
+  return isSignedDecimal(parts[4]) && Number(parts[4]) > 0;
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

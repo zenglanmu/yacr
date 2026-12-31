@@ -8,8 +8,9 @@ use cad_app::CommandId;
 pub(super) const ROWS: &[Row] = &[
     // `PHASING <name>`: the document's active project phase.
     ("PHASING", CommandId::Phasing),
-    // `CURTAINBYFACE <spacing> <mullion> <depth> [name]`: a mullion grid on a
-    // selected planar face.
+    // `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>] [name...]`:
+    // a mullion grid on a selected planar face, with an optional panel fill
+    // thickness.
     ("CURTAINBYFACE", CommandId::CurtainByFace),
     // `SHORTEN` / `MITER <START|END> <value>`: steel member end modifiers.
     ("SHORTEN", CommandId::Shorten),

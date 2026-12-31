@@ -313,8 +313,21 @@ test('round-7 phasing, curtain-by-face and steel end-modifier grammars keep thei
   assert.equal(parse('PHASING', '   '), false, 'a blank name is refused');
   assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2'), true);
   assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 Curtain A'), true);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 PANEL 0.05'), true);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 panel 0.05 Curtain A'), true);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 PANEL 0.05 PANEL Glass'), true,
+    'a PANEL after the thickness stays name text');
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 Curtain PANEL 0.05'), true,
+    'a non-leading PANEL stays name text');
   assert.equal(parse('CURTAINBYFACE', '1.5 0.1'), false, 'depth is required');
   assert.equal(parse('CURTAINBYFACE', '1.5 wide 0.2'), false);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 PANEL'), false,
+    'PANEL needs a thickness token');
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 PANEL 0'), false);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 PANEL -0.05'), false);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 PANEL wide'), false);
+  assert.equal(parse('CURTAINBYFACE', '1.5 0.1 0.2 PANEL Curtain'), false,
+    'a leading PANEL name token is reserved for the keyword');
   assert.equal(parse('SHORTEN', 'END 12.5'), true);
   assert.equal(parse('SHORTEN', 'start +0.5'), true);
   assert.equal(parse('SHORTEN', 'MIDDLE 5'), false, 'end must be START or END');

@@ -61,7 +61,7 @@
 // * `WORKPLANESET <X|Y|Z> <offset>`
 // * `WORKPLANESHOW [ON|OFF|TOGGLE]`
 // * `PHASING <name>`
-// * `CURTAINBYFACE <spacing> <mullion> <depth> [name]`
+// * `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>] [name...]`
 // * `SHORTEN <START|END> <distance>`
 // * `MITER <START|END> <angle_deg>`
 // * `CORNERCUT <START|END> <leg>`
@@ -176,6 +176,7 @@ import {
   isMullionArgument,
   isMullionHArgument,
   isCurtainGridArgument,
+  isCurtainByFaceArgument,
   isProjectInfoArgument,
   isSetTypeArgument,
 } from './argument-extras-grammar.ts';
@@ -424,7 +425,7 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   PHASING: Object.freeze({
     parse: (argument: string) => argument.trim() !== '',
   }),
-  CURTAINBYFACE: Object.freeze({ parse: (argument: string) => numericPrefix(tokens(argument), 3) }),
+  CURTAINBYFACE: Object.freeze({ parse: (argument: string) => isCurtainByFaceArgument(argument) }),
   SHORTEN: Object.freeze({
     parse: (argument: string) => {
       const parts = tokens(argument);
