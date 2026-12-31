@@ -546,6 +546,10 @@
 .layers.is-busy .layers__details { opacity: .6; }
 .layers.is-busy .layers__eye,
 .layers.is-busy .layers__flag { cursor: progress; }
+/* Busy is already painted on the control (`opacity: .6`); the shared
+   color-icon dimming must not stack a second dip on the glyph inside it. */
+.layers.is-busy .layers__eye .icon:has([fill^="#"], [stroke^="#"]),
+.layers.is-busy .layers__flag .icon:has([fill^="#"], [stroke^="#"]) { opacity: 1; }
 
 /* Color ------------------------------------------------------------------ */
 /* The shared `.color-field` cell: its trigger is the compact swatch, and the
