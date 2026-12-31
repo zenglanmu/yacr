@@ -1,10 +1,11 @@
 // Round-47 BIM registry contracts: `CURTAINGRID <x> <y> <z> <width> <height>
-// <spacing> <mullion> <depth> [PANEL <thickness>]` extends the eight-decimal
-// curtain-grid line with an optional case-insensitive `PANEL` keyword and one
-// positive decimal thickness. The local grammar admits only 8 or 10 tokens,
-// the panel helper emits the optional suffix verbatim, the wire text keeps the
-// typed keyword case, and the catalogs carry the new `bim.curtaingrid.panel`
-// key with the updated hint (11516 -> 11517 keys).
+// <spacing> <mullion> <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`
+// extends the eight-decimal curtain-grid line with an optional
+// case-insensitive `PANEL` keyword and one positive decimal thickness, then
+// optional custom grid-line position groups. The panel helper emits the
+// optional suffix verbatim, the wire text keeps the typed keyword case, and
+// the catalogs carry the `bim.curtaingrid.panel` key plus the extended hint
+// (the round-48 XPOS/ZPOS keys bring both catalogs to 11519 keys).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HOST_NAMES, readCatalog } from './helpers.ts';
@@ -146,20 +147,20 @@ test('curtainGridCommand emits the legacy eight-token line without a panel and a
   );
 });
 
-test('the round-47 panel key and the extended hint carry exact bilingual copy with count 11517', async () => {
+test('the round-47 panel key and the extended hint carry exact bilingual copy with count 11519', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.equal(zh['bim.curtaingrid.panel'], '嵌板厚度');
   assert.equal(en['bim.curtaingrid.panel'], 'Panel Thickness');
   assert.equal(
     zh['bim.curtaingrid.hint'],
-    '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格。',
+    '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格，X/Z 偏移可用空格或逗号分列自定义网格线。',
   );
   assert.equal(
     en['bim.curtaingrid.hint'],
-    'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid.',
+    'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, and X/Z positions may list custom grid lines separated by spaces or commas.',
   );
-  assert.equal(Object.keys(zh).length, 11517, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11517, 'en key count');
+  assert.equal(Object.keys(zh).length, 11519, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11519, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
 });

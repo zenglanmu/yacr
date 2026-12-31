@@ -152,10 +152,12 @@
 //   signed decimals plus an optional `1..=64`-character name without control
 //   characters; the host owns the coordinate/size bounds)
 // * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-//   [PANEL <thickness>]` (eight finite signed decimals plus an optional
-//   case-insensitive `PANEL` keyword and one finite positive decimal
-//   thickness; no name; the host owns the coordinate/size/panel bounds and
-//   the frame cap)
+//   [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]` (eight finite signed
+//   decimals plus an optional case-insensitive `PANEL` keyword with one finite
+//   positive decimal thickness, then optional `XPOS`/`ZPOS` groups of one or
+//   more finite signed decimal grid-line positions in that fixed order; no
+//   name; the host owns the coordinate/size/panel bounds, the position
+//   range/order/count checks and the frame cap)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isAssemblyArgument,
