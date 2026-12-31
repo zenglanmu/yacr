@@ -9,15 +9,15 @@ use crate::minor::{
     FORMAT_MINOR_CAST_SHADOWS, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONFIG_DESCRIPTIONS,
     FORMAT_MINOR_CONSTRUCTION, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
     FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC,
-    FORMAT_MINOR_FIELDS, FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_LAYER_SETTINGS,
-    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATE_ALIGNMENT,
-    FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT,
-    FORMAT_MINOR_MLEADER_STYLE_EXTENDED, FORMAT_MINOR_PAGE_SETUP_BINDING,
-    FORMAT_MINOR_PIERCE_CONSTRAINT, FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_REVISION_DETAILS,
-    FORMAT_MINOR_SYMMETRIC_LINES, FORMAT_MINOR_SYMMETRIC_RADIALS,
-    FORMAT_MINOR_TABLE_CELL_FORMAT_STATE, FORMAT_MINOR_TABLE_STYLE_FIELDS,
-    FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_ELLIPSE, FORMAT_MINOR_TANGENT_MATE,
-    FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_XREF_PATH_TYPE,
+    FORMAT_MINOR_FIELDS, FORMAT_MINOR_FIELD_HOSTS, FORMAT_MINOR_FIX_CONSTRAINT,
+    FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIAL_TEXTURES,
+    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MATE_SYMMETRIC,
+    FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
+    FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PIERCE_CONSTRAINT,
+    FORMAT_MINOR_PLOT_DEVICE_STYLE, FORMAT_MINOR_REVISION_DETAILS, FORMAT_MINOR_SYMMETRIC_LINES,
+    FORMAT_MINOR_SYMMETRIC_RADIALS, FORMAT_MINOR_TABLE_CELL_FORMAT_STATE,
+    FORMAT_MINOR_TABLE_STYLE_FIELDS, FORMAT_MINOR_TANGENT_CONSTRAINT, FORMAT_MINOR_TANGENT_ELLIPSE,
+    FORMAT_MINOR_TANGENT_MATE, FORMAT_MINOR_TANGENT_SIDE, FORMAT_MINOR_XREF_PATH_TYPE,
 };
 
 /// Parse `bytes` into a snapshot.
@@ -219,6 +219,22 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
                 "the archive is stamped minor {}, but it carries field host rows in \
                  tables/fields.json that only minor {FORMAT_MINOR_FIELDS} models; refusing \
                  rather than silently keeping or dropping them",
+                manifest.format.minor
+            ),
+        ));
+    }
+    // A lower-minor archive that carries a field row hosted by a TABLE cell or
+    // an INSERT attribute value came from a writer that did not model those
+    // host locations: a pre-120 reader refuses the unknown `host` row key, and
+    // dropping it would lose the field definitions. Refuse instead.
+    if manifest.format.minor < FORMAT_MINOR_FIELD_HOSTS && snapshot.has_field_host_rows() {
+        return Err(StoreError::new(
+            markers::UNSUPPORTED_MINOR,
+            format!(
+                "the archive is stamped minor {}, but it carries field rows hosted by a TABLE \
+                 cell or an INSERT attribute value in tables/fields.json that only minor \
+                 {FORMAT_MINOR_FIELD_HOSTS} models; refusing rather than silently keeping or \
+                 dropping them",
                 manifest.format.minor
             ),
         ));

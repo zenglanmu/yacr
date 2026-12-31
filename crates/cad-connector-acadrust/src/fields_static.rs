@@ -8,9 +8,15 @@
 //! automatic update is not modeled: only an explicit `UPDATEFIELD` evaluates
 //! the supported AcVar Date/Document-summary subset.
 //!
-//! `ATTRIB`/`ATTDEF` and TABLE-cell fields are still static-only: they keep
-//! the cached display text, report `import.field_static` and downgrade the
-//! host to `Partial` without writing a field row.
+//! `ATTDEF` fields are modeled on the definition entity itself, and a TABLE
+//! cell's `_text` field is modeled on its table entity (host location: cell
+//! row/column); `ATTRIB` fields are modeled on the owning `INSERT` (host
+//! location: attribute index). Those rows keep the cached display text and
+//! leave the host `Partial` (automatic update is not modeled; `UPDATEFIELD`
+//! refreshes on demand). Structural shapes this build cannot represent
+//! (a non-`_text` cell field, multiple field contents in one cell, a dangling
+//! handle) stay static: the cached display text is kept, `import.field_static`
+//! or `import.field_malformed` is reported and no row is written.
 //!
 //! Unknown evaluators and broken field wiring (a dangling handle, a missing
 //! `_text` container, or a cached display that no longer matches the template)

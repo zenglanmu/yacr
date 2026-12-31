@@ -18,8 +18,10 @@ use cad_db::{
     DrawingDatabaseBuilder, Layer, MemorySink, MemorySource, TableKind,
 };
 use cad_domain::{
-    DatabaseId, DocumentIdentity, EntityId, FieldRow, FieldSpan, LayerId, ObjectId, Point3,
-    Revision, SemanticGeometry, StyleId, TextAlignH, TextAlignV, UnitContext,
+    DatabaseId, DocumentIdentity, EntityId, FieldHostKind, FieldRow, FieldSpan, LayerId, ObjectId,
+    Point3, Revision, SemanticGeometry, StyleId, TableCellAlignment, TableCellBorders,
+    TableCellFormat, TableCellGeometry, TableCellState, TableColumnGeometry, TableFrame,
+    TableGeometry, TableParts, TableRowGeometry, TextAlignH, TextAlignV, UnitContext,
     DEFAULT_TEXT_WIDTH_FACTOR,
 };
 use cad_store_zip::{ZipDocumentStore, MANIFEST_ENTRY};
@@ -71,6 +73,92 @@ fn text_entity(text: &str) -> DbEntity {
         },
         draw_order: 0,
     }
+}
+
+fn table_entity(text: &str) -> DbEntity {
+    let geometry = TableGeometry::new(TableParts {
+        frame: TableFrame::default(),
+        columns: vec![TableColumnGeometry {
+            width: 4.0,
+            name: "A".into(),
+        }],
+        rows: vec![TableRowGeometry {
+            height: 3.0,
+            cells: vec![TableCellGeometry {
+                text: text.into(),
+                text_height: 2.5,
+                style_name: "Standard".into(),
+                style: StyleId(0),
+                font: None,
+                alignment: TableCellAlignment::DEFAULT,
+                rotation: 0.0,
+                merge_width: 1,
+                merge_height: 1,
+                borders: TableCellBorders::default(),
+                text_color: None,
+                fill_color: None,
+                format: TableCellFormat::default(),
+                state: TableCellState::NONE,
+            }],
+        }],
+        style_name: "Standard".into(),
+        name: String::new(),
+        description: String::new(),
+    })
+    .expect("the 1x1 table is valid");
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(1),
+            type_key: "AcDbTable".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(1),
+        layer: LayerId(0),
+        space: cad_domain::SpaceId::Model,
+        geometry: SemanticGeometry::Table(Box::new(geometry)),
+        draw_order: 0,
+    }
+}
+
+fn table_snapshot(text: &str, row: FieldRow) -> DocumentSnapshot {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .expect("layer");
+    builder.insert_entity(table_entity(text)).expect("table");
+    builder.set_field_rows(vec![row]);
+    let db = builder.finish().expect("database");
+    db.snapshot(
+        UnitContext::drawing_units(),
+        DocumentIdentity::Temporary(1),
+        Vec::new(),
+        db.revision(),
+    )
+    .expect("snapshot")
+}
+
+fn cell_field_row(text: &str) -> FieldRow {
+    FieldRow::from_parts_at(
+        EntityId(1),
+        FieldHostKind::TableCell { row: 0, column: 0 },
+        "%<\\_FldIdx 0>%".into(),
+        false,
+        vec![FieldSpan {
+            start: 0,
+            end: 0,
+            evaluator: "AcVar".into(),
+            code: "\\AcVar Date \\f \"yyyy-MM-dd\"".into(),
+            format: "yyyy-MM-dd".into(),
+            evaluation_option: 32,
+            display: text.into(),
+        }],
+    )
+    .expect("the cell field row is structurally valid")
 }
 
 fn snapshot(text: &str, row: Option<FieldRow>) -> DocumentSnapshot {
@@ -257,4 +345,69 @@ fn a_row_with_an_unknown_key_is_refused_on_load() {
     let error = DrawingDatabase::from_snapshot(&loaded.snapshot).expect_err("unknown key refused");
     assert_eq!(error.marker, cad_domain::ymodel::markers::INVALID_DOCUMENT);
     assert!(error.detail.contains("unknown key"), "{}", error.detail);
+}
+
+#[test]
+fn table_cell_field_rows_are_written_at_minor_120_and_read_back() {
+    let bytes = write_bytes(&table_snapshot("2026-12-21", cell_field_row("2026-12-21")));
+    assert_eq!(minor_of(&bytes), 120);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_fields());
+    assert!(loaded.snapshot.has_field_host_rows());
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Fields)
+        .expect("the field table");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["entity"], Value::from(1));
+    assert_eq!(rows[0]["host"]["kind"], Value::from("table_cell"));
+    assert_eq!(rows[0]["host"]["row"], Value::from(0));
+    assert_eq!(rows[0]["host"]["column"], Value::from(0));
+    let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
+    let row = reopened
+        .field_row_at(EntityId(1), FieldHostKind::TableCell { row: 0, column: 0 })
+        .expect("the cell field row survives");
+    assert_eq!(row.fields[0].code, "\\AcVar Date \\f \"yyyy-MM-dd\"");
+    assert_eq!(row.fields[0].display, "2026-12-21");
+    assert!(row.validate_against_text("2026-12-21"));
+}
+
+#[test]
+fn a_minor_119_archive_carrying_a_cell_host_row_is_refused() {
+    let bytes = write_bytes(&table_snapshot("2026-12-21", cell_field_row("2026-12-21")));
+    let lowered = with_minor(&bytes, 119);
+    let error = read_error(&lowered);
+    assert_eq!(
+        error.marker,
+        cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+        "{}",
+        error.detail
+    );
+    assert!(
+        error.detail.contains("tables/fields.json"),
+        "{}",
+        error.detail
+    );
+    assert!(error.detail.contains("TABLE cell"), "{}", error.detail);
+}
+
+#[test]
+fn a_cell_host_row_whose_cache_disagrees_with_the_cell_text_is_refused_on_load() {
+    let bytes = write_bytes(&table_snapshot("2026-12-21", cell_field_row("2026-12-21")));
+    let mut loaded = read_bytes(&bytes);
+    let rows = loaded
+        .snapshot
+        .tables
+        .rows
+        .get_mut(&TableKind::Fields)
+        .expect("field table");
+    rows[0]["fields"][0]["display"] = Value::from("2026-12-22");
+    let error = DrawingDatabase::from_snapshot(&loaded.snapshot).expect_err("mismatch refused");
+    assert_eq!(error.marker, cad_domain::ymodel::markers::INVALID_DOCUMENT);
+    assert!(
+        error.detail.contains("do not reconstruct its text"),
+        "{}",
+        error.detail
+    );
 }

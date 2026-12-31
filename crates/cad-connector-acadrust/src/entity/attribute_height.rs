@@ -283,7 +283,7 @@ impl<'a> ImporterBuilder<'a> {
         let definition = AttributeDefinition {
             tag: a.tag.clone(),
             prompt: a.prompt.clone(),
-            default_value,
+            default_value: default_value.clone(),
             flags: map_attribute_flags(a.flags, a.lock_position, multiline),
             order,
             text,
@@ -298,7 +298,7 @@ impl<'a> ImporterBuilder<'a> {
             a.common.handle.value(),
         );
         if let Some(field_completeness) =
-            self.field_text_host("ATTDEF", a.common.handle, &a.default_value)
+            self.field_text_host("ATTDEF", a.common.handle, &default_value)
         {
             completeness = completeness.combine(field_completeness);
         }
@@ -423,7 +423,8 @@ impl<'a> ImporterBuilder<'a> {
             losses,
             a.common.handle.value(),
         );
-        if let Some(field_completeness) = self.field_text_host("ATTRIB", a.common.handle, &a.value)
+        if let Some(field_completeness) =
+            self.field_text_host("ATTRIB", a.common.handle, &value.value)
         {
             completeness = completeness.combine(field_completeness);
         }

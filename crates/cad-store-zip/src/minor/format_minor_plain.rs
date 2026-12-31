@@ -467,6 +467,14 @@ pub(crate) const FORMAT_MINOR_CURRENT_PLOT_STYLE: u32 = 118;
 /// earlier archive keeps its lower minor. A pre-119 reader refuses the unknown
 /// row key instead of dropping the descriptors.
 pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS: u32 = 119;
+/// Field hosts in an `ATTDEF` default value, a `TABLE` cell or an `INSERT`
+/// attribute value (`host` in `tables/fields.json`, minor 120): the row names
+/// an ATTDEF, one cell (0-based row/column) or one attribute (0-based index) of
+/// its host entity instead of a `TEXT`/`MTEXT` body. The writer emits `host`
+/// only for those rows, so plain entity-host rows and earlier archives keep
+/// their lower minor; a pre-120
+/// reader refuses the unknown row key instead of dropping the fields.
+pub(crate) const FORMAT_MINOR_FIELD_HOSTS: u32 = 120;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -551,11 +559,13 @@ const _: () = assert!(
     FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE == FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE + 1
 );
 // The georeference table (117) follows the single-line attribute tier (116),
-// the current plot style block (118) follows the georeference tier, and the
-// read-only dynamic-block parameter list (119) is the newest tier.
+// the current plot style block (118) follows the georeference tier, the
+// read-only dynamic-block parameter list (119) follows it, and the
+// field-host location rows (120) are the newest tier.
 const _: () = assert!(FORMAT_MINOR_GEOREFERENCE == FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE + 1);
 const _: () = assert!(FORMAT_MINOR_CURRENT_PLOT_STYLE == FORMAT_MINOR_GEOREFERENCE + 1);
 const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS == FORMAT_MINOR_CURRENT_PLOT_STYLE + 1);
+const _: () = assert!(FORMAT_MINOR_FIELD_HOSTS == FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -601,6 +611,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Field rows hosted by an ATTDEF, a TABLE cell or an INSERT attribute value
+    // are the newest tier (120): a pre-120 reader refuses the unknown `host`
+    // row key, so any document carrying such a row is stamped here. Plain
+    // TEXT/MTEXT entity-host rows omit the key and keep their lower minor.
+    if snapshot.has_field_host_rows() {
+        return FORMAT_MINOR_FIELD_HOSTS;
+    }
     // Read-only dynamic-block parameters are the newest tier (119): a pre-119
     // reader refuses the unknown blocks-row key, so any document carrying the
     // list is stamped here. An ordinary block keeps its lower minor.

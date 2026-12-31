@@ -1,10 +1,14 @@
 //! Static field import honesty contract.
 //!
-//! The importer has no field model, evaluation or update path. Field objects
-//! attached to TEXT/MTEXT/ATTRIB or TABLE cells keep their cached display text
-//! verbatim, report `import.field_static` and downgrade the host to `Partial`.
-//! Unknown evaluators and malformed wiring get their own stable diagnostics,
-//! and the report is aggregated once per import instead of once per host.
+//! Field objects attached to TEXT/MTEXT/ATTDEF/ATTRIB or TABLE cells keep
+//! their cached display text verbatim during import: a structurally
+//! representable host becomes a `tables/fields.json` row (on the entity itself,
+//! on the TABLE cell, or on the owning INSERT at the attribute index) and is
+//! downgraded to `Partial` (no automatic update). A shape this build cannot
+//! represent keeps its cached text, reports `import.field_static` and writes no
+//! row. Unknown evaluators and malformed wiring get their own stable
+//! diagnostics, and the report is aggregated once per import instead of once
+//! per host.
 
 use super::*;
 
@@ -490,24 +494,40 @@ fn a_display_text_mismatch_is_reported_as_malformed() {
 }
 
 #[test]
-fn attrib_field_keeps_cached_text_and_reports_static() {
+fn attrib_field_is_modeled_on_the_owning_insert_and_keeps_the_cached_text() {
     let doc = insert_with_field_attrib();
     let drawing = import(dxf_bytes(&doc));
-    let value = drawing
+    let (insert_id, value) = drawing
         .database
         .entities()
         .find_map(|entity| match &entity.geometry {
             SemanticGeometry::Insert { attributes, .. } => attributes
                 .iter()
                 .find(|attribute| attribute.tag == "TAG")
-                .map(|attribute| attribute.value.clone()),
+                .map(|attribute| (entity.id, attribute.value.clone())),
             _ => None,
         })
         .expect("the INSERT attribute value is imported");
     assert_eq!(value, "cached");
+    let row = drawing
+        .database
+        .field_row_at(insert_id, cad_domain::FieldHostKind::Attribute { index: 0 })
+        .expect("the ATTRIB field is modeled on the INSERT at attribute 0");
+    assert_eq!(row.entity, insert_id);
+    assert_eq!(row.template, "%<\\_FldIdx 0>%");
+    assert!(!row.mtext);
+    assert_eq!(row.fields.len(), 1);
+    assert_eq!(row.fields[0].evaluator, "AcVar");
+    assert_eq!(row.fields[0].code, "\\AcVar Date");
+    assert_eq!(row.fields[0].display, "cached");
+    assert!(row.validate_against_text("cached"));
     let diagnostics = &drawing.report.diagnostics;
     assert!(
-        has_code(diagnostics, "import.field_static"),
+        has_code(diagnostics, "import.field_modeled"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_static"),
         "{diagnostics:?}"
     );
     assert!(
@@ -525,7 +545,7 @@ fn attrib_field_keeps_cached_text_and_reports_static() {
 }
 
 #[test]
-fn table_cell_field_keeps_cached_text_and_reports_static() {
+fn table_cell_field_is_modeled_on_the_cell_and_keeps_the_cached_text() {
     let mut doc = acadrust::CadDocument::new();
     let mut table = acadrust::entities::Table::new(acadrust::types::Vector3::ZERO, 1, 1);
     table.set_column_width(0, 4.0);
@@ -547,18 +567,42 @@ fn table_cell_field_keeps_cached_text_and_reports_static() {
     .expect("attach a field to the TABLE cell");
 
     let drawing = import(dxf_bytes(&doc));
-    let cell_text = drawing
+    let (table_id, cell_text) = drawing
         .database
         .entities()
         .find_map(|entity| match &entity.geometry {
-            SemanticGeometry::Table(table) => table.cell(0, 0).map(|cell| cell.text.clone()),
+            SemanticGeometry::Table(table) => {
+                table.cell(0, 0).map(|cell| (entity.id, cell.text.clone()))
+            }
             _ => None,
         })
         .expect("the TABLE is imported");
     assert_eq!(cell_text, "2026-12-21");
+    let row = drawing
+        .database
+        .field_row_at(
+            table_id,
+            cad_domain::FieldHostKind::TableCell { row: 0, column: 0 },
+        )
+        .expect("the TABLE cell field is modeled on cell (0, 0)");
+    assert_eq!(row.entity, table_id);
+    assert_eq!(row.template, "%<\\_FldIdx 0>%");
+    assert!(!row.mtext);
+    assert_eq!(row.fields.len(), 1);
+    assert_eq!(row.fields[0].evaluator, "AcVar");
+    assert_eq!(row.fields[0].code, "\\AcVar Date");
+    assert_eq!(row.fields[0].display, "2026-12-21");
+    assert!(row.validate_against_text("2026-12-21"));
+    let rows = drawing.database.table_cell_field_rows(table_id);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].0, (0, 0));
     let diagnostics = &drawing.report.diagnostics;
     assert!(
-        has_code(diagnostics, "import.field_static"),
+        has_code(diagnostics, "import.field_modeled"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_static"),
         "{diagnostics:?}"
     );
     assert!(
@@ -573,4 +617,224 @@ fn table_cell_field_keeps_cached_text_and_reports_static() {
         drawing.report.completeness,
         Completeness::Partial(_)
     ));
+}
+
+/// A block definition whose ATTDEF default value carries a field.
+fn attdef_with_field_doc() -> acadrust::CadDocument {
+    let mut doc = acadrust::CadDocument::new();
+    let block_handle = doc.allocate_handle();
+    let mut record = acadrust::tables::BlockRecord::new("TAGGED");
+    record.handle = block_handle;
+    doc.block_records.add(record).expect("add block record");
+
+    let mut definition = acadrust::entities::AttributeDefinition::new(
+        "TAG".into(),
+        "Value?".into(),
+        "cached".into(),
+    );
+    definition.common.owner_handle = block_handle;
+    definition.height = 2.5;
+    let attdef = doc
+        .add_entity(EntityType::AttributeDefinition(definition))
+        .expect("add ATTDEF member");
+    doc.set_text_field(
+        attdef,
+        "%<\\_FldIdx 0>%",
+        vec![acadrust::fields::NewField::new(
+            "\\AcVar Date",
+            "2026-12-21",
+        )],
+    )
+    .expect("attach a field to the ATTDEF");
+    doc
+}
+
+#[test]
+fn attdef_field_is_modeled_on_the_definition_entity() {
+    let drawing = import(dxf_bytes(&attdef_with_field_doc()));
+    let (id, default_value) = drawing
+        .database
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::AttributeDefinition(definition) if definition.tag == "TAG" => {
+                Some((entity.id, definition.default_value.clone()))
+            }
+            _ => None,
+        })
+        .expect("the ATTDEF is imported");
+    assert_eq!(default_value, "2026-12-21");
+    let row = drawing
+        .database
+        .field_row_at(id, cad_domain::FieldHostKind::AttributeDefinition)
+        .expect("the ATTDEF field row is hosted by the definition entity");
+    assert_eq!(row.template, "%<\\_FldIdx 0>%");
+    assert!(!row.mtext);
+    assert_eq!(row.fields[0].evaluator, "AcVar");
+    assert_eq!(row.fields[0].code, "\\AcVar Date");
+    assert_eq!(row.fields[0].display, "2026-12-21");
+    assert!(row.validate_against_text("2026-12-21"));
+    let diagnostics = &drawing.report.diagnostics;
+    assert!(
+        has_code(diagnostics, "import.field_modeled"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_static"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_unknown"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_malformed"),
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
+fn an_unknown_table_cell_evaluator_keeps_its_cache_and_reports_unknown() {
+    let mut doc = acadrust::CadDocument::new();
+    let mut table = acadrust::entities::Table::new(acadrust::types::Vector3::ZERO, 1, 1);
+    table.set_column_width(0, 4.0);
+    table.set_row_height(0, 3.0);
+    table.set_cell_text(0, 0, "");
+    let table_handle = doc
+        .add_entity(EntityType::Table(Box::new(table)))
+        .expect("add TABLE");
+    doc.set_table_cell_field(
+        table_handle,
+        0,
+        0,
+        "%<\\_FldIdx 0>%",
+        vec![acadrust::fields::NewField::new("\\AcBogus Value", "cached")],
+    )
+    .expect("attach an unknown-evaluator field to the TABLE cell");
+
+    let drawing = import(dxf_bytes(&doc));
+    let (table_id, cell_text) = drawing
+        .database
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Table(table) => {
+                table.cell(0, 0).map(|cell| (entity.id, cell.text.clone()))
+            }
+            _ => None,
+        })
+        .expect("the TABLE is imported");
+    assert_eq!(cell_text, "cached");
+    let row = drawing
+        .database
+        .field_row_at(
+            table_id,
+            cad_domain::FieldHostKind::TableCell { row: 0, column: 0 },
+        )
+        .expect("the cell field is still modeled so UPDATEFIELD can report it");
+    assert_eq!(row.fields[0].evaluator, "AcBogus");
+    assert_eq!(row.fields[0].display, "cached");
+    let diagnostics = &drawing.report.diagnostics;
+    assert!(
+        has_code(diagnostics, "import.field_modeled"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        has_code(diagnostics, "import.field_unknown"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_malformed"),
+        "{diagnostics:?}"
+    );
+}
+
+#[test]
+fn plain_tables_and_attributes_without_field_objects_keep_no_rows_or_diagnostics() {
+    let mut doc = acadrust::CadDocument::new();
+    let mut table = acadrust::entities::Table::new(acadrust::types::Vector3::ZERO, 1, 1);
+    table.set_column_width(0, 4.0);
+    table.set_row_height(0, 3.0);
+    table.set_cell_text(0, 0, "plain cell");
+    doc.add_entity(EntityType::Table(Box::new(table)))
+        .expect("add TABLE");
+
+    let block_handle = doc.allocate_handle();
+    let mut record = acadrust::tables::BlockRecord::new("TAGGED");
+    record.handle = block_handle;
+    doc.block_records.add(record).expect("add block record");
+    let mut definition = acadrust::entities::AttributeDefinition::new(
+        "TAG".into(),
+        "Value?".into(),
+        "plain default".into(),
+    );
+    definition.common.owner_handle = block_handle;
+    definition.height = 2.5;
+    doc.add_entity(EntityType::AttributeDefinition(definition))
+        .expect("add ATTDEF member");
+    let mut insert =
+        acadrust::entities::Insert::new("TAGGED", acadrust::types::Vector3::new(10.0, 20.0, 0.0));
+    let mut attribute =
+        acadrust::entities::AttributeEntity::new("TAG".into(), "plain value".into());
+    attribute.common.handle = doc.allocate_handle();
+    attribute.insertion_point = acadrust::types::Vector3::new(10.0, 20.0, 0.0);
+    attribute.alignment_point = acadrust::types::Vector3::new(10.0, 20.0, 0.0);
+    attribute.height = 2.5;
+    insert.attributes.push(attribute);
+    doc.add_entity(EntityType::Insert(insert))
+        .expect("add INSERT");
+
+    let drawing = import(dxf_bytes(&doc));
+    let table_id = drawing
+        .database
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Table(table)
+                if table.cell(0, 0).map(|c| c.text.as_str()) == Some("plain cell") =>
+            {
+                Some(entity.id)
+            }
+            _ => None,
+        })
+        .expect("the plain TABLE is imported");
+    assert!(drawing.database.table_cell_field_rows(table_id).is_empty());
+    let insert_id = drawing
+        .database
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::Insert { attributes, .. }
+                if attributes
+                    .iter()
+                    .any(|attribute| attribute.value == "plain value") =>
+            {
+                Some(entity.id)
+            }
+            _ => None,
+        })
+        .expect("the plain INSERT is imported");
+    assert!(drawing
+        .database
+        .insert_attribute_field_rows(insert_id)
+        .is_empty());
+    let attdef_id = drawing
+        .database
+        .entities()
+        .find_map(|entity| match &entity.geometry {
+            SemanticGeometry::AttributeDefinition(definition)
+                if definition.default_value == "plain default" =>
+            {
+                Some(entity.id)
+            }
+            _ => None,
+        })
+        .expect("the plain ATTDEF is imported");
+    assert!(drawing.database.field_row(attdef_id).is_none());
+    assert!(drawing.database.fields().is_empty());
+    assert!(
+        !drawing
+            .report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code.starts_with("import.field_")),
+        "{:?}",
+        drawing.report.diagnostics
+    );
 }

@@ -415,9 +415,13 @@ struct ImporterBuilder<'a> {
     field_tally: fields_static::FieldStaticTally,
     /// Field rows awaiting the imported entity id of their source handle.
     ///
-    /// Filled while `convert` inspects a TEXT/MTEXT host and drained in
-    /// `push_entity` once the local `EntityId` is allocated.
+    /// Filled while `convert` inspects a TEXT/MTEXT/ATTDEF/ATTRIB host and
+    /// drained in `push_entity` once the local `EntityId` is allocated.
     pending_field_rows: HashMap<u64, cad_domain::FieldRow>,
+    /// Field rows awaiting the imported TABLE entity id, keyed by the source
+    /// table handle. Each row already carries its cell host location
+    /// (0-based row/column); `push_entity` fills in the entity id.
+    pending_cell_field_rows: HashMap<u64, Vec<cad_domain::FieldRow>>,
 }
 
 /// Source facts of one external-reference block.

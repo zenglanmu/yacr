@@ -1,5 +1,5 @@
 impl<'a> ImporterBuilder<'a> {
-    /// Build one field row from a TEXT/MTEXT host's single `_text` container.
+    /// Build one field row from a host's single `_text` container.
     ///
     /// The children are taken in the FIELD object's `child_fields` list order
     /// (`%<\_FldIdx N>%` order), not in handle order, following acadrust 0.7.0;
@@ -84,17 +84,43 @@ impl<'a> ImporterBuilder<'a> {
         Ok(row)
     }
 
-    /// Report fields attached to a TEXT/MTEXT/ATTRIB/ATTDEF host.
+    /// Report (and model) fields attached to a TEXT/MTEXT/ATTRIB/ATTDEF host.
     ///
     /// `cached_text` is the source's cached display string, which the caller
     /// stores verbatim as the static text. The return value is the `Partial`
     /// verdict to merge into that host's completeness; `None` means the host has
     /// no field objects and no diagnostic is produced.
+    ///
+    /// `TEXT`/`MTEXT`/`ATTDEF` model a row on the entity itself. `ATTRIB` models
+    /// a pending row that `push_entity` attaches to the owning INSERT at the
+    /// attribute's index; the field row lives on the INSERT, not on a separate
+    /// entity.
     pub(crate) fn field_text_host(
         &mut self,
         kind: &str,
         handle: acadrust::Handle,
         cached_text: &str,
+    ) -> Option<Completeness> {
+        self.field_text_host_impl(kind, handle, cached_text, true)
+    }
+
+    /// Report fields on a host that has no modeled location (an orphan ATTRIB
+    /// drawn as plain TEXT): static text, no row.
+    pub(crate) fn field_static_host(
+        &mut self,
+        kind: &str,
+        handle: acadrust::Handle,
+        cached_text: &str,
+    ) -> Option<Completeness> {
+        self.field_text_host_impl(kind, handle, cached_text, false)
+    }
+
+    fn field_text_host_impl(
+        &mut self,
+        kind: &str,
+        handle: acadrust::Handle,
+        cached_text: &str,
+        allow_model: bool,
     ) -> Option<Completeness> {
         let entry = self.field_index.host(handle)?;
         let mut malformed = entry.malformed.clone();
@@ -103,7 +129,7 @@ impl<'a> ImporterBuilder<'a> {
         if !spans_match {
             malformed.insert("cached display text does not match the field template".to_string());
         }
-        let model_host = kind == "TEXT" || kind == "MTEXT";
+        let model_host = allow_model && matches!(kind, "TEXT" | "MTEXT" | "ATTDEF" | "ATTRIB");
         let mut modeled = false;
         if model_host && spans_match && entry.containers.len() == 1 && malformed.is_empty() {
             match Self::model_field_row(
@@ -113,6 +139,11 @@ impl<'a> ImporterBuilder<'a> {
                 cached_text,
             ) {
                 Ok(row) => {
+                    let row = if kind == "ATTDEF" {
+                        row.with_host(cad_domain::FieldHostKind::AttributeDefinition)
+                    } else {
+                        row
+                    };
                     self.pending_field_rows.insert(handle.value(), row);
                     self.field_tally
                         .record_modeled(kind, handle, &entry.handles);
@@ -151,29 +182,66 @@ impl<'a> ImporterBuilder<'a> {
         Some(Completeness::Partial(reasons))
     }
 
-    /// Report fields referenced by a TABLE's cell contents.
+    /// Report and model fields referenced by a TABLE's cell contents.
     ///
     /// Table cells name their FIELD object directly through `field_handle`, so
     /// the owner chain is not needed there; dangling handles and a table field
-    /// list that names handles no cell references are malformed.
+    /// list that names handles no cell references are malformed. A cell whose
+    /// first content carries its only field handle and whose handle is a
+    /// `_text` container is modeled as a row hosted by that cell
+    /// (`table_cell_field_rows`); any other field shape stays static.
     pub(crate) fn field_table_host(
         &mut self,
         table: &acadrust::entities::Table,
     ) -> Option<Completeness> {
+        struct CellField {
+            row: usize,
+            column: usize,
+            handle: acadrust::Handle,
+            text: String,
+            field_handle_count: usize,
+            first_has_field: bool,
+        }
         let mut cell_handles: Vec<acadrust::Handle> = Vec::new();
         let mut field_cells = 0usize;
-        for row in &table.rows {
-            for cell in &row.cells {
-                let mut cell_has_field = false;
-                for content in &cell.contents {
-                    if let Some(handle) = content.field_handle {
-                        cell_has_field = true;
-                        cell_handles.push(handle);
-                    }
+        let mut cell_fields: Vec<CellField> = Vec::new();
+        for (row_index, row) in table.rows.iter().enumerate() {
+            for (column_index, cell) in row.cells.iter().enumerate() {
+                let handles: Vec<acadrust::Handle> = cell
+                    .contents
+                    .iter()
+                    .filter_map(|content| content.field_handle)
+                    .collect();
+                if handles.is_empty() {
+                    continue;
                 }
-                if cell_has_field {
-                    field_cells += 1;
-                }
+                field_cells += 1;
+                cell_handles.extend(handles.iter().copied());
+                let first = cell.contents.first();
+                let text = first
+                    .map(|content| {
+                        let stored = if !content.value.formatted_value.is_empty() {
+                            content.value.formatted_value.clone()
+                        } else {
+                            content.value.text.clone()
+                        };
+                        if !stored.is_empty() {
+                            return stored;
+                        }
+                        content
+                            .field_handle
+                            .and_then(|handle| cached_cell_field_display(self.acad, handle))
+                            .unwrap_or_default()
+                    })
+                    .unwrap_or_default();
+                cell_fields.push(CellField {
+                    row: row_index,
+                    column: column_index,
+                    handle: handles[0],
+                    text,
+                    field_handle_count: handles.len(),
+                    first_has_field: first.is_some_and(|content| content.field_handle.is_some()),
+                });
             }
         }
         let listed = table.field_handles.clone();
@@ -201,6 +269,11 @@ impl<'a> ImporterBuilder<'a> {
                 unknown.insert(evaluator.clone());
             }
             for note in &entry.malformed {
+                // A TABLE legitimately owns one `_text` container per field
+                // cell, so the single-container host rule does not apply here.
+                if note == "no _text field container" || note == "multiple _text field containers" {
+                    continue;
+                }
                 malformed.insert(note.clone());
             }
             for handle in &entry.handles {
@@ -242,10 +315,61 @@ impl<'a> ImporterBuilder<'a> {
             }
         }
 
-        let first =
+        let mut modeled_any = false;
+        let mut modeled_tree: BTreeSet<u64> = BTreeSet::new();
+        let mut modeled_tree_handles: Vec<acadrust::Handle> = Vec::new();
+        let mut unmodeled_cells = 0usize;
+        for cell in &cell_fields {
+            let container = self.acad.fields.get(&cell.handle);
+            let modelable = cell.field_handle_count == 1
+                && cell.first_has_field
+                && container.is_some_and(|definition| definition.evaluator == "_text");
+            if !modelable {
+                unmodeled_cells += 1;
+                continue;
+            }
+            match Self::model_field_row(self.acad, cell.handle, false, &cell.text) {
+                Ok(row) => {
+                    let row = row.with_host(cad_domain::FieldHostKind::TableCell {
+                        row: cell.row,
+                        column: cell.column,
+                    });
+                    self.pending_cell_field_rows
+                        .entry(table.common.handle.value())
+                        .or_default()
+                        .push(row);
+                    let mut stack = vec![cell.handle];
+                    while let Some(handle) = stack.pop() {
+                        if modeled_tree.insert(handle.value()) {
+                            modeled_tree_handles.push(handle);
+                            stack.extend(field_children(self.acad, handle));
+                        }
+                    }
+                    modeled_any = true;
+                }
+                Err(note) => {
+                    malformed.insert(note);
+                    unmodeled_cells += 1;
+                }
+            }
+        }
+        if modeled_any {
             self.field_tally
-                .record_host("TABLE", table.common.handle, &all_handles, field_cells);
-        if first {
+                .record_modeled("TABLE", table.common.handle, &modeled_tree_handles);
+        }
+        let unmodeled: Vec<acadrust::Handle> = all_handles
+            .iter()
+            .copied()
+            .filter(|handle| !modeled_tree.contains(&handle.value()))
+            .collect();
+
+        let first = if unmodeled.is_empty() {
+            false
+        } else {
+            self.field_tally
+                .record_host("TABLE", table.common.handle, &unmodeled, unmodeled_cells)
+        };
+        if first || modeled_any {
             for evaluator in &unknown {
                 self.field_tally
                     .record_unknown(evaluator, table.common.handle);
@@ -256,6 +380,12 @@ impl<'a> ImporterBuilder<'a> {
             }
         }
         let mut reasons = Vec::new();
+        if modeled_any {
+            reasons.push(FIELD_MODELED_REASON.to_string());
+        }
+        if !unmodeled.is_empty() {
+            reasons.push(FIELD_STATIC_REASON.to_string());
+        }
         if !unknown.is_empty() {
             reasons.push(FIELD_UNKNOWN_REASON.to_string());
         }

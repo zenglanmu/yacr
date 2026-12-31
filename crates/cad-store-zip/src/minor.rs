@@ -89,6 +89,7 @@
 //! | georeference (`tables/georeference.json`) | `117` | the document's model-space CRS, points, directions and unit settings |
 //! | current plot style header block (`variables.plot_style`: `$PSTYLEMODE` + `$CEPSNTYPE`/`$CEPSNID`) | `118` | the named/ByBlock/dictionary-default current plot style and the named-vs-color-dependent plot style mode |
 //! | read-only dynamic-block parameter list (`dynamic_parameters` in `tables/blocks.json`) | `119` | the projected dynamic-block property descriptors |
+//! | field rows hosted by an `ATTDEF`, a `TABLE` cell or `INSERT` attribute value (`host` in `tables/fields.json`) | `120` | the ATTDEF/cell/attribute host locations |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -149,9 +150,10 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
+        assert_eq!(FORMAT_MINOR_FIELD_HOSTS, cad_domain::ymodel::FORMAT_MINOR);
         assert_eq!(
-            FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS,
-            cad_domain::ymodel::FORMAT_MINOR
+            FORMAT_MINOR_FIELD_HOSTS,
+            FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS + 1
         );
         assert_eq!(
             FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS,
@@ -478,13 +480,13 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
     FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
     FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS,
-    FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GEOREFERENCE, FORMAT_MINOR_GLOBAL_PARAMETERS,
-    FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
-    FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_KEYNOTE_LIBRARY,
-    FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
-    FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES,
-    FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES, FORMAT_MINOR_MATE_ALIGNMENT,
-    FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MIDPOINT_ARC,
+    FORMAT_MINOR_FIELD_HOSTS, FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GEOREFERENCE,
+    FORMAT_MINOR_GLOBAL_PARAMETERS, FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES,
+    FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE, FORMAT_MINOR_HATCH_ASSOC,
+    FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_KEYNOTE_LIBRARY, FORMAT_MINOR_LAYER_SETTINGS,
+    FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES, FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS,
+    FORMAT_MINOR_MATERIAL_FACES, FORMAT_MINOR_MATERIAL_TEXTURES, FORMAT_MINOR_MATES,
+    FORMAT_MINOR_MATE_ALIGNMENT, FORMAT_MINOR_MATE_SYMMETRIC, FORMAT_MINOR_MIDPOINT_ARC,
     FORMAT_MINOR_MIDPOINT_SYMMETRIC_CONSTRAINT, FORMAT_MINOR_MLEADER_STYLE_EXTENDED,
     FORMAT_MINOR_NAMED_VIEWS, FORMAT_MINOR_PAGE_SETUP_BINDING, FORMAT_MINOR_PARAMS,
     FORMAT_MINOR_PHASING, FORMAT_MINOR_PIERCE_ARC, FORMAT_MINOR_PIERCE_CONSTRAINT,
