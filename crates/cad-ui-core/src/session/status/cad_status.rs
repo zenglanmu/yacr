@@ -928,6 +928,19 @@ pub struct CadStatus {
     /// behaving exactly as before. `dom-canvas` carriers never arm a grip drag
     /// and therefore always report `false` (ADR 0024: no grip path there).
     pub grip_drag: bool,
+    /// The session's **in-process clipboard** size (`cad_status.clipboard`), or
+    /// **absent** on a carrier with no session (probe/unsupported status).
+    ///
+    /// Additive optional block: older hosts omit it and the paste rows then stay
+    /// enabled for the host to accept or refuse, never guessing an empty
+    /// clipboard. A live session always publishes the real count (`0` when
+    /// nothing was copied), so the drawing-area shortcut menu can disable the
+    /// three paste rows with the catalog's `draw.error.clipboard_empty` reason
+    /// while the clipboard is empty. It is the session's own clipboard length
+    /// projection (`cad_app::SessionState::clipboard_len`), never the OS
+    /// clipboard, and replacing the document clears it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clipboard: Option<CadClipboard>,
     /// The host's performance metrics (see [`CadPerformance`]), or `null`.
     ///
     /// Additive optional block: every other key is unchanged. `None` means the

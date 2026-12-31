@@ -28,7 +28,7 @@
 // the app renders as an in-DOM overlay.
 import { buildContextMenu } from './commands/context-menu.ts';
 import type { ContextMenuModel, ContextMenuSelection, ContextMenuState } from './commands/context-menu.ts';
-import { pendingPromptOf } from './cad/cad-status.ts';
+import { clipboardHasContentOf, pendingPromptOf } from './cad/cad-status.ts';
 import type { CadStatus } from './cad/cad-status.ts';
 import { gripSessionOf } from './cad/grip-session.ts';
 import { pointerPosition } from './cad/metrics.ts';
@@ -225,6 +225,12 @@ export function cadContextMenuState(
       canFit: status?.canFit === true,
       hasDocument,
       cancelAvailable,
+      // The status's in-process clipboard fact is authoritative when the hook
+      // did not already pass it (direct callers): an empty clipboard disables
+      // the three paste rows, while an absent block stays "not published".
+      clipboardHasContent: typeof detail.clipboardHasContent === 'boolean'
+        ? detail.clipboardHasContent
+        : clipboardHasContentOf(status),
       // A hot grip leads the menu (its mode cycle is the gesture in progress).
       // The block is the host's own projection and is absent while nothing is
       // hot, so an idle right-click keeps the documented menu exactly.

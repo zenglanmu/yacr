@@ -463,8 +463,87 @@ test('no open drawing yields no drawing-area shortcut menu, with document action
   assert.equal(idleItems['cancel.command'].enabled, false, 'nothing owns input, so Cancel is disabled');
   assert.equal(typeof idleItems['cancel.command'].pendingKey, 'string');
   assert.equal(idleItems['clipboard.paste'].enabled, true, 'without a published clipboard fact paste stays enabled for the host to accept or refuse');
-  // The status publishes no clipboard length, so `clipboardHasContent` stays
-  // undefined and paste is never gated on a locally guessed empty clipboard.
+  // The status above publishes no `clipboard` block (an older host), so
+  // `clipboardHasContent` stays undefined and paste is never gated on a locally
+  // guessed empty clipboard.
+
+  // A published empty clipboard (a live session's `clipboard: { length: 0 }`)
+  // disables the three paste rows with the catalog's clipboard-empty sentence,
+  // while copy/cut still depend only on the selection.
+  const empty = cadContextMenuState(
+    { point: { x: 10, y: 10 }, selection: { count: 1 } },
+    {
+      status: {
+        documentLabel: 'Drawing1',
+        canFit: true,
+        selection: { count: 1 },
+        tool: null,
+        gripDrag: false,
+        gripSession: null,
+        pendingPrompt: null,
+        clipboard: { length: 0 },
+      },
+      history: ['LINE'],
+      node: null,
+    },
+  );
+  assert.ok(empty);
+  const emptyItems = Object.fromEntries(empty.menu.sections.flatMap(section => section.items).map(item => [item.id, item]));
+  for (const id of ['clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock']) {
+    assert.equal(emptyItems[id].enabled, false, `${id} with an empty clipboard`);
+    assert.equal(emptyItems[id].pendingKey, 'draw.error.clipboard_empty', `${id} reports the empty clipboard`);
+  }
+  assert.equal(emptyItems['clipboard.copy'].enabled, true, 'copy still needs only a selection');
+  assert.equal(emptyItems['clipboard.cut'].enabled, true, 'cut still needs only a selection');
+
+  // A published non-empty clipboard enables all three paste rows.
+  const filled = cadContextMenuState(
+    { point: { x: 10, y: 10 }, selection: { count: 1 } },
+    {
+      status: {
+        documentLabel: 'Drawing1',
+        canFit: true,
+        selection: { count: 1 },
+        tool: null,
+        gripDrag: false,
+        gripSession: null,
+        pendingPrompt: null,
+        clipboard: { length: 2 },
+      },
+      history: ['LINE'],
+      node: null,
+    },
+  );
+  assert.ok(filled);
+  const filledItems = Object.fromEntries(filled.menu.sections.flatMap(section => section.items).map(item => [item.id, item]));
+  for (const id of ['clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock']) {
+    assert.equal(filledItems[id].enabled, true, `${id} with entries on the clipboard`);
+    assert.equal(filledItems[id].pendingKey, undefined, `${id} has no refusal with entries on the clipboard`);
+  }
+});
+
+test('the hook context carries the status clipboard fact to the paste rows', () => {
+  // The hook's `context` slice is what the production `use-context-menu` feeds
+  // from `statusRef`; `bindBrowserDefaults` forwards it unchanged into the menu
+  // builder, which turns an empty clipboard into the three disabled pastes.
+  const env = fakeEnvironment();
+  const calls = [];
+  bindBrowserDefaults(env, {
+    context: () => ({ selection: { count: 1 }, tool: null, clipboardHasContent: false }),
+    onContextMenu: detail => calls.push(detail),
+  });
+  env.emit('contextmenu', contextMenuEvent(cadTarget(), 130, 70));
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].clipboardHasContent, false, 'the context slice is forwarded unchanged');
+  const items = Object.fromEntries(
+    cadContextMenuRequest({ ...calls[0], hasDocument: true, canFit: true })
+      .sections.flatMap(section => section.items).map(item => [item.id, item]),
+  );
+  for (const id of ['clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock']) {
+    assert.equal(items[id].enabled, false, `${id} is gated by the hook's clipboard fact`);
+    assert.equal(items[id].pendingKey, 'draw.error.clipboard_empty');
+  }
+  assert.equal(items['clipboard.copy'].enabled, true, 'copy is not gated by the clipboard fact');
 });
 
 test('disposing the guards removes every listener', () => {
@@ -485,7 +564,10 @@ test('the app shell installs the guards after its shortcuts, with status context
   assert.ok(app.includes("import { bindBrowserDefaults, cadContextMenuState } from '../defaults.ts';"));
   assert.ok(app.includes("import { isTextEntryTarget } from '../defaults.ts';"));
   assert.ok(app.includes('bindBrowserDefaults(window, {'));
-  assert.ok(app.includes('selection: current?.selection ?? null, tool: current?.tool ?? null'));
+  assert.ok(app.includes('selection: current?.selection ?? null'));
+  assert.ok(app.includes('tool: current?.tool ?? null'));
+  assert.ok(app.includes("import { clipboardHasContentOf } from '../cad/cad-status.ts';"));
+  assert.ok(app.includes('clipboardHasContent: clipboardHasContentOf(current)'), 'the hook reads the status clipboard fact');
   // Ctrl+0 is both the app's clean-screen toggle and WebKit's zoom reset: the
   // app owns it before its `defaultPrevented` check, so listener order with the
   // guard cannot disable clean screen.

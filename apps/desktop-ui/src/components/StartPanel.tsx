@@ -11,7 +11,15 @@ import { unavailableReasonKey } from '../commands/commands.ts';
 import { useI18n, useShell } from '../context.ts';
 import { useRecentFiles } from '../files/recent.ts';
 import type { RecentFileEntry } from '../files/recent.ts';
-import { filterRecentEntries, recentFileType, recentLastOpened, sortRecentEntries } from '../files/recent.ts';
+import {
+  filterRecentEntries,
+  recentFileType,
+  recentLastOpened,
+  recentRowDirectory,
+  recentRowName,
+  recentRowTitle,
+  sortRecentEntries,
+} from '../files/recent.ts';
 import { recoveryRowName, useRecoveryFiles } from '../files/recovery.ts';
 import type { RecoveryFileEntry } from '../files/recovery.ts';
 import '../files/recent.css';
@@ -292,6 +300,9 @@ function FullStartPanel() {
                   ) : (
                     <ul className="recent-files__list">
                       {visibleEntries.map(entry => {
+                        const rowName = recentRowName(entry);
+                        const rowDirectory = recentRowDirectory(entry);
+                        const rowTitle = recentRowTitle(entry);
                         const openLabel = t('start.recent_open', { name: entry.displayName });
                         const pinLabel = entry.pinned
                           ? t('start.unpin', { name: entry.displayName })
@@ -310,8 +321,15 @@ function FullStartPanel() {
                                 <span className="recent-files__icon" aria-hidden="true">
                                   <Icon name="drawing" size={16} />
                                 </span>
-                                <span className="recent-files__name" title={entry.location || entry.displayName}>
-                                  {entry.displayName}
+                                <span className="recent-files__text">
+                                  <span className="recent-files__name" title={rowTitle}>
+                                    {rowName}
+                                  </span>
+                                  {rowDirectory !== '' ? (
+                                    <span className="recent-files__path" title={rowDirectory}>
+                                      {rowDirectory}
+                                    </span>
+                                  ) : null}
                                 </span>
                               </span>
                               <span className="recent-files__type">{recentFileType(entry)}</span>

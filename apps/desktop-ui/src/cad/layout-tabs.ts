@@ -9,6 +9,7 @@ import type { CadNavigationSettings } from './navigation.ts';
 import { parseCadUnits } from './units-format.ts';
 import type {
   CadCamera,
+  CadClipboard,
   CadCommandLogEntry,
   CadCurrentProperties,
   CadFindOptions,
@@ -347,6 +348,20 @@ export interface CadStatus {
    * therefore always reports `false`.
    */
   readonly gripDrag?: boolean;
+  /**
+   * The session's in-process clipboard (`cad_status.clipboard`), or absent on a
+   * carrier with no session / an older host.
+   *
+   * Additive optional block: a live session always publishes the real entry
+   * count (`length: 0` when nothing was copied), so the drawing-area shortcut
+   * menu can disable `PASTECLIP`/`PASTEORIG`/`PASTEBLOCK` with the catalog's
+   * `draw.error.clipboard_empty` sentence while the clipboard is empty. Absent
+   * means "not published": the menu never invents an empty clipboard, and the
+   * paste rows stay enabled for the host to accept or refuse. A present block is
+   * validated strictly (a negative, fractional or non-number `length` is a parse
+   * refusal).
+   */
+  readonly clipboard?: CadClipboard;
   /**
    * The effective grip square size (`GRIPSIZE`, `view.grip.size`), or absent on
    * a host that predates the block.

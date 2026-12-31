@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { bindBrowserDefaults, cadContextMenuState } from '../defaults.ts';
 import type { ContextMenuState } from '../commands/context-menu.ts';
+import { clipboardHasContentOf } from '../cad/cad-status.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
 
 export interface ContextMenuWiringInput {
@@ -47,7 +48,15 @@ export function useContextMenuWiring({ status, commands, surfaceNodeRef, setCont
     const guard = bindBrowserDefaults(window, {
       context: () => {
         const current = statusRef.current;
-        return { selection: current?.selection ?? null, tool: current?.tool ?? null };
+        return {
+          selection: current?.selection ?? null,
+          tool: current?.tool ?? null,
+          // The host's in-process clipboard fact (`cad_status.clipboard`): an
+          // empty clipboard disables the three paste rows with the catalog's
+          // `draw.error.clipboard_empty` sentence; an older host that omits the
+          // block leaves paste to the host's own accept/refuse answer.
+          clipboardHasContent: clipboardHasContentOf(current),
+        };
       },
       // The hook reports the point relative to the partition; the overlay is
       // viewport-fixed, so the partition rect is what converts it, and `repeat`

@@ -6,6 +6,20 @@ export type Invoke = (command: string, args?: Record<string, unknown>) => Promis
 /** A world (drawing) point: exactly three finite numbers, `[x, y, z]`. */
 export type WorldPoint = readonly [number, number, number];
 
+/**
+ * The session's **in-process** clipboard (`cad_status.clipboard`), additive.
+ *
+ * `length` is the real number of entities the session currently holds (`0` =
+ * nothing to paste). It is never the OS clipboard and never an estimate: the
+ * drawing-area shortcut menu disables the three paste rows only when the host
+ * publishes this block with `length === 0`. An older host (or a carrier with no
+ * session) omits the block, which reads as "not published" and leaves paste to
+ * the host's own accept/refuse answer.
+ */
+export interface CadClipboard {
+  readonly length: number;
+}
+
 /** The camera block of the status (`{center, scale}`). */
 export interface CadCamera {
   /** World point at the centre of the viewport. */

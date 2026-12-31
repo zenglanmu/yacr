@@ -291,6 +291,17 @@ export function parseCadStatus(value: unknown): CadStatus {
   parseGripSizeBlock(status);
   // The additive `gripSession` block is strict when present; absent means "no hot handle".
   parseGripSessionBlock(status);
+  // The additive `clipboard` block publishes the session's in-process clipboard
+  // size. Absent keeps "not published" (older host / no session); when present
+  // the length must be a real non-negative safe integer, so the menu's empty
+  // gate is never built on a coerced number.
+  if (status.clipboard !== undefined) {
+    const clipboard = status.clipboard;
+    if (!clipboard || typeof clipboard !== 'object' || Array.isArray(clipboard)
+      || !nonNegativeInteger((clipboard as Record<string, unknown>).length)) {
+      throw Error('CAD_STATUS_INVALID');
+    }
+  }
   // The additive `uiConfig` block is strict when present; older hosts omit it.
   parseUiConfigBlock(status);
   // The additive table blocks (`tableStyle`, `tableCell`) are validated by their

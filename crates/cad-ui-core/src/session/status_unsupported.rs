@@ -174,6 +174,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         grip_session: None,
         // No session means no pointer and therefore no grip drag to cancel.
         grip_drag: false,
+        // No session means no in-process clipboard: the additive block is
+        // absent, never a fabricated empty clipboard.
+        clipboard: None,
         // No host sampler produced metrics for a probe/unsupported snapshot:
         // explicit `None`, never an invented zero.
         performance: None,

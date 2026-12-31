@@ -125,8 +125,9 @@ export interface BuildContextMenuInput {
   /**
    * The host's application clipboard fact when the carrier publishes it.
    * `false` disables the three paste rows with the catalog's clipboard-empty
-   * sentence; `undefined` (the current status does not publish a length) keeps
-   * them enabled for the host to accept or refuse, never inventing a gate.
+   * sentence; `true` enables them; `undefined` (an older host or a carrier with
+   * no session, which omits `cad_status.clipboard`) keeps them enabled for the
+   * host to accept or refuse, never inventing a gate.
    */
   readonly clipboardHasContent?: boolean;
   /**
