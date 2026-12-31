@@ -36,7 +36,13 @@ export function ToolPalettesFlyoutOptionsDialog({
       initialFocus={closeRef}
       onClose={onClose}
       footer={
-        <Button ref={closeRef} variant="solid" size="sm" onClick={onClose}>
+        <Button
+          ref={closeRef}
+          variant="solid"
+          size="sm"
+          title={t('toolpalettes.flyout.close_button')}
+          onClick={onClose}
+        >
           {t('toolpalettes.flyout.close_button')}
         </Button>
       }
@@ -58,7 +64,12 @@ export function ToolPalettesFlyoutOptionsDialog({
             {shapes.map(shape => (
               <li key={shape.id} className="tool-palettes-dialog__radio">
                 <input type="checkbox" checked readOnly aria-label={t(shape.labelKey)} />
-                {t(shape.labelKey)}
+                <span
+                  className="tool-palettes-dialog__shape-label"
+                  title={t(shape.labelKey)}
+                >
+                  {t(shape.labelKey)}
+                </span>
               </li>
             ))}
           </ul>

@@ -47,6 +47,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  flex: 0 1 auto;
   margin: 0;
   color: var(--text);
   font-size: 11.5px;
@@ -56,10 +57,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tool-palettes-dialog__head h2 > .icon { flex: 0 0 auto; }
+.tool-palettes-dialog__head .ui-icon-button { flex: 0 0 auto; }
+.tool-palettes-dialog__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .tool-palettes-dialog__body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   min-height: 0;
   padding: 10px 11px;
   overflow-y: auto;
@@ -69,12 +79,16 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+  min-width: 0;
   padding: 7px 11px 9px;
   border-top: 1px solid var(--line-soft);
   background: var(--chrome-3);
 }
+.tool-palettes-dialog .ui-button { min-height: 22px; }
+.tool-palettes-dialog .ui-icon-button { min-width: 22px; min-height: 22px; }
 .tool-palettes-dialog__field {
   display: flex;
   flex-direction: column;
@@ -91,6 +105,7 @@
 }
 .tool-palettes-dialog__control {
   min-width: 0;
+  min-height: 22px;
   width: 100%;
   padding: 3px 6px;
   border: 1px solid var(--line);
@@ -163,6 +178,12 @@
   flex: 0 0 auto;
   margin: 0;
   accent-color: var(--accent);
+}
+.tool-palettes-dialog__shape-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* `Image:`/`Name:` framing from the reference Tool Properties dialog: the tool's
    image is a well, and the General rows are label/value pairs. */
