@@ -22,6 +22,8 @@ export const VIEW_FILTER_VALUE_MAX_CHARS = 128;
 export const VIEW_FILTER_INVALID_KEY = 'bim.viewfilters.invalid';
 
 const NAME_ACTIONS: readonly ViewFilterNameAction[] = ['APPLY', 'DELETE'];
+/** The ADD-only condition delimiter, matched ASCII case-insensitively. */
+const PARAM_KEYWORD_TOKEN = /^[Pp][Aa][Rr][Aa][Mm]$/;
 
 function hasControlCharacter(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
@@ -29,6 +31,24 @@ function hasControlCharacter(value: string): boolean {
     if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
   }
   return false;
+}
+
+/**
+ * True when any whitespace-separated token is the reserved `PARAM` keyword.
+ *
+ * `VIEWFILTER ADD <name> <category> [PARAM <parameter> <value...>]` splits on
+ * that keyword to find the optional condition. A name, category, parameter or
+ * value carrying a `PARAM` token would therefore be split apart by the command
+ * grammar (or rejected as a second delimiter), silently writing a different
+ * filter than the fields show. The host's stored-name rule itself allows the
+ * word, so APPLY/DELETE names are still validated by
+ * [`normalizedViewFilterName`] alone; only the ADD builder consults this.
+ */
+export function viewFilterHasParamToken(text: string): boolean {
+  return text
+    .trim()
+    .split(/\s+/u)
+    .some(token => PARAM_KEYWORD_TOKEN.test(token));
 }
 
 /**
@@ -131,7 +151,10 @@ export function viewFilterIsActive(
  * `VIEWFILTER ADD <name> <category>`, or with both optional inputs filled
  * `VIEWFILTER ADD <name> <category> PARAM <parameter> <value>`. Returns null
  * when either input is unusable, when only one of parameter/value is filled,
- * or when a filled parameter/value is invalid.
+ * when a filled parameter/value is invalid, or when any of the four inputs
+ * carries the ADD-only `PARAM` keyword token (see
+ * [`viewFilterHasParamToken`]) that the command grammar would treat as the
+ * condition delimiter.
  *
  * The whole trimmed name is the joined tokens before the category (inner
  * spaces are part of it and no quotes are added). The host still owns the
@@ -146,6 +169,9 @@ export function viewFilterAddCommand(
   const normalizedName = normalizedViewFilterName(name);
   const normalizedCategory = normalizedViewFilterCategory(category);
   if (normalizedName === null || normalizedCategory === null) return null;
+  if (viewFilterHasParamToken(normalizedName) || viewFilterHasParamToken(normalizedCategory)) {
+    return null;
+  }
   const parameterText = parameter ?? '';
   const valueText = value ?? '';
   const hasParameter = parameterText.trim() !== '';
@@ -157,6 +183,9 @@ export function viewFilterAddCommand(
   const normalizedParameter = normalizedViewFilterParameter(parameterText);
   const normalizedValue = normalizedViewFilterValue(valueText);
   if (normalizedParameter === null || normalizedValue === null) return null;
+  if (viewFilterHasParamToken(normalizedParameter) || viewFilterHasParamToken(normalizedValue)) {
+    return null;
+  }
   return `VIEWFILTER ADD ${normalizedName} ${normalizedCategory} PARAM ${normalizedParameter} ${normalizedValue}`;
 }
 
@@ -204,8 +233,10 @@ export function viewFilterCategoryError(category: string): string | null {
 /**
  * The i18n key for a pair of unusable inputs, or null when the ADD fields are
  * both usable and the optional parameter/value pair is either fully blank or
- * fully valid. APPLY/DELETE gate on the name alone; the panel disables the
- * ADD button when this returns a key.
+ * fully valid and unambiguous for the ADD grammar. A `PARAM` keyword token in
+ * the name, category, parameter or value makes the ADD line ambiguous, so it
+ * yields the invalid key. APPLY/DELETE gate on the name alone; the panel
+ * disables the ADD button when this returns a key.
  */
 export function viewFilterInputError(
   name: string,
@@ -215,6 +246,9 @@ export function viewFilterInputError(
 ): string | null {
   const base = viewFilterNameError(name) ?? viewFilterCategoryError(category);
   if (base !== null) return base;
+  if (viewFilterHasParamToken(name) || viewFilterHasParamToken(category)) {
+    return VIEW_FILTER_INVALID_KEY;
+  }
   const parameterText = parameter ?? '';
   const valueText = value ?? '';
   const hasParameter = parameterText.trim() !== '';
@@ -223,5 +257,8 @@ export function viewFilterInputError(
   if (!hasParameter || !hasValue) return VIEW_FILTER_INVALID_KEY;
   if (normalizedViewFilterParameter(parameterText) === null) return VIEW_FILTER_INVALID_KEY;
   if (normalizedViewFilterValue(valueText) === null) return VIEW_FILTER_INVALID_KEY;
+  if (viewFilterHasParamToken(parameterText) || viewFilterHasParamToken(valueText)) {
+    return VIEW_FILTER_INVALID_KEY;
+  }
   return null;
 }

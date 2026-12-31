@@ -428,11 +428,13 @@ test('the panel dispatches all four commands through useShell with disabled gate
   assert.match(source, /shell\.runCommand\(applyCommand\)/);
   assert.match(source, /shell\.runCommand\(deleteCommand\)/);
   assert.match(source, /shell\.runCommand\(clearCommand\)/);
-  // ADD needs both fields; APPLY/DELETE need the name; CLEAR is always live.
-  assert.match(source, /disabled=\{addCommand === null\}/);
-  assert.match(source, /disabled=\{applyCommand === null\}/);
-  assert.match(source, /disabled=\{deleteCommand === null\}/);
-  assert.equal((source.match(/\bdisabled=/g) ?? []).length, 3);
+  // ADD needs both fields; APPLY/DELETE need the name; every command also
+  // needs an open, loaded document (CLEAR alone has no typed gate).
+  assert.match(source, /disabled=\{!hasDocument \|\| addCommand === null\}/);
+  assert.match(source, /disabled=\{!hasDocument \|\| applyCommand === null\}/);
+  assert.match(source, /disabled=\{!hasDocument \|\| deleteCommand === null\}/);
+  assert.match(source, /disabled=\{!hasDocument\}/);
+  assert.equal((source.match(/\bdisabled=/g) ?? []).length, 4);
 });
 
 test('the panel reads the status filter list and fills the name field from a row', async () => {
@@ -459,6 +461,12 @@ test('the panel reads the status filter list and fills the name field from a row
   assert.match(source, /aria-pressed=\{normalizedName === filter\}/);
   assert.match(source, /filters\.length === 0/);
   assert.match(source, /t\('bim\.viewfilters\.empty'\)/);
+  // No document / loading are distinct from the empty list and reuse existing
+  // shared copy; no new i18n key is added.
+  assert.match(source, /const loading = shell\.status\?\.loading === true;/);
+  assert.match(source, /const hasDocument = typeof shell\.status\?\.documentLabel === 'string'/);
+  assert.match(source, /const blockedKey = loading \? 'field\.loading' : 'bim\.dock\.browser\.no_document';/);
+  assert.match(source, /t\(blockedKey\)/);
 });
 
 test('the panel marks host-applied filters without disturbing the name selection', async () => {

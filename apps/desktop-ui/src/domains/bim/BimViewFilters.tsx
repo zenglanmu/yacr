@@ -8,7 +8,9 @@
 // `VIEWFILTER ADD|APPLY|DELETE|CLEAR` through `./view-filters-model.ts` and
 // dispatch on the shell's one command funnel. The optional parameter/value
 // pair adds `PARAM <parameter> <value>` to ADD when both are filled. The next
-// status push is the real list and the real applied set.
+// status push is the real list and the real applied set. While the host is
+// loading or has no document open, the list area says so through the shared
+// existing state copy and the four command buttons stay disabled.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import {
@@ -19,6 +21,7 @@ import {
   viewFilterAddCommand,
   viewFilterCategoryError,
   viewFilterClearCommand,
+  viewFilterHasParamToken,
   viewFilterInputError,
   viewFilterIsActive,
   viewFilterNameError,
@@ -38,18 +41,30 @@ export function BimViewFiltersBody() {
     ? rawFilters.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
     : [];
   const activeFilters = normalizedActiveViewFilters(shell.status?.activeViewFilters);
+  const loading = shell.status?.loading === true;
+  const hasDocument = typeof shell.status?.documentLabel === 'string'
+    && shell.status.documentLabel.length > 0
+    && !loading;
   const normalizedName = normalizedViewFilterName(name);
   const addCommand = viewFilterAddCommand(name, category, parameter, value);
   const applyCommand = viewFilterNameCommand('APPLY', name);
   const deleteCommand = viewFilterNameCommand('DELETE', name);
   const clearCommand = viewFilterClearCommand();
   const error = viewFilterInputError(name, category, parameter, value);
-  const nameInvalid = viewFilterNameError(name) !== null;
-  const categoryInvalid = viewFilterCategoryError(category) !== null;
+  const dirty = name !== '' || category !== '' || parameter !== '' || value !== '';
+  const nameInvalid = viewFilterNameError(name) !== null
+    || viewFilterHasParamToken(name);
+  const categoryInvalid = viewFilterCategoryError(category) !== null
+    || viewFilterHasParamToken(category);
   const parameterInvalid = parameter.trim() !== ''
-    && (normalizedViewFilterParameter(parameter) === null || value.trim() === '');
+    && (normalizedViewFilterParameter(parameter) === null
+      || value.trim() === ''
+      || viewFilterHasParamToken(parameter));
   const valueInvalid = value.trim() !== ''
-    && (normalizedViewFilterValue(value) === null || parameter.trim() === '');
+    && (normalizedViewFilterValue(value) === null
+      || parameter.trim() === ''
+      || viewFilterHasParamToken(value));
+  const blockedKey = loading ? 'field.loading' : 'bim.dock.browser.no_document';
 
   return (
     <div className="bim-viewfilters">
@@ -63,7 +78,7 @@ export function BimViewFiltersBody() {
             value={name}
             title={t('bim.viewfilters.name')}
             aria-label={t('bim.viewfilters.name')}
-            aria-invalid={nameInvalid ? true : undefined}
+            aria-invalid={dirty && nameInvalid ? true : undefined}
             onChange={event => setName(event.currentTarget.value)}
           />
         </label>
@@ -76,7 +91,7 @@ export function BimViewFiltersBody() {
             placeholder="*"
             title={t('bim.viewfilters.category')}
             aria-label={t('bim.viewfilters.category')}
-            aria-invalid={categoryInvalid ? true : undefined}
+            aria-invalid={dirty && categoryInvalid ? true : undefined}
             onChange={event => setCategory(event.currentTarget.value)}
           />
         </label>
@@ -108,7 +123,11 @@ export function BimViewFiltersBody() {
         </label>
       </div>
       <div className="bim-viewfilters__list-wrap">
-        {filters.length === 0 ? (
+        {!hasDocument ? (
+          <p className="concept-panel__hint bim-viewfilters__empty" role="status">
+            {t(blockedKey)}
+          </p>
+        ) : filters.length === 0 ? (
           <p className="concept-panel__hint bim-viewfilters__empty" role="status">
             {t('bim.viewfilters.empty')}
           </p>
@@ -142,8 +161,10 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__add"
-          title={addCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.add')}
-          disabled={addCommand === null}
+          title={!hasDocument
+            ? t(blockedKey)
+            : addCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.add')}
+          disabled={!hasDocument || addCommand === null}
           onClick={() => {
             if (addCommand !== null) shell.runCommand(addCommand);
           }}
@@ -153,8 +174,10 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__apply"
-          title={applyCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.apply')}
-          disabled={applyCommand === null}
+          title={!hasDocument
+            ? t(blockedKey)
+            : applyCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.apply')}
+          disabled={!hasDocument || applyCommand === null}
           onClick={() => {
             if (applyCommand !== null) shell.runCommand(applyCommand);
           }}
@@ -164,8 +187,10 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__delete"
-          title={deleteCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.delete')}
-          disabled={deleteCommand === null}
+          title={!hasDocument
+            ? t(blockedKey)
+            : deleteCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.delete')}
+          disabled={!hasDocument || deleteCommand === null}
           onClick={() => {
             if (deleteCommand !== null) shell.runCommand(deleteCommand);
           }}
@@ -175,15 +200,18 @@ export function BimViewFiltersBody() {
         <button
           type="button"
           className="concept-panel__action bim-viewfilters__clear"
-          title={t('bim.viewfilters.clear')}
-          onClick={() => shell.runCommand(clearCommand)}
+          title={!hasDocument ? t(blockedKey) : t('bim.viewfilters.clear')}
+          disabled={!hasDocument}
+          onClick={() => {
+            if (hasDocument) shell.runCommand(clearCommand);
+          }}
         >
           {t('bim.viewfilters.clear')}
         </button>
       </div>
-      {error === null ? null : (
+      {error !== null && dirty ? (
         <p className="concept-panel__hint bim-viewfilters__error" role="alert">{t(error)}</p>
-      )}
+      ) : null}
     </div>
   );
 }
