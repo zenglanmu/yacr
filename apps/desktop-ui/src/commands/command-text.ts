@@ -195,6 +195,7 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   '-POINTCLOUDATTACH': () => true,
   HATCHEDIT: hatchEditArgumentCarriesPath,
   TOLERANCE: () => true,
+  SPLINEDIT: () => true,
   MLEADEREDIT: (argument) => /^TEXT(?:[ \t]|$)/.test(argument.trim()),
   TABLEEXPORT: () => true,
   BIMEXPORT: () => true,

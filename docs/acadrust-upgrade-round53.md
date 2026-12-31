@@ -271,3 +271,10 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 - §2 S/plots：命名页面设置库与布局 `PlotSettings` DXF/DWG 往返（模型化字段），未建模偏移/窗口/视图/flags/shade plot 仍具名 Partial；完整 plot 渲染/CTB-STB 应用仍未做。
 - 另：每 INSERT 动态块参数（minor 122）、WBLOCK `*`/`SELECT` 模式、Sysvar 62、绘图区右键菜单。
 - 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通；`DwgWriter::encode_records`；GEOGRAPHICLOCATION 命令面；XLINE/RAY 真无限几何；PUBLISH/IMPORT/WBLOCK 交互式模式。
+
+## 9. Round 58 进展（2027-01-01，8 条并行 lane）
+
+- 标注文字格式（minor 123）：DIMTOL/DIMLIM/DIMALT/DIMPOST/DIMRND/DIMZIN/DIMALTF/DIMADEC/DIMAUNIT 等进入文本合成（`docs/validation-dim-text-format-r58.md`）。
+- 关联式标注（minor 124）：DIMRADIUS/DIMDIAMETER/DIMARC/DIMJOGGED 选中来源的关联与同事务重建；DIMREASSOCIATE 真写。
+- 嵌套 AcExpr 子字段（minor 125）；SPLINEDIT typed 子集；INTERFERE/SLICE 精确实体；命名图层状态 DXF/DWG 往返；HATCH 部分 STRETCH；剪贴板状态与开始页最近文件。
+- 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通；`DwgWriter::encode_records`；GEOGRAPHICLOCATION 命令面；XLINE/RAY 真无限几何；PUBLISH/IMPORT；跨表 field 引用；Fields 导出嵌套 children；DIMASSOC sysvar。

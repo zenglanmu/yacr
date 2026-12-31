@@ -289,7 +289,8 @@ fn nested_child_fields_resolve_in_place_of_the_flat_row_slots() {
     let outcome = eval_with_nested("\\AcExpr (%<\\_FldIdx 0>%+%<\\_FldIdx 1>%)", &nested);
     assert_eq!(outcome, FieldEvalOutcome::Evaluated("27.000000".into()));
 
-    // A nested child's own nested children are evaluated before it: (2+3)*10.
+    // A nested child's own nested children are evaluated before it:
+    // (Title 21 + Author 3) * 10 + 1 = 241.
     let deep = vec![expr_child(
         "\\AcExpr (%<\\_FldIdx 0>%*10)",
         vec![expr_child(
@@ -302,7 +303,7 @@ fn nested_child_fields_resolve_in_place_of_the_flat_row_slots() {
     )];
     assert_eq!(
         eval_with_nested("\\AcExpr (%<\\_FldIdx 0>%+1)", &deep),
-        FieldEvalOutcome::Evaluated("251.000000".into())
+        FieldEvalOutcome::Evaluated("241.000000".into())
     );
 }
 

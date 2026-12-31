@@ -317,6 +317,7 @@ fn slice_real_plane_outside_or_tangent_refuses_and_writes_nothing() {
     let mut controller = modeler_controller();
     let source = create_box(&mut controller, p(0.0, 0.0, 0.0), p(2.0, 2.0, 2.0));
     let before_revision = revision(&controller);
+    let undo_before = controller.application.can_undo(&controller.document_id);
     for z in [3.0, 2.0] {
         select(&mut controller, &[source]);
         let error = run(
@@ -335,6 +336,10 @@ fn slice_real_plane_outside_or_tangent_refuses_and_writes_nothing() {
             "refusal writes nothing"
         );
         assert_eq!(solid_ids(&controller), vec![source]);
-        assert!(!controller.application.can_undo(&controller.document_id));
+        assert_eq!(
+            controller.application.can_undo(&controller.document_id),
+            undo_before,
+            "the refusal adds no undo entry"
+        );
     }
 }

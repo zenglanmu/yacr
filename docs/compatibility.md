@@ -1027,6 +1027,54 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   迟到 contextmenu 吞掉、blur/pointercancel 清理）；无文档不弹菜单；剪贴板空禁用尚无状态字段（生产仍由 host 接受/拒绝，模型已支持 `clipboardHasContent=false`）；
   无新增 i18n 键。测试 `context-menu.test.ts`/`defaults.test.ts`/`grip-session.test.ts` 扩展。
 
+### Round 58：标注文字格式、SPLINEDIT、嵌套 AcExpr、关联式标注、INTERFERE/SLICE、图层状态、HATCH 部分 STRETCH、剪贴板/最近文件（2027-01-01）
+
+> 8 条并行 lane；验证记录 `docs/validation-round58-2027-01-01.md`。合成/契约证据。
+
+- **标注文字格式（minor 123）**：`DimensionTextFormat`（`DimensionStyleValues::text_format`，随 `cad:Dimension` payload 稀疏 `style.text_format` 持久化，123 档+读门）：
+  `DIMTOL`（对称 `±` / 非对称上偏差+下偏差符号）、`DIMLIM`（上下限两行，与 DIMTOL 互斥；旧档同置按极限优先并诊断）、`DIMTP/DIMTM`（DIMTM 显示取负）、
+  `DIMTDEC`/`DIMTFAC`（非 1.0 用 MTEXT `\H<fac>x;`）/`DIMTZIN`、`DIMPOST`（`<>` 占位/后缀/前缀/`.` 复位，作用主值/公差/极限）、
+  `DIMALT`（`[...]` 换算块）、`DIMALTF/DIMALTD/DIMALTRND/DIMALTU/DIMALTZ`、`DIMAPOST`、`DIMALTTD/DIMALTTZ`、`DIMAUNIT`（0 度/1 度分秒；2/3 降级 Partial）、
+  `DIMADEC`（-1 跟随 DIMDEC）、`DIMAZIN`、`DIMRND`、`DIMZIN`（十进制位 4/8；英尺英寸位声明无操作）、`DIMLFAC`、`DIMDSEP`。默认文本逐字不变
+  （角度默认改由 DIMADEC=0 控制，符合官方）。边界：`DIMTOLJ`/`DIMFRAC` 仍 stored-only；`DIMLUNIT != 2`/`DIMALTU != 2` 回落十进制 Partial；角度公差/极限不合成；
+  偏差/极限/换算为纯文本多行近似（非右对齐堆叠分数、无 DIMTOLJ 垂直对正）；用户文字覆盖时公差/极限/换算不附加。`docs/validation-dim-text-format-r58.md`。
+- **SPLINEDIT（typed 选项子集）**：`SPLINEDIT MOVE <index> <x> <y> [z]`（闭合样条重合端拒绝，先 OPEN；无位移具名空操作）、`ADD <index> [x y [z]]`（Boehm 精确节点插入；
+  给坐标时显式放置新点）、`DELETE <index>`（闭合拒绝；点数 < degree+1/参数域塌缩拒绝）、`CLOSE`/`OPEN`（clamped 规则；OPEN 裁闭合跨）、`REVERSE`（控制点/权重/knot 反转同曲线）、
+  `WEIGHT <index> <w>`（w>0，限于有理样条）；`ELEVATE`/`FIT ...` 仍 `splinedit.unsupported` 具名拒绝；裸命令 `splinedit.argument`；仅模型空间顶层单个 `AcDbSpline`（纸面/块成员按名拒绝）；
+  一条事务/一步撤销、保留 id/layer/space/draw_order/type_key；前端 `ARGUMENT_COMMANDS` 432→433（插入于 `-WBLOCK` 与 `DIMARC` 间）、完整 key 快照 3 处、Rust 黄金列表、`extended_refusals4` 10→9；
+  i18n 仅更新 `draw.kind.splinedit.hint`；前端 `CASE_PRESERVING_ARGUMENTS` 增加 SPLINEDIT（保留选项大小写）。边界：CLOSE/OPEN 对最小控制帧不严格互逆（4 点 cubic CLOSE 后 OPEN 因点数不足拒绝）；
+  无 fit 点编辑/交互提示/`-SPLINEDIT`；Viewer 下先被 Work-only 门禁拒绝。
+- **嵌套 AcExpr 子字段（minor 125）**：`FieldSpan.children: Vec<FieldChild>`（evaluator/code/format/evaluation_option/display/children），`tables/fields.json` 字段对象可选 `children`
+  （非空才写；旧扁平行 72/120 字节不变）；限制深度 ≤16、每行条目 ≤64（超限具名拒绝）；导入 `model_field_row` 按 FIELD `child_fields` 列表递归建模（不再判 malformed/static）；
+  `field_eval::evaluate_field_child_tree` 递归求值（深度 ≤8，成功刷新子字段缓存）；`%<\_FldIdx N>%` 优先取建模嵌套子字段（递归），无则沿用扁平槽位；`UPDATEFIELD` 在所有 host 生效；
+  跨表 `table(%<\_ObjIdx n>%).evaluate(...)` 仍具名 `NotEvaluated`（行不带对象句柄）；导出侧不写嵌套 `children`（导入→导出再导入丢操作数，属 fields-export 范围未做）。
+- **关联式径向/直径/弧长/折弯标注（minor 124）**：`DimensionAssociativity { source, anchor }`（`center_radius`/`center_radius_angles`/`center_radius_chord`），
+  `DimensionGeometry.assoc`，`cad:Dimension.assoc` 稀疏 payload（124 档+读门）；`DIMRADIUS`/`DIMDIAMETER` 实体拾取、`DIMARC` 选中 ARC、`DIMJOGGED` 选中 CIRCLE/ARC 自动建立关联；
+  显式坐标形式非关联；源 CIRCLE/ARC 经 MOVE/STRETCH/GRIPSTRETCH/约束求解/参数更新改几何 → 同一事务/revision/ChangeSet 重建定义（中心/点/测量值/显示文本，保留样式/图层/文字覆盖）；
+  undo/redo 对称；源 ERASE 或帧失效 → 清 `assoc` 保留旧几何/文字 + `dim.association_lost`；`DIMREASSOCIATE` 从 no-op 变真实写（一个标注+一个模型空间 CIRCLE/ARC，保留文字覆盖），Work-only；
+  `DIMREASSOC` 行为不变并保留 `assoc`；`DIMREGEN`/`DIMDISASSOCIATE` 仍声明性 no-op（消息诚实声明缺口）；DXF/DWG 无 `ACAD_DIMASSOC` → 导出丢弃关联 + `export.dimension.association_dropped`；
+  `DIMASSOC` sysvar 未做。边界：源必须 CIRCLE/ARC 且 XY 平面、半径>0、非零扫掠；picture-display 维度不可关联；块成员/子元素不关联；维度被单独复制会带上指向原源的 `assoc`（未重映射）。
+- **INTERFERE / SLICE（精确实体）**：`INTERFERE` 从拒绝变 `ExtendedCommandId::Interfere`（Work-only）：裸命令+当前选择 2–8 个整实体/网格；默认只报告（复用
+  INTERFERENCECHECK 的 AABB/精确布尔/质量属性/4 对预算/`interference.*` 语义，前缀 `INTERFERE:`）；`interfereCreate` 工具参数（`ToolParameter::InterfereCreate`，Flag 默认 false）为真时
+  每个正体积重叠对新建 `AcDb3dSolid`（layer/space/显示属性沿用对中第一个实体，一条事务/一步撤销，`interference.created`）；`-INTERFERE` 仍拒绝（提示未建模）。`SLICE` 从拒绝变为
+  `DrawToolKind::Slice` 交互捕获（选恰一个精确闭合实体 → 拾取 3 个平面点；`CommandPayload::Points`）：用两侧半空间大盒与源 B-rep 精确 Intersect 得两半，替换源实体、沿用 layer/space/显示属性，
+  一条事务/一步撤销/redo；`slice.*` 具名拒绝（不共线/不相交/相切/非实体/非闭合/无精确 B-Rep/无 modeler/busy）；仅三点平面（Faces/Surface/Zaxis/View/XY/YZ/ZX 未实现）。
+  `RefusalId::ALL` 303→302、`ExtendedCommandId::ALL` +1（末尾 Interfere）、`DrawToolKind::ALL` 80→81（Slice）、`ToolParameter::COUNT` 71→72（InterfereCreate 槽位 71）；
+  前端 `extended-wave14/17`/`mechanical-catalog`/`ui-copy-clean-batch7`/catalog 行/`draw.kind.interfere` 标签改为 zh「干涉」/en「Interfere」；无 `ARGUMENT_COMMANDS` 项新增。
+  `draw.slice` 前端无分步提示/`interfereCreate` 无 UI 控件（仅 tool parameter 线协议）；mesh/无 modeler/忙/内核拒绝沿用 `interference.candidate` 报告并跳过创建。真实 solidcore 体积/切分契约在
+  `cad-cli-tools/tests/solid_interfere_slice.rs`（4 项）。
+- **命名图层状态 DXF/DWG 往返**：导入 `ACAD_LAYERSTATES` 字典 → `DocumentLayerStates`（名称/description/mask/隐藏/当前层/层行 on/frozen/locked/plot/new-vp/color/linetype/lineweight/plot_style/
+  transparency→opacity/xref_dependent；符号色/颜色簿、ByBlock 线宽、None/符号透明度、缺失层/重名/超 32/非法名整条跳过并 `import.layer_state_*` 具名）；导出写入
+  `ACAD_LAYERSTATES` XRecord（保存顺序；补分配层/线型 handle；`export.layer_state_not_written`/`layer_not_written`/`linetype_substituted`/`color_rgb_dropped`/`override_dropped`）；
+  空库不写对象默认输出不变；app `publish_imported` 装导入库 baseline，`export_as`/`export_connector` 用 session live layer_states（`DrawingDatabase::with_layer_states`）。无 minor。
+- **HATCH 部分 STRETCH**：交叉窗口命中 hatch 边界环部分顶点 → 移动窗内顶点（bulge/flags 保留；显示经 `HatchGeometry::new` 重建）；无 `source_edges` 环按存储顶点、整圆环仅圆心在窗内整体平移
+  （否则 `drawing.stretch.hatch_circle_center_outside`）；解析 `source_edges` 仅全 LINE 同步变换（含弧/椭圆/样条 → `drawing.stretch.hatch_unsupported` 保持原几何）；
+  重建校验失败 `drawing.stretch.hatch_rebuild_failed`；窗只命中填充无顶点/无平面内位移 `drawing.stretch.hatch_no_vertex`；关联 HATCH 永不独立拉伸——同批源变化由 R56 `hatch_rebind` 重建（不双重位移），
+  源未变化时 `drawing.stretch.hatch_associated`；完全包围仍整体移动；STRETCH 分类改用派生显示子几何保守 bounds。无 UI/命令变更。
+- **剪贴板状态与开始页最近文件**：`CadStatus.clipboard: Option<{length: u64}>`（live 会话恒输出，空为 0；无会话省略=未发布）；前端严格解析 `CadClipboard`，`use-context-menu`/`cadContextMenuState`
+  传 `clipboardHasContent` → 空剪贴板禁用三粘贴（`draw.error.clipboard_empty`）；开始页最近文件主标签为文件名、次行为目录（空不渲染）、完整路径保留 title 与搜索；打开/固定/恢复行不变。
+  无新 i18n 键。
+
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 
 升级由 `Cargo.toml`/`Cargo.lock` 完成（`acadrust 0.6.9`，features 仍为 `serde` + `import`；无

@@ -98,10 +98,15 @@ fn slice(
 }
 
 fn solid_count(app: &Application) -> usize {
+    // The shared `exact_body` fixture uses the generic `AcDbEntity` type key,
+    // while the commands write `AcDb3dSolid`; count the solid Body3d semantics
+    // so both the sources and the created bodies are seen.
     app.workspace.documents[&DocumentId(1)]
         .drawing
         .entities()
-        .filter(|entity| entity.object.type_key == "AcDb3dSolid")
+        .filter(|entity| {
+            matches!(&entity.geometry, SemanticGeometry::Body3d(body) if body.kind == BodyKind::Solid)
+        })
         .count()
 }
 

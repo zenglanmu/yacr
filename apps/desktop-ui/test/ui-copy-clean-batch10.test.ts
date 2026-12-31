@@ -10,8 +10,8 @@ import { readCatalog } from './helpers.ts';
 const HINT_COUNT = 752;
 const LABEL_COUNT = 934;
 const LABEL_DIGEST = {
-  'zh-CN': '37d449db81852f93d73b97ff86f5965240b6abac5ab08c38daf07ce6dbee1ac6',
-  en: '5530a848a1c2768e82e07ae7f18f261f03800d531a65dfdaf61a01389b3b1d87',
+  'zh-CN': '55cf9682083f1df633e98fe2ea9fea66aeee1e007ac8232a94403fd70be5f9f5',
+  en: 'd2e73c1b0edab4f7145f7fa32d6bb107c73d46363c7ca7fe24e0047b82f0e020',
 };
 
 const DEV_COPY =

@@ -2573,7 +2573,7 @@
   "draw.kind.subtract": "Subtract",
   "draw.kind.subtract.hint": "Needs at least two selected solid bodies: SUBTRACT removes every later body from the first in a background job. Curved bodies are refused until P2, and the drawing changes only when the job settles.",
   "draw.kind.slice": "Slice",
-  "draw.kind.slice.hint": "Selects one exact closed solid, then picks three points that define the cutting plane; both exact halves replace the source solid in one undo step. A plane that does not split the solid is refused by name.",
+  "draw.kind.slice.hint": "Selects one exact closed solid, then picks three points that define the cutting plane; both exact halves replace the source solid in one undo step. When the plane cannot split the solid into two positive-volume halves, a message is shown and the drawing stays unchanged.",
   "draw.kind.thicken": "Thicken",
   "draw.kind.thicken.hint": "Offset one selected planar sheet body along its outward normal by `thickenDistance` into a closed solid; only single-shell, single-planar-face, single-straight-outer-loop sheets are supported, and the source sheet is replaced.",
   "draw.kind.presspull": "Press/Pull",

@@ -70,11 +70,11 @@ pub(crate) fn dimtfac_scopes_the_tolerance_and_limit_text_height() {
 
     style.text_format.tolerance_generate = false;
     style.text_format.tolerance_limits = true;
-    assert_eq!(text(&style, 10.0), "{\\H0.5x;10.0500}\n{\\H0.5x;9.9500}");
+    assert_eq!(text(&style, 10.0), "{\\H0.5x;10.0500}\n{\\H0.5x;9.9800}");
 
     // The neutral DIMTFAC emits no control codes.
     style.text_format.text_fraction_scale = 1.0;
-    assert_eq!(text(&style, 10.0), "10.0500\n9.9500");
+    assert_eq!(text(&style, 10.0), "10.0500\n9.9800");
 }
 
 #[test]

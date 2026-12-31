@@ -670,7 +670,7 @@
 /// dimension (and every earlier archive) keeps its lower minor; a pre-123
 /// reader would refuse the unknown `style.text_format` key, so the read gate
 /// refuses a lower-minor archive carrying it as `unsupported_minor`.
-
+///
 /// `124` adds the optional bounded associative-dimension record (`assoc` on a
 /// `cad:Dimension` payload): the source CIRCLE/ARC entity id plus the anchor
 /// semantics the subtype follows (`center_radius`, `center_radius_angles`,
@@ -685,6 +685,5 @@
 /// cached display. The writer emits `children` only for a field that carries
 /// nested children, so every flat field row and earlier archive keep their
 /// lower minor (72/120); a pre-125 reader refuses the unknown field key, so
-/// the read gate refuses a lower-minor archive carrying it. (`123` and `124`
-/// belong to parallel lanes; this tier is the next free number after them.)
+/// the read gate refuses a lower-minor archive carrying it.
 pub const FORMAT_MINOR: u32 = 125;

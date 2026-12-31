@@ -235,10 +235,10 @@ impl Application {
             let SemanticGeometry::Dimension(dimension) = &entity.geometry else {
                 return true;
             };
-            match dimension.assoc() {
-                Some(assoc) if edited_entities.contains(&assoc.source()) => false,
-                _ => true,
-            }
+            !matches!(
+                dimension.assoc(),
+                Some(assoc) if edited_entities.contains(&assoc.source())
+            )
         });
 
         // Build the updates (pure). A fully enclosed entity that cannot be
@@ -283,7 +283,7 @@ impl Application {
                 StretchAction::Stretch => {
                     // One containment rule for both window kinds, and one
                     // displacement: the per-vertex planner is shared.
-                    match stretched_geometry(&before.geometry, &inside, &shift) {
+                    match stretched_geometry(&before.geometry, inside, shift) {
                         Ok(geometry) => {
                             let mut after = before.clone();
                             after.geometry = geometry;
@@ -333,7 +333,7 @@ impl Application {
                         continue;
                     }
                     hatch
-                        .stretched_boundaries(&inside, &shift)
+                        .stretched_boundaries(inside, shift)
                         .map(|stretched| SemanticGeometry::Hatch(Box::new(stretched)))
                 }
                 _ => Err("not_stretchable"),

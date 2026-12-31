@@ -352,7 +352,6 @@ impl Application {
         };
         let positive = half(0.0)?;
         let negative = half(-extent)?;
-        drop(half);
         let halves = [positive, negative];
 
         // Convert both bodies and validate the shell shape before the transaction.
