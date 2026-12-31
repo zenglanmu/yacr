@@ -40,8 +40,8 @@ pub(crate) fn layer_settings_are_modelled_once_and_report_their_defaults() {
     let before = revision(&app);
     assert_eq!(
         MODELLED_SYSTEM_VARIABLES.len(),
-        63,
-        "the seven Layer Settings variables remain in the 63-variable closed set"
+        64,
+        "the seven Layer Settings variables remain in the 64-variable closed set"
     );
     for name in [
         "LAYEREVAL",

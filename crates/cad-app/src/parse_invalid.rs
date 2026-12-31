@@ -131,6 +131,12 @@ impl ParsedAssignments {
                             .ok_or_else(|| invalid_value(&name, value, "0, 1 or 2"))?,
                     )
                 }
+                "HPGAPTOL" => {
+                    parsed.hpgap_tol =
+                        Some(SessionState::parse_hpgap_tol(value).ok_or_else(|| {
+                            invalid_value(&name, value, "one non-negative finite decimal")
+                        })?)
+                }
                 "VPLAYEROVERRIDES" => {
                     return Err(CadError::InvalidInput(format!(
                         "sysvdlg.read_only_variable: {name} is read-only (whether the current \

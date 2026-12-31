@@ -52,7 +52,7 @@ fn dimassoc_is_modelled_once_with_default_two_and_reports_without_writing() {
         1,
         "DIMASSOC appears exactly once in the closed set"
     );
-    assert_eq!(MODELLED_SYSTEM_VARIABLES.len(), 63);
+    assert_eq!(MODELLED_SYSTEM_VARIABLES.len(), 64);
     assert_eq!(session.dim_assoc(), 2, "the documented default is 2");
     let outcome = execute(
         &mut app,

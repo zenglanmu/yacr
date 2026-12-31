@@ -1,4 +1,3 @@
-
 /// Relative tolerance for deciding two discovered rings are the same boundary
 /// (`1e-9` world units, the same scale HATCHEDIT's remove-boundaries match uses).
 const SAME_RING_TOLERANCE: f64 = 1e-9;
@@ -33,6 +32,9 @@ pub(crate) struct PickedBoundaries {
     pub(crate) removed_count: usize,
     /// Loops merged from the Add option.
     pub(crate) added_count: usize,
+    /// `HPGAPTOL` gap bridges consumed by the kept loops (straight closing
+    /// segments between formerly free endpoints; `0` when `HPGAPTOL` is `0`).
+    pub(crate) bridged_count: usize,
 }
 
 /// Validate the seed list and return the plane frame they share.
@@ -95,6 +97,7 @@ pub(crate) fn resolve_picked_boundaries(
 ) -> CadResult<PickedBoundaries> {
     let plane = seed_plane_for(seeds)?;
     let to_2d = plane_projection(&plane);
+    let gap_tolerance = session.hpgap_tol();
     // `seed_plane_for` already refused an empty list; the options are validated
     // against the shared first-seed plane, like every other candidate.
     let first_seed = seeds[0];
@@ -151,8 +154,17 @@ pub(crate) fn resolve_picked_boundaries(
     let mut sources: Vec<Vec<EntityId>> = Vec::new();
     let mut seeds_2d = Vec::with_capacity(seeds.len());
     let mut per_seed = Vec::with_capacity(seeds.len());
+    let mut bridged_count = 0usize;
     for seed in seeds.iter().copied() {
-        let candidates = discover_candidates(database, session, document_id, scope, seed, &filter)?;
+        let candidates = discover_candidates(
+            database,
+            session,
+            document_id,
+            scope,
+            seed,
+            &filter,
+            gap_tolerance,
+        )?;
         let (outer, islands) =
             choose_boundary(&candidates, to_2d(seed)).map_err(hatch_pick_refusal)?;
         let mut edge_count = 0;
@@ -166,6 +178,7 @@ pub(crate) fn resolve_picked_boundaries(
             loops.push(candidate.loop_.clone());
             sources.push(candidate.sources.clone());
             edge_count += candidate.edge_count;
+            bridged_count += candidate.bridged_gaps;
         }
         per_seed.push(SeedBoundary {
             outer_area: outer.area,
@@ -199,6 +212,7 @@ pub(crate) fn resolve_picked_boundaries(
         boundary_set_count,
         removed_count: removed_ids.len(),
         added_count,
+        bridged_count,
     })
 }
 
@@ -301,6 +315,7 @@ impl Application {
         let parameters = hatch_parameters(session)?;
         let style = hatch_style(parameters.style)?;
         let (fill, pattern_type) = parameters.fill()?;
+        let gap_tolerance = session.hpgap_tol();
 
         let document_id = command.document;
         let picked = {
@@ -398,6 +413,14 @@ impl Application {
                 },
                 message,
             });
+            if picked.bridged_count > 0 {
+                outcome.diagnostics.push(gap_bridged_diagnostic(
+                    "HATCH",
+                    object,
+                    picked.bridged_count,
+                    gap_tolerance,
+                ));
+            }
             if let Some(count) = picked.boundary_set_count {
                 outcome.diagnostics.push(Diagnostic {
                     object: Some(object),

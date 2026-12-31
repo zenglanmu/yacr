@@ -75,16 +75,17 @@
 //! `hatch.boundary_face_degenerate` and every `HatchGeometry::new` rejection.
 //! The summary diagnostics are `hatch.points_boundary`, plus
 //! `hatch.points_boundary_set`, `hatch.points_removed` and `hatch.points_added`
-//! when the corresponding option was used.
+//! when the corresponding option was used, and `hatch.gap_bridged` when
+//! `HPGAPTOL > 0` bridged at least one open endpoint gap.
 //!
 //! Deliberate limits: the capture is open-ended with a one-point minimum
 //! (`AtLeast(1)`), the boundary options are applied from the **existing
 //! selection** through the session option selectors (there is no in-canvas
 //! option pick mode; a click still captures an internal point), no
-//! current-viewport default boundary set, **no gap tolerance (`HPGAPTOL`), no
-//! `HPASSOC`-specific toggle here and no live preview** (the persisted `HPASSOC`
-//! system variable controls whether creation records the association: `SETVAR
-//! HPASSOC 0|1`; the React host cannot paint
+//! current-viewport default boundary set, no `HPASSOC`-specific toggle here and
+//! no live preview (the persisted `HPASSOC` system variable controls whether
+//! creation records the association: `SETVAR HPASSOC 0|1`; the React host cannot
+//! paint
 //! an overlay above the native CAD partition). The selection is read only by
 //! the three option selectors, never as the hatch boundary itself.
 //!
@@ -162,9 +163,49 @@
 //! request: the typed form carries a pattern name only, and a gradient has its
 //! own `GRADIENT` command). `-HATCH` accepts the same two forms.
 //!
+//! ## Gap tolerance (`HPGAPTOL`)
+//!
+//! `HPGAPTOL` is a persisted session system variable (`SETVAR HPGAPTOL
+//! <decimal>` / `SYSVDLG HPGAPTOL <decimal>`, root preference `hpgapTol`,
+//! default `0.0` world units, plain non-negative finite decimal; `0` bridges
+//! nothing and keeps the pre-tolerance behaviour and refusal text). There is
+//! **no new `HATCH` argument**: both creation forms read the session mirror.
+//!
+//! * **What is bridged** — free endpoints (nodes of degree one) of the open
+//!   `LINE`/`ARC` chains the selection stitcher or the internal-point face walk
+//!   found, whose distance is `<= HPGAPTOL`. Endpoints already within the
+//!   absolute stitching tolerance `1e-6` are the same node and are not a gap;
+//!   gaps larger than `HPGAPTOL` stay open (`hatch.boundary_open` for the
+//!   selection form, `hatch.boundary_not_found` for a pick point).
+//! * **How** — every accepted pair is closed by a straight segment (bulge `0`)
+//!   between the two free endpoints. No source entity is moved, extended,
+//!   trimmed or replaced; the bridge is part of the derived hatch loop only, is
+//!   not written as a drawing entity and is never recorded as an association
+//!   source. Arcs keep their exact `tan(sweep / 4)` bulges.
+//! * **Matching rule** (deterministic) — candidate pairs are processed from the
+//!   smallest gap up (ties by ascending node-index pair); a pair is accepted
+//!   when both endpoints are still free, and each endpoint is used at most
+//!   once. This greedy nearest matching is not a global optimum and may join
+//!   two separate open chains into one loop or leave an endpoint unmatched.
+//! * **Several gaps** — each gap is one bridge; a chain with several gaps can
+//!   need several bridges, and a chain that still cannot close after the
+//!   matching is refused as open (selection form).
+//! * **Too large a tolerance** — endpoints the user did not intend may be
+//!   paired by the same nearest-gap rule. If the resulting loop is
+//!   self-intersecting, degenerate or cannot be filled, the creation chain
+//!   refuses the whole command by name with zero writes; it is never repaired or
+//!   trimmed (self-intersection and an unfillable loop are `HatchGeometry::new`
+//!   rejections; a plane-less zero-area loop such as a single LINE closed by its
+//!   own bridge is `resolve_plane`'s `hatch.boundary_degenerate`). A two-vertex
+//!   bridged loop with an arc is split exactly into two half-arcs (same circle,
+//!   `tan(sweep / 8)` each) so the validator sees three vertices.
+//! * **Diagnostic** — `hatch.gap_bridged` names the gap count and the tolerance
+//!   (e.g. `HPGAPTOL 0.5`); `HPGAPTOL 0` or a gap-free creation emits no such
+//!   row.
+//!
 //! ## NOT IMPLEMENTED
 //!
-//! Gap tolerance (`HPGAPTOL`), an `HPASSOC`-specific toggle command (use the
+//! An `HPASSOC`-specific toggle command (use the
 //! modelled system variable `SETVAR HPASSOC 0|1`; `HATCHEDIT ASSOCIATE`/
 //! `DISASSOCIATE` edit the recorded association), automatic boundary updates, an in-canvas
 //! creation-time Remove/Add object-pick mode (the option selectors consume the

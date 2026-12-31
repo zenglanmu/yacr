@@ -11,6 +11,30 @@ pub(crate) fn hatch_creation_refusal(error: CadError) -> CadError {
         other => other,
     }
 }
+
+/// The `HPGAPTOL` success diagnostic: how many open endpoint gaps were bridged
+/// and the tolerance that did it.
+///
+/// Emitted only when at least one gap was bridged; `HPGAPTOL 0` (or a chain
+/// that already closed) keeps the exact pre-gap diagnostic set.
+pub(crate) fn gap_bridged_diagnostic(
+    command: &str,
+    object: ObjectId,
+    gaps: usize,
+    tolerance: f64,
+) -> Diagnostic {
+    Diagnostic {
+        object: Some(object),
+        code: "hatch.gap_bridged".into(),
+        message: format!(
+            "{command} gap tolerance: {gaps} open endpoint gap(s) were bridged by straight \
+             segments between the free endpoints (nearest-gap greedy matching, each endpoint \
+             used once) under HPGAPTOL {} world units; the source entities are unchanged and a \
+             bridge segment is not an association source",
+            SessionState::format_hpgap_tol(tolerance)
+        ),
+    }
+}
 /// Re-label a **shared pattern-resolution** refusal for the HATCH command.
 ///
 /// `HATCH PATTERN`/`HATCH PATTERNFILE` and `HATCHEDIT` resolve through the same

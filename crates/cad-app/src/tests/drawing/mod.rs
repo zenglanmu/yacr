@@ -559,6 +559,7 @@ mod hatch_edit_origin;
 mod hatch_edit_paper;
 mod hatch_edit_pattern;
 mod hatch_edit_pattern_file;
+mod hatch_gap_tolerance;
 mod hatch_gradient;
 mod hatch_internal_point;
 mod hatch_pattern_name;

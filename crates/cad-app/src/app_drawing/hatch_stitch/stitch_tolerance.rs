@@ -6,7 +6,10 @@ use super::*;
 /// See the module docs: the hatch boundary is model-space world geometry, so an
 /// absolute gap is the only honest tolerance here (there is no drawing scale or
 /// unit context in this layer to make a relative one meaningful). Endpoints within
-/// this distance are the same node; a larger gap is a real opening and is refused.
+/// this distance are the same node. A larger gap is a real opening unless the
+/// session `HPGAPTOL` tolerance (`> 0`) bridges it with a straight segment (see
+/// [`super::gap_bridge`]); with the default `HPGAPTOL 0` it is refused exactly
+/// as before.
 pub(crate) const STITCH_TOLERANCE: f64 = 1e-6;
 /// An `ARC` sweep at or below this magnitude is numerically no arc at all.
 ///
@@ -25,7 +28,10 @@ pub(crate) struct StitchEdge {
 /// How one loop segment consumes its edge.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct StitchSegment {
-    /// Index into the edge slice passed to [`stitch_edges`].
+    /// Index into [`stitch_edges`]' edge list: the caller's source edges first,
+    /// followed by the accepted gap bridges. A bridge index is `>=` the
+    /// caller's source-edge count (there is no source entity and its bulge is
+    /// always `0`).
     pub(crate) edge: usize,
     /// `true` when the segment runs `end → start`, i.e. against the stored
     /// direction (an `Arc`'s sweep then flips sign).
@@ -38,6 +44,9 @@ pub(crate) struct StitchedLoop {
     /// starts, and the closing segment ends back at vertex 0.
     pub(crate) points: Vec<Point3>,
     pub(crate) segments: Vec<StitchSegment>,
+    /// How many segments are `HPGAPTOL` gap bridges (straight segments between
+    /// two formerly free endpoints; never source entities).
+    pub(crate) bridges: usize,
 }
 /// Stitch `edges` into closed loops, preserving selection order.
 ///
@@ -45,10 +54,20 @@ pub(crate) struct StitchedLoop {
 /// discovered (the first unconsumed edge seeds each chain). Refusals change
 /// nothing and name their reason: `hatch.boundary_branch` (ambiguous node) or
 /// `hatch.boundary_open` (an unconsumed open chain).
-pub(crate) fn stitch_edges(edges: &[StitchEdge]) -> CadResult<Vec<StitchedLoop>> {
+///
+/// `gap_tolerance` is the session `HPGAPTOL` value: when it is `> 0`, free
+/// endpoints (degree-one nodes) within it are bridged by straight segments
+/// through [`super::gap_bridge::bridge_free_endpoints`] before the chains are
+/// walked. `0.0` (the default) bridges nothing and keeps the pre-`HPGAPTOL`
+/// behaviour and refusal text byte for byte.
+pub(crate) fn stitch_edges(
+    edges: &[StitchEdge],
+    gap_tolerance: f64,
+) -> CadResult<Vec<StitchedLoop>> {
     if edges.is_empty() {
         return Ok(Vec::new());
     }
+    let source_edges = edges.len();
 
     // 1. Node clustering (`start`, `end`) per edge, in selection order.
     let mut nodes: Vec<Point3> = Vec::new();
@@ -79,6 +98,15 @@ pub(crate) fn stitch_edges(edges: &[StitchEdge]) -> CadResult<Vec<StitchedLoop>>
         )));
     }
 
+    // 2b. `HPGAPTOL`: bridge open chains whose free endpoints are close enough.
+    //     Bridges are accepted greedily from the smallest gap; each free node is
+    //     used at most once, and a bridge becomes one more straight edge in the
+    //     walk (index `source_edges + k`, bulge 0, no source entity).
+    let bridges = super::gap_bridge::bridge_free_endpoints(&nodes, &ends, gap_tolerance, distance);
+    for bridge in &bridges {
+        ends.push((bridge.from, bridge.to));
+    }
+
     // Undirected adjacency: `(edge index, true when the edge's start is at node)`.
     let mut incident: Vec<Vec<(usize, bool)>> = vec![Vec::new(); nodes.len()];
     for (index, (start, end)) in ends.iter().enumerate() {
@@ -87,7 +115,7 @@ pub(crate) fn stitch_edges(edges: &[StitchEdge]) -> CadResult<Vec<StitchedLoop>>
     }
 
     // 3./4. Walk every edge-connected component exactly once.
-    let mut used = vec![false; edges.len()];
+    let mut used = vec![false; ends.len()];
     let mut loops = Vec::new();
     let mut unconsumed = 0usize;
     for seed in 0..edges.len() {
@@ -103,17 +131,42 @@ pub(crate) fn stitch_edges(edges: &[StitchEdge]) -> CadResult<Vec<StitchedLoop>>
                     nodes[if segment.reversed { end } else { start }]
                 })
                 .collect();
-            loops.push(StitchedLoop { points, segments });
+            let bridges = segments
+                .iter()
+                .filter(|segment| segment.edge >= source_edges)
+                .count();
+            loops.push(StitchedLoop {
+                points,
+                segments,
+                bridges,
+            });
         } else {
-            unconsumed += segments.len();
+            // Only selected source edges are counted: a bridge segment in an
+            // incomplete component is derived, not an unconsumed selection.
+            unconsumed += segments
+                .iter()
+                .filter(|segment| segment.edge < source_edges)
+                .count();
         }
     }
     if unconsumed > 0 {
+        let gap_note = if gap_tolerance > 0.0 {
+            format!(
+                "the stitching tolerance is {STITCH_TOLERANCE:e} world units and the gap \
+                 tolerance HPGAPTOL is {} world units; a gap larger than HPGAPTOL is never \
+                 bridged",
+                SessionState::format_hpgap_tol(gap_tolerance)
+            )
+        } else {
+            format!(
+                "the stitching tolerance is {STITCH_TOLERANCE:e} world units and a larger gap \
+                 is never bridged"
+            )
+        };
         return Err(CadError::InvalidInput(format!(
             "HATCH boundary is not closed: hatch.boundary_open ({unconsumed} unconsumed of {} \
-             selected LINE/ARC edge(s) form an open chain; the stitching tolerance is {STITCH_TOLERANCE:e} \
-             world units and a larger gap is never bridged)",
-            edges.len()
+             selected LINE/ARC edge(s) form an open chain; {gap_note})",
+            source_edges
         )));
     }
     Ok(loops)
@@ -230,6 +283,9 @@ pub(crate) struct FaceLoop {
     pub(crate) signed_area: f64,
     /// Boundary edges the face consumes (after removing out-and-back spikes).
     pub(crate) edge_count: usize,
+    /// How many of those boundary segments are `HPGAPTOL` gap bridges (straight
+    /// segments between formerly free endpoints; never source entities).
+    pub(crate) bridged_gaps: usize,
     /// Source entities of the half-edges that bound this face, deduplicated in
     /// walk order.
     pub(crate) sources: Vec<EntityId>,
@@ -250,6 +306,9 @@ pub(crate) struct PlanarFaces {
 pub(crate) struct PreparedEdge {
     /// The source entity of the original [`PlanarEdge`].
     pub(crate) source: EntityId,
+    /// `true` for a synthetic `HPGAPTOL` bridge segment: a straight line
+    /// between two formerly free endpoints with no source entity.
+    pub(crate) bridge: bool,
     pub(crate) curve: PreparedCurve,
     pub(crate) start: [f64; 2],
     pub(crate) end: [f64; 2],
@@ -281,19 +340,20 @@ pub(crate) struct RayHit {
 /// visibility, plane and elevation. A face walk that does not terminate is refused
 /// by name (`hatch.boundary_face_degenerate`) because that would be an internal
 /// invariant break, not a property of the input.
+///
+/// `gap_tolerance` is the session `HPGAPTOL` value: when it is `> 0`, free
+/// endpoints (degree-one nodes) within it are bridged by straight segments
+/// **before** dangling chains are pruned, so a nearly closed loop or two open
+/// chains can bound a face. `0.0` (the default) adds no bridge and keeps the
+/// pre-`HPGAPTOL` discovery exactly.
 pub(crate) fn walk_faces(
     edges: &[PlanarEdge],
     plane: &HatchPlane,
     seed: Point3,
+    gap_tolerance: f64,
 ) -> CadResult<PlanarFaces> {
     let to_2d = plane_projection(plane);
-    let prepared = prepare_edges(edges, &to_2d);
-    if prepared.len() < 2 {
-        return Ok(PlanarFaces {
-            faces: Vec::new(),
-            containing: None,
-        });
-    }
+    let mut prepared = prepare_edges(edges, &to_2d);
 
     // 1. Cluster endpoints at the absolute stitching tolerance.
     let mut nodes: Vec<[f64; 2]> = Vec::new();
@@ -302,6 +362,36 @@ pub(crate) fn walk_faces(
         let start = node_index_2d(&mut nodes, edge.start);
         let end = node_index_2d(&mut nodes, edge.end);
         ends.push((start, end));
+    }
+
+    // 1b. `HPGAPTOL`: bridge free endpoints (degree one) within the tolerance
+    //     with straight segments, using the same greedy nearest-gap rule the
+    //     selection stitcher uses. A bridge is a `PreparedEdge` with no source
+    //     entity, so it never becomes a candidate source id.
+    let bridges =
+        super::gap_bridge::bridge_free_endpoints(&nodes, &ends, gap_tolerance, distance_2d);
+    for bridge in bridges {
+        let start = nodes[bridge.from];
+        let end = nodes[bridge.to];
+        let Some(direction) = unit_2d(sub_2d(end, start)) else {
+            continue;
+        };
+        ends.push((bridge.from, bridge.to));
+        prepared.push(PreparedEdge {
+            source: EntityId(0),
+            bridge: true,
+            curve: PreparedCurve::Line,
+            start,
+            end,
+            start_tangent: direction,
+            end_tangent: direction,
+        });
+    }
+    if prepared.len() < 2 {
+        return Ok(PlanarFaces {
+            faces: Vec::new(),
+            containing: None,
+        });
     }
 
     // 2. A degree-1 node ends an open chain, which bounds no face: prune every

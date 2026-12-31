@@ -55,5 +55,6 @@ pub(crate) use gradient_name_linear::{
     GRADIENT_SHIFT, USER_DEFINED_PATTERN_NAME,
 };
 pub(crate) use hatch_creation_refusal::{
-    hatch_creation_refusal, hatch_diagnostic, hatch_pattern_refusal, stitching_summary,
+    gap_bridged_diagnostic, hatch_creation_refusal, hatch_diagnostic, hatch_pattern_refusal,
+    stitching_summary,
 };

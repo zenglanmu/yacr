@@ -133,6 +133,15 @@ pub struct SessionState {
     /// host settings write (through `SETVAR`/`SYSVDLG`) keeps it in step. Never a
     /// drawing value.
     pub(crate) hatch_assoc: bool,
+    /// The `HPGAPTOL` hatch gap tolerance (`0.0` default, world units): open
+    /// `LINE`/`ARC` boundary chains whose free endpoints are within this
+    /// distance are bridged by straight segments when a new hatch is created.
+    ///
+    /// Mirrored from the host's persisted `hpgapTol` preference on startup and
+    /// document replacement; the HATCH creation paths read this mirror and the
+    /// host settings write (through `SETVAR`/`SYSVDLG`) keeps it in step. Never
+    /// a drawing value; `0.0` bridges nothing.
+    pub(crate) hpgap_tol: f64,
     /// The `VPLAYEROVERRIDESMODE` switch (`1` default): whether paper viewport
     /// layer overrides apply to display and plot.
     ///

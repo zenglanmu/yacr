@@ -24,6 +24,9 @@ pub(crate) struct CandidateBoundary {
     pub(crate) area: f64,
     /// Boundary edges the loop consumes (`0` for a whole closed entity).
     pub(crate) edge_count: usize,
+    /// `HPGAPTOL` gap bridges the loop consumes (straight closing segments with
+    /// no source entity; `0` for a whole closed entity).
+    pub(crate) bridged_gaps: usize,
     /// Source entities that produced this boundary (the whole closed entity, or
     /// every `LINE`/`ARC` edge of the face walk). Used by the boundary-set /
     /// remove / add filtering; never stored on the committed hatch.
@@ -107,6 +110,7 @@ pub(crate) fn discover_candidates(
     scope: cad_db::LayerScope,
     seed: Point3,
     filter: &SourceFilter,
+    gap_tolerance: f64,
 ) -> CadResult<Vec<CandidateBoundary>> {
     let mut candidates =
         discover_closed_candidates_filtered(database, session, document_id, scope, seed, filter);
@@ -117,6 +121,7 @@ pub(crate) fn discover_candidates(
         scope,
         seed,
         filter,
+        gap_tolerance,
     )?);
     Ok(candidates)
 }
@@ -172,7 +177,7 @@ pub(crate) fn discover_closed_candidates_filtered(
         let Some(loop_) = closed_entity_loop(entity, &plane, seed) else {
             continue;
         };
-        if let Some(candidate) = boundary_candidate(loop_, 0, vec![entity.id]) {
+        if let Some(candidate) = boundary_candidate(loop_, 0, vec![entity.id], 0) {
             candidates.push(candidate);
         }
     }
@@ -203,7 +208,7 @@ pub(crate) fn closed_entity_loop(
         return None;
     }
     let shapes = boundary_shapes(std::slice::from_ref(entity)).ok()?;
-    let stitched = stitch_boundary(&shapes).ok()?;
+    let stitched = stitch_boundary(&shapes, 0.0).ok()?;
     let resolved = resolve_plane(&shapes, &stitched).ok()?;
     if resolved.normal.z < 1.0 - UPWARD_NORMAL_TOLERANCE {
         return None;
@@ -278,6 +283,7 @@ pub(crate) fn discover_edge_faces(
     scope: cad_db::LayerScope,
     seed: Point3,
     filter: &SourceFilter,
+    gap_tolerance: f64,
 ) -> CadResult<Vec<CandidateBoundary>> {
     let mut edges = Vec::new();
     for entity in database.model_space() {
@@ -299,11 +305,11 @@ pub(crate) fn discover_edge_faces(
             edges.push(edge);
         }
     }
-    if edges.len() < 2 {
+    if edges.is_empty() {
         return Ok(Vec::new());
     }
     let plane = seed_plane(seed);
-    let faces = walk_faces(&edges, &plane, seed)?;
+    let faces = walk_faces(&edges, &plane, seed, gap_tolerance)?;
     let Some(containing) = faces.containing else {
         return Ok(Vec::new());
     };
@@ -332,13 +338,19 @@ pub(crate) fn face_boundary(face: &FaceLoop) -> Option<CandidateBoundary> {
         face.bulges.clone(),
         HatchLoopFlags(HatchLoopFlags::POLYLINE),
     );
-    boundary_candidate(loop_, face.edge_count, face.sources.clone())
+    boundary_candidate(
+        loop_,
+        face.edge_count,
+        face.sources.clone(),
+        face.bridged_gaps,
+    )
 }
 /// Wrap a loop as a candidate, rejecting rings that cannot be boundaries.
 pub(crate) fn boundary_candidate(
     loop_: HatchLoop,
     edge_count: usize,
     sources: Vec<EntityId>,
+    bridged_gaps: usize,
 ) -> Option<CandidateBoundary> {
     let ring = loop_.sampled_ring();
     if ring.len() < 3 {
@@ -353,6 +365,7 @@ pub(crate) fn boundary_candidate(
         ring,
         area,
         edge_count,
+        bridged_gaps,
         sources,
     })
 }

@@ -923,6 +923,19 @@ impl CadSession {
                 };
                 self.write_dim_assoc(SETVAR_SELECTOR, mode)
             }
+            // `HPGAPTOL` (registry-scoped hatch gap tolerance, default 0.0):
+            // one plain non-negative finite decimal, written through the host's
+            // validated root preference so the session mirror and
+            // `preference.json` stay in step; the drawing is untouched.
+            "HPGAPTOL" => {
+                let Some(tolerance) = cad_app::SessionState::parse_hpgap_tol(value) else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: HPGAPTOL needs one non-negative finite decimal, \
+                         got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_hpgap_tol(SETVAR_SELECTOR, tolerance)
+            }
             // `VPLAYEROVERRIDES` is a read-only live query; a write is refused
             // by name and nothing is stored.
             "VPLAYEROVERRIDES" => self.refuse_argument(format!(

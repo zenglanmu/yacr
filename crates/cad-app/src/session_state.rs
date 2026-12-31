@@ -22,6 +22,8 @@ mod file_settings;
 mod dim_assoc;
 // The `HPASSOC` hatch-associativity switch (persisted root preference mirror).
 mod hatch_assoc;
+// The `HPGAPTOL` hatch gap tolerance (persisted root preference mirror).
+mod hpgap_tol;
 // The `LAYEREVALCTL`/`SHOWLAYERUSAGE`/`VISRETAINMODE` preference mirrors.
 mod layer_preferences;
 // The stored-only Layer Settings saved in the drawing (`LAYEREVAL`,

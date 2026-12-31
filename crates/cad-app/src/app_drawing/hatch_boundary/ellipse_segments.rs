@@ -125,7 +125,14 @@ pub(crate) struct StitchedBoundary {
 /// and reports which edge index each loop segment consumes, in which direction.
 /// `edge_shape` maps those indices back to the classified shapes so the bulge of
 /// each segment and its entity id stay available.
-pub(crate) fn stitch_boundary(shapes: &[BoundaryShape]) -> CadResult<StitchedBoundary> {
+///
+/// `gap_tolerance` is the session `HPGAPTOL` value; a positive value lets the
+/// stitcher bridge open chains whose free endpoints are within it (the bridge
+/// segments have no source shape and bulge `0`; see [`super::super::hatch_stitch`]).
+pub(crate) fn stitch_boundary(
+    shapes: &[BoundaryShape],
+    gap_tolerance: f64,
+) -> CadResult<StitchedBoundary> {
     let mut edge_shape = Vec::new();
     let mut edges = Vec::new();
     for (index, shape) in shapes.iter().enumerate() {
@@ -144,7 +151,7 @@ pub(crate) fn stitch_boundary(shapes: &[BoundaryShape]) -> CadResult<StitchedBou
         edge_shape.push(index);
         edges.push(StitchEdge { start, end });
     }
-    let loops = stitch_edges(&edges)?;
+    let loops = stitch_edges(&edges, gap_tolerance)?;
     Ok(StitchedBoundary { edge_shape, loops })
 }
 impl StitchedBoundary {
@@ -153,12 +160,20 @@ impl StitchedBoundary {
         self.edge_shape.len()
     }
 
+    /// How many `HPGAPTOL` gap bridges the stitched loops consumed (each is one
+    /// straight segment between two formerly free endpoints; not a source
+    /// entity).
+    pub(crate) fn bridged_gaps(&self) -> usize {
+        self.loops.iter().map(|loop_| loop_.bridges).sum()
+    }
+
     /// The entity a loop is reported under when a plane refusal must name one:
     /// the first consumed edge's source entity.
     pub(crate) fn object(&self, shapes: &[BoundaryShape], loop_: &StitchedLoop) -> EntityId {
         loop_
             .segments
-            .first()
+            .iter()
+            .find(|segment| segment.edge < self.edge_shape.len())
             .map(|segment| shapes[self.edge_shape[segment.edge]].object())
             .unwrap_or(EntityId(0))
     }
