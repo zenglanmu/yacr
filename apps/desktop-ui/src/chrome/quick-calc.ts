@@ -97,8 +97,13 @@ interface IdentToken {
 
 type Token = number | Operator | IdentToken;
 
-const NUMBER_RE = /^(?:\d+(?:\.\d*)?|\.\d+)/;
+// A signed exponent is accepted so a formatted result (`1e+30`, `1e-7`) can be
+// fed back as an operand. A bare `e` without a sign stays Euler's number and
+// `3e2` stays malformed — that is a pinned contract (`test/quick-calc.test.ts`).
+const NUMBER_RE = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]\d+)?/;
 const IDENT_RE = /^[A-Za-z]+/;
+/** Deepest nesting the recursive-descent parser accepts before refusing. */
+const MAX_PARSE_DEPTH = 256;
 
 /**
  * Tokenize `text`, or `null` when it contains anything the calculator cannot read.
@@ -194,6 +199,7 @@ export function evaluateExpression(text: string, angle: AngleMode = 'deg'): numb
   const tokens = tokenize(text);
   if (!tokens || tokens.length === 0) return null;
   let at = 0;
+  let depth = 0;
 
   function push(value: number): number | null {
     return Number.isFinite(value) ? value : null;
@@ -204,7 +210,8 @@ export function evaluateExpression(text: string, angle: AngleMode = 'deg'): numb
     if (token === undefined) return null;
     if (typeof token === 'number') {
       at += 1;
-      return token;
+      // A literal long enough to overflow `Number()` is not a finite result.
+      return push(token);
     }
     if (typeof token === 'string') {
       if (token !== '(') return null;
@@ -239,14 +246,23 @@ export function evaluateExpression(text: string, angle: AngleMode = 'deg'): numb
   }
 
   function unary(): number | null {
-    const token = tokens![at];
-    if (token === '+' || token === '-') {
-      at += 1;
-      const operand = unary();
-      if (operand === null) return null;
-      return token === '-' ? -operand : operand;
+    // Every kind of nesting (parentheses, function calls, powers and unary
+    // chains) re-enters `unary`, so one guard here stops a pasted expression
+    // from overflowing the JS stack and crashing the render.
+    if (depth >= MAX_PARSE_DEPTH) return null;
+    depth += 1;
+    try {
+      const token = tokens![at];
+      if (token === '+' || token === '-') {
+        at += 1;
+        const operand = unary();
+        if (operand === null) return null;
+        return token === '-' ? -operand : operand;
+      }
+      return power();
+    } finally {
+      depth -= 1;
     }
-    return power();
   }
 
   function term(): number | null {
@@ -374,8 +390,8 @@ export function toggleCalcAngle(state: CalcState): CalcState {
   return { ...state, angle: state.angle === 'deg' ? 'rad' : 'deg' };
 }
 
-const TRAILING_NUMBER_RE = /(\d+(?:\.\d*)?|\.\d+)$/;
-const WRAPPED_NEGATIVE_RE = /\(-(\d+(?:\.\d*)?|\.\d+)\)$/;
+const TRAILING_NUMBER_RE = /((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]\d+)?)$/;
+const WRAPPED_NEGATIVE_RE = /\(-((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]\d+)?)\)$/;
 
 /** Flip the sign of the number at the end of the expression (a visible `(-n)`). */
 export function toggleSignCalc(state: CalcState): CalcState {
@@ -428,7 +444,11 @@ function currentNumber(state: CalcState): number | null {
 /** Add the current result to memory (`M+`). No number is a quiet no-op. */
 export function memoryAddCalc(state: CalcState): CalcState {
   const current = currentNumber(state);
-  return current === null ? state : { ...state, memory: state.memory + current };
+  if (current === null) return state;
+  const next = state.memory + current;
+  // Never let the register become Infinity/NaN: the M indicator and MR would
+  // otherwise display/recall an empty, non-finite value.
+  return Number.isFinite(next) ? { ...state, memory: next } : state;
 }
 
 /** Replace the entry with the memory value (`MR`). */

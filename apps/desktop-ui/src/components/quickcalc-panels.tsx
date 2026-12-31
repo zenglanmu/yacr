@@ -27,6 +27,13 @@ import {
 } from '../properties/quickcalc-variables.ts';
 import type { CalcVariable, CalcVariableError } from '../properties/quickcalc-variables.ts';
 
+/** Enter submits the field; an IME composition Enter confirms the candidate instead. */
+function submitOnEnter(event: React.KeyboardEvent<HTMLInputElement>, action: () => void): void {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+  event.preventDefault();
+  action();
+}
+
 /** A collapsible panel header used by all four function areas. */
 export function QuickCalcPanelHeader({
   titleKey,
@@ -76,7 +83,7 @@ export function QuickCalcHistoryPanel({ entries, onRecall }: {
                 type="button"
                 className="quickcalc__history-item"
                 onClick={() => onRecall(entry)}
-                title={t('quickcalc.history.recall_hint')}
+                title={`${t('quickcalc.history.recall_hint')}: ${entry.expression} = ${entry.result}`}
               >
                 <span className="quickcalc__history-expr">{entry.expression}</span>
                 <span className="quickcalc__history-result">= {entry.result}</span>
@@ -159,6 +166,7 @@ export function QuickCalcUnitsPanel({
               inputMode="decimal"
               autoComplete="off"
               spellCheck={false}
+              aria-invalid={valueText.trim() !== '' && converted === null ? true : undefined}
               onChange={event => setValueText(event.target.value)}
             />
           </label>
@@ -169,8 +177,10 @@ export function QuickCalcUnitsPanel({
                 'quickcalc__unit-result',
                 valueText.trim() !== '' && converted === null ? 'is-invalid' : '',
               ].filter(Boolean).join(' ')}
+              aria-live="polite"
+              title={resultText !== '' ? resultText : undefined}
             >
-              {resultText}
+              <span className="quickcalc__unit-result-text">{resultText}</span>
             </output>
           </label>
         </div>
@@ -284,7 +294,7 @@ export function QuickCalcVariablesPanel({
                         autoComplete="off"
                         spellCheck={false}
                         onChange={event => setEditName(event.target.value)}
-                        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitEdit(); } }}
+                        onKeyDown={event => submitOnEnter(event, submitEdit)}
                       />
                       <input
                         aria-label={t('quickcalc.variables.value')}
@@ -293,7 +303,7 @@ export function QuickCalcVariablesPanel({
                         autoComplete="off"
                         spellCheck={false}
                         onChange={event => setEditValue(event.target.value)}
-                        onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitEdit(); } }}
+                        onKeyDown={event => submitOnEnter(event, submitEdit)}
                       />
                       <button type="button" className="quickcalc__link" onClick={submitEdit}>
                         {t('quickcalc.variables.save')}
@@ -308,11 +318,13 @@ export function QuickCalcVariablesPanel({
                         type="button"
                         className="quickcalc__var-name"
                         onClick={() => onInsert(variable.name)}
-                        title={t('quickcalc.variables.insert')}
+                        title={`${t('quickcalc.variables.insert')}: ${variable.name}`}
                       >
                         {variable.name}
                       </button>
-                      <span className="quickcalc__var-value">= {formatCalcNumber(variable.value)}</span>
+                      <span className="quickcalc__var-value" title={`= ${formatCalcNumber(variable.value)}`}>
+                        = {formatCalcNumber(variable.value)}
+                      </span>
                       <button type="button" className="quickcalc__link" onClick={() => startEdit(variable)}>
                         {t('quickcalc.variables.edit')}
                       </button>
@@ -333,7 +345,7 @@ export function QuickCalcVariablesPanel({
               autoComplete="off"
               spellCheck={false}
               onChange={event => setName(event.target.value)}
-              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitAdd(); } }}
+              onKeyDown={event => submitOnEnter(event, submitAdd)}
             />
             <input
               aria-label={t('quickcalc.variables.value')}
@@ -342,7 +354,7 @@ export function QuickCalcVariablesPanel({
               autoComplete="off"
               spellCheck={false}
               onChange={event => setValue(event.target.value)}
-              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submitAdd(); } }}
+              onKeyDown={event => submitOnEnter(event, submitAdd)}
             />
             <button type="button" className="quickcalc__link" onClick={submitAdd}>
               {t('quickcalc.variables.add')}

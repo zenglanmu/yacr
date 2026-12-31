@@ -24,30 +24,23 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
-import type { IconName } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import {
   INITIAL_CALC_STATE,
-  appendCalcToken,
-  applyCalcUnary,
-  backspaceCalc,
   calcCopyText,
   calcDisplay,
   calcMemoryActive,
   calcPreview,
   clearCalc,
-  evaluateCalc,
   formatCalcNumber,
   memoryAddCalc,
-  memoryClearCalc,
-  memoryRecallCalc,
   memoryStoreCalc,
   setCalcExpression,
   submitCalc,
   toggleCalcAngle,
 } from '../properties/quickcalc-engine.ts';
-import type { CalcState, CalcUnaryKind } from '../properties/quickcalc-engine.ts';
+import type { CalcState } from '../properties/quickcalc-engine.ts';
 import {
   calcHistorySnapshot,
   clearCalcHistory,
@@ -123,6 +116,7 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
   const display = calcDisplay(calc);
   const allOpen = panels.numberPad && panels.scientific && panels.units && panels.variables;
   const unavailable = t('quickcalc.unavailable');
+  const angleLabel = calc.angle === 'deg' ? t('quickcalc.angle.deg') : t('quickcalc.angle.rad');
 
   function togglePanel(panel: PanelKey): void {
     setPanels(current => ({ ...current, [panel]: !current[panel] }));
@@ -238,6 +232,7 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
     >
       <header
         className="quickcalc-window__head"
@@ -310,7 +305,10 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
             className="quickcalc__display"
             value={display}
             placeholder="0"
+            title={display}
             aria-label={t('quickcalc.expression')}
+            aria-invalid={calc.error || undefined}
+            aria-describedby={calc.error ? 'quickcalc-error' : undefined}
             inputMode="text"
             autoComplete="off"
             spellCheck={false}
@@ -318,15 +316,14 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
               setCalc(state => setCalcExpression(state, event.target.value));
             }}
             onKeyDown={event => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                submit();
-              }
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+              event.preventDefault();
+              submit();
             }}
           />
           <div className="quickcalc__meta">
             {calc.error ? (
-              <span className="quickcalc__error" role="alert">{t('quickcalc.error')}</span>
+              <span id="quickcalc-error" className="quickcalc__error" role="alert">{t('quickcalc.error')}</span>
             ) : preview !== null ? (
               <span className="quickcalc__preview" aria-live="polite">= {preview}</span>
             ) : (
@@ -378,7 +375,8 @@ export function QuickCalcDialog({ onClose }: QuickCalcDialogProps) {
               <button
                 type="button"
                 className="quickcalc__angle"
-                aria-label={calc.angle === 'deg' ? t('quickcalc.angle.deg') : t('quickcalc.angle.rad')}
+                aria-label={angleLabel}
+                title={angleLabel}
                 onClick={() => setCalc(state => toggleCalcAngle(state))}
               >
                 {calc.angle === 'deg' ? 'DEG' : 'RAD'}
