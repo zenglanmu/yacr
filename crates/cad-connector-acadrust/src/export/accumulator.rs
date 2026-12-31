@@ -42,12 +42,23 @@ pub(crate) struct PendingHatchAssoc {
 pub(crate) struct ExportAccumulator {
     /// Mapped output entities plus the source entity they came from.
     ///
-    /// The source is `Some` only for a top-level emitted entity; a block member
-    /// or dimension content child emitted while expanding another record is
-    /// `None`, because no group can address it by a top-level handle. The pair is
-    /// what lets the exporter link a written handle back to a persisted group
-    /// member.
+    /// The source is `Some` for a top-level emitted entity and for a block
+    /// member emitted into its `BLOCK_RECORD` (the latter is drained there and
+    /// recorded in [`Self::block_member_handles`], never in the top-level group
+    /// handle map); a dimension content child emitted while expanding another
+    /// record is `None`, because no group can address it by a top-level handle.
+    /// The pair is what lets the exporter link a written handle back to a
+    /// persisted group member.
     pub entities: Vec<(Option<EntityId>, EntityType)>,
+    /// The handle each written block member got from `CadDocument::add_entity`,
+    /// keyed by its source entity and keeping the first written record.
+    ///
+    /// Block members are added to the document while their `BLOCK_RECORD` is
+    /// written, before the top-level handle map exists; field hosts such as an
+    /// `ATTDEF` default value or a `TABLE` cell live on those members, so the
+    /// field pass needs the handle they were written with. The first record per
+    /// source is its addressable handle, the same rule as the top-level map.
+    pub block_member_handles: BTreeMap<EntityId, acadrust::types::Handle>,
     /// Source entity of the record currently being emitted.
     pub source: Option<EntityId>,
     pub counts: ExportCounts,
@@ -95,6 +106,7 @@ impl ExportAccumulator {
     pub(crate) fn new() -> Self {
         ExportAccumulator {
             entities: Vec::new(),
+            block_member_handles: BTreeMap::new(),
             source: None,
             counts: ExportCounts::default(),
             entries: Vec::new(),

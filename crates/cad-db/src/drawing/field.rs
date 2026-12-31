@@ -74,6 +74,26 @@ impl DrawingDatabase {
             .collect()
     }
 
+    /// Every field row at every host location (the entity's own text, an
+    /// `ATTDEF` default value, a `TABLE` cell or an `INSERT` attribute value),
+    /// keyed by `(entity, host)` and sorted by that key.
+    ///
+    /// Like [`Self::fields`], a row whose host entity no longer exists is not
+    /// reported (it stays in the database so a redo can restore the host). A
+    /// row whose host entity still exists but whose host text location changed
+    /// shape (a removed cell, a removed attribute, an entity no longer a text
+    /// host) is included: the export pass reconciles it against the current
+    /// host text and reports a row it cannot write, never silently drops it.
+    pub fn field_rows(
+        &self,
+    ) -> BTreeMap<(EntityId, cad_domain::FieldHostKind), cad_domain::FieldRow> {
+        self.fields
+            .iter()
+            .filter(|((entity, _), _)| self.entities.contains_key(entity))
+            .map(|(key, row)| (*key, row.clone()))
+            .collect()
+    }
+
     /// One entity-host field row, when the entity carries one.
     pub fn field_row(&self, entity: EntityId) -> Option<&cad_domain::FieldRow> {
         if !self.entities.contains_key(&entity) {

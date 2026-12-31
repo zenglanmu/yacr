@@ -58,13 +58,16 @@ pub(crate) fn finite_construct_line_outcome(type_key: &str) -> MappingOutcome {
 /// Map one model-space entity's geometry, expanding INSERTs and flattening
 /// compounds. `transform` is the accumulated block placement (identity at the
 /// model root).
-/// Emit one entity, attributing every top-level output record to `source`.
+/// Emit one entity, attributing the output records it queues to `source`.
 ///
-/// The source is `Some(entity.id)` only for the model-space root walk; every
-/// recursive call (block members, dimension content children) passes `None`
-/// because those records are not addressable by a group's top-level handle. The
-/// wrapper restores the accumulator's previous source so nested emission cannot
-/// leak an outer identity onto a block member.
+/// The source is `Some(entity.id)` for the model-space root walk, for a block
+/// member written into its `BLOCK_RECORD` (the caller there consumes it into
+/// the block-member handle map instead of the top-level group map), and for the
+/// records of an addressable compound (an array INSERT); an exploded block
+/// member and a dimension content child pass `None` because no group or field
+/// row can address them through a written handle. The wrapper restores the
+/// accumulator's previous source so nested emission cannot leak an outer
+/// identity onto an inner record.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn emit(
     doc: &mut CadDocument,
@@ -301,7 +304,10 @@ pub(crate) fn emit_inner(
                     .iter()
                     .all(|child| matches!(child, SemanticGeometry::Insert { .. }));
             let before = acc.written_inserts;
-            flatten_children(doc, entity, children, transform, depth, ctx, acc, stack)?;
+            let source = acc.source;
+            flatten_children(
+                doc, entity, children, transform, depth, ctx, acc, stack, source,
+            )?;
             let written_cells = acc.written_inserts - before;
             let reason = if all_cells && written_cells == children.len() {
                 format!(
@@ -380,13 +386,28 @@ pub(crate) fn flatten_children(
     ctx: &EntityContext,
     acc: &mut ExportAccumulator,
     stack: &mut Vec<BlockId>,
+    source: Option<cad_domain::EntityId>,
 ) -> CadResult<()> {
     for child in children {
         let child_entity = DbEntity {
             geometry: child.clone(),
             ..entity.clone()
         };
-        emit(doc, &child_entity, transform, depth, ctx, acc, stack, None)?;
+        // `source` is the compound entity's own source when the records it
+        // expands into are addressable (a top-level MINSERT array, or a block
+        // member): the first written record then carries that entity's handle
+        // for the group and field post-passes. A MULTILEADER display fallback
+        // passes `None`, keeping its pre-existing behaviour.
+        emit(
+            doc,
+            &child_entity,
+            transform,
+            depth,
+            ctx,
+            acc,
+            stack,
+            source,
+        )?;
     }
     Ok(())
 }

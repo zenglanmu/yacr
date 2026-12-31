@@ -1,10 +1,19 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-/// Named conversion reason: block content / fields have no representation.
+/// Named conversion reason: block content / extra contents / unmodeled fields
+/// have no representation.
+///
+/// A cell that carries a modeled `TableCell` field row is rewritten after the
+/// entity pass into a real field content by the field pass and is named by the
+/// `export.note.fields_written` note; any other field content (a shape the
+/// import could not model, a second content, block content) stays the first
+/// content's static text.
 pub(crate) const REASON_CONTENT_KINDS: &str =
-    "cell block content and FIELD references are not representable; only the first content's \
-     text is written";
+    "cell block content and contents after the first are not representable; only the first \
+     content's text is written, and a FIELD content with no modeled cell field row stays static \
+     text (a modeled cell row is written as a FIELD object owned by the table; see \
+     export.note.fields_written)";
 /// Named conversion reason: how a stored colour is written back.
 pub(crate) const REASON_CELL_APPEARANCE: &str =
     "cell/row colours are stored as sRGB and written as the nearest ACI index (the form these DXF \

@@ -96,6 +96,7 @@ pub(crate) fn emit_multileader(
                     ctx,
                     acc,
                     stack,
+                    None,
                 )?;
                 acc.record(
                     object,
@@ -241,6 +242,7 @@ pub(crate) fn emit_multileader(
                 ctx,
                 acc,
                 stack,
+                None,
             )?;
             acc.record(
                 object,
