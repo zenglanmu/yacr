@@ -7,9 +7,9 @@
 
 use super::*;
 use crate::session::status::{
-    CadAssemblyStatus, CadBimFamilyStatus, CadDynamicInput, CadGripSession, CadGripSize,
-    CadGripSuppression, CadHatchEdit, CadLevelStatus, CadPolarSettings, CadPolarTracking,
-    CadQuickPropertiesConfig, CadSelectionCycleCandidate, CadSelectionCycling,
+    CadAssemblyStatus, CadBimFamilyStatus, CadClipboard, CadDynamicInput, CadGripSession,
+    CadGripSize, CadGripSuppression, CadHatchEdit, CadLevelStatus, CadPolarSettings,
+    CadPolarTracking, CadQuickPropertiesConfig, CadSelectionCycleCandidate, CadSelectionCycling,
     CadSourceSurfaceStatus, CadUiConfig, CadWeldProfileStatus,
 };
 use cad_domain::SpaceId;
@@ -499,6 +499,13 @@ impl CadSession {
                 .map(|point| [point.x, point.y, point.z]),
             base_picking: session.base_pick_pending(),
             hot_count: session.hot_count() as u32,
+        });
+        // The session's in-process clipboard is live session state: the real
+        // count is projected on every snapshot (an empty clipboard is a real
+        // `0`, never an omitted block), and replacing the document rebuilds the
+        // session so the count returns to zero (a paste never crosses drawings).
+        status.clipboard = Some(CadClipboard {
+            length: self.core.controller.borrow().session.clipboard_len() as u64,
         });
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
         // session state; the snap candidate paths filter by its modelled bits.

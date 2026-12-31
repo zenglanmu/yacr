@@ -232,6 +232,11 @@
   color: var(--accent-text);
 }
 .start-panel .recent-files__name { font-size: 12.5px; }
+/* The recent row stacks the file name over its directory inside the name cell,
+   using the shared two-line column the recovery rows already use. Letting the
+   column fill the cell gives the directory line the remaining width to
+   ellipsize into instead of shrinking to its content. */
+.start-panel .recent-files__name-cell .recent-files__text { flex: 1 1 auto; min-width: 0; }
 .start-panel .recent-files__type { font-size: 11px; }
 .start-panel .recent-files__pin.is-pinned {
   background: var(--start-card-soft); border-color: var(--start-border);

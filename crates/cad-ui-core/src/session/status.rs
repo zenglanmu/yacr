@@ -144,6 +144,7 @@ mod tests {
 }
 mod assemble_status;
 mod cad_camera;
+mod cad_clipboard;
 mod cad_grip_session;
 mod cad_grip_size;
 mod cad_status;
@@ -154,6 +155,7 @@ pub use cad_camera::{
     CadCamera, CadGuideStyle, CadPopup, CadSelection, CadSelectionRow, CadSpecVisibility, CadTool,
     OpenedSource,
 };
+pub use cad_clipboard::CadClipboard;
 pub use cad_grip_session::CadGripSession;
 pub use cad_grip_size::CadGripSize;
 pub use cad_status::{

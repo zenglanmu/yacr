@@ -238,6 +238,10 @@ pub(crate) fn assemble_status(
         // Carried verbatim from the host's own gesture state; this assembler
         // never derives a drag from the tool/pointer fields.
         grip_drag,
+        // The session owns the in-process clipboard: `CadSession::snapshot`
+        // projects its real size, so an assembled status without a session says
+        // "not published" instead of inventing an empty clipboard.
+        clipboard: None,
         // The session owns no sampler: the host projects its live metrics onto
         // this field on the snapshot it returns (never inferred here).
         performance: None,

@@ -7,7 +7,15 @@
 // display sort puts pinned rows first without reordering either group.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterRecentEntries, recentFileType, recentLastOpened, sortRecentEntries } from '../src/files/recent.ts';
+import {
+  filterRecentEntries,
+  recentFileType,
+  recentLastOpened,
+  recentRowDirectory,
+  recentRowName,
+  recentRowTitle,
+  sortRecentEntries,
+} from '../src/files/recent.ts';
 
 const entry = (overrides = {}) => ({
   displayName: 'plan.dwg',
@@ -52,6 +60,60 @@ test('last opened is a bounded local format and never invents a time', () => {
   }
   // Four-digit years only, so the format stays bounded.
   assert.equal(recentLastOpened(new Date(999, 0, 1, 12, 0).getTime()), '—');
+});
+
+test('a full-path display name shows the file name with its directory on the secondary line', () => {
+  // Desktop hosts hand over the full path as the display name (and the parent
+  // directory as the location hint): the row names the drawing, not its path.
+  assert.equal(
+    recentRowName({ displayName: '/home/user/drawings/plan.dwg', location: '/home/user/drawings' }),
+    'plan.dwg',
+  );
+  assert.equal(
+    recentRowDirectory({ displayName: '/home/user/drawings/plan.dwg', location: '/home/user/drawings' }),
+    '/home/user/drawings',
+  );
+  assert.equal(
+    recentRowTitle({ displayName: '/home/user/drawings/plan.dwg', location: '/home/user/drawings' }),
+    '/home/user/drawings/plan.dwg',
+    'the complete path stays available for the title',
+  );
+  assert.equal(
+    recentRowName({ displayName: 'C:\\work\\site\\plan.dwg', location: 'C:\\work\\site' }),
+    'plan.dwg',
+  );
+  assert.equal(
+    recentRowDirectory({ displayName: 'C:\\work\\site\\plan.dwg', location: 'C:\\work\\site' }),
+    'C:\\work\\site',
+  );
+  // A host label (no path) is unchanged and its real location becomes the
+  // directory; a location that already names the file is not doubled.
+  assert.equal(recentRowName({ displayName: 'plan.dwg', location: '/home/user' }), 'plan.dwg');
+  assert.equal(recentRowDirectory({ displayName: 'plan.dwg', location: '/home/user' }), '/home/user');
+  assert.equal(recentRowTitle({ displayName: 'plan.dwg', location: '/home/user' }), '/home/user/plan.dwg');
+  assert.equal(recentRowDirectory({ displayName: 'plan.dwg', location: '/home/user/plan.dwg' }), '/home/user');
+  assert.equal(recentRowTitle({ displayName: 'plan.dwg', location: '/home/user/plan.dwg' }), '/home/user/plan.dwg');
+  // Roots keep their separator; a bare name with no location has no directory.
+  assert.equal(recentRowName({ displayName: '/plan.dwg', location: null }), 'plan.dwg');
+  assert.equal(recentRowDirectory({ displayName: '/plan.dwg', location: null }), '/');
+  assert.equal(recentRowDirectory({ displayName: 'C:\\plan.dwg', location: null }), 'C:\\');
+  assert.equal(recentRowTitle({ displayName: 'plan.dwg', location: null }), 'plan.dwg');
+  assert.equal(recentRowDirectory({ displayName: 'plan.dwg', location: null }), '');
+  // Trimming follows the rest of the module (a host value with padding).
+  assert.equal(recentRowName({ displayName: '  /work/plan.dwg  ' }), 'plan.dwg');
+  assert.equal(recentRowDirectory({ displayName: '/work/plan.dwg', location: '  ' }), '/work');
+});
+
+test('search still matches the complete path, not just the shown file name', () => {
+  const rows = [
+    entry({ opaque: 'a', displayName: '/work/projects/alpha/plan.dwg', location: '/work/projects/alpha' }),
+    entry({ opaque: 'b', displayName: '/work/projects/beta/site.dxf', location: '/work/projects/beta' }),
+  ];
+  assert.deepEqual(filterRecentEntries(rows, 'alpha').map(row => row.opaque), ['a']);
+  assert.deepEqual(filterRecentEntries(rows, 'projects/beta').map(row => row.opaque), ['b']);
+  assert.deepEqual(filterRecentEntries(rows, '/work/').map(row => row.opaque), ['a', 'b']);
+  assert.deepEqual(filterRecentEntries(rows, 'site').map(row => row.opaque), ['b']);
+  assert.deepEqual(filterRecentEntries(rows, 'plan.dwg').map(row => row.opaque), ['a']);
 });
 
 test('the local search filters by name and real location without mutating rows', () => {

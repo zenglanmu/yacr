@@ -8,6 +8,7 @@ use crate::session::status::{document_capabilities, DocumentCapabilities};
 mod active_view_filter_projection;
 mod advertised_capabilities;
 mod assembly_projection;
+mod clipboard_projection;
 mod design_options_projection;
 mod document_capabilities_follow_the_host_flags_and;
 mod document_kind_projection;
@@ -38,6 +39,10 @@ pub(crate) use advertised_capabilities::{
 pub(crate) use assembly_projection::{
     assemblies_is_always_an_array_without_a_document_or_assemblies,
     assemblies_project_category_rows_in_ascending_entity_id_order,
+};
+pub(crate) use clipboard_projection::{
+    an_uncopied_session_publishes_an_empty_clipboard_block,
+    copying_an_entity_publishes_its_length_and_new_clears_it,
 };
 pub(crate) use design_options_projection::{
     active_design_option_is_absent_without_a_design_options_record,

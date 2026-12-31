@@ -462,6 +462,23 @@ export function runtimeAliasesOf(
   return status?.runtimeAliases ?? [];
 }
 
+/**
+ * Whether the host's published in-process clipboard holds at least one entry,
+ * or `undefined` when the carrier did not publish the block.
+ *
+ * A live session always publishes `clipboard.length` (`0` when nothing was
+ * copied), so `false` is a real empty clipboard and disables the menu's paste
+ * rows. An absent block (older host / no session) stays `undefined`: the menu
+ * then leaves paste to the host's accept/refuse answer instead of guessing.
+ */
+export function clipboardHasContentOf(
+  status: Partial<CadStatus> | null | undefined,
+): boolean | undefined {
+  const block = status?.clipboard;
+  if (!block) return undefined;
+  return block.length > 0;
+}
+
 /** The session-scoped named UCS rows; an omission is an empty list. */
 export function ucsNamedOf(
   status: Partial<CadStatus> | null | undefined,

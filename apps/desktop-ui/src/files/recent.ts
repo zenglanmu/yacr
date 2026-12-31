@@ -54,6 +54,73 @@ function baseName(value: string): string {
   return parts[parts.length - 1] ?? '';
 }
 
+/** Whether a value uses either path separator (desktop or Android/Windows). */
+function hasPathSeparator(value: string): boolean {
+  return value.includes('/') || value.includes('\\');
+}
+
+/** The separator a location uses: backslash for a Windows-only path, else `/`. */
+function separatorOf(value: string): string {
+  return value.includes('\\') && !value.includes('/') ? '\\' : '/';
+}
+
+/**
+ * The complete path of one recent row, kept for the name's title and search.
+ *
+ * The host's `displayName` is a path on the desktop carriers (a bare file name
+ * on some others), while `location` is the platform's real hint. When the
+ * display name already carries a separator it is the complete path; otherwise
+ * the location is used when it already names the same file, or the name is
+ * appended to it. Nothing is invented: with neither a path nor a location the
+ * display name is the whole answer.
+ */
+export function recentRowTitle(entry: Pick<RecentFileEntry, 'displayName' | 'location'>): string {
+  const name = entry.displayName.trim();
+  if (hasPathSeparator(name)) return name;
+  const location = entry.location?.trim() ?? '';
+  if (location === '') return name;
+  if (baseName(location) === name) return location;
+  if (location.endsWith('/') || location.endsWith('\\')) return `${location}${name}`;
+  return `${location}${separatorOf(location)}${name}`;
+}
+
+/**
+ * The row's primary label: the file name (last path component) of the host's
+ * display name, or the display name itself when it carries no separator.
+ *
+ * A full absolute path in `displayName` therefore renders as the drawing's
+ * name, while the directory is shown on the secondary line. A name that is
+ * already just a label is returned unchanged.
+ */
+export function recentRowName(entry: Pick<RecentFileEntry, 'displayName'>): string {
+  const name = entry.displayName.trim();
+  if (!hasPathSeparator(name)) return name;
+  const base = baseName(name);
+  return base === '' ? name : base;
+}
+
+/**
+ * The row's secondary line: the directory holding the drawing, or `''` when no
+ * directory is known (a bare name with no location, never invented).
+ *
+ * It is derived from the complete path ([`recentRowTitle`]) so a full-path
+ * display name and a bare name plus `location` show the same directory. The
+ * stylesheet ellipsizes this line (`recent-files__path`); the name's `title`
+ * still carries the complete path.
+ */
+export function recentRowDirectory(entry: Pick<RecentFileEntry, 'displayName' | 'location'>): string {
+  const full = recentRowTitle(entry);
+  const cut = Math.max(full.lastIndexOf('/'), full.lastIndexOf('\\'));
+  if (cut < 0) return '';
+  const directory = full.slice(0, cut);
+  // A filesystem root (`/plan.dwg`) is `/`, not the empty string.
+  if (directory === '') return full.slice(0, 1);
+  // A Windows drive root (`C:\plan.dwg`) keeps its separator: `C:` alone is not
+  // the directory its path names.
+  if (directory.endsWith(':')) return full.slice(0, cut + 1);
+  return directory;
+}
+
 /** The uppercased extension of one name, or the empty string when it has none. */
 function extensionOf(value: string): string {
   const base = baseName(value.trim());

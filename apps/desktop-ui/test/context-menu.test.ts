@@ -312,6 +312,8 @@ test('nothing is hidden: each unavailable item is present and disabled', () => {
     disabledIn({ clipboardHasContent: false }),
     ['clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock'],
   );
+  // A published non-empty clipboard enables every row again.
+  assert.deepEqual(disabledIn({ clipboardHasContent: true }), []);
 });
 
 test('the new rows map to real actions with truthful disabled reasons', () => {
@@ -353,6 +355,8 @@ test('the new rows map to real actions with truthful disabled reasons', () => {
   const emptyClipboard = Object.fromEntries(menuItems(buildContextMenu({ ...READY, clipboardHasContent: false })).map(item => [item.id, item]));
   assert.equal(emptyClipboard['clipboard.paste'].enabled, false);
   assert.equal(emptyClipboard['clipboard.paste'].pendingKey, 'draw.error.clipboard_empty');
+  assert.equal(emptyClipboard['clipboard.pasteorig'].pendingKey, 'draw.error.clipboard_empty');
+  assert.equal(emptyClipboard['clipboard.pasteblock'].pendingKey, 'draw.error.clipboard_empty');
   assert.equal(emptyClipboard['clipboard.copy'].enabled, true, 'copy still needs only a selection');
 
   const cannotFit = Object.fromEntries(menuItems(buildContextMenu({ ...READY, canFit: false })).map(item => [item.id, item]));

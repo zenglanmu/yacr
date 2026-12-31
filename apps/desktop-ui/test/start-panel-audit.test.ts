@@ -304,11 +304,22 @@ test('keyboard/focus stay native and long names keep ellipsis plus full titles',
   assert.equal(panel.includes('${index}:${entry.opaque}'), false, 'the row key does not depend on position');
   assert.ok(panel.includes('key={entry.key}'), 'recovery rows key on the host snapshot key');
 
-  // Long names/paths ellipsize and expose the complete value through title; the
-  // accessible name carries the full display name as well.
+  // The row shows the drawing's file name with its directory beside it (the
+  // complete path stays in the title and the search), long values ellipsize,
+  // and the accessible name carries the full display name as well.
   assert.ok(panel.includes("t('start.recent_open', { name: entry.displayName })"));
   assert.ok(panel.includes("t('start.recovery_open', { name })"));
-  assert.ok(panel.includes('title={entry.location || entry.displayName}'), 'a real location wins over the name in the title');
+  assert.ok(panel.includes('const rowName = recentRowName(entry);'));
+  assert.ok(panel.includes('const rowDirectory = recentRowDirectory(entry);'));
+  assert.ok(panel.includes('const rowTitle = recentRowTitle(entry);'));
+  assert.ok(panel.includes('<span className="recent-files__name" title={rowTitle}>'), 'the complete path is the name title');
+  assert.ok(panel.includes('{rowName}'), 'the primary label is the file name from the model');
+  assert.ok(panel.includes('rowDirectory !== \'\' ? ('));
+  assert.ok(panel.includes('<span className="recent-files__path" title={rowDirectory}>'), 'the directory is the secondary line');
+  assert.ok(panel.includes('{rowDirectory}'));
+  assert.ok(panel.includes("from '../files/recent.ts'"));
+  assert.ok(panel.includes('recentRowName,') && panel.includes('recentRowDirectory,') && panel.includes('recentRowTitle,'));
+  assert.equal(panel.includes('title={entry.location || entry.displayName}'), false, 'the raw path is no longer the primary title');
   assert.ok(panel.includes('<span className="recent-files__name" title={name}>{name}</span>'));
   assert.ok(panel.includes('<span className="recent-files__path" title={meta}>{meta}</span>'));
   const nameRule = block(recentCss, '.recent-files__name');
