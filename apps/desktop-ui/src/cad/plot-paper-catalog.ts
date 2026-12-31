@@ -206,10 +206,12 @@ export const PLOT_PAPER_PREVIEW_MAX_HEIGHT = 68;
  * Fit a paper rectangle into the preview box preserving its aspect ratio and
  * place the width/height dimension lines around it.
  *
- * Returns `null` when either dimension is not a positive finite number, so the
- * component draws an empty frame instead of inventing a shape. `printArea` is
- * only produced from a real non-negative inset that leaves a positive area;
- * without one there is no red boundary to draw.
+ * Returns `null` when either dimension is not a positive finite number or the
+ * fitted box cannot be represented as a positive finite rectangle (extreme
+ * subnormal/overflow dimensions), so the component draws an empty frame instead
+ * of inventing a shape. `printArea` is only produced from a real non-negative
+ * inset that leaves a positive area; without one there is no red boundary to
+ * draw.
  */
 export function plotPaperPreviewGeometry(
   width: number,
@@ -223,6 +225,10 @@ export function plotPaperPreviewGeometry(
   );
   const sheetWidth = width * scale;
   const sheetHeight = height * scale;
+  if (!Number.isFinite(sheetWidth) || !Number.isFinite(sheetHeight)
+    || sheetWidth <= 0 || sheetHeight <= 0) {
+    return null;
+  }
   const x = 4 + (PLOT_PAPER_PREVIEW_MAX_WIDTH - sheetWidth) / 2;
   const y = 14 + (PLOT_PAPER_PREVIEW_MAX_HEIGHT - sheetHeight) / 2;
   const sheet: PlotPaperPreviewBox = { x, y, width: sheetWidth, height: sheetHeight };

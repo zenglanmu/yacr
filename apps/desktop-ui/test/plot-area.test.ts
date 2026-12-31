@@ -240,7 +240,7 @@ test('the dialogs wire the editable plot area, named-mode disable and real inset
   const plotDialog = await readModule('components/PlotDialog.tsx');
   const pageSetupDialog = await readModule('components/PageSetupDialog.tsx');
   const manager = await readModule('components/PageSetupManagerDialog.tsx');
-  const sections = await readModule('components/PlotLayoutSections.tsx');
+  const paper = await readModule('components/paper-view.tsx');
 
   assert.ok(plotDialog.includes('plotApplyCommand(model, values, shownPlotType)'));
   assert.ok(plotDialog.includes('plotAreaSelectionChanged(model.plotType, shownPlotType)'));
@@ -267,7 +267,7 @@ test('the dialogs wire the editable plot area, named-mode disable and real inset
   assert.ok(manager.includes("initialPlotType: base.kind === 'named'"));
   assert.ok(manager.includes('initialPlotType={editing.initialPlotType}'));
 
-  assert.ok(sections.includes('PLOT_AREA_OPTIONS.map'));
-  assert.ok(sections.includes('disabled={!option.enabled}'));
-  assert.ok(sections.includes('plotPaperPreviewGeometry(previewWidth, previewHeight, paper.printableInset ?? null)'));
+  assert.ok(paper.includes('PLOT_AREA_OPTIONS.map'));
+  assert.ok(paper.includes('disabled={!option.enabled}'));
+  assert.ok(paper.includes('plotPaperPreviewGeometry(previewWidth, previewHeight, paper.printableInset ?? null)'));
 });

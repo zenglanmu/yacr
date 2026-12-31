@@ -30,24 +30,30 @@ export function PlotOptionsGroup({
       <h3 id={`${idPrefix}-plot-options-heading`} className="plot-dialog__group-title">
         {t('plot_dialog.group.plot_options')}
       </h3>
-      {rows.map(row => (
-        <label
-          key={row.id}
-          className="plot-dialog__check"
-          title={t(row.reasonKey)}
-          data-testid={`plot-option-${row.id}`}
-          data-state={row.checked === null ? 'pending' : 'fixed'}
-          data-real={row.checked === null ? undefined : 'true'}
-        >
-          <input
-            type="checkbox"
-            checked={row.checked === true}
-            readOnly
-            disabled
-          />
-          <span>{t(row.labelKey)}</span>
-        </label>
-      ))}
+      {rows.map(row => {
+        const reasonId = `${idPrefix}-plot-option-reason-${row.id}`;
+        return (
+          <React.Fragment key={row.id}>
+            <label
+              className="plot-dialog__check"
+              title={t(row.reasonKey)}
+              data-testid={`plot-option-${row.id}`}
+              data-state={row.checked === null ? 'pending' : 'fixed'}
+              data-real={row.checked === null ? undefined : 'true'}
+            >
+              <input
+                type="checkbox"
+                checked={row.checked === true}
+                readOnly
+                disabled
+                aria-describedby={reasonId}
+              />
+              <span>{t(row.labelKey)}</span>
+            </label>
+            <span id={reasonId} className="sr-only">{t(row.reasonKey)}</span>
+          </React.Fragment>
+        );
+      })}
     </section>
   );
 }
