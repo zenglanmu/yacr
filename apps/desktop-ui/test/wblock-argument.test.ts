@@ -1,7 +1,9 @@
-// `WBLOCK <block-name> <path.dxf|path.dwg>` / `-WBLOCK …`: the typed
-// block-definition export grammar. Local admission mirrors the host parser's
-// token shape only; semantic refusals (`wblock.unknown_block`,
-// `wblock.export_failed`, `wblock.write_failed`, …) stay on the host.
+// `WBLOCK <block-name> <path.dxf|path.dwg>` / `WBLOCK * <path>` /
+// `WBLOCK SELECT <path>` (and the `-WBLOCK …` spellings): the typed export
+// grammar. Local admission mirrors the host parser's token shape only;
+// semantic refusals (`wblock.unknown_block`, `wblock.selection_empty`,
+// `wblock.selection_space`, `wblock.export_failed`, `wblock.write_failed`, …)
+// stay on the host.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
@@ -32,6 +34,12 @@ const ACCEPTED = [
   ['WBLOCK PARTS /tmp/My Part.DWG', 'WBLOCK PARTS /tmp/My Part.DWG'],
   ['-WBLOCK PARTS C:\\Work\\Part.Dxf', '-WBLOCK PARTS C:\\Work\\Part.Dxf'],
   ['-wblock Parts out/PART.dwg', '-WBLOCK Parts out/PART.dwg'],
+  ['WBLOCK * out/whole.dxf', 'WBLOCK * out/whole.dxf'],
+  ['WBLOCK * /tmp/My Drawing.DWG', 'WBLOCK * /tmp/My Drawing.DWG'],
+  ['WBLOCK SELECT out/sel.dxf', 'WBLOCK SELECT out/sel.dxf'],
+  ['WBLOCK select /tmp/My Selection.dwg', 'WBLOCK select /tmp/My Selection.dwg'],
+  ['-wblock select C:\\Work\\Sel.Dxf', '-WBLOCK select C:\\Work\\Sel.Dxf'],
+  ['WBLOCK SELECTX out/part.dxf', 'WBLOCK SELECTX out/part.dxf'],
 ];
 
 const REFUSED = [
@@ -41,6 +49,15 @@ const REFUSED = [
   'WBLOCK BAD|NAME out.dxf',
   'WBLOCK PARTS out',
   'WBLOCK PARTS out\u0000.dxf',
+  'WBLOCK *',
+  'WBLOCK * out.stl',
+  'WBLOCK * dir/',
+  'WBLOCK * out',
+  'WBLOCK SELECT',
+  'WBLOCK SELECT out.stl',
+  'WBLOCK SELECT out',
+  'WBLOCK SELECT dir/',
+  'WBLOCK SELECT out\u0000.dxf',
 ];
 
 function recorder() {
@@ -49,7 +66,7 @@ function recorder() {
   return { calls, invoke };
 }
 
-test('WBLOCK and -WBLOCK share the typed block/path grammar', () => {
+test('WBLOCK and -WBLOCK share the typed block, whole-drawing and selection grammar', () => {
   assert.equal(ARGUMENT_COMMANDS.WBLOCK.parse, ARGUMENT_COMMANDS['-WBLOCK'].parse);
   for (const [typed, expected] of ACCEPTED) {
     const admission = admitCommandText(typed, { status: loaded });

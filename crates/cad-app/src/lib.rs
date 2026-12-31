@@ -392,8 +392,8 @@ pub use command_payload::{
     TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode, TextFitCommand, TextMaskKind,
     TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
     Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand, ViewRangeCommand,
-    WBlockCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings, XrefAttachSpec,
-    XrefRuntimeAction, XrefRuntimeCommand,
+    WBlockCommand, WBlockMode, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
+    XrefAttachSpec, XrefRuntimeAction, XrefRuntimeCommand,
 };
 pub use command_payload::{DimArcCommand, DimJoggedCommand};
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
