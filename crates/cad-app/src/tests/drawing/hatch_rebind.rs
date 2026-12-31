@@ -14,12 +14,24 @@
 //!   the association;
 //! * shared boundaries update every associated hatch, a multi-loop hatch
 //!   rebuilds only the changed loop, and a non-associative hatch is never
-//!   touched.
+//!   touched;
+//! * GRIPSTRETCH and STRETCH share the same shared-write/`publish_candidate`
+//!   hook: a grip-translated or stretch-moved boundary rebuilds the hatch in the
+//!   same transaction and undo step; a grip/stretch that opens or self-intersects
+//!   the boundary clears only the association and reports the named diagnostic;
+//! * CIRCLE, closed bulged LWPOLYLINE and stitched ARC loops rebuild like the
+//!   creation path (a two-edge arc loop splits one arc exactly in half);
+//! * REDO reapplies the boundary edit and the rebuilt/degraded hatch together.
 
 #![allow(unused_imports, unused_macros)]
-use super::hatch::{circle, entity_count, hatch_app, run, square, the_hatch, undo_depth};
+use super::hatch::{
+    circle, entity_count, filled_area, hatch_app, run, square, the_hatch, undo_depth,
+};
 use super::*;
 
 use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, LayerAttributes};
 include!("move_closed.rs");
 include!("hatch_locked.rs");
+include!("move_closed_kinds.rs");
+include!("grip_assoc.rs");
+include!("stretch_assoc.rs");

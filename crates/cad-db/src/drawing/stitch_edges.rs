@@ -1,4 +1,3 @@
-
 fn stitch_edges(edges: &[StitchEdge]) -> Option<Vec<StitchedLoop>> {
     if edges.is_empty() {
         return None;
@@ -250,12 +249,39 @@ fn loop_from_path(path: &PreparedPath, plane: &HatchPlane) -> Option<HatchLoop> 
     let flags = HatchLoopFlags(HatchLoopFlags::POLYLINE);
     if path.is_stitch {
         let loop_ = path.stitched.first()?;
-        let mut points = Vec::with_capacity(loop_.segments.len());
-        let mut bulges = Vec::with_capacity(loop_.segments.len());
+        // A two-edge loop (an arc plus its chord, or two arcs) has only two
+        // vertices; the creation path splits one arc exactly in half so the
+        // validator sees three. Mirror that rule here: the same circle, two
+        // exact sub-arc bulges, never a sampled chord.
+        let split_short = loop_.segments.len() < 3;
+        let mut split_done = false;
+        let mut points = Vec::with_capacity(loop_.segments.len() + 1);
+        let mut bulges = Vec::with_capacity(loop_.segments.len() + 1);
         for (index, segment) in loop_.segments.iter().enumerate() {
-            points.push(to_2d(loop_.points[index]));
+            let start = loop_.points[index];
+            points.push(to_2d(start));
             let shape = &path.shapes[*path.edge_shape.get(segment.edge)?];
-            bulges.push(segment_bulge(shape, segment.reversed, plane)?);
+            let bulge = segment_bulge(shape, segment.reversed, plane)?;
+            if split_short && !split_done {
+                if let Shape::Arc {
+                    center,
+                    normal,
+                    sweep,
+                    start_point,
+                    ..
+                } = shape
+                {
+                    let traversed = if segment.reversed { -*sweep } else { *sweep };
+                    let middle = arc_midpoint(*center, *normal, *sweep, *start_point)?;
+                    let sub_bulge = (traversed / 8.0).tan();
+                    bulges.push(sub_bulge);
+                    points.push(to_2d(middle));
+                    bulges.push(sub_bulge);
+                    split_done = true;
+                    continue;
+                }
+            }
+            bulges.push(bulge);
         }
         return Some(HatchLoop::new(points, bulges, flags));
     }
@@ -311,6 +337,25 @@ fn loop_from_path(path: &PreparedPath, plane: &HatchPlane) -> Option<HatchLoop> 
         }
         Shape::Line { .. } | Shape::Arc { .. } => None,
     }
+}
+
+/// The midpoint of one stored arc piece: half its stored sweep from
+/// `start_point`, in the arc's own circle frame.
+fn arc_midpoint(center: Point3, normal: Point3, sweep: f64, start_point: Point3) -> Option<Point3> {
+    let normal_unit = unit_vec(normal)?;
+    let radius_vec = sub(start_point, center);
+    let radius = length(radius_vec);
+    if !radius.is_finite() || radius <= 1e-12 {
+        return None;
+    }
+    let axis_x = scale(radius_vec, 1.0 / radius);
+    let axis_y = cross(normal_unit, axis_x);
+    let half = sweep / 2.0;
+    let (sin, cos) = half.sin_cos();
+    Some(add(
+        center,
+        add(scale(axis_x, radius * cos), scale(axis_y, radius * sin)),
+    ))
 }
 
 fn segment_bulge(shape: &Shape, reversed: bool, plane: &HatchPlane) -> Option<f64> {

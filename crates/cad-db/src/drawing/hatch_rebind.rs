@@ -44,7 +44,9 @@
 //! (`cad-app::app_drawing::hatch_boundary`): a closed `Polyline`/`Circle`/full
 //! `Ellipse` is one loop; `LINE`/`ARC` edges are stitched into one closed loop
 //! within their association path by the same absolute `1e-6` world-unit
-//! endpoint tolerance, with exact arc bulges `tan(sweep/4)`.
+//! endpoint tolerance, with exact arc bulges `tan(sweep/4)`. A two-edge loop
+//! that contains an arc splits one arc exactly in half (`tan(sweep/8)`
+//! sub-bulges), matching the creation path's three-vertex minimum.
 
 use std::collections::{BTreeMap, BTreeSet};
 
