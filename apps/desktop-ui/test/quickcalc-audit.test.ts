@@ -27,7 +27,6 @@ import {
   memoryClearCalc,
   memoryRecallCalc,
   setCalcExpression,
-  submitCalc,
   toggleCalcAngle,
   toggleSignCalc,
 } from '../src/chrome/quick-calc.ts';
@@ -323,7 +322,7 @@ test('history, copy, units and variables keep invalid or overflowing input expli
   assert.equal(bad.state.error, true);
   assert.equal(bad.state.expression, 'ln(0)');
   assert.equal(extended.submitCalc(INITIAL_CALC_STATE).entry, null);
-  assert.equal(submitCalc(INITIAL_CALC_STATE).entry, null);
+  assert.equal(extended.submitCalc(INITIAL_CALC_STATE).state.error, true);
   assert.deepEqual(recordCalcHistory([], '   ', '1'), []);
   assert.deepEqual(recordCalcHistory([], '1+1', ' '), []);
   assert.equal(recallCalcHistory({ expression: '2+2', result: '4' }), '2+2');
