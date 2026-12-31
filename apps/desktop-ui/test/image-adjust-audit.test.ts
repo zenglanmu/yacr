@@ -434,7 +434,7 @@ test('focus, Tab containment, Escape, restore and initial focus use the shared h
   assert.ok(focus.includes('export function useConfirmDialogFocus'));
   for (const selector of [
     "'button:not([disabled])'", "'[href]'", "'input:not([disabled])'",
-    "'select:not([disabled])'", "'textarea:not([disabled])'", "'[tabindex]:not([tabindex=\"-1]\")'",
+    "'select:not([disabled])'", "'textarea:not([disabled])'", "'[tabindex]:not([tabindex=\"-1\"])'",
   ]) {
     assert.ok(focus.includes(selector), `focusable ${selector}`);
   }
