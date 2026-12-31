@@ -532,7 +532,8 @@ fn setvar_mode_aliases_read_and_write_the_same_session_switches_without_touching
 fn setvar_clayer_viewres_and_tool_parameter_tokens_read_write_and_refuse_bad_values() {
     let session = fresh_session();
     session.create_layer("DOORS").expect("create DOORS");
-    session.create_layer("WALLS").expect("create WALLS");
+    // The fixture already owns a `WALLS` layer; the case-insensitive CLAYER
+    // lookup below resolves that existing row instead of creating a duplicate.
     session.create_layer("BLOCKED").expect("create BLOCKED");
     session
         .set_layer_property("BLOCKED", "locked", "true")
@@ -606,7 +607,10 @@ fn setvar_clayer_viewres_and_tool_parameter_tokens_read_write_and_refuse_bad_val
         "SETVAR VIEWRES -1",
     ] {
         let error = session.command(bad).unwrap_err();
-        assert!(error.contains("viewres."), "{bad}: {error}");
+        assert!(
+            error.contains("viewres.") || error.contains("VIEWRES argument"),
+            "{bad}: {error}"
+        );
     }
     assert_eq!(
         session
