@@ -24,6 +24,7 @@ import {
   typeToolParameterDraft,
 } from '../src/tools/tool-parameters.ts';
 import {
+  SESSION_TOOL_PARAMETERS,
   TOOL_PARAMETER_SPECS,
   TOOL_PARAMETERS,
 } from '../src/tools/tool-parameter-specs.ts';
@@ -337,6 +338,9 @@ test('the per-tool map and the spec table stay consistent', () => {
   });
   // Every key a tool maps to has a spec, and every spec is reachable through the
   // map — so a later phase only adds a row (the specs already exist).
+  // INTERFERE's `interfereCreate` is a command-scoped session flag with no
+  // active tool key, so it is owned by `SESSION_TOOL_PARAMETERS` instead; every
+  // spec must still be reachable through one of the two tables.
   const mapped = new Set();
   for (const entry of Object.values(TOOL_PARAMETERS)) {
     for (const key of entry.keys) {
@@ -344,7 +348,23 @@ test('the per-tool map and the spec table stay consistent', () => {
       mapped.add(key);
     }
   }
+  for (const entry of Object.values(SESSION_TOOL_PARAMETERS)) {
+    for (const key of entry.keys) {
+      assert.ok(TOOL_PARAMETER_SPECS[key], `no spec for ${key}`);
+      mapped.add(key);
+    }
+  }
   assert.deepEqual([...mapped].sort(), Object.keys(TOOL_PARAMETER_SPECS).sort());
+  assert.deepEqual(SESSION_TOOL_PARAMETERS.INTERFERE, {
+    command: 'INTERFERE',
+    keys: ['interfereCreate'],
+  });
+  // The session flag has no active-tool row: no `draw.*` key may own it.
+  assert.equal(
+    Object.values(TOOL_PARAMETERS).some(entry => entry.keys.includes('interfereCreate')),
+    false,
+  );
+  assert.equal(TOOL_PARAMETER_SPECS.interfereCreate.kind, 'flag');
   // The spec keys are the frozen machine keys the wire carries (ADR 0016 A).
   assert.deepEqual(Object.keys(TOOL_PARAMETER_SPECS).sort(), [
     'alignPairs', 'alignScale', 'arrayColumnSpacing', 'arrayColumns', 'arrayFillAngle', 'arrayItems',
@@ -356,6 +376,7 @@ test('the per-tool map and the spec table stay consistent', () => {
     'filletRadius', 'hatchAngle',
     'hatchDouble', 'hatchGradientAngle', 'hatchGradientColorA', 'hatchGradientColorB',
     'hatchGradientKind', 'hatchPattern', 'hatchPatternType', 'hatchSpacing', 'hatchStyle',
+    'interfereCreate',
     'lengthenMode', 'lengthenValue', 'lineAngle', 'lineLength', 'moveArrayCount',
     'moveArrayMode', 'moveDistance', 'mtextAttachment',
     'offsetDistance', 'polygonSides', 'polylineWidth', 'pressPullDistance', 'rectHeight', 'rectWidth',

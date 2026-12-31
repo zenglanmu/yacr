@@ -57,6 +57,11 @@ export const TOOL_READY_PROMPTS: Readonly<Record<string, string>> = Object.freez
   'draw.datumaxis': 'tool.prompt.datumaxis.ready',
   'draw.draftcheck': 'tool.prompt.draftcheck.ready',
   'draw.thicken': 'tool.prompt.thicken.ready',
+  // SLICE (Round 58) is complete once its three plane points are captured: Enter
+  // cuts the selected exact solid into two exact halves. The shared dimension
+  // ready copy ("Dimension defined; press Enter to confirm") would be false —
+  // nothing is dimensioned — so the tool names its own captured construction.
+  'draw.slice': 'tool.prompt.slice.ready',
   'draw.sweep': 'tool.prompt.sweep.ready',
   'draw.loft': 'tool.prompt.loft.ready',
   'draw.rectangrotated': 'tool.prompt.rectangrotated.ready',

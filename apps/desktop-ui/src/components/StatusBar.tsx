@@ -55,6 +55,11 @@ import type { CadImportProgress, CadSceneLoad } from '../cad/cad-status.ts';
 import { sceneLoadView } from '../cad/scene-load.ts';
 import { bannerTone, statusBannerText } from '../host/notice.ts';
 import { toolParameterViews } from '../tools/tool-parameters.ts';
+import {
+  interfereCreateEnabled,
+  interferenceCreateView,
+  subscribeInterfereCreate,
+} from '../tools/interference-create.ts';
 import { toolOptionsActive } from '../tools/tool-options.ts';
 import { reportError } from '../errors/error-report.ts';
 import '../domains/mechanical/mechanical-status.css';
@@ -193,7 +198,7 @@ export function StatusBar() {
   // clip a CIRCLE/HATCH prompt. It stays in the chip's `title` for hover, while
   // the command window's prompt row and the near-cursor dynamic input carry the
   // full sentence. Derived from the host's real `tool.key` + captured count.
-  const toolStepKey = tool ? toolStepPromptKey(tool) : null;
+  const toolStepKey = tool ? toolStepPromptKey(tool, shell.status?.selection) : null;
   const toolTitle = [
     toolStepKey !== null ? t(toolStepKey) : null,
     `${t('tool.prompt.confirm')} (Enter)`,
@@ -251,6 +256,20 @@ export function StatusBar() {
   const toolParameters = toolOptionsActive(tool)
     ? []
     : toolParameterViews(shell.status, shell.canCommand, shell.toolParameterPending as ToolParameterPending | null);
+  // INTERFERE's create switch is a command-scoped session flag (`interfereCreate`)
+  // with no active capture to project it: the bar shows the last value the
+  // parameter IPC accepted (`tools/interference-create.ts`) and sends every
+  // toggle through the same `shell.toggleToolParameter` channel. It renders
+  // only with a drawing open and is disabled with its own hint until INTERFERE
+  // is admitted (`shell.canCommand`), exactly like an active-tool parameter row.
+  const interfereOn = useSyncExternalStore(
+    subscribeInterfereCreate,
+    interfereCreateEnabled,
+    interfereCreateEnabled,
+  );
+  const interfereCreate = shell.documentVisible
+    ? interferenceCreateView(shell.canCommand('INTERFERE'), interfereOn)
+    : null;
   // SolidWorks' status bar names the editing context ("Editing Part" /
   // "Editing Assembly" / "Editing Drawing"), not the drafting profile's generic
   // "Ready". The word is presentation only; the document capability stays the
@@ -275,13 +294,20 @@ export function StatusBar() {
     ? namedLengthUnitLabel(shell.status?.units?.lengthUnit)
     : null;
   const mechanicalSelected = mechanical ? selectionCount(shell.status?.selection) : 0;
-  const parameterControls = toolParameters.map(view => {
-    if (view.kind === 'flag') return <ParameterFlag key={`${tool?.key}:${view.key}`} view={view} onToggle={shell.toggleToolParameter} />;
-    if (view.choiceLayout === 'grid') return <ParameterGridChoices key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
-    if (view.choices) return <ParameterChoices key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
-    if (view.swatch) return <ParameterSwatch key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
-    return <ParameterStepper key={`${tool?.key}:${view.key}`} view={view} onStep={shell.stepToolParameter} />;
-  });
+  const parameterControls = [
+    ...toolParameters.map(view => {
+      if (view.kind === 'flag') return <ParameterFlag key={`${tool?.key}:${view.key}`} view={view} onToggle={shell.toggleToolParameter} />;
+      if (view.choiceLayout === 'grid') return <ParameterGridChoices key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
+      if (view.choices) return <ParameterChoices key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
+      if (view.swatch) return <ParameterSwatch key={`${tool?.key}:${view.key}`} view={view} onChoose={shell.stepToolParameter} />;
+      return <ParameterStepper key={`${tool?.key}:${view.key}`} view={view} onStep={shell.stepToolParameter} />;
+    }),
+    // The command-scoped row is never keyed by the active tool: it belongs to
+    // INTERFERE, which can run with no capture (and no `tool.key`) at all.
+    ...(interfereCreate === null
+      ? []
+      : [<ParameterFlag key="interfereCreate" view={interfereCreate} onToggle={shell.toggleToolParameter} />]),
+  ];
   // A 26px row cannot show every parameter of every tool, and the strip's
   // scrollbar is hidden to keep the one-line shape. Letting the wheel scroll it
   // horizontally keeps the rows that remain here reachable on a narrow window; a
@@ -655,7 +681,7 @@ export function StatusBar() {
           line. */}
       <div
         ref={paramsStrip}
-        className={toolParameters.length > 0 ? 'statusbar__params' : 'statusbar__params is-empty'}
+        className={parameterControls.length > 0 ? 'statusbar__params' : 'statusbar__params is-empty'}
         onWheel={scrollParams}
       >
         {parameterControls}

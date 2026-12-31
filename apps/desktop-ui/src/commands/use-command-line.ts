@@ -227,7 +227,7 @@ export function useCommandLine(): CommandLineController {
   // terminal text step, then the active tool's named step. The status bar no
   // longer carries this sentence: a single fixed-height row cannot show a CIRCLE
   // or HATCH prompt without clipping it (see `CommandLine.tsx`'s prompt row).
-  const toolStepKey = toolStepPromptKey(tool);
+  const toolStepKey = toolStepPromptKey(tool, shell.status?.selection);
   // HATCH's *Pick points* capture is the one prompt whose copy is otherwise the
   // same for one and for N internal points, so its real captured count is
   // appended as its own sentence (the shared prompt keys stay parameter-free for

@@ -5,6 +5,8 @@ import type { CadTool } from './cad-status.ts';
 import { PRESELECT_PROMPTS } from './tool-preselect-prompts.ts';
 import { TOOL_STEP_PROMPTS } from './tool-prompt-steps.ts';
 import { TOOL_READY_PROMPTS } from './tool-ready-prompts.ts';
+import { selectionCount } from './selection-wire.ts';
+import type { SelectionCountSlice } from './selection-wire.ts';
 
 /** The shared ready prompt for a capture that produced a dimension entity. */
 const DEFAULT_READY_PROMPT: string = 'tool.prompt.dim.ready';
@@ -67,6 +69,12 @@ const STRETCH_RING_STEP_PROMPTS: readonly string[] = Object.freeze([
   'tool.prompt.stretch.base',
   'tool.prompt.stretch.delta',
 ]);
+
+/**
+ * SLICE's host "Select objects" phase sentence, used only while the capture is
+ * waiting for its one exact closed solid (never a positional point step).
+ */
+const SLICE_SELECT_STEP_PROMPT: string = 'tool.prompt.slice.select_solid';
 
 /** A numeric tool parameter if the host projects one, otherwise `null`. */
 function parameterNumber(tool: CadTool, key: string): number | null {
@@ -148,6 +156,14 @@ function captureShapeSteps(tool: CadTool): readonly string[] | null {
  * count is read as the host's real value; a malformed one is treated as "no
  * points yet" rather than a fabricated later step.
  *
+ * `selection` is the host's real selection count slice (`cad_status.selection`)
+ * for the callers that have one. SLICE is the one tool whose capture can begin
+ * in a host-side **selection phase** (`DrawTool::start_selection_phase`) before
+ * its three plane points; `tool.points` is 0 in both phases, so only a provided
+ * selection slice can tell them apart (`0` selected → the select-solid
+ * sentence). An absent slice never claims that phase is open — the point steps
+ * stay in force, and the four-positional-entry misnumbering is avoided.
+ *
  * An open-ended tool ([`OPEN_ENDED_PROMPTS`]) has no fixed complement, so the
  * count only distinguishes "base dimension still missing" from "capturing
  * points". The base pick is the tool's first captured step — the same shape
@@ -156,13 +172,29 @@ function captureShapeSteps(tool: CadTool): readonly string[] | null {
  * `ready` is what turns the chip into the ready copy. No step count is ever
  * assumed: the point prompt repeats for as many points as the user picks.
  */
-export function toolStepPromptKey(tool: CadTool | null | undefined): string | null {
+export function toolStepPromptKey(
+  tool: CadTool | null | undefined,
+  selection?: SelectionCountSlice | null,
+): string | null {
   if (!tool || typeof tool !== 'object' || typeof tool.key !== 'string') return null;
   // The host's `awaiting_text` names the text step outright (ADR 0019 A.2). It is
   // checked before any count-derived step: the text step is not a pick, and the
   // flag is the only source of truth for it. The wording is per tool
   // ([`textStepPromptKey`]) so MTEXT's multiline copy is never TEXT's.
   if (toolAwaitingText(tool)) return textStepPromptKey(tool);
+  // SLICE: the host starts the capture in its "Select objects" phase when it
+  // begins with nothing selected; the next action is then a selection, not the
+  // first plane point. `points` is 0 in that phase and right after Enter, so the
+  // real selection slice is the discriminator (an absent slice claims nothing).
+  if (
+    tool.key === 'draw.slice'
+    && tool.points === 0
+    && selection !== undefined
+    && selectionCount(selection) === 0
+  ) {
+    return SLICE_SELECT_STEP_PROMPT;
+  }
+  const points = Number.isSafeInteger(tool.points) && tool.points >= 0 ? tool.points : 0;
   // The parameter-selected capture shapes (ALIGN's pair count, BREAK's `F`
   // override and LENGTHEN's `DY` mode) own their step lists; a mismatch between
   // the parameter and a fixed list would name the wrong pick, so this branch
@@ -170,14 +202,12 @@ export function toolStepPromptKey(tool: CadTool | null | undefined): string | nu
   // generic list.
   const shape = captureShapeSteps(tool);
   if (shape) {
-    const points = Number.isSafeInteger(tool.points) && tool.points >= 0 ? tool.points : 0;
     return points < shape.length
       ? shape[points]
       : TOOL_READY_PROMPTS[tool.key] ?? DEFAULT_READY_PROMPT;
   }
   const preselect = PRESELECT_PROMPTS[tool.key];
   if (preselect) return tool.ready === true ? preselect.ready : preselect.idle;
-  const points = Number.isSafeInteger(tool.points) && tool.points >= 0 ? tool.points : 0;
   const openEnded = OPEN_ENDED_PROMPTS[tool.key];
   if (openEnded) {
     if (points === 0) return openEnded.select;

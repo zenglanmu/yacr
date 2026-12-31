@@ -415,7 +415,7 @@ test('the pre-selection chip asks for the boundary, then reports it ready from t
   const controller = await readModule('commands/use-command-line.ts');
   const desktop = await readModule('components/CommandLine.tsx');
   const statusbar = await readModule('components/StatusBar.tsx');
-  assert.ok(controller.includes('const toolStepKey = toolStepPromptKey(tool);'));
+  assert.ok(controller.includes('const toolStepKey = toolStepPromptKey(tool, shell.status?.selection);'));
   assert.ok(desktop.includes('{line.promptLine}'));
   assert.equal(statusbar.includes('className="statusbar__tool-step"'), false);
   assert.ok(statusbar.includes('t(toolStepKey)'));

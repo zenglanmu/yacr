@@ -36,7 +36,7 @@ export function MechanicalToolPropertyManager() {
 
   const toolNameKey = toolLabelKey(tool.key);
   if (toolNameKey === null) return null;
-  const stepKey = toolStepPromptKey(tool);
+  const stepKey = toolStepPromptKey(tool, shell.status?.selection);
   const points = Number.isSafeInteger(tool.points) ? tool.points : 0;
   const openEnded = tool.openEnded === true;
   const views = toolParameterViews(

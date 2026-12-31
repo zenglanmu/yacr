@@ -160,6 +160,26 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   // INTERFERENCECHECK screens 2..=8 selected bodies/meshes, or every top-level
   // model body/mesh when nothing is selected (the host enforces the 2..=8 limit).
   INTERFERENCECHECK: Object.freeze({ count: 0, reasonKey: 'mechanical.item.interference.hint' }),
+  // INTERFERE (Round 58) reads the **current selection**: two to eight whole
+  // bodies or meshes, checked pairwise (the create answer is the session
+  // `interfereCreate` flag, never a selection). The table states the minimum
+  // (two); the host refuses anything outside 2..=8 plus every duplicate,
+  // non-body and block/sub-element reference by name
+  // (`interference.selection` / `interference.same_entity` /
+  // `interference.not_solid` / `interference.not_addressable`). Like the other
+  // minimum-only rows, a selection of nine is let through locally and refused by
+  // the host. The sentence is the command's own hint, so the disabled line and
+  // the refusal describe the same rule once.
+  INTERFERE: Object.freeze({ count: 2, reasonKey: 'draw.kind.interfere.hint' }),
+  // SLICE (Round 58) splits **exactly one** selected exact closed solid by the
+  // three picked plane points. As with AREA OBJECT, `count` is a minimum: a
+  // selection of two or more is let through locally and the host refuses it by
+  // name (`slice.selection`), while a non-body/non-closed/non-exact entity is
+  // the host's `slice.not_body` / `slice.not_closed` / `slice.no_exact`. The
+  // sentence is the command's own hint ("Selects one exact closed solid, then
+  // picks three points…"), so the disabled line/button and the host's refusal
+  // word the rule once.
+  SLICE: Object.freeze({ count: 1, reasonKey: 'draw.kind.slice.hint' }),
   // DRAFTCHECK analyses exactly one selected exact body.
   DRAFTCHECK: Object.freeze({ count: 1, reasonKey: 'mechanical.item.draft_check.hint' }),
   // THICKEN converts exactly one selected sheet body into a solid.

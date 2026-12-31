@@ -184,3 +184,23 @@ export const TOOL_PARAMETERS: ToolParameterMap = Object.freeze({
   // control decides how the **window** is captured and nothing else.
   'draw.stretch': { command: 'STRETCH', keys: ['stretchWindow'] },
 });
+
+/**
+ * Parameters a command reads from the **session** with no active capture.
+ *
+ * `TOOL_PARAMETERS` is keyed by `cad_status.tool.key`: a row lights up only
+ * while its interactive tool runs and only for a value the host projects in
+ * `cad_status.tool.params`. A command that runs straight off the current
+ * selection (no `BeginDraw` capture at all) therefore cannot own a row there.
+ *
+ * `interfereCreate` is the first such session parameter: `INTERFERE` reads it
+ * when it runs (`ToolParameter::InterfereCreate`, a `Flag` whose default is off)
+ * and the host never projects it in `tool.params`, because there is no active
+ * tool to attach it to. It is still written through the same one
+ * `cad_set_tool_parameter {parameter, flag}` channel and uses the same `'flag'`
+ * spec kind, so its control is the same `ParameterFlag` row as an active-tool
+ * toggle (see `tools/interference-create.ts`).
+ */
+export const SESSION_TOOL_PARAMETERS: Readonly<Record<string, ToolParameterOwner>> = Object.freeze({
+  INTERFERE: { command: 'INTERFERE', keys: ['interfereCreate'] },
+});

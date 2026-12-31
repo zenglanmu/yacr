@@ -38,7 +38,7 @@ export function ConceptStatusBar() {
   const { t } = useI18n();
   const shell = useShell();
   const tool = shell.status?.tool ?? null;
-  const stepKey = toolStepPromptKey(tool);
+  const stepKey = toolStepPromptKey(tool, shell.status?.selection);
   const hintKey = conceptStatusHintKey(tool, stepKey);
   const hint = hintKey === null ? '' : t(hintKey);
 
