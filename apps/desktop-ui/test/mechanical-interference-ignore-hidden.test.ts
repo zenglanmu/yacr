@@ -77,8 +77,8 @@ test('INTERFERENCECHECK IGNOREHIDDEN is admitted and malformed lines stop before
 test('the INTERFERENCECHECK hint explains IGNOREHIDDEN in both catalogs', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11520);
-  assert.equal(Object.keys(en).length, 11520);
+  assert.equal(Object.keys(zh).length, 11521);
+  assert.equal(Object.keys(en).length, 11521);
   for (const [name, catalog] of [['zh-CN', zh], ['en', en]] as const) {
     const hint = catalog['mechanical.item.interference.hint'];
     assert.equal(typeof hint, 'string', `${name} mechanical.item.interference.hint`);

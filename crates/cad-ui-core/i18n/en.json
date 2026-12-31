@@ -11511,12 +11511,13 @@
   "bim.mullion.length": "Length",
   "bim.mullion.horizontal_title": "Horizontal Mullion",
   "bim.curtaingrid.title": "Curtain Grid",
-  "bim.curtaingrid.hint": "Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.",
+  "bim.curtaingrid.hint": "Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid (with an optional panel material), X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.",
   "bim.curtaingrid.spacing": "Spacing",
   "bim.curtaingrid.create": "Create Curtain Grid",
   "bim.curtaingrid.invalid": "Enter valid curtain grid origin, sizes, spacing and mullion.",
   "bim.curtaingrid.panel": "Panel Thickness",
   "bim.curtaingrid.xpos": "X Grid Positions",
   "bim.curtaingrid.zpos": "Z Grid Positions",
+  "bim.curtaingrid.material": "Panel Material (optional)",
   "bim.curtaingrid.name": "Group Name (optional)"
 }
