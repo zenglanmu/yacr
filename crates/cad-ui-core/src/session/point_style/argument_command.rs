@@ -229,6 +229,12 @@ impl CadSession {
             // model-space SPLINE; the host owns the selection and geometry
             // refusals (the bare selector keeps its named refusal).
             super::super::splinedit::SPLINEDIT_SELECTOR => self.splinedit_argument(argument, text),
+            // `GEOGRAPHICLOCATION [REPORT|RESET|CLEAR|SET ...]`: the stored
+            // document georeference; the host owns the report, the Viewer
+            // refusal and the one-revision/one-undo-step write.
+            super::super::geographiclocation::GEOGRAPHICLOCATION_SELECTOR => {
+                self.geographiclocation_argument(argument)
+            }
             // The 2026-11-07 view batch: named views and the camera direction.
             // `-VIEW` normalises to `VIEW` before this dispatch, so it lands on
             // the same arm.

@@ -88,6 +88,16 @@ pub(crate) fn apply_drawing_patches(
     {
         return result;
     }
+    // A georeference step takes the whole-slot georeference path.
+    if let Some(result) = super::super::georeference_replay::georeference_step(
+        drawing,
+        transaction,
+        reason,
+        step,
+        forward,
+    ) {
+        return result;
+    }
     // A construction-guide step takes the whole-table guide path.
     if let Some(result) =
         super::super::guide_replay::guide_step(drawing, transaction, reason, step, forward)

@@ -403,6 +403,13 @@ pub struct DrawingHistoryStep {
     /// Reversible section-plane writes (`tables/sections.json`, minor 32): the
     /// whole optional plane before and after one `SECTIONPLANE` write.
     pub section_patches: Vec<cad_db::SectionPatch>,
+    /// Reversible document georeference writes (`tables/georeference.json`,
+    /// `.ymodel` minor 117): the whole optional georeference record before and
+    /// after one `GEOGRAPHICLOCATION SET`/`RESET` write. Exclusive like the
+    /// section lane: the replay applies one whole-slot patch through
+    /// [`cad_db::DrawingDatabase::apply_georeference_patches`] in one revision
+    /// and carries no layer/entity rows.
+    pub georeference_patches: Vec<cad_db::GeoReferencePatch>,
     /// Reversible external-reference table rows (`tables/external-references`
     /// side table): one row per referenced xref name. Unlike the exclusive
     /// lanes above, these may ride **with** the record's entity/block/layer

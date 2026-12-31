@@ -118,6 +118,7 @@ fn step() -> DrawingHistoryStep {
         display_patches: Vec::new(),
         guide_patches: Vec::new(),
         section_patches: Vec::new(),
+        georeference_patches: Vec::new(),
         xref_patches: Vec::new(),
         bim_definition_patches: Vec::new(),
     }

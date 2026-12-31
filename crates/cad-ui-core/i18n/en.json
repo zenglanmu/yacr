@@ -3025,7 +3025,7 @@
   "draw.kind.gcvertical": "GCVERTICAL",
   "draw.kind.gcvertical.hint": "This feature is not available in this version.",
   "draw.kind.geographiclocation": "GEOGRAPHICLOCATION",
-  "draw.kind.geographiclocation.hint": "This feature is not available in this version.",
+  "draw.kind.geographiclocation.hint": "GEOGRAPHICLOCATION reports, sets or clears the stored drawing georeference (no projection or map lookup). Forms: GEOGRAPHICLOCATION [REPORT], GEOGRAPHICLOCATION SET <crs_name> [EPSG <code>] [KIND PROJECTED|GEOGRAPHIC] [UNIT <unit>] [AXES <a1> <a2>] [NORTH <deg>] [UP <x> <y> <z>] [DESIGN <x> <y> <z>] [REFERENCE <x> <y> <z>] [SCALE <factor>] (quote a CRS name that contains spaces), GEOGRAPHICLOCATION RESET|CLEAR. NORTH is degrees clockwise from +Y.",
   "draw.kind.geomap": "GEOMAP",
   "draw.kind.geomap.hint": "This feature is not available in this version.",
   "draw.kind.geomapimage": "GEOMAPIMAGE",

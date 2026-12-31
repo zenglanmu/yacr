@@ -237,6 +237,7 @@ mod find_include;
 mod find_match_case;
 mod find_mtext;
 mod flip;
+mod geographiclocation;
 mod guides;
 mod splinedit;
 mod wblock;

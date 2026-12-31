@@ -167,6 +167,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // `SPLINEDIT <option>`: bounded typed NURBS edits of one selected
             // SPLINE — MOVE/ADD/DELETE/CLOSE/OPEN/REVERSE/WEIGHT (R58).
             "SPLINEDIT",
+            // `GEOGRAPHICLOCATION [REPORT|RESET|CLEAR|SET ...]`: the stored
+            // document georeference report/SET/RESET (R59).
+            "GEOGRAPHICLOCATION",
             // `DIMARC` / `DIMJOGGED`: the arc-length and jogged large-radius
             // dimension typed forms (R56).
             "DIMARC",

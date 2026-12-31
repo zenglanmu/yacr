@@ -681,4 +681,10 @@ pub enum CommandPayload {
     /// `splinedit.argument` refusal; `ELEVATE [<new_degree>]` elevates the
     /// degree exactly and `FIT` keeps `splinedit.unsupported`.
     SplineEdit(SplineEditCommand),
+    /// `GEOGRAPHICLOCATION [REPORT|RESET|CLEAR|SET <crs_name> ...]`: the stored
+    /// document georeference (`tables/georeference.json`, minor 117). REPORT is
+    /// read-only and Viewer-legal; SET/RESET replace/clear the whole slot as one
+    /// revision and one undo step and are Work-only. The payload-free (bare)
+    /// form arrives as `CommandPayload::None` and is the report.
+    GeographicLocation(GeographicLocationCommand),
 }

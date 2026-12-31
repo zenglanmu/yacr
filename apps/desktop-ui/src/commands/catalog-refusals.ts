@@ -1,5 +1,7 @@
-// The Wave 17-24 named-refusal catalog rows (189 names). The seven ADR-0056
-// action-recorder names moved to `catalog-recorder.ts` when they graduated.
+// The Wave 17-24 named-refusal catalog rows (181 names). The seven ADR-0056
+// action-recorder names moved to `catalog-recorder.ts` when they graduated,
+// and GEOGRAPHICLOCATION moved to `catalog-view-file.ts` when it graduated to
+// the bounded stored-georeference report/SET/RESET command.
 //
 // Split out of `catalog.ts` to keep every frontend file inside the
 // 1000-line code gate. Every row is display-only and resolves to a stable
@@ -136,7 +138,6 @@ export const REFUSAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.fr
   { id: 'GCSYMMETRIC', labelKey: 'draw.kind.gcsymmetric', icon: 'settings', group: 'modify' },
   { id: 'GCTANGENT', labelKey: 'draw.kind.gctangent', icon: 'settings', group: 'modify' },
   { id: 'GCVERTICAL', labelKey: 'draw.kind.gcvertical', icon: 'settings', group: 'modify' },
-  { id: 'GEOGRAPHICLOCATION', labelKey: 'draw.kind.geographiclocation', icon: 'settings', group: 'modify' },
   { id: 'GEOMAP', labelKey: 'draw.kind.geomap', icon: 'settings', group: 'modify' },
   { id: 'GEOMAPIMAGE', labelKey: 'draw.kind.geomapimage', icon: 'settings', group: 'modify' },
   { id: 'GEOMAPIMAGEUPDATE', labelKey: 'draw.kind.geomapimageupdate', icon: 'settings', group: 'modify' },

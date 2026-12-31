@@ -33,6 +33,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -51,6 +52,7 @@ impl History {
             record,
             Vec::new(),
             linetype_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -83,6 +85,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             bim_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -128,6 +131,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -145,6 +149,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             group_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -176,6 +181,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -195,6 +201,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             material_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -224,6 +231,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -245,6 +253,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             display_patches,
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -272,6 +281,7 @@ impl History {
             guide_patches,
             Vec::new(),
             Vec::new(),
+            Vec::new(),
         )
     }
 
@@ -295,6 +305,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             section_patches,
+            Vec::new(),
             Vec::new(),
         )
     }
@@ -325,6 +336,7 @@ impl History {
             Vec::new(),
             Vec::new(),
             xref_patches,
+            Vec::new(),
         )
     }
 
@@ -354,6 +366,38 @@ impl History {
             Vec::new(),
             Vec::new(),
             Vec::new(),
+            Vec::new(),
+        )
+    }
+
+    /// Record a committed document georeference write (`GEOGRAPHICLOCATION
+    /// SET`/`RESET`).
+    ///
+    /// The patch carries the whole optional `tables/georeference.json` slot
+    /// before and after one command; it is exclusive (see
+    /// `DrawingHistoryStep::validate`), never coalesced, and replayed in one
+    /// revision through `DrawingDatabase::apply_georeference_patches`.
+    pub fn record_drawing_with_georeference(
+        &mut self,
+        record: DrawingUndoRecord,
+        georeference_patches: Vec<cad_db::GeoReferencePatch>,
+    ) -> CadResult<()> {
+        self.record_drawing_step(
+            record,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            georeference_patches,
         )
     }
 
@@ -378,6 +422,7 @@ impl History {
         guide_patches: Vec<cad_db::GuidePatch>,
         section_patches: Vec<cad_db::SectionPatch>,
         xref_patches: Vec<cad_db::XrefPatch>,
+        georeference_patches: Vec<cad_db::GeoReferencePatch>,
     ) -> CadResult<()> {
         self.ensure_no_pending_drawing()?;
         let mut step = DrawingHistoryStep {
@@ -395,6 +440,7 @@ impl History {
             guide_patches,
             section_patches,
             xref_patches,
+            georeference_patches,
         };
         step.validate()?;
         if let Some(key) = step.record.merge_key.clone() {

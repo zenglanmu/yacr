@@ -105,6 +105,7 @@ pub use file_settings::{
     DEFAULT_CURRENT_TRANSPARENCY, DEFAULT_SNAP_UNIT, DEFAULT_TEXT_SIZE, DEFAULT_WIPEOUT_FRAME,
     NAMED_UCS_NAME_MAX_CHARS,
 };
+pub use georeference::GeoReferencePatch;
 pub use global_parameters::{
     evaluate_global_parameters, format_global_parameter_value, is_global_parameter_identifier,
     GlobalParameter, GlobalParameterEvalError, GlobalParameterEvalErrorKind, GlobalParameters,

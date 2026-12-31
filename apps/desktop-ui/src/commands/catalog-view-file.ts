@@ -150,6 +150,7 @@ export const VIEW_FILE_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.
   { id: 'BREPLACE', labelKey: 'draw.kind.breplace', icon: 'copy', group: 'modify' },
   { id: '-BREPLACE', labelKey: 'draw.kind.dashbreplace', icon: 'copy', group: 'modify' },
   { id: 'SPLINEDIT', labelKey: 'draw.kind.splinedit', icon: 'spline', group: 'modify' },
+  { id: 'GEOGRAPHICLOCATION', labelKey: 'draw.kind.geographiclocation', icon: 'settings', group: 'modify' },
   { id: 'MLEDIT', labelKey: 'draw.kind.mledit', icon: 'line', group: 'modify' },
   { id: '-MLEDIT', labelKey: 'draw.kind.dashmledit', icon: 'line', group: 'modify' },
   { id: 'BURST', labelKey: 'draw.kind.burst', icon: 'explode', group: 'modify' },

@@ -276,6 +276,7 @@ pub(super) const ROWS: &[Row] = &[
     ("SHADOWS", CommandId::Shadows),
     ("FOG", CommandId::Fog),
     ("SECTIONPLANE", CommandId::SectionPlane),
+    ("GEOGRAPHICLOCATION", CommandId::GeographicLocation),
     ("TEXT3D", CommandId::Text3d),
     ("OUTERSHELL", CommandId::OuterShell),
     ("TRIMSOLID", CommandId::TrimSolid),

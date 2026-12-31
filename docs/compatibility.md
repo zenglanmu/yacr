@@ -890,7 +890,11 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **GEODATA 地理参考（minor 117）**：`GeoReference` 文档级类型（CRS kind/名称/EPSG/单位/轴/WKT/原始定义/设计点/参考点/北向/上向/单位比例/比例估计/海平面/投影半径），
   `tables/georeference.json` 单对象表，低 minor 读门；connector 从 `model_space_geodata()` 导入（MapGuide 短定义解析，缺字段/未建模字段具名 Partial），
   导出 `set_model_space_geodata` 写回（DXF/DWG round-trip 测试；R2013+ writer 不写 WKT → `export.georeference.wkt_not_written`，WKT 仅 `.ymodel` 保留；
-  无 EPSG 数据库/大地测量校核）。`GEOGRAPHICLOCATION` 命令仍保持原拒绝。
+  无 EPSG 数据库/大地测量校核）。`GEOGRAPHICLOCATION` 由 Round 59 升为有界 typed 命令：裸/`REPORT` 只读报告已存记录（Viewer 可读），
+  `SET <crs_name> [EPSG <code>] [KIND PROJECTED 或 GEOGRAPHIC] [UNIT <unit>] [AXES <a1> <a2>] [NORTH <deg>] [UP <x> <y> <z>] [DESIGN <x> <y> <z>] [REFERENCE <x> <y> <z>] [SCALE <factor>]` 整槽替换、
+  `RESET`/`CLEAR` 清除，均走 `DrawingDatabase::apply_georeference` 一修订/一事务/一步撤销（`GeoReferencePatch` 历史 lane），Viewer 写拒绝；
+  只存取文档记录，不做投影/重投影/大地测量计算，无 EPSG 数据库/在线地图；`definition`/`wkt`/单位代码/比例估计/海平面/投影半径不作为键入字段
+  （`SET` 整槽替换取默认/空，导出由 `kind`/`epsg`/`crs_name`/`unit`/`axes` 生成定义，缺这些字段时导出报 `export.georeference.not_expressible`）。
 - **GEOMAPIMAGE 内嵌在线地图（无 minor）**：`stored_class.online_map` RGBA 像素编码为最小 PNG（自写 zlib stored blocks/CRC/Adler，无新运行时依赖），
   经 `DrawingDatabaseBuilder::insert_resource(BundledKind::Image, <sha256前32hex>.png, "geomapimage-<同一hex>.png", bytes)` 嵌入，`Image.file` 指向资源 key；
   `cad-platform` 本地图片缓存新增按数据库内嵌 image 资源解码（无文件系统）；版权/地图类型/分辨率等未建模元数据 → `import.geomapimage_partial`；普通 RasterImage 不变。
@@ -2775,7 +2779,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `GCSYMMETRIC` | **部分实现（具名拒绝）**：`gcsymmetric.unsupported: this build has no geometric-constraint model` | 不写库/不升修订/不入历史 |
 | `GCTANGENT` | **部分实现（具名拒绝）**：`gctangent.unsupported: this build has no geometric-constraint model` | 不写库/不升修订/不入历史 |
 | `GCVERTICAL` | **部分实现（具名拒绝）**：`gcvertical.unsupported: this build has no geometric-constraint model` | 不写库/不升修订/不入历史 |
-| `GEOGRAPHICLOCATION` | **部分实现（具名拒绝）**：`geographiclocation.unsupported: this build has no geographic/GIS or online-map model` | 不写库/不升修订/不入历史 |
+| `GEOGRAPHICLOCATION` | **部分实现（有界 typed 命令）**：裸/`REPORT` 只读报告已存 georeference；`SET <crs_name> [EPSG <code>] [KIND PROJECTED 或 GEOGRAPHIC] [UNIT <unit>] [AXES <a1> <a2>] [NORTH <deg>] [UP <x> <y> <z>] [DESIGN <x> <y> <z>] [REFERENCE <x> <y> <z>] [SCALE <factor>]`、`RESET`/`CLEAR` | 整槽一修订/一步撤销（`tables/georeference.json`）；Viewer 只读；不做投影/在线地图/大地测量 |
 | `GEOMAP` | **部分实现（具名拒绝）**：`geomap.unsupported: this build has no geographic/GIS or online-map model` | 不写库/不升修订/不入历史 |
 | `GEOMAPIMAGE` | **部分实现（具名拒绝）**：`geomapimage.unsupported: this build has no geographic/GIS or online-map model` | 不写库/不升修订/不入历史 |
 | `GEOMAPIMAGEUPDATE` | **部分实现（具名拒绝）**：`geomapimageupdate.unsupported: this build has no geographic/GIS or online-map model` | 不写库/不升修订/不入历史 |

@@ -47,6 +47,16 @@ impl DrawingHistoryStep {
         }
         bytes += crate::group_patch_bytes::group_patch_bytes(&self.group_patches);
         bytes += self.display_patches.len() * std::mem::size_of::<cad_db::DisplayPatch>();
+        for patch in &self.georeference_patches {
+            bytes += std::mem::size_of::<cad_db::GeoReferencePatch>();
+            for row in patch.before.iter().chain(patch.after.iter()) {
+                bytes += std::mem::size_of::<cad_domain::GeoReference>()
+                    + row.definition.len()
+                    + row.crs_name.as_deref().map_or(0, str::len)
+                    + row.unit.as_deref().map_or(0, str::len)
+                    + row.wkt.as_deref().map_or(0, str::len);
+            }
+        }
         for patch in &self.view_patches {
             bytes += std::mem::size_of::<cad_db::ViewPatch>() + patch.name.len();
             for row in patch.before.iter().chain(patch.after.iter()) {
