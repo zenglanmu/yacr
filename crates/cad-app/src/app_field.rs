@@ -6,7 +6,9 @@
 //! FIELD <DATE|DOCUMENT> <name> [FORMAT <fmt>] AT <x> <y> [HEIGHT <h>]
 //! ```
 //!
-//! Supported evaluator subset (the same subset `UPDATEFIELD` evaluates):
+//! Supported creation subset (`UPDATEFIELD` additionally evaluates an imported
+//! `AcVar AnnotationScale` from the drawing's active annotation scale; no
+//! AnnotationScale creation category is added here):
 //!
 //! * `DATE` / `Date` — `\AcVar Date`, with an optional real date picture from
 //!   `FIELD_DATE_FORMATS` (`yyyy-MM-dd`, …); an empty `FORMAT` keeps the
@@ -221,6 +223,11 @@ impl Application {
             FieldEvalOutcome::Unsupported(reason) => {
                 return Err(CadError::Unsupported(format!(
                     "field.evaluation_failed: {reason}; nothing was written"
+                )));
+            }
+            FieldEvalOutcome::NotEvaluated(reason) => {
+                return Err(CadError::Unsupported(format!(
+                    "field.not_evaluated: {reason}; nothing was written"
                 )));
             }
         };

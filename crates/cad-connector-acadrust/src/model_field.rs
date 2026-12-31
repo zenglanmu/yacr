@@ -1,12 +1,14 @@
-
 impl<'a> ImporterBuilder<'a> {
     /// Build one field row from a TEXT/MTEXT host's single `_text` container.
     ///
-    /// Refuses anything outside the modeled shape: no child fields, a nested
-    /// container/child, a child with no stored FIELD object, or a template
-    /// whose markers do not name the children in order. The cached display
-    /// text must reconstruct exactly from the template and the children's
-    /// cached values.
+    /// The children are taken in the FIELD object's `child_fields` list order
+    /// (`%<\_FldIdx N>%` order), not in handle order, following acadrust 0.7.0;
+    /// a container without a list uses its owned children in handle order.
+    /// Refuses anything outside the modeled shape: no child fields, a list that
+    /// does not name every owned child, a nested container/child, a child with
+    /// no stored FIELD object, or a template whose markers do not name the
+    /// children in order. The cached display text must reconstruct exactly
+    /// from the template and the children's cached values.
     fn model_field_row(
         doc: &acadrust::CadDocument,
         container: acadrust::Handle,
@@ -17,14 +19,32 @@ impl<'a> ImporterBuilder<'a> {
             .fields
             .get(&container)
             .ok_or_else(|| "the _text container definition is missing".to_string())?;
-        let mut kids: Vec<&acadrust::document::FieldDef> = doc
+        let child_handles = field_children(doc, container);
+        if child_handles.is_empty() {
+            return Err("the _text container has no child fields".to_string());
+        }
+        let owned_count = doc
             .fields
             .values()
             .filter(|field| field.owner == container)
-            .collect();
-        kids.sort_by_key(|field| field.handle.value());
-        if kids.is_empty() {
-            return Err("the _text container has no child fields".to_string());
+            .count();
+        let mut listed: Vec<u64> = child_handles.iter().map(|handle| handle.value()).collect();
+        listed.sort_unstable();
+        listed.dedup();
+        if child_handles.len() != owned_count || listed.len() != child_handles.len() {
+            return Err(
+                "the _text container's FIELD child list does not name every owned child field \
+                 exactly once"
+                    .to_string(),
+            );
+        }
+        let mut kids: Vec<&acadrust::document::FieldDef> = Vec::with_capacity(child_handles.len());
+        for handle in &child_handles {
+            let child = doc
+                .fields
+                .get(handle)
+                .ok_or_else(|| "a child field in the FIELD list has no definition".to_string())?;
+            kids.push(child);
         }
         let mut fields = Vec::with_capacity(kids.len());
         for child in &kids {
@@ -161,8 +181,7 @@ impl<'a> ImporterBuilder<'a> {
         let mut malformed: BTreeSet<String> = BTreeSet::new();
         let mut unknown: BTreeSet<String> = BTreeSet::new();
         if listed.iter().any(|handle| {
-            !cell_set.contains(&handle.value())
-                && !table_content_field_copy(self.acad, *handle)
+            !cell_set.contains(&handle.value()) && !table_content_field_copy(self.acad, *handle)
         }) {
             malformed.insert("table lists field handles no cell references".to_string());
         }

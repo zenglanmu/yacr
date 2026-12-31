@@ -1,4 +1,3 @@
-
 pub(crate) fn revision(app: &Application) -> Revision {
     app.workspace.documents[&DocumentId(1)].drawing.revision()
 }
@@ -124,6 +123,17 @@ fn drawing_with_text(
     row: Option<cad_domain::FieldRow>,
     title: Option<&str>,
 ) -> cad_db::DrawingDatabase {
+    drawing_with_field_text(text, row, title, None)
+}
+
+/// The same host, plus an optional drawing-wide active annotation scale
+/// (`CANNOSCALE`) stored on the builder before the database is finished.
+fn drawing_with_field_text(
+    text: &str,
+    row: Option<cad_domain::FieldRow>,
+    title: Option<&str>,
+    annotation_scale: Option<(&str, f64)>,
+) -> cad_db::DrawingDatabase {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
         .insert_layer(Layer {
@@ -162,6 +172,11 @@ fn drawing_with_text(
         .unwrap();
     if let Some(row) = row {
         builder.set_field_rows(vec![row]);
+    }
+    if let Some((name, value)) = annotation_scale {
+        builder
+            .set_active_annotation_scale(name, value)
+            .expect("the test annotation scale is accepted");
     }
     let mut drawing = builder.finish().unwrap();
     if let Some(title) = title {
@@ -355,6 +370,151 @@ pub(crate) fn updatefield_keeps_cached_text_for_an_unsupported_evaluator() {
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
 }
+
+/// `\AcVar AnnotationScale` reads the drawing's active annotation scale, and a
+/// multi-child template with inline `%<\_FldIdx N>%` markers substitutes the
+/// evaluated children in FIELD list order in one update.
+#[test]
+pub(crate) fn updatefield_evaluates_annotation_scale_and_inline_child_markers() {
+    let row = cad_domain::FieldRow::from_parts(
+        EntityId(1),
+        "%<\\_FldIdx 0>% / %<\\_FldIdx 1>%".into(),
+        false,
+        vec![
+            cad_domain::FieldSpan {
+                start: 0,
+                end: 0,
+                evaluator: "AcVar".into(),
+                code: "\\AcVar AnnotationScale".into(),
+                format: String::new(),
+                evaluation_option: 63,
+                display: "old scale".into(),
+            },
+            cad_domain::FieldSpan {
+                start: 0,
+                end: 0,
+                evaluator: "AcVar".into(),
+                code: "\\AcVar Title".into(),
+                format: String::new(),
+                evaluation_option: 63,
+                display: "old title".into(),
+            },
+        ],
+    )
+    .expect("the two-field row is valid");
+    let (mut app, mut session) = application_with_document();
+    install_drawing(
+        &mut app,
+        drawing_with_field_text(
+            "old scale / old title",
+            Some(row),
+            Some("Pump Station"),
+            Some(("1:100", 0.01)),
+        ),
+    );
+    select_entity(&mut session, 1);
+
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect("UPDATEFIELD evaluates AnnotationScale and Title");
+    assert!(
+        outcome.changes.is_some(),
+        "the update is a real transaction"
+    );
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "drawing.updatefield"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(text_of(&app, 1), "1:100 / Pump Station");
+    assert!(app.can_undo(&DocumentId(1)));
+    app.execute(&mut session, command(CommandId::Undo, CommandPayload::None))
+        .expect("one undo restores the host text");
+    assert_eq!(text_of(&app, 1), "old scale / old title");
+}
+
+/// Without a source the AnnotationScale field is reported `not_evaluated` and
+/// keeps its cached text; the document CANNOSCALE is never borrowed for a
+/// viewport object property, and unknown fields keep their old refusal.
+#[test]
+pub(crate) fn updatefield_annotation_scale_boundaries_keep_the_cached_text() {
+    let (mut app, mut session) = application_with_document();
+    let row = field_row("1:100", "AcVar", "\\AcVar AnnotationScale");
+    install_drawing(&mut app, drawing_with_text("1:100", Some(row), None));
+    let before = revision(&app);
+    select_entity(&mut session, 1);
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect("a missing annotation scale source is a report, not a hard refusal");
+    assert!(outcome.changes.is_none());
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "updatefield.not_evaluated"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "updatefield.unchanged"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(text_of(&app, 1), "1:100");
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+
+    // The viewport property has no viewport source in a field row; the
+    // drawing's active annotation scale is not a viewport value.
+    let (mut app, mut session) = application_with_document();
+    let property = field_row(
+        "1:50",
+        "AcObjProp",
+        "\\AcObjProp Object(%<\\_ObjIdx 0>%).AnnotationScale",
+    );
+    install_drawing(
+        &mut app,
+        drawing_with_field_text("1:50", Some(property), None, Some(("1:100", 0.01))),
+    );
+    let before = revision(&app);
+    select_entity(&mut session, 1);
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect("a viewport-only value source is a report, not a hard refusal");
+    assert!(outcome.changes.is_none());
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "updatefield.not_evaluated"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(text_of(&app, 1), "1:50");
+    assert_eq!(revision(&app), before);
+
+    // Another AcVar name is still outside the subset.
+    let (mut app, mut session) = application_with_document();
+    let login = field_row("lin", "AcVar", "\\AcVar Login");
+    install_drawing(&mut app, drawing_with_text("lin", Some(login), None));
+    select_entity(&mut session, 1);
+    let outcome = execute(&mut app, &mut session, ExtendedCommandId::UpdateField)
+        .expect("an unsupported AcVar is a report, not a hard refusal");
+    assert!(outcome.changes.is_none());
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "updatefield.unsupported"),
+        "{:?}",
+        outcome.diagnostics
+    );
+    assert_eq!(text_of(&app, 1), "lin");
+}
+
 #[test]
 pub(crate) fn wave13_conversion_report_is_viewer_legal() {
     let ext = ExtendedCommandId::ConvertPoly;

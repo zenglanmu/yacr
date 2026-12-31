@@ -1,4 +1,3 @@
-
 pub(crate) const FIELD_STATIC_CODE: &str = "import.field_static";
 pub(crate) const FIELD_MODELED_CODE: &str = "import.field_modeled";
 pub(crate) const FIELD_UNKNOWN_CODE: &str = "import.field_unknown";
@@ -167,16 +166,30 @@ impl FieldIndex {
     }
 }
 
-/// Direct child fields of one field object: the explicit `child_fields` list
-/// plus any definition owned by it (the reference application records both).
+/// Direct child fields of one field object, in acadrust 0.7.0's
+/// `%<\_FldIdx N>%` order.
+///
+/// The FIELD object's own `child_fields` list decides the order and membership
+/// when it is non-empty, whatever the children's handles are; the list stops at
+/// the first handle that is not a child of `parent`, so a damaged list cannot
+/// borrow another field. A field with no list falls back to its owned field
+/// definitions in handle order — the same rule as upstream `child_fields`.
 fn field_children(doc: &acadrust::CadDocument, handle: acadrust::Handle) -> Vec<acadrust::Handle> {
-    let mut out = Vec::new();
-    let mut seen = BTreeSet::new();
+    if handle.is_null() {
+        return Vec::new();
+    }
     if let Some(acadrust::objects::ObjectType::Field(field)) = doc.objects.get(&handle) {
-        for child in &field.child_fields {
-            if seen.insert(child.value()) {
-                out.push(*child);
-            }
+        if !field.child_fields.is_empty() {
+            return field
+                .child_fields
+                .iter()
+                .map_while(|child| {
+                    doc.fields
+                        .get(child)
+                        .filter(|definition| definition.owner == handle)
+                        .map(|_| *child)
+                })
+                .collect();
         }
     }
     let mut owned: Vec<acadrust::Handle> = doc
@@ -186,12 +199,7 @@ fn field_children(doc: &acadrust::CadDocument, handle: acadrust::Handle) -> Vec<
         .map(|(child, _)| *child)
         .collect();
     owned.sort_by_key(|child| child.value());
-    for child in owned {
-        if seen.insert(child.value()) {
-            out.push(child);
-        }
-    }
-    out
+    owned
 }
 
 /// The cached display value stored on one field object (no evaluation).
@@ -209,38 +217,24 @@ fn cached_field_value(doc: &acadrust::CadDocument, handle: acadrust::Handle) -> 
     }
 }
 
-/// The cached values of a `_text` container's direct children, in handle order.
+/// The cached values of a `_text` container's direct children, in the FIELD
+/// child list order (`%<\_FldIdx N>%` order, not handle order).
 fn cached_children(
     doc: &acadrust::CadDocument,
     container: &acadrust::document::FieldDef,
 ) -> Vec<String> {
-    let mut kids: Vec<&acadrust::document::FieldDef> = doc
-        .fields
-        .values()
-        .filter(|field| field.owner == container.handle)
-        .collect();
-    kids.sort_by_key(|field| field.handle.value());
-    kids.into_iter()
-        .map(|child| cached_field_value(doc, child.handle).unwrap_or_default())
+    field_children(doc, container.handle)
+        .into_iter()
+        .map(|child| cached_field_value(doc, child).unwrap_or_default())
         .collect()
 }
 
 /// Fill a `_text` template with cached child values. This mirrors the template
 /// substitution the field engine uses, but takes only cached values and never
-/// evaluates a child.
+/// evaluates a child. Inline `%<\_FldIdx N>%` markers are resolved against the
+/// child list order by the shared upstream-semantics helper.
 fn fill_cached_template(template: &str, shown: &[String]) -> Option<String> {
-    let mut out = String::new();
-    let mut rest = template;
-    while let Some(position) = rest.find("%<\\_FldIdx ") {
-        out.push_str(&rest[..position]);
-        let after = &rest[position + 11..];
-        let end = after.find(">%")?;
-        let index: usize = after[..end].trim().parse().ok()?;
-        out.push_str(shown.get(index)?);
-        rest = &after[end + 2..];
-    }
-    out.push_str(rest);
-    Some(out)
+    crate::field_eval::fill_field_template(template, shown, false)
 }
 
 /// The cached display text for a TABLE cell field, reconstructed from the
@@ -361,8 +355,8 @@ impl FieldStaticTally {
                 message: format!(
                     "{} TEXT/MTEXT host(s) carry {} field object(s) ({samples}); their field \
                      definitions were imported into the field table and their cached display text \
-                     is kept; UPDATEFIELD evaluates the supported AcVar Date and Document \
-                     summary fields on demand (automatic update is not modeled)",
+                     is kept; UPDATEFIELD evaluates the supported AcVar Date, Document summary \
+                     and AnnotationScale fields on demand (automatic update is not modeled)",
                     self.modeled_hosts, self.modeled_fields
                 ),
             });
