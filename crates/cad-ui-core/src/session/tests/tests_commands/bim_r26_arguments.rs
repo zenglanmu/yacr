@@ -101,25 +101,25 @@ fn round31_mullion_is_canonical_work_only_and_admitted_for_arguments() {
 #[test]
 fn round31_selector_is_appended_after_assembly_rename() {
     let len = ARGUMENT_SELECTORS.len();
-    assert_eq!(&ARGUMENT_SELECTORS[len - 1..], &[MULLIONH_SELECTOR][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 2..], &[MULLIONH_SELECTOR][..]);
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 2..len - 1],
+        &ARGUMENT_SELECTORS[len - 3..len - 2],
         &[MULLION_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 3..len - 2],
+        &ARGUMENT_SELECTORS[len - 4..len - 3],
         &[ASSEMBLYRENAME_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 4..len - 3],
+        &ARGUMENT_SELECTORS[len - 5..len - 4],
         &[ASSEMBLYLIST_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 5..len - 4],
+        &ARGUMENT_SELECTORS[len - 6..len - 5],
         &[ASSEMBLYDELETE_SELECTOR][..]
     );
-    assert_eq!(&ARGUMENT_SELECTORS[len - 6..len - 5], &["ASSEMBLY"][..]);
-    assert_eq!(&ARGUMENT_SELECTORS[len - 7..len - 6], &["PROJECTINFO"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 7..len - 6], &["ASSEMBLY"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 8..len - 7], &["PROJECTINFO"][..]);
 }
 
 #[test]

@@ -33,6 +33,7 @@ mod bim_r23_arguments;
 mod bim_r24_arguments;
 mod bim_r25_arguments;
 mod bim_r26_arguments;
+mod bim_r27_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r5_arguments;

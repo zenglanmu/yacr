@@ -138,11 +138,11 @@ test('the round-25 command is host-admitted, catalogued, BIM-owned and in the ar
     ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command],
     `${ROW.command} shares the architecture grammar row`,
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 426, 'the argument table now has 426 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 427, 'the argument table now has 427 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'LEGENDREFRESH');
   const icons = await readModule('icons.tsx');
   assert.ok(icons.includes(`${ROW.icon}:`), `${ROW.icon} is an existing colored icon`);
 });
@@ -218,8 +218,8 @@ test('the fifteen round-25 keys exist in both catalogs with the exact contracted
   assert.equal(Object.keys(NEW_KEYS).length, 15, 'the round adds exactly fifteen new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11511, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11511, 'en key count');
+  assert.equal(Object.keys(zh).length, 11516, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11516, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;

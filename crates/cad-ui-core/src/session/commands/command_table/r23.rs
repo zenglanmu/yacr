@@ -21,4 +21,7 @@ pub(super) const ROWS: &[Row] = &[
     // `MULLIONH <x> <y> <z> <length> <height> <depth> [name...]`: create one
     // exact horizontal mullion solid.
     ("MULLIONH", CommandId::MullionH),
+    // `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`:
+    // create one exact curtain-wall grid of mullion solids.
+    ("CURTAINGRID", CommandId::CurtainGrid),
 ];

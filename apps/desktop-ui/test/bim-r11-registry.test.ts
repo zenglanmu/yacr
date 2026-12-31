@@ -68,61 +68,61 @@ test('round-11 commands are host-admitted, catalogued, BIM-owned and in the argu
     assert.ok(ARGUMENT_COMMANDS[row.command], `${row.command} in ARGUMENT_COMMANDS`);
     assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[row.command], `${row.command} architecture grammar`);
   }
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'SCHEDULEREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'SPACETAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-12), 'SPACETAG');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-36, -33),
+    Object.keys(ARGUMENT_COMMANDS).slice(-37, -34),
     ['OPENINGPROFILESLAB', 'SCHEDULE', 'LEGEND'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-31, -22),
+    Object.keys(ARGUMENT_COMMANDS).slice(-32, -23),
     [
       'DESIGNOPTIONS', 'PROJECTBASEPOINT', 'SURVEYPOINT', 'SCOPEBOX',
       'VIEWFILTER', 'ROOMSEPARATOR', 'AREABOUNDARY', 'PROPERTYLINE', 'KEYNOTE',
     ],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-22, -18),
+    Object.keys(ARGUMENT_COMMANDS).slice(-23, -19),
     ['GLOBALPARAM', 'SECTIONBOX', 'SCOPECROP', 'ROOMTAG'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-18, -16),
+    Object.keys(ARGUMENT_COMMANDS).slice(-19, -17),
     ['KEYNOTELEADER', 'SPOTELEVATION'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-16, -13),
+    Object.keys(ARGUMENT_COMMANDS).slice(-17, -14),
     ['KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-13, -12),
+    Object.keys(ARGUMENT_COMMANDS).slice(-14, -13),
     ['DETAIL'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-12, -10),
+    Object.keys(ARGUMENT_COMMANDS).slice(-13, -11),
     ['AREATAG', 'SPACETAG'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-10, -9),
+    Object.keys(ARGUMENT_COMMANDS).slice(-11, -10),
     ['SCHEDULEREFRESH'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-9, -8),
+    Object.keys(ARGUMENT_COMMANDS).slice(-10, -9),
     ['LEGENDREFRESH'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-8, -7),
+    Object.keys(ARGUMENT_COMMANDS).slice(-9, -8),
     ['FAMILYTYPE'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-7, -6),
+    Object.keys(ARGUMENT_COMMANDS).slice(-8, -7),
     ['PROJECTINFO'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-6, -5),
+    Object.keys(ARGUMENT_COMMANDS).slice(-7, -6),
     ['ASSEMBLY'],
   );
 });

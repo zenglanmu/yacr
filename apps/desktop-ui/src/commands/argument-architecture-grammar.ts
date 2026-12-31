@@ -151,6 +151,9 @@
 // * `MULLION <x> <y> <z> <height> <width> <depth> [name...]` (six finite
 //   signed decimals plus an optional `1..=64`-character name without control
 //   characters; the host owns the coordinate/size bounds)
+// * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`
+//   (exactly eight finite signed decimals with no name; the host owns the
+//   coordinate/size bounds and the frame cap)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isAssemblyArgument,
@@ -161,6 +164,7 @@ import {
   isFamilyTypeEditArgument,
   isMullionArgument,
   isMullionHArgument,
+  isCurtainGridArgument,
   isProjectInfoArgument,
   isSetTypeArgument,
 } from './argument-extras-grammar.ts';
@@ -775,5 +779,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   MULLIONH: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isMullionHArgument(argument),
+  }),
+  // Round-45 BIM: one exact curtain-wall grid of mullion solids.
+  CURTAINGRID: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isCurtainGridArgument(argument),
   }),
 });

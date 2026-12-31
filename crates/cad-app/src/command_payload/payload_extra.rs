@@ -15,6 +15,8 @@ pub use mullion::MullionInput;
 mod mullion_h;
 pub use mullion_h::MullionHInput;
 mod component_pattern;
+mod curtaingrid;
+pub use curtaingrid::CurtainGridInput;
 mod family_type;
 pub use family_type::FamilyTypeInput;
 mod dash_layer;

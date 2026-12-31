@@ -4,7 +4,7 @@
 use super::assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
 use super::family_type::FamilyTypeInput;
 use super::project_info::ProjectInfoInput;
-use super::{mullion::MullionInput, mullion_h::MullionHInput};
+use super::{curtaingrid::CurtainGridInput, mullion::MullionInput, mullion_h::MullionHInput};
 use cad_domain::Point3;
 /// The architecture/datum/view command payloads.
 ///
@@ -178,6 +178,8 @@ pub enum ArchCommand {
     Mullion(MullionInput),
     /// Round-36 BIM: one exact horizontal mullion solid.
     MullionH(MullionHInput),
+    /// Round-45 BIM: one exact curtain-wall grid of mullion solids.
+    CurtainGrid(CurtainGridInput),
 }
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
@@ -303,7 +305,6 @@ pub struct TrussInput {
     pub panels: u32,
     pub name: Option<String>,
 }
-
 /// `WALLFOUNDATION <x1> <y1> <x2> <y2> <width> <height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WallFoundationInput {
@@ -322,7 +323,6 @@ pub struct PileFoundationInput {
     pub depth: f64,
     pub name: Option<String>,
 }
-
 /// `REBAR <x1> <y1> <z1> <x2> <y2> <z2> <diameter> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RebarInput {

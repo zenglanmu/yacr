@@ -85,12 +85,12 @@ test('the round-22 command is host-admitted, catalogued, BIM-owned and in the ar
   assert.ok(ARGUMENT_COMMANDS[ROW.command], `${ROW.command} in ARGUMENT_COMMANDS`);
   assert.equal(ARGUMENT_COMMANDS[ROW.command].requiresArgument, true, `${ROW.command} requires an argument`);
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command], `${ROW.command} architecture grammar`);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 426, 'the argument table now has 426 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 427, 'the argument table now has 427 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'SCHEDULEREFRESH');
 });
 
 test('round-22 typed lines are admitted in the BIM domain only', () => {
@@ -154,8 +154,8 @@ test('LEGENDREFRESH is suggested by prefix and marked supported', () => {
 test('the round-22 label reuses an existing key and adds no catalog entries', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11511, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11511, 'en key count');
+  assert.equal(Object.keys(zh).length, 11516, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11516, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh[ROW.labelKey], '图例', 'the reused zh-CN legend label');
   assert.equal(en[ROW.labelKey], 'Legends', 'the reused en legend label');

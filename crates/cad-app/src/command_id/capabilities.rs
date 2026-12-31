@@ -307,6 +307,9 @@ impl CommandId {
                 // The round-36 BIM write: creating a horizontal mullion writes
                 // one exact solid and its BIM element, so it is Work-only.
                 | Self::MullionH
+                // The round-45 BIM write: creating a curtain grid writes its
+                // exact mullion solids and BIM elements, so it is Work-only.
+                | Self::CurtainGrid
                 // The round-17 BIM writes: the leadered keynote and the spot
                 // elevation both write the document.
                 | Self::KeynoteLeader

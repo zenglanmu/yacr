@@ -243,6 +243,15 @@ test('round-36 MULLIONH is suggested by the MULLIONH prefix and marked supported
   }
 });
 
+test('round-45 CURTAINGRID is suggested by the CUR/CURTAIN prefixes and marked supported', () => {
+  for (const query of ['CURTAINGRID', 'CURTAINGRI', 'CURTAING', 'CURTAIN', 'CURT', 'CUR']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'CURTAINGRID');
+    assert.ok(row, `CURTAINGRID is suggested for ${query}`);
+    assert.equal(row.supported, true, `CURTAINGRID is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

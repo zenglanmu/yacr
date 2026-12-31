@@ -45,6 +45,7 @@ mod color_fill_legend;
 mod color_scheme;
 mod copy_monitor;
 mod curtain_by_face;
+mod curtaingrid;
 mod datum_points;
 mod design_options;
 mod equipment;

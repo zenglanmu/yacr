@@ -11509,5 +11509,10 @@
   "bim.mullion.vertical": "Vertical",
   "bim.mullion.horizontal": "Horizontal",
   "bim.mullion.length": "Length",
-  "bim.mullion.horizontal_title": "Horizontal Mullion"
+  "bim.mullion.horizontal_title": "Horizontal Mullion",
+  "bim.curtaingrid.title": "Curtain Grid",
+  "bim.curtaingrid.hint": "Enter the grid origin, extents, spacing and mullion size to create a curtain grid.",
+  "bim.curtaingrid.spacing": "Spacing",
+  "bim.curtaingrid.create": "Create Curtain Grid",
+  "bim.curtaingrid.invalid": "Enter valid curtain grid origin, sizes, spacing and mullion."
 }

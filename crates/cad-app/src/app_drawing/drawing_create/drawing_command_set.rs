@@ -143,6 +143,7 @@ impl Application {
             CommandId::AssemblyRename => self.assembly_rename(session, command),
             CommandId::Mullion => self.mullion(session, command),
             CommandId::MullionH => self.mullion_horizontal(session, command),
+            CommandId::CurtainGrid => self.curtain_grid(session, command),
             CommandId::ViewTemplate => self.view_template(session, command),
             CommandId::DesignOptions => self.set_design_options(session, command),
             CommandId::ProjectBasePoint => self.project_base_point(session, command),

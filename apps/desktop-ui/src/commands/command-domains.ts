@@ -128,6 +128,8 @@ const BIM_COMMANDS = set([
   'MULLION',
   // The round-36 BIM horizontal mullion command.
   'MULLIONH',
+  // The round-45 BIM curtain grid command.
+  'CURTAINGRID',
 ]);
 
 /**
