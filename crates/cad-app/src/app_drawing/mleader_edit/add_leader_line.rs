@@ -47,6 +47,21 @@ pub(crate) fn add_leader_line(
             "the new arrow position coincides with the root's dogleg vertex",
         ));
     }
+    // The new line inherits the leader line it extends **effectively**: when the
+    // sibling line carries a per-line path override (for example `PATHTYPE 0
+    // SPLINE` on a straight style), copying only `path_type` without the override
+    // bit would lose that path on the new line. Keep the override bit exactly
+    // when the effective path differs from the resolved style path.
+    let inherited_path = if first_root.override_flags & MLeaderLine::PATH_TYPE != 0 {
+        first_root.path_type
+    } else {
+        leader.style().path_type
+    };
+    let inherited_path_override = if inherited_path != leader.style().path_type {
+        MLeaderLine::PATH_TYPE
+    } else {
+        0
+    };
     let mut parts = parts_of(leader);
     let next_index = parts
         .lines
@@ -60,10 +75,10 @@ pub(crate) fn add_leader_line(
         root_index: 0,
         index: next_index,
         points: vec![arrow, connection],
-        path_type: first_root.path_type,
-        // No per-line overrides: the root/style values apply, exactly like the
-        // sibling line.
-        override_flags: 0,
+        path_type: inherited_path,
+        // The path override is carried only when the sibling's effective path
+        // differs from the style; the arrowhead still inherits the style.
+        override_flags: inherited_path_override,
         arrowhead_size: leader.style().arrowhead_size,
         arrowhead_handle: None,
     });

@@ -407,6 +407,7 @@ pub(crate) fn create_payload(
         dogleg_angle,
         attachment,
         text_angle: None,
+        path_type: None,
         content: None,
     }
 }

@@ -78,13 +78,14 @@ impl Application {
             dogleg_angle,
             attachment,
             text_angle,
+            path_type,
             content,
         } = &command.payload
         else {
             return Err(CadError::InvalidInput(
                 "mleader.payload: CreateMLeader needs a MLeader { arrow, landing, text, \
-                 style_name, dogleg_length, dogleg_angle, attachment, text_angle, content } \
-                 payload"
+                 style_name, dogleg_length, dogleg_angle, attachment, text_angle, path_type, \
+                 content } payload"
                     .into(),
             ));
         };
@@ -153,13 +154,14 @@ impl Application {
                 style_requested.is_some(),
             )
         };
-        let options = plan_leader_options(&row, &resolution, arrowhead)?;
-        // The definition is derived by the one `created` rule, which only accepts
-        // a straight path type; the plan has already refused the invisible one, and
-        // a spline style is re-stamped onto the derived definition below rather
-        // than re-derived here (one derivation rule, not two).
+        let options = plan_leader_options_with_path(&row, &resolution, arrowhead, *path_type)?;
+        // The definition is derived by the one `created` rule. The resolved style
+        // path (with a typed `PATHTYPE LINE|SPLINE` override, when present) is the
+        // style snapshot's effective path; the domain builder stores the per-line
+        // override bit only for an explicit option, so a style-only creation keeps
+        // the legacy bit-clear shape.
         let mut values = resolution.values.clone();
-        values.path_type = MLeaderPathType::StraightLineSegments;
+        values.path_type = options.path;
         let create_options = MLeaderCreateOptions {
             dogleg_length: *dogleg_length,
             dogleg_angle: *dogleg_angle,
@@ -167,6 +169,7 @@ impl Application {
             left_attachment: attachment.map(|pair| pair.left),
             text_angle: *text_angle,
             arrowhead,
+            path_type: *path_type,
         };
         // The legacy leader's `CONTENT` is the same typed spec `MLEADER` carries;
         // it wins over the payload's own field (which is always `None` for
@@ -259,12 +262,13 @@ impl Application {
                 object: outcome.objects.first().copied(),
                 code: "mleader.spline_two_vertices".into(),
                 message: format!(
-                    "MLEADER: the style's leader type is spline and it is stored as such, but a \
-                     created leader has only {MAX_CREATED_LEADER_POINTS} vertices (the captured \
-                     arrow and the style dogleg start), so the drawn path is the straight run \
-                     between them; a bending spline needs three or more vertices, and the typed \
-                     line has exactly two coordinates (more leader lines come from MLEADEREDIT \
-                     ADD, the supported path)"
+                    "MLEADER: the leader path type is spline (the MLEADERSTYLE path type or the \
+                     typed PATHTYPE option) and it is stored as such, but a created leader has \
+                     only {MAX_CREATED_LEADER_POINTS} vertices (the captured arrow and the style \
+                     dogleg start), so the drawn spline is the straight degree-1 run between \
+                     them; a bending spline needs three or more vertices, and the typed line has \
+                     exactly two coordinates (more leader vertices/line overrides come from \
+                     MLEADEREDIT PATHTYPE/ADD, the supported path)"
                 ),
             });
         }
@@ -319,6 +323,19 @@ pub(crate) fn create_options_report(
             mode.token(),
             mode.dxf(),
             geometry.override_mask() & MASK_TEXT_ANGLE
+        ));
+    }
+    if options.path_type.is_some() {
+        let line = geometry.lines().first();
+        rows.push(format!(
+            "leader path type {} (line LEADER_LINE 170 = {}, override bit 1 = {})",
+            options
+                .path_type
+                .map(|path| path.token())
+                .unwrap_or("INVISIBLE"),
+            line.map(|line| line.path_type.dxf()).unwrap_or(0),
+            line.map(|line| line.override_flags & cad_domain::MLeaderLine::PATH_TYPE != 0)
+                .unwrap_or(false)
         ));
     }
     if options.arrowhead.is_some() {

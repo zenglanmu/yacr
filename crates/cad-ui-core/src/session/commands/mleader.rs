@@ -14,12 +14,13 @@
 //!   parallel lines;
 //! * `-MLEDIT …` — the same grammar under the command-line spelling;
 //! * `MLEADER [STYLE <name>] [DOGLEG <length>] [DOGLEGANGLE <degrees>]
-//!   [ATTACH <1-3> <0-10>] [TEXTANGLE <mode>] [CONTENT MTEXT|BLOCK <name>|
-//!   TOLERANCE] <arrow_x> <arrow_y> <landing_x> <landing_y> [text…]` — create one
-//!   leader, optionally from a named `MLEADERSTYLE`, overriding the style's
-//!   dogleg length/direction, text attachment pair, text angle mode and
-//!   annotation content kind; an empty text creates a content-less leader, and
-//!   `CONTENT TOLERANCE` reads the trailing text as the frame string;
+//!   [ATTACH <1-3> <0-10>] [TEXTANGLE <mode>] [PATHTYPE LINE|SPLINE]
+//!   [CONTENT MTEXT|BLOCK <name>|TOLERANCE] <arrow_x> <arrow_y> <landing_x>
+//!   <landing_y> [text…]` — create one leader, optionally from a named
+//!   `MLEADERSTYLE`, overriding the style's dogleg length/direction, text
+//!   attachment pair, text angle mode, leader path type and annotation content
+//!   kind; an empty text creates a content-less leader, and `CONTENT TOLERANCE`
+//!   reads the trailing text as the frame string;
 //! * `MLEADERALIGN LEFT|RIGHT|CENTER [spacing]` — align and optionally re-space
 //!   the selected leaders' text;
 //! * `MLEADEREDIT ADD <x> <y>` / `REMOVE <index>`, `PATHTYPE <index>

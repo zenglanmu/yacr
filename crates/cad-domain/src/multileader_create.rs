@@ -48,10 +48,10 @@ impl MultiLeaderGeometry {
     /// stores [`MLeaderContent::None`] with an empty string.
     ///
     /// Refusals (each changes nothing; the caller opens no transaction):
-    /// non-finite points, a pair that is not coplanar on one `+Z` plane, a
-    /// non-straight path type, a non-positive or non-finite style size,
-    /// a landing point no farther than the style's dogleg length, and a
-    /// degenerate leader segment.
+    /// non-finite points, a pair that is not coplanar on one `+Z` plane, an
+    /// invisible path type, a non-positive or non-finite style size, a landing
+    /// point no farther than the style's dogleg length, and a degenerate leader
+    /// segment.
     pub fn created(
         style: MLeaderStyleValues,
         style_name: String,
@@ -88,13 +88,17 @@ impl MultiLeaderGeometry {
     ///   [`MLeaderCreateOptions`]) and the effective text angle type: the
     ///   option's mode when set (with the `0x2000` override bit only when it
     ///   differs from the style's), the style's mode otherwise;
+    /// * the leader line's path type is the option's `LINE`/`SPLINE` when set
+    ///   (stored with the per-line override bit `1`), the resolved style path
+    ///   otherwise; an invisible path is refused by name;
     /// * an empty text creates a content-less leader ([`MLeaderContent::None`],
     ///   empty string) instead of being refused.
     ///
     /// Refusals beyond [`Self::created`]'s (all named, nothing written):
     /// `mleader.option_dogleg` (non-finite or non-positive length),
     /// `mleader.option_angle` (non-finite angle), `mleader.option_attachment`
-    /// (a horizontal code outside `1..=3` or a vertical code outside `0..=10`).
+    /// (a horizontal code outside `1..=3` or a vertical code outside `0..=10`),
+    /// `mleader.path_type` (an invisible path type).
     pub fn created_with_options(
         style: MLeaderStyleValues,
         style_name: String,
@@ -214,13 +218,16 @@ impl MultiLeaderGeometry {
                 )
             }
         };
-        if style.path_type != MLeaderPathType::StraightLineSegments {
+        let path_type = options.path_type.unwrap_or(style.path_type);
+        if path_type == MLeaderPathType::Invisible {
             return Err(CadError::Unsupported(
-                "mleader.path_type: only straight-line leaders can be created; the resolved \
-                 style is spline or invisible"
+                "mleader.path_type: an invisible leader path draws no leader line and cannot be \
+                 created; creation supports the straight-line (LINE) and spline (SPLINE) path \
+                 types"
                     .into(),
             ));
         }
+        let path_override = options.path_type.is_some();
         let dogleg_length = match options.dogleg_length {
             Some(value) => {
                 if !value.is_finite() || value <= 0.0 {
@@ -347,6 +354,7 @@ impl MultiLeaderGeometry {
         }
         let style = MLeaderStyleValues {
             text_angle_type,
+            path_type,
             ..style
         };
         let height = style.text_height;
@@ -381,15 +389,19 @@ impl MultiLeaderGeometry {
                 root_index: 0,
                 index: 0,
                 points: vec![arrow, dogleg_start],
-                path_type: MLeaderPathType::StraightLineSegments,
+                path_type,
                 // The arrowhead override is the one per-line flag creation sets:
                 // `ARROW OFF` pins size `0` on the line so a reload reads it from
                 // the entity instead of the style.
-                override_flags: if draw_arrowhead {
+                override_flags: (if draw_arrowhead {
                     0
                 } else {
                     MLeaderLine::ARROWHEAD_SIZE
-                },
+                }) | (if path_override {
+                    MLeaderLine::PATH_TYPE
+                } else {
+                    0
+                }),
                 arrowhead_size: if draw_arrowhead {
                     style.arrowhead_size
                 } else {

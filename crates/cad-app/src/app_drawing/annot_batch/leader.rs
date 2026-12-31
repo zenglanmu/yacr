@@ -92,6 +92,24 @@ pub(crate) fn plan_leader_options(
     resolution: &MLeaderStyleResolution,
     arrowhead: Option<bool>,
 ) -> CadResult<LeaderOptions> {
+    plan_leader_options_with_path(row, resolution, arrowhead, None)
+}
+
+/// [`plan_leader_options`] with the typed `PATHTYPE LINE|SPLINE` creation
+/// override.
+///
+/// `path_override` is the explicit creation option: `Some(Line)` or
+/// `Some(Spline)` replaces the resolved style path for the created leader line;
+/// `None` keeps the pre-existing style-driven behaviour. `Some(Invisible)` is
+/// refused by name (`mleader.path_type`) — creation always derives a visible
+/// leader path. An invisible **style** remains a named refusal when no override
+/// is typed, exactly as before.
+pub(crate) fn plan_leader_options_with_path(
+    row: &MLeaderStyle,
+    resolution: &MLeaderStyleResolution,
+    arrowhead: Option<bool>,
+    path_override: Option<MLeaderPathType>,
+) -> CadResult<LeaderOptions> {
     let style_content = MLeaderContentKind::from_dxf(row.content_type).ok_or_else(|| {
         CadError::Unsupported(format!(
             "mleader.content_unsupported: the resolved MLEADERSTYLE declares unknown content kind \
@@ -114,8 +132,16 @@ pub(crate) fn plan_leader_options(
             row.arrowhead_size
         )));
     }
-    let path =
-        match resolution.values.path_type {
+    let path = match path_override {
+        Some(MLeaderPathType::Invisible) => {
+            return Err(CadError::Unsupported(
+                "mleader.path_type: the typed PATHTYPE INVISIBLE would draw no leader line; \
+                 creation supports the straight-line (LINE) and spline (SPLINE) path types"
+                    .into(),
+            ))
+        }
+        Some(path) => path,
+        None => match resolution.values.path_type {
             MLeaderPathType::StraightLineSegments => MLeaderPathType::StraightLineSegments,
             MLeaderPathType::Spline => MLeaderPathType::Spline,
             MLeaderPathType::Invisible => return Err(CadError::Unsupported(
@@ -123,7 +149,8 @@ pub(crate) fn plan_leader_options(
                  is drawn); creation supports the straight and spline path types"
                     .into(),
             )),
-        };
+        },
+    };
     let max_points = MAX_CREATED_LEADER_POINTS;
     check_leader_points(max_points)?;
     Ok(LeaderOptions {
@@ -178,7 +205,8 @@ pub(crate) fn options_report(options: LeaderOptions, content: MLeaderContentKind
         object: None,
         code: "mleader.options".into(),
         message: format!(
-            "MLEADER options: leader type {path} (from the MLEADERSTYLE path type), annotation \
+            "MLEADER options: leader type {path} (the resolved MLEADERSTYLE path type, or the \
+             typed PATHTYPE override), annotation \
              type {annotation} (entity 172, style kind {}; the entity value wins with override \
              bit 0x400 when the two differ), {} point(s) (creation derives the captured arrow \
              plus the style dogleg start; the typed line carries exactly two coordinates, more \
@@ -280,6 +308,7 @@ impl Application {
                 dogleg_angle: None,
                 attachment: None,
                 text_angle: None,
+                path_type: None,
                 // The content kind is the shared `CONTENT` request, passed to the
                 // creation path below (never silently dropped).
                 content: None,

@@ -17,6 +17,7 @@ use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 
 mod mleader_creation_options_land_in_the_stored_geom;
 mod mleader_text_edit;
+mod mleaderedit_spline_path;
 mod p3;
 pub(crate) use mleader_creation_options_land_in_the_stored_geom::{
     mleader_creation_options_land_in_the_stored_geometry,
@@ -32,6 +33,12 @@ pub(crate) use mleader_text_edit::{
     mleaderedit_text_refuses_an_empty_or_too_long_string_by_name,
     mleaderedit_text_refuses_non_text_content_by_name_and_writes_nothing,
     mleaderedit_text_replaces_the_annotation_and_rebuilds_the_display_in_one_undo_step,
+};
+pub(crate) use mleaderedit_spline_path::{
+    mleaderalign_moves_the_annotation_and_keeps_a_spline_path,
+    mleaderedit_pathtype_invisible_still_draws_no_path,
+    mleaderedit_pathtype_spline_refuses_budget_and_degenerate_paths_by_name,
+    mleaderedit_pathtype_switches_spline_and_line_on_the_current_vertices,
 };
 pub(crate) use p3::{
     app_with, approx, create_payload, edit_payload, execute, fixture_leader, leader, leader_of,

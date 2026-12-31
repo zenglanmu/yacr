@@ -1,4 +1,3 @@
-
 pub const MLEDIT_SELECTOR: &str = "MLEDIT";
 pub const DASH_MLEDIT_SELECTOR: &str = "-MLEDIT";
 pub const MLEADER_SELECTOR: &str = "MLEADER";
@@ -85,8 +84,9 @@ pub fn parse_mleaderalign_argument(argument: &str) -> Option<MLeaderAlignCommand
 }
 
 /// `MLEADER [STYLE <name>] [DOGLEG <length>] [DOGLEGANGLE <degrees>]
-/// [ATTACH <1-3> <0-10>] [TEXTANGLE <mode>] [CONTENT MTEXT|BLOCK <name>|TOLERANCE]
-/// <arrow_x> <arrow_y> <landing_x> <landing_y> [text…]`.
+/// [ATTACH <1-3> <0-10>] [TEXTANGLE <mode>] [PATHTYPE LINE|SPLINE]
+/// [CONTENT MTEXT|BLOCK <name>|TOLERANCE] <arrow_x> <arrow_y> <landing_x>
+/// <landing_y> [text…]`.
 ///
 /// The options are optional, order-independent and may each appear once; they
 /// must come **before** the four coordinates, and everything after them is the
@@ -110,6 +110,12 @@ pub fn parse_mleaderalign_argument(argument: &str) -> Option<MLeaderAlignCommand
 /// command layer owns the semantic refusals (`mleader.block_missing`,
 /// `mleader.block_text_unexpected`, `mleader.tolerance_text_required`).
 ///
+/// `PATHTYPE LINE|SPLINE` selects the created leader line's own path type
+/// (`LEADER_LINE 170`, override bit `1`); omitted, the resolved style path
+/// applies. `INVISIBLE` is outside the creation grammar — creation derives a
+/// displayable path (the command layer refuses an invisible path by name when
+/// one reaches it from a programmatic payload).
+///
 /// `TEXTANGLE <mode>` (alias: `ANGLE`) is the AutoCAD **angle constraint**. It
 /// takes a **mode**, not an angle, because DXF `174`/`175` stores an angle
 /// *type*: `HORIZONTAL` (`1`), `PARALLEL` (`0`) or `OPTIMIZED` (`2`). A number is
@@ -123,6 +129,7 @@ pub fn parse_mleader_argument(argument: &str) -> Result<MLeaderCreateInput, MLea
     let mut dogleg_angle: Option<f64> = None;
     let mut attachment: Option<MLeaderAttachment> = None;
     let mut text_angle: Option<MLeaderTextAngle> = None;
+    let mut path_type: Option<MLeaderPathType> = None;
     let mut content: Option<MLeaderContentSpec> = None;
     loop {
         let Some((word, after_word)) = split_first_token(rest) else {
@@ -177,6 +184,18 @@ pub fn parse_mleader_argument(argument: &str) -> Result<MLeaderCreateInput, MLea
             } else {
                 return Err(MLeaderParseError::Invalid);
             }
+        } else if word.eq_ignore_ascii_case("PATHTYPE") {
+            if path_type.is_some() {
+                return Err(MLeaderParseError::Invalid);
+            }
+            if value.eq_ignore_ascii_case("LINE") {
+                path_type = Some(MLeaderPathType::StraightLineSegments);
+            } else if value.eq_ignore_ascii_case("SPLINE") {
+                path_type = Some(MLeaderPathType::Spline);
+            } else {
+                return Err(MLeaderParseError::Invalid);
+            }
+            rest = after_value;
         } else if word.eq_ignore_ascii_case("ATTACH") {
             if attachment.is_some() {
                 return Err(MLeaderParseError::Invalid);
@@ -215,6 +234,7 @@ pub fn parse_mleader_argument(argument: &str) -> Result<MLeaderCreateInput, MLea
         dogleg_angle,
         attachment,
         text_angle,
+        path_type,
         content,
     })
 }
@@ -265,6 +285,9 @@ pub struct MLeaderCreateInput {
     pub attachment: Option<MLeaderAttachment>,
     /// The requested text angle type, or `None` for the resolved style value.
     pub text_angle: Option<MLeaderTextAngle>,
+    /// The requested leader path type (`LINE` or `SPLINE`), or `None` for the
+    /// resolved style path.
+    pub path_type: Option<MLeaderPathType>,
     /// The requested annotation content kind, or `None` for the text-driven
     /// default (MText, or content-less for an empty text).
     pub content: Option<MLeaderContentSpec>,

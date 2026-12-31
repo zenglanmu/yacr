@@ -84,6 +84,7 @@ pub(crate) fn request(content: Option<MLeaderContentSpec>, text: &str) -> Comman
         dogleg_angle: None,
         attachment: None,
         text_angle: None,
+        path_type: None,
         content,
     }
 }

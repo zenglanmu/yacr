@@ -12,6 +12,49 @@ pub enum MLeaderPathType {
     /// `2`: a smooth spline through the vertices.
     Spline,
 }
+impl MLeaderPathType {
+    /// The DXF group `170`/line `170` code (`0` invisible, `1` straight
+    /// segments, `2` spline).
+    pub fn dxf(self) -> i16 {
+        match self {
+            Self::Invisible => 0,
+            Self::StraightLineSegments => 1,
+            Self::Spline => 2,
+        }
+    }
+
+    /// The canonical typed token (`INVISIBLE`, `LINE`, `SPLINE`).
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Invisible => "INVISIBLE",
+            Self::StraightLineSegments => "LINE",
+            Self::Spline => "SPLINE",
+        }
+    }
+
+    /// The path type a typed token names, case-insensitively.
+    pub fn from_token(token: &str) -> Option<Self> {
+        if token.eq_ignore_ascii_case("INVISIBLE") {
+            Some(Self::Invisible)
+        } else if token.eq_ignore_ascii_case("LINE") {
+            Some(Self::StraightLineSegments)
+        } else if token.eq_ignore_ascii_case("SPLINE") {
+            Some(Self::Spline)
+        } else {
+            None
+        }
+    }
+}
+/// The largest vertex count a leader line may carry when it is switched to a
+/// spline path by the command layer.
+///
+/// Spline paths are stored as a NURBS whose control points are the leader
+/// vertices (clamped-uniform knots, degree `min(3, n - 1)`); a very long vertex
+/// list would make the display extraction unbounded, so `MLEADEREDIT PATHTYPE
+/// SPLINE` refuses by name beyond this bound instead of truncating or
+/// silently sampling. Imported leaders are still displayed: the bound is a
+/// command-input limit, not a model limit.
+pub const MAX_SPLINE_LEADER_POINTS: usize = 1024;
 /// A plane frame: the DXF `110`/`111`/`112` base point, direction and vertical,
 /// plus group `297` (normal reversed).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -300,8 +343,8 @@ pub const CREATED_TEXT_ATTACHMENT_POINT: i16 = 2;
 /// `MLEADERSTYLE` snapshot (ADR 0019 decision F.2).
 ///
 /// Every field is `None` by default, which means "use the resolved style value";
-/// the five fields are exactly the creation inputs that have a stored home and a
-/// DXF group the existing exporter already writes verbatim, so setting one is
+/// the seven fields are exactly the creation inputs that have a stored home and
+/// a DXF group the existing exporter already writes verbatim, so setting one is
 /// never silently dropped:
 ///
 /// | option | stored field | DXF group |
@@ -312,6 +355,7 @@ pub const CREATED_TEXT_ATTACHMENT_POINT: i16 = 2;
 /// | horizontal attachment | [`MLeaderText::attachment_point`] | entity `179` / `CONTEXT_DATA 171` |
 /// | text angle type | [`MLeaderStyleValues::text_angle_type`] | entity `174` (mask `0x2000`) |
 /// | arrowhead on/off | [`MLeaderLine::arrowhead_size`] | `LEADER_LINE 40` (line override bit `16`) |
+/// | leader path type | [`MLeaderLine::path_type`] | `LEADER_LINE 170` (line override bit `1`) |
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct MLeaderCreateOptions {
     /// The root's own dogleg/landing length (`LEADER 40`); `None` uses the
@@ -337,6 +381,13 @@ pub struct MLeaderCreateOptions {
     /// [`MLeaderLine::ARROWHEAD_SIZE`]); `None` inherits the style's size,
     /// `Some(false)` is `QLEADER`'s `ARROW OFF` (size `0` + the override bit).
     pub arrowhead: Option<bool>,
+    /// The created **leader line's** path type (`LEADER_LINE 170` + override
+    /// [`MLeaderLine::PATH_TYPE`]); `None` inherits the resolved style path
+    /// (`StraightLineSegments` for the standard style), and `Some(Line|Spline)`
+    /// stamps the per-line override with the requested path. `Some(Invisible)`
+    /// is refused by name (`mleader.path_type`) because creation always derives
+    /// a displayable leader path.
+    pub path_type: Option<MLeaderPathType>,
 }
 /// The parts accepted by [`MultiLeaderGeometry::from_import`].
 ///

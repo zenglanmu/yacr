@@ -14,10 +14,57 @@
 //! the whole selection is staged.
 
 use super::mleader_collect::same_measure;
-use super::mleader_edit::{invalid, parts_of};
+use super::mleader_edit::{invalid, parts_of, MLEADER_EDIT_EPS};
 use super::*;
 use crate::command_payload::MLeaderLineOverrideField;
-use cad_domain::{MLeaderLine, MLeaderPathType, MultiLeaderGeometry};
+use cad_domain::{MLeaderLine, MLeaderPathType, MultiLeaderGeometry, MAX_SPLINE_LEADER_POINTS};
+
+/// Refuse a spline path the model cannot build honestly: fewer than two
+/// vertices, a vertex count above [`MAX_SPLINE_LEADER_POINTS`], or a path whose
+/// vertices all coincide (a zero-extent spline is degenerate rather than a
+/// curve). The per-command reasons stay in the `mleaderedit.*` namespace and
+/// write nothing.
+fn check_spline_path(line: &MLeaderLine) -> CadResult<()> {
+    let count = line.points.len();
+    if count < 2 {
+        return Err(invalid(
+            "mleaderedit",
+            "spline_vertices",
+            format!(
+                "a spline leader path needs at least two vertices, got {count}; the line keeps \
+                 its previous path type"
+            ),
+        ));
+    }
+    if count > MAX_SPLINE_LEADER_POINTS {
+        return Err(cad_domain::CadError::Unsupported(format!(
+            "mleaderedit.spline_budget: the leader line has {count} vertices, above the \
+             {MAX_SPLINE_LEADER_POINTS}-vertex bound for a spline path; the path was not \
+             changed and no curve was sampled or truncated"
+        )));
+    }
+    let finite = line
+        .points
+        .iter()
+        .all(|point| point.x.is_finite() && point.y.is_finite() && point.z.is_finite());
+    let degenerate = match line.points.first() {
+        Some(first) => line.points.iter().all(|point| {
+            (point.x - first.x).abs() <= MLEADER_EDIT_EPS
+                && (point.y - first.y).abs() <= MLEADER_EDIT_EPS
+                && (point.z - first.z).abs() <= MLEADER_EDIT_EPS
+        }),
+        None => true,
+    };
+    if !finite || degenerate {
+        return Err(invalid(
+            "mleaderedit",
+            "spline_degenerate",
+            "a spline leader path needs finite vertices with a non-zero extent; every stored \
+             vertex coincides, so the curve would be degenerate and the path was not changed",
+        ));
+    }
+    Ok(())
+}
 
 /// The named out-of-range refusal for one leader line index.
 pub(super) fn line_index_refusal(leader: &MultiLeaderGeometry, line_index: usize) -> CadError {
@@ -48,6 +95,9 @@ pub(super) fn set_line_path_type(
         .ok_or_else(|| line_index_refusal(leader, line_index))?;
     if line.override_flags & MLeaderLine::PATH_TYPE != 0 && line.path_type == path_type {
         return Ok(None);
+    }
+    if path_type == MLeaderPathType::Spline {
+        check_spline_path(line)?;
     }
     let mut parts = parts_of(leader);
     let line = parts
