@@ -84,6 +84,41 @@ function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+/** Keep Tab inside the modal card; Shift+Tab from the first control wraps. */
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    event.stopPropagation();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const active = document.activeElement;
+  const inside = active !== null && active !== node && node.contains(active);
+  if (event.shiftKey && (!inside || active === first)) {
+    event.preventDefault();
+    event.stopPropagation();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    event.preventDefault();
+    event.stopPropagation();
+    first.focus({ preventScroll: true });
+  }
+}
+
 /** The stored colour/opacity note, shown when the command cannot write it. */
 function storedNoteKey(edit: CadHatchEditStatus): string | null {
   if (edit.color.mode === 'byblock') return 'hatch_edit.color.byblock_note';
@@ -103,8 +138,32 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const firstRef = useRef<HTMLInputElement | null>(null);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const dialogLoading = Boolean(shell.status?.loading);
+  const hasDocument = Boolean(shell.status?.documentLabel) && !dialogLoading;
   const unavailable = t(HATCH_EDIT_UNAVAILABLE_KEY);
+  const busyTitle = busy ? t('linux.busy') : undefined;
+
+  // A write in flight keeps the dialog open: fields and the footer actions are
+  // disabled while busy, so Escape, the backdrop and Close/Cancel share the
+  // same lock instead of dismissing the dialog behind it.
+  function requestClose(): void {
+    if (busy) return;
+    onClose();
+  }
+
+  // Closing returns focus to the opener when it is still connected.
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (previous === null || !document.contains(previous)) return;
+      try {
+        previous.focus({ preventScroll: true });
+      } catch {
+        // The opener may have unmounted with its owner.
+      }
+    };
+  }, []);
 
   // The draft reseeds when the dialog opens on a different hatch (or the host
   // reports a new stored state for the first time); a write the user made is
@@ -125,19 +184,27 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
   }, [edit?.entityId, seedId]);
 
   useEffect(() => {
-    if (edit !== null) firstRef.current?.focus?.({ preventScroll: true });
+    if (edit === null) return;
+    const target = firstRef.current;
+    if (target !== null && !target.disabled) target.focus({ preventScroll: true });
+    else dialogRef.current?.focus({ preventScroll: true });
   }, [edit?.entityId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Tab') {
+        trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      requestClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [busy, onClose]);
 
   const values = draft ?? (edit ? hatchEditDraftFrom(edit) : null);
   const plan = edit !== null && values !== null ? hatchEditPlan(edit, values) : null;
@@ -160,6 +227,39 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
     : edit !== null && edit.fill === 'pattern'
       ? unavailable
       : t(HATCH_EDIT_PATTERN_ONLY_KEY);
+  const recreateAvailable = edit !== null && hatchEditCanRecreate(edit);
+  const separateAvailable = edit !== null && hatchEditCanSeparate(edit);
+  const associationAvailable = edit !== null && edit.associative;
+  const recreateTitle = busy
+    ? busyTitle
+    : !hasDocument
+      ? t('hatch_edit.no_document')
+      : !recreateAvailable
+        ? unavailable
+        : undefined;
+  const separateTitle = busy
+    ? busyTitle
+    : !hasDocument
+      ? t('hatch_edit.no_document')
+      : !separateAvailable
+        ? unavailable
+        : undefined;
+  const associationTitle = busy
+    ? busyTitle
+    : !hasDocument
+      ? t('hatch_edit.no_document')
+      : associationAvailable
+        ? t('hatch_edit.disassociate')
+        : t('hatch_edit.associate.hint');
+  const okTitle = busy
+    ? busyTitle
+    : !hasDocument
+      ? t('hatch_edit.no_document')
+      : edit === null
+        ? t('hatch_edit.no_selection')
+        : problems.length > 0
+          ? t(problems[0].key)
+          : undefined;
 
   function update(patch: Partial<HatchEditDraft>) {
     if (values === null) return;
@@ -180,7 +280,7 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
   }
 
   async function submit() {
-    if (edit === null || values === null || busy) return;
+    if (!hasDocument || edit === null || values === null || busy) return;
     const next = hatchEditPlan(edit, values);
     if (next.problems.length > 0) {
       setError(t(next.problems[0].key));
@@ -236,13 +336,16 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
   const transparencyDraft: HatchEditTransparencyDraft = values?.transparency ?? { kind: 'keep' };
   const percent = transparencyDraft.kind === 'percent'
     ? transparencyDraft.percent
-    : (edit?.transparency.percent ?? 50);
+    : Math.min(90, Math.max(0, edit?.transparency.percent ?? 50));
   const keepColor = colorDraft.kind === 'keep';
   const keepTransparency = transparencyDraft.kind === 'keep';
   const storedColor = edit?.color.mode === 'explicit' && edit.color.rgb !== null
     ? `rgb(${edit.color.rgb[0]}, ${edit.color.rgb[1]}, ${edit.color.rgb[2]})`
     : 'transparent';
   const note = edit === null ? null : storedNoteKey(edit);
+  const targetText = edit === null
+    ? ''
+    : t('hatch_edit.target', { id: edit.entityId, loops: edit.loopCount });
   const effectiveFill = values === null
     ? null
     : values.fill === 'keep'
@@ -252,12 +355,28 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
   return createPortal(
     <div
       className="hatch-edit__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
+      onKeyDown={event => event.stopPropagation()}
     >
-      <section className="hatch-edit" role="dialog" aria-modal="true" aria-labelledby="hatch-edit-heading">
+      <section
+        ref={dialogRef}
+        className="hatch-edit"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="hatch-edit-heading"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
+      >
         <header className="hatch-edit__head">
           <h2 id="hatch-edit-heading"><Icon name="hatch" size={15} />{t('hatch_edit.title')}</h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('dialog.options.close')}
+            title={busy ? t('linux.busy') : t('dialog.options.close')}
+            disabled={busy}
+            onClick={requestClose}
+          />
         </header>
         <form
           className="hatch-edit__form"
@@ -291,14 +410,16 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
                 <Icon name="hatch" size={16} />
                 <div className="hatch-edit__target-text">
                   <strong>{t(`hatch_edit.fill.${edit.fill}`)}</strong>
-                  <span>{t('hatch_edit.target', { id: edit.entityId, loops: edit.loopCount })}</span>
+                  <span title={targetText}>{targetText}</span>
                 </div>
               </div>
             </>
           ) : null}
           <div className="hatch-edit__body">
             {!hasDocument ? (
-              <p className="hatch-edit__notice" role="status">{t('hatch_edit.no_document')}</p>
+              <p className="hatch-edit__notice" role="status">
+                {t(dialogLoading ? 'field.loading' : 'hatch_edit.no_document')}
+              </p>
             ) : edit === null || values === null ? (
               <p className="hatch-edit__notice" role="status">{t('hatch_edit.no_selection')}</p>
             ) : (
@@ -381,10 +502,10 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
                         size="xs"
                         icon="hatch"
                         iconSize={14}
-                        disabled={busy || !hasDocument || !hatchEditCanRecreate(edit)}
-                        title={hatchEditCanRecreate(edit) ? undefined : unavailable}
+                        disabled={busy || !hasDocument || !recreateAvailable}
+                        title={recreateTitle}
                         onClick={() => {
-                          void runAction(HATCH_EDIT_ACTIONS.recreateBoundary, hatchEditCanRecreate(edit));
+                          void runAction(HATCH_EDIT_ACTIONS.recreateBoundary, recreateAvailable);
                         }}
                       >
                         {t('hatch_edit.boundary.recreate')}
@@ -407,12 +528,12 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
                     <DisabledCheck label={t('ribbon.hatch.create.annotative')} title={unavailable} />
                     <label
                       className="hatch-edit__check"
-                      title={edit.associative ? t('hatch_edit.disassociate') : t('hatch_edit.associate.hint')}
+                      title={associationTitle}
                     >
                       <input
                         type="checkbox"
                         checked={edit.associative}
-                        disabled={busy || !hasDocument || !edit.associative}
+                        disabled={busy || !hasDocument || !associationAvailable}
                         aria-label={t('hatch_edit.field.associative')}
                         onChange={() => disassociate()}
                       />
@@ -423,10 +544,10 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
                       size="xs"
                       icon="hatch"
                       iconSize={14}
-                      disabled={busy || !hasDocument || !hatchEditCanSeparate(edit)}
-                      title={hatchEditCanSeparate(edit) ? undefined : unavailable}
+                      disabled={busy || !hasDocument || !separateAvailable}
+                      title={separateTitle}
                       onClick={() => {
-                        void runAction(HATCH_EDIT_ACTIONS.separate, hatchEditCanSeparate(edit));
+                        void runAction(HATCH_EDIT_ACTIONS.separate, separateAvailable);
                       }}
                     >
                       {t('ribbon.hatch.edit.separate')}
@@ -564,6 +685,9 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
               <p className="hatch-edit__error" role="alert">{t(problems[0].key)}</p>
             ) : null}
             {error !== null ? <p className="hatch-edit__error" role="alert">{error}</p> : null}
+            {busy ? (
+              <p className="hatch-edit__notice" role="status">{t('layers.states.busy')}</p>
+            ) : null}
             {notice !== null ? <p className="hatch-edit__notice" role="status">{notice}</p> : null}
           </div>
           <footer className="hatch-edit__footer">
@@ -577,10 +701,25 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
               {t('hatch_edit.preview')}
             </Button>
             <span className="hatch-edit__spacer" />
-            <Button type="submit" variant="solid" icon="check" iconSize={14} disabled={disabled}>
+            <Button
+              type="submit"
+              variant="solid"
+              icon="check"
+              iconSize={14}
+              disabled={disabled}
+              title={okTitle}
+              aria-busy={busy || undefined}
+            >
               {t('dialog.options.ok')}
             </Button>
-            <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+            <Button
+              type="button"
+              disabled={busy}
+              title={busy ? t('linux.busy') : undefined}
+              onClick={requestClose}
+            >
+              {t('dialog.options.cancel')}
+            </Button>
             <Button type="button" disabled data-pending="true" title={t('dialog.options.help_pending')}>
               {t('dialog.options.help')}
             </Button>
@@ -588,6 +727,7 @@ export function HatchEditDialog({ onClose }: HatchEditDialogProps) {
               icon={moreOpen ? 'chevronDown' : 'chevronRight'}
               size="xs"
               label={t('hatch_edit.more_options')}
+              title={busy ? t('linux.busy') : t('hatch_edit.more_options')}
               pressed={moreOpen}
               disabled={busy || edit === null || !hasDocument}
               onClick={() => setMoreOpen(open => !open)}

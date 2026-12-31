@@ -106,6 +106,41 @@ export interface HatchPatternPaletteDialogProps {
   readonly onClose: () => void;
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+/** Keep Tab inside the modal card; Shift+Tab from the first control wraps. */
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    event.stopPropagation();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const active = document.activeElement;
+  const inside = active !== null && active !== node && node.contains(active);
+  if (event.shiftKey && (!inside || active === first)) {
+    event.preventDefault();
+    event.stopPropagation();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    event.preventDefault();
+    event.stopPropagation();
+    first.focus({ preventScroll: true });
+  }
+}
+
 /** One row's display name: the catalog name, or the honest index fallback. */
 function patternName(
   t: Translator,
@@ -131,6 +166,7 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
   const [tab, setTab] = useState<HatchPaletteTabId>(() => state.currentTab ?? 'ansi');
   const [picked, setPicked] = useState<number | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const dialogRef = useRef<HTMLElement | null>(null);
 
   // The pick the dialog would write: the user's choice, else the host's reported
   // pattern. `null` means there is nothing to write (the host reports no pattern
@@ -149,12 +185,25 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
   const effectiveName = effective === null
     ? null
     : names.get(effective) ?? t('ribbon.hatch.palette.unnamed', { index: String(effective) });
+  const currentName = state.currentNameKey === null
+    ? t('ribbon.hatch.palette.current_none')
+    : t(state.currentNameKey);
   const unchanged = picked !== null && picked === state.currentIndex && state.patternActive;
   const canApply = state.writable && effective !== null && writes.length > 0 && !unchanged;
+  const applyTitle = !state.writable
+    ? t('ribbon.hatch.palette.no_capture')
+    : effective === null || writes.length === 0
+      ? t('ribbon.hatch.palette.summary_none')
+      : undefined;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Tab') {
+        trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -166,12 +215,21 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
   // Keyboard entry: the selected pattern when there is one, else the active tab.
   const firstIndex = active.patterns[0]?.index ?? null;
   useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusIndex = effective ?? firstIndex;
     const row = focusIndex === null
       ? null
-      : document.getElementById(`hatch-palette-pattern-${focusIndex}`);
-    if (row instanceof HTMLElement) row.focus();
-    else tabRefs.current[tab]?.focus();
+      : dialogRef.current?.querySelector<HTMLElement>(`#hatch-palette-pattern-${focusIndex}`) ?? null;
+    if (row instanceof HTMLInputElement && !row.disabled) row.focus({ preventScroll: true });
+    else tabRefs.current[active.id]?.focus({ preventScroll: true });
+    return () => {
+      if (previous === null || !document.contains(previous)) return;
+      try {
+        previous.focus({ preventScroll: true });
+      } catch {
+        // The opener may have unmounted with its owner.
+      }
+    };
     // Focus is placed once, on mount, by design.
   }, []);
 
@@ -217,12 +275,15 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
     <div
       className="hatch-palette__backdrop"
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onKeyDown={event => event.stopPropagation()}
     >
       <section
+        ref={dialogRef}
         className="hatch-palette"
         role="dialog"
         aria-modal="true"
         aria-labelledby="hatch-palette-heading"
+        tabIndex={-1}
         data-testid="hatch-pattern-palette"
       >
         <header className="hatch-palette__head">
@@ -253,6 +314,7 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
                   aria-controls="hatch-palette-panel"
                   tabIndex={selected ? 0 : -1}
                   className={['hatch-palette__tab', selected ? 'is-active' : ''].filter(Boolean).join(' ')}
+                  title={t(entry.labelKey)}
                   onClick={() => setTab(entry.id)}
                 >
                   {t(entry.labelKey)}
@@ -282,6 +344,7 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
                 >
                   {active.patterns.map(entry => {
                     const selected = entry.index === effective;
+                    const name = patternName(t, entry);
                     return (
                       <label
                         key={entry.index}
@@ -297,7 +360,7 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
                           disabled={!state.writable}
                           onChange={() => setPicked(entry.index)}
                         />
-                        <span className="hatch-palette__name">{patternName(t, entry)}</span>
+                        <span className="hatch-palette__name" title={name}>{name}</span>
                         <span className="hatch-palette__position">
                           {t('ribbon.hatch.palette.index', {
                             index: String(entry.index),
@@ -314,13 +377,11 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
               <h3 className="hatch-palette__section">{t('ribbon.hatch.palette.summary')}</h3>
               <dl className="hatch-palette__details">
                 <dt>{t('ribbon.hatch.palette.current')}</dt>
-                <dd data-current-pattern={state.currentIndex ?? ''}>
-                  {state.currentNameKey === null
-                    ? t('ribbon.hatch.palette.current_none')
-                    : t(state.currentNameKey)}
-                </dd>
+                <dd data-current-pattern={state.currentIndex ?? ''} title={currentName}>{currentName}</dd>
                 <dt>{t('ribbon.hatch.palette.selection')}</dt>
-                <dd>{effectiveName ?? t('ribbon.hatch.palette.current_none')}</dd>
+                <dd title={effectiveName ?? undefined}>
+                  {effectiveName ?? t('ribbon.hatch.palette.current_none')}
+                </dd>
               </dl>
               {effective === null || writes.length === 0 ? (
                 <p className="hatch-palette__note">{t('ribbon.hatch.palette.summary_none')}</p>
@@ -354,6 +415,7 @@ export function HatchPatternPaletteDialog({ onClose }: HatchPatternPaletteDialog
                 icon="check"
                 iconSize={13}
                 disabled={!canApply}
+                title={applyTitle}
               >
                 {t('dialog.options.ok')}
               </Button>

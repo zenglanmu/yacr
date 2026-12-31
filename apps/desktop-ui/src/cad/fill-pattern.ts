@@ -478,6 +478,10 @@ export function hatchEditCanRecreate(edit: CadHatchEditStatus | null): boolean {
 export function decimal(value: number, digits: number): string {
   if (!Number.isFinite(value)) return '';
   const text_ = value.toFixed(digits);
+  // `toFixed` returns an exponent spelling once the magnitude reaches 1e21;
+  // the host's decimal grammar refuses exponents, so such a value is refused
+  // here instead of printing a line the grammar cannot parse.
+  if (/e/i.test(text_)) return '';
   const trimmed = text_.includes('.')
     ? text_.replace(/0+$/, '').replace(/\.$/, '')
     : text_;
