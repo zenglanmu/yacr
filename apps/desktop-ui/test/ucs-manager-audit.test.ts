@@ -798,6 +798,12 @@ test('long names ellipsize with full-text titles and labels use real controls', 
       'text-overflow': 'ellipsis',
       'white-space': 'nowrap',
     }],
+    ['.ucs-details__fields dd', {
+      'min-width': '0',
+      overflow: 'hidden',
+      'text-overflow': 'ellipsis',
+      'white-space': 'nowrap',
+    }],
   ]) {
     const found = declarationsFor(css, selector);
     for (const [property, value] of Object.entries(declarations)) {
@@ -807,8 +813,20 @@ test('long names ellipsize with full-text titles and labels use real controls', 
   assert.equal(declarationsFor(css, '.ucs-manager__confirm span')['overflow-wrap'], 'anywhere');
   assert.equal(declarationsFor(css, '.ucs-manager__setting > span')['overflow-wrap'], 'anywhere');
   assert.equal(declarationsFor(css, '.ucs-manager__notice')['overflow-wrap'], 'anywhere');
-  assert.equal(declarationsFor(css, '.ucs-details__fields dd')['overflow-wrap'], 'anywhere');
+  // Details values ellipsize (r42 details hardening); the full value stays in
+  // each row's title, so there is no wrap rule fighting the ellipsis.
+  assert.equal(declarationsFor(css, '.ucs-details__fields dd')['overflow-wrap'], undefined);
   assert.equal(declarationsFor(css, '.ucs-details__note')['overflow-wrap'], 'anywhere');
+  for (const needle of [
+    '<dd title={nameText}>{nameText}</dd>',
+    '<dd title={details.origin}>{details.origin}</dd>',
+    '<dd title={details.xAxis}>{details.xAxis}</dd>',
+    '<dd title={details.yAxis}>{details.yAxis}</dd>',
+    '<dd title={details.zAxis}>{details.zAxis}</dd>',
+    '<dd title={relativeTo}>{relativeTo}</dd>',
+  ]) {
+    assert.ok(details.includes(needle), `full value title ${needle}`);
+  }
 });
 
 test('sources use only existing catalog keys and add no CJK, product copy, extra I/O or status writes', async () => {
