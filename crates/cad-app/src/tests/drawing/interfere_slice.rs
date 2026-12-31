@@ -15,8 +15,8 @@ use cad_domain::{
 };
 use cad_kernel_adapter::{
     BooleanOp, MassAccuracy, ModelerCapabilities, ModelerPrimitives, PrimitiveSpec,
-    SolidMassProperties, SolidModeler, SolidOperation, SolidOutcome, SolidProduct,
-    SolidRequest, SolidResult,
+    SolidMassProperties, SolidModeler, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
+    SolidResult,
 };
 use std::sync::Arc;
 

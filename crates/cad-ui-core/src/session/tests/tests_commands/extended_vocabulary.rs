@@ -176,8 +176,11 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::BattOrder
                 | ExtendedCommandId::Burst
                 // DIMREASSOC clears a dimension text override (a drawing
-                // write); DIMREASSOCIATE stays a payload-free report.
+                // write); R58: DIMREASSOCIATE attaches a bounded association
+                // record and rebuilds the dimension from its selected source,
+                // so it is a drawing write too.
                 | ExtendedCommandId::DimReassoc
+                | ExtendedCommandId::DimReassociate
                 // DIMARC/DIMJOGGED create one Dimension entity each (Round 56).
                 | ExtendedCommandId::DimArc
                 | ExtendedCommandId::DimJogged

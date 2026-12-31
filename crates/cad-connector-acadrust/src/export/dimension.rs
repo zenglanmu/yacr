@@ -160,6 +160,28 @@ pub(super) fn emit_dimension(
     let dxf = build_dimension(definition, base)?;
     acc.push(EntityType::Dimension(Box::new(dxf)), ctx)?;
 
+    // R58: the bounded association record (`cad:Dimension.assoc`) is a
+    // .ymodel-only record. DXF/DWG have `ACAD_DIMASSOC` dictionaries this build
+    // does not write, so an associated dimension is exported without its source
+    // association and the drop is named on the report; a re-import is
+    // non-associative.
+    let association_line = if let Some(assoc) = dimension.assoc() {
+        acc.notes.push(super::report::ExportDiagnostic {
+            object,
+            code: "export.dimension.association_dropped".into(),
+            outcome: super::report::ExportOutcome::Note,
+            message: format!(
+                "bounded association record to source entity {} ({} anchor) dropped: no \
+                 ACAD_DIMASSOC is written, so a re-import is non-associative",
+                assoc.source().0,
+                assoc.anchor().token()
+            ),
+        });
+        "bounded association record dropped: no ACAD_DIMASSOC is written".to_string()
+    } else {
+        "non-associative: no ACAD_DIMASSOC is written".to_string()
+    };
+
     let mut conversion = vec![
         format!(
             "content block '{block_name}' generated (the reference format requires a DIMENSION's \
@@ -178,7 +200,7 @@ pub(super) fn emit_dimension(
                 .to_string(),
             _ => "group 42 measurement written explicitly".to_string(),
         },
-        "non-associative: no ACAD_DIMASSOC is written".to_string(),
+        association_line,
         "group 51/52 (horizontal direction / oblique angle) dropped (not modelled)".to_string(),
         "group 71/72 (text attachment / line spacing) written as the fixed writer defaults"
             .to_string(),

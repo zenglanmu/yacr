@@ -70,9 +70,15 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // Nested child fields of a field row are the newest tier (125): a pre-125
     // reader refuses the unknown `children` key on a `tables/fields.json`
     // field object, and dropping it would lose an `AcExpr` formula's operands.
-    // Refuse first so any lower-minor archive carrying one reports the
-    // minor-125 tier.
     super::field_nested_children_gate::reject_field_nested_children_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
+    // Bounded associative dimensions are the next tier (124): a pre-124 reader
+    // refuses the unknown `cad:Dimension.assoc` key, so keeping it would drop
+    // the association on resave. Refuse so any pre-124 archive carrying the key
+    // reports the minor-124 tier.
+    super::dimension_assoc_gate::reject_dimension_assoc_below_minor(
         manifest.format.minor,
         &snapshot,
     )?;

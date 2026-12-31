@@ -174,6 +174,7 @@ pub(crate) fn a_non_finite_stored_measurement_is_persisted_verbatim() {
         dimension.display().to_vec(),
         dimension.text_h_align(),
         dimension.display_source(),
+        None,
     );
     let geometry = SemanticGeometry::Dimension(Box::new(dimension));
     let encoded = encode(&geometry);

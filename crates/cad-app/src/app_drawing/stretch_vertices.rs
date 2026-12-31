@@ -311,6 +311,11 @@ fn stretched_dimension(
         dimension.text_override().map(str::to_string),
     )
     .ok()?;
+    // R58: a direct STRETCH of the dimension moves its definition points but
+    // keeps the association record (the next source edit re-derives it).
+    let rebuilt = rebuilt
+        .with_associativity(dimension.assoc().cloned())
+        .ok()?;
     Some(SemanticGeometry::Dimension(Box::new(rebuilt)))
 }
 

@@ -69,6 +69,12 @@ impl DrawingDatabase {
         // that is itself part of the batch is skipped by the hook.
         if geometry_check == EntityGeometryCheck::NewWrite {
             super::super::hatch_rebind::append_hatch_updates(self, &mut changes);
+            // Bounded associative dimensions (R58): a real write that edits,
+            // moves, stretches, grips or deletes an associated dimension's
+            // source CIRCLE/ARC appends the rebuilt or degraded dimension row
+            // to this same batch, so the update lands in one revision /
+            // ChangeSet (and one undo step by construction).
+            super::super::dimension_rebind::append_dimension_updates(self, &mut changes);
         }
 
         // Phase 1a: entity identity + the layer-lock chokepoint. The lock rule

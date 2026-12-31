@@ -19,7 +19,10 @@
 //! The fields stay private: this module is a child of `dimension`, so it can
 //! reach them without widening them to `pub`.
 
-use super::{DimensionDefinition, DimensionGeometry, DimensionStyleValues, DisplaySource};
+use super::{
+    DimensionAssociativity, DimensionDefinition, DimensionGeometry, DimensionStyleValues,
+    DisplaySource,
+};
 use crate::{SemanticGeometry, TextAlignH};
 
 impl DimensionGeometry {
@@ -37,6 +40,7 @@ impl DimensionGeometry {
         display: Vec<SemanticGeometry>,
         text_h_align: TextAlignH,
         source: DisplaySource,
+        assoc: Option<DimensionAssociativity>,
     ) -> Self {
         DimensionGeometry {
             definition,
@@ -47,6 +51,7 @@ impl DimensionGeometry {
             display,
             text_h_align,
             source,
+            assoc,
         }
     }
 

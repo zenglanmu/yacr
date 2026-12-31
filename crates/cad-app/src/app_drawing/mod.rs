@@ -51,11 +51,17 @@ mod dimension;
 mod dimension_angular;
 mod dimension_chain;
 mod dimension_edit;
-// `DIMREASSOC`: restore the measured value by clearing the text override.
 mod dimension_ordinate;
 mod dimension_override;
 mod dimension_qdim;
+// `DIMREASSOC`: restore the measured value by clearing the text override.
 mod dimension_reassoc;
+// R58: `DIMREASSOCIATE` attaches an association record and re-anchors the
+// dimension to one selected source CIRCLE/ARC.
+mod dimension_reassociate;
+// R58: undo-patch/diagnostic companion of the `cad-db` associative-dimension
+// rebuild hook (one implementation shared by every command's publish funnel).
+pub(crate) mod dimension_rebind;
 mod dimension_rotated;
 mod dimension_space;
 mod dimension_style;

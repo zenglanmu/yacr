@@ -4,10 +4,11 @@
 //! The two space switches must reuse the existing `MODEL`/`SPACE` session path
 //! (session state only). The reports are pure reads: no transaction, no revision
 //! bump, no undo step and no `ChangeSet`, and each test pins the diagnostic codes
-//! so a report can never silently invent a row. `DIMREASSOC` is the one real
-//! write here (its own contract lives in `tests::drawing::dimension_reassoc`);
-//! this file only pins that an empty selection is its named refusal while
-//! `DIMREASSOCIATE` stays the non-associative no-op.
+//! so a report can never silently invent a row. `DIMREASSOC` and
+//! `DIMREASSOCIATE` are the real writes here (their contracts live in
+//! `tests::drawing::dimension_reassoc` and `tests::drawing::dimension_assoc`);
+//! this file only pins that an empty selection is each command's named refusal
+//! and that `DIMREASSOCIATE` is Work-only.
 
 use super::*;
 use cad_db::Style;
@@ -215,17 +216,19 @@ fn block_list_reports_definitions_and_a_read_only_summary() {
 }
 
 #[test]
-fn dimreassociate_is_a_named_non_associative_noop_and_dimreassoc_needs_a_selection() {
+fn dimreassociate_needs_one_dimension_and_one_source_and_dimreassoc_needs_a_selection() {
     let (mut app, mut session) = application_with_document();
     let before = revision(&app);
-    let outcome = execute(&mut app, &mut session, ExtendedCommandId::DimReassociate)
-        .expect("report is admitted");
-    assert!(outcome.changes.is_none());
-    assert!(diagnostic(&outcome, "dimreassociate.non_associative")
-        .message
-        .contains("nothing changed"));
-    // `DIMREASSOC` is the real text-restoring write, so an empty pre-selection is
-    // its named refusal — it is not DIMREASSOCIATE's no-op under another code.
+    // R58: `DIMREASSOCIATE` is a real write now (attach a bounded association
+    // record and re-anchor the dimension to one selected CIRCLE/ARC), so an
+    // empty selection is its named refusal — not a no-op report.
+    let refused = execute(&mut app, &mut session, ExtendedCommandId::DimReassociate)
+        .expect_err("DIMREASSOCIATE needs one dimension and one source");
+    assert!(
+        format!("{refused}").contains("dimreassociate.selection"),
+        "{refused}"
+    );
+    // `DIMREASSOC` is the real text-restoring write with its own refusal.
     let refused = execute(&mut app, &mut session, ExtendedCommandId::DimReassoc)
         .expect_err("DIMREASSOC needs a selected dimension");
     assert!(
@@ -234,6 +237,19 @@ fn dimreassociate_is_a_named_non_associative_noop_and_dimreassoc_needs_a_selecti
     );
     assert_eq!(revision(&app), before);
     assert!(!app.can_undo(&DocumentId(1)));
+
+    // Both are Work-only drawing writes.
+    session.switch_mode(AppMode::Viewer).expect("Viewer mode");
+    for ext in [
+        ExtendedCommandId::DimReassociate,
+        ExtendedCommandId::DimReassoc,
+    ] {
+        let error = execute(&mut app, &mut session, ext).expect_err("Work-only");
+        assert!(
+            matches!(error, CadError::PermissionDenied),
+            "{ext:?}: {error:?}"
+        );
+    }
 }
 
 #[test]

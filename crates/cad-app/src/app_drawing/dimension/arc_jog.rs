@@ -29,12 +29,13 @@ impl Application {
         session: &SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let definition = match &command.payload {
+        let (definition, source) = match &command.payload {
             CommandPayload::None => {
-                let geometry = self.selected_geometry(session, command, "dimarc", "DIMARC")?;
-                arc_definition_from_geometry(&geometry)?
+                let (source, geometry) =
+                    self.selected_geometry(session, command, "dimarc", "DIMARC")?;
+                (arc_definition_from_geometry(&geometry)?, Some(source))
             }
-            CommandPayload::DimArc(input) => arc_definition_from_input(input)?,
+            CommandPayload::DimArc(input) => (arc_definition_from_input(input)?, None),
             _ => {
                 return Err(CadError::InvalidInput(
                     "dimarc.argument: DIMARC needs a DimArc { center, radius, start_angle, \
@@ -65,6 +66,16 @@ impl Application {
                 "dimarc.degenerate: the arc-length measurement is zero; nothing was written".into(),
             ));
         }
+        // R58: the selected-ARC form records the source ARC (centre + radius +
+        // start/sweep anchor) so later source edits rebuild the dimension in the
+        // same transaction; the typed payload form stays non-associative.
+        let dimension = match source {
+            Some(source) => dimension.with_associativity(Some(DimensionAssociativity::new(
+                source,
+                DimensionAssocAnchor::CenterRadiusAngles,
+            )))?,
+            None => dimension,
+        };
         self.commit_new_entity(
             session,
             command,
@@ -97,6 +108,7 @@ impl Application {
                 "dimjogged.argument: the typed jog point, centre and angle must be finite".into(),
             ));
         }
+        let mut source: Option<EntityId> = None;
         let (definition_point, chord_point, override_center, jog_point, normal) =
             match (input.definition, input.chord) {
                 (Some(definition), Some(chord)) => {
@@ -120,8 +132,9 @@ impl Application {
                     )
                 }
                 (None, None) => {
-                    let geometry =
+                    let (selected, geometry) =
                         self.selected_geometry(session, command, "dimjogged", "DIMJOGGED")?;
+                    source = Some(selected);
                     let frame = resolve_arc_or_circle(&geometry, "DIMJOGGED").map_err(|_| {
                         CadError::Unsupported(format!(
                             "dimjogged.not_circle_or_arc: DIMJOGGED needs one selected CIRCLE or \
@@ -220,6 +233,16 @@ impl Application {
                         .into(),
                 )
             })?;
+        // R58: the selected-CIRCLE/ARC form records the source (centre + radius +
+        // jog/chord direction anchor); the explicit point form stays
+        // non-associative.
+        let dimension = match source {
+            Some(source) => dimension.with_associativity(Some(DimensionAssociativity::new(
+                source,
+                DimensionAssocAnchor::CenterRadiusChord,
+            )))?,
+            None => dimension,
+        };
         self.commit_new_entity(
             session,
             command,
@@ -235,7 +258,7 @@ impl Application {
         command: &Command,
         prefix: &str,
         name: &str,
-    ) -> CadResult<SemanticGeometry> {
+    ) -> CadResult<(EntityId, SemanticGeometry)> {
         let refs = session.selection.refs();
         if refs.is_empty() {
             return Err(CadError::InvalidInput(format!(
@@ -274,7 +297,7 @@ impl Application {
                 reference.entity.0
             ))
         })?;
-        Ok(entity.geometry.clone())
+        Ok((reference.entity, entity.geometry.clone()))
     }
 }
 

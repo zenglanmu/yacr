@@ -429,3 +429,58 @@ pub(crate) fn dimension_content_block_matches_display() {
         "content block members match the display member for member"
     );
 }
+
+/// R58: the bounded association record (`cad:Dimension.assoc`) is a
+/// `.ymodel`-only record. A DXF/DWG export of an associated dimension carries a
+/// named `export.dimension.association_dropped` note (no `ACAD_DIMASSOC` is
+/// written), and the conversion message says the record was dropped instead of
+/// claiming the dimension is non-associative.
+#[test]
+pub(crate) fn associative_dimension_export_names_the_dropped_association() {
+    let definition = DimensionDefinition {
+        kind: DimensionKind::Radius,
+        points: DimensionPoints::Radial {
+            center: p(0.0, 0.0, 0.0),
+            point_on_arc: p(5.0, 0.0, 0.0),
+            leader_length: 0.0,
+        },
+        text_middle: p(0.0, 0.0, 0.0),
+        text_rotation: 0.0,
+        normal: p(0.0, 0.0, 1.0),
+    };
+    let dimension =
+        DimensionGeometry::synthesized(definition, "Standard".to_string(), style_values(), None)
+            .expect("synthesized")
+            .with_associativity(Some(cad_domain::DimensionAssociativity::new(
+                cad_domain::EntityId(7),
+                cad_domain::DimensionAssocAnchor::CenterRadius,
+            )))
+            .expect("valid association");
+    let (_bytes, report) = export_one(SemanticGeometry::Dimension(Box::new(dimension)));
+    let note = report
+        .notes
+        .iter()
+        .find(|note| note.code == "export.dimension.association_dropped")
+        .expect("the dropped association is named");
+    assert!(
+        note.message.contains("source entity 7"),
+        "the note names the source: {}",
+        note.message
+    );
+    assert!(
+        note.message.contains("center_radius"),
+        "the note names the anchor: {}",
+        note.message
+    );
+    let text = report
+        .entries
+        .iter()
+        .filter(|e| e.code == "export.converted.dimension")
+        .map(|e| e.message.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        text.contains("bounded association record dropped"),
+        "the conversion message does not claim the dimension is non-associative: {text}"
+    );
+}

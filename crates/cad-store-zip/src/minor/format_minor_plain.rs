@@ -489,6 +489,14 @@ pub(crate) const FORMAT_MINOR_DIMENSION_ARC_JOG: u32 = 121;
 /// every ordinary element and earlier archive keeps its lower minor. A pre-122
 /// reader refuses the unknown element key instead of dropping the values.
 pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS: u32 = 122;
+/// Bounded associative-dimension record (`assoc` on a `cad:Dimension` payload,
+/// minor 124; `123` is owned by the parallel dimension-text lane). The record
+/// names the source CIRCLE/ARC entity and the anchor semantics the subtype
+/// follows. The writer emits `assoc` only on an associated dimension, so an
+/// ordinary dimension and every earlier archive keep their lower minor. A
+/// pre-124 reader refuses the unknown payload key, so the read gate refuses a
+/// lower-minor archive carrying one instead of silently dropping the record.
+pub(crate) const FORMAT_MINOR_DIMENSION_ASSOC: u32 = 124;
 /// Nested child fields of a `tables/fields.json` field object (`children`,
 /// minor 125): an `AcExpr` field's modeled operand fields (their evaluator,
 /// code, format, evaluation option, cached display and their own children).
@@ -591,12 +599,10 @@ const _: () = assert!(FORMAT_MINOR_DIMENSION_ARC_JOG == FORMAT_MINOR_FIELD_HOSTS
 const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS == 122);
 const _: () =
     assert!(FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS == FORMAT_MINOR_DIMENSION_ARC_JOG + 1);
-// The nested field children tier lands three after 122 (123 and 124 are owned
-// by parallel lanes: dim-text and assoc dimensions); this assertion keeps the
-// constant at its reserved number until those lanes merge into the chain.
-const _: () = assert!(
-    FORMAT_MINOR_FIELD_NESTED_CHILDREN == FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS + 3
-);
+const _: () = assert!(FORMAT_MINOR_DIMENSION_ASSOC == 124);
+const _: () =
+    assert!(FORMAT_MINOR_DIMENSION_ASSOC == FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS + 2);
+const _: () = assert!(FORMAT_MINOR_FIELD_NESTED_CHILDREN == FORMAT_MINOR_DIMENSION_ASSOC + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -648,6 +654,13 @@ pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
     // omits the key and keeps its lower minor (72/120).
     if snapshot.has_field_nested_children() {
         return FORMAT_MINOR_FIELD_NESTED_CHILDREN;
+    }
+    // Bounded associative dimensions are the newest tier (124; 123 is the
+    // parallel dimension-text lane): a pre-124 reader refuses the unknown
+    // `assoc` payload key, so any document carrying an associated dimension is
+    // stamped here. An ordinary dimension keeps its lower minor.
+    if snapshot.has_associative_dimension() {
+        return FORMAT_MINOR_DIMENSION_ASSOC;
     }
     // Per-INSERT read-only dynamic-block parameters are the newest tier (122):
     // a pre-122 reader refuses the unknown element key, so any document

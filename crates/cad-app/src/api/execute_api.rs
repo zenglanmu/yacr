@@ -322,6 +322,11 @@ impl Application {
             &candidate,
             &mut record,
         );
+        crate::app_drawing::dimension_rebind::append_undo_patches(
+            document.drawing.as_ref(),
+            &candidate,
+            &mut record,
+        );
         self.history
             .entry(document_id)
             .or_default()

@@ -98,6 +98,9 @@ fn field_kind_spelling(kind: FieldKind) -> String {
         FieldKind::DimensionDefinition => "dimension_definition",
         FieldKind::DimensionStyleValues => "dimension_style_values",
         FieldKind::DisplaySource => "display_source",
+        // Minor 124: the bounded associative-dimension record on
+        // `cad:Dimension`; the nested shape is `cad-domain`'s payload codec.
+        FieldKind::DimensionAssoc => "dimension_assoc",
         FieldKind::HatchLoops => "hatch_loops",
         FieldKind::HatchPlane => "hatch_plane",
         FieldKind::HatchStyle => "hatch_style",

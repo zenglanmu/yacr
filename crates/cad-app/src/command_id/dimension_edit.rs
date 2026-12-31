@@ -176,16 +176,20 @@
 //!
 //! # `DIMREGEN`
 //!
-//! Payload-free. This build creates only **non-associative** dimensions, so there
-//! is no association to regenerate. The command changes nothing and reports
-//! `dimregen.non_associative`; it never claims an update, bumps no revision and
-//! records no history. A supplied payload is `dimregen.payload`. Viewer-legal.
+//! Payload-free. R58: this build records bounded associations for radius,
+//! diameter, arc-length and jogged large-radius dimensions and rebuilds them
+//! automatically when their source CIRCLE/ARC changes in the same transaction;
+//! `DIMREGEN` itself is a declared no-op that does not re-run that rebuild. The
+//! command changes nothing and reports `dimregen.non_associative`; it never
+//! claims an update, bumps no revision and records no history. A supplied payload
+//! is `dimregen.payload`. Viewer-legal.
 //!
 //! # `DIMDISASSOCIATE`
 //!
-//! Payload-free. Dimensions are already non-associative, so there is nothing to
-//! remove. The command changes nothing and reports
-//! `dimdisassociate.already_non_associative`; a supplied payload is
+//! Payload-free. R58: this build records bounded associations, but
+//! `DIMDISASSOCIATE` is a declared no-op that does not clear an association
+//! record (`DIMREASSOCIATE` attaches/re-anchors one). The command changes nothing
+//! and reports `dimdisassociate.already_non_associative`; a supplied payload is
 //! `dimdisassociate.payload`. Viewer-legal.
 //!
 //! # `QDIM`

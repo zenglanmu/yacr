@@ -347,6 +347,7 @@ pub(crate) fn dimension_sample() -> DimensionGeometry {
         display_child(),
         TextAlignH::Center,
         DisplaySource::Picture,
+        None,
     )
 }
 pub(crate) fn boundary_edges() -> Vec<BoundaryEdge> {

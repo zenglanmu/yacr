@@ -122,7 +122,9 @@ pub enum ExtendedCommandId {
     /// `DIMREASSOC`: restores the measured value to overridden dimension text
     /// (clears the stored text override on the selected dimensions; Work-only).
     DimReassoc,
-    /// `DIMREASSOCIATE`: the non-associative no-op report under its own code.
+    /// `DIMREASSOCIATE`: attach a bounded association record to one selected
+    /// dimension and re-anchor it to one selected CIRCLE/ARC source (R58; a
+    /// drawing write, no longer the non-associative no-op report).
     DimReassociate,
 
     // -- Wave 3: named refusals (app_extended_refusals3) ---------------------

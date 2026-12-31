@@ -193,6 +193,13 @@ impl Application {
                 &candidate,
                 &mut record,
             );
+            // R58: the shared write path also rebuilt/degraded any associated
+            // dimension; record its patch so one undo step restores both rows.
+            crate::app_drawing::dimension_rebind::append_undo_patches(
+                before.as_ref(),
+                &candidate,
+                &mut record,
+            );
         }
         let document = self
             .workspace
@@ -227,6 +234,13 @@ impl Application {
             .map(|document| document.drawing.clone())
         {
             crate::app_drawing::hatch_rebind::append_undo_patches(
+                before.as_ref(),
+                &candidate,
+                &mut record,
+            );
+            // R58: the shared write path also rebuilt/degraded any associated
+            // dimension; record its patch so one undo step restores both rows.
+            crate::app_drawing::dimension_rebind::append_undo_patches(
                 before.as_ref(),
                 &candidate,
                 &mut record,

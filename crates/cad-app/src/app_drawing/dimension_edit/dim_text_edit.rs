@@ -260,8 +260,11 @@ impl Application {
         Ok(report_outcome(vec![Diagnostic {
             object: None,
             code: "dimregen.non_associative".into(),
-            message: "DIMREGEN: this build stores non-associative dimensions; there is no \
-                      association to regenerate and nothing changed"
+            message: "DIMREGEN: this build records bounded associative dimensions only for \
+                      radial, diameter, arc-length and jogged large-radius subtypes and \
+                      regenerates them in the same transaction when their source CIRCLE/ARC \
+                      changes; DIMREGEN itself is a declared no-op and does not re-run the \
+                      rebuild; nothing changed"
                 .into(),
         }]))
     }
@@ -278,8 +281,9 @@ impl Application {
         Ok(report_outcome(vec![Diagnostic {
             object: None,
             code: "dimdisassociate.already_non_associative".into(),
-            message: "DIMDISASSOCIATE: every dimension in this build is already \
-                      non-associative; nothing changed"
+            message: "DIMDISASSOCIATE: this build records bounded associative dimensions but \
+                      DIMDISASSOCIATE is a declared no-op here and does not clear an \
+                      association record; nothing changed"
                 .into(),
         }]))
     }

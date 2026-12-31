@@ -246,6 +246,11 @@ impl Application {
                     document.drawing.as_ref(),
                     &mut outcome,
                 );
+                crate::app_drawing::dimension_rebind::extend_outcome_diagnostics(
+                    before.as_ref(),
+                    document.drawing.as_ref(),
+                    &mut outcome,
+                );
             }
         }
         Ok(outcome)

@@ -210,6 +210,37 @@ impl Application {
             }
         }
 
+        // R58: an associated dimension whose source CIRCLE/ARC also changes in
+        // this same STRETCH is rebuilt from the **post-stretch** source by the
+        // shared write path (`cad-db`'s `dimension_rebind` hook), so it must
+        // stay out of the staged batch: if it were staged here the hook would
+        // skip it and the dimension would follow the crossing window
+        // point-by-point instead of its source. Only the per-point `Stretch`
+        // action is dropped — a fully enclosed dimension moves rigidly with its
+        // source by the same translation (the hook skips staged ids and the
+        // association record is kept), and a dimension whose source is not
+        // edited keeps the ordinary direct dimension stretch.
+        let edited_entities: Vec<EntityId> = plan
+            .iter()
+            .filter(|(_, action)| !matches!(action, StretchAction::Unchanged(_)))
+            .map(|(owner, _)| *owner)
+            .collect();
+        plan.retain(|(owner, action)| {
+            if !matches!(action, StretchAction::Stretch) {
+                return true;
+            }
+            let Some(entity) = drawing.entity(*owner) else {
+                return true;
+            };
+            let SemanticGeometry::Dimension(dimension) = &entity.geometry else {
+                return true;
+            };
+            match dimension.assoc() {
+                Some(assoc) if edited_entities.contains(&assoc.source()) => false,
+                _ => true,
+            }
+        });
+
         // Build the updates (pure). A fully enclosed entity that cannot be
         // translated fails the whole command (never a partial success).
         let mut before_states: Vec<DbEntity> = Vec::new();
