@@ -1,4 +1,3 @@
-
 // The format-neutral import contract lives in `cad-connector-core`. These are
 // re-exported so every existing `cad_connector_acadrust::<Type>` path — and every
 // `use crate::<Type>` inside this crate — keeps working untouched.
@@ -21,6 +20,65 @@ pub(crate) fn dwg_read_options(limits: &ImportLimits) -> DwgReadOptions {
         // `password`, `defer_solid_reference_point` and `skip_roundtrip_data`
         // must not silently change what a read accepts or how it round-trips.
         ..DwgReadOptions::default()
+    }
+}
+
+/// Translate the reader's recovered diagnostics into import diagnostics.
+///
+/// acadrust's failsafe readers keep going after a damaged section and expose
+/// the damage through `ReadStats::diagnostics` / `recovered_errors` (for
+/// example `handles-damaged` on a DWG whose object map was zeroed). A read
+/// that returned a document and completed its stream is still not a clean
+/// success, so each recovered reader error becomes a named `import.read_*`
+/// diagnostic. The import report is the only place the host sees it.
+fn recovered_read_diagnostics(stats: &ReadStats) -> Vec<Diagnostic> {
+    let mut diagnostics: Vec<Diagnostic> = stats
+        .diagnostics
+        .iter()
+        .map(|diagnostic| {
+            let section = diagnostic
+                .section
+                .as_deref()
+                .map(|section| format!(" [{section}]"))
+                .unwrap_or_default();
+            Diagnostic {
+                object: None,
+                code: read_diagnostic_import_code(&diagnostic.code),
+                message: format!(
+                    "source read reported {} at {}{}: {}",
+                    diagnostic.code, diagnostic.stage, section, diagnostic.message
+                ),
+            }
+        })
+        .collect();
+    if diagnostics.is_empty() && stats.recovered_errors > 0 {
+        diagnostics.push(Diagnostic {
+            object: None,
+            code: "import.read_recovered".into(),
+            message: format!(
+                "source reader recovered from {} error(s); the decoded drawing may be incomplete",
+                stats.recovered_errors
+            ),
+        });
+    }
+    diagnostics
+}
+
+fn read_diagnostic_import_code(code: &str) -> String {
+    let normalized: String = code
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '_' {
+                character.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if normalized.is_empty() || normalized.chars().all(|character| character == '_') {
+        "import.read_recovered".into()
+    } else {
+        format!("import.read_{normalized}")
     }
 }
 
@@ -119,6 +177,32 @@ impl Importer for AcadrustImporter {
                 "drawing stream did not complete; file is truncated or corrupt".into(),
             ));
         }
+        // A recovered read error such as `handles-damaged` is not a clean
+        // success. When the reader decoded nothing usable, fail the import by
+        // name instead of publishing an empty drawing that merely looks whole.
+        if outcome.stats.recovered() && !outcome.stats.has_usable_drawing_data() {
+            let codes: Vec<&str> = outcome
+                .stats
+                .diagnostics
+                .iter()
+                .map(|diagnostic| diagnostic.code.as_str())
+                .collect();
+            let detail = if codes.is_empty() {
+                format!(
+                    "{} recovered reader error(s)",
+                    outcome.stats.recovered_errors
+                )
+            } else {
+                codes.join(", ")
+            };
+            return Err(CadError::CorruptData(format!(
+                "drawing read recovered from reader errors ({detail}) but decoded no usable \
+                 drawing data"
+            )));
+        }
+        // A recovered read that still produced usable data keeps going, but
+        // the report carries the source reader's diagnostics verbatim.
+        let recovered_diagnostics = recovered_read_diagnostics(&outcome.stats);
 
         // Read end: the document is parsed, so the total entity count is known.
         let entities_total = outcome.document.model_space_entities().count()
@@ -162,6 +246,14 @@ impl Importer for AcadrustImporter {
                         "{vendor_skipped} vendor record(s) skipped (truncated={vendor_truncated})"
                     ),
                 });
+            }
+            for diagnostic in recovered_diagnostics {
+                drawing.report.completeness = drawing
+                    .report
+                    .completeness
+                    .clone()
+                    .combine(Completeness::Partial(vec![diagnostic.message.clone()]));
+                drawing.report.diagnostics.push(diagnostic);
             }
             drawing
         })

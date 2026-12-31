@@ -368,12 +368,17 @@ fn a_uniform_two_d_polyline_header_width_is_imported_and_a_taper_is_not() {
     let mut uniform = acadrust::entities::Polyline2D::new();
     uniform.start_width = 0.4;
     uniform.end_width = 0.4;
-    uniform.add_vertex(acadrust::entities::Vertex2D::from_point(
-        acadrust::types::Vector2::new(0.0, 0.0),
-    ));
-    uniform.add_vertex(acadrust::entities::Vertex2D::from_point(
-        acadrust::types::Vector2::new(4.0, 0.0),
-    ));
+    // In a wide 2D POLYLINE a vertex whose width equals the header inherits
+    // it; an explicit zero is an override (acadrust 0.7.0 keeps it through
+    // DXF groups 40/41). The reader fills inherited widths in, so a uniform
+    // in-memory model carries the header width on every vertex.
+    for x in [0.0, 4.0] {
+        let mut vertex =
+            acadrust::entities::Vertex2D::from_point(acadrust::types::Vector2::new(x, 0.0));
+        vertex.start_width = 0.4;
+        vertex.end_width = 0.4;
+        uniform.add_vertex(vertex);
+    }
     let (geometry, completeness) = convert_entity(EntityType::Polyline2D(uniform));
     match geometry {
         SemanticGeometry::Polyline { width, .. } => assert!((width - 0.4).abs() < 1e-12),
@@ -384,12 +389,13 @@ fn a_uniform_two_d_polyline_header_width_is_imported_and_a_taper_is_not() {
     let mut tapered = acadrust::entities::Polyline2D::new();
     tapered.start_width = 0.4;
     tapered.end_width = 0.1;
-    tapered.add_vertex(acadrust::entities::Vertex2D::from_point(
-        acadrust::types::Vector2::new(0.0, 0.0),
-    ));
-    tapered.add_vertex(acadrust::entities::Vertex2D::from_point(
-        acadrust::types::Vector2::new(4.0, 0.0),
-    ));
+    for x in [0.0, 4.0] {
+        let mut vertex =
+            acadrust::entities::Vertex2D::from_point(acadrust::types::Vector2::new(x, 0.0));
+        vertex.start_width = 0.4;
+        vertex.end_width = 0.1;
+        tapered.add_vertex(vertex);
+    }
     let (geometry, completeness) = convert_entity(EntityType::Polyline2D(tapered));
     match geometry {
         SemanticGeometry::Polyline { width, .. } => assert_eq!(width, 0.0),

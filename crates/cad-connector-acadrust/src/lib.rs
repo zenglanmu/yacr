@@ -109,6 +109,8 @@ mod tests_acadrust_070;
 #[cfg(test)]
 mod tests_constraints;
 #[cfg(test)]
+mod tests_dxf_fidelity_r54;
+#[cfg(test)]
 mod tests_export_constraints;
 #[cfg(test)]
 mod tests_export_constraints_pierce_arc;
