@@ -323,8 +323,9 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
     .find(item => item.id === openMenu && item.variants?.length);
   const galleryKey = panel.gallery ? galleryMenuId(panel.id) : null;
   const galleryOpen = galleryKey !== null && openMenu === galleryKey;
+  const title = panelTitle(t, panel);
   return (
-    <section className="ribbon-panel" aria-label={panelTitle(t, panel)}>
+    <section className="ribbon-panel" aria-label={title}>
       <div className="ribbon-panel__body">
         {panel.gallery?.kind === 'layers' && palettesOffered(shell) ? (
           <RibbonLayerGallery
@@ -363,8 +364,8 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
           setOpenMenu={setOpenMenu}
         />
         {subgroups.map(group => (
-          <div key={group.id} className="ribbon-panel__subgroup" aria-label={t(group.titleKey)}>
-            <span className="ribbon-panel__subgroup-title">{t(group.titleKey)}</span>
+          <div key={group.id} className="ribbon-panel__subgroup" role="group" aria-label={t(group.titleKey)}>
+            <span className="ribbon-panel__subgroup-title" title={t(group.titleKey)}>{t(group.titleKey)}</span>
             <div className="ribbon-panel__subgroup-items">
               <RibbonItemGroups
                 panelId={group.id}
@@ -380,7 +381,7 @@ export function RibbonPanelView({ panel, openMenu, setOpenMenu }: PanelProps) {
         {openItem ? <VariantMenu item={openItem} onClose={() => setOpenMenu(null)} /> : null}
       </div>
       <footer className="ribbon-panel__title">
-        <span>{panelTitle(t, panel)}</span>
+        <span title={title}>{title}</span>
         {panel.launcher ? <PanelLauncher panel={panel} /> : null}
       </footer>
     </section>

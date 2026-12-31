@@ -92,8 +92,8 @@ test('the chord only claims the key when a real tab changes', async () => {
   const source = await readModule('domains/ui/DomainRibbonBand.tsx');
   assert.equal(
     (source.match(/event\.preventDefault\(\)/g) ?? []).length,
-    5,
-    'only the chord, below-only tab context menu, two float drag pointer handlers and the float handle keyboard handler claim events',
+    6,
+    'only the chord, below-only tab context menu, two float drag pointer handlers, the float handle keyboard handler and the tab strip arrow/Home/End handler claim events',
   );
 
   const chordStart = source.indexOf('const onKeyDown = (event: KeyboardEvent) => {');
@@ -132,7 +132,7 @@ test('the chord only claims the key when a real tab changes', async () => {
   );
 
   const keyStart = source.indexOf('const keyRibbonFloatMove');
-  const keyEnd = source.indexOf('// One tab strip', keyStart);
+  const keyEnd = source.indexOf('// Left/Right walk the rendered strip', keyStart);
   assert.ok(keyStart > 0 && keyEnd > keyStart, 'the float handle keyboard handler slice is present');
   const keys = source.slice(keyStart, keyEnd);
   assert.equal(
@@ -147,6 +147,21 @@ test('the chord only claims the key when a real tab changes', async () => {
   assert.ok(keyUnhandled >= 0 && keyUnhandled < keyPrevent, 'unhandled keys keep their default action');
   assert.ok(keys.indexOf('event.stopPropagation();') > keyPrevent, 'the handled key also stops bubbling to the tab chord');
   assert.ok(source.includes("visibleTabs.find(entry => entry.id === activeId)?.id ?? visibleTabs[0]?.id ?? ''"));
+
+  const tabKeysStart = source.indexOf('const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {');
+  const tabKeysEnd = source.indexOf('// One tab strip', tabKeysStart);
+  assert.ok(tabKeysStart > 0 && tabKeysEnd > tabKeysStart, 'the tab strip keyboard handler slice is present');
+  const tabKeys = source.slice(tabKeysStart, tabKeysEnd);
+  assert.equal(
+    (tabKeys.match(/event\.preventDefault\(\)/g) ?? []).length,
+    1,
+    'the horizontal tab strip claims arrow/Home/End exactly once',
+  );
+  const tabUnhandled = tabKeys.indexOf('if (next === null) return;');
+  const tabPrevent = tabKeys.indexOf('event.preventDefault();');
+  assert.ok(tabUnhandled >= 0 && tabUnhandled < tabPrevent, 'unrelated keys keep their default action');
+  assert.ok(tabKeys.includes("if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;"),
+    'modified chords stay with the shell and the Ctrl+Page chord');
 });
 
 test('the chord cycles over the shared visibility snapshot, not component state', async () => {

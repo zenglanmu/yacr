@@ -149,8 +149,9 @@ test('the 32px large glyph plus a two-line label fits the unchanged 97px band', 
     largeButtonHeight <= bodyHeight,
     `large button needs ${largeButtonHeight}px inside a ${bodyHeight}px panel body`,
   );
-  const smallGridHeight = m.smallRows * 20 + (m.smallRows - 1) * m.smallGap.row;
-  assert.ok(smallGridHeight <= bodyHeight, `three 20px rows (${smallGridHeight}px) fit ${bodyHeight}px`);
+  assert.ok(m.smallRowHeight >= 22, 'each small row meets the 22px touch floor');
+  const smallGridHeight = m.smallRows * m.smallRowHeight + (m.smallRows - 1) * m.smallGap.row;
+  assert.ok(smallGridHeight <= bodyHeight, `three ${m.smallRowHeight}px rows (${smallGridHeight}px) fit ${bodyHeight}px`);
   // The band token itself is still the sampled 97px; no shared geometry moved.
   assert.equal(m.ribbonH, 97);
 });

@@ -231,6 +231,24 @@ export function tabLabel(t: Translator, tab: { readonly label?: string; readonly
   return tab.label ?? t(tab.labelKey);
 }
 
+/**
+ * The next tab index for a horizontal tablist key, or `null` for any key the
+ * tab strip does not own.
+ *
+ * ArrowRight/ArrowLeft wrap around the ends; Home/End jump to the first/last
+ * tab. The renderer keeps focus and the selected tab in step (roving
+ * `tabIndex`), so the key must be claimed only when a real index results.
+ */
+export function ribbonTabStep(count: number, index: number, key: string): number | null {
+  if (!Number.isInteger(count) || count <= 0) return null;
+  if (!Number.isInteger(index) || index < 0 || index >= count) return null;
+  if (key === 'ArrowRight') return (index + 1) % count;
+  if (key === 'ArrowLeft') return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
 /** The refusal sentence of a pending item (see [`itemLabel`]). */
 export function pendingLabel(
   t: Translator,

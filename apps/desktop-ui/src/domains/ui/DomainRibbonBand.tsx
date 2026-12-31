@@ -31,7 +31,7 @@ import {
   pageRibbon,
   useRibbonOverflow,
 } from '../../components/Ribbon.tsx';
-import { offeredPanels, tabLabel } from '../../ribbon/ribbon-model.ts';
+import { offeredPanels, ribbonTabStep, tabLabel } from '../../ribbon/ribbon-model.ts';
 import { ribbonCueReserve } from '../../ribbon/ribbon-overflow.ts';
 import type { RibbonTab } from '../../ribbon/ribbon-model.ts';
 import { isTextEntryTarget } from '../../defaults.ts';
@@ -431,6 +431,21 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
     event.stopPropagation();
     setRibbonFloatPosition(next.x, next.y);
   };
+  // Left/Right walk the rendered strip (wrapping) and Home/End jump to the
+  // ends. Activating through the target button's own click keeps the BIM File
+  // backstage capture and normal tab selection on exactly one path.
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const strip = event.currentTarget.parentElement;
+    if (strip === null) return;
+    const buttons = Array.from(strip.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const next = ribbonTabStep(buttons.length, buttons.indexOf(event.currentTarget), event.key);
+    if (next === null) return;
+    event.preventDefault();
+    const target = buttons[next];
+    target.focus();
+    target.click();
+  };
   // One tab strip, rendered before or after the band depending on the profile.
   const tabStrip = (
     <div key="tab-strip" className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
@@ -440,6 +455,8 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
           type="button"
           role="tab"
           aria-selected={entry.id === active.id}
+          tabIndex={entry.id === active.id ? 0 : -1}
+          title={tabLabel(t, entry)}
           className={['ribbon-tab', entry.accent ? 'is-accent' : '', entry.contextual ? 'is-contextual' : '', entry.id === active.id ? 'is-active' : ''].filter(Boolean).join(' ')}
           onClickCapture={event => {
             if (!isBackstageTab(entry) && !backstageOpen) return;
@@ -449,6 +466,7 @@ export function DomainRibbonBand({ tabs, tabsPosition = 'above', showCustomTabs 
             setActiveId(current => nextRibbonActiveTab(current, entry));
           }}
           onClick={() => { setOpenMenu(null); setActiveId(entry.id); }}
+          onKeyDown={onTabKeyDown}
           onContextMenu={event => {
             if (!below) return;
             event.preventDefault();

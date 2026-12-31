@@ -38,7 +38,7 @@ import { useI18n, useShell } from '../context.ts';
 import type { ShellValue } from '../context.ts';
 import type { RibbonItem, RibbonPanel } from '../ribbon/ribbon-model.ts';
 import type { Translator } from '../i18n.ts';
-import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitle, RIBBON_TABS, ribbonTab, tabLabel } from '../ribbon/ribbon-model.ts';
+import { itemLabel, offeredItems, offeredPanels, panelLauncherCommand, panelTitle, RIBBON_TABS, ribbonTab, ribbonTabStep, tabLabel } from '../ribbon/ribbon-model.ts';
 import { contextualTextTab } from '../ribbon/contextual-text.ts';
 import { contextualHatchTab } from '../ribbon/contextual-hatch.ts';
 import {
@@ -186,6 +186,22 @@ export function Ribbon() {
       document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [openMenu]);
+  // Left/Right move along the rendered strip (wrapping) and Home/End jump to
+  // its ends. Only the focused tab claims the key; focus follows the selected
+  // tab so the roving tabIndex and aria-selected always agree.
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const next = ribbonTabStep(tabs.length, index, event.key);
+    if (next === null) return;
+    event.preventDefault();
+    setOpenMenu(null);
+    shell.setRibbonTab(tabs[next].id);
+    const strip = event.currentTarget.parentElement;
+    const nextButton = strip === null
+      ? null
+      : Array.from(strip.querySelectorAll<HTMLButtonElement>('[role="tab"]'))[next] ?? null;
+    nextButton?.focus();
+  };
   return (
     <div className={[
       'region', 'region--ribbon', 'ribbon', 'app-region',
@@ -196,19 +212,22 @@ export function Ribbon() {
         <RibbonMenuBar tabs={tabs} onMenuOpenChange={setMenubarOpen} />
       ) : (
         <div className="ribbon__tabs" role="tablist" aria-label={t('ribbon.tabs_label')}>
-          {tabs.map(entry => (
+          {tabs.map((entry, index) => (
             <button
               key={entry.id}
               type="button"
               role="tab"
-              aria-selected={entry.id === shell.ribbonTab}
+              aria-selected={entry.id === tab.id}
+              tabIndex={entry.id === tab.id ? 0 : -1}
+              title={tabLabel(t, entry)}
               className={[
                 'ribbon-tab',
                 entry.accent ? 'is-accent' : '',
                 entry.contextual ? 'is-contextual' : '',
-                entry.id === shell.ribbonTab ? 'is-active' : '',
+                entry.id === tab.id ? 'is-active' : '',
               ].filter(Boolean).join(' ')}
               onClick={() => { setOpenMenu(null); shell.setRibbonTab(entry.id); }}
+              onKeyDown={event => onTabKeyDown(event, index)}
               onContextMenu={ribbonTabMenu.onContextMenu}
             >
               {tabLabel(t, entry)}
