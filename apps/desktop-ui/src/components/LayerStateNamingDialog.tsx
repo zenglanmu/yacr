@@ -28,6 +28,40 @@ function titleKey(mode: LayerStateNamingMode): string {
   return 'layers.states.rename_title';
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    event.stopPropagation();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const active = document.activeElement;
+  const inside = active !== null && active !== node && node.contains(active);
+  if (event.shiftKey && (!inside || active === first)) {
+    event.preventDefault();
+    event.stopPropagation();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    event.preventDefault();
+    event.stopPropagation();
+    first.focus({ preventScroll: true });
+  }
+}
+
 export function LayerStateNamingDialog({
   mode,
   subjectName,
@@ -39,6 +73,7 @@ export function LayerStateNamingDialog({
   onClose,
 }: LayerStateNamingDialogProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
   const descriptionRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState(
@@ -46,16 +81,30 @@ export function LayerStateNamingDialog({
   );
   const [description, setDescription] = useState(initialDescription ?? '');
   useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (mode === 'update') {
       descriptionRef.current?.focus?.();
-      return;
+    } else {
+      nameRef.current?.focus?.();
+      if (mode === 'rename') nameRef.current?.select?.();
     }
-    nameRef.current?.focus?.();
-    if (mode === 'rename') nameRef.current?.select?.();
+    return () => {
+      if (previous === null || !document.contains(previous)) return;
+      try {
+        previous.focus({ preventScroll: true });
+      } catch {
+        // The opener may have unmounted with its owner.
+      }
+    };
   }, [mode]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Tab') {
+        trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
       if (!busy) onClose();
@@ -90,10 +139,13 @@ export function LayerStateNamingDialog({
       }}
     >
       <section
+        ref={dialogRef}
         className="layer-states__sub"
         role="dialog"
         aria-modal="true"
         aria-labelledby="layer-state-naming-title"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
       >
         <header className="layer-states__head">
           <h2 id="layer-state-naming-title">
@@ -111,7 +163,7 @@ export function LayerStateNamingDialog({
           {mode === 'update' ? (
             <div className="layer-states__sub-field">
               <span className="layer-states__name-label">{t('layers.states.name_label')}</span>
-              <p className="layer-states__row-name">{subjectName ?? ''}</p>
+              <p className="layer-states__row-name" title={subjectName ?? undefined}>{subjectName ?? ''}</p>
             </div>
           ) : null}
           {mode === 'new' ? (
@@ -133,7 +185,7 @@ export function LayerStateNamingDialog({
           ) : null}
           {mode === 'rename' ? (
             <label className="layer-states__sub-field">
-              <span className="layer-states__name-label">
+              <span className="layer-states__name-label" title={subjectName ?? undefined}>
                 {t('layers.states.rename_label', { name: subjectName ?? '' })}
               </span>
               <input
@@ -167,6 +219,7 @@ export function LayerStateNamingDialog({
             </label>
           ) : null}
           {error ? <p className="layer-states__error" role="alert">{error}</p> : null}
+          {busy ? <p className="layer-states__busy" role="status">{t('layers.states.busy')}</p> : null}
           <div className="layer-states__sub-actions">
             <Button
               type="submit"

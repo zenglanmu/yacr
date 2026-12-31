@@ -5,7 +5,7 @@
 // attributes. The dialog performs no write (OK and Cancel both close it); the
 // Restore mask bits are shown as read-only checkboxes and are edited in the
 // manager through New/Update.
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -24,6 +24,40 @@ export interface LayerStateEditDialogProps {
   readonly onClose: () => void;
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    event.stopPropagation();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const active = document.activeElement;
+  const inside = active !== null && active !== node && node.contains(active);
+  if (event.shiftKey && (!inside || active === first)) {
+    event.preventDefault();
+    event.stopPropagation();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    event.preventDefault();
+    event.stopPropagation();
+    first.focus({ preventScroll: true });
+  }
+}
+
 function hexColor(rgb: readonly number[]): string {
   const channel = (value: number): string => {
     const clamped = Number.isFinite(value) ? Math.max(0, Math.min(255, Math.round(value))) : 0;
@@ -34,15 +68,35 @@ function hexColor(rgb: readonly number[]): string {
 
 export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const okRef = useRef<HTMLButtonElement | null>(null);
   const layers = row.layers ?? [];
   const mask = row.restoreMask ?? LAYER_STATE_MASK_ALL;
   const spaceKey = layerStateSpaceLabelKey(row.spaceRaw);
 
-  // The shell owns Escape while it is open (the manager's handler stands down);
+  // Focus starts on OK and returns to the opener on close. The shell owns
+  // Escape/Tab while this dialog is open (the manager's handler stands down);
   // stopPropagation keeps the key from cancelling a tool behind both dialogs.
   useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (okRef.current ?? dialogRef.current)?.focus({ preventScroll: true });
+    return () => {
+      if (previous === null || !document.contains(previous)) return;
+      try {
+        previous.focus({ preventScroll: true });
+      } catch {
+        // The opener may have unmounted with its owner.
+      }
+    };
+  }, []);
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Tab') {
+        trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -73,10 +127,12 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
+        ref={dialogRef}
         className="layer-states layer-states--edit"
         role="dialog"
         aria-modal="true"
         aria-labelledby="layer-state-edit-title"
+        tabIndex={-1}
       >
         <header className="layer-states__head">
           <h2 id="layer-state-edit-title"><Icon name="layers" size={15} />{t('layers.states.edit_title')}</h2>
@@ -90,7 +146,7 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
         <div className="layer-states__body">
           <fieldset className="layer-states__group">
             <legend>{t('layers.states.edit_metadata_group')}</legend>
-            <p className="layer-states__row-name">{row.name}</p>
+            <p className="layer-states__row-name" title={row.name}>{row.name}</p>
             <dl className="layer-states__details">
               <dt>{t('layers.states.description_label')}</dt>
               <dd>{row.description || '—'}</dd>
@@ -191,7 +247,7 @@ export function LayerStateEditDialog({ row, onClose }: LayerStateEditDialogProps
         </div>
         <footer className="layer-states__footer">
           <span className="layer-states__spacer" />
-          <Button variant="ghost" size="xs" autoFocus onClick={onClose}>
+          <Button ref={okRef} variant="ghost" size="xs" onClick={onClose}>
             {t('layers.states.ok')}
           </Button>
           <Button variant="ghost" size="xs" onClick={onClose}>
