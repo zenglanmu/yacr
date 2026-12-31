@@ -129,18 +129,19 @@ pub(crate) fn viewbase_and_viewproj_refuse_bad_forms_by_name() {
                 "{command} {argument}: expected {expected}, got {error}"
             );
         }
-        for (argument, expected) in [
-            ("FRONT SCALE 0", "viewbase.scale"),
-            ("FRONT SCALE -1", "viewbase.scale"),
-            ("FRONT SCALE NaN", "viewbase.scale"),
-            ("FRONT SCALE inf", "viewbase.scale"),
-            ("FRONT SCALE 1000.5", "viewbase.scale"),
-            ("FRONT SCALE abc", "viewbase.scale"),
-            ("ISO SCALE 0", "viewbase.scale"),
+        for argument in [
+            "FRONT SCALE 0",
+            "FRONT SCALE -1",
+            "FRONT SCALE NaN",
+            "FRONT SCALE inf",
+            "FRONT SCALE 1000.5",
+            "FRONT SCALE abc",
+            "ISO SCALE 0",
         ] {
+            let expected = format!("{code}.scale");
             let error = viewbase_parse(&session, command, argument).unwrap_err();
             assert!(
-                error.contains(expected),
+                error.contains(&expected),
                 "{command} {argument}: expected {expected}, got {error}"
             );
         }

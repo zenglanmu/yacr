@@ -559,6 +559,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "CURTAINGRID",
             // Round-52 BIM assembly view.
             "ASSEMBLYVIEW",
+            "VIEWBASE",
+            "VIEWPROJ",
         ]
     );
     assert_eq!(

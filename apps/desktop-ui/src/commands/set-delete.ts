@@ -372,10 +372,19 @@ const SOURCE_VIEW_DIRECTIONS: readonly string[] = [
 function isSourceViewArgument(argument: string, directions: readonly string[]): boolean {
   const parts = tokens(argument);
   if (parts.length === 0) return false;
-  if (!directions.includes(parts[0].toUpperCase())) return false;
+  // The direction and the options may appear in any order; the direction token
+  // must appear exactly once.
+  const directionIndex = parts.findIndex(part => directions.includes(part.toUpperCase()));
+  if (directionIndex < 0) return false;
+  if (parts.some((part, index) =>
+    index !== directionIndex && directions.includes(part.toUpperCase()))) return false;
   let seenScale = false;
   let seenHidden = false;
-  for (let index = 1; index < parts.length; ) {
+  for (let index = 0; index < parts.length; ) {
+    if (index === directionIndex) {
+      index += 1;
+      continue;
+    }
     const keyword = parts[index].toUpperCase();
     if (keyword === 'HIDDEN') {
       if (seenHidden) return false;

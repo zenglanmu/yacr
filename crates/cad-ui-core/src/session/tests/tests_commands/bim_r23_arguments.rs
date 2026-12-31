@@ -51,12 +51,12 @@ fn round26_selector_is_canonical_work_only_and_admitted_for_arguments() {
         "the command id owns exactly one table row"
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 8..ARGUMENT_SELECTORS.len() - 7],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 10..ARGUMENT_SELECTORS.len() - 9],
         &[ASSEMBLY_SELECTOR][..],
         "the round-26 selector is appended last"
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 9..ARGUMENT_SELECTORS.len() - 8],
+        &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 11..ARGUMENT_SELECTORS.len() - 10],
         &["PROJECTINFO"][..],
         "the round-25 selector stays directly before it"
     );

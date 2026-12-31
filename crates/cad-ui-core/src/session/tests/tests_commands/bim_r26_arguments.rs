@@ -102,42 +102,45 @@ fn round31_mullion_is_canonical_work_only_and_admitted_for_arguments() {
 fn round31_selector_is_appended_after_assembly_rename() {
     let len = ARGUMENT_SELECTORS.len();
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 3..len - 1],
+        &ARGUMENT_SELECTORS[len - 5..len - 3],
         &[MULLIONH_SELECTOR, CURTAINGRID_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 4..len - 3],
+        &ARGUMENT_SELECTORS[len - 6..len - 5],
         &[MULLION_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 5..len - 4],
+        &ARGUMENT_SELECTORS[len - 7..len - 6],
         &[ASSEMBLYRENAME_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 6..len - 5],
+        &ARGUMENT_SELECTORS[len - 8..len - 7],
         &[ASSEMBLYLIST_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 7..len - 6],
+        &ARGUMENT_SELECTORS[len - 9..len - 8],
         &[ASSEMBLYDELETE_SELECTOR][..]
     );
-    assert_eq!(&ARGUMENT_SELECTORS[len - 8..len - 7], &["ASSEMBLY"][..]);
-    assert_eq!(&ARGUMENT_SELECTORS[len - 9..len - 8], &["PROJECTINFO"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 10..len - 9], &["ASSEMBLY"][..]);
+    assert_eq!(
+        &ARGUMENT_SELECTORS[len - 11..len - 10],
+        &["PROJECTINFO"][..]
+    );
 }
 
 #[test]
 fn round45_curtaingrid_selector_is_appended_last() {
     let len = ARGUMENT_SELECTORS.len();
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 2..len - 1],
+        &ARGUMENT_SELECTORS[len - 4..len - 3],
         &[CURTAINGRID_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 3..len - 2],
+        &ARGUMENT_SELECTORS[len - 5..len - 4],
         &[MULLIONH_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 4..len - 3],
+        &ARGUMENT_SELECTORS[len - 6..len - 5],
         &[MULLION_SELECTOR][..]
     );
 }

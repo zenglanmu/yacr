@@ -283,3 +283,8 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 
 - GEOGRAPHICLOCATION typed 命令（report/SET/RESET，georeference 整槽 + 历史 lane）；MLEADER 样条引线路径；Fields 嵌套子字段导出；DIMASSOC 0/1/2 + DIMREGEN/DIMDISASSOCIATE 真实写；标注文字格式补全（minor 126：DIMTOLJ/DIMFRAC/DIMLUNIT/DIMALTU/角度公差/英尺英寸零抑制）；SPLINEDIT ELEVATE；导航 pinch/指针手势历史边界；SLICE/INTERFERE 前端 UI（选择门槛/分步提示/interfereCreate 开关，i18n 11544）。
 - 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；VIEWBASE 模型文档视图；跨表 field 引用；`-WBLOCK` 交互/`IMPORT`；`DIMASSOC` 对象图（DXF/DWG `ACAD_DIMASSOC`）；DIMOVERRIDE 文法放宽。
+
+## 11. Round 60 进展（2027-01-01，8 条并行 lane）
+
+- VIEWBASE/VIEWPROJ/VIEWUPDATE 有界模型文档视图（minor 128，视图记录表）；HPGAPTOL 间隙容差 + HATCH 边界桥接；DIMOVERRIDE 消费变量全集；MLEADER 多顶点创建（SPLINE 真 B-spline）；SLICE 平面选项（XY/YZ/ZX/Zaxis/View）；DIMJOGLINE/DIMBREAK 真实记录（minor 127）；AcDiesel 字段求值（对齐上游 0.7.0）；cad_status toolParameters 投影。
+- 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；VIEWDETAIL/VIEWSECTION 模型文档细节/剖视；跨表 field 引用；`-WBLOCK`/`IMPORT` 交互；`DIMASSOC` 对象图（DXF/DWG `ACAD_DIMASSOC`）；SLICE Object/Surface 平面；HPGAPTOL 头/DXF 往返与 HATCHEDIT 桥接；MLEADER 交互多顶点/逐点编辑。

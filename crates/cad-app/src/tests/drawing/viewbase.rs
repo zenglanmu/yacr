@@ -90,7 +90,10 @@ fn viewbase_creates_a_base_view_from_a_selected_line() {
 
     let label = paper_label(&app, layout, "VIEWBASE FRONT").expect("VIEWBASE FRONT paper label");
     assert_eq!(label.layer, LayerId(0));
-    assert_eq!(label.draw_order, 7100);
+    assert_eq!(
+        label.draw_order, 7101,
+        "VIEW_LABEL_ORDER + the first view number"
+    );
     assert!(matches!(label.geometry, SemanticGeometry::Text { .. }));
 
     let row = drawing(&app).layout(layout).expect("layout").clone();

@@ -1,28 +1,15 @@
 //! R60 `DIMJOGLINE` / `DIMBREAK` contracts: real bounded writes on a linear or
 //! aligned dimension, the persisted records, the derived display geometry and
-//! every named refusal.
-//!
-//! Pinned here:
-//!
-//! * `DIMJOGLINE ADD <x> <y>` projects the point onto the dimension line and
-//!   stores one jog (height = the style arrow size; fallback `1.0`); the display
-//!   gains a raised rectangular jog symbol; measurement and text are unchanged;
-//!   a repeated ADD overwrites, an identical ADD / REMOVE-without-jog is the
-//!   named no-op; a point outside the dimension line is `dimjogline.outside`;
-//! * `DIMJOGLINE REMOVE` clears the record; undo/redo restore it;
-//! * `DIMBREAK` with one dimension + crossing LINE/POLYLINE/CIRCLE/ARC records a
-//!   fixed-width gap (1.0 drawing unit) on the drawn dimension/extension lines
-//!   and the display lines are split at the gap; the crossing entities are never
-//!   modified; measurement/text are unchanged; multiple crossings and multiple
-//!   target lines accumulate; a new overlapping gap replaces the old one on its
-//!   target line; with only the dimension selected every break is removed;
-//! * no intersection (`dimbreak.no_intersection`), an unsupported crossing type
-//!   (`dimbreak.unsupported_object`), another space (`dimbreak.space`), two
-//!   dimensions (`dimbreak.selection`) and a non-linear dimension
-//!   (`dimbreak.unsupported_kind`) are named refusals that write nothing;
-//! * both commands are Work-only (Viewer is refused by the shared gate);
-//! * the decoration records survive a snapshot → reopen round trip and a MOVE
-//!   transform.
+//! every named refusal. `DIMJOGLINE ADD <x> <y>` projects the point onto the
+//! dimension line and stores one jog (height = the style arrow size; fallback
+//! `1.0`); the display gains a raised rectangular jog symbol; measurement and
+//! text are unchanged; repeated ADD overwrites, an identical ADD /
+//! REMOVE-without-jog is the named no-op. `DIMBREAK` records fixed-width gaps
+//! (1.0 unit) on the drawn dimension/extension lines at the crossings with
+//! selected LINE/POLYLINE/CIRCLE/ARC entities; the display lines are split at
+//! the gap and the crossing entities are never modified; with only the
+//! dimension selected every break is removed. Both commands are Work-only; the
+//! records survive a snapshot reopen round trip and a MOVE transform.
 
 #![allow(unused_imports, unused_macros)]
 use super::dimension_edit::{ent, p3, standard_style, synthesized};
@@ -95,6 +82,12 @@ fn fixture(crossings: Vec<DbEntity>) -> (Application, SessionState) {
     .unwrap();
     b.insert_dim_style(cad_db::DimStyle::standard_metric(DimStyleId(0)))
         .unwrap();
+    b.insert_layout(cad_db::Layout {
+        id: LayoutId(1),
+        name: "Sheet1".into(),
+        viewports: Vec::new(),
+    })
+    .unwrap();
     b.insert_entity(ent(DIM, dim_linear(), 0)).unwrap();
     b.insert_entity(ent(DIM_RADIAL, dim_radial(), 1)).unwrap();
     b.insert_entity(ent(DIM_ALIGNED, dim_aligned(), 2)).unwrap();
@@ -747,7 +740,7 @@ fn dimbreak_with_only_the_dimension_removes_all_breaks_and_rejects_bad_inputs_by
     .unwrap_err();
     let text = format!("{error}");
     assert!(text.contains("dimbreak.unsupported_object"), "{text}");
-    assert!(text.contains("POINT"), "{text}");
+    assert!(text.contains("AcDbPoint"), "{text}");
 
     // Crossing in another space.
     select_ids(&mut session, &[DIM, LINE_PAPER]);

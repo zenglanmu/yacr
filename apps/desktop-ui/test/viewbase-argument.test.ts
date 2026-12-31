@@ -71,7 +71,7 @@ test('typed VIEWBASE/VIEWPROJ lines are admitted; malformed or bare-argument lin
   for (const [typed, expected] of [
     ['VIEWBASE FRONT', 'VIEWBASE FRONT'],
     ['viewbase front', 'VIEWBASE FRONT'],
-    ['  VIEWBASE  top  scale  2  hidden ', 'VIEWBASE   TOP   SCALE   2   HIDDEN'],
+    ['  VIEWBASE  top  scale  2  hidden ', 'VIEWBASE  TOP  SCALE  2  HIDDEN'],
     ['VIEWPROJ ISO SCALE 0.5', 'VIEWPROJ ISO SCALE 0.5'],
     ['viewproj dimetric hidden', 'VIEWPROJ DIMETRIC HIDDEN'],
   ]) {

@@ -1066,10 +1066,10 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   INTERFERENCECHECK 的 AABB/精确布尔/质量属性/4 对预算/`interference.*` 语义，前缀 `INTERFERE:`）；`interfereCreate` 工具参数（`ToolParameter::InterfereCreate`，Flag 默认 false）为真时
   每个正体积重叠对新建 `AcDb3dSolid`（layer/space/显示属性沿用对中第一个实体，一条事务/一步撤销，`interference.created`）；`-INTERFERE` 仍拒绝（提示未建模）。`SLICE` 从拒绝变为
   `DrawToolKind::Slice` 交互捕获（选恰一个精确闭合实体 → 拾取 3 个平面点；`CommandPayload::Points`）：用两侧半空间大盒与源 B-rep 精确 Intersect 得两半，替换源实体、沿用 layer/space/显示属性，
-  一条事务/一步撤销/redo；`slice.*` 具名拒绝（不共线/不相交/相切/非实体/非闭合/无精确 B-Rep/无 modeler/busy）；仅三点平面（Faces/Surface/Zaxis/View/XY/YZ/ZX 未实现）。
+  一条事务/一步撤销/redo；`slice.*` 具名拒绝（不共线/不相交/相切/非实体/非闭合/无精确 B-Rep/无 modeler/busy）；**R60** 起另支持 `XY`/`YZ`/`ZX`/`Zaxis`/`View` 平面选项（`Object`/`Surface` 仍未实现），见下。
   `RefusalId::ALL` 303→302、`ExtendedCommandId::ALL` +1（末尾 Interfere）、`DrawToolKind::ALL` 80→81（Slice）、`ToolParameter::COUNT` 71→72（InterfereCreate 槽位 71）；
   前端 `extended-wave14/17`/`mechanical-catalog`/`ui-copy-clean-batch7`/catalog 行/`draw.kind.interfere` 标签改为 zh「干涉」/en「Interfere」；无 `ARGUMENT_COMMANDS` 项新增。
-  **R59** 已补 `draw.slice` 分步提示/选择门槛与 `interfereCreate` 状态栏开关（本地已接受写回显，见下）；mesh/无 modeler/忙/内核拒绝沿用 `interference.candidate` 报告并跳过创建。真实 solidcore 体积/切分契约在
+  **R59** 已补 `draw.slice` 分步提示/选择门槛与 `interfereCreate` 状态栏开关（**R60** 改以 `cad_status.toolParameters` 权威回显，见下）；mesh/无 modeler/忙/内核拒绝沿用 `interference.candidate` 报告并跳过创建。真实 solidcore 体积/切分契约在
   `cad-cli-tools/tests/solid_interfere_slice.rs`（4 项）。
 - **命名图层状态 DXF/DWG 往返**：导入 `ACAD_LAYERSTATES` 字典 → `DocumentLayerStates`（名称/description/mask/隐藏/当前层/层行 on/frozen/locked/plot/new-vp/color/linetype/lineweight/plot_style/
   transparency→opacity/xref_dependent；符号色/颜色簿、ByBlock 线宽、None/符号透明度、缺失层/重名/超 32/非法名整条跳过并 `import.layer_state_*` 具名）；导出写入
@@ -1101,6 +1101,30 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **SPLINEDIT ELEVATE**：`SPLINEDIT ELEVATE [<new_degree>]` 真实精确 NURBS 升阶（degree 2..=8，默认 +1；Boehm 分段→每段升阶→重组→逆 Boehm 降重数；clamped/内部重数/闭合/有理权重/全 1 简写/z/首末点保持；控制点 ≤1024；`splinedit.degree`/`max_degree`/`point_budget`/`invalid_definition`/`not_clamped` 拒绝零写入；一事务/一步撤销；`FIT` 仍拒绝）；前端 grammar/parser 仅扩展 ELEVATE 参数，计数不变。
 - **导航手势历史边界**：`probe_input` kind pinch 新增可选 `phase begin|update|end`（`pinch.unknown_phase` 拒绝未知；无 phase 旧行为逐字不变：gtk 原生触控板仍不记历史）；一次带相位 pinch 合并为一段 `VIEWBACK`/`VIEWFORWARD` 历史（首个真实变化记手势前视图；空/无变化不记；`end` 不动相机；`begin` 先关旧段；`update` 无 begin 自动开段；cancel/blur/pointercancel/lost capture 结束段并保留已生效视图与历史）；pan/orbit 指针拖动由 pointer_up 自括（两次 drag 两段）；`ctrl`+wheel 500ms 静默合成 pinch 段；离散 zoom 各记一段；wheel 刻度不记；前端 `input.ts` 发 begin/update/end、`input-lane.ts` 合并边界；`Application::zoom_at` 增加 session 参数；`NavigationStepKind::Pinch`；文档 coverage 增补。
 - **SLICE/INTERFERE 前端 UI**：选择门槛 `SLICE` min 1、`INTERFERE` min 2（`gating-selection.ts`；上限仍宿主）；`draw.slice` 分步提示（选实体→3 点→ready；`toolStepPromptKey` 第二参 selection 计数）；新键 `tool.draw.slice`、`tool.prompt.slice.*`；`interfereCreate` 会话工具参数 spec/owner + 状态栏 Flag 开关（`cad_set_tool_parameter` 线协议；**回显仅本地已接受写**，宿主无投影，刷新回默认真实值可能与会话不同）；新增 8 个 i18n 键（tool.draw.slice、tool.prompt.slice.select_solid/first_point/second_point/third_point/ready、status.tool_parameter.interfere_create(.hint)）；i18n 11535→11544（含 DIMASSOC desc +1）；44 个 UI 计数文件同步 11544；`TOOL_PARAMETER_SPECS` 66→67。
+
+### Round 60：VIEWBASE、HPGAPTOL、DIMOVERRIDE、MLEADER 多顶点、SLICE 平面选项、DIMJOGLINE/DIMBREAK、AcDiesel、工具参数投影（2027-01-01）
+
+> 8 条并行 lane；验证记录 `docs/validation-round60-2027-01-01.md`（各 lane 另有 `docs/validation-*-r60.md`）。合成/契约证据。
+
+- **VIEWBASE / VIEWPROJ / VIEWUPDATE（模型文档视图，minor 128）**：`VIEWBASE <方向> [SCALE <factor>] [HIDDEN]`（方向/选项任意顺序）从选中模型空间顶层精确实体/曲线在活动图纸生成记录基础视图
+  `VIEW_BASE_<n>`（HIDDEN 另建 `DASHED` 隐藏层；非 HIDDEN 走 DRAWVIEW 精确投影、HIDDEN 走 MAKE2D HLR 仅所选源），paper viewport/标签，一条事务/一步撤销；`VIEWPROJ <方向> [SCALE] [HIDDEN]` 从父记录源实体按新方向重新投影
+  （`VIEW_PROJ_<n>`）；`VIEWUPDATE`（payload-free）按各记录源当前几何重建复制层派生实体（保留 layer/viewport/标签/布局；缺失/非精确源具名跳过；预算超限整命令拒绝零写入）；记录表
+  `tables/drawing-view-records.json`（严格解码，**minor 128** + 读门；`document_minor` 先 128 后 127…）；不接受 Mesh/块/文本源；无自动关联更新（手动 VIEWUPDATE）；非 source-view 布局拒绝；`VIEWDETAIL`/`VIEWSECTION`
+  仍具名拒绝（不委托 DETAILVIEW/SECTIONVIEW）；`ARGUMENT_COMMANDS` 434→436（末尾追加，前端在 DETAILVIEW 后插）、`CommandId` 466→469、`RefusalId` 301→298；`ViewBase/ViewProjection/ViewUpdate` 三个新命令 Work-only；未加 draw.kind.* i18n 键/catalog/ribbon。
+- **HPGAPTOL 间隙容差（sysvar 闭集 63→64）**：`HPGAPTOL` 非负十进制实数（默认 0.0；`SETVAR`/`SYSVDLG`/`SYSVARMONITOR`；根偏好 `hpgapTol`，`ROOT_PREFERENCE_KEYS` 20→21；无 .ymodel minor/header 往返）；HATCH/HATCHPOINT/Pick points/GRADIENT 创建时对
+  LINE/ARC 开放边链端起点的度-1 自由节点按 `(gap,node a,node b)` 升序贪心最小间隙匹配（每端点一次），间隙 `>1e-6` 且 `<=HPGAPTOL` 时在两端点间插入直线桥接段（不移动/裁剪源、不建实体、桥接段不入关联来源），多间隙可合环；
+  超容差/未配对保持开放 → 既有 `hatch.boundary_open`/`hatch.boundary_not_found`（`>0` 时消息追加 HPGAPTOL 值与 "a gap larger than HPGAPTOL is never bridged"）；桥接后自交/不可填充/退化按既有 `hatch.boundary_degenerate` 等拒绝零写入；成功追加 `hatch.gap_bridged`（N gaps）；
+  `HPGAPTOL=0` 旧行为/文案逐字不变；`hatch_rebind`（边界编辑后重建）不读 HPGAPTOL；仅新建 hatch 生效；无 Ribbon 面板 gap 开关；HATCHEDIT 不重新桥接。
+- **DIMOVERRIDE 消费变量全集**：接受 `DimensionTextFormat`/快照实际消费的文本格式变量（`DIMTFAC/DIMTOL/DIMLIM/DIMTP/DIMTM/DIMTDEC/DIMTZIN/DIMTOLJ/DIMFRAC/DIMALT/DIMALTF/DIMALTD/DIMALTRND/DIMALTU/DIMALTZ/DIMAPOST/DIMALTTD/DIMALTTZ/DIMAUNIT/DIMADEC/DIMAZIN` + 既有线性/样式变量；`DIMLUNIT` 放宽 1..=5、`DIMZIN` 0..=15）；无快照槽的 DIMSTYLE 字段（DIMCLRD/RE/RT、DIMJUST、DIMTIH/TOH、DIMTIX、DIMATFIT、DIMDLE、DIMLWD/LWE、DIMSCALE、DIMARCSYM、DIMBLK*/DIMLDRBLK、DIMJOGANG、DIMTFILL*、DIMSOXD/DIMTMOVE/DIMUPT 等）仍 `dimoverride.unsupported_variable`；
+  非法/越域 `dimoverride.bad_value` 零写入；覆盖后合成文本实际变化、DIMSTYLE 不受影响；一事务/一步撤销/redo；旧 “renders decimal only” 消息移除；无计数/文法变更。
+- **MLEADER 多顶点创建**：`MLEADER [options] PATH <count> <x1> <y1> ... <xcount> <ycount> [text]`（count 2..=64，首点 arrow、末点 landing、中间折点）；`LINE` 折线、`SPLINE` 真 B-spline（degree min(3,n-1)，4 顶点三次）；无显式 PATHTYPE 按样式；旧 4 坐标形式逐字不变；`mleader.vertices` 成功诊断；`mleader.point_budget`/`leader_degenerate`/`points_not_finite`/`plane` 拒绝零写入（共线允许）；`MLEADEREDIT ADD` 仍为追加引线、`PATHTYPE` 按全部顶点重建；无命令表/计数/i18n 变更；交互工具仍 2 点。
+- **SLICE 平面选项**：捕获首点前键入 `3|3P|3POINTS`（默认三点旧路径不变）、`XY|YZ|ZX <点>`（轴平行平面）、`Zaxis <基点> <轴上点>`、`View <点>`（当前视口视平面）；`Object`/`Surface` 识别但 `slice.option_unsupported`；捕获点数 3/1/2/1；`cad_status.tool.slicePlane` additive 字段（仅非默认）；前端复用既有 slice 分步提示；`slice.option`/`slice.view_unavailable`/`slice.plane` 拒绝；一层 `DrawIntent::SlicePlane` 规范化三点后复用 R58 切分；无 ARGUMENT/ToolParameter/命令计数改动；i18n 仅 hint 值。
+- **DIMJOGLINE / DIMBREAK（minor 127）**：`DIMJOGLINE ADD <x> <y>`/`REMOVE` 对线性/对齐维度记录 `jog {position,height}`（高度=样式 DIMASZ 或 1.0；显示切出 `[center±r]` 并加 3 段抬高折弯；覆盖/相同/无 jog 空操作；`dimjogline.unsupported_kind/outside/bad_position/picture` 等拒绝）；`DIMBREAK` 选 1 维度 + 0/多同空间 LINE/POLYLINE/ARC/CIRCLE 计算与已绘制
+  尺寸线/尺寸界线的交点记录固定宽 1.0 的断口（`target`/`start`/`end`；多目标/多交叉；重叠覆盖；仅选维度移除全部断口；`dimbreak.no_intersection/unsupported_object/space/selection/...` 拒绝）；显示 Line 子图在断口真实切开；测量/文字不变；静态（交叉对象移动不重算；MOVE/ROTATE/SCALE/MIRROR/DIMSPACE 同步；STRETCH 声明清空装饰记录）；
+  `cad:Dimension` 稀疏键 `jog`/`breaks`（**minor 127** + 读门；`FieldKind::DimensionJog/DimensionBreaks`；`from_persisted` 末尾 +2 参）；DXF/DWG 导出 note `export.dimension.jog_dropped/break_dropped`；两者 Work-only；无命令表/ARGUMENT 变更。
+- **AcDiesel 字段求值**：connector 新 `diesel.rs` 复刻 acadrust 0.7.0 `diesel_eval`/`diesel_macro`（`if/nth/index/getvar/getenv/eval/substr/strlen/upper/strfill/eq/比较/and/or/xor/+-*/fix/rtos/angtos/edtime/time`；未知函数拼接已求值参数，不发明 `lower`/`edate`；`$(…)` 嵌套/引号/未闭合前缀规则同上游；`\AcDiesel ` 前缀精确剥离、`` 不应用）；
+  `getvar` 映射 date/cdate、metadata title/author/subject/keywords/comments/customdp.*、cannoscale、header 日期（解析文档路径）；无源变量 `NotEvaluated`（`ctab`/`loginname` 等）；显式上限 255 字符/1024 输出/嵌套 16/每宏 9 参/精度 16/宏调用 4096 越界 `Unsupported`；`UPDATEFIELD` 在 TEXT/MTEXT/ATTDEF/ATTRIB/TABLE cell 刷新（共享路径），嵌套 FieldChild 可求值，缓存保留；导出/往返常规 FIELD；无 minor/命令/i18n。
+- **工具参数状态投影**：`cad_status.toolParameters`（live 会话恒输出的 Flag 集合：`alignScale/arrayRotateItems/hatchDouble/breakFirstPoint/divideUseBlock/divideAlignBlock/interfereCreate`；无会话省略）；前端严格解析（缺省容忍/非 boolean 拒绝）、`interfereCreateEnabled(status)` 以投影为权威、未发布回退本地已接受写；SET 后下次快照反映；NEW/CLOSE 回默认 false；无新 i18n 键/minor。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 

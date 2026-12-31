@@ -406,24 +406,46 @@ fn parse_source_view_argument(
 ) -> Result<(String, f64, bool), String> {
     let code = command.to_ascii_lowercase();
     let parts: Vec<&str> = argument.split_whitespace().collect();
-    let direction = parts
-        .first()
-        .map(|word| word.to_ascii_uppercase())
-        .unwrap_or_default();
-    if !matches!(
-        direction.as_str(),
-        "FRONT" | "BACK" | "LEFT" | "RIGHT" | "TOP" | "BOTTOM" | "ISO" | "DIMETRIC" | "TRIMETRIC"
-    ) {
+    // The direction and the options may appear in any order (`HIDDEN TOP
+    // SCALE 2` is as valid as `TOP SCALE 2 HIDDEN`); the direction token is
+    // located first and the remaining tokens are read as options.
+    let direction_index = parts.iter().position(|word| {
+        matches!(
+            word.to_ascii_uppercase().as_str(),
+            "FRONT" | "BACK" | "LEFT" | "RIGHT" | "TOP" | "BOTTOM" | "ISO" | "DIMETRIC" | "TRIMETRIC"
+        )
+    });
+    let Some(direction_index) = direction_index else {
         return Err(format!(
             "{code}.argument: {command} takes <FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|\
              TRIMETRIC> [SCALE <factor>] [HIDDEN]; got {text}"
+        ));
+    };
+    if parts
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| *index != direction_index)
+        .any(|(_, word)| {
+            matches!(
+                word.to_ascii_uppercase().as_str(),
+                "FRONT" | "BACK" | "LEFT" | "RIGHT" | "TOP" | "BOTTOM" | "ISO" | "DIMETRIC" | "TRIMETRIC"
+            )
+        })
+    {
+        return Err(format!(
+            "{code}.argument: {command} takes <DIRECTION> [SCALE <factor>] [HIDDEN] at most once \
+             each; got {text}"
         ));
     }
     let mut scale = 1.0;
     let mut seen_scale = false;
     let mut hidden = false;
-    let mut index = 1;
+    let mut index = 0;
     while index < parts.len() {
+        if index == direction_index {
+            index += 1;
+            continue;
+        }
         let keyword = parts[index];
         if keyword.eq_ignore_ascii_case("HIDDEN") {
             if hidden {
@@ -470,7 +492,7 @@ fn parse_source_view_argument(
         }
         index += 2;
     }
-    Ok((direction, scale, hidden))
+    Ok((parts[direction_index].to_ascii_uppercase(), scale, hidden))
 }
 
 impl super::super::CadSession {

@@ -84,7 +84,7 @@ fn round15_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "{selector}: one command-table row"
         );
     }
-    let round15 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 29..ARGUMENT_SELECTORS.len() - 24];
+    let round15 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 31..ARGUMENT_SELECTORS.len() - 26];
     assert_eq!(
         round15,
         &[
@@ -95,7 +95,7 @@ fn round15_selectors_are_canonical_work_only_and_admitted_for_arguments() {
             "KEYNOTE"
         ][..]
     );
-    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 24..ARGUMENT_SELECTORS.len() - 20];
+    let round16 = &ARGUMENT_SELECTORS[ARGUMENT_SELECTORS.len() - 26..ARGUMENT_SELECTORS.len() - 22];
     assert_eq!(
         round16,
         &["GLOBALPARAM", "SECTIONBOX", "SCOPECROP", "ROOMTAG"][..]

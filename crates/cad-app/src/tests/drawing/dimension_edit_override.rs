@@ -499,7 +499,7 @@ fn dimoverride_alternate_unit_variables_reach_the_synthesized_text() {
         ("DIMALTF", "25.4"),
         ("DIMALTD", "4"),
         ("DIMALTZ", "0"),
-        ("DIMAPOST", " mm"),
+        ("DIMAPOST", "<> mm"),
     ] {
         override_variable(&mut app, &mut session, variable, value);
     }
@@ -517,7 +517,7 @@ fn dimoverride_alternate_unit_variables_reach_the_synthesized_text() {
     for (variable, value) in [
         ("DIMALTZ", "0"),
         ("DIMALTRND", "0"),
-        ("DIMAPOST", " mm"),
+        ("DIMAPOST", "<> mm"),
         ("DIMTOL", "ON"),
         ("DIMTP", "0.05"),
         ("DIMTM", "0.05"),

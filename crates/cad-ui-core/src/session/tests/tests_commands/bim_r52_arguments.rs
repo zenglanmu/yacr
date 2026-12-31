@@ -64,12 +64,20 @@ fn round52_selector_is_canonical_work_only_and_admitted_for_arguments() {
 #[test]
 fn round52_selector_is_appended_after_curtain_grid() {
     let len = ARGUMENT_SELECTORS.len();
-    assert_eq!(&ARGUMENT_SELECTORS[len - 1..], &[ASSEMBLYVIEW_SELECTOR][..]);
+    // VIEWBASE/VIEWPROJ (round 60) append after ASSEMBLYVIEW.
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 2..len - 1],
+        &ARGUMENT_SELECTORS[len - 2..],
+        &["VIEWBASE", "VIEWPROJ"][..]
+    );
+    assert_eq!(
+        &ARGUMENT_SELECTORS[len - 3..len - 2],
+        &[ASSEMBLYVIEW_SELECTOR][..]
+    );
+    assert_eq!(
+        &ARGUMENT_SELECTORS[len - 4..len - 3],
         &[CURTAINGRID_SELECTOR][..]
     );
-    assert_eq!(&ARGUMENT_SELECTORS[len - 3..len - 2], &["MULLIONH"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 5..len - 4], &["MULLIONH"][..]);
 }
 
 #[test]

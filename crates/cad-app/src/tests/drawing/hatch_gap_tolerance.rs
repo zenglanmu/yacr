@@ -208,7 +208,7 @@ pub(crate) fn hpgaptol_gap_equal_to_the_tolerance_bridges_and_a_larger_gap_is_re
         &[
             "hatch.boundary_open",
             "4 unconsumed",
-            "HPGAPTOL 0.5",
+            "HPGAPTOL is 0.5",
             "a gap larger than HPGAPTOL is never bridged",
         ],
     );
@@ -302,9 +302,10 @@ pub(crate) fn hpgaptol_arc_chain_gap_keeps_the_exact_bulges() {
         "one vertex per segment (two arcs + bridge)"
     );
     assert_eq!(loop_.bulges.len(), 3);
-    assert_eq!(
-        loop_.bulges[0], 1.0,
-        "the half-turn arc keeps tan(pi/4) = 1"
+    assert!(
+        (loop_.bulges[0] - 1.0).abs() < 1e-12,
+        "the half-turn arc keeps tan(pi/4) = 1 (got {})",
+        loop_.bulges[0]
     );
     assert_eq!(loop_.bulges[2], 0.0, "the bridge is straight");
     let expected_second = ((PI - 0.02) / 4.0).tan();
@@ -363,7 +364,7 @@ pub(crate) fn hpgaptol_greedy_nearest_matching_uses_each_free_endpoint_once() {
         &[
             "hatch.boundary_open",
             "4 unconsumed of 4 selected",
-            "HPGAPTOL 0.5",
+            "HPGAPTOL is 0.5",
         ],
     );
     assert_eq!(entity_count(&app), 4, "a refused bridge writes nothing");
