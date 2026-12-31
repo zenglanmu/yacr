@@ -1,7 +1,7 @@
 // Image Adjust dialog model (pure data, no React/DOM).
 //
-// AutoCAD's IMAGEADJUST opens the Image Adjust palette for the one selected
-// raster image. This build keeps that surface chrome-local: the dialog reads
+// The bare IMAGEADJUST selector opens the Image Adjust palette for the one
+// selected raster image. This build keeps that surface chrome-local: the dialog reads
 // the selected image's stored `adjust` block from `cad_status.images[]` and
 // writes its draft through the existing `IMAGEADJUST <brightness> <contrast>
 // <fade> [MONO|COLOR>` / `IMAGEADJUST RESET` command grammar. The host stays
