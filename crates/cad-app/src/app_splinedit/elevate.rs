@@ -224,10 +224,11 @@ fn elevate_bezier(base: &[Hom], p: usize, q: usize, t: usize) -> Vec<Hom> {
         let denominator = binomial(q, j);
         let first = j.saturating_sub(t);
         let last = j.min(p);
-        for i in first..=last {
+        for (offset, point) in base[first..=last].iter().enumerate() {
+            let i = first + offset;
             let coefficient = binomial(p, i) * binomial(t, j - i) / denominator;
             for (component, slot) in value.iter_mut().enumerate() {
-                *slot += coefficient * base[i][component];
+                *slot += coefficient * point[component];
             }
         }
     }

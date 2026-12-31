@@ -175,6 +175,7 @@ pub(crate) fn a_pure_zoom_pinch_records_its_pre_gesture_view_and_cancel_keeps_it
     );
     dispatch_pinch(&core, Some(PinchPhase::Update), [0.0, 0.0], 1.1);
     assert_eq!(zoom_steps(&core), base + 1, "later zoom samples merge");
+    let effective = camera(&core);
 
     // A pointer cancel (blur / lost pointer capture path) ends the run without
     // dropping the segment or rolling the camera back.
@@ -187,11 +188,7 @@ pub(crate) fn a_pure_zoom_pinch_records_its_pre_gesture_view_and_cancel_keeps_it
         base + 1,
         "cancel keeps the recorded history"
     );
-    assert_eq!(
-        camera(&core),
-        after_update,
-        "cancel keeps the effective view"
-    );
+    assert_eq!(camera(&core), effective, "cancel keeps the effective view");
 
     // The next begin is a fresh segment.
     dispatch_pinch(&core, Some(PinchPhase::Begin), [5.0, 0.0], 1.0);
@@ -203,7 +200,7 @@ pub(crate) fn a_pure_zoom_pinch_records_its_pre_gesture_view_and_cancel_keeps_it
     dispatch_pinch(&core, Some(PinchPhase::End), [0.0, 0.0], 1.0);
 
     view_back(&core);
-    assert_eq!(camera(&core), after_update);
+    assert_eq!(camera(&core), effective);
     view_back(&core);
     assert_eq!(camera(&core), start);
 }

@@ -34,9 +34,9 @@ pub(crate) use every_argument_selector_is_admitted::{
     dimjogline_grammar_is_add_point_or_remove, dimoverride_grammar_is_variable_plus_verbatim_value,
     dimspace_grammar_is_one_positive_spacing,
     dimstyle_grammar_covers_the_reports_and_every_write_form,
-    dimtedit_grammar_is_move_justify_home_or_angle, every_argument_selector_is_admitted,
-    only_the_four_writing_edits_require_work_mode, point,
+    dimtedit_grammar_is_move_justify_home_or_angle, every_argument_selector_is_admitted, point,
     qdim_grammar_covers_every_documented_mode_and_option,
+    the_writing_dimension_edits_require_work_mode,
 };
 pub(crate) use select::{
     dash_dimstyle_shares_every_option_with_the_canonical_selector, dim_style_names,

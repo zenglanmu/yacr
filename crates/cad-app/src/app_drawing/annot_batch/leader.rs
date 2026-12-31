@@ -87,6 +87,7 @@ pub(crate) struct LeaderOptions {
 /// * `mleader.option_max_points` — a requested vertex count above
 ///   [`MAX_CREATED_LEADER_POINTS`];
 /// * `mleader.style_invalid` — a non-finite arrowhead size.
+#[allow(dead_code)]
 pub(crate) fn plan_leader_options(
     row: &MLeaderStyle,
     resolution: &MLeaderStyleResolution,
@@ -95,8 +96,8 @@ pub(crate) fn plan_leader_options(
     plan_leader_options_with_path(row, resolution, arrowhead, None)
 }
 
-/// [`plan_leader_options`] with the typed `PATHTYPE LINE|SPLINE` creation
-/// override.
+/// Resolve and validate the creation options from the drawing's style row,
+/// with the typed `PATHTYPE LINE|SPLINE` creation override.
 ///
 /// `path_override` is the explicit creation option: `Some(Line)` or
 /// `Some(Spline)` replaces the resolved style path for the created leader line;

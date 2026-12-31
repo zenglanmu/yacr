@@ -68,7 +68,7 @@ test('the BIM bar keeps its live readouts and real projection seams', async () =
   ]);
 
   const source = await readModule('components/DomainStatusBar.tsx');
-  assert.ok(source.includes('toolStepPromptKey(shell.status?.tool)'), 'tool step reads the host tool');
+  assert.ok(source.includes('toolStepPromptKey(shell.status?.tool, shell.status?.selection)'), 'tool step reads the host tool');
   assert.ok(source.includes("t('status.hint.select')"), 'the idle hint is the shared Select sentence');
   assert.ok(source.includes('shell.status?.selection?.count ?? 0'), 'selection reads the host count');
   assert.ok(source.includes("t('status.selection', { count })"));

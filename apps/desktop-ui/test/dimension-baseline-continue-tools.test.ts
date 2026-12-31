@@ -241,7 +241,7 @@ test('the base pick comes first, then the point step repeats while the host acce
   // count for the open-ended copy while the host reports `openEnded`, so no fixed
   // complement is ever implied.
   const statusbar = await readModule('components/StatusBar.tsx');
-  assert.ok(statusbar.includes('const toolStepKey = tool ? toolStepPromptKey(tool) : null;'));
+  assert.ok(statusbar.includes('const toolStepKey = tool ? toolStepPromptKey(tool, shell.status?.selection) : null;'));
   assert.ok(statusbar.includes('const toolOpenEnded = tool?.openEnded === true;'));
 });
 

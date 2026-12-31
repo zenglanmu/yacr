@@ -278,3 +278,8 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 - 关联式标注（minor 124）：DIMRADIUS/DIMDIAMETER/DIMARC/DIMJOGGED 选中来源的关联与同事务重建；DIMREASSOCIATE 真写。
 - 嵌套 AcExpr 子字段（minor 125）；SPLINEDIT typed 子集；INTERFERE/SLICE 精确实体；命名图层状态 DXF/DWG 往返；HATCH 部分 STRETCH；剪贴板状态与开始页最近文件。
 - 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通；`DwgWriter::encode_records`；GEOGRAPHICLOCATION 命令面；XLINE/RAY 真无限几何；PUBLISH/IMPORT；跨表 field 引用；Fields 导出嵌套 children；DIMASSOC sysvar。
+
+## 10. Round 59 进展（2027-01-01，8 条并行 lane）
+
+- GEOGRAPHICLOCATION typed 命令（report/SET/RESET，georeference 整槽 + 历史 lane）；MLEADER 样条引线路径；Fields 嵌套子字段导出；DIMASSOC 0/1/2 + DIMREGEN/DIMDISASSOCIATE 真实写；标注文字格式补全（minor 126：DIMTOLJ/DIMFRAC/DIMLUNIT/DIMALTU/角度公差/英尺英寸零抑制）；SPLINEDIT ELEVATE；导航 pinch/指针手势历史边界；SLICE/INTERFERE 前端 UI（选择门槛/分步提示/interfereCreate 开关，i18n 11544）。
+- 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通/L1 不动点；`DwgWriter::encode_records`；XLINE/RAY 真无限几何；VIEWBASE 模型文档视图；跨表 field 引用；`-WBLOCK` 交互/`IMPORT`；`DIMASSOC` 对象图（DXF/DWG `ACAD_DIMASSOC`）；DIMOVERRIDE 文法放宽。

@@ -38,7 +38,7 @@ test('the controller composes one full prompt line for plugin, text and tool ste
   assert.match(hook, /const promptLine = promptMode\s*\?/);
   assert.ok(hook.includes('prompt?.message'));
   assert.ok(hook.includes('t(TEXT_STEP_PROMPT_KEY)'));
-  assert.ok(hook.includes('const toolStepKey = toolStepPromptKey(tool);'));
+  assert.ok(hook.includes('const toolStepKey = toolStepPromptKey(tool, shell.status?.selection);'));
   assert.ok(hook.includes('t(toolStepKey)'));
   // HATCH's *Pick points* capture appends its real captured count as its own
   // sentence (the shared prompt keys stay parameter-free for the status bar's
@@ -60,11 +60,11 @@ test('the command row renders the whole sentence and the status bar does not', a
   // The status bar no longer draws the sentence: identity + progress only, with
   // the same sentence left in `title` for hover.
   assert.equal(statusbar.includes('className="statusbar__tool-step"'), false);
-  assert.ok(statusbar.includes('const toolStepKey = tool ? toolStepPromptKey(tool) : null;'));
+  assert.ok(statusbar.includes('const toolStepKey = tool ? toolStepPromptKey(tool, shell.status?.selection) : null;'));
   assert.ok(statusbar.includes('t(toolStepKey)'));
   assert.ok(statusbar.includes('title={toolTitle}'));
   // Dynamic input still repeats the active prompt at the cursor.
-  assert.ok(dynamic.includes('toolStepPromptKey(tool)'));
+  assert.ok(dynamic.includes('toolStepPromptKey(tool, shell.status?.selection)'));
 });
 
 test('the prompt row is two lines, wraps, and never becomes a status-bar chip', async () => {

@@ -159,7 +159,7 @@ test('the panel shows the real tool name, step, point count and existing Enter/E
   assert.match(component, /const toolNameKey = toolLabelKey\(tool\.key\);/);
   assert.match(component, /if \(toolNameKey === null\) return null;/);
   assert.match(component, /title=\{t\(toolNameKey\)\}>\{t\(toolNameKey\)\}<\/span>/);
-  assert.match(component, /const stepKey = toolStepPromptKey\(tool\);/);
+  assert.match(component, /const stepKey = toolStepPromptKey\(tool, shell\.status\?\.selection\);/);
   assert.match(
     component,
     /stepKey === null \? null : \(\s*<p className="mechanical-tool-property__step">\{t\(stepKey\)\}<\/p>/,

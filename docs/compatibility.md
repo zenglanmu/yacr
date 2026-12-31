@@ -1047,14 +1047,14 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   `DIMZIN`/`DIMALTZ`/`DIMTZIN` 低 2 位英尺英寸模式用于英尺英寸格式；角度公差/极限合成；见 `docs/validation-dim-text-format-r59.md`。
 - **SPLINEDIT（typed 选项子集）**：`SPLINEDIT MOVE <index> <x> <y> [z]`（闭合样条重合端拒绝，先 OPEN；无位移具名空操作）、`ADD <index> [x y [z]]`（Boehm 精确节点插入；
   给坐标时显式放置新点）、`DELETE <index>`（闭合拒绝；点数 < degree+1/参数域塌缩拒绝）、`CLOSE`/`OPEN`（clamped 规则；OPEN 裁闭合跨）、`REVERSE`（控制点/权重/knot 反转同曲线）、
-  `WEIGHT <index> <w>`（w>0，限于有理样条）；`ELEVATE`/`FIT ...` 仍 `splinedit.unsupported` 具名拒绝；裸命令 `splinedit.argument`；仅模型空间顶层单个 `AcDbSpline`（纸面/块成员按名拒绝）；
+  `WEIGHT <index> <w>`（w>0，限于有理样条）；`ELEVATE` 在 **R59** 实现精确升阶（见下），`FIT ...` 仍 `splinedit.unsupported` 具名拒绝；裸命令 `splinedit.argument`；仅模型空间顶层单个 `AcDbSpline`（纸面/块成员按名拒绝）；
   一条事务/一步撤销、保留 id/layer/space/draw_order/type_key；前端 `ARGUMENT_COMMANDS` 432→433（插入于 `-WBLOCK` 与 `DIMARC` 间）、完整 key 快照 3 处、Rust 黄金列表、`extended_refusals4` 10→9；
   i18n 仅更新 `draw.kind.splinedit.hint`；前端 `CASE_PRESERVING_ARGUMENTS` 增加 SPLINEDIT（保留选项大小写）。边界：CLOSE/OPEN 对最小控制帧不严格互逆（4 点 cubic CLOSE 后 OPEN 因点数不足拒绝）；
   无 fit 点编辑/交互提示/`-SPLINEDIT`；Viewer 下先被 Work-only 门禁拒绝。
 - **嵌套 AcExpr 子字段（minor 125）**：`FieldSpan.children: Vec<FieldChild>`（evaluator/code/format/evaluation_option/display/children），`tables/fields.json` 字段对象可选 `children`
   （非空才写；旧扁平行 72/120 字节不变）；限制深度 ≤16、每行条目 ≤64（超限具名拒绝）；导入 `model_field_row` 按 FIELD `child_fields` 列表递归建模（不再判 malformed/static）；
   `field_eval::evaluate_field_child_tree` 递归求值（深度 ≤8，成功刷新子字段缓存）；`%<\_FldIdx N>%` 优先取建模嵌套子字段（递归），无则沿用扁平槽位；`UPDATEFIELD` 在所有 host 生效；
-  跨表 `table(%<\_ObjIdx n>%).evaluate(...)` 仍具名 `NotEvaluated`（行不带对象句柄）；导出侧不写嵌套 `children`（导入→导出再导入丢操作数，属 fields-export 范围未做）。
+  跨表 `table(%<\_ObjIdx n>%).evaluate(...)` 仍具名 `NotEvaluated`（行不带对象句柄）；导出侧在 **R59** 补上嵌套 `children` 的 FIELD 子字段树写出（见下）。
 - **关联式径向/直径/弧长/折弯标注（minor 124）**：`DimensionAssociativity { source, anchor }`（`center_radius`/`center_radius_angles`/`center_radius_chord`），
   `DimensionGeometry.assoc`，`cad:Dimension.assoc` 稀疏 payload（124 档+读门）；`DIMRADIUS`/`DIMDIAMETER` 实体拾取、`DIMARC` 选中 ARC、`DIMJOGGED` 选中 CIRCLE/ARC 自动建立关联；
   显式坐标形式非关联；源 CIRCLE/ARC 经 MOVE/STRETCH/GRIPSTRETCH/约束求解/参数更新改几何 → 同一事务/revision/ChangeSet 重建定义（中心/点/测量值/显示文本，保留样式/图层/文字覆盖）；
@@ -1068,7 +1068,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   一条事务/一步撤销/redo；`slice.*` 具名拒绝（不共线/不相交/相切/非实体/非闭合/无精确 B-Rep/无 modeler/busy）；仅三点平面（Faces/Surface/Zaxis/View/XY/YZ/ZX 未实现）。
   `RefusalId::ALL` 303→302、`ExtendedCommandId::ALL` +1（末尾 Interfere）、`DrawToolKind::ALL` 80→81（Slice）、`ToolParameter::COUNT` 71→72（InterfereCreate 槽位 71）；
   前端 `extended-wave14/17`/`mechanical-catalog`/`ui-copy-clean-batch7`/catalog 行/`draw.kind.interfere` 标签改为 zh「干涉」/en「Interfere」；无 `ARGUMENT_COMMANDS` 项新增。
-  `draw.slice` 前端无分步提示/`interfereCreate` 无 UI 控件（仅 tool parameter 线协议）；mesh/无 modeler/忙/内核拒绝沿用 `interference.candidate` 报告并跳过创建。真实 solidcore 体积/切分契约在
+  **R59** 已补 `draw.slice` 分步提示/选择门槛与 `interfereCreate` 状态栏开关（本地已接受写回显，见下）；mesh/无 modeler/忙/内核拒绝沿用 `interference.candidate` 报告并跳过创建。真实 solidcore 体积/切分契约在
   `cad-cli-tools/tests/solid_interfere_slice.rs`（4 项）。
 - **命名图层状态 DXF/DWG 往返**：导入 `ACAD_LAYERSTATES` 字典 → `DocumentLayerStates`（名称/description/mask/隐藏/当前层/层行 on/frozen/locked/plot/new-vp/color/linetype/lineweight/plot_style/
   transparency→opacity/xref_dependent；符号色/颜色簿、ByBlock 线宽、None/符号透明度、缺失层/重名/超 32/非法名整条跳过并 `import.layer_state_*` 具名）；导出写入
@@ -1081,6 +1081,24 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **剪贴板状态与开始页最近文件**：`CadStatus.clipboard: Option<{length: u64}>`（live 会话恒输出，空为 0；无会话省略=未发布）；前端严格解析 `CadClipboard`，`use-context-menu`/`cadContextMenuState`
   传 `clipboardHasContent` → 空剪贴板禁用三粘贴（`draw.error.clipboard_empty`）；开始页最近文件主标签为文件名、次行为目录（空不渲染）、完整路径保留 title 与搜索；打开/固定/恢复行不变。
   无新 i18n 键。
+
+### Round 59：GEOGRAPHICLOCATION、MLEADER 样条引线、嵌套字段导出、DIMASSOC 工具、标注格式补全、导航手势（2027-01-01）
+
+> 8 条并行 lane；验证记录 `docs/validation-round59-2027-01-01.md`（各 lane 另有 `docs/validation-*-r59.md`）。合成/契约证据。
+
+- **GEOGRAPHICLOCATION（typed 命令）**：裸命令/`REPORT` 只读报告已存 georeference；`SET <crs_name> [EPSG] [KIND PROJECTED|GEOGRAPHIC] [UNIT] [AXES E|W|N|S <a1> <a2>] [NORTH <deg>] [UP x y z] [DESIGN x y z] [REFERENCE x y z] [SCALE f]`
+  整槽替换（未给字段取默认；CRS 名/单位引号保留大小写；NORTH 自 +Y 顺时针存 `(sin,cos)`）；`RESET|CLEAR` 清除；相同 SET/无存储 RESET 为具名空操作；
+  `cad-db::DrawingDatabase::apply_georeference` 一 revision/事务/ChangeSet + 新 `GeoReferencePatch` 整槽历史 lane（一步撤销/redo 对称）；
+  `geographiclocation.report|saved|cleared|unchanged`、`geographiclocation.argument|<field>` 拒绝零写入；Viewer 可读不可写；**无投影/重投影/大地测量/EPSG 数据库/在线地图**；`definition`/`wkt`/单位代码等非键入选项，SET 清默认（导出仍按结构化字段生成定义，缺字段不可表达）；`ARGUMENT_COMMANDS` 433→434（`SPLINEDIT` 后插入）、`CommandId` 465→466、`RefusalId` 302→301、前端 `CASE_PRESERVING_ARGUMENTS` 增 `GEOGRAPHICLOCATION`；i18n 仅 hint 值（11535 基线无新增）。
+- **MLEADER 样条引线**：创建 `MLEADER [PATHTYPE LINE|SPLINE] ...`（显式 PATHTYPE 写逐线覆盖位；默认按 MLEADERSTYLE，`Standard` 直线旧输出不变）；`MLEADEREDIT PATHTYPE SPLINE` 按当前顶点构造 NURBS（4 顶点三次 B-spline，2 顶点 degree-1），`LINE` 保留顶点回折线，`INVISIBLE` 不绘制；`MLEADEREDIT ADD` 继承同根有效路径；`MLEADERALIGN` 保持路径类型重建；显示/拾取/包围盒/EXPLODE/导出统一按 `path_type` 分派（LINE→Polyline、SPLINE→Spline、INVISIBLE→无路径）；DXF/DWG 往返保留 path type/顶点；`mleaderedit.spline_budget`(>1024)/`spline_vertices`/`spline_degenerate` 拒绝零写入；typed `PATHTYPE INVISIBLE` 为 `mleader.argument`；不改 minor/命令计数。
+- **Fields 嵌套子字段导出**：`export/field.rs` 按容器 `child_fields` 顺序递归写出真实 FIELD 子树（owner/child_fields/evaluator_id/code/format/evaluation_option/cached display/value_string/FIELDLIST；五宿主 TEXT/MTEXT/ATTDEF/ATTRIB/TABLE 经既有 `set_text_field`/`set_table_cell_field` 链）；扁平行无 children 立即返回、无多余对象/字节变化；不可表达形状保持静态文本 + 具名诊断
+  `export.field_nested_depth`/`nested_count`/`nested_invalid`/`nested_container_not_modeled`/`nested_operand_missing`/`nested_inline_operands`/`nested_attach_failed`（空悬 `%<\_FldIdx N>%` 操作数也具名）；`field_referenced_objects_not_modeled` 递归扫嵌套；TXF/DWG 自回读逐层断言 + 端到端 UPDATEFIELD。
+- **DIMASSOC / DIMREGEN / DIMDISASSOCIATE**：`DIMASSOC` 0/1/2 系统变量（默认 2；闭集 62→63；根偏好 `dimAssoc` 持久化 19→20，无 .ymodel minor；0/1 创建不自动关联且具名 `dimassoc.unsupported`/`non_associative`，2 保持 R58 自动关联；显式 `DIMREASSOCIATE` 不受限）；`DIMREGEN` 真实写（Work-only：全部带 `assoc` 维度按源重建，一事务/一步撤销，`dim.rebuilt`+`dim.regen` 汇总/`dim.association_lost`；无关联 `dimregen.none`/已最新 `dimregen.unchanged` 空操作；不跳过锁/冻结层）；`DIMDISASSOCIATE` 真实写（清选中关联保留几何/样式/文字，一事务/一步撤销；非关联跳过、空选择/非尺寸/块成员等具名拒绝）；i18n +1（desc.dimassoc）；前端 sysvar-control 63；命令表/参数表计数不变。
+- **标注文字格式补全（minor 126）**：`style.text_format` 再增稀疏键 `tolerance_vertical`（DIMTOLJ，默认 1；仅 0 改变偏差行归属、1/2 近似共用两行，仅 DIMTOL 非对称/角度偏差）与 `fraction_format`（DIMFRAC 0..=4；0 `#` 堆叠/1 `/` 对角/2 非堆叠、3/4 降级 Partial）；
+  `DIMLUNIT 1..=5`（科学/十进/工程/建筑/分数）、`DIMALTU 1..=7`；`DIMZIN`/`DIMALTZ`/`DIMTZIN` 低 2 位英尺英寸零抑制仅用于英制格式；角度公差/极限合成（AUNIT/ADEC/AZIN+TDEC/TZIN+POST；DIMALT 不用于角度）；DIMTFAC 也缩放堆叠分数（`\H`+`\S`）；默认（TOLJ=1/FRAC=0/LUNIT=2/ALTU=2）文本逐字不变；126 档+读门；边界：DIMLUNIT 6/DIMALTU 8 降级十进制 Partial、DIMFRAC 3/4 非堆叠、DIMTOLJ 1/2 近似、MTEXT 平铺预览近似但 DXF/DWG 保留 `\S` 堆叠；`DIMOVERRIDE` 文法未放宽。
+- **SPLINEDIT ELEVATE**：`SPLINEDIT ELEVATE [<new_degree>]` 真实精确 NURBS 升阶（degree 2..=8，默认 +1；Boehm 分段→每段升阶→重组→逆 Boehm 降重数；clamped/内部重数/闭合/有理权重/全 1 简写/z/首末点保持；控制点 ≤1024；`splinedit.degree`/`max_degree`/`point_budget`/`invalid_definition`/`not_clamped` 拒绝零写入；一事务/一步撤销；`FIT` 仍拒绝）；前端 grammar/parser 仅扩展 ELEVATE 参数，计数不变。
+- **导航手势历史边界**：`probe_input` kind pinch 新增可选 `phase begin|update|end`（`pinch.unknown_phase` 拒绝未知；无 phase 旧行为逐字不变：gtk 原生触控板仍不记历史）；一次带相位 pinch 合并为一段 `VIEWBACK`/`VIEWFORWARD` 历史（首个真实变化记手势前视图；空/无变化不记；`end` 不动相机；`begin` 先关旧段；`update` 无 begin 自动开段；cancel/blur/pointercancel/lost capture 结束段并保留已生效视图与历史）；pan/orbit 指针拖动由 pointer_up 自括（两次 drag 两段）；`ctrl`+wheel 500ms 静默合成 pinch 段；离散 zoom 各记一段；wheel 刻度不记；前端 `input.ts` 发 begin/update/end、`input-lane.ts` 合并边界；`Application::zoom_at` 增加 session 参数；`NavigationStepKind::Pinch`；文档 coverage 增补。
+- **SLICE/INTERFERE 前端 UI**：选择门槛 `SLICE` min 1、`INTERFERE` min 2（`gating-selection.ts`；上限仍宿主）；`draw.slice` 分步提示（选实体→3 点→ready；`toolStepPromptKey` 第二参 selection 计数）；新键 `tool.draw.slice`、`tool.prompt.slice.*`；`interfereCreate` 会话工具参数 spec/owner + 状态栏 Flag 开关（`cad_set_tool_parameter` 线协议；**回显仅本地已接受写**，宿主无投影，刷新回默认真实值可能与会话不同）；新增 8 个 i18n 键（tool.draw.slice、tool.prompt.slice.select_solid/first_point/second_point/third_point/ready、status.tool_parameter.interfere_create(.hint)）；i18n 11535→11544（含 DIMASSOC desc +1）；44 个 UI 计数文件同步 11544；`TOOL_PARAMETER_SPECS` 66→67。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 

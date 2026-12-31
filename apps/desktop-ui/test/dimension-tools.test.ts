@@ -80,7 +80,7 @@ test('the command window prompt row carries the step prompt, not the status bar'
   const statusbar = await readModule('components/StatusBar.tsx');
   // Derived from the real active tool, never a local mirror, and localized once
   // in the shared controller.
-  assert.ok(controller.includes('const toolStepKey = toolStepPromptKey(tool);'));
+  assert.ok(controller.includes('const toolStepKey = toolStepPromptKey(tool, shell.status?.selection);'));
   assert.ok(controller.includes('promptLine,'));
   assert.ok(controller.includes('t(toolStepKey)'));
   // The full sentence is the command window's row; the status bar keeps only the
