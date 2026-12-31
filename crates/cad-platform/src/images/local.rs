@@ -241,6 +241,36 @@ pub fn load_image_cache_for_document(
         }
     }
 
+    // The document's bundled image resources (a GEOMAPIMAGE online-map PNG is
+    // recorded here under its content-addressed key and named by
+    // `cad:Image.file`), decoded exactly like textures: from the database bytes
+    // with no filesystem access. They join `document_keys` so a same-named
+    // file reference can never shadow the bytes the document owns.
+    for (kind, key, bytes) in database.resources() {
+        if kind != cad_domain::BundledKind::Image {
+            continue;
+        }
+        if document_keys.iter().any(|existing| existing == key) {
+            continue;
+        }
+        document_keys.push(key.to_string());
+        report.requested.push(key.to_string());
+        if !cad_domain::is_valid_bundled_key(kind, key) {
+            report.failed.push(format!(
+                "{key}: {}: not a valid image resource key",
+                cad_domain::ymodel::markers::RESOURCE_UNSUPPORTED_KIND
+            ));
+            continue;
+        }
+        match decode_image(bytes, limits) {
+            Ok(image) => match cache.insert(ResourceKey(key.to_string()), image, limits) {
+                Ok(()) => report.loaded.push(key.to_string()),
+                Err(issue) => report.failed.push(format!("{key}: {}", issue.code)),
+            },
+            Err(issue) => report.failed.push(format!("{key}: {}", issue.code)),
+        }
+    }
+
     // File references, skipping a key the document already contributed. The
     // comparison also uses the normalised form (the cache identity), so a
     // differently spelled file reference can never replace a document
