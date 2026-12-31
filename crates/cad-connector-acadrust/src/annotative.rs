@@ -5,14 +5,23 @@
 //! and attaches the per-scale placement overrides stored in an entity's
 //! `AcDb*ObjectContextData` leaves.
 //!
+//! acadrust 0.7.0 rebuilds objects saved down as a decomposition INSERT
+//! (`AcadAnnotativeDecomposition` / `AcadAnnotativeMTextDecomposition`) into
+//! the real TEXT/MTEXT/INSERT/DIMENSION/HATCH plus one context per annotation
+//! scale before this module sees them, so the entity kinds and context leaves
+//! below are the rebuilt ones, not the anonymous blocks.
+//!
 //! Exactness is explicit: TEXT/MTEXT placement and glyph scaling are exact;
-//! every other annotative kind (dimension styles, multileader, hatch, blocks)
-//! is imported as a flag plus an `annotative.unsupported_entity` `Partial`, and
-//! an unknown active scale is reported rather than silently treated as 1:1.
+//! every other annotative kind (dimension styles, multileader, leader, hatch,
+//! blocks) is imported with its base geometry, the annotative flag set (so the
+//! representation layer reports `annotative.unsupported_entity`), and a
+//! connector `annotative.context_unsupported` `Partial` -- never as exact. An
+//! unknown active scale is reported rather than silently treated as 1:1.
 
 use super::*;
 
 use acadrust::objects::{ObjectContextData, ObjectContextKind, ObjectType, Scale as AcadScale};
+use acadrust::xdata::XDataValue;
 
 /// Scale handle → name, for resolving an `ObjectContextData`'s scale reference.
 pub(crate) type ScaleNames = HashMap<u64, String>;
@@ -113,19 +122,25 @@ pub(crate) fn annotative_attributes(
         EntityType::Dimension(d) => dimstyle_annotative(acad, &d.base().style_name),
         EntityType::MultiLeader(m) => m.enable_annotation_scale,
         _ => false,
-    };
+    } || annotative_xdata(entity);
     if !annotative {
         return (cad_db::AnnotativeAttributes::default(), None);
     }
 
     let (overrides, unsupported) = context_overrides(acad, entity, scales);
-    let mut reason = None;
-    if unsupported {
-        reason = Some(format!(
-            "annotative {} has context data this build cannot place exactly",
+    // Only a single-line TEXT or MTEXT has a placement this build applies per
+    // annotation context. A block reference, dimension, hatch, leader or
+    // multileader keeps its base geometry and is reported Partial instead of
+    // passing as exact; the rebuilt decomposition contexts are still counted
+    // in `overrides` when they are of a supported kind.
+    let placement_supported = matches!(entity, EntityType::Text(_) | EntityType::MText(_));
+    let reason = (!placement_supported || unsupported).then(|| {
+        format!(
+            "annotative {} keeps its base placement; only TEXT/MTEXT annotation contexts are \
+             placed exactly",
             entity_class_name(entity)
-        ));
-    }
+        )
+    });
     (
         cad_db::AnnotativeAttributes {
             annotative: true,
@@ -151,6 +166,27 @@ fn dimstyle_annotative(acad: &acadrust::CadDocument, style: &str) -> bool {
         .find(|s| s.name.eq_ignore_ascii_case(style.trim()))
         .map(|s| s.annotative)
         .unwrap_or(false)
+}
+
+/// Whether the entity carries the `AcadAnnotative` XDATA marker with its flag
+/// set (`AnnotativeData { 1 <flag> }`).
+///
+/// TEXT/MTEXT, blocks, hatches, leaders and dimensions rebuilt by 0.7.0's
+/// down-save decomposition take this marker (the entity's style, dimstyle or
+/// own flag is checked by the caller for the native forms). A record without a
+/// readable flag, or with the flag off, is not treated as annotative.
+fn annotative_xdata(entity: &EntityType) -> bool {
+    let Some(record) = entity.common().extended_data.get_record("AcadAnnotative") else {
+        return false;
+    };
+    let mut ints = record.values.iter().filter_map(|value| match value {
+        XDataValue::Integer16(v) => Some(i64::from(*v)),
+        XDataValue::Integer32(v) => Some(i64::from(*v)),
+        _ => None,
+    });
+    // `1` is the class version; the last short is the annotative flag.
+    let _version = ints.next();
+    ints.last().is_some_and(|flag| flag != 0)
 }
 
 /// Walk `entity xdict -> "AcDbContextDataManager" -> "ACDB_ANNOTATIONSCALES"`
@@ -199,8 +235,9 @@ fn context_overrides(
 }
 
 /// Extract the placement this build understands, or `None` for an unsupported
-/// context kind. `AnnotScale`/hatch/dim/mleader/leader/fcf leaves carry no
-/// text placement, so they are explicitly unsupported rather than guessed.
+/// context kind. `AnnotScale`/hatch/dim/mleader/leader/fcf/block-ref leaves
+/// carry no text placement this build applies, so they are explicitly
+/// unsupported rather than guessed.
 fn placement_from_context(context: &ObjectContextData) -> Option<cad_db::AnnotativePlacement> {
     match &context.kind {
         ObjectContextKind::Text {
@@ -222,11 +259,20 @@ fn placement_from_context(context: &ObjectContextData) -> Option<cad_db::Annotat
                 height: None,
             })
         }
-        ObjectContextKind::MText(m) => Some(cad_db::AnnotativePlacement {
-            position: p3(m.insertion),
-            rotation: 0.0,
-            height: None,
-        }),
+        ObjectContextKind::MText(m) => {
+            // The context stores the text X axis direction rather than an
+            // angle; a degenerate direction cannot name a rotation.
+            let rotation = if m.x_axis_dir.x.abs() < 1e-12 && m.x_axis_dir.y.abs() < 1e-12 {
+                0.0
+            } else {
+                m.x_axis_dir.y.atan2(m.x_axis_dir.x)
+            };
+            Some(cad_db::AnnotativePlacement {
+                position: p3(m.insertion),
+                rotation,
+                height: None,
+            })
+        }
         _ => None,
     }
 }
