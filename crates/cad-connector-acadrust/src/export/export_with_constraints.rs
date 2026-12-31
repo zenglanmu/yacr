@@ -72,6 +72,11 @@ pub fn export_with_constraints(
     let mut acc = ExportAccumulator::new();
     let xrefs = xref_export::write_xref_definitions(&mut doc, request.database, &mut acc);
     tables::write_tables(&mut doc, request.database, &mut report, &xrefs);
+    // Named layer states are XRECORDs under the layer table's extension
+    // dictionary; the state rows reference layer (330) and linetype (331)
+    // handles, so write them after the table pass. The default document (no
+    // stored state) writes no object and leaves the output bytes unchanged.
+    let layer_state_counts = write_layer_states(&mut doc, request.database, &mut report);
     // Every stored MLEADERSTYLE row is written before entities, so a style no
     // MULTILEADER references still survives SAVE → OPEN. The entity pass then
     // updates only the creation-read values of the record it names.
@@ -205,6 +210,11 @@ pub fn export_with_constraints(
     // dropped entries above; fold their count in beside the other pre-entity
     // passes so the completeness verdict sees them.
     report.counts.dropped += page_setups_dropped;
+    // Named-layer-state rows/overrides that could not be written (or were
+    // written with a documented substitution) were recorded before the entity
+    // accumulator replaced the counters; fold them in as well.
+    report.counts.converted += layer_state_counts.0;
+    report.counts.dropped += layer_state_counts.1;
 
     // Add every mapped entity to the document (handles are allocated here, never
     // fabricated by us) and route it to model space. The accumulator already

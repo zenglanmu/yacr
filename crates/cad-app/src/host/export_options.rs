@@ -71,16 +71,23 @@ impl HostController {
             .get(&self.document_id)
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
         // DXF/DWG carry the session-owned file-level header variables
-        // (`$CECOLOR`/`$CELTYPE`/`$CELWEIGHT`/`$TEXTSTYLE`/`$TEXTSIZE`). The
-        // database only holds the archive/import seed, so hand the exporter a
-        // copy carrying the live session values; other formats do not read
-        // them and run on the uncopied database.
+        // (`$CECOLOR`/`$CELTYPE`/`$CELWEIGHT`/`$TEXTSTYLE`/`$TEXTSIZE`) and the
+        // named layer-state store (`ACAD_LAYERSTATES`). The database only holds
+        // the archive/import seed, so hand the exporter a copy carrying the live
+        // session values; other formats do not read them and run on the uncopied
+        // database.
         let live_file_settings = self.session.persisted_file_settings();
+        let live_layer_states = self.session.persisted_layer_states();
         let synced_database;
-        let database = if (format_id == "dxf" || format_id == "dwg")
-            && live_file_settings != *document.drawing.file_settings()
+        let dxf_or_dwg = format_id == "dxf" || format_id == "dwg";
+        let database = if dxf_or_dwg
+            && (live_file_settings != *document.drawing.file_settings()
+                || live_layer_states != *document.drawing.layer_states())
         {
-            synced_database = document.drawing.with_file_settings(live_file_settings)?;
+            synced_database = document
+                .drawing
+                .with_file_settings(live_file_settings)?
+                .with_layer_states(live_layer_states)?;
             &synced_database
         } else {
             document.drawing.as_ref()
@@ -137,13 +144,20 @@ impl HostController {
             ExportFormat::DxfText => self.export_options.dxf_target,
             ExportFormat::Dwg => DxfTarget::R2018,
         };
-        // The file-level header variables are session-owned while a document is
-        // open; hand the exporter a copy carrying the live values (the drawing
-        // itself keeps only the archive/import seed).
+        // The file-level header variables and the named layer-state store are
+        // session-owned while a document is open; hand the exporter a copy
+        // carrying the live values (the drawing itself keeps only the
+        // archive/import seed).
         let live_file_settings = self.session.persisted_file_settings();
+        let live_layer_states = self.session.persisted_layer_states();
         let synced_database;
-        let database = if live_file_settings != *document.drawing.file_settings() {
-            synced_database = document.drawing.with_file_settings(live_file_settings)?;
+        let database = if live_file_settings != *document.drawing.file_settings()
+            || live_layer_states != *document.drawing.layer_states()
+        {
+            synced_database = document
+                .drawing
+                .with_file_settings(live_file_settings)?
+                .with_layer_states(live_layer_states)?;
             &synced_database
         } else {
             document.drawing.as_ref()

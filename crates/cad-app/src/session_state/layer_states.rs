@@ -10,11 +10,14 @@
 //! * [`HostController::install_snapshot`] restores it after the session is
 //!   rebuilt from the archive.
 //!
-//! The block is the archive seed only: `new`/import build a fresh session (an
-//! empty store) and never inherit the previous document's states. A state whose
-//! layer was deleted after it was saved stays stored — `LAYERSTATE RESTORE`
-//! skips the missing rows and reports them (a missing saved active layer leaves
-//! the current layer unchanged), so the conversion here does not filter rows.
+//! The block is the archive seed only: `new` builds a fresh session (an empty
+//! store), and an import builds a fresh session seeded from **its own**
+//! imported database (`publish_imported` restores the DXF/DWG
+//! `ACAD_LAYERSTATES` dictionary the connector read) — neither inherits the
+//! previous document's states. A state whose layer was deleted after it was
+//! saved stays stored — `LAYERSTATE RESTORE` skips the missing rows and reports
+//! them (a missing saved active layer leaves the current layer unchanged), so
+//! the conversion here does not filter rows.
 
 use super::*;
 
