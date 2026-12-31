@@ -150,6 +150,7 @@ export function DimensionStyleModify({
   }
 
   function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (disabled) return;
     const count = DIM_STYLE_TABS.length;
     let next = -1;
     if (event.key === 'ArrowRight') next = (index + 1) % count;
@@ -300,6 +301,8 @@ export function DimensionStyleModify({
             id={inputId}
             value={value}
             disabled={fieldDisabled}
+            aria-invalid={errorKey !== null || undefined}
+            title={value || undefined}
             onChange={event => setField(field, event.target.value)}
           >
             {choices.map(choice => (
@@ -331,6 +334,7 @@ export function DimensionStyleModify({
             id={inputId}
             value={value}
             disabled={fieldDisabled}
+            aria-invalid={errorKey !== null || undefined}
             onChange={event => setField(field, event.target.value)}
           >
             {DIM_STYLE_TEXT_VERTICAL_OPTIONS.map(option => (
@@ -349,6 +353,8 @@ export function DimensionStyleModify({
               id={inputId}
               value={value}
               disabled={fieldDisabled}
+              aria-invalid={errorKey !== null || undefined}
+              title={value || undefined}
               onChange={event => setField(field, event.target.value)}
             >
               {textStyleOptions.map(name => (
@@ -380,6 +386,8 @@ export function DimensionStyleModify({
             id={inputId}
             value={value}
             disabled={fieldDisabled}
+            aria-invalid={errorKey !== null || undefined}
+            title={value || undefined}
             onChange={event => setField(field, event.target.value)}
           >
             {options.map(option => (
@@ -594,18 +602,20 @@ export function DimensionStyleModify({
 
   function renderTextFill(): React.ReactNode {
     const mode = String(draft.textFill ?? '0');
+    const modeError = dimStyleFieldErrorKey('textFill', mode);
     const colorError = dimStyleFieldErrorKey('textFillColor', draft.textFillColor);
     const colorEnabled = dimStyleTextFillColorEnabled(draft);
     const modeKnown = DIM_STYLE_TEXT_FILL_OPTIONS.some(option => option.value === mode);
     return (
       <div className="dim-style__text-fill" data-control="textFill">
         <div className="dim-style__text-fill-row">
-          <label className="dim-style__field">
+          <label className={['dim-style__field', modeError !== null ? 'is-invalid' : ''].filter(Boolean).join(' ')}>
             <span>{t('dim_style.fill.label')}</span>
             <select
               id="dim-style-textFill"
               value={mode}
               disabled={disabled}
+              aria-invalid={modeError !== null || undefined}
               onChange={event => setField('textFill', event.target.value)}
             >
               {DIM_STYLE_TEXT_FILL_OPTIONS.map(option => (
@@ -810,7 +820,7 @@ export function DimensionStyleModify({
           </div>
         </div>
         <aside className="dim-style__preview">
-          <h3 className="dim-style__preview-title">{t('dim_style.preview_of', { name: style.name })}</h3>
+          <h3 className="dim-style__preview-title" title={style.name}>{t('dim_style.preview_of', { name: style.name })}</h3>
           <div className="dim-style__preview-box">
             <dl className="dim-style__preview-grid">
               {DIM_STYLE_PREVIEW_FIELDS.map(field => (
@@ -825,7 +835,14 @@ export function DimensionStyleModify({
       </div>
       {error !== null ? <p className="dim-style__error dim-style__error--modify" role="alert">{error}</p> : null}
       <footer className="dim-style__footer dim-style__footer--modify">
-        <Button size="xs" disabled={disabled || !canReset} onClick={onReset}>{t('dim_style.reset')}</Button>
+        <Button
+          size="xs"
+          disabled={disabled || !canReset}
+          title={disabled ? t('linux.busy') : undefined}
+          onClick={onReset}
+        >
+          {t('dim_style.reset')}
+        </Button>
         <span className="dim-style__footer-spacer" />
         <Button
           type="submit"
@@ -833,10 +850,22 @@ export function DimensionStyleModify({
           size="xs"
           disabled={disabled || !plan.changed || plan.errorKey !== null}
           aria-busy={busy || undefined}
+          title={busy
+            ? t('linux.busy')
+            : plan.errorKey !== null
+              ? t(plan.errorKey)
+              : undefined}
         >
           {t('dim_style.ok')}
         </Button>
-        <Button size="xs" onClick={onCancel} disabled={busy}>{t('dialog.options.cancel')}</Button>
+        <Button
+          size="xs"
+          onClick={onCancel}
+          disabled={busy}
+          title={busy ? t('linux.busy') : undefined}
+        >
+          {t('dialog.options.cancel')}
+        </Button>
         <Button size="xs" disabled data-pending="true" title={t('dim_style.pending_tip')}>{t('dim_style.help')}</Button>
       </footer>
     </form>

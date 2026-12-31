@@ -12,6 +12,7 @@ import {
 } from '../properties/dimension-style-compare.ts';
 
 export interface DimensionStyleCompareProps {
+  readonly dialogRef?: React.Ref<HTMLElement>;
   readonly styles: readonly CadDimStyleStatus[];
   readonly initialCompare: string;
   readonly initialWith: string;
@@ -23,6 +24,7 @@ function reasonText(error: unknown): string {
 }
 
 export function DimensionStyleCompare({
+  dialogRef,
   styles,
   initialCompare,
   initialWith,
@@ -72,6 +74,7 @@ export function DimensionStyleCompare({
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
+        ref={dialogRef}
         className="dim-style dim-style--compare"
         role="dialog"
         aria-modal="true"
@@ -92,6 +95,7 @@ export function DimensionStyleCompare({
                 ref={firstSelectRef}
                 id="dim-style-compare"
                 value={compareName}
+                title={compareName || undefined}
                 onChange={event => { setCompareName(event.target.value); setStatus(null); setError(null); }}
               >
                 {styles.map(style => (
@@ -104,6 +108,7 @@ export function DimensionStyleCompare({
               <select
                 id="dim-style-compare-with"
                 value={withName}
+                title={withName || undefined}
                 onChange={event => { setWithName(event.target.value); setStatus(null); setError(null); }}
               >
                 {styles.map(style => (

@@ -54,6 +54,7 @@
 }
 .dim-style__body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
@@ -169,6 +170,11 @@
   box-shadow: 0 0 0 1px var(--focus);
 }
 .dim-style__inline-actions { display: flex; align-items: center; gap: 4px; }
+.dim-style .ui-button,
+.dim-style .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
 .dim-style__confirm {
   display: flex;
   flex-wrap: wrap;
@@ -181,7 +187,7 @@
   color: var(--text-dim);
   font-size: 11px;
 }
-.dim-style__confirm span { flex: 1 1 100%; min-width: 0; }
+.dim-style__confirm span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
 .dim-style__detail-head {
   display: flex;
   align-items: center;
@@ -247,6 +253,13 @@
 .dim-style__inline-field select {
   max-width: 100%;
 }
+.dim-style__field select,
+.dim-style__inline-field select,
+.dim-style__compare-field select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .dim-style__field.is-invalid input { border-color: var(--danger); }
 .dim-style__field-row {
   display: flex;
@@ -302,6 +315,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  min-height: 22px;
   flex-wrap: wrap;
   color: var(--text-dim);
   font-family: var(--font-ui);
@@ -380,6 +394,7 @@
   min-width: 0;
 }
 .dim-style__preview-title {
+  min-width: 0;
   margin: 0;
   color: var(--text);
   font-family: var(--font-ui);
@@ -460,6 +475,7 @@
   border-bottom: 1px solid var(--line);
 }
 .dim-style__tab {
+  min-height: 22px;
   padding: 4px 9px;
   border: 1px solid transparent;
   border-bottom: 0;
@@ -547,6 +563,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  min-height: 22px;
   flex-wrap: wrap;
   color: var(--text-dim);
   font-family: var(--font-ui);
@@ -610,6 +627,7 @@
   font-family: var(--font-ui);
   font-size: 10.5px;
 }
+.dim-style__compare-summary > span { min-width: 0; overflow-wrap: anywhere; }
 .dim-style__compare-table-wrap {
   min-height: 120px;
   max-height: 300px;
@@ -630,6 +648,7 @@
   border-bottom: 1px solid var(--line-soft);
   text-align: left;
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 .dim-style__compare-table thead th {
   position: sticky;
