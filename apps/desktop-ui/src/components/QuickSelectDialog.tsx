@@ -14,14 +14,16 @@
 // explicit pending label rather than pretending to work.
 //
 // Portalled to `document.body` like the Layer States Manager, so the palette's
-// transform/overflow cannot clip the modal; Escape and a backdrop press close.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+// transform/overflow cannot clip the modal; Escape and a backdrop press request
+// close through the shared focus hook (both are blocked while submitting).
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
+import { useConfirmDialogFocus } from './confirm-focus.ts';
 import { useI18n, useShell } from '../context.ts';
 import { DOCUMENT_SCOPED_COMMANDS } from '../commands/gating.ts';
-import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
+import { BUSY_KEY, NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
 import {
   DEFAULT_QUICK_SELECT_DRAFT,
   QUICK_SELECT_METHODS,
@@ -52,26 +54,22 @@ export interface QuickSelectDialogProps {
 export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const valueRef = useRef<HTMLInputElement | null>(null);
   const propertyRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [draft, setDraft] = useState<QuickSelectDraft>(DEFAULT_QUICK_SELECT_DRAFT);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  useEffect(() => {
-    valueRef.current?.focus?.({ preventScroll: true });
-  }, []);
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  // Shared dialog mechanics: start on the value field, keep Tab inside the
+  // card, let Escape request a close (blocked while submitting) and return
+  // focus to the opener on unmount.
+  useConfirmDialogFocus({ dialog: dialogRef, initial: valueRef }, requestClose);
 
   const command = useMemo(() => quickSelectCommand(draft), [draft]);
   const errorKey = quickSelectErrorKey(draft);
@@ -137,20 +135,32 @@ export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
   const wildcard = draft.operator === '*';
   const appendAllowed = quickSelectAppendAllowed(draft.method);
   const ready = command !== null && refusal === null && !busy;
+  const busyTitle = busy ? t(BUSY_KEY) : undefined;
 
   return createPortal(
     <div
       className="quick-select__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
-      <section className="quick-select" role="dialog" aria-modal="true" aria-labelledby="quick-select-title">
+      <div
+        ref={dialogRef}
+        className="quick-select"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-select-title"
+        aria-describedby="quick-select-hint"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
+      >
         <header className="quick-select__head">
           <h2 id="quick-select-title"><Icon name="filter" size={15} />{t('draw.kind.qselect')}</h2>
           <IconButton
             icon="close"
             size="xs"
             label={t('dialog.options.close')}
-            onClick={onClose}
+            title={busy ? t(BUSY_KEY) : t('dialog.options.close')}
+            disabled={busy}
+            onClick={requestClose}
           />
         </header>
         <form className="quick-select__form" onSubmit={event => { void submit(event); }}>
@@ -193,6 +203,7 @@ export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
                   value="multiple"
                   disabled
                   aria-describedby="quick-select-object-type-hint"
+                  title={t('properties.quick_select.object_type_hint')}
                 >
                   <option value="multiple">{t('properties.quick_select.object_type.multiple')}</option>
                 </select>
@@ -230,7 +241,9 @@ export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
                           aria-disabled="true"
                           title={t('properties.quick_select.property_unmodeled')}
                         >
-                          <span>{t(row.labelKey)}</span>
+                          <span className="quick-select__option-label" title={t(row.labelKey)}>
+                            {t(row.labelKey)}
+                          </span>
                           <span className="quick-select__option-tag">
                             {t('properties.quick_select.unmodeled')}
                           </span>
@@ -250,7 +263,9 @@ export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
                           onClick={() => update('property', property)}
                           onKeyDown={event => onPropertyKeyDown(event, property)}
                         >
-                          {t(row.labelKey)}
+                          <span className="quick-select__option-label" title={t(row.labelKey)}>
+                            {t(row.labelKey)}
+                          </span>
                         </button>
                       )}
                     </React.Fragment>
@@ -339,7 +354,7 @@ export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
             </div>
             <div className="quick-select__preview-box">
               <span className="quick-select__preview-label">{t('properties.quick_select.preview')}</span>
-              <code className="quick-select__preview">
+              <code className="quick-select__preview" title={command ?? undefined}>
                 {command ?? t('properties.quick_select.preview_empty')}
               </code>
             </div>
@@ -355,11 +370,13 @@ export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
               iconSize={14}
               disabled={!ready}
               aria-busy={busy || undefined}
-              title={refusal ?? undefined}
+              title={refusal ?? busyTitle}
             >
               {t('dialog.options.ok')}
             </Button>
-            <Button onClick={onClose}>{t('dialog.options.cancel')}</Button>
+            <Button disabled={busy} title={busyTitle} onClick={requestClose}>
+              {t('dialog.options.cancel')}
+            </Button>
             <Button
               disabled
               title={t('properties.quick_select.help_pending')}
@@ -372,7 +389,7 @@ export function QuickSelectDialog({ onClose }: QuickSelectDialogProps) {
             </span>
           </footer>
         </form>
-      </section>
+      </div>
     </div>,
     document.body,
   );
