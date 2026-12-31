@@ -40,7 +40,10 @@
 //! * `dimrotated.degenerate` — the chosen direction measures zero.
 //!
 //! Every refusal happens before any write: no transaction, no revision bump and
-//! no history entry. Creation is **non-associative** (no `ACAD_DIMASSOC`).
+//! no history entry. R58: the entity-picked radial pair and the selected
+//! ARC/CIRCLE DIMARC/DIMJOGGED forms are **bounded associative** (a `.ymodel`
+//! `assoc` record; no `ACAD_DIMASSOC` is written); the typed/explicit point
+//! forms stay non-associative.
 //!
 //! ## Text override and object selection
 //!

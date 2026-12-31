@@ -309,13 +309,16 @@ pub(crate) fn rebuild_dimension(
     text_override: Option<String>,
     h_align: TextAlignH,
 ) -> CadResult<DimensionGeometry> {
-    Ok(DimensionGeometry::synthesized(
+    let rebuilt = DimensionGeometry::synthesized(
         definition,
         dimension.style_name().to_string(),
         style.unwrap_or_else(|| dimension.style().clone()),
         text_override,
     )?
-    .with_text_h_align(h_align))
+    .with_text_h_align(h_align);
+    // R58: a dimension edit changes text placement/style/override, not the
+    // source association: keep the bounded record through the re-synthesis.
+    rebuilt.with_associativity(dimension.assoc().cloned())
 }
 /// The glyph alignment a `DIMTEDIT` request selects; everything except
 /// LEFT/RIGHT/CENTER preserves the dimension's current alignment.

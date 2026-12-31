@@ -660,4 +660,16 @@
 /// projected parameters, so an ordinary element and every earlier archive keep
 /// their lower minor; a pre-122 reader would refuse the unknown element key,
 /// so the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 122;
+///
+/// `123` is owned by the parallel dimension-text lane in the same round and is
+/// not modelled on this branch; the chain continues at `124`.
+///
+/// `124` adds the optional bounded associative-dimension record (`assoc` on a
+/// `cad:Dimension` payload): the source CIRCLE/ARC entity id plus the anchor
+/// semantics the subtype follows (`center_radius`, `center_radius_angles`,
+/// `center_radius_chord`). The writer emits the key only on an associated
+/// dimension, so a non-associative dimension and every earlier archive keep the
+/// exact pre-124 payload and lower minor; a pre-124 reader would refuse the
+/// unknown key, so the read gate refuses a lower-minor archive carrying it
+/// instead of silently dropping the association.
+pub const FORMAT_MINOR: u32 = 124;

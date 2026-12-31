@@ -7,6 +7,7 @@ use crate::dimension_synthesis::{add, length, scale, sub, synthesize};
 use crate::*;
 
 mod arc_jog;
+mod assoc;
 mod dimdsep_replaces_the_decimal_separator;
 mod rotation_z;
 mod style;
@@ -16,6 +17,18 @@ pub(crate) use arc_jog::{
     arc_length_measures_radius_times_theta_and_renders_the_arc,
     inconsistent_arc_and_jogged_definitions_are_refused,
     large_radial_measures_definition_to_chord_and_renders_jog_leader,
+};
+pub(crate) use assoc::{
+    a_diameter_dimension_rebuilds_the_opposite_chord_point,
+    a_jogged_dimension_follows_the_source_centre_and_radius_keeping_the_jog,
+    a_non_associative_dimension_is_never_rebuilt_and_the_record_is_validated,
+    a_radius_dimension_rebuilds_its_centre_and_radius_and_keeps_its_presentation,
+    an_arc_length_dimension_follows_the_source_arc_angles_radius_and_centre,
+    an_arc_length_dimension_keeps_its_offset_dimension_arc_radius_ratio,
+    an_explicit_text_middle_follows_the_source_centre_and_the_sentinel_stays_zero,
+    invalid_or_missing_sources_are_refused_by_reason,
+    the_anchor_centre_derives_from_each_subtype_definition,
+    the_association_survives_a_style_rebuild_and_a_transform,
 };
 pub(crate) use dimdsep_replaces_the_decimal_separator::{
     dimdsep_replaces_the_decimal_separator, dimlunit_other_than_decimal_is_a_declared_degradation,

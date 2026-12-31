@@ -426,6 +426,12 @@ pub(super) fn apply_dimension(
             "the mutated definition has no synthesizable display (degenerate points)",
         )
     })?;
+    // R58: dragging a dimension's own definition point is a direct dimension
+    // edit; keep the bounded association record (the next source edit
+    // re-derives the geometry from the source).
+    let rebuilt = rebuilt
+        .with_associativity(dimension.assoc().cloned())
+        .map_err(|error| dimension_inconsistent(&format!("{error}")))?;
     // Defence in depth: a `NaN` measurement or an empty display would be silent
     // corruption, so it is refused by name instead of being written back.
     if !rebuilt.measurement().is_finite() || rebuilt.display().is_empty() {

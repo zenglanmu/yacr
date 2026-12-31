@@ -19,8 +19,8 @@ use crate::dimension::DisplaySource;
 use crate::ymodel::id::IdKind;
 use crate::ymodel::json::{self, ObjectReader};
 use crate::{
-    DimensionDefinition, DimensionGeometry, DimensionKind, DimensionPoints, DimensionStyleValues,
-    SemanticGeometry, StyleId,
+    DimensionAssocAnchor, DimensionAssociativity, DimensionDefinition, DimensionGeometry,
+    DimensionKind, DimensionPoints, DimensionStyleValues, EntityId, SemanticGeometry, StyleId,
 };
 
 // ---------------------------------------------------------------------------
@@ -28,33 +28,61 @@ use crate::{
 // ---------------------------------------------------------------------------
 
 pub(super) fn encode_dimension(dimension: &DimensionGeometry) -> Value {
-    object(
-        "cad:Dimension",
-        vec![
-            ("definition", encode_definition(dimension.definition())),
-            (
-                "style_name",
-                Value::String(dimension.style_name().to_string()),
-            ),
-            ("style", encode_style(dimension.style())),
-            ("measurement", json::encode_f64(dimension.measurement())),
-            (
-                "text_override",
-                dimension
-                    .text_override()
-                    .map_or(Value::Null, |text| Value::String(text.to_string())),
-            ),
-            (
-                "display",
-                Value::Array(dimension.display().iter().map(super::encode).collect()),
-            ),
-            (
-                "text_h_align",
-                super::basic::encode_align_h(dimension.text_h_align()),
-            ),
-            ("source", encode_display_source(dimension.display_source())),
-        ],
-    )
+    let mut entries = vec![
+        ("definition", encode_definition(dimension.definition())),
+        (
+            "style_name",
+            Value::String(dimension.style_name().to_string()),
+        ),
+        ("style", encode_style(dimension.style())),
+        ("measurement", json::encode_f64(dimension.measurement())),
+        (
+            "text_override",
+            dimension
+                .text_override()
+                .map_or(Value::Null, |text| Value::String(text.to_string())),
+        ),
+        (
+            "display",
+            Value::Array(dimension.display().iter().map(super::encode).collect()),
+        ),
+        (
+            "text_h_align",
+            super::basic::encode_align_h(dimension.text_h_align()),
+        ),
+        ("source", encode_display_source(dimension.display_source())),
+    ];
+    // Only an associated dimension writes `assoc`; a non-associative dimension
+    // keeps the exact field set it had before minor 124 (omitted = no record).
+    if let Some(assoc) = dimension.assoc() {
+        entries.push(("assoc", encode_assoc(assoc)));
+    }
+    object("cad:Dimension", entries)
+}
+
+/// Encode the recorded association as
+/// `{"source": <entity id>, "anchor": "<token>"}`.
+fn encode_assoc(assoc: &DimensionAssociativity) -> Value {
+    fields(vec![
+        ("source", id_ref_value(IdKind::Entity, assoc.source().0)),
+        ("anchor", Value::String(assoc.anchor().token().to_string())),
+    ])
+}
+
+/// Decode a minor-124 `assoc` object. Strict: unknown keys, a non-entity id and
+/// an unknown anchor token are refused; the caller validates the anchor against
+/// the dimension subtype through `with_associativity`.
+fn decode_assoc(value: &Value) -> Result<DimensionAssociativity, PayloadError> {
+    let mut reader = ObjectReader::new(value, "cad:Dimension.assoc")?;
+    let source = EntityId(reader.id_seq("source", IdKind::Entity)?);
+    let token = reader.string("anchor")?;
+    let anchor = DimensionAssocAnchor::from_token(&token).ok_or_else(|| {
+        PayloadError::new(format!(
+            "cad:Dimension.assoc.anchor: unknown anchor token {token:?}"
+        ))
+    })?;
+    reader.finish()?;
+    Ok(DimensionAssociativity::new(source, anchor))
 }
 
 pub(super) fn decode_dimension(value: &Value) -> Result<SemanticGeometry, PayloadError> {
@@ -67,19 +95,31 @@ pub(super) fn decode_dimension(value: &Value) -> Result<SemanticGeometry, Payloa
     let display = reader.vec_geometry("display")?;
     let text_h_align = super::basic::decode_align_h(&reader.take("text_h_align")?)?;
     let source = decode_display_source(&reader.take("source")?)?;
+    // Minor 124: the key is absent on a pre-124 / non-associative dimension. A
+    // present value is strict and validated against the dimension subtype.
+    let assoc: Option<DimensionAssociativity> = match reader.raw_if_present("assoc") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(decode_assoc(&value)?),
+    };
     reader.finish()?;
-    Ok(SemanticGeometry::Dimension(Box::new(
-        DimensionGeometry::from_persisted(
-            definition,
-            style_name,
-            style,
-            measurement,
-            text_override,
-            display,
-            text_h_align,
-            source,
-        ),
-    )))
+    let geometry = DimensionGeometry::from_persisted(
+        definition,
+        style_name,
+        style,
+        measurement,
+        text_override,
+        display,
+        text_h_align,
+        source,
+        None,
+    );
+    let geometry = match assoc {
+        Some(assoc) => geometry
+            .with_associativity(Some(assoc))
+            .map_err(|error| PayloadError::new(format!("cad:Dimension.assoc: {error}")))?,
+        None => geometry,
+    };
+    Ok(SemanticGeometry::Dimension(Box::new(geometry)))
 }
 
 fn encode_display_source(source: DisplaySource) -> Value {

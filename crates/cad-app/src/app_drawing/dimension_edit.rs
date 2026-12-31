@@ -15,8 +15,11 @@
 //!   changed entity in **one transaction / one undo step**.
 //! * `QDIM` creates one `DimensionKind::Aligned` dimension per selected straight
 //!   `LINE`, also in one transaction / one undo step.
-//! * `DIMREGEN`/`DIMDISASSOCIATE` are explicit no-op diagnostics (this build is
-//!   non-associative).
+//! * `DIMREGEN`/`DIMDISASSOCIATE` are explicit no-op diagnostics (R58: this
+//!   build records bounded associative dimensions for radial, diameter,
+//!   arc-length and jogged large-radius subtypes and rebuilds them on source
+//!   edits through the shared write path, but these two commands still do not
+//!   re-run the rebuild or clear a record — declared gaps).
 //! * `DIMJOGLINE`/`DIMBREAK` are unconditional named refusals: the domain has no
 //!   jog field and no dimension-line break record. They never delete or trim the
 //!   dimension.

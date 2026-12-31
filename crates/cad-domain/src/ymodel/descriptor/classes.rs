@@ -170,6 +170,9 @@ pub const CLASSES: &[ClassDescriptor] = &[
             field("display", FieldKind::VecGeometry),
             field("text_h_align", FieldKind::TextAlignH),
             field("source", FieldKind::DisplaySource),
+            // Minor 124: appended last and omitted when non-associative, so a
+            // pre-124 reader sees the exact eight-field object it models.
+            field("assoc", FieldKind::DimensionAssoc),
         ],
     },
     ClassDescriptor {

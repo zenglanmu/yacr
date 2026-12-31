@@ -26,6 +26,10 @@ pub struct DimensionGeometry {
     /// or written by this build (declared).
     pub(crate) text_h_align: TextAlignH,
     pub(crate) source: DisplaySource,
+    /// The bounded associative-dimension record (`None` = non-associative).
+    /// Stored with the entity, validated by [`DimensionGeometry::with_associativity`]
+    /// and rebuilt by the shared write path when the source changes.
+    pub(crate) assoc: Option<DimensionAssociativity>,
 }
 impl DimensionGeometry {
     /// Build a dimension whose display is our synthesis of `definition` under
@@ -59,6 +63,7 @@ impl DimensionGeometry {
             display,
             text_h_align: TextAlignH::Center,
             source: DisplaySource::Synthesized,
+            assoc: None,
         })
     }
 
@@ -83,6 +88,7 @@ impl DimensionGeometry {
             display: members,
             text_h_align: TextAlignH::Center,
             source: DisplaySource::Picture,
+            assoc: None,
         })
     }
 
@@ -159,6 +165,7 @@ impl DimensionGeometry {
             display,
             text_h_align: self.text_h_align,
             source: self.source,
+            assoc: self.assoc.clone(),
         })
     }
 
@@ -232,14 +239,14 @@ impl DimensionGeometry {
     /// dimension keeps its authoritative picture display and has only its
     /// measurement/style snapshot recomputed.
     pub fn with_style(&self, style_name: String, style: DimensionStyleValues) -> CadResult<Self> {
-        match self.source {
-            DisplaySource::Synthesized => Ok(Self::synthesized(
+        let mut rebuilt = match self.source {
+            DisplaySource::Synthesized => Self::synthesized(
                 self.definition.clone(),
                 style_name,
                 style,
                 self.text_override.clone(),
             )?
-            .with_text_h_align(self.text_h_align)),
+            .with_text_h_align(self.text_h_align),
             DisplaySource::Picture => {
                 let mut rebuilt = Self::from_picture(
                     self.definition.clone(),
@@ -251,9 +258,13 @@ impl DimensionGeometry {
                 // The picture is authoritative for its own text placement; keep
                 // the stored alignment without rewriting the picture's children.
                 rebuilt.text_h_align = self.text_h_align;
-                Ok(rebuilt)
+                rebuilt
             }
-        }
+        };
+        // A style stopgap re-synthesizes the display, not the association: an
+        // associated dimension stays associated across a DIMSTYLE change.
+        rebuilt.assoc = self.assoc.clone();
+        Ok(rebuilt)
     }
 }
 pub(crate) fn place_text(

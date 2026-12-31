@@ -455,12 +455,17 @@ pub enum DrawToolKind {
     /// refusal (a non-arc/circle pick, an off-plane entity or location, a
     /// degenerate radius, a location at the centre, a missing active layer).
     ///
+    /// R58: the picked CIRCLE/ARC is recorded as a bounded association
+    /// (`center_radius` anchor) and the shared write path rebuilds the dimension
+    /// in the same transaction when the source is edited; DXF/DWG export drops
+    /// the record (no `ACAD_DIMASSOC` is written).
+    ///
     /// Deliberate subset (NOT IMPLEMENTED for now): the object-selection variant
     /// is **not** applicable (this command *is* the object pick), a `Text`/`Mtext`
-    /// override, associativity (`DIMASSOC=2`), and clamping the leader point to an
-    /// **arc's own sweep** (the point lies on the arc's circle in the picked
-    /// direction; a direction outside the sweep is not clamped — our declared
-    /// reading).
+    /// override, full `DIMASSOC=2` object graph semantics, and clamping the
+    /// leader point to an **arc's own sweep** (the point lies on the arc's
+    /// circle in the picked direction; a direction outside the sweep is not
+    /// clamped — our declared reading).
     DimRadius,
     /// DIMDIAMETER: a diameter dimension whose only entry point is an entity pick
     /// of an arc or circle, followed by the dimension-line location (`Exact(2)`,

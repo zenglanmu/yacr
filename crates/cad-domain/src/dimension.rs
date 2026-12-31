@@ -32,9 +32,11 @@ mod persist;
 // Subtype and definition points (ADR 0017 A.3).
 // ---------------------------------------------------------------------------
 
+mod dimension_assoc;
 mod dimension_geometry;
 mod dimension_kind;
 mod transform_child;
+pub use dimension_assoc::{DimensionAssocAnchor, DimensionAssociativity};
 pub use dimension_geometry::DimensionGeometry;
 pub(crate) use dimension_geometry::{mapped_normal, place_text, rotation_delta};
 pub(crate) use dimension_kind::DisplaySource;

@@ -75,6 +75,14 @@ impl Application {
                 "{name} is degenerate: the measured radius is zero"
             )));
         }
+        // R58: an entity-picked radial dimension records its source CIRCLE/ARC
+        // (centre + radius + leader direction anchor) so later source edits
+        // rebuild it in the same transaction. The typed/point forms of the other
+        // dimension commands stay non-associative.
+        let dimension = dimension.with_associativity(Some(DimensionAssociativity::new(
+            input.target.entity,
+            DimensionAssocAnchor::CenterRadius,
+        )))?;
         self.commit_new_entity(
             session,
             command,

@@ -360,8 +360,10 @@
 - `完整实现` = 该命令在其支持域内没有剩余的可写明缺口（覆盖表与 `docs/compatibility.md` 都不再
   列界）。
 - **全局范围声明**（不再逐条计入某命令的界）：3D/实体/曲面/B-rep、UCS、无人值守对话框/逐选项
-  提示、多文档、OS 级剪贴板、真实打印样式/绘图仪、协作/云端、**关联性/反应器**（标注与填充的
-  双向关联）、**厚度/拉伸方向**、**材质与命名打印样式**。这些是构建级范围，不是单条命令的晋升
+  提示、多文档、OS 级剪贴板、真实打印样式/绘图仪、协作/云端、**关联性/反应器**（R58 起
+  标注对一个 CIRCLE/ARC 源的单向上游有界关联与同事务重建已实现；完整双向对象图/点关联/
+  反应器仍属构建级范围）、**厚度/拉伸方向**、**材质与命名打印样式**。这些是构建级范围，
+  不是单条命令的晋升
   目标。**二维约束与块属性不属于全局排除**：ADR-0054 只放开有界二维几何/尺寸约束（三维装配/
   配合、全局优先级与特征历史仍排除）；ADR-0055 放开块属性模型，状态在实现落地前仍是 `部分实现`。
 - **未建模能力（会阻止相关命令晋升，不得当作豁免）**：多段线宽度/`plinegen`/顶点子菜单、
@@ -801,27 +803,27 @@
 | `DIM` | 部分实现 | 只读路由报告（`dim.available`/`dim.router_only`）：列出已实现的 `DIM*` 创建选择子；不创建标注，无交互式类型提示。 |
 | `DIMALIGNED` | 已实现 | — |
 | `DIMANGULAR` | 完整实现 | 两线形式（2 次拾线 + 弧位置）与**三点形式（顶点 + 两侧点 + 弧位置）都从同一次交互捕获可达**：首步 `CaptureStep::PickOrPoint`「选弧/圆/线或给顶点」，首次捕获决定形式，另一类捕获是具名 `dimangular.capture.mixed` 拒绝，绝不静默改写。首步还接受 **+Z 平面的 `Arc`/`Circle`**：主机从曲线派生三点形式的点（Arc 给圆心/起点/终点，只需弧位置；Circle 给圆心/首端点，再要第二端点与弧位置）。拾取范围 `Line`/`Arc`/`Circle`；折线、离面弧/圆（`dimangular.arc.off_plane`/`dimangular.circle.off_plane`）、退化/共线/弧位置落在顶点/缺当前层按名拒绝；一条事务/一步撤销 |
-| `DIMARC` | 部分实现 | 弧长标注：真实 `Dimension` 实体（`DimensionKind::ArcLength`，中心/半径/起终角/圆弧点/引线），一条事务/一步撤销；裸命令取选中的单个 ARC 实体，或 typed `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`；DXF/DWG 的 `ARC_DIMENSION` 经 acadrust 往返（局部圆弧/引线显示为声明近似）；无选择/非 ARC/非法参数按 `dimarc.selection`/`dimarc.not_arc`/`dimarc.degenerate` 具名拒绝零写入；交互拾取提示未实现。 |
+| `DIMARC` | 部分实现 | 弧长标注：真实 `Dimension` 实体（`DimensionKind::ArcLength`，中心/半径/起终角/圆弧点/引线），一条事务/一步撤销；裸命令取选中的单个 ARC 实体，或 typed `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`；DXF/DWG 的 `ARC_DIMENSION` 经 acadrust 往返（局部圆弧/引线显示为声明近似）；无选择/非 ARC/非法参数按 `dimarc.selection`/`dimarc.not_arc`/`dimarc.degenerate` 具名拒绝零写入；交互拾取提示未实现。**R58 有界关联**：选中 ARC 形式在 `cad:Dimension.assoc`（`.ymodel` minor 124，`center_radius_angles` 锚点：中心+半径+源弧起终扫掠）记录源 ARC，源经 MOVE/STRETCH/GRIP/约束等编辑后同一事务/一步撤销内重建（`dim.rebuilt`），源 ERASE 或帧失效则清关联、保留旧几何/文字并报 `dim.association_lost`（含原因）；typed 形式非关联；DXF/DWG 导出不写 `ACAD_DIMASSOC`，导出报告具名 `export.dimension.association_dropped`，再导入为非关联。 |
 | `DIMBASELINE` | 已实现 | — |
 | `DIMBREAK` | 部分实现 | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
 | `DIMCENTER` | 已实现 | — |
 | `DIMCONSTRAINT` | 部分实现 | `[<length>]` 给一条 LINE 写驱动长度；`ANGULAR <deg>` 给两条 LINE 写 `(0,180)` 度夹角；`RADIUS|DIAMETER <value>` 给一个 CIRCLE/ARC 写半径/直径；`HDIST|VDIST <value>` 写一条 LINE 的水平/竖直跨度；`COORDX|COORDY <value>` 写起点 X/Y、`COORDXEND|COORDYEND <value>` 写终点、`COORDXPOINT|COORDYPOINT <value>` 写 POINT 实体坐标。随 `tables/constraints.json` 持久化（轴/起点 34、终点 35、POINT 36），机械视图显示对应标签；其它尺寸类型具名拒绝。 |
 | `DIMCONTINUE` | 已实现 | — |
-| `DIMDIAMETER` | 已实现 | — |
-| `DIMDISASSOCIATE` | 完整实现 | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimdisassociate.already_non_associative` 且不改变任何状态；无关联可删即该命令语义的全部 |
+| `DIMDIAMETER` | 已实现 | R58 有界关联：实体拾取 CIRCLE/ARC 的形式在 `cad:Dimension.assoc`（`.ymodel` minor 124）记录源与 `center_radius` 锚点（中心+半径+引线方向，直径的另一 chord 端点由对侧半径重算），源经 MOVE/STRETCH/GRIP/约束等编辑后同事务/一步撤销内重建（`dim.rebuilt`），源 ERASE 或帧失效清关联保留旧几何/文字（`dim.association_lost`）；DXF/DWG 不写 `ACAD_DIMASSOC`（导出 `export.dimension.association_dropped`）。 |
+| `DIMDISASSOCIATE` | 完整实现 | payload-free 声明 no-op：`dimdisassociate.already_non_associative` 且不改变任何状态。R58 起本构建对径向/直径/弧长/折弯大半径标注记录**有界**关联（`.ymodel` minor 124），但 DIMDISASSOCIATE 尚不清除关联记录（声明缺口，不是完整关联模型；见 `DIMREASSOCIATE`） |
 | `DIMEDIT` | 部分实现 | 对所有选中标注 `TEXT <override>`（组 1，`<>` 占位，≤1024）、`RESET`、`HOME`（恢复组 11 哨兵）与 `ROTATE <deg>`（组 53，`0` = 派生，非有限按 `dimedit.bad_rotation`）；`OBLIQUE <deg>` 已可键入但按 `dimedit.oblique_unsupported` 具名拒绝；一条事务/一步撤销，`dimedit.unchanged` 无变化 | 延伸线 oblique（DIMSTYLE 组 52）未建模：acadrust 的 `DimStyle` 无该字段、导出器已声明丢弃组 52，加了字段也无法往返 —— 按全局范围保留具名拒绝 |
 | `DIMEX` | 部分实现 | 具名拒绝（`dimex.unsupported`）：未建模标注样式导出文件。 |
 | `DIMIM` | 部分实现 | 具名拒绝（`dimim.unsupported`）：未建模标注样式导入文件。 |
 | `DIMINSPECT` | 部分实现 | 具名拒绝（`diminspect.unsupported`）：标注域不存储检验数据。 |
-| `DIMJOGGED` | 部分实现 | 折弯大半径标注：真实 `Dimension` 实体（`DimensionKind::LargeRadial`，定义点/chord/折弯角/覆盖中心/折弯点），测量=定义点到 chord 点距离；一条事务/一步撤销；裸命令/选中 CIRCLE 或 ARC 配 typed `DIMJOGGED <center_x> <center_y> <jog_x> <jog_y> [<angle_deg>]`，或显式点 `DIMJOGGED <def_x> <def_y> <chord_x> <chord_y> <jog_x> <jog_y> <center_x> <center_y> [<angle_deg>]`；DXF/DWG 的 `LARGE_RADIAL_DIMENSION` 经 acadrust 往返（折弯排列为声明近似）；无选择/非圆或弧/非法参数按 `dimjogged.argument`/`dimjogged.selection`/`dimjogged.not_circle_or_arc`/`dimjogged.degenerate` 具名拒绝零写入；交互提示未实现。 |
+| `DIMJOGGED` | 部分实现 | 折弯大半径标注：真实 `Dimension` 实体（`DimensionKind::LargeRadial`，定义点/chord/折弯角/覆盖中心/折弯点），测量=定义点到 chord 点距离；一条事务/一步撤销；裸命令/选中 CIRCLE 或 ARC 配 typed `DIMJOGGED <center_x> <center_y> <jog_x> <jog_y> [<angle_deg>]`，或显式点 `DIMJOGGED <def_x> <def_y> <chord_x> <chord_y> <jog_x> <jog_y> <center_x> <center_y> [<angle_deg>]`；DXF/DWG 的 `LARGE_RADIAL_DIMENSION` 经 acadrust 往返（折弯排列为声明近似）；无选择/非圆或弧/非法参数按 `dimjogged.argument`/`dimjogged.selection`/`dimjogged.not_circle_or_arc`/`dimjogged.degenerate` 具名拒绝零写入；交互提示未实现。**R58 有界关联**：选中 CIRCLE/ARC 形式记录源实体（`.ymodel` minor 124 `assoc`，`center_radius_chord` 锚点：中心+半径+折弯/chord 方向；折弯点与覆盖中心随源中心位移），源编辑后同事务重建（`dim.rebuilt`），源 ERASE/失效清关联保留旧几何（`dim.association_lost`）；显式点形式非关联；DXF/DWG 导出丢弃关联并具名 `export.dimension.association_dropped`。 |
 | `DIMJOGLINE` | 部分实现 | `ADD`/`REMOVE` 解析后按 `dimjogline.unsupported` 拒绝（域无 jog 字段/存储） |
 | `DIMLINEAR` | 已实现 | — |
 | `DIMORDINATE` | 已实现 | — |
 | `DIMOVERRIDE` | 部分实现 | 闭集的实体快照变量（新增 `DIMTXSTY <name>`，按 `resolve_dim_style` 精确→大小写不敏感解析，未知名 `dimoverride.bad_value` 绝不静默回退 Standard，导出可往返）；未知/仅表/坏值/未实现值分别具名拒绝；一条事务/一步撤销 | `DIMCLRD/RE/RT`（标注显示无逐图元颜色）、`DIMJUST/DIMATFIT/DIMTIX/DIMTOFL/DIMTIH/DIMTOH`（无文字适配模型）、`DIMDLE`/`DIMSCALE`（无快照槽）、`DIMCONTINUEMODE`（图纸级）按名拒绝 |
-| `DIMRADIUS` | 已实现 | — |
-| `DIMREASSOC` | 完整实现 | 真实写（2026-11-24）：对预选中的每个带文字覆盖的标注清除覆盖（与 `DIMEDIT TEXT` 同一实体字段）以恢复测量值，逐实体 `dimreassoc.restored`；无覆盖者报 `dimreassoc.no_override` 且不写；非标注选择按 `dimreassoc.not_dimension` 在写入前拒绝整批；一条事务/一步撤销，无可写时不建事务（`dimreassoc.unchanged`）；Work-only（Viewer 拒绝）。关联性（`DIMASSOC`）与 `DIMREASSOCIATE` 同为 ADR 全局范围，不是该命令的独立缺口 |
-| `DIMREASSOCIATE` | 完整实现 | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimreassociate.non_associative` 且不改变任何状态；无对象/点关联可建立即该命令语义的全部 |
-| `DIMREGEN` | 完整实现 | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimregen.non_associative` 且不改变任何状态；无关联标注可重算即该命令语义的全部 |
+| `DIMRADIUS` | 已实现 | R58 有界关联：实体拾取 CIRCLE/ARC 的形式在 `cad:Dimension.assoc`（`.ymodel` minor 124）记录源与 `center_radius` 锚点（中心+半径+引线方向），源经 MOVE/STRETCH/GRIP/约束等编辑后同事务/一步撤销内重建（`dim.rebuilt`，保留样式/图层/文字覆盖/对齐/显式文字锚点平移），源 ERASE 或帧失效清关联保留旧几何/文字并报 `dim.association_lost`（含原因）；非关联维度行为不变；DXF/DWG 不写 `ACAD_DIMASSOC`（导出 `export.dimension.association_dropped`） |
+| `DIMREASSOC` | 完整实现 | 真实写（2026-11-24）：对预选中的每个带文字覆盖的标注清除覆盖（与 `DIMEDIT TEXT` 同一实体字段）以恢复测量值，逐实体 `dimreassoc.restored`；无覆盖者报 `dimreassoc.no_override` 且不写；非标注选择按 `dimreassoc.not_dimension` 在写入前拒绝整批；一条事务/一步撤销，无可写时不建事务（`dimreassoc.unchanged`）；Work-only（Viewer 拒绝）。R58 起保持既有行为且保留已有有界关联记录（重建文字显示不清 `assoc`）；完整 `DIMASSOC`/反应器对象图仍属全局范围 |
+| `DIMREASSOCIATE` | 完整实现 | **R58 真实写**：payload-free；预选恰好一个标注 + 一个模型空间 CIRCLE/ARC（上下文的块成员/子元素/图纸空间按 `dimreassociate.not_addressable`/`dimreassociate.paper_space` 拒绝，数量/类型不符 `dimreassociate.selection`，不可关联子类型 `dimreassociate.not_associable`，源帧不合法 `dimreassociate.rebuild`），按子类型锚点（`center_radius`/`center_radius_angles`/`center_radius_chord`）挂载关联并 `rebound_to_source` 重建定义/显示/测量（保留样式、图层、文字覆盖与对齐）；一条事务/一步撤销（`dimreassociate.applied` + `dimreassociate.associated`），已一致时不写（`dimreassociate.unchanged`）；Work-only（Viewer 拒绝）。完整对象关联图（点关联、`DIMASSOC` 0/1/2 开关、反应器）仍属全局范围 |
+| `DIMREGEN` | 完整实现 | payload-free 声明 no-op：`dimregen.non_associative` 且不改变任何状态。R58 起有界关联维度在其源 CIRCLE/ARC 被编辑时由共享写路径自动重建（`dim.rebuilt`），但 DIMREGEN 本身尚不重跑该重建（声明缺口） |
 | `DIMROTATED` | 已实现 | 三点拾取（两原点 + 尺寸线位置）+ 会话 `dimRotation`（度，任意有限值，不回绕/不归一化）+ 可选文字覆盖（与 `DIMEDIT TEXT` 同一字段/校验）+ 对象选择形式（开放 LINE/ARC/椭圆弧/SPLINE/LWPOLYLINE 取端点；CIRCLE/整椭圆取尺寸线方向两个极值点）；非关联；一条事务/一步撤销；交互角度/对象提示属全局范围 |
 | `DIMSPACE` | 已实现 | 首个线性/对齐/角度标注为基准；显式间距（`0` = 对齐）或 Auto = **2 × 基准样式文字高度**；角度标注按同心弧半径步进；模型空间；关联重排属全局范围 |
 | `DIMSTYLE` | 完整实现 | `LIST`/`CURRENT` 报告存储行；`SET <name>` 写会话当前样式（只影响**新**建标注）、`NEW <name>`（以**存储的** `Standard` 或指定基准为模板）、`RENAME`、`DELETE`、`MODIFY <var> <value>` 都真写样式表（`apply_dim_style_change`，一条记录/一次修订；重拼写为权威空操作；`Standard` 不可删）；被已存标注快照引用的行不可改名（`dimstyle.in_use`）；**非追溯**（ADR-0017）：既有标注保留解析快照并在诊断中说明；行内没有的字段按名拒绝；SAVE→OPEN 往返有测试 |
@@ -1725,28 +1727,28 @@
 | 280 | `DIM` | 部分实现 | Creates multiple dimensions and types of dimensions with a single command. | 只读路由报告（`dim.available`/`dim.router_only`）：列出已实现的 `DIM*` 创建选择子；不创建标注，无交互式类型提示。 |
 | 281 | `DIMALIGNED` | 已实现 | Creates an aligned linear dimension. | — |
 | 282 | `DIMANGULAR` | 完整实现 | Creates an angular dimension. | 两线形式、三点形式与 **+Z 平面 Arc/Circle** 方法都由同一交互工具捕获：首步为混合步（拾弧/圆/线**或**给顶点），首次捕获决定形式，另一种捕获按 `dimangular.capture.mixed` 拒绝；Arc/Circle 由主机派生三点形式的点（Arc 圆心/起/终，Circle 圆心/首端点）；弧位置拾取选择被测扇区；折线、离面弧/圆、退化/共线/顶点位置/缺当前层按名拒绝；一条事务/一步撤销 |
-| 283 | `DIMARC` | 部分实现 | Creates an arc length dimension. | 真实弧长 `Dimension`（`ArcLength`）：选中单个 ARC 或 typed `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`；一条事务/一步撤销；DXF/DWG `ARC_DIMENSION` 往返；具名拒绝零写入；交互拾取提示未实现 |
+| 283 | `DIMARC` | 部分实现 | Creates an arc length dimension. | 真实弧长 `Dimension`（`ArcLength`）：选中单个 ARC 或 typed `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`；一条事务/一步撤销；DXF/DWG `ARC_DIMENSION` 往返；具名拒绝零写入；交互拾取提示未实现；R58 选中 ARC 形式有界关联（minor 124 `assoc`，源编辑同事务重建 `dim.rebuilt`，ERASE/失效 `dim.association_lost`；导出丢弃关联并具名） |
 | 284 | `DIMBASELINE` | 已实现 | Creates a linear, angular, or ordinate dimension from the baseline of the previous or selected dimension. | — |
 | 285 | `DIMBREAK` | 部分实现 | Breaks or restores dimension and extension lines where they cross other objects. | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
 | 286 | `DIMCENTER` | 已实现 | Creates the non-associative center mark or the centerlines of circles and arcs. | — |
 | 287 | `DIMCONSTRAINT` | 部分实现 | Applies dimensional constraints to selected objects or points on objects, or converts associative dimensions to dimensional constraints. | `[<length>]`/`ANGULAR`/`RADIUS|DIAMETER`/`HDIST|VDIST`/`COORDX|COORDY` 驱动对应尺寸；轴/坐标行持久化于 `tables/constraints.json`（minor 34），机械视图显示标签；其它尺寸类型具名拒绝。 |
 | 288 | `DIMCONTINUE` | 已实现 | Creates a dimension that starts from an extension line of the previous or selected dimension. | — |
-| 289 | `DIMDIAMETER` | 已实现 | Creates a diameter dimension for a circle or an arc. | — |
-| 290 | `DIMDISASSOCIATE` | 完整实现 | Removes associativity from selected dimensions. | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimdisassociate.already_non_associative` 且不改变任何状态；无关联可删即该命令语义的全部 |
+| 289 | `DIMDIAMETER` | 已实现 | Creates a diameter dimension for a circle or an arc. | R58 实体拾取 CIRCLE/ARC 形式有界关联（minor 124 `assoc`，源编辑同事务重建 `dim.rebuilt`，ERASE/失效清关联 `dim.association_lost`；DXF/DWG 导出丢弃关联并具名） |
+| 290 | `DIMDISASSOCIATE` | 完整实现 | Removes associativity from selected dimensions. | payload-free 声明 no-op：`dimdisassociate.already_non_associative` 且不改变任何状态；R58 起本构建记录有界关联（minor 124），但该命令尚不清除关联记录（声明缺口） |
 | 291 | `DIMEDIT` | 部分实现 | Edits dimension text and extension lines. | 对所有选中标注 `TEXT <override>`（组 1，`<>` 占位，≤1024）或 `RESET`；一条事务/一步撤销；延伸线编辑未实现 |
 | 292 | `DIMEX` | 部分实现 | Exports named dimension styles and their settings to an external file. | 具名拒绝（`dimex.unsupported`）：未建模标注样式导出文件。 |
 | 293 | `DIMIM` | 部分实现 | Imports named dimension styles and their settings from an external file. | 具名拒绝（`dimim.unsupported`）：未建模标注样式导入文件。 |
 | 294 | `-DIMINSPECT` | 部分实现 | From the Command prompt, adds or removes inspection information from a selected dimension. | 具名拒绝（`-diminspect.unsupported`）：同一拒绝的命令行拼写。 |
 | 295 | `DIMINSPECT` | 部分实现 | Adds or removes inspection information for a selected dimension. | 具名拒绝（`diminspect.unsupported`）：标注域无检验数据。 |
-| 296 | `DIMJOGGED` | 部分实现 | Creates jogged dimensions for circles and arcs. | 真实折弯大半径 `Dimension`（`LargeRadial`）：选中 CIRCLE/ARC + typed 折弯参数或显式点；一条事务/一步撤销；DXF/DWG `LARGE_RADIAL_DIMENSION` 往返；具名拒绝零写入；交互提示未实现 |
+| 296 | `DIMJOGGED` | 部分实现 | Creates jogged dimensions for circles and arcs. | 真实折弯大半径 `Dimension`（`LargeRadial`）：选中 CIRCLE/ARC + typed 折弯参数或显式点；一条事务/一步撤销；DXF/DWG `LARGE_RADIAL_DIMENSION` 往返；具名拒绝零写入；交互提示未实现；R58 选中 CIRCLE/ARC 形式有界关联（minor 124 `assoc`，源编辑同事务重建；导出丢弃关联并具名） |
 | 297 | `DIMJOGLINE` | 部分实现 | Adds or removes a jog line on a linear or aligned dimension. | `ADD`/`REMOVE` 解析后按 `dimjogline.unsupported` 拒绝（域无 jog 字段/存储） |
 | 298 | `DIMLINEAR` | 已实现 | Creates a linear dimension. | — |
 | 299 | `DIMORDINATE` | 已实现 | Creates ordinate dimensions. | — |
 | 300 | `DIMOVERRIDE` | 部分实现 | Controls overrides of system variables used in selected dimensions. | 闭集的实体快照变量；未知变量/仅表变量/坏值/未实现值分别具名拒绝；一条事务/一步撤销；不改样式表 |
-| 301 | `DIMRADIUS` | 已实现 | Creates a radius dimension for a circle or an arc. | — |
-| 302 | `DIMREASSOC` | 完整实现 | Restores the measured value to overridden or modified dimension text. | 真实写：预选中带文字覆盖的标注清除覆盖（`DIMEDIT` 组 1 同一字段）恢复测量值，`dimreassoc.restored` 逐实体报告；无覆盖者 `dimreassoc.no_override` 不写；非标注 `dimreassoc.not_dimension` 写入前拒绝整批；一条事务/一步撤销，无可写时不建事务；Work-only。关联性属 ADR 全局范围 |
-| 303 | `DIMREASSOCIATE` | 完整实现 | Associates or reassociates selected dimensions to objects or points on objects. | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimreassociate.non_associative` 且不改变任何状态；无对象/点关联可建立即该命令语义的全部 |
-| 304 | `DIMREGEN` | 完整实现 | Updates the locations of all associative dimensions. | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），`dimregen.non_associative` 且不改变任何状态；无关联标注可重算即该命令语义的全部 |
+| 301 | `DIMRADIUS` | 已实现 | Creates a radius dimension for a circle or an arc. | R58 实体拾取 CIRCLE/ARC 形式有界关联（minor 124 `assoc`，源编辑同事务重建 `dim.rebuilt`，ERASE/失效清关联 `dim.association_lost`；DXF/DWG 导出丢弃关联并具名） |
+| 302 | `DIMREASSOC` | 完整实现 | Restores the measured value to overridden or modified dimension text. | 真实写：预选中带文字覆盖的标注清除覆盖（`DIMEDIT` 组 1 同一字段）恢复测量值，`dimreassoc.restored` 逐实体报告；无覆盖者 `dimreassoc.no_override` 不写；非标注 `dimreassoc.not_dimension` 写入前拒绝整批；一条事务/一步撤销，无可写时不建事务；Work-only；R58 保持既有行为并保留已有有界关联记录 |
+| 303 | `DIMREASSOCIATE` | 完整实现 | Associates or reassociates selected dimensions to objects or points on objects. | R58 真实写：payload-free，预选恰好一个标注 + 一个模型空间 CIRCLE/ARC；按子类型锚点挂载有界关联并重建定义/显示/测量（保留样式/图层/文字覆盖/对齐）；`dimreassociate.applied`+`associated`，已一致 `dimreassociate.unchanged` 不写；数量/类型/不可关联/源帧失败写前拒绝；一条事务/一步撤销；Work-only；完整对象关联图属全局范围 |
+| 304 | `DIMREGEN` | 完整实现 | Updates the locations of all associative dimensions. | payload-free 声明 no-op：`dimregen.non_associative` 且不改变任何状态；R58 起有界关联维度在源编辑时由共享写路径自动重建，但该命令尚不重跑重建（声明缺口） |
 | 305 | `DIMROTATED` | 已实现 | Creates a rotated linear dimension. | 三点拾取或对象选择 + 会话 `dimRotation` 角度 + 可选文字覆盖；非关联；一条事务/一步撤销；交互角度/对象提示属全局范围 |
 | 306 | `DIMSPACE` | 已实现 | Adjusts the spacing between linear dimensions or angular dimensions. | 首个线性/对齐/角度标注为基准；显式间距（`0` = 对齐）或 Auto = **2 × 基准样式文字高度**；角度标注按同心弧半径步进；模型空间；关联重排属全局范围 |
 | 307 | `-DIMSTYLE` | 完整实现 | At the Command prompt, creates and modifies dimension styles. | `DIMSTYLE` 的命令行拼写：同一解析器与同一处理器，七个选项（`LIST`/`CURRENT`/`SET`/`NEW`/`MODIFY`/`RENAME`/`DELETE`）逐项测试证明无第二条路径 |
@@ -2518,7 +2520,7 @@
 | AutoCAD 名 | 状态 | 界 |
 |---|---|---|
 | `DIMLINEAR` / `DIMALIGNED` | 实现 | **三点流程**（两原点 + 尺寸线位置）；**非关联**；无文字覆盖；当前样式恒为 `Standard` |
-| `DIMRADIUS` / `DIMDIAMETER` | 实现 | **实体拾取圆弧/圆** + 位置；组 40 写 `0.0`（引线延长未建模）；弧的引线点落在**整圆**上、不钳到扫掠范围 |
+| `DIMRADIUS` / `DIMDIAMETER` | 实现 | **实体拾取圆弧/圆** + 位置；组 40 写 `0.0`（引线延长未建模）；弧的引线点落在**整圆**上、不钳到扫掠范围；R58 起记录有界源关联（`.ymodel` minor 124），源编辑同事务重建，DXF/DWG 导出丢弃关联 |
 | `DIMANGULAR` | 完整实现 | 两线形式、**三点形式**与 **+Z `Arc`/`Circle` 方法**都由同一交互工具捕获（首步「选弧/圆/线或给顶点」的混合步决定形式；另一种捕获按 `dimangular.capture.mixed` 拒绝）；Arc/Circle 从曲线派生三点形式的点；拾取范围 `Line`/`Arc`/`Circle`，折线与离面弧/圆按名拒绝；退化/共线/弧位置在顶点按名拒绝；一条事务/一步撤销 |
 | `DIMORDINATE` | 实现 | 特征点 + 引线端点；自动 X/Y 规则为**我们的规则**（`\|Δy\| > \|Δx\|` ⇒ X） |
 | `DIMCENTER` | 实现 | 产出**普通 `LINE` 几何**，**不是** DIMENSION 实体；`DIMCEN = 0` ⇒ 0 实体 + 具名诊断 |
@@ -2526,8 +2528,8 @@
 | `DIMSTYLE` | 完整实现 | `LIST`/`CURRENT` 报告存储行；`SET <name>` 写会话当前样式（只影响**新**建标注）、`NEW <name>`（以**存储的** `Standard` 或指定基准为模板）、`RENAME`、`DELETE`、`MODIFY <var> <value>` 都真写样式表（`apply_dim_style_change`，一条记录/一次修订；重拼写为权威空操作；`Standard` 不可删）；被已存标注快照引用的行不可改名（`dimstyle.in_use`）；**非追溯**（ADR-0017）：既有标注保留解析快照并在诊断中说明；行内没有的字段按名拒绝；SAVE→OPEN 往返有测试 |
 | `DIMEDIT` / `DIMTEDIT` / `DIMOVERRIDE` / `DIMBREAK` / `QDIM` / `DIMSPACE` | **部分** | `DIMEDIT` 文字覆盖/复位、`DIMTEDIT` 文字移动/旋转/复位、`DIMOVERRIDE` 实体快照变量、`QDIM` 直线 v1、`DIMSPACE` 等距重排是真实写路径（一条事务/一步撤销）；`DIMBREAK` 无打断记录，按 `dimbreak.unsupported` 拒绝。逐条见上方索引 |
 | `DIMJOGLINE` | **部分** | `ADD`/`REMOVE` 语法校验后按 `dimjogline.unsupported` 拒绝（域无 jog 字段/存储） |
-| `DIMARC` / `DIMJOGGED` | **已部分关闭（R56）** | `DimensionKind::ArcLength`/`LargeRadial` 域字段 + 创建/测量/合成显示 + acadrust `ARC_DIMENSION`/`LARGE_RADIAL_DIMENSION` DXF/DWG 往返（见上）；仍缺交互式拾取/提示 |
-| `DIMDISASSOCIATE` / `DIMREGEN` / `DIMREASSOCIATE` | **完整实现** | 关联性属 ADR 全局范围：本构建标注全部非关联，三条命令在支持域内没有剩余可写工作（payload-free 具名 no-op；不写库/不升修订/不入历史） |
+| `DIMARC` / `DIMJOGGED` | **已部分关闭（R56/R58）** | `DimensionKind::ArcLength`/`LargeRadial` 域字段 + 创建/测量/合成显示 + acadrust `ARC_DIMENSION`/`LARGE_RADIAL_DIMENSION` DXF/DWG 往返（见上）；R58 选中来源形式为有界关联（`.ymodel` minor 124 `assoc`，源编辑同事务重建）；仍缺交互式拾取/提示 |
+| `DIMDISASSOCIATE` / `DIMREGEN` / `DIMREASSOCIATE` | **完整实现** | R58：`DIMREASSOCIATE` 为真实写（一个标注+一个 CIRCLE/ARC 源挂载有界关联并重建，一条事务/一步撤销）；`DIMDISASSOCIATE`/`DIMREGEN` 仍为声明的 payload-free 具名 no-op（不清关联/不重跑重建，声明缺口）；完整关联对象图属 ADR 全局范围 |
 | 关联性（`DIMASSOC=2`） | **未实现** | 创建与迁移的标注都是非关联单实体；导出不写 `ACAD_DIMASSOC` |
 
 #### 4.3 修改

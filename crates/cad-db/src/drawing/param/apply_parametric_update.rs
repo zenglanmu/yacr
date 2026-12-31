@@ -368,6 +368,7 @@ impl DrawingDatabase {
         }
         let geometry_len = staged.len();
         crate::drawing::hatch_rebind::append_hatch_updates(self, &mut staged);
+        crate::drawing::dimension_rebind::append_dimension_updates(self, &mut staged);
         let mut hatch_writes: Vec<(EntityId, crate::DbEntity)> = Vec::new();
         for (id, change) in staged.into_iter().skip(geometry_len) {
             if let Some(entity) = change {

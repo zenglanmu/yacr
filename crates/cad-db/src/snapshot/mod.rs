@@ -68,6 +68,7 @@ mod config_descriptions_tier;
 mod current_plot_style_tier;
 mod dim_style_tier;
 mod dimension_arc_jog_tier;
+mod dimension_assoc_tier;
 mod drawing_revisions_tier;
 mod drawing_view_rotations_tier;
 mod has_bom_rollup;

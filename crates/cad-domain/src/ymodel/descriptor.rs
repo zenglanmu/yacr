@@ -336,6 +336,7 @@ mod tests {
                 | FieldKind::DimensionDefinition
                 | FieldKind::DimensionStyleValues
                 | FieldKind::DisplaySource
+                | FieldKind::DimensionAssoc
                 | FieldKind::HatchLoops
                 | FieldKind::HatchPlane
                 | FieldKind::HatchStyle
@@ -398,6 +399,7 @@ mod tests {
             FieldKind::DimensionDefinition,
             FieldKind::DimensionStyleValues,
             FieldKind::DisplaySource,
+            FieldKind::DimensionAssoc,
             FieldKind::HatchLoops,
             FieldKind::HatchPlane,
             FieldKind::HatchStyle,

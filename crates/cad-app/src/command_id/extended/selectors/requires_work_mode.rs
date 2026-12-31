@@ -185,8 +185,11 @@ impl ExtendedCommandId {
                 | Self::Burst
                 // DIMREASSOC restores the measured value by clearing a dimension
                 // text override (one transaction / one undo step), so it is a
-                // drawing write. DIMREASSOCIATE stays a payload-free report.
+                // drawing write. DIMREASSOCIATE attaches a bounded association
+                // record and rebuilds the dimension from its selected source, so
+                // it is a drawing write too (R58).
                 | Self::DimReassoc
+                | Self::DimReassociate
                 // ADCINSERT copies a block definition and its dependencies into
                 // the current drawing (one transaction / one undo step).
                 | Self::AdcInsert

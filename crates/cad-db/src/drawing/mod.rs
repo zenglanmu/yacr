@@ -29,6 +29,7 @@ mod bounds;
 mod color_scheme;
 mod current_plot_style;
 mod design_options;
+pub(crate) mod dimension_rebind;
 mod display;
 mod document_metadata;
 mod document_times;

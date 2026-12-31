@@ -12,9 +12,13 @@
 //! resolved **current** style (`Standard`, ADR 0017 B.3) and inserts through the
 //! single create funnel ([`Application::commit_new_entity`] /
 //! [`Application::commit_new_entities`]) on the active layer in **one** transaction
-//! / **one** undo step (ADR 0017 decision C). Creation is **non-associative**: no
-//! `ACAD_DIMASSOC` is written and editing the measured geometry never updates the
-//! dimension (ADR 0017 decision D.1).
+//! / **one** undo step (ADR 0017 decision C). R58 bounded associations: the
+//! entity-picked radial pair and the selected-ARC/CIRCLE DIMARC/DIMJOGGED forms
+//! record the source CIRCLE/ARC (centre/radius + leader direction, arc angles or
+//! jog chord direction) and the shared draw path rebuilds the dimension in the
+//! same transaction when the source is edited; no `ACAD_DIMASSOC` is written and
+//! DXF/DWG export drops the record. Typed/explicit point forms remain
+//! non-associative (ADR 0017 decision D.1).
 //!
 //! The linear/aligned commands capture three free points; the radial pair and
 //! DIMCENTER start with an **entity pick** (the TRIM/EXTEND capture shape, via

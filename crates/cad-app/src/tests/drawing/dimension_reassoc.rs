@@ -198,7 +198,9 @@ fn dimreassoc_refuses_before_writing() {
 #[test]
 fn dimreassoc_is_work_only() {
     assert!(ExtendedCommandId::DimReassoc.requires_work_mode());
-    assert!(!ExtendedCommandId::DimReassociate.requires_work_mode());
+    // R58: DIMREASSOCIATE attaches an association record and rebuilds the
+    // dimension from its selected source, so it is a Work-only drawing write too.
+    assert!(ExtendedCommandId::DimReassociate.requires_work_mode());
 
     let (mut app, mut session) = dimension_edit_app();
     select(&mut session, &[DIM_A]);

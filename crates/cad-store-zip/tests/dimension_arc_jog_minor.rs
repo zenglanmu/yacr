@@ -134,7 +134,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn a_document_with_arc_or_jogged_dimension_is_minor_one_hundred_twenty_one() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 122);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 124);
     for kind in ["arc_length", "large_radial"] {
         let bytes = write_bytes(&dimension_snapshot(kind));
         assert_eq!(

@@ -122,7 +122,7 @@ fn block_rows(parameters: Vec<Value>) -> Vec<Value> {
 
 #[test]
 fn a_document_with_dynamic_block_parameters_is_minor_one_hundred_nineteen() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 122);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 124);
     let rows = block_rows(vec![dynamic_parameter()]);
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 119);

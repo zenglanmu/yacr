@@ -67,6 +67,15 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Bounded associative dimensions (124; 123 is the parallel dimension-text
+    // lane) are the newest tier: a pre-124 reader refuses the unknown
+    // `cad:Dimension.assoc` key, so keeping it would drop the association on
+    // resave. Refuse first so any pre-124 archive carrying the key reports the
+    // minor-124 tier.
+    super::dimension_assoc_gate::reject_dimension_assoc_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // Per-INSERT read-only dynamic-block parameters are the newest tier (122):
     // a pre-122 reader refuses the unknown element key, so keeping the list
     // would drop the instance values on resave. Refuse first so any pre-122

@@ -37,11 +37,7 @@ impl Application {
             ExtendedCommandId::MLeaderStyleList => self.mleader_style_report(session, command),
             ExtendedCommandId::BlockList => self.block_list_report(command),
             ExtendedCommandId::DimReassoc => self.dim_reassoc(session, command),
-            ExtendedCommandId::DimReassociate => self.non_associative_report(
-                command,
-                "DIMREASSOCIATE",
-                "dimreassociate.non_associative",
-            ),
+            ExtendedCommandId::DimReassociate => self.dim_reassociate(session, command),
             other => Err(CadError::Invariant(format!(
                 "not a Wave 3 report: {other:?}"
             ))),
@@ -254,25 +250,6 @@ impl Application {
             ),
         ));
         Ok(report_outcome(diagnostics))
-    }
-
-    /// `DIMREASSOCIATE`: the non-associative no-op report (its own code; the
-    /// text-restoring `DIMREASSOC` is a real write and is not an alias of it).
-    fn non_associative_report(
-        &self,
-        command: &Command,
-        selector: &str,
-        code: &str,
-    ) -> CadResult<CommandOutcome> {
-        require_none_payload(command, selector)?;
-        let _drawing = document_drawing(self, command)?;
-        Ok(report_outcome(vec![diagnostic(
-            code,
-            format!(
-                "{selector}: this build stores non-associative dimensions; there is no \
-                 association to restore or create and nothing changed"
-            ),
-        )]))
     }
 }
 

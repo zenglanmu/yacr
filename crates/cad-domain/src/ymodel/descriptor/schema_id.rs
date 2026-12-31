@@ -109,6 +109,11 @@ pub enum FieldKind {
     /// `DisplaySource` (`"synthesized" | "picture"`), the dimension display's
     /// provenance.
     DisplaySource,
+    /// `Option<DimensionAssociativity>` (absent or the minor-124 bounded
+    /// associative-dimension record: source entity + anchor semantics). The
+    /// writer omits the key on a non-associative dimension, so a pre-124 reader
+    /// sees the exact pre-124 object.
+    DimensionAssoc,
     /// `Vec<HatchLoop>` (boundary loops in hatch-plane 2D).
     HatchLoops,
     /// `HatchPlane` (OCS normal + elevation).
