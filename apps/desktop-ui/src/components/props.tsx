@@ -378,6 +378,7 @@ export function RibbonMenuBar({
               aria-haspopup="menu"
               aria-expanded={expanded}
               className="ribbon-menubar__item"
+              title={entry.label ?? t(entry.labelKey)}
               onClick={event => {
                 if (expanded) closeAll(false);
                 else openTab(index, event.currentTarget, false);

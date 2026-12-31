@@ -11,6 +11,7 @@
 import type { LayerRow, LayersState } from '../layers/layers.ts';
 import type { IconName } from '../icons.tsx';
 import { dimStyleSetCommand } from '../properties/dimension-style.ts';
+import { parseColorValue } from '../color/color-value.ts';
 
 /** The gallery kinds this build renders. */
 export type RibbonGalleryKind =
@@ -222,6 +223,77 @@ export function textStyleGalleryView(
 /** The `openMenu` key one panel's gallery owns (disjoint from item ids). */
 export function galleryMenuId(panelId: string): string {
   return `${panelId}:gallery`;
+}
+
+/** The viewport margin a portalled gallery keeps on every side, in CSS px. */
+export const GALLERY_MENU_MARGIN = 8;
+
+/** The vertical gap between a gallery trigger and its popover, in CSS px. */
+const GALLERY_MENU_GAP = 4;
+
+/**
+ * The height a gallery tries to leave below its trigger before clamping it to
+ * the viewport. A short window keeps the whole dropdown inside the window
+ * instead of overflowing past its bottom edge.
+ */
+const GALLERY_MENU_PREFERRED_HEIGHT = 140;
+
+export interface GalleryMenuPlacement {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly maxHeight: number;
+}
+
+/**
+ * Place a portalled gallery popover inside the viewport.
+ *
+ * The popover hangs below its trigger and is clamped horizontally. Both the
+ * preferred width and the preferred height budget shrink to the space the
+ * window actually has, so a narrow or short window keeps every edge inside the
+ * viewport margin instead of pinning an oversized fixed-width box at x = 8.
+ */
+export function galleryMenuPlacement({
+  anchor,
+  preferredWidth,
+  viewport,
+  margin = GALLERY_MENU_MARGIN,
+}: {
+  readonly anchor: { readonly left: number; readonly bottom: number };
+  readonly preferredWidth: number;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly margin?: number;
+}): GalleryMenuPlacement {
+  const viewportWidth = Math.max(0, Number(viewport?.width) || 0);
+  const viewportHeight = Math.max(0, Number(viewport?.height) || 0);
+  const safeMargin = Math.max(0, Number(margin) || 0);
+  const usableWidth = Math.max(0, viewportWidth - safeMargin * 2);
+  const width = Math.max(0, Math.min(Math.max(0, Number(preferredWidth) || 0), usableWidth));
+  const requestedLeft = Number(anchor?.left) || 0;
+  const left = Math.max(safeMargin, Math.min(requestedLeft, viewportWidth - width - safeMargin));
+  const usableHeight = Math.max(0, viewportHeight - safeMargin * 2);
+  const reserve = Math.min(GALLERY_MENU_PREFERRED_HEIGHT, usableHeight);
+  const requestedTop = (Number(anchor?.bottom) || 0) + GALLERY_MENU_GAP;
+  const top = Math.max(safeMargin, Math.min(requestedTop, viewportHeight - reserve - safeMargin));
+  const maxHeight = Math.max(0, viewportHeight - top - safeMargin);
+  return { left, top, width, maxHeight };
+}
+
+/**
+ * Whether a ColorChooser pick names the host's already-current ACI.
+ *
+ * `256`/`0` parse as the ByLayer/ByBlock symbols, and a grid click carries the
+ * same `aci:N` spelling the current value uses, so picking the current entry
+ * must close the chooser without re-sending an identical `COLOR` write.
+ */
+export function colorPickIsCurrent(aci: number, picked: string): boolean {
+  if (!Number.isSafeInteger(aci)) return false;
+  const parsed = parseColorValue(picked);
+  if (parsed.kind === 'symbolic') {
+    return (parsed.symbol === 'ByLayer' && aci === 256)
+      || (parsed.symbol === 'ByBlock' && aci === 0);
+  }
+  return parsed.kind === 'aci' && parsed.index === aci;
 }
 
 /**

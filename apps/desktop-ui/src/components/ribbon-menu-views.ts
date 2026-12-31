@@ -202,10 +202,22 @@ export function tabViews(
   return views;
 }
 
-/** The tooltip of one row: its own limit, or the shared refusal sentence. */
+/**
+ * The tooltip of one row: its full name plus its own limit, or the shared
+ * refusal sentence for a row that cannot be operated.
+ *
+ * A row's label is ellipsized when the menu is narrow, so the tooltip names the
+ * row again before its hint: a long panel or plugin label stays readable on
+ * hover. Operability is `view.enabled`, not the row's own command admission: a
+ * submenu parent whose own command is refused stays operable for its children
+ * and must not word a refusal it does not have (the band's button follows the
+ * same rule).
+ */
 export function rowTitle(t: Translator, shell: ShellValue, view: RowView): string | undefined {
   const item = view.item;
-  if (!item) return undefined;
-  if (itemEnabled(shell, item)) return item.hintKey ? t(item.hintKey) : undefined;
-  return unavailable(t, item, shell);
+  const label = view.label ?? t(view.labelKey);
+  if (!item) return label;
+  if (!view.enabled) return unavailable(t, item, shell);
+  const hint = item.hintKey ? t(item.hintKey) : undefined;
+  return hint === undefined ? label : `${label} — ${hint}`;
 }

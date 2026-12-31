@@ -9,6 +9,7 @@ import {
   currentGalleryLayer,
   galleryLayerMarks,
   galleryMenuId,
+  galleryMenuPlacement,
   orderGalleryLayers,
 } from '../src/ribbon/gallery.ts';
 import { HOME_LAYERS_PANEL } from '../src/ribbon/panel-items.ts';
@@ -139,7 +140,16 @@ test('the gallery is an accessible portalled popover wired by the ribbon', async
   assert.ok(component.includes('document.body'));
   assert.ok(component.includes('className="ribbon-gallery__menu"'));
   assert.ok(component.includes("window.addEventListener('resize', placeMenu)"), 're-anchored on resize');
-  assert.ok(component.includes('window.innerWidth - width - 8'), 'clamped inside the viewport horizontally');
+  assert.ok(component.includes('galleryMenuPlacement('), 'placement uses the shared viewport clamp helper');
+  const narrow = galleryMenuPlacement({
+    anchor: { left: 40, bottom: 26 },
+    preferredWidth: 232,
+    viewport: { width: 150, height: 120 },
+  });
+  assert.equal(narrow.width, 134, 'the preferred width shrinks to the narrow viewport');
+  assert.equal(narrow.left, 8, 'clamped to the viewport margin');
+  assert.ok(narrow.left + narrow.width <= 150 - 8, 'never overflows the right edge');
+  assert.ok(narrow.top + narrow.maxHeight <= 120 - 8, 'never overflows the bottom edge');
   assert.ok(component.includes('[data-layer-current="true"]'), 'focus lands on the current row when opened');
 });
 

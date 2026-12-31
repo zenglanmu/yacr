@@ -356,5 +356,10 @@ export function ribbonMenuMaxHeight({
   const rect: RibbonMenuAnchor = anchor ?? { left: 0, right: 0, top: 0, bottom: 0 };
   const height = Math.max(0, Number(viewport?.height) || 0);
   const top = depth <= 0 ? rect.bottom + RIBBON_MENU_TRIGGER_GAP : rect.top;
-  return Math.max(Number(floor) || 0, height - top - margin);
+  // A short window cannot give the floor its nominal 160px: cap it to the
+  // space between the two margins so the level (and its placement) stays
+  // inside the viewport instead of overflowing past its bottom edge.
+  const available = Math.max(0, height - margin * 2);
+  const minimum = Math.min(Math.max(0, Number(floor) || 0), available);
+  return Math.max(minimum, height - top - margin);
 }

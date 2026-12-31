@@ -5,7 +5,7 @@
 // The actions themselves live in `ribbon/ribbon-tab-menu.ts`; a toggle updates
 // the one `shell.ribbonCollapsed` owner and Close dispatches the real
 // `RIBBONCLOSE` command through the shared funnel.
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ContextMenu } from './ContextMenu.tsx';
 import { useShell } from '../context.ts';
 import { RIBBON_TAB_MENU_IDS, ribbonTabMenu } from '../ribbon/ribbon-tab-menu.ts';
@@ -18,8 +18,10 @@ export interface RibbonTabContextMenuHandle {
 export function useRibbonTabContextMenu(collapsed: boolean): RibbonTabContextMenuHandle {
   const shell = useShell();
   const [anchor, setAnchor] = useState<{ readonly x: number; readonly y: number } | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const onContextMenu = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
+    openerRef.current = event.currentTarget;
     setAnchor({ x: event.clientX, y: event.clientY });
   };
   const menu = anchor === null ? null : (
@@ -34,7 +36,10 @@ export function useRibbonTabContextMenu(collapsed: boolean): RibbonTabContextMen
         }
         if (item.command !== null) shell.runCommand(item.command);
       }}
-      onDismiss={() => setAnchor(null)}
+      onDismiss={({ restoreFocus }) => {
+        setAnchor(null);
+        if (restoreFocus === true) openerRef.current?.focus?.({ preventScroll: true });
+      }}
     />
   );
   return { onContextMenu, menu };

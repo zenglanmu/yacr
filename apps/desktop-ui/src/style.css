@@ -503,6 +503,7 @@ button, input, select { font: inherit; color: inherit; }
    strip is decoration only — it must not become a 1px click target. */
 .ribbon-menubar__item {
   position: relative;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
   height: 100%; padding: 0 12px;
   border: 0; border-radius: 0;
   background: transparent; color: var(--text-dim);
@@ -532,7 +533,7 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon-menu {
   position: fixed; z-index: 45;
   display: flex; flex-direction: column; gap: 1px;
-  min-width: 216px; max-width: 320px;
+  min-width: min(216px, calc(100vw - 16px)); max-width: min(320px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -597,7 +598,7 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon-menu__separator { height: 1px; margin: 3px 4px; background: var(--line-soft); }
 .ribbon-menu__row {
   display: flex; align-items: center; gap: 8px;
-  width: 100%; padding: 4px 8px;
+  width: 100%; min-height: 22px; padding: 4px 8px;
   border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text-dim); text-align: left;
   font-size: 12px; cursor: pointer;
@@ -872,6 +873,7 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon-gallery__menu {
   position: fixed; z-index: 50;
   display: flex; flex-direction: column; gap: 1px;
+  max-width: calc(100vw - 16px);
   overflow-y: auto; overscroll-behavior: contain;
   padding: 4px;
   background: var(--chrome-2); border: 1px solid var(--line-soft); border-radius: var(--radius);
@@ -903,7 +905,7 @@ button, input, select { font: inherit; color: inherit; }
   /* Pinned to the bottom of the short band-height popover: the layer rows
      scroll, the manager entry stays reachable. */
   position: sticky; bottom: 0;
-  margin-top: 2px; padding: 4px 7px;
+  min-height: 22px; margin-top: 2px; padding: 4px 7px;
   border: 0; border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--radius) var(--radius);
   background: var(--chrome-2); color: var(--accent-text); text-align: left;
   font-family: var(--font-ui); font-size: 10.5px; cursor: pointer;
@@ -1037,7 +1039,7 @@ button, input, select { font: inherit; color: inherit; }
   flex: 1 1 auto; min-width: 0; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; text-align: left;
 }
-.ribbon-dstyle__menu { min-width: 180px; }
+.ribbon-dstyle__menu { min-width: min(180px, calc(100vw - 16px)); }
 
 /* Text Style / text height / Find text (Annotate > Text) ----------------- */
 /* AutoCAD's Text panel head stacks the current text-style field, the Find text
@@ -1073,7 +1075,7 @@ button, input, select { font: inherit; color: inherit; }
 .ribbon-tstyle__input::placeholder { color: var(--text-muted); }
 .ribbon-tstyle__input:hover { border-color: var(--text-muted); }
 .ribbon-tstyle__input:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
-.ribbon-tstyle__menu { min-width: 180px; }
+.ribbon-tstyle__menu { min-width: min(180px, calc(100vw - 16px)); }
 
 /* Drawing tabs ----------------------------------------------------------- */
 .doctabs {
