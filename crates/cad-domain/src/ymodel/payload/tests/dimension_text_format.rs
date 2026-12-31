@@ -1,5 +1,7 @@
-//! `.ymodel` minor 123: the sparse `cad:Dimension.style.text_format` snapshot
-//! round-trips, is omitted at the pinned default, and is strictly decoded.
+//! `.ymodel` minor 123/126: the sparse `cad:Dimension.style.text_format`
+//! snapshot round-trips, is omitted at the pinned default, and is strictly
+//! decoded (the minor-126 `tolerance_vertical`/`fraction_format` keys are
+//! sparse inside it and absent keys default to DIMTOLJ 1 / DIMFRAC 0).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -47,6 +49,8 @@ fn dimension_text_format_snapshot_round_trips_through_the_payload() {
         angular_unit_format: 1,
         angular_decimals: 2,
         angular_zero_suppression: 3,
+        tolerance_vertical: 0,
+        fraction_format: 2,
     };
     let geometry = dimension_with(style.clone());
     let encoded = encode(&geometry);
@@ -56,6 +60,16 @@ fn dimension_text_format_snapshot_round_trips_through_the_payload() {
     assert_eq!(
         payload.get("tolerance_upper").and_then(Value::as_f64),
         Some(0.05)
+    );
+    assert_eq!(
+        payload.get("tolerance_vertical").and_then(Value::as_i64),
+        Some(0),
+        "the non-default DIMTOLJ key is written (minor 126)"
+    );
+    assert_eq!(
+        payload.get("fraction_format").and_then(Value::as_i64),
+        Some(2),
+        "the non-default DIMFRAC key is written (minor 126)"
     );
     let decoded = decode(&encoded).expect("the text_format payload decodes");
     let SemanticGeometry::Dimension(dimension) = decoded else {
@@ -118,5 +132,77 @@ fn a_present_text_format_object_is_strictly_decoded() {
     assert!(
         format!("{error}").contains("bogus"),
         "the refusal names the unknown field: {error}"
+    );
+}
+
+#[test]
+fn the_layout_keys_are_sparse_inside_text_format() {
+    // Only a non-default tolerance_vertical/fraction_format adds its key; a
+    // pre-126 text-format object keeps its exact keys and decodes with the
+    // pinned defaults.
+    let mut style = dimension_style_sample();
+    style.text_format.tolerance_generate = true;
+    style.text_format.tolerance_upper = 0.05;
+    let geometry = dimension_with(style.clone());
+    let encoded = encode(&geometry);
+    let object = encoded["style"]["text_format"]
+        .as_object()
+        .expect("text_format object");
+    assert!(!object.contains_key("tolerance_vertical"));
+    assert!(!object.contains_key("fraction_format"));
+    let decoded = decode(&encoded).expect("decode the pre-126 text-format object");
+    let SemanticGeometry::Dimension(dimension) = decoded else {
+        panic!("expected a dimension");
+    };
+    assert_eq!(dimension.style().text_format, style.text_format);
+
+    // A hand-written minor-123 object with only the old fields decodes to the
+    // DIMTOLJ 1 / DIMFRAC 0 defaults.
+    let mut legacy = encoded.clone();
+    legacy["style"]["text_format"]
+        .as_object_mut()
+        .expect("text_format object")
+        .remove("tolerance_vertical");
+    legacy["style"]["text_format"]
+        .as_object_mut()
+        .expect("text_format object")
+        .remove("fraction_format");
+    let decoded = decode(&legacy).expect("decode an older text-format object");
+    let SemanticGeometry::Dimension(dimension) = decoded else {
+        panic!("expected a dimension");
+    };
+    assert_eq!(dimension.style().text_format.tolerance_vertical, 1);
+    assert_eq!(dimension.style().text_format.fraction_format, 0);
+
+    // Each new key alone is written.
+    for (key, value) in [("tolerance_vertical", 0_i16), ("fraction_format", 2_i16)] {
+        let mut style = dimension_style_sample();
+        if key == "tolerance_vertical" {
+            style.text_format.tolerance_vertical = value;
+        } else {
+            style.text_format.fraction_format = value;
+        }
+        let geometry = dimension_with(style);
+        let encoded = encode(&geometry);
+        let object = encoded["style"]["text_format"]
+            .as_object()
+            .expect("text_format object");
+        assert_eq!(object.get(key).and_then(Value::as_i64), Some(value as i64));
+        assert_round_trips(&geometry);
+    }
+
+    // A present non-integer layout key is refused instead of defaulted.
+    let mut style = dimension_style_sample();
+    style.text_format.tolerance_vertical = 0;
+    let geometry = dimension_with(style);
+    let mut encoded = encode(&geometry);
+    encoded["style"]["text_format"]
+        .as_object_mut()
+        .expect("text_format object")
+        .insert("tolerance_vertical".to_string(), Value::String("x".into()));
+    let error = decode(&encoded).expect_err("a non-integer tolerance_vertical is refused");
+    assert!(
+        format!("{error}").contains("tolerance_vertical"),
+        "the refusal names the field: {error}"
     );
 }

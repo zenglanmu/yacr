@@ -489,11 +489,14 @@ fn decode_style(value: &Value) -> Result<DimensionStyleValues, PayloadError> {
     Ok(style)
 }
 
-/// Encode the text-format subset (minor 123). The object is written only when
-/// at least one field is non-default; every field is required when present so
-/// a malformed object is refused instead of defaulted.
+/// Encode the text-format subset (minor 123, extended by minor 126). The object
+/// is written only when at least one field is non-default. The pre-126 fields
+/// are always written and required when the object is present; the two minor-126
+/// layout keys (`tolerance_vertical`/`fraction_format`) are sparse inside the
+/// object and written only when non-default, so a minor-123..=125 object keeps
+/// its exact keys and minor.
 fn encode_text_format(format: &DimensionTextFormat) -> Value {
-    fields(vec![
+    let mut entries = vec![
         (
             "text_fraction_scale",
             json::encode_f64(format.text_fraction_scale),
@@ -540,11 +543,24 @@ fn encode_text_format(format: &DimensionTextFormat) -> Value {
             "angular_zero_suppression",
             Value::from(format.angular_zero_suppression),
         ),
-    ])
+    ];
+    // Minor 126: `DIMTOLJ`/`DIMFRAC` are sparse inside the object too, so a
+    // minor-123..=125 text-format object keeps its exact keys (and minor) when
+    // both remain at their pinned defaults. A present object with an old key
+    // set and both new fields default is still exactly the minor-123 shape.
+    if format.tolerance_vertical != 1 {
+        entries.push(("tolerance_vertical", Value::from(format.tolerance_vertical)));
+    }
+    if format.fraction_format != 0 {
+        entries.push(("fraction_format", Value::from(format.fraction_format)));
+    }
+    fields(entries)
 }
 
-/// Decode the text-format subset (minor 123); every field is required when the
-/// object is present.
+/// Decode the text-format subset (minor 123, extended by minor 126 with the
+/// sparse `tolerance_vertical`/`fraction_format` keys). The pre-123 fields are
+/// required when the object is present; the two minor-126 keys may be absent
+/// (an older object) and default to `DIMTOLJ 1` / `DIMFRAC 0`.
 fn decode_text_format(value: &Value) -> Result<DimensionTextFormat, PayloadError> {
     let mut reader = ObjectReader::new(value, "style.text_format")?;
     let format = DimensionTextFormat {
@@ -567,6 +583,8 @@ fn decode_text_format(value: &Value) -> Result<DimensionTextFormat, PayloadError
         angular_unit_format: reader.i16("angular_unit_format")?,
         angular_decimals: reader.i16("angular_decimals")?,
         angular_zero_suppression: reader.i16("angular_zero_suppression")?,
+        tolerance_vertical: reader.i16_if_present("tolerance_vertical", 1)?,
+        fraction_format: reader.i16_if_present("fraction_format", 0)?,
     };
     reader.finish()?;
     Ok(format)

@@ -117,11 +117,13 @@ fn imported_dimstyle_table_carries_the_full_variable_set() {
 
 #[test]
 fn non_decimal_dimlunit_is_declared_partial_not_a_silent_decimal() {
-    // ADR 0017 F.4 / B.2(b): DIMLUNIT != 2 must be declared unimplemented, not
-    // silently rendered as decimal. The dimension's semantic capability is
-    // `Partial` (the reason text is pinned by the cad-domain unit test).
+    // ADR 0017 F.4 / B.2(b): a DIMLUNIT format the formatter cannot render
+    // must be declared unimplemented, not silently rendered as decimal.
+    // `DIMLUNIT 1..=5` (scientific/decimal/engineering/architectural/fractional)
+    // are implemented since Round 59; `6` (Windows desktop) and unknown codes
+    // still fall back to decimal and must report `Partial`.
     let drawing = AcadrustImporter::new()
-        .import(&request(dxf_with_dimlunit(4)), &|| false)
+        .import(&request(dxf_with_dimlunit(6)), &|| false)
         .expect("import");
     let capability = drawing
         .report
@@ -132,7 +134,7 @@ fn non_decimal_dimlunit_is_declared_partial_not_a_silent_decimal() {
     assert_eq!(
         capability.semantic,
         SupportStatus::Partial,
-        "DIMLUNIT 4 must be declared, not reported Complete"
+        "DIMLUNIT 6 (Windows desktop) must be declared, not reported Complete"
     );
 
     // The decimal format stays Complete, so the declaration is specific.

@@ -383,9 +383,10 @@ impl DimensionDefinition {
 /// Since `.ymodel` minor **123** the text-format subset of the minor-71
 /// Batch A1 angular fields (`DIMAUNIT`/`DIMADEC`/`DIMAZIN`) and of the minor-73
 /// Batch A2 Alternate Units + Tolerances fields lives in [`Self::text_format`]
-/// and is consumed by the measurement-text composition. `DIMTOLJ` (tolerance
-/// vertical alignment), `DIMFRAC` (stacked-fraction format) and the remaining
-/// stored-only Batch A1/A2/A3 fields stay outside this snapshot.
+/// and is consumed by the measurement-text composition. Since minor **126**
+/// `DIMTOLJ` (tolerance vertical alignment) and `DIMFRAC` (fraction format)
+/// are carried there too and consumed; the remaining stored-only Batch
+/// A1/A2/A3 fields stay outside this snapshot.
 ///
 /// `DIMSCALE` (group 40) is not a field: it is already baked into the scaled
 /// sizes (`arrow_size`, `ext_offset`, `ext_beyond`, `text_height`, `text_gap`,
@@ -444,12 +445,16 @@ pub struct DimensionStyleValues {
     /// without `<>` is the official suffix form, and `.` resets it. The suffix
     /// is also applied to tolerance values (the prefix is main-only).
     pub postfix: String,
-    /// `DIMZIN`: zero-suppression bit field. Bits 2 (suppress the leading zero)
-    /// and 3 (suppress trailing zeros) are consumed; the feet/inch bits
-    /// (`1`/`2`/`16`) are declared unimplemented.
+    /// `DIMZIN`: zero-suppression bit field. Bits `4` (suppress the leading
+    /// zero) and `8` (suppress trailing zeros) are consumed by every decimal
+    /// component; the low two bits `0..=3` are the official feet/inch mode
+    /// consumed by the engineering (decimal inches) and architectural
+    /// (fractional inches) unit formats.
     pub zero_suppression: i16,
-    /// `DIMLUNIT`: linear unit format. Only `2` (decimal) is implemented; other
-    /// values are a declared degradation ([`Self::measurement_unit_degradation`]).
+    /// `DIMLUNIT`: linear unit format. `1..=5` (scientific, decimal,
+    /// engineering, architectural, fractional) are implemented; `6` (Windows
+    /// desktop) and unknown codes are a declared degradation
+    /// ([`Self::measurement_unit_degradation`]).
     pub linear_unit_format: i16,
     /// `DIMDSEP`: decimal separator character code (`46` = `.`).
     pub decimal_separator: i16,
@@ -478,18 +483,51 @@ pub struct DimensionStyleValues {
 /// `text_format` key into the `.ymodel` dimension payload (minor 123), so an
 /// ordinary document keeps its lower minor.
 ///
-/// Declared boundaries: `DIMTOLJ` (vertical alignment of the tolerance stack)
-/// and `DIMFRAC`/non-decimal `DIMLUNIT`/`DIMALTU` unit formats are not rendered
-/// here; the formatter keeps decimal primary/alternate text and reports a
-/// named `Partial` degradation where the connector can. `DIMTOLJ` and
-/// `DIMFRAC` remain stored-only table fields.
+/// Since `.ymodel` minor **126** the struct also carries `DIMTOLJ`
+/// ([`Self::tolerance_vertical`]) and `DIMFRAC` ([`Self::fraction_format`]),
+/// which drive the tolerance-stack row layout and the fraction style of the
+/// architectural/fractional unit formats. Both keys are written sparsely inside
+/// a present `text_format` object (only when non-default), so a minor-123
+/// text-format object written before this tier still decodes to the defaults
+/// and keeps its lower minor.
+///
+/// Declared boundaries:
+/// - `DIMTOLJ` is applied to the deviation stack (`DIMTOL` with differing
+///   allowances), per the official "no effect unless DIMTOL is on" rule;
+///   symmetric `±` (one line) and `DIMLIM` limits are not affected. The
+///   synthetic text is plain multi-line text anchored Middle, so only the
+///   bottom mode (`0`) changes the row layout (the lower deviation shares the
+///   nominal's row); top (`2`) and middle (`1`) both use the pre-126 two-row
+///   layout because the text model has no half-line vertical offset.
+/// - `DIMLUNIT` `1..=5` (scientific, decimal, engineering, architectural,
+///   fractional) and `DIMALTU` `1..=7` render their official formats;
+///   `DIMLUNIT 6` / `DIMALTU 8` (Windows desktop) and unknown codes fall back
+///   to decimal and report a named `Partial` degradation. `DIMLUNIT 4/5`
+///   treat `DIMDEC` as the fraction denominator exponent (`2^DIMDEC`);
+///   `DIMALTU 4/5` are stacked horizontal fractions and `6/7` are not stacked.
+/// - Stacked fractions use the MTEXT `\S<num>#<den>;` (horizontal, `DIMFRAC 0`)
+///   and `\S<num>/<den>;` (diagonal, `DIMFRAC 1`) codes; `DIMFRAC 2` and the
+///   non-stacked alt codes are plain `<num>/<den>`. The repository's MTEXT
+///   layout draws `\S` fractions inline as `num<sep>den` (its existing
+///   `STACKED_FRACTION_FLAT` issue), so the display is a flat approximation
+///   while the exported MTEXT keeps the stacked meaning. `DIMTFAC` scopes the
+///   stacked digits with `{\H<factor>x;...}` when it differs from `1.0`.
+/// - Feet/inch zero suppression (`DIMZIN`/`DIMALTZ`/`DIMTZIN` low two bits
+///   `0..=3`) is consumed only by the feet/inch unit formats (engineering,
+///   architectural); decimal and fractional-only output ignore it.
+/// - Angular dimensions compose tolerances/limits in the angular unit format
+///   (`DIMAUNIT`/`DIMADEC`/`DIMAZIN` for the measurement, `DIMTDEC`/`DIMTZIN`
+///   for the allowances); `DIMALT` remains not applicable to angular
+///   dimensions (official).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DimensionTextFormat {
     /// `DIMTFAC` (146): tolerance/fraction text height as a multiple of `DIMTXT`.
     pub text_fraction_scale: f64,
     /// `DIMALT` (170): display alternate units.
     pub display_alternate_units: bool,
-    /// `DIMALTU` (273): alternate unit format (`2` decimal implemented).
+    /// `DIMALTU` (273): alternate unit format (`1` scientific, `2` decimal,
+    /// `3` engineering, `4` architectural stacked, `5` fractional stacked,
+    /// `6` architectural, `7` fractional, `8` Windows desktop decimal).
     pub alt_unit_format: i16,
     /// `DIMALTD` (171): alternate unit precision (`0..=8`).
     pub alt_decimals: usize,
@@ -513,8 +551,16 @@ pub struct DimensionTextFormat {
     /// `DIMTM` (48): lower tolerance/limit allowance (deviation text shows the
     /// negated value).
     pub tolerance_lower: f64,
-    /// `DIMTZIN` (284): tolerance zero-suppression bit field (`0..=15`).
+    /// `DIMTZIN` (284): tolerance zero-suppression bit field (`0..=15`; low
+    /// two bits `0..=3` are the feet/inch mode used by the feet/inch formats).
     pub tolerance_zero_suppression: i16,
+    /// `DIMTOLJ` (283): tolerance vertical alignment (`0` bottom, `1` middle,
+    /// `2` top; official default `1`). Applied to the deviation stack only
+    /// (see the struct-level declared boundaries).
+    pub tolerance_vertical: i16,
+    /// `DIMFRAC` (276): fraction format for `DIMLUNIT 4/5` (`0` horizontal
+    /// stacked, `1` diagonal stacked, `2` not stacked; default `0`).
+    pub fraction_format: i16,
     /// `DIMALTTD` (274): alternate tolerance decimal places (`0..=8`).
     pub alt_tolerance_decimals: usize,
     /// `DIMALTTZ` (286): alternate tolerance zero-suppression bit field.
@@ -545,6 +591,8 @@ impl Default for DimensionTextFormat {
             tolerance_upper: 0.0,
             tolerance_lower: 0.0,
             tolerance_zero_suppression: 8,
+            tolerance_vertical: 1,
+            fraction_format: 0,
             alt_tolerance_decimals: 3,
             alt_tolerance_zero_suppression: 0,
             angular_unit_format: 0,
@@ -592,33 +640,26 @@ impl DimensionStyleValues {
     }
 
     /// The declared degradation for a `DIMLUNIT` format this build does not
-    /// implement, or `None` when the format is decimal (the implemented case).
+    /// render: `1..=5` (scientific, decimal, engineering, architectural,
+    /// fractional) are implemented; `6` (Windows desktop) and unknown codes
+    /// fall back to decimal with the `DIMDSEP` separator and are reported here.
     ///
-    /// The synthesis still renders a decimal measurement for every format, so
-    /// this is what keeps a non-decimal unit honest: the importer folds the
-    /// returned reason into the dimension's `Completeness::Partial` rather than
-    /// presenting a scientific/architectural/fractional format as decimal
-    /// (ADR 0017 F.4 / B.2(b)).
+    /// The importer folds the returned reason into the dimension's
+    /// `Completeness::Partial` rather than silently rendering a desktop/unknown
+    /// format as plain decimal (ADR 0017 F.4 / B.2(b)).
     pub fn measurement_unit_degradation(&self) -> Option<String> {
-        let name = match self.linear_unit_format {
-            2 => return None,
-            1 => "scientific",
-            3 => "engineering",
-            4 => "architectural",
-            5 => "fractional",
-            _ => {
-                return Some(format!(
-                    "DIMLUNIT {} is not a known linear unit format; the measurement is rendered as \
-                 decimal (declared degradation)",
-                    self.linear_unit_format
-                ));
-            }
-        };
-        Some(format!(
-            "DIMLUNIT {} ({name}) is not implemented; the measurement is rendered as decimal \
-             (declared degradation)",
-            self.linear_unit_format
-        ))
+        match self.linear_unit_format {
+            1..=5 => None,
+            6 => Some(
+                "DIMLUNIT 6 (Windows desktop decimal) is not modelled; the measurement is rendered \
+                 as decimal with the DIMDSEP separator (declared degradation)"
+                    .to_string(),
+            ),
+            other => Some(format!(
+                "DIMLUNIT {other} is not a known linear unit format; the measurement is rendered \
+                 as decimal (declared degradation)"
+            )),
+        }
     }
 
     /// The declared degradation for an angular unit format this build does not
@@ -645,19 +686,43 @@ impl DimensionStyleValues {
         }
     }
 
-    /// The declared degradation for a non-decimal `DIMALTU` alternate unit
-    /// format: only `2` (decimal) is rendered; other codes fall back to decimal.
-    /// `None` when alternate units are off (the code changes nothing) or the
-    /// format is decimal.
+    /// The declared degradation for a `DIMALTU` alternate unit format this build
+    /// does not render: `1..=7` (scientific, decimal, engineering, architectural
+    /// stacked, fractional stacked, architectural, fractional) are implemented;
+    /// `8` (Windows desktop) and unknown codes fall back to decimal with the
+    /// `DIMDSEP` separator. `None` when alternate units are off (the code
+    /// changes nothing).
     pub fn alternate_unit_degradation(&self) -> Option<String> {
         if !self.text_format.display_alternate_units {
             return None;
         }
         match self.text_format.alt_unit_format {
-            2 => None,
+            1..=7 => None,
+            8 => Some(
+                "DIMALTU 8 (Windows desktop decimal) is not modelled; the alternate measurement is \
+                 rendered as decimal with the DIMDSEP separator (declared degradation)"
+                    .to_string(),
+            ),
             other => Some(format!(
-                "DIMALTU {other} is not implemented; the alternate measurement is rendered as \
-                 decimal (declared degradation)"
+                "DIMALTU {other} is not a known alternate unit format; the alternate measurement \
+                 is rendered as decimal (declared degradation)"
+            )),
+        }
+    }
+
+    /// The declared degradation for a `DIMFRAC` code outside `0..=2` while a
+    /// fraction-bearing unit format is active (`DIMLUNIT 4/5`): the fraction is
+    /// rendered not stacked. `None` when no fraction format can consume it or
+    /// the code is one of the three official modes.
+    pub fn fraction_format_degradation(&self) -> Option<String> {
+        if !matches!(self.linear_unit_format, 4 | 5) {
+            return None;
+        }
+        match self.text_format.fraction_format {
+            0..=2 => None,
+            other => Some(format!(
+                "DIMFRAC {other} is not a known fraction format (0 horizontal, 1 diagonal, \
+                 2 not stacked); fractions are rendered not stacked (declared degradation)"
             )),
         }
     }

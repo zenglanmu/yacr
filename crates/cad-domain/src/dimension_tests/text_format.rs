@@ -1,6 +1,8 @@
 //! Dimension text-format composition: DIMTOL/DIMLIM tolerances and limits,
 //! DIMALT alternate units, DIMPOST prefix/suffix, DIMRND, DIMZIN bits and the
-//! DIMAUNIT/DIMADEC/DIMAZIN angular format (`.ymodel` minor 123).
+//! DIMAUNIT/DIMADEC/DIMAZIN angular format (`.ymodel` minor 123), plus Round 59's
+//! DIMTOLJ / DIMFRAC / DIMLUNIT-DIMALTU unit formats / feet-inch zero bits /
+//! angular tolerance text (minor 126 for the two persisted layout keys).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -376,14 +378,320 @@ pub(crate) fn text_format_degradations_are_named() {
     style.text_format.angular_unit_format = 1;
     assert!(style.angular_unit_degradation().is_none());
 
-    // DIMALT off: a non-decimal DIMALTU changes nothing.
-    style.text_format.alt_unit_format = 4;
+    // DIMALT off: a desktop/unknown DIMALTU changes nothing.
+    style.text_format.alt_unit_format = 8;
     assert!(style.alternate_unit_degradation().is_none());
     style.text_format.display_alternate_units = true;
     assert!(style
         .alternate_unit_degradation()
-        .expect("DIMALTU 4 degrades")
-        .contains("DIMALTU 4"));
+        .expect("DIMALTU 8 degrades")
+        .contains("DIMALTU 8"));
+    // DIMALTU 1..=7 render their official formats without a degradation.
+    for code in 1..=7 {
+        style.text_format.alt_unit_format = code;
+        assert!(
+            style.alternate_unit_degradation().is_none(),
+            "DIMALTU {code} is implemented"
+        );
+    }
+    style.text_format.alt_unit_format = 9;
+    assert!(style
+        .alternate_unit_degradation()
+        .expect("an unknown DIMALTU degrades")
+        .contains("DIMALTU 9"));
     style.text_format.alt_unit_format = 2;
     assert!(style.alternate_unit_degradation().is_none());
+
+    // DIMLUNIT 1..=5 are implemented; 6 (Windows desktop) and unknown codes
+    // fall back to decimal with a named degradation.
+    for code in 1..=5 {
+        style.linear_unit_format = code;
+        assert!(
+            style.measurement_unit_degradation().is_none(),
+            "DIMLUNIT {code} is implemented"
+        );
+    }
+    style.linear_unit_format = 6;
+    assert!(style
+        .measurement_unit_degradation()
+        .expect("DIMLUNIT 6 degrades")
+        .contains("DIMLUNIT 6"));
+    style.linear_unit_format = 9;
+    assert!(style
+        .measurement_unit_degradation()
+        .expect("an unknown DIMLUNIT degrades")
+        .contains("DIMLUNIT 9"));
+    style.linear_unit_format = 2;
+
+    // DIMFRAC only matters for the fraction-bearing primary formats (4/5);
+    // codes outside 0..=2 degrade to not stacked there and nowhere else.
+    style.linear_unit_format = 4;
+    style.text_format.fraction_format = 0;
+    assert!(style.fraction_format_degradation().is_none());
+    style.text_format.fraction_format = 2;
+    assert!(style.fraction_format_degradation().is_none());
+    style.text_format.fraction_format = 3;
+    assert!(style
+        .fraction_format_degradation()
+        .expect("DIMFRAC 3 degrades")
+        .contains("DIMFRAC 3"));
+    style.linear_unit_format = 5;
+    style.text_format.fraction_format = 4;
+    assert!(style
+        .fraction_format_degradation()
+        .expect("DIMFRAC 4 degrades")
+        .contains("DIMFRAC 4"));
+    style.linear_unit_format = 2;
+    assert!(style.fraction_format_degradation().is_none());
+    style.text_format.fraction_format = 0;
+}
+
+#[test]
+pub(crate) fn dimtolj_bottom_moves_the_lower_deviation_to_the_nominal_row() {
+    let mut style = tolerance_style();
+    style.text_format.tolerance_upper = 0.05;
+    style.text_format.tolerance_lower = 0.02;
+
+    // Default DIMTOLJ 1 (middle): the pre-126 two-row layout is byte-identical.
+    assert_eq!(style.text_format.tolerance_vertical, 1);
+    assert_eq!(text(&style, 10.0), "10.0000 +0.0500\n-0.0200");
+
+    // Top (2) shares the default approximation: the stack's upper row shares
+    // the nominal's row (declared text-model boundary).
+    style.text_format.tolerance_vertical = 2;
+    assert_eq!(text(&style, 10.0), "10.0000 +0.0500\n-0.0200");
+
+    // Bottom (0): the lower deviation shares the nominal's row.
+    style.text_format.tolerance_vertical = 0;
+    assert_eq!(text(&style, 10.0), "+0.0500\n10.0000 -0.0200");
+
+    // A negative DIMTM still shows a plus sign on the lower deviation.
+    style.text_format.tolerance_lower = -0.02;
+    assert_eq!(text(&style, 10.0), "+0.0500\n10.0000 +0.0200");
+
+    // DIMTOLJ has no effect unless DIMTOL is on: DIMLIM limits stay untouched.
+    style.text_format.tolerance_lower = 0.02;
+    style.text_format.tolerance_generate = false;
+    style.text_format.tolerance_limits = true;
+    assert_eq!(text(&style, 10.0), "10.0500\n9.9800");
+    style.text_format.tolerance_vertical = 1;
+
+    // Symmetric (one line) is unaffected by DIMTOLJ.
+    style.text_format.tolerance_limits = false;
+    style.text_format.tolerance_generate = true;
+    style.text_format.tolerance_upper = 0.05;
+    style.text_format.tolerance_lower = 0.05;
+    style.text_format.tolerance_vertical = 0;
+    assert_eq!(text(&style, 10.0), "10.0000 ±0.0500");
+}
+
+#[test]
+pub(crate) fn dimlunit_scientific_and_engineering_formats() {
+    let mut style = style();
+    style.decimals = 2;
+    style.zero_suppression = 0;
+
+    // DIMLUNIT 1: scientific mantissa with DIMDEC digits and a signed,
+    // zero-padded exponent.
+    style.linear_unit_format = 1;
+    assert_eq!(text(&style, 1234.5), "1.23E+03");
+    assert_eq!(text(&style, 0.5), "5.00E-01");
+    // DIMZIN decimal bits apply to the mantissa.
+    style.zero_suppression = 8;
+    assert_eq!(text(&style, 0.5), "5E-01");
+    style.zero_suppression = 0;
+
+    // DIMLUNIT 3: feet and decimal inches; the drawing value is inches.
+    style.linear_unit_format = 3;
+    assert_eq!(text(&style, 25.4), "2'-1.40\"");
+    assert_eq!(text(&style, 14.5), "1'-2.50\"");
+    // Zero feet suppressed by DIMZIN 0.
+    assert_eq!(text(&style, 6.0), "6.00\"");
+    style.zero_suppression = 1;
+    assert_eq!(text(&style, 6.0), "0'-6.00\"");
+    assert_eq!(text(&style, 24.0), "2'-0.00\"");
+    // DIMZIN 2: include zero feet, suppress zero inches.
+    style.zero_suppression = 2;
+    assert_eq!(text(&style, 6.0), "0'-6.00\"");
+    assert_eq!(text(&style, 24.0), "2'");
+    // DIMZIN 3: suppress zero feet, include zero inches.
+    style.zero_suppression = 3;
+    assert_eq!(text(&style, 6.0), "6.00\"");
+    assert_eq!(text(&style, 24.0), "2'-0.00\"");
+    // Both zero feet and zero inches suppressed by DIMZIN 0 for a zero value.
+    style.zero_suppression = 0;
+    assert_eq!(text(&style, 0.0), "0");
+}
+
+#[test]
+pub(crate) fn dimlunit_architectural_and_fractional_use_dimfrac_and_dimzin() {
+    let mut style = style();
+    style.decimals = 2; // denominator exponent: 2^2 = 4 (1/4")
+    style.zero_suppression = 0;
+
+    // DIMLUNIT 4: feet and fractional inches.
+    style.linear_unit_format = 4;
+    style.text_format.fraction_format = 0;
+    assert_eq!(text(&style, 25.5), "2'-1 \\S1#2;\"");
+    style.text_format.fraction_format = 1;
+    assert_eq!(text(&style, 25.5), "2'-1 \\S1/2;\"");
+    style.text_format.fraction_format = 2;
+    assert_eq!(text(&style, 25.5), "2'-1 1/2\"");
+    // A whole number of inches has no fraction.
+    assert_eq!(text(&style, 24.0), "2'");
+    // DIMZIN low bits control zero feet / zero inches.
+    style.zero_suppression = 1;
+    assert_eq!(text(&style, 24.0), "2'-0\"");
+    assert_eq!(text(&style, 6.0), "0'-6\"");
+    style.zero_suppression = 2;
+    assert_eq!(text(&style, 24.0), "2'");
+    assert_eq!(text(&style, 6.0), "0'-6\"");
+    style.zero_suppression = 3;
+    assert_eq!(text(&style, 6.0), "6\"");
+    // A fraction with zero whole inches: the 0 inch is suppressed unless
+    // zero inches are included.
+    style.zero_suppression = 0;
+    assert_eq!(text(&style, 0.5), "1/2\"");
+    style.zero_suppression = 1;
+    assert_eq!(text(&style, 0.5), "0'-0 1/2\"");
+    style.zero_suppression = 0;
+
+    // DIMLUNIT 5: fractional units without feet.
+    style.linear_unit_format = 5;
+    style.text_format.fraction_format = 0;
+    assert_eq!(text(&style, 2.5), "2 \\S1#2;");
+    style.text_format.fraction_format = 1;
+    assert_eq!(text(&style, 2.5), "2 \\S1/2;");
+    style.text_format.fraction_format = 2;
+    assert_eq!(text(&style, 2.5), "2 1/2");
+    assert_eq!(text(&style, 2.0), "2");
+    // DIMTFAC scopes the stacked-fraction digits when it differs from 1.0.
+    style.text_format.fraction_format = 1;
+    style.text_format.text_fraction_scale = 0.5;
+    assert_eq!(text(&style, 2.5), "2 {\\H0.5x;\\S1/2;}");
+    style.text_format.text_fraction_scale = 1.0;
+}
+
+#[test]
+pub(crate) fn dimaltu_renders_scientific_engineering_architectural_and_fractional() {
+    let mut style = style();
+    style.decimals = 4;
+    style.zero_suppression = 0;
+    style.text_format.display_alternate_units = true;
+    style.text_format.alt_multiplier = 1.0;
+    style.text_format.alt_decimals = 2;
+    style.text_format.alt_zero_suppression = 0;
+    style.text_format.alt_post = String::new();
+
+    // DIMALTU 1 scientific.
+    style.text_format.alt_unit_format = 1;
+    assert_eq!(text(&style, 10.5), "10.5000\n[1.05E+01]");
+
+    // DIMALTU 3 engineering.
+    style.text_format.alt_unit_format = 3;
+    assert_eq!(text(&style, 10.5), "10.5000\n[10.50\"]");
+
+    // DIMALTU 4/5 stacked horizontal fractions (DIMFRAC does not apply).
+    style.text_format.fraction_format = 2;
+    style.text_format.alt_unit_format = 4;
+    assert_eq!(text(&style, 10.5), "10.5000\n[10 \\S1#2;\"]");
+    style.text_format.alt_unit_format = 5;
+    assert_eq!(text(&style, 10.5), "10.5000\n[10 \\S1#2;]");
+
+    // DIMALTU 6/7 non-stacked fractions.
+    style.text_format.alt_unit_format = 6;
+    assert_eq!(text(&style, 10.5), "10.5000\n[10 1/2\"]");
+    style.text_format.alt_unit_format = 7;
+    assert_eq!(text(&style, 10.5), "10.5000\n[10 1/2]");
+
+    // DIMALTZ low bits apply to the feet/inch alternate formats.
+    style.text_format.alt_unit_format = 3;
+    style.text_format.alt_zero_suppression = 1;
+    assert_eq!(text(&style, 10.5), "10.5000\n[0'-10.50\"]");
+
+    // DIMALTU 8 (Windows desktop) renders decimal and reports a degradation.
+    style.text_format.alt_unit_format = 8;
+    style.text_format.alt_zero_suppression = 0;
+    style.text_format.alt_decimals = 3;
+    assert_eq!(text(&style, 10.5), "10.5000\n[10.500]");
+    assert!(style
+        .alternate_unit_degradation()
+        .expect("DIMALTU 8 degrades")
+        .contains("DIMALTU 8"));
+    style.text_format.alt_unit_format = 2;
+    style.text_format.alt_decimals = 3;
+    assert!(style.alternate_unit_degradation().is_none());
+}
+
+#[test]
+pub(crate) fn angular_tolerance_and_limit_text_use_the_angular_format() {
+    let mut style = style();
+    style.decimals = 2;
+    style.zero_suppression = 0;
+    style.text_format.angular_unit_format = 0;
+    style.text_format.angular_decimals = 2;
+    style.text_format.angular_zero_suppression = 0;
+    style.text_format.tolerance_generate = true;
+    style.text_format.tolerance_decimals = 2;
+    style.text_format.tolerance_zero_suppression = 0;
+
+    // Symmetric angular tolerance: decimal degrees with the degree sign.
+    style.text_format.tolerance_upper = 0.05;
+    style.text_format.tolerance_lower = 0.05;
+    assert_eq!(
+        resolve_measurement_text(None, "", "\u{00B0}", 45.5, &style),
+        "45.50° ±0.05°"
+    );
+
+    // Deviation angular tolerance.
+    style.text_format.tolerance_lower = 0.02;
+    assert_eq!(
+        resolve_measurement_text(None, "", "\u{00B0}", 45.5, &style),
+        "45.50° +0.05°\n-0.02°"
+    );
+    // DIMTOLJ 0 moves the lower deviation onto the nominal's row.
+    style.text_format.tolerance_vertical = 0;
+    assert_eq!(
+        resolve_measurement_text(None, "", "\u{00B0}", 45.5, &style),
+        "+0.05°\n45.50° -0.02°"
+    );
+    style.text_format.tolerance_vertical = 1;
+
+    // Angular limits: maximum over minimum at the measurement precision.
+    style.text_format.tolerance_generate = false;
+    style.text_format.tolerance_limits = true;
+    style.text_format.tolerance_upper = 0.5;
+    style.text_format.tolerance_lower = 0.25;
+    assert_eq!(
+        resolve_measurement_text(None, "", "\u{00B0}", 45.0, &style),
+        "45.50°\n44.75°"
+    );
+
+    // Degrees/minutes/seconds primary with DMS tolerance values
+    // (DIMTDEC fractional seconds): no degree suffix is appended by the caller.
+    style.text_format.angular_unit_format = 1;
+    style.text_format.angular_decimals = 0;
+    style.text_format.tolerance_limits = false;
+    style.text_format.tolerance_generate = true;
+    style.text_format.tolerance_upper = 0.05;
+    style.text_format.tolerance_lower = 0.05;
+    style.text_format.tolerance_vertical = 1;
+    style.text_format.tolerance_decimals = 2;
+    assert_eq!(
+        resolve_measurement_text(None, "", "\u{00B0}", 45.5, &style),
+        "45°30'0\" ±0°3'0.00\""
+    );
+
+    // DIMALT is not applied to angular dimensions.
+    style.text_format.display_alternate_units = true;
+    style.text_format.alt_multiplier = 1.0;
+    style.text_format.alt_decimals = 2;
+    style.text_format.alt_zero_suppression = 0;
+    style.text_format.tolerance_upper = 0.05;
+    style.text_format.tolerance_lower = 0.05;
+    assert_eq!(
+        resolve_measurement_text(None, "", "\u{00B0}", 45.5, &style),
+        "45°30'0\" ±0°3'0.00\""
+    );
+    style.text_format.display_alternate_units = false;
 }

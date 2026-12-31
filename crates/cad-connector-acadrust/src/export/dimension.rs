@@ -241,33 +241,24 @@ pub(super) fn emit_dimension(
              snapshot-only values are written for it (declared fallback)"
         ));
     }
-    // N4(ii): a DIMLUNIT format this build does not implement is a declared
-    // degradation on export (the record still writes the source code so it is
-    // not silently rewritten to decimal).
+    // N4(ii): a desktop/unknown DIMLUNIT format is a declared degradation on
+    // export (the record still writes the source code so it is not silently
+    // rewritten to decimal).
     if let Some(reason) = dimension.style().measurement_unit_degradation() {
         conversion.push(reason);
     }
-    // The angular unit format and the alternate-unit format use the same
-    // declared-degradation channel: gradians/radians fall back to decimal
-    // degrees and non-decimal DIMALTU falls back to decimal.
+    // The angular unit format, the alternate-unit format and an out-of-range
+    // DIMFRAC use the same declared-degradation channel: gradians/radians fall
+    // back to decimal degrees, DIMALTU 8/unknown falls back to decimal and
+    // DIMFRAC outside 0..=2 renders not stacked.
     if let Some(reason) = dimension.style().angular_unit_degradation() {
         conversion.push(reason);
     }
     if let Some(reason) = dimension.style().alternate_unit_degradation() {
         conversion.push(reason);
     }
-    if matches!(
-        definition.kind,
-        DimensionKind::Angular2Ln | DimensionKind::Angular3Pt
-    ) && (dimension.style().text_format.tolerance_generate
-        || dimension.style().text_format.tolerance_limits)
-    {
-        conversion.push(
-            "DIMTOL/DIMLIM tolerance or limit text is not composed for angular dimensions in \
-             this build; the content block carries the plain angular measurement (declared \
-             degradation)"
-                .to_string(),
-        );
+    if let Some(reason) = dimension.style().fraction_format_degradation() {
+        conversion.push(reason);
     }
     // N4(iii): the declared NOT-IMPLEMENTED style variables are written as
     // `DimStyle::new` neutral defaults, not the source values. The Batch A1,
@@ -544,9 +535,14 @@ fn dimstyle_entry(
     // style (the acadrust name groups are R13/R14-only; see `tables.rs`).
     entry.dimlwd = super::tables::lineweight_code(table.dim_line_lineweight());
     entry.dimlwe = super::tables::lineweight_code(table.ext_line_lineweight());
-    // DIMTFAC now drives the tolerance/limit text height in the snapshot.
+    // DIMTFAC now drives the tolerance/limit text height and the stacked
+    // fraction digit height in the snapshot.
     entry.dimtfac = style.text_format.text_fraction_scale;
-    entry.dimfrac = table.fraction_format();
+    // DIMTOLJ/DIMFRAC are display-driving since `.ymodel` minor 126: the
+    // record carries the dimension's baked snapshot so a re-import reproduces
+    // the same tolerance-stack alignment and fraction style even after the
+    // style row was edited.
+    entry.dimfrac = style.text_format.fraction_format;
     entry.dimarcsym = table.arc_length_symbol();
     entry.dimblk1_name = table.arrow_block_1().to_string();
     entry.dimblk2_name = table.arrow_block_2().to_string();
@@ -584,7 +580,7 @@ fn dimstyle_entry(
     entry.dimtdec = style.text_format.tolerance_decimals as i16;
     entry.dimtp = style.text_format.tolerance_upper;
     entry.dimtm = style.text_format.tolerance_lower;
-    entry.dimtolj = table.tolerance_vertical;
+    entry.dimtolj = style.text_format.tolerance_vertical;
     entry.dimtzin = style.text_format.tolerance_zero_suppression;
     entry.dimalttd = style.text_format.alt_tolerance_decimals as i16;
     entry.dimalttz = style.text_format.alt_tolerance_zero_suppression;

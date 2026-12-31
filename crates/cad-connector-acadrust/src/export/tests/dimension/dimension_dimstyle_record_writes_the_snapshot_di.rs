@@ -4,18 +4,21 @@ use super::*;
 /// Review N1: `DIMLUNIT`/`DIMDSEP` drive the drawn text (they live in the
 /// entity snapshot), so the exported DIMSTYLE record must carry the snapshot's
 /// values, not the DB table's. Here the snapshot uses `,` (44) and architectural
-/// (4) against a table `Standard` of `.` (46) and decimal (2).
+/// (4) against a table `Standard` of `.` (46) and decimal (2). Since Round 59
+/// architectural units are rendered (not a decimal degradation): 42 inches is
+/// `3'-6"`, and `DIMDSEP` only reaches decimal components, so this case pins
+/// the DIMLUNIT snapshot value rather than the separator.
 #[test]
 pub(crate) fn dimension_dimstyle_record_writes_the_snapshot_dimlunit_and_dimdsep() {
     let mut style = style_values();
     style.decimals = 2;
     style.decimal_separator = 44; // ','
-    style.linear_unit_format = 4; // architectural (declared degradation)
+    style.linear_unit_format = 4; // architectural
     let dimension =
         DimensionGeometry::synthesized(aligned_definition(), "Standard".to_string(), style, None)
             .expect("synthesized");
 
-    // The drawn text used the snapshot separator, so the record must agree.
+    // The drawn text is the architectural rendering of the snapshot DIMLUNIT.
     let drawn = dimension
         .display()
         .iter()
@@ -24,7 +27,7 @@ pub(crate) fn dimension_dimstyle_record_writes_the_snapshot_dimlunit_and_dimdsep
             _ => None,
         })
         .expect("text child");
-    assert_eq!(drawn, "42,00", "the drawn text uses the snapshot DIMDSEP");
+    assert_eq!(drawn, "3'-6\"", "the drawn text uses the snapshot DIMLUNIT");
 
     let (bytes, _report) = export_one(SemanticGeometry::Dimension(Box::new(dimension)));
     let document = DxfReader::from_reader(Cursor::new(bytes))
@@ -99,7 +102,7 @@ pub(crate) fn uniform_scale_scales_the_exported_dimstyle_sizes() {
 #[test]
 pub(crate) fn dimension_export_report_declares_the_style_fallbacks() {
     let mut style = style_values();
-    style.linear_unit_format = 4; // architectural: declared degradation
+    style.linear_unit_format = 6; // Windows desktop: declared degradation
     let dimension =
         DimensionGeometry::synthesized(aligned_definition(), "Unlisted".to_string(), style, None)
             .expect("synthesized");
