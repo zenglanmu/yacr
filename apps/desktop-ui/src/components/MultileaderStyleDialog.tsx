@@ -48,6 +48,38 @@ export interface MultileaderStyleDialogProps {
 
 type InlineMode = 'none' | 'new' | 'rename' | 'delete';
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+/** Keep Tab inside the modal card; Shift+Tab from the first control wraps. */
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const activeElement = document.activeElement;
+  const inside = activeElement !== null && node.contains(activeElement);
+  if (event.shiftKey && (!inside || activeElement === first)) {
+    event.preventDefault();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || activeElement === last)) {
+    event.preventDefault();
+    first.focus({ preventScroll: true });
+  }
+}
+
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
@@ -182,7 +214,8 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   const modifyButtonRef = useRef<HTMLButtonElement | null>(null);
   const firstTabRef = useRef<HTMLButtonElement | null>(null);
   const wasEditingRef = useRef(false);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const loading = shell.status?.loading === true;
+  const hasDocument = Boolean(shell.status?.documentLabel) && !loading;
 
   const visibleStyles = useMemo(
     () => filterMLeaderStyleRows(styles, listFilter),
@@ -204,6 +237,14 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
     }
     return names;
   }, [shell.status?.textStyles, selectedStyle?.textStyleName]);
+
+  // A write in flight keeps the dialog open: every write/action control is
+  // disabled while busy, so Escape, the backdrop and Close/Cancel must not
+  // dismiss the dialog behind the same lock.
+  function requestClose(): void {
+    if (busy) return;
+    onClose();
+  }
 
   useEffect(() => {
     const pending = pendingRef.current;
@@ -237,9 +278,17 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
     }
   }, [mode]);
 
+  // Initial focus lands on the selected style row (or the first live control);
+  // closing restores whatever had focus when the dialog opened.
   useEffect(() => {
-    restoreFocusRef.current = document.activeElement;
-    dialogRef.current?.focus?.({ preventScroll: true });
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    restoreFocusRef.current = previous;
+    const root = dialogRef.current;
+    const target = root?.querySelector<HTMLElement>('[data-autofocus="true"]:not(:disabled)')
+      ?? root?.querySelector<HTMLElement>('[data-style-name]:not(:disabled)')
+      ?? root?.querySelector<HTMLElement>('button:not(:disabled)');
+    if (target) target.focus({ preventScroll: true });
+    else dialogRef.current?.focus?.({ preventScroll: true });
     return () => {
       const previous = restoreFocusRef.current as HTMLElement | null;
       if (previous && typeof previous.focus === 'function' && previous.isConnected) {
@@ -256,14 +305,19 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.isComposing) return;
+      if (event.key !== 'Escape') {
+        if (event.key === 'Tab') trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      requestClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [busy, onClose]);
 
   async function run(line: string | null, pendingName: string | null = null): Promise<boolean> {
     if (line === null) {
@@ -287,6 +341,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   }
 
   function openNew() {
+    if (busy) return;
     setNewBase(selectedStyle?.name ?? current?.name ?? styles[0]?.name ?? '');
     setNewName('');
     setEditing(false);
@@ -296,7 +351,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
   }
 
   function openRename() {
-    if (!selectedStyle) return;
+    if (!selectedStyle || busy) return;
     setRenameName(selectedStyle.name);
     setEditing(false);
     setMode('rename');
@@ -305,12 +360,13 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
 
   function openDelete() {
     if (!selectedStyle || deleteBlockKey !== null) return;
+    if (busy) return;
     setMode('delete');
     setError(null);
   }
 
   function openModify() {
-    if (!selectedStyle) return;
+    if (!selectedStyle || busy) return;
     setDraft(null);
     setMode('none');
     setError(null);
@@ -327,6 +383,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
 
   async function submitNew(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const nameError = mleaderStyleNameErrorKey(newName, styles.map(style => style.name));
     if (nameError !== null) {
       setError(t(nameError));
@@ -339,7 +396,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
 
   async function submitRename(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedStyle) return;
+    if (!selectedStyle || busy) return;
     const nameError = mleaderStyleNameErrorKey(renameName, styles.map(style => style.name), selectedStyle.name);
     if (nameError !== null) {
       setError(t(nameError));
@@ -356,17 +413,18 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
 
   async function confirmDelete() {
     if (!selectedStyle || deleteBlockKey !== null) return;
+    if (busy) return;
     await run(mleaderStyleDeleteCommand(selectedStyle.name), null);
   }
 
   async function setCurrent() {
-    if (!selectedStyle || selectedStyle.current) return;
+    if (!selectedStyle || selectedStyle.current || busy) return;
     await run(mleaderStyleSetCommand(selectedStyle.name));
   }
 
   async function submitModify(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedStyle || !plan || !plan.changed || plan.errorKey !== null) return;
+    if (!selectedStyle || !plan || !plan.changed || plan.errorKey !== null || busy) return;
     const line = mleaderStyleModifyCommand(selectedStyle.name, plan.assignments);
     if (line === null) {
       setError(t('mleader_style.error.invalid_name'));
@@ -386,11 +444,18 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
 
   const disabled = busy || !hasDocument;
   const modifyReady = plan !== null && plan.changed && plan.errorKey === null;
+  const busyTitle = busy ? t('linux.busy') : undefined;
+  const notReadyTitle = !hasDocument
+    ? t(loading ? 'field.loading' : 'mleader_style.no_document')
+    : undefined;
+  const heading = editing && selectedStyle
+    ? t('mleader_style.modify_title', { name: selectedStyle.name })
+    : t('mleader_style.title');
 
   return createPortal(
     <div
       className="mleader-style__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <section
         ref={dialogRef}
@@ -399,30 +464,42 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
         role="dialog"
         aria-modal="true"
         aria-labelledby="mleader-style-heading"
+        aria-busy={busy || undefined}
         data-testid="multileader-style"
         data-mode={editing ? 'modify' : 'manager'}
       >
         <header className="mleader-style__head">
-          <h2 id="mleader-style-heading">
+          <h2 id="mleader-style-heading" title={heading}>
             <Icon name="mleader" size={15} />
-            {editing && selectedStyle
-              ? t('mleader_style.modify_title', { name: selectedStyle.name })
-              : t('mleader_style.title')}
+            {heading}
           </h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('dialog.options.close')}
+            title={busy ? t('linux.busy') : t('dialog.options.close')}
+            disabled={busy}
+            onClick={requestClose}
+          />
         </header>
         <div className="mleader-style__body">
           {!editing ? (
             <>
               {!hasDocument ? (
-                <p className="mleader-style__notice" role="status">{t('mleader_style.no_document')}</p>
+                <p className="mleader-style__notice" role="status">
+                  {t(loading ? 'field.loading' : 'mleader_style.no_document')}
+                </p>
               ) : styles.length === 0 ? (
                 <p className="mleader-style__notice" role="status">{t('mleader_style.empty')}</p>
               ) : (
                 <div className="mleader-style__manager">
                   <p className="mleader-style__current-line">
                     <span className="mleader-style__current-label">{t('mleader_style.current_style')}</span>{' '}
-                    <span className="mleader-style__current-value" data-current-style={current?.name ?? ''}>
+                    <span
+                      className="mleader-style__current-value"
+                      data-current-style={current?.name ?? ''}
+                      title={current?.name}
+                    >
                       {current?.name ?? '—'}
                     </span>
                   </p>
@@ -438,6 +515,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                               aria-pressed={style.name === selected}
                               aria-current={style.current ? 'true' : undefined}
                               data-style-name={style.name}
+                              data-autofocus={style.name === selected ? 'true' : undefined}
                               disabled={disabled}
                               onClick={() => setSelected(style.name)}
                             >
@@ -476,39 +554,54 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                         </select>
                       </label>
                       {mode === 'new' ? (
-                        <fieldset className="mleader-style__inline mleader-style__create-new">
-                          <legend>{t('mleader_style.create_new_title')}</legend>
-                          <label className="mleader-style__inline-field">
-                            <span>{t('mleader_style.new_style_name')}</span>
-                            <input
-                              id="mleader-style-new-name"
-                              ref={newNameRef}
-                              type="text"
-                              value={newName}
-                              autoComplete="off"
-                              spellCheck={false}
-                              disabled={busy}
-                              onChange={event => { setNewName(event.target.value); setError(null); }}
-                            />
-                          </label>
-                          <label className="mleader-style__inline-field">
-                            <span>{t('mleader_style.start_with')}</span>
-                            <select
-                              id="mleader-style-new-base"
-                              value={newBase}
-                              disabled={busy}
-                              onChange={event => setNewBase(event.target.value)}
-                            >
-                              {styles.map(style => (
-                                <option key={style.name} value={style.name}>{style.name}</option>
-                              ))}
-                            </select>
-                          </label>
-                          <div className="mleader-style__inline-actions">
-                            <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('mleader_style.continue')}</Button>
-                            <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('mleader_style.cancel')}</Button>
-                          </div>
-                        </fieldset>
+                        <form
+                          className="mleader-style__create-new"
+                          onSubmit={event => { void submitNew(event); }}
+                        >
+                          <fieldset className="mleader-style__inline">
+                            <legend>{t('mleader_style.create_new_title')}</legend>
+                            <label className="mleader-style__inline-field">
+                              <span>{t('mleader_style.new_style_name')}</span>
+                              <input
+                                id="mleader-style-new-name"
+                                ref={newNameRef}
+                                type="text"
+                                value={newName}
+                                autoComplete="off"
+                                spellCheck={false}
+                                disabled={busy}
+                                onChange={event => { setNewName(event.target.value); setError(null); }}
+                              />
+                            </label>
+                            <label className="mleader-style__inline-field">
+                              <span>{t('mleader_style.start_with')}</span>
+                              <select
+                                id="mleader-style-new-base"
+                                value={newBase}
+                                disabled={busy}
+                                onChange={event => setNewBase(event.target.value)}
+                              >
+                                {styles.map(style => (
+                                  <option key={style.name} value={style.name}>{style.name}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <div className="mleader-style__inline-actions">
+                              <Button
+                                type="submit"
+                                variant="solid"
+                                size="xs"
+                                disabled={busy}
+                                title={busyTitle}
+                              >
+                                {t('mleader_style.continue')}
+                              </Button>
+                              <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>
+                                {t('mleader_style.cancel')}
+                              </Button>
+                            </div>
+                          </fieldset>
+                        </form>
                       ) : null}
                       {mode === 'rename' && selectedStyle ? (
                         <form className="mleader-style__inline" onSubmit={event => { void submitRename(event); }}>
@@ -526,8 +619,18 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                             />
                           </label>
                           <div className="mleader-style__inline-actions">
-                            <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('mleader_style.apply_rename')}</Button>
-                            <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('mleader_style.cancel')}</Button>
+                            <Button
+                              type="submit"
+                              variant="solid"
+                              size="xs"
+                              disabled={busy}
+                              title={busyTitle}
+                            >
+                              {t('mleader_style.apply_rename')}
+                            </Button>
+                            <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>
+                              {t('mleader_style.cancel')}
+                            </Button>
                           </div>
                         </form>
                       ) : null}
@@ -540,11 +643,12 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                             icon="trash"
                             iconSize={13}
                             disabled={busy || deleteBlockKey !== null}
+                            title={busy ? busyTitle : undefined}
                             onClick={() => { void confirmDelete(); }}
                           >
                             {t('mleader_style.delete')}
                           </Button>
-                          <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
+                          <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>
                             {t('mleader_style.cancel')}
                           </Button>
                         </div>
@@ -563,11 +667,19 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                         icon="check"
                         iconSize={13}
                         disabled={disabled || !selectedStyle || selectedStyle.current}
+                        title={disabled ? busyTitle ?? notReadyTitle : undefined}
                         onClick={() => { void setCurrent(); }}
                       >
                         {t('mleader_style.set_current')}
                       </Button>
-                      <Button size="xs" icon="plus" iconSize={13} disabled={disabled || styles.length === 0} onClick={openNew}>
+                      <Button
+                        size="xs"
+                        icon="plus"
+                        iconSize={13}
+                        disabled={disabled || styles.length === 0}
+                        title={disabled ? busyTitle ?? notReadyTitle : undefined}
+                        onClick={openNew}
+                      >
                         {t('mleader_style.new')}
                       </Button>
                       <Button
@@ -576,6 +688,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                         icon="pencil"
                         iconSize={13}
                         disabled={disabled || !selectedStyle}
+                        title={disabled ? busyTitle ?? notReadyTitle : undefined}
                         onClick={openModify}
                       >
                         {t('mleader_style.modify')}
@@ -585,7 +698,13 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                         icon="trash"
                         iconSize={13}
                         disabled={disabled || !selectedStyle || deleteBlockKey !== null}
-                        title={deleteBlockKey !== null ? t(deleteBlockKey) : undefined}
+                        title={busy
+                          ? busyTitle
+                          : !hasDocument
+                            ? notReadyTitle
+                            : deleteBlockKey !== null
+                              ? t(deleteBlockKey)
+                              : undefined}
                         onClick={openDelete}
                       >
                         {t('mleader_style.delete')}
@@ -594,7 +713,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                         size="xs"
                         disabled={disabled || !selectedStyle}
                         data-extension="true"
-                        title={t('mleader_style.rename_extension')}
+                        title={busy ? busyTitle : !hasDocument ? notReadyTitle : t('mleader_style.rename_extension')}
                         onClick={openRename}
                       >
                         {t('mleader_style.rename')}
@@ -631,6 +750,7 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
               <Button
                 size="xs"
                 disabled={disabled || draft === null}
+                title={disabled ? busyTitle ?? notReadyTitle : undefined}
                 onClick={() => { setDraft(null); setError(null); }}
               >
                 {t('mleader_style.reset')}
@@ -644,10 +764,17 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
                 iconSize={13}
                 disabled={disabled || !modifyReady}
                 aria-busy={busy || undefined}
+                title={busy
+                  ? t('linux.busy')
+                  : !hasDocument
+                    ? notReadyTitle
+                    : plan?.errorKey != null
+                      ? t(plan.errorKey)
+                      : undefined}
               >
                 {t('mleader_style.ok')}
               </Button>
-              <Button size="xs" disabled={busy} onClick={cancelModify}>
+              <Button size="xs" disabled={busy} title={busyTitle} onClick={cancelModify}>
                 {t('mleader_style.cancel')}
               </Button>
               <Button
@@ -661,7 +788,9 @@ export function MultileaderStyleDialog({ onClose }: MultileaderStyleDialogProps)
             </>
           ) : (
             <>
-              <Button onClick={onClose}>{t('mleader_style.close')}</Button>
+              <Button disabled={busy} title={busyTitle} onClick={requestClose}>
+                {t('mleader_style.close')}
+              </Button>
               <Button
                 disabled
                 data-pending="true"

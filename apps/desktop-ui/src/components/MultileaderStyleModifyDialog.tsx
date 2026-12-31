@@ -103,6 +103,7 @@ export function MultileaderStyleModifyDialog({
               checked={String(draft[row.field]) === 'true'}
               disabled={rowDisabled}
               data-disabled-by-state={disabled ? undefined : (rowDisabled ? 'true' : undefined)}
+              aria-invalid={fieldError !== null || undefined}
               onChange={event => onFieldChange(row.field, event.target.checked ? 'true' : 'false')}
             />
             <span>{t(row.labelKey)}</span>
@@ -125,6 +126,8 @@ export function MultileaderStyleModifyDialog({
               value={draft.textStyleName}
               disabled={rowDisabled}
               data-disabled-by-state={disabled ? undefined : (rowDisabled ? 'true' : undefined)}
+              title={draft.textStyleName.length > 0 ? draft.textStyleName : undefined}
+              aria-invalid={fieldError !== null || undefined}
               onChange={event => onFieldChange(row.field, event.target.value)}
             >
               {textStyleOptions.map(name => (
@@ -137,6 +140,7 @@ export function MultileaderStyleModifyDialog({
               value={draft[row.field]}
               disabled={rowDisabled}
               data-disabled-by-state={disabled ? undefined : (rowDisabled ? 'true' : undefined)}
+              aria-invalid={fieldError !== null || undefined}
               onChange={event => onFieldChange(row.field, event.target.value)}
             >
               {selectSpec.options.map(value => (
@@ -248,7 +252,7 @@ export function MultileaderStyleModifyDialog({
           size="xs"
           disabled={disabled}
           aria-label={t(row.labelKey)}
-          title={t('mleader_style.text_style_button_title')}
+          title={busy ? t('linux.busy') : t('mleader_style.text_style_button_title')}
           onClick={onOpenTextStyle}
         >
           ...
