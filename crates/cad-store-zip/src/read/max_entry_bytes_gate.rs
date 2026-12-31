@@ -67,6 +67,15 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Arc-length / jogged large-radius dimension kinds are the newest tier
+    // (121; 120 is owned by the parallel fields lane): a pre-121 reader has no
+    // `DimensionKind` variant for either kind and would decode the payload as
+    // an invalid document instead of `unsupported_minor`. Refuse first so any
+    // pre-121 archive carrying one reports the minor-121 tier.
+    super::dimension_arc_jog_gate::reject_dimension_arc_jog_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive carrying a read-only dynamic-block parameter list
     // came from a writer that did not model the blocks-row key: keeping it
     // would drop the imported descriptors on resave. Refuse first so any

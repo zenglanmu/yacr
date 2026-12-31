@@ -157,6 +157,24 @@ fn encode_kind(kind: DimensionKind) -> Value {
             ("kind", Value::String("ordinate".to_string())),
             ("x_ordinate", Value::Bool(x_ordinate)),
         ]),
+        DimensionKind::ArcLength {
+            radius,
+            start_angle,
+            end_angle,
+            is_partial,
+            has_leader,
+        } => fields(vec![
+            ("kind", Value::String("arc_length".to_string())),
+            ("radius", json::encode_f64(radius)),
+            ("start_angle", json::encode_f64(start_angle)),
+            ("end_angle", json::encode_f64(end_angle)),
+            ("is_partial", Value::Bool(is_partial)),
+            ("has_leader", Value::Bool(has_leader)),
+        ]),
+        DimensionKind::LargeRadial { jog_angle } => fields(vec![
+            ("kind", Value::String("large_radial".to_string())),
+            ("jog_angle", json::encode_f64(jog_angle)),
+        ]),
     }
 }
 
@@ -173,6 +191,16 @@ fn decode_kind(value: &Value) -> Result<DimensionKind, PayloadError> {
         "diameter" => DimensionKind::Diameter,
         "ordinate" => DimensionKind::Ordinate {
             x_ordinate: reader.bool("x_ordinate")?,
+        },
+        "arc_length" => DimensionKind::ArcLength {
+            radius: reader.f64("radius")?,
+            start_angle: reader.f64("start_angle")?,
+            end_angle: reader.f64("end_angle")?,
+            is_partial: reader.bool("is_partial")?,
+            has_leader: reader.bool("has_leader")?,
+        },
+        "large_radial" => DimensionKind::LargeRadial {
+            jog_angle: reader.f64("jog_angle")?,
         },
         other => {
             return Err(PayloadError::new(format!(
@@ -242,6 +270,34 @@ fn encode_points(points: &DimensionPoints) -> Value {
             ("leader_end", json::encode_point3(*leader_end)),
             ("base", json::encode_point3(*base)),
         ]),
+        DimensionPoints::ArcLength {
+            center,
+            first_extension,
+            second_extension,
+            arc_point,
+            first_leader,
+            second_leader,
+        } => fields(vec![
+            ("kind", Value::String("arc_length".to_string())),
+            ("center", json::encode_point3(*center)),
+            ("first_extension", json::encode_point3(*first_extension)),
+            ("second_extension", json::encode_point3(*second_extension)),
+            ("arc_point", json::encode_point3(*arc_point)),
+            ("first_leader", json::encode_point3(*first_leader)),
+            ("second_leader", json::encode_point3(*second_leader)),
+        ]),
+        DimensionPoints::LargeRadial {
+            definition,
+            chord,
+            override_center,
+            jog,
+        } => fields(vec![
+            ("kind", Value::String("large_radial".to_string())),
+            ("definition", json::encode_point3(*definition)),
+            ("chord", json::encode_point3(*chord)),
+            ("override_center", json::encode_point3(*override_center)),
+            ("jog", json::encode_point3(*jog)),
+        ]),
     }
 }
 
@@ -275,6 +331,20 @@ fn decode_points(value: &Value) -> Result<DimensionPoints, PayloadError> {
             feature: reader.point3("feature")?,
             leader_end: reader.point3("leader_end")?,
             base: reader.point3("base")?,
+        },
+        "arc_length" => DimensionPoints::ArcLength {
+            center: reader.point3("center")?,
+            first_extension: reader.point3("first_extension")?,
+            second_extension: reader.point3("second_extension")?,
+            arc_point: reader.point3("arc_point")?,
+            first_leader: reader.point3("first_leader")?,
+            second_leader: reader.point3("second_leader")?,
+        },
+        "large_radial" => DimensionPoints::LargeRadial {
+            definition: reader.point3("definition")?,
+            chord: reader.point3("chord")?,
+            override_center: reader.point3("override_center")?,
+            jog: reader.point3("jog")?,
         },
         other => {
             return Err(PayloadError::new(format!(

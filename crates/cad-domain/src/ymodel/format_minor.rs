@@ -644,4 +644,12 @@
 /// `host` only for those hosts, so `TEXT`/`MTEXT` rows and every earlier
 /// archive keep their lower minor; a pre-120 reader refuses the unknown row
 /// key, so the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 120;
+///
+/// `121` adds the arc-length and
+/// jogged large-radius `cad:Dimension` definition kinds (`arc_length` /
+/// `large_radial`): the payload these kinds add (the subtype tag and the
+/// subtype-specific fields) is understood only by a minor-121 reader, so a
+/// document carrying either kind is stamped `121` and a reader with a lower
+/// minor refuses it as `unsupported_minor` instead of failing to decode the
+/// unknown kind as an invalid document.
+pub const FORMAT_MINOR: u32 = 121;

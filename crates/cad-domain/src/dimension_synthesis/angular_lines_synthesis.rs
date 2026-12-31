@@ -350,6 +350,7 @@ pub(crate) fn kind_affix(kind: DimensionKind) -> (&'static str, &'static str) {
         DimensionKind::Radius => ("R", ""),
         DimensionKind::Diameter => ("\u{2300}", ""),
         DimensionKind::Angular2Ln | DimensionKind::Angular3Pt => ("", "\u{00B0}"),
+        DimensionKind::LargeRadial { .. } => ("R", ""),
         _ => ("", ""),
     }
 }

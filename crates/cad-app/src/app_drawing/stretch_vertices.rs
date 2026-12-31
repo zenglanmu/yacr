@@ -266,6 +266,32 @@ fn stretched_dimension(
             leader_end: moved(*leader_end),
             base: moved(*base),
         },
+        DimensionPoints::ArcLength {
+            center,
+            first_extension,
+            second_extension,
+            arc_point,
+            first_leader,
+            second_leader,
+        } => DimensionPoints::ArcLength {
+            center: moved(*center),
+            first_extension: moved(*first_extension),
+            second_extension: moved(*second_extension),
+            arc_point: moved(*arc_point),
+            first_leader: moved(*first_leader),
+            second_leader: moved(*second_leader),
+        },
+        DimensionPoints::LargeRadial {
+            definition,
+            chord,
+            override_center,
+            jog,
+        } => DimensionPoints::LargeRadial {
+            definition: moved(*definition),
+            chord: moved(*chord),
+            override_center: moved(*override_center),
+            jog: moved(*jog),
+        },
     };
     let text_middle = moved(source.text_middle);
     if points == source.points && text_middle == source.text_middle {

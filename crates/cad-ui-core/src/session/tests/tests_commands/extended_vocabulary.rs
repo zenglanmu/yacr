@@ -178,6 +178,9 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 // DIMREASSOC clears a dimension text override (a drawing
                 // write); DIMREASSOCIATE stays a payload-free report.
                 | ExtendedCommandId::DimReassoc
+                // DIMARC/DIMJOGGED create one Dimension entity each (Round 56).
+                | ExtendedCommandId::DimArc
+                | ExtendedCommandId::DimJogged
                 // ADR-0061 P-MESH-1b/2/3: repair/rebuild/refine/smooth/cap all
                 // rewrite the selected mesh row (one transaction, one undo).
                 | ExtendedCommandId::MeshRepair

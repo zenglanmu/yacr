@@ -219,6 +219,8 @@ pub(crate) fn describe_kind(kind: DimensionKind) -> &'static str {
         DimensionKind::Radius => "a radius dimension",
         DimensionKind::Diameter => "a diameter dimension",
         DimensionKind::Ordinate { .. } => "an ordinate dimension",
+        DimensionKind::ArcLength { .. } => "an arc-length dimension",
+        DimensionKind::LargeRadial { .. } => "a jogged large-radius dimension",
     }
 }
 /// A stable description of a definition's point slot (only reachable through the
@@ -230,6 +232,8 @@ pub(crate) fn describe_points(points: &DimensionPoints) -> &'static str {
         DimensionPoints::Angular2Ln { .. } => "two-line angular",
         DimensionPoints::Angular3Pt { .. } => "three-point angular",
         DimensionPoints::Ordinate { .. } => "ordinate",
+        DimensionPoints::ArcLength { .. } => "arc-length",
+        DimensionPoints::LargeRadial { .. } => "large-radial",
     }
 }
 /// Refuse an off-`+Z`-plane input (ADR 0017 D.6): the base's definition points

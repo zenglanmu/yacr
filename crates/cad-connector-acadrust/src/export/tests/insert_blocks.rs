@@ -28,8 +28,8 @@ pub(crate) use a_mirrored_reference_still_explodes_with_its_dec::{
     a_real_fixture_keeps_its_block_instances_across_a_save,
     a_rotated_clipped_reference_round_trips_its_block_local_boundary,
     an_inverted_clip_round_trips_through_a_binary_dwg,
-    an_inverted_polygon_clip_round_trips_through_a_binary_dwg,
-    an_inverted_clip_round_trips_through_the_roundtrip_record, clipped_database,
+    an_inverted_clip_round_trips_through_the_roundtrip_record,
+    an_inverted_polygon_clip_round_trips_through_a_binary_dwg, clipped_database,
     clipped_database_with_scale, fixture_bytes, model_clip,
 };
 pub(crate) use a_non_uniform_reference_is_written_as_one_insert::{

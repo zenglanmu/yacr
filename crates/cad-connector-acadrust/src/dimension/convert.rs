@@ -3,12 +3,10 @@
 //!
 //! Submodule of [`crate::dimension`].
 //!
-//! The seven modelled subtypes (ADR 0017 A.1/A.3) map to the domain
-//! [`DimensionGeometry`] via [`DimensionGeometry::synthesized`], so the
-//! block-less import and the creation path share one display builder (ADR 0017
-//! A.4 invariant 1). Arc-length and large-radial dimensions are **not** in the
-//! ADR kind set; they keep the pre-P5a compound synthesis (declared in the
-//! capability table), using the shared synthesis helpers the domain exposes.
+//! The modelled subtypes (ADR 0017 A.1/A.3 plus Round 56's arc-length and
+//! large-radial) map to the domain [`DimensionGeometry`] via
+//! [`DimensionGeometry::synthesized`], so the block-less import and the
+//! creation path share one display builder (ADR 0017 A.4 invariant 1).
 
 #![allow(unused_imports, unused_macros)]
 use super::*;

@@ -275,6 +275,25 @@ fn mirror_dimension_kind(kind: DimensionKind, transform: &Transform3) -> Dimensi
         DimensionKind::Linear { rotation } => DimensionKind::Linear {
             rotation: reflected_angle(rotation, transform),
         },
+        DimensionKind::ArcLength {
+            radius,
+            start_angle,
+            end_angle,
+            is_partial,
+            has_leader,
+        } => DimensionKind::ArcLength {
+            radius,
+            // A reflection reverses the arc winding; swapping the reflected
+            // angles keeps the measured sweep equal to the original (the point
+            // slots are swapped in `mirror_dimension_points` to match).
+            start_angle: reflected_angle(end_angle, transform),
+            end_angle: reflected_angle(start_angle, transform),
+            is_partial,
+            has_leader,
+        },
+        DimensionKind::LargeRadial { jog_angle } => DimensionKind::LargeRadial {
+            jog_angle: reflected_angle(jog_angle, transform),
+        },
         other => other,
     }
 }
@@ -333,6 +352,32 @@ fn mirror_dimension_points(points: &DimensionPoints, transform: &Transform3) -> 
             feature: p(*feature),
             leader_end: p(*leader_end),
             base: p(*base),
+        },
+        DimensionPoints::ArcLength {
+            center,
+            first_extension,
+            second_extension,
+            arc_point,
+            first_leader,
+            second_leader,
+        } => DimensionPoints::ArcLength {
+            center: p(*center),
+            first_extension: p(*second_extension),
+            second_extension: p(*first_extension),
+            arc_point: p(*arc_point),
+            first_leader: p(*first_leader),
+            second_leader: p(*second_leader),
+        },
+        DimensionPoints::LargeRadial {
+            definition,
+            chord,
+            override_center,
+            jog,
+        } => DimensionPoints::LargeRadial {
+            definition: p(*definition),
+            chord: p(*chord),
+            override_center: p(*override_center),
+            jog: p(*jog),
         },
     }
 }

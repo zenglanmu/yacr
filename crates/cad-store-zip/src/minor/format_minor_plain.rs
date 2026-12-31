@@ -475,6 +475,13 @@ pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS: u32 = 119;
 /// their lower minor; a pre-120
 /// reader refuses the unknown row key instead of dropping the fields.
 pub(crate) const FORMAT_MINOR_FIELD_HOSTS: u32 = 120;
+/// Arc-length / jogged large-radius dimension kinds (`cad:Dimension` definition
+/// `arc_length` / `large_radial`, minor 121): the tier after the field-host
+/// tier. The writer stamps any document whose element payload carries
+/// one of these kinds; a pre-121 reader has no domain variant for the kind and
+/// would refuse the payload as an invalid document, so the read gate refuses a
+/// lower-minor archive carrying it as `unsupported_minor`.
+pub(crate) const FORMAT_MINOR_DIMENSION_ARC_JOG: u32 = 121;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -566,6 +573,7 @@ const _: () = assert!(FORMAT_MINOR_GEOREFERENCE == FORMAT_MINOR_ATTRIBUTE_SINGLE
 const _: () = assert!(FORMAT_MINOR_CURRENT_PLOT_STYLE == FORMAT_MINOR_GEOREFERENCE + 1);
 const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS == FORMAT_MINOR_CURRENT_PLOT_STYLE + 1);
 const _: () = assert!(FORMAT_MINOR_FIELD_HOSTS == FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS + 1);
+const _: () = assert!(FORMAT_MINOR_DIMENSION_ARC_JOG == FORMAT_MINOR_FIELD_HOSTS + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -611,6 +619,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Arc-length / jogged large-radius dimension kinds are the newest tier
+    // (121; 120 is owned by the parallel fields lane): a pre-121 reader has no
+    // domain variant for the `arc_length` / `large_radial` definition kind and
+    // would refuse the payload as an invalid document. Any document carrying
+    // one is stamped here; an ordinary dimension keeps its lower minor.
+    if snapshot.has_arc_jogged_dimension() {
+        return FORMAT_MINOR_DIMENSION_ARC_JOG;
+    }
     // Field rows hosted by an ATTDEF, a TABLE cell or an INSERT attribute value
     // are the newest tier (120): a pre-120 reader refuses the unknown `host`
     // row key, so any document carrying such a row is stamped here. Plain

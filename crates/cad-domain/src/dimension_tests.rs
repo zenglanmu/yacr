@@ -6,9 +6,17 @@ use crate::dimension::*;
 use crate::dimension_synthesis::{add, length, scale, sub, synthesize};
 use crate::*;
 
+mod arc_jog;
 mod dimdsep_replaces_the_decimal_separator;
 mod rotation_z;
 mod style;
+pub(crate) use arc_jog::{
+    arc_and_jogged_kinds_transform_with_rotation_and_uniform_scale,
+    arc_length_full_turn_and_parameter_fallback_match_upstream_measurement,
+    arc_length_measures_radius_times_theta_and_renders_the_arc,
+    inconsistent_arc_and_jogged_definitions_are_refused,
+    large_radial_measures_definition_to_chord_and_renders_jog_leader,
+};
 pub(crate) use dimdsep_replaces_the_decimal_separator::{
     dimdsep_replaces_the_decimal_separator, dimlunit_other_than_decimal_is_a_declared_degradation,
     dimzin_bit_two_suppresses_the_leading_zero,

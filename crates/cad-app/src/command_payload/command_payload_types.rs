@@ -238,6 +238,10 @@ pub enum CommandPayload {
     DimRadial(Box<RadialDimensionCommand>),
     /// DIMCENTER: the picked arc/circle (`target`) for the non-associative centre mark/centrelines (ADR 0017 decision C/D.7, P5d). The handler resolves the entity, reads the resolved `DIMCEN` and inserts ordinary LINE geometry (never a `DIMENSION`); `DIMCEN = 0` inserts nothing and reports it.
     DimCenter(SelectionRef),
+    /// DIMARC: the typed circular-arc construction (`DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`). A payload-free DIMARC instead reads the one selected ARC entity. The handler synthesizes one arc-length `Dimension` and inserts it in one transaction / one undo step.
+    DimArc(Box<DimArcCommand>),
+    /// DIMJOGGED: the typed jog parameters (and, for the explicit form, the definition/chord points). A selection-based payload measures the one selected CIRCLE or ARC; the explicit form consumes no selection. The handler synthesizes one large-radial `Dimension` and inserts it in one transaction / one undo step.
+    DimJogged(Box<DimJoggedCommand>),
     /// DIMANGULAR: the two-line construction (interactive) or the three-point construction (command-level), ADR 0017 decision C, P5e. The handler builds an `AcDbDimension` through the shared synthesis and inserts it on the active layer in one transaction / one undo step.
     DimAngular(Box<AngularDimensionInput>),
     /// DIMORDINATE: the feature point, leader endpoint and optional axis override (ADR 0017 decision C, P5e). The measurement is the feature's datum-relative (world-origin-relative) X or Y coordinate magnitude, matching P5b's ordinate semantics and the acadrust writer's group 42.

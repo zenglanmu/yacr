@@ -299,6 +299,8 @@ pub(crate) fn dimension_kind_name(kind: DimensionKind) -> &'static str {
         DimensionKind::Radius => "a radius dimension",
         DimensionKind::Diameter => "a diameter dimension",
         DimensionKind::Ordinate { .. } => "an ordinate dimension",
+        DimensionKind::ArcLength { .. } => "an arc-length dimension",
+        DimensionKind::LargeRadial { .. } => "a jogged large-radius dimension",
     }
 }
 /// Whether two points hold the same value within the command's extent tolerance.

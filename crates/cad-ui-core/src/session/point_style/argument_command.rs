@@ -669,6 +669,13 @@ impl CadSession {
             // `DIMSPACE <spacing>`: the explicit positive row pitch rides the
             // payload; a bare `DIMSPACE` keeps the name-only Auto form.
             DIMSPACE_SELECTOR => self.dimspace_argument(argument, text),
+            // `DIMARC <cx> <cy> <r> <start_deg> <end_deg>` and the two typed
+            // `DIMJOGGED` forms (selection + jog parameters, or explicit
+            // points): the payload rides the existing Extended command ids.
+            super::super::dim_arc_jog::DIMARC_SELECTOR
+            | super::super::dim_arc_jog::DIMJOGGED_SELECTOR => {
+                self.dim_arc_jog_argument(selector, argument, text)
+            }
 
             // The named style tables (`STYLE`/`-STYLE`/`MLEADERSTYLE`).
             super::super::commands::STYLE_SELECTOR

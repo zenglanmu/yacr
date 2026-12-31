@@ -801,7 +801,7 @@
 | `DIM` | 部分实现 | 只读路由报告（`dim.available`/`dim.router_only`）：列出已实现的 `DIM*` 创建选择子；不创建标注，无交互式类型提示。 |
 | `DIMALIGNED` | 已实现 | — |
 | `DIMANGULAR` | 完整实现 | 两线形式（2 次拾线 + 弧位置）与**三点形式（顶点 + 两侧点 + 弧位置）都从同一次交互捕获可达**：首步 `CaptureStep::PickOrPoint`「选弧/圆/线或给顶点」，首次捕获决定形式，另一类捕获是具名 `dimangular.capture.mixed` 拒绝，绝不静默改写。首步还接受 **+Z 平面的 `Arc`/`Circle`**：主机从曲线派生三点形式的点（Arc 给圆心/起点/终点，只需弧位置；Circle 给圆心/首端点，再要第二端点与弧位置）。拾取范围 `Line`/`Arc`/`Circle`；折线、离面弧/圆（`dimangular.arc.off_plane`/`dimangular.circle.off_plane`）、退化/共线/弧位置落在顶点/缺当前层按名拒绝；一条事务/一步撤销 |
-| `DIMARC` | 部分实现 | 具名拒绝（`dimarc.unsupported`）：标注域无弧长类型。 |
+| `DIMARC` | 部分实现 | 弧长标注：真实 `Dimension` 实体（`DimensionKind::ArcLength`，中心/半径/起终角/圆弧点/引线），一条事务/一步撤销；裸命令取选中的单个 ARC 实体，或 typed `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`；DXF/DWG 的 `ARC_DIMENSION` 经 acadrust 往返（局部圆弧/引线显示为声明近似）；无选择/非 ARC/非法参数按 `dimarc.selection`/`dimarc.not_arc`/`dimarc.degenerate` 具名拒绝零写入；交互拾取提示未实现。 |
 | `DIMBASELINE` | 已实现 | — |
 | `DIMBREAK` | 部分实现 | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
 | `DIMCENTER` | 已实现 | — |
@@ -813,7 +813,7 @@
 | `DIMEX` | 部分实现 | 具名拒绝（`dimex.unsupported`）：未建模标注样式导出文件。 |
 | `DIMIM` | 部分实现 | 具名拒绝（`dimim.unsupported`）：未建模标注样式导入文件。 |
 | `DIMINSPECT` | 部分实现 | 具名拒绝（`diminspect.unsupported`）：标注域不存储检验数据。 |
-| `DIMJOGGED` | 部分实现 | 具名拒绝（`dimjogged.unsupported`）：标注域不存储折弯字段。 |
+| `DIMJOGGED` | 部分实现 | 折弯大半径标注：真实 `Dimension` 实体（`DimensionKind::LargeRadial`，定义点/chord/折弯角/覆盖中心/折弯点），测量=定义点到 chord 点距离；一条事务/一步撤销；裸命令/选中 CIRCLE 或 ARC 配 typed `DIMJOGGED <center_x> <center_y> <jog_x> <jog_y> [<angle_deg>]`，或显式点 `DIMJOGGED <def_x> <def_y> <chord_x> <chord_y> <jog_x> <jog_y> <center_x> <center_y> [<angle_deg>]`；DXF/DWG 的 `LARGE_RADIAL_DIMENSION` 经 acadrust 往返（折弯排列为声明近似）；无选择/非圆或弧/非法参数按 `dimjogged.argument`/`dimjogged.selection`/`dimjogged.not_circle_or_arc`/`dimjogged.degenerate` 具名拒绝零写入；交互提示未实现。 |
 | `DIMJOGLINE` | 部分实现 | `ADD`/`REMOVE` 解析后按 `dimjogline.unsupported` 拒绝（域无 jog 字段/存储） |
 | `DIMLINEAR` | 已实现 | — |
 | `DIMORDINATE` | 已实现 | — |
@@ -1725,7 +1725,7 @@
 | 280 | `DIM` | 部分实现 | Creates multiple dimensions and types of dimensions with a single command. | 只读路由报告（`dim.available`/`dim.router_only`）：列出已实现的 `DIM*` 创建选择子；不创建标注，无交互式类型提示。 |
 | 281 | `DIMALIGNED` | 已实现 | Creates an aligned linear dimension. | — |
 | 282 | `DIMANGULAR` | 完整实现 | Creates an angular dimension. | 两线形式、三点形式与 **+Z 平面 Arc/Circle** 方法都由同一交互工具捕获：首步为混合步（拾弧/圆/线**或**给顶点），首次捕获决定形式，另一种捕获按 `dimangular.capture.mixed` 拒绝；Arc/Circle 由主机派生三点形式的点（Arc 圆心/起/终，Circle 圆心/首端点）；弧位置拾取选择被测扇区；折线、离面弧/圆、退化/共线/顶点位置/缺当前层按名拒绝；一条事务/一步撤销 |
-| 283 | `DIMARC` | 部分实现 | Creates an arc length dimension. | 具名拒绝（`dimarc.unsupported`）：标注域无弧长类型。 |
+| 283 | `DIMARC` | 部分实现 | Creates an arc length dimension. | 真实弧长 `Dimension`（`ArcLength`）：选中单个 ARC 或 typed `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`；一条事务/一步撤销；DXF/DWG `ARC_DIMENSION` 往返；具名拒绝零写入；交互拾取提示未实现 |
 | 284 | `DIMBASELINE` | 已实现 | Creates a linear, angular, or ordinate dimension from the baseline of the previous or selected dimension. | — |
 | 285 | `DIMBREAK` | 部分实现 | Breaks or restores dimension and extension lines where they cross other objects. | 按 `dimbreak.unsupported` 拒绝（无标注线打断记录）；绝不删除/裁剪标注本身 |
 | 286 | `DIMCENTER` | 已实现 | Creates the non-associative center mark or the centerlines of circles and arcs. | — |
@@ -1738,7 +1738,7 @@
 | 293 | `DIMIM` | 部分实现 | Imports named dimension styles and their settings from an external file. | 具名拒绝（`dimim.unsupported`）：未建模标注样式导入文件。 |
 | 294 | `-DIMINSPECT` | 部分实现 | From the Command prompt, adds or removes inspection information from a selected dimension. | 具名拒绝（`-diminspect.unsupported`）：同一拒绝的命令行拼写。 |
 | 295 | `DIMINSPECT` | 部分实现 | Adds or removes inspection information for a selected dimension. | 具名拒绝（`diminspect.unsupported`）：标注域无检验数据。 |
-| 296 | `DIMJOGGED` | 部分实现 | Creates jogged dimensions for circles and arcs. | 具名拒绝（`dimjogged.unsupported`）：标注域无折弯字段。 |
+| 296 | `DIMJOGGED` | 部分实现 | Creates jogged dimensions for circles and arcs. | 真实折弯大半径 `Dimension`（`LargeRadial`）：选中 CIRCLE/ARC + typed 折弯参数或显式点；一条事务/一步撤销；DXF/DWG `LARGE_RADIAL_DIMENSION` 往返；具名拒绝零写入；交互提示未实现 |
 | 297 | `DIMJOGLINE` | 部分实现 | Adds or removes a jog line on a linear or aligned dimension. | `ADD`/`REMOVE` 解析后按 `dimjogline.unsupported` 拒绝（域无 jog 字段/存储） |
 | 298 | `DIMLINEAR` | 已实现 | Creates a linear dimension. | — |
 | 299 | `DIMORDINATE` | 已实现 | Creates ordinate dimensions. | — |
@@ -2526,7 +2526,7 @@
 | `DIMSTYLE` | 完整实现 | `LIST`/`CURRENT` 报告存储行；`SET <name>` 写会话当前样式（只影响**新**建标注）、`NEW <name>`（以**存储的** `Standard` 或指定基准为模板）、`RENAME`、`DELETE`、`MODIFY <var> <value>` 都真写样式表（`apply_dim_style_change`，一条记录/一次修订；重拼写为权威空操作；`Standard` 不可删）；被已存标注快照引用的行不可改名（`dimstyle.in_use`）；**非追溯**（ADR-0017）：既有标注保留解析快照并在诊断中说明；行内没有的字段按名拒绝；SAVE→OPEN 往返有测试 |
 | `DIMEDIT` / `DIMTEDIT` / `DIMOVERRIDE` / `DIMBREAK` / `QDIM` / `DIMSPACE` | **部分** | `DIMEDIT` 文字覆盖/复位、`DIMTEDIT` 文字移动/旋转/复位、`DIMOVERRIDE` 实体快照变量、`QDIM` 直线 v1、`DIMSPACE` 等距重排是真实写路径（一条事务/一步撤销）；`DIMBREAK` 无打断记录，按 `dimbreak.unsupported` 拒绝。逐条见上方索引 |
 | `DIMJOGLINE` | **部分** | `ADD`/`REMOVE` 语法校验后按 `dimjogline.unsupported` 拒绝（域无 jog 字段/存储） |
-| `DIMARC` / `DIMJOGGED` | **未实现** | 无弧长/折弯标注字段 |
+| `DIMARC` / `DIMJOGGED` | **已部分关闭（R56）** | `DimensionKind::ArcLength`/`LargeRadial` 域字段 + 创建/测量/合成显示 + acadrust `ARC_DIMENSION`/`LARGE_RADIAL_DIMENSION` DXF/DWG 往返（见上）；仍缺交互式拾取/提示 |
 | `DIMDISASSOCIATE` / `DIMREGEN` / `DIMREASSOCIATE` | **完整实现** | 关联性属 ADR 全局范围：本构建标注全部非关联，三条命令在支持域内没有剩余可写工作（payload-free 具名 no-op；不写库/不升修订/不入历史） |
 | 关联性（`DIMASSOC=2`） | **未实现** | 创建与迁移的标注都是非关联单实体；导出不写 `ACAD_DIMASSOC` |
 
@@ -2638,7 +2638,7 @@
 | `IMPORT` | **L** | 依赖 acadrust 格式能力与迁移策略；打开 DWG/DXF 走 `OPEN`，不是 `IMPORT` |
 | `PUBLISH` | **L** | 多布局/多图幅批量出图 + 设备/图幅/打印样式；`PLOT` 只到矢量单页 |
 | `DIMSTYLE` 样式表写入与追溯语义 | **已关闭（2026-11-16）** | `apply_dim_style_change` 提供 post-import 单行写；`SET`/`NEW`/`RENAME`/`DELETE`/`MODIFY` 真写，被引用的行不可改名，`Standard` 不可删；ADR-0017 的「不追溯」写进每条诊断并有快照不变测试 |
-| 标注 jog / break / 弧长 / 折弯 / 关联 | **M–L** | `DIMJOGLINE`/`DIMBREAK` 无域字段（具名拒绝）；`DIMARC`/`DIMJOGGED` 未实现；关联性（`DIMASSOC=2`）属全局范围，三条关联命令因此是完整 no-op |
+| 标注 jog / break / 弧长 / 折弯 / 关联 | **M–L** | `DIMJOGLINE`/`DIMBREAK` 无域字段（具名拒绝）；`DIMARC`/`DIMJOGGED` 已由域字段 + 创建/往返关闭（R56）；关联性（`DIMASSOC=2`）属全局范围，三条关联命令因此是完整 no-op |
 | HATCH 自定义 `76=2` / `.pat` 加载 | **M** | 需要 `.pat` 解析器 + 名称解析 + 缺失图案的显式拒绝；当前只有三项内置图案 |
 | HATCH 关联性自动重建 | **已实现（S5，2026-12-21）** | 来源记录（第九十五轮，minor 64）之外，共享写入路径（MOVE/STRETCH/GRIPSTRETCH/ERASE/TRIM/EXPLODE、参数/约束更新、受控 API 编辑）在边界实体编辑后按后批边界自动重建关联 hatch 的 loop/plane/display，与源编辑同事务/一步撤销、redo 对称（`hatch.rebuilt`）；不可重建（缺失/不闭合/不支持类型/自交/退化）仅清 `assoc`、留旧几何与显示并报 `hatch.association_lost`；两边界弧环按创建路径精确拆分。仍无 GUI 反应器/实时联动与 `HPGAPTOL` |
 | OFFSET `ELLIPSE` | **已实现（2026-11-16）** | 等距偏移曲线不是椭圆，需要新偏移曲线类型或显式折线近似 |

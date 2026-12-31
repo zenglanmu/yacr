@@ -59,11 +59,13 @@
 //!   second space authority), read-only style/block reports over the tables this
 //!   build really stores, and two non-associative no-op reports mirroring
 //!   `DIMREGEN`.
-//! * **Named refusals** (`DIMJOGGED` through `CONSTRAINTSETTINGS`): features
+//! * **Named refusals** (`DIMINSPECT` through `CONSTRAINTSETTINGS`): features
 //!   with no storage model or API in this build, refused with a stable
-//!   `CadError::Unsupported` reason.
+//!   `CadError::Unsupported` reason. `DIMJOGGED` graduated to a real jogged
+//!   large-radius dimension creator (`app_drawing::dimension::arc_jog`), so it
+//!   is Work-only and no longer Viewer-legal.
 //!
-//! Every variant in Waves 1–3 stays Viewer-legal: no database write, no
+//! Every other variant in Waves 1–3 stays Viewer-legal: no database write, no
 //! revision bump, no `cad-history` entry.
 //!
 //! # Wave 4 (2026-11-09)

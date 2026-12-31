@@ -37,9 +37,6 @@ impl Application {
 /// `docs/autocad-2026-command-coverage.md`; changing one is a behaviour change.
 fn reason(ext: ExtendedCommandId) -> String {
     let text = match ext {
-        ExtendedCommandId::DimJogged => {
-            "dimjogged.unsupported: the dimension domain stores no jog field"
-        }
         ExtendedCommandId::DimInspect => {
             "diminspect.unsupported: the dimension domain stores no inspection data"
         }

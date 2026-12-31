@@ -61,8 +61,14 @@ test('real command names survive the label cleanup', async () => {
 test('hint values keep their user-facing limits after the label cleanup', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(zh['draw.kind.dimarc.hint'], '标注功能没有弧长标注类型。');
-  assert.equal(en['draw.kind.dimarc.hint'], 'Dimensions have no arc-length kind.');
+  assert.equal(
+    zh['draw.kind.dimarc.hint'],
+    'DIMARC 从选中的 ARC 实体创建真实的弧长标注，或使用键入形式 DIMARC <圆心x> <圆心y> <半径> <起始角_度> <终止角_度>。一条事务/一步撤销写入一个标注；无选择、非 ARC 选择或非法/退化参数按名拒绝且零写入。交互式拾取/位置提示暂不可用。',
+  );
+  assert.equal(
+    en['draw.kind.dimarc.hint'],
+    'DIMARC creates a real arc-length dimension from one selected ARC entity, or from the typed form DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>. It writes one dimension in one transaction / one undo step; no selection, a non-ARC selection or an invalid/degenerate argument is refused by name and nothing is written. The interactive pick/location prompts are not available.',
+  );
   assert.equal(zh['draw.kind.cal.hint'], '当前版本没有表达式求值器；不写任何数据。');
   assert.equal(en['draw.kind.cal.hint'], 'There is no expression evaluator; nothing is written.');
   assert.equal(zh['draw.kind.newsheetset.hint'], '此功能在当前版本中不可用。');

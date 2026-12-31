@@ -99,7 +99,7 @@ test('the round-21 command is host-admitted, catalogued, BIM-owned and in the ar
   assert.ok(ARGUMENT_COMMANDS[ROW.command], `${ROW.command} in ARGUMENT_COMMANDS`);
   assert.equal(ARGUMENT_COMMANDS[ROW.command].requiresArgument, true, `${ROW.command} requires an argument`);
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS[ROW.command], `${ROW.command} architecture grammar`);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 430, 'the argument table now has 430 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 432, 'the argument table now has 432 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'PROJECTINFO');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'ASSEMBLY');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'LEGENDREFRESH');

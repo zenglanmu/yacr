@@ -238,9 +238,6 @@ pub(crate) fn nearest_ends(
 }
 pub(crate) fn reason(ext: ExtendedCommandId) -> String {
     let text = match ext {
-        ExtendedCommandId::DimArc => {
-            "dimarc.unsupported: the dimension domain has no arc-length kind"
-        }
         ExtendedCommandId::Calc => "cal.unsupported: no expression evaluator is implemented",
         other => {
             return format!(

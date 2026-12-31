@@ -441,6 +441,8 @@ impl Application {
             "DIMOVERRIDE",
             "DIMSTYLE",
             "QDIM",
+            "DIMARC",
+            "DIMJOGGED",
         ] {
             rows.push(diagnostic(
                 "dim.available",

@@ -23,6 +23,9 @@ impl ExtendedCommandId {
                 | Self::ArrayClassic
                 | Self::Blend
                 | Self::BreakLine
+                // DIMARC/DIMJOGGED create one Dimension entity each.
+                | Self::DimArc
+                | Self::DimJogged
                 // Wave 9's MULTILEADER edits and the TOLERANCE frame write rows;
                 // `MLEDIT`/`-MLEDIT` edit the two-LINE subset of a multiline.
                 | Self::MLeaderAlign

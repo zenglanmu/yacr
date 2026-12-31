@@ -272,27 +272,9 @@ pub(crate) fn array_without_a_payload_reports_the_two_planners_and_writes_nothin
 }
 // `MLEADERALIGN`/`MLEADEREDIT`/`MLEADERCOLLECT`/`TOLERANCE` graduated to real
 // entity writes on 2026-11-12 (`app_drawing::mleader_edit`,
-// `app_drawing::tolerance`); their contracts live in `tests::extended_w9_mleader`.
-pub(crate) const REFUSALS: [(ExtendedCommandId, &str); 1] = [(
-    ExtendedCommandId::DimArc,
-    "dimarc.unsupported: the dimension domain has no arc-length kind",
-)];
-#[test]
-pub(crate) fn wave9_draw_refusals_answer_with_their_exact_stable_reason() {
-    for (ext, expected) in REFUSALS {
-        let (mut app, mut session) = application_with_document();
-        let before = revision(&app);
-        let error = execute(&mut app, &mut session, ext, CommandPayload::None)
-            .expect_err("a refusal never succeeds");
-        match error {
-            CadError::Unsupported(reason) => assert_eq!(reason, expected),
-            other => panic!("{ext:?} must be Unsupported, got {other:?}"),
-        }
-        assert_eq!(revision(&app), before);
-        assert_eq!(undo_depth(&app), 0);
-        assert!(!ext.requires_work_mode(), "{ext:?} stays Viewer-legal");
-    }
-}
+// `app_drawing::tolerance`); `DIMARC` graduated to a real arc-length dimension
+// create path (`app_drawing::dimension::arc_jog`); their contracts live in the
+// matching test modules. No Wave 9 draw selector is a pure refusal any more.
 #[test]
 pub(crate) fn blend_and_breakline_are_work_only() {
     for ext in [ExtendedCommandId::Blend, ExtendedCommandId::BreakLine] {

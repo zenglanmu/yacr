@@ -1,4 +1,4 @@
-//! Wave 3 named-refusal contracts: `DIMJOGGED`, `DIMINSPECT`, `-DIMINSPECT`,
+//! Wave 3 named-refusal contracts: `DIMINSPECT`, `-DIMINSPECT`,
 //! `ANNORESET`, `ANNOUPDATE`, `OBJECTSCALE`, `-OBJECTSCALE`, `QLATTACH`,
 //! `QLATTACHSET`, `QLDETACHSET`, `ARRAYCLOSE`, `ARRAYEDIT`, `BEDIT`, `-BEDIT`,
 //! `BCLOSE`, `BCYCLEORDER`, `BGRIPSET`, `BESETTINGS`, `BTESTBLOCK`,
@@ -12,11 +12,7 @@
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 22] = [
-    (
-        ExtendedCommandId::DimJogged,
-        "dimjogged.unsupported: the dimension domain stores no jog field",
-    ),
+const REFUSALS: [(ExtendedCommandId, &str); 21] = [
     (
         ExtendedCommandId::DimInspect,
         "diminspect.unsupported: the dimension domain stores no inspection data",

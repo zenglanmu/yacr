@@ -152,6 +152,7 @@ mod tests {
         );
     }
 }
+mod arc_jog;
 mod dim_radius;
 mod linear_kind;
 pub(crate) use dim_radius::center_mark_geometry;

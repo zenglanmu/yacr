@@ -23,5 +23,4 @@ pub(crate) use p3::{
     breakline_creates_one_open_polyline_with_the_declared_symbol,
     breakline_refuses_coincident_points_without_change, execute, line, model_entities, p3,
     revision, select, text_at, undo_depth,
-    wave9_draw_refusals_answer_with_their_exact_stable_reason, REFUSALS,
 };

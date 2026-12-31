@@ -120,6 +120,34 @@ pub(crate) fn rounded_definition(d: &DimensionGeometry) -> String {
             leader_end,
             base,
         } => format!("Ordinate {} {} {}", r(*feature), r(*leader_end), r(*base)),
+        DimensionPoints::ArcLength {
+            center,
+            first_extension,
+            second_extension,
+            arc_point,
+            first_leader,
+            second_leader,
+        } => format!(
+            "ArcLength {} {} {} {} {} {}",
+            r(*center),
+            r(*first_extension),
+            r(*second_extension),
+            r(*arc_point),
+            r(*first_leader),
+            r(*second_leader)
+        ),
+        DimensionPoints::LargeRadial {
+            definition,
+            chord,
+            override_center,
+            jog,
+        } => format!(
+            "LargeRadial {} {} {} {}",
+            r(*definition),
+            r(*chord),
+            r(*override_center),
+            r(*jog)
+        ),
     };
     format!(
         "{} | 11={} | 53={:.6}",

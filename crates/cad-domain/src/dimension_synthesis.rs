@@ -15,6 +15,7 @@ use crate::{CadError, CadResult, Mesh, Point3, SemanticGeometry};
 // ---------------------------------------------------------------------------
 
 mod angular_lines_synthesis;
+mod arc_jog;
 mod sub;
 mod synthesize;
 pub use angular_lines_synthesis::{
@@ -24,6 +25,7 @@ pub(crate) use angular_lines_synthesis::{
     angular_synthesis_rays, apply_postfix, kind_affix, line_intersection, outward_endpoint,
     wrap_positive,
 };
+pub(crate) use arc_jog::{arc_length_synthesis, large_radial_synthesis};
 pub(crate) use sub::{
     add, distance, dot, is_finite_point, length, normalize, scale, sub, text_offset,
 };

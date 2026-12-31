@@ -147,8 +147,9 @@ impl ImporterBuilder<'_> {
                     // N9: fold in the members' own completeness so a picture
                     // built from lossy members is not reported `Complete`. P5b:
                     // also fold in a declared non-decimal DIMLUNIT degradation.
-                    let completeness =
-                        member_completeness.combine(unit_degradation(geometry.style()));
+                    let completeness = member_completeness
+                        .combine(unit_degradation(geometry.style()))
+                        .combine(definition_completeness(geometry.kind()));
                     (
                         SemanticGeometry::Dimension(Box::new(geometry)),
                         completeness,
@@ -168,7 +169,8 @@ impl ImporterBuilder<'_> {
                 text_override,
             ) {
                 Ok(geometry) => {
-                    let completeness = unit_degradation(geometry.style());
+                    let completeness = unit_degradation(geometry.style())
+                        .combine(definition_completeness(geometry.kind()));
                     (
                         SemanticGeometry::Dimension(Box::new(geometry)),
                         completeness,
@@ -368,6 +370,28 @@ impl ImporterBuilder<'_> {
             }
         }
         (SemanticGeometry::Compound(children), completeness)
+    }
+}
+/// The declared boundaries of the arc-length / large-radial subtypes.
+///
+/// Both fields are stored and exported faithfully, but the display synthesis
+/// approximates the reference arrangement: a partial arc dimension's marker is
+/// not drawn differently, and the large-radial jog is oriented by `jog_angle`
+/// without the reference zigzag/text-landing rule. Those stay `Partial` so the
+/// importer never reports a synthesized picture as reproducible source geometry.
+fn definition_completeness(kind: DimensionKind) -> Completeness {
+    match kind {
+        DimensionKind::ArcLength {
+            is_partial: true, ..
+        } => Completeness::Partial(vec![
+            "partial arc dimension; partial-arc marker/leader arrangement not reproduced".into(),
+        ]),
+        DimensionKind::LargeRadial { .. } => Completeness::Partial(vec![
+            "large-radial jog is oriented by jog_angle; the reference zigzag jog and text landing \
+             are not reproduced"
+                .into(),
+        ]),
+        _ => Completeness::Complete,
     }
 }
 /// The declared degradation of a non-decimal `DIMLUNIT`, folded into the

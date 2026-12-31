@@ -179,6 +179,14 @@ impl Application {
                         DimensionKind::Angular2Ln | DimensionKind::Angular3Pt => skipped.push(
                             skip(reference.entity, "an angular dimension is not a QDIM input"),
                         ),
+                        DimensionKind::ArcLength { .. } => skipped.push(skip(
+                            reference.entity,
+                            "an arc-length dimension is not a QDIM input",
+                        )),
+                        DimensionKind::LargeRadial { .. } => skipped.push(skip(
+                            reference.entity,
+                            "a jogged large-radius dimension is not a QDIM input",
+                        )),
                     }
                 }
                 (

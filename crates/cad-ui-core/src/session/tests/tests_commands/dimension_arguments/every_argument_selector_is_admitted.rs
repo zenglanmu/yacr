@@ -401,3 +401,114 @@ pub(crate) fn dimension_session() -> CadSession {
     }
     session
 }
+
+// ---------------------------------------------------------------------------
+// DIMARC / DIMJOGGED typed forms (Round 56).
+// ---------------------------------------------------------------------------
+use crate::session::dim_arc_jog::{
+    invalid_dimarc_argument_reason, invalid_dimjogged_argument_reason, parse_dimarc_argument,
+    parse_dimjogged_argument, DIMARC_SELECTOR, DIMJOGGED_SELECTOR,
+};
+use cad_app::{DimArcCommand, DimJoggedCommand};
+
+#[test]
+pub(crate) fn dimarc_and_dimjogged_typed_forms_parse_and_are_admitted() {
+    assert!(ARGUMENT_SELECTORS.contains(&DIMARC_SELECTOR));
+    assert!(ARGUMENT_SELECTORS.contains(&DIMJOGGED_SELECTOR));
+    assert_eq!(
+        normalize_command("DIMARC"),
+        Some(CommandId::Extended(cad_app::ExtendedCommandId::DimArc))
+    );
+    assert_eq!(
+        normalize_command("DIMJOGGED"),
+        Some(CommandId::Extended(cad_app::ExtendedCommandId::DimJogged))
+    );
+
+    let p = |x: f64, y: f64| cad_domain::Point3 { x, y, z: 0.0 };
+    assert_eq!(
+        parse_dimarc_argument("0 0 5 0 90"),
+        Some(DimArcCommand {
+            center: p(0.0, 0.0),
+            radius: 5.0,
+            start_angle: 0.0_f64.to_radians(),
+            end_angle: 90.0_f64.to_radians(),
+        })
+    );
+    assert_eq!(
+        parse_dimarc_argument("10.5 -2 3.25 -45 45"),
+        Some(DimArcCommand {
+            center: p(10.5, -2.0),
+            radius: 3.25,
+            start_angle: (-45.0_f64).to_radians(),
+            end_angle: 45.0_f64.to_radians(),
+        })
+    );
+    for bad in [
+        "0 0 5 0",
+        "0 0 5 0 90 1",
+        "0 0 five 0 90",
+        "0 0 5 0 90x",
+        "",
+    ] {
+        assert_eq!(parse_dimarc_argument(bad), None, "{bad:?}");
+    }
+    assert!(invalid_dimarc_argument_reason("DIMARC 0 0 5 0").contains("DIMARC <cx> <cy>"));
+
+    assert_eq!(
+        parse_dimjogged_argument("12 0 8 0"),
+        Some(DimJoggedCommand {
+            definition: None,
+            chord: None,
+            override_center: p(12.0, 0.0),
+            jog_point: p(8.0, 0.0),
+            jog_angle: 45.0_f64.to_radians(),
+        })
+    );
+    assert_eq!(
+        parse_dimjogged_argument("12 0 8 0 30"),
+        Some(DimJoggedCommand {
+            definition: None,
+            chord: None,
+            override_center: p(12.0, 0.0),
+            jog_point: p(8.0, 0.0),
+            jog_angle: 30.0_f64.to_radians(),
+        })
+    );
+    assert_eq!(
+        parse_dimjogged_argument("0 0 0 10 10 5 20 0 45"),
+        Some(DimJoggedCommand {
+            definition: Some(p(0.0, 0.0)),
+            chord: Some(p(0.0, 10.0)),
+            override_center: p(20.0, 0.0),
+            jog_point: p(10.0, 5.0),
+            jog_angle: 45.0_f64.to_radians(),
+        })
+    );
+    assert_eq!(
+        parse_dimjogged_argument("0 0 0 10 10 5 20 0"),
+        Some(DimJoggedCommand {
+            definition: Some(p(0.0, 0.0)),
+            chord: Some(p(0.0, 10.0)),
+            override_center: p(20.0, 0.0),
+            jog_point: p(10.0, 5.0),
+            jog_angle: 45.0_f64.to_radians(),
+        })
+    );
+    for bad in [
+        "12 0 8",
+        "12 0 8 0 30 1",
+        "0 0 0 10 10 5 20",
+        "0 0 0 10 10 5 20 0 45 1",
+        "0 0 0 10 10 5 20 nan",
+        "",
+    ] {
+        assert_eq!(parse_dimjogged_argument(bad), None, "{bad:?}");
+    }
+    assert!(invalid_dimjogged_argument_reason("DIMJOGGED 12 0 8").contains("DIMJOGGED"));
+}
+
+#[test]
+pub(crate) fn dimarc_and_dimjogged_are_work_only_extended_commands() {
+    assert!(CommandId::Extended(cad_app::ExtendedCommandId::DimArc).requires_work_mode());
+    assert!(CommandId::Extended(cad_app::ExtendedCommandId::DimJogged).requires_work_mode());
+}
