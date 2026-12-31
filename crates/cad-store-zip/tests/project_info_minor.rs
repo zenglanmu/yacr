@@ -142,7 +142,7 @@ fn template_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_project_info_is_minor_one_hundred_fourteen() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 119);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 121);
     let rows = project_info_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 114);

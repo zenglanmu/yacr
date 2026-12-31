@@ -89,6 +89,7 @@
 //! | georeference (`tables/georeference.json`) | `117` | the document's model-space CRS, points, directions and unit settings |
 //! | current plot style header block (`variables.plot_style`: `$PSTYLEMODE` + `$CEPSNTYPE`/`$CEPSNID`) | `118` | the named/ByBlock/dictionary-default current plot style and the named-vs-color-dependent plot style mode |
 //! | read-only dynamic-block parameter list (`dynamic_parameters` in `tables/blocks.json`) | `119` | the projected dynamic-block property descriptors |
+//! | arc-length / jogged large-radius dimension kind (`cad:Dimension` definition `arc_length` / `large_radial`) | `121` | the dimension subtype and its stored fields (`120` is reserved by the parallel fields lane) |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -150,8 +151,20 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS,
+            FORMAT_MINOR_DIMENSION_ARC_JOG,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        // Minor 120 is owned by the parallel fields lane; this branch carries
+        // the arc-length/jogged dimension tier directly at 121. The merge
+        // splices 120 into the chain without moving this top tier.
+        assert_eq!(
+            FORMAT_MINOR_DIMENSION_ARC_JOG,
+            FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS + 2
+        );
+        // 116 -> 117 -> 118 -> 119 -> 120 (parallel fields lane) -> 121.
+        assert_eq!(
+            FORMAT_MINOR_DIMENSION_ARC_JOG,
+            FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE + 5
         );
         assert_eq!(
             FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS,
@@ -469,13 +482,14 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES, FORMAT_MINOR_CAST_SHADOWS,
     FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONFIG_DESCRIPTIONS,
     FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_CONSTRUCTION, FORMAT_MINOR_COORDINATE_DIMENSIONS,
-    FORMAT_MINOR_CURRENT_PLOT_STYLE, FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_DIM_STYLE_A1,
-    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY,
-    FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
-    FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_DRAWING_REVISIONS,
-    FORMAT_MINOR_DRAWING_VIEW_ROTATIONS, FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS,
-    FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC,
-    FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
+    FORMAT_MINOR_CURRENT_PLOT_STYLE, FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_DIMENSION_ARC_JOG,
+    FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3,
+    FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS,
+    FORMAT_MINOR_DRAWING_BOM_DERIVED, FORMAT_MINOR_DRAWING_BOM_TEMPLATE,
+    FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_DRAWING_VIEW_ROTATIONS,
+    FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS, FORMAT_MINOR_ENDPOINT_COORDINATES,
+    FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC, FORMAT_MINOR_FEATURES,
+    FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
     FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
     FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS,
     FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GEOREFERENCE, FORMAT_MINOR_GLOBAL_PARAMETERS,

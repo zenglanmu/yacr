@@ -467,6 +467,14 @@ pub(crate) const FORMAT_MINOR_CURRENT_PLOT_STYLE: u32 = 118;
 /// earlier archive keeps its lower minor. A pre-119 reader refuses the unknown
 /// row key instead of dropping the descriptors.
 pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS: u32 = 119;
+/// Arc-length / jogged large-radius dimension kinds (`cad:Dimension` definition
+/// `arc_length` / `large_radial`, minor 121). Minor 120 is reserved by the
+/// parallel fields lane, so this tier sits two above the dynamic-block
+/// parameter list. The writer stamps any document whose element payload carries
+/// one of these kinds; a pre-121 reader has no domain variant for the kind and
+/// would refuse the payload as an invalid document, so the read gate refuses a
+/// lower-minor archive carrying it as `unsupported_minor`.
+pub(crate) const FORMAT_MINOR_DIMENSION_ARC_JOG: u32 = 121;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -556,6 +564,11 @@ const _: () = assert!(
 const _: () = assert!(FORMAT_MINOR_GEOREFERENCE == FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE + 1);
 const _: () = assert!(FORMAT_MINOR_CURRENT_PLOT_STYLE == FORMAT_MINOR_GEOREFERENCE + 1);
 const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS == FORMAT_MINOR_CURRENT_PLOT_STYLE + 1);
+// Minor 120 is owned by the parallel fields lane; the arc-length/jogged
+// dimension kind tier sits at 121 (two above 119 until the merge splices 120
+// into the chain).
+const _: () = assert!(FORMAT_MINOR_DIMENSION_ARC_JOG == 121);
+const _: () = assert!(FORMAT_MINOR_DIMENSION_ARC_JOG == FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS + 2);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -601,7 +614,15 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // Read-only dynamic-block parameters are the newest tier (119): a pre-119
+    // Arc-length / jogged large-radius dimension kinds are the newest tier
+    // (121; 120 is owned by the parallel fields lane): a pre-121 reader has no
+    // domain variant for the `arc_length` / `large_radial` definition kind and
+    // would refuse the payload as an invalid document. Any document carrying
+    // one is stamped here; an ordinary dimension keeps its lower minor.
+    if snapshot.has_arc_jogged_dimension() {
+        return FORMAT_MINOR_DIMENSION_ARC_JOG;
+    }
+    // Read-only dynamic-block parameters are the next tier (119): a pre-119
     // reader refuses the unknown blocks-row key, so any document carrying the
     // list is stamped here. An ordinary block keeps its lower minor.
     if snapshot.has_dynamic_block_parameters() {
