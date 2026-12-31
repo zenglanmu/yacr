@@ -1,7 +1,10 @@
 // `SPLINEDIT <option>` typed NURBS-edit grammar. Local admission mirrors the
-// host parser's token shape only; selection, space, index, knot-span, closure
-// and NURBS refusals stay on the host (`splinedit.*`). `ELEVATE` and `FIT` are
-// admitted so the host answers its named `splinedit.unsupported` reason.
+// host parser's token shape only; selection, space, index, knot-span, closure,
+// degree and NURBS refusals stay on the host (`splinedit.*`). `ELEVATE
+// [<new_degree>]` mirrors the host grammar's 2..=8 target-degree bound (a bare
+// `ELEVATE` is admitted; whether the target exceeds the selected spline's
+// degree is the host's call). `FIT` is admitted so the host answers its named
+// `splinedit.unsupported` reason.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { admitCommandText, setCommandCatalog } from '../src/commands/commands.ts';
@@ -40,6 +43,9 @@ const ACCEPTED = [
   ['SPLINEDIT WEIGHT 2 2.5', 'SPLINEDIT WEIGHT 2 2.5'],
   ['SPLINEDIT weight 2 -1', 'SPLINEDIT weight 2 -1'],
   ['SPLINEDIT ELEVATE', 'SPLINEDIT ELEVATE'],
+  ['SPLINEDIT ELEVATE 5', 'SPLINEDIT ELEVATE 5'],
+  ['splinedit elevate 8', 'SPLINEDIT elevate 8'],
+  ['SPLINEDIT ELEVATE 2', 'SPLINEDIT ELEVATE 2'],
   ['SPLINEDIT FIT', 'SPLINEDIT FIT'],
   ['SPLINEDIT fit join 1 2', 'SPLINEDIT fit join 1 2'],
 ];
@@ -63,7 +69,12 @@ const REFUSED = [
   'SPLINEDIT WEIGHT 2',
   'SPLINEDIT WEIGHT 2 2.5 1',
   'SPLINEDIT WEIGHT 2 two',
-  'SPLINEDIT ELEVATE 2',
+  'SPLINEDIT ELEVATE 0',
+  'SPLINEDIT ELEVATE 1',
+  'SPLINEDIT ELEVATE 9',
+  'SPLINEDIT ELEVATE 5 6',
+  'SPLINEDIT ELEVATE -1',
+  'SPLINEDIT ELEVATE x',
   'SPLINEDIT REFINE 1',
   'SPLINEDIT TANGENCY 1 2',
 ];
@@ -98,8 +109,10 @@ test('both catalogs describe the typed SPLINEDIT options in the existing hint ke
   const zh = await readCatalog('zh-CN');
   assert.match(en['draw.kind.splinedit.hint'], /SPLINEDIT edits one selected SPLINE/);
   assert.match(en['draw.kind.splinedit.hint'], /MOVE <index> <x> <y> \[<z>\]/);
-  assert.match(en['draw.kind.splinedit.hint'], /ELEVATE and FIT DATA edits are not available/);
+  assert.match(en['draw.kind.splinedit.hint'], /ELEVATE \[<new_degree>\] raises the spline degree exactly/);
+  assert.match(en['draw.kind.splinedit.hint'], /FIT DATA edits are not available/);
   assert.match(zh['draw.kind.splinedit.hint'], /SPLINEDIT 通过键入选项编辑当前选中的单个 SPLINE/);
   assert.match(zh['draw.kind.splinedit.hint'], /MOVE <索引> <x> <y> \[<z>\]/);
-  assert.match(zh['draw.kind.splinedit.hint'], /ELEVATE 与 FIT DATA 编辑暂不可用/);
+  assert.match(zh['draw.kind.splinedit.hint'], /ELEVATE \[<新阶数>\] 精确提升样条阶数/);
+  assert.match(zh['draw.kind.splinedit.hint'], /FIT DATA 编辑暂不可用/);
 });

@@ -1,11 +1,14 @@
-//! `SPLINEDIT <option>` typed-argument grammar (Round 58).
+//! `SPLINEDIT <option>` typed-argument grammar (Round 58; `ELEVATE` target
+//! degree in Round 59).
 //!
 //! The session parser owns the syntax only: `MOVE`/`ADD`/`DELETE`/`CLOSE`/
-//! `OPEN`/`REVERSE`/`WEIGHT` become the payload option the host executes, and
-//! `ELEVATE`/`FIT` parse into the host's named `splinedit.unsupported` arm.
-//! Everything outside the grammar is `None` (the caller answers
-//! `splinedit.argument`); the host remains the semantic authority for indices,
-//! selection, closure and NURBS geometry.
+//! `OPEN`/`REVERSE`/`WEIGHT` become the payload option the host executes,
+//! `ELEVATE [<new_degree>]` becomes the real degree-elevation option (the
+//! grammar bounds the target to 2..=8; whether it exceeds the selected spline's
+//! degree is the host's call), and `FIT` parses into the host's named
+//! `splinedit.unsupported` arm. Everything outside the grammar is `None` (the
+//! caller answers `splinedit.argument`); the host remains the semantic
+//! authority for indices, selection, closure, degree bounds and NURBS geometry.
 
 use super::super::super::*;
 use crate::session::splinedit::{
@@ -125,7 +128,19 @@ pub(crate) fn splinedit_parse_closure_direction_weight_and_named_unsupported_opt
     );
     assert_eq!(
         parse_splinedit_argument("ELEVATE"),
-        Some(SplineEditCommand::Unsupported { option: "ELEVATE" })
+        Some(SplineEditCommand::Elevate { degree: None })
+    );
+    assert_eq!(
+        parse_splinedit_argument("ELEVATE 5"),
+        Some(SplineEditCommand::Elevate { degree: Some(5) })
+    );
+    assert_eq!(
+        parse_splinedit_argument("elevate 8"),
+        Some(SplineEditCommand::Elevate { degree: Some(8) })
+    );
+    assert_eq!(
+        parse_splinedit_argument("ELEVATE 2"),
+        Some(SplineEditCommand::Elevate { degree: Some(2) })
     );
     assert_eq!(
         parse_splinedit_argument("FIT"),
@@ -165,7 +180,13 @@ pub(crate) fn splinedit_rejects_arguments_outside_the_grammar() {
         "WEIGHT 2 2.5 1",
         "WEIGHT 2 two",
         "WEIGHT x 2.5",
-        "ELEVATE 2",
+        "ELEVATE 0",
+        "ELEVATE 1",
+        "ELEVATE 9",
+        "ELEVATE -1",
+        "ELEVATE x",
+        "ELEVATE 5 6",
+        "ELEVATE 2.5",
         "REFINE 1",
         "TANGENCY 1 2",
     ] {
@@ -174,5 +195,6 @@ pub(crate) fn splinedit_rejects_arguments_outside_the_grammar() {
     let reason = invalid_splinedit_argument_reason("SPLINEDIT MOVE 2");
     assert!(reason.starts_with("splinedit.argument:"), "{reason}");
     assert!(reason.contains("MOVE <index> <x> <y> [<z>]"), "{reason}");
+    assert!(reason.contains("ELEVATE [<new_degree>]"), "{reason}");
     assert!(reason.contains("nothing was written"), "{reason}");
 }

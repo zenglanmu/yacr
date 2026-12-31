@@ -4,7 +4,8 @@
 //! API for: block scaling/replacement, block-attribute bursts, Region geometry
 //! and block editor saving. `SPLINEDIT` graduated to real bounded NURBS edits
 //! (`crate::app_splinedit`); its bare selector refuses with `splinedit.argument`,
-//! and the unimplemented `ELEVATE`/`FIT` options keep `splinedit.unsupported`.
+//! `ELEVATE` elevates the degree exactly and the unimplemented `FIT` option
+//! keeps `splinedit.unsupported`.
 //! `WBLOCK` / `-WBLOCK` graduated to a
 //! typed block-definition export (`crate::app_wblock`); their **bare** selector
 //! keeps the published `wblock.unsupported` refusal because the interactive

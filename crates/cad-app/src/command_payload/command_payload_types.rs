@@ -676,7 +676,7 @@ pub enum CommandPayload {
     WBlock(Box<WBlockCommand>),
     /// `SPLINEDIT <option>`: one typed NURBS edit of the single selected
     /// model-space SPLINE (Work-only). The bare selector keeps the
-    /// `splinedit.argument` refusal; `ELEVATE`/`FIT` keep
-    /// `splinedit.unsupported`.
+    /// `splinedit.argument` refusal; `ELEVATE [<new_degree>]` elevates the
+    /// degree exactly and `FIT` keeps `splinedit.unsupported`.
     SplineEdit(SplineEditCommand),
 }

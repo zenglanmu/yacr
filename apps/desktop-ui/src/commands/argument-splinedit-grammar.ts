@@ -8,8 +8,12 @@
 // * `DELETE <index>` — delete one control point;
 // * `CLOSE` / `OPEN` / `REVERSE` — closure and direction;
 // * `WEIGHT <index> <w>` — set one control-point weight;
-// * `ELEVATE` / `FIT ...` — admitted so the host can name the unimplemented
-//   option as `splinedit.unsupported`.
+// * `ELEVATE [<new_degree>]` — exact degree elevation; the optional target
+//   degree is an integer in 2..=8 and a bare `ELEVATE` raises the current
+//   degree by one (whether the target exceeds the selected spline's degree is
+//   the host's `splinedit.degree` call);
+// * `FIT ...` — admitted so the host can name the unimplemented option as
+//   `splinedit.unsupported`.
 import type { ArgumentSpec } from './argument-spec.ts';
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 
@@ -19,6 +23,16 @@ function isIndexToken(text: string): boolean {
 
 function isPoint(values: readonly string[]): boolean {
   return (values.length === 2 || values.length === 3) && values.every(isSignedDecimal);
+}
+
+/** The target-degree range mirrored from `cad-app`'s `SPLINE_ELEVATE_*` bounds. */
+const ELEVATE_MIN_DEGREE = 2;
+const ELEVATE_MAX_DEGREE = 8;
+
+function isElevateTarget(text: string): boolean {
+  if (!isIndexToken(text)) return false;
+  const degree = Number(text);
+  return Number.isSafeInteger(degree) && degree >= ELEVATE_MIN_DEGREE && degree <= ELEVATE_MAX_DEGREE;
 }
 
 /** Whether the tail is one typed SPLINEDIT argument. */
@@ -42,7 +56,7 @@ export function isSplineEditArgument(argument: string): boolean {
     case 'WEIGHT':
       return args.length === 2 && isIndexToken(args[0]) && isSignedDecimal(args[1]);
     case 'ELEVATE':
-      return args.length === 0;
+      return args.length === 0 || (args.length === 1 && isElevateTarget(args[0]));
     case 'FIT':
       return true;
     default:

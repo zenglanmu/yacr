@@ -1144,6 +1144,12 @@ feature 集相交、且经过源码核对的变更：
 | **审计与恢复** | `CadDocument::audit()`、`DxfReader::recover()`、`DwgReader::recover()`（保留有界辅助记录、孤立几何不入模型空间） | **未消费**：导入失败仍走既有显式错误/诊断，不把恢复结果当成功 |
 | **R12 原生写出 / 动态块默认值 / ACIS 颜色** | `DxfWriter::with_version(AC1009)` 真 R12；动态块默认值与实例属性；ACIS 面/边颜色 | **未消费**：导出默认 AC1032，含 `3DSOLID` 时按 AC1024 写出内联 SAT 文本（P3a）；动态块仍按既有代理/部分支持记录；ACIS 颜色未接入 |
 
+### Round 59：SPLINEDIT ELEVATE（精确 NURBS 升阶）（2027-01-01）
+
+> 本轮 lane `splinedit-elevate`；验证记录 `docs/validation-splinedit-elevate-r59.md`。合成/契约级。
+
+- **`SPLINEDIT ELEVATE [<new_degree>]`**：`ELEVATE` 从 R58 的具名 `splinedit.unsupported` 拒绝变为真实精确升阶（`FIT` 仍 `splinedit.unsupported`，不改）。语法沿用官方 `Enter new order` 语义的有界 typed 形式：裸 `ELEVATE` = 当前阶数 + 1；显式参数是**目标阶数**（不是 order；官方 order = degree + 1），语法限定 `2..=8`。算法：clamped 校验 → 每个内部节点 Boehm 插入到重数 p 得 Bézier 分段（满断裂 m = p+1 的段不共享端点）→ 齐次 `(w·x,w·y,w·z,w)` 上精确 Bézier 升阶（二项式系数）→ 重组 C0 升阶框架 → 每个内部节点做精确逆 Boehm 插入（劈分递推）把重数从 q 降到 m + t。结果：端部重数 = q + 1、内部重数 = m + t（连续性 p − m 不变，满断裂保持 q + 1）、控制点数 = n + t·(distinct_knots − 1)、权重同步升阶且正有限、全 1 简写保持空权重、显式 knots 必写；闭合样条 `closed` 标志与重合端点保持（升阶首末控制点精确等于源首末点）、z 不压平；同一曲线逐点一致（测试以 `cad_geometry::NurbsCurve` 在源域 101 个参数采样，容差 1e-9；测试夹具实测 < 1e-14；病态聚簇内部节点约 6e-10 见模块注释）。边界：阶数上限 8（`splinedit.max_degree`）、升阶后控制点预算 1024（`splinedit.point_budget`，超出不截断）、非增目标 `splinedit.degree`、非 clamped/空参数域 `splinedit.not_clamped`、内部节点重数 > degree+1 或坏定义 `splinedit.invalid_definition`；均在任何事务前具名拒绝零写入。每条成功升阶一条事务/一步撤销/对称 redo，保留 id/layer/space/draw_order/type_key；仅模型空间顶层单个模型空间 SPLINE（与 R58 同一选择/空间/Work-only 规则），Viewer 先被 Work-only 拒。不新增命令表项、不改 `ARGUMENT_COMMANDS` 计数、不改 `.ymodel` minor（结构字段不变）。前端 grammar `ELEVATE [<n>]` 接受 2..=8（裸 `ELEVATE` 保持），i18n 仅更新 `draw.kind.splinedit.hint`（键数不变）。
+
 ## Linux 宿主（2026-10-03 新增，主验收入口）
 
 `apps/app-linux` 共用桌面与官方 wgpu 离屏宿主，Linux release App 成为第一验收标准。
@@ -2221,7 +2227,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `BLOCKREPLACE` | **部分实现（具名拒绝）**：`blockreplace.unsupported: BLOCKREPLACE needs two block definitions; this build has no block-replace editor` | 同上 |
 | `BREPLACE` | **部分实现（具名拒绝）**：`breplace.unsupported: BREPLACE needs two block definitions; this build has no block-replace editor` | 同上 |
 | `-BREPLACE` | **部分实现（具名拒绝）**：`-breplace.unsupported: BREPLACE needs two block definitions; this build has no block-replace editor` | 同上 |
-| `SPLINEDIT` | **部分实现（具名拒绝）**：`splinedit.unsupported: this build has no NURBS edit surface` | 同上 |
+| `SPLINEDIT` | **部分实现**：typed 有界 NURBS 编辑（`MOVE`/`ADD`/`DELETE`/`CLOSE`/`OPEN`/`REVERSE`/`WEIGHT`/`ELEVATE [<new_degree>]`），见 Round 58/59 与上方命令矩阵 | `FIT` 仍 `splinedit.unsupported`；无 fit 点编辑/交互提示；仅模型空间顶层单个 SPLINE |
 | `MLEDIT` | **部分实现（具名拒绝）**：`mlinedit.unsupported: this build has no MLINE join/cap edit model` | 同上 |
 | `-MLEDIT` | **部分实现（具名拒绝）**：`-mlinedit.unsupported: this build has no MLINE join/cap edit model` | 同上 |
 | `BURST` | **完整实现**：一级 EXPLODE + 属性值转 TEXT（含常量）；一条事务/一步撤销 | 无对话框；导入的非均匀/镜像引用仍按名报告 |

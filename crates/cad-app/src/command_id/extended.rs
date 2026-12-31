@@ -220,8 +220,8 @@ pub enum ExtendedCommandId {
     DashBReplace,
     /// `SPLINEDIT`: bounded typed NURBS edits of one selected model-space
     /// SPLINE (`app_splinedit`): `MOVE`, `ADD`, `DELETE`, `CLOSE`, `OPEN`,
-    /// `REVERSE` and `WEIGHT`; `ELEVATE`/`FIT` keep a named
-    /// `splinedit.unsupported` refusal; the bare selector refuses
+    /// `REVERSE`, `WEIGHT` and the exact `ELEVATE [<new_degree>]`; `FIT` keeps
+    /// a named `splinedit.unsupported` refusal; the bare selector refuses
     /// `splinedit.argument`.
     SplineEdit,
     /// `MLEDIT`: the two-LINE subset of multiline editing

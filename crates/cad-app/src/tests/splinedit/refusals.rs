@@ -110,14 +110,9 @@ fn splinedit_refuses_bad_payloads_and_selections_by_name_without_writing() {
         "splinedit.not_addressable",
     );
 
-    // Recognised but unimplemented options.
+    // The recognised but unimplemented option (fit-data editing); `ELEVATE`
+    // is a real edit with its contracts in `tests::splinedit::elevate`.
     select_one(&mut session, 50);
-    assert_refused(
-        &mut app,
-        &mut session,
-        splinedit_payload(SplineEditCommand::Unsupported { option: "ELEVATE" }),
-        "splinedit.unsupported",
-    );
     assert_refused(
         &mut app,
         &mut session,
