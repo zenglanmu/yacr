@@ -58,6 +58,7 @@ mod solid_record;
 mod table;
 mod tables;
 mod views;
+mod xref_export;
 
 pub use adapter::{AcadrustExporter, DESCRIPTOR_DWG, DESCRIPTOR_DXF};
 pub use report::{

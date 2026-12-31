@@ -55,6 +55,11 @@ pub(crate) fn emit_insert(
         Err(BlockWriteError::Refused(reason)) => return Ok(InsertEmission::Explode(reason)),
         Err(BlockWriteError::Failed(error)) => return Err(error),
     };
+    if ctx.database.is_xref_block(block) {
+        // A placement INSERT naming an xref block is still one record; record
+        // that the written xref definition has its reference.
+        acc.xref_inserted_blocks.insert(block);
+    }
 
     let (common, mut reasons) = common_for(doc, entity, ctx);
     let mut insert = DxfInsert::new(written.name.clone(), v3(reference.insertion));
@@ -292,9 +297,8 @@ pub(crate) fn ensure_block_written(
             acc,
             block,
             format!(
-                "external reference '{}' (raw path '{}', status '{}') is not written: the v1 DXF \
-                 exporter emits no xref attachment record or path, so its content cannot be \
-                 round-tripped",
+                "external reference '{}' (raw path '{}', status '{}') has no written host xref \
+                 BLOCK_RECORD; it is not expanded into a normal block definition",
                 reference.name,
                 reference.raw_path,
                 reference.status.as_str()

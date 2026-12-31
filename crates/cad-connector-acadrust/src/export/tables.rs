@@ -26,6 +26,7 @@ use cad_db::{
 use cad_domain::Unit;
 
 use super::report::{ExportDiagnostic, ExportFormat, ExportOutcome, ExportReport};
+use super::xref_export::XrefDefinitions;
 use crate::style::is_continuous_linetype;
 include!("unit_insunits.rs");
 include!("ensure_text.rs");

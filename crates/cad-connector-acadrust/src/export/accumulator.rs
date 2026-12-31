@@ -87,6 +87,8 @@ pub(crate) struct ExportAccumulator {
     /// block-member walk with the same source object, so the loss is recorded
     /// once.
     pub reported_clips: BTreeSet<ObjectId>,
+    /// Xref blocks reached by a written `INSERT` (the placement record exists).
+    pub xref_inserted_blocks: BTreeSet<BlockId>,
 }
 
 impl ExportAccumulator {
@@ -107,6 +109,7 @@ impl ExportAccumulator {
             written_solid3d: false,
             hatch_assoc: Vec::new(),
             reported_clips: BTreeSet::new(),
+            xref_inserted_blocks: BTreeSet::new(),
         }
     }
 
@@ -145,8 +148,8 @@ impl ExportAccumulator {
     ///
     /// Most drops use the derived `export.dropped.<kind>` spelling. This entry
     /// point exists for losses whose code is itself the contract and names the
-    /// missing feature (`export.xref_content_dropped`,
-    /// `export.xref_definition_not_written`, `export.xclip_clip_dropped`) rather
+    /// missing feature (`export.xref_path_missing`,
+    /// `export.xref_insert_not_written`, `export.xclip_clip_dropped`, ...) rather
     /// than only the entity kind. It still counts as a drop, so the report can
     /// never stay `Complete`.
     pub(crate) fn record_dropped_code(

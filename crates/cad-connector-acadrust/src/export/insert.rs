@@ -25,8 +25,9 @@
 //!
 //! * the referenced definition has no registered table name/base point, so no
 //!   `BLOCK_RECORD` can name it;
-//! * the definition itself cannot be written (an external reference attachment,
-//!   or a name the output document already owns);
+//! * the definition itself cannot be written (a name the output document
+//!   already owns, or an xref block whose host xref record was not written —
+//!   an xref INSERT is reported and never exploded by the entity pass);
 //! * the placement is **mirrored** (`det < 0`) — a DXF `INSERT` carries scale
 //!   and in-plane rotation only, and a mirror needs a negative scale factor
 //!   this build refuses to emit;

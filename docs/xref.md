@@ -29,7 +29,9 @@
 - 不实现 `XCLIP`（裁剪边界）语义；不实现完整的 `VISRETAIN` 状态持久化。
 - 不做 xref 单位换算：合并时坐标逐位复制，不按 `$INSUNITS` 缩放参照内容，也不发明“图纸单位
   → 模型单位”的比例。
-- 不导出 xref：DXF 另存不会写 xref 记录/路径，也拒绝把参照内容摊平成普通几何（见 §8）。
+- 原生 xref 导出已接入（2026-12-31）：DXF/DWG 另存写 xref `BLOCK_RECORD`（路径/xref/overlay/
+  unloaded 标志）、`<xref>|<name>` 依赖线型/图层行与放置 `INSERT`，**不**把参照内容摊平成普通几何
+  （见 §8）。
 - 合并后的成员是宿主数据库里的普通实体；不能按“xref 成员”整体选择、隐藏或重载。
 
 ## 2. acadrust 暴露面
@@ -163,17 +165,41 @@ Android/原生宿主是否提供真实文件源、以及真实设备行为，属
 
 ## 8. 导出
 
-DXF 另存（v1）**不能**写外部参照记录或路径，因此拒绝把 xref 内容摊平：
+原生 xref 导出（2026-12-31 接入，`export/xref_export.rs`）把数据库中的外部参照写回真实附着关系：
 
-- `INSERT` 指向 xref 拥有的块 ⇒ 整条引用不展开、不写成员，报告
-  `export.xref_content_dropped`；块被标记为已处理，不会再被当成普通“未引用块”。
-- 没有 `INSERT` 到达的 xref 块定义 ⇒ 报告 `export.xref_definition_not_written`，理由明确为
-  “v1 导出器不写 xref 附着记录或路径”。
-- 两种都是 **Dropped**，导出报告不可能保持 `Complete`；不会输出一个看似普通几何、却无法
-  还原附着关系的 DXF。
+- **定义**：direct（`depth == 0`）外部参照写为 xref `BLOCK_RECORD`——`xref_path` 取
+  `ExternalReference::raw_path` 原文，`flags.is_xref = true`，`flags.is_xref_overlay` 取
+  `overlay`，`flags.is_xref_unloaded` 仅当状态为 `Unloaded`（组 70 的 4/8 位与组 71）。块基点为
+  导入时记录的 block base point。解析后的参照成员**不写**进块（两个上游 writer 对 xref 块都跳过
+  实体循环）；`<xref>$0$...` 命名空间块与嵌套参照块属于参照内容，也不会被当成“未引用宿主块”。
+- **依赖表**：以 `add_xref_linetype` 写 `<xref>|<linetype>` 依赖线型行、以 `add_xref_layer`
+  写 `<xref>|<layer>` 依赖图层行（`xref_dependent = true` 且绑定 xref 块记录句柄，模板线型在
+  依赖线型存在时改写为 `<xref>|<name>`）。宿主已有的依赖行（名称中带 `|`）按最长 xref 前缀归属。
+- **放置**：指向 xref 块的 `INSERT` 作为一条真实 `INSERT` 写出（块名、插入点、旋转、缩放、
+  属性/裁剪链沿用普通块的写法），不展开成员。
+- **嵌套参照**：`depth > 0` 的参照属于被参照文件，不作为宿主附着记录写出，记
+  `export.note.xref_nested_not_written` 说明。
 
-**没有** xref 记录/路径往返，也没有 DWG 回写。需要保留参照关系时，应保留源图，而不是依赖
-本项目的另存结果。
+仍**无法表达**的边界按具名丢弃报告（`Dropped`，报告不可能保持 `Complete`），不静默成功：
+
+| 稳定代码 | 边界 |
+|---|---|
+| `export.xref_path_missing` | 附着没有保存路径（空/空白）；没有路径的 xref 块会丢失附着目标 |
+| `export.xref_block_unavailable` | 无 provenance 块、块无名称/基点元数据、非法块名，或同一块已被另一参照写出 |
+| `export.xref_block_name_conflict` | 输出文档已经拥有同名块记录 |
+| `export.xref_insert_not_written` | `INSERT` 指向未写出的 xref 定义（嵌套附着或被拒绝的定义），内容绝不摊平 |
+| `export.xref_insert_not_representable` | 放置不是一条 `INSERT` 能表达的（镜像/倾斜/剪切等）；xref 不走 explode 回退 |
+| `export.xref_insert_missing` | xref 定义已写出但没有任何 `INSERT` 放置它 |
+
+`export.xref_content_dropped` 与 `export.xref_definition_not_written` 已移除。成功写出 xref 时追加
+全局 note `export.note.xref_attachments`，说明附着记录已写而解析内容未展开。
+
+往返语义：`export → import` 保留 xref 定义（路径、overlay、unloaded 位）、依赖层/线型、
+`INSERT` 放置与空的 xref 块成员表；导入时没有 loader（或参照文件不可读）的状态按 §4 显式记为
+`browser-unavailable` / `missing`，不会伪造已加载内容。带源文件的普通打开仍会按路径策略重新合并。
+
+**证据边界**：以上只有合成夹具的 `DxfWriter → DxfReader/Importer` 自洽往返证据，**未**与
+AutoCAD/ODA 对照；DWG 路径走同一文档的 `DwgWriter`，**未**验证第三方兼容性。
 
 ## 9. 测试
 
@@ -188,8 +214,9 @@ DXF 另存（v1）**不能**写外部参照记录或路径，因此拒绝把 xre
   信息诊断、宿主图层覆盖优先、`INSERT` 到 unloaded/missing/无 loader、循环收敛、嵌套 overlay
   跳过而顶层 overlay 加载、嵌套图层链、匿名块不碰撞。
 - `cad-db`：状态字符串稳定、引用往返、重复名称拒绝、悬空 provenance 块拒绝、无 xref 时为空表。
-- 导出：已解析 xref 的 `INSERT` 拒绝摊平、无成员时仍报告附着、无 `INSERT` 的 xref 定义报告
-  `export.xref_definition_not_written`。
+- 导出（`export/tests/xref.rs`，2026-12-31 反向重写）：已解析 xref 写出真实 xref 定义 + 依赖
+  层/线型 + 放置 `INSERT`，导出→导入保留定义/依赖行/`INSERT`/空成员且不展开内容；未加载与
+  overlay 标志往返；无 `INSERT`、缺路径、块名冲突、镜像放置、嵌套参照/`$0$` 块分别覆盖具名边界。
 - `cad-ui-core` / `apps/desktop-ui`：`cad_status.references` 原样投影、References 面板状态/提示/
   拒绝畸形行、`layout` 页签与 `activeSpace` 投影、`SPACE` 参数解析（见 `docs/layouts.md`）。
 
