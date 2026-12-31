@@ -206,6 +206,13 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     }
   }, [rows, confirmDelete]);
 
+  // The read-only Details dialog shows a snapshot of the plane it was opened
+  // on. If the drawing closes or starts loading, close it with the document so
+  // it never sits above the no-document notice with stale values.
+  useEffect(() => {
+    if (!hasDocument && details !== null) setDetails(null);
+  }, [hasDocument, details]);
+
   // Initial focus on the first tab, focus restored to the opener on close.
   useEffect(() => {
     const previous = document.activeElement;

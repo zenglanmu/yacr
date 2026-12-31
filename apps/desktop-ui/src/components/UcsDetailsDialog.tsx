@@ -43,6 +43,10 @@ export function UcsDetailsDialog({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const details = ucsDetailsOf(plane);
+  const nameText = details === null
+    ? ''
+    : label ?? (details.nameKey !== null ? t(details.nameKey) : details.name);
+  const relativeTo = details === null ? '' : t(details.relativeToKey);
 
   // Initial focus on Close, and hand the keyboard back to the opener (the
   // Details button) when the dialog unmounts.
@@ -107,6 +111,7 @@ export function UcsDetailsDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="ucs-details-heading"
+        aria-describedby="ucs-details-note"
         tabIndex={-1}
         data-testid="ucs-details-dialog"
       >
@@ -120,23 +125,25 @@ export function UcsDetailsDialog({
         <div className="ucs-details__body">
           <dl className="ucs-details__fields">
             <dt>{t('ucs_manager.name')}</dt>
-            <dd>{label ?? (details.nameKey !== null ? t(details.nameKey) : details.name)}</dd>
+            <dd title={nameText}>{nameText}</dd>
             <dt>{t('ucs_manager.origin')}</dt>
-            <dd>{details.origin}</dd>
+            <dd title={details.origin}>{details.origin}</dd>
             <dt>{t('ucs_manager.x_axis')}</dt>
-            <dd>{details.xAxis}</dd>
+            <dd title={details.xAxis}>{details.xAxis}</dd>
             <dt>{t('ucs_manager.y_axis')}</dt>
-            <dd>{details.yAxis}</dd>
+            <dd title={details.yAxis}>{details.yAxis}</dd>
             <dt>{t('ucs_manager.z_axis')}</dt>
-            <dd>{details.zAxis}</dd>
+            <dd title={details.zAxis}>{details.zAxis}</dd>
             <dt>{t('ucs_manager.relative_to')}</dt>
-            <dd>{t(details.relativeToKey)}</dd>
+            <dd title={relativeTo}>{relativeTo}</dd>
           </dl>
-          <p className="ucs-details__note">{t(noteKey)}</p>
+          <p id="ucs-details-note" className="ucs-details__note">{t(noteKey)}</p>
         </div>
         <footer className="ucs-details__footer">
           <span className="ucs-details__spacer" />
-          <Button ref={closeRef} onClick={onClose}>{t('dialog.options.close')}</Button>
+          <Button ref={closeRef} title={t('dialog.options.close')} onClick={onClose}>
+            {t('dialog.options.close')}
+          </Button>
         </footer>
       </div>
     </div>,

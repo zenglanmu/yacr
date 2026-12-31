@@ -1,7 +1,8 @@
-/* AutoCAD UCS dialog: official three-tab layout over the shared chrome tokens.
-   Portalled to body; Named UCSs is live, Orthographic UCSs and Settings are
-   disabled placeholders. The read-only UCS Details dialog and the shared
-   ContextMenu layer sit above this dialog. */
+/* UCS dialog: official three-tab layout over the shared chrome tokens.
+   Portalled to body; Named UCSs is live, Orthographic UCSs applies the six
+   presets (Depth and Relative to stay pending), and Settings wires only the
+   icon On switch. The read-only UCS Details dialog and the shared ContextMenu
+   layer sit above this dialog. */
 .ucs-manager__backdrop {
   position: fixed;
   inset: 0;
@@ -508,15 +509,18 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
   min-height: 0;
   padding: 10px 12px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .ucs-details__fields {
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr);
   gap: 5px 8px;
   margin: 0;
+  min-width: 0;
   font-family: var(--font-ui);
   font-size: 11px;
 }
@@ -524,7 +528,9 @@
 .ucs-details__fields dd {
   margin: 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 10.5px;
@@ -552,6 +558,8 @@
   border-top: 1px solid var(--line);
 }
 .ucs-details__spacer { flex: 1 1 auto; }
+.ucs-details .ui-button { min-height: 22px; }
+.ucs-details .ui-icon-button { min-width: 22px; min-height: 22px; }
 
 @media (max-width: 620px) {
   .ucs-manager__layout { grid-template-columns: minmax(0, 1fr); }
