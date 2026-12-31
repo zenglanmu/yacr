@@ -108,8 +108,8 @@ fn assert_panel_suffix(
     panel_count: usize,
     thickness: f64,
     expected_volume: f64,
-    first_panel: u64,
-    last_panel: u64,
+    first_panel: u128,
+    last_panel: u128,
 ) {
     assert!(
         message.contains(&format!(
