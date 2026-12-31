@@ -103,7 +103,7 @@ fn hatch_of(db: &DrawingDatabase, id: u128) -> HatchGeometry {
     (**hatch).clone()
 }
 
-fn translate_boundary(db: &mut DrawingDatabase, transaction: u64, delta: Point3) {
+fn translate_boundary(db: &mut DrawingDatabase, transaction: u128, delta: Point3) {
     let mut tx = db
         .begin_drawing_transaction("move boundary", TransactionId(transaction))
         .expect("begin");
