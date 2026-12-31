@@ -41,10 +41,31 @@ impl<'a> ImporterBuilder<'a> {
                 Completeness::Complete,
             ),
             EntityType::Ellipse(e) => ellipse_semantics(e),
-            EntityType::Point(p) => (
-                SemanticGeometry::Point(p3(p.location)),
-                Completeness::Complete,
-            ),
+            EntityType::Point(p) => {
+                let geometry = SemanticGeometry::Point(p3(p.location));
+                // DXF group 50 turns the point's display figure; acadrust
+                // reads/writes it in degrees (stored in radians on `Point`).
+                // The domain's `Point` geometry has no rotation field, so a
+                // turned point is a named partial rather than a silent loss.
+                if p.x_axis_angle != 0.0 {
+                    let reason =
+                        "POINT display rotation (DXF group 50) is not modelled".to_string();
+                    if self.reported_reasons.insert(reason.clone()) {
+                        self.diagnostics.push(Diagnostic {
+                            object: None,
+                            code: "import.point_partial".into(),
+                            message: format!(
+                                "POINT x_axis_angle {} rad is not modelled; only the location is \
+                                 kept",
+                                p.x_axis_angle
+                            ),
+                        });
+                    }
+                    (geometry, Completeness::Partial(vec![reason]))
+                } else {
+                    (geometry, Completeness::Complete)
+                }
+            }
             EntityType::LwPolyline(pl) => {
                 let normal = p3(pl.normal);
                 let points = polyline_ocs_points(
@@ -85,18 +106,40 @@ impl<'a> ImporterBuilder<'a> {
                 let closed = pl.flags.bits() & 1 != 0;
                 // The 2D POLYLINE header carries a default start/end width pair;
                 // it is a uniform width only when the two are equal and no vertex
-                // overrides it. Anything else is a taper and keeps 0 + a partial
-                // diagnostic rather than an invented uniform value.
+                // overrides it. A vertex width that differs from the header —
+                // including an explicit zero in a wide polyline, which acadrust
+                // 0.7.0 preserves through DXF 40/41 — is an override, so it is
+                // a taper and keeps 0 + a partial diagnostic rather than an
+                // invented uniform value.
                 let header_uniform = (pl.start_width - pl.end_width).abs() <= 1e-12;
-                let vertex_taper = pl
-                    .vertices
-                    .iter()
-                    .any(|v| v.start_width.abs() > 1e-12 || v.end_width.abs() > 1e-12);
+                let vertex_taper = pl.vertices.iter().any(|v| {
+                    (v.start_width - pl.start_width).abs() > 1e-12
+                        || (v.end_width - pl.end_width).abs() > 1e-12
+                });
                 let constant = if header_uniform { pl.start_width } else { 0.0 };
                 let (width, width_reason) =
                     polyline_uniform_width(constant, !header_uniform || vertex_taper);
                 let mut completeness = polyline_completeness(normal, pl.vertices.len(), &bulges);
                 if let Some(reason) = width_reason {
+                    completeness = completeness.combine(Completeness::Partial(vec![reason.into()]));
+                }
+                // The exposed per-vertex / SEQEND lineweight overrides have no
+                // field in the domain polyline; name the loss instead of
+                // drawing every segment with the polyline's own lineweight.
+                let display_overrides = pl
+                    .vertices
+                    .iter()
+                    .any(|v| v.line_weight != acadrust::types::LineWeight::ByLayer)
+                    || pl.seqend_line_weight != acadrust::types::LineWeight::ByLayer;
+                if display_overrides {
+                    let reason = "per-vertex or SEQEND lineweight overrides are not modelled";
+                    if self.reported_reasons.insert(reason.to_string()) {
+                        self.diagnostics.push(Diagnostic {
+                            object: None,
+                            code: "import.polyline_display_partial".into(),
+                            message: reason.to_string(),
+                        });
+                    }
                     completeness = completeness.combine(Completeness::Partial(vec![reason.into()]));
                 }
                 (
@@ -479,7 +522,30 @@ impl<'a> ImporterBuilder<'a> {
             EntityType::ViewBorder(v) => view_border_semantics(v),
             EntityType::SectionSymbol(s) => section_symbol_semantics(s),
             EntityType::Underlay(u) => underlay_semantics(u),
-            EntityType::Light(l) => light_semantics(l),
+            EntityType::Light(l) => {
+                // Lights are not modelled: `light_semantics` draws at most the
+                // optional plot glyph. Record that the source light itself was
+                // not imported instead of leaving only a per-entity status.
+                let (geometry, completeness) = light_semantics(l);
+                let reason =
+                    "LIGHT is not modelled; only an optional plot glyph is drawn".to_string();
+                if self.reported_reasons.insert(reason.clone()) {
+                    self.diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "import.light_unmodelled".into(),
+                        message: format!(
+                            "LIGHT handle {:X} (type {}): light sources are not modelled; only \
+                             an optional plot glyph is drawn",
+                            l.common.handle.value(),
+                            l.light_type
+                        ),
+                    });
+                }
+                (
+                    geometry,
+                    completeness.combine(Completeness::Partial(vec![reason])),
+                )
+            }
             EntityType::Solid3D(s) => self.acis_semantics(entity, &s.acis_data),
             EntityType::Region(r) => self.acis_semantics(entity, &r.acis_data),
             EntityType::Body(b) => self.acis_semantics(entity, &b.acis_data),

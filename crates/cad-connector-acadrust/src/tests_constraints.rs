@@ -358,6 +358,12 @@ fn fixture_document() -> CadDocument {
     doc
 }
 
+fn fixture_document_with_version(version: acadrust::DxfVersion) -> CadDocument {
+    let mut doc = fixture_document();
+    doc.version = version;
+    doc
+}
+
 fn fixture() -> Vec<u8> {
     DxfWriter::new(&fixture_document())
         .write_to_vec()
@@ -449,4 +455,254 @@ fn dimensional_constraint_nodes_become_shared_rows() {
 #[test]
 fn dimensional_constraint_nodes_round_trip_through_dwg_too() {
     assert_rows(fixture_dwg());
+}
+
+#[test]
+fn r2010_dxf_constraint_nodes_keep_the_inline_node_ids() {
+    // R2010 (AC1024) DXF writes the constraint nodes inline under
+    // AcDbAssocAction with their node ids; the connections resolve by id, so
+    // the imported rows must be the same ten relations as the R2018 fixture.
+    let doc = fixture_document_with_version(acadrust::DxfVersion::AC1024);
+    let bytes = DxfWriter::new(&doc)
+        .write_to_vec()
+        .expect("write R2010 DXF fixture");
+    assert_rows(bytes);
+}
+
+#[test]
+fn r2010_dwg_constraint_nodes_keep_the_inline_node_ids() {
+    // Before R2013 the DWG writes no serialized root node; the reader rebuilds
+    // a placeholder root and keeps each registered node's own id.
+    let doc = fixture_document_with_version(acadrust::DxfVersion::AC1024);
+    let bytes = acadrust::DwgWriter::write_to_vec(&doc).expect("write R2010 DWG fixture");
+    assert_rows(bytes);
+}
+
+#[test]
+fn r2013_dxf_constraint_nodes_map_by_registry_node_id() {
+    // From R2013 on the DXF carries the node registry with class names and ids
+    // ahead of the nodes; the group still maps every node to its relation.
+    let doc = fixture_document_with_version(acadrust::DxfVersion::AC1027);
+    let bytes = DxfWriter::new(&doc)
+        .write_to_vec()
+        .expect("write R2013 DXF fixture");
+    assert_rows(bytes);
+}
+
+fn lwpolyline_with_vertex_ids() -> CadDocument {
+    let mut doc = CadDocument::new();
+    doc.version = acadrust::DxfVersion::AC1021;
+    let mut pl = acadrust::entities::LwPolyline::new();
+    for (index, vertex_id) in [11, 22, 33].into_iter().enumerate() {
+        pl.vertices.push(acadrust::entities::LwVertex {
+            location: acadrust::types::Vector2::new(index as f64 * 2.0, 0.0),
+            bulge: 0.0,
+            start_width: 0.0,
+            end_width: 0.0,
+            vertex_id,
+        });
+    }
+    doc.add_entity(EntityType::LwPolyline(pl))
+        .expect("add LwPolyline");
+    doc
+}
+
+fn lwpolyline_vertex_ids(doc: &CadDocument) -> Vec<i32> {
+    doc.entities()
+        .find_map(|entity| match entity {
+            EntityType::LwPolyline(polyline) => Some(
+                polyline
+                    .vertices
+                    .iter()
+                    .map(|vertex| vertex.vertex_id)
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .expect("one LWPOLYLINE")
+}
+
+#[test]
+fn pre_r2010_polyline_vertex_ids_survive_dxf_and_dwg_round_trip() {
+    // Before R2010 the vertices' ids (which constraints name edges by) live in
+    // the ACAD_XREC_ROUNDTRIP record instead of DXF 91. Both writers and
+    // readers must restore them without losing the polyline.
+    let doc = lwpolyline_with_vertex_ids();
+
+    let dxf = DxfWriter::new(&doc)
+        .write_to_vec()
+        .expect("write pre-R2010 DXF");
+    let read_dxf = acadrust::DxfReader::from_reader(std::io::Cursor::new(dxf))
+        .expect("DXF reader")
+        .read()
+        .expect("pre-R2010 DXF parses");
+    assert_eq!(lwpolyline_vertex_ids(&read_dxf), vec![11, 22, 33]);
+
+    let dwg = acadrust::DwgWriter::write_to_vec(&doc).expect("write pre-R2010 DWG");
+    let read_dwg = acadrust::DwgReader::from_stream(std::io::Cursor::new(dwg))
+        .read()
+        .expect("pre-R2010 DWG parses");
+    assert_eq!(lwpolyline_vertex_ids(&read_dwg), vec![11, 22, 33]);
+}
+
+fn arc_ellipse_fixture_document(version: acadrust::DxfVersion) -> CadDocument {
+    let mut doc = CadDocument::new();
+    doc.version = version;
+    let point = doc
+        .add_entity(EntityType::Point(acadrust::entities::Point::at(
+            Vector3::new(2.0, 3.0, 0.0),
+        )))
+        .expect("point");
+    let mut arc = acadrust::entities::Arc::new();
+    arc.center = Vector3::new(12.0, 6.0, 0.0);
+    arc.radius = 4.0;
+    arc.start_angle = 0.0;
+    arc.end_angle = std::f64::consts::FRAC_PI_2;
+    let arc = doc.add_entity(EntityType::Arc(arc)).expect("arc");
+    let mut ellipse = acadrust::entities::Ellipse::new();
+    ellipse.center = Vector3::new(24.0, 0.0, 0.0);
+    ellipse.major_axis = Vector3::new(5.0, 0.0, 0.0);
+    ellipse.minor_axis_ratio = 0.6;
+    ellipse.start_parameter = 0.0;
+    ellipse.end_parameter = std::f64::consts::FRAC_PI_2;
+    let ellipse = doc
+        .add_entity(EntityType::Ellipse(ellipse))
+        .expect("ellipse");
+
+    for (dxf, cpp) in [
+        ("ACDBASSOC2DCONSTRAINTGROUP", "AcDbAssoc2dConstraintGroup"),
+        ("ACDBASSOCGEOMDEPENDENCY", "AcDbAssocGeomDependency"),
+        ("ACDBASSOCACTION", "AcDbAssocAction"),
+    ] {
+        add_class(&mut doc, dxf, cpp);
+    }
+    let group_handle = doc.allocate_handle();
+    let point_dependency = geom_dependency(&mut doc, group_handle, point);
+    let arc_dependency = geom_dependency(&mut doc, group_handle, arc);
+    let ellipse_dependency = geom_dependency(&mut doc, group_handle, ellipse);
+    let nodes = vec![
+        node(0, "", vec![1, 2, 3, 4, 5], AssocConstraintNodeData::None),
+        node(
+            1,
+            "ACCONSTRAINEDPOINT",
+            Vec::new(),
+            AssocConstraintNodeData::Point {
+                geometry_dependency: point_dependency,
+                geometry_node_id: 0,
+                point: Some(Vector3::new(2.0, 3.0, 0.0)),
+            },
+        ),
+        node(
+            2,
+            "ACCONSTRAINEDARC",
+            Vec::new(),
+            AssocConstraintNodeData::Arc {
+                geometry_dependency: arc_dependency,
+                geometry_node_id: 0,
+                center: Vector3::new(12.0, 6.0, 0.0),
+                normal: Vector3::UNIT_Z,
+                direction: Vector3::UNIT_X,
+                radius: 4.0,
+                start_parameter: 0.0,
+                end_parameter: std::f64::consts::FRAC_PI_2,
+                reserved: 0.25,
+                start_point: Vector3::new(16.0, 6.0, 0.0),
+                end_point: Vector3::new(12.0, 10.0, 0.0),
+            },
+        ),
+        node(
+            3,
+            "ACCONSTRAINEDELLIPSE",
+            Vec::new(),
+            AssocConstraintNodeData::Ellipse {
+                geometry_dependency: ellipse_dependency,
+                geometry_node_id: 0,
+                center: Vector3::new(24.0, 0.0, 0.0),
+                major_axis: Vector3::new(5.0, 0.0, 0.0),
+                axis_ratio: 0.6,
+            },
+        ),
+        node(
+            4,
+            "ACPOINTCURVECONSTRAINT",
+            vec![1, 2],
+            AssocConstraintNodeData::Geometrical {
+                owner_id: 0,
+                is_implied: false,
+                is_active: true,
+            },
+        ),
+        node(
+            5,
+            "ACPOINTCURVECONSTRAINT",
+            vec![1, 3],
+            AssocConstraintNodeData::Geometrical {
+                owner_id: 0,
+                is_implied: false,
+                is_active: true,
+            },
+        ),
+    ];
+    let group = Assoc2dConstraintGroup {
+        version: 0,
+        flag: false,
+        work_plane: [Vector3::ZERO; 3],
+        dependency: Handle::NULL,
+        actions: Vec::new(),
+        next_node_id: 6,
+        nodes,
+        ..Assoc2dConstraintGroup::default()
+    };
+    add_assoc(
+        &mut doc,
+        group_handle,
+        AssociativeData::ConstraintGroup(Box::new(group)),
+        Handle::NULL,
+        "ACDBASSOC2DCONSTRAINTGROUP",
+        "AcDbAssoc2dConstraintGroup",
+    );
+    doc
+}
+
+fn assert_arc_ellipse_rows(bytes: Vec<u8>, label: &str) {
+    let imported = import(bytes);
+    assert_eq!(
+        imported.constraint_rows.len(),
+        2,
+        "{label}: {:?}",
+        imported.report.diagnostics
+    );
+    assert!(
+        imported
+            .constraint_rows
+            .iter()
+            .all(|row| row.kind == cad_domain::constraint::ConstraintKind::Pierce),
+        "{label}: {:?}",
+        imported.constraint_rows
+    );
+    assert!(
+        !imported
+            .report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "import.constraint.node_unresolved"),
+        "{label}: {:?}",
+        imported.report.diagnostics
+    );
+}
+
+#[test]
+fn arc_and_ellipse_constraint_nodes_map_across_r2010_and_r2013_layouts() {
+    // The cached arc/ellipse constraint node layout differs before R2013 (no
+    // trailing reserved real) and from R2013 on (one reserved real). Both
+    // geometry dependencies must still resolve to the imported entities.
+    for version in [acadrust::DxfVersion::AC1024, acadrust::DxfVersion::AC1027] {
+        let doc = arc_ellipse_fixture_document(version);
+        let dxf = DxfWriter::new(&doc)
+            .write_to_vec()
+            .expect("write arc/ellipse DXF fixture");
+        assert_arc_ellipse_rows(dxf, &format!("{version:?} DXF"));
+        let dwg = acadrust::DwgWriter::write_to_vec(&doc).expect("write arc/ellipse DWG fixture");
+        assert_arc_ellipse_rows(dwg, &format!("{version:?} DWG"));
+    }
 }
