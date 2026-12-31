@@ -28,7 +28,7 @@
 // plane and `UCS Previous` history remain session/view state, and the dialog
 // says so. Every real action submits immediately; OK only closes the dialog (no
 // staged apply or undo is fabricated).
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -99,17 +99,20 @@ function PlaneDetails({
 }) {
   const { t } = useI18n();
   const nameKey = ucsCurrentNameKey(plane.name);
+  const planeName = nameOverride ?? (nameKey !== null ? t(nameKey) : plane.name);
+  const origin = formatUcsVector(plane.origin);
+  const xAxis = formatUcsVector(plane.xAxis);
+  const yAxis = formatUcsVector(plane.yAxis);
+  const zAxis = formatUcsVector(plane.zAxis);
   return (
     <div className="ucs-manager__card">
       <h3 className="ucs-manager__card-title">{label}</h3>
-      <p className="ucs-manager__plane-name">
-        {nameOverride ?? (nameKey !== null ? t(nameKey) : plane.name)}
-      </p>
+      <p className="ucs-manager__plane-name" title={planeName}>{planeName}</p>
       <dl className="ucs-manager__vectors">
-        <dt>{t('ucs_manager.origin')}</dt><dd>{formatUcsVector(plane.origin)}</dd>
-        <dt>{t('ucs_manager.x_axis')}</dt><dd>{formatUcsVector(plane.xAxis)}</dd>
-        <dt>{t('ucs_manager.y_axis')}</dt><dd>{formatUcsVector(plane.yAxis)}</dd>
-        <dt>{t('ucs_manager.z_axis')}</dt><dd>{formatUcsVector(plane.zAxis)}</dd>
+        <dt>{t('ucs_manager.origin')}</dt><dd title={origin}>{origin}</dd>
+        <dt>{t('ucs_manager.x_axis')}</dt><dd title={xAxis}>{xAxis}</dd>
+        <dt>{t('ucs_manager.y_axis')}</dt><dd title={yAxis}>{yAxis}</dd>
+        <dt>{t('ucs_manager.z_axis')}</dt><dd title={zAxis}>{zAxis}</dd>
       </dl>
     </div>
   );
@@ -138,6 +141,9 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     : activeNameKey !== null
       ? t(activeNameKey)
       : active.name;
+  const currentLine = active === null
+    ? ''
+    : t('ucs_manager.current_ucs', { name: activeLabel });
   const [selected, setSelected] = useState<string | null>(() => {
     const list = ucsDialogRows(shell.status);
     const activeKey = shell.status?.ucs?.name ?? null;
@@ -156,8 +162,35 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const firstTabRef = useRef<HTMLButtonElement | null>(null);
   const menuTriggerRef = useRef<HTMLElement | null>(null);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
-  const disabled = busy || !hasDocument;
+  const loading = shell.status?.loading === true;
+  const hasDocument = Boolean(shell.status?.documentLabel) && !loading;
+  const shellBusy = busy || shell.pending;
+  const disabled = shellBusy || !hasDocument;
+  const busyTitle = busy ? t('linux.busy') : undefined;
+  const disabledTitle = shellBusy
+    ? t('linux.busy')
+    : !hasDocument
+      ? t(loading ? 'field.loading' : 'ucs_manager.no_document')
+      : undefined;
+  // The active notice is the only one in view (the hidden panel is not the
+  // current tab), so aria-describedby points at that one and the error line.
+  const noticeId = tab === 'named'
+    ? 'ucs-named-notice'
+    : tab === 'orthographic'
+      ? 'ucs-ortho-notice'
+      : 'ucs-settings-notice';
+  const describedBy = [
+    !hasDocument || active === null ? noticeId : null,
+    error !== null ? 'ucs-manager-error' : null,
+  ].filter(Boolean).join(' ');
+
+  // A submit in flight keeps the dialog open: Escape, the backdrop and the
+  // close buttons all share this lock instead of dismissing behind a pending
+  // command and hiding its refusal.
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
 
   const selectedRow = rows.find(row => row.name === selected) ?? null;
   const selectedIsCurrent = selectedRow !== null && ucsRowIsCurrent(selectedRow, activeName);
@@ -180,9 +213,9 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
       rowName: row?.name ?? null,
       rowKind: row?.kind ?? null,
       ready: hasDocument,
-      busy,
+      busy: shellBusy,
     });
-  }, [menu, hasDocument, busy]);
+  }, [menu, hasDocument, shellBusy]);
 
   useEffect(() => {
     const pending = pendingRef.current;
@@ -233,7 +266,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
         if (event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        requestClose();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -260,7 +293,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [details, menu, onClose]);
+  }, [details, menu, requestClose]);
 
   function rowLabel(row: UcsListRow): string {
     if (row.kind === 'world') return t('ucs_manager.world');
@@ -296,7 +329,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
       setError(t('ucs_manager.error.invalid_name'));
       return false;
     }
-    if (busy) return false;
+    if (shellBusy) return false;
     setBusy(true);
     setError(null);
     try {
@@ -313,6 +346,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
 
   async function saveCurrent(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (disabled) return;
     const errorKey = ucsNameErrorKey(saveName);
     if (errorKey !== null) {
       setError(t(errorKey));
@@ -343,7 +377,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
   }
 
   async function deleteSelected() {
-    if (confirmDelete === null) return;
+    if (confirmDelete === null || shellBusy) return;
     const target = confirmDelete;
     setConfirmDelete(null);
     await run(ucsDeleteCommand(target));
@@ -357,7 +391,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
   }
 
   function openDetails(row: UcsListRow | null) {
-    if (row === null || !hasDocument) return;
+    if (row === null || !hasDocument || shellBusy) return;
     setMenu(null);
     setError(null);
     setDetails({ plane: row });
@@ -365,7 +399,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
 
   function openOrthoDetails() {
     const row = orthoSelectedRow;
-    if (row === null || !hasDocument) return;
+    if (row === null || !hasDocument || shellBusy) return;
     setMenu(null);
     setError(null);
     setDetails({ plane: ucsOrthoPlane(row), label: t(row.labelKey) });
@@ -390,6 +424,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
   function openNamedMenu(event: React.MouseEvent, row: UcsListRow) {
     event.preventDefault();
     event.stopPropagation();
+    if (disabled) return;
     rememberMenuTrigger(event.currentTarget);
     setSelected(row.name);
     setError(null);
@@ -399,6 +434,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
   function openOrthoMenu(event: React.MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
+    if (disabled) return;
     rememberMenuTrigger(event.currentTarget);
     setMenu({ x: event.clientX, y: event.clientY, kind: 'orthographic', row: null });
   }
@@ -411,6 +447,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
     event.preventDefault();
     event.stopPropagation();
+    if (disabled) return;
     rememberMenuTrigger(event.currentTarget);
     if (row !== null) {
       setSelected(row.name);
@@ -430,6 +467,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     const context = menu;
     closeMenu(true);
     if (context === null || context.kind !== 'named' || context.row === null) return;
+    if (shellBusy) return;
     if (item.id === UCS_NAMED_MENU_IDS.setCurrent) {
       void setCurrentRow(context.row);
       return;
@@ -443,7 +481,7 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
     <>
       <div
         className="ucs-manager__backdrop"
-        onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+        onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
       >
         <div
           ref={dialogRef}
@@ -451,12 +489,21 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="ucs-manager-heading"
+          aria-describedby={describedBy.length > 0 ? describedBy : undefined}
+          aria-busy={shellBusy || undefined}
           tabIndex={-1}
           data-testid="ucs-manager"
         >
           <header className="ucs-manager__head">
             <h2 id="ucs-manager-heading"><Icon name="axes" size={15} />{t('ucs_manager.title')}</h2>
-            <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+            <IconButton
+              icon="close"
+              size="xs"
+              label={t('dialog.options.close')}
+              title={busy ? t('linux.busy') : t('dialog.options.close')}
+              disabled={busy}
+              onClick={requestClose}
+            />
           </header>
           <div className="ucs-manager__body">
             <div className="ucs-manager__tabs" role="tablist" aria-label={t('ucs_manager.tabs_label')}>
@@ -492,11 +539,17 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                 hidden={tab !== 'named'}
               >
                 {!hasDocument || active === null ? (
-                  <p className="ucs-manager__notice" role="status">{t('ucs_manager.no_document')}</p>
+                  <p id="ucs-named-notice" className="ucs-manager__notice" role="status">
+                    {t(loading ? 'field.loading' : 'ucs_manager.no_document')}
+                  </p>
                 ) : (
                   <>
-                    <p className="ucs-manager__current-line" data-testid="ucs-current-line">
-                      {t('ucs_manager.current_ucs', { name: activeLabel })}
+                    <p
+                      className="ucs-manager__current-line"
+                      data-testid="ucs-current-line"
+                      title={currentLine}
+                    >
+                      {currentLine}
                     </p>
                     <div className="ucs-manager__layout">
                       <div className="ucs-manager__left">
@@ -521,13 +574,14 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                                   data-ucs-name={row.name}
                                   data-ucs-kind={row.kind}
                                   disabled={disabled}
+                                  title={shellBusy ? t('linux.busy') : undefined}
                                   onClick={() => { setSelected(row.name); setError(null); }}
                                   onKeyDown={event => openMenuFromKeyboard(event, 'named', row)}
                                 >
                                   <span className="ucs-manager__row-marker" aria-hidden="true">
                                     {current ? <Icon name="chevronRight" size={10} /> : null}
                                   </span>
-                                  <span className="ucs-manager__row-name" title={row.name}>
+                                  <span className="ucs-manager__row-name" title={rowLabel(row)}>
                                     {rowLabel(row)}
                                   </span>
                                   {current ? <span className="ucs-manager__badge">{t('ucs_manager.current')}</span> : null}
@@ -547,12 +601,18 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                               variant="solid"
                               icon="trash"
                               iconSize={13}
-                              disabled={busy}
+                              disabled={disabled}
+                              title={disabledTitle}
                               onClick={() => { void deleteSelected(); }}
                             >
                               {t('ucs_manager.delete')}
                             </Button>
-                            <Button size="xs" disabled={busy} onClick={() => setConfirmDelete(null)}>
+                            <Button
+                              size="xs"
+                              disabled={disabled}
+                              title={disabledTitle}
+                              onClick={() => setConfirmDelete(null)}
+                            >
                               {t('dialog.options.cancel')}
                             </Button>
                           </div>
@@ -568,10 +628,17 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                               autoComplete="off"
                               spellCheck={false}
                               disabled={disabled}
+                              aria-invalid={(saveName.length > 0 && ucsNameErrorKey(saveName) !== null) || undefined}
                               onChange={event => { setSaveName(event.target.value); setError(null); }}
                             />
                           </label>
-                          <Button type="submit" variant="solid" size="xs" disabled={disabled}>
+                          <Button
+                            type="submit"
+                            variant="solid"
+                            size="xs"
+                            disabled={disabled}
+                            title={disabledTitle}
+                          >
                             {t('ucs_manager.save')}
                           </Button>
                         </form>
@@ -583,16 +650,19 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                             icon="check"
                             iconSize={13}
                             disabled={disabled || selectedRow === null || selectedRow.kind === 'unnamed'}
-                            title={selectedRow?.kind === 'unnamed'
-                              ? t('ucs_manager.pending.unnamed_current')
-                              : undefined}
+                            title={shellBusy
+                              ? t('linux.busy')
+                              : selectedRow?.kind === 'unnamed'
+                                ? t('ucs_manager.pending.unnamed_current')
+                                : undefined}
                             onClick={() => { void setCurrentSelected(); }}
                           >
                             {t('ucs_manager.set_current')}
                           </Button>
                           <Button
                             size="xs"
-                            disabled={!hasDocument || selectedRow === null}
+                            disabled={disabled || selectedRow === null}
+                            title={disabledTitle}
                             onClick={() => openDetails(selectedRow)}
                           >
                             {t('ucs_manager.details')}
@@ -602,11 +672,13 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                             icon="trash"
                             iconSize={13}
                             disabled={disabled || selectedRow === null || selectedRow.kind !== 'named'}
-                            title={selectedRow?.kind === 'world'
-                              ? t('ucs_manager.pending.world_protected')
-                              : selectedRow?.kind === 'unnamed'
-                                ? t('ucs_manager.pending.unnamed_current')
-                                : undefined}
+                            title={shellBusy
+                              ? t('linux.busy')
+                              : selectedRow?.kind === 'world'
+                                ? t('ucs_manager.pending.world_protected')
+                                : selectedRow?.kind === 'unnamed'
+                                  ? t('ucs_manager.pending.unnamed_current')
+                                  : undefined}
                             onClick={() => requestDelete(selectedRow)}
                           >
                             {t('ucs_manager.delete')}
@@ -631,11 +703,13 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                 hidden={tab !== 'orthographic'}
               >
                 {!hasDocument || active === null ? (
-                  <p className="ucs-manager__notice" role="status">{t('ucs_manager.no_document')}</p>
+                  <p id="ucs-ortho-notice" className="ucs-manager__notice" role="status">
+                    {t(loading ? 'field.loading' : 'ucs_manager.no_document')}
+                  </p>
                 ) : (
                   <>
-                    <p className="ucs-manager__current-line">
-                      {t('ucs_manager.current_ucs', { name: activeLabel })}
+                    <p className="ucs-manager__current-line" title={currentLine}>
+                      {currentLine}
                     </p>
                     <div className="ucs-manager__layout">
                       <div className="ucs-manager__left">
@@ -670,13 +744,16 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                                       data-ucs-ortho={row.key}
                                       data-ortho-current={current ? 'true' : undefined}
                                       disabled={disabled}
+                                      title={shellBusy ? t('linux.busy') : t(row.labelKey)}
                                       onClick={() => { setOrthoSelected(row.key); setError(null); }}
                                       onKeyDown={event => openMenuFromKeyboard(event, 'orthographic', null)}
                                     >
                                       <span className="ucs-manager__row-marker" aria-hidden="true">
                                         {current ? <Icon name="chevronRight" size={10} /> : null}
                                       </span>
-                                      <span>{t(row.labelKey)}</span>
+                                      <span className="ucs-manager__ortho-label" title={t(row.labelKey)}>
+                                        {t(row.labelKey)}
+                                      </span>
                                       {current ? (
                                         <span className="ucs-manager__badge">{t('ucs_manager.current')}</span>
                                       ) : null}
@@ -709,14 +786,19 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                             iconSize={13}
                             disabled={disabled || orthoSelectedKey === null || orthoIsCurrent}
                             data-ortho-set-current="true"
-                            title={orthoIsCurrent ? t('ucs_manager.ortho_already_current') : undefined}
+                            title={shellBusy
+                              ? t('linux.busy')
+                              : orthoIsCurrent
+                                ? t('ucs_manager.ortho_already_current')
+                                : undefined}
                             onClick={() => { void setCurrentOrtho(); }}
                           >
                             {t('ucs_manager.set_current')}
                           </Button>
                           <Button
                             size="xs"
-                            disabled={!hasDocument || orthoSelectedRow === null}
+                            disabled={disabled || orthoSelectedRow === null}
+                            title={disabledTitle}
                             data-ortho-details="true"
                             onClick={openOrthoDetails}
                           >
@@ -747,6 +829,11 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                 aria-labelledby="ucs-tab-settings"
                 hidden={tab !== 'settings'}
               >
+                {!hasDocument || active === null ? (
+                  <p id="ucs-settings-notice" className="ucs-manager__notice" role="status">
+                    {t(loading ? 'field.loading' : 'ucs_manager.no_document')}
+                  </p>
+                ) : null}
                 <section className="ucs-manager__group" aria-labelledby="ucs-settings-icon-heading">
                   <h3 id="ucs-settings-icon-heading" className="ucs-manager__group-title">
                     {t('ucs_manager.settings.icon_group')}
@@ -757,9 +844,11 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                         key={row.key}
                         className="ucs-manager__setting"
                         htmlFor={`ucs-setting-${row.key}`}
-                        title={iconVisible === null
-                          ? t('ucs_manager.settings.icon_unreadable')
-                          : t('ucs_manager.settings.icon_note')}
+                        title={shellBusy || !hasDocument
+                          ? disabledTitle
+                          : iconVisible === null
+                            ? t('ucs_manager.settings.icon_unreadable')
+                            : t('ucs_manager.settings.icon_note')}
                       >
                         <input
                           id={`ucs-setting-${row.key}`}
@@ -826,12 +915,24 @@ export function UcsManagerDialog({ onClose }: UcsManagerDialogProps) {
                 </p>
               </div>
             </div>
-            {error !== null ? <p className="ucs-manager__error" role="alert">{error}</p> : null}
+            {error !== null ? (
+              <p id="ucs-manager-error" className="ucs-manager__error" role="alert">{error}</p>
+            ) : null}
           </div>
           <footer className="ucs-manager__footer">
             <span className="ucs-manager__spacer" />
-            <Button type="button" variant="solid" onClick={onClose}>{t('dialog.options.ok')}</Button>
-            <Button type="button" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+            <Button
+              type="button"
+              variant="solid"
+              disabled={busy}
+              title={busyTitle}
+              onClick={requestClose}
+            >
+              {t('dialog.options.ok')}
+            </Button>
+            <Button type="button" disabled={busy} title={busyTitle} onClick={requestClose}>
+              {t('dialog.options.cancel')}
+            </Button>
             <Button
               type="button"
               disabled

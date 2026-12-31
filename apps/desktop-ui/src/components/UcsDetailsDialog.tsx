@@ -107,11 +107,12 @@ export function UcsDetailsDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="ucs-details-heading"
+        aria-describedby="ucs-details-note"
         tabIndex={-1}
         data-testid="ucs-details-dialog"
       >
         <header className="ucs-details__head">
-          <h2 id="ucs-details-heading">
+          <h2 id="ucs-details-heading" title={t('ucs_manager.details_title')}>
             <Icon name="axes" size={15} />
             {t('ucs_manager.details_title')}
           </h2>
@@ -132,7 +133,7 @@ export function UcsDetailsDialog({
             <dt>{t('ucs_manager.relative_to')}</dt>
             <dd>{t(details.relativeToKey)}</dd>
           </dl>
-          <p className="ucs-details__note">{t(noteKey)}</p>
+          <p id="ucs-details-note" className="ucs-details__note">{t(noteKey)}</p>
         </div>
         <footer className="ucs-details__footer">
           <span className="ucs-details__spacer" />
