@@ -30,6 +30,10 @@
   max-height: min(549px, calc(100dvh - 32px));
 }
 .plot-dialog:focus { outline: none; }
+/* Every interactive button in the dialog (head, body, footer) keeps a 22px
+   touch target; the shared `ui-button--xs` size alone is 18px. */
+.plot-dialog .ui-button { min-height: 22px; }
+.plot-dialog .ui-icon-button { min-width: 22px; min-height: 22px; }
 .plot-dialog__head {
   flex: 0 0 auto;
   display: flex;
@@ -261,6 +265,7 @@
 .plot-dialog__radio[title] { cursor: default; }
 .plot-dialog__printer-preview {
   display: flex;
+  min-width: 0;
   align-items: flex-start;
   justify-content: flex-end;
   gap: 6px;
@@ -277,7 +282,8 @@
   align-items: center;
   justify-content: center;
   width: 100px;
-  min-width: 100px;
+  min-width: 0;
+  max-width: 100%;
   height: 92px;
   color: var(--text-dim);
   font-family: var(--font-ui);
@@ -290,6 +296,7 @@
 .plot-dialog__paper-preview-svg {
   display: block;
   width: 96px;
+  max-width: 100%;
   height: 88px;
   overflow: visible;
 }

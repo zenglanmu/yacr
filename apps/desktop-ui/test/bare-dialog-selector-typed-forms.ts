@@ -140,6 +140,7 @@ test('layout paper status parses strictly and remains optional for older hosts',
 test('the Page Setup dialog mounts through the shared chrome surface and keys exist', async () => {
   const dialog = await readModule('components/PageSetupDialog.tsx');
   const sections = await readModule('components/PlotLayoutSections.tsx');
+  const paper = await readModule('components/paper-view.tsx');
   const optionsGroup = await readModule('components/PlotOptionsGroup.tsx');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('role="dialog"'));
@@ -198,7 +199,8 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
   assert.ok(dialog.includes("import { PlotStyleSection } from './PlotDialog.tsx';"));
   assert.ok(dialog.includes('idPrefix="page-setup"'));
   assert.ok(optionsGroup.includes('readonly rows?: readonly PlotOptionRow[]'));
-  assert.ok(sections.includes('export function PlotPrinterSection'));
+  assert.ok(paper.includes('export function PlotPrinterSection'));
+  assert.ok(sections.includes('export { PlotPaperSizeSection, PlotPlotAreaSection, PlotPrinterSection } from "./paper-view.tsx";'));
   assert.equal(dialog.includes('page-setup__layout'), false, 'no custom layout list');
   assert.equal(dialog.includes('page-setup__badge'), false, 'no custom badges');
   assert.equal(dialog.includes('page_setup.hint'), false, 'no development hint');

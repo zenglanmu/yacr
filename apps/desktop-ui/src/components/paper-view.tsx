@@ -4,13 +4,8 @@ import { useI18n } from '../context.ts';
 import { Icon } from '../icons.tsx';
 import { Button } from './primitives.tsx';
 import {
-  PLOT_ORIENTATION_ROWS,
-  PLOT_SCALE_PRESETS,
   PLOT_UNAVAILABLE_KEY,
   formatPlotPreviewNumber,
-  plotOrientationRotation,
-  plotScaleSelection,
-  plotUpsideDownRotation,
 } from '../cad/plot-dialog.ts';
 import {
   PLOT_PAPER_CUSTOM_VALUE,
@@ -19,7 +14,6 @@ import {
   plotPaperSelectState,
 } from '../cad/plot-paper-catalog.ts';
 import type { PlotPaperPreviewGeometry } from '../cad/plot-paper-catalog.ts';
-import type { PlotOrientation } from '../cad/plot-dialog.ts';
 import type { PageSetupDraft } from '../cad/page-setup.ts';
 import {
   PLOT_AREA_OPTIONS,

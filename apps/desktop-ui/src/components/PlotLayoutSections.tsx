@@ -7,36 +7,20 @@
 // keep the real stored values: editable fields stay writable, unavailable
 // controls stay disabled with one short neutral reason. Long explanations and
 // development notes are not part of the dialog surface.
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useI18n } from '../context.ts';
 import { Icon } from '../icons.tsx';
-import { Button } from './primitives.tsx';
 import {
   PLOT_ORIENTATION_ROWS,
   PLOT_SCALE_PRESETS,
   PLOT_UNAVAILABLE_KEY,
-  formatPlotPreviewNumber,
   plotOrientationRotation,
   plotScaleSelection,
   plotUpsideDownRotation,
 } from '../cad/plot-dialog.ts';
-import {
-  PLOT_PAPER_CUSTOM_VALUE,
-  PLOT_PAPER_STORED_VALUE,
-  plotPaperPreviewGeometry,
-  plotPaperSelectState,
-} from '../cad/plot-paper-catalog.ts';
-import type { PlotPaperPreviewGeometry } from '../cad/plot-paper-catalog.ts';
 import type { PlotOrientation } from '../cad/plot-dialog.ts';
 import type { PageSetupDraft } from '../cad/page-setup.ts';
-import {
-  PLOT_AREA_OPTIONS,
-  plotAreaFromToken,
-  plotAreaOptionEnabled,
-} from '../cad/plot-area.ts';
-import type { PlotAreaKind } from '../cad/plot-area.ts';
-import { PaperPreview, PlotPaperSizeSection, PlotPlotAreaSection, PlotPrinterSection } from "./paper-view.tsx";
-import type { PaperPreviewProps, PlotDraftBinding, PlotPaperSizeSectionProps, PlotPaperView, PlotPdfEntry, PlotPlotAreaSectionProps, PlotPlotOffsetSectionProps, PlotPrinterSectionProps } from "./paper-view.tsx";
+import type { PlotDraftBinding, PlotPlotOffsetSectionProps } from './paper-view.tsx';
 
 export function PlotPlotOffsetSection({ idPrefix }: PlotPlotOffsetSectionProps) {
   const { t } = useI18n();

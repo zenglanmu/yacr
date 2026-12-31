@@ -202,21 +202,23 @@ test('paper preview preserves the paper aspect ratio and only draws a real print
 
 test('the shared Paper size section wires the catalog select, the three fields and the preview SVG', async () => {
   const sections = await readModule('components/PlotLayoutSections.tsx');
+  const paper = await readModule('components/paper-view.tsx');
   const src = await readModule('cad/plot-paper-catalog.ts');
   assert.equal(CJK.test(sections), false, 'no hardcoded CJK in the sections');
-  assert.ok(sections.includes("from '../cad/plot-paper-catalog.ts'"));
-  assert.ok(sections.includes('plotPaperSelectState('));
-  assert.ok(sections.includes('plotPaperPreviewGeometry('));
-  assert.ok(sections.includes('PLOT_PAPER_CUSTOM_VALUE'));
-  assert.ok(sections.includes('PLOT_PAPER_STORED_VALUE'));
-  assert.ok(sections.includes("t('plot_dialog.value.custom_paper')"));
-  assert.ok(sections.includes('data-testid={`${idPrefix}-paper-select`}'));
-  assert.ok(sections.includes("onChange('paperName', next.name)"));
-  assert.ok(sections.includes("onChange('width', String(next.width))"));
-  assert.ok(sections.includes("onChange('height', String(next.height))"));
-  assert.ok(sections.includes('<svg'));
-  assert.ok(sections.includes('plot-dialog__paper-printable'));
-  assert.ok(sections.includes('geometry.printArea !== null'));
+  assert.equal(CJK.test(paper), false, 'no hardcoded CJK in the paper view');
+  assert.ok(paper.includes("from '../cad/plot-paper-catalog.ts'"));
+  assert.ok(paper.includes('plotPaperSelectState('));
+  assert.ok(paper.includes('plotPaperPreviewGeometry('));
+  assert.ok(paper.includes('PLOT_PAPER_CUSTOM_VALUE'));
+  assert.ok(paper.includes('PLOT_PAPER_STORED_VALUE'));
+  assert.ok(paper.includes("t('plot_dialog.value.custom_paper')"));
+  assert.ok(paper.includes('data-testid={`${idPrefix}-paper-select`}'));
+  assert.ok(paper.includes("onChange('paperName', next.name)"));
+  assert.ok(paper.includes("onChange('width', String(next.width))"));
+  assert.ok(paper.includes("onChange('height', String(next.height))"));
+  assert.ok(paper.includes('<svg'));
+  assert.ok(paper.includes('plot-dialog__paper-printable'));
+  assert.ok(paper.includes('geometry.printArea !== null'));
   assert.ok(src.includes("paper('ISO A4', 210, 297)"));
   assert.ok(src.includes("paper('ANSI E', 864, 1118)"));
   // New and removed catalog keys are in both languages.

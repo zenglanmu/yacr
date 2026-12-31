@@ -48,7 +48,7 @@ import { CJK, DEV_TONE, LAYOUT_A3, LAYOUT_A4, PAPER_A3, PAPER_A4, en, slice, sta
 
 test('Printer/plotter and plot style show stored names read-only and never fabricate a device', async () => {
   const dialog = await readModule('components/PlotDialog.tsx');
-  const sections = await readModule('components/PlotLayoutSections.tsx');
+  const paper = await readModule('components/paper-view.tsx');
   // The long pending notes and "not applied" tags are gone from the catalog.
   for (const key of [
     'plot_dialog.printer.not_modelled',
@@ -66,7 +66,7 @@ test('Printer/plotter and plot style show stored names read-only and never fabri
   assert.equal(bare.plotDevice, null);
   assert.equal(bare.plotStyle, null);
   assert.ok(dialog.includes('device={model.plotDevice}'));
-  assert.ok(sections.includes("device ?? t('plot_dialog.value.none')"));
+  assert.ok(paper.includes("device ?? t('plot_dialog.value.none')"));
   assert.ok(dialog.includes("model.plotStyle ?? t('plot_dialog.value.none')"));
 
   // Real names travel from the layout's stored page setup verbatim.
@@ -81,14 +81,14 @@ test('Printer/plotter and plot style show stored names read-only and never fabri
 
   // The official Printer/plotter rows are present and read-only; the stored
   // device name is shown verbatim in the Name combobox and Plotter row.
-  assert.ok(sections.includes('plot_dialog.field.name'));
-  assert.ok(sections.includes('plot_dialog.field.properties'));
-  assert.ok(sections.includes('plot_dialog.field.plotter'));
-  assert.ok(sections.includes('plot_dialog.field.where'));
-  assert.ok(sections.includes('plot_dialog.field.description'));
-  assert.ok(sections.includes('plot_dialog.value.printer_description'));
-  assert.ok(sections.includes('plot_dialog.value.not_applicable'));
-  assert.ok(sections.includes('plot-dialog__printer-grid'));
+  assert.ok(paper.includes('plot_dialog.field.name'));
+  assert.ok(paper.includes('plot_dialog.field.properties'));
+  assert.ok(paper.includes('plot_dialog.field.plotter'));
+  assert.ok(paper.includes('plot_dialog.field.where'));
+  assert.ok(paper.includes('plot_dialog.field.description'));
+  assert.ok(paper.includes('plot_dialog.value.printer_description'));
+  assert.ok(paper.includes('plot_dialog.value.not_applicable'));
+  assert.ok(paper.includes('plot-dialog__printer-grid'));
   // The stored style name is read-only; the table icon opens the inspector only
   // when a stored table name exists, with a neutral tooltip.
   assert.ok(dialog.includes('icon="table"'));
@@ -183,6 +183,7 @@ test('the chrome surface store opens and closes plot idempotently', () => {
 test('the dialog mounts through the shared surface with portal, modal and focus conventions', async () => {
   const dialog = await readModule('components/PlotDialog.tsx');
   const sections = await readModule('components/PlotLayoutSections.tsx');
+  const paper = await readModule('components/paper-view.tsx');
   const optionsGroup = await readModule('components/PlotOptionsGroup.tsx');
   assert.ok(dialog.includes('createPortal('));
   assert.ok(dialog.includes('role="dialog"'));
@@ -195,12 +196,13 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.ok(dialog.includes("import { invoke } from '../host/invoke.ts'"));
   assert.equal(CJK.test(dialog), false, 'no hardcoded CJK');
   assert.equal(CJK.test(sections), false, 'no hardcoded CJK in shared sections');
+  assert.equal(CJK.test(paper), false, 'no hardcoded CJK in paper view');
   assert.equal(CJK.test(optionsGroup), false, 'no hardcoded CJK in PlotOptionsGroup');
 
   // Real data comes from the model projection, not from literals.
   assert.ok(dialog.includes('plotDialogModel(shell.status)'));
   assert.ok(dialog.includes('plotOkAllowed(shell.status, shellBusy)'));
-  assert.ok(sections.includes('paper.label'));
+  assert.ok(paper.includes('paper.label'));
   assert.ok(dialog.includes('scaleLabel={model.scaleLabel}'));
   assert.ok(dialog.includes('String(model.copies)'));
   assert.ok(dialog.includes("t('plot_dialog.value.page_setup_none')"));
@@ -266,7 +268,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
 
   // Paper size is a real catalog select; unknown/current and Custom... keep the
   // three editable fields, and every edit still goes through the draft binding.
-  const paperSize = slice(sections, 'export function PlotPaperSizeSection', 'export interface PlotPlotAreaSectionProps');
+  const paperSize = slice(paper, 'export function PlotPaperSizeSection', 'export interface PlotPlotAreaSectionProps');
   assert.ok(paperSize.includes('plotPaperSelectState('));
   assert.ok(paperSize.includes('PLOT_PAPER_CUSTOM_VALUE'));
   assert.ok(paperSize.includes('PLOT_PAPER_STORED_VALUE'));
@@ -283,9 +285,9 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
 
   // Paper preview is an aspect-correct inline SVG with dimension arrows; the
   // red printable boundary only appears from real inset data.
-  const preview = slice(sections, 'function PaperPreview', 'export function PlotPrinterSection');
-  assert.ok(sections.includes('plotPaperPreviewGeometry('));
-  assert.ok(sections.includes(
+  const preview = slice(paper, 'function PaperPreview', 'export function PlotPrinterSection');
+  assert.ok(paper.includes('plotPaperPreviewGeometry('));
+  assert.ok(paper.includes(
     'plotPaperPreviewGeometry(previewWidth, previewHeight, paper.printableInset ?? null)',
   ));
   assert.ok(preview.includes('<svg'));
@@ -331,9 +333,9 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
 
   // The editable page-setup fields exist in the shared Paper size / Plot scale
   // groups and only stay writable when the binding says so.
-  assert.ok(sections.includes('${idPrefix}-paper-name'));
-  assert.ok(sections.includes('${idPrefix}-paper-width'));
-  assert.ok(sections.includes('${idPrefix}-paper-height'));
+  assert.ok(paper.includes('${idPrefix}-paper-name'));
+  assert.ok(paper.includes('${idPrefix}-paper-width'));
+  assert.ok(paper.includes('${idPrefix}-paper-height'));
   assert.ok(sections.includes('${idPrefix}-scale-select'));
   assert.ok(sections.includes('PLOT_SCALE_PRESETS.map(preset =>'));
   assert.ok(dialog.includes('enabled: fieldsEnabled'));
@@ -378,15 +380,15 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
   assert.equal(dialog.includes('plotToFile: controls.plotToFile.checked'), false,
     'PDF Options no longer depends on the Plot-to-file checkbox state');
   assert.ok(dialog.includes('setPdfOptionsOpen(true)'));
-  assert.ok(sections.includes('data-testid={`${idPrefix}-pdf-options`}'));
-  assert.ok(sections.includes("t('plot_dialog.pdf_options')"));
-  assert.ok(sections.includes("t('plot_dialog.pdf_options_hint')"));
+  assert.ok(paper.includes('data-testid={`${idPrefix}-pdf-options`}'));
+  assert.ok(paper.includes("t('plot_dialog.pdf_options')"));
+  assert.ok(paper.includes("t('plot_dialog.pdf_options_hint')"));
   assert.ok(dialog.includes('{pdfOptionsOpen ? ('));
   assert.ok(dialog.includes('<PdfOptionsDialog onClose={() => setPdfOptionsOpen(false)} />'));
 
   // The Printer/plotter group has disabled fields, real read-only device values
   // and exactly one handler: the PDF Options button.
-  const printer = slice(sections, 'export function PlotPrinterSection', 'export interface PlotPaperSizeSectionProps');
+  const printer = slice(paper, 'export function PlotPrinterSection', 'export interface PlotPaperSizeSectionProps');
   assert.ok(printer.includes('disabled'));
   assert.ok(printer.includes("t('plot_dialog.value.printer_description')"));
   assert.ok(printer.includes("t(plotToFile.pendingKey)"));
@@ -398,7 +400,7 @@ test('the dialog mounts through the shared surface with portal, modal and focus 
 
   // Plot offset and Shaded viewport options remain disabled controls with no
   // handlers; Plot area now edits the real stored `plot_type`.
-  const plotArea = slice(sections, 'export function PlotPlotAreaSection', 'export interface PlotPlotOffsetSectionProps');
+  const plotArea = slice(paper, 'export function PlotPlotAreaSection', 'export interface PlotPlotOffsetSectionProps');
   const plotOffset = slice(sections, 'export function PlotPlotOffsetSection', 'export interface PlotScaleSectionProps');
   const shaded = slice(sections, 'export function PlotShadedSection', 'export interface PlotOrientationSectionProps');
   for (const [name, block] of [['plot offset', plotOffset], ['shaded', shaded]]) {
