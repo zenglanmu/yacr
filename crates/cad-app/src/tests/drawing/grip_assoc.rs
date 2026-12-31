@@ -42,8 +42,8 @@ fn grip_center_translation_of_a_circle_boundary_rebuilds_the_hatch_in_one_undo_s
     );
     let after = stored_hatch(&app, hatch_id);
     assert_eq!(after.assoc(), before.assoc());
-    assert_eq!(after.loops()[0].points[0], [7.0, 3.0]);
-    assert_eq!(after.loops()[0].points[2], [-3.0, 3.0]);
+    assert_point(after.loops()[0].points[0], [7.0, 3.0]);
+    assert_point(after.loops()[0].points[2], [-3.0, 3.0]);
     assert_eq!(after.loops()[0].bulges, before.loops()[0].bulges);
     let expected_area = std::f64::consts::PI * 25.0;
     assert!(

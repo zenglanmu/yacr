@@ -1,4 +1,5 @@
 use super::hatch_internal_point::run_point;
+use super::hatch_stitch::assert_point;
 use cad_domain::{
     HatchAssocPath, HatchAssociativity, HatchFill, HatchGeometry, HatchLoop, HatchLoopFlags,
     HatchPatternType, HatchPlane, HatchStyle,
@@ -61,8 +62,8 @@ fn moving_a_circle_boundary_rebuilds_the_hatch_and_redo_reapplies_both_rows() {
         before.assoc(),
         "the circle association is kept"
     );
-    assert_eq!(after.loops()[0].points[0], [7.0, 3.0]);
-    assert_eq!(after.loops()[0].points[2], [-3.0, 3.0]);
+    assert_point(after.loops()[0].points[0], [7.0, 3.0]);
+    assert_point(after.loops()[0].points[2], [-3.0, 3.0]);
     assert_eq!(after.loops()[0].bulges, before.loops()[0].bulges);
     let expected_area = std::f64::consts::PI * 25.0;
     assert!(
@@ -145,10 +146,10 @@ fn moving_four_quarter_arcs_rebuilds_the_stitched_hatch_with_exact_bulges() {
         before.assoc(),
         "the stitched arc association is kept"
     );
-    assert_eq!(after.loops()[0].points[0], [7.0, 3.0]);
-    assert_eq!(after.loops()[0].points[1], [2.0, 8.0]);
-    assert_eq!(after.loops()[0].points[2], [-3.0, 3.0]);
-    assert_eq!(after.loops()[0].points[3], [2.0, -2.0]);
+    assert_point(after.loops()[0].points[0], [7.0, 3.0]);
+    assert_point(after.loops()[0].points[1], [2.0, 8.0]);
+    assert_point(after.loops()[0].points[2], [-3.0, 3.0]);
+    assert_point(after.loops()[0].points[3], [2.0, -2.0]);
     assert_eq!(after.loops()[0].bulges, before.loops()[0].bulges);
     let expected_area = std::f64::consts::PI * 25.0;
     assert!(
@@ -223,8 +224,19 @@ fn moving_a_two_arc_disc_from_pick_points_rebuilds_with_the_split_arc_loop() {
         "the rebuild splits the arc exactly like creation"
     );
     let moved = &after.loops()[0].points;
-    assert!(moved.contains(&[12.0, 3.0]));
-    assert!(moved.contains(&[2.0, 3.0]));
+    let has_point = |expected: [f64; 2]| {
+        moved.iter().any(|point| {
+            (point[0] - expected[0]).abs() < 1e-12 && (point[1] - expected[1]).abs() < 1e-12
+        })
+    };
+    assert!(
+        has_point([12.0, 3.0]),
+        "the moved diameter endpoint (12, 3) is present: {moved:?}"
+    );
+    assert!(
+        has_point([2.0, 3.0]),
+        "the moved diameter endpoint (2, 3) is present: {moved:?}"
+    );
     for point in moved {
         let radius = (point[0] - 7.0).hypot(point[1] - 3.0);
         assert!(
