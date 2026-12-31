@@ -159,14 +159,7 @@ fn curtaingrid_parser_builds_the_exact_payload() {
             .expect("extent bounds pass through to the host")
         ),
         curtaingrid(
-            1000000.0,
-            -1000000.0,
-            0.0,
-            1000000.0,
-            1000000.0,
-            1000000.0,
-            1000000.0,
-            1000000.0,
+            1000000.0, -1000000.0, 0.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0,
             None,
         )
     );
@@ -263,9 +256,7 @@ fn curtaingrid_parser_passes_panel_thickness_to_the_host() {
                 parse_curtaingrid_argument(&argument, &text)
                     .unwrap_or_else(|reason| panic!("{thickness}: {reason}"))
             ),
-            curtaingrid(
-                1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, Some(expected)
-            ),
+            curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, Some(expected)),
             "{thickness}"
         );
     }
