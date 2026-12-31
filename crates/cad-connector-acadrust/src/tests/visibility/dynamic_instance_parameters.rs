@@ -297,7 +297,7 @@ fn dynamic_insert_entities(db: &cad_db::DrawingDatabase, block_name: &str) -> Ve
         .filter(|entity| {
             matches!(
                 &entity.geometry,
-                cad_db::SemanticGeometry::Insert { block: target, .. } if *target == block
+                cad_domain::SemanticGeometry::Insert { block: target, .. } if *target == block
             )
         })
         .map(|entity| entity.id)
