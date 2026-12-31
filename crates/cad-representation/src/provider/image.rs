@@ -6,8 +6,9 @@ use crate::*;
 /// Every refusal keeps the frame drawn and marks the entity `Partial`; none of
 /// them draws a guessed or widened region.
 pub(super) mod image_clip_reason {
-    /// An outside/mask clip (`inside == false`), whose visible region is the
-    /// complement of its boundary and therefore not a visible-region polygon.
+    /// A well-formed clip that leaves no visible area inside the image
+    /// rectangle (a fully clipped-away inside clip, or an outside boundary
+    /// covering the whole image), so no texture piece is drawn.
     pub const UNSUPPORTED: &str = "image.clip_unsupported";
     /// Fewer than two vertices, or two "corners" that do not span a rectangle, or
     /// a stored polygon that does not leave three distinct points.

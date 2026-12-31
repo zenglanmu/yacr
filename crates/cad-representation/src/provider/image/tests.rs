@@ -452,11 +452,266 @@ fn a_zero_area_clip_is_refused_by_name() {
     );
 }
 
+// ---- Outside (`inside == false`) clips: the visible region is the
+// ---- image rectangle minus the ring's interior.
+
+fn outside_clip(vertices: &[[f64; 2]]) -> ImageClip {
+    ImageClip {
+        vertices: vertices.to_vec(),
+        inside: false,
+    }
+}
+
+fn signed_area(points: &[[f64; 2]]) -> f64 {
+    let mut sum = 0.0;
+    for index in 0..points.len() {
+        let a = points[index];
+        let b = points[(index + 1) % points.len()];
+        sum += a[0] * b[1] - b[0] * a[1];
+    }
+    sum * 0.5
+}
+
+fn convex_piece_area(piece: &[ImageVertex]) -> f64 {
+    let points: Vec<[f64; 2]> = piece
+        .iter()
+        .map(|vertex| [vertex.position.x, vertex.position.y])
+        .collect();
+    signed_area(&points).abs()
+}
+
+/// Whether a convex world-space piece holds `point`, boundary included.
+fn convex_piece_holds(piece: &[ImageVertex], point: [f64; 2]) -> bool {
+    if piece.len() < 3 {
+        return false;
+    }
+    let points: Vec<[f64; 2]> = piece
+        .iter()
+        .map(|vertex| [vertex.position.x, vertex.position.y])
+        .collect();
+    let sign = if signed_area(&points) >= 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
+    for index in 0..points.len() {
+        if sign * turn(points[index], points[(index + 1) % points.len()], point) < -1e-9 {
+            return false;
+        }
+    }
+    true
+}
+
+/// Area of the intersection of two convex world-space pieces
+/// (Sutherland–Hodgman against every edge of the second).
+fn convex_overlap_area(first: &[ImageVertex], second: &[ImageVertex]) -> f64 {
+    let mut subject: Vec<[f64; 2]> = first
+        .iter()
+        .map(|vertex| [vertex.position.x, vertex.position.y])
+        .collect();
+    let mut clipper: Vec<[f64; 2]> = second
+        .iter()
+        .map(|vertex| [vertex.position.x, vertex.position.y])
+        .collect();
+    if signed_area(&clipper) < 0.0 {
+        clipper.reverse();
+    }
+    for index in 0..clipper.len() {
+        let from = clipper[index];
+        let to = clipper[(index + 1) % clipper.len()];
+        let inside = |point: [f64; 2]| turn(from, to, point) >= 0.0;
+        let mut kept: Vec<[f64; 2]> = Vec::with_capacity(subject.len() + 1);
+        for position in 0..subject.len() {
+            let current = subject[position];
+            let previous = subject[(position + subject.len() - 1) % subject.len()];
+            if inside(current) {
+                if !inside(previous) {
+                    kept.push(segment_crossing(previous, current, from, to));
+                }
+                kept.push(current);
+            } else if inside(previous) {
+                kept.push(segment_crossing(previous, current, from, to));
+            }
+        }
+        subject = kept;
+        if subject.len() < 3 {
+            return 0.0;
+        }
+    }
+    signed_area(&subject).abs()
+}
+
+/// Shared assertions for an outside clip over the identity 10x10 frame:
+/// every piece is convex, inside the image rectangle, disjoint, and its UV is
+/// exactly `position / pixels`.
+fn outside_pieces_are_convex_and_uv_faithful(pieces: &[Vec<ImageVertex>]) {
+    assert!(!pieces.is_empty(), "the complement must draw");
+    for (index, piece) in pieces.iter().enumerate() {
+        let positions: Vec<[f64; 2]> = piece
+            .iter()
+            .map(|vertex| [vertex.position.x, vertex.position.y])
+            .collect();
+        assert!(
+            polygon_is_convex(&positions),
+            "piece {index} must be convex for the renderer fan: {positions:?}"
+        );
+        assert!(
+            positions
+                .iter()
+                .all(|p| (0.0..=10.0).contains(&p[0]) && (0.0..=10.0).contains(&p[1])),
+            "piece {index} escaped the image rectangle: {positions:?}"
+        );
+        for vertex in piece {
+            assert!(
+                (vertex.uv[0] - vertex.position.x / 10.0).abs() < 1e-9
+                    && (vertex.uv[1] - vertex.position.y / 10.0).abs() < 1e-9,
+                "piece {index} stretched the texture: {vertex:?}"
+            );
+        }
+    }
+    for first in 0..pieces.len() {
+        for second in (first + 1)..pieces.len() {
+            let overlap = convex_overlap_area(&pieces[first], &pieces[second]);
+            assert!(
+                overlap < 1e-9,
+                "outside pieces {first} and {second} overlap by {overlap}"
+            );
+        }
+    }
+}
+
 #[test]
-fn an_outside_clip_is_refused_by_name() {
-    let mut clip = inside_clip(&[[1.0, 1.0], [9.0, 1.0], [9.0, 9.0]]);
-    clip.inside = false;
-    assert_eq!(refusal_code(&clip), image_clip_reason::UNSUPPORTED);
+fn an_outside_rectangular_clip_keeps_the_complement_of_the_ring() {
+    let clip = outside_clip(&[[2.0, 2.0], [8.0, 2.0], [8.0, 8.0], [2.0, 8.0]]);
+    let pieces = pieces(&clip);
+    outside_pieces_are_convex_and_uv_faithful(&pieces);
+    let emitted: f64 = pieces.iter().map(|piece| convex_piece_area(piece)).sum();
+    // 10x10 image rectangle minus the 6x6 ring.
+    assert!((emitted - (100.0 - 36.0)).abs() < 1e-9, "emitted {emitted}");
+    for visible in [
+        [1.0, 1.0],
+        [9.0, 1.0],
+        [1.0, 9.0],
+        [9.0, 9.0],
+        [5.0, 1.0],
+        [1.0, 5.0],
+    ] {
+        assert!(
+            pieces
+                .iter()
+                .any(|piece| convex_piece_holds(piece, visible)),
+            "{visible:?} is outside the ring and must be drawn"
+        );
+    }
+    for hidden in [[5.0, 5.0], [2.5, 5.0], [7.5, 7.5], [5.0, 2.5]] {
+        assert!(
+            !pieces.iter().any(|piece| convex_piece_holds(piece, hidden)),
+            "{hidden:?} is inside the ring and must stay hidden"
+        );
+    }
+}
+
+#[test]
+fn an_outside_concave_clip_excludes_the_notched_ring() {
+    // The inside-L ring has area 39; outside keeps the rest of the 10x10 frame,
+    // including the notch (which is outside the L-shaped ring).
+    let clip = outside_clip(&l_shaped_clip().vertices);
+    let pieces = pieces(&clip);
+    outside_pieces_are_convex_and_uv_faithful(&pieces);
+    let emitted: f64 = pieces.iter().map(|piece| convex_piece_area(piece)).sum();
+    assert!((emitted - (100.0 - 39.0)).abs() < 1e-9, "emitted {emitted}");
+    for visible in [
+        [0.5, 0.5],
+        [9.5, 9.5],
+        [5.0, 5.0],
+        [8.0, 8.0],
+        [4.5, 6.0],
+        [6.0, 8.5],
+    ] {
+        assert!(
+            pieces
+                .iter()
+                .any(|piece| convex_piece_holds(piece, visible)),
+            "{visible:?} is outside the L ring and must be drawn"
+        );
+    }
+    for hidden in [[2.0, 2.0], [8.0, 2.0], [2.0, 8.0], [3.0, 3.0], [6.0, 3.0]] {
+        assert!(
+            !pieces.iter().any(|piece| convex_piece_holds(piece, hidden)),
+            "{hidden:?} is inside the L ring and must stay hidden"
+        );
+    }
+}
+
+#[test]
+fn an_outside_clip_survives_either_winding() {
+    let mut clockwise = outside_clip(&[[2.0, 2.0], [2.0, 8.0], [8.0, 8.0], [8.0, 2.0]]);
+    let pieces = pieces(&clockwise);
+    outside_pieces_are_convex_and_uv_faithful(&pieces);
+    let emitted: f64 = pieces.iter().map(|piece| convex_piece_area(piece)).sum();
+    assert!((emitted - 64.0).abs() < 1e-9, "emitted {emitted}");
+    clockwise.vertices.reverse();
+    let reversed: f64 = pieces(&clockwise)
+        .iter()
+        .map(|piece| convex_piece_area(piece))
+        .sum();
+    assert!((reversed - emitted).abs() < 1e-9);
+}
+
+#[test]
+fn an_outside_clip_partly_outside_the_image_is_intersected_with_the_rect() {
+    // Ring [8,2]..[14,8]: only x in [8,10], y in [2,8] lies in the image, so
+    // 12 of the 100 pixels are hidden.
+    let clip = outside_clip(&[[8.0, 2.0], [14.0, 2.0], [14.0, 8.0], [8.0, 8.0]]);
+    let pieces = pieces(&clip);
+    outside_pieces_are_convex_and_uv_faithful(&pieces);
+    let emitted: f64 = pieces.iter().map(|piece| convex_piece_area(piece)).sum();
+    assert!((emitted - 88.0).abs() < 1e-9, "emitted {emitted}");
+    assert!(pieces
+        .iter()
+        .all(|piece| !convex_piece_holds(piece, [9.0, 5.0])));
+    assert!(pieces
+        .iter()
+        .any(|piece| convex_piece_holds(piece, [5.0, 5.0])));
+}
+
+#[test]
+fn an_outside_clip_entirely_outside_the_image_keeps_the_whole_image() {
+    let clip = outside_clip(&[[20.0, 20.0], [25.0, 20.0], [25.0, 25.0], [20.0, 25.0]]);
+    let pieces = pieces(&clip);
+    outside_pieces_are_convex_and_uv_faithful(&pieces);
+    assert_eq!(
+        pieces.len(),
+        1,
+        "nothing is hidden, so the rectangle is whole"
+    );
+    let emitted: f64 = pieces.iter().map(|piece| convex_piece_area(piece)).sum();
+    assert!((emitted - 100.0).abs() < 1e-9, "emitted {emitted}");
+}
+
+#[test]
+fn an_outside_clip_covering_the_whole_image_leaves_no_visible_piece() {
+    let clip = outside_clip(&[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]);
+    let (origin, u, v, pixels) = identity_frame();
+    let result = image_clip_pieces(&clip, origin, u, v, pixels).expect("a well-formed clip");
+    assert!(result.is_none(), "outside the full-image ring is empty");
+}
+
+#[test]
+fn an_outside_clip_is_validated_like_an_inside_one() {
+    let crossing = outside_clip(&[[1.0, 1.0], [9.0, 9.0], [9.0, 5.0], [1.0, 3.0]]);
+    assert_eq!(
+        refusal_code(&crossing),
+        image_clip_reason::SELF_INTERSECTING
+    );
+    assert_eq!(
+        refusal_code(&outside_clip(&[[1.0, 1.0], [5.0, 1.0], [9.0, 1.0]])),
+        image_clip_reason::DEGENERATE
+    );
+    assert_eq!(
+        refusal_code(&outside_clip(&[[1.0, 1.0]])),
+        image_clip_reason::ARITY
+    );
 }
 
 #[test]

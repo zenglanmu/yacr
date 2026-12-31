@@ -892,9 +892,12 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   导出 `set_model_space_geodata` 写回（DXF/DWG round-trip 测试；R2013+ writer 不写 WKT → `export.georeference.wkt_not_written`，WKT 仅 `.ymodel` 保留；
   无 EPSG 数据库/大地测量校核）。`GEOGRAPHICLOCATION` 命令仍保持原拒绝。
 - **GEOMAPIMAGE 内嵌在线地图（无 minor）**：`stored_class.online_map` RGBA 像素编码为最小 PNG（自写 zlib stored blocks/CRC/Adler，无新运行时依赖），
-  经 `DrawingDatabaseBuilder::insert_resource(BundledKind::Image, <sha256前32hex>.png, "geomapimage.png", bytes)` 嵌入，`Image.file` 指向资源 key；
+  经 `DrawingDatabaseBuilder::insert_resource(BundledKind::Image, <sha256前32hex>.png, "geomapimage-<同一hex>.png", bytes)` 嵌入，`Image.file` 指向资源 key；
   `cad-platform` 本地图片缓存新增按数据库内嵌 image 资源解码（无文件系统）；版权/地图类型/分辨率等未建模元数据 → `import.geomapimage_partial`；普通 RasterImage 不变。
-  边界：同一导入中多个不同内容的 GEOMAPIMAGE 因固定名冲突保守不嵌入（Partial）；`ClipMode::Outside` 多边形裁剪仍走旧 frame 限制；wasm 图片安装路径未接。
+  Round 56：逻辑名改由内容 key 派生（`geomapimage-<32hex>.png`），同一次导入多个不同内容的 GEOMAPIMAGE 各自嵌入、`Image.file` 各指其 key、均可解码；同内容幂等复用同一资源；
+  逻辑名随 snapshot/database 读回一致。`ClipMode::Outside`（`inside == false`）图像裁剪改在表示层按「图像矩形 − 边界内部」分解为互不相交的凸片段绘制（凸边界逐边半平面切分、非凸边界耳切三角逐个相减），
+  UV 按像素坐标正确插值；边界覆盖整图时可见区域为空，仍按 `image.clip_unsupported` 只画 frame。仅合成契约测试，非真实 GEOMAPIMAGE 样本/AutoCAD 验收。
+  边界：wasm/Web 查看器图片安装路径**仍未接**（named `PARTIAL`：`BrowserResources::install_images` 仅 full-session；`viewer` 的 `upload_scene` 不消费 `SceneDelta.images`、场景构建未传图片缓存，文件型 image 引用在浏览器仍具名拒绝）；每实体 IMAGECLIP 仍仅写 `inside=true`（Outside 多为导入/GEOMAPIMAGE 路径）；无真实 GPU/像素验收。
 - **GDT 渲染（TOLERANCE）**：`{\Fgdt;…}`/`\Fgdt;` 组/裸字体切换、`|` 格、`\F>` 前缀解析；acadrust 0.7.0 `gdt_symbols` 19 个符号码映射到内置确定性矢量字形
   （角度/垂直/平面/面轮廓/圆度/平行/圆柱/圆跳动/对称/位置/线轮廓/LMC/MMC/直径/投影区/同心/RFS/全跳动/直线度）；占位文本走既有 frame 几何后替换为 TEXT+矢量图元，
   无 GDT 输入逐字不变；未定义字符仍 `tolerance.gdt_symbol` 具名拒绝。仅 `TOLERANCE` 命令路径；DXF 导入的 TOLERANCE 与 MULTILEADER CONTENT TOLERANCE 的
