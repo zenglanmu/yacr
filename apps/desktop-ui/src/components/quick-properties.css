@@ -31,6 +31,16 @@
 }
 .quick-properties-window .palette__head button { cursor: pointer; }
 .quick-properties-window .palette__head button:disabled { cursor: not-allowed; }
+.quick-properties-window .palette__head .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+  width: 22px;
+  height: 22px;
+}
+.quick-properties-window .palette__body {
+  min-width: 0;
+  overflow: auto;
+}
 /* Quick Properties header: a dotted drag grip, the read-only Object Type
    display, then the Customize icon button and Close. The header stays the
    floating window's drag handle (`.palette__head`); there is no title text row. */
@@ -49,8 +59,10 @@
   pointer-events: none;
 }
 .properties--quick .properties__cui {
-  height: 18px;
-  width: 18px;
+  height: 22px;
+  width: 22px;
+  min-width: 22px;
+  min-height: 22px;
   padding: 0;
   gap: 0;
 }
@@ -66,10 +78,19 @@
   padding: 1px 4px 3px;
 }
 .properties__quick-extra .ui-button {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 22px;
   font-size: 9.5px;
   opacity: .65;
-  padding: 0 4px;
-  height: 16px;
+  padding: 0 6px;
+  height: 22px;
+}
+.properties__quick-extra .ui-button__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .properties__quick-extra .ui-button:hover {
   opacity: 1;
@@ -104,5 +125,19 @@
 }
 .properties--quick .properties__context { height: 22px; font-size: 10.5px; }
 .properties--quick .properties__body { max-height: 340px; }
-.properties--quick .properties__group-toggle { height: 20px; font-size: 9.5px; }
+.properties--quick .properties__group-toggle { height: 22px; font-size: 9.5px; }
 .properties--quick .properties__row { grid-template-columns: 40% minmax(0, 1fr); }
+.properties--quick .properties__input,
+.properties--quick .properties__select {
+  height: 22px;
+}
+.properties--quick .color-field__trigger {
+  width: 22px;
+  height: 22px;
+}
+
+@media (pointer: coarse) {
+  .quick-properties-window__resize {
+    width: 22px;
+  }
+}

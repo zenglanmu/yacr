@@ -15,10 +15,11 @@
 // Reference's Custom and Attributes category and Synchronize with Rollover
 // Tooltips stay disabled because this build models neither dynamic
 // properties/attributes as selection rows nor a rollover tooltip subsystem.
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
+import { useConfirmDialogFocus } from './confirm-focus.ts';
 import { useI18n, useShell } from '../context.ts';
 import { invoke } from '../host/invoke.ts';
 import { readSettings, writeSetting } from '../options/options.ts';
@@ -44,6 +45,9 @@ import './quick-properties-customize.css';
 /** The `cad_set_setting` key for the root customization object. */
 export const QUICK_PROPERTIES_CUSTOMIZATION_SETTING = 'quickPropertiesCustomization';
 
+/** Delay between bounded retries while the host answers `cad_waiting`. */
+const LOAD_RETRY_MS = 120;
+
 export interface QuickPropertiesCustomizeDialogProps {
   readonly onClose: () => void;
 }
@@ -62,15 +66,84 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [objectTypesOpen, setObjectTypesOpen] = useState(false);
   const [objectTypesDraft, setObjectTypesDraft] = useState<readonly string[]>([]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const objectTypesFirstRef = useRef<HTMLInputElement | null>(null);
+  const restoreNoRef = useRef<HTMLButtonElement | null>(null);
+  const objectTypesOpenerRef = useRef<HTMLElement | null>(null);
+  const restoreOpenerRef = useRef<HTMLElement | null>(null);
+  const objectTypesOpenedRef = useRef(false);
+  const restoreOpenedRef = useRef(false);
+  const objectTypesOpenRef = useRef(false);
+  const confirmRestoreRef = useRef(false);
+  const busyRef = useRef(false);
+
+  const requestClose = useCallback(() => {
+    if (busyRef.current) return;
+    onClose();
+  }, [onClose]);
+
+  // One Escape handler owns the whole layered dialog: the object type list
+  // closes first, then the restore confirmation, and only then the main
+  // dialog. A save in progress refuses every close path.
+  const cancelLayer = useCallback(() => {
+    if (objectTypesOpenRef.current) {
+      setObjectTypesOpen(false);
+      return;
+    }
+    if (confirmRestoreRef.current) {
+      setConfirmRestore(false);
+      return;
+    }
+    if (busyRef.current) return;
+    onClose();
+  }, [onClose]);
+
+  useConfirmDialogFocus({ dialog: dialogRef, initial: closeRef }, cancelLayer);
+
+  useEffect(() => { objectTypesOpenRef.current = objectTypesOpen; }, [objectTypesOpen]);
+  useEffect(() => { confirmRestoreRef.current = confirmRestore; }, [confirmRestore]);
+  useEffect(() => { busyRef.current = busy; }, [busy]);
+
+  // Move focus into each sub-layer when it opens and hand it back to the
+  // control that opened it when the layer closes.
+  useEffect(() => {
+    if (objectTypesOpen) {
+      objectTypesOpenedRef.current = true;
+      objectTypesFirstRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!objectTypesOpenedRef.current) return;
+    objectTypesOpenedRef.current = false;
+    objectTypesOpenerRef.current?.focus({ preventScroll: true });
+  }, [objectTypesOpen]);
+
+  useEffect(() => {
+    if (confirmRestore) {
+      restoreOpenedRef.current = true;
+      restoreNoRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!restoreOpenedRef.current) return;
+    restoreOpenedRef.current = false;
+    restoreOpenerRef.current?.focus({ preventScroll: true });
+  }, [confirmRestore]);
 
   useEffect(() => {
     let alive = true;
-    void (async () => {
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const load = async (): Promise<void> => {
       const read = await readSettings(invoke);
       if (!alive) return;
-      if (read.kind !== 'ok') {
+      if (read.kind === 'waiting') {
+        // No session yet is the host's loading answer, not a failure: keep the
+        // loading state and retry instead of flashing `cad_waiting` as an error.
+        retryTimer = setTimeout(() => { void load(); }, LOAD_RETRY_MS);
+        return;
+      }
+      if (read.kind === 'failed') {
         setLoadState('failed');
-        setError(read.kind === 'failed' ? read.error : 'cad_waiting');
+        setError(read.error);
         return;
       }
       const parsed = quickPropertiesCustomizationFromSettings(read.settings);
@@ -83,8 +156,12 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
       setDraft(initialDraft);
       setSelectedType(initialDraft.types.find(entry => entry.enabled)?.type ?? null);
       setLoadState('ready');
-    })();
-    return () => { alive = false; };
+    };
+    void load();
+    return () => {
+      alive = false;
+      if (retryTimer !== undefined) clearTimeout(retryTimer);
+    };
   }, []);
 
   const typeLabel = useMemo(() => (type: string): string => {
@@ -103,9 +180,20 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
   }
 
   function openObjectTypes() {
-    if (draft === null) return;
+    if (draft === null || busy) return;
+    objectTypesOpenerRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     setObjectTypesDraft(draft.types.filter(entry => entry.enabled).map(entry => entry.type));
     setObjectTypesOpen(true);
+  }
+
+  function openRestore() {
+    if (busy) return;
+    restoreOpenerRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    setConfirmRestore(true);
   }
 
   function applyObjectTypes() {
@@ -120,7 +208,8 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
   }
 
   async function save() {
-    if (projection === null || draft === null || busy) return;
+    if (projection === null || draft === null || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -160,6 +249,7 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
     } catch (reason) {
       setError(t('quick_properties.customize.save_failed', { reason: String(reason ?? '') }));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -167,25 +257,36 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
   const canEdit = loadState === 'ready' && projection !== null && draft !== null;
 
   return createPortal(
-    <>
+    <div ref={dialogRef} className="quick-properties-customize-root">
       <div
         className="quick-properties-customize__backdrop"
-        onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+        onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
       >
         <section
           className="quick-properties-customize"
           role="dialog"
           aria-modal="true"
           aria-labelledby="quick-properties-customize-title"
+          aria-busy={loadState === 'loading' || busy || undefined}
           data-testid="quick-properties-customize"
         >
           <header className="quick-properties-customize__head">
             <h2 id="quick-properties-customize-title">{t('quick_properties.customize.title')}</h2>
-            <IconButton icon="close" size="xs" label={t('dialog.options.cancel')} onClick={onClose} />
+            <IconButton
+              ref={closeRef}
+              icon="close"
+              size="xs"
+              label={t('dialog.options.close')}
+              disabled={busy}
+              title={busy ? t('linux.busy') : t('dialog.options.close')}
+              onClick={requestClose}
+            />
           </header>
           <div className="quick-properties-customize__body">
             {loadState === 'loading' ? (
-              <p className="quick-properties-customize__note">{t('quick_properties.customize.loading')}</p>
+              <p className="quick-properties-customize__note" role="status">
+                {t('quick_properties.customize.loading')}
+              </p>
             ) : null}
             {loadState === 'failed' ? (
               <p className="quick-properties-customize__error" role="alert">{error}</p>
@@ -206,23 +307,34 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
                   <div className="quick-properties-customize__pane">
                     <div className="quick-properties-customize__pane-head">
                       <h3>{t('quick_properties.customize.objects')}</h3>
-                      <Button variant="ghost" size="xs" onClick={openObjectTypes}>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        disabled={busy}
+                        title={busy ? t('linux.busy') : t('quick_properties.customize.edit_object_type_list')}
+                        onClick={openObjectTypes}
+                      >
                         {t('quick_properties.customize.edit_object_type_list')}
                       </Button>
                     </div>
                     <ul className="quick-properties-customize__types">
-                      {visibleTypes.map(entry => (
-                        <li key={entry.type} className="quick-properties-customize__type">
-                          <button
-                            type="button"
-                            className="quick-properties-customize__type-select"
-                            aria-pressed={selectedType === entry.type}
-                            onClick={() => setSelectedType(entry.type)}
-                          >
-                            {typeLabel(entry.type)}
-                          </button>
-                        </li>
-                      ))}
+                      {visibleTypes.map(entry => {
+                        const label = typeLabel(entry.type);
+                        return (
+                          <li key={entry.type} className="quick-properties-customize__type">
+                            <button
+                              type="button"
+                              className="quick-properties-customize__type-select"
+                              aria-pressed={selectedType === entry.type}
+                              disabled={busy}
+                              title={label}
+                              onClick={() => setSelectedType(entry.type)}
+                            >
+                              {label}
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                     {visibleTypes.length === 0 ? (
                       <p className="quick-properties-customize__note">
@@ -231,7 +343,11 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
                     ) : null}
                   </div>
                   <div className="quick-properties-customize__pane">
-                    <h3>
+                    <h3
+                      title={selectedType !== null
+                        ? `${t('quick_properties.customize.properties')} — ${typeLabel(selectedType)}`
+                        : t('quick_properties.customize.properties')}
+                    >
                       {t('quick_properties.customize.properties')}
                       {selectedType !== null ? ` — ${typeLabel(selectedType)}` : ''}
                     </h3>
@@ -243,13 +359,14 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
                               <input
                                 type="checkbox"
                                 checked={selectedEntry.keys.includes(key)}
+                                disabled={busy}
                                 onChange={event => {
                                   update(toggleQuickPropertiesTypeKey(
                                     projection, draft, selectedEntry.type, key, event.target.checked,
                                   ));
                                 }}
                               />
-                              <span>{propertyRowLabel(t, key)}</span>
+                              <span title={propertyRowLabel(t, key)}>{propertyRowLabel(t, key)}</span>
                             </label>
                           </li>
                         ))}
@@ -277,13 +394,14 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
                             <input
                               type="checkbox"
                               checked={draft.general.includes(key)}
+                              disabled={busy}
                               onChange={event => {
                                 update(toggleQuickPropertiesGeneral(
                                   projection, draft, key, event.target.checked,
                                 ));
                               }}
                             />
-                            <span>{propertyRowLabel(t, key)}</span>
+                            <span title={propertyRowLabel(t, key)}>{propertyRowLabel(t, key)}</span>
                           </label>
                         </li>
                       ))}
@@ -291,6 +409,8 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
                     <Button
                       variant="ghost"
                       size="xs"
+                      disabled={busy}
+                      title={busy ? t('linux.busy') : t('quick_properties.customize.reset_overrides')}
                       onClick={() => {
                         update(resetQuickPropertiesGeneralOverrides(projection, draft));
                       }}
@@ -303,7 +423,9 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
                   <Button
                     variant="ghost"
                     size="xs"
-                    onClick={() => setConfirmRestore(true)}
+                    disabled={busy}
+                    title={busy ? t('linux.busy') : t('quick_properties.customize.restore_default')}
+                    onClick={openRestore}
                   >
                     {t('quick_properties.customize.restore_default')}
                   </Button>
@@ -323,10 +445,20 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
             ) : null}
           </div>
           <footer className="quick-properties-customize__footer">
-            <Button onClick={onClose}>{t('dialog.options.cancel')}</Button>
+            <Button
+              disabled={busy}
+              title={busy ? t('linux.busy') : t('dialog.options.cancel')}
+              onClick={requestClose}
+            >
+              {t('dialog.options.cancel')}
+            </Button>
             <Button
               variant="solid"
               disabled={!canEdit || busy}
+              title={busy
+                ? t('linux.busy')
+                : !canEdit ? t('quick_properties.customize.unavailable') : undefined}
+              aria-busy={busy || undefined}
               onClick={() => { void save(); }}
             >
               {t('quick_properties.customize.save')}
@@ -377,6 +509,7 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
               <button
                 type="button"
                 className="quick-properties-restore__choice"
+                ref={restoreNoRef}
                 onClick={() => setConfirmRestore(false)}
               >
                 <span className="quick-properties-restore__arrow" aria-hidden="true">→</span>
@@ -419,42 +552,60 @@ export function QuickPropertiesCustomizeDialog({ onClose }: QuickPropertiesCusto
                 icon="close"
                 size="xs"
                 label={t('dialog.options.close')}
+                disabled={busy}
+                title={busy ? t('linux.busy') : t('dialog.options.close')}
                 onClick={() => setObjectTypesOpen(false)}
               />
             </header>
             <ul className="quick-properties-object-types__list">
-              {draft.types.map(entry => (
-                <li key={entry.type}>
-                  <label className="quick-properties-customize__check">
-                    <input
-                      type="checkbox"
-                      checked={objectTypesDraft.includes(entry.type)}
-                      onChange={event => {
-                        const checked = event.target.checked;
-                        setObjectTypesDraft(previous => (
-                          checked
-                            ? [...previous, entry.type]
-                            : previous.filter(type => type !== entry.type)
-                        ));
-                      }}
-                    />
-                    <span>{typeLabel(entry.type)}</span>
-                  </label>
-                </li>
-              ))}
+              {draft.types.map((entry, index) => {
+                const label = typeLabel(entry.type);
+                return (
+                  <li key={entry.type}>
+                    <label className="quick-properties-customize__check">
+                      <input
+                        ref={index === 0 ? objectTypesFirstRef : undefined}
+                        type="checkbox"
+                        checked={objectTypesDraft.includes(entry.type)}
+                        disabled={busy}
+                        onChange={event => {
+                          const checked = event.target.checked;
+                          setObjectTypesDraft(previous => (
+                            checked
+                              ? [...previous, entry.type]
+                              : previous.filter(type => type !== entry.type)
+                          ));
+                        }}
+                      />
+                      <span title={label}>{label}</span>
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
             <footer className="quick-properties-object-types__footer">
-              <Button variant="solid" size="xs" onClick={applyObjectTypes}>
+              <Button
+                variant="solid"
+                size="xs"
+                disabled={busy}
+                title={busy ? t('linux.busy') : t('dialog.options.ok')}
+                onClick={applyObjectTypes}
+              >
                 {t('dialog.options.ok')}
               </Button>
-              <Button size="xs" onClick={() => setObjectTypesOpen(false)}>
+              <Button
+                size="xs"
+                disabled={busy}
+                title={busy ? t('linux.busy') : t('dialog.options.cancel')}
+                onClick={() => setObjectTypesOpen(false)}
+              >
                 {t('dialog.options.cancel')}
               </Button>
             </footer>
           </section>
         </div>
       ) : null}
-    </>,
+    </div>,
     document.body,
   );
 }

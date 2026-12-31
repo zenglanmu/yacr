@@ -184,9 +184,16 @@ export function sameQuickPropertiesCustomizationConfig(
   left: QuickPropertiesCustomizationConfig,
   right: QuickPropertiesCustomizationConfig,
 ): boolean {
-  const sameList = (a: readonly string[], b: readonly string[]) => (
-    a.length === b.length && a.every((key, index) => key === b[index])
-  );
+  // The host may echo a persisted list in a different order than the
+  // candidate/general order this dialog writes. Membership is what the
+  // configuration means (the palette always re-orders rows by the full view),
+  // so compare sorted copies instead of the raw array positions.
+  const sameList = (a: readonly string[], b: readonly string[]) => {
+    if (a.length !== b.length) return false;
+    const sortedA = [...a].sort();
+    const sortedB = [...b].sort();
+    return sortedA.every((key, index) => key === sortedB[index]);
+  };
   if (!sameList(left.general, right.general)) return false;
   const leftTypes = Object.keys(left.types).sort();
   const rightTypes = Object.keys(right.types).sort();
