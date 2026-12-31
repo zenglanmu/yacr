@@ -219,9 +219,13 @@ export function resetToolPalettesView(): void {
 // rather than assumed.
 // ---------------------------------------------------------------------------
 
-/** The draft the dialog edits: a copy of the applied state it opened on. */
+/**
+ * The draft the dialog edits: the applied state coerced into the three closed
+ * lists, so a malformed seed cannot leave the slider or the labels without a
+ * real stop (the valid case is still a fresh copy of the applied state).
+ */
 export function viewOptionsDraft(applied: ToolPalettesViewState): ToolPalettesViewState {
-  return Object.freeze({ style: applied.style, size: applied.size, applyTo: applied.applyTo });
+  return normalizeViewState(applied);
 }
 
 /** Whether the draft differs from what is currently applied (OK is meaningful). */

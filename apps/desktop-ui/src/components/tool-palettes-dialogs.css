@@ -96,12 +96,16 @@
   min-width: 0;
 }
 .tool-palettes-dialog__label {
+  min-width: 0;
+  max-width: 100%;
   padding: 0;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 10.5px;
   font-weight: 400;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tool-palettes-dialog__control {
   min-width: 0;
@@ -115,6 +119,9 @@
   font-family: var(--font-ui);
   font-size: 11px;
   line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tool-palettes-dialog__control:focus-visible {
   outline: 1px solid var(--accent);
@@ -129,17 +136,24 @@
 }
 .tool-palettes-dialog__slider {
   width: 100%;
+  min-height: 22px;
   margin: 0;
   accent-color: var(--accent);
 }
 .tool-palettes-dialog__ticks {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px;
+  min-width: 0;
   color: var(--text-muted);
   font-family: var(--font-ui);
   font-size: 9.5px;
   line-height: 1.2;
+}
+.tool-palettes-dialog__tick {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .tool-palettes-dialog__tick.is-active {
   color: var(--text);
@@ -169,6 +183,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  min-height: 22px;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
@@ -211,6 +226,7 @@
 }
 .tool-palettes-dialog__prop > span:first-child { color: var(--text-muted); }
 .tool-palettes-dialog__prop > span:last-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -251,6 +267,7 @@
   font-family: var(--font-ui);
   font-size: 10px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 /* Host refusal shown in place: the dialog stays open with its draft when the
    write cannot be confirmed, so the error is part of the form rather than a

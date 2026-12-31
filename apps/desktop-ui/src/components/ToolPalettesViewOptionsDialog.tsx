@@ -21,7 +21,7 @@
 // snapshot omits the preference (an older host), `hostPersists` is false and
 // the commit stays session-only — the OK tooltip says so instead of pretending
 // the choice was saved.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './primitives.tsx';
 import { ToolPalettesDialogShell } from './ToolPalettesDialogShell.tsx';
 import { useI18n } from '../context.ts';
@@ -107,23 +107,28 @@ export function ToolPalettesViewOptionsDialog({
    * and the title-bar close, so guarding this one callback keeps all three from
    * abandoning a commit whose host result has not arrived yet.
    */
-  function requestClose(): void {
+  const requestClose = useCallback((): void => {
     if (!busy.current) onClose();
-  }
+  }, [onClose]);
 
   function setStyle(style: ToolPalettesViewStyle): void {
+    if (busy.current) return;
     setError(null);
     setDraft(current => ({ ...current, style }));
   }
 
   function setSize(index: number): void {
+    if (busy.current) return;
     const size = TOOL_PALETTES_IMAGE_SIZES[index];
     if (size === undefined) return;
     setError(null);
     setDraft(current => ({ ...current, size }));
   }
 
-  function setApplyTo(applyTo: ToolPalettesApplyTo): void {
+  function setApplyTo(value: string): void {
+    if (busy.current) return;
+    const applyTo = TOOL_PALETTES_APPLY_TO.find(item => item === value);
+    if (applyTo === undefined) return;
     setError(null);
     setDraft(current => ({ ...current, applyTo }));
   }
@@ -169,14 +174,20 @@ export function ToolPalettesViewOptionsDialog({
             ref={okRef}
             variant="solid"
             size="sm"
-            title={okTitle}
+            title={pending ? t('linux.busy') : okTitle}
             disabled={pending}
             aria-busy={pending}
             onClick={() => { void submit(); }}
           >
             {t('toolpalettes.view.ok')}
           </Button>
-          <Button variant="ghost" size="sm" disabled={pending} onClick={requestClose}>
+          <Button
+            variant="ghost"
+            size="sm"
+            title={pending ? t('linux.busy') : t('toolpalettes.view.cancel')}
+            disabled={pending}
+            onClick={requestClose}
+          >
             {t('toolpalettes.view.cancel')}
           </Button>
         </>
@@ -197,7 +208,11 @@ export function ToolPalettesViewOptionsDialog({
           ) : null}
         </div>
         <div className="tool-palettes-dialog__field">
-          <label className="tool-palettes-dialog__label" htmlFor="tool-palettes-view-size">
+          <label
+            className="tool-palettes-dialog__label"
+            htmlFor="tool-palettes-view-size"
+            title={t('toolpalettes.view.image_size')}
+          >
             {t('toolpalettes.view.image_size')}
           </label>
           <input
@@ -208,6 +223,7 @@ export function ToolPalettesViewOptionsDialog({
             max={TOOL_PALETTES_IMAGE_SIZES.length - 1}
             step={1}
             value={sizeIndex}
+            disabled={pending}
             aria-valuetext={t(SIZE_LABEL_KEYS[draft.size])}
             onChange={event => setSize(Number(event.currentTarget.value))}
           />
@@ -218,6 +234,7 @@ export function ToolPalettesViewOptionsDialog({
                 className={['tool-palettes-dialog__tick', size === draft.size ? 'is-active' : '']
                   .filter(Boolean).join(' ')}
                 data-px={TOOL_PALETTES_ICON_PX[size]}
+                title={t(SIZE_LABEL_KEYS[size])}
               >
                 {t(SIZE_LABEL_KEYS[size])}
               </span>
@@ -227,14 +244,21 @@ export function ToolPalettesViewOptionsDialog({
       </div>
 
       <fieldset className="tool-palettes-view__styles">
-        <legend className="tool-palettes-dialog__label">{t('toolpalettes.view.style')}</legend>
+        <legend className="tool-palettes-dialog__label" title={t('toolpalettes.view.style')}>
+          {t('toolpalettes.view.style')}
+        </legend>
         {TOOL_PALETTES_VIEW_STYLES.map(style => (
-          <label key={style} className="tool-palettes-dialog__radio">
+          <label
+            key={style}
+            className="tool-palettes-dialog__radio"
+            title={t(STYLE_LABEL_KEYS[style])}
+          >
             <input
               type="radio"
               name="tool-palettes-view-style"
               value={style}
               checked={draft.style === style}
+              disabled={pending}
               onChange={() => setStyle(style)}
             />
             {t(STYLE_LABEL_KEYS[style])}
@@ -243,14 +267,19 @@ export function ToolPalettesViewOptionsDialog({
       </fieldset>
 
       <div className="tool-palettes-dialog__field">
-        <label className="tool-palettes-dialog__label" htmlFor="tool-palettes-view-apply-to">
+        <label
+          className="tool-palettes-dialog__label"
+          htmlFor="tool-palettes-view-apply-to"
+          title={t('toolpalettes.view.apply_to')}
+        >
           {t('toolpalettes.view.apply_to')}
         </label>
         <select
           id="tool-palettes-view-apply-to"
           className="tool-palettes-dialog__control"
           value={draft.applyTo}
-          onChange={event => setApplyTo(event.currentTarget.value as ToolPalettesApplyTo)}
+          disabled={pending}
+          onChange={event => setApplyTo(event.currentTarget.value)}
         >
           {TOOL_PALETTES_APPLY_TO.map(applyTo => (
             <option key={applyTo} value={applyTo}>{t(APPLY_TO_LABEL_KEYS[applyTo])}</option>
