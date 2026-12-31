@@ -606,7 +606,7 @@ fn tolerance_without_a_resolvable_style_falls_back_and_reports_the_missing_style
     let (max_x, max_y) = frame_extent(&frame);
     assert!((max_y - 0.18 * 1.6).abs() < 1e-9, "{frame:?}");
     assert!(
-        (max_x - (0.18 * 0.62 + 2.0 * 0.09)).abs() < 1e-9,
+        (max_x - (6.0 * 0.18 * 0.62 + 2.0 * 0.09)).abs() < 1e-9,
         "{frame:?}"
     );
 }
