@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use std::io::Cursor;
 
 #[test]
 pub(crate) fn export_writes_the_clip_chain_so_an_imported_clip_round_trips() {
@@ -216,4 +217,316 @@ pub(crate) fn a_backwards_depth_pair_is_reported_and_not_stored() {
         "the loss is named: {:?}",
         diagnostic_codes(&drawing)
     );
+}
+
+// ---- inverted clips (XCLIP INVERT) ----
+/// A domain database with a named block and one clipped model-space reference
+/// at (10, 20) whose clip is `clip` (the caller passes an inverted one).
+fn inverted_clip_database(clip: BlockClip) -> cad_db::DrawingDatabase {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_style(Style {
+            id: StyleId(0),
+            name: "Standard".into(),
+            resource_keys: Vec::new(),
+        })
+        .unwrap();
+    builder
+        .insert_block(BlockDefinition {
+            id: BlockId(1),
+            entities: vec![EntityId(2)],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    builder
+        .set_block_metadata(
+            BlockId(1),
+            "WINDOW",
+            Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        )
+        .unwrap();
+    builder
+        .insert_entity(inverted_db_entity(
+            2,
+            SemanticGeometry::Line {
+                start: Point3 {
+                    x: -5.0,
+                    y: -5.0,
+                    z: 0.0,
+                },
+                end: Point3 {
+                    x: 5.0,
+                    y: 5.0,
+                    z: 0.0,
+                },
+            },
+            SpaceId::Block(BlockId(1)),
+            0,
+        ))
+        .unwrap();
+    builder
+        .insert_entity(inverted_db_entity(
+            1,
+            SemanticGeometry::Insert {
+                block: BlockId(1),
+                transform: Transform3::translation(Point3 {
+                    x: 10.0,
+                    y: 20.0,
+                    z: 0.0,
+                }),
+                attributes: Vec::new(),
+            },
+            SpaceId::Model,
+            0,
+        ))
+        .unwrap();
+    builder
+        .set_entity_render_attributes(
+            EntityId(1),
+            EntityRenderAttributes {
+                clip: Some(clip),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    builder.finish().unwrap()
+}
+fn inverted_db_entity(
+    id: u128,
+    geometry: SemanticGeometry,
+    space: SpaceId,
+    draw_order: i64,
+) -> DbEntity {
+    DbEntity {
+        object: DbObject {
+            id: ObjectId(id),
+            type_key: "test".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(id),
+        layer: LayerId(0),
+        space,
+        geometry,
+        draw_order,
+    }
+}
+fn export_dxf(database: &cad_db::DrawingDatabase) -> (Vec<u8>, crate::export::ExportReport) {
+    crate::export::export(&crate::export::ExportRequest {
+        database,
+        document_id: DocumentId(1),
+        space: crate::export::ExportSpace::Model,
+        format: crate::export::ExportFormat::DxfText,
+        acis_version: AcisVersion::default(),
+        dxf_target: DxfTarget::default(),
+        limits: crate::export::ExportLimits::default(),
+        units: None,
+    })
+    .expect("the drawing exports")
+}
+fn spatial_filter_handle(document: &acadrust::CadDocument) -> acadrust::types::Handle {
+    document
+        .objects
+        .iter()
+        .find_map(|(handle, object)| match object {
+            acadrust::objects::ObjectType::SpatialFilter(_) => Some(*handle),
+            _ => None,
+        })
+        .expect("the exported SPATIAL_FILTER")
+}
+fn spatial_boundary_points(
+    document: &acadrust::CadDocument,
+    filter: acadrust::types::Handle,
+) -> Vec<acadrust::types::Vector2> {
+    match document.objects.get(&filter) {
+        Some(acadrust::objects::ObjectType::SpatialFilter(spatial)) => {
+            spatial.boundary_points.clone()
+        }
+        _ => panic!("no SPATIAL_FILTER at {filter:?}"),
+    }
+}
+/// The exported text carries the filter chain and the round-trip record.
+fn assert_inverted_chain_written(bytes: &[u8]) {
+    let text = std::str::from_utf8(bytes).expect("ASCII DXF is valid UTF-8");
+    for marker in [
+        "INSERT",
+        "SPATIAL_FILTER",
+        "ACAD_FILTER",
+        "SPATIAL",
+        "ACAD_XREC_ROUNDTRIP",
+        "ACAD_INVERTEDCLIP_ROUNDTRIP",
+        "ACAD_INVERTEDCLIP_ROUNDTRIP_COMPARE",
+    ] {
+        assert!(
+            text.contains(marker),
+            "the chain and round-trip record are written: missing {marker}"
+        );
+    }
+}
+/// Export the domain database, check the report and acadrust's own read-back,
+/// then return the bytes for the connector's reimport.
+fn export_inverted_and_check_acadrust(
+    database: &cad_db::DrawingDatabase,
+    drawn: &[[f64; 2]],
+) -> Vec<u8> {
+    let (bytes, report) = export_dxf(database);
+    assert!(
+        report
+            .entries
+            .iter()
+            .all(|entry| entry.code != "export.xclip_clip_dropped"
+                && entry.code != "export.xclip_depth_dropped"),
+        "the inverted clip is written: {:?}",
+        report.entries
+    );
+    assert_inverted_chain_written(&bytes);
+
+    // acadrust itself reads the clip as inverted: the drawn boundary in the
+    // filter's boundary coordinates (block-local + the reference's (10, 20)),
+    // and the comparison list equal to the filter's stored boundary.
+    let document = acadrust::DxfReader::from_reader(Cursor::new(bytes.clone()))
+        .expect("the exported DXF parses")
+        .read()
+        .expect("the exported DXF reads");
+    let filter = spatial_filter_handle(&document);
+    let inverted = document
+        .inverted_clip(filter)
+        .expect("acadrust reads the inverted clip from the round-trip record");
+    assert_eq!(inverted.boundary.len(), drawn.len());
+    for (record_point, vertex) in inverted.boundary.iter().zip(drawn) {
+        let (x, y) = (vertex[0] + 10.0, vertex[1] + 20.0);
+        assert!(
+            (record_point.x - x).abs() < 1e-9 && (record_point.y - y).abs() < 1e-9,
+            "the record's drawn point is ({}, {}), expected ({x}, {y})",
+            record_point.x,
+            record_point.y
+        );
+    }
+    assert_eq!(
+        inverted.stored,
+        spatial_boundary_points(&document, filter),
+        "the compare list is a copy of the filter's boundary"
+    );
+    assert!(
+        inverted.stored.len() > inverted.boundary.len(),
+        "the stored boundary is the kept frame-with-hole polygon, not the drawn ring"
+    );
+    bytes
+}
+#[test]
+pub(crate) fn an_inverted_rectangle_clip_round_trips_through_the_roundtrip_record() {
+    let clip = BlockClip::new(vec![[-2.0, -1.0], [3.0, 4.0]], false, true);
+    let database = inverted_clip_database(clip.clone());
+    let bytes = export_inverted_and_check_acadrust(&database, &clip.vertices);
+
+    let reimported = import_bytes(bytes);
+    let after = model_insert_clip(&reimported).expect("the inverted clip is read back");
+    assert!(!after.inside, "inside = false survives export → import");
+    assert_eq!(
+        after.vertices, clip.vertices,
+        "the drawn rectangle boundary is what the stored vertex list holds"
+    );
+    assert!(after.visible);
+    assert!(
+        !diagnostic_codes(&reimported)
+            .iter()
+            .any(|code| code == "import.xclip_mode_unmodelled"),
+        "the inverted mode is read, not reported lost: {:?}",
+        diagnostic_codes(&reimported)
+    );
+}
+#[test]
+pub(crate) fn an_inverted_polygon_clip_round_trips_through_the_roundtrip_record() {
+    // A concave polygon, so the slit to the frame has to avoid the hole ring
+    // rather than leave straight from the first vertex.
+    let clip = BlockClip::new(
+        vec![[-10.0, -10.0], [10.0, -5.0], [0.0, 0.0], [5.0, 10.0]],
+        false,
+        true,
+    );
+    let database = inverted_clip_database(clip.clone());
+    let bytes = export_inverted_and_check_acadrust(&database, &clip.vertices);
+
+    let reimported = import_bytes(bytes);
+    let after = model_insert_clip(&reimported).expect("the inverted clip is read back");
+    assert!(!after.inside, "inside = false survives export → import");
+    assert_eq!(
+        after.vertices, clip.vertices,
+        "the drawn polygon boundary is what the stored vertex list holds"
+    );
+    assert!(!after.is_rect(), "four drawn points stay a polygon");
+}
+#[test]
+pub(crate) fn a_self_intersecting_inverted_boundary_is_refused_with_no_clip_written() {
+    // A bow-tie polygon cannot be the hole of the stored frame-with-hole
+    // polygon; the boundary is refused by name and the export writes no filter
+    // and no round-trip record instead of fabricating one.
+    let clip = BlockClip::new(
+        vec![[-10.0, -10.0], [10.0, 10.0], [10.0, -10.0], [-10.0, 10.0]],
+        false,
+        true,
+    );
+    let database = inverted_clip_database(clip);
+    let (bytes, report) = export_dxf(&database);
+    let dropped: Vec<&crate::export::ExportDiagnostic> = report
+        .entries
+        .iter()
+        .filter(|entry| entry.code == "export.xclip_clip_dropped")
+        .collect();
+    assert_eq!(dropped.len(), 1, "{:?}", report.entries);
+    assert!(
+        dropped[0].message.contains("intersects itself"),
+        "the reason names the self-intersection: {}",
+        dropped[0].message
+    );
+    let text = std::str::from_utf8(&bytes).expect("ASCII DXF is valid UTF-8");
+    assert!(
+        !text.contains("SPATIAL_FILTER") && !text.contains("ACAD_XREC_ROUNDTRIP"),
+        "a refused boundary writes no filter and no round-trip record"
+    );
+    assert_eq!(
+        text.matches("\r\nINSERT\r\n").count(),
+        1,
+        "the reference is still a real INSERT"
+    );
+    let reimported = import_bytes(bytes);
+    assert!(
+        model_insert_clip(&reimported).is_none(),
+        "a refused inverted boundary is not silently written as an inside one"
+    );
+}
+#[test]
+pub(crate) fn a_degenerate_inverted_rectangle_is_refused_with_no_clip_written() {
+    let clip = BlockClip::new(vec![[1.0, 2.0], [1.0, 5.0]], false, true);
+    let database = inverted_clip_database(clip);
+    let (bytes, report) = export_dxf(&database);
+    let dropped: Vec<&crate::export::ExportDiagnostic> = report
+        .entries
+        .iter()
+        .filter(|entry| entry.code == "export.xclip_clip_dropped")
+        .collect();
+    assert_eq!(dropped.len(), 1, "{:?}", report.entries);
+    assert!(
+        dropped[0].message.contains("encloses no area"),
+        "the reason names the zero-area rectangle: {}",
+        dropped[0].message
+    );
+    let text = std::str::from_utf8(&bytes).expect("ASCII DXF is valid UTF-8");
+    assert!(
+        !text.contains("SPATIAL_FILTER") && !text.contains("ACAD_XREC_ROUNDTRIP"),
+        "a refused boundary writes no filter and no round-trip record"
+    );
+    let reimported = import_bytes(bytes);
+    assert!(model_insert_clip(&reimported).is_none());
 }

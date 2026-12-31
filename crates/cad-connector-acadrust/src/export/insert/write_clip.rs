@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use crate::export::ExportFormat;
 
 /// Write `INSERT → ACAD_FILTER → SPATIAL → SPATIAL_FILTER` for one reference.
 ///
@@ -10,6 +11,17 @@ use super::*;
 /// inverse block transform maps back from — so the reader recovers exactly the
 /// stored block-local ring.
 ///
+/// A plain clip (`inside == true`) writes the drawn ring as the filter's
+/// boundary. An inverted clip (`inside == false`) writes two things: the
+/// filter's boundary is the **kept** region (the frame-with-hole polygon built
+/// by [`inverted_stored_boundary`]), and the filter's extension dictionary gets
+/// the `ACAD_XREC_ROUNDTRIP` record through
+/// `CadDocument::set_inverted_clip(filter, drawn)`, which stores the drawn ring
+/// plus a copy of the stored boundary. acadrust 0.7.0's binary DWG writer does
+/// not write the `SPATIAL_FILTER`'s extension-dictionary link, so an inverted
+/// clip is refused by name for a DWG request instead of being written as a
+/// plain clip on the stored polygon.
+///
 /// The second return value is a **depth-only** loss: the boundary was written,
 /// but `BlockClip`'s front/back distances could not be expressed as WCS lengths
 /// (the reference has no positive finite `z` scale). The caller records it as
@@ -19,16 +31,8 @@ pub(crate) fn write_clip(
     insert: Handle,
     clip: &BlockClip,
     placement: &Transform3,
+    format: ExportFormat,
 ) -> Result<(Handle, Option<String>), String> {
-    if !clip.inside {
-        return Err(
-            "the stored clip is inverted (XCLIP INVERT); acadrust 0.7.0 can write the \
-             ACAD_INVERTEDCLIP_ROUNDTRIP record, but the stored model keeps only the drawn \
-             boundary, not the complement polygon the filter's boundary points must hold, so \
-             the inverted clip cannot be written faithfully"
-                .into(),
-        );
-    }
     if clip.vertices.len() < 2 {
         return Err(format!(
             "the stored boundary has {} point(s); a rectangle needs two opposite corners and a \
@@ -57,6 +61,26 @@ pub(crate) fn write_clip(
         boundary.push(Vector2::new(point.x, point.y));
     }
 
+    // An inverted clip keeps the region outside the drawn boundary. The format
+    // has one boundary ring per filter, so the stored ring is the complement
+    // polygon (frame minus hole, joined by a slit) and the drawn ring goes to
+    // `set_inverted_clip` once the filter is in the document.
+    let stored = if clip.inside {
+        None
+    } else {
+        Some(inverted_stored_boundary(&boundary)?)
+    };
+    if stored.is_some() && format == ExportFormat::Dwg {
+        return Err(
+            "an inverted clip needs its ACAD_INVERTEDCLIP_ROUNDTRIP record in the \
+             SPATIAL_FILTER's extension dictionary; acadrust 0.7.0's binary DWG writer writes \
+             that filter without the extension-dictionary link, so the record would be orphaned \
+             and the clip would read back as a plain inside clip on the stored frame-with-hole \
+             polygon"
+                .into(),
+        );
+    }
+
     let xdict_handle = doc.allocate_handle();
     let filter_handle = doc.allocate_handle();
     let spatial_handle = doc.allocate_handle();
@@ -74,7 +98,10 @@ pub(crate) fn write_clip(
     let mut spatial = SpatialFilter::new();
     spatial.handle = spatial_handle;
     spatial.owner = filter_handle;
-    spatial.boundary_points = boundary;
+    spatial.boundary_points = match &stored {
+        Some(stored) => stored.clone(),
+        None => boundary.clone(),
+    };
     spatial.normal = Vector3::UNIT_Z;
     spatial.display_enabled = clip.visible;
     spatial.inverse_block_transform = Matrix4 { m: inverse.matrix };
@@ -99,7 +126,304 @@ pub(crate) fn write_clip(
         .insert(filter_handle, ObjectType::Dictionary(filter));
     doc.objects
         .insert(spatial_handle, ObjectType::SpatialFilter(Box::new(spatial)));
+    if !clip.inside {
+        // acadrust stores the drawn ring as `ACAD_INVERTEDCLIP_ROUNDTRIP` and a
+        // copy of the filter's boundary as `ACAD_INVERTEDCLIP_ROUNDTRIP_COMPARE`.
+        // `None` means it did nothing (the filter is not a SPATIAL_FILTER of the
+        // document, or the boundary has fewer than two points); both are ruled
+        // out above, but if it ever refuses, the chain is removed again so a
+        // refused inverted clip leaves zero writes.
+        if doc.set_inverted_clip(filter_handle, &boundary).is_none() {
+            doc.objects.remove(&xdict_handle);
+            doc.objects.remove(&filter_handle);
+            doc.objects.remove(&spatial_handle);
+            return Err(
+                "acadrust refused to record the inverted clip's drawn boundary in the \
+                 SPATIAL_FILTER's ACAD_XREC_ROUNDTRIP record"
+                    .into(),
+            );
+        }
+    }
     Ok((xdict_handle, depth_loss))
+}
+
+/// Build the stored (kept) boundary of an inverted clip from the boundary that
+/// was drawn, in the filter's boundary coordinates (the container/WCS points).
+///
+/// AutoCAD stores one boundary ring per clip; for an inverted clip that ring is
+/// the region that **stays**: a frame around the block with the drawn boundary
+/// cut out as a hole, the frame and the hole joined by a hairline slit, so a
+/// program that knows nothing of the round-trip record still clips to the right
+/// picture. acadrust's `CadDocument::set_inverted_clip` does not build that
+/// ring: it stores the drawn boundary and a copy of whatever
+/// `SpatialFilter::boundary_points` holds as the two lists of the
+/// `ACAD_XREC_ROUNDTRIP` record, and `inverted_clip` only reports the clip
+/// while that copy still equals the filter's boundary. The filter's boundary
+/// therefore has to be this polygon, and the drawn ring goes to
+/// `set_inverted_clip`.
+///
+/// `BlockClip` keeps only the drawn boundary, not a frame, so the frame is the
+/// drawn boundary's bounding box grown by its larger side: deterministic and
+/// strictly enclosing the hole on every side. The ring is the counter-clockwise
+/// outer frame (closing vertex repeated), a slit to one hole vertex, the hole
+/// ring in clockwise order (closing vertex repeated), and the slit back out as
+/// the closing edge. Outer counter-clockwise with the hole clockwise leaves the
+/// right region under both the even-odd and the non-zero winding rule.
+///
+/// Shapes with no faithful polygon are refused by name instead of fabricated: a
+/// degenerate zero-area ring, a self-intersecting or folding ring, and a ring
+/// from which no straight slit to the frame stays outside the hole.
+fn inverted_stored_boundary(drawn: &[Vector2]) -> Result<Vec<Vector2>, String> {
+    let points: Vec<[f64; 2]> = drawn.iter().map(|p| [p.x, p.y]).collect();
+    let ring = if points.len() == 2 {
+        rectangle_ring(points[0], points[1])?
+    } else {
+        normalized_polygon_ring(&points)?
+    };
+    let (min_x, max_x, min_y, max_y) = bounds(&ring);
+    let extent = (max_x - min_x).max(max_y - min_y);
+    if !extent.is_finite() || extent <= 0.0 {
+        return Err(format!(
+            "the drawn boundary has no extent (x {min_x}..{max_x}, y {min_y}..{max_y}), so no \
+             frame around it can be built"
+        ));
+    }
+    let margin = extent;
+    let corners = [
+        [min_x - margin, min_y - margin],
+        [max_x + margin, min_y - margin],
+        [max_x + margin, max_y + margin],
+        [min_x - margin, max_y + margin],
+    ];
+    let (corner_index, hole_start) = slit_endpoints(&corners, &ring).ok_or_else(|| {
+        "no straight slit from the frame to a vertex of the drawn boundary stays outside the \
+         boundary ring"
+            .to_string()
+    })?;
+    let n = ring.len();
+    let mut stored = Vec::with_capacity(n + 6);
+    {
+        let mut push = |point: [f64; 2]| stored.push(Vector2::new(point[0], point[1]));
+        // The outer frame, counter-clockwise, closed at the corner the slit leaves.
+        for step in 0..=4 {
+            push(corners[(corner_index + step) % 4]);
+        }
+        // The slit to the hole, the hole clockwise, closed at its slit vertex; the
+        // closing edge of the ring is the slit back out.
+        for step in 0..n {
+            push(ring[(hole_start + n - step) % n]);
+        }
+        push(ring[hole_start]);
+    }
+    Ok(stored)
+}
+
+/// The frame corner and the hole vertex a slit can join without crossing the
+/// hole ring: the first pair, in frame-corner then ring order, whose segment
+/// touches the ring only at its hole vertex.
+fn slit_endpoints(corners: &[[f64; 2]; 4], ring: &[[f64; 2]]) -> Option<(usize, usize)> {
+    let n = ring.len();
+    for corner_index in 0..4 {
+        let corner = corners[corner_index];
+        for hole_start in 0..n {
+            let hole = ring[hole_start];
+            let clear = ring.iter().enumerate().all(|(index, vertex)| {
+                index == hole_start || !point_on_segment(*vertex, corner, hole)
+            }) && (0..n).all(|index| {
+                let next = (index + 1) % n;
+                if index == hole_start || next == hole_start {
+                    // These edges meet the hole at the slit's own vertex.
+                    return true;
+                }
+                !segments_intersect(corner, hole, ring[index], ring[next])
+            });
+            if clear {
+                return Some((corner_index, hole_start));
+            }
+        }
+    }
+    None
+}
+
+/// A two-point rectangle as a counter-clockwise ring of its four corners.
+fn rectangle_ring(a: [f64; 2], b: [f64; 2]) -> Result<Vec<[f64; 2]>, String> {
+    let (min_x, max_x) = (a[0].min(b[0]), a[0].max(b[0]));
+    let (min_y, max_y) = (a[1].min(b[1]), a[1].max(b[1]));
+    let extent = (max_x - min_x).max(max_y - min_y);
+    if !extent.is_finite() || extent <= 0.0 {
+        return Err(format!(
+            "the drawn rectangle ({}, {})..({}, {}) encloses no area, so it makes no hole",
+            a[0], a[1], b[0], b[1]
+        ));
+    }
+    Ok(vec![
+        [min_x, min_y],
+        [max_x, min_y],
+        [max_x, max_y],
+        [min_x, max_y],
+    ])
+}
+
+/// Normalize a drawn polygon ring: drop repeated closing and adjacent points,
+/// refuse a ring that is not a simple polygon with area, and orient it
+/// counter-clockwise.
+fn normalized_polygon_ring(points: &[[f64; 2]]) -> Result<Vec<[f64; 2]>, String> {
+    let mut ring: Vec<[f64; 2]> = Vec::with_capacity(points.len());
+    for &point in points {
+        if !point[0].is_finite() || !point[1].is_finite() {
+            return Err("the drawn boundary has a non-finite point".into());
+        }
+        if ring.last() != Some(&point) {
+            ring.push(point);
+        }
+    }
+    while ring.len() > 1 && ring.first() == ring.last() {
+        ring.pop();
+    }
+    if ring.len() < 3 {
+        return Err(format!(
+            "the drawn boundary has {} distinct point(s) after repeated closing and adjacent \
+             points are removed; an inverted polygon clip needs at least three",
+            ring.len()
+        ));
+    }
+    let n = ring.len();
+    for i in 0..n {
+        let previous = ring[(i + n - 1) % n];
+        let current = ring[i];
+        let next = ring[(i + 1) % n];
+        let incoming = sub(current, previous);
+        let outgoing = sub(next, current);
+        let scale = incoming[0]
+            .abs()
+            .max(incoming[1].abs())
+            .max(outgoing[0].abs())
+            .max(outgoing[1].abs())
+            .max(1.0);
+        if cross(incoming, outgoing).abs() <= 1e-12 * scale * scale && dot(incoming, outgoing) < 0.0
+        {
+            return Err(format!(
+                "the drawn boundary folds back on itself at vertex {i} ({current:?}), so it is \
+                 not a simple polygon ring"
+            ));
+        }
+    }
+    for i in 0..n {
+        let a = ring[i];
+        let b = ring[(i + 1) % n];
+        for j in (i + 1)..n {
+            if j == i + 1 || (i == 0 && j == n - 1) {
+                continue;
+            }
+            let c = ring[j];
+            let d = ring[(j + 1) % n];
+            if segments_intersect(a, b, c, d) {
+                return Err(format!(
+                    "the drawn boundary intersects itself between edges {i} and {j}, so the hole \
+                     of an inverted clip is not a simple polygon ring"
+                ));
+            }
+        }
+    }
+    let (min_x, max_x, min_y, max_y) = bounds(&ring);
+    let extent = (max_x - min_x).max(max_y - min_y);
+    let area = signed_area(&ring);
+    if !extent.is_finite()
+        || extent <= 0.0
+        || !area.is_finite()
+        || area.abs() <= 1e-12 * extent * extent
+    {
+        return Err(format!(
+            "the drawn boundary encloses no area (signed area {area}), so it makes no hole"
+        ));
+    }
+    if area < 0.0 {
+        ring.reverse();
+    }
+    Ok(ring)
+}
+
+fn bounds(ring: &[[f64; 2]]) -> (f64, f64, f64, f64) {
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for point in ring {
+        min_x = min_x.min(point[0]);
+        max_x = max_x.max(point[0]);
+        min_y = min_y.min(point[1]);
+        max_y = max_y.max(point[1]);
+    }
+    (min_x, max_x, min_y, max_y)
+}
+
+fn signed_area(ring: &[[f64; 2]]) -> f64 {
+    let n = ring.len();
+    (0..n)
+        .map(|index| {
+            let a = ring[index];
+            let b = ring[(index + 1) % n];
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        / 2.0
+}
+
+fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+fn cross(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+
+/// Whether `p` lies on the closed segment `a`–`b`, within a coordinate-relative
+/// tolerance so a joint written through a file still counts as touching.
+fn point_on_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> bool {
+    let ab = sub(b, a);
+    let ap = sub(p, a);
+    let scale = ab[0].abs().max(ab[1].abs()).max(1.0);
+    if cross(ab, ap).abs() > 1e-12 * scale * scale {
+        return false;
+    }
+    let length_squared = dot(ab, ab);
+    if length_squared <= 0.0 {
+        return false;
+    }
+    let t = dot(ap, ab) / length_squared;
+    (-1e-12..=1.0 + 1e-12).contains(&t)
+}
+
+/// Whether two closed segments meet anywhere (crossing, touching or overlapping).
+fn segments_intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+    let ab = sub(b, a);
+    let cd = sub(d, c);
+    let scale = ab[0]
+        .abs()
+        .max(ab[1].abs())
+        .max(cd[0].abs())
+        .max(cd[1].abs())
+        .max(1.0);
+    let tolerance = 1e-12 * scale * scale;
+    let o1 = cross(ab, sub(c, a));
+    let o2 = cross(ab, sub(d, a));
+    let o3 = cross(cd, sub(a, c));
+    let o4 = cross(cd, sub(b, c));
+    let straddle =
+        |p: f64, q: f64| (p > tolerance && q < -tolerance) || (p < -tolerance && q > tolerance);
+    if straddle(o1, o2) && straddle(o3, o4) {
+        return true;
+    }
+    point_on_segment(c, a, b)
+        || point_on_segment(d, a, b)
+        || point_on_segment(a, c, d)
+        || point_on_segment(b, c, d)
 }
 /// Convert a stored block-local depth band into the WCS distances the filter
 /// carries, or name why the format cannot carry them.

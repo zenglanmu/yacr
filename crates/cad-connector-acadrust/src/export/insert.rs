@@ -60,9 +60,13 @@
 //!   distance without a flag. A reference with no positive finite `z` scale has
 //!   no such length: the boundary is still written and the depth-only loss is
 //!   reported (`export.xclip_depth_dropped`), never invented;
-//! * an **inverted** clip (`inside == false`) is refused by name: the format has
-//!   no clip-mode field, so an inverted boundary cannot be told apart from an
-//!   inside one;
+//! * an **inverted** clip (`inside == false`) is written as a plain
+//!   `SPATIAL_FILTER` whose boundary is the kept frame-with-hole polygon plus
+//!   the `ACAD_XREC_ROUNDTRIP` record naming the drawn boundary
+//!   (`CadDocument::set_inverted_clip`); a binary DWG request is refused by
+//!   name because acadrust 0.7.0's DWG writer does not write the filter's
+//!   extension-dictionary link, and a drawn shape with no faithful polygon
+//!   (degenerate or self-intersecting) is refused by name with zero writes;
 //! * a reference that is exploded (any reason above) has nowhere to attach the
 //!   chain, so its clip is reported with `export.xclip_clip_dropped`.
 

@@ -82,7 +82,7 @@ pub(crate) fn emit_insert(
     }
 
     if let Some(clip) = ctx.database.entity_render_attributes(entity.id).clip {
-        match write_clip(doc, handle, &clip, placement) {
+        match write_clip(doc, handle, &clip, placement, ctx.format) {
             Ok((xdict, depth_loss)) => {
                 insert.common.xdictionary_handle = Some(xdict);
                 if let Some(reason) = depth_loss {
