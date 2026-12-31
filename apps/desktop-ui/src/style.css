@@ -356,6 +356,146 @@ button, input, select { font: inherit; color: inherit; }
 .ui-icon-button.ui-button--xs { width: 18px; }
 .ui-button__trailing { display: inline-flex; opacity: .8; }
 
+/* Color-icon state rules (begin) -----------------------------------------
+ * The shared chrome glyphs paint their own fills and strokes, so a control's
+ * `color` no longer reaches the artwork. These rules talk to the glyph
+ * directly and leave every box metric alone: disabled glyphs flatten and
+ * dim, hover lifts brightness/saturation, a press settles and shrinks, and a
+ * toggled/selected/open glyph keeps an accent halo. The halo survives a
+ * selected control that is also disabled, so the two states never collapse
+ * into the same picture. Only explicit-paint glyphs match (`fill`/`stroke`
+ * starting with `#`); monochrome `currentColor` glyphs keep their old
+ * color-driven treatment. No new colour, box rule or external asset is
+ * introduced here.
+ */
+.ui-button:hover .icon:has([fill^="#"], [stroke^="#"]),
+.ui-icon-button:hover .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button:hover .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button:hover .icon:has([fill^="#"], [stroke^="#"]),
+.navdock__toggle:hover .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row:hover .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu-item:hover .icon:has([fill^="#"], [stroke^="#"]),
+.context-menu__item:hover .icon:has([fill^="#"], [stroke^="#"]),
+.layout-tab:hover .icon:has([fill^="#"], [stroke^="#"]),
+.status-toggle:hover .icon:has([fill^="#"], [stroke^="#"]),
+button:hover .icon:has([fill^="#"], [stroke^="#"]) {
+  filter: brightness(1.1) saturate(1.08);
+}
+
+.ui-button:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ui-icon-button:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-icon-button[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.navdock__toggle:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu-item.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu-item:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.context-menu__item.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.context-menu__item[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.layout-tab.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.layout-tab:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.status-toggle.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.status-toggle:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]) {
+  opacity: .45;
+  filter: grayscale(.35);
+}
+
+/* The disabled menu row already lowers its whole content to .55; keep the
+   glyph's own share at the same combined strength instead of dimming twice. */
+.ribbon-menu__row.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]) {
+  opacity: .82;
+}
+
+.ui-button.is-active .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button.is-on .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button[aria-pressed="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button[aria-checked="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button--chip.is-on .icon:has([fill^="#"], [stroke^="#"]),
+.ui-icon-button--active .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button.is-active .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button.is-on .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button[aria-pressed="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button.is-on .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button[aria-pressed="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row.is-active .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row[aria-checked="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row[aria-expanded="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu-item.is-active .icon:has([fill^="#"], [stroke^="#"]),
+.context-menu__item.is-active .icon:has([fill^="#"], [stroke^="#"]),
+.context-menu__item[aria-checked="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.layout-tab.is-active .icon:has([fill^="#"], [stroke^="#"]),
+.status-toggle.is-on .icon:has([fill^="#"], [stroke^="#"]),
+button.is-active .icon:has([fill^="#"], [stroke^="#"]),
+button.is-on .icon:has([fill^="#"], [stroke^="#"]),
+button.is-selected .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-pressed="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-checked="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-selected="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-expanded="true"] .icon:has([fill^="#"], [stroke^="#"]) {
+  filter: brightness(1.06) saturate(1.12) drop-shadow(0 0 1px var(--focus));
+}
+
+.ui-button:active:not(:disabled):not([aria-disabled="true"]) .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button:active:not(:disabled):not([aria-disabled="true"]) .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button:active:not(:disabled):not([aria-disabled="true"]) .icon:has([fill^="#"], [stroke^="#"]),
+.navdock__toggle:active .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row:active:not(.is-disabled) .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu-item:active:not(:disabled) .icon:has([fill^="#"], [stroke^="#"]),
+.context-menu__item:active:not([aria-disabled="true"]) .icon:has([fill^="#"], [stroke^="#"]),
+.layout-tab:active:not(:disabled) .icon:has([fill^="#"], [stroke^="#"]),
+button:active:not(:disabled):not([aria-disabled="true"]) .icon:has([fill^="#"], [stroke^="#"]) {
+  filter: brightness(.9) saturate(1.06);
+  transform: scale(.94);
+}
+
+.ui-button.is-active:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button.is-active[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button.is-on:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button.is-on[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button[aria-pressed="true"]:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button[aria-pressed="true"][aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button[aria-checked="true"]:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button[aria-checked="true"][aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ui-button--chip.is-on:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-icon-button--active:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ui-icon-button--active[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button.is-active:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button.is-active[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button[aria-pressed="true"]:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-button[aria-pressed="true"][aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button.is-on:disabled .icon:has([fill^="#"], [stroke^="#"]),
+.navrail__button.is-on[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row.is-active.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.ribbon-menu__row.is-active[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.context-menu__item.is-active[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+.layout-tab.is-active.is-disabled .icon:has([fill^="#"], [stroke^="#"]),
+.status-toggle.is-on:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button.is-active:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button.is-active[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button.is-on:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button.is-on[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button.is-selected:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button.is-selected[aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-pressed="true"]:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-pressed="true"][aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-checked="true"]:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-checked="true"][aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-selected="true"]:disabled .icon:has([fill^="#"], [stroke^="#"]),
+button[aria-selected="true"][aria-disabled="true"] .icon:has([fill^="#"], [stroke^="#"]) {
+  opacity: .65;
+  filter: grayscale(.15) brightness(1.05) saturate(1.06) drop-shadow(0 0 1px var(--focus));
+}
+/* Color-icon state rules (end) */
+
 /* Title / QAT row -------------------------------------------------------- */
 /* AutoCAD's top row: a distinct application-menu button at the far left, the
    grouped Quick Access Toolbar beside it, the title/brand, and a quiet cluster
