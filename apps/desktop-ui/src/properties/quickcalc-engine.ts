@@ -61,8 +61,13 @@ interface IdentToken {
 
 type Token = number | Operator | IdentToken;
 
-const NUMBER_RE = /^(?:\d+(?:\.\d*)?|\.\d+)/;
+// A signed exponent is accepted so a formatted result (`1e+30`, `1e-7`) can be
+// fed back as an operand. A bare `e` without a sign stays Euler's number and
+// `3e2` stays malformed — that is the base engine's pinned contract.
+const NUMBER_RE = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]\d+)?/;
 const IDENT_RE = /^\$?[A-Za-z_][A-Za-z0-9_]*/;
+/** Deepest nesting the recursive-descent parser accepts before refusing. */
+const MAX_PARSE_DEPTH = 256;
 
 /** Tokenize the expression; `null` when it contains an unreadable character. */
 function tokenize(text: string): Token[] | null {
@@ -144,6 +149,7 @@ export function evaluateExpression(
   const tokens = tokenize(text);
   if (!tokens || tokens.length === 0) return null;
   let at = 0;
+  let depth = 0;
 
   function push(value: number): number | null {
     return Number.isFinite(value) ? value : null;
@@ -154,7 +160,8 @@ export function evaluateExpression(
     if (token === undefined) return null;
     if (typeof token === 'number') {
       at += 1;
-      return token;
+      // A literal long enough to overflow `Number()` is not a finite result.
+      return push(token);
     }
     if (typeof token === 'string') {
       if (token !== '(') return null;
@@ -192,14 +199,23 @@ export function evaluateExpression(
   }
 
   function unary(): number | null {
-    const token = tokens![at];
-    if (token === '+' || token === '-') {
-      at += 1;
-      const operand = unary();
-      if (operand === null) return null;
-      return token === '-' ? -operand : operand;
+    // Every kind of nesting (parentheses, function calls, powers and unary
+    // chains) re-enters `unary`, so one guard here stops a pasted expression
+    // from overflowing the JS stack and crashing the render.
+    if (depth >= MAX_PARSE_DEPTH) return null;
+    depth += 1;
+    try {
+      const token = tokens![at];
+      if (token === '+' || token === '-') {
+        at += 1;
+        const operand = unary();
+        if (operand === null) return null;
+        return token === '-' ? -operand : operand;
+      }
+      return power();
+    } finally {
+      depth -= 1;
     }
-    return power();
   }
 
   function term(): number | null {
@@ -350,7 +366,11 @@ function currentNumber(state: CalcState, bindings?: CalcBindings): number | null
 /** Add the current result to memory (`M+`) with variable-aware evaluation. */
 export function memoryAddCalc(state: CalcState, bindings?: CalcBindings): CalcState {
   const current = currentNumber(state, bindings);
-  return current === null ? state : { ...state, memory: state.memory + current };
+  if (current === null) return state;
+  const next = state.memory + current;
+  // Never let the register become Infinity/NaN: the M indicator and MR would
+  // otherwise display/recall an empty, non-finite value.
+  return Number.isFinite(next) ? { ...state, memory: next } : state;
 }
 
 /** Replace memory with the current result (`MS`); no number is a no-op. */

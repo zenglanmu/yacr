@@ -4071,7 +4071,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .quickcalc-window__title .icon { color: var(--accent-text); }
 .quickcalc__angle {
-  flex: 0 0 auto; height: 20px; min-width: 34px; padding: 0 5px;
+  flex: 0 0 auto; height: 22px; min-width: 34px; padding: 0 5px;
   background: var(--field); border: 1px solid var(--line-soft); border-radius: 2px;
   color: var(--text-dim);
   font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .4px;
@@ -4080,10 +4080,15 @@ button, input, select { font: inherit; color: inherit; }
 }
 .quickcalc__angle:hover { border-color: var(--line); color: var(--text); }
 .quickcalc__angle:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
-.quickcalc-window__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px; }
-.quickcalc { display: flex; flex-direction: column; gap: 6px; }
+.quickcalc-window__body {
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  padding: 8px;
+}
+.quickcalc { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .quickcalc__toolbar {
-  display: flex; align-items: center; gap: 2px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  min-width: 0;
   min-height: 26px; padding: 2px 2px 3px;
   border-bottom: 1px solid var(--line);
 }
@@ -4105,7 +4110,7 @@ button, input, select { font: inherit; color: inherit; }
 .quickcalc__mode-label { color: var(--text-dim); font-size: 10.5px; }
 .quickcalc__more-less {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 18px; padding: 0;
+  width: 22px; height: 22px; padding: 0;
   background: transparent; border: 0; color: var(--text-dim); cursor: pointer;
 }
 .quickcalc__more-less:hover { color: var(--text); }
@@ -4179,7 +4184,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .quickcalc__section-toggle {
   display: inline-flex; align-items: center; gap: 5px;
-  flex: 1 1 auto; min-width: 0; height: 20px; padding: 0;
+  flex: 1 1 auto; min-width: 0; height: 22px; padding: 0;
   background: transparent; border: 0; color: var(--text); cursor: pointer; text-align: left;
 }
 .quickcalc__section-toggle:hover .quickcalc__section-title { color: var(--accent-text); }
@@ -4204,7 +4209,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 .quickcalc__history-item {
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  width: 100%; padding: 3px 6px;
+  width: 100%; min-width: 0; min-height: 22px; padding: 3px 6px;
   background: var(--field); border: 1px solid var(--line-soft); border-radius: 2px;
   color: var(--text-dim);
   font-family: var(--font-mono); font-size: 10.5px; text-align: left;
@@ -4213,7 +4218,11 @@ button, input, select { font: inherit; color: inherit; }
 .quickcalc__history-item:hover { border-color: var(--line); color: var(--text); }
 .quickcalc__history-item:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 .quickcalc__history-expr { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quickcalc__history-result { flex: 0 0 auto; color: var(--accent-text); }
+.quickcalc__history-result {
+  flex: 0 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--accent-text);
+}
 .quickcalc__unit-grid {
   display: flex;
   flex-direction: column;
@@ -4238,6 +4247,10 @@ button, input, select { font: inherit; color: inherit; }
   border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); outline: none;
 }
 .quickcalc__unit-result { display: flex; align-items: center; color: var(--accent-text); }
+.quickcalc__unit-result-text {
+  min-width: 0; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .quickcalc__unit-result.is-invalid { color: var(--danger); }
 .quickcalc__var-tools { display: inline-flex; align-items: center; gap: 4px; }
 .quickcalc__var-list {
@@ -4253,7 +4266,7 @@ button, input, select { font: inherit; color: inherit; }
   font-family: var(--font-mono); font-size: 10.5px;
 }
 .quickcalc__var-name {
-  min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; min-height: 22px; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   background: transparent; border: 0; color: var(--accent-text);
   font-family: var(--font-mono); font-size: 10.5px;
   cursor: pointer;
@@ -4290,6 +4303,10 @@ button, input, select { font: inherit; color: inherit; }
   .quickcalc__var-edit input, .quickcalc__var-add input, .quickcalc__link { height: 40px; }
   .quickcalc__angle, .quickcalc__tool { height: 40px; }
   .quickcalc-window__head > .ui-icon-button { width: 40px; height: 40px; }
+  .quickcalc__more-less { width: 40px; height: 40px; }
+  .quickcalc__section-toggle { height: 40px; }
+  .quickcalc__history-item { min-height: 40px; }
+  .quickcalc__var-name { min-height: 40px; }
 }
 
 /* Workspace settings: a plain list under one save form. */
