@@ -131,6 +131,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Massing & Site > Model by Face curtain-grid row: show the tray and
   // open the curtain-grid panel, which dispatches `CURTAINGRID ...`.
   curtainGrid: () => focusTrayPanel('bim.curtaingrid'),
+  // The BIM Massing & Site > Model by Face curtain-by-face row: show the tray
+  // and open the curtain-by-face panel, which dispatches `CURTAINBYFACE ...`.
+  curtainByFace: () => focusTrayPanel('bim.curtainbyface'),
   // The BIM Manage > Project Settings datum-and-scope row: show the tray and
   // open the datum tools panel, which dispatches `PROJECTBASEPOINT`,
   // `SURVEYPOINT`, `SCOPEBOX`, `SECTIONBOX` and `SCOPECROP`.

@@ -33,6 +33,9 @@
 //   * Curtain grid tools build `CURTAINGRID <x> <y> <z> <width> <height>
 //     <spacing> <mullion> <depth>` from typed origin/extent/section fields and
 //     dispatch it on the one command funnel; the host creates the grid frame;
+//   * Curtain-by-face tools build `CURTAINBYFACE <spacing> <mullion> <depth>
+//     [PANEL <thickness>] [name]` for the selected planar face and dispatch it
+//     on the one command funnel; the host creates the grid frame;
 //   * Sheets and Title Block & Dimensions reuse the shared drawing panels over
 //     the host's `cad_status.layouts` rows and existing sheet/title commands
 //     (`SPACE`, `NEWSHEET`, `SHEETFORMAT`, `LAYOUT ...`, `DRAWTITLE`, `DRAWDIM`);
@@ -59,6 +62,7 @@ export const BIM_TRAY: readonly TrayPanel[] = Object.freeze<TrayPanel[]>([
   { id: 'bim.assembly', titleKey: 'bim.assembly.title', kind: 'bimAssembly' },
   { id: 'bim.mullion', titleKey: 'bim.mullion.title', kind: 'bimMullion' },
   { id: 'bim.curtaingrid', titleKey: 'bim.curtaingrid.title', kind: 'bimCurtainGrid' },
+  { id: 'bim.curtainbyface', titleKey: 'bim.curtainbyface.title', kind: 'bimCurtainByFace' },
   { id: 'bim.phasing', titleKey: 'bim.item.phasing', kind: 'bimPhasing' },
   { id: 'bim.project_info', titleKey: 'bim.projectinfo.title', kind: 'bimProjectInfo' },
   { id: 'bim.worksets', titleKey: 'bim.item.worksets', kind: 'bimWorksets' },

@@ -1,0 +1,35 @@
+/* The BIM curtain-by-face-tools panel (`CURTAINBYFACE ...`). */
+.bim-curtainbyface {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.bim-curtainbyface__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.bim-curtainbyface__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.bim-curtainbyface__field .bim-curtainbyface__input {
+  width: 5.5rem;
+  max-width: 100%;
+  min-width: 0;
+  height: 22px;
+}
+.bim-curtainbyface__error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

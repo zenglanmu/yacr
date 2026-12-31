@@ -69,6 +69,7 @@ import { BimKeynoteLibraryBody } from '../bim/BimKeynoteLibrary.tsx';
 import { BimDatumToolsBody } from '../bim/BimDatumTools.tsx';
 import { BimMullionToolsBody } from '../bim/BimMullionTools.tsx';
 import { BimCurtainGridToolsBody } from '../bim/BimCurtainGridTools.tsx';
+import { BimCurtainByFaceToolsBody } from '../bim/BimCurtainByFaceTools.tsx';
 
 export function Body({ panel }: { readonly panel: TrayPanel }) {
   switch (panel.kind) {
@@ -104,6 +105,7 @@ export function Body({ panel }: { readonly panel: TrayPanel }) {
     case 'bimOpeningTools': return <BimOpeningToolsBody />;
     case 'bimMullion': return <BimMullionToolsBody />;
     case 'bimCurtainGrid': return <BimCurtainGridToolsBody />;
+    case 'bimCurtainByFace': return <BimCurtainByFaceToolsBody />;
     case 'bimPlacementTables': return <BimPlacementTablesBody />;
     case 'bimAssembly': return <BimAssemblyToolsBody />;
     case 'mechanicalTree': return <MechanicalTreeBody />;
