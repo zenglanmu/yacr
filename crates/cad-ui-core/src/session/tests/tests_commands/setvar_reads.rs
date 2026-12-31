@@ -1,4 +1,3 @@
-
 fn fresh_session() -> CadSession {
     session(Rc::new(FakeFiles {
         events: RefCell::new(Vec::new()),
@@ -467,5 +466,237 @@ fn setvar_qp_mode_and_location_default_project_and_refuse_invalid_values() {
             "autoCollapse": true,
             "minRows": 5,
         })
+    );
+}
+
+#[test]
+fn setvar_mode_aliases_read_and_write_the_same_session_switches_without_touching_the_drawing() {
+    let session = fresh_session();
+    let before = drawing(&session).revision();
+    for line in ["SETVAR GRIDMODE", "SETVAR SNAPMODE", "SETVAR ORTHOMODE"] {
+        session
+            .command(line)
+            .unwrap_or_else(|error| panic!("{line}: {error}"));
+    }
+    assert!(!session.snapshot(None, None, 0).grid_enabled);
+    assert!(!session.snapshot(None, None, 0).snap_grid_enabled);
+    assert!(!session.snapshot(None, None, 0).ortho_enabled);
+
+    // One flag, one writer: GRIDMODE/GRID, SNAPMODE/SNAP and ORTHOMODE/ORTHO
+    // are two spellings of the same session switch.
+    session
+        .command("SETVAR GRIDMODE ON")
+        .expect("GRIDMODE write");
+    assert!(session.snapshot(None, None, 0).grid_enabled);
+    session.command("SETVAR GRID OFF").expect("GRID toggle");
+    assert!(!session.snapshot(None, None, 0).grid_enabled);
+    session
+        .command("SETVAR GRIDMODE 1")
+        .expect("GRIDMODE numeric value");
+    assert!(session.snapshot(None, None, 0).grid_enabled);
+
+    session
+        .command("SETVAR SNAPMODE ON")
+        .expect("SNAPMODE write");
+    session
+        .command("SETVAR ORTHOMODE ON")
+        .expect("ORTHOMODE write");
+    assert!(session.snapshot(None, None, 0).snap_grid_enabled);
+    assert!(session.snapshot(None, None, 0).ortho_enabled);
+
+    // The alias rows come from the one reader and report the shared flag.
+    let rows = session.snapshot(None, None, 0).system_variables;
+    for name in ["GRIDMODE", "SNAPMODE", "ORTHOMODE"] {
+        let row = rows
+            .iter()
+            .find(|row| row.name == name)
+            .unwrap_or_else(|| panic!("{name} is in the projected modelled closed set"));
+        assert_eq!(row.value.as_deref(), Some("true"), "{name}");
+        assert_eq!(row.kind.as_deref(), Some("boolean"), "{name}");
+    }
+
+    // A bad value is refused by name and changes nothing.
+    let error = session.command("SETVAR GRIDMODE 2").unwrap_err();
+    assert!(error.contains("invalid SETVAR GRIDMODE value"), "{error}");
+    assert!(session.snapshot(None, None, 0).grid_enabled);
+    let error = session.command("SETVAR SNAPMODE MAYBE").unwrap_err();
+    assert!(error.contains("invalid SETVAR SNAPMODE value"), "{error}");
+    assert_eq!(
+        drawing(&session).revision(),
+        before,
+        "session switch aliases never touch the drawing"
+    );
+}
+
+#[test]
+fn setvar_clayer_viewres_and_tool_parameter_tokens_read_write_and_refuse_bad_values() {
+    let session = fresh_session();
+    session.create_layer("DOORS").expect("create DOORS");
+    session.create_layer("WALLS").expect("create WALLS");
+    session.create_layer("BLOCKED").expect("create BLOCKED");
+    session
+        .set_layer_property("BLOCKED", "locked", "true")
+        .expect("lock BLOCKED");
+    let before = drawing(&session).revision();
+
+    // CLAYER resolves an exact name and then a unique case-insensitive match.
+    session
+        .command("SETVAR CLAYER DOORS")
+        .expect("CLAYER DOORS write");
+    let active = session.core.controller.borrow().session.active_layer;
+    assert_eq!(
+        drawing(&session).layer(active).map(|row| row.name.as_str()),
+        Some("DOORS")
+    );
+    session
+        .command("SETVAR CLAYER walls")
+        .expect("CLAYER case-insensitive write");
+    let active = session.core.controller.borrow().session.active_layer;
+    assert_eq!(
+        drawing(&session).layer(active).map(|row| row.name.as_str()),
+        Some("WALLS")
+    );
+    let row = session
+        .snapshot(None, None, 0)
+        .system_variables
+        .into_iter()
+        .find(|row| row.name == "CLAYER")
+        .expect("CLAYER is in the projected modelled closed set");
+    assert_eq!(row.value.as_deref(), Some("WALLS"));
+    assert_eq!(row.kind.as_deref(), Some("string"));
+
+    // An unknown or locked layer is a named refusal and changes nothing.
+    let error = session.command("SETVAR CLAYER NOPE").unwrap_err();
+    assert!(error.contains("layer.unknown"), "{error}");
+    let error = session.command("SETVAR CLAYER BLOCKED").unwrap_err();
+    assert!(error.contains("layer.current_locked"), "{error}");
+    let active = session.core.controller.borrow().session.active_layer;
+    assert_eq!(
+        drawing(&session).layer(active).map(|row| row.name.as_str()),
+        Some("WALLS")
+    );
+
+    // VIEWRES reuses the session command and its 1..=1000 range.
+    assert_eq!(
+        session
+            .core
+            .controller
+            .borrow()
+            .session
+            .view_extras
+            .viewres_percent,
+        1000
+    );
+    session
+        .command("SETVAR VIEWRES 320")
+        .expect("VIEWRES write");
+    assert_eq!(
+        session
+            .core
+            .controller
+            .borrow()
+            .session
+            .view_extras
+            .viewres_percent,
+        320
+    );
+    for bad in [
+        "SETVAR VIEWRES 0",
+        "SETVAR VIEWRES 1001",
+        "SETVAR VIEWRES -1",
+    ] {
+        let error = session.command(bad).unwrap_err();
+        assert!(error.contains("viewres."), "{bad}: {error}");
+    }
+    assert_eq!(
+        session
+            .core
+            .controller
+            .borrow()
+            .session
+            .view_extras
+            .viewres_percent,
+        320
+    );
+    let row = session
+        .snapshot(None, None, 0)
+        .system_variables
+        .into_iter()
+        .find(|row| row.name == "VIEWRES")
+        .expect("VIEWRES is in the projected modelled closed set");
+    assert_eq!(row.value.as_deref(), Some("320"));
+    assert_eq!(row.kind.as_deref(), Some("integer"));
+
+    // POLYSIDES/FILLETRAD/CHAMFERA/CHAMFERB write the existing session tool
+    // parameters the POLYGON/FILLET/CHAMFER handlers read.
+    session
+        .command("SETVAR POLYSIDES 12")
+        .expect("POLYSIDES write");
+    session
+        .command("SETVAR FILLETRAD 2.5")
+        .expect("FILLETRAD write");
+    session
+        .command("SETVAR CHAMFERA 1.25")
+        .expect("CHAMFERA write");
+    session
+        .command("SETVAR CHAMFERB 3")
+        .expect("CHAMFERB write");
+    {
+        let controller = session.core.controller.borrow();
+        let stored = &controller.session;
+        assert_eq!(
+            stored.tool_parameter(ToolParameter::PolygonSides),
+            ToolValue::Number(12.0)
+        );
+        assert_eq!(
+            stored.tool_parameter(ToolParameter::FilletRadius),
+            ToolValue::Number(2.5)
+        );
+        assert_eq!(
+            stored.tool_parameter(ToolParameter::ChamferDistanceA),
+            ToolValue::Number(1.25)
+        );
+        assert_eq!(
+            stored.tool_parameter(ToolParameter::ChamferDistanceB),
+            ToolValue::Number(3.0)
+        );
+    }
+    let rows = session.snapshot(None, None, 0).system_variables;
+    for (name, expected) in [
+        ("POLYSIDES", "12"),
+        ("FILLETRAD", "2.5"),
+        ("CHAMFERA", "1.25"),
+        ("CHAMFERB", "3"),
+    ] {
+        let row = rows
+            .iter()
+            .find(|row| row.name == name)
+            .unwrap_or_else(|| panic!("{name} is in the projected modelled closed set"));
+        assert_eq!(row.value.as_deref(), Some(expected), "{name}");
+    }
+
+    // Every bad value is refused by a stable reason and changes nothing.
+    for (bad, expected) in [
+        ("SETVAR POLYSIDES 2", "12"),
+        ("SETVAR POLYSIDES 1025", "12"),
+        ("SETVAR POLYSIDES 4.5", "12"),
+        ("SETVAR FILLETRAD -1", "2.5"),
+        ("SETVAR CHAMFERA NaN", "1.25"),
+        ("SETVAR CHAMFERB 1e2", "3"),
+    ] {
+        let error = session.command(bad).unwrap_err();
+        assert!(error.contains("setvar."), "{bad}: {error}");
+        let row = session
+            .snapshot(None, None, 0)
+            .system_variables
+            .into_iter()
+            .find(|row| row.name == bad.split_whitespace().nth(1).unwrap())
+            .expect("row");
+        assert_eq!(row.value.as_deref(), Some(expected), "{bad}");
+    }
+    assert_eq!(
+        drawing(&session).revision(),
+        before,
+        "CLAYER/VIEWRES/tool-parameter tokens never touch the drawing"
     );
 }

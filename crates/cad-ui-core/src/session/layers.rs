@@ -468,7 +468,7 @@ impl CadSession {
     /// case-insensitive). An unknown name and a name matching several rows are
     /// distinct explicit refusals that name the offending layer, and neither
     /// changes any state.
-    fn resolve_layer(&self, name: &str) -> Result<LayerId, String> {
+    pub(crate) fn resolve_layer(&self, name: &str) -> Result<LayerId, String> {
         let rows = self.layer_rows()?;
         let mut exact = rows.iter().filter(|row| row.name == name);
         if let Some(row) = exact.next() {

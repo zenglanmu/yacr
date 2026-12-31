@@ -1,4 +1,3 @@
-
 impl Application {
     /// Dispatch one `SYSVDLG` form.
     pub(crate) fn system_variable_dialog(
@@ -89,6 +88,14 @@ impl Application {
             ));
         }
         let parsed = ParsedAssignments::parse(drawing, session, assignments)?;
+
+        // `CLAYER` resolves to an existing layer in the parse phase; the same
+        // current-layer rule the ordinary `SETVAR CLAYER` / active-layer path
+        // uses (a locked, frozen or off layer is refused) runs **before** the
+        // header patch, so a refused assignment writes nothing.
+        if let Some(layer) = parsed.clayer {
+            self.ensure_layer_can_be_current(command.document, layer)?;
+        }
 
         // Phase 1: build and apply the header patch. `apply_header_values`
         // validates again, but the parse above already refused everything a
@@ -181,6 +188,28 @@ impl Application {
         }
         if let Some(snap_type) = parsed.snap_type {
             session.set_snap_type(snap_type)?;
+        }
+        // Round 57: session-only aliases and session-owned tokens. None of them
+        // touches the drawing, a revision or the undo history.
+        if let Some(layer) = parsed.clayer {
+            session.active_layer = layer;
+        }
+        if let Some(percent) = parsed.viewres {
+            session.view_extras.set_viewres(percent)?;
+        }
+        if let Some(sides) = parsed.polygon_sides {
+            session.set_tool_parameter(ToolParameter::PolygonSides, ToolValue::Number(sides))?;
+        }
+        if let Some(radius) = parsed.fillet_radius {
+            session.set_tool_parameter(ToolParameter::FilletRadius, ToolValue::Number(radius))?;
+        }
+        if let Some(distance) = parsed.chamfer_a {
+            session
+                .set_tool_parameter(ToolParameter::ChamferDistanceA, ToolValue::Number(distance))?;
+        }
+        if let Some(distance) = parsed.chamfer_b {
+            session
+                .set_tool_parameter(ToolParameter::ChamferDistanceB, ToolValue::Number(distance))?;
         }
         if let Some(height) = parsed.text_size {
             session.set_tool_parameter(ToolParameter::TextHeight, ToolValue::Number(height))?;
@@ -444,4 +473,12 @@ struct ParsedAssignments {
     dyn_di_vis: Option<u8>,
     dyn_tooltips: Option<u8>,
     dyn_info_tips: Option<u8>,
+    // Round 57: the session active layer, the session `VIEWRES` percentage and
+    // the four numeric session tool parameters.
+    clayer: Option<LayerId>,
+    viewres: Option<u32>,
+    polygon_sides: Option<f64>,
+    fillet_radius: Option<f64>,
+    chamfer_a: Option<f64>,
+    chamfer_b: Option<f64>,
 }

@@ -1,4 +1,3 @@
-
 impl ParsedAssignments {
     pub(crate) fn parse(
         drawing: &cad_db::DrawingDatabase,
@@ -72,12 +71,12 @@ impl ParsedAssignments {
                             invalid_value(&name, value, "one integer in 1..=256")
                         })?);
                 }
-                "GRID" | "SNAP" | "ORTHO" => {
+                "GRID" | "GRIDMODE" | "SNAP" | "SNAPMODE" | "ORTHO" | "ORTHOMODE" => {
                     let enabled = parse_bool(value)
                         .ok_or_else(|| invalid_value(&name, value, "ON, OFF, 1 or 0"))?;
                     match name.as_str() {
-                        "GRID" => parsed.grid = Some(enabled),
-                        "SNAP" => parsed.snap = Some(enabled),
+                        "GRID" | "GRIDMODE" => parsed.grid = Some(enabled),
+                        "SNAP" | "SNAPMODE" => parsed.snap = Some(enabled),
                         _ => parsed.ortho = Some(enabled),
                     }
                 }
@@ -229,6 +228,43 @@ impl ParsedAssignments {
                         Some(SessionState::parse_snap_type(value).ok_or_else(|| {
                             invalid_value(&name, value, "0 (grid snap) or 1 (PolarSnap)")
                         })?)
+                }
+                // Round 57: the session active layer, the session `VIEWRES`
+                // percentage and the four numeric session tool parameters.
+                "CLAYER" => {
+                    let requested = value.trim();
+                    if requested.is_empty() || requested.chars().any(char::is_control) {
+                        return Err(invalid_value(&name, value, "one existing layer name"));
+                    }
+                    parsed.clayer = Some(crate::app_drawing::layer_edit::resolve_layer(
+                        drawing, requested,
+                    )?);
+                }
+                "VIEWRES" => {
+                    let percent = value
+                        .parse::<u32>()
+                        .map_err(|_| invalid_value(&name, value, "one integer in 1..=1000"))?;
+                    if !(1..=1000).contains(&percent) {
+                        return Err(invalid_value(&name, value, "one integer in 1..=1000"));
+                    }
+                    parsed.viewres = Some(percent);
+                }
+                "POLYSIDES" => {
+                    let sides = value
+                        .parse::<i64>()
+                        .map_err(|_| invalid_value(&name, value, "one integer in 3..=1024"))?;
+                    if !(3..=1024).contains(&sides) {
+                        return Err(invalid_value(&name, value, "one integer in 3..=1024"));
+                    }
+                    parsed.polygon_sides = Some(sides as f64);
+                }
+                "FILLETRAD" | "CHAMFERA" | "CHAMFERB" => {
+                    let distance = non_negative(&name, value, "one finite decimal >= 0")?;
+                    match name.as_str() {
+                        "FILLETRAD" => parsed.fillet_radius = Some(distance),
+                        "CHAMFERA" => parsed.chamfer_a = Some(distance),
+                        _ => parsed.chamfer_b = Some(distance),
+                    }
                 }
                 "TEXTSIZE" => {
                     let height = positive(&name, value, "one positive finite text height")?;
@@ -423,6 +459,14 @@ fn finite(name: &str, value: &str, expected: &str) -> CadResult<f64> {
 fn positive(name: &str, value: &str, expected: &str) -> CadResult<f64> {
     let parsed = finite(name, value, expected)?;
     if parsed <= 0.0 {
+        return Err(invalid_value(name, value, expected));
+    }
+    Ok(parsed)
+}
+
+fn non_negative(name: &str, value: &str, expected: &str) -> CadResult<f64> {
+    let parsed = finite(name, value, expected)?;
+    if parsed < 0.0 {
         return Err(invalid_value(name, value, expected));
     }
     Ok(parsed)

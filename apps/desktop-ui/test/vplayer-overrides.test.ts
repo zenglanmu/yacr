@@ -95,13 +95,13 @@ test('SETVAR and SYSVDLG admit reads and 0/1 writes for both variables', () => {
 });
 
 test('metadata order follows the host closed set and older hosts still render', () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 53);
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 62);
   assert.deepEqual(
-    SYSTEM_VARIABLE_METADATA.slice(-10, -7).map(metadata => metadata.name),
+    SYSTEM_VARIABLE_METADATA.slice(-19, -16).map(metadata => metadata.name),
     ['VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES', 'ZOOMWHEEL'],
   );
   assert.deepEqual(
-    SYSTEM_VARIABLE_METADATA.slice(-7).map(metadata => metadata.name),
+    SYSTEM_VARIABLE_METADATA.slice(-16, -9).map(metadata => metadata.name),
     [
       'LAYEREVAL', 'LAYERNOTIFY', 'VISRETAIN', 'XREFOVERRIDE',
       'LAYEREVALCTL', 'SHOWLAYERUSAGE', 'VISRETAINMODE',
