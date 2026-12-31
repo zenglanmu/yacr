@@ -59,6 +59,7 @@ pub fn export_with_constraints(
         georeference::write_georeference(&mut doc, request.database, &mut report);
     write_point_display_style(&mut doc, request.database);
     write_layer_settings(&mut doc, request.database, &mut report);
+    write_plot_style(&mut doc, request.database, &mut report);
     write_linetype_scale(&mut doc, request.database, &mut report);
     write_header_points(&mut doc, request.database, &mut report);
     write_scale_list(&mut doc, request.database, &mut report);

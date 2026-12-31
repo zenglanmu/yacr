@@ -15,6 +15,7 @@ mod attributes_multiline;
 mod basics;
 mod blocks;
 mod colour_provenance;
+mod current_plot_style;
 mod design_center;
 mod design_center_definition;
 mod design_center_insert;

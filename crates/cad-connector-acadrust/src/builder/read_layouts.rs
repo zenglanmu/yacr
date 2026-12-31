@@ -283,11 +283,30 @@ impl<'a> ImporterBuilder<'a> {
     /// presents an explicit documented default page at query time. This never
     /// fabricates a vendor configuration.
     ///
-    /// Plot-style fields the file carries but this build does not apply (a
-    /// CTB/STB style sheet, a non-default shade plot) become explicit
+    /// The document-level current plot style (`$CEPSNTYPE`/`$CEPSNID`/
+    /// `$PSTYLEMODE`) is read first and stored on the database header: a
+    /// resolved named style (or the dictionary default / ByBlock / ByLayer) is
+    /// preserved, and only a dangling/unknown header value falls back to
+    /// ByLayer with a named `import.current_plot_style_*` diagnostic.
+    ///
+    /// Plot-style fields of the layout that this build does not apply (a
+    /// CTB/STB style sheet, a non-default shade plot) still become explicit
     /// `import.*` diagnostics, so the report shows `Unsupported` instead of a
     /// silent success (`docs/plot.md` §8, `docs/compatibility.md`).
     pub(crate) fn read_plot_settings(&mut self) -> CadResult<()> {
+        // The document-level current plot style (`$CEPSNTYPE` / `$CEPSNID` /
+        // `$PSTYLEMODE`) is a header selection, not a layout record: store the
+        // resolved named style (or ByLayer/ByBlock) on the database header and
+        // report a dangling/unknown header value explicitly.
+        let current = read_current_plot_style(self.acad);
+        for feature in &current.unsupported {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: feature.code.into(),
+                message: feature.detail.clone(),
+            });
+        }
+        self.builder.set_plot_style(current.plot_style)?;
         for mut imported in read_plot_settings(self.acad, &self.layout_ids)? {
             debug_assert_eq!(imported.layout, imported.record.layout);
             for feature in &imported.unsupported {

@@ -277,6 +277,7 @@ mod tests {
     }
 }
 mod color_scheme_gate;
+mod current_plot_style_gate;
 mod design_options_gate;
 mod drawing_view_rotations_gate;
 mod feature_history_loft_closed_gate;

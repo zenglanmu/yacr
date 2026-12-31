@@ -621,4 +621,13 @@
 /// lower minor. A pre-117 reader does not model the table and would silently
 /// drop the saved georeference, so the read gate refuses a lower-minor archive
 /// carrying it.
-pub const FORMAT_MINOR: u32 = 117;
+///
+/// `118` adds the `document.json` `variables.plot_style` block: the drawing's
+/// `$PSTYLEMODE` (color-dependent vs named) and current plot style
+/// (`$CEPSNTYPE`/`$CEPSNID`: ByLayer, ByBlock, dictionary default or a named
+/// plot style's `ACAD_PLOTSTYLENAME` dictionary key). The writer emits the key
+/// only when the document differs from the default (color-dependent, ByLayer),
+/// so an ordinary document keeps its lower minor and header; a pre-118 reader
+/// does not model the key and would refuse it, so the read gate refuses a
+/// lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 118;

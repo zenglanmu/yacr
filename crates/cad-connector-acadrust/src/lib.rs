@@ -98,7 +98,7 @@ use annotative::*;
 use dynamic::*;
 use geometry::*;
 use hatch::*;
-use plot::read_plot_settings;
+use plot::{read_current_plot_style, read_plot_settings};
 use primitives::*;
 use style::*;
 use support::*;

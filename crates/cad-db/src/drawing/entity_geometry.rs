@@ -1,4 +1,3 @@
-
 pub(crate) use bounds::BoundsCache;
 
 /// Which geometry rule an entity batch of a drawing write is checked under.
@@ -138,6 +137,15 @@ pub struct DrawingDatabase {
     /// Plot configuration per paper-space layout. Absent entries are resolved
     /// to an explicit default page by [`DrawingDatabase::plot_settings_for`].
     pub(crate) plot_settings: BTreeMap<LayoutId, PlotSettingsRecord>,
+    /// Document-level current plot style (`$CEPSNTYPE` / `$CEPSNID`) and
+    /// `$PSTYLEMODE`, saved in the header (`document.json` →
+    /// `variables.plot_style`).
+    ///
+    /// A plain import/export seed: the importer stores the resolved style name
+    /// (or ByLayer/ByBlock) and the exporter writes the header selection back.
+    /// Default (color-dependent, ByLayer) writes no key, so an ordinary
+    /// document keeps its lower minor and byte-identical header.
+    pub(crate) plot_style: DocumentPlotStyle,
     /// Per-entity display attributes the importer resolved from the source
     /// (transparency, geometry source). Absent entries resolve to
     /// [`EntityRenderAttributes::default`] (ByLayer opacity/colour/lineweight,

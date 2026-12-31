@@ -1,4 +1,3 @@
-
 /// Encode the header variables, overriding the persisted save instants.
 ///
 /// The save path supplies the one clock read of a durable write here so the
@@ -102,6 +101,14 @@ pub(crate) fn encode_with_times(
             "page_setups".to_string(),
             encode_page_setups(&db.page_setups),
         );
+    }
+    // The current plot style selection (`$CEPSNTYPE`/`$CEPSNID`/`$PSTYLEMODE`)
+    // is opt-in too: a default color-dependent ByLayer document writes no key,
+    // so an ordinary archive keeps its lower minor and byte-identical header.
+    // A stored non-default value raises the archive to the current-plot-style
+    // minor tier (118) and a lower-minor archive carrying the key is refused.
+    if !db.plot_style.is_default() {
+        map.insert("plot_style".to_string(), encode_plot_style(&db.plot_style));
     }
     // The save instants are written only once a real durable save has stamped
     // them. An old archive therefore has no key at all.
@@ -379,6 +386,39 @@ pub(crate) fn encode_page_setups(setups: &crate::DocumentPageSetups) -> Value {
         })
         .collect();
     Value::Array(rows)
+}
+/// The current plot style selection (`$CEPSNTYPE`/`$CEPSNID`/`$PSTYLEMODE`).
+///
+/// The whole key is omitted at the documented default (color-dependent mode +
+/// ByLayer). Inside a present block `mode` is omitted for color-dependent and
+/// `current` is omitted for ByLayer; a named form carries its dictionary key in
+/// `name`.
+pub(crate) fn encode_plot_style(style: &crate::DocumentPlotStyle) -> Value {
+    let mut map = Map::new();
+    if style.mode == crate::PlotStyleMode::Named {
+        map.insert("mode".to_string(), Value::from("named"));
+    }
+    match &style.current {
+        crate::CurrentPlotStyle::ByLayer => {}
+        crate::CurrentPlotStyle::ByBlock => {
+            let mut current = Map::new();
+            current.insert("kind".to_string(), Value::from("by-block"));
+            map.insert("current".to_string(), Value::Object(current));
+        }
+        crate::CurrentPlotStyle::DictionaryDefault { name } => {
+            let mut current = Map::new();
+            current.insert("kind".to_string(), Value::from("dictionary-default"));
+            current.insert("name".to_string(), Value::from(name.as_str()));
+            map.insert("current".to_string(), Value::Object(current));
+        }
+        crate::CurrentPlotStyle::Named { name } => {
+            let mut current = Map::new();
+            current.insert("kind".to_string(), Value::from("named"));
+            current.insert("name".to_string(), Value::from(name.as_str()));
+            map.insert("current".to_string(), Value::Object(current));
+        }
+    }
+    Value::Object(map)
 }
 /// The `UNITS` dialog's non-unit-context settings.
 pub(crate) fn encode_units_display(units: &crate::UnitsDisplay) -> Value {
