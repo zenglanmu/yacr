@@ -348,8 +348,8 @@ test('every input and button carries an accessible name, tooltip and honest disa
     assert.ok(filters.includes(`title={t('${key}')}`), `${className} title`);
     assert.ok(filters.includes(`aria-label={t('${key}')}`), `${className} aria`);
   }
-  assert.ok(filters.includes('aria-invalid={nameInvalid ? true : undefined}'));
-  assert.ok(filters.includes('aria-invalid={categoryInvalid ? true : undefined}'));
+  assert.ok(filters.includes('aria-invalid={dirty && nameInvalid ? true : undefined}'));
+  assert.ok(filters.includes('aria-invalid={dirty && categoryInvalid ? true : undefined}'));
   assert.ok(filters.includes('aria-invalid={parameterInvalid ? true : undefined}'));
   assert.ok(filters.includes('aria-invalid={valueInvalid ? true : undefined}'));
   assert.ok(filters.includes('title={filter}'));
@@ -357,13 +357,17 @@ test('every input and button carries an accessible name, tooltip and honest disa
   assert.ok(filters.includes("aria-current={applied ? 'true' : undefined}"));
   assert.ok(filters.includes("data-applied={applied ? 'true' : undefined}"));
   assert.ok(filters.includes("applied ? 'bim-viewfilters__item is-active' : 'bim-viewfilters__item'"));
-  assert.ok(filters.includes("title={addCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.add')}"));
-  assert.ok(filters.includes("title={applyCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.apply')}"));
-  assert.ok(filters.includes("title={deleteCommand === null ? t('bim.viewfilters.invalid') : t('bim.viewfilters.delete')}"));
-  assert.ok(filters.includes("title={t('bim.viewfilters.clear')}"));
-  assert.ok(filters.includes('disabled={addCommand === null}'));
-  assert.ok(filters.includes('disabled={applyCommand === null}'));
-  assert.ok(filters.includes('disabled={deleteCommand === null}'));
+  assert.ok(filters.includes("const blockedKey = loading ? 'field.loading' : 'bim.dock.browser.no_document';"));
+  assert.ok(filters.includes('t(blockedKey)'));
+  assert.ok(filters.includes("t('bim.viewfilters.invalid')"));
+  assert.ok(filters.includes("t('bim.viewfilters.add')"));
+  assert.ok(filters.includes("t('bim.viewfilters.apply')"));
+  assert.ok(filters.includes("t('bim.viewfilters.delete')"));
+  assert.ok(filters.includes("t('bim.viewfilters.clear')"));
+  assert.ok(filters.includes('disabled={!hasDocument || addCommand === null}'));
+  assert.ok(filters.includes('disabled={!hasDocument || applyCommand === null}'));
+  assert.ok(filters.includes('disabled={!hasDocument || deleteCommand === null}'));
+  assert.ok(filters.includes('disabled={!hasDocument}'));
   assert.ok(filters.includes('if (addCommand !== null) shell.runCommand(addCommand);'));
   assert.ok(filters.includes('if (applyCommand !== null) shell.runCommand(applyCommand);'));
   assert.ok(filters.includes('if (deleteCommand !== null) shell.runCommand(deleteCommand);'));
