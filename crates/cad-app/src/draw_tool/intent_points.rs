@@ -367,12 +367,25 @@ impl DrawTool {
                 start: self.points[1],
                 end: self.points[2],
             },
-            // SLICE: the three free plane points, exactly as clicked.
-            DrawToolKind::Slice => DrawIntent::Slice {
-                first: self.points[0],
-                second: self.points[1],
-                third: self.points[2],
-            },
+            // SLICE: the three free plane points, exactly as clicked. A chosen
+            // non-default plane option (`XY`/`YZ`/`ZX`/`Zaxis`/`View`) carries
+            // the option and its captured points; the host canonicalises it into
+            // the same three-point form, so the default intent stays byte-for-byte
+            // the Round 58 shape.
+            DrawToolKind::Slice => {
+                if self.slice_plane == SlicePlane::ThreePoints {
+                    DrawIntent::Slice {
+                        first: self.points[0],
+                        second: self.points[1],
+                        third: self.points[2],
+                    }
+                } else {
+                    DrawIntent::SlicePlane {
+                        plane: self.slice_plane,
+                        points: self.points.clone(),
+                    }
+                }
+            }
             // ARRAYPOLAR: the single captured point is the array centre; the item
             // count, fill angle and rotate-items flag are the session typed channel,
             // read by the command layer.

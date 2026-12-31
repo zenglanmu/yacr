@@ -217,6 +217,14 @@ export interface CadHatchPickSummary {
   readonly added: number;
 }
 
+/**
+ * The live SLICE cutting-plane option a host projects (`tool.slicePlane`):
+ * `xy`, `yz`, `zx`, `zaxis` or `view`. Absent while the default `3points`
+ * capture (or any other tool) is active, so an absent field never claims an
+ * option was chosen.
+ */
+export type CadSlicePlane = 'xy' | 'yz' | 'zx' | 'zaxis' | 'view';
+
 /** The active interactive tool, projected from the host's real capture state. */
 export interface CadTool {
   /** Stable machine key (`"draw.line"`, `"measure.distance"`, …). */
@@ -235,6 +243,8 @@ export interface CadTool {
   readonly params?: CadToolParams;
   /** Hatch *Pick points* boundary-option summary; absent for every other tool. */
   readonly hatchPick?: CadHatchPickSummary;
+  /** The non-default SLICE cutting-plane option; absent for the default `3points`. */
+  readonly slicePlane?: CadSlicePlane;
 }
 
 /** Typed measurement echo carried by a `result` command-log entry. */

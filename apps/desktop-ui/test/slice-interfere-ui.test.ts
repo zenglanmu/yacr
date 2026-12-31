@@ -143,6 +143,60 @@ test('SLICE names its three plane-point steps and its own ready prompt', () => {
   assert.equal(toolStepPromptKey({ key: 'draw.slice', points: 0, ready: false }), 'tool.prompt.slice.first_point');
 });
 
+test('SLICE plane options name their own capture steps by reusing the existing prompts', () => {
+  const at = (tool, selection) => toolStepPromptKey(tool, selection);
+  // XY/YZ/ZX/View take exactly one point: the existing first-point sentence is
+  // reused and the capture is ready after that point (never a third pick).
+  for (const plane of ['xy', 'yz', 'zx', 'view']) {
+    const base = { key: 'draw.slice', slicePlane: plane };
+    assert.equal(
+      at({ ...base, points: 0, ready: false }, { count: 1 }),
+      'tool.prompt.slice.first_point',
+      plane,
+    );
+    assert.equal(
+      at({ ...base, points: 1, ready: true }, { count: 1 }),
+      'tool.prompt.slice.ready',
+      plane,
+    );
+  }
+  // Zaxis takes the base point and then the point on the plane's normal axis.
+  const zaxis = (points: number) => at(
+    { key: 'draw.slice', slicePlane: 'zaxis', points, ready: points >= 2 },
+    { count: 1 },
+  );
+  assert.equal(zaxis(0), 'tool.prompt.slice.first_point');
+  assert.equal(zaxis(1), 'tool.prompt.slice.second_point');
+  assert.equal(zaxis(2), 'tool.prompt.slice.ready');
+  // The default three-point capture (no `slicePlane` field) is unchanged.
+  const dflt = (points: number) => at(
+    { key: 'draw.slice', points, ready: points >= 3 },
+    { count: 1 },
+  );
+  assert.equal(dflt(0), 'tool.prompt.slice.first_point');
+  assert.equal(dflt(1), 'tool.prompt.slice.second_point');
+  assert.equal(dflt(2), 'tool.prompt.slice.third_point');
+  assert.equal(dflt(3), 'tool.prompt.slice.ready');
+  // An unknown option never invents a step list; the fixed three-point list
+  // applies (the host refuses unknown options, so this is defensive only).
+  assert.equal(
+    at({ key: 'draw.slice', slicePlane: 'bogus', points: 1, ready: false }, { count: 1 }),
+    'tool.prompt.slice.second_point',
+  );
+  // The host's selection phase still wins while nothing is selected.
+  assert.equal(
+    at({ key: 'draw.slice', slicePlane: 'xy', points: 0, ready: false }, { count: 0 }),
+    'tool.prompt.slice.select_solid',
+  );
+  // No new i18n key was added for the option steps: the hint carries the option
+  // names, and the reused prompts stay the only step keys.
+  assert.deepEqual(TOOL_STEP_PROMPTS['draw.slice'], [
+    'tool.prompt.slice.first_point',
+    'tool.prompt.slice.second_point',
+    'tool.prompt.slice.third_point',
+  ]);
+});
+
 test('both catalogs carry the SLICE/INTERFERE copy without development wording', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');

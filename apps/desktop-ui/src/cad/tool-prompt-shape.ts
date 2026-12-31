@@ -76,6 +76,27 @@ const STRETCH_RING_STEP_PROMPTS: readonly string[] = Object.freeze([
  */
 const SLICE_SELECT_STEP_PROMPT: string = 'tool.prompt.slice.select_solid';
 
+/**
+ * SLICE's point prompt for a plane option that takes **one** point: the
+ * axis-aligned `XY`/`YZ`/`ZX` planes and the `View` plane. The copy is the
+ * existing "first point of the cutting plane" sentence — the one point really
+ * is the plane's first (and only) point — so no new i18n key is added.
+ */
+const SLICE_PLANE_POINT_STEP_PROMPTS: readonly string[] = Object.freeze([
+  'tool.prompt.slice.first_point',
+]);
+
+/**
+ * SLICE's `Zaxis` prompt sequence: the base point on the plane, then the point
+ * on the plane's Z-axis (its normal). The second pick reuses the existing
+ * "second point of the cutting plane" sentence (the official "point on the
+ * Z-axis" wording is not a separate key; the option hint names the axis).
+ */
+const SLICE_ZAXIS_STEP_PROMPTS: readonly string[] = Object.freeze([
+  'tool.prompt.slice.first_point',
+  'tool.prompt.slice.second_point',
+]);
+
 /** A numeric tool parameter if the host projects one, otherwise `null`. */
 function parameterNumber(tool: CadTool, key: string): number | null {
   const value = tool.params?.[key];
@@ -131,6 +152,23 @@ function captureShapeSteps(tool: CadTool): readonly string[] | null {
       return [mode === 2 ? 'tool.prompt.stretch.lasso_trace' : 'tool.prompt.stretch.polygon_vertex'];
     }
     return STRETCH_RING_STEP_PROMPTS;
+  }
+  // SLICE plane options: the host projects the chosen option (`slicePlane`);
+  // the default `3points` has no field and keeps the fixed three-point list in
+  // TOOL_STEP_PROMPTS. `Object`/`Surface` never reach a capture (the host
+  // refuses them), so they name no step.
+  if (tool.key === 'draw.slice') {
+    if (
+      tool.slicePlane === 'xy'
+      || tool.slicePlane === 'yz'
+      || tool.slicePlane === 'zx'
+      || tool.slicePlane === 'view'
+    ) {
+      return SLICE_PLANE_POINT_STEP_PROMPTS;
+    }
+    if (tool.slicePlane === 'zaxis') {
+      return SLICE_ZAXIS_STEP_PROMPTS;
+    }
   }
   return null;
 }

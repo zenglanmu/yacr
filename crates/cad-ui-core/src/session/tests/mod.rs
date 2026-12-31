@@ -58,6 +58,7 @@ mod tests_sections;
 mod tests_session_surfaces;
 mod tests_settings;
 mod tests_sheet_set;
+mod tests_slice_options;
 mod tests_soften;
 mod tests_splitsolid;
 mod tests_stretch;

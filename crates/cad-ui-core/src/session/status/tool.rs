@@ -78,6 +78,16 @@ pub(in crate::session) fn cad_tool(
             } else {
                 None
             },
+            // The live SLICE cutting-plane option (`xy`/`yz`/`zx`/`zaxis`/
+            // `view`), absent for the default `3points` and every other tool;
+            // the chrome only names the option's own capture steps.
+            slice_plane: if preview.kind == DrawToolKind::Slice {
+                session
+                    .draw_slice_plane()
+                    .map(|plane| plane.key().to_string())
+            } else {
+                None
+            },
             params: CadToolParams {
                 // The side count is present **only** for a POLYGON capture; every
                 // other draw tool reports `null`, and the session already clears
@@ -327,6 +337,8 @@ pub(in crate::session) fn cad_tool(
             text_prefill: None,
             // A measurement capture has no hatch boundary options.
             hatch_pick: None,
+            // …and no SLICE cutting-plane option.
+            slice_plane: None,
             params: CadToolParams {
                 sides: None,
                 fillet_radius: None,

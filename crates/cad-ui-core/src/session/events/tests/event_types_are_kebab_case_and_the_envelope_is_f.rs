@@ -70,6 +70,7 @@ pub(crate) fn cad_tool(key: &str, points: usize) -> super::super::super::status:
         awaiting_text: false,
         text_prefill: None,
         hatch_pick: None,
+        slice_plane: None,
         params: super::super::super::status::CadToolParams {
             sides: None,
             fillet_radius: None,

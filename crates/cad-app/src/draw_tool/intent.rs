@@ -13,6 +13,7 @@
 
 use cad_domain::{Point3, SelectionRef};
 
+use super::SlicePlane;
 use crate::command_id::hatch::HatchPickOptions;
 
 // The catalog constants named by the doc links below are not used at runtime; the
@@ -686,6 +687,16 @@ pub enum DrawIntent {
         first: Point3,
         second: Point3,
         third: Point3,
+    },
+    /// `SLICE` with a non-default cutting-plane option (`XY`/`YZ`/`ZX`/
+    /// `Zaxis`/`View`): the option and the captured plane/axis points exactly as
+    /// clicked. The host canonicalises the option into the same three plane
+    /// points the default intent travels as, so the command layer never sees a
+    /// second split path. The plane normal and every degeneracy refusal are
+    /// derived at that canonicalisation / in the command.
+    SlicePlane {
+        plane: SlicePlane,
+        points: Vec<Point3>,
     },
     /// `FOLLOWME`: sweep the selected closed profile along the selected open
     /// path into a new mesh body.

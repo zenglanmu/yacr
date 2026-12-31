@@ -16,6 +16,13 @@ impl DrawTool {
     /// The capture arity actually in force (the parameter-selected target or the
     /// kind's static arity).
     pub(super) fn capture_arity(&self) -> PointArity {
+        // SLICE's arity is its chosen cutting-plane option (`3points` 3,
+        // `Zaxis` 2, `XY`/`YZ`/`ZX`/`View` 1). The option lives on the capture
+        // itself (not a session `ToolParameter`), so a session parameter
+        // change can never reset it through `point_target`.
+        if self.kind == DrawToolKind::Slice {
+            return PointArity::Exact(self.slice_plane.point_count());
+        }
         match self.point_target {
             Some(target) => PointArity::Exact(target),
             None => self.kind.arity(),

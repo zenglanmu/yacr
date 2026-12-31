@@ -171,25 +171,32 @@ pub fn tool_point(
     })?;
     Ok(CadCommandAck::accepted())
 }
-/// `cad_tool_option`: admit the capture prompt's `Close` or `Undo` option.
+/// `cad_tool_option`: admit a capture prompt option.
 ///
 /// `Close` is LINE's next-point option (closing the chain to its first point);
 /// `Undo` is LINE's segment undo **and** HATCH's *Pick points* internal-point undo
-/// (the official `-HATCH` `Pick internal point or [Select objects/Undo/settings]`).
-/// Whether the live capture really accepts it is the capture state machine's
-/// answer, never assumed here.
+/// (the official `-HATCH` `Pick internal point or [Select objects/Undo/settings]`);
+/// a SLICE plane option (`3points`/`xy`/`yz`/`zx`/`zaxis`/`view`/`object`/
+/// `surface`) selects the cutting-plane construction on the live `draw.slice`
+/// capture. Whether the live capture really accepts it is the capture state
+/// machine's answer, never assumed here.
 pub fn tool_option(
     target: &mut dyn AdmissionTarget,
     option: &str,
 ) -> Result<CadCommandAck, String> {
-    let request = match option.trim().to_ascii_lowercase().as_str() {
+    let normalized = option.trim().to_ascii_lowercase();
+    let request = match normalized.as_str() {
         "close" | "c" => ToolInputRequest::Close,
         "undo" | "u" => ToolInputRequest::Undo,
-        other => {
-            return Err(format!(
-                "tool.option_unknown: cad_tool_option takes close or undo, got '{other}'"
-            ))
-        }
+        other => match cad_app::SlicePlane::from_key(other) {
+            Some(plane) => ToolInputRequest::SlicePlane(plane),
+            None => {
+                return Err(format!(
+                    "tool.option_unknown: cad_tool_option takes close, undo, or a SLICE plane \
+                     option (3points, xy, yz, zx, zaxis, view, object, surface), got '{other}'"
+                ))
+            }
+        },
     };
     check_tool_input(target.cad_mode(), target.pending(Channel::ToolInput))?;
     target.tool_input(request)?;

@@ -32,6 +32,7 @@ mod persisted_settings;
 mod polar;
 mod polygon;
 mod properties;
+mod slice_plane;
 mod snap;
 mod snap_grid;
 mod solids;

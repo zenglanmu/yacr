@@ -367,6 +367,29 @@ impl HostController {
                 crate::CommandId::Extended(crate::ExtendedCommandId::Slice),
                 crate::CommandPayload::Points(vec![first, second, third]),
             ),
+            // SLICE plane options: canonicalise the chosen option (`XY`/`YZ`/
+            // `ZX`/`Zaxis`/`View`) into the same three plane points the command
+            // already consumes, so the half-space split, the `slice.*` refusals,
+            // attributes, one transaction and undo/redo are the Round 58 path.
+            // `View` resolves the current viewport camera's forward direction;
+            // an absent/degenerate view refuses as `slice.view_unavailable`.
+            DrawIntent::SlicePlane { plane, points } => {
+                let view_forward = if plane == crate::SlicePlane::View {
+                    self.application
+                        .workspace
+                        .viewports
+                        .get(&self.viewport_id)
+                        .and_then(|viewport| viewport.camera.view_basis().ok())
+                        .map(|basis| basis.forward)
+                } else {
+                    None
+                };
+                let plane_points = crate::slice_plane_points(plane, &points, view_forward)?;
+                (
+                    crate::CommandId::Extended(crate::ExtendedCommandId::Slice),
+                    crate::CommandPayload::Points(plane_points.to_vec()),
+                )
+            }
             // ARRAYRECT/ARRAYPOLAR: the selection snapshot travels as the refs;
             // the row/column/item parameters and the fill angle are the session
             // typed channel the command layer reads, so they never ride the

@@ -368,3 +368,45 @@ pub(crate) fn a_host_without_popups_refuses_both_popup_commands() {
         wire::POPUP_HOST_UNAVAILABLE
     );
 }
+/// `cad_tool_option` admits the SLICE plane keywords on the existing option
+/// lane and queues one `SlicePlane` request per keyword, preserving the
+/// existing Close/Undo spellings and refusing unknown options by name.
+#[test]
+pub(crate) fn cad_tool_option_slice_keywords_queue_a_slice_plane_request() {
+    use cad_app::SlicePlane;
+    let mut queues = Queues::new(true, false);
+    {
+        let mut sink = queues.sink();
+        for option in ["xy", "YZ", "Z", "View", "3points", "Object", "surface"] {
+            wire::tool_option(&mut sink, option).expect("a SLICE plane option is admitted");
+        }
+        assert_eq!(
+            wire::tool_option(&mut sink, "frobnicate").expect_err("unknown option"),
+            "tool.option_unknown: cad_tool_option takes close, undo, or a SLICE plane option \
+             (3points, xy, yz, zx, zaxis, view, object, surface), got 'frobnicate'"
+        );
+    }
+    assert_eq!(
+        queues.tool_inputs.iter().copied().collect::<Vec<_>>(),
+        vec![
+            wire::ToolInputRequest::SlicePlane(SlicePlane::Xy),
+            wire::ToolInputRequest::SlicePlane(SlicePlane::Yz),
+            wire::ToolInputRequest::SlicePlane(SlicePlane::ZAxis),
+            wire::ToolInputRequest::SlicePlane(SlicePlane::View),
+            wire::ToolInputRequest::SlicePlane(SlicePlane::ThreePoints),
+            wire::ToolInputRequest::SlicePlane(SlicePlane::Object),
+            wire::ToolInputRequest::SlicePlane(SlicePlane::Surface),
+        ]
+    );
+    // The pre-existing option spellings stay Close/Undo.
+    let mut queues = Queues::new(true, false);
+    {
+        let mut sink = queues.sink();
+        wire::tool_option(&mut sink, "close").expect("close");
+        wire::tool_option(&mut sink, "undo").expect("undo");
+    }
+    assert_eq!(
+        queues.tool_inputs.iter().copied().collect::<Vec<_>>(),
+        vec![wire::ToolInputRequest::Close, wire::ToolInputRequest::Undo]
+    );
+}
