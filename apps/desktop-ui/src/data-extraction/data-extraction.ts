@@ -67,7 +67,13 @@ export function dataExtractionPathValid(path: string): boolean {
  */
 export function dataExtractionCommand(path: string): string | null {
   const value = dataExtractionPath(path);
-  return value === null ? null : `${DATA_EXTRACTION_SELECTOR} ${value}`;
+  if (value === null) return null;
+  // The host trims the typed argument before parsing and unquotes one fully
+  // double-quoted token. A destination whose own name starts or ends with a
+  // space keeps its quotes, or the host would trim the name and write a
+  // different file than the one the user typed.
+  const tail = value === value.trim() ? value : `"${value}"`;
+  return `${DATA_EXTRACTION_SELECTOR} ${tail}`;
 }
 
 /**
