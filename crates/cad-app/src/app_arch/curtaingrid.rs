@@ -230,7 +230,7 @@ fn axis_positions(axis: &str, length: f64, spacing: f64, positions: &[f64]) -> C
                 ),
             ));
         }
-        if index > 0 && !(position > positions[index - 1]) {
+        if index > 0 && position <= positions[index - 1] {
             return Err(invalid_grid(
                 "positions",
                 format!(
