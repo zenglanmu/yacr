@@ -61,6 +61,12 @@ function px(value) {
   return match === null ? Number.NaN : Number(match[1]);
 }
 
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
 test('only the two real VPLAYER REMOVEOVERRIDES payloads are submitted', () => {
   assert.equal(removeViewportOverridesCommand('current', 0), 'VPLAYER REMOVEOVERRIDES [0]');
   assert.equal(removeViewportOverridesCommand('current', 3), 'VPLAYER REMOVEOVERRIDES [3]');
@@ -221,14 +227,32 @@ test('the dialog uses only the existing catalog keys and stays free of CJK/produ
     ['use-layer-vp-actions.ts', hook],
     ['layer-vp-actions.ts', model],
   ]) {
+    const code = stripComments(source);
     assert.equal(CJK.test(source), false, `${name}: no hardcoded CJK`);
     assert.equal(PRODUCT.test(source), false, `${name}: no product names`);
     assert.equal(DEV_NOTE.test(source), false, `${name}: no TODO/FIXME`);
     assert.equal(DIRECT_IO.test(source), false, `${name}: no direct I/O`);
-    assert.equal(source.includes('cad_status'), false, `${name}: no status read/write`);
-    assert.equal(source.includes('sendCadCommand'), false, `${name}: no raw command send`);
-    assert.equal(source.includes('cad_set_layer'), false, `${name}: no layer-table write`);
+    // Comments may name the live cad_status read (the hook/model documents
+    // what they project); executable code must never issue a status command or
+    // write status/layer state.
+    assert.equal(code.includes('cad_status'), false, `${name}: no status command/write`);
+    assert.equal(code.includes('sendCadCommand'), false, `${name}: no raw command send`);
+    assert.equal(code.includes('cad_set_layer'), false, `${name}: no layer-table write`);
   }
+  // The hook is the one live-status reader: it projects the shared read-only
+  // `shell.status` through the pure context builder to gate the row actions,
+  // and keeps no local status mirror or writer.
+  const hookCode = stripComments(hook);
+  assert.ok(hookCode.includes('const status = (shell.status ?? null) as Partial<CadStatus> | null;'));
+  assert.ok(hookCode.includes('layerVpContextFrom(status, shell.documentOpen)'));
+  assert.ok(hookCode.includes('layerVpContextFrom('));
+  assert.ok(hookCode.includes('(shell.status ?? null) as Partial<CadStatus> | null,'));
+  assert.equal(/shell\.status\s*=/.test(hookCode), false, 'hook never writes shell.status');
+  assert.equal(/useState[^\n]*status/i.test(hookCode), false, 'hook keeps no local status mirror');
+  assert.equal(/setStatus|updateStatus|writeStatus/.test(hookCode), false,
+    'hook has no status writer');
+  assert.equal(dialog.includes('shell.status'), false, 'the dialog is pure props/copy');
+  assert.equal(stripComments(model).includes('shell.status'), false, 'the model is pure');
   // Only the pure builders produce VPLAYER lines; the dialog never invents a
   // colour/linetype/lineweight/plot per-viewport payload.
   for (const word of ['FREEZE', 'THAW', 'color', 'linetype', 'lineweight', 'transparency', 'plot style']) {
