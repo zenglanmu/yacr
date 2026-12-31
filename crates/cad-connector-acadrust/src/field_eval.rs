@@ -12,16 +12,27 @@
 //!   property of a layout viewport: the name of the `AcDbScale` object the
 //!   viewport's `ASDK_XREC_ANNOTATION_SCALE_INFO` XRecord names (see
 //!   [`evaluate_field_code_in_document`] for the parsed-document path).
+//! * `AcExpr` — acadrust 0.7.0's numeric field formula, through the bounded
+//!   subset of the `field_expr` helper: numbers, `pi`, `+ - * / ^` with
+//!   unary signs and parentheses, `abs`/`sqrt`/`round`, nested
+//!   `%<\_FldIdx N>%`/inline field operands, and — in a table-cell formula
+//!   only — A1-style cell references/ranges with `sum`, `average`/`mean`,
+//!   `count`, `min`, `max` and `product`. The caller supplies the row's
+//!   evaluated child values and an optional table cell resolver through
+//!   [`AcExprContext`]; without them a cell reference is `NotEvaluated` and a
+//!   table-only function is `Unsupported`. The upstream grammar has no string
+//!   literals, comparisons or concatenation, so none are invented here.
 //!
-//! Everything else — `AcDiesel`, `AcExpr`, `AcSm`, `AcCount`, other
-//! `AcObjProp` properties, the file-time/plot fields, layout plot settings and
-//! any other `AcVar` name — is reported as [`FieldEvalOutcome::Unsupported`] so
-//! the caller keeps the cached display text and emits a stable diagnostic
-//! instead of writing `####` or a fabricated value. A supported field whose
-//! source is absent from the caller's context (`AnnotationScale` without a
-//! viewport or document scale) is [`FieldEvalOutcome::NotEvaluated`], never a
-//! guessed value. The caller supplies the clock as a Julian date; this module
-//! never reads the system clock itself, so tests are deterministic.
+//! Everything else — `AcDiesel`, `AcSm`, `AcCount`, other `AcObjProp`
+//! properties, the file-time/plot fields, layout plot settings and any other
+//! `AcVar` name — is reported as [`FieldEvalOutcome::Unsupported`] so the
+//! caller keeps the cached display text and emits a stable diagnostic instead
+//! of writing `####` or a fabricated value. A supported field whose source is
+//! absent from the caller's context (`AnnotationScale` without a viewport or
+//! document scale, an `AcExpr` cell reference without a host table, a missing
+//! child field) is [`FieldEvalOutcome::NotEvaluated`], never a guessed value.
+//! The caller supplies the clock as a Julian date; this module never reads the
+//! system clock itself, so tests are deterministic.
 //!
 //! The inline `%<\_FldIdx N>%` markers of a `_text` container template are
 //! resolved against the FIELD object's child list order (not handle order),
@@ -29,6 +40,11 @@
 //! [`fill_field_template`].
 
 use cad_db::DocumentMetadata;
+
+#[path = "field_expr.rs"]
+mod field_expr;
+
+pub use field_expr::{evaluate_ac_expr, AcExprCell, AcExprContext, AcExprFailure, AcExprValue};
 
 /// The result of evaluating one field code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,6 +211,39 @@ fn nonblank(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|text| !text.is_empty())
 }
 
+/// Map a bounded `AcExpr` result onto the product outcomes: a malformed
+/// expression or unsupported operator/function/format is `Unsupported`, an
+/// input this context cannot resolve (cell without a host table, missing or
+/// self-referential child) is `NotEvaluated`. Neither writes a fabricated
+/// value; the caller keeps the cached display text.
+fn finish_ac_expr(result: Result<AcExprValue, AcExprFailure>, code: &str) -> FieldEvalOutcome {
+    match result {
+        Ok(value) => FieldEvalOutcome::Evaluated(value.display),
+        Err(AcExprFailure::Invalid(reason)) => FieldEvalOutcome::Unsupported(format!(
+            "AcExpr field code {code:?} is outside the supported UPDATEFIELD subset or invalid: \
+             {reason}"
+        )),
+        Err(AcExprFailure::Unresolved(reason)) => FieldEvalOutcome::NotEvaluated(format!(
+            "AcExpr field code {code:?} needs a value source this context does not provide: \
+             {reason}"
+        )),
+    }
+}
+
+/// The document metadata view of a parsed acadrust document, so an `AcExpr`
+/// inline nested `\AcVar` operand reads the same summary properties.
+fn metadata_from_document(doc: &acadrust::CadDocument) -> DocumentMetadata {
+    let summary = &doc.summary_info;
+    let mut metadata = DocumentMetadata::default();
+    metadata.title = Some(summary.title.clone());
+    metadata.author = Some(summary.author.clone());
+    metadata.subject = Some(summary.subject.clone());
+    metadata.keywords = Some(summary.keywords.clone());
+    metadata.comments = Some(summary.comments.clone());
+    metadata.custom = summary.custom_properties.iter().cloned().collect();
+    metadata
+}
+
 /// `\AcObjProp Object(...).AnnotationScale` needs the viewport's own scale.
 /// Upstream reads it from the viewport's XRecord → `Scale` object; without the
 /// parsed document the connector can only use an explicitly supplied viewport
@@ -260,12 +309,27 @@ fn evaluate_annotation_object_property(
 }
 
 /// Evaluate one field code against the document metadata, the supplied Julian
-/// date and the explicitly supplied annotation-scale source.
-pub fn evaluate_field_code_with_source(
+/// date, the annotation-scale source and the row/table inputs of an `AcExpr`
+/// formula.
+pub fn evaluate_field_code_with_context(
     code: &str,
     metadata: &DocumentMetadata,
     now_julian: f64,
     source: &FieldEvalSource<'_>,
+    expr: &AcExprContext<'_>,
+) -> FieldEvalOutcome {
+    evaluate_field_code_inner(code, metadata, now_julian, source, expr, 0)
+}
+
+/// The recursive entry point: `nested_depth` bounds `AcExpr` inline nested
+/// field codes (upstream's bound is 8) and every public entry starts at 0.
+pub(super) fn evaluate_field_code_inner(
+    code: &str,
+    metadata: &DocumentMetadata,
+    now_julian: f64,
+    source: &FieldEvalSource<'_>,
+    expr: &AcExprContext<'_>,
+    nested_depth: u8,
 ) -> FieldEvalOutcome {
     let trimmed = normalized_code(code);
     if trimmed.is_empty() {
@@ -275,10 +339,24 @@ pub fn evaluate_field_code_with_source(
     if evaluator.starts_with("AcObjProp") {
         return evaluate_annotation_object_property(trimmed, source, now_julian);
     }
+    if evaluator == "AcExpr" {
+        return finish_ac_expr(
+            field_expr::evaluate_ac_expr_at(
+                trimmed,
+                metadata,
+                now_julian,
+                source,
+                expr,
+                nested_depth,
+            ),
+            trimmed,
+        );
+    }
     if !evaluator.starts_with("AcVar") {
         return FieldEvalOutcome::Unsupported(format!(
             "evaluator '{evaluator}' is not in the supported UPDATEFIELD subset (AcVar Date, \
-             Document summary, AnnotationScale and viewport AnnotationScale only)"
+             Document summary, AnnotationScale, viewport AnnotationScale and the bounded \
+             AcExpr numeric formula subset only)"
         ));
     }
     let name = acvar_name(trimmed);
@@ -323,6 +401,19 @@ pub fn evaluate_field_code_with_source(
     )
 }
 
+/// Evaluate one field code against the document metadata, the supplied Julian
+/// date and the explicitly supplied annotation-scale source. An `AcExpr` code
+/// is evaluated without row or table inputs: its arithmetic/functions work, a
+/// nested `%<\_FldIdx N>%` or cell reference is `NotEvaluated`.
+pub fn evaluate_field_code_with_source(
+    code: &str,
+    metadata: &DocumentMetadata,
+    now_julian: f64,
+    source: &FieldEvalSource<'_>,
+) -> FieldEvalOutcome {
+    evaluate_field_code_with_context(code, metadata, now_julian, source, &AcExprContext::empty())
+}
+
 /// Evaluate one field code against the supplied metadata and clock, with no
 /// annotation-scale source (an `AnnotationScale` field is `NotEvaluated`).
 pub fn evaluate_field_code(
@@ -344,6 +435,11 @@ pub fn evaluate_field_code(
 /// not a viewport, or a missing scale object yields
 /// [`FieldEvalOutcome::NotEvaluated`]. `\AcVar AnnotationScale` reads the
 /// document's active annotation scale (`header.current_annotation_scale`).
+/// An `AcExpr` code is evaluated by the same bounded numeric subset with the
+/// document's summary metadata; this entry point carries no row children and
+/// no table cell resolver, so a `%<\_FldIdx N>%` operand or an A1 cell
+/// reference is `NotEvaluated` here (the `UPDATEFIELD` path supplies both
+/// through [`AcExprContext`]).
 ///
 /// The gate is the same product subset as [`evaluate_field_code_with_source`]:
 /// other `AcObjProp` properties and other evaluators stay `Unsupported`.
@@ -379,10 +475,20 @@ pub fn evaluate_field_code_in_document(
             ),
         };
     }
+    if evaluator == "AcExpr" {
+        let metadata = metadata_from_document(doc);
+        let source = FieldEvalSource::default();
+        let expr = AcExprContext::empty();
+        return finish_ac_expr(
+            field_expr::evaluate_ac_expr_at(trimmed, &metadata, now_julian, &source, &expr, 0),
+            trimmed,
+        );
+    }
     if !evaluator.starts_with("AcVar") {
         return FieldEvalOutcome::Unsupported(format!(
             "evaluator '{evaluator}' is not in the supported UPDATEFIELD subset (AcVar Date, \
-             Document summary, AnnotationScale and viewport AnnotationScale only)"
+             Document summary, AnnotationScale, viewport AnnotationScale and the bounded \
+             AcExpr numeric formula subset only)"
         ));
     }
     let name = acvar_name(trimmed);

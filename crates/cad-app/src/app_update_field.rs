@@ -18,10 +18,17 @@
 //! scale (`CANNOSCALE`), because a field row carries no layout-viewport link. A
 //! viewport `\AcObjProp ...AnnotationScale` field is therefore reported as
 //! `updatefield.not_evaluated` and keeps its cached text instead of borrowing
-//! the document scale. All of it goes through
+//! the document scale. The `AcExpr` numeric formula subset is added on the same
+//! shared path: arithmetic, `pi`, `abs`/`sqrt`/`round`, nested row-child
+//! operands (`%<\_FldIdx N>%` resolves the row's child slot) and — for a TABLE
+//! cell formula only — A1-style cell references/ranges with `sum`,
+//! `average`/`mean`, `count`, `min`, `max`, `product`. All of it goes through
 //! [`cad_connector_acadrust::field_eval`]. A host with an unsupported evaluator
-//! keeps its cached display text and gets a stable `updatefield.unsupported`
-//! diagnostic; nothing is rewritten to `####`.
+//! or a malformed/unsupported formula keeps its cached display text and gets a
+//! stable `updatefield.unsupported` diagnostic; a formula whose source is
+//! absent (no host table, missing child, circular cell reference) gets
+//! `updatefield.not_evaluated` and also keeps its cache. Nothing is rewritten
+//! to `####`.
 //!
 //! A host's child values are evaluated in the FIELD child-list order the
 //! connector imported (`FieldRow::fields`); the template's inline
@@ -31,10 +38,15 @@
 //!
 //! Automatic field update (`FIELDEVAL`) and field display shading
 //! (`FIELDDISPLAY`) are NOT modeled: this command runs only when the user
-//! invokes `UPDATEFIELD`. Table-cell formulas (`AcExpr` over cell references)
-//! are outside the supported evaluator subset: such a cell row stays cached and
-//! is reported `updatefield.unsupported` (an `import.field_unknown` source cell
-//! is still modeled and its cached text preserved, never rewritten).
+//! invokes `UPDATEFIELD`. A table-cell formula (`AcExpr` over cell references)
+//! is recomputed in dependency order within this one command: a referenced
+//! formula cell contributes its full-precision result, a plain numeric cell its
+//! parsed number (see the `formula` helper). A circular or unresolvable reference keeps
+//! every affected cell's cached text and is reported
+//! `updatefield.not_evaluated`; cross-table `table(%<\_ObjIdx n>%)` references
+//! are outside the modeled subset because a `FieldRow` carries no object
+//! handles. The table has no separate refresh entry point: the recomputation
+//! happens in this same single transaction.
 //!
 //! Undo restores the entity rows through the ordinary drawing patches. The
 //! field rows stay as the host metadata (template + field definitions); a stale
@@ -46,11 +58,16 @@ use super::*;
 use crate::app_drawing::next_transaction_id;
 use crate::app_reports_ext::diagnostic;
 use cad_connector_acadrust::field_eval::{
-    evaluate_field_code_with_source, julian_from_unix_seconds, FieldEvalOutcome, FieldEvalSource,
+    evaluate_field_code_with_context, julian_from_unix_seconds, AcExprCell, AcExprContext,
+    FieldEvalOutcome, FieldEvalSource,
 };
 use cad_db::{DbEntity, DrawingDatabase, TableKind};
 use cad_domain::{AttributeValue, FieldHostKind, FieldRow, SemanticGeometry};
 use cad_history::{drawing_patch, DrawingUndoRecord};
+use std::collections::BTreeMap;
+
+#[path = "app_update_field_formula.rs"]
+mod formula;
 
 struct UpdatePlan {
     before: DbEntity,
@@ -205,12 +222,85 @@ fn current_julian() -> f64 {
     julian_from_unix_seconds(seconds)
 }
 
+/// Evaluate one child field of `row` by index, memoizing the outcome and
+/// guarding against a cycle between the row's child fields. An `AcExpr` field
+/// receives the row's other children's evaluated display values (the flat
+/// `FieldRow` model's meaning of `%<\_FldIdx N>%`) and, for a `TABLE` host, the
+/// table's cell resolver.
+fn evaluate_field_at(
+    index: usize,
+    row: &FieldRow,
+    metadata: &cad_db::DocumentMetadata,
+    now_julian: f64,
+    source: &FieldEvalSource<'_>,
+    table: Option<&formula::TableFormulas<'_, '_>>,
+    outcomes: &mut [Option<FieldEvalOutcome>],
+    visiting: &mut [bool],
+) -> FieldEvalOutcome {
+    if let Some(done) = outcomes.get(index).and_then(Option::as_ref) {
+        return done.clone();
+    }
+    if visiting.get(index).copied().unwrap_or(false) {
+        return FieldEvalOutcome::NotEvaluated(format!(
+            "field {index} takes part in a circular reference between the row's child fields"
+        ));
+    }
+    if let Some(flag) = visiting.get_mut(index) {
+        *flag = true;
+    }
+    let field = &row.fields[index];
+    let outcome = if field.evaluator.starts_with("AcExpr") {
+        let mut children: Vec<Option<String>> = Vec::with_capacity(row.fields.len());
+        for other in 0..row.fields.len() {
+            if other == index {
+                children.push(None);
+                continue;
+            }
+            let value = evaluate_field_at(
+                other, row, metadata, now_julian, source, table, outcomes, visiting,
+            );
+            children.push(match value {
+                FieldEvalOutcome::Evaluated(text) => Some(text),
+                _ => None,
+            });
+        }
+        let resolver = table
+            .map(|scope| |column: usize, row_index: usize| scope.cell_value(column, row_index));
+        let cell = resolver
+            .as_ref()
+            .map(|f| f as &dyn Fn(usize, usize) -> AcExprCell);
+        let context = AcExprContext {
+            children: &children,
+            self_index: Some(index),
+            in_table: table.is_some(),
+            cell,
+        };
+        evaluate_field_code_with_context(&field.code, metadata, now_julian, source, &context)
+    } else {
+        evaluate_field_code_with_context(
+            &field.code,
+            metadata,
+            now_julian,
+            source,
+            &AcExprContext::empty(),
+        )
+    };
+    if let Some(flag) = visiting.get_mut(index) {
+        *flag = false;
+    }
+    if let Some(slot) = outcomes.get_mut(index) {
+        *slot = Some(outcome.clone());
+    }
+    outcome
+}
+
 fn evaluate_row(
     row: &FieldRow,
     current_text: &str,
     metadata: &cad_db::DocumentMetadata,
     now_julian: f64,
     source: &FieldEvalSource<'_>,
+    table: Option<&formula::TableFormulas<'_, '_>>,
 ) -> RowEval {
     let Some(row) = row.reconcile_with_text(current_text) else {
         return RowEval::Stale(
@@ -219,9 +309,21 @@ fn evaluate_row(
                 .into(),
         );
     };
-    let mut values: Vec<String> = Vec::with_capacity(row.fields.len());
-    for field in &row.fields {
-        match evaluate_field_code_with_source(&field.code, metadata, now_julian, source) {
+    let count = row.fields.len();
+    let mut outcomes: Vec<Option<FieldEvalOutcome>> = vec![None; count];
+    let mut visiting = vec![false; count];
+    let mut values: Vec<String> = Vec::with_capacity(count);
+    for (index, field) in row.fields.iter().enumerate() {
+        match evaluate_field_at(
+            index,
+            &row,
+            metadata,
+            now_julian,
+            source,
+            table,
+            &mut outcomes,
+            &mut visiting,
+        ) {
             FieldEvalOutcome::Evaluated(value) => values.push(value),
             FieldEvalOutcome::Unsupported(reason) => {
                 return RowEval::Unsupported(field.evaluator.clone(), reason)
@@ -261,8 +363,9 @@ fn report_row_outcome(
                 code: "updatefield.unsupported".into(),
                 message: format!(
                     "{label} field evaluator '{evaluator}' is outside the supported AcVar \
-                     Date/Document-summary/AnnotationScale subset; the cached display text is \
-                     kept: {reason}"
+                     Date/Document-summary/AnnotationScale and bounded AcExpr numeric-formula \
+                     subset, or its formula is malformed; the cached display text is kept: \
+                     {reason}"
                 ),
             });
             None
@@ -272,8 +375,10 @@ fn report_row_outcome(
                 object: Some(ObjectId(id.0)),
                 code: "updatefield.not_evaluated".into(),
                 message: format!(
-                    "{label} field evaluator '{evaluator}' is supported but has no value source \
-                     in this document context; the cached display text is kept: {reason}"
+                    "{label} field evaluator '{evaluator}' is supported but needs a value source \
+                     this document context does not provide (for example a host table, a child \
+                     field or a non-circular cell reference); the cached display text is kept: \
+                     {reason}"
                 ),
             });
             None
@@ -366,7 +471,7 @@ pub(crate) fn update_fields(
                 };
                 field_hosts += 1;
                 let host = row.host;
-                let outcome = evaluate_row(row, text, &metadata, now_julian, &source);
+                let outcome = evaluate_row(row, text, &metadata, now_julian, &source, None);
                 if let Some((new_text, new_row)) =
                     report_row_outcome(&mut diagnostics, *id, host, outcome)
                 {
@@ -391,6 +496,7 @@ pub(crate) fn update_fields(
                     &metadata,
                     now_julian,
                     &source,
+                    None,
                 );
                 if let Some((new_text, new_row)) =
                     report_row_outcome(&mut diagnostics, *id, host, outcome)
@@ -409,14 +515,27 @@ pub(crate) fn update_fields(
                     continue;
                 }
                 field_hosts += 1;
+                let mut cell_rows: BTreeMap<(usize, usize), FieldRow> = BTreeMap::new();
+                for (position, row) in rows {
+                    cell_rows.insert(position, row);
+                }
+                let formulas =
+                    formula::TableFormulas::new(table, &cell_rows, &metadata, now_julian, &source);
                 let mut changes: Vec<(usize, usize, String)> = Vec::new();
                 let mut new_rows: Vec<FieldRow> = Vec::new();
-                for ((row_index, column_index), row) in rows {
+                for (&(row_index, column_index), row) in &cell_rows {
                     let Some(cell) = table.cell(row_index, column_index) else {
                         continue;
                     };
                     let host = row.host;
-                    let outcome = evaluate_row(&row, &cell.text, &metadata, now_julian, &source);
+                    let outcome = evaluate_row(
+                        row,
+                        &cell.text,
+                        &metadata,
+                        now_julian,
+                        &source,
+                        Some(&formulas),
+                    );
                     if let Some((new_text, new_row)) =
                         report_row_outcome(&mut diagnostics, *id, host, outcome)
                     {
@@ -450,7 +569,7 @@ pub(crate) fn update_fields(
                     };
                     let host = row.host;
                     let outcome =
-                        evaluate_row(&row, &attribute.value, &metadata, now_julian, &source);
+                        evaluate_row(&row, &attribute.value, &metadata, now_julian, &source, None);
                     if let Some((new_text, new_row)) =
                         report_row_outcome(&mut diagnostics, *id, host, outcome)
                     {
