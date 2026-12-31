@@ -92,7 +92,6 @@ impl<'a> ImporterBuilder<'a> {
         let mut styled = false;
         let mut unresolved_style = false;
         let mut dropped_extra_contents = false;
-        let mut has_field_cells = false;
         let mut unmodelled_cell_format = false;
         let mut unmodelled_cell_state = false;
         let mut unresolved_border_linetype = false;
@@ -240,10 +239,6 @@ impl<'a> ImporterBuilder<'a> {
                     table_row_style,
                 );
 
-                has_field_cells |= cell
-                    .contents
-                    .iter()
-                    .any(|content| content.field_handle.is_some());
                 if cell.contents.len() > 1
                     || cell
                         .contents
@@ -506,9 +501,6 @@ impl<'a> ImporterBuilder<'a> {
                  only the first content's text is kept"
                     .to_string(),
             );
-        }
-        if has_field_cells {
-            reasons.push(crate::fields_static::FIELD_STATIC_REASON.to_string());
         }
         if (normal.z - 1.0).abs() > 1e-9 {
             reasons.push(

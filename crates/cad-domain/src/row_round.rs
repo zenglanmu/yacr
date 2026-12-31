@@ -1,4 +1,3 @@
-
 impl FieldRow {
     /// The cached display value exactly as it appears in the host text (MTEXT
     /// escapes backslashes; TEXT does not).
@@ -18,9 +17,28 @@ impl FieldRow {
         mtext: bool,
         fields: Vec<FieldSpan>,
     ) -> Result<FieldRow, String> {
+        Self::from_parts_at(
+            entity,
+            crate::FieldHostKind::Entity,
+            template,
+            mtext,
+            fields,
+        )
+    }
+
+    /// Build a row for one host location (the entity's own text, a `TABLE`
+    /// cell or an `INSERT` attribute value).
+    pub fn from_parts_at(
+        entity: EntityId,
+        host: crate::FieldHostKind,
+        template: String,
+        mtext: bool,
+        fields: Vec<FieldSpan>,
+    ) -> Result<FieldRow, String> {
         let values: Vec<String> = fields.iter().map(|field| field.display.clone()).collect();
         let mut row = FieldRow {
             entity,
+            host,
             template,
             mtext,
             fields,
@@ -31,6 +49,13 @@ impl FieldRow {
         row = rendered.1;
         row.validate_structure()?;
         Ok(row)
+    }
+
+    /// Retarget this row to another host location (the connector builds the
+    /// row before it knows the imported `INSERT` attribute index).
+    pub fn with_host(mut self, host: crate::FieldHostKind) -> FieldRow {
+        self.host = host;
+        self
     }
 
     /// Decide whether the row's shape is legal without knowing the host text.
@@ -174,6 +199,7 @@ impl FieldRow {
         out.push_str(literals.get(indices.len())?);
         let row = FieldRow {
             entity: self.entity,
+            host: self.host,
             template: self.template.clone(),
             mtext: self.mtext,
             fields,
@@ -257,6 +283,7 @@ impl FieldRow {
             .collect();
         let row = FieldRow {
             entity: self.entity,
+            host: self.host,
             template: self.template.clone(),
             mtext: self.mtext,
             fields,
@@ -286,17 +313,41 @@ impl FieldRow {
                 Value::Object(object)
             })
             .collect();
-        json!({
+        let mut row = json!({
             "entity": self.entity.0,
             "template": self.template,
             "mtext": self.mtext,
             "fields": fields,
-        })
+        });
+        if self.host != crate::FieldHostKind::Entity {
+            let host = match self.host {
+                crate::FieldHostKind::Entity => unreachable!("entity host omits the host key"),
+                crate::FieldHostKind::AttributeDefinition => json!({
+                    "kind": "attdef"
+                }),
+                crate::FieldHostKind::TableCell { row, column } => json!({
+                    "kind": "table_cell",
+                    "row": row as u64,
+                    "column": column as u64,
+                }),
+                crate::FieldHostKind::Attribute { index } => json!({
+                    "kind": "attribute",
+                    "index": index as u64,
+                }),
+            };
+            if let Some(object) = row.as_object_mut() {
+                object.insert("host".into(), host);
+            }
+        }
+        row
     }
 
     /// Strictly decode one table row.
     ///
-    /// Every key is required and no unknown key is accepted; wrong types,
+    /// `entity`/`template`/`mtext`/`fields` are required; the optional `host`
+    /// object (`attdef`, `table_cell` or `attribute`) names the host location,
+    /// and its absence is the plain `TEXT`/`MTEXT` entity host. No other key is
+    /// accepted; wrong types,
     /// out-of-range spans, empty evaluators/codes and a template whose markers
     /// do not name `0..fields.len()` in order are `Err`, never a default.
     pub fn from_json(row: &serde_json::Value) -> Result<FieldRow, String> {
@@ -304,7 +355,7 @@ impl FieldRow {
         let object = row
             .as_object()
             .ok_or_else(|| "field.row: the row is not an object".to_string())?;
-        let allowed = ["entity", "template", "mtext", "fields"];
+        let allowed = ["entity", "template", "mtext", "fields", "host"];
         for key in object.keys() {
             if !allowed.contains(&key.as_str()) {
                 return Err(format!("field.row: unknown key '{key}'"));
@@ -323,6 +374,58 @@ impl FieldRow {
             .get("mtext")
             .and_then(Value::as_bool)
             .ok_or_else(|| "field.row: the row has no bool mtext".to_string())?;
+        let host = match object.get("host") {
+            None => crate::FieldHostKind::Entity,
+            Some(value) => {
+                let host = value
+                    .as_object()
+                    .ok_or_else(|| "field.row: host is not an object".to_string())?;
+                let kind = host
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "field.row: host has no string kind".to_string())?;
+                let get_index = |key: &str, host: &serde_json::Map<String, Value>| {
+                    host.get(key)
+                        .and_then(Value::as_u64)
+                        .and_then(|value| usize::try_from(value).ok())
+                        .ok_or_else(|| format!("field.row: host has no usize {key}"))
+                };
+                match kind {
+                    "attdef" => {
+                        for key in host.keys() {
+                            if key != "kind" {
+                                return Err(format!("field.row: host has unknown key '{key}'"));
+                            }
+                        }
+                        crate::FieldHostKind::AttributeDefinition
+                    }
+                    "table_cell" => {
+                        for key in host.keys() {
+                            if key != "kind" && key != "row" && key != "column" {
+                                return Err(format!("field.row: host has unknown key '{key}'"));
+                            }
+                        }
+                        crate::FieldHostKind::TableCell {
+                            row: get_index("row", host)?,
+                            column: get_index("column", host)?,
+                        }
+                    }
+                    "attribute" => {
+                        for key in host.keys() {
+                            if key != "kind" && key != "index" {
+                                return Err(format!("field.row: host has unknown key '{key}'"));
+                            }
+                        }
+                        crate::FieldHostKind::Attribute {
+                            index: get_index("index", host)?,
+                        }
+                    }
+                    other => {
+                        return Err(format!("field.row: host kind '{other}' is not supported"))
+                    }
+                }
+            }
+        };
         let rows = object
             .get("fields")
             .and_then(Value::as_array)
@@ -393,6 +496,7 @@ impl FieldRow {
         }
         let row = FieldRow {
             entity: EntityId(u128::from(entity)),
+            host,
             template,
             mtext,
             fields,

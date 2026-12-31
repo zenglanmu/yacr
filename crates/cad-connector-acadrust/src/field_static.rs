@@ -260,6 +260,8 @@ pub(crate) struct FieldStaticTally {
     fields: usize,
     modeled_hosts: usize,
     modeled_fields: usize,
+    modeled_other_hosts: usize,
+    modeled_other_fields: usize,
     table_cells: usize,
     seen_hosts: BTreeSet<u64>,
     seen_fields: BTreeSet<u64>,
@@ -267,6 +269,7 @@ pub(crate) struct FieldStaticTally {
     malformed: BTreeMap<String, usize>,
     sample_hosts: Vec<String>,
     sample_modeled: Vec<String>,
+    sample_modeled_other: Vec<String>,
     sample_unknown: Vec<String>,
     sample_malformed: Vec<String>,
 }
@@ -278,6 +281,19 @@ impl FieldStaticTally {
         handle: acadrust::Handle,
         fields: &[acadrust::Handle],
     ) {
+        if kind != "TEXT" && kind != "MTEXT" {
+            self.modeled_other_hosts += 1;
+            self.modeled_other_fields += fields.len();
+            if self.sample_modeled_other.len() < SAMPLE_CAP {
+                self.sample_modeled_other.push(format!(
+                    "{kind} 0x{:X} ({} field object{})",
+                    handle.value(),
+                    fields.len(),
+                    if fields.len() == 1 { "" } else { "s" }
+                ));
+            }
+            return;
+        }
         self.modeled_hosts += 1;
         self.modeled_fields += fields.len();
         if self.sample_modeled.len() < SAMPLE_CAP {
@@ -358,6 +374,27 @@ impl FieldStaticTally {
                      is kept; UPDATEFIELD evaluates the supported AcVar Date, Document summary \
                      and AnnotationScale fields on demand (automatic update is not modeled)",
                     self.modeled_hosts, self.modeled_fields
+                ),
+            });
+        }
+        if self.modeled_other_hosts > 0 {
+            let mut samples = self.sample_modeled_other.join(", ");
+            if self.modeled_other_hosts > self.sample_modeled_other.len() {
+                samples.push_str(&format!(
+                    "; {} more host(s)",
+                    self.modeled_other_hosts - self.sample_modeled_other.len()
+                ));
+            }
+            diagnostics.push(Diagnostic {
+                object: None,
+                code: FIELD_MODELED_CODE.to_string(),
+                message: format!(
+                    "{} TABLE-cell/ATTDEF/ATTRIB host(s) carry {} field object(s) ({samples}); \
+                     their field definitions were imported into the field table and their cached \
+                     display text is kept; UPDATEFIELD evaluates the supported AcVar \
+                     Date/Document summary/AnnotationScale fields on demand (automatic update is \
+                     not modeled)",
+                    self.modeled_other_hosts, self.modeled_other_fields
                 ),
             });
         }

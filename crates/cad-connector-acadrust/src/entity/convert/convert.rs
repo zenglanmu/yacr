@@ -401,7 +401,7 @@ impl<'a> ImporterBuilder<'a> {
                 }
                 let mut completeness = Completeness::Partial(vec![reason]);
                 if let Some(field_completeness) =
-                    self.field_text_host("ATTRIB", a.common.handle, &a.value)
+                    self.field_static_host("ATTRIB", a.common.handle, &a.value)
                 {
                     completeness = completeness.combine(field_completeness);
                 }

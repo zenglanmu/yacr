@@ -1,8 +1,29 @@
-
 /// The most child fields one host row may carry. A hand-authored template is
 /// far smaller; the bound only stops a corrupt archive from allocating without
 /// limit.
 pub const MAX_FIELDS_PER_HOST: usize = 64;
+
+/// Where one field row lives on its host entity.
+///
+/// The plain [`Self::Entity`] host is a `TEXT`/`MTEXT` entity's body.
+/// [`Self::AttributeDefinition`] is an `ATTDEF` entity's default value (the
+/// same entity key, a different text slot); the other two hosts name a part of
+/// a multi-text entity: one `TABLE` cell (0-based row/column on the table
+/// entity) or one concrete `INSERT` attribute value (0-based position in the
+/// insert's `attributes` list). Only the plain entity host keeps the original
+/// minor-72 payload; the ATTDEF, table-cell and insert-attribute hosts carry
+/// the `host` key and the `.ymodel` minor 120 tier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FieldHostKind {
+    /// The host `TEXT`/`MTEXT` entity's own text.
+    Entity,
+    /// The host `ATTDEF` entity's default value.
+    AttributeDefinition,
+    /// One `TABLE` cell on the host table entity.
+    TableCell { row: usize, column: usize },
+    /// One `INSERT` attribute value on the host insert entity.
+    Attribute { index: usize },
+}
 
 /// One child field of a `_text` container.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,8 +47,11 @@ pub struct FieldSpan {
 /// One host entity's field template and children.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldRow {
-    /// The host `TEXT`/`MTEXT` entity.
+    /// The host entity (`TEXT`/`MTEXT`, `ATTDEF`, `TABLE` or `INSERT`).
     pub entity: EntityId,
+    /// Which text on the host entity this row describes
+    /// ([`FieldHostKind::Entity`] for a `TEXT`/`MTEXT` host).
+    pub host: FieldHostKind,
     /// The `_text` container code (literal text plus `%<\_FldIdx N>%` markers).
     pub template: String,
     /// Whether the host is MTEXT (field displays escape backslashes in text).

@@ -95,12 +95,58 @@ impl<'a> ImporterBuilder<'a> {
         self.entity_total += 1;
         self.entity_by_handle
             .insert(common.handle.value(), entity_id);
-        // A TEXT/MTEXT field host drafted during `convert` now gets the real
-        // entity id and is installed into the database's field table.
+        // A TEXT/MTEXT/ATTDEF field host drafted during `convert` now gets the
+        // real entity id and is installed into the database's field table.
         if let Some(mut row) = self.pending_field_rows.remove(&common.handle.value()) {
             row.entity = entity_id;
             if row.validate_structure().is_ok() {
                 self.builder.push_field_row(row);
+            }
+        }
+        // A TABLE cell field row drafted in `field_table_host` gets the
+        // imported table entity id; the row already names its cell.
+        if let Some(rows) = self.pending_cell_field_rows.remove(&common.handle.value()) {
+            for mut row in rows {
+                row.entity = entity_id;
+                if row.validate_structure().is_ok() {
+                    self.builder.push_field_row(row);
+                }
+            }
+        }
+        // An INSERT's ATTRIB fields were drafted against their source handles;
+        // the row lives on the INSERT at the attribute's index. An array insert
+        // shares one attribute list, so the first instance's index is the
+        // address every instance cell carries.
+        let attribute_sources: Vec<Option<String>> = match &geometry {
+            SemanticGeometry::Insert { attributes, .. } => attributes
+                .iter()
+                .map(|attribute| attribute.source_handle.clone())
+                .collect(),
+            SemanticGeometry::Compound(parts) => parts
+                .iter()
+                .find_map(|part| match part {
+                    SemanticGeometry::Insert { attributes, .. } => Some(
+                        attributes
+                            .iter()
+                            .map(|attribute| attribute.source_handle.clone())
+                            .collect(),
+                    ),
+                    _ => None,
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        for (index, source) in attribute_sources.iter().enumerate() {
+            let Some(source) = source else { continue };
+            let Ok(handle_value) = u64::from_str_radix(source, 16) else {
+                continue;
+            };
+            if let Some(row) = self.pending_field_rows.remove(&handle_value) {
+                let mut row = row.with_host(cad_domain::FieldHostKind::Attribute { index });
+                row.entity = entity_id;
+                if row.validate_structure().is_ok() {
+                    self.builder.push_field_row(row);
+                }
             }
         }
 

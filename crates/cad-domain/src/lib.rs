@@ -83,7 +83,7 @@ pub use dimension_synthesis::{
     linear_synthesis, ordinate_synthesis, perpendicular, project_onto_line, radial_synthesis,
     readable_angle, resolve_measurement_text, SynthesizedDimension,
 };
-pub use field::{FieldRow, FieldSpan, MAX_FIELDS_PER_HOST};
+pub use field::{FieldHostKind, FieldRow, FieldSpan, MAX_FIELDS_PER_HOST};
 pub use georeference::{
     GeoReference, GeoReferenceAxis, GeoReferenceKind, GEOREFERENCE_DEFINITION_MAX_CHARS,
     GEOREFERENCE_NAME_MAX_CHARS, GEOREFERENCE_UNIT_MAX_CHARS, GEOREFERENCE_WKT_MAX_CHARS,

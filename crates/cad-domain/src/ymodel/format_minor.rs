@@ -637,4 +637,11 @@
 /// ordinary block and every earlier archive keep their lower minor; a pre-119
 /// reader would refuse the unknown row key, so the read gate refuses a
 /// lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 119;
+/// `120` adds the optional `host` object on a `tables/fields.json` row: a
+/// field host located in an `ATTDEF` default value (`attdef`), one `TABLE`
+/// cell (`table_cell` row/column) or one concrete `INSERT` attribute value
+/// (`attribute` index) instead of a `TEXT`/`MTEXT` body. The writer emits
+/// `host` only for those hosts, so `TEXT`/`MTEXT` rows and every earlier
+/// archive keep their lower minor; a pre-120 reader refuses the unknown row
+/// key, so the read gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 120;

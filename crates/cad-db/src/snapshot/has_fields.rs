@@ -11,6 +11,20 @@ impl DocumentSnapshot {
             .is_some_and(|rows| !rows.is_empty())
     }
 
+    /// Whether any `tables/fields.json` row names a non-plain-entity host: an
+    /// `ATTDEF` default value, a `TABLE` cell or an `INSERT` attribute value
+    /// (`.ymodel` minor 120).
+    ///
+    /// Those rows carry the `host` key that a pre-120 reader refuses
+    /// as an unknown row key, so the writer stamps 120 and the read gate
+    /// refuses a lower-minor archive carrying one. Plain `TEXT`/`MTEXT`
+    /// entity-host rows omit the key and keep their original minor-72 payload.
+    pub fn has_field_host_rows(&self) -> bool {
+        self.tables
+            .get(TableKind::Fields)
+            .is_some_and(|rows| rows.iter().any(|row| row.get("host").is_some()))
+    }
+
     /// Whether both snapshots carry byte-identical textures and resources.
     ///
     /// `PartialEq` deliberately compares only keys and lengths (see above); a

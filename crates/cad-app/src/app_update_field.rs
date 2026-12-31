@@ -1,12 +1,21 @@
-//! `UPDATEFIELD`: evaluate the selected TEXT/MTEXT field hosts on demand.
+//! `UPDATEFIELD`: evaluate the selected field hosts on demand.
 //!
-//! One command re-evaluates every selected field-bearing TEXT/MTEXT host in a
-//! single drawing transaction (one revision / one undo step). Only the
-//! supported acadrust subset is evaluated — `AcVar Date` (the host clock) and
-//! the document-summary properties `Title`/`Author`/`Subject`/`Keywords`/
-//! `Comments` plus `CustomDP.<name>` — and the `AnnotationScale` addition:
-//! `\AcVar AnnotationScale` reads the drawing's active annotation scale
-//! (`CANNOSCALE`), because a field row carries no layout-viewport link. A
+//! One command re-evaluates every selected field host in a single drawing
+//! transaction (one revision / one undo step). The hosts are:
+//!
+//! * a `TEXT`/`MTEXT` entity whose body carries a modeled field row;
+//! * an `ATTDEF` entity whose default value carries a modeled field row;
+//! * a `TABLE` entity whose cell field rows name one or more cells (each cell
+//!   text is rewritten through `TableGeometry::with_cell_texts`);
+//! * an `INSERT` entity whose attribute field rows name concrete ATTRIB values
+//!   (each value is rewritten in place; an array insert's shared attribute list
+//!   is updated on every instance cell).
+//!
+//! Only the supported acadrust subset is evaluated — `AcVar Date` (the host
+//! clock) and the document-summary properties `Title`/`Author`/`Subject`/
+//! `Keywords`/`Comments` plus `CustomDP.<name>` — and the `AnnotationScale`
+//! addition: `\AcVar AnnotationScale` reads the drawing's active annotation
+//! scale (`CANNOSCALE`), because a field row carries no layout-viewport link. A
 //! viewport `\AcObjProp ...AnnotationScale` field is therefore reported as
 //! `updatefield.not_evaluated` and keeps its cached text instead of borrowing
 //! the document scale. All of it goes through
@@ -22,12 +31,14 @@
 //!
 //! Automatic field update (`FIELDEVAL`) and field display shading
 //! (`FIELDDISPLAY`) are NOT modeled: this command runs only when the user
-//! invokes `UPDATEFIELD`. `FIELD` creation lives in `crate::app_field` and
-//! writes the same supported subset.
+//! invokes `UPDATEFIELD`. Table-cell formulas (`AcExpr` over cell references)
+//! are outside the supported evaluator subset: such a cell row stays cached and
+//! is reported `updatefield.unsupported` (an `import.field_unknown` source cell
+//! is still modeled and its cached text preserved, never rewritten).
 //!
 //! Undo restores the entity rows through the ordinary drawing patches. The
-//! field row stays as the host metadata (template + field definitions); a stale
-//! cached display is re-derived from the restored text by
+//! field rows stay as the host metadata (template + field definitions); a stale
+//! cached display is re-derived from the restored host text by
 //! [`cad_domain::FieldRow::reconcile_with_text`] on the next update/save, so an
 //! undo cannot leave a saved archive whose spans disagree with its text.
 
@@ -37,14 +48,33 @@ use crate::app_reports_ext::diagnostic;
 use cad_connector_acadrust::field_eval::{
     evaluate_field_code_with_source, julian_from_unix_seconds, FieldEvalOutcome, FieldEvalSource,
 };
-use cad_db::{DbEntity, DrawingDatabase};
-use cad_domain::FieldRow;
+use cad_db::{DbEntity, DrawingDatabase, TableKind};
+use cad_domain::{AttributeValue, FieldHostKind, FieldRow, SemanticGeometry};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 
 struct UpdatePlan {
     before: DbEntity,
     after: DbEntity,
-    row: FieldRow,
+    rows: Vec<FieldRow>,
+}
+
+enum RowEval {
+    Updated(String, FieldRow),
+    Unchanged,
+    Unsupported(String, String),
+    NotEvaluated(String, String),
+    Stale(String),
+}
+
+fn host_label(id: EntityId, host: FieldHostKind) -> String {
+    match host {
+        FieldHostKind::Entity => format!("entity {}", id.0),
+        FieldHostKind::AttributeDefinition => format!("entity {} attribute definition", id.0),
+        FieldHostKind::TableCell { row, column } => {
+            format!("entity {} cell ({row}, {column})", id.0)
+        }
+        FieldHostKind::Attribute { index } => format!("entity {} attribute {index}", id.0),
+    }
 }
 
 fn replace_text(entity: &DbEntity, text: String) -> CadResult<DbEntity> {
@@ -85,12 +115,178 @@ fn replace_text(entity: &DbEntity, text: String) -> CadResult<DbEntity> {
     Ok(after)
 }
 
+fn replace_attribute_definition_value(entity: &DbEntity, text: String) -> CadResult<DbEntity> {
+    let mut after = entity.clone();
+    let SemanticGeometry::AttributeDefinition(definition) = &mut after.geometry else {
+        return Err(CadError::Invariant(
+            "UPDATEFIELD plan was built from a non-ATTDEF entity".into(),
+        ));
+    };
+    definition.default_value = text;
+    Ok(after)
+}
+
+fn replace_table_cell_texts(
+    entity: &DbEntity,
+    changes: Vec<(usize, usize, String)>,
+) -> CadResult<DbEntity> {
+    let SemanticGeometry::Table(table) = &entity.geometry else {
+        return Err(CadError::Invariant(
+            "UPDATEFIELD plan was built from a non-TABLE entity".into(),
+        ));
+    };
+    let updated = table.with_cell_texts(changes)?;
+    let mut after = entity.clone();
+    after.geometry = SemanticGeometry::Table(Box::new(updated));
+    Ok(after)
+}
+
+fn first_insert_attributes(entity: &DbEntity) -> Option<&Vec<AttributeValue>> {
+    match &entity.geometry {
+        SemanticGeometry::Insert { attributes, .. } => Some(attributes),
+        SemanticGeometry::Compound(parts) => parts.iter().find_map(|part| match part {
+            SemanticGeometry::Insert { attributes, .. } => Some(attributes),
+            _ => None,
+        }),
+        _ => None,
+    }
+}
+
+fn apply_attribute_values(
+    attributes: &mut [AttributeValue],
+    changes: &[(usize, String)],
+) -> CadResult<()> {
+    for (index, text) in changes {
+        let Some(attribute) = attributes.get_mut(*index) else {
+            return Err(CadError::Invariant(
+                "UPDATEFIELD attribute plan named an attribute that does not exist".into(),
+            ));
+        };
+        attribute.value = text.clone();
+    }
+    Ok(())
+}
+
+fn replace_attribute_value_texts(
+    entity: &DbEntity,
+    changes: &[(usize, String)],
+) -> CadResult<DbEntity> {
+    let mut after = entity.clone();
+    match &mut after.geometry {
+        SemanticGeometry::Insert { attributes, .. } => apply_attribute_values(attributes, changes)?,
+        SemanticGeometry::Compound(parts) => {
+            let mut applied = false;
+            for part in parts {
+                if let SemanticGeometry::Insert { attributes, .. } = part {
+                    apply_attribute_values(attributes, changes)?;
+                    applied = true;
+                }
+            }
+            if !applied {
+                return Err(CadError::Invariant(
+                    "UPDATEFIELD plan was built from a compound entity with no INSERT".into(),
+                ));
+            }
+        }
+        _ => {
+            return Err(CadError::Invariant(
+                "UPDATEFIELD plan was built from a non-INSERT entity".into(),
+            ))
+        }
+    }
+    Ok(after)
+}
+
 fn current_julian() -> f64 {
     let seconds = web_time::SystemTime::now()
         .duration_since(web_time::UNIX_EPOCH)
         .map(|duration| duration.as_secs_f64())
         .unwrap_or(0.0);
     julian_from_unix_seconds(seconds)
+}
+
+fn evaluate_row(
+    row: &FieldRow,
+    current_text: &str,
+    metadata: &cad_db::DocumentMetadata,
+    now_julian: f64,
+    source: &FieldEvalSource<'_>,
+) -> RowEval {
+    let Some(row) = row.reconcile_with_text(current_text) else {
+        return RowEval::Stale(
+            "no longer matches its field template; the cached text is kept and no field is \
+             evaluated"
+                .into(),
+        );
+    };
+    let mut values: Vec<String> = Vec::with_capacity(row.fields.len());
+    for field in &row.fields {
+        match evaluate_field_code_with_source(&field.code, metadata, now_julian, source) {
+            FieldEvalOutcome::Evaluated(value) => values.push(value),
+            FieldEvalOutcome::Unsupported(reason) => {
+                return RowEval::Unsupported(field.evaluator.clone(), reason)
+            }
+            FieldEvalOutcome::NotEvaluated(reason) => {
+                return RowEval::NotEvaluated(field.evaluator.clone(), reason)
+            }
+        }
+    }
+    let Some((new_text, new_row)) = row.with_values(&values) else {
+        return RowEval::Stale(
+            "field template cannot be rebuilt from the evaluated values; the cached display text \
+             is kept"
+                .into(),
+        );
+    };
+    if new_text == current_text {
+        RowEval::Unchanged
+    } else {
+        RowEval::Updated(new_text, new_row)
+    }
+}
+
+fn report_row_outcome(
+    diagnostics: &mut Vec<Diagnostic>,
+    id: EntityId,
+    host: FieldHostKind,
+    outcome: RowEval,
+) -> Option<(String, FieldRow)> {
+    let label = host_label(id, host);
+    match outcome {
+        RowEval::Updated(text, row) => Some((text, row)),
+        RowEval::Unchanged => None,
+        RowEval::Unsupported(evaluator, reason) => {
+            diagnostics.push(Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "updatefield.unsupported".into(),
+                message: format!(
+                    "{label} field evaluator '{evaluator}' is outside the supported AcVar \
+                     Date/Document-summary/AnnotationScale subset; the cached display text is \
+                     kept: {reason}"
+                ),
+            });
+            None
+        }
+        RowEval::NotEvaluated(evaluator, reason) => {
+            diagnostics.push(Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "updatefield.not_evaluated".into(),
+                message: format!(
+                    "{label} field evaluator '{evaluator}' is supported but has no value source \
+                     in this document context; the cached display text is kept: {reason}"
+                ),
+            });
+            None
+        }
+        RowEval::Stale(reason) => {
+            diagnostics.push(Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "updatefield.stale".into(),
+                message: format!("{label} {reason}"),
+            });
+            None
+        }
+    }
 }
 
 pub(crate) fn update_fields(
@@ -119,8 +315,8 @@ pub(crate) fn update_fields(
 
     if session.selection.refs().is_empty() {
         return Err(CadError::InvalidInput(
-            "updatefield.selection: the current selection is empty; select TEXT/MTEXT field \
-             hosts first"
+            "updatefield.selection: the current selection is empty; select field hosts \
+             (TEXT/MTEXT/ATTDEF/TABLE/INSERT) first"
                 .into(),
         ));
     }
@@ -163,93 +359,123 @@ pub(crate) fn update_fields(
         let Some(entity) = drawing.entity(*id) else {
             continue;
         };
-        let SemanticGeometry::Text { text, .. } = &entity.geometry else {
-            continue;
-        };
-        let Some(row) = drawing.field_row(*id) else {
-            continue;
-        };
-        field_hosts += 1;
-        let Some(row) = row.reconcile_with_text(text.as_str()) else {
-            diagnostics.push(Diagnostic {
-                object: Some(ObjectId(id.0)),
-                code: "updatefield.stale".into(),
-                message: format!(
-                    "entity {} no longer matches its field template; the cached text is kept and \
-                     no field is evaluated",
-                    id.0
-                ),
-            });
-            continue;
-        };
-        let mut values: Vec<String> = Vec::with_capacity(row.fields.len());
-        let mut unsupported: Option<(String, String)> = None;
-        let mut not_evaluated: Option<(String, String)> = None;
-        for field in &row.fields {
-            match evaluate_field_code_with_source(&field.code, &metadata, now_julian, &source) {
-                FieldEvalOutcome::Evaluated(value) => values.push(value),
-                FieldEvalOutcome::Unsupported(reason) => {
-                    unsupported = Some((field.evaluator.clone(), reason));
-                    break;
-                }
-                FieldEvalOutcome::NotEvaluated(reason) => {
-                    not_evaluated = Some((field.evaluator.clone(), reason));
-                    break;
+        match &entity.geometry {
+            SemanticGeometry::Text { text, .. } => {
+                let Some(row) = drawing.field_row(*id) else {
+                    continue;
+                };
+                field_hosts += 1;
+                let host = row.host;
+                let outcome = evaluate_row(&row, text, &metadata, now_julian, &source);
+                if let Some((new_text, new_row)) =
+                    report_row_outcome(&mut diagnostics, *id, host, outcome)
+                {
+                    let after = replace_text(entity, new_text)?;
+                    plans.push(UpdatePlan {
+                        before: entity.clone(),
+                        after,
+                        rows: vec![new_row],
+                    });
                 }
             }
+            SemanticGeometry::AttributeDefinition(definition) => {
+                let Some(row) = drawing.field_row_at(*id, FieldHostKind::AttributeDefinition)
+                else {
+                    continue;
+                };
+                field_hosts += 1;
+                let host = row.host;
+                let outcome = evaluate_row(
+                    &row,
+                    &definition.default_value,
+                    &metadata,
+                    now_julian,
+                    &source,
+                );
+                if let Some((new_text, new_row)) =
+                    report_row_outcome(&mut diagnostics, *id, host, outcome)
+                {
+                    let after = replace_attribute_definition_value(entity, new_text)?;
+                    plans.push(UpdatePlan {
+                        before: entity.clone(),
+                        after,
+                        rows: vec![new_row],
+                    });
+                }
+            }
+            SemanticGeometry::Table(table) => {
+                let rows = drawing.table_cell_field_rows(*id);
+                if rows.is_empty() {
+                    continue;
+                }
+                field_hosts += 1;
+                let mut changes: Vec<(usize, usize, String)> = Vec::new();
+                let mut new_rows: Vec<FieldRow> = Vec::new();
+                for ((row_index, column_index), row) in rows {
+                    let Some(cell) = table.cell(row_index, column_index) else {
+                        continue;
+                    };
+                    let host = row.host;
+                    let outcome = evaluate_row(&row, &cell.text, &metadata, now_julian, &source);
+                    if let Some((new_text, new_row)) =
+                        report_row_outcome(&mut diagnostics, *id, host, outcome)
+                    {
+                        changes.push((row_index, column_index, new_text));
+                        new_rows.push(new_row);
+                    }
+                }
+                if !changes.is_empty() {
+                    let after = replace_table_cell_texts(entity, changes)?;
+                    plans.push(UpdatePlan {
+                        before: entity.clone(),
+                        after,
+                        rows: new_rows,
+                    });
+                }
+            }
+            SemanticGeometry::Insert { .. } | SemanticGeometry::Compound(_) => {
+                let rows = drawing.insert_attribute_field_rows(*id);
+                if rows.is_empty() {
+                    continue;
+                }
+                let Some(attributes) = first_insert_attributes(entity) else {
+                    continue;
+                };
+                field_hosts += 1;
+                let mut changes: Vec<(usize, String)> = Vec::new();
+                let mut new_rows: Vec<FieldRow> = Vec::new();
+                for (index, row) in rows {
+                    let Some(attribute) = attributes.get(index) else {
+                        continue;
+                    };
+                    let host = row.host;
+                    let outcome =
+                        evaluate_row(&row, &attribute.value, &metadata, now_julian, &source);
+                    if let Some((new_text, new_row)) =
+                        report_row_outcome(&mut diagnostics, *id, host, outcome)
+                    {
+                        changes.push((index, new_text));
+                        new_rows.push(new_row);
+                    }
+                }
+                if !changes.is_empty() {
+                    let after = replace_attribute_value_texts(entity, &changes)?;
+                    plans.push(UpdatePlan {
+                        before: entity.clone(),
+                        after,
+                        rows: new_rows,
+                    });
+                }
+            }
+            _ => continue,
         }
-        if let Some((evaluator, reason)) = unsupported {
-            diagnostics.push(Diagnostic {
-                object: Some(ObjectId(id.0)),
-                code: "updatefield.unsupported".into(),
-                message: format!(
-                    "entity {} field evaluator '{evaluator}' is outside the supported \
-                     AcVar Date/Document-summary/AnnotationScale subset; the cached display \
-                     text is kept: {reason}",
-                    id.0
-                ),
-            });
-            continue;
-        }
-        if let Some((evaluator, reason)) = not_evaluated {
-            diagnostics.push(Diagnostic {
-                object: Some(ObjectId(id.0)),
-                code: "updatefield.not_evaluated".into(),
-                message: format!(
-                    "entity {} field evaluator '{evaluator}' is supported but has no value \
-                     source in this document context; the cached display text is kept: {reason}",
-                    id.0
-                ),
-            });
-            continue;
-        }
-        let Some((new_text, new_row)) = row.with_values(&values) else {
-            diagnostics.push(Diagnostic {
-                object: Some(ObjectId(id.0)),
-                code: "updatefield.stale".into(),
-                message: format!(
-                    "entity {} field template cannot be rebuilt from the evaluated values; the \
-                     cached display text is kept",
-                    id.0
-                ),
-            });
-            continue;
-        };
-        if new_text == *text {
-            continue;
-        }
-        let after = replace_text(entity, new_text)?;
-        plans.push(UpdatePlan {
-            before: entity.clone(),
-            after,
-            row: new_row,
-        });
     }
 
     if field_hosts == 0 {
         return Err(CadError::InvalidInput(
-            "updatefield.no_fields: no selected TEXT/MTEXT entity carries a modeled field; \
-             fields are imported by DXF/DWG import and updated manually, not created here"
+            "updatefield.no_fields: no selected entity carries a modeled field \
+             (TEXT/MTEXT/ATTDEF/TABLE cell/INSERT attribute); fields are imported by DXF/DWG \
+             import and updated manually, not created here"
                 .into(),
         ));
     }
@@ -272,7 +498,7 @@ pub(crate) fn update_fields(
 
     let mut candidate = drawing.as_ref().clone();
     let transaction = next_transaction_id();
-    let change_set = {
+    let mut change_set = {
         let mut staged = candidate.begin_drawing_transaction("update fields", transaction)?;
         for plan in &plans {
             staged.update_entity(plan.after.clone())?;
@@ -287,9 +513,15 @@ pub(crate) fn update_fields(
             CadError::Invariant("updated field host vanished after commit".into())
         })?;
         patches.push(drawing_patch(id, Some(plan.before), Some(after)));
-        candidate.set_field_row(plan.row);
+        for row in plan.rows {
+            candidate.set_field_row(row);
+        }
         objects.push(ObjectId(id.0));
     }
+    // The field rows themselves changed (cached displays and spans), so the
+    // Fields table is part of the committed change scope beside the entity
+    // shards.
+    change_set.scope.table(TableKind::Fields);
     let updated = objects.len();
     app.publish_candidate(
         document_id,
@@ -310,8 +542,8 @@ pub(crate) fn update_fields(
     diagnostics.push(diagnostic(
         "drawing.updatefield",
         format!(
-            "UPDATEFIELD: re-evaluated {updated} TEXT/MTEXT field host(s) in one transaction; \
-             unsupported evaluators kept their cached text"
+            "UPDATEFIELD: re-evaluated {updated} field host(s) in one transaction; unsupported \
+             evaluators kept their cached text"
         ),
     ));
     Ok(CommandOutcome {

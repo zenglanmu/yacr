@@ -907,6 +907,14 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   FIELD `child_fields` 按列表顺序、内联 `%<\_FldIdx N>%` 按列表索引替换。cad-app `UPDATEFIELD`：`\AcVar AnnotationScale` 用文档 CANNOSCALE，
   视口语义因 db 无 per-viewport scale 链接恒 `updatefield.not_evaluated`（保留缓存，不冒充）；其它 AcVar/AcObjProp/AcDiesel/AcExpr 仍拒绝。
   新增 `FieldEvalOutcome::NotEvaluated`。
+- **Fields 的表格单元格与属性主机（minor 120）**：connector 将 TABLE 单元格 `_text` 字段建模为
+  `tables/fields.json` 中带 `host.table_cell` 的行（0-based row/column）、将 ATTRIB 字段建模为 INSERT 实体上的
+  `host.attribute` 行（attribute index）、将 ATTDEF 字段建模为 `host.attdef` 行（定义实体的默认值）；
+  结构不可表达的单元格（非 `_text`、一个单元格多个 field content）仍静态缓存并报 `import.field_static`/`import.field_malformed`。
+  `UPDATEFIELD` 的选择范围扩到 TEXT/MTEXT/ATTDEF/TABLE 单元格/INSERT 属性值：仍然只求值受支持的 AcVar 子集，
+  一步事务/一步撤销，`updatefield.unsupported`/`not_evaluated`/`stale` 保留缓存不写坏值；`AcExpr` 表格公式不重算（无缓存改写）。
+  `host` 键仅 ATTDEF/单元格/属性主机写出，低 minor 归档带 `host` 由读门以 `unsupported_minor` 拒绝；TEXT/MTEXT 实体主机行仍为 minor 72 载荷。
+  已知边界：字段导出仍只写 TEXT/MTEXT 主机，ATTDEF/单元格/ATTRIB 字段导出不写回；多行属性（`multiple_lines`）字段只比较默认值文本。
 - **CPSNID / 当前命名打印样式（minor 118）**：`document.json` `variables.plot_style`（`$PSTYLEMODE` + 当前选择 ByLayer/ByBlock/字典默认/命名样式）；
   导入解析 `current_plotstyle_type/handle` 与 `ACAD_PLOTSTYLENAME` 字典（含 DWG/DXF 读取差异回退），悬空/未知 type 回退 ByLayer + `import.current_plot_style_dangling|unsupported`；
   导出写 `$PSTYLEMODE`/`$CEPSNTYPE`/`$CEPSNID` 并在输出字典建/复用 PlaceHolder 条目；默认文档不写键、不碰 header；解析不到字典回退 + `export.current_plot_style_not_written`。
