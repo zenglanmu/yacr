@@ -521,7 +521,15 @@ pub(crate) fn unit_context_from_insertion_units(insertion_units: i16) -> UnitCon
 }
 
 /// The logical name an embedded GEOMAPIMAGE online-map PNG is recorded under.
-pub(crate) const GEOMAPIMAGE_RESOURCE_NAME: &str = "geomapimage.png";
+///
+/// Derived from the content-addressed key (`geomapimage-<32hex>.png`) so two
+/// GEOMAPIMAGE entities with different pixels in one import never collide on
+/// the `(kind, name)` uniqueness rule; identical pixels reuse the same key and
+/// therefore the same name, so inserting the second one stays idempotent and a
+/// snapshot round trip reads back the identical name mapping.
+pub(crate) fn geomapimage_resource_name(key: &str) -> String {
+    format!("geomapimage-{key}")
+}
 
 impl<'a> ImporterBuilder<'a> {
     /// A `GEOMAPIMAGE` online map (`RasterImage` with
@@ -546,11 +554,12 @@ impl<'a> ImporterBuilder<'a> {
 
         match geomapimage_png(img, map) {
             Ok((key, png)) => {
+                let name = geomapimage_resource_name(&key);
                 let bytes: std::sync::Arc<[u8]> = std::sync::Arc::from(png.into_boxed_slice());
                 match self.builder.insert_resource(
                     cad_domain::BundledKind::Image,
                     &key,
-                    GEOMAPIMAGE_RESOURCE_NAME,
+                    &name,
                     bytes,
                 ) {
                     Ok(()) => {
@@ -559,7 +568,7 @@ impl<'a> ImporterBuilder<'a> {
                         }
                         extra.push(format!(
                             "GEOMAPIMAGE online map: pixels are embedded as image resource \
-                             {key:?} (logical name {GEOMAPIMAGE_RESOURCE_NAME:?}, PNG RGBA); \
+                             {key:?} (logical name {name:?}, PNG RGBA); \
                              retained placement origin/u/v, pixel size, clip boundary, visibility \
                              and brightness/contrast/fade; map metadata copyrights, map_type, \
                              level_of_detail, resolution, mark, text_color, text_height, reserved \
@@ -571,7 +580,7 @@ impl<'a> ImporterBuilder<'a> {
                     Err(error) => {
                         extra.push(format!(
                             "GEOMAPIMAGE online map: pixels were not embedded; image resource \
-                             {key:?} under the logical name {GEOMAPIMAGE_RESOURCE_NAME:?} was \
+                             {key:?} under the logical name {name:?} was \
                              refused: {error}; retained placement origin/u/v, pixel size, clip \
                              boundary, visibility and brightness/contrast/fade; map metadata \
                              copyrights, map_type, level_of_detail, resolution, mark, text_color, \

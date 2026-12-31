@@ -69,8 +69,14 @@ fn online_map(image: &RasterImage, pixels: Vec<u8>, corners: [Vector3; 4]) -> On
 /// A 4x3 `GEOMAPIMAGE` with a polygonal `Outside` clip boundary, placed at
 /// (100, 50) with two-unit pixel vectors.
 fn geomapimage(width: u32, height: u32, pixels: Vec<u8>) -> RasterImage {
+    geomapimage_at(Vector3::new(100.0, 50.0, 0.0), width, height, pixels)
+}
+
+/// The same synthetic map at an explicit insertion point, so a drawing can
+/// carry several maps without stacking them on one spot.
+fn geomapimage_at(origin: Vector3, width: u32, height: u32, pixels: Vec<u8>) -> RasterImage {
     let (w, h) = (width as f64, height as f64);
-    let mut image = RasterImage::new("", Vector3::new(100.0, 50.0, 0.0), w, h);
+    let mut image = RasterImage::new("", origin, w, h);
     image.u_vector = Vector3::new(2.0, 0.0, 0.0);
     image.v_vector = Vector3::new(0.0, 2.0, 0.0);
     image.clipping_enabled = true;
@@ -98,7 +104,7 @@ fn geomapimage(width: u32, height: u32, pixels: Vec<u8>) -> RasterImage {
     image
 }
 
-fn drawing_with(image: RasterImage) -> CadDocument {
+fn drawing_with_images(images: Vec<RasterImage>) -> CadDocument {
     let mut doc = CadDocument::with_version(DxfVersion::AC1024);
     doc.classes.add_or_update(DxfClass {
         dxf_name: "GEOMAPIMAGE".into(),
@@ -115,17 +121,34 @@ fn drawing_with(image: RasterImage) -> CadDocument {
         unknown1: 0,
         unknown2: 0,
     });
-    doc.add_entity(EntityType::RasterImage(image))
-        .expect("add the map image");
+    for image in images {
+        doc.add_entity(EntityType::RasterImage(image))
+            .expect("add the map image");
+    }
     doc
 }
 
-fn import_with(image: RasterImage) -> ImportedDrawing {
-    let bytes = acadrust::DwgWriter::write_to_vec(&drawing_with(image))
+fn drawing_with(image: RasterImage) -> CadDocument {
+    drawing_with_images(vec![image])
+}
+
+fn import_images_with(images: Vec<RasterImage>) -> ImportedDrawing {
+    let bytes = acadrust::DwgWriter::write_to_vec(&drawing_with_images(images))
         .expect("the synthetic GEOMAPIMAGE DWG writes");
     AcadrustImporter::new()
         .import(&request(bytes), &|| false)
         .expect("the synthetic GEOMAPIMAGE DWG imports")
+}
+
+fn import_with(image: RasterImage) -> ImportedDrawing {
+    import_images_with(vec![image])
+}
+
+/// The expected logical name for an embedded map resource: the fixed R55
+/// `geomapimage.png` collided across distinct contents, so the name is derived
+/// from the content-addressed key.
+fn expected_name(key: &str) -> String {
+    format!("geomapimage-{key}")
 }
 
 fn png_key_and_pixels(image: &RasterImage) -> Vec<u8> {
@@ -246,7 +269,12 @@ fn geomapimage_online_map_pixels_become_an_embedded_png_resource() {
         .expect("the embedded image resource is stored");
     assert_eq!(
         db.resource_name(cad_domain::BundledKind::Image, &key),
-        Some("geomapimage.png")
+        Some(expected_name(&key).as_str())
+    );
+    assert_eq!(
+        db.resource_key_for_name(cad_domain::BundledKind::Image, &expected_name(&key)),
+        Some(key.as_str()),
+        "the logical name resolves back to the same content-addressed key"
     );
     let decoded = cad_resources::decode_image(stored, &cad_resources::ResourceLimits::default())
         .expect("the embedded PNG decodes");
@@ -389,4 +417,160 @@ fn geomapimage_corners_that_disagree_with_placement_are_reported() {
             .any(|reason| reason.contains("corner 2") && reason.contains("does not match")),
         "{reasons:?}"
     );
+}
+
+#[test]
+fn two_different_geomapimages_in_one_drawing_embed_two_distinct_resources() {
+    let first = geomapimage_at(Vector3::new(100.0, 50.0, 0.0), 4, 3, (0..48).collect());
+    let second = geomapimage_at(Vector3::new(130.0, 50.0, 0.0), 4, 3, (100..148).collect());
+    let expected_first = png_key_and_pixels(&first);
+    let expected_second = png_key_and_pixels(&second);
+    assert_ne!(
+        expected_first, expected_second,
+        "the two synthetic maps must differ in pixels"
+    );
+
+    let imported = import_images_with(vec![first, second]);
+    let db = imported.database;
+    let image = cad_domain::BundledKind::Image;
+    let keys: Vec<String> = db
+        .resources()
+        .filter(|(kind, _, _)| *kind == image)
+        .map(|(_, key, _)| key.to_string())
+        .collect();
+    assert_eq!(keys.len(), 2, "both maps embed their own PNG: {keys:?}");
+    assert_ne!(keys[0], keys[1]);
+
+    let mut files: Vec<String> = Vec::new();
+    for entity in db.entities() {
+        if let SemanticGeometry::Image { file, pixels, .. } = &entity.geometry {
+            assert_eq!(pixels, &[4.0, 3.0]);
+            files.push(
+                file.clone()
+                    .expect("each map entity names its embedded resource key"),
+            );
+        }
+    }
+    assert_eq!(files.len(), 2, "both map entities imported");
+    files.sort();
+    let mut expected_keys = keys.clone();
+    expected_keys.sort();
+    assert_eq!(
+        files, expected_keys,
+        "each entity's Image.file is one of the two stored keys"
+    );
+
+    let mut decoded_payloads: Vec<Vec<u8>> = Vec::new();
+    for key in &keys {
+        let stored = db
+            .resource(image, key)
+            .expect("the image resource is stored");
+        let decoded =
+            cad_resources::decode_image(stored, &cad_resources::ResourceLimits::default())
+                .expect("each embedded PNG decodes");
+        assert_eq!((decoded.width, decoded.height), (4, 3));
+        let payload = decoded.rgba.to_vec();
+        decoded_payloads.push(payload);
+        let name = db
+            .resource_name(image, key)
+            .expect("each resource has a logical name");
+        assert_eq!(
+            name,
+            expected_name(key),
+            "the logical name is derived from the key, never the fixed R55 name"
+        );
+        assert_eq!(db.resource_key_for_name(image, name), Some(key.as_str()));
+    }
+    decoded_payloads.sort();
+    let mut expected_payloads = vec![expected_first, expected_second];
+    expected_payloads.sort();
+    assert_eq!(
+        decoded_payloads, expected_payloads,
+        "each resource decodes to its own map's RGBA pixels"
+    );
+}
+
+#[test]
+fn identical_geomapimage_pixels_reuse_one_resource_idempotently() {
+    let first = geomapimage_at(Vector3::new(100.0, 50.0, 0.0), 4, 3, (0..48).collect());
+    let second = geomapimage_at(Vector3::new(130.0, 50.0, 0.0), 4, 3, (0..48).collect());
+    let expected = png_key_and_pixels(&first);
+    let imported = import_images_with(vec![first, second]);
+    let db = imported.database;
+    let image = cad_domain::BundledKind::Image;
+    let resources: Vec<(String, Vec<u8>)> = db
+        .resources()
+        .filter(|(kind, _, _)| *kind == image)
+        .map(|(_, key, bytes)| (key.to_string(), bytes.to_vec()))
+        .collect();
+    assert_eq!(
+        resources.len(),
+        1,
+        "identical pixels share one content-addressed resource"
+    );
+    let (key, stored) = &resources[0];
+    let decoded = cad_resources::decode_image(stored, &cad_resources::ResourceLimits::default())
+        .expect("the shared PNG decodes");
+    assert_eq!(decoded.rgba.as_ref(), expected.as_slice());
+    assert_eq!(
+        db.resource_name(image, key),
+        Some(expected_name(key).as_str())
+    );
+    let files: Vec<String> = db
+        .entities()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::Image { file, .. } => file.clone(),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        files,
+        vec![key.clone(), key.clone()],
+        "both entities point at the single shared key"
+    );
+}
+
+#[test]
+fn embedded_geomapimage_resource_names_survive_a_snapshot_round_trip() {
+    let first = geomapimage_at(Vector3::new(100.0, 50.0, 0.0), 4, 3, (0..48).collect());
+    let second = geomapimage_at(Vector3::new(130.0, 50.0, 0.0), 4, 3, (100..148).collect());
+    let imported = import_images_with(vec![first, second]);
+    let db = imported.database;
+    let snapshot = db
+        .snapshot(
+            UnitContext::drawing_units(),
+            DocumentIdentity::Temporary(1),
+            Vec::new(),
+            Revision(1),
+        )
+        .expect("the database snapshots");
+    let hydrated =
+        cad_db::DrawingDatabase::from_snapshot(&snapshot).expect("the snapshot hydrates");
+    let image = cad_domain::BundledKind::Image;
+    let mut checked = 0;
+    for (kind, key, bytes) in db.resources() {
+        if kind != image {
+            continue;
+        }
+        checked += 1;
+        let name = db
+            .resource_name(kind, key)
+            .expect("the original database names the resource");
+        assert_eq!(
+            hydrated.resource(kind, key).map(|stored| &stored[..]),
+            Some(&bytes[..]),
+            "the payload survives the snapshot"
+        );
+        assert_eq!(
+            hydrated.resource_name(kind, key),
+            Some(name),
+            "the logical name read back is identical"
+        );
+        assert_eq!(
+            hydrated.resource_key_for_name(kind, name),
+            Some(key),
+            "the name still resolves to the same key"
+        );
+    }
+    assert_eq!(checked, 2, "both distinct map resources round-trip");
 }

@@ -108,24 +108,34 @@ pub(crate) const RING_RELATIVE_TOLERANCE: f64 = 1e-9;
 /// The region is intersected with the image rectangle `[0,pixels]` (the sampler
 /// is `ClampToEdge`, so emitting an out-of-image rect would stretch edge texels).
 ///
-/// **Convex and concave boundaries.** Every returned piece is convex, because
-/// that is the contract the renderer's triangle fan consumes:
+/// **Inside, outside, convex and concave boundaries.** Every returned piece is
+/// convex, because that is the contract the renderer's triangle fan consumes:
 ///
-/// * a **convex** clip yields exactly one piece — the same half-plane
-///   intersection the fan path has always produced, so convex output is
+/// * an **inside convex** clip yields exactly one piece — the same half-plane
+///   intersection the fan path has always produced, so that output is
 ///   byte-identical to the previous behaviour;
-/// * a **concave** clip cannot be fanned, so the ring is ear-clipped in pixel
-///   space and each ear is intersected with the image rectangle on its own (a
-///   triangle clipped by a convex window stays convex). The ears are disjoint and
-///   tile the ring exactly, so the pieces follow the boundary — no chording, no
-///   bounding-box fallback, no overlapping or missing area.
+/// * an **inside concave** clip cannot be fanned, so the ring is ear-clipped in
+///   pixel space and each ear is intersected with the image rectangle on its own
+///   (a triangle clipped by a convex window stays convex). The ears are disjoint
+///   and tile the ring exactly, so the pieces follow the boundary — no chording,
+///   no bounding-box fallback, no overlapping or missing area;
+/// * an **outside (inverted) clip** (`inside == false`) keeps the image
+///   rectangle minus the ring ("Outside" clip mode, e.g. a `GEOMAPIMAGE`). The
+///   complement is decomposed into disjoint convex pieces: for a convex ring the
+///   rectangle is sliced against each directed edge in turn, each piece holding
+///   the points that first fail one edge's inside half-plane; for a concave ring
+///   the ear triangles are subtracted from the remaining convex pieces one by
+///   one. Every point of the image rectangle therefore belongs to at most one
+///   piece, the ring's interior belongs to none, and the pieces follow the
+///   boundary exactly.
 ///
 /// Returns `Ok(Some(pieces))` for a drawable clip, `Ok(None)` when the clip is
 /// well formed but nothing survives the intersection with the image rectangle
-/// (a fully clipped-away image), and `Err(reason)` for a clip that is not a
-/// usable region at all — a mask clip, fewer than three points, non-finite or
-/// zero-area geometry, or a self-intersecting ring. The caller draws the frame
-/// and reports `reason.code`; it never draws a guessed region.
+/// (a fully clipped-away inside image, or an outside boundary covering the whole
+/// image), and `Err(reason)` for a clip that is not a usable region at all —
+/// fewer than three points, non-finite or zero-area geometry, or a
+/// self-intersecting ring. The caller draws the frame and reports `reason.code`;
+/// it never draws a guessed region.
 pub(crate) fn image_clip_pieces(
     clip: &ImageClip,
     origin: Point3,
@@ -133,13 +143,6 @@ pub(crate) fn image_clip_pieces(
     v: Point3,
     pixels: [f64; 2],
 ) -> Result<Option<Vec<Vec<ImageVertex>>>, ImageClipRefusal> {
-    if !clip.inside {
-        return Err(ImageClipRefusal::new(
-            image_clip_reason::UNSUPPORTED,
-            "an outside (inverted) image clip keeps the region around its boundary, which a \
-             visible-region polygon cannot express; only the frame is drawn",
-        ));
-    }
     if !pixels[0].is_finite() || !pixels[1].is_finite() || pixels[0] == 0.0 || pixels[1] == 0.0 {
         return Err(ImageClipRefusal::new(
             image_clip_reason::DEGENERATE,
@@ -172,7 +175,9 @@ pub(crate) fn image_clip_pieces(
              interior; only the frame is drawn",
         ));
     }
-    let pieces = if polygon_is_convex(&ring) {
+    let pieces = if !clip.inside {
+        image_outside_pieces(&ring, pixels)?
+    } else if polygon_is_convex(&ring) {
         // Byte-identical fast path: one convex piece, from the same half-plane
         // intersection the fan triangulation has always consumed.
         clip_polygon_to_image(&ring, pixels).into_iter().collect()
@@ -251,27 +256,7 @@ pub(crate) fn image_concave_pieces(
     ring: &[[f64; 2]],
     pixels: [f64; 2],
 ) -> Result<Vec<Vec<[f64; 2]>>, ImageClipRefusal> {
-    let mut boundary: Vec<[f64; 2]> = Vec::with_capacity(ring.len());
-    for point in ring {
-        if boundary
-            .last()
-            .is_none_or(|last| last[0] != point[0] || last[1] != point[1])
-        {
-            boundary.push(*point);
-        }
-    }
-    while boundary.len() > 1 && boundary.first() == boundary.last() {
-        boundary.pop();
-    }
-    if boundary.len() < 3 {
-        return Err(ImageClipRefusal::new(
-            image_clip_reason::DEGENERATE,
-            "the image clip has fewer than three distinct points; only the frame is drawn",
-        ));
-    }
-    if polygon_area(&boundary) < 0.0 {
-        boundary.reverse();
-    }
+    let boundary = normalized_ring(ring)?;
     let triangles = triangulate_ring(&boundary).ok_or_else(|| {
         ImageClipRefusal::new(
             image_clip_reason::DEGENERATE,
@@ -383,4 +368,181 @@ pub(crate) fn point_in_triangle(point: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f
     sign * turn(a, b, point) >= 0.0
         && sign * turn(b, c, point) >= 0.0
         && sign * turn(c, a, point) >= 0.0
+}
+
+/// A simple pixel-space ring normalised for ear clipping / half-plane work:
+/// consecutive coincident points removed, closing repeat dropped, wound
+/// counter-clockwise. Fewer than three distinct points is the named
+/// `DEGENERATE` refusal.
+fn normalized_ring(ring: &[[f64; 2]]) -> Result<Vec<[f64; 2]>, ImageClipRefusal> {
+    let mut boundary: Vec<[f64; 2]> = Vec::with_capacity(ring.len());
+    for point in ring {
+        if boundary
+            .last()
+            .is_none_or(|last| last[0] != point[0] || last[1] != point[1])
+        {
+            boundary.push(*point);
+        }
+    }
+    while boundary.len() > 1 && boundary.first() == boundary.last() {
+        boundary.pop();
+    }
+    if boundary.len() < 3 {
+        return Err(ImageClipRefusal::new(
+            image_clip_reason::DEGENERATE,
+            "the image clip has fewer than three distinct points; only the frame is drawn",
+        ));
+    }
+    if polygon_area(&boundary) < 0.0 {
+        boundary.reverse();
+    }
+    Ok(boundary)
+}
+
+/// The outside (inverted) clip's visible region: the pixel-space image
+/// rectangle minus the ring's interior, as disjoint convex pieces.
+///
+/// A convex ring is sliced directly against its directed edges (see
+/// [`subtract_convex_ring`]); a concave simple ring is ear-clipped into
+/// counter-clockwise triangles and each triangle is subtracted in turn. The
+/// pieces always stay inside the image rectangle, so no out-of-image UV is
+/// emitted, and an empty result means the boundary covers the whole image (the
+/// caller reports the named refusal).
+pub(crate) fn image_outside_pieces(
+    ring: &[[f64; 2]],
+    pixels: [f64; 2],
+) -> Result<Vec<Vec<[f64; 2]>>, ImageClipRefusal> {
+    let boundary = normalized_ring(ring)?;
+    let rectangle = vec![
+        [0.0, 0.0],
+        [pixels[0], 0.0],
+        [pixels[0], pixels[1]],
+        [0.0, pixels[1]],
+    ];
+    if polygon_is_convex(&boundary) {
+        let mut pieces = Vec::new();
+        subtract_convex_ring(&rectangle, &boundary, &mut pieces);
+        return Ok(pieces);
+    }
+    let triangles = triangulate_ring(&boundary).ok_or_else(|| {
+        ImageClipRefusal::new(
+            image_clip_reason::DEGENERATE,
+            "the image clip boundary could not be triangulated (numerically degenerate \
+             geometry); only the frame is drawn",
+        )
+    })?;
+    let mut pieces = vec![rectangle];
+    for triangle in triangles {
+        let mut next = Vec::new();
+        for piece in &pieces {
+            subtract_convex_ring(piece, &triangle, &mut next);
+        }
+        pieces = next;
+        if pieces.is_empty() {
+            break;
+        }
+    }
+    Ok(pieces)
+}
+
+/// Subtract a convex ring from a convex polygon into disjoint convex pieces.
+///
+/// `ring` is wound counter-clockwise (`polygon_area >= 0`) and treated as the
+/// intersection of its left half-planes `H_0 ∩ H_1 ∩ …`. Walking the edges in
+/// order, the points of `subject` that are inside `H_0..H_{i-1}` but outside
+/// `H_i` form the piece appended at step `i`; `inside` is then narrowed to
+/// `H_0..H_i`. Each piece is a convex ∩ half-plane, hence convex, the pieces are
+/// pairwise disjoint by construction, and the points surviving every half-plane
+/// (the ring interior) are never emitted.
+fn subtract_convex_ring(subject: &[[f64; 2]], ring: &[[f64; 2]], out: &mut Vec<Vec<[f64; 2]>>) {
+    let mut oriented = ring.to_vec();
+    if polygon_area(&oriented) < 0.0 {
+        oriented.reverse();
+    }
+    let mut inside: Vec<[f64; 2]> = subject.to_vec();
+    for index in 0..oriented.len() {
+        if inside.len() < 3 {
+            break;
+        }
+        let a = oriented[index];
+        let b = oriented[(index + 1) % oriented.len()];
+        let piece = clip_convex_by_edge(&inside, a, b, false);
+        if let Some(piece) = clean_convex_polygon(piece) {
+            out.push(piece);
+        }
+        inside = clean_convex_polygon(clip_convex_by_edge(&inside, a, b, true)).unwrap_or_default();
+    }
+}
+
+/// Keep the left (`keep_left == true`) or right side of the directed line
+/// `a → b` of a convex polygon (Sutherland–Hodgman against one oriented edge).
+fn clip_convex_by_edge(
+    polygon: &[[f64; 2]],
+    a: [f64; 2],
+    b: [f64; 2],
+    keep_left: bool,
+) -> Vec<[f64; 2]> {
+    let inside = |point: [f64; 2]| {
+        let side = turn(a, b, point);
+        if keep_left {
+            side >= 0.0
+        } else {
+            side <= 0.0
+        }
+    };
+    let mut out = Vec::with_capacity(polygon.len() + 1);
+    for index in 0..polygon.len() {
+        let current = polygon[index];
+        let previous = polygon[(index + polygon.len() - 1) % polygon.len()];
+        let current_inside = inside(current);
+        let previous_inside = inside(previous);
+        if current_inside {
+            if !previous_inside {
+                out.push(edge_line_crossing(previous, current, a, b));
+            }
+            out.push(current);
+        } else if previous_inside {
+            out.push(edge_line_crossing(previous, current, a, b));
+        }
+    }
+    out
+}
+
+/// The point where segment `p → q` crosses the infinite line through `a`–`b`.
+fn edge_line_crossing(p: [f64; 2], q: [f64; 2], a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    let direction = [b[0] - a[0], b[1] - a[1]];
+    let denominator = (q[0] - p[0]) * direction[1] - (q[1] - p[1]) * direction[0];
+    if denominator == 0.0 {
+        return q;
+    }
+    let t = ((a[0] - p[0]) * direction[1] - (a[1] - p[1]) * direction[0]) / denominator;
+    [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]
+}
+
+/// Drop consecutive coincident vertices and reject a non-finite or (relatively)
+/// zero-area piece, so half-plane clipping never emits a degenerate fragment.
+fn clean_convex_polygon(points: Vec<[f64; 2]>) -> Option<Vec<[f64; 2]>> {
+    let mut out: Vec<[f64; 2]> = Vec::with_capacity(points.len());
+    for point in points {
+        if !point[0].is_finite() || !point[1].is_finite() {
+            return None;
+        }
+        if out
+            .last()
+            .is_none_or(|last| last[0] != point[0] || last[1] != point[1])
+        {
+            out.push(point);
+        }
+    }
+    while out.len() > 1 && out.first() == out.last() {
+        out.pop();
+    }
+    if out.len() < 3 {
+        return None;
+    }
+    let extent = ring_extent(&out);
+    if extent <= 0.0 || polygon_area(&out).abs() <= RING_RELATIVE_TOLERANCE * extent * extent {
+        return None;
+    }
+    Some(out)
 }

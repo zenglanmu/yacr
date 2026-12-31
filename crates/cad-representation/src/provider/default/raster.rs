@@ -66,7 +66,7 @@ pub(super) fn image_fragment(
             None | Some(Ok(Some(_))) => None,
             Some(Ok(None)) => Some((
                 image_clip_reason::UNSUPPORTED,
-                "the image clip has no area inside the image rectangle; only the \
+                "the image clip leaves no visible area inside the image rectangle; only the \
                  frame is drawn"
                     .to_string(),
             )),
@@ -149,11 +149,10 @@ pub(super) fn image_fragment(
                         "image.unresolved",
                         "image has no resolvable resource key; only the frame is drawn".to_string(),
                     ),
-                    // An outside/mask clip keeps the region *outside* its
-                    // boundary, which a visible-region polygon cannot
-                    // express; a self-intersecting ring or too few /
-                    // degenerate points has no interior to draw. Each
-                    // refusal names itself and draws no region at all.
+                    // A well-formed clip that leaves no visible area (or a
+                    // self-intersecting ring / too few / degenerate points)
+                    // has no region to draw. Each refusal names itself and
+                    // draws no region at all.
                     (Some(_), Some((code, message)), _) => (*code, message.clone()),
                     // A cache miss is a missing texture, not a
                     // host-confirmed decode failure.
