@@ -396,22 +396,108 @@ fn mline_justification_and_scale_shift_the_element_offsets() {
 
 // ---- PART 4: TOLERANCE multi-line frame ----
 
+fn tolerance_document(
+    style_name: &str,
+    overrides: Option<acadrust::xdata::ExtendedData>,
+) -> acadrust::CadDocument {
+    let mut doc = acadrust::CadDocument::new();
+    let mut style = acadrust::tables::DimStyle::new("TOL");
+    style.dimtxt = 1.0;
+    style.dimscale = 2.0;
+    style.dimgap = 0.25;
+    doc.dim_styles.add_or_replace(style);
+    let mut tol = acadrust::entities::Tolerance::new();
+    tol.dimension_style_name = style_name.into();
+    tol.text = "single".into();
+    if let Some(overrides) = overrides {
+        tol.common.extended_data = overrides;
+    }
+    doc.add_entity(EntityType::Tolerance(tol))
+        .expect("add tolerance");
+    doc
+}
+
+fn dsttyle_override(pairs: &[(i16, f64)]) -> acadrust::xdata::ExtendedData {
+    use acadrust::xdata::{ExtendedData, ExtendedDataRecord, XDataValue};
+    let mut record = ExtendedDataRecord::new("ACAD");
+    record.add_value(XDataValue::String("DSTYLE".into()));
+    record.add_value(XDataValue::ControlString("{".into()));
+    for (code, value) in pairs {
+        record.add_value(XDataValue::Integer16(*code));
+        record.add_value(XDataValue::Real(*value));
+    }
+    record.add_value(XDataValue::ControlString("}".into()));
+    let mut data = ExtendedData::new();
+    data.add_record(record);
+    data
+}
+
+fn import_database(doc: &acadrust::CadDocument) -> cad_db::DrawingDatabase {
+    let bytes = acadrust::DxfWriter::new(doc)
+        .write_to_vec()
+        .expect("the synthetic drawing writes");
+    let request = ImportRequest {
+        bytes: Arc::from(bytes.into_boxed_slice()),
+        ..make_request()
+    };
+    AcadrustImporter::new()
+        .import(&request, &|| false)
+        .expect("the synthetic drawing imports")
+        .database
+}
+
+/// The frame corners and the modelled text height of the imported TOLERANCE.
+fn tolerance_parts(database: &cad_db::DrawingDatabase) -> (Vec<[f64; 2]>, f64) {
+    let entity = database
+        .entities()
+        .find(|entity| matches!(&entity.geometry, SemanticGeometry::Compound(children) if children.iter().any(|child| matches!(child, SemanticGeometry::Polyline { .. }))))
+        .expect("the imported tolerance entity");
+    let SemanticGeometry::Compound(children) = &entity.geometry else {
+        panic!("expected the tolerance compound, got {:?}", entity.geometry);
+    };
+    let frame = children
+        .iter()
+        .find_map(|child| match child {
+            SemanticGeometry::Polyline { points, .. } => {
+                Some(points.iter().map(|p| [p.x, p.y]).collect::<Vec<[f64; 2]>>())
+            }
+            _ => None,
+        })
+        .expect("the frame rectangle");
+    let height = children
+        .iter()
+        .find_map(|child| match child {
+            SemanticGeometry::Text { height, .. } => Some(*height),
+            _ => None,
+        })
+        .expect("the tolerance text");
+    (frame, height)
+}
+
+fn frame_extent(frame: &[[f64; 2]]) -> (f64, f64) {
+    let max_x = frame.iter().map(|p| p[0]).fold(f64::MIN, f64::max);
+    let max_y = frame.iter().map(|p| p[1]).fold(f64::MIN, f64::max);
+    (max_x, max_y)
+}
+
 #[test]
 fn tolerance_frame_height_reflects_the_line_count() {
     let mut tol = acadrust::entities::Tolerance::new();
     tol.text_height = 2.0;
 
     tol.text = "single".into();
-    let (_, _, single_height) = tolerance_frame(&tol);
+    let (_, _, single_height, ..) = tolerance_frame(&tol, None);
     assert!((single_height - 3.2).abs() < 1e-9, "{single_height}");
 
     tol.text = "a^Jb^Jc".into();
     assert_eq!(tol.line_count(), 3);
-    let (geometry, width, multi_height) = tolerance_frame(&tol);
+    let (geometry, width, multi_height, height, gap) = tolerance_frame(&tol, None);
     assert!(
         (multi_height - 9.6).abs() < 1e-9,
         "three lines must be three times as tall: {multi_height}"
     );
+    assert!((height - 2.0).abs() < 1e-9, "stored height: {height}");
+    assert!((gap - 0.09).abs() < 1e-9, "upstream gap fallback: {gap}");
     assert!(multi_height > single_height);
     // The frame is still a closed rectangle.
     let SemanticGeometry::Polyline { points, closed, .. } = geometry else {
@@ -420,15 +506,107 @@ fn tolerance_frame_height_reflects_the_line_count() {
     assert!(closed);
     assert_eq!(points.len(), 4);
     // Width is sized from the widest line, not the whole string.
-    assert!((width - (2.0 * 0.62 + 2.0)).abs() < 1e-9, "{width}");
+    assert!((width - (2.0 * 0.62 + 2.0 * 0.09)).abs() < 1e-9, "{width}");
 }
+
 #[test]
 fn tolerance_without_a_stored_height_uses_the_upstream_fallback() {
     // acadrust 0.7.0 reports 0 for a file that stores no size; the frame
     // box matches its own bounding_box fallback (0.18), not an invented 2.5.
     let tol = acadrust::entities::Tolerance::new();
     assert_eq!(tol.text_height, 0.0);
-    let (_, width, height) = tolerance_frame(&tol);
+    let (_, width, height, text_height, gap) = tolerance_frame(&tol, None);
     assert!((height - 0.18 * 1.6).abs() < 1e-9, "{height}");
     assert!((width - (0.18 * 0.62 + 0.18)).abs() < 1e-9, "{width}");
+    assert!((text_height - 0.18).abs() < 1e-9, "{text_height}");
+    assert!((gap - 0.09).abs() < 1e-9, "{gap}");
+}
+
+#[test]
+fn tolerance_frame_sizes_follow_the_dimstyle_dimtxt_dimscale_and_dimgap() {
+    let database = import_database(&tolerance_document("TOL", None));
+    let (frame, text_height) = tolerance_parts(&database);
+    assert!(
+        (text_height - 2.0).abs() < 1e-9,
+        "DIMTXT 1 * DIMSCALE 2 is the text height: {text_height}"
+    );
+    let (max_x, max_y) = frame_extent(&frame);
+    assert!(
+        (max_y - 2.0 * 1.6).abs() < 1e-9,
+        "one row at DIMTXT 1 * DIMSCALE 2: {frame:?}"
+    );
+    assert!(
+        (max_x - (6.0 * 2.0 * 0.62 + 2.0 * (0.25 * 2.0))).abs() < 1e-9,
+        "width = 6 characters * height * 0.62 + 2 * DIMGAP 0.25 * DIMSCALE 2: {frame:?}"
+    );
+    assert!(
+        frame.iter().all(|p| p[0] >= 0.0 && p[1] >= 0.0),
+        "the frame starts at the insertion point: {frame:?}"
+    );
+}
+
+#[test]
+fn tolerance_dstyle_overrides_replace_dimtxt_dimscale_and_dimgap() {
+    let overrides = dsttyle_override(&[(140, 3.0), (40, 0.5), (147, 0.4)]);
+    let database = import_database(&tolerance_document("TOL", Some(overrides)));
+    let (frame, text_height) = tolerance_parts(&database);
+    assert!(
+        (text_height - 1.5).abs() < 1e-9,
+        "DSTYLE DIMTXT 3 * DSTYLE DIMSCALE 0.5 is the text height: {text_height}"
+    );
+    let (max_x, max_y) = frame_extent(&frame);
+    assert!(
+        (max_y - 1.5 * 1.6).abs() < 1e-9,
+        "one row at the overridden height: {frame:?}"
+    );
+    assert!(
+        (max_x - (6.0 * 1.5 * 0.62 + 2.0 * (0.4 * 0.5))).abs() < 1e-9,
+        "width = 6 characters * 1.5 * 0.62 + 2 * DSTYLE DIMGAP 0.4 * DSTYLE DIMSCALE 0.5: {frame:?}"
+    );
+}
+
+#[test]
+fn tolerance_without_a_resolvable_style_falls_back_and_reports_the_missing_style() {
+    let doc = acadrust::CadDocument::new();
+    let mut tol = acadrust::entities::Tolerance::new();
+    tol.dimension_style_name = "MISSING".into();
+    tol.text = "single".into();
+    let request = make_request();
+    let mut builder =
+        ImporterBuilder::new(&request, &doc, ReadStats::default(), compute_identity(&[]));
+    let (geometry, completeness) =
+        builder.convert(&EntityType::Tolerance(tol.clone()), &tol.common);
+    let reasons = partial_reasons(&completeness);
+    assert!(
+        reasons.iter().any(|reason| reason.contains("MISSING")
+            && reason.contains("missing")
+            && reason.contains("0.18")),
+        "the style miss is reported by name: {reasons:?}"
+    );
+    let SemanticGeometry::Compound(children) = geometry else {
+        panic!("expected a tolerance compound, got {geometry:?}");
+    };
+    let frame = children
+        .iter()
+        .find_map(|child| match child {
+            SemanticGeometry::Polyline { points, .. } => {
+                Some(points.iter().map(|p| [p.x, p.y]).collect::<Vec<[f64; 2]>>())
+            }
+            _ => None,
+        })
+        .expect("the frame rectangle");
+    let text_height = children
+        .iter()
+        .find_map(|child| match child {
+            SemanticGeometry::Text { height, .. } => Some(*height),
+            _ => None,
+        })
+        .expect("the tolerance text");
+    assert!((text_height - 0.18).abs() < 1e-9, "{text_height}");
+    let (max_x, max_y) = frame_extent(&frame);
+    assert!((max_y - 0.18 * 1.6).abs() < 1e-9, "{frame:?}");
+    assert!(
+        (max_x - (0.18 * 0.62 + 2.0 * 0.09)).abs() < 1e-9,
+        "{frame:?}"
+    );
 }

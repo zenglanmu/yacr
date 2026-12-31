@@ -1,4 +1,3 @@
-
 /// One Batch A3 extension-line linetype from its `DIMLTEX1`/`DIMLTEX2` handle.
 ///
 /// A null handle is the `ByBlock` default with no diagnostic. A non-null
@@ -148,33 +147,60 @@ impl ImporterBuilder<'_> {
         // (DimStyle::with_overrides) and resolves DIMTXSTY's text style handle;
         // before it, an entity-level override was invisible here.
         let effective = match (self.acad.dim_styles.get(name), xdata) {
-            (Some(style), Some(xdata)) => {
-                Some(self.acad.dim_style_in_effect(style, xdata))
-            }
+            (Some(style), Some(xdata)) => Some(self.acad.dim_style_in_effect(style, xdata)),
             (Some(style), None) => Some(style.clone()),
             (None, _) => None,
         };
-        let text_style_name = effective
-            .as_ref()
-            .map(|style| {
-                if !style.dimtxsty.is_empty() {
-                    return style.dimtxsty.clone();
-                }
-                self.text_style_name_for_handle(style.dimtxsty_handle)
-                    .unwrap_or_else(|| "Standard".to_string())
-            })
-            .unwrap_or_else(|| "Standard".to_string());
+        match effective.as_ref() {
+            Some(style) => self.resolved_dim_style_values(style),
+            None => {
+                let entry = cad_db::DimStyle::standard_metric(DimStyleId(0));
+                let text_style = self.style_id("Standard");
+                let text_font = self.style_font("Standard");
+                entry.resolved("Standard".to_string(), text_style, text_font)
+            }
+        }
+    }
+
+    /// A TOLERANCE's DIMSTYLE, or `None` when the drawing has no table entry
+    /// of that name. The entity's DSTYLE overrides are applied through
+    /// `CadDocument::dim_style_in_effect`, so the frame follows the same
+    /// resolved style a dimension or leader uses. Unlike
+    /// [`Self::dim_style_values`], a missing row is not replaced by the pinned
+    /// metric `Standard`: the tolerance reports the 0.18/0.09 fallback instead
+    /// of drawing sizes the drawing never named.
+    pub(crate) fn tolerance_dim_style(
+        &self,
+        name: &str,
+        xdata: Option<&acadrust::xdata::ExtendedData>,
+    ) -> Option<DimensionStyleValues> {
+        let style = self.acad.dim_styles.get(name)?;
+        let effective = match xdata {
+            Some(xdata) => self.acad.dim_style_in_effect(style, xdata),
+            None => style.clone(),
+        };
+        Some(self.resolved_dim_style_values(&effective))
+    }
+
+    /// Resolve a DIMSTYLE row into the entity-level snapshot, naming its text
+    /// style from the STYLE table. Shared by the dimension/leader path (which
+    /// pins metric `Standard` when the table lacks the row) and
+    /// [`Self::tolerance_dim_style`] (which keeps that miss visible).
+    fn resolved_dim_style_values(&self, style: &DimStyle) -> DimensionStyleValues {
+        let text_style_name = if !style.dimtxsty.is_empty() {
+            style.dimtxsty.clone()
+        } else {
+            self.text_style_name_for_handle(style.dimtxsty_handle)
+                .unwrap_or_else(|| "Standard".to_string())
+        };
         let text_style = self.style_id(&text_style_name);
         let text_font = self.style_font(&text_style_name);
-        let entry = match effective.as_ref() {
-            Some(style) => db_dim_style(
-                style,
-                DimStyleId(0),
-                &mut Vec::new(),
-                &|_: acadrust::Handle| None,
-            ),
-            None => cad_db::DimStyle::standard_metric(DimStyleId(0)),
-        };
+        let entry = db_dim_style(
+            style,
+            DimStyleId(0),
+            &mut Vec::new(),
+            &|_: acadrust::Handle| None,
+        );
         entry.resolved(text_style_name, text_style, text_font)
     }
 
