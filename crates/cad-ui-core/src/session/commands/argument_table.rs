@@ -314,9 +314,9 @@ pub const MULLION_SELECTOR: &str = "MULLION";
 /// exact horizontal mullion solid with its BIM identity.
 pub const MULLIONH_SELECTOR: &str = "MULLIONH";
 /// `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-/// [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`: create one exact
-/// curtain-wall grid of mullion solids with their BIM identities, optionally
-/// filled with panels and/or custom grid lines.
+/// [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]`: create
+/// one exact curtain-wall grid of mullion solids with their BIM identities,
+/// optionally filled with panels, custom grid lines and/or a group name.
 pub const CURTAINGRID_SELECTOR: &str = "CURTAINGRID";
 
 /// The selectors that accept a **typed argument** on the command line.

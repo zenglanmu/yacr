@@ -1,13 +1,14 @@
-// Round-45/47/48 BIM registry contracts: `CURTAINGRID <x> <y> <z> <width>
+// Round-45/47/48/49 BIM registry contracts: `CURTAINGRID <x> <y> <z> <width>
 // <height> <spacing> <mullion> <depth> [PANEL <thickness>] [XPOS <x>...]
-// [ZPOS <z>...]` is a host-admitted, catalogued, BIM-owned, Work-only
-// curtain-wall grid of mullion solids with eight signed decimals plus an
-// optional positive panel thickness and optional custom grid-line position
-// groups, and no name. The curtain-grid panel exposes the eleven contracted
-// fields (the eight required values, the optional panel thickness and the two
-// optional position groups, reusing the shared mullion labels and the
-// spacing/panel/xpos/zpos labels), the Massing Model by Face panel carries its
-// fifth row, and the fixture keeps no pending tool.
+// [ZPOS <z>...] [NAME <name...>]` is a host-admitted, catalogued, BIM-owned,
+// Work-only curtain-wall grid of mullion solids with eight signed decimals
+// plus an optional positive panel thickness, optional custom grid-line
+// position groups and an optional group name. The curtain-grid panel exposes
+// the twelve contracted fields (the eight required values, the optional panel
+// thickness, the two optional position groups and the optional group name,
+// reusing the shared mullion labels and the spacing/panel/xpos/zpos/name
+// labels), the Massing Model by Face panel carries its fifth row, and the
+// fixture keeps no pending tool.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -57,8 +58,8 @@ const ROW = {
 const NEW_KEYS = {
   'bim.curtaingrid.title': { zh: '幕墙网格', en: 'Curtain Grid' },
   'bim.curtaingrid.hint': {
-    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格，X/Z 偏移可用空格或逗号分列自定义网格线。',
-    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, and X/Z positions may list custom grid lines separated by spaces or commas.',
+    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格，X/Z 偏移可用空格或逗号分列自定义网格线，组名称标记整组。',
+    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.',
   },
   'bim.curtaingrid.spacing': { zh: '间距', en: 'Spacing' },
   'bim.curtaingrid.create': { zh: '创建幕墙网格', en: 'Create Curtain Grid' },
@@ -69,6 +70,7 @@ const NEW_KEYS = {
   'bim.curtaingrid.panel': { zh: '嵌板厚度', en: 'Panel Thickness' },
   'bim.curtaingrid.xpos': { zh: '网格线 X 偏移', en: 'X Grid Positions' },
   'bim.curtaingrid.zpos': { zh: '网格线 Z 偏移', en: 'Z Grid Positions' },
+  'bim.curtaingrid.name': { zh: '组名称（可选）', en: 'Group Name (optional)' },
 } as const;
 
 const ACCEPTED = [
@@ -89,6 +91,13 @@ const ACCEPTED = [
   '1 2 3 4 5 6 7 8 XPOS 1 2 ZPOS 3 4',
   '1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 3',
   '-1 +2 3.5 4 5 6 0.5 0.25 PANEL 0.05 xpos +1 -2 zpos +3 -4',
+  '1 2 3 4 5 6 7 8 NAME Lobby',
+  '1 2 3 4 5 6 7 8 name Lobby West',
+  '1 2 3 4 5 6 7 8 PANEL 0.05 NAME Lobby',
+  '1 2 3 4 5 6 7 8 XPOS 1 2 ZPOS 3 NAME Lobby',
+  '1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 NAME Lobby West',
+  '1 2 3 4 5 6 7 8 NAME PANEL XPOS ZPOS NAME',
+  '  1   2  3   4  5   6  7   8   NAME   Lobby   West  ',
 ] as const;
 
 const REFUSED = [
@@ -159,6 +168,16 @@ const REFUSED = [
   '1 2 3 4 5 6 7 8 ZPOS 1 bad',
   '1 2 3 4 5 6 7 8 XPOS 1\u0000',
   '1 2 3 4 5 6 7 8 ZPOS 1\u0007',
+  '1 2 3 4 5 6 7 8 NAME',
+  '1 2 3 4 5 6 7 8 NAME   ',
+  '1 2 3 4 5 6 7 8 PANEL 0.05 NAME',
+  '1 2 3 4 5 6 7 8 XPOS 1 NAME',
+  '1 2 3 4 5 6 7 8 ZPOS 1 NAME',
+  '1 2 3 4 5 6 7 8 XPOS NAME Lobby',
+  '1 2 3 4 5 6 7 8 ZPOS NAME Lobby',
+  '1 2 3 4 5 6 7 8 NAME Lobby\u0000',
+  '1 2 3 4 5 6 7 8 NAME Lobby\u0007',
+  `1 2 3 4 5 6 7 8 NAME ${'x'.repeat(65)}`,
 ] as const;
 
 test('round-45 curtain grid is host-admitted, catalogued, BIM-owned and in the argument tables', async () => {
@@ -200,7 +219,7 @@ test('round-45 curtain grid is host-admitted, catalogued, BIM-owned and in the a
   assert.ok(icons.includes('bimCurtainByFace:'), 'bimCurtainByFace is an existing colored icon');
 });
 
-test('round-45 grammar takes eight signed decimals plus optional PANEL, XPOS and ZPOS tails', () => {
+test('round-45 grammar takes eight signed decimals plus optional PANEL, XPOS, ZPOS and NAME tails', () => {
   const parse = ARCHITECTURE_ARGUMENT_COMMANDS.CURTAINGRID.parse;
   for (const argument of ACCEPTED) {
     assert.equal(parse(argument), true, JSON.stringify(argument));
@@ -272,6 +291,38 @@ test('round-45 grammar takes eight signed decimals plus optional PANEL, XPOS and
   ]) {
     assert.equal(parse(argument), false, argument);
   }
+  // NAME is the last keyword, ASCII case-insensitive, and the remaining
+  // tokens join into a 1..=64-code-point name; tokens that look like keywords
+  // after NAME stay name text.
+  for (const argument of [
+    '1 2 3 4 5 6 7 8 NAME Lobby',
+    '1 2 3 4 5 6 7 8 name Lobby West',
+    '1 2 3 4 5 6 7 8 Name Group 2',
+    '1 2 3 4 5 6 7 8 nAmE Lobby',
+    '1 2 3 4 5 6 7 8 PANEL 0.05 NAME Lobby',
+    '1 2 3 4 5 6 7 8 XPOS 1 2 ZPOS 3 NAME Lobby',
+    '1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 NAME Lobby West',
+    '1 2 3 4 5 6 7 8 NAME PANEL XPOS ZPOS NAME',
+    '1 2 3 4 5 6 7 8 NAME Suite 101 XPOS 2',
+    `1 2 3 4 5 6 7 8 NAME ${'x'.repeat(64)}`,
+    '  1   2  3   4  5   6  7   8   NAME   Lobby   West  ',
+  ]) {
+    assert.equal(parse(argument), true, argument);
+  }
+  for (const argument of [
+    '1 2 3 4 5 6 7 8 NAME',
+    '1 2 3 4 5 6 7 8 NAME   ',
+    '1 2 3 4 5 6 7 8 PANEL 0.05 NAME',
+    '1 2 3 4 5 6 7 8 XPOS 1 NAME',
+    '1 2 3 4 5 6 7 8 ZPOS 1 NAME',
+    '1 2 3 4 5 6 7 8 XPOS NAME Lobby',
+    '1 2 3 4 5 6 7 8 ZPOS NAME Lobby',
+    '1 2 3 4 5 6 7 8 NAME Lobby\u0000',
+    '1 2 3 4 5 6 7 8 NAME Lobby\u0007',
+    `1 2 3 4 5 6 7 8 NAME ${'x'.repeat(65)}`,
+  ]) {
+    assert.equal(parse(argument), false, argument);
+  }
 });
 
 test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
@@ -287,6 +338,10 @@ test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
     'CURTAINGRID 1 2 3 4 5 6 7 8 XPOS 1 2 3',
     'curtaingrid 1 2 3 4 5 6 7 8 xpos 0 -1 zpos 2',
     'CurtainGrid 1 2 3 4 5 6 7 8 PANEL 0.05 Xpos 1 Zpos 2',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 NAME Lobby',
+    'curtaingrid 1 2 3 4 5 6 7 8 name Lobby West',
+    'CurtainGrid 1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 Name Lobby',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 NAME PANEL XPOS',
   ]) {
     const admission = admitCommandText(typed, { status: loaded, domain: 'bim' });
     assert.equal(admission.kind, 'admitted', typed);
@@ -316,6 +371,10 @@ test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
     'CURTAINGRID 1 2 3 4 5 6 7 8 ZPOS 1 XPOS 2',
     'CURTAINGRID 1 2 3 4 5 6 7 8 XPOS 1 PANEL 0.05',
     'CURTAINGRID 1 2 3 4 5 6 7 8 XPOS x',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 NAME',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 XPOS NAME Lobby',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 NAME Lobby\u0000',
+    `CURTAINGRID 1 2 3 4 5 6 7 8 NAME ${'x'.repeat(65)}`,
   ]) {
     const refusal = admitCommandText(bad, { status: loaded, domain: 'bim' });
     assert.equal(refusal.kind, 'unsupported', bad);
@@ -353,6 +412,18 @@ test('CURTAINGRID keeps the typed numeric tail and upper-cases the selector', ()
       'curtaingrid  1  2  3  4  5  6  7  8  PaNeL  0.05  XpOs  1 2  zPoS  3 ',
       'CURTAINGRID  1  2  3  4  5  6  7  8  PaNeL  0.05  XpOs  1 2  zPoS  3',
     ],
+    [
+      'curtaingrid 1 2 3 4 5 6 7 8 name Lobby West',
+      'CURTAINGRID 1 2 3 4 5 6 7 8 name Lobby West',
+    ],
+    [
+      'CurtainGrid 1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 Name Lobby West',
+      'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 Name Lobby West',
+    ],
+    [
+      'curtaingrid  1  2  3  4  5  6  7  8  NAME  Lobby   West ',
+      'CURTAINGRID  1  2  3  4  5  6  7  8  NAME  Lobby   West',
+    ],
   ]) {
     assert.equal(commandTextForHost(splitCommandText(typed), typed), expected, typed);
   }
@@ -372,12 +443,12 @@ test('CURTAINGRID is suggested by the CUR/CURTAIN prefixes and marked supported'
   }
 });
 
-test('the round-45/47/48 curtain grid keys exist with exact copy and count 11519', async () => {
-  assert.equal(Object.keys(NEW_KEYS).length, 8, 'the rounds add exactly eight keys in total');
+test('the round-45/47/48/49 curtain grid keys exist with exact copy and count 11520', async () => {
+  assert.equal(Object.keys(NEW_KEYS).length, 9, 'the rounds add exactly nine keys in total');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11519, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11519, 'en key count');
+  assert.equal(Object.keys(zh).length, 11520, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11520, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
@@ -391,13 +462,13 @@ test('the round-45/47/48 curtain grid keys exist with exact copy and count 11519
   }
 });
 
-test('the curtain grid panel exposes the eleven fields, reuses mullion labels and references the new keys', async () => {
-  assert.equal(CURTAIN_GRID_FIELDS.length, 11);
+test('the curtain grid panel exposes the twelve fields, reuses mullion labels and references the new keys', async () => {
+  assert.equal(CURTAIN_GRID_FIELDS.length, 12);
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.key),
     [
       'x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth', 'panel',
-      'xpos', 'zpos',
+      'xpos', 'zpos', 'name',
     ],
   );
   assert.deepEqual(
@@ -414,6 +485,7 @@ test('the curtain grid panel exposes the eleven fields, reuses mullion labels an
       'bim.curtaingrid.panel',
       'bim.curtaingrid.xpos',
       'bim.curtaingrid.zpos',
+      'bim.curtaingrid.name',
     ],
   );
   assert.deepEqual(
@@ -430,12 +502,13 @@ test('the curtain grid panel exposes the eleven fields, reuses mullion labels an
       'positive-length',
       'positions',
       'positions',
+      'name',
     ],
   );
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.optional),
-    [false, false, false, false, false, false, false, false, true, true, true],
-    'only the panel thickness and the two grid-line position groups are optional',
+    [false, false, false, false, false, false, false, false, true, true, true, true],
+    'only the panel thickness, the two grid-line position groups and the group name are optional',
   );
   const panel = await readModule('domains/bim/BimCurtainGridTools.tsx');
   assert.ok(panel.includes('bim-curtaingrid'), 'the root class');
@@ -448,6 +521,7 @@ test('the curtain grid panel exposes the eleven fields, reuses mullion labels an
   assert.ok(model.includes("'bim.curtaingrid.panel'"), 'the new panel label');
   assert.ok(model.includes("'bim.curtaingrid.xpos'"), 'the new X position label');
   assert.ok(model.includes("'bim.curtaingrid.zpos'"), 'the new Z position label');
+  assert.ok(model.includes("'bim.curtaingrid.name'"), 'the new group name label');
   for (const key of [
     'bim.mullion.x',
     'bim.mullion.y',

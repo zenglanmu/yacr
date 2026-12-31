@@ -7,8 +7,8 @@
 // one or more signed-decimal tokens. Zero and negative positions keep their
 // shape locally (range/order/count checks belong to the panel model and host);
 // the PANEL thickness stays one finite positive decimal refused locally when
-// zero or negative. The catalogs add the `bim.curtaingrid.xpos`/`zpos` keys
-// with the extended hint (11519 keys in both catalogs). The UI panel helper's
+// zero or negative. The catalogs add the `bim.curtaingrid.xpos`/`zpos`/`name`
+// keys with the extended hint (11520 keys in both catalogs). The UI panel helper's
 // `curtainGridCommand` output is covered by the UI agent's panel tests; this
 // file covers the grammar, BIM-domain admission, wire text and catalog
 // contracts.
@@ -41,8 +41,8 @@ const parse = ARCHITECTURE_ARGUMENT_COMMANDS.CURTAINGRID.parse;
 const NEW_KEYS = {
   'bim.curtaingrid.title': { zh: '幕墙网格', en: 'Curtain Grid' },
   'bim.curtaingrid.hint': {
-    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格，X/Z 偏移可用空格或逗号分列自定义网格线。',
-    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, and X/Z positions may list custom grid lines separated by spaces or commas.',
+    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格，X/Z 偏移可用空格或逗号分列自定义网格线，组名称标记整组。',
+    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.',
   },
   'bim.curtaingrid.spacing': { zh: '间距', en: 'Spacing' },
   'bim.curtaingrid.create': { zh: '创建幕墙网格', en: 'Create Curtain Grid' },
@@ -53,6 +53,7 @@ const NEW_KEYS = {
   'bim.curtaingrid.panel': { zh: '嵌板厚度', en: 'Panel Thickness' },
   'bim.curtaingrid.xpos': { zh: '网格线 X 偏移', en: 'X Grid Positions' },
   'bim.curtaingrid.zpos': { zh: '网格线 Z 偏移', en: 'Z Grid Positions' },
+  'bim.curtaingrid.name': { zh: '组名称（可选）', en: 'Group Name (optional)' },
 } as const;
 
 test('round-48 grammar admits 8, 10 and 12+ token lines with XPOS/ZPOS groups in the fixed order', () => {
@@ -202,11 +203,11 @@ test('round-48 XPOS/ZPOS lines are admitted in BIM only and keep the typed keywo
   }
 });
 
-test('the round-48 xpos/zpos keys and extended hint carry exact bilingual copy with 11519 keys', async () => {
+test('the round-48 xpos/zpos keys and extended hint carry exact bilingual copy with 11520 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11519, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11519, 'en key count');
+  assert.equal(Object.keys(zh).length, 11520, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11520, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.deepEqual(
     Object.keys(zh).filter(key => key.startsWith('bim.curtaingrid.')).sort(),
@@ -214,13 +215,14 @@ test('the round-48 xpos/zpos keys and extended hint carry exact bilingual copy w
       'bim.curtaingrid.create',
       'bim.curtaingrid.hint',
       'bim.curtaingrid.invalid',
+      'bim.curtaingrid.name',
       'bim.curtaingrid.panel',
       'bim.curtaingrid.spacing',
       'bim.curtaingrid.title',
       'bim.curtaingrid.xpos',
       'bim.curtaingrid.zpos',
     ],
-    'exactly eight curtain-grid keys',
+    'exactly nine curtain-grid keys',
   );
   for (const [key, copy] of Object.entries(NEW_KEYS)) {
     assert.equal(zh[key], copy.zh, `zh-CN ${key}`);

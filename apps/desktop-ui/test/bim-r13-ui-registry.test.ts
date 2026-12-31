@@ -187,8 +187,8 @@ test('the 40 new keys exist in both catalogs with the exact contracted copy', as
   assert.equal(Object.keys(NEW_KEYS).length, 40, 'the round adds exactly 40 keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11519, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11519, 'en key count');
+  assert.equal(Object.keys(zh).length, 11520, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11520, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   for (const [key, copy] of Object.entries(NEW_KEYS)) {

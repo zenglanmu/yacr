@@ -83,22 +83,29 @@ pub(crate) fn parse_mullion_h_argument(
 }
 
 /// Parse one `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion>
-/// <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]` line.
+/// <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]`
+/// line.
 ///
 /// Eight signed decimals, optionally followed in that fixed order by the
 /// ASCII case-insensitive `PANEL` keyword with one signed decimal thickness,
 /// then optional `XPOS` and `ZPOS` groups of one or more signed decimal
-/// grid-line positions each. Every value uses `parse_signed_decimal`, so zero
-/// and negative positions pass through unchanged as `x_positions`/
-/// `z_positions` (the host validates range, increasing order and count). A
-/// control character, a missing token, a non-numeric token, a keyword without
-/// a value, a keyword used as a value, a duplicate/out-of-order/unknown
-/// keyword or any other extra token reports `curtaingrid.payload`. The host
-/// owns the coordinate/positive-size bounds (`curtaingrid.x/y/z/size`), the
-/// positive thickness bound (`curtaingrid.panel`), the explicit position
-/// bounds/order/count (`curtaingrid.positions`) and the frame cap
-/// (`curtaingrid.count`), so a zero/negative thickness token is passed
-/// through as `panel: Some(value)`; there is no name token.
+/// grid-line positions each, and finally the optional `NAME` keyword whose
+/// remaining tokens must be at least one: they join with one space and trim
+/// into the group name. Because `NAME` must be the last keyword, every token
+/// after it belongs to the name text even when it looks like `PANEL`, `XPOS`,
+/// `ZPOS` or `NAME`; the name tokens are passed through unchanged (the host
+/// owns the `curtaingrid.name` length/control validation). Every value uses
+/// `parse_signed_decimal`, so zero and negative positions pass through
+/// unchanged as `x_positions`/`z_positions` (the host validates range,
+/// increasing order and count). A control character, a missing token, a
+/// non-numeric token, a keyword without a value, a keyword used as a value, a
+/// duplicate/out-of-order/unknown keyword or any other extra token reports
+/// `curtaingrid.payload`. The host owns the coordinate/positive-size bounds
+/// (`curtaingrid.x/y/z/size`), the positive thickness bound
+/// (`curtaingrid.panel`), the explicit position bounds/order/count
+/// (`curtaingrid.positions`), the group-name validation
+/// (`curtaingrid.name`) and the frame cap (`curtaingrid.count`), so a
+/// zero/negative thickness token is passed through as `panel: Some(value)`.
 pub(crate) fn parse_curtaingrid_argument(
     argument: &str,
     text: &str,
@@ -111,7 +118,7 @@ pub(crate) fn parse_curtaingrid_argument(
     let parts: Vec<&str> = argument.split_whitespace().collect();
     if parts.len() < 8 {
         return Err(format!(
-            "curtaingrid.payload: CURTAINGRID takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]; got {text}"
+            "curtaingrid.payload: CURTAINGRID takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]; got {text}"
         ));
     }
     let mut values = [0.0f64; 8];
@@ -131,6 +138,8 @@ pub(crate) fn parse_curtaingrid_argument(
             "XPOS"
         } else if token.eq_ignore_ascii_case("ZPOS") {
             "ZPOS"
+        } else if token.eq_ignore_ascii_case("NAME") {
+            "NAME"
         } else {
             ""
         }
@@ -146,6 +155,7 @@ pub(crate) fn parse_curtaingrid_argument(
     let mut panel = None;
     let mut x_positions = Vec::new();
     let mut z_positions = Vec::new();
+    let mut name = None;
     let mut index = 8;
     while index < parts.len() {
         let token = parts[index];
@@ -203,9 +213,19 @@ pub(crate) fn parse_curtaingrid_argument(
                     ));
                 }
             }
+            "NAME" => {
+                let name_parts = &parts[index + 1..];
+                if name_parts.is_empty() {
+                    return Err(format!(
+                        "curtaingrid.payload: NAME requires at least one name token: {text}"
+                    ));
+                }
+                name = Some(name_parts.join(" "));
+                break;
+            }
             _ => {
                 return Err(format!(
-                    "curtaingrid.payload: expected PANEL, XPOS or ZPOS after the eighth value, got: {token}"
+                    "curtaingrid.payload: expected PANEL, XPOS, ZPOS or NAME after the eighth value, got: {token}"
                 ));
             }
         }
@@ -223,6 +243,7 @@ pub(crate) fn parse_curtaingrid_argument(
             panel,
             x_positions,
             z_positions,
+            name,
         },
     )))
 }
@@ -247,8 +268,8 @@ impl super::super::CadSession {
     }
 
     /// Apply one typed `CURTAINGRID <x> <y> <z> <width> <height> <spacing>
-    /// <mullion> <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`
-    /// line.
+    /// <mullion> <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]
+    /// [NAME <name...>]` line.
     pub(crate) fn curtaingrid_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_curtaingrid_argument(argument, text) {
             Ok(payload) => {
