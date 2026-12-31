@@ -100,6 +100,9 @@ impl AdmissionTarget for DirectSink<'_> {
                 .capture_tool_point(point.x, point.y, point.z, relative),
             wire::ToolInputRequest::Close => self.session.close_tool_capture(),
             wire::ToolInputRequest::Undo => self.session.undo_tool_point(),
+            wire::ToolInputRequest::SlicePlane(plane) => {
+                self.session.apply_slice_plane_option(plane)
+            }
             wire::ToolInputRequest::Value { number } => self.session.apply_tool_value(number),
         };
         self.applied(outcome)

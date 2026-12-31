@@ -67,6 +67,11 @@ pub struct DrawTool {
     /// not to the selection. A capture started with a non-empty selection never
     /// enters the phase (the selection is already its input).
     selection_phase: bool,
+    /// The active `SLICE` cutting-plane option (`3points` by default for every
+    /// kind). Chosen through [`Self::set_slice_plane`] before the first plane
+    /// point; it fixes the capture arity (`3points` 3, `Zaxis` 2, the
+    /// axis-aligned and `View` planes 1) and the intent the capture produces.
+    slice_plane: SlicePlane,
 }
 
 impl DrawTool {
@@ -93,6 +98,7 @@ impl DrawTool {
             line_closed: false,
             hatch_options: HatchPickOptions::default(),
             selection_phase: false,
+            slice_plane: SlicePlane::ThreePoints,
         }
     }
 
@@ -111,6 +117,43 @@ impl DrawTool {
     /// The live point target, or `None` for the kind's static arity.
     pub fn point_target(&self) -> Option<usize> {
         self.point_target
+    }
+
+    /// The active `SLICE` cutting-plane option (`3points` for every other kind
+    /// and for a default SLICE capture).
+    pub fn slice_plane(&self) -> SlicePlane {
+        self.slice_plane
+    }
+
+    /// Choose one `SLICE` cutting-plane option on a capture that has not taken
+    /// a plane point yet.
+    ///
+    /// Capture-state only: no document write, no transaction. The named
+    /// refusals are `slice.option` (not a SLICE capture, or a point already
+    /// captured) and `slice.option_unsupported` (`Object`/`Surface`).
+    pub fn set_slice_plane(&mut self, plane: SlicePlane) -> CadResult<()> {
+        if self.kind != DrawToolKind::Slice {
+            return Err(CadError::InvalidInput(format!(
+                "slice.option: cutting-plane options belong to the SLICE capture; '{}' is active",
+                self.kind.key()
+            )));
+        }
+        if !plane.is_supported_capture() {
+            return Err(CadError::Unsupported(format!(
+                "slice.option_unsupported: the SLICE {} option is not implemented; the cutting \
+                 plane can be defined by 3points, xy, yz, zx, zaxis or view",
+                plane.key()
+            )));
+        }
+        if !self.points.is_empty() {
+            return Err(CadError::InvalidInput(
+                "slice.option: choose the cutting-plane option before the first plane point; \
+                 press Esc and restart SLICE to change it"
+                    .into(),
+            ));
+        }
+        self.slice_plane = plane;
+        Ok(())
     }
 
     /// Require (or stop requiring) a terminal text step in addition to the
@@ -402,7 +445,14 @@ impl DrawTool {
             selection_count: self.selection_count,
             ready: self.is_ready(),
             // The live parameter-selected plan, or `None` for the static arity.
-            point_target: self.point_target,
+            // A non-default SLICE plane option is a capture-owned arity too
+            // (`XY`/`YZ`/`ZX`/`View` 1, `Zaxis` 2); the default `3points`
+            // keeps `None` so its preview shape is unchanged.
+            point_target: if self.kind == DrawToolKind::Slice && !self.slice_plane.is_default() {
+                Some(self.slice_plane.point_count())
+            } else {
+                self.point_target
+            },
             // The pure tool never invents a sysvar: the session injects the
             // POLYGON side count when it builds the preview/tool snapshot.
             polygon_sides: None,

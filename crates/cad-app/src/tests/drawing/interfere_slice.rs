@@ -571,3 +571,234 @@ fn slice_refuses_bad_plane_bad_selection_and_a_missing_modeler() {
         "{error}"
     );
 }
+
+// ---- SLICE cutting-plane options (Round 60) --------------------------------
+
+/// The unit normal of the plane defined by the three canonical points.
+fn option_plane_normal(points: [Point3; 3]) -> Point3 {
+    let u = p(
+        points[1].x - points[0].x,
+        points[1].y - points[0].y,
+        points[1].z - points[0].z,
+    );
+    let v = p(
+        points[2].x - points[0].x,
+        points[2].y - points[0].y,
+        points[2].z - points[0].z,
+    );
+    let n = p(
+        u.y * v.z - u.z * v.y,
+        u.z * v.x - u.x * v.z,
+        u.x * v.y - u.y * v.x,
+    );
+    let length = n.x.hypot(n.y).hypot(n.z);
+    assert!(
+        length > 1e-12,
+        "canonical option points must define a plane"
+    );
+    p(n.x / length, n.y / length, n.z / length)
+}
+
+fn close_point(a: Point3, b: Point3) -> bool {
+    (a.x - b.x).abs() < 1e-9 && (a.y - b.y).abs() < 1e-9 && (a.z - b.z).abs() < 1e-9
+}
+
+/// One selected exact box on the `WALLS` layer (id 3) with the splitting fake
+/// modeler, ready for a SLICE command.
+fn slice_ready_app() -> (Application, SessionState) {
+    let (mut app, mut session) = app_with_layers(vec![on_layer(
+        exact_body(10, p(0.0, 0.0, 0.0), p(10.0, 10.0, 10.0)),
+        3,
+    )]);
+    with_slice_modeler(&mut app, SliceAnswer::Split);
+    select(&mut session, &[10]);
+    (app, session)
+}
+
+#[test]
+fn slice_plane_options_split_the_box_with_two_halves_attributes_and_undo_redo() {
+    // Each supported option is canonicalised into the three plane points the
+    // command consumes, then goes through the existing split/undo/redo path.
+    let captured = p(0.0, 0.0, 5.0);
+    let cases: [(crate::SlicePlane, Vec<Point3>, Option<Point3>, Point3); 5] = [
+        (
+            crate::SlicePlane::Xy,
+            vec![captured],
+            None,
+            p(0.0, 0.0, 1.0),
+        ),
+        (
+            crate::SlicePlane::Yz,
+            vec![p(5.0, 0.0, 0.0)],
+            None,
+            p(1.0, 0.0, 0.0),
+        ),
+        (
+            crate::SlicePlane::Zx,
+            vec![p(0.0, 5.0, 0.0)],
+            None,
+            p(0.0, 1.0, 0.0),
+        ),
+        (
+            crate::SlicePlane::ZAxis,
+            vec![p(0.0, 0.0, 5.0), p(0.0, 0.0, 9.0)],
+            None,
+            p(0.0, 0.0, 1.0),
+        ),
+        (
+            crate::SlicePlane::View,
+            vec![captured],
+            Some(p(0.0, 1.0, 0.0)),
+            p(0.0, 1.0, 0.0),
+        ),
+    ];
+    for (plane, points, view_forward, expected_normal) in cases {
+        let (mut app, mut session) = slice_ready_app();
+        let canonical = crate::slice_plane_points(plane, &points, view_forward)
+            .unwrap_or_else(|error| panic!("{plane:?} canonical plane: {error}"));
+        assert!(close_point(canonical[0], points[0]), "{plane:?}");
+        let normal = option_plane_normal(canonical);
+        assert!(
+            close_point(normal, expected_normal),
+            "{plane:?}: {normal:?}"
+        );
+
+        let outcome = slice(&mut app, &mut session, canonical.to_vec())
+            .unwrap_or_else(|error| panic!("{plane:?} slice: {error}"));
+        assert_eq!(outcome.objects.len(), 2, "{plane:?}: two halves");
+        assert!(outcome.changes.is_some(), "{plane:?}");
+        assert_eq!(solid_count(&app), 2, "{plane:?}");
+        assert!(
+            stored_entity(&app, ObjectId(10)).is_none(),
+            "{plane:?}: source removed"
+        );
+        for id in &outcome.objects {
+            let row = stored_entity(&app, *id).expect("half exists");
+            assert_eq!(row.object.type_key, "AcDb3dSolid", "{plane:?}");
+            assert_eq!(row.layer, LayerId(3), "{plane:?}: source layer kept");
+        }
+        assert_eq!(
+            outcome
+                .diagnostics
+                .iter()
+                .filter(|diagnostic| diagnostic.code == "slice.applied")
+                .count(),
+            2,
+            "{plane:?}"
+        );
+
+        super::execute(
+            &mut app,
+            &mut session,
+            CommandId::Undo,
+            CommandPayload::None,
+        )
+        .expect("undo");
+        assert_eq!(
+            solid_count(&app),
+            1,
+            "{plane:?}: one undo restores the source"
+        );
+        assert!(stored_entity(&app, ObjectId(10)).is_some(), "{plane:?}");
+        for id in &outcome.objects {
+            assert!(stored_entity(&app, *id).is_none(), "{plane:?}");
+        }
+        super::execute(
+            &mut app,
+            &mut session,
+            CommandId::Redo,
+            CommandPayload::None,
+        )
+        .expect("redo");
+        assert_eq!(solid_count(&app), 2, "{plane:?}: redo re-splits");
+        assert!(stored_entity(&app, ObjectId(10)).is_none(), "{plane:?}");
+    }
+}
+
+#[test]
+fn slice_xy_option_matches_the_legacy_three_point_split() {
+    // The same XY plane through the box mid-height, expressed once as the
+    // legacy three points and once through the option canonicaliser: both
+    // produce the same objects, diagnostics and drawing state.
+    let run = |points: Vec<Point3>| -> (Vec<ObjectId>, Vec<(String, String)>, usize) {
+        let (mut app, mut session) = slice_ready_app();
+        let outcome = slice(&mut app, &mut session, points).expect("SLICE");
+        let diagnostics = outcome
+            .diagnostics
+            .iter()
+            .map(|diagnostic| (diagnostic.code.clone(), diagnostic.message.clone()))
+            .collect();
+        (outcome.objects, diagnostics, solid_count(&app))
+    };
+    let legacy = run(vec![p(0.0, 0.0, 5.0), p(1.0, 0.0, 5.0), p(0.0, 1.0, 5.0)]);
+    let canonical = crate::slice_plane_points(crate::SlicePlane::Xy, &[p(0.0, 0.0, 5.0)], None)
+        .expect("XY canonical points");
+    let option = run(canonical.to_vec());
+    assert_eq!(legacy.0, option.0, "same two half ids");
+    assert_eq!(legacy.1, option.1, "same slice.applied diagnostics");
+    assert_eq!(legacy.2, option.2, "same final solid count");
+}
+
+#[test]
+fn slice_option_plane_that_does_not_split_reads_the_same_refusal() {
+    let (mut app, mut session) =
+        app_with(vec![exact_body(10, p(0.0, 0.0, 0.0), p(10.0, 10.0, 10.0))]);
+    with_slice_modeler(&mut app, SliceAnswer::Empty);
+    select(&mut session, &[10]);
+    let before = revision(&app);
+    // XY plane at z = 20: outside the solid, so the existing half-space
+    // intersection refusal fires unchanged.
+    let canonical = crate::slice_plane_points(crate::SlicePlane::Xy, &[p(0.0, 0.0, 20.0)], None)
+        .expect("XY canonical points");
+    let error = slice(&mut app, &mut session, canonical.to_vec()).expect_err("no split");
+    assert!(
+        error.to_string().contains("slice.plane_no_intersection"),
+        "{error}"
+    );
+    assert_eq!(revision(&app), before, "a refusal bumps no revision");
+    assert!(!app.can_undo(&DocumentId(1)));
+    assert_eq!(solid_count(&app), 1);
+    assert!(stored_entity(&app, ObjectId(10)).is_some());
+}
+
+#[test]
+fn slice_option_degenerate_planes_and_non_bodies_refuse_by_name() {
+    // Zaxis with coincident base/axis points: no normal, refused by the
+    // canonicaliser before any command exists.
+    let error = crate::slice_plane_points(
+        crate::SlicePlane::ZAxis,
+        &[p(1.0, 2.0, 3.0), p(1.0, 2.0, 3.0)],
+        None,
+    )
+    .expect_err("coincident Zaxis points");
+    assert!(
+        error.to_string().contains("slice.plane_degenerate"),
+        "{error}"
+    );
+
+    // Non-finite plane point.
+    let error = crate::slice_plane_points(crate::SlicePlane::Yz, &[p(f64::NAN, 0.0, 0.0)], None)
+        .expect_err("non-finite point");
+    assert!(
+        error.to_string().contains("slice.plane_degenerate"),
+        "{error}"
+    );
+
+    // No view direction for View.
+    let error = crate::slice_plane_points(crate::SlicePlane::View, &[p(0.0, 0.0, 0.0)], None)
+        .expect_err("no view direction");
+    assert!(
+        error.to_string().contains("slice.view_unavailable"),
+        "{error}"
+    );
+
+    // The option's canonical plane still hits the existing non-body refusal:
+    // a LINE selection is not a 3D body.
+    let (mut app, mut session) = app_with(vec![line_entity(30)]);
+    with_slice_modeler(&mut app, SliceAnswer::Split);
+    select(&mut session, &[30]);
+    let canonical = crate::slice_plane_points(crate::SlicePlane::Zx, &[p(0.0, 5.0, 0.0)], None)
+        .expect("ZX canonical points");
+    let error = slice(&mut app, &mut session, canonical.to_vec()).expect_err("not a body");
+    assert!(error.to_string().contains("slice.not_body"), "{error}");
+}

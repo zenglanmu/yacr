@@ -329,7 +329,8 @@ impl Application {
                      arrow, {} typed bend(s) and the derived dogleg start), stored verbatim in \
                      LEADER_LINE, and the {} path ({}) draws {shape}",
                     vertex_count - 2,
-                    options.path.token()
+                    options.path.token(),
+                    shape
                 ),
             });
         }

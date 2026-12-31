@@ -27,10 +27,28 @@ import type { CadStatus } from '../cad/cad-status.ts';
 import { statusDynPiCoords } from '../cad/dynamic-input.ts';
 import { DYN_DECIMAL_SOURCE as DECIMAL } from '../cad/dyn-field.ts';
 
+/**
+ * Every keyword the active tool prompt accepts on the option lane: LINE's
+ * Close/Undo, HATCH pick-points Undo, and SLICE's cutting-plane options
+ * (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`, plus the recognised but
+ * unsupported `Object`/`Surface`, which the host refuses by name).
+ */
+export type ToolInputOption =
+  | 'close'
+  | 'undo'
+  | '3points'
+  | 'xy'
+  | 'yz'
+  | 'zx'
+  | 'zaxis'
+  | 'view'
+  | 'object'
+  | 'surface';
+
 /** One typed tool input the shell can send on its dedicated lane. */
 export type ToolInput =
   | { readonly kind: 'point'; readonly x: number; readonly y: number; readonly z: number; readonly relative: boolean }
-  | { readonly kind: 'option'; readonly option: 'close' | 'undo' }
+  | { readonly kind: 'option'; readonly option: ToolInputOption }
   | { readonly kind: 'value'; readonly number: number }
   | { readonly kind: 'method'; readonly command: 'CIRCLE TTR' };
 
@@ -126,6 +144,26 @@ export function toolInputFor(
   // and refuses an empty capture by name, so nothing is mirrored here.
   if (tool.key === 'draw.hatchpick' && /^(u|undo)$/i.test(line)) {
     return { kind: 'option', option: 'undo' };
+  }
+  // SLICE's cutting-plane prompt accepts the official plane options as typed
+  // keywords. The host owns whether the option is valid at this step: a choice
+  // after the first plane point, a non-SLICE capture and `Object`/`Surface`
+  // all come back as named refusals instead of being reinterpreted here.
+  if (tool.key === 'draw.slice') {
+    // A bare `3` is the official `3points` alias only before the first plane
+    // point; after a point it must stay ordinary numeric input (direct
+    // distance), so the keyword spelling is required there.
+    if (
+      /^(3p|3points)$/i.test(line)
+      || (tool.points === 0 && /^3$/.test(line))
+    ) return { kind: 'option', option: '3points' };
+    if (/^xy$/i.test(line)) return { kind: 'option', option: 'xy' };
+    if (/^yz$/i.test(line)) return { kind: 'option', option: 'yz' };
+    if (/^zx$/i.test(line)) return { kind: 'option', option: 'zx' };
+    if (/^(z|zaxis)$/i.test(line)) return { kind: 'option', option: 'zaxis' };
+    if (/^(v|view)$/i.test(line)) return { kind: 'option', option: 'view' };
+    if (/^(o|object)$/i.test(line)) return { kind: 'option', option: 'object' };
+    if (/^(s|surface)$/i.test(line)) return { kind: 'option', option: 'surface' };
   }
   const coordinate = COORDINATE.exec(line);
   if (coordinate) {

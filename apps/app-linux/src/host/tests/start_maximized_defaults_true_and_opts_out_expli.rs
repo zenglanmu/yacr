@@ -25,6 +25,7 @@ pub(crate) fn the_tool_status_projects_awaiting_text_on_the_wire_for_the_react_c
         awaiting_text: true,
         text_prefill: Some("current".into()),
         hatch_pick: None,
+        slice_plane: None,
         params: CadToolParams {
             sides: None,
             fillet_radius: None,

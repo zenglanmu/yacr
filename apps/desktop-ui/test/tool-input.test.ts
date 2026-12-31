@@ -171,3 +171,40 @@ test('the dimensional [distance, angle] pair is not rejected by the direct-dista
     dynamicInput: { fields: ['distance'], base: null, delta: null, pickOnly: false },
   }, '25'), null);
 });
+
+test('SLICE plane options ride the existing option lane with the official keywords', () => {
+  const slice = (points: number) => ({ tool: { key: 'draw.slice', points } });
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    ['3', '3points'],
+    ['3p', '3points'],
+    ['3points', '3points'],
+    ['XY', 'xy'],
+    ['yz', 'yz'],
+    ['ZX', 'zx'],
+    ['Z', 'zaxis'],
+    ['zaxis', 'zaxis'],
+    ['V', 'view'],
+    ['View', 'view'],
+    ['O', 'object'],
+    ['Object', 'object'],
+    ['S', 'surface'],
+    ['Surface', 'surface'],
+  ];
+  for (const [text, option] of cases) {
+    assert.deepEqual(toolInputFor(slice(0), text), { kind: 'option', option }, text);
+  }
+  // The keywords still reach the host after a point: the host's named refusal
+  // (`slice.option`) is what the user sees, never a local reinterpretation.
+  assert.deepEqual(toolInputFor(slice(1), 'XY'), { kind: 'option', option: 'xy' });
+  // A bare `3` after a point is not the option alias: it stays ordinary
+  // numeric input (here declined without a direct-distance prompt).
+  assert.equal(toolInputFor(slice(1), '3'), null);
+  assert.deepEqual(toolInputFor(slice(1), '3points'), { kind: 'option', option: '3points' });
+  // Coordinates keep using the point lane (one typed 3D coordinate for XY/YZ/ZX).
+  assert.deepEqual(toolInputFor(slice(0), '0,0,5'), {
+    kind: 'point', x: 0, y: 0, z: 5, relative: false,
+  });
+  // Other tools never get the SLICE keywords.
+  assert.equal(toolInputFor(line(0), 'XY'), null);
+  assert.equal(toolInputFor(circle(0), 'View'), null);
+});

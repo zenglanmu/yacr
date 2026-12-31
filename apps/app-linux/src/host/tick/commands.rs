@@ -156,6 +156,9 @@ pub(super) fn apply_batch(
                             }
                             ToolInputRequest::Close => session.close_tool_capture(),
                             ToolInputRequest::Undo => session.undo_tool_point(),
+                            ToolInputRequest::SlicePlane(plane) => {
+                                session.apply_slice_plane_option(plane)
+                            }
                             ToolInputRequest::Value { number } => session.apply_tool_value(number),
                         };
                         if let Err(error) = result {

@@ -186,5 +186,6 @@ mod mtext;
 mod picks;
 mod point_spline;
 mod shape_intents;
+mod slice_plane;
 mod text;
 mod transform;

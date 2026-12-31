@@ -8,6 +8,9 @@ mod accessors;
 mod clipboard;
 mod drafting_extras;
 mod draw_plan;
+// SLICE cutting-plane options (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`) on the
+// active capture: capture state only, never a document write.
+mod draw_slice_plane;
 // HATCH *Pick points* creation-time boundary options (boundary set / Remove /
 // Add) carried on the active capture and its confirmed `HatchPoints` payload.
 mod draw_hatch_options;
@@ -68,8 +71,8 @@ mod view_filters;
 mod viewport_marker;
 use crate::constraint::ConstraintRelation;
 use crate::draw_tool::{
-    DrawIntent, DrawPreview, DrawTool, DrawToolKind, ToolParameter, ToolParameterStore, ToolValue,
-    DEFAULT_POLYGON_SIDES,
+    DrawIntent, DrawPreview, DrawTool, DrawToolKind, SlicePlane, ToolParameter, ToolParameterStore,
+    ToolValue, DEFAULT_POLYGON_SIDES,
 };
 use crate::groups::EntityGroups;
 use crate::layer_history::LayerOverrideHistory;
