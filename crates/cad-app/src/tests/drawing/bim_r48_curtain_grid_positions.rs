@@ -1,6 +1,7 @@
 //! Round-48 BIM curtain grid explicit line positions:
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-//! [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]`.
+//! [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]
+//! [NAME <name tokens...>]`.
 //!
 //! `XPOS` / `ZPOS` replace the uniform `spacing` rule on their axis with the
 //! explicit local offsets (`x + p` / `z + p`), without adding the end positions
@@ -24,7 +25,7 @@ use super::bim_r45_curtain_grid::{
     app_with, assert_profile, category_ids, frame_names, host_command, line_edge, refuse,
     seed_line, MULLION_LAYER,
 };
-use super::bim_r47_curtain_panel::assert_panel;
+use super::bim_r47_curtain_panel::{assert_panel, with_group_name};
 use super::extrude_profile::with_modeler;
 use super::*;
 use crate::command_payload::CurtainGridInput;
@@ -60,6 +61,7 @@ fn grid_with(
         panel,
         x_positions,
         z_positions,
+        name: None,
     }))
 }
 
@@ -729,6 +731,7 @@ fn curtaingrid_custom_positions_round_trip_through_snapshot_and_reopen() {
         .drawing = Arc::new(builder.finish().unwrap());
     host.session.active_layer = MULLION_LAYER;
     let calls = with_modeler(&mut host.application);
+    let group = "Curtain Group A";
     let outcome = host
         .application
         .execute(
@@ -737,18 +740,21 @@ fn curtaingrid_custom_positions_round_trip_through_snapshot_and_reopen() {
                 document,
                 host.viewport_id,
                 CommandId::CurtainGrid,
-                grid_with(
-                    3.0,
-                    4.0,
-                    1.0,
-                    4.0,
-                    4.0,
-                    2.0,
-                    0.4,
-                    0.2,
-                    Some(0.1),
-                    vec![0.0, 1.0, 3.5],
-                    vec![0.5, 2.0, 4.0],
+                with_group_name(
+                    grid_with(
+                        3.0,
+                        4.0,
+                        1.0,
+                        4.0,
+                        4.0,
+                        2.0,
+                        0.4,
+                        0.2,
+                        Some(0.1),
+                        vec![0.0, 1.0, 3.5],
+                        vec![0.5, 2.0, 4.0],
+                    ),
+                    Some(group),
                 ),
             ),
         )
@@ -786,6 +792,7 @@ fn curtaingrid_custom_positions_round_trip_through_snapshot_and_reopen() {
         };
         assert_eq!(element.category.as_deref(), Some(expected_category));
         assert_eq!(element.name.as_deref(), Some(expected_name.as_str()));
+        assert_text(element, "Identity Data", "Group", group);
     }
     // Absolute grid lines: X 3, 4, 6.5; Z 1.5, 3, 5.
     let vertical = db
@@ -807,4 +814,5 @@ fn curtaingrid_custom_positions_round_trip_through_snapshot_and_reopen() {
         .bim_element(EntityId(outcome.objects[6].0))
         .expect("reopened panel BIM");
     assert_panel(panel, "Panel 1", 3.5, 4.0, 2.25, 0.6, 1.1, 0.1);
+    assert_text(panel, "Identity Data", "Group", group);
 }

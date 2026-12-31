@@ -1,7 +1,8 @@
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`
-//! `[PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]`: create a
-//! full curtain-wall grid of exact mullion solids on the vertical XZ plane
-//! `y`, and optionally one exact glazing panel solid in every bay.
+//! `[PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]`
+//! `[NAME <name tokens...>]`: create a full curtain-wall grid of exact mullion
+//! solids on the vertical XZ plane `y`, and optionally one exact glazing panel
+//! solid in every bay.
 //!
 //! The grid origin is `(x, y, z)`. Vertical mullions are placed along X at
 //! local positions `0, spacing, 2*spacing, ...` plus the exact end `width`
@@ -25,6 +26,25 @@
 //! whole command as `curtaingrid.positions` before any modeler call or write.
 //! Absolute grid lines are `x + p` / `z + p`, and the same frames, clear bays,
 //! names, psets and diagnostics as the uniform path are derived from them.
+//!
+//! # Optional group name
+//!
+//! `NAME <name tokens...>` is the **last** clause: every remaining token is
+//! the group name, joined with single spaces and trimmed. The parser owns the
+//! joining/trimming (and rejects a bare `NAME` with no tokens as
+//! `curtaingrid.payload`); the host also validates `name` when `Some`:
+//! trimmed length `1..=64` code points and no control characters
+//! (`curtaingrid.name`, before any modeler call or write). Without `NAME`
+//! (`name: None`) nothing is validated and the legacy behavior is unchanged.
+//!
+//! The group name marks the whole grid; it does **not** replace the entity
+//! names, which stay the auto-generated `Mullion n` / `Panel n`. When present,
+//! every frame and panel `Identity Data` pset appends
+//! `Group = <name>` after `Title`; without `NAME` the pset property lists are
+//! exactly the legacy ones (no `Group`). The `curtaingrid.created` diagnostic
+//! appends `; group <name>` at the end when a name is present; without `NAME`
+//! the legacy text is byte-for-byte unchanged. The name does not take part in
+//! position/panel validation, geometry, counts or error order.
 //!
 //! Every grid line creates exactly one model-space `AcDb3dSolid` body (exact
 //! B-Rep via `exact_solid`):
@@ -103,12 +123,15 @@
 //! Wiring note (the registration change owns the shared files): declare
 //! `mod curtaingrid;` in `app_arch.rs`; add `CommandId::CurtainGrid`,
 //! `ArchCommand::CurtainGrid(CurtainGridInput { x, y, z, width, height,
-//! spacing, mullion, depth, panel, x_positions, z_positions })`, the crate-root
-//! `CurtainGridInput` re-export, the command table/dispatch entry calling
-//! `self.curtain_grid(session, command)` (mapped to `CommandId::CurtainGrid`),
+//! spacing, mullion, depth, panel, x_positions, z_positions, name })`, the
+//! crate-root `CurtainGridInput` re-export, the command table/dispatch entry
+//! calling `self.curtain_grid(session, command)` (mapped to
+//! `CommandId::CurtainGrid`),
 //! the `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-//! [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]` text parser
-//! (missing or unparseable tokens report `curtaingrid.payload`), and
+//! [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]
+//! [NAME <name tokens...>]` text parser (missing or unparseable tokens report
+//! `curtaingrid.payload`; `NAME` is last and swallows the remaining tokens),
+//! and
 //! `mod bim_r45_curtain_grid;` / `mod bim_r47_curtain_panel;` /
 //! `mod bim_r48_curtain_grid_positions;` in `tests/drawing/mod.rs`.
 
@@ -389,6 +412,20 @@ fn grid_single_closed_solid(body: &Body3d, noun: &str) -> CadResult<()> {
     ))
 }
 
+/// One native element's `Identity Data` pset: the legacy `Category` / `Name` /
+/// `Title` rows, plus `Group` only when the optional grid name is present.
+fn identity_data_pset(category: &str, name: &str, group: Option<&str>) -> BimPropertySet {
+    let mut properties = vec![
+        text_property("Category", category),
+        text_property("Name", name),
+        text_property("Title", name),
+    ];
+    if let Some(group) = group {
+        properties.push(text_property("Group", group));
+    }
+    pset("Identity Data", properties)
+}
+
 impl Application {
     /// `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`:
     /// create every vertical and horizontal mullion of the grid in one
@@ -499,6 +536,14 @@ impl Application {
                 ));
             }
         }
+        // The optional group name is validated after every legacy check so a
+        // `None` name (or a payload without `NAME`) keeps the exact legacy
+        // error order; a bad name still refuses before any modeler call/write.
+        let group_name = match input.name.as_deref() {
+            Some(raw) => Some(validate_name("curtaingrid.name", raw)?),
+            None => None,
+        };
+        let group = group_name.as_deref();
         // Names are consecutive from the shared mullion count; levels are read
         // once from the pre-insert drawing (one frame never sees another).
         let (first_number, vertical_level, horizontal_levels, panel_first_number, panel_levels) = {
@@ -569,14 +614,7 @@ impl Application {
                         real_property("Volume", frame_volume),
                     ],
                 ),
-                pset(
-                    "Identity Data",
-                    vec![
-                        text_property("Category", CATEGORY),
-                        text_property("Name", &name),
-                        text_property("Title", &name),
-                    ],
-                ),
+                identity_data_pset(CATEGORY, &name, group),
             ];
             if let Some(level) = vertical_level.clone() {
                 psets.push(level);
@@ -622,14 +660,7 @@ impl Application {
                         real_property("Volume", frame_volume),
                     ],
                 ),
-                pset(
-                    "Identity Data",
-                    vec![
-                        text_property("Category", CATEGORY),
-                        text_property("Name", &name),
-                        text_property("Title", &name),
-                    ],
-                ),
+                identity_data_pset(CATEGORY, &name, group),
             ];
             if let Some(level) = horizontal_levels[index].clone() {
                 psets.push(level);
@@ -678,14 +709,7 @@ impl Application {
                             real_property("Volume", panel_volume_one),
                         ],
                     ),
-                    pset(
-                        "Identity Data",
-                        vec![
-                            text_property("Category", PANEL_CATEGORY),
-                            text_property("Name", &name),
-                            text_property("Title", &name),
-                        ],
-                    ),
+                    identity_data_pset(PANEL_CATEGORY, &name, group),
                 ];
                 if let Some(level) = panel_levels[index].clone() {
                     psets.push(level);
@@ -721,6 +745,9 @@ impl Application {
             message.push_str(&format!(
                 "; panels {panel_count} with thickness {thickness}, volume {panel_volume}; panel entities [{first_panel}..{last_panel}]"
             ));
+        }
+        if let Some(group) = group {
+            message.push_str(&format!("; group {group}"));
         }
         outcome.diagnostics = vec![Diagnostic {
             object: outcome.objects.first().copied(),

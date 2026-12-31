@@ -1,6 +1,6 @@
 //! Round-47 BIM curtain-grid panels:
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-//! [PANEL <thickness>]`.
+//! [PANEL <thickness>] [NAME <name tokens...>]`.
 //!
 //! `PANEL <thickness>` adds one exact `curtain_panel` box per clear bay after
 //! all mullions in the same `insert_with_bim` transaction (one revision, one
@@ -61,7 +61,19 @@ fn panel_payload(
         panel: Some(thickness),
         x_positions: Vec::new(),
         z_positions: Vec::new(),
+        name: None,
     }))
+}
+
+/// Set the optional `NAME` group on an already-built `CURTAINGRID` payload.
+pub(crate) fn with_group_name(payload: CommandPayload, name: Option<&str>) -> CommandPayload {
+    match payload {
+        CommandPayload::Architecture(ArchCommand::CurtainGrid(mut input)) => {
+            input.name = name.map(str::to_string);
+            CommandPayload::Architecture(ArchCommand::CurtainGrid(input))
+        }
+        other => other,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -651,4 +663,271 @@ fn curtaingrid_panel_round_trips_through_snapshot_and_reopen() {
             .expect("reopened frame BIM");
         assert_native_element(element, "mullion", &format!("Mullion {}", index + 1));
     }
+}
+
+fn identity_property_names(element: &BimElement) -> Vec<&str> {
+    let identity = element
+        .psets
+        .iter()
+        .find(|pset| pset.name == "Identity Data")
+        .expect("Identity Data pset");
+    identity
+        .properties
+        .iter()
+        .map(|property| property.name.as_str())
+        .collect()
+}
+
+#[test]
+fn curtaingrid_group_name_marks_frames_and_panels_but_keeps_auto_names() {
+    let (mut app, mut session) = app_with(vec![seed_line()]);
+    session.active_layer = MULLION_LAYER;
+    let calls = with_modeler(&mut app);
+    let before_revision = drawing(&app).revision();
+    let before_entities = drawing(&app).entities().count();
+    let before_bims = drawing(&app).bim_elements().len();
+    let before_undo = undo_depth(&app);
+    // The app receives an already joined/trimmed name; a multi-token name with
+    // keyword-like words and surrounding whitespace trims to its inner text.
+    let group = "Pan el XPOS NAME";
+    let payload = with_group_name(
+        panel_payload(10.0, 20.0, 2.0, 6.0, 6.0, 3.0, 0.5, 0.25, 0.1),
+        Some("  Pan el XPOS NAME  "),
+    );
+    let outcome = execute(&mut app, &mut session, CommandId::CurtainGrid, payload)
+        .expect("CURTAINGRID with NAME");
+    assert_eq!(
+        outcome.objects.len(),
+        10,
+        "NAME marks the group only and adds no geometry"
+    );
+    let ids: Vec<EntityId> = outcome
+        .objects
+        .iter()
+        .map(|object| EntityId(object.0))
+        .collect();
+    assert_eq!(drawing(&app).revision(), Revision(before_revision.0 + 1));
+    assert_eq!(drawing(&app).entities().count(), before_entities + 10);
+    assert_eq!(drawing(&app).bim_elements().len(), before_bims + 10);
+    assert_eq!(undo_depth(&app), before_undo + 1);
+    assert_eq!(calls.lock().unwrap().len(), 10, "one extrusion per element");
+    assert_eq!(
+        frame_names(&app, &outcome.objects)
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        vec![
+            "Mullion 1",
+            "Mullion 2",
+            "Mullion 3",
+            "Mullion 4",
+            "Mullion 5",
+            "Mullion 6",
+            "Panel 1",
+            "Panel 2",
+            "Panel 3",
+            "Panel 4",
+        ],
+        "the group name never replaces the automatic entity names"
+    );
+    for (index, &id) in ids.iter().enumerate() {
+        let element = drawing(&app).bim_element(id).expect("BIM identity");
+        let (category, name) = if index < 6 {
+            ("mullion", format!("Mullion {}", index + 1))
+        } else {
+            ("curtain_panel", format!("Panel {}", index - 5))
+        };
+        assert_native_element(element, category, &name);
+        assert_text(element, "Identity Data", "Category", category);
+        assert_text(element, "Identity Data", "Name", &name);
+        assert_text(element, "Identity Data", "Title", &name);
+        assert_text(element, "Identity Data", "Group", group);
+        assert_eq!(
+            identity_property_names(element),
+            vec!["Category", "Name", "Title", "Group"],
+            "Group is appended after the legacy Identity Data rows"
+        );
+        assert_eq!(
+            element
+                .psets
+                .iter()
+                .map(|pset| pset.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Dimensions", "Identity Data"],
+            "the legacy psets stay unchanged"
+        );
+    }
+    // Legacy pset values are untouched by the group.
+    let first = drawing(&app).bim_element(ids[0]).unwrap();
+    assert_real(first, "Dimensions", "Volume", 0.75);
+    assert_real(first, "Dimensions", "Width", 0.5);
+    let first_panel = drawing(&app).bim_element(ids[6]).unwrap();
+    assert_real(first_panel, "Dimensions", "Width", 2.5);
+    assert_real(first_panel, "Dimensions", "Thickness", 0.1);
+    let diagnostic = &outcome.diagnostics[0];
+    assert_eq!(diagnostic.code, "curtaingrid.created");
+    assert_eq!(diagnostic.object, Some(outcome.objects[0]));
+    assert!(
+        diagnostic.message.starts_with(
+            "CURTAINGRID: created 3 vertical + 3 horizontal = 6 mullions at (10, 20, 2) with width 6, height 6, spacing 3, mullion 0.5, depth 0.25, volume 4.5; entities ["
+        ),
+        "{}",
+        diagnostic.message
+    );
+    assert!(
+        diagnostic.message.ends_with(&format!(
+            "; panels 4 with thickness 0.1, volume 2.5; panel entities [{}..{}]; group {group}",
+            outcome.objects[6].0, outcome.objects[9].0
+        )),
+        "{}",
+        diagnostic.message
+    );
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Undo,
+        CommandPayload::None,
+    )
+    .expect("undo");
+    for &id in &ids {
+        assert!(
+            drawing(&app).bim_element(id).is_none(),
+            "undo removes {}",
+            id.0
+        );
+    }
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::Redo,
+        CommandPayload::None,
+    )
+    .expect("redo");
+    for (index, &id) in ids.iter().enumerate() {
+        let element = drawing(&app).bim_element(id).expect("redo restores BIM");
+        let name = if index < 6 {
+            format!("Mullion {}", index + 1)
+        } else {
+            format!("Panel {}", index - 5)
+        };
+        assert_eq!(element.name.as_deref(), Some(name.as_str()));
+        assert_text(element, "Identity Data", "Group", group);
+    }
+}
+
+#[test]
+fn curtaingrid_group_name_accepts_64_code_points_and_frame_only_grid() {
+    let (mut app, mut session) = app_with(vec![seed_line()]);
+    let calls = with_modeler(&mut app);
+    let long_group = "界".repeat(64);
+    let payload = with_group_name(
+        CommandPayload::Architecture(ArchCommand::CurtainGrid(CurtainGridInput {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            width: 2.0,
+            height: 2.0,
+            spacing: 2.0,
+            mullion: 0.4,
+            depth: 0.2,
+            panel: None,
+            x_positions: Vec::new(),
+            z_positions: Vec::new(),
+            name: None,
+        })),
+        Some(&long_group),
+    );
+    let outcome = execute(&mut app, &mut session, CommandId::CurtainGrid, payload)
+        .expect("CURTAINGRID with a 64-code-point NAME");
+    assert_eq!(outcome.objects.len(), 4, "2 vertical + 2 horizontal");
+    for (index, object) in outcome.objects.iter().enumerate() {
+        let element = drawing(&app)
+            .bim_element(EntityId(object.0))
+            .expect("frame BIM");
+        assert_native_element(element, "mullion", &format!("Mullion {}", index + 1));
+        assert_text(element, "Identity Data", "Group", &long_group);
+    }
+    let diagnostic = &outcome.diagnostics[0];
+    let entities = outcome
+        .objects
+        .iter()
+        .map(|object| object.0.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    assert!(
+        diagnostic
+            .message
+            .ends_with(&format!("; entities [{entities}]; group {long_group}")),
+        "{}",
+        diagnostic.message
+    );
+    assert_eq!(calls.lock().unwrap().len(), 4);
+}
+
+#[test]
+fn curtaingrid_group_name_refuses_invalid_names_without_writing() {
+    let (mut app, mut session) = app_with(vec![seed_line()]);
+    let calls = with_modeler(&mut app);
+    let over_limit = "a".repeat(65);
+    let invalid = ["", "   ", over_limit.as_str(), "A\nB", "A\tB", "A\u{85}B"];
+    for name in invalid {
+        refuse(
+            &mut app,
+            &mut session,
+            with_group_name(
+                panel_payload(0.0, 0.0, 0.0, 2.0, 2.0, 2.0, 0.2, 0.1, 0.05),
+                Some(name),
+            ),
+            "curtaingrid.name",
+        );
+    }
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "name refusals never reach the modeler"
+    );
+    assert_eq!(undo_depth(&app), 0);
+}
+
+#[test]
+fn curtaingrid_without_name_keeps_legacy_psets_and_diagnostic() {
+    let (mut app, mut session) = app_with(vec![seed_line()]);
+    let _calls = with_modeler(&mut app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::CurtainGrid,
+        panel_payload(10.0, 20.0, 2.0, 6.0, 6.0, 3.0, 0.5, 0.25, 0.1),
+    )
+    .expect("CURTAINGRID without NAME");
+    for object in &outcome.objects {
+        let element = drawing(&app)
+            .bim_element(EntityId(object.0))
+            .expect("BIM identity");
+        assert_eq!(
+            identity_property_names(element),
+            vec!["Category", "Name", "Title"],
+            "no Group row without NAME"
+        );
+        assert!(
+            element
+                .psets
+                .iter()
+                .all(|pset| pset.properties.iter().all(|property| property.name != "Group")),
+            "no Group property anywhere without NAME"
+        );
+    }
+    let entities = outcome
+        .objects
+        .iter()
+        .map(|object| object.0.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let expected = format!(
+        "CURTAINGRID: created 3 vertical + 3 horizontal = 6 mullions at (10, 20, 2) with width 6, height 6, spacing 3, mullion 0.5, depth 0.25, volume 4.5; entities [{entities}]; panels 4 with thickness 0.1, volume 2.5; panel entities [{}..{}]",
+        outcome.objects[6].0, outcome.objects[9].0
+    );
+    assert_eq!(
+        outcome.diagnostics[0].message, expected,
+        "without NAME the created diagnostic is byte-for-byte legacy"
+    );
 }
