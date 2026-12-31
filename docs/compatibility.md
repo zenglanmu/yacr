@@ -897,7 +897,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   Round 56：逻辑名改由内容 key 派生（`geomapimage-<32hex>.png`），同一次导入多个不同内容的 GEOMAPIMAGE 各自嵌入、`Image.file` 各指其 key、均可解码；同内容幂等复用同一资源；
   逻辑名随 snapshot/database 读回一致。`ClipMode::Outside`（`inside == false`）图像裁剪改在表示层按「图像矩形 − 边界内部」分解为互不相交的凸片段绘制（凸边界逐边半平面切分、非凸边界耳切三角逐个相减），
   UV 按像素坐标正确插值；边界覆盖整图时可见区域为空，仍按 `image.clip_unsupported` 只画 frame。仅合成契约测试，非真实 GEOMAPIMAGE 样本/AutoCAD 验收。
-  边界：wasm/Web 查看器图片安装路径**仍未接**（named `PARTIAL`：`BrowserResources::install_images` 仅 full-session；`viewer` 的 `upload_scene` 不消费 `SceneDelta.images`、场景构建未传图片缓存，文件型 image 引用在浏览器仍具名拒绝）；每实体 IMAGECLIP 仍仅写 `inside=true`（Outside 多为导入/GEOMAPIMAGE 路径）；无真实 GPU/像素验收。
+  边界：Round 57 起 Web `viewer` wasm 会话也解码并上传**文档自有**图片（mesh 贴图与 `BundledKind::Image` 资源，含 GEOMAPIMAGE 内嵌 PNG）：`cad_platform::images::load_document_image_cache`（纯 Rust PNG/JPEG，无文件系统）→ 场景构建传 `DecodedImageCache` → `SceneDelta.images` → `Renderer::upload_images`；文件型 `Image.file` 引用若文档不携带则保持 `ImageLoadReport::unresolved` + `image.unresolved` 报告（不伪造批次）。`BrowserResources::install_images`（full-session 路径）仍按名拒绝图片；wasm 运行时/真实 GPU 像素 **NOT VERIFIED**；每实体 IMAGECLIP 仍仅写 `inside=true`（Outside 多为导入/GEOMAPIMAGE 路径）；无真实 GPU/像素验收。
 - **GDT 渲染（TOLERANCE）**：`{\Fgdt;…}`/`\Fgdt;` 组/裸字体切换、`|` 格、`\F>` 前缀解析；acadrust 0.7.0 `gdt_symbols` 19 个符号码映射到内置确定性矢量字形
   （角度/垂直/平面/面轮廓/圆度/平行/圆柱/圆跳动/对称/位置/线轮廓/LMC/MMC/直径/投影区/同心/RFS/全跳动/直线度）；占位文本走既有 frame 几何后替换为 TEXT+矢量图元，
   无 GDT 输入逐字不变；未定义字符仍 `tolerance.gdt_symbol` 具名拒绝。仅 `TOLERANCE` 命令路径；DXF 导入的 TOLERANCE 与 MULTILEADER CONTENT TOLERANCE 的
@@ -963,7 +963,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   宿主 `HostController::export_connector`/`export_as` 用 session persisted file settings 克隆临时数据库，避免把会话写入发布到权威库。
 - **GEOMAPIMAGE 收尾**：每资源逻辑名由内容 key 派生 `geomapimage-<32hex>.png`（同导入多图各自嵌入、同内容幂等、snapshot 读回名称一致）；
   `ClipMode::Outside` 图像裁剪实现（凸环逐边切分、凹环耳切三角逐个相减，UV 正确；覆盖整图无可见区域仍 `image.clip_unsupported` + frame；inside 旧路径
-  不变）；Web 查看器 image 纹理仍 named PARTIAL（无 wasm 图片解码/安装接线）。
+  不变）；Web 查看器 image 纹理在 Round 57 接上 wasm 解码 + WebGL2 上传（见下方 Round 57 节；运行时 NOT VERIFIED）。
 - **HATCH 关联重建补齐**：基线已有 S5 关联重建主体（MOVE/ERASE/EXPLODE/TRIM/STRETCH/GRIPSTRETCH 等经 `append_hatch_updates` 同事务重建），本轮修复
   **恰好 2 段的 stitch 弧环**（两弧圆盘 HATCHPOINT 创建）MOVE 后因只产 2 点被拒 → 误降级 `association_lost` 的 bug（`loop_from_path` 按创建规则把一弧
   精确二分出中点）；新增 GRIPSTRETCH/STRETCH/CIRCLE/ARC/闭合带 bulge 多段线/redo/自交与不支持来源解除关联/保存重开测试；诊断 `hatch.rebuilt`/
@@ -972,6 +972,26 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   → opacity .45 + grayscale .35）、悬停 brightness/saturate、按下 scale(.94)+brightness、选中/激活/勾选/展开（`aria-pressed/checked/selected/expanded`、
   `.is-active`/`.is-on`/`.is-selected`、`.ui-icon-button--active` → `--focus` drop-shadow 光环）、选中+禁用组合保留区分；菜单行防叠加；BIM 域既有禁用规则
   优先保留；`layers.is-busy` 二次变暗补偿；不新造颜色/外部资源/产品名；`color-icon-states.test.ts` 7 项。
+
+### Round 57：Web 只读查看器解码并上传数据库内嵌图片资源（2027-01-01）
+
+> 单 lane；wasm 构建/浏览器运行由主控执行，本 lane 未运行 cargo（**NOT RUN**）。全部为 host 契约 + 静态核查证据，非 wasm 运行时/真实 GPU/像素验收。
+
+- **共享层**：`crates/cad-platform/src/images/document.rs` 把 native 文件加载器里“文档自有图片字节”的解码抽成不依赖文件系统的共享 pass
+  （`decode_document_images`：先 `database.textures()`，再 `database.resources()` 的 `BundledKind::Image`，沿用原 `ResourceLimits`/key 校验/`ImageLoadReport` 语义）；
+  `local::load_image_cache_for_document` 改为先调该 pass 再做文件解析（行为/顺序/报告文案不变）。新公开 `load_document_image_cache(database, requested, limits)`：
+  文档自有 key 解码入 `DecodedImageCache`，文件型 `Image.file` 中文档不携带的 key 记入 `unresolved`（有文件系统才由 native 文件 pass 解析），失败记入 `failed`（保留 `resource.*` 码），不插入占位图。
+- **Web 只读查看器（`viewer` feature wasm 会话）**：`viewer::document::build_scene_with_images` 用 `load_document_image_cache` 建缓存并调用
+  `build_scene_with_space_and_images`（`SpaceSelection::Model`、空 `LayerOverrideSet`、默认 `DisplaySettings`，字体行为不变）→ `delta.images` 含 `ImageBatch`；
+  `Session::open` / `replace_document` / `reinstall_fonts` 的 `upload_scene` 在 `commit_upload` 之后调用 `Renderer::upload_images(&delta.images, cache)` 上传 WebGL2 纹理，并用同一 cache 调 `Renderer::upload_mesh_textures(cad_scene::mesh_texture_keys(delta.added.iter()), cache)` 解析 mesh 基色/PBR 贴图（batch 声明哪些 key 驻留）；
+  失败/未解析（含两路渲染器 upload 报告）以 `image.unresolved` 诊断进 `Session.image_issue`/`canvas_status.error`/`cad_status.error`，`images` 计数进 canvas/document status。
+  `delta.added` 为空但 `delta.images` 非空不再按空场景拒绝（图片-only 场景）。`BrowserResources::install_images`（full-session）仍拒绝图片；native 路径未改；
+  viewer 不新增编辑栈/桌面命令/依赖，`cad-resources` 解码器 pure-Rust（png/zune-jpeg）wasm 可用。
+- **测试**：`cad-platform` host：`images::tests::document::*` 5 项（内嵌资源解码尺寸/RGBA 与 key 保持、文件型缺失入 unresolved、坏图带 `resource.image_unsupported_format` 且不缓存、超 `total_bytes` 带 `resource.over_budget` 且不缓存、文档资源优先于同名文件引用）；
+  `app-web --no-default-features --features viewer` host：`viewer::document::tests::*` 3 项（内嵌资源 → `delta.images.len()==1` + cache 2x2 RGBA + 报告 loaded；仅文件引用 → 无伪造 image batch + unresolved + `image.unresolved` issue；坏内嵌图 → 无 batch + failed 带资源码 + issue）。
+- **未验证 / 边界**：wasm32 编译（`cargo check -p app-web --target wasm32-unknown-unknown ...`）、`cargo test -p app-web`/`cad-platform` 运行、WebGL2 纹理上传/绘制、真实 GEOMAPIMAGE/`.ymodel` 浏览器打开与真实 GPU/像素均 **NOT VERIFIED / NOT RUN**（本 lane 按分工未运行 cargo）；
+  `BrowserResources::install_images` full-session 仍 named 拒绝；文件型 `Image.file` 在浏览器无解（仍画 frame + 报告）；provider 表示层诊断（无 key 的 image、clip 拒绝等）仍不经 viewer 状态表面化（既有行为，本轮只表面化解码/未解析与 upload 报告）；每实体 IMAGECLIP 写入边界不变。
+  `upload_images`/`upload_mesh_textures` 在 WebGL2 下的实际效果（含 mesh PBR 贴图）仅有 native/共享渲染器既有证据，wasm 运行时 **NOT VERIFIED**；解码在 open 路径同步执行，受 `ResourceLimits`（像素上限 8192²、解码总字节 256 MiB）与既有 `MAX_WASM_HEAP_BYTES` 构建后堆预算约束（无新进度通道）。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 
@@ -1630,7 +1650,7 @@ Windows/macOS 的人工验收（本轮 **NOT VERIFIED**，无真机）：在真�
 | **macOS** | **已实现**（`apps/app-macos`，bin `yacr-macos`） | **DOM on top**：透明 WKWebView 在上，原生 CAD 子 `NSView`（`addSubview:positioned:relativeTo:` `.below`）在下；wgpu/Metal presenter | 仅 **CI `macos-check` 编译门禁**（`macos-latest`，前端构建后 `cargo check`，不运行） | **窗口/透明合成/层序/Retina/Metal present/对话框/像素/性能全部 NOT VERIFIED**；renderer crash 触发 ④ 未实现；无签名/打包/分发 |
 | **iOS** | **原生 `native-below` 宿主**（2026-12-15，`apps/app-ios`）：Tauri 2 WKWebView + 共享 React chrome（`YACR_RUNTIME=ios`，不含 wasm canvas）在上，原生 `CadSession` 持有 `cad-db`，wgpu/Metal 呈现到 WebView 之下的子 `UIView`（`UiKitWindowHandle`） | **DOM on top**：`UIView` 在 WKWebView 之下（`insertSubview:belowSubview:`） | **artifact 构建 + 编译级/开发机契约**：`.github/workflows/ios.yml` 用 `tauri ios build --no-sign`（内部禁用签名 `xcodebuild archive`）产出未签名 `.ipa` artifact（`ios-unsigned`，本机未跑）；`cargo test -p app-ios`（35 passed）、`aarch64-apple-ios` fake-cc 类型检查 | **真实设备安装/运行、Metal adapter/present、透明合成/WKWebView、`UIDocumentPicker`、Files app 落盘、配置/恢复、字体、旋转/DPI、性能全部 NOT VERIFIED**；`OPEN` = `UIDocumentPickerViewController` import 副本 → 共享漏斗；`SAVE`/`EXPORT`/`PLOT` 写应用沙盒 `Documents/<name>`（原子替换 + `.bak`，Files 共享暴露）；未签名 IPA 需自行重签/侧载；插件管理器 `native-below` 已接线（设备未验证）；无外部「打开方式」声明 |
 | **Android** | **原生 `native-below` 宿主**（2026-11-01 起，`apps/app-android`）：Tauri WebView + 共享 React chrome 在上，原生 `CadSession` 持有 `cad-db`，wgpu/Vulkan 呈现到 WebView 之下的 `SurfaceView`；wasm 会话不实例化 | **DOM on top**：`SurfaceView` 在 WebView 之下，WebView 背景清透明 | **编译级 + 开发机契约**：`cargo test -p app-android`（48 passed）、`cargo check --target aarch64-linux-android`、clippy、Kotlin 编译、`javap` 核对 JNI 符号、`test-android-host.py`（SAF/五方法/关联/ProGuard 静态断言）；release APK 已构建并本地签名（R8 `classes.dex` 核对），未安装 | **设备/模拟器运行、Vulkan adapter、像素、旋转/前后台、JNI 运行时链接、SAF 选择器与实际读写、外部「打开方式」全部 NOT VERIFIED**；**打开** = `ACTION_OPEN_DOCUMENT`（`*/*`）→ worker 读 → 共享 `FileEvent::Opened`；**另存** = `ACTION_CREATE_DOCUMENT` 导出 **DXF**；源为 `.dwg` 时导出**实验性 DWG**（上游 `DwgWriter`，默认新文件名 `<stem>-export.dwg`；SAF URI 守卫 + 归一化名回退都拒绝覆盖来源，属导出副本）。**DWG 只有合成 acadrust self-roundtrip 证据，AutoCAD/vendor 兼容性 NOT VERIFIED**；**New/Plot 不支持**；`content://` 无 sidecar xref/栅格；导入同步在 tick（`importWorker=false`，超大 DWG 停顿未测量）；弹窗接缝已接（in-DOM，Options/About/text-edit 可用，源码/契约级）且偏好持久化到应用 `filesDir`（设备落盘 NOT VERIFIED）；FIT 自 2026-11-08 起按**可见 CAD 矩形**取景（`SurfaceMetrics.origin` + `ViewSnapshot.canvas_origin` + `place_canvas_camera2d`），渲染目标仍为整窗；**3D 透视取景**未做离轴投影，属显式 **Partial**；2026-10-28 的 `dom-canvas` 模拟器证据属已退役载体，不得复用 |
-| **Web** | **wasm 只读查看器**（`apps/app-web` 的 `viewer` feature；2026-12-15 起；Linux X11 已由 ADR-0120 改回 `native-below`） | **DOM-canvas**：查看场景画进 `<canvas>`（无第二份文档）；共享 chrome 由 `scripts/build-web-ui.sh` 构建 | 无头 Chromium + SwiftShader 实测（`docs/validation-web-readonly-viewer-2026-12-15.md`）：打开四线 DWG 夹具、缩放、点击 LINE 显示只读属性、无 console/page 错误；`cargo test -p app-web --no-default-features --features viewer` 46 passed；`build-canvas-wasm.sh web-ui` 产物 8,980,386 B（旧 15,817,757 B）；standalone `scripts/web-smoke.cjs` 通过 | **只读**：上传 `.ymodel` / DWG / DXF；导航（平移/缩放/FIT/选择）与属性面板；`hostProfile.readOnly:true`，Chrome 隐藏 Ribbon/命令行/编辑/保存/导出；编辑命令按 `unsupported-runtime` 拒绝。真实 GPU/像素、真实大图、`.ymodel` 浏览器打开、字体包/CDN、Firefox/Safari/WebKit/移动端与 CI `web-deploy` 新 bundle **NOT VERIFIED**；旧 Web（编辑/保存时代）证据不得复用 |
+| **Web** | **wasm 只读查看器**（`apps/app-web` 的 `viewer` feature；2026-12-15 起；Linux X11 已由 ADR-0120 改回 `native-below`） | **DOM-canvas**：查看场景画进 `<canvas>`（无第二份文档）；共享 chrome 由 `scripts/build-web-ui.sh` 构建 | 无头 Chromium + SwiftShader 实测（`docs/validation-web-readonly-viewer-2026-12-15.md`）：打开四线 DWG 夹具、缩放、点击 LINE 显示只读属性、无 console/page 错误；`cargo test -p app-web --no-default-features --features viewer` 46 passed；`build-canvas-wasm.sh web-ui` 产物 8,980,386 B（旧 15,817,757 B）；standalone `scripts/web-smoke.cjs` 通过 | **只读**：上传 `.ymodel` / DWG / DXF；导航（平移/缩放/FIT/选择）与属性面板；`hostProfile.readOnly:true`，Chrome 隐藏 Ribbon/命令行/编辑/保存/导出；编辑命令按 `unsupported-runtime` 拒绝。真实 GPU/像素、真实大图、`.ymodel` 浏览器打开、字体包/CDN、Firefox/Safari/WebKit/移动端与 CI `web-deploy` 新 bundle **NOT VERIFIED**；Round 57 起 viewer 解码并上传文档自有图片（内嵌 GEOMAPIMAGE/`Image.file` 资源），wasm 编译/测试与真实图片纹理呈现 **NOT VERIFIED**；旧 Web（编辑/保存时代）证据不得复用 |
 
 **网格内核注入（2026-11-27）**：四个 `native-below` 载体（Linux/Windows/macOS/Android）都在
 创建原生 `CadSession` 后注入 `ManifoldMeshModeler`；Linux 有真实内核命令/契约证据，

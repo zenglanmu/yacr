@@ -35,11 +35,16 @@
 //! package the open funnel reports a non-fatal `fonts.failed` status and the text
 //! is honestly unshaped, and any later step that needs shaping
 //! (`ensure_fonts_for_text` on the first created text entity) refuses explicitly.
-//! Images are not decoded at all. The carrier therefore also refuses an
+//! Images are not decoded by this **full-session** install path
+//! (`BrowserResources::install_images` still refuses a drawing that asks for
+//! one). The deployed read-only `viewer` feature has its own wasm session and
+//! decodes the document-owned image bytes there (`viewer::document`, shared
+//! `cad_platform::images::load_document_image_cache`) into the same WebGL2
+//! image path. The full-session carrier therefore still refuses an
 //! `IMAGEATTACH`/`IMAGECLIP` **command** with the stable
 //! [`UNSUPPORTED_IMAGES`]/[`IMAGE_COMMAND_UNSUPPORTED`] pair (see
-//! [`check_image_command`]): accepting one would write an entity the canvas
-//! cannot render. Native carriers keep the shared `image_edit` path.
+//! [`check_image_command`]): accepting one would write an entity this session's
+//! canvas cannot render. Native carriers keep the shared `image_edit` path.
 //!
 //! ## What is wired, and what is not
 //!
@@ -81,9 +86,12 @@ pub const UNSUPPORTED_RESOURCES: &str = "unsupported-resources";
 
 /// Stable prefix of the browser carrier's raster-image **command** refusal.
 ///
-/// The carrier deliberately has no image decoder, so it must never accept an
-/// `IMAGEATTACH`/`IMAGECLIP` that would write an entity the canvas cannot
-/// render (a frame-only image with the diagnostic dropped on the floor).
+/// This full-session carrier has no image decoder wired into its install path
+/// (`BrowserResources::install_images`), so it must never accept an
+/// `IMAGEATTACH`/`IMAGECLIP` that would write an entity this session's canvas
+/// cannot render (a frame-only image with the diagnostic dropped on the floor).
+/// The read-only `viewer` feature decodes document-owned images in its own
+/// wasm session and accepts no editing command at all.
 pub const UNSUPPORTED_IMAGES: &str = "unsupported-runtime: images";
 
 /// The named refusal following [`UNSUPPORTED_IMAGES`] for an image edit command.
@@ -104,7 +112,8 @@ pub const UNSUPPORTED_FONTS_DIR: &str = "unsupported-runtime: fontsDir";
 /// matched through the shared router tables, so an alias or a differently cased
 /// name cannot slip past. `Ok(())` for every other command (the shared router
 /// remains the authority for names it does not admit). Native carriers keep the
-/// shared `image_edit` path; only this no-decoder carrier refuses here.
+/// shared `image_edit` path; only this full-session no-decoder install path
+/// refuses here.
 pub fn check_image_command(command: &str) -> Result<(), String> {
     let is_image = match cad_ui_core::session::canonical_command_name(command) {
         Some(name) => matches!(name, "IMAGEATTACH" | "IMAGECLIP"),
@@ -264,7 +273,9 @@ impl SurfaceSource for ReportedSurface {
 ///   [`UNSUPPORTED_RESOURCES`], naming how many faces were requested. The open
 ///   funnel reports this as a `fonts.failed` status (a real diagnostic), so the
 ///   drawing still opens and its text is honestly unshaped;
-/// * the same for raster images (still no decoder).
+/// * the same for raster images: the full-session install path has no decoder
+///   wired (the read-only `viewer` feature decodes document-owned images in its
+///   own session; see `viewer::document::build_scene_with_images`).
 pub struct BrowserResources;
 
 impl BrowserResources {
@@ -284,10 +295,11 @@ impl BrowserResources {
     ///
     /// `document_textures` is the count of mesh base-colour textures the document
     /// owns (`cad_db::DrawingDatabase::textures`, ADR-0038 D3). They are decoded
-    /// from database bytes, not files, but this carrier has no image decoder at
-    /// all, so a texture-only drawing must be refused exactly like a file-image
-    /// one instead of drawing untextured silently. With no document textures the
-    /// file-based message is unchanged.
+    /// from database bytes, not files, but this full-session install path has no
+    /// image decoder wired, so a texture-only drawing must be refused exactly
+    /// like a file-image one instead of drawing untextured silently. With no
+    /// document textures the file-based message is unchanged. (The read-only
+    /// `viewer` feature decodes document-owned bytes in its own wasm session.)
     pub fn images_decision(requested: &[String], document_textures: usize) -> CadResult<()> {
         match (requested.is_empty(), document_textures) {
             (true, 0) => Ok(()),

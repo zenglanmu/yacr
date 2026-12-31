@@ -11,6 +11,7 @@ pub(crate) fn failure_status_value(failure: &Failure) -> Value {
         "label": null,
         "bytes": 0,
         "batches": 0,
+        "images": 0,
         "draws": 0,
         "presented": 0,
         "upload_chunks": 0,

@@ -12,6 +12,7 @@ impl Session {
             bytes: 0,
             import_ms: -1.0,
             batches: 0,
+            images: 0,
             draws: 0,
             upload_chunks: 0,
             peak_batches_per_chunk: 0,
@@ -19,6 +20,7 @@ impl Session {
             import_count: 0,
             last_error: None,
             font_issue: None,
+            image_issue: None,
             fonts: None,
             font_report: None,
             requested_fonts: Vec::new(),
@@ -51,7 +53,13 @@ impl Session {
             .map_err(|error| Failure::new(STEP_DEVICE, format!("{label}: {error}")))?;
         let upload_started = ClockInstant::now();
         let mut loaded = prepared.loaded;
-        let outcome = upload_scene(&mut renderer, label, &mut loaded.delta)?;
+        let image_cache = loaded.images.clone();
+        let outcome = upload_scene(
+            &mut renderer,
+            label,
+            &mut loaded.delta,
+            image_cache.as_ref(),
+        )?;
         let upload_ms = upload_started.elapsed().as_secs_f64() * 1000.0;
         let requested = loaded.requested_fonts;
         let text_needed = loaded.text_needed;
@@ -68,6 +76,7 @@ impl Session {
             bytes: loaded.bytes,
             import_ms: loaded.import_ms + upload_ms,
             batches: outcome.batches,
+            images: outcome.images,
             draws: 0,
             upload_chunks: outcome.chunks,
             peak_batches_per_chunk: outcome.peak_batches_per_chunk,
@@ -75,6 +84,7 @@ impl Session {
             import_count: 1,
             last_error: None,
             font_issue: prepared.font_issue,
+            image_issue: document::merge_issue(prepared.image_issue, outcome.image_issue),
             fonts: prepared.fonts,
             font_report: prepared.font_report,
             requested_fonts: requested,
@@ -115,7 +125,13 @@ impl Session {
             .map_err(|error| Failure::new(STEP_DEVICE, format!("{label}: {error}")))?;
         let upload_started = ClockInstant::now();
         let mut loaded = prepared.loaded;
-        let outcome = upload_scene(&mut renderer, label, &mut loaded.delta)?;
+        let image_cache = loaded.images.clone();
+        let outcome = upload_scene(
+            &mut renderer,
+            label,
+            &mut loaded.delta,
+            image_cache.as_ref(),
+        )?;
         let upload_ms = upload_started.elapsed().as_secs_f64() * 1000.0;
         self.presenter
             .resize(physical)
@@ -130,6 +146,7 @@ impl Session {
         self.bytes = loaded.bytes;
         self.import_ms = loaded.import_ms + upload_ms;
         self.batches = outcome.batches;
+        self.images = outcome.images;
         self.draws = 0;
         self.upload_chunks = outcome.chunks;
         self.peak_batches_per_chunk = outcome.peak_batches_per_chunk;
@@ -140,6 +157,7 @@ impl Session {
         self.fonts = prepared.fonts;
         self.font_report = prepared.font_report;
         self.font_issue = prepared.font_issue;
+        self.image_issue = document::merge_issue(prepared.image_issue, outcome.image_issue);
         self.input = InputState::default();
         self.cursor_world = None;
         self.last_error = None;
