@@ -374,6 +374,20 @@ fn assert_inverted_chain_written(bytes: &[u8]) {
         );
     }
 }
+/// How many DXF records of `record` type the exported text holds. A CLASSES
+/// entry naming `SPATIAL_FILTER` is a class name, not a record, so a refusal
+/// check counts `0 / <record>` pairs instead of raw substrings.
+fn record_count(bytes: &[u8], record: &str) -> usize {
+    let text = String::from_utf8_lossy(bytes);
+    let lines: Vec<&str> = text
+        .split('\n')
+        .map(|line| line.trim_end_matches('\r'))
+        .collect();
+    lines
+        .chunks(2)
+        .filter(|pair| pair.len() == 2 && pair[0].trim() == "0" && pair[1].trim() == record)
+        .count()
+}
 /// Export the domain database, check the report and acadrust's own read-back,
 /// then return the bytes for the connector's reimport.
 fn export_inverted_and_check_acadrust(
@@ -490,13 +504,17 @@ pub(crate) fn a_self_intersecting_inverted_boundary_is_refused_with_no_clip_writ
         "the reason names the self-intersection: {}",
         dropped[0].message
     );
-    let text = std::str::from_utf8(&bytes).expect("ASCII DXF is valid UTF-8");
     assert!(
-        !text.contains("SPATIAL_FILTER") && !text.contains("ACAD_XREC_ROUNDTRIP"),
+        !String::from_utf8_lossy(&bytes).contains("ACAD_XREC_ROUNDTRIP"),
+        "a refused boundary writes no round-trip record"
+    );
+    assert_eq!(
+        record_count(&bytes, "SPATIAL_FILTER"),
+        0,
         "a refused boundary writes no filter and no round-trip record"
     );
     assert_eq!(
-        text.matches("\r\nINSERT\r\n").count(),
+        record_count(&bytes, "INSERT"),
         1,
         "the reference is still a real INSERT"
     );
@@ -522,9 +540,13 @@ pub(crate) fn a_degenerate_inverted_rectangle_is_refused_with_no_clip_written() 
         "the reason names the zero-area rectangle: {}",
         dropped[0].message
     );
-    let text = std::str::from_utf8(&bytes).expect("ASCII DXF is valid UTF-8");
     assert!(
-        !text.contains("SPATIAL_FILTER") && !text.contains("ACAD_XREC_ROUNDTRIP"),
+        !String::from_utf8_lossy(&bytes).contains("ACAD_XREC_ROUNDTRIP"),
+        "a refused boundary writes no round-trip record"
+    );
+    assert_eq!(
+        record_count(&bytes, "SPATIAL_FILTER"),
+        0,
         "a refused boundary writes no filter and no round-trip record"
     );
     let reimported = import_bytes(bytes);

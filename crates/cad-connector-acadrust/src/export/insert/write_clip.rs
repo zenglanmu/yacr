@@ -133,7 +133,7 @@ pub(crate) fn write_clip(
         // document, or the boundary has fewer than two points); both are ruled
         // out above, but if it ever refuses, the chain is removed again so a
         // refused inverted clip leaves zero writes.
-        if doc.set_inverted_clip(filter_handle, &boundary).is_none() {
+        if doc.set_inverted_clip(spatial_handle, &boundary).is_none() {
             doc.objects.remove(&xdict_handle);
             doc.objects.remove(&filter_handle);
             doc.objects.remove(&spatial_handle);
@@ -249,8 +249,8 @@ fn slit_endpoints(corners: &[[f64; 2]; 4], ring: &[[f64; 2]]) -> Option<(usize, 
 fn rectangle_ring(a: [f64; 2], b: [f64; 2]) -> Result<Vec<[f64; 2]>, String> {
     let (min_x, max_x) = (a[0].min(b[0]), a[0].max(b[0]));
     let (min_y, max_y) = (a[1].min(b[1]), a[1].max(b[1]));
-    let extent = (max_x - min_x).max(max_y - min_y);
-    if !extent.is_finite() || extent <= 0.0 {
+    let (width, height) = (max_x - min_x, max_y - min_y);
+    if !width.is_finite() || width <= 0.0 || !height.is_finite() || height <= 0.0 {
         return Err(format!(
             "the drawn rectangle ({}, {})..({}, {}) encloses no area, so it makes no hole",
             a[0], a[1], b[0], b[1]
