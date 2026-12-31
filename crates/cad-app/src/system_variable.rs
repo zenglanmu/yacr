@@ -258,6 +258,11 @@ impl Application {
         if let Some(enabled) = parsed.hatch_assoc {
             session.set_hatch_assoc(enabled);
         }
+        // `DIMASSOC`: update the session mirror; the host persists a changed
+        // mirror after the command returns through the one settings path.
+        if let Some(mode) = parsed.dim_assoc {
+            session.set_dim_assoc(mode)?;
+        }
         // `VPLAYEROVERRIDESMODE`: update the session mirror; the host persists
         // a changed mirror after the command returns through the one settings
         // path (`SETVAR`/single-edit `SYSVDLG` already write through it).
@@ -451,6 +456,8 @@ struct ParsedAssignments {
     text_style: Option<String>,
     // `HPASSOC`: the persisted hatch-associativity switch (0/1).
     hatch_assoc: Option<bool>,
+    // `DIMASSOC`: the persisted dimension-associativity switch (0, 1 or 2).
+    dim_assoc: Option<u8>,
     // `VPLAYEROVERRIDESMODE`: the persisted viewport-override display/plot gate (0/1).
     vplayer_overrides_mode: Option<bool>,
     // `ZOOMWHEEL`: the persisted mouse-wheel zoom direction (0/1).

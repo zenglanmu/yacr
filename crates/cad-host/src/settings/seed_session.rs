@@ -1,5 +1,4 @@
 impl HostCore {
-
     /// Apply the persisted interaction values to the live session.
     ///
     /// Called after startup config load and after every authoritative document
@@ -40,6 +39,16 @@ impl HostCore {
             .borrow_mut()
             .session
             .set_hatch_assoc(hatch_assoc);
+        // `DIMASSOC` is a root preference too: seed its session mirror from the
+        // effective `dimAssoc` leaf (default `2`) so a fresh session and a
+        // document replacement agree with `SETVAR DIMASSOC` and the dimension
+        // creation paths.
+        let dim_assoc = self.dim_assoc();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_dim_assoc(dim_assoc)
+            .expect("a stored DIMASSOC is in 0..=2");
         // `VPLAYEROVERRIDESMODE` is a root preference too: seed its session
         // mirror from the effective `vplayerOverridesMode` leaf (default `1`)
         // so a fresh session and a document replacement agree with

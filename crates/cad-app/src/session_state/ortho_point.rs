@@ -47,6 +47,7 @@ impl SessionState {
             tool: ToolState::Idle,
             dyn_lock: crate::dyn_input::DynLock::default(),
             dyn_settings: crate::session_state::DynInputSettings::default(),
+            dim_assoc: crate::session_state::dim_assoc::DEFAULT_DIM_ASSOC,
             hatch_assoc: crate::session_state::hatch_assoc::DEFAULT_HATCH_ASSOC,
             vplayer_overrides_mode:
                 crate::session_state::viewport_overrides_mode::DEFAULT_VPLAYER_OVERRIDES_MODE,

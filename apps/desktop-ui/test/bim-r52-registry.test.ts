@@ -188,11 +188,11 @@ test('round-52 ASSEMBLYVIEW is suggested by the ASSEMBLY prefixes and marked sup
   }
 });
 
-test('the round-52 assembly view key carries exact bilingual copy with 11543 keys', async () => {
+test('the round-52 assembly view key carries exact bilingual copy with 11544 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11543, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11543, 'en key count');
+  assert.equal(Object.keys(zh).length, 11544, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11544, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh['bim.assembly.view'], '创建视图', 'zh-CN bim.assembly.view');
   assert.equal(en['bim.assembly.view'], 'Create View', 'en bim.assembly.view');

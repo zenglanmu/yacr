@@ -1,4 +1,5 @@
 #![allow(unused_imports, unused_macros)]
+use super::super::dimension_rebind::refusal_reason;
 use super::*;
 
 impl Application {
@@ -248,44 +249,234 @@ impl Application {
         )
     }
 
-    /// `DIMREGEN`: explicit non-associative no-op.
-    pub(crate) fn dim_regen(&self, command: &Command) -> CadResult<CommandOutcome> {
+    /// `DIMREGEN`: rebuild every associated dimension in the current document
+    /// from its current source CIRCLE/ARC (R59 real write).
+    ///
+    /// Payload-free; the current document's dimensions are the whole input. Each
+    /// dimension carrying an association record is rebuilt with the domain
+    /// `rebound_to_source` (centre/radius/angles/chord anchor semantics kept) and
+    /// written in **one transaction / one undo step**; a dimension whose source is
+    /// missing or no longer yields a valid circle/arc frame loses only its record
+    /// (stored geometry/text/style/layer kept verbatim). Diagnostics: per-dimension
+    /// `dim.rebuilt` / `dim.association_lost`, plus the summary `dim.regen` with
+    /// the rebuilt/lost/unchanged counts. No associated dimensions → the named
+    /// `dimregen.none` no-op; all already current → `dimregen.unchanged`; neither
+    /// opens a transaction, bumps a revision or records history.
+    pub(crate) fn dim_regen(
+        &mut self,
+        _session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
         if !matches!(command.payload, CommandPayload::None) {
             return Err(invalid(
                 "dimregen.payload",
                 "DIMREGEN takes no payload; the drawing's dimensions are the whole input",
             ));
         }
-        drawing_of(self, command)?;
-        Ok(report_outcome(vec![Diagnostic {
-            object: None,
-            code: "dimregen.non_associative".into(),
-            message: "DIMREGEN: this build records bounded associative dimensions only for \
-                      radial, diameter, arc-length and jogged large-radius subtypes and \
-                      regenerates them in the same transaction when their source CIRCLE/ARC \
-                      changes; DIMREGEN itself is a declared no-op and does not re-run the \
-                      rebuild; nothing changed"
-                .into(),
-        }]))
+        let drawing = drawing_of(self, command)?;
+        let mut changes: Vec<(DbEntity, DbEntity)> = Vec::new();
+        let mut diagnostics: Vec<Diagnostic> = Vec::new();
+        let mut associated = 0usize;
+        let mut rebuilt_count = 0usize;
+        let mut lost_count = 0usize;
+        let mut unchanged_count = 0usize;
+        for entity in drawing.entities() {
+            let SemanticGeometry::Dimension(dimension) = &entity.geometry else {
+                continue;
+            };
+            let Some(assoc) = dimension.assoc() else {
+                continue;
+            };
+            associated += 1;
+            let source_id = assoc.source();
+            let outcome = match drawing.entity(source_id) {
+                None => RegenOutcome::Lost("the source entity no longer exists".to_string()),
+                Some(source) => match dimension.rebound_to_source(&source.geometry) {
+                    Ok(rebuilt) if rebuilt == **dimension => RegenOutcome::Unchanged,
+                    Ok(rebuilt) => RegenOutcome::Rebuilt(Box::new(rebuilt)),
+                    Err(error) => RegenOutcome::Lost(refusal_reason(&error)),
+                },
+            };
+            let mut after = entity.clone();
+            match outcome {
+                RegenOutcome::Unchanged => {
+                    unchanged_count += 1;
+                    continue;
+                }
+                RegenOutcome::Rebuilt(rebuilt) => {
+                    rebuilt_count += 1;
+                    after.geometry = SemanticGeometry::Dimension(rebuilt);
+                    diagnostics.push(Diagnostic {
+                        object: Some(ObjectId(entity.id.0)),
+                        code: "dim.rebuilt".into(),
+                        message: format!(
+                            "DIMREGEN: dimension {} rebuilt from its current source entity {} \
+                             and kept associated",
+                            entity.id.0, source_id.0
+                        ),
+                    });
+                }
+                RegenOutcome::Lost(reason) => {
+                    lost_count += 1;
+                    let cleared = dimension.with_associativity(None).map_err(|error| {
+                        CadError::Invariant(format!(
+                            "dimregen: clearing the association of dimension {} failed: {error}",
+                            entity.id.0
+                        ))
+                    })?;
+                    after.geometry = SemanticGeometry::Dimension(Box::new(cleared));
+                    diagnostics.push(Diagnostic {
+                        object: Some(ObjectId(entity.id.0)),
+                        code: "dim.association_lost".into(),
+                        message: format!(
+                            "DIMREGEN: dimension {}: association with source entity {} was \
+                             cleared because {reason}; the existing dimension geometry and text \
+                             were kept",
+                            entity.id.0, source_id.0
+                        ),
+                    });
+                }
+            }
+            changes.push((entity.clone(), after));
+        }
+        if associated == 0 {
+            return Ok(report_outcome(vec![Diagnostic {
+                object: None,
+                code: "dimregen.none".into(),
+                message: "DIMREGEN: this drawing has no associated dimensions; nothing was \
+                          rebuilt or written (no transaction)"
+                    .into(),
+            }]));
+        }
+        if changes.is_empty() {
+            return Ok(report_outcome(vec![Diagnostic {
+                object: None,
+                code: "dimregen.unchanged".into(),
+                message: format!(
+                    "DIMREGEN: all {unchanged_count} associated dimension(s) already match their \
+                     current source; nothing was written (no transaction)"
+                ),
+            }]));
+        }
+        let mut outcome = self.commit_dimension_changes(
+            command,
+            changes,
+            "dimregen",
+            "dim.regen",
+            &format!(
+                "DIMREGEN: rebuilt {rebuilt_count} dimension(s), cleared {lost_count} lost \
+                 association(s), {unchanged_count} already matched their source"
+            ),
+        )?;
+        outcome.diagnostics.extend(diagnostics);
+        Ok(outcome)
     }
 
-    /// `DIMDISASSOCIATE`: explicit already-non-associative no-op.
-    pub(crate) fn dim_disassociate(&self, command: &Command) -> CadResult<CommandOutcome> {
+    /// `DIMDISASSOCIATE`: clear the association record of every selected
+    /// dimension that carries one (R59 real write).
+    ///
+    /// Payload-free; the current selection is the input. Geometry, text, style,
+    /// layer and display stay exactly as stored — only the record is dropped,
+    /// in one transaction / one undo step. A selected dimension without a record
+    /// is skipped and reported as `dimdisassociate.not_associative`. No selection
+    /// is the named `dimdisassociate.selection` refusal; nothing found to clear
+    /// is the named `dimdisassociate.unchanged` no-op (no transaction, no
+    /// revision bump, no history).
+    pub(crate) fn dim_disassociate(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
         if !matches!(command.payload, CommandPayload::None) {
             return Err(invalid(
                 "dimdisassociate.payload",
-                "DIMDISASSOCIATE takes no payload; the selection is not its input in this build",
+                "DIMDISASSOCIATE takes no payload; the pre-selection names the dimensions whose \
+                 association is cleared",
             ));
         }
-        drawing_of(self, command)?;
-        Ok(report_outcome(vec![Diagnostic {
-            object: None,
-            code: "dimdisassociate.already_non_associative".into(),
-            message: "DIMDISASSOCIATE: this build records bounded associative dimensions but \
-                      DIMDISASSOCIATE is a declared no-op here and does not clear an \
-                      association record; nothing changed"
-                .into(),
-        }]))
+        let drawing = drawing_of(self, command)?;
+        let references = session.selection.refs().to_vec();
+        if references.is_empty() {
+            return Err(invalid(
+                "dimdisassociate.selection",
+                "DIMDISASSOCIATE needs at least one selected dimension; nothing was written",
+            ));
+        }
+        let selected =
+            resolve_selected_dimensions(&drawing, command, &references, "dimdisassociate")?;
+        let mut changes: Vec<(DbEntity, DbEntity)> = Vec::new();
+        let mut cleared_ids: Vec<EntityId> = Vec::new();
+        let mut skipped_ids: Vec<EntityId> = Vec::new();
+        for target in selected {
+            if target.dimension.assoc().is_none() {
+                skipped_ids.push(target.entity.id);
+                continue;
+            }
+            let cleared = target.dimension.with_associativity(None).map_err(|error| {
+                CadError::Invariant(format!(
+                    "dimdisassociate: clearing the association of dimension {} failed: \
+                         {error}",
+                    target.entity.id.0
+                ))
+            })?;
+            let mut after = target.entity.clone();
+            after.geometry = SemanticGeometry::Dimension(Box::new(cleared));
+            cleared_ids.push(target.entity.id);
+            changes.push((target.entity, after));
+        }
+        if changes.is_empty() {
+            let mut diagnostics = vec![Diagnostic {
+                object: None,
+                code: "dimdisassociate.unchanged".into(),
+                message: format!(
+                    "DIMDISASSOCIATE: none of the {} selected dimension(s) carries an association \
+                     record; nothing was written (no transaction)",
+                    skipped_ids.len()
+                ),
+            }];
+            diagnostics.extend(skipped_ids.into_iter().map(|id| Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "dimdisassociate.not_associative".into(),
+                message: format!(
+                    "DIMDISASSOCIATE: dimension {} is not associative; it was skipped",
+                    id.0
+                ),
+            }));
+            return Ok(report_outcome(diagnostics));
+        }
+        let cleared_count = changes.len();
+        let mut outcome = self.commit_dimension_changes(
+            command,
+            changes,
+            "dimdisassociate",
+            "dimdisassociate.applied",
+            &format!(
+                "DIMDISASSOCIATE: cleared the association record of {cleared_count} dimension(s); \
+                 geometry, text, style and layer are unchanged"
+            ),
+        )?;
+        outcome
+            .diagnostics
+            .extend(cleared_ids.into_iter().map(|id| Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "dimdisassociate.cleared".into(),
+                message: format!(
+                    "DIMDISASSOCIATE: dimension {} is no longer associated; its stored geometry, \
+                     text, style and layer were kept",
+                    id.0
+                ),
+            }));
+        outcome
+            .diagnostics
+            .extend(skipped_ids.into_iter().map(|id| Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "dimdisassociate.not_associative".into(),
+                message: format!(
+                    "DIMDISASSOCIATE: dimension {} is not associative; it was skipped",
+                    id.0
+                ),
+            }));
+        Ok(outcome)
     }
 
     /// `DIMJOGLINE`: unconditional capability refusal.
@@ -386,6 +577,12 @@ impl Application {
             point_report: None,
         })
     }
+}
+/// The outcome of rebuilding one associated dimension from its current source.
+enum RegenOutcome {
+    Rebuilt(Box<DimensionGeometry>),
+    Lost(String),
+    Unchanged,
 }
 /// A read-only report outcome (no ChangeSet, no history).
 pub(crate) fn report_outcome(diagnostics: Vec<Diagnostic>) -> CommandOutcome {

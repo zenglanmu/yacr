@@ -18,7 +18,11 @@
 //! jog chord direction) and the shared draw path rebuilds the dimension in the
 //! same transaction when the source is edited; no `ACAD_DIMASSOC` is written and
 //! DXF/DWG export drops the record. Typed/explicit point forms remain
-//! non-associative (ADR 0017 decision D.1).
+//! non-associative (ADR 0017 decision D.1). R59: `DIMASSOC = 2` (default) is
+//! what lets an entity-picked creation record that association; `0`/`1` create
+//! the same dimension non-associatively (with a named note, and `0`'s explode
+//! behaviour is not implemented), while an explicit `DIMREASSOCIATE` still
+//! attaches a record at every value.
 //!
 //! The linear/aligned commands capture three free points; the radial pair and
 //! DIMCENTER start with an **entity pick** (the TRIM/EXTEND capture shape, via
@@ -156,6 +160,40 @@ mod tests {
         );
     }
 }
+
+/// Append the named note when a creation path would have recorded its bounded
+/// CIRCLE/ARC source association but `DIMASSOC` is not `2`.
+///
+/// `DIMASSOC = 0`/`1` both create the dimension as a single non-associative
+/// entity; `0`'s official "explode into separate entities" behaviour is not
+/// implemented, so the note says so by name instead of silently pretending.
+pub(crate) fn note_dim_assoc_creation_skipped(
+    session: &SessionState,
+    outcome: &mut CommandOutcome,
+) {
+    let object = outcome.objects.first().copied();
+    match session.dim_assoc() {
+        2 => {}
+        0 => outcome.diagnostics.push(Diagnostic {
+            object,
+            code: "dimassoc.unsupported".into(),
+            message: "DIMASSOC is 0: the dimension was created as a single non-associative \
+                      entity; exploding a dimension into separate entities is not implemented \
+                      in this build, so nothing was decomposed"
+                .into(),
+        }),
+        1 => outcome.diagnostics.push(Diagnostic {
+            object,
+            code: "dimassoc.non_associative".into(),
+            message: "DIMASSOC is 1: this build models only the entity-level source \
+                      association offered at DIMASSOC=2; the dimension was created \
+                      non-associative (point-level association is not modelled)"
+                .into(),
+        }),
+        _ => {}
+    }
+}
+
 mod arc_jog;
 mod dim_radius;
 mod linear_kind;

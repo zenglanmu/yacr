@@ -77,18 +77,25 @@ impl Application {
         }
         // R58: an entity-picked radial dimension records its source CIRCLE/ARC
         // (centre + radius + leader direction anchor) so later source edits
-        // rebuild it in the same transaction. The typed/point forms of the other
-        // dimension commands stay non-associative.
-        let dimension = dimension.with_associativity(Some(DimensionAssociativity::new(
-            input.target.entity,
-            DimensionAssocAnchor::CenterRadius,
-        )))?;
-        self.commit_new_entity(
+        // rebuild it in the same transaction. R59: only `DIMASSOC = 2` creates
+        // that record; `0`/`1` create the same dimension non-associatively and
+        // the outcome carries the named note.
+        let dimension = if session.dim_assoc_creation_associates() {
+            dimension.with_associativity(Some(DimensionAssociativity::new(
+                input.target.entity,
+                DimensionAssocAnchor::CenterRadius,
+            )))?
+        } else {
+            dimension
+        };
+        let mut outcome = self.commit_new_entity(
             session,
             command,
             SemanticGeometry::Dimension(Box::new(dimension)),
             kind.label(),
-        )
+        )?;
+        note_dim_assoc_creation_skipped(session, &mut outcome);
+        Ok(outcome)
     }
 }
 

@@ -77,7 +77,7 @@ fn source_changed(
 }
 
 /// The human-readable reason of a domain refusal (the diagnostic message suffix).
-fn refusal_reason(error: &CadError) -> String {
+pub(crate) fn refusal_reason(error: &CadError) -> String {
     match error {
         CadError::InvalidInput(message)
         | CadError::Unsupported(message)

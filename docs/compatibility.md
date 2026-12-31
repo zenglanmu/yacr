@@ -769,7 +769,7 @@ P5a 让标注成为一级域实体并迁入两分支导入 + 导出；**P5b** �
 | 创建标注的导出形状 | 复用 P5a 形状 | 与 P5a 相同：内容块 + 组 42 = 测量值 + DIMSTYLE 记录；**往返现首次在"创建"的标注上演练**（导出 → 再导入 → 同 kind、同定义点） |
 | 域实体 | 实现 | `SemanticGeometry::Dimension`；`display` 私有、单写入路径；无块与图片两分支都迁（A.6） |
 | ArcLength / LargeRadial | 读取合成 `Partial`；**不迁移** | 不在 ADR-0017 kind 集合（无点槽/组码）；保留旧 `Compound` 合成；**导出仍与从前一样有损**，P5 **不**声称 DIMENSION 完整往返 |
-| 关联性（`DIMASSOC=2`） | **NOT IMPLEMENTED** | 创建与迁移的标注都是**非关联单实体**；编辑被测量几何**不**更新标注；导出**不写** `ACAD_DIMASSOC` |
+| 关联性（`DIMASSOC`） | **有界实现（R58/R59）** | `DIMASSOC` 0/1/2 系统变量（默认 2，根偏好 `dimAssoc` 持久化）：2 允许创建时记录有界 CIRCLE/ARC 关联（实体拾取径向/直径/DIMARC/DIMJOGGED），0/1 创建不关联（0 的“分解为图元”未实现，`dimassoc.unsupported`；1 报 `dimassoc.non_associative`）；源编辑同事务重建/降级；`DIMREASSOCIATE`/`DIMREGEN`/`DIMDISASSOCIATE` 为真实写；统计/迁移的标注仍非关联，导出不写 `ACAD_DIMASSOC` |
 | 导出形状 | `Partial`（有损另存） | 真实 DXF `DIMENSION` + 生成 `*D…` 内容块 + 组 42 + DIMSTYLE 记录；**组 70 的 32 位不写、0x80 位从不置位、组 210 不写、组 51/52/71/72 丢弃、DIMSCALE 不保留**；内容块的必要性依据**第三方文档**（ezdxf）且**未用第三方读取器验证**（NOT RUN） |
 | 行为变更①：捕捉目标 | **新增** | 标注自 P5a 起**首次**成为捕捉目标（捕捉目标经 `transform_geometry` 烘焙，此前 `Compound` 被拒） |
 | 行为变更②：`EXPLODE` | **由成功转拒绝** | 对**带匿名块**导入的标注，`EXPLODE` 由成功（原为 `Insert`）变为**拒绝**（ADR-0016），且 picture 块**不再存在于块表** |
@@ -1022,6 +1022,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **Sysvar 闭集 53→62**：`GRIDMODE`/`SNAPMODE`/`ORTHOMODE`（与 GRID/SNAP/ORTHO 同一会话开关）、`CLAYER`（当前图层，复用 `resolve_layer` 规则 + 锁定/冻结/关闭/Viewer 拒绝）、
   `VIEWRES`、`POLYSIDES`、`FILLETRAD`、`CHAMFERA`、`CHAMFERB`；SETVAR/SYSVDLG/SYSVARMONITOR 全部覆盖；会话状态不改文档/不升修订/无 undo；i18n +9 键（11526→11535）、
   前端 `sysvar-control.ts` 62 条镜像、44 个 UI 计数断言同步；未建模名称仍具名拒绝。
+- **Sysvar 闭集 62→63（R59）**：`DIMASSOC`（0/1/2，默认 2；注册表作用域、根偏好 `dimAssoc` 持久化，无 `.ymodel` minor）入 `MODELLED_SYSTEM_VARIABLES`；`SETVAR`/`SYSVDLG`/`SYSVARMONITOR` 覆盖；非法值 `setvar.invalid_value`/`sysvdlg.invalid_value` 稳定拒绝；i18n +1 键（11535→11536）；前端 `sysvar-control.ts` 63 条镜像；44 个 UI 计数断言同步；`DIMASSOC=2` 允许 R58 的实体拾取创建关联，`0`/`1` 创建非关联（0 的“分解为图元”未实现，`dimassoc.unsupported`；1 报 `dimassoc.non_associative`），显式 `DIMREASSOCIATE` 不受取值限制。
 - **绘图区右键菜单**：仓库已有快捷菜单模型/浮层，本轮补 `recent`（最近输入=命令行历史同规则、上限 10、扁平区）、`visibility`（隔离对象/隐藏对象/取消隔离）、`cancel`
   区与 `selection.quickproperties`、禁用项 `pendingKey` 原因、根 `aria-label`；新增 `cad/right-click-gesture.ts` 4px 拖拽阈值状态机（右键拖拽不误弹菜单、不阻断 pan/orbit、
   迟到 contextmenu 吞掉、blur/pointercancel 清理）；无文档不弹菜单；剪贴板空禁用尚无状态字段（生产仍由 host 接受/拒绝，模型已支持 `clipboardHasContent=false`）；
@@ -1054,8 +1055,8 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   `DimensionGeometry.assoc`，`cad:Dimension.assoc` 稀疏 payload（124 档+读门）；`DIMRADIUS`/`DIMDIAMETER` 实体拾取、`DIMARC` 选中 ARC、`DIMJOGGED` 选中 CIRCLE/ARC 自动建立关联；
   显式坐标形式非关联；源 CIRCLE/ARC 经 MOVE/STRETCH/GRIPSTRETCH/约束求解/参数更新改几何 → 同一事务/revision/ChangeSet 重建定义（中心/点/测量值/显示文本，保留样式/图层/文字覆盖）；
   undo/redo 对称；源 ERASE 或帧失效 → 清 `assoc` 保留旧几何/文字 + `dim.association_lost`；`DIMREASSOCIATE` 从 no-op 变真实写（一个标注+一个模型空间 CIRCLE/ARC，保留文字覆盖），Work-only；
-  `DIMREASSOC` 行为不变并保留 `assoc`；`DIMREGEN`/`DIMDISASSOCIATE` 仍声明性 no-op（消息诚实声明缺口）；DXF/DWG 无 `ACAD_DIMASSOC` → 导出丢弃关联 + `export.dimension.association_dropped`；
-  `DIMASSOC` sysvar 未做。边界：源必须 CIRCLE/ARC 且 XY 平面、半径>0、非零扫掠；picture-display 维度不可关联；块成员/子元素不关联；维度被单独复制会带上指向原源的 `assoc`（未重映射）。
+  `DIMREASSOC` 行为不变并保留 `assoc`；**R59**：`DIMREGEN`（按当前源重建全部带 `assoc` 的维度，源缺失/失效仅清记录保留旧几何/文字；`dim.rebuilt`+`dim.regen`/`dim.association_lost`；无关联 `dimregen.none`、全部已最新 `dimregen.unchanged`）与 `DIMDISASSOCIATE`（清所选关联记录，几何/文字/样式/图层不变，非关联维度跳过并 `dimdisassociate.not_associative`）都为真实写、Work-only、一条事务/一步撤销；`DIMASSOC` 系统变量真实读写（0/1/2，默认 2；0/1 创建不关联，显式 `DIMREASSOCIATE` 任意取值可关联；0 的“分解为图元”未实现并报 `dimassoc.unsupported`；`SETVAR`/`SYSVDLG`/`SYSVARMONITOR`、根偏好 `dimAssoc` 持久化）；DXF/DWG 无 `ACAD_DIMASSOC` → 导出丢弃关联 + `export.dimension.association_dropped`；
+  边界：源必须 CIRCLE/ARC 且 XY 平面、半径>0、非零扫掠；picture-display 维度不可关联；块成员/子元素不关联；维度被单独复制会带上指向原源的 `assoc`（未重映射）；完整对象关联图（点关联、反应器）仍属全局范围。
 - **INTERFERE / SLICE（精确实体）**：`INTERFERE` 从拒绝变 `ExtendedCommandId::Interfere`（Work-only）：裸命令+当前选择 2–8 个整实体/网格；默认只报告（复用
   INTERFERENCECHECK 的 AABB/精确布尔/质量属性/4 对预算/`interference.*` 语义，前缀 `INTERFERE:`）；`interfereCreate` 工具参数（`ToolParameter::InterfereCreate`，Flag 默认 false）为真时
   每个正体积重叠对新建 `AcDb3dSolid`（layer/space/显示属性沿用对中第一个实体，一条事务/一步撤销，`interference.created`）；`-INTERFERE` 仍拒绝（提示未建模）。`SLICE` 从拒绝变为
@@ -1226,7 +1227,7 @@ feature 集相交、且经过源码核对的变更：
 | FINDINCLUDE | **完整实现（2026-11-24）**：会话令牌 `find_include`（默认 ON）是 `-FIND`/`FIND` 的块通道开关；ON 搜索块定义与**已加载**外部参照物化出的块（按 `external reference 'NAME'` 标注），OFF 只搜索模型空间与各图纸布局，并在 `find.result` 写明 `block-definition and external-reference text excluded by FINDINCLUDE OFF`；未加载/无块的参照无论令牌如何都以 `'NAME' (missing|refused-path|...)` 列为「content not attached」；Viewer-legal，无库写/修订/历史 | 声明边界：外部参照自身文件不做跨文件解析（只搜索导入已物化的内容）；无 GUI/像素证据 |
 | FINDMATCH | **完整实现（2026-11-24）**：翻转会话 `find_match_case`（默认 OFF），`-FIND`/`FIND` 的**报告与替换共用**该标志：ON 按精确字节（区分大小写），OFF 按 ASCII 不区分大小写；覆盖 MTEXT（按投影文本）、单行 TEXT、MULTILEADER 与表格单元格；Viewer-legal，无库写/修订/历史 | 比较是字面子串：无正则、无 Unicode 折叠/排序规则（ASCII 大小写是声明的唯一折叠）；无 GUI/像素证据 |
 | REVCLOUDPROPERTIES | **完整实现（2026-12-06 对账）**：裸命令报告会话弧长令牌（默认 15）；`REVCLOUDPROPERTIES <length>` 写入同一会话令牌，`REVCLOUD` 的 Object 与坐标构造路径都消费它（payload 显式 `ARC <n>` 优先） | 会话状态，不写库/不升修订、不持久化 DWG；无 GUI/像素证据 |
-| SYSVARMONITOR | **会话监视集（2026-11-12）**：`ADD`/`REMOVE`/`LIST [<name>]`；`LIST`/裸命令对比上次快照，变化报 `sysvarmonitor.changed`，并报 `sysvarmonitor.value`/`.summary`；Viewer-legal；监视闭集随 `MODELLED_SYSTEM_VARIABLES` 扩到 **62 个**（第 57 轮新增 `GRIDMODE/SNAPMODE/ORTHOMODE/CLAYER/VIEWRES/POLYSIDES/FILLETRAD/CHAMFERA/CHAMFERB`，全部有真实读写路径与消费者） | 仅在被查询时检测变化，没有后台通知；闭集之外的变量不建模也不杜撰 | 只有会话状态，无写 |
+| SYSVARMONITOR | **会话监视集（2026-11-12）**：`ADD`/`REMOVE`/`LIST [<name>]`；`LIST`/裸命令对比上次快照，变化报 `sysvarmonitor.changed`，并报 `sysvarmonitor.value`/`.summary`；Viewer-legal；监视闭集随 `MODELLED_SYSTEM_VARIABLES` 扩到 **63 个**（R59 新增 `DIMASSOC`，0/1/2；R57 的 `GRIDMODE/SNAPMODE/ORTHOMODE/CLAYER/VIEWRES/POLYSIDES/FILLETRAD/CHAMFERA/CHAMFERB` 均在闭集内） | 仅在被查询时检测变化，没有后台通知；闭集之外的变量不建模也不杜撰 | 只有会话状态，无写 |
 | SYSVDLG | **完整实现（2026-11-24）**：裸命令报告全部已建模变量（`sysvdlg.value`/`.summary`/`.not_tracked`）；`SYSVDLG <name>` 读取单值、`<name> <value>` 编辑、`SAVE|RESTORE <file.json>` 保存/恢复版本化 `yacr.sysvar` JSON（宿主 named-file 桥；多条 header 值经 `apply_header_values` 一条 revision）；未建模变量按名字拒绝，文件未知变量/重复名/非法值在写入前整体拒绝；Viewer 可报告/读取但拒绝编辑/保存/恢复 | 无交互对话框（ADR 全局范围）；**不是 AutoCAD `.svf`**（自有 JSON 格式，目标扩展名必须 `.json`）；保存省略无值变量，恢复不清空；已建模变量闭集 62（含 7 个动态输入偏好；第 57 轮新增 9 个别名/会话变量，读/写/SAVE/RESTORE 同步覆盖） | 编辑/恢复写 header 或会话状态；header 写一条 revision、无 undo patch；`SAVE` 写宿主文件 |
 | VTOPTIONS | **只读报告 v1（2026-11-09）**：`vtoptions.not_tracked` 明说视图过渡设置未建模（代码串按 Wave 2 契约原样保留）；Viewer-legal | 不报告也不杜撰平滑/时长/缩放平移过渡选项 | 只读，无写 |
 | ALIASEDIT | **完整实现（2026-11-24）**：`ADD <alias> <target>`/`REMOVE <alias>`/`LIST`/bare；运行时别名先于静态表解析并遮蔽内建，仅删除运行时行；`ADD`/`REMOVE` 经宿主 `preference.json` 根键 `commandAliases` 持久化并在新会话恢复；写入失败按 `aliasedit.not_persisted` 回滚；目标失效/冲突的持久行启动时按名丢弃并记诊断 | 无交互对话框（ADR 全局范围）；不解析 `acad.pgp` 文件 | 写宿主偏好（不是绘图）；`LIST`/裸命令只读 |
@@ -1253,7 +1254,7 @@ feature 集相交、且经过源码核对的变更：
 | MLEADERSTYLE | **只读报告 v1（2026-11-09）**：列出 `drawing.mleader_styles()`（名称/content type/字高/箭头/文字样式，`mleaderstyle.entry` + `mleaderstyle.summary`）；Viewer-legal | 创建、修改或设当前样式 NOT IMPLEMENTED；没有样式对话框 | 只读，无写 |
 | BLOCK? | **只读报告 v1（2026-11-09）**：列出 `drawing.blocks()` 每个块定义的名称与成员数（`block.entry` + `block.summary`）；Viewer-legal | 只读列表，不是块编辑器；不列嵌套/xref/XDATA | 只读，无写 |
 | DIMREASSOC | **完整实现（2026-11-24；R58 保持）**：真实写；对预选中的每个带文字覆盖的标注清除覆盖（与 `DIMEDIT TEXT` 同一实体字段）以恢复测量值，`dimreassoc.restored` 逐实体报告；无覆盖者 `dimreassoc.no_override` 且不写；非标注选择 `dimreassoc.not_dimension` 在写入前拒绝整批；一条事务/一步撤销，无可写时不建事务（`dimreassoc.unchanged`）；Work-only；R58 起重建显示时保留已有有界关联记录 | 无交互 Select objects（预选即输入）；完整对象关联图/反应器仍属全局范围 | 写实体行（文字覆盖清除），一条事务/一步撤销 |
-| DIMREASSOCIATE | **完整实现（R58 改为真实写）**：payload-free，预选恰好一个标注 + 一个模型空间 CIRCLE/ARC；按子类型锚点挂载有界关联记录并 `rebound_to_source` 重建定义/显示/测量（保留样式/图层/文字覆盖/对齐）；`dimreassociate.applied` + `dimreassociate.associated`，已一致为 `dimreassociate.unchanged` 不写；数量/类型/不可关联/源帧失败按 `dimreassociate.selection`/`not_associable`/`rebuild` 写前拒绝；一条事务/一步撤销；Work-only | 无交互 Select objects（预选即输入）；完整对象关联图（点关联、`DIMASSOC` 0/1/2 开关、反应器）与 `DIMDISASSOCIATE`/`DIMREGEN` 真实行为仍属声明范围 | 写实体行（关联记录 + 源派生几何），一条事务/一步撤销 |
+| DIMREASSOCIATE | **完整实现（R58 改为真实写；R59 保持）**：payload-free，预选恰好一个标注 + 一个模型空间 CIRCLE/ARC；按子类型锚点挂载有界关联记录并 `rebound_to_source` 重建定义/显示/测量（保留样式/图层/文字覆盖/对齐）；`dimreassociate.applied` + `dimreassociate.associated`，已一致为 `dimreassociate.unchanged` 不写；数量/类型/不可关联/源帧失败按 `dimreassociate.selection`/`not_associable`/`rebuild` 写前拒绝；一条事务/一步撤销；Work-only | 无交互 Select objects（预选即输入）；显式 `DIMREASSOCIATE` 在 `DIMASSOC` 0/1/2 任意取值下仍可挂载关联（R59）；完整对象关联图（点关联、反应器）仍属全局范围 | 写实体行（关联记录 + 源派生几何），一条事务/一步撤销 |
 | DIMJOGGED | **具名拒绝 v1（2026-11-09）**：`dimjogged.unsupported: the dimension domain stores no jog field`；Viewer-legal | 标注域不存储折弯字段：不创建折弯标注 | 拒绝，无写 |
 | DIMINSPECT | **具名拒绝 v1（2026-11-09）**：`diminspect.unsupported: the dimension domain stores no inspection data`；Viewer-legal | 标注域不存储检验数据 | 拒绝，无写 |
 | -DIMINSPECT | **具名拒绝 v1（2026-11-09）**：`-diminspect.unsupported: the dimension domain stores no inspection data`；Viewer-legal | 同一拒绝的命令行拼写；不存储检验数据 | 拒绝，无写 |
@@ -1428,7 +1429,7 @@ feature 集相交、且经过源码核对的变更：
 |---|---|---|---|
 | `PURGE` / `-PURGE` | 完整实现 | 清理未使用的**图层**（复用 `DELETELAYER` 引用拒绝，层表写不可撤销）、**块/文字样式/线型**（`delete_block`/`delete_style`/`delete_linetype` + `ensure_*` 在用判定，块成员同批删除），逐行报告删除/拒绝；块/样式/线型一条批/一条事务/一步撤销 | 图层删除刻意不记历史（`DELETELAYER` 既有行为）；仅导入才存在的未命名块行不作为候选；无对话框/嵌套清理选项 |
 | `RENAME` / `-RENAME` | 完整实现 | `RENAME <kind> <old> <new>`：`LAYER`/`STYLE`/`DIMSTYLE`/`MLEADERSTYLE`/`BLOCK`/`LINETYPE` 真实写，一条表补丁/一步撤销；`LINETYPE` 改名在 `cad-db` 单次校验写入内把层属性与实体属性的引用一并级联（一次 revision、一次 `ChangeSet`），撤销/重做对称 | 创建/删除线型仍不支持（`linetype.delete_unsupported`）；`Continuous` 不可改名；无对话框 |
-| `SETVAR` | 完整实现 | `SETVAR <name>` 报告、`SETVAR <name> <value>` 写，闭集由 `MODELLED_SYSTEM_VARIABLES` 唯一列出（**62 个**；第 57 轮新增 `GRIDMODE/SNAPMODE/ORTHOMODE`（与 `GRID/SNAP/ORTHO` 同一会话开关）、`CLAYER`（会话当前图层）、`VIEWRES`（会话圆细分）、`POLYSIDES/FILLETRAD/CHAMFERA/CHAMFERB`（POLYGON/FILLET/CHAMFER 读取的会话工具参数），全部真实读写且有既有消费者）；原有 13 个基础变量、drawing-header 值、会话令牌与动态输入偏好全部复用各自命令/写入路径（`CVPORT` 纯会话、不写库；`INSBASE`/`LIMIN*` 经 `BASE`/`LIMITS`） | 未知名 `setvar.unknown_variable`；已建模但无值 `setvar.not_stored`（不编造默认值）；`LIMMIN`/`LIMMAX` 另一角未存时 `limits.other_corner_unset` |
+| `SETVAR` | 完整实现 | `SETVAR <name>` 报告、`SETVAR <name> <value>` 写，闭集由 `MODELLED_SYSTEM_VARIABLES` 唯一列出（**63 个**；R59 新增 `DIMASSOC`（0/1/2，根偏好 `dimAssoc`，默认 2；0/1 创建不关联、2 允许创建时自动关联；非法值 `setvar.invalid_value`）；R57 新增 `GRIDMODE/SNAPMODE/ORTHOMODE`（同一会话开关）、`CLAYER`、`VIEWRES`、`POLYSIDES/FILLETRAD/CHAMFERA/CHAMFERB`（POLYGON/FILLET/CHAMFER 读取的会话工具参数），全部真实读写且有既有消费者）；原有 13 个基础变量、drawing-header 值、会话令牌与动态输入偏好全部复用各自命令/写入路径（`CVPORT` 纯会话、不写库；`INSBASE`/`LIMIN*` 经 `BASE`/`LIMITS`） | 未知名 `setvar.unknown_variable`；已建模但无值 `setvar.not_stored`（不编造默认值）；`LIMMIN`/`LIMMAX` 另一角未存时 `limits.other_corner_unset` |
 | `TIME` | 部分实现 | 只读报告：文档 revision/实体数 + UTC 时钟 + 文档持久化的创建/最后更新时间（`document.json` → `variables.document_times`，保存路径一次时钟写入；旧档/未保存按 `time.not_stored` 明说，不发明日期） | 累计活跃编辑时长、elapsed command time/timer 仍 NOT TRACKED（`time.not_tracked`）；会话 uptime、本地时区格式亦 NOT TRACKED |
 | `DBLIST` | 完整实现 | 只读列出模型空间、各图纸布局与各块定义内的全部实体（id/handle/type/layer/space/draw order）；块成员单独成行（`dblist.block_object`，`Block(<name>)`）；XDATA/扩展字典/字典/代理对象按 `dblist.not_modelled` 命名 | 无分页/过滤对话框（ADR 全局范围） |
 | `TREESTAT` | 部分实现 | 只读；显式 `treestat.not_tracked` | 本构建不保留可查询的持久空间索引，不造假计数 |
@@ -1506,8 +1507,8 @@ feature 集相交、且经过源码核对的变更：
 | `DIMTEDIT` | 完整实现 | 恰好一个选中标注；`MOVE`/`LEFT`/`RIGHT`/`CENTER`/`HOME`/`ANGLE`；Left/Right/Center 移动锚点并设置字形级 `h_align`，**角标注按已绘制弧的起/终/中角锚定、坐标标注按引线特征端/引线端/中点锚定**（覆盖全部标注类型）；`OBLIQUE <deg>` 可键入并按 `dimtedit.oblique_unsupported` 拒绝；一条事务/一步撤销；无变化 `dimtedit.unchanged` | 唯一残留：角标注显示为导入图片（无弧子图）时 `dimtedit.justify_unsupported`，不写；无交互文字拖动；导入默认 Center、导出不写组 72 |
 | `DIMEDIT` | 部分实现 | 所有选中标注；`TEXT <override>` 逐字存组 1（`<>` 占位，≤1024），`RESET` 删除；一条事务/一步撤销 | 延伸线编辑 NOT IMPLEMENTED；无对话框/逐项确认 |
 | `DIMOVERRIDE` | 部分实现 | 闭集的实体快照变量（`DIMTXT`…`DIMLUNIT`）；一条事务/一步撤销；样式表不改 | 未知变量、仅表变量、坏值、未实现值分别具名拒绝；无对话框 |
-| `DIMREGEN` | **完整实现（2026-11-24）** | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），返回 `dimregen.non_associative` 且不改变任何状态；无关联标注可重算即该命令语义的全部 | 无交互 Select objects；no-op 不产生 revision/历史 |
-| `DIMDISASSOCIATE` | **完整实现（2026-11-24）** | payload-free；本构建标注全部非关联（关联性属 ADR 全局范围），返回 `dimdisassociate.already_non_associative` 且不改变任何状态；无关联可删即该命令语义的全部 | 无交互 Select objects；no-op 不删除/重建标注 |
+| `DIMREGEN` | **完整实现（R59 改为真实写）** | payload-free（Work-only）；对当前文档所有带 `assoc` 的维度按当前源 CIRCLE/ARC 用 `rebound_to_source` 重建定义/显示/测量，一条事务/一步撤销；逐维度 `dim.rebuilt` + 汇总 `dim.regen`（重建/丢失/未变计数）；源缺失/失效仅清 `assoc`、保留旧几何/文字（`dim.association_lost`）；无关联 `dimregen.none`、全部已最新 `dimregen.unchanged`（不改图/不升修订/无历史） | 无交互 Select objects；完整对象关联图/反应器仍属全局范围 | 写实体行（源派生几何或清关联记录），一条事务/一步撤销 |
+| `DIMDISASSOCIATE` | **完整实现（R59 改为真实写）** | payload-free（Work-only）；当前选择为输入；对每个带 `assoc` 的选中维度仅清除关联记录（几何/文字/样式/图层/显示逐字不变），一条事务/一步撤销（`dimdisassociate.applied` + `dimdisassociate.cleared`）；非关联维度跳过并 `dimdisassociate.not_associative`；空选择 `dimdisassociate.selection` 拒绝；无可清 `dimdisassociate.unchanged` 不建事务 | 无交互 Select objects；完整对象关联图/反应器仍属全局范围 | 写实体行（清关联记录），一条事务/一步撤销 |
 | `QDIM` | 部分实现 | v1 仅直线 `LINE`：每条线创建一个 `DimensionKind::Aligned`（端点距离，尺寸线按 `DIMDLI` 偏移），一条事务/一步撤销 | 圆/弧/点/多段线等按名拒绝；无径向/坐标 QDIM、无位置提示/点输入 |
 | `DIMJOGLINE` | 部分实现 | `ADD`/`REMOVE` 语法校验后按 `dimjogline.unsupported` 拒绝 | 域无 jog 字段/存储；不伪造折线 |
 | `DIMBREAK` | 部分实现 | 按 `dimbreak.unsupported` 拒绝 | 无标注线打断记录；绝不删除/裁剪标注本身 |
@@ -2944,7 +2945,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | 命令 | 状态 | 当前行为 | 剩余边界 |
 | --- | --- | --- | --- |
 | `STYLE`/`-STYLE` | **完整实现** | `NEW`/`RENAME`/`DELETE`/`SET`（FONT/KEYS/ADDKEY/REMOVEKEY）/`?`；一条 style-table patch/一步撤销 | 域 `Style` 只有 name/resource_keys；无“当前文字样式”会话变量；修改不回写既有文字 |
-| `DIMSTYLE` | **完整实现** | `LIST`/`CURRENT`/`SET`/`NEW`/`RENAME`/`DELETE`/`MODIFY`；一条 patch/一步撤销；`Standard` 不可删、被引用不可改删 | `MODIFY` 不级联已烘焙标注快照（`DIMREGEN` 是关联性全局范围下的非关联 no-op） |
+| `DIMSTYLE` | **完整实现** | `LIST`/`CURRENT`/`SET`/`NEW`/`RENAME`/`DELETE`/`MODIFY`；一条 patch/一步撤销；`Standard` 不可删、被引用不可改删 | `MODIFY` 不级联已烘焙标注快照（R59 的 `DIMREGEN` 只重建带 `assoc` 的维度，不重套 DIMSTYLE 表） |
 | `MLEADERSTYLE` | **完整实现** | `?`/`LIST`/`SET`/`NEW`/`RENAME`/`DELETE`/`MODIFY`；一条 patch/一步撤销；新引线使用当前样式 | 既有引线保留烘焙快照；`Standard` 不可删 |
 | `RENAME` | 部分实现 | LAYER/STYLE/DIMSTYLE/MLEADERSTYLE/BLOCK 真实写 | `LINETYPE` 无 rename API（具名拒绝）；块删除仍不可用 |
 | `MLEDIT`/`-MLEDIT` | 部分实现 | 两独立 LINE 的 MERGE/CLOSED/CROSS/TEE 清理、OPEN 断开、BREAK 带移除；一条事务 | 无 `AcDbMline` 顶点/join/cap/fill 模型；四种清理拼写归并为一种可表示操作 |
@@ -2954,7 +2955,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `TOLERANCE` | 部分实现 | `TOLERANCE <x> <y> <text>` 生成边框+分隔线+每格 TEXT | 独立实体非 `AcDbFcf`；轴对齐；格宽/行高为估计；≤6 格；**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）；GDT 符号字体 19 码已渲染为内置矢量字形（未定义字符仍 `tolerance.gdt_symbol` 具名拒绝）；`%%v`/`^J` 分别 `tolerance.dxf_separator`/`tolerance.multiline` 拒绝；仅命令路径，DXF 导入 TOLERANCE / MULTILEADER TOLERANCE 未接 GDT 矢量映射 |
 | `CLASSICXREF` | 部分实现 | 只读 xref 报告 + chrome 面板（真实 `cad_status.references`） | attach/detach/reload 仍按名拒绝；面板不写库 |
 | `PMTOGGLE` | **完整实现** | 切换选项板可见性（与 HIDEPALETTES/SHOWPALETTES 同状态） | chrome 本地选择子，不进入 `cad_command` |
-| `SYSVARMONITOR` | 部分实现 | ADD/REMOVE/LIST + 查询时快照变化检测 | 无后台通知；会话状态不持久化；仅 SETVAR 闭集变量（62 个，随 `MODELLED_SYSTEM_VARIABLES` 扩展） |
+| `SYSVARMONITOR` | 部分实现 | ADD/REMOVE/LIST + 查询时快照变化检测 | 无后台通知；会话状态不持久化；仅 SETVAR 闭集变量（63 个，随 `MODELLED_SYSTEM_VARIABLES` 扩展） |
 | `SYSVDLG` | 完整实现 | 报告 + `<name>` 读取 + `<name> <value>` 编辑 + `SAVE|RESTORE <file.json>`（版本化 JSON）；未建模变量按名拒绝 | 无交互对话框（全局范围）；不是 `.svf`；无值变量保存时省略；已建模变量闭集 62（含 7 个动态输入偏好；第 57 轮新增 9 个别名/会话变量，读/写/SAVE/RESTORE 同步覆盖） |
 | `SPACETRANS` | **完整实现** | `SPACETRANS <distance>` 模型↔图纸换算并报告方向/因子 | 活动视口 = VPMAX 视口否则 index 0；无逐视口选择 |
 

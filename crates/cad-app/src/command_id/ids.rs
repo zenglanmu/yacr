@@ -1044,9 +1044,9 @@ pub enum CommandId {
     /// `DIMOVERRIDE` (Work-only): apply a closed variable set to the selected dimensions' style snapshots. Contract:
     /// [`crate::command_id::dimension_edit`].
     DimOverride,
-    /// `DIMREGEN`: non-associative no-op report (nothing is regenerated).
+    /// `DIMREGEN` (Work-only, R59): rebuild every associated dimension in the current document from its current source CIRCLE/ARC; missing sources lose only the record. One transaction / one undo step. Contract: [`crate::command_id::dimension_edit`].
     DimRegen,
-    /// `DIMDISASSOCIATE`: no-op report (dimensions are already non-associative).
+    /// `DIMDISASSOCIATE` (Work-only, R59): clear the association record of every selected associated dimension (geometry/text/style/layer kept); non-associative dimensions are skipped by name. One transaction / one undo step. Contract: [`crate::command_id::dimension_edit`].
     DimDisassociate,
     /// `QDIM` (Work-only): aligned dimensions from the selected LINEs. Contract: [`crate::command_id::dimension_edit`].
     QDim,

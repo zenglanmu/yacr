@@ -35,10 +35,12 @@ impl Application {
             CommandId::SetVar | CommandId::Time | CommandId::DbList | CommandId::TreeStat => {
                 self.utility_report(session, command)
             }
-            // 2026-11-07 dimension batch: read-only reports and explicit no-ops.
+            // 2026-11-07 dimension batch: read-only reports and (R59) real writes.
             CommandId::DimStyle => self.dimstyle_command(session, command),
-            CommandId::DimRegen => self.dim_regen(command),
-            CommandId::DimDisassociate => self.dim_disassociate(command),
+            // R59: DIMREGEN and DIMDISASSOCIATE are real writes; the session
+            // carries the selection for DIMDISASSOCIATE.
+            CommandId::DimRegen => self.dim_regen(session, command),
+            CommandId::DimDisassociate => self.dim_disassociate(session, command),
             // MASSPROP / MEASUREGEOM RADIUS are report-only (Viewer-legal).
             CommandId::MassProp => self.mass_prop(session, command),
             CommandId::SectionProps => self.section_props(session, command),

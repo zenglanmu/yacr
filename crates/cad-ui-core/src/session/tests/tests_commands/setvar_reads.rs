@@ -704,3 +704,45 @@ fn setvar_clayer_viewres_and_tool_parameter_tokens_read_write_and_refuse_bad_val
         "CLAYER/VIEWRES/tool-parameter tokens never touch the drawing"
     );
 }
+
+#[test]
+fn setvar_dimassoc_reads_default_two_writes_through_the_preference_and_refuses_bad_values() {
+    let session = fresh_session();
+    let before = drawing(&session).revision();
+    session
+        .command("SETVAR DIMASSOC")
+        .expect("DIMASSOC is in the modelled closed set");
+    let row = session
+        .snapshot(None, None, 0)
+        .system_variables
+        .into_iter()
+        .find(|row| row.name == "DIMASSOC")
+        .expect("DIMASSOC row in the projected closed set");
+    assert_eq!(row.value.as_deref(), Some("2"));
+    assert_eq!(row.kind.as_deref(), Some("integer"));
+
+    for (line, expected) in [
+        ("SETVAR DIMASSOC 0", 0u8),
+        ("SETVAR DIMASSOC 1", 1u8),
+        ("SETVAR DIMASSOC 2", 2u8),
+    ] {
+        session.command(line).expect("valid DIMASSOC write");
+        assert_eq!(
+            session.core.controller.borrow().session.dim_assoc(),
+            expected,
+            "{line}"
+        );
+    }
+    for bad in [
+        "SETVAR DIMASSOC 3",
+        "SETVAR DIMASSOC -1",
+        "SETVAR DIMASSOC 1.0",
+        "SETVAR DIMASSOC ON",
+    ] {
+        let error = session.command(bad).unwrap_err();
+        assert!(error.contains("setvar.invalid_value"), "{bad}: {error}");
+        assert!(error.contains("DIMASSOC"), "{bad}: {error}");
+    }
+    assert_eq!(session.core.controller.borrow().session.dim_assoc(), 2);
+    assert_eq!(drawing(&session).revision(), before, "no drawing revision");
+}

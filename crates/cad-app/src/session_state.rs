@@ -18,6 +18,8 @@ mod dyn_input;
 mod dyn_settings;
 mod erase_snapshot;
 mod file_settings;
+// The `DIMASSOC` dimension-associativity switch (persisted root preference mirror).
+mod dim_assoc;
 // The `HPASSOC` hatch-associativity switch (persisted root preference mirror).
 mod hatch_assoc;
 // The `LAYEREVALCTL`/`SHOWLAYERUSAGE`/`VISRETAINMODE` preference mirrors.

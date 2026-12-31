@@ -43,19 +43,20 @@ pub(crate) fn dimension_batch_selectors_normalize() {
     }
 }
 #[test]
-pub(crate) fn only_the_four_writing_edits_require_work_mode() {
+pub(crate) fn the_writing_dimension_edits_require_work_mode() {
     for id in [
         CommandId::DimTextEdit,
         CommandId::DimEdit,
         CommandId::DimOverride,
+        // R59: real writes (rebuild / clear the association record).
+        CommandId::DimRegen,
+        CommandId::DimDisassociate,
         CommandId::QDim,
     ] {
         assert!(id.requires_work_mode(), "{id:?} writes the drawing");
     }
     for id in [
         CommandId::DimStyle,
-        CommandId::DimRegen,
-        CommandId::DimDisassociate,
         CommandId::DimJogLine,
         CommandId::DimBreak,
     ] {
