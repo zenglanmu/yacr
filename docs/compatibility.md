@@ -909,7 +909,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **Fields**：`FieldEvalSource`/`evaluate_field_code_with_source`/`evaluate_field_code_in_document`/`fill_field_template`；`\AcVar AnnotationScale`
   （视口优先、文档 CANNOSCALE 回退；上游 0.7.0 实际新增是 `\AcObjProp Object(...).AnnotationScale`——仅视口对象生效，文档路径按上游 XRecord→Scale 语义）、
   FIELD `child_fields` 按列表顺序、内联 `%<\_FldIdx N>%` 按列表索引替换。cad-app `UPDATEFIELD`：`\AcVar AnnotationScale` 用文档 CANNOSCALE，
-  视口语义因 db 无 per-viewport scale 链接恒 `updatefield.not_evaluated`（保留缓存，不冒充）；其它 AcVar/AcObjProp/AcDiesel/AcExpr 仍拒绝。
+  视口语义因 db 无 per-viewport scale 链接恒 `updatefield.not_evaluated`（保留缓存，不冒充）；其它 AcVar/AcObjProp/AcExpr 仍拒绝（`AcDiesel` 于 Round 60 起支持有界求值，见 Round 60 节）。
   新增 `FieldEvalOutcome::NotEvaluated`。
 - **Fields 的表格单元格与属性主机（minor 120）**：connector 将 TABLE 单元格 `_text` 字段建模为
   `tables/fields.json` 中带 `host.table_cell` 的行（0-based row/column）、将 ATTRIB 字段建模为 INSERT 实体上的
@@ -1174,6 +1174,27 @@ feature 集相交、且经过源码核对的变更：
 > 本轮 lane `splinedit-elevate`；验证记录 `docs/validation-splinedit-elevate-r59.md`。合成/契约级。
 
 - **`SPLINEDIT ELEVATE [<new_degree>]`**：`ELEVATE` 从 R58 的具名 `splinedit.unsupported` 拒绝变为真实精确升阶（`FIT` 仍 `splinedit.unsupported`，不改）。语法沿用官方 `Enter new order` 语义的有界 typed 形式：裸 `ELEVATE` = 当前阶数 + 1；显式参数是**目标阶数**（不是 order；官方 order = degree + 1），语法限定 `2..=8`。算法：clamped 校验 → 每个内部节点 Boehm 插入到重数 p 得 Bézier 分段（满断裂 m = p+1 的段不共享端点）→ 齐次 `(w·x,w·y,w·z,w)` 上精确 Bézier 升阶（二项式系数）→ 重组 C0 升阶框架 → 每个内部节点做精确逆 Boehm 插入（劈分递推）把重数从 q 降到 m + t。结果：端部重数 = q + 1、内部重数 = m + t（连续性 p − m 不变，满断裂保持 q + 1）、控制点数 = n + t·(distinct_knots − 1)、权重同步升阶且正有限、全 1 简写保持空权重、显式 knots 必写；闭合样条 `closed` 标志与重合端点保持（升阶首末控制点精确等于源首末点）、z 不压平；同一曲线逐点一致（测试以 `cad_geometry::NurbsCurve` 在源域 101 个参数采样，容差 1e-9；测试夹具实测 < 1e-14；病态聚簇内部节点约 6e-10 见模块注释）。边界：阶数上限 8（`splinedit.max_degree`）、升阶后控制点预算 1024（`splinedit.point_budget`，超出不截断）、非增目标 `splinedit.degree`、非 clamped/空参数域 `splinedit.not_clamped`、内部节点重数 > degree+1 或坏定义 `splinedit.invalid_definition`；均在任何事务前具名拒绝零写入。每条成功升阶一条事务/一步撤销/对称 redo，保留 id/layer/space/draw_order/type_key；仅模型空间顶层单个模型空间 SPLINE（与 R58 同一选择/空间/Work-only 规则），Viewer 先被 Work-only 拒。不新增命令表项、不改 `ARGUMENT_COMMANDS` 计数、不改 `.ymodel` minor（结构字段不变）。前端 grammar `ELEVATE [<n>]` 接受 2..=8（裸 `ELEVATE` 保持），i18n 仅更新 `draw.kind.splinedit.hint`（键数不变）。
+
+### Round 60：AcDiesel 字段求值（2027-01-01）
+
+> 本轮 lane `diesel-field`；验证记录 `docs/validation-diesel-field-r60.md`。合成/契约级，未运行 cargo/npm（lane 分工）。
+
+- **`AcDiesel` 字段求值（对齐 acadrust 0.7.0 私有 DIESEL 子集）**：connector 新 `diesel.rs` 复刻上游
+  `diesel_eval`/`diesel_macro`/`getvar`/`edtime`/`rtos`/`angtos` 语义；宏集合 `if`/`nth`/`index`/`getvar`/`getenv`/
+  `eval`/`substr`/`strlen`/`upper`/`strfill`/`eq`/`=`/`!=`/`<`/`>`/`<=`/`>=`/`and`/`or`/`xor`/`+`/`-`/`*`/`/`/
+  `fix`/`rtos`/`angtos`/`edtime`/`time`，未知函数拼接已求值参数（上游无 `lower`/`edate`，按该回退不发明）；
+  `$(…)` 嵌套/引号剥离/未闭合 `$(` 行为同上游；`\AcDiesel ` 精确前缀剥离、`\f "…"` 不应用（同上游）。
+  `getvar` 映射：`date`/`cdate`（传入时钟）、`title`/`author`/`subject`/`keywords`/`comments`、
+  `customdp.<name>`（`DocumentMetadata`；缺失/空白 `NotEvaluated`）、`cannoscale`（`FieldEvalSource::document_annotation_scale`；
+  解析文档路径 `header.current_annotation_scale`）、`tdcreate`/`tducreate`/`tdupdate`/`tduupdate`（仅解析文档路径的 header）；
+  `loginname`/`ctab`/`dwgname`/其它系统变量无源按名 `NotEvaluated`；`getenv` 空串。显式产品上限（上游无界/官方只给
+  含名 10 参数与未公开数值的 `$(++)`）：表达式 255 字符、输出 1024 字符、嵌套 16 层、每宏 9 参数、精度 16、宏调用 4096，
+  越界/畸形/非有限 → `Unsupported` 具名；缺值源 → `NotEvaluated`；均保留旧缓存不写 `####`。`evaluate_field_code*`
+  对 `AcDiesel` 返回 `Evaluated`；`UPDATEFIELD` 在 TEXT/MTEXT/ATTDEF/ATTRIB/TABLE cell 行刷新缓存（既有共享路径，无新命令），
+  一事务/一步撤销；嵌套 `FieldChild` 里的 `AcDiesel` 经 `evaluate_field_child_tree` 求值并随父刷新；导出对 AcDiesel 行
+  照常写 `FIELD`（evaluator_id/code/子字段），DXF/DWG 往返保留（`export/field.rs` 未改）。既有
+  `\AcDiesel $(getvar,ctab)` `Unsupported` 断言改为 `NotEvaluated`（无布局名源）。无 `.ymodel` minor/`FieldRow`/
+  命令表/`ARGUMENT_COMMANDS`/i18n 变更。
 
 ## Linux 宿主（2026-10-03 新增，主验收入口）
 

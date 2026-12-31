@@ -19,6 +19,7 @@ mod current_plot_style;
 mod design_center;
 mod design_center_definition;
 mod design_center_insert;
+mod diesel_field;
 mod dimension;
 mod dxf;
 mod field_expr;

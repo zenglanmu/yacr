@@ -25,8 +25,22 @@
 //!   [`AcExprContext`]; without them a cell reference is `NotEvaluated` and a
 //!   table-only function is `Unsupported`. The upstream grammar has no string
 //!   literals, comparisons or concatenation, so none are invented here.
+//! * `AcDiesel` — acadrust 0.7.0's private DIESEL macro language, reimplemented
+//!   in the `diesel` module with the same tokenisation, macro set and output
+//!   rules (arithmetic/comparison/logic, `if`/`nth`/`index`, `getvar`,
+//!   `getenv`, `eval`, string helpers, `fix`/`rtos`/`angtos`/`edtime`/`time`,
+//!   nested `$(...)`, unknown-function argument concatenation). `getvar` is
+//!   mapped onto the document metadata (`Title`/`Author`/`Subject`/`Keywords`/
+//!   `Comments`/`CustomDP.<name>`), the supplied clock (`date`/`cdate`), the
+//!   document annotation scale (`cannoscale`) and — in the parsed-document
+//!   entry — the header dates (`tdcreate`/`tducreate`/`tdupdate`/`tduupdate`);
+//!   any other variable is `NotEvaluated` by name. Explicit length, output,
+//!   nesting-depth, argument-count, precision and macro-budget bounds are
+//!   `Unsupported`; malformed expressions and non-finite arithmetic are
+//!   `Unsupported` too. See `diesel` for the full table and the one deliberate
+//!   deviation from upstream (`$(nth, …)` propagates a failing argument).
 //!
-//! Everything else — `AcDiesel`, `AcSm`, `AcCount`, other `AcObjProp`
+//! Everything else — `AcSm`, `AcCount`, other `AcObjProp`
 //! properties, the file-time/plot fields, layout plot settings and any other
 //! `AcVar` name — is reported as [`FieldEvalOutcome::Unsupported`] so the
 //! caller keeps the cached display text and emits a stable diagnostic instead
@@ -45,6 +59,8 @@
 use cad_db::DocumentMetadata;
 use cad_domain::FieldChild;
 
+#[path = "diesel.rs"]
+mod diesel;
 #[path = "field_expr.rs"]
 mod field_expr;
 
@@ -453,11 +469,14 @@ pub(super) fn evaluate_field_code_inner(
             trimmed,
         );
     }
+    if evaluator == "AcDiesel" {
+        return diesel::evaluate_field_diesel(trimmed, metadata, now_julian, source);
+    }
     if !evaluator.starts_with("AcVar") {
         return FieldEvalOutcome::Unsupported(format!(
             "evaluator '{evaluator}' is not in the supported UPDATEFIELD subset (AcVar Date, \
-             Document summary, AnnotationScale, viewport AnnotationScale and the bounded \
-             AcExpr numeric formula subset only)"
+             Document summary, AnnotationScale, viewport AnnotationScale, the bounded AcExpr \
+             numeric formula subset and the bounded AcDiesel macro subset only)"
         ));
     }
     let name = acvar_name(trimmed);
@@ -540,7 +559,9 @@ pub fn evaluate_field_code(
 /// document's summary metadata; this entry point carries no row children and
 /// no table cell resolver, so a `%<\_FldIdx N>%` operand or an A1 cell
 /// reference is `NotEvaluated` here (the `UPDATEFIELD` path supplies both
-/// through [`AcExprContext`]).
+/// through [`AcExprContext`]). An `AcDiesel` code is evaluated by the bounded
+/// DIESEL subset against `summary_info` and this document's header dates;
+/// `cannoscale` reads `header.current_annotation_scale`.
 ///
 /// The gate is the same product subset as [`evaluate_field_code_with_source`]:
 /// other `AcObjProp` properties and other evaluators stay `Unsupported`.
@@ -585,11 +606,14 @@ pub fn evaluate_field_code_in_document(
             trimmed,
         );
     }
+    if evaluator == "AcDiesel" {
+        return diesel::evaluate_field_diesel_in_document(doc, trimmed, now_julian);
+    }
     if !evaluator.starts_with("AcVar") {
         return FieldEvalOutcome::Unsupported(format!(
             "evaluator '{evaluator}' is not in the supported UPDATEFIELD subset (AcVar Date, \
-             Document summary, AnnotationScale, viewport AnnotationScale and the bounded \
-             AcExpr numeric formula subset only)"
+             Document summary, AnnotationScale, viewport AnnotationScale, the bounded AcExpr \
+             numeric formula subset and the bounded AcDiesel macro subset only)"
         ));
     }
     let name = acvar_name(trimmed);
@@ -719,9 +743,11 @@ mod tests {
 
     #[test]
     fn unsupported_evaluators_are_named_not_fabricated() {
+        // AcDiesel is evaluated now; `ctab` has no layout source in a metadata
+        // context, so the named outcome is NotEvaluated (never a guessed tab).
         assert!(matches!(
             evaluate_field_code("\\AcDiesel $(getvar,ctab)", &metadata(), 0.0),
-            FieldEvalOutcome::Unsupported(_)
+            FieldEvalOutcome::NotEvaluated(reason) if reason.contains("ctab")
         ));
         assert!(matches!(
             evaluate_field_code("\\AcVar Login", &metadata(), 0.0),

@@ -28,6 +28,14 @@
 //! resolves `%<\_FldIdx N>%` against those children, evaluated recursively
 //! through the same bounded path (8 levels), instead of the row's flat slots;
 //! the nested cached displays are refreshed beside the formula's own display.
+//! The bounded `AcDiesel` macro subset is evaluated on the same shared path
+//! (see the connector's `diesel` module): arithmetic/comparison/logic,
+//! `if`/`nth`/`index`, `getvar` over the document metadata (`Title`/`Author`/
+//! `Subject`/`Keywords`/`Comments`/`CustomDP.<name>`), the supplied clock
+//! (`date`/`cdate`), the drawing's annotation scale (`cannoscale`) and the
+//! date formatting/string macros; a variable this context has no source for
+//! (for example `ctab`) is `updatefield.not_evaluated`, a malformed expression
+//! or an explicit bound is `updatefield.unsupported`. Both keep the cache.
 //! All of it goes through
 //! [`cad_connector_acadrust::field_eval`]. A host with an unsupported evaluator
 //! or a malformed/unsupported formula keeps its cached display text and gets a
@@ -423,9 +431,9 @@ fn report_row_outcome(
                 code: "updatefield.unsupported".into(),
                 message: format!(
                     "{label} field evaluator '{evaluator}' is outside the supported AcVar \
-                     Date/Document-summary/AnnotationScale and bounded AcExpr numeric-formula \
-                     subset, or its formula is malformed; the cached display text is kept: \
-                     {reason}"
+                     Date/Document-summary/AnnotationScale, bounded AcExpr numeric-formula and \
+                     bounded AcDiesel macro subsets, or its formula/expression is malformed; \
+                     the cached display text is kept: {reason}"
                 ),
             });
             None
@@ -437,8 +445,8 @@ fn report_row_outcome(
                 message: format!(
                     "{label} field evaluator '{evaluator}' is supported but needs a value source \
                      this document context does not provide (for example a host table, a child \
-                     field or a non-circular cell reference); the cached display text is kept: \
-                     {reason}"
+                     field, a non-circular cell reference or a DIESEL getvar variable with no \
+                     document source); the cached display text is kept: {reason}"
                 ),
             });
             None

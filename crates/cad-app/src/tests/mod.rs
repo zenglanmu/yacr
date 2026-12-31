@@ -224,6 +224,7 @@ mod hatch_edit_status;
 mod make2d;
 mod polar_tracking;
 // The 2026-11-07 extras batch contract tests.
+mod diesel_field;
 mod extra_reports;
 mod extras;
 mod extras_ibl;
