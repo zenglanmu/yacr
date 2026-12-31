@@ -21,6 +21,7 @@ mod design_center_definition;
 mod design_center_insert;
 mod dimension;
 mod dxf;
+mod field_expr;
 mod fields_export;
 mod fields_static;
 mod format_report;
