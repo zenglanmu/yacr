@@ -85,9 +85,8 @@
 
 use super::*;
 use crate::draw_tool::ToolParameter;
-use cad_domain::{Point3, SemanticGeometry, StyleId};
-
-mod gdt;
+use cad_domain::gdt::{parse_gdt_cell, tolerance_frame_geometries_parsed, ParsedGdtCell};
+use cad_domain::SemanticGeometry;
 
 /// The compartment cap of one frame. A feature-control frame has at most the
 /// symbol, the tolerance, three datums and one optional extra cell; a longer
@@ -190,11 +189,11 @@ impl Application {
                 ),
             ));
         }
-        let parsed_cells: Vec<gdt::ParsedCell> = cells
-            .iter()
-            .map(|cell| gdt::parse_cell(cell))
-            .collect::<CadResult<Vec<_>>>()?;
-        let has_gdt = parsed_cells.iter().any(|cell| cell.has_gdt);
+        let parsed_cells: Vec<ParsedGdtCell> =
+            cells.iter().map(|cell| parse_gdt_cell(cell)).collect();
+        if let Some(unknown) = parsed_cells.iter().find_map(ParsedGdtCell::first_unknown) {
+            return Err(unknown.error());
+        }
         let (style, font) = {
             let document = self
                 .workspace
@@ -203,11 +202,15 @@ impl Application {
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
             resolve_created_text_style(document.drawing.as_ref(), session)
         };
-        let geometries = if has_gdt {
-            frame_geometries_with_gdt(payload.origin, &cells, &parsed_cells, height, style, font)?
-        } else {
-            frame_geometries(payload.origin, &cells, height, style, font)?
-        };
+        let cell_strings: Vec<String> = cells.iter().map(|cell| (*cell).to_string()).collect();
+        let geometries = tolerance_frame_geometries_parsed(
+            payload.origin,
+            &cell_strings,
+            &parsed_cells,
+            height,
+            style,
+            font,
+        )?;
         let dividers = cells.len().saturating_sub(1);
         let text_rows = geometries
             .iter()
@@ -233,78 +236,4 @@ impl Application {
         });
         Ok(outcome)
     }
-}
-
-/// Build border + divider + cell-text geometry for one frame.
-///
-/// The frame's **single rule** lives in `cad_domain` (`tolerance_frame_geometries`):
-/// the same estimate sizes the `TOLERANCE` command's entities and a MULTILEADER's
-/// tolerance content, so the two can never draw different frames.
-fn frame_geometries(
-    origin: Point3,
-    cells: &[&str],
-    height: f64,
-    style: StyleId,
-    font: Option<String>,
-) -> CadResult<Vec<SemanticGeometry>> {
-    let cells: Vec<String> = cells.iter().map(|cell| (*cell).to_string()).collect();
-    cad_domain::tolerance_frame_geometries(origin, &cells, height, style, font)
-}
-
-/// Build the frame for text that contains GDT font notation.
-///
-/// The shared domain rule still sizes every cell: a GDT compartment is passed
-/// to it as a same-width placeholder (`X` per drawn character slot), so the
-/// border, dividers and every non-GDT cell are identical to the plain path.
-/// Each placeholder `TEXT` is then replaced by the compartment's parsed runs:
-/// raw non-GDT text entities and vector glyphs for the symbols, anchored at the
-/// placeholder's content position.
-fn frame_geometries_with_gdt(
-    origin: Point3,
-    cells: &[&str],
-    parsed: &[gdt::ParsedCell],
-    height: f64,
-    style: StyleId,
-    font: Option<String>,
-) -> CadResult<Vec<SemanticGeometry>> {
-    let estimate_cells: Vec<String> = cells
-        .iter()
-        .zip(parsed)
-        .map(|(cell, parsed)| {
-            if parsed.has_gdt {
-                parsed.placeholder()
-            } else {
-                (*cell).to_string()
-            }
-        })
-        .collect();
-    let raw = cad_domain::tolerance_frame_geometries(
-        origin,
-        &estimate_cells,
-        height,
-        style,
-        font.clone(),
-    )?;
-    let text_start = cells.len();
-    let mut geometries = Vec::with_capacity(raw.len());
-    for (index, geometry) in raw.into_iter().enumerate() {
-        if index >= text_start && parsed[index - text_start].has_gdt {
-            match geometry {
-                SemanticGeometry::Text { position, .. } => {
-                    let runs = gdt::cell_geometries(
-                        &parsed[index - text_start],
-                        position,
-                        height,
-                        style,
-                        &font,
-                    );
-                    geometries.extend(runs);
-                }
-                other => geometries.push(other),
-            }
-            continue;
-        }
-        geometries.push(geometry);
-    }
-    Ok(geometries)
 }

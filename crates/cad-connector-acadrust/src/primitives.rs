@@ -45,6 +45,7 @@ mod tests {
 mod light_semantics;
 mod polyline_semantics;
 mod profile_extremes;
+mod tolerance_import;
 pub(crate) use light_semantics::light_semantics;
 pub(crate) use polyline_semantics::{
     mline_directions, polyface_index, polyface_mesh_semantics, polygon_mesh_semantics,
@@ -56,3 +57,4 @@ pub(crate) use profile_extremes::{
     mline_arc_cap, mline_geometry, ole2frame_semantics, profile_extremes, section_symbol_semantics,
     underlay_semantics, view_border_semantics,
 };
+pub(crate) use tolerance_import::gdt_tolerance_build;
