@@ -1277,7 +1277,7 @@
 | `STANDARDS` | 部分实现 | 具名拒绝（`standards.unsupported: no CAD standards (DWS) model`）。 |
 | `STATUS` | 完整实现 | base/limits 现在报告真实存储值（`status.limits_base`）或按名声明缺值（`status.not_stored`）；创建/编辑时间与内存仍 `status.not_tracked` |
 | `STLOUT` | 部分实现 | 具名拒绝（`stlout.unsupported: STL export is not implemented`）。 |
-| `STRETCH` | 完整实现 | 交叉矩形、交叉多边形（连续点击、`CONFIRM` 或点回首顶点闭合）与**自由手绘 lasso**（一次拖拽采样、释放闭合并用既有 transient CROSSING 预览）都经工具捕获进入同一条 `StretchPolygon` → `polygon_window` 规划（`stretchWindow` 参数 0/1/2，默认 0）；even-odd 包含、部分包围逐顶点、完全包围整移；圆按圆心、块/文字按插入点；**IMAGE/MASK/TABLE 移动型分类**；环顶点数<3/非有限/零面积/未闭合按名拒绝，取消不写；`MULTILEADER` 整命令拒绝；一条事务/一步撤销 |
+| `STRETCH` | 完整实现 | 交叉矩形、交叉多边形（连续点击、`CONFIRM` 或点回首顶点闭合）与**自由手绘 lasso**（一次拖拽采样、释放闭合并用既有 transient CROSSING 预览）都经工具捕获进入同一条 `StretchPolygon` → `polygon_window` 规划（`stretchWindow` 参数 0/1/2，默认 0）；even-odd 包含、部分包围逐顶点、完全包围整移；圆按圆心、块/文字按插入点；**IMAGE/MASK/TABLE 移动型分类**；环顶点数<3/非有限/零面积/未闭合按名拒绝，取消不写；`MULTILEADER` 整命令拒绝；一条事务/一步撤销；**HATCH 部分拉伸**：非关联 HATCH 折线/直线边环按窗内顶点、整圆按圆心（否则 `hatch_circle_center_outside`）、非 LINE 解析边 `hatch_unsupported`、重建失败 `hatch_rebuild_failed`、关联 HATCH 由 R56 源重建（源未变 `hatch_associated`）、全包围仍整移 |
 | `STYLE` | 已实现 | `NEW <name> [<base>]`/`RENAME <old> <new>`/`DELETE <name>`/`SET <name> <FONT/KEYS/ADDKEY/REMOVEKEY> <value>`/`?`；一条 style-table patch/一步撤销；域 `Style` 只有 name/resource_keys，故只可写这两类字段；无“当前文字样式”会话变量 |
 | `STYLESMANAGER` | 部分实现 | 具名拒绝（`stylesmanager.unsupported`）：本构建无 CTB/STB 打印样式模型。 |
 | `SUBTRACT` | 完整实现 | 后台布尔（C2）：选中 ≥2 个平面或曲面 `AcDb3dSolid` 实体，worker 折叠后一条事务/一步撤销替换为一个实体；曲面操作数参与内核布尔（`nurbs.faces`；无 box / 无精确 pcurve 仍按名拒绝）；无模型器按 `unsupported-runtime: solid-modeler` 拒绝；操作数被编辑则 `Stale`（状态 `solid.boolean_stale`，图纸不变）；布尔运行期间图元创建按 `solid.boolean_busy` 拒绝；布尔结果在提交前校验为单个连通非空壳，多壳/空壳按 `solid.boolean_result_not_single_shell` 拒绝且不写库/不升修订/不退操作数。（第一个实体减其余）。 |
@@ -2262,7 +2262,7 @@
 | 817 | `STANDARDS` | 部分实现 | Manages the association of standards files with drawings. | 具名拒绝（`standards.unsupported: no CAD standards (DWS) model`）。 |
 | 818 | `STATUS` | 完整实现 | Displays drawing statistics, modes, and extents. | base/limits 现在报告真实存储值（`status.limits_base`）或按名声明缺值（`status.not_stored`）；创建/编辑时间与内存仍 `status.not_tracked` |
 | 819 | `STLOUT` | 部分实现 | Stores 3D solids and watertight meshes in a format that can be used with stereolithography apparatus. | 具名拒绝（`stlout.unsupported: STL export is not implemented`）。 |
-| 820 | `STRETCH` | 完整实现 | Stretches objects crossed by a selection window or polygon. | 交叉矩形/多边形/自由手绘 lasso 的**交互捕获**都接线到同一 planner（`stretchWindow` 0/1/2）；even-odd 包含；退化/未闭合环具名拒绝；一条事务/一步撤销；`MULTILEADER` 整命令拒绝。 |
+| 820 | `STRETCH` | 完整实现 | Stretches objects crossed by a selection window or polygon. | 交叉矩形/多边形/自由手绘 lasso 的**交互捕获**都接线到同一 planner（`stretchWindow` 0/1/2）；even-odd 包含；退化/未闭合环具名拒绝；一条事务/一步撤销；`MULTILEADER` 整命令拒绝；**HATCH 部分拉伸**（非关联折线/直线边环按窗内顶点、整圆按圆心、非 LINE 解析边 `hatch_unsupported`、重建失败 `hatch_rebuild_failed`、关联 HATCH 由 R56 源重建/源未变 `hatch_associated`、全包围仍整移）。 |
 | 821 | `-STYLE` | 已实现 | Creates, modifies, or specifies text styles. | `STYLE` 的命令行拼写，同一 grammar/写入路径与边界 |
 | 822 | `STYLE` | 已实现 | Creates, modifies, or specifies text styles. | `NEW <name> [<base>]`/`RENAME <old> <new>`/`DELETE <name>`/`SET <name> <FONT/KEYS/ADDKEY/REMOVEKEY> <value>`/`?`；一条 style-table patch/一步撤销；域 `Style` 只有 name/resource_keys，故只可写这两类字段；无“当前文字样式”会话变量 |
 | 823 | `STYLESMANAGER` | 部分实现 | Displays the Plot Style Manager, where you can revise plot style tables. | 具名拒绝（`stylesmanager.unsupported`）：本构建无 CTB/STB 打印样式模型。 |
@@ -2547,7 +2547,7 @@
 | `SCALETEXT` | 实现 | **选择式**：一个或多个 `TEXT`/`MTEXT`；`scaleTextFactor` 有限 **> 0**，字高乘该值，MTEXT 的 `wrap_width: Some(w)` 同步乘；位置/旋转/对齐/样式逐位保留；混合/非文本整命令拒绝；`1.0` 为具名 no-op；一条事务/一步撤销 |
 | `OFFSET` | 部分 | `LINE` / `CIRCLE` / `ARC` / `LWPOLYLINE`（直线段**与含弧段**，后者 2026-10-28）；`ARC` 与 `CIRCLE` 共用 `\|p−c\|` 半径模型。**弧段同心**（`R' = R − s·sign(sweep)`；`R' <= tol` ⇒ `offset.arc_collapsed`，不删除不混合）；接点 = miter（line/line）/ 最近解析交点（line-circle、circle-circle；0 或两个等距 ⇒ `offset.join_failed`），相切闭式；弧 start/sweep 由接点重导并过 `bulge_arc_geometry`（`offset.arc_mismatch`）；闭合环含 wrap 角、开口弧端不封口。**按名拒绝**：`arc_collapsed`/`join_failed`/`ambiguous_plane`/`arc_mismatch`/`bulge_segment`（只剩非有限或不可构造）/`collapsed`/`non_planar` 与 `ELLIPSE`；**不做**弧段删除与邻居混合；**无全局自交修剪**；弧增长上限 `\|new\| <= \|old\| + π` |
 | `ARRAYRECT` / `ARRAYPOLAR` | 部分 | **独立副本**（非关联，有意偏离）；无 `Path`/`Levels`/`Total`/角度间隔输入/关联编辑；极坐标角度步长 `i·fill/items` 是**我们的规则**（与 AutoCAD 的 `fill/(items−1)` 不同，已测试） |
-| `STRETCH` | 部分 | 恒**交叉窗口**；逐顶点（折线）/控制点（样条）；`TEXT` 与 `MultiLeader` **整命令拒绝**；`HATCH` 部分包围不动 + 诊断；块参照只**刚性平移插入点**、不逐成员拉伸 |
+| `STRETCH` | 部分 | 恒**交叉窗口**；逐顶点（折线）/控制点（样条）；`TEXT` 与 `MultiLeader` **整命令拒绝**；`HATCH` 部分拉伸（折线/直线边环按窗内顶点、整圆按圆心、非 LINE 解析边具名拒绝；关联 HATCH 由 R56 源重建，不双重移动）；块参照只**刚性平移插入点**、不逐成员拉伸 |
 | `ALIGN` | 部分 | **两对点**（平移 + 旋转 + 可选均匀缩放）；无 3 对点 3D 对齐、无非均匀缩放、无「1 对点移动」 |
 | `EXPLODE` | 完整 | **一次一层**；`LWPOLYLINE`→线段+`ARC`、`INSERT`→直接成员（嵌套保持引用）且非均匀放置走可精确表示子集、`Dimension`/`MultiLeader`/`Hatch`/`Compound`→派生显示子项；`EXPLMODE`/`EXPMODE` 会话开关（默认 1）真实门控非均匀 `INSERT`（0 时按 `explode.expmode_off` 写前拒绝）；一条事务/一步撤销 | `TEXT`/`SPLINE`/`SHAPE`/`OPAQUE`/`IMAGE`/`MASK`/`MINSERT`/`XREF`/`Table` 与遗留 `Compound` 键按名拒绝；箭头是 `MESH`；非均匀块中不可精确表示的成员按名拒绝 |
 | `JOIN` | 部分 | **仅**共线首尾相接 `LINE` 或同心相续 `ARC`；折线/样条/圆、需桥接空隙、跨图层/空间 ⇒ 按名拒绝 |
@@ -2650,8 +2650,7 @@
 | `VIEWRES`/`VSCURRENT` 渲染器接线 | **S** | 目前只写会话 token；tessellation/visual-style 效果 NOT IMPLEMENTED / NOT pixel-verified |
 | `SKETCH` 定时采样、`MSTRETCH` 多边形窗口、`MOCORO` 交互 gizmo | **S** | 当前只有 payload/窗口并集/单次变换路径 |
 
-> 其它已知缺口：`MATCHPROP` Settings 子集、`ARRAY` 的 Path/关联编辑、`STRETCH` 的 HATCH
-> 部分拉伸、非均匀缩放与镜像的文字/`MULTILEADER`（域限制，非命令层缺失）。
+> 其它已知缺口：`MATCHPROP` Settings 子集、`ARRAY` 的 Path/关联编辑、非均匀缩放与镜像的文字/`MULTILEADER`（域限制，非命令层缺失）。
 > 3D/实体/约束/表格/点云/渲染/发布类命令整体不在本清单的 2D 优先范围内。
 
 ### 6. 如何复跑这次审计

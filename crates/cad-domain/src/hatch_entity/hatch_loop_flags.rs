@@ -169,6 +169,19 @@ impl HatchPlane {
         add3(self.origin(), add3(scale3(ux, p[0]), scale3(uy, p[1])))
     }
 
+    /// Map a world point into hatch-plane 2D coordinates (the inverse of
+    /// [`Self::to_world`] for points on the hatch plane).
+    ///
+    /// The hatch plane is the OCS frame `origin + normal * elevation`; the
+    /// out-of-plane offset of a world point is discarded by construction, so a
+    /// caller that moves a boundary vertex in a crossing window stays on the
+    /// hatch's own plane (a purely out-of-plane displacement changes nothing).
+    pub fn to_plane(&self, world: Point3) -> [f64; 2] {
+        let (ux, uy, _) = arbitrary_axis(self.normal);
+        let rel = sub3(world, self.origin());
+        [dot3(rel, ux), dot3(rel, uy)]
+    }
+
     /// The world point at the plane origin.
     pub fn world_origin(&self) -> Point3 {
         self.origin()
