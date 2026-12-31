@@ -201,6 +201,29 @@ pub(crate) fn write_xref_definitions(
     out
 }
 
+/// Whether `block_id` is an xref block or a block definition owned by an xref
+/// (the `<xref>$0$...` content namespace).
+///
+/// Such a definition is an attachment record or another file's content, never
+/// a normal `BLOCK_RECORD` that another host record (for example a
+/// `MULTILEADER`'s block content) may name.
+pub(crate) fn is_xref_or_xref_content_block(database: &DrawingDatabase, block_id: BlockId) -> bool {
+    if database.external_reference_for_block(block_id).is_some() {
+        return true;
+    }
+    let Some(metadata) = database.block_metadata(block_id) else {
+        return false;
+    };
+    let name = metadata.name.trim();
+    database
+        .external_references()
+        .filter(|reference| reference.depth == 0)
+        .any(|reference| {
+            let prefix = reference.name.trim();
+            !prefix.is_empty() && name.starts_with(&format!("{prefix}$0$"))
+        })
+}
+
 /// Write one direct external reference, or record a named refusal.
 fn write_one_xref(
     doc: &mut CadDocument,

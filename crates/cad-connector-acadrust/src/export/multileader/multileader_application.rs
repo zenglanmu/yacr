@@ -167,37 +167,67 @@ pub(crate) fn emit_multileader(
                     .to_string(),
             ),
             Some(block_id) => {
-                // The DXF placement is `CONTEXT_DATA 15` (an insertion point)
-                // against the `BLOCK` record's own base point (group `10`), so the
-                // file places the block exactly the way the display does — as long
-                // as the definition's metadata base point is the one the stored
-                // payload used. A disagreement is named, never silent.
-                let definition_base = ctx
-                    .database
-                    .block_metadata(block_id)
-                    .map(|metadata| metadata.base_point);
-                if definition_base != block.base_point {
-                    content_base_point_reasons.push(format!(
-                        "the stored block content base point {:?} differs from the definition's \
-                         metadata base point {definition_base:?}; the display places the block by \
-                         the stored one and the written file places it by the definition's (BLOCK \
-                         group 10), so a reload can move the content",
-                        block.base_point
-                    ));
-                }
-                match super::super::insert::ensure_block_written(doc, block_id, ctx, acc, stack) {
-                    Ok(written) => match doc.block_records.get(&written.name) {
-                        Some(record) => {
-                            content_block_handle = Some(record.handle);
-                            None
+                // Xref blocks are written as xref BLOCK_RECORDs (or, for nested
+                // attachments and xref-owned content, not written as host
+                // definitions at all). None of them is a normal host block a
+                // MULTILEADER's block content may name: keep the old flatten
+                // path with a named refusal instead of pointing the leader at
+                // an xref attachment record.
+                if let Some(reference) = ctx.database.external_reference_for_block(block_id) {
+                    Some(format!(
+                        "external reference '{}' (raw path '{}', status '{}') is written as an \
+                         xref BLOCK_RECORD (or not written at all), not as a normal block \
+                         definition that a MULTILEADER's block content can reference",
+                        reference.name,
+                        reference.raw_path,
+                        reference.status.as_str()
+                    ))
+                } else if super::super::xref_export::is_xref_or_xref_content_block(
+                    ctx.database,
+                    block_id,
+                ) {
+                    Some(
+                        "the block definition belongs to an external reference's content \
+                         namespace (an xref-owned block), not to this drawing's own block \
+                         definitions"
+                            .to_string(),
+                    )
+                } else {
+                    // The DXF placement is `CONTEXT_DATA 15` (an insertion point)
+                    // against the `BLOCK` record's own base point (group `10`), so the
+                    // file places the block exactly the way the display does — as long
+                    // as the definition's metadata base point is the one the stored
+                    // payload used. A disagreement is named, never silent.
+                    let definition_base = ctx
+                        .database
+                        .block_metadata(block_id)
+                        .map(|metadata| metadata.base_point);
+                    if definition_base != block.base_point {
+                        content_base_point_reasons.push(format!(
+                            "the stored block content base point {:?} differs from the \
+                             definition's metadata base point {definition_base:?}; the display \
+                             places the block by the stored one and the written file places it by \
+                             the definition's (BLOCK group 10), so a reload can move the content",
+                            block.base_point
+                        ));
+                    }
+                    match super::super::insert::ensure_block_written(doc, block_id, ctx, acc, stack)
+                    {
+                        Ok(written) => match doc.block_records.get(&written.name) {
+                            Some(record) => {
+                                content_block_handle = Some(record.handle);
+                                None
+                            }
+                            None => Some(format!(
+                                "block '{}' was written without a BLOCK_RECORD",
+                                written.name
+                            )),
+                        },
+                        Err(super::super::insert::BlockWriteError::Refused(reason)) => Some(reason),
+                        Err(super::super::insert::BlockWriteError::Failed(error)) => {
+                            return Err(error)
                         }
-                        None => Some(format!(
-                            "block '{}' was written without a BLOCK_RECORD",
-                            written.name
-                        )),
-                    },
-                    Err(super::super::insert::BlockWriteError::Refused(reason)) => Some(reason),
-                    Err(super::super::insert::BlockWriteError::Failed(error)) => return Err(error),
+                    }
                 }
             }
         };
