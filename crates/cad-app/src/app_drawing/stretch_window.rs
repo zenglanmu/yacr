@@ -99,6 +99,15 @@ pub(super) fn classify_enclosure(
                 .iter()
                 .any(|window| points.iter().all(|point| window.contains_point(*point)))
         }
+        // A hatch's top-level pick bound is `HatchGeometry::local_bounds`, which
+        // is `None` for any bulged loop (a chord box would not contain its arc).
+        // The enclosure test therefore uses the union of the derived display
+        // children's conservative bounds so a full-circle boundary can still be
+        // classified (Full / Partial), not silently skipped as Outside.
+        SemanticGeometry::Hatch(hatch) => match hatch_display_bounds(hatch) {
+            Some((min, max)) => windows.iter().any(|window| window.contains_aabb(min, max)),
+            None => return Enclosure::Outside,
+        },
         // CIRCLE/ELLIPSE/INSERT, bulge polylines and every other kind use the
         // conservative bounds fully-inside **one** window path.
         _ => match union_bounds(items) {
@@ -111,15 +120,52 @@ pub(super) fn classify_enclosure(
         return Enclosure::Full;
     }
     let hits = windows.iter().any(|window| {
-        items
-            .iter()
-            .any(|item| window.hits(&item.geometry, &item.transform))
+        items.iter().any(|item| match &item.geometry {
+            // The top-level hatch pick bounds are `None` for a bulged loop, so
+            // the crossing hit is evaluated on the display children (the same
+            // test box select uses for a compound) instead of the Hatch item.
+            SemanticGeometry::Hatch(hatch) => hatch
+                .display()
+                .iter()
+                .any(|child| window.hits(child, &item.transform)),
+            _ => window.hits(&item.geometry, &item.transform),
+        })
     });
     if hits {
         Enclosure::Partial
     } else {
         Enclosure::Outside
     }
+}
+
+/// The union of the conservative world AABBs of a hatch's derived display
+/// children, or `None` when a child has no computable box.
+///
+/// Boundary polylines carry the exact bulge-arc bounds (`pick_world_bounds` on
+/// a bulged `Polyline`), and the fill mesh / pattern polylines are clipped to
+/// those loops, so the union bounds every drawn hatch pixel without relying on
+/// the top-level `HatchGeometry::local_bounds` (which refuses bulged loops).
+fn hatch_display_bounds(hatch: &HatchGeometry) -> Option<(Point3, Point3)> {
+    let mut acc: Option<(Point3, Point3)> = None;
+    for child in hatch.display() {
+        let (min, max) = pick_world_bounds(child, &Transform3::identity())?;
+        acc = Some(match acc {
+            Some((acc_min, acc_max)) => (
+                Point3 {
+                    x: acc_min.x.min(min.x),
+                    y: acc_min.y.min(min.y),
+                    z: acc_min.z.min(min.z),
+                },
+                Point3 {
+                    x: acc_max.x.max(max.x),
+                    y: acc_max.y.max(max.y),
+                    z: acc_max.z.max(max.z),
+                },
+            ),
+            None => (min, max),
+        });
+    }
+    acc
 }
 
 /// The union of the conservative world AABBs of the visible pick items owned by

@@ -44,6 +44,7 @@ mod associativity;
 mod build_display;
 mod hatch_loop_flags;
 mod new;
+mod stretch;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

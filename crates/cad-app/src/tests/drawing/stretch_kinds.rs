@@ -168,15 +168,45 @@ fn assert_partial_enclosure_is_move_only(
 }
 
 #[test]
-fn stretch_hatch_partial_enclosure_never_moves_it_and_reports_the_reason_once() {
+fn stretch_hatch_partial_enclosure_moves_only_the_in_window_corner_vertex() {
     // A window over the top-right corner of the 4x4 hatch: a crossing hit that is
-    // not a full enclosure. A HATCH is not stretchable, so it must stay put — and
-    // the command must say so exactly once (never a silent move, never the old
-    // duplicate `hatch` + `not_stretchable` pair).
-    assert_partial_enclosure_is_move_only(
-        solid_hatch_geometry(),
-        (point(3.0, 3.0), point(6.0, 6.0)),
-        "hatch",
+    // not a full enclosure. The HATCH boundary loop is a stored polyline, so only
+    // its in-window corner vertex moves and the other vertices stay put (the
+    // declared HATCH partial-stretch rule; a full enclosure still moves as a
+    // whole, pinned by the test below).
+    let (mut app, mut session) = build(vec![ent(1, solid_hatch_geometry(), 0)], Vec::new());
+    let outcome = stretch(
+        &mut app,
+        &mut session,
+        window(point(3.0, 3.0), point(6.0, 6.0)),
+        point(0.0, 0.0),
+        point(10.0, 10.0),
+    )
+    .expect("a partially enclosed hatch stretches its in-window boundary vertex");
+    assert!(
+        outcome.changes.is_some(),
+        "the boundary vertex moved inside the window"
+    );
+    assert_eq!(undo_depth(&app), 1, "one undo step");
+    let SemanticGeometry::Hatch(after) = geometry_of(&app, 1) else {
+        panic!("expected a hatch");
+    };
+    assert_eq!(
+        after.loops()[0].points,
+        vec![[0.0, 0.0], [4.0, 0.0], [14.0, 14.0], [0.0, 4.0]],
+        "only the in-window corner vertex moves; the others stay"
+    );
+    let SemanticGeometry::Polyline { points, .. } = &after.display()[0] else {
+        panic!("the first display child is still the boundary loop");
+    };
+    assert!(
+        near(points[2], p3(14.0, 14.0, 0.0)),
+        "the derived boundary display follows the moved vertex: {points:?}"
+    );
+    assert!(
+        !has_code(&outcome, "drawing.stretch.hatch_no_vertex"),
+        "the vertex moved, so no unchanged diagnostic is reported: {:?}",
+        outcome.diagnostics
     );
 }
 

@@ -823,6 +823,7 @@ mod solids_bool;
 mod spline;
 mod stretch;
 mod stretch_curves;
+mod stretch_hatch;
 mod stretch_insert;
 // `XEDGES`: the stored display-edge extraction (one transaction / one undo).
 mod xedges;

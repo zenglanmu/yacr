@@ -72,10 +72,42 @@ pub(crate) fn stretch_unchanged_diagnostic(entity: EntityId, reason: &str) -> Di
              enclosed, so it is left unchanged",
             entity.0
         ),
-        "hatch" => format!(
-            "STRETCH: hatch {} crosses the window but a HATCH is move-only here (its display is \
-             derived from the boundary loops and the fill); a partial enclosure never moves it, so \
+        // HATCH partial stretch: a boundary loop with no in-window vertex (the
+        // window only crossed the fill/pattern display), a full-circle loop whose
+        // centre is outside the window, a boundary type that cannot be stretched
+        // faithfully, an invalid rebuilt loop set, or an associative hatch whose
+        // source did not change in this command. Each is a named reason, never a
+        // silent no-op or a half-applied boundary.
+        "hatch_no_vertex" => format!(
+            "STRETCH: hatch {} crosses the window but no boundary vertex inside it moved (there is \
+             no in-window boundary vertex, or the displacement has no in-plane component on the \
+             hatch plane; the window may only intersect the fill or pattern display); left \
+             unchanged",
+            entity.0
+        ),
+        "hatch_circle_center_outside" => format!(
+            "STRETCH: hatch {} crosses the window but the centre of its full-circle boundary loop \
+             is outside it; a full-circle boundary cannot be stretched and moves only when its \
+             centre is enclosed, so it is left unchanged",
+            entity.0
+        ),
+        "hatch_unsupported" => format!(
+            "STRETCH: hatch {} crosses the window but its boundary carries analytic source edges \
+             other than LINE (circular/elliptic arc or spline); such a boundary cannot be \
+             stretched faithfully by moving its stored vertices without stale source edges, so \
              it is left unchanged",
+            entity.0
+        ),
+        "hatch_rebuild_failed" => format!(
+            "STRETCH: hatch {} crosses the window but moving its in-window boundary vertex/vertices \
+             does not rebuild a valid hatch (self-intersecting or degenerate loop, or a fill that \
+             cannot be generated); left unchanged",
+            entity.0
+        ),
+        "hatch_associated" => format!(
+            "STRETCH: hatch {} crosses the window but it is associative and none of its source \
+             boundary entities changed in this STRETCH; an associative hatch follows its source \
+             entities and is not moved independently, so it is left unchanged",
             entity.0
         ),
         "image" => format!(

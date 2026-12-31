@@ -152,13 +152,18 @@ impl Application {
                     // derived display is re-synthesized. Autodesk documents
                     // dimensions as stretchable; see `stretched_dimension`.
                     // (Handled by the per-vertex arm above.)
-                    // A hatch follows `compatibility.md`'s existing rule: a
-                    // partial enclosure leaves it unchanged with exactly one
-                    // diagnostic, and a full enclosure moves it as a whole
-                    // (ADR 0018 E). A hatch is never stretched and never moves on a
-                    // partial enclosure, so it cannot drift silently.
+                    // A partially enclosed HATCH stretches its boundary loops:
+                    // vertex/control points inside the crossing window move by
+                    // the displacement (LINE/LWPOLYLINE vertices), a full-circle
+                    // loop moves only when its centre is in the window, and an
+                    // unsupported analytic boundary is refused by name. The
+                    // hatch-specific work is resolved after the other entities
+                    // so an associative hatch can defer to the R56 source
+                    // rebuild when its associated source also changed here
+                    // (never a double move). A fully enclosed hatch still moves
+                    // as a whole through the ordinary `Move` arm.
                     SemanticGeometry::Hatch(_) => {
-                        plan.push((owner, StretchAction::Unchanged("hatch")));
+                        plan.push((owner, StretchAction::HatchStretch));
                     }
                     // Raster images, masks and tables have no per-vertex edit in
                     // this build: move-only, with their own named reason. (Their
@@ -209,6 +214,19 @@ impl Application {
         // translated fails the whole command (never a partial success).
         let mut before_states: Vec<DbEntity> = Vec::new();
         let mut updates: Vec<DbEntity> = Vec::new();
+        // Entity ids whose geometry really changed in this STRETCH batch. The
+        // HATCH pass uses it to detect an associated boundary that the R56
+        // `append_hatch_updates` hook will rebuild.
+        let mut changed: std::collections::BTreeSet<EntityId> = std::collections::BTreeSet::new();
+        // Partial HATCH stretches are resolved after every other entity so the
+        // associated-source check sees whether a source boundary changed.
+        let mut hatch_stretch: Vec<EntityId> = Vec::new();
+        let inside = |point: Point3| windows.iter().any(|window| window.contains_point(point));
+        let shift = |point: Point3| Point3 {
+            x: point.x + translation.x,
+            y: point.y + translation.y,
+            z: point.z + translation.z,
+        };
         for (owner, action) in plan {
             let before = drawing
                 .entity(owner)
@@ -229,23 +247,18 @@ impl Application {
                     after.geometry = geometry;
                     before_states.push(before);
                     updates.push(after);
+                    changed.insert(owner);
                 }
                 StretchAction::Stretch => {
                     // One containment rule for both window kinds, and one
                     // displacement: the per-vertex planner is shared.
-                    let inside =
-                        |point: Point3| windows.iter().any(|window| window.contains_point(point));
-                    let shift = |point: Point3| Point3 {
-                        x: point.x + translation.x,
-                        y: point.y + translation.y,
-                        z: point.z + translation.z,
-                    };
-                    match stretched_geometry(&before.geometry, inside, shift) {
+                    match stretched_geometry(&before.geometry, &inside, &shift) {
                         Ok(geometry) => {
                             let mut after = before.clone();
                             after.geometry = geometry;
                             before_states.push(before);
                             updates.push(after);
+                            changed.insert(owner);
                         }
                         // The window crosses the entity but nothing moved: the
                         // geometry is unchanged plus an explicit diagnostic
@@ -255,9 +268,53 @@ impl Application {
                         }
                     }
                 }
+                StretchAction::HatchStretch => hatch_stretch.push(owner),
                 StretchAction::Unchanged(reason) => {
                     diagnostics.push(stretch_unchanged_diagnostic(owner, reason));
                 }
+            }
+        }
+        // Partial HATCH stretch (declared rule): a non-associative hatch moves
+        // its in-window boundary vertices through the domain helper; an
+        // associative hatch whose source boundary changed in this same batch is
+        // left to the R56 source rebuild (the hatch is NOT added to the batch,
+        // so `append_hatch_updates` adds the rebuilt row in this transaction —
+        // no double displacement); an associative hatch with no changed source
+        // stays intact with a named reason.
+        for owner in hatch_stretch {
+            let before = drawing
+                .entity(owner)
+                .cloned()
+                .ok_or(CadError::StaleResult)?;
+            let stretched = match &before.geometry {
+                SemanticGeometry::Hatch(hatch) => {
+                    if let Some(assoc) = hatch.assoc() {
+                        let source_changed = assoc
+                            .paths()
+                            .iter()
+                            .any(|path| path.boundaries().iter().any(|id| changed.contains(id)));
+                        if source_changed {
+                            // The database hook rebuilds this hatch from its
+                            // post-batch source entities below.
+                            continue;
+                        }
+                        diagnostics.push(stretch_unchanged_diagnostic(owner, "hatch_associated"));
+                        continue;
+                    }
+                    hatch
+                        .stretched_boundaries(&inside, &shift)
+                        .map(|stretched| SemanticGeometry::Hatch(Box::new(stretched)))
+                }
+                _ => Err("not_stretchable"),
+            };
+            match stretched {
+                Ok(geometry) => {
+                    let mut after = before.clone();
+                    after.geometry = geometry;
+                    before_states.push(before);
+                    updates.push(after);
+                }
+                Err(reason) => diagnostics.push(stretch_unchanged_diagnostic(owner, reason)),
             }
         }
 

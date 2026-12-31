@@ -26,11 +26,21 @@
 //!   members are never stretched individually;
 //! * `DIMENSION` definition points inside the window move and the display is
 //!   re-synthesized (Autodesk documents dimensions as stretchable);
-//! * `ELLIPSE`, `HATCH`, `IMAGE`, `MASK` and `TABLE` are move-only: a partial
-//!   enclosure leaves them unchanged with a named diagnostic (HATCH is not
-//!   documented in STRETCH, so it is not invented here; an image/mask/table has
-//!   no per-vertex model in this build; an ellipse's axes cannot be re-derived
-//!   from one in-window point);
+//! * `ELLIPSE`, `IMAGE`, `MASK` and `TABLE` are move-only: a partial enclosure
+//!   leaves them unchanged with a named diagnostic (an image/mask/table has no
+//!   per-vertex model in this build; an ellipse's axes cannot be re-derived from
+//!   one in-window point);
+//! * `HATCH` is partially stretchable (declared rule): boundary loop vertices
+//!   inside the crossing window move by the displacement (LINE/LWPOLYLINE
+//!   vertices; bulges kept), a full-circle loop moves only when its centre is in
+//!   the window, and the derived display (boundary loops, fill, pattern) is
+//!   rebuilt through the domain constructor. An analytic source-edge boundary
+//!   other than LINE (arc/ellipse/spline) is refused by name
+//!   (`drawing.stretch.hatch_unsupported`), a loop set that no longer validates
+//!   is refused (`drawing.stretch.hatch_rebuild_failed`), and an associative
+//!   hatch whose source boundary also changed in the same STRETCH follows the
+//!   R56 source rebuild instead of being moved twice; an associative hatch with
+//!   no changed source is left intact with `drawing.stretch.hatch_associated`;
 //! * `POINT`/`SHAPE` are whole-entity kinds in practice: this build's pick box
 //!   for each is the anchor point itself, so the enclosure classifier can only
 //!   return `Full` (the anchor is inside one window ⇒ the entity moves) or

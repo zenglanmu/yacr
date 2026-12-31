@@ -11,6 +11,11 @@ pub(crate) enum StretchAction {
     /// Partially enclosed `LINE`/`POLYLINE`/`SPLINE`/`ARC`/`DIMENSION`: move only
     /// the in-window vertices, control points, endpoints or definition points.
     Stretch,
+    /// Partially enclosed `HATCH`: stretch the boundary loop vertices inside the
+    /// window (or follow an associative rebuild when an associated source
+    /// changed in the same command); resolved after every other entity so the
+    /// associated-source check sees the post-stretch geometry.
+    HatchStretch,
     /// Partially enclosed, not stretchable: unchanged plus the named diagnostic
     /// (the stable `drawing.stretch.<reason>` suffix).
     Unchanged(&'static str),
