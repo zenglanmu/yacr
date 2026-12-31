@@ -11,6 +11,9 @@
 //! * one **`LINE` divider** per internal compartment boundary;
 //! * one **`TEXT`** per compartment, vertically centred and left-padded inside
 //!   its cell (left/baseline would sit on the bottom edge).
+//! * for a GDT symbol in the compartment text, one or more **vector glyph**
+//!   primitives (`LINE`/`ARC`/`CIRCLE`/`POLYLINE`) in the symbol's character
+//!   slot, replacing its text run (the remaining plain text runs stay `TEXT`).
 //!
 //! That is a faithful *drawing* of a feature-control frame, but it is not an
 //! associative tolerance object: `TEXTEDIT` edits the individual cell text and
@@ -24,6 +27,20 @@
 //! is the typed frame text. The text splits on `|` into compartments, e.g.
 //! `TOLERANCE 0 0 "|0.05|A|B"` produces four cells. There is no
 //! orientation/rotation input, so the frame is axis-aligned on the world XY plane.
+//!
+//! The cell text accepts AutoCAD's GDT-font notation for the `gdt.shx` symbols:
+//! `{\Fgdt;j}`, `\Fgdt;j` (a bare font switch lasts to the end of the
+//! compartment), `{\fGDT.SHX;b}` and nested `{...}` groups. The DXF MTEXT
+//! escapes `\\`, `\{` and `\}` are literal (so `{\\Fgdt;j}` is text, not a
+//! symbol), and non-GDT markup (`%%d`, `\P`, font/height codes, ...) is passed
+//! to the ordinary text renderer unchanged. Each GDT character is mapped by
+//! the acadrust 0.7.0 `gdt_symbols` table (`a` angularity, `b` perpendicularity,
+//! `c` flatness, `d` surface profile, `e` circularity, `f` parallelism,
+//! `g` cylindricity, `h` circular runout, `i` symmetry, `j` position, `k` line
+//! profile, `l` LMC, `m` MMC, `n` diameter, `p` projected tolerance zone,
+//! `r` concentricity, `s` RFS, `t` total runout, `u` straightness) and drawn as
+//! a deterministic vector glyph, so it does not depend on a `gdt.shx` font being
+//! installed.
 //!
 //! The cell width and row height use the same declared estimate the importer's
 //! frame uses — width `chars · height · 0.62 + height`, row height
@@ -41,9 +58,10 @@
 //! * `tolerance.text_too_long` — more than the shared
 //!   [`MAX_TOOL_TEXT_CHARS`] characters;
 //! * `tolerance.text_control` — a control character (including a line break);
-//! * `tolerance.gdt_symbol` — the DXF GDT-font notation (`{\Fgdt;…}`); this
-//!   build has no GDT symbol-font interpreter, so it refuses instead of drawing
-//!   the escape literally;
+//! * `tolerance.gdt_symbol` — a character inside the GDT font that has no
+//!   `gdt.shx` symbol in this build (for example `q` or uppercase `A`); the
+//!   message names the character and its code point instead of dropping it or
+//!   falling back to a plain letter;
 //! * `tolerance.multiline` — the DXF `^J` multi-row separator; this command
 //!   builds one single-row frame;
 //! * `tolerance.dxf_separator` — the DXF `%%v` cell separator; the typed command
@@ -57,17 +75,19 @@
 //! The decomposition itself is a faithful drawing, but the **cell grammar** is
 //! not the full feature-control-frame grammar: AutoCAD's dialog has two
 //! tolerance slots, three datum slots, a projected-zone height and a datum
-//! identifier, and the source text uses GDT symbol font escapes and `%%v`
-//! separators. This command supports one single-row frame of up to six plain-text
-//! `|`-separated cells and refuses the DXF notation by name. The composite
-//! `AcDbFcf` entity class is also not modelled (declared representation choice),
-//! but the grammar/limit gap above is real, so the command remains **partial**
-//! until a GDT symbol grammar (or a documented plain-text equivalent) is
-//! implemented.
+//! identifier, and the source text uses `%%v` separators and `^J` multi-row
+//! breaks. This command supports one single-row frame of up to six `|`-separated
+//! cells, maps the known GDT font symbols to vector glyphs, and refuses `%%v`,
+//! `^J` and unknown GDT characters by name. The composite `AcDbFcf` entity class
+//! is also not modelled (declared representation choice), and the cell width is
+//! still the declared character-count estimate rather than exact glyph metrics,
+//! so the command remains **partial**.
 
 use super::*;
 use crate::draw_tool::ToolParameter;
 use cad_domain::{Point3, SemanticGeometry, StyleId};
+
+mod gdt;
 
 /// The compartment cap of one frame. A feature-control frame has at most the
 /// symbol, the tolerance, three datums and one optional extra cell; a longer
@@ -124,13 +144,6 @@ impl Application {
                  compartments are separated by `|`",
             ));
         }
-        if payload.text.contains("{\\Fgdt;") {
-            return Err(invalid(
-                "gdt_symbol",
-                "the DXF GDT-font notation (`{\\Fgdt;…}`) is not rendered by this build; type the \
-                 symbol as plain text instead",
-            ));
-        }
         if payload.text.contains("^J") {
             return Err(invalid(
                 "multiline",
@@ -177,6 +190,11 @@ impl Application {
                 ),
             ));
         }
+        let parsed_cells: Vec<gdt::ParsedCell> = cells
+            .iter()
+            .map(|cell| gdt::parse_cell(cell))
+            .collect::<CadResult<Vec<_>>>()?;
+        let has_gdt = parsed_cells.iter().any(|cell| cell.has_gdt);
         let (style, font) = {
             let document = self
                 .workspace
@@ -185,7 +203,22 @@ impl Application {
                 .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
             resolve_created_text_style(document.drawing.as_ref(), session)
         };
-        let geometries = frame_geometries(payload.origin, &cells, height, style, font)?;
+        let geometries = if has_gdt {
+            frame_geometries_with_gdt(payload.origin, &cells, &parsed_cells, height, style, font)?
+        } else {
+            frame_geometries(payload.origin, &cells, height, style, font)?
+        };
+        let dividers = cells.len().saturating_sub(1);
+        let text_rows = geometries
+            .iter()
+            .filter(|geometry| matches!(*geometry, SemanticGeometry::Text { .. }))
+            .count();
+        let symbol_primitives = geometries.len().saturating_sub(1 + dividers + text_rows);
+        let symbol_note = if symbol_primitives == 0 {
+            String::new()
+        } else {
+            format!(" + {symbol_primitives} GDT symbol primitive(s)")
+        };
         let mut outcome =
             self.commit_new_entities(session, command, geometries, "create tolerance")?;
         outcome.diagnostics.push(Diagnostic {
@@ -193,10 +226,9 @@ impl Application {
             code: "tolerance.representation".into(),
             message: format!(
                 "TOLERANCE: built a feature-control frame from separate entities (1 border \
-                 polyline + {} divider line(s) + {} TEXT row(s)) on the active layer; this build \
+                 polyline + {dividers} divider line(s) + {text_rows} TEXT row(s){symbol_note}) on \
+                 the active layer; this build \
                  stores no single AcDbFcf tolerance object",
-                cells.len().saturating_sub(1),
-                cells.len()
             ),
         });
         Ok(outcome)
@@ -217,4 +249,62 @@ fn frame_geometries(
 ) -> CadResult<Vec<SemanticGeometry>> {
     let cells: Vec<String> = cells.iter().map(|cell| (*cell).to_string()).collect();
     cad_domain::tolerance_frame_geometries(origin, &cells, height, style, font)
+}
+
+/// Build the frame for text that contains GDT font notation.
+///
+/// The shared domain rule still sizes every cell: a GDT compartment is passed
+/// to it as a same-width placeholder (`X` per drawn character slot), so the
+/// border, dividers and every non-GDT cell are identical to the plain path.
+/// Each placeholder `TEXT` is then replaced by the compartment's parsed runs:
+/// raw non-GDT text entities and vector glyphs for the symbols, anchored at the
+/// placeholder's content position.
+fn frame_geometries_with_gdt(
+    origin: Point3,
+    cells: &[&str],
+    parsed: &[gdt::ParsedCell],
+    height: f64,
+    style: StyleId,
+    font: Option<String>,
+) -> CadResult<Vec<SemanticGeometry>> {
+    let estimate_cells: Vec<String> = cells
+        .iter()
+        .zip(parsed)
+        .map(|(cell, parsed)| {
+            if parsed.has_gdt {
+                parsed.placeholder()
+            } else {
+                (*cell).to_string()
+            }
+        })
+        .collect();
+    let raw = cad_domain::tolerance_frame_geometries(
+        origin,
+        &estimate_cells,
+        height,
+        style,
+        font.clone(),
+    )?;
+    let text_start = cells.len();
+    let mut geometries = Vec::with_capacity(raw.len());
+    for (index, geometry) in raw.into_iter().enumerate() {
+        if index >= text_start && parsed[index - text_start].has_gdt {
+            match geometry {
+                SemanticGeometry::Text { position, .. } => {
+                    let runs = gdt::cell_geometries(
+                        &parsed[index - text_start],
+                        position,
+                        height,
+                        style,
+                        &font,
+                    );
+                    geometries.extend(runs);
+                }
+                other => geometries.push(other),
+            }
+            continue;
+        }
+        geometries.push(geometry);
+    }
+    Ok(geometries)
 }
