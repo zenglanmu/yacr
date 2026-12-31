@@ -161,6 +161,8 @@ pub use app_wblock::{
     wblock_argument_reason, wblock_block_name_reason, wblock_path_format, WBlockFormat,
     WBlockOutput,
 };
+// Typed `SPLINEDIT <option>`: bounded NURBS edits of one selected SPLINE.
+mod app_splinedit;
 // The Wave 5 extended-command handlers (attribute/xref token+reports+refusals).
 mod app_extended_attrs5;
 mod app_extended_refusals5;
@@ -385,12 +387,12 @@ pub use command_payload::{
     RotatedLinearDimensionCommand, SceneCommand, SectionCommand, SelectSimilarSettings,
     SelectionApply, SelectionOperator, SelectionPredicate, SelectionProperty, SelectionScope,
     SelectionToolPayload, SetByLayerSettings, ShapeCommand, SheetFormat, SketchChamferInput,
-    SlotCenterMode, SlotInput, SolidPrimitiveCommand, StretchPolygonCommand, StyleTableCommand,
-    StyleTableKind, StyleTableOp, SysVarAssignment, SysVarDialogCommand, SysVarMonitorAction,
-    TCircleCommand, TCircleSizeMode, TCountCommand, TableCreateCommand, TableEditCommand,
-    Text3dInput, TextAlignAxis, TextAlignCommand, TextAlignEdge, TextAlignSpacing,
-    TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode, TextFitCommand, TextMaskKind,
-    TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
+    SlotCenterMode, SlotInput, SolidPrimitiveCommand, SplineEditCommand, StretchPolygonCommand,
+    StyleTableCommand, StyleTableKind, StyleTableOp, SysVarAssignment, SysVarDialogCommand,
+    SysVarMonitorAction, TCircleCommand, TCircleSizeMode, TCountCommand, TableCreateCommand,
+    TableEditCommand, Text3dInput, TextAlignAxis, TextAlignCommand, TextAlignEdge,
+    TextAlignSpacing, TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode, TextFitCommand,
+    TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
     Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand, ViewRangeCommand,
     WBlockCommand, WBlockMode, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
     XrefAttachSpec, XrefRuntimeAction, XrefRuntimeCommand,

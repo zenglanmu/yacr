@@ -237,6 +237,7 @@ mod find_match_case;
 mod find_mtext;
 mod flip;
 mod guides;
+mod splinedit;
 mod wblock;
 mod wblock_modes;
 // Run-time lookup for the third-party SHX faces (never `include_bytes!`).

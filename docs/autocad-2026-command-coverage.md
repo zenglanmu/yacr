@@ -1271,7 +1271,7 @@
 | `SPELL` | 部分实现 | 具名拒绝（`spell.unsupported`）：无拼写检查词典/模型。 |
 | `SPHERE` | 完整实现 | 显式两点 + typed Diameter/2P（2P 保留自身 z）→ `AcDb3dSolid`；一条事务/一步撤销；交互提示属 ADR 全局范围。 |
 | `SPLINE` | 已实现 | fit 点法 + **CV 法**（degree 2/3，显式或简写 knots/weights）；`Close`/`Tangency`/`Knots` 参数化/`Object` 未建模 |
-| `SPLINEDIT` | 部分实现 | 具名拒绝（`splinedit.unsupported`）：无 NURBS 编辑面。 |
+| `SPLINEDIT` | 部分实现 | typed 有界 NURBS 编辑：当前选择恰为一个可直接寻址的模型空间 `SPLINE`（纸面/块成员/子元素/多选/非 SPLINE 按名拒绝）；支持 `MOVE <index> <x> <y> [<z>]`（移动控制点，闭合样条的端点控制点按 `closed_endpoint` 拒绝）、`ADD <index> [<x> <y> [<z>]]`（Boehm 精确节点插入，曲线不变；给坐标时放入新控制点，形状随之改变）、`DELETE <index>`（移除控制点及其配对节点 `index+degree+1`，剩余点数 < degree+1 按 `too_few_control_points` 拒绝，闭合样条须先 `OPEN`）、`CLOSE`（末控制点移到首控制点并置 `closed`，需 clamped 且未闭合，否则 `already_closed`/`not_clamped`）、`OPEN`（clamped 且端点重合时删去末重复控制点与末节点以裁掉闭合跨；仅标志闭合时清标志；需 clamped 且已闭合）、`REVERSE`（反转控制点/权重/节点 `k'=k_min+k_max−k`，同一曲线反向）、`WEIGHT <index> <w>`（w 有限且 > 0；权重全 1 简写写为显式）。每条成功编辑一条事务/一步撤销/对称 redo，保持实体 id/layer/space/draw_order；拒绝或空操作零写入。裸 `SPLINEDIT` 按 `splinedit.argument` 拒绝（无交互提示）；`ELEVATE` 与 `FIT`（fit data 编辑）仍为 `splinedit.unsupported`。 |
 | `SPOTLIGHT` | 部分实现 | 具名拒绝（`spotlight.unsupported: no 3D light model`）。 |
 | `SSX` | 部分实现 | Express **筛选表构建器**（不是 SELECTSIMILAR）：`BLOCK`/`COLOR`/`ENTITY`/`LAYER`/`LTYPE`/`STYLE`/`FLAG`/`PICK`/`CLEAR`，单值覆盖/移除；`FLAG` 是 DXF 组 66 attributes-follow（带属性值的 INSERT，含 `Compound` 递归，模板 seed 读取同一谓词）；模板来自当前选择；仅当前空间；替换选择；只读 | `THICKNESS`/`VECTOR` 仍未建模（实体厚度/挤出矢量）⇒ `ssx.thickness_not_modelled`/`ssx.vector_not_modelled` 具名拒绝；无 Previous 选择集，映射为替换当前选择 |
 | `STANDARDS` | 部分实现 | 具名拒绝（`standards.unsupported: no CAD standards (DWS) model`）。 |
@@ -2256,7 +2256,7 @@
 | 811 | `SPELL` | 部分实现 | Checks spelling in a drawing. | 具名拒绝（`spell.unsupported`）：无拼写检查词典/模型。 |
 | 812 | `SPHERE` | 完整实现 | Creates a 3D solid sphere. | 完整实现：显式两点 + typed Diameter/2P（2P 保留自身 z）→ `AcDb3dSolid`；一条事务/一步撤销；交互提示属 ADR 全局范围。 |
 | 813 | `SPLINE` | 已实现 | Creates a smooth curve that passes through or near a set of fit points, or that is defined by the vertices in a control frame. | fit 点法 + **CV 法**（degree 2/3，显式或简写 knots/weights）；`Close`/`Tangency`/`Knots` 参数化/`Object` 未建模 |
-| 814 | `SPLINEDIT` | 部分实现 | Modifies the parameters of a spline or converts a spline-fit polyline to a spline. | 具名拒绝（`splinedit.unsupported`）：无 NURBS 编辑面。 |
+| 814 | `SPLINEDIT` | 部分实现 | Modifies the parameters of a spline or converts a spline-fit polyline to a spline. | typed 有界 NURBS 编辑（同上方命令索引 `SPLINEDIT` 行）：`MOVE`/`ADD`/`DELETE`/`CLOSE`/`OPEN`/`REVERSE`/`WEIGHT`，一条事务/一步撤销，保持实体身份；裸命令 `splinedit.argument`，`ELEVATE`/`FIT` 仍 `splinedit.unsupported`；仅模型空间顶层 SPLINE，无交互提示与样条拟合多段线转换。 |
 | 815 | `SPOTLIGHT` | 部分实现 | Creates a spotlight that emits a directional cone of light. | 具名拒绝（`spotlight.unsupported: no 3D light model`）。 |
 | 816 | `SSX` | 部分实现 | Creates a selection set based on a selected object. | Express **筛选表构建器**（不是 SELECTSIMILAR）：`BLOCK`/`COLOR`/`ENTITY`/`LAYER`/`LTYPE`/`STYLE`/`PICK`/`CLEAR`，单值覆盖/移除；模板来自当前选择；仅当前空间；替换选择；只读；**`FLAG`/`THICKNESS`/`VECTOR` 未建模**（实体标志位/厚度/挤出）⇒ 具名拒绝 |
 | 817 | `STANDARDS` | 部分实现 | Manages the association of standards files with drawings. | 具名拒绝（`standards.unsupported: no CAD standards (DWS) model`）。 |

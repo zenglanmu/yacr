@@ -674,4 +674,9 @@ pub enum CommandPayload {
     /// them through the host named-file channel. The payload-free (bare) form
     /// keeps the stable `wblock.unsupported` refusal.
     WBlock(Box<WBlockCommand>),
+    /// `SPLINEDIT <option>`: one typed NURBS edit of the single selected
+    /// model-space SPLINE (Work-only). The bare selector keeps the
+    /// `splinedit.argument` refusal; `ELEVATE`/`FIT` keep
+    /// `splinedit.unsupported`.
+    SplineEdit(SplineEditCommand),
 }

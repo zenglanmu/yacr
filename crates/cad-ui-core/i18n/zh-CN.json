@@ -1926,7 +1926,7 @@
   "draw.kind.dashbreplace": "替换块命令行形式（-BREPLACE）",
   "draw.kind.dashbreplace.hint": "BREPLACE 暂不可用：需要两个块定义；当前版本没有块替换编辑器。",
   "draw.kind.splinedit": "编辑样条（SPLINEDIT）",
-  "draw.kind.splinedit.hint": "SPLINEDIT 暂不可用：当前版本没有 NURBS 编辑面。",
+  "draw.kind.splinedit.hint": "SPLINEDIT 通过键入选项编辑当前选中的单个 SPLINE：MOVE <索引> <x> <y> [<z>]（移动控制点）、ADD <索引> [<x> <y> [<z>]]（用精确节点插入加入控制点；给出坐标时把新控制点放到该处）、DELETE <索引>、CLOSE、OPEN、REVERSE 以及 WEIGHT <索引> <w>（有理样条）。每次编辑为一条事务/一步撤销，保持实体 id、图层、空间与绘制顺序；拒绝或空操作不写任何数据。ELEVATE 与 FIT DATA 编辑暂不可用；交互式提示暂不可用。",
   "draw.kind.mledit": "编辑多线（MLEDIT）",
   "draw.kind.mledit.hint": "MLEDIT 暂不可用：当前版本没有多线连接/封口编辑模型。",
   "draw.kind.dashmledit": "编辑多线命令行形式（-MLEDIT）",

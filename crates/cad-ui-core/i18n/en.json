@@ -1926,7 +1926,7 @@
   "draw.kind.dashbreplace": "Replace block, command line (-BREPLACE)",
   "draw.kind.dashbreplace.hint": "BREPLACE is not available: it needs two block definitions; this version has no block-replace editor.",
   "draw.kind.splinedit": "Edit spline (SPLINEDIT)",
-  "draw.kind.splinedit.hint": "SPLINEDIT is not available: this version has no NURBS edit surface.",
+  "draw.kind.splinedit.hint": "SPLINEDIT edits one selected SPLINE through typed options: MOVE <index> <x> <y> [<z>] (move a control point), ADD <index> [<x> <y> [<z>]] (insert a control point by exact knot insertion; with coordinates the new point is placed there), DELETE <index>, CLOSE, OPEN, REVERSE and WEIGHT <index> <w> (rational splines). Each edit is one transaction / one undo step and keeps the entity id, layer, space and draw order; a refused or unchanged request writes nothing. ELEVATE and FIT DATA edits are not available; the interactive prompts are not available.",
   "draw.kind.mledit": "Edit multiline (MLEDIT)",
   "draw.kind.mledit.hint": "MLEDIT is not available: this version has no MLINE join/cap edit model.",
   "draw.kind.dashmledit": "Edit multiline, command line (-MLEDIT)",

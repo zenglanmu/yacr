@@ -229,7 +229,7 @@ test('round-45 curtain grid is host-admitted, catalogued, BIM-owned and in the a
     `${ROW.id} shares the architecture grammar row`,
   );
   assert.equal(ARGUMENT_COMMANDS.CURTAINGRID.requiresArgument, true, 'CURTAINGRID requires an argument');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 432, 'the argument table now has 432 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 433, 'the argument table now has 433 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYVIEW');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'CURTAINGRID');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLIONH');

@@ -542,6 +542,12 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // interactive prompts are not implemented).
     "WBLOCK",
     "-WBLOCK",
+    // `SPLINEDIT <option>` (Round 58): bounded typed NURBS edits of the single
+    // selected model-space SPLINE (`MOVE`/`ADD`/`DELETE`/`CLOSE`/`OPEN`/
+    // `REVERSE`/`WEIGHT`); the bare selector keeps its `splinedit.argument`
+    // refusal (no in-command prompt) and `ELEVATE`/`FIT` keep
+    // `splinedit.unsupported`.
+    "SPLINEDIT",
     // `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>` and the
     // typed `DIMJOGGED` forms: real arc-length / jogged large-radius
     // dimensions (the bare DIMARC is the selection form; a bare DIMJOGGED is
