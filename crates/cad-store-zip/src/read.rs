@@ -149,6 +149,7 @@ mod tests {
             TableKind::GlobalParameters,
             TableKind::KeynoteLibrary,
             TableKind::ProjectInfo,
+            TableKind::Georeference,
         ];
         let mut paths = std::collections::BTreeSet::new();
         for kind in kinds {
@@ -214,6 +215,7 @@ mod tests {
                 TableKind::GlobalParameters => "GlobalParameters",
                 TableKind::KeynoteLibrary => "KeynoteLibrary",
                 TableKind::ProjectInfo => "ProjectInfo",
+                TableKind::Georeference => "Georeference",
             };
             assert_eq!(name, format!("{kind:?}"));
             let path = table_entry(kind);
@@ -280,6 +282,7 @@ mod drawing_view_rotations_gate;
 mod feature_history_loft_closed_gate;
 mod feature_history_opening_gate;
 mod feature_history_sweep_settings_gate;
+mod georeference_gate;
 mod global_parameters_gate;
 mod keynote_library_gate;
 mod max_entry_bytes;

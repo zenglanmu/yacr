@@ -610,4 +610,15 @@
 /// source had one, so an ordinary attribute keeps its minor-14 payload; a
 /// pre-116 reader would refuse the unknown key, so the read gate refuses a
 /// lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 116;
+///
+/// `117` adds `tables/georeference.json`: one object row carrying the
+/// document's model-space georeference (`GeoData` from an imported DWG/DXF):
+/// the CRS kind/name/EPSG/unit/axes/WKT, the raw coordinate-system definition,
+/// the design/reference points, north/up directions, unit codes/scales, scale
+/// estimation, user scale factor, sea-level correction/elevation and the
+/// coordinate-projection radius. The writer emits the table only when the
+/// document actually holds a georeference, so a document without one keeps its
+/// lower minor. A pre-117 reader does not model the table and would silently
+/// drop the saved georeference, so the read gate refuses a lower-minor archive
+/// carrying it.
+pub const FORMAT_MINOR: u32 = 117;

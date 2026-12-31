@@ -11,7 +11,7 @@ use super::*;
 /// `cad-db`, and `check-architecture.py` forbids this crate from editing it), so
 /// the reverse map is written out and a table missing from it is refused by
 /// [`unknown_live_entry`] rather than silently dropped.
-pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 58] = [
+pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 59] = [
     (TableKind::Layers, "tables/layers.json"),
     (TableKind::Layouts, "tables/layouts.json"),
     (TableKind::Styles, "tables/styles.json"),
@@ -137,4 +137,7 @@ pub(crate) const TABLE_ENTRIES: [(TableKind, &str); 58] = [
     // Document-level project information (minor 114). Opaque rows here:
     // `cad-db` owns the one-object-row shape and field validation.
     (TableKind::ProjectInfo, "tables/project-info.json"),
+    // Document-level georeference (minor 117). Opaque rows here: `cad-db` owns
+    // the one-object-row shape, the coordinate-system fields and validation.
+    (TableKind::Georeference, "tables/georeference.json"),
 ];

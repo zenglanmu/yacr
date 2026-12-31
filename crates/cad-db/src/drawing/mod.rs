@@ -34,6 +34,7 @@ mod document_times;
 mod edit;
 mod field;
 mod file_settings;
+mod georeference;
 mod global_parameters;
 mod group;
 mod guide;

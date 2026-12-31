@@ -23,6 +23,7 @@ mod dxf;
 mod fields_static;
 mod format_report;
 mod geomapimage;
+mod georeference;
 mod hatch;
 mod hatch_assoc;
 mod hatch_boundary_arcs;

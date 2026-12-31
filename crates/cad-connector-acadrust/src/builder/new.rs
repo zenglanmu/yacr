@@ -167,6 +167,7 @@ impl<'a> ImporterBuilder<'a> {
         self.read_point_display_style();
         self.read_max_act_viewports();
         self.read_layer_settings();
+        self.read_georeference();
         self.report_format_fidelity();
         let object_xdata = self.read_object_xdata();
         let units = self.read_units();
@@ -310,6 +311,27 @@ impl<'a> ImporterBuilder<'a> {
     pub(crate) fn read_layer_settings(&mut self) {
         if !self.acad.header.retain_xref_visibility {
             self.builder.set_retain_xref_visibility(false);
+        }
+    }
+
+    /// Carry the model-space GEODATA georeference into the database.
+    ///
+    /// A drawing without a GEODATA object stores no georeference (no table).
+    /// An unsupported coordinate type or an unparseable field is reported by
+    /// name as an `import.geodata.*` diagnostic (completeness `Partial`) and
+    /// only the parsed fields are stored; nothing is guessed.
+    pub(crate) fn read_georeference(&mut self) {
+        let Some(georeference) =
+            crate::georeference::read_georeference(self.acad, &mut self.diagnostics)
+        else {
+            return;
+        };
+        if let Err(error) = self.builder.set_georeference(Some(georeference)) {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: "import.geodata.invalid".into(),
+                message: format!("the model-space GEODATA was not stored: {error}"),
+            });
         }
     }
 
