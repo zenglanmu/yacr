@@ -74,6 +74,7 @@
   font-family: var(--font-ui);
   font-size: 11.5px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .text-style__layout {
   display: grid;
@@ -151,7 +152,13 @@
   font-family: var(--font-ui);
   font-size: 11.5px;
 }
+.text-style__filter { min-width: 0; }
 .text-style__filter select:disabled { opacity: .7; }
+.text-style .ui-button,
+.text-style .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
 .text-style__preview-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .text-style__preview {
   display: flex;
@@ -180,6 +187,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
   padding: 6px 7px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -189,6 +197,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   color: var(--text-dim);
   font-family: var(--font-ui);
   font-size: 10.5px;
@@ -226,7 +235,7 @@
   color: var(--text-dim);
   font-size: 11px;
 }
-.text-style__confirm span { flex: 1 1 100%; min-width: 0; }
+.text-style__confirm span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
 .text-style__detail-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .text-style__detail-head .text-style__section {
   min-width: 0;
@@ -270,15 +279,18 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  min-height: 22px;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
 }
+.text-style__pending-check span { min-width: 0; overflow-wrap: anywhere; }
 .text-style__pending-check input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
 .text-style__field-label {
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
+  overflow-wrap: anywhere;
 }
 .text-style__pending-input {
   width: 100%;
@@ -292,6 +304,11 @@
   font-family: var(--font-ui);
   font-size: 11.5px;
   opacity: .8;
+}
+.text-style__pending-field select.text-style__pending-input {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .text-style__pending-field[data-field="useBigFont"],
 .text-style__pending-check[data-field="useBigFont"],
@@ -311,6 +328,7 @@
 .text-style__resources > summary {
   cursor: pointer;
   user-select: none;
+  min-height: 22px;
 }
 .text-style__resources[open] {
   padding-bottom: 6px;

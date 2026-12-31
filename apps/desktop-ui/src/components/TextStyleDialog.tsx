@@ -63,6 +63,38 @@ export interface TextStyleDialogProps {
 
 type InlineMode = 'none' | 'new' | 'rename' | 'delete';
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+/** Keep Tab inside the modal card; Shift+Tab from the first control wraps. */
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const activeElement = document.activeElement;
+  const inside = activeElement !== null && node.contains(activeElement);
+  if (event.shiftKey && (!inside || activeElement === first)) {
+    event.preventDefault();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || activeElement === last)) {
+    event.preventDefault();
+    first.focus({ preventScroll: true });
+  }
+}
+
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
@@ -133,7 +165,7 @@ function FieldControl({
           value={current}
           disabled={fieldDisabled}
           aria-label={label}
-          title={title}
+          title={current.length > 0 ? current : title}
           onChange={event => onChange(field.id, event.target.value)}
         >
           <option value="">{t('text_style.fonts.none')}</option>
@@ -144,6 +176,7 @@ function FieldControl({
       </label>
     );
   }
+  const text = String(value ?? '');
   return (
     <label className="text-style__pending-field" data-field={field.id}>
       <span className="text-style__field-label">{label}</span>
@@ -152,12 +185,12 @@ function FieldControl({
         className="text-style__pending-input"
         type="text"
         inputMode={field.kind === 'number' ? 'decimal' : 'text'}
-        value={String(value ?? '')}
+        value={text}
         autoComplete="off"
         spellCheck={false}
         disabled={fieldDisabled}
         aria-label={label}
-        title={title}
+        title={text.length > 0 ? text : title}
         onChange={event => onChange(field.id, event.target.value)}
       />
     </label>
@@ -188,7 +221,8 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   const dialogRef = useRef<HTMLElement | null>(null);
   const newNameRef = useRef<HTMLInputElement | null>(null);
   const renameNameRef = useRef<HTMLInputElement | null>(null);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const loading = shell.status?.loading === true;
+  const hasDocument = Boolean(shell.status?.documentLabel) && !loading;
 
   const visibleStyles = useMemo(
     () => filterTextStyleRows(styles, listFilter),
@@ -207,6 +241,14 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   const fields = draft ?? textStyleDraft(selectedStyle);
   const plan = selectedStyle ? textStyleApplyPlan(selectedStyle, fields, keys) : null;
   const currentPlan = textStyleSetCurrentPlan(selectedStyle?.name ?? null, current);
+
+  // A write in flight keeps the dialog open: Apply/New/Rename/Delete and the
+  // field controls are disabled while busy, so Escape, the backdrop and the
+  // Close/Cancel buttons must not dismiss the dialog behind the same lock.
+  function requestClose(): void {
+    if (busy) return;
+    onClose();
+  }
 
   useEffect(() => {
     const pending = pendingRef.current;
@@ -249,20 +291,27 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
       ?? root?.querySelector<HTMLElement>('button:not(:disabled)');
     target?.focus?.({ preventScroll: true });
     return () => {
-      if (previous && typeof previous.focus === 'function') previous.focus({ preventScroll: true });
+      if (previous && previous.isConnected && typeof previous.focus === 'function') {
+        previous.focus({ preventScroll: true });
+      }
     };
   }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.isComposing) return;
+      if (event.key !== 'Escape') {
+        if (event.key === 'Tab') trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      requestClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [busy, onClose]);
 
   async function run(line: string | null, pendingName: string | null = null): Promise<boolean> {
     if (line === null) {
@@ -389,9 +438,15 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
   }
 
   const disabled = busy || !hasDocument;
-  const setCurrentTitle = currentPlan.reasonKey !== null
-    ? t(currentPlan.reasonKey)
-    : (currentPlan.command ?? t('text_style.set_current'));
+  const setCurrentTitle = busy
+    ? t('linux.busy')
+    : currentPlan.reasonKey !== null
+      ? t(currentPlan.reasonKey)
+      : (currentPlan.command ?? t('text_style.set_current'));
+  const busyTitle = busy ? t('linux.busy') : undefined;
+  const notReadyTitle = !hasDocument
+    ? t(loading ? 'field.loading' : 'text_style.no_document')
+    : undefined;
 
   const resourceKeysPanel = selectedStyle && plan ? (
     <details className="text-style__resources">
@@ -408,6 +463,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                   icon="close"
                   size="xs"
                   label={t('text_style.remove_key')}
+                  title={busy ? t('linux.busy') : t('text_style.remove_key')}
                   disabled={disabled}
                   onClick={() => removeKey(key)}
                 />
@@ -433,17 +489,22 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
               addKey();
             }}
           />
-          <Button size="xs" icon="plus" iconSize={13} disabled={disabled} onClick={addKey}>
+          <Button
+            size="xs"
+            icon="plus"
+            iconSize={13}
+            disabled={disabled}
+            title={disabled ? busyTitle ?? notReadyTitle : undefined}
+            onClick={addKey}
+          >
             {t('text_style.add_key')}
           </Button>
         </div>
-        {plan.errorKey !== null ? (
-          <p className="text-style__error" role="alert">{t(plan.errorKey)}</p>
-        ) : null}
         <div className="text-style__modify-actions">
           <Button
             size="xs"
             disabled={disabled || (draftKeys === null && draft === null)}
+            title={disabled || (draftKeys === null && draft === null) ? busyTitle ?? notReadyTitle : undefined}
             onClick={() => { setDraftKeys(null); setDraft(null); setError(null); }}
           >
             {t('text_style.reset')}
@@ -452,13 +513,13 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
       </div>
     </details>
   ) : (
-    <p className="text-style__notice">{t('text_style.empty')}</p>
+    <p className="text-style__notice">{t('text_style.set_current.no_selection')}</p>
   );
 
   return createPortal(
     <div
       className="text-style__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <section
         ref={dialogRef}
@@ -466,11 +527,20 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="text-style-heading"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
         data-testid="text-style"
       >
         <header className="text-style__head">
           <h2 id="text-style-heading"><Icon name="font" size={15} />{t('text_style.title')}</h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('dialog.options.close')}
+            title={busy ? t('linux.busy') : t('dialog.options.close')}
+            disabled={busy}
+            onClick={requestClose}
+          />
         </header>
         <div className="text-style__body">
           <p className="text-style__current" data-testid="text-style-current">
@@ -479,7 +549,9 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
               : t('text_style.current_unknown')}
           </p>
           {!hasDocument ? (
-            <p className="text-style__notice" role="status">{t('text_style.no_document')}</p>
+            <p className="text-style__notice" role="status">
+              {t(loading ? 'field.loading' : 'text_style.no_document')}
+            </p>
           ) : styles.length === 0 ? (
             <p className="text-style__notice" role="status">{t('text_style.empty')}</p>
           ) : (
@@ -579,8 +651,8 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                       </select>
                     </label>
                     <div className="text-style__inline-actions">
-                      <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('text_style.create')}</Button>
-                      <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('tool.cancel')}</Button>
+                      <Button type="submit" variant="solid" size="xs" disabled={busy} title={busyTitle}>{t('text_style.create')}</Button>
+                      <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>{t('tool.cancel')}</Button>
                     </div>
                   </form>
                 ) : null}
@@ -600,8 +672,8 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                       />
                     </label>
                     <div className="text-style__inline-actions">
-                      <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('text_style.apply_rename')}</Button>
-                      <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('tool.cancel')}</Button>
+                      <Button type="submit" variant="solid" size="xs" disabled={busy} title={busyTitle}>{t('text_style.apply_rename')}</Button>
+                      <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>{t('tool.cancel')}</Button>
                     </div>
                   </form>
                 ) : null}
@@ -614,11 +686,12 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                       icon="trash"
                       iconSize={13}
                       disabled={busy}
+                      title={busyTitle}
                       onClick={() => { void confirmDelete(); }}
                     >
                       {t('text_style.delete')}
                     </Button>
-                    <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
+                    <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>
                       {t('dialog.options.cancel')}
                     </Button>
                   </div>
@@ -653,7 +726,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                               key={field.id}
                               field={field}
                               draft={fields}
-                              disabled={disabled}
+                              disabled={disabled || !selectedStyle}
                               choices={field.kind === 'text'
                                 ? textStyleFieldChoices(field.id, fontList)
                                 : null}
@@ -697,6 +770,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                   <Button
                     size="sm"
                     disabled={disabled || styles.length === 0}
+                    title={disabled ? busyTitle ?? notReadyTitle : undefined}
                     onClick={openNew}
                   >
                     {t('text_style.new')}
@@ -704,6 +778,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                   <Button
                     size="sm"
                     disabled={disabled || !selectedStyle}
+                    title={disabled || !selectedStyle ? busyTitle ?? (selectedStyle ? notReadyTitle : t('text_style.set_current.no_selection')) : undefined}
                     onClick={() => { setMode('delete'); setError(null); }}
                   >
                     {t('text_style.delete')}
@@ -711,6 +786,7 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
                   <Button
                     size="sm"
                     disabled={disabled || !selectedStyle}
+                    title={disabled || !selectedStyle ? busyTitle ?? (selectedStyle ? notReadyTitle : t('text_style.set_current.no_selection')) : undefined}
                     onClick={openRename}
                   >
                     {t('text_style.rename')}
@@ -719,6 +795,9 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
               </div>
             </div>
           )}
+          {plan !== null && plan.errorKey !== null ? (
+            <p className="text-style__error" role="alert">{t(plan.errorKey)}</p>
+          ) : null}
           {error !== null ? <p className="text-style__error" role="alert">{error}</p> : null}
         </div>
         <footer className="text-style__footer">
@@ -727,11 +806,20 @@ export function TextStyleDialog({ onClose }: TextStyleDialogProps) {
             size="sm"
             disabled={disabled || !selectedStyle || !plan || !plan.changed || plan.errorKey !== null}
             aria-busy={busy || undefined}
+            title={busy
+              ? t('linux.busy')
+              : !hasDocument
+                ? notReadyTitle
+                : plan?.errorKey != null
+                  ? t(plan.errorKey)
+                  : undefined}
             onClick={() => { void applyChanges(); }}
           >
             {t('text_style.apply')}
           </Button>
-          <Button size="sm" onClick={onClose}>{t('dialog.options.cancel')}</Button>
+          <Button size="sm" disabled={busy} title={busyTitle} onClick={requestClose}>
+            {t('dialog.options.cancel')}
+          </Button>
           <Button size="sm" disabled data-pending="true" title={t('text_style.pending.help')}>
             {t('text_style.help')}
           </Button>
