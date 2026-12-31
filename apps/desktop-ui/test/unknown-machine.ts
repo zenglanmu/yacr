@@ -336,7 +336,7 @@ test('a multi-selection says above the sections that a change applies to all obj
   assert.ok(source.includes('view.mixedHelp ? <p className="properties__hint">{view.mixedHelp}</p> : null'));
   // Each mixed editor repeats the same sentence as its tooltip.
   assert.ok(source.includes('const mixedTitle = row.mixed ? row.mixedHelp : null;'));
-  assert.ok(source.includes('title={mixedTitle ?? undefined}'));
+  assert.ok(source.includes('title={mixedTitle ?? row.value ?? undefined}'));
   // A mixed text/number row shows the same placeholder as its value until the
   // user types a real one (the select uses a placeholder option instead).
   // The mixed row still falls back to the shared placeholder text; TS spells the

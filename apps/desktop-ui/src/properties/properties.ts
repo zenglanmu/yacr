@@ -171,12 +171,26 @@ export function propertyCommit(
   return { kind: 'send', key: row.key, value: draft };
 }
 
-/** The stable `property.*`/`popup.*` code inside an IPC failure, or its text. */
+/** The stable `property.*`/`popup.*`/`param.*` code inside an IPC failure, or its text. */
 export function propertyErrorCode(error: unknown): string {
   const text = String(error ?? '');
   const match = text.match(/(?:property|popup|param)\.[a-z_]+/);
   if (match) return match[0];
   return text || PROPERTY_ERRORS.writeFailed;
+}
+
+/**
+ * Whether a status error code belongs to the property-write channel.
+ *
+ * `property.*` covers the display properties and the dynamic BIM PSet slots,
+ * `popup.*` is the modal gate, and `param.*` is the parameter-row write
+ * (`param.config_override`, `param.mixed`, `param.unknown_name`, …). All three
+ * name one refused property edit, so the palette attaches them to the pending
+ * row instead of reporting an unconfirmed write.
+ */
+export function isPropertyErrorCode(code: string | null | undefined): boolean {
+  return typeof code === 'string'
+    && (code.startsWith('property.') || code.startsWith('popup.') || code.startsWith('param.'));
 }
 
 /**

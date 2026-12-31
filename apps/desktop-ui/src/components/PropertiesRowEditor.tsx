@@ -64,18 +64,21 @@ export function RowEditor({ row, entry, t, onChange, onCommit, onCancel, onPick 
   const id = `properties-value-${row.key}`;
   const saving = entry.sent !== null;
   const mixedTitle = row.mixed ? row.mixedHelp : null;
-  const title = saving
-    ? t('properties.edit.pending')
-    : mixedTitle ?? undefined;
   const current = entry.draft !== null
     ? entry.draft
     : (row.mixed ? '' : row.rawValue ?? '');
+  // The row's tooltip always carries the complete text: the mixed-scope help
+  // while a mixed row is untouched, the pending hint while a write is queued,
+  // and otherwise the full current value (editable cells clip a long string).
+  const title = saving
+    ? t('properties.edit.pending')
+    : mixedTitle ?? (current !== '' ? current : undefined);
 
   if (row.editor === 'value') {
     return (
       <span
         className={['properties__readonly', row.mixed ? 'is-mixed' : ''].filter(Boolean).join(' ')}
-        title={mixedTitle ?? undefined}
+        title={mixedTitle ?? row.value ?? undefined}
       >
         {row.value}
       </span>
@@ -92,6 +95,7 @@ export function RowEditor({ row, entry, t, onChange, onCommit, onCancel, onPick 
         value={current}
         disabled={saving}
         title={title}
+        aria-invalid={entry.error ? true : undefined}
         onChange={event => {
           const value = event.target.value;
           // Re-selecting the mixed placeholder is not a value.

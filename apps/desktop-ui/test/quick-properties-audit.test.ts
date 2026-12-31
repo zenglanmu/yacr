@@ -289,12 +289,12 @@ test('quick palette rows edit/read-only, header naming, titles and empty state a
   assert.ok(palette.includes("shell.runCommand('PROPERTIESCLOSE')"));
   assert.ok(palette.includes("onClick={() => { onClose?.(); shell.runCommand('PROPERTIES'); }}"));
   // Rows come from the same host view and keep the shared RowEditor/edit state
-  // machine; labels ellipsize (title carries the machine key), errors alert,
+  // machine; labels ellipsize (title carries the full label), errors alert,
   // sections are real disclosure buttons and multi-selection explains scope.
   assert.ok(palette.includes("const editable = row.editor !== 'value';"));
   assert.ok(palette.includes('<RowEditor'));
   assert.ok(palette.includes("className={['properties__row', editable ? 'is-editable' : ''].filter(Boolean).join(' ')}"));
-  assert.ok(palette.includes('<dt title={row.key}>'));
+  assert.ok(palette.includes('<dt title={row.label}>'));
   assert.ok(palette.includes('className="properties__row-error" role="alert"'));
   assert.ok(palette.includes("view.kind === 'multi'"));
   assert.ok(palette.includes('view.mixedHelp'));

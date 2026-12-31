@@ -73,6 +73,7 @@ import type { CadSelectionRow } from '../cad/cad-status.ts';
 import type { CadCurrentProperties } from '../cad/cad-status-types.ts';
 import {
   PROPERTY_ERRORS,
+  isPropertyErrorCode,
   propertyCommit,
   propertyEditMessage,
   propertyErrorCode,
@@ -93,12 +94,6 @@ export interface PropertiesPaletteProps {
   readonly variant?: PropertiesPaletteVariant;
   /** Close handler for the Quick Properties float; the other placements use PROPERTIESCLOSE. */
   readonly onClose?: () => void;
-}
-
-
-function isPropertyCode(code: string | null): boolean {
-  return typeof code === 'string'
-    && (code.startsWith('property.') || code.startsWith('popup.'));
 }
 
 export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPaletteProps) {
@@ -192,16 +187,26 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
     writeEdits(next);
   }
 
+  // A selection or document swap drops every parked/queued draft. A row key
+  // can exist on both objects with the same host value; keeping its draft would
+  // commit text typed for one object to the next selection.
+  const selectionScope = `${shell.status?.selectionKey ?? ''}\u0000${documentLabel ?? ''}`;
+  useEffect(() => {
+    if (Object.keys(editsRef.current).length === 0) return;
+    writeEdits({});
+  }, [selectionScope]);
+
   // Reconcile queued writes against the host's own rows. A write is confirmed by
   // an exact echo or by a changed canonical value (e.g. `#ff0000` reads back as
-  // `aci:1`); a new `property.*` error refuses the oldest pending write; a write
-  // the host never confirms is reported as unconfirmed instead of as success.
+  // `aci:1`); a new `property.*`/`popup.*`/`param.*` error refuses the oldest
+  // pending write; a write the host never confirms is reported as unconfirmed
+  // instead of as success.
   useEffect(() => {
     const wireRows: readonly CadSelectionRow[] = shell.status?.selection?.rows ?? [];
     const rows = new Map(wireRows.map(row => [row.key, row]));
     const rawError = shell.status?.error ?? null;
     const code = rawError ? propertyErrorCode(rawError) : null;
-    const propertyError = isPropertyCode(code);
+    const propertyError = isPropertyErrorCode(code);
     let errorTaken = false;
     let changed = false;
     const next: Record<string, EditEntry> = {};
@@ -249,7 +254,10 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
 
   function change(row: PropertyRowView, value: string) {
     const entry = editsRef.current[row.key];
-    const base = entry && entry.sent === null
+    // An error entry (sync refusal / status refusal) carries no base; fall back
+    // to the host row so the next status poll does not mistake the freshly
+    // typed draft for a draft typed against a moved host value and drop it.
+    const base = entry && entry.sent === null && entry.base !== null
       ? entry.base
       : row.rawValue;
     mutate(row.key, {
@@ -542,7 +550,12 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                   aria-expanded={currentGeneralOpen}
                   onClick={() => toggleSection('general')}
                 >
-                  <span className="properties__group-label">{t('properties.group.general')}</span>
+                  <span
+                    className="properties__group-label"
+                    title={t('properties.group.general')}
+                  >
+                    {t('properties.group.general')}
+                  </span>
                   <Icon
                     name={currentGeneralOpen ? 'chevronDown' : 'chevronRight'}
                     size={11}
@@ -580,6 +593,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                           id="properties-current-layer"
                           className="properties__select"
                           value={currentLayer}
+                          title={currentLayer || undefined}
                           disabled={currentLayerOptions.length === 0 || layersState.busy}
                           onChange={event => {
                             const name = event.target.value;
@@ -600,6 +614,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                             id="properties-current-linetype"
                             className="properties__select"
                             value={currentLinetype}
+                            title={currentLinetype}
                             onChange={event => {
                               const command = currentLinetypeCommand(event.target.value);
                               if (command !== null) void shell.submitCommand(command);
@@ -622,13 +637,17 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                             type="text"
                             inputMode="decimal"
                             value={scaleValue}
+                            title={scaleValue}
                             aria-invalid={scaleInvalid}
                             onChange={event => writeScaleDraft(event.target.value)}
                             onKeyDown={event => {
+                              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                               if (event.key === 'Enter') {
                                 event.preventDefault();
                                 commitLinetypeScale();
                               } else if (event.key === 'Escape') {
+                                event.preventDefault();
+                                event.stopPropagation();
                                 writeScaleDraft(null);
                               }
                             }}
@@ -650,6 +669,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                             id="properties-current-lineweight"
                             className="properties__select"
                             value={currentLineweight}
+                            title={currentLineweight}
                             onChange={event => {
                               const command = currentLineweightCommand(event.target.value);
                               if (command !== null) void shell.submitCommand(command);
@@ -670,6 +690,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                             id="properties-current-transparency"
                             className="properties__select"
                             value={currentTransparency}
+                            title={currentTransparency}
                             onChange={event => {
                               const command = currentTransparencyCommand(event.target.value);
                               if (command !== null) void shell.submitCommand(command);
@@ -703,7 +724,12 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                   aria-expanded={currentViewOpen}
                   onClick={() => toggleSection('view')}
                 >
-                  <span className="properties__group-label">{t('properties.group.view')}</span>
+                  <span
+                    className="properties__group-label"
+                    title={t('properties.group.view')}
+                  >
+                    {t('properties.group.view')}
+                  </span>
                   <Icon
                     name={currentViewOpen ? 'chevronDown' : 'chevronRight'}
                     size={11}
@@ -774,7 +800,12 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                   aria-expanded={currentMiscOpen}
                   onClick={() => toggleSection('misc')}
                 >
-                  <span className="properties__group-label">{t('properties.group.misc')}</span>
+                  <span
+                    className="properties__group-label"
+                    title={t('properties.group.misc')}
+                  >
+                    {t('properties.group.misc')}
+                  </span>
                   <Icon
                     name={currentMiscOpen ? 'chevronDown' : 'chevronRight'}
                     size={11}
@@ -863,7 +894,7 @@ export function PropertiesPalette({ variant = 'window', onClose }: PropertiesPal
                               key={row.key}
                               className={['properties__row', editable ? 'is-editable' : ''].filter(Boolean).join(' ')}
                             >
-                              <dt title={row.key}>
+                              <dt title={row.label}>
                                 {editable
                                   ? <label htmlFor={`properties-value-${row.key}`}>{row.label}</label>
                                   : <span>{row.label}</span>}
