@@ -166,7 +166,7 @@ export interface UcsDetails {
 
 /** Build the read-only Details fields from a real plane (World, saved or unnamed current). */
 export function ucsDetailsOf(plane: CadNamedUcs | null | undefined): UcsDetails | null {
-  if (plane === null || plane === undefined) return null;
+  if (plane === null || plane === undefined || typeof plane.name !== 'string') return null;
   return {
     name: plane.name,
     nameKey: ucsCurrentNameKey(plane.name),
