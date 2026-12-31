@@ -12,7 +12,7 @@
 //! from the title block loses the field binding (and the command refuses with
 //! `drawing.title_missing`) instead of silently rebinding to unrelated text.
 
-use cad_db::{DbEntity, DrawingDatabase};
+use cad_db::{DbEntity, DrawingDatabase, ProjectInfoField};
 use cad_domain::{
     EntityId, LayerId, LayoutId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, StyleId,
     TextAlignH, TextAlignV, TextLineSpacing, DEFAULT_TEXT_WIDTH_FACTOR,
@@ -310,6 +310,107 @@ pub(crate) fn field_entity(
             }
             _ => None,
         })
+}
+
+/// The title-block field fed by one project-information field.
+///
+/// `address` and `status` have no title-block counterpart (`None`), so the
+/// project-information sync skips them. The five mapped fields use the exact
+/// token/anchor identity [`DrawingTitleField`] already owns.
+pub(crate) fn title_field_for_project_info(field: ProjectInfoField) -> Option<DrawingTitleField> {
+    match field {
+        ProjectInfoField::Name => Some(DrawingTitleField::Project),
+        ProjectInfoField::Number => Some(DrawingTitleField::ProjectNumber),
+        ProjectInfoField::Client => Some(DrawingTitleField::Client),
+        ProjectInfoField::IssueDate => Some(DrawingTitleField::IssueDate),
+        ProjectInfoField::Author => Some(DrawingTitleField::Author),
+        ProjectInfoField::Address | ProjectInfoField::Status => None,
+    }
+}
+
+/// One title-block TEXT row rewritten by the project-information sync.
+#[derive(Debug, Clone)]
+pub(crate) struct ProjectInfoTitlePatch {
+    pub before: DbEntity,
+    pub after: DbEntity,
+}
+
+/// The drawing scale of one layout's sheet: the model-to-paper scale
+/// `MAKEDRAWING` writes into its viewport (`matrix[0][0]`), or `1.0` when the
+/// layout has no usable viewport. The five project-information title fields
+/// currently ignore the scale in [`DrawingTitleField::default_text`], but the
+/// sync still passes the sheet's own scale exactly like `MAKEDRAWING` does.
+fn sheet_scale(drawing: &DrawingDatabase, layout: LayoutId) -> f64 {
+    drawing
+        .layout(layout)
+        .and_then(|layout| {
+            layout.viewports.iter().find_map(|viewport| {
+                let scale = viewport.model_to_paper.matrix[0][0];
+                (scale.is_finite() && scale > 0.0).then_some(scale)
+            })
+        })
+        .unwrap_or(1.0)
+}
+
+/// Compute the title-block TEXT rewrites that keep every sheet's title block
+/// consistent with one project-information field.
+///
+/// `value` is the validated (trimmed) new project value for a `SET`, or `None`
+/// for a `CLEAR` (which restores each present field's
+/// [`DrawingTitleField::default_text`]). Every layout is visited in ascending
+/// layout id, and every TEXT row sitting at the field's anchor (the same
+/// `1e-6` anchor rule [`field_entity`] and `DRAWTITLE` use) is rewritten.
+/// Layouts without that anchor (older sheets missing newer title fields) are
+/// skipped and never backfilled; text rows at other anchors or anywhere else
+/// are left untouched. A row whose text already equals the target yields no
+/// patch, so an already-consistent document produces no entity write.
+pub(crate) fn project_info_title_patches(
+    drawing: &DrawingDatabase,
+    field: ProjectInfoField,
+    value: Option<&str>,
+) -> Vec<ProjectInfoTitlePatch> {
+    let Some(title_field) = title_field_for_project_info(field) else {
+        return Vec::new();
+    };
+    let mut layouts: Vec<LayoutId> = drawing.layouts().map(|layout| layout.id).collect();
+    layouts.sort_by_key(|layout| layout.0);
+    let mut patches = Vec::new();
+    for layout in layouts {
+        let width = sheet_width(drawing, layout);
+        let default = || title_field.default_text(sheet_scale(drawing, layout));
+        let target = value.map(str::to_string).unwrap_or_else(default);
+        let mut ids: Vec<EntityId> = drawing
+            .entities()
+            .filter(|entity| entity.space == SpaceId::Paper(layout))
+            .filter_map(|entity| match &entity.geometry {
+                SemanticGeometry::Text { position, .. }
+                    if anchor_matches(position, title_field, width) =>
+                {
+                    Some(entity.id)
+                }
+                _ => None,
+            })
+            .collect();
+        ids.sort_by_key(|id| id.0);
+        for id in ids {
+            let Some(before) = drawing.entity(id).cloned() else {
+                continue;
+            };
+            let SemanticGeometry::Text { text, .. } = &before.geometry else {
+                continue;
+            };
+            if *text == target {
+                continue;
+            }
+            let mut after = before.clone();
+            let SemanticGeometry::Text { text, .. } = &mut after.geometry else {
+                continue;
+            };
+            *text = target.clone();
+            patches.push(ProjectInfoTitlePatch { before, after });
+        }
+    }
+    patches
 }
 
 /// One title-block `SHEET a/b` TEXT row rewritten by the automatic page
