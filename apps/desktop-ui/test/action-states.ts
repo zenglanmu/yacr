@@ -308,7 +308,7 @@ test('View Manager layout, real vs pending controls and New dialog contract', as
   assert.ok(dialog.includes('<fieldset className="named-views__views">'));
   assert.ok(dialog.includes("t(tree.labelKey)"));
   assert.ok(dialog.includes('namedViewPendingKey(value.reason)'));
-  assert.ok(dialog.includes("t('named_views.no_document')"));
+  assert.ok(dialog.includes("t(loading ? 'field.loading' : 'named_views.no_document')"));
   assert.ok(dialog.includes('propertyValueText(value, t)'));
   // No-view and command-failure states stay explicit (empty tree note, error alert).
   assert.ok(dialog.includes("t('named_views.tree.empty')"));
