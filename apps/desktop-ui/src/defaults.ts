@@ -28,9 +28,20 @@
 // the app renders as an in-DOM overlay.
 import { buildContextMenu } from './commands/context-menu.ts';
 import type { ContextMenuModel, ContextMenuSelection, ContextMenuState } from './commands/context-menu.ts';
+import { pendingPromptOf } from './cad/cad-status.ts';
 import type { CadStatus } from './cad/cad-status.ts';
+import { gripSessionOf } from './cad/grip-session.ts';
 import { pointerPosition } from './cad/metrics.ts';
 import type { LocalPoint } from './cad/metrics.ts';
+import {
+  IDLE_RIGHT_CLICK,
+  beginRightClick,
+  cancelRightClick,
+  clearRightClickMenuSuppression,
+  endRightClick,
+  moveRightClick,
+} from './cad/right-click-gesture.ts';
+import type { RightClickState } from './cad/right-click-gesture.ts';
 
 const TEXT_ENTRY_TAGS: ReadonlySet<string> = new Set(['INPUT', 'TEXTAREA']);
 
@@ -51,8 +62,13 @@ export interface CadContextMenuDetail {
   readonly selection?: ContextMenuSelection | null;
   readonly tool?: object | null;
   readonly lastCommand?: string | null;
+  /** The command line's command-only history, oldest first (Recent Input). */
+  readonly history?: readonly string[];
   readonly canFit?: boolean;
   readonly hasDocument?: boolean;
+  readonly cancelAvailable?: boolean;
+  /** The host's application-clipboard fact when the carrier publishes it. */
+  readonly clipboardHasContent?: boolean;
   /** `cad_status.gripSession`: present only while a grip is hot. */
   readonly gripSession?: unknown;
 }
@@ -130,20 +146,27 @@ export function isBrowserZoomWheel(event: { readonly ctrlKey?: boolean } = {}): 
  * press itself is never prevented from reaching the native input lane here.
  *
  * @param {{point: {x: number, y: number}, selection: object|null, tool: object|null,
- *          lastCommand?: string|null, canFit?: boolean, hasDocument?: boolean,
- *          gripSession?: object|null}} detail
+ *          lastCommand?: string|null, history?: string[], canFit?: boolean,
+ *          hasDocument?: boolean, cancelAvailable?: boolean,
+ *          clipboardHasContent?: boolean, gripSession?: object|null}} detail
  *   `point` is CSS pixels relative to the CAD partition rect; `selection`, `tool`,
- *   `lastCommand`, `canFit` and `hasDocument` are the state slices the UI already
- *   has (absent slices mean "not available", never "enabled by default").
+ *   `lastCommand`, `history`, `canFit`, `hasDocument`, `cancelAvailable` and
+ *   `clipboardHasContent` are the state slices the UI already has (absent slices
+ *   mean "not available", never "enabled by default").
  */
 export function cadContextMenuRequest(detail: CadContextMenuDetail = {}): ContextMenuModel {
   return buildContextMenu({
     selection: detail.selection ?? null,
     tool: detail.tool ?? null,
     lastCommand: detail.lastCommand ?? null,
+    history: detail.history ?? [],
     canFit: detail.canFit === true,
     hasDocument: detail.hasDocument === true,
     gripSession: detail.gripSession ?? null,
+    cancelAvailable: detail.cancelAvailable === true,
+    clipboardHasContent: typeof detail.clipboardHasContent === 'boolean'
+      ? detail.clipboardHasContent
+      : undefined,
   });
 }
 
@@ -166,15 +189,27 @@ export interface CadContextMenuFacts {
  * command line's own newest history entry, and `canFit`/`hasDocument` are the
  * same host facts the command-line admission rule uses. A missing node keeps the
  * press at its own coordinates (the menu still opens) instead of dropping it.
+ *
+ * With no open drawing there is no shortcut menu at all: the start page has no
+ * drawing-area actions, so the hook returns `null` rather than a menu whose
+ * rows would all be refused.
  */
 export function cadContextMenuState(
   detail: CadContextMenuDetail,
   { status, history, node }: CadContextMenuFacts,
-): ContextMenuState {
+): ContextMenuState | null {
+  const hasDocument = status?.documentLabel != null;
+  if (!hasDocument) return null;
   const bounds = node && typeof node.getBoundingClientRect === 'function'
     ? node.getBoundingClientRect()
     : null;
   const point = detail.point ?? { x: 0, y: 0 };
+  // Escape cancels when a tool, an armed grip drag, a hot grip session or a
+  // pending plugin prompt owns input; the Cancel row mirrors that gate.
+  const cancelAvailable = Boolean(status?.tool?.key)
+    || status?.gripDrag === true
+    || gripSessionOf(status) !== null
+    || pendingPromptOf(status) !== null;
   return {
     point: {
       x: (bounds?.left ?? 0) + point.x,
@@ -186,8 +221,10 @@ export function cadContextMenuState(
     menu: cadContextMenuRequest({
       ...detail,
       lastCommand: history.at(-1) ?? null,
+      history,
       canFit: status?.canFit === true,
-      hasDocument: (status?.documentLabel ?? null) !== null,
+      hasDocument,
+      cancelAvailable,
       // A hot grip leads the menu (its mode cycle is the gesture in progress).
       // The block is the host's own projection and is absent while nothing is
       // hot, so an idle right-click keeps the documented menu exactly.
@@ -210,23 +247,109 @@ export function bindBrowserDefaults(env: EventTarget, {
   onContextMenu = cadContextMenuRequest,
   onBlocked = () => {},
 }: BrowserDefaultsOptions = {}): { dispose(): void } {
+  // One right-button state machine per binding. `rightClick` classifies the
+  // press/release; `pendingMenu` holds the detail of a `contextmenu` that the
+  // browser fired before the button was released, so a drag can still cancel
+  // the menu (and a click opens it on release). `rightPointerId` keeps a
+  // second pointer from being mistaken for the right press.
+  let rightClick: RightClickState = IDLE_RIGHT_CLICK;
+  let rightPointerId: number | null = null;
+  let pendingMenu: CadContextMenuDetail | null = null;
+
+  const cadTargetOf = (target: EventTarget | null): Element | null => {
+    const element = target as Element | null;
+    return element && typeof element.closest === 'function'
+      ? element.closest(cadSelector)
+      : null;
+  };
+  const sameRightPointer = (event: Event): boolean => {
+    const pointer = event as PointerEvent;
+    return rightPointerId === null
+      || typeof pointer.pointerId !== 'number'
+      || pointer.pointerId === rightPointerId;
+  };
+
   const contextMenu = (event: Event): void => {
     const mouse = event as MouseEvent;
     // The native menu stays available in text fields (copy/paste in the
     // command line and the tool text step).
     if (isTextEntryTarget(mouse.target)) return;
     mouse.preventDefault();
-    const target = mouse.target as Element | null;
-    const cad = target && typeof target.closest === 'function'
-      ? target.closest(cadSelector)
-      : null;
+    const cad = cadTargetOf(mouse.target);
+    if (!cad) return;
+    const detail: CadContextMenuDetail = {
+      point: pointerPosition(cad, mouse),
+      ...context(),
+    };
+    // A secondary drag owns the gesture: never open the menu for it. If the
+    // event arrives while the button is still down, hold the detail until
+    // release so a later drag can still discard it.
+    if (rightClick.active) {
+      if (rightClick.dragged) {
+        pendingMenu = null;
+        return;
+      }
+      pendingMenu = detail;
+      return;
+    }
+    // A drag that already released is followed by one late `contextmenu` on
+    // some browsers; swallow exactly that event.
+    if (rightClick.suppressNextMenu) {
+      rightClick = clearRightClickMenuSuppression(rightClick);
+      return;
+    }
     // The one call site for the CAD shortcut menu. The default hook builds the
     // model from this detail; the app replaces it with a callback that renders
     // the overlay. Either way the press keeps reaching the input lane untouched:
     // only the webview's own menu is suppressed above.
-    if (cad) onContextMenu({ point: pointerPosition(cad, mouse), ...context() });
+    onContextMenu(detail);
   };
+
+  const pointerDown = (event: Event): void => {
+    const pointer = event as PointerEvent;
+    if (pointer.button !== 2 || rightClick.active) return;
+    if (isTextEntryTarget(pointer.target)) return;
+    if (!cadTargetOf(pointer.target)) return;
+    // Only the right button inside the CAD partition starts the gesture; the
+    // host still receives this press and every move unchanged.
+    rightPointerId = typeof pointer.pointerId === 'number' ? pointer.pointerId : null;
+    rightClick = beginRightClick(rightClick, Number(pointer.clientX), Number(pointer.clientY));
+    pendingMenu = null;
+  };
+  const pointerMove = (event: Event): void => {
+    if (!rightClick.active || !sameRightPointer(event)) return;
+    const pointer = event as PointerEvent;
+    rightClick = moveRightClick(rightClick, Number(pointer.clientX), Number(pointer.clientY));
+  };
+  const pointerUp = (event: Event): void => {
+    const pointer = event as PointerEvent;
+    if (!rightClick.active || !sameRightPointer(event)) return;
+    if (typeof pointer.button === 'number' && pointer.button !== 2) return;
+    const dragged = rightClick.dragged;
+    rightClick = endRightClick(rightClick);
+    rightPointerId = null;
+    const detail = pendingMenu;
+    pendingMenu = null;
+    // Click: open on release when the browser reported `contextmenu` on press.
+    // Drag: drop it; `endRightClick` already armed the late-event suppression.
+    if (!dragged && detail !== null) onContextMenu(detail);
+  };
+  const pointerCancel = (event: Event): void => {
+    if (!rightClick.active || !sameRightPointer(event)) return;
+    rightClick = cancelRightClick(rightClick);
+    rightPointerId = null;
+    pendingMenu = null;
+  };
+  const blur = (): void => {
+    rightClick = cancelRightClick(rightClick);
+    rightPointerId = null;
+    pendingMenu = null;
+  };
+
   const keydown = (event: Event): void => {
+    // A keyboard chord (including the context-menu key) is never the tail of a
+    // drag; clear the one-shot suppression so it cannot swallow a real menu.
+    rightClick = clearRightClickMenuSuppression(rightClick);
     const command = browserCommandForKey(event as KeyboardEvent);
     if (!command) return;
     event.preventDefault();
@@ -245,6 +368,11 @@ export function bindBrowserDefaults(env: EventTarget, {
     onBlocked('zoom');
   };
   env.addEventListener('contextmenu', contextMenu);
+  env.addEventListener('pointerdown', pointerDown);
+  env.addEventListener('pointermove', pointerMove);
+  env.addEventListener('pointerup', pointerUp);
+  env.addEventListener('pointercancel', pointerCancel);
+  env.addEventListener('blur', blur);
   env.addEventListener('keydown', keydown);
   env.addEventListener('wheel', wheel, { passive: false });
   env.addEventListener('gesturestart', gesture, { passive: false });
@@ -253,6 +381,11 @@ export function bindBrowserDefaults(env: EventTarget, {
   return {
     dispose(): void {
       env.removeEventListener('contextmenu', contextMenu);
+      env.removeEventListener('pointerdown', pointerDown);
+      env.removeEventListener('pointermove', pointerMove);
+      env.removeEventListener('pointerup', pointerUp);
+      env.removeEventListener('pointercancel', pointerCancel);
+      env.removeEventListener('blur', blur);
       env.removeEventListener('keydown', keydown);
       env.removeEventListener('wheel', wheel);
       env.removeEventListener('gesturestart', gesture);

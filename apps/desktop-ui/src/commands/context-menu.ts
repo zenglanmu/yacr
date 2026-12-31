@@ -19,13 +19,15 @@
 //     but disabled: a right-click must not silently cut, copy, paste or erase
 //     while the tool is collecting points. The capture menu gains one contextual
 //     leading section with a **Confirm** row that dispatches the very same
-//     `CONFIRM` command Enter sends through the shared command funnel. Cancel is
-//     still owned by Escape; no second cancel path is mirrored here.
+//     `CONFIRM` command Enter sends through the shared command funnel. The
+//     trailing Cancel row dispatches the same `CANCEL` selector Escape sends and
+//     is only enabled while a tool, grip session or pending prompt owns input.
 //
 // Everything here is DOM-free and deterministic (no clock, no randomness), so
 // the menu contract is testable with plain Node.
 import { selectionCount } from '../cad/selection-wire.ts';
 import { gripMenuRows } from '../cad/grip-session.ts';
+import { BUSY_KEY, NO_DOCUMENT_KEY } from './command-support.ts';
 import type { IconName } from '../icons.tsx';
 
 // The count rule lives in `selection-wire.ts` beside the selection block it reads,
@@ -78,6 +80,12 @@ export interface ContextMenuSection {
 
 export interface ContextMenuModel {
   readonly sections: ContextMenuSection[];
+  /**
+   * Optional accessible name key for the menu root. The drawing-area shortcut
+   * menu names itself with the catalog's existing "shortcut menus in drawing
+   * area" label; menus that omit the field render no `aria-label` (unchanged).
+   */
+  readonly ariaLabelKey?: string;
 }
 
 /**
@@ -96,8 +104,31 @@ export interface BuildContextMenuInput {
   readonly selection?: ContextMenuSelection | null;
   readonly tool?: object | null;
   readonly lastCommand?: string | null;
+  /**
+   * The command line's command-only history, oldest first (the one log).
+   *
+   * The Recent Input rows are the newest-first, normalized-deduped sublist of
+   * this history, capped at `CONTEXT_MENU_RECENT_LIMIT` — the same rule the
+   * command-line menu applies. The repeat row falls back to the newest history
+   * entry when `lastCommand` is absent.
+   */
+  readonly history?: readonly string[];
   readonly canFit?: boolean;
   readonly hasDocument?: boolean;
+  /**
+   * Whether Escape has something to cancel right now: an active tool, an armed
+   * grip drag, a hot grip session or a pending prompt. The model also treats a
+   * live `tool`/`gripSession` as proof on its own, so direct callers that only
+   * have those two facts still get an enabled Cancel row during a command.
+   */
+  readonly cancelAvailable?: boolean;
+  /**
+   * The host's application clipboard fact when the carrier publishes it.
+   * `false` disables the three paste rows with the catalog's clipboard-empty
+   * sentence; `undefined` (the current status does not publish a length) keeps
+   * them enabled for the host to accept or refuse, never inventing a gate.
+   */
+  readonly clipboardHasContent?: boolean;
   /**
    * `cad_status.gripSession` — the live grip session, or `null`/absent when no
    * handle is hot.
@@ -145,10 +176,13 @@ export const CONTEXT_MENU_SECTIONS: readonly string[] = Object.freeze([
   'grip',
   'capture',
   'repeat',
+  'recent',
   'clipboard',
   'selection',
+  'visibility',
   'view',
   'history',
+  'cancel',
 ]);
 
 /** Gap kept between the menu and every window edge, in CSS px. */
@@ -157,6 +191,46 @@ export const CONTEXT_MENU_MARGIN = 8;
 /** Normalize a command name the way the host does (trim + upper-case). */
 function normalizeCommand(value: unknown): string {
   return String(value ?? '').trim().toUpperCase();
+}
+
+/** How many Recent Input rows the shortcut menu lists (newest first). */
+export const CONTEXT_MENU_RECENT_LIMIT = 10;
+
+/** The catalog sentence for "select objects first", shared with the router. */
+export const NO_SELECTION_KEY = 'draw.error.selection_required';
+/** The catalog sentence for "no recent command to repeat". */
+export const NO_RECENT_KEY = 'command.menu.recent_empty';
+/** The disabled reason for Cancel while nothing owns input. */
+export const NO_ACTIVE_COMMAND_KEY = 'options.pending.selection.field.when_no_command_active';
+/** A generic "currently unavailable" reason (no invented wording). */
+export const UNAVAILABLE_KEY = 'options.pending.unavailable';
+
+/**
+ * The newest-first Recent Input list for the shortcut menu.
+ *
+ * Mirrors the command line's `recentCommands` rule: walk the command-only
+ * history backwards, skip blank rows, compare by normalized command name so
+ * `line` and `LINE` count once (keeping the newest spelling), and stop at the
+ * limit. The array is never mutated.
+ */
+export function recentMenuCommands(
+  history: readonly string[] | null | undefined,
+  limit: number = CONTEXT_MENU_RECENT_LIMIT,
+): string[] {
+  if (!Array.isArray(history)) return [];
+  const cap = Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : CONTEXT_MENU_RECENT_LIMIT;
+  if (cap === 0) return [];
+  const seen = new Set<string>();
+  const commands: string[] = [];
+  for (let index = history.length - 1; index >= 0 && commands.length < cap; index -= 1) {
+    const text = String(history[index] ?? '').trim();
+    if (text === '') continue;
+    const key = normalizeCommand(text);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    commands.push(text);
+  }
+  return commands;
 }
 
 /**
@@ -177,26 +251,55 @@ export function buildContextMenu({
   selection = null,
   tool = null,
   lastCommand = null,
+  history = [],
   canFit = false,
   hasDocument = false,
   gripSession = null,
+  cancelAvailable = false,
+  clipboardHasContent,
 }: BuildContextMenuInput = {}): ContextMenuModel {
   const hasSelection = selectionCount(selection) > 0;
   // `tool != null` is the capture fact: a tool object exists exactly while the
   // host is collecting picks for it.
   const capturing = tool != null;
-  // Clipboard + destructive actions are blocked by a capture; they stay visible.
-  const editable = hasSelection && !capturing;
-  const repeat = normalizeCommand(lastCommand);
+  const docOpen = hasDocument === true;
+  // Clipboard + destructive rows need a document, a selection and no capture;
+  // the same three facts decide whether the row is enabled and which existing
+  // catalog sentence its disabled title shows.
+  const editable = docOpen && hasSelection && !capturing;
+  const selectionPending = (hintKey: string = NO_SELECTION_KEY): string | undefined => {
+    if (!docOpen) return NO_DOCUMENT_KEY;
+    if (capturing) return BUSY_KEY;
+    if (!hasSelection) return hintKey;
+    return undefined;
+  };
+  // Recent Input is the command-only history's newest-first, normalized-deduped
+  // sublist (same rule as the command-line menu); the repeat row falls back to
+  // its first entry when a direct caller supplies no `lastCommand`.
+  const recent = recentMenuCommands(history);
+  const repeat = normalizeCommand(lastCommand) || normalizeCommand(recent[0] ?? '');
+  const repeatPending = repeat.length > 0 ? undefined : NO_RECENT_KEY;
   // Fit needs both facts, exactly like the command-line admission rule.
-  const canFitNow = hasDocument === true && canFit === true;
-
-  const sections: ContextMenuSection[] = [];
+  const canFitNow = docOpen && canFit === true;
+  const fitPending = canFitNow ? undefined : (!docOpen ? NO_DOCUMENT_KEY : UNAVAILABLE_KEY);
+  // Paste needs a document and no capture. A carrier that publishes the
+  // clipboard fact also disables all three pastes with the catalog's
+  // clipboard-empty sentence; an absent fact is never invented into a gate.
+  const pasteEnabled = docOpen && !capturing && clipboardHasContent !== false;
+  const pastePending = docOpen
+    ? (capturing ? BUSY_KEY : (clipboardHasContent === false ? 'draw.error.clipboard_empty' : undefined))
+    : NO_DOCUMENT_KEY;
+  const isolatePending = selectionPending('draw.kind.isolateobjects.hint');
+  const hidePending = selectionPending('draw.kind.hideobjects.hint');
+  const unisolatePending = !docOpen ? NO_DOCUMENT_KEY : (capturing ? BUSY_KEY : undefined);
   // A hot grip leads the menu: its mode cycle is the gesture the user is in the
   // middle of. The rows come from `cad/grip-session.ts`, which reads only the
   // host's own block, so a mode this build cannot commit is a disabled row with
   // the pending sentence instead of a fake action.
   const gripRows = gripMenuRows(gripSession);
+  const cancelReady = cancelAvailable === true || capturing || gripRows.length > 0;
+
+  const sections: ContextMenuSection[] = [];
   if (gripRows.length > 0) {
     sections.push({ id: 'grip', items: gripRows.map(row => ({ ...row })) });
   }
@@ -210,6 +313,23 @@ export function buildContextMenu({
       ],
     });
   }
+  const recentItems: ContextMenuItem[] = recent.length > 0
+    ? recent.map((command, index) => ({
+        id: `recent.${index}`,
+        // A command token is machine text, not a catalog sentence; the label
+        // carries it verbatim while the key stays resolvable in both catalogs.
+        key: 'command.menu.recent_commands',
+        label: command,
+        command,
+        enabled: true,
+      }))
+    : [{
+        id: 'recent.empty',
+        key: NO_RECENT_KEY,
+        command: null,
+        enabled: false,
+        pendingKey: NO_RECENT_KEY,
+      }];
   sections.push(
       {
         id: 'repeat',
@@ -221,32 +341,36 @@ export function buildContextMenu({
             // *what* would repeat; a disabled item never dispatches it.
             command: repeat || null,
             enabled: repeat.length > 0,
+            ...(repeatPending ? { pendingKey: repeatPending } : {}),
           },
         ],
       },
       {
+        id: 'recent',
+        items: recentItems,
+      },
+      {
         id: 'clipboard',
         items: [
-          { id: 'clipboard.cut', key: 'menu.clipboard.cut', command: 'CUTCLIP', enabled: editable },
+          { id: 'clipboard.cut', key: 'menu.clipboard.cut', command: 'CUTCLIP', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
           // The base-point variants sit directly beside their plain sibling: same
           // selection requirement, but the extra base-point pick is what makes the
           // following paste land relative to that point. The menu only states the
           // choice — `COPYBASE` is a read-only capture, `CUTBASE` deletes after the
           // pick, and whether either is admitted in the current mode is the
           // router's decision, never a local gate invented here.
-          { id: 'clipboard.cutbase', key: 'menu.clipboard.cutbase', command: 'CUTBASE', enabled: editable },
-          { id: 'clipboard.copy', key: 'menu.clipboard.copy', command: 'COPYCLIP', enabled: editable },
-          { id: 'clipboard.copybase', key: 'menu.clipboard.copybase', command: 'COPYBASE', enabled: editable },
+          { id: 'clipboard.cutbase', key: 'menu.clipboard.cutbase', command: 'CUTBASE', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
+          { id: 'clipboard.copy', key: 'menu.clipboard.copy', command: 'COPYCLIP', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
+          { id: 'clipboard.copybase', key: 'menu.clipboard.copybase', command: 'COPYBASE', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
           // `PASTECLIP` asks for an insertion point; `PASTEORIG` is the explicit
           // "put it back where it came from" path and takes no pick. `PASTEBLOCK`
           // is the third paste: one insertion point, and the host makes a new
           // auto-named block plus a reference there (the clipboard is kept, so it
-          // can be pasted again). None is gated on the clipboard's length — the
-          // chrome has no such fact, and a locally invented gate would hide a
-          // paste the host can run.
-          { id: 'clipboard.paste', key: 'menu.clipboard.paste', command: 'PASTECLIP', enabled: !capturing },
-          { id: 'clipboard.pasteorig', key: 'menu.clipboard.pasteorig', command: 'PASTEORIG', enabled: !capturing },
-          { id: 'clipboard.pasteblock', key: 'menu.clipboard.pasteblock', command: 'PASTEBLOCK', enabled: !capturing },
+          // can be pasted again). All three share the document/capture gate and,
+          // when the carrier publishes it, the clipboard-empty gate.
+          { id: 'clipboard.paste', key: 'menu.clipboard.paste', command: 'PASTECLIP', enabled: pasteEnabled, ...(pasteEnabled ? {} : { pendingKey: pastePending }) },
+          { id: 'clipboard.pasteorig', key: 'menu.clipboard.pasteorig', command: 'PASTEORIG', enabled: pasteEnabled, ...(pasteEnabled ? {} : { pendingKey: pastePending }) },
+          { id: 'clipboard.pasteblock', key: 'menu.clipboard.pasteblock', command: 'PASTEBLOCK', enabled: pasteEnabled, ...(pasteEnabled ? {} : { pendingKey: pastePending }) },
         ],
       },
       {
@@ -256,26 +380,40 @@ export function buildContextMenu({
           // SELECTSIMILAR (AutoCAD 2026) grows the current selection by geometry
           // type. It needs at least one selected object to be the source, and a
           // capturing tool must never be overridden (`editable` covers both).
-          { id: 'selection.similar', key: 'menu.selection.similar', command: 'SELECTSIMILAR', enabled: editable },
+          { id: 'selection.similar', key: 'menu.selection.similar', command: 'SELECTSIMILAR', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
           // Quick Select is the chrome-local dialog selector: a bare QSELECT opens
           // the dialog, never a structured host query.
           { id: 'selection.quickselect', key: 'menu.selection.quickselect', command: 'QSELECT', enabled: true },
           // Selection-driven modify tools: the host starts its draw tool from the
           // current selection (the same commands the Modify ribbon panel runs).
-          { id: 'selection.move', key: 'draw.kind.move', command: 'MOVE', enabled: editable },
-          { id: 'selection.copy', key: 'draw.kind.copy', command: 'COPY', enabled: editable },
-          { id: 'selection.rotate', key: 'draw.kind.rotate', command: 'ROTATE', enabled: editable },
-          { id: 'selection.scale', key: 'draw.kind.scale', command: 'SCALE', enabled: editable },
-          { id: 'selection.erase', key: 'menu.selection.erase', command: 'ERASE', enabled: editable },
-          // A chrome-local selector, like the command line's own intercept: the
-          // run path resolves it to the floating palette, never to the router.
+          { id: 'selection.move', key: 'draw.kind.move', command: 'MOVE', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
+          { id: 'selection.copy', key: 'draw.kind.copy', command: 'COPY', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
+          { id: 'selection.rotate', key: 'draw.kind.rotate', command: 'ROTATE', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
+          { id: 'selection.scale', key: 'draw.kind.scale', command: 'SCALE', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
+          { id: 'selection.erase', key: 'menu.selection.erase', command: 'ERASE', enabled: editable, ...(editable ? {} : { pendingKey: selectionPending() }) },
+          // Two chrome-local selectors, like the command line's own intercept:
+          // the run path resolves PROPERTIES to the docked palette and
+          // QUICKPROPERTIES to the compact Quick Properties palette, never to the
+          // router.
           { id: 'selection.properties', key: 'menu.selection.properties', command: 'PROPERTIES', enabled: true },
+          { id: 'selection.quickproperties', key: 'draw.kind.quickproperties', command: 'QUICKPROPERTIES', enabled: true },
+        ],
+      },
+      {
+        id: 'visibility',
+        items: [
+          // Session visibility edits: isolate/hide read the current selection
+          // and are blocked while a capture owns the picks; Unhide All needs no
+          // selection and is only refused without a document or during a capture.
+          { id: 'visibility.isolate', key: 'draw.kind.isolateobjects', command: 'ISOLATEOBJECTS', enabled: isolatePending === undefined, ...(isolatePending ? { pendingKey: isolatePending } : {}) },
+          { id: 'visibility.hide', key: 'draw.kind.hideobjects', command: 'HIDEOBJECTS', enabled: hidePending === undefined, ...(hidePending ? { pendingKey: hidePending } : {}) },
+          { id: 'visibility.unisolate', key: 'draw.kind.unisolateobjects', command: 'UNISOLATEOBJECTS', enabled: unisolatePending === undefined, ...(unisolatePending ? { pendingKey: unisolatePending } : {}) },
         ],
       },
       {
         id: 'view',
         items: [
-          { id: 'view.fit', key: 'menu.view.fit', command: 'FIT', enabled: canFitNow },
+          { id: 'view.fit', key: 'menu.view.fit', command: 'FIT', enabled: canFitNow, ...(canFitNow ? {} : { pendingKey: fitPending }) },
           { id: 'view.pan', key: 'menu.view.pan', command: 'PAN', enabled: true },
         ],
       },
@@ -286,8 +424,16 @@ export function buildContextMenu({
           { id: 'edit.redo', key: 'menu.edit.redo', command: 'REDO', enabled: true },
         ],
       },
+      {
+        id: 'cancel',
+        items: [
+          // The same `CANCEL` selector Escape sends; enabled only while a tool,
+          // an armed grip drag, a hot grip session or a pending prompt owns input.
+          { id: 'cancel.command', key: 'tool.cancel', command: 'CANCEL', enabled: cancelReady, ...(cancelReady ? {} : { pendingKey: NO_ACTIVE_COMMAND_KEY }) },
+        ],
+      },
   );
-  return { sections };
+  return { sections, ariaLabelKey: 'options.pending.user.field.shortcut_menus' };
 }
 
 /** Every item of the menu, section after section (the overlay's flat order). */

@@ -191,12 +191,12 @@ test('the menu lists all five modes and both options with stable ids', () => {
 test('the shortcut menu gains a leading grip section only while a grip is hot', () => {
   const idle = buildContextMenu({ selection: { count: 1 }, hasDocument: true });
   assert.deepEqual(idle.sections.map(section => section.id), [
-    'repeat', 'clipboard', 'selection', 'view', 'history',
+    'repeat', 'recent', 'clipboard', 'selection', 'visibility', 'view', 'history', 'cancel',
   ]);
 
   const hot = buildContextMenu({ selection: { count: 1 }, hasDocument: true, gripSession: HOT });
   assert.deepEqual(hot.sections.map(section => section.id), [
-    'grip', 'repeat', 'clipboard', 'selection', 'view', 'history',
+    'grip', 'repeat', 'recent', 'clipboard', 'selection', 'visibility', 'view', 'history', 'cancel',
   ]);
   const gripItems = hot.sections[0].items;
   assert.deepEqual(gripItems.map(item => item.id), gripMenuRows(statusOf()).map(row => row.id));

@@ -8,14 +8,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CONTEXT_MENU_MARGIN,
+  CONTEXT_MENU_RECENT_LIMIT,
   CONTEXT_MENU_SECTIONS,
   buildContextMenu,
   edgeEnabledIndex,
   menuItems,
   nextEnabledIndex,
   placeContextMenu,
+  recentMenuCommands,
   selectionCount,
 } from '../src/commands/context-menu.ts';
+import { recentCommands } from '../src/commands/input-search-options.ts';
 import { readAppSource, readCatalog, readCss, readModule } from './helpers.ts';
 
 const zh = await readCatalog('zh-CN');
@@ -26,8 +29,10 @@ const READY = Object.freeze({
   selection: { count: 1 },
   tool: null,
   lastCommand: 'LINE',
+  history: ['LINE'],
   canFit: true,
   hasDocument: true,
+  cancelAvailable: true,
 });
 
 const enabledOf = menu => Object.fromEntries(menuItems(menu).map(item => [item.id, item.enabled]));
@@ -39,7 +44,7 @@ test('sections in a fixed order, stable ids and i18n keys', () => {
   const menu = buildContextMenu(READY);
   // Idle: no capture section (there is nothing to confirm).
   assert.deepEqual(menu.sections.map(section => section.id), [
-    'repeat', 'clipboard', 'selection', 'view', 'history',
+    'repeat', 'recent', 'clipboard', 'selection', 'visibility', 'view', 'history', 'cancel',
   ]);
   // `grip` and `capture` are the two contextual sections (a hot grip and a live
   // capture); neither appears in the idle menu, so the fixed order lists them
@@ -47,26 +52,38 @@ test('sections in a fixed order, stable ids and i18n keys', () => {
   assert.deepEqual(CONTEXT_MENU_SECTIONS, ['grip', 'capture', ...menu.sections.map(section => section.id)]);
   assert.deepEqual(menu.sections.map(section => section.items.map(item => item.id)), [
     ['repeat.last'],
+    ['recent.0'],
     ['clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase', 'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock'],
-    ['selection.all', 'selection.similar', 'selection.quickselect', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase', 'selection.properties'],
+    ['selection.all', 'selection.similar', 'selection.quickselect', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase', 'selection.properties', 'selection.quickproperties'],
+    ['visibility.isolate', 'visibility.hide', 'visibility.unisolate'],
     ['view.fit', 'view.pan'],
     ['edit.undo', 'edit.redo'],
+    ['cancel.command'],
   ]);
   assert.deepEqual(menuItems(menu).map(item => item.key), [
     'menu.repeat',
+    'command.menu.recent_commands',
     'menu.clipboard.cut', 'menu.clipboard.cutbase', 'menu.clipboard.copy', 'menu.clipboard.copybase',
     'menu.clipboard.paste', 'menu.clipboard.pasteorig', 'menu.clipboard.pasteblock',
-    'menu.selection.all', 'menu.selection.similar', 'menu.selection.quickselect', 'draw.kind.move', 'draw.kind.copy', 'draw.kind.rotate', 'draw.kind.scale', 'menu.selection.erase', 'menu.selection.properties',
+    'menu.selection.all', 'menu.selection.similar', 'menu.selection.quickselect', 'draw.kind.move', 'draw.kind.copy', 'draw.kind.rotate', 'draw.kind.scale', 'menu.selection.erase', 'menu.selection.properties', 'draw.kind.quickproperties',
+    'draw.kind.isolateobjects', 'draw.kind.hideobjects', 'draw.kind.unisolateobjects',
     'menu.view.fit', 'menu.view.pan',
     'menu.edit.undo', 'menu.edit.redo',
+    'tool.cancel',
   ]);
-  assert.equal(menuItems(menu).length, 21);
+  assert.equal(menuItems(menu).length, 27);
+  // The menu root names itself through an existing catalog label; no new key
+  // is added to either locale for the accessible name.
+  assert.equal(menu.ariaLabelKey, 'options.pending.user.field.shortcut_menus');
+  assert.equal(typeof zh[menu.ariaLabelKey], 'string');
+  assert.equal(typeof en[menu.ariaLabelKey], 'string');
 });
 
 test('every item carries the command the shared funnel would run', () => {
   const commands = Object.fromEntries(menuItems(buildContextMenu(READY)).map(item => [item.id, item.command]));
   assert.deepEqual(commands, {
     'repeat.last': 'LINE',
+    'recent.0': 'LINE',
     'clipboard.cut': 'CUTCLIP',
     'clipboard.cutbase': 'CUTBASE',
     'clipboard.copy': 'COPYCLIP',
@@ -82,13 +99,18 @@ test('every item carries the command the shared funnel would run', () => {
     'selection.rotate': 'ROTATE',
     'selection.scale': 'SCALE',
     'selection.erase': 'ERASE',
-    // The chrome-local selector: the app's run path intercepts it exactly like a
-    // typed PROPERTIES and opens the docked palette; no router command is sent.
+    // The chrome-local selectors: the app's run path intercepts them exactly
+    // like a typed PROPERTIES/QUICKPROPERTIES; no router command is sent.
     'selection.properties': 'PROPERTIES',
+    'selection.quickproperties': 'QUICKPROPERTIES',
+    'visibility.isolate': 'ISOLATEOBJECTS',
+    'visibility.hide': 'HIDEOBJECTS',
+    'visibility.unisolate': 'UNISOLATEOBJECTS',
     'view.fit': 'FIT',
     'view.pan': 'PAN',
     'edit.undo': 'UNDO',
     'edit.redo': 'REDO',
+    'cancel.command': 'CANCEL',
   });
   // The repeated command is normalized the way the command line stores it.
   const repeat = menuItems(buildContextMenu({ ...READY, lastCommand: '  line ' }))[0];
@@ -116,6 +138,7 @@ test('the shared model gains an optional icon field without changing the shortcu
   // Order, command and enabled facts are untouched by the new optional field.
   assert.deepEqual(menuItems(menu).map(item => [item.id, item.command, item.enabled]), [
     ['repeat.last', 'LINE', true],
+    ['recent.0', 'LINE', true],
     ['clipboard.cut', 'CUTCLIP', true],
     ['clipboard.cutbase', 'CUTBASE', true],
     ['clipboard.copy', 'COPYCLIP', true],
@@ -132,20 +155,118 @@ test('the shared model gains an optional icon field without changing the shortcu
     ['selection.scale', 'SCALE', true],
     ['selection.erase', 'ERASE', true],
     ['selection.properties', 'PROPERTIES', true],
+    ['selection.quickproperties', 'QUICKPROPERTIES', true],
+    ['visibility.isolate', 'ISOLATEOBJECTS', true],
+    ['visibility.hide', 'HIDEOBJECTS', true],
+    ['visibility.unisolate', 'UNISOLATEOBJECTS', true],
     ['view.fit', 'FIT', true],
     ['view.pan', 'PAN', true],
     ['edit.undo', 'UNDO', true],
     ['edit.redo', 'REDO', true],
+    ['cancel.command', 'CANCEL', true],
   ]);
 });
 
-test('every menu key resolves in both catalogs', () => {
-  for (const item of menuItems(buildContextMenu(READY))) {
-    assert.equal(typeof zh[item.key], 'string', `zh-CN missing ${item.key}`);
-    assert.equal(typeof en[item.key], 'string', `en missing ${item.key}`);
-    assert.ok(zh[item.key].trim().length > 0, `${item.key} is empty in zh-CN`);
-    assert.ok(en[item.key].trim().length > 0, `${item.key} is empty in en`);
+test('every menu key and pending reason resolves in both catalogs', () => {
+  const menus = [
+    buildContextMenu(READY),
+    buildContextMenu({ ...READY, selection: null, cancelAvailable: false, clipboardHasContent: false, lastCommand: null, history: [] }),
+    buildContextMenu({ ...READY, hasDocument: false }),
+    buildContextMenu({ ...READY, tool: { key: 'LINE', step: 1 } }),
+    buildContextMenu({ ...READY, canFit: false }),
+  ];
+  for (const menu of menus) {
+    for (const item of menuItems(menu)) {
+      assert.equal(typeof zh[item.key], 'string', `zh-CN missing ${item.key}`);
+      assert.equal(typeof en[item.key], 'string', `en missing ${item.key}`);
+      assert.ok(zh[item.key].trim().length > 0, `${item.key} is empty in zh-CN`);
+      assert.ok(en[item.key].trim().length > 0, `${item.key} is empty in en`);
+      if (item.enabled !== true) {
+        assert.equal(typeof item.pendingKey, 'string', `${item.id} is disabled without a pending reason`);
+        assert.equal(typeof zh[item.pendingKey], 'string', `zh-CN missing ${item.pendingKey}`);
+        assert.equal(typeof en[item.pendingKey], 'string', `en missing ${item.pendingKey}`);
+        assert.ok(zh[item.pendingKey].trim().length > 0, `${item.pendingKey} is empty in zh-CN`);
+        assert.ok(en[item.pendingKey].trim().length > 0, `${item.pendingKey} is empty in en`);
+      }
+    }
   }
+});
+
+test('recent input rows mirror the command line history newest first, deduped and capped', () => {
+  // Same rule as the command line's own Recent Commands list.
+  const entries = [
+    { kind: 'command', text: 'LINE' },
+    { kind: 'command', text: 'CIRCLE' },
+    { kind: 'command', text: 'line' },
+    { kind: 'command', text: 'TEXT' },
+    { kind: 'command', text: 'ERASE' },
+    { kind: 'command', text: 'CIRCLE' },
+  ];
+  const history = entries.map(entry => entry.text);
+  assert.deepEqual(recentMenuCommands(history), recentCommands(entries));
+  assert.deepEqual(recentMenuCommands(history), ['CIRCLE', 'ERASE', 'TEXT', 'line']);
+
+  const section = buildContextMenu({ ...READY, lastCommand: null, history }).sections
+    .find(candidate => candidate.id === 'recent');
+  assert.ok(section, 'the recent section exists');
+  assert.deepEqual(section.items.map(item => [item.id, item.label, item.command, item.enabled]), [
+    ['recent.0', 'CIRCLE', 'CIRCLE', true],
+    ['recent.1', 'ERASE', 'ERASE', true],
+    ['recent.2', 'TEXT', 'TEXT', true],
+    ['recent.3', 'line', 'line', true],
+  ]);
+  // Each row carries the command text verbatim as its label and its command;
+  // the catalog key is only the shared section label, so no new catalog key is
+  // needed for user input.
+  for (const item of section.items) {
+    assert.equal(item.key, 'command.menu.recent_commands');
+    assert.equal(item.label, item.command);
+    assert.equal(zh[item.key].trim().length > 0, true);
+    assert.equal(en[item.key].trim().length > 0, true);
+  }
+  // The repeat row falls back to the newest history entry when the direct
+  // caller supplied no `lastCommand`.
+  const repeat = menuItems(buildContextMenu({ ...READY, lastCommand: null, history }))[0];
+  assert.equal(repeat.command, 'CIRCLE');
+
+  // Blank rows are skipped, the list is capped, and an empty history produces
+  // one disabled row with a truthful title instead of a fake command.
+  const many = Array.from({ length: CONTEXT_MENU_RECENT_LIMIT + 5 }, (_, index) => `CMD${index}`);
+  assert.deepEqual(
+    recentMenuCommands([`  `, ...many], 1000).slice(0, CONTEXT_MENU_RECENT_LIMIT),
+    many.slice().reverse().slice(0, CONTEXT_MENU_RECENT_LIMIT),
+  );
+  assert.equal(recentMenuCommands(many).length, CONTEXT_MENU_RECENT_LIMIT);
+  assert.deepEqual(recentMenuCommands(many), many.slice().reverse().slice(0, CONTEXT_MENU_RECENT_LIMIT));
+  assert.deepEqual(recentMenuCommands([]), []);
+  assert.deepEqual(recentMenuCommands(null), []);
+  assert.deepEqual(recentMenuCommands(many, 0), []);
+  const empty = buildContextMenu({ ...READY, lastCommand: null, history: [] });
+  assert.deepEqual(empty.sections.find(candidate => candidate.id === 'recent').items, [{
+    id: 'recent.empty',
+    key: 'command.menu.recent_empty',
+    command: null,
+    enabled: false,
+    pendingKey: 'command.menu.recent_empty',
+  }]);
+});
+
+test('the recent section keeps the menu flat and the selected row runs through the shared funnel', async () => {
+  // No submenu is introduced: the recent rows are ordinary menuitems in the
+  // same flat overlay, so keyboard navigation and activation already cover them.
+  const component = await readModule('components/ContextMenu.tsx');
+  assert.equal(component.includes('submenu'), false);
+  assert.equal(component.includes('aria-haspopup'), false);
+  const commandLine = await readModule('shell/ShellChrome.tsx');
+  assert.match(commandLine, /if \(item\.command\) shell\.runCommand\(item\.command\);/);
+  // The menu carries an accessible name from the model's key, not a hardcoded
+  // literal; the shared flat overlay still has one root menu.
+  assert.match(component, /role="menu"/);
+  assert.match(component, /aria-label=\{menu\?\.ariaLabelKey \? t\(menu\.ariaLabelKey\) : undefined\}/);
+  // Escape/Tab close passes `restoreFocus` and the shell hands focus back to
+  // the drawing area; a press outside leaves focus where the press landed.
+  assert.match(commandLine, /onDismiss=\{\(\{ restoreFocus \} = \{\}\) => \{/);
+  assert.match(commandLine, /if \(restoreFocus\) surfaceNodeRef\.current\?\.focus\?\.\(\{ preventScroll: true \}\);/);
 });
 
 test('nothing is hidden: each unavailable item is present and disabled', () => {
@@ -153,30 +274,90 @@ test('nothing is hidden: each unavailable item is present and disabled', () => {
   assert.deepEqual(Object.values(all).every(Boolean), true, 'the ready state enables every item');
 
   // No selection (absent and count 0 are the same fact). Every copy/cut variant
-  // needs one, including the base-point pair.
-  assert.deepEqual(disabledIn({ selection: null }), [
+  // needs one, including the base-point pair; isolate/hide need one too.
+  const noSelection = [
     'clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase',
     'selection.similar', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase',
-  ]);
-  assert.deepEqual(disabledIn({ selection: { count: 0 } }), [
+    'visibility.isolate', 'visibility.hide',
+  ];
+  assert.deepEqual(disabledIn({ selection: null }), noSelection);
+  assert.deepEqual(disabledIn({ selection: { count: 0 } }), noSelection);
+  // No document disables every document action, including paste and unhide.
+  assert.deepEqual(disabledIn({ hasDocument: false }), [
     'clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase',
+    'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock',
     'selection.similar', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase',
+    'visibility.isolate', 'visibility.hide', 'visibility.unisolate',
+    'view.fit',
   ]);
-  // No document, and the host reporting it cannot fit.
-  assert.deepEqual(disabledIn({ hasDocument: false }), ['view.fit']);
+  // No document and the host reporting it cannot fit.
   assert.deepEqual(disabledIn({ canFit: false }), ['view.fit']);
-  // No previous command.
-  assert.deepEqual(disabledIn({ lastCommand: null }), ['repeat.last']);
-  assert.deepEqual(disabledIn({ lastCommand: '   ' }), ['repeat.last']);
-  // A capturing tool blocks the clipboard and the destructive item.
+  // No previous command: repeat and the empty recent row are both disabled.
+  assert.deepEqual(disabledIn({ lastCommand: null, history: [] }), ['repeat.last', 'recent.empty']);
+  assert.deepEqual(disabledIn({ lastCommand: '   ', history: [] }), ['repeat.last', 'recent.empty']);
+  // A capturing tool blocks the clipboard and the destructive/visibility items.
   assert.deepEqual(
     disabledIn({ tool: { key: 'LINE', step: 1 } }),
     [
       'clipboard.cut', 'clipboard.cutbase', 'clipboard.copy', 'clipboard.copybase',
       'clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock',
       'selection.similar', 'selection.move', 'selection.copy', 'selection.rotate', 'selection.scale', 'selection.erase',
+      'visibility.isolate', 'visibility.hide', 'visibility.unisolate',
     ],
   );
+  // Cancel has something to cancel only while an input owner is live.
+  assert.deepEqual(disabledIn({ cancelAvailable: false }), ['cancel.command']);
+  // A published empty clipboard disables all three pastes.
+  assert.deepEqual(
+    disabledIn({ clipboardHasContent: false }),
+    ['clipboard.paste', 'clipboard.pasteorig', 'clipboard.pasteblock'],
+  );
+});
+
+test('the new rows map to real actions with truthful disabled reasons', () => {
+  const ready = Object.fromEntries(menuItems(buildContextMenu(READY)).map(item => [item.id, item]));
+  assert.deepEqual(
+    ['selection.quickproperties', 'visibility.isolate', 'visibility.hide', 'visibility.unisolate', 'cancel.command']
+      .map(id => [id, ready[id].key, ready[id].command, ready[id].enabled]),
+    [
+      ['selection.quickproperties', 'draw.kind.quickproperties', 'QUICKPROPERTIES', true],
+      ['visibility.isolate', 'draw.kind.isolateobjects', 'ISOLATEOBJECTS', true],
+      ['visibility.hide', 'draw.kind.hideobjects', 'HIDEOBJECTS', true],
+      ['visibility.unisolate', 'draw.kind.unisolateobjects', 'UNISOLATEOBJECTS', true],
+      ['cancel.command', 'tool.cancel', 'CANCEL', true],
+    ],
+  );
+
+  const noSelection = Object.fromEntries(menuItems(buildContextMenu({ ...READY, selection: null })).map(item => [item.id, item]));
+  assert.equal(noSelection['visibility.isolate'].pendingKey, 'draw.kind.isolateobjects.hint');
+  assert.equal(noSelection['visibility.hide'].pendingKey, 'draw.kind.hideobjects.hint');
+  assert.equal(noSelection['visibility.unisolate'].enabled, true, 'Unhide All needs no selection');
+
+  const capturing = Object.fromEntries(menuItems(buildContextMenu({ ...READY, tool: { key: 'LINE', step: 1 } })).map(item => [item.id, item]));
+  assert.equal(capturing['visibility.isolate'].pendingKey, 'linux.busy');
+  assert.equal(capturing['visibility.hide'].pendingKey, 'linux.busy');
+  assert.equal(capturing['visibility.unisolate'].pendingKey, 'linux.busy');
+  assert.equal(capturing['clipboard.paste'].pendingKey, 'linux.busy');
+  assert.equal(capturing['cancel.command'].enabled, true, 'Cancel is available while a tool owns input');
+
+  const idle = Object.fromEntries(menuItems(buildContextMenu({ ...READY, cancelAvailable: false })).map(item => [item.id, item]));
+  assert.equal(idle['cancel.command'].enabled, false);
+  assert.equal(typeof idle['cancel.command'].pendingKey, 'string');
+  assert.equal(zh[idle['cancel.command'].pendingKey].trim().length > 0, true);
+
+  const noDocument = Object.fromEntries(menuItems(buildContextMenu({ ...READY, hasDocument: false })).map(item => [item.id, item]));
+  assert.equal(noDocument['view.fit'].pendingKey, 'plot.no_document');
+  assert.equal(noDocument['visibility.unisolate'].pendingKey, 'plot.no_document');
+  assert.equal(noDocument['clipboard.paste'].pendingKey, 'plot.no_document');
+
+  const emptyClipboard = Object.fromEntries(menuItems(buildContextMenu({ ...READY, clipboardHasContent: false })).map(item => [item.id, item]));
+  assert.equal(emptyClipboard['clipboard.paste'].enabled, false);
+  assert.equal(emptyClipboard['clipboard.paste'].pendingKey, 'draw.error.clipboard_empty');
+  assert.equal(emptyClipboard['clipboard.copy'].enabled, true, 'copy still needs only a selection');
+
+  const cannotFit = Object.fromEntries(menuItems(buildContextMenu({ ...READY, canFit: false })).map(item => [item.id, item]));
+  assert.equal(cannotFit['view.fit'].enabled, false);
+  assert.equal(typeof cannotFit['view.fit'].pendingKey, 'string');
 });
 
 test('the clipboard section offers both base-point variants and all three pastes', () => {
@@ -196,8 +377,8 @@ test('the clipboard section offers both base-point variants and all three pastes
     // an auto-named block plus a reference there (the clipboard is kept).
     ['clipboard.pasteblock', 'PASTEBLOCK', 'menu.clipboard.pasteblock'],
   ]);
-  // All three pastes need only "no capture": the chrome holds no clipboard-length
-  // fact, so nothing here invents a gate the host does not publish.
+  // All three pastes need "a document and no capture"; the carrier may also
+  // publish the clipboard fact, which disables them when empty (covered below).
   for (const capturing of [false, true]) {
     const enabled = Object.fromEntries(
       buildContextMenu({ ...READY, tool: capturing ? { key: 'LINE', step: 1 } : null }).sections
@@ -247,11 +428,15 @@ test('a capturing tool gains the contextual Confirm row (same as Enter); blocked
     menuItems(capturing).filter(item => item.id !== 'capture.confirm').map(item => [item.id, item.key, item.command]),
     menuItems(idle).map(item => [item.id, item.key, item.command]),
   );
-  // Cancel remains Escape's job: no CANCEL item is mirrored here.
-  assert.ok(!menuItems(capturing).some(item => /CANCEL/.test(item.command ?? '')));
+  // The trailing Cancel row mirrors the same CANCEL selector Escape sends while
+  // the tool owns input; it is not a second router command.
+  const cancel = menuItems(capturing).find(item => item.id === 'cancel.command');
+  assert.ok(cancel);
+  assert.equal(cancel.command, 'CANCEL');
+  assert.equal(cancel.enabled, true);
 
   const enabled = enabledOf(capturing);
-  for (const id of ['capture.confirm', 'repeat.last', 'selection.all', 'selection.properties', 'view.fit', 'view.pan', 'edit.undo', 'edit.redo']) {
+  for (const id of ['capture.confirm', 'repeat.last', 'selection.all', 'selection.properties', 'selection.quickproperties', 'view.fit', 'view.pan', 'edit.undo', 'edit.redo', 'cancel.command']) {
     assert.equal(enabled[id], true, `${id} stays available while the tool captures`);
   }
 });
@@ -369,6 +554,19 @@ test('App mounts the overlay, dispatches through the shared funnel and closes on
   // No second window, no IPC of its own: this is an overlay in the same tree.
   assert.doesNotMatch(component, /WebviewWindow|createPortal/);
   assert.doesNotMatch(component, /@tauri-apps\/api/);
+});
+
+test('the right-click gesture module stays DOM-free, deterministic and free of product copy', async () => {
+  const source = await readModule('cad/right-click-gesture.ts');
+  const code = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(source, /[\u3400-\u4dbf\u4e00-\u9fff]/);
+  assert.doesNotMatch(source, /\b(?:AutoCAD|Revit|YACR|SolidWorks|ArchiCAD|SketchUp|2024)\b/i);
+  assert.doesNotMatch(source, /\b(?:fetch|XMLHttpRequest|localStorage|sessionStorage|indexedDB|WebSocket)\b|@tauri-apps|node:fs|\binvoke\s*\(/);
+  assert.doesNotMatch(source, /Math\.random|Date\.now|new Date\(/);
+  assert.doesNotMatch(code, /\b(?:document|window)\b/, 'the guard model reads no DOM global');
+  assert.doesNotMatch(code, /\b(?:setStatus|queueCadCommand|setContextMenu|runCommand)\b|\bshell\s*\./, 'no shell writes');
 });
 
 test('the shared overlay renders an icon only when the item carries one', async () => {

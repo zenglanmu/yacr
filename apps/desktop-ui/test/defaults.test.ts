@@ -8,10 +8,20 @@ import {
   bindBrowserDefaults,
   browserCommandForKey,
   cadContextMenuRequest,
+  cadContextMenuState,
   isBrowserZoomWheel,
   isTextEntryTarget,
 } from '../src/defaults.ts';
 import { bindProbeInput } from '../src/cad/input.ts';
+import {
+  IDLE_RIGHT_CLICK,
+  RIGHT_CLICK_DRAG_THRESHOLD,
+  beginRightClick,
+  cancelRightClick,
+  clearRightClickMenuSuppression,
+  endRightClick,
+  moveRightClick,
+} from '../src/cad/right-click-gesture.ts';
 import { readAppSource, readModule } from './helpers.ts';
 
 function fakeTarget() {
@@ -113,19 +123,22 @@ test('the CAD hook carries the point relative to the partition plus selection an
   // known, and every item that cannot run is disabled rather than omitted.
   const model = cadContextMenuRequest(calls[0]);
   assert.deepEqual(model.sections.map(section => section.id), [
-    'capture', 'repeat', 'clipboard', 'selection', 'view', 'history',
+    'capture', 'repeat', 'recent', 'clipboard', 'selection', 'visibility', 'view', 'history', 'cancel',
   ]);
   const flat = model.sections.flatMap(section => section.items);
   // The detail has an active tool: the contextual Confirm row is offered.
   assert.equal(flat.find(item => item.id === 'capture.confirm').enabled, true);
-  // The detail has no `lastCommand`/`canFit`/`hasDocument`, so those items are
-  // disabled; the detail's active tool disables the clipboard items.
+  // The detail has no `lastCommand`/`history`/`canFit`/`hasDocument`, so those
+  // items are disabled; the detail's active tool disables the clipboard items.
   assert.equal(flat.find(item => item.id === 'repeat.last').enabled, false);
+  assert.equal(flat.find(item => item.id === 'recent.empty').enabled, false);
   assert.equal(flat.find(item => item.id === 'view.fit').enabled, false);
   assert.equal(flat.find(item => item.id === 'clipboard.copy').enabled, false);
   assert.equal(flat.find(item => item.id === 'selection.all').enabled, true);
+  // A live tool is proof that Escape has something to cancel.
+  assert.equal(flat.find(item => item.id === 'cancel.command').enabled, true);
   // An empty detail is the same honest model, never a throw.
-  assert.equal(cadContextMenuRequest().sections.length, 5);
+  assert.equal(cadContextMenuRequest().sections.length, 8);
 });
 
 test('reload, print and page-zoom accelerators are blocked even with a text field focused', () => {
@@ -255,12 +268,211 @@ test('a right-click still forwards pointer_down as button 2 and a drag as button
   binding.dispose();
 });
 
+function menuBinding() {
+  const env = fakeEnvironment();
+  const calls = [];
+  const guard = bindBrowserDefaults(env, { onContextMenu: detail => calls.push(detail) });
+  return { env, calls, guard };
+}
+
+function rightPointer(event, props = {}) {
+  return { target: event, button: 2, pointerId: 1, clientX: 130, clientY: 70, ...props };
+}
+
+test('right-click drag classification uses the 4px host threshold and a one-shot suppression', () => {
+  assert.equal(RIGHT_CLICK_DRAG_THRESHOLD, 4, 'the same logical-pixel threshold the host uses for drags');
+  const armed = beginRightClick(IDLE_RIGHT_CLICK, 10, 10);
+  assert.equal(armed.active, true);
+  assert.equal(armed.dragged, false);
+  assert.equal(moveRightClick(armed, 13.9, 10).dragged, false, '3.9px is still inside the disc');
+  assert.equal(moveRightClick(armed, 13.9, 13.9).dragged, true, 'the Euclidean distance is what counts');
+  const dragged = moveRightClick(armed, 14, 10);
+  assert.equal(dragged.dragged, true, '4px crosses the threshold');
+  const released = endRightClick(dragged);
+  assert.equal(released.active, false);
+  assert.equal(released.dragged, false);
+  assert.equal(released.suppressNextMenu, true, 'a drag leaves one late contextmenu to swallow');
+  assert.equal(clearRightClickMenuSuppression(released).suppressNextMenu, false);
+  const clicked = endRightClick(beginRightClick(IDLE_RIGHT_CLICK, 10, 10));
+  assert.equal(clicked.suppressNextMenu, false, 'a click never suppresses the menu');
+  const cancelled = cancelRightClick(beginRightClick(IDLE_RIGHT_CLICK, 10, 10));
+  assert.equal(cancelled.active, false);
+  assert.equal(cancelled.suppressNextMenu, true, 'a cancelled press never opens a late menu');
+  // Non-finite coordinates never fabricate a drag.
+  assert.equal(moveRightClick(beginRightClick(IDLE_RIGHT_CLICK, 0, 0), Number.NaN, 100).dragged, false);
+  assert.equal(beginRightClick(IDLE_RIGHT_CLICK, Number.NaN, Number.NaN).startX, 0);
+});
+
+test('a quick secondary release opens the menu whichever side of the release contextmenu arrives', () => {
+  // The event arrives after pointerup (the WebKitGTK/Chromium release order).
+  {
+    const { env, calls } = menuBinding();
+    const cad = cadTarget();
+    env.emit('pointerdown', rightPointer(cad));
+    env.emit('pointerup', rightPointer(cad));
+    const event = contextMenuEvent(cad, 130, 70);
+    env.emit('contextmenu', event);
+    assert.equal(event.prevented, 1, 'the webview menu is still suppressed');
+    assert.equal(calls.length, 1, 'the click opens the CAD menu');
+    assert.deepEqual(calls[0].point, { x: 30, y: 20 });
+  }
+  // The event arrives while the button is still down (the press order): the
+  // press is held until release so a later drag can still discard it.
+  {
+    const { env, calls } = menuBinding();
+    const cad = cadTarget();
+    env.emit('pointerdown', rightPointer(cad));
+    const event = contextMenuEvent(cad, 130, 70);
+    env.emit('contextmenu', event);
+    assert.equal(event.prevented, 1);
+    assert.equal(calls.length, 0, 'a press is not a click until it is released');
+    env.emit('pointerup', rightPointer(cad));
+    assert.equal(calls.length, 1, 'release turns the held press into one click menu');
+    assert.deepEqual(calls[0].point, { x: 30, y: 20 });
+  }
+  // A sub-threshold wobble is still a click: only crossing the threshold drags.
+  {
+    const { env, calls } = menuBinding();
+    const cad = cadTarget();
+    env.emit('pointerdown', rightPointer(cad, { clientX: 130, clientY: 70 }));
+    env.emit('pointermove', { target: cad, pointerId: 1, clientX: 133, clientY: 70 });
+    const event = contextMenuEvent(cad, 133, 70);
+    env.emit('contextmenu', event);
+    env.emit('pointerup', rightPointer(cad, { clientX: 133, clientY: 70 }));
+    assert.equal(calls.length, 1, 'a 3px move stays a click');
+    assert.deepEqual(calls[0].point, { x: 33, y: 20 });
+  }
+});
+
+test('a secondary drag past the threshold never opens the menu and leaves the pointer stream alone', () => {
+  {
+    // Press-order contextmenu, then the drag crosses the 4px threshold.
+    const { env, calls } = menuBinding();
+    const cad = cadTarget();
+    env.emit('pointerdown', rightPointer(cad));
+    env.emit('contextmenu', contextMenuEvent(cad, 130, 70));
+    env.emit('pointermove', { target: cad, pointerId: 1, clientX: 134, clientY: 70 });
+    env.emit('pointerup', rightPointer(cad, { clientX: 134, clientY: 70 }));
+    assert.equal(calls.length, 0, 'a held press that becomes a drag is discarded');
+    env.emit('contextmenu', contextMenuEvent(cad, 134, 70));
+    assert.equal(calls.length, 0, 'a late contextmenu after the drag is swallowed');
+  }
+  {
+    // Release-order contextmenu: the drag is already complete when it arrives.
+    const { env, calls } = menuBinding();
+    const cad = cadTarget();
+    env.emit('pointerdown', rightPointer(cad));
+    env.emit('pointermove', { target: cad, pointerId: 1, clientX: 140, clientY: 70 });
+    env.emit('pointerup', rightPointer(cad, { clientX: 140, clientY: 70 }));
+    const event = contextMenuEvent(cad, 140, 70);
+    env.emit('contextmenu', event);
+    assert.equal(event.prevented, 1, 'the native menu is still prevented for a drag');
+    assert.equal(calls.length, 0, 'the drawing-area menu never opens for a drag');
+    // The next real right-click is a click again.
+    env.emit('pointerdown', rightPointer(cad, { pointerId: 2 }));
+    env.emit('pointerup', rightPointer(cad, { pointerId: 2 }));
+    env.emit('contextmenu', contextMenuEvent(cad, 130, 70));
+    assert.equal(calls.length, 1, 'suppression is one-shot, not sticky');
+  }
+  // A left-button gesture (or a right press outside the partition) never arms
+  // the guard: its contextmenu is an ordinary click.
+  {
+    const { env, calls } = menuBinding();
+    const cad = cadTarget();
+    env.emit('pointerdown', { target: cad, button: 0, pointerId: 5, clientX: 130, clientY: 70 });
+    env.emit('pointermove', { target: cad, pointerId: 5, clientX: 200, clientY: 70 });
+    env.emit('pointerup', { target: cad, button: 0, pointerId: 5, clientX: 200, clientY: 70 });
+    env.emit('contextmenu', contextMenuEvent(cad, 130, 70));
+    assert.equal(calls.length, 1);
+
+    env.emit('pointerdown', rightPointer(chromeTarget()));
+    env.emit('pointermove', { target: chromeTarget(), pointerId: 1, clientX: 200, clientY: 70 });
+    env.emit('pointerup', rightPointer(chromeTarget(), { clientX: 200, clientY: 70 }));
+    env.emit('contextmenu', contextMenuEvent(cad, 130, 70));
+    assert.equal(calls.length, 2, 'a drag outside the drawing area does not suppress the drawing-area menu');
+  }
+  // A cancelled press (pointer cancel or window blur) drops the held menu.
+  for (const interrupt of ['pointercancel', 'blur']) {
+    const { env, calls } = menuBinding();
+    const cad = cadTarget();
+    env.emit('pointerdown', rightPointer(cad));
+    env.emit('contextmenu', contextMenuEvent(cad, 130, 70));
+    env.emit(interrupt, { target: cad, pointerId: 1 });
+    env.emit('pointerup', rightPointer(cad));
+    env.emit('contextmenu', contextMenuEvent(cad, 130, 70));
+    assert.equal(calls.length, 0, `${interrupt} cancels the held press without a late menu`);
+  }
+});
+
+test('no open drawing yields no drawing-area shortcut menu, with document actions and Cancel gated from status', () => {
+  const beforeFirstStatus = cadContextMenuState(
+    { point: { x: 10, y: 10 } },
+    { status: null, history: [], node: null },
+  );
+  assert.equal(beforeFirstStatus, null, 'no status yet means no menu');
+
+  const welcome = cadContextMenuState(
+    { point: { x: 10, y: 10 } },
+    { status: { documentLabel: null, canFit: false, selection: { count: 0 }, tool: null }, history: [], node: null },
+  );
+  assert.equal(welcome, null, 'the start page has no drawing-area menu');
+
+  const active = cadContextMenuState(
+    { point: { x: 10, y: 10 } },
+    {
+      status: {
+        documentLabel: 'Drawing1',
+        canFit: true,
+        selection: { count: 1 },
+        tool: { key: 'LINE', step: 1 },
+        gripDrag: false,
+      },
+      history: ['LINE', 'CIRCLE'],
+      node: null,
+    },
+  );
+  assert.ok(active);
+  assert.deepEqual(active.point, { x: 10, y: 10 }, 'a missing node keeps the reported point');
+  const activeItems = Object.fromEntries(active.menu.sections.flatMap(section => section.items).map(item => [item.id, item]));
+  assert.equal(activeItems['repeat.last'].enabled, true);
+  assert.equal(activeItems['repeat.last'].command, 'CIRCLE', 'repeat reads the newest real history entry');
+  assert.equal(activeItems['recent.0'].command, 'CIRCLE');
+  assert.equal(activeItems['recent.1'].command, 'LINE');
+  assert.equal(activeItems['cancel.command'].enabled, true, 'a live tool enables Cancel');
+  assert.equal(activeItems['cancel.command'].command, 'CANCEL');
+  assert.equal(activeItems['clipboard.copy'].enabled, false, 'a capture still blocks the clipboard');
+
+  const idle = cadContextMenuState(
+    { point: { x: 10, y: 10 } },
+    {
+      status: {
+        documentLabel: 'Drawing1',
+        canFit: true,
+        selection: { count: 1 },
+        tool: null,
+        gripDrag: false,
+        gripSession: null,
+        pendingPrompt: null,
+      },
+      history: ['LINE'],
+      node: null,
+    },
+  );
+  assert.ok(idle);
+  const idleItems = Object.fromEntries(idle.menu.sections.flatMap(section => section.items).map(item => [item.id, item]));
+  assert.equal(idleItems['cancel.command'].enabled, false, 'nothing owns input, so Cancel is disabled');
+  assert.equal(typeof idleItems['cancel.command'].pendingKey, 'string');
+  assert.equal(idleItems['clipboard.paste'].enabled, true, 'without a published clipboard fact paste stays enabled for the host to accept or refuse');
+  // The status publishes no clipboard length, so `clipboardHasContent` stays
+  // undefined and paste is never gated on a locally guessed empty clipboard.
+});
+
 test('disposing the guards removes every listener', () => {
   const env = fakeEnvironment();
   const guard = bindBrowserDefaults(env, {});
   assert.deepEqual(
     [...env.handlers.keys()].sort(),
-    ['contextmenu', 'gesturechange', 'gestureend', 'gesturestart', 'keydown', 'wheel'],
+    ['blur', 'contextmenu', 'gesturechange', 'gestureend', 'gesturestart', 'keydown', 'pointercancel', 'pointerdown', 'pointermove', 'pointerup', 'wheel'],
   );
   guard.dispose();
   assert.equal(env.handlers.size, 0);
