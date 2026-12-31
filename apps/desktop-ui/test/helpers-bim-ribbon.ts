@@ -169,6 +169,7 @@ export async function bimRibbonMetrics() {
   const largeFont = px(metric(bodyOf(css, BIM_LARGE_LABEL), 'font-size'));
   const largeLine = Number(metric(bodyOf(css, BIM_LARGE_LABEL), 'line-height'));
   const smallRows = Number(/repeat\((\d+),/.exec(metric(bodyOf(css, BIM_SMALL_GROUP), 'grid-template-rows'))?.[1]);
+  const smallRowHeight = px(/repeat\(\d+,\s*([^)]+)\)/.exec(metric(bodyOf(css, BIM_SMALL_GROUP), 'grid-template-rows'))?.[1]);
   const smallColumn = px(metric(bodyOf(css, BIM_SMALL_GROUP), 'grid-auto-columns'));
   const smallGap = gap(metric(bodyOf(css, BIM_SMALL_GROUP), 'gap'));
   const smallPad = box(metric(bodyOf(css, BIM_SMALL_BUTTON), 'padding'));
@@ -194,6 +195,7 @@ export async function bimRibbonMetrics() {
     largeFont,
     largeLine,
     smallRows,
+    smallRowHeight,
     smallColumn,
     smallGap,
     smallPad,

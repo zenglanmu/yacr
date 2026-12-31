@@ -329,6 +329,18 @@
   white-space: nowrap;
 }
 
+/* The reference's 2px air line above the 20px tabs still belongs to the tab's
+   hit target: an invisible strip above the cell brings the touch target to the
+   full 22px bar without repainting the air line. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-tab::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 2px;
+}
+
 :root[data-domain="bim"] .domain-ribbon .ribbon-tab:hover:not(.is-active) {
   /* A step down from the strip, not up: a hover must never read as the white
      active page. */
@@ -481,10 +493,10 @@
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__title .ui-icon-button {
   position: absolute;
-  right: 0;
+  right: -2px;
   bottom: 1px;
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   color: #5a5a5a;
 }
@@ -569,9 +581,9 @@
 
 /* The drafting band hides small labels to keep its 92px band narrow. The
    reference shows them, so the BIM scope restores the text and grows the column
-   instead: three 20px rows, 96–120px wide. */
+   instead: three 22px rows (the 22px touch floor), 96–120px wide. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small {
-  grid-template-rows: repeat(3, 20px);
+  grid-template-rows: repeat(3, 22px);
   /* One 104px column width for every cluster so the glyphs and labels line up
      like the reference's compact matrices. The label box is still 72px
      (104 - 2 border - 10 padding - 16 glyph - 4 gap), which fits the longest
@@ -584,7 +596,7 @@
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small.is-rows-2 {
-  grid-template-rows: repeat(2, 20px);
+  grid-template-rows: repeat(2, 22px);
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__group.is-small .ribbon-panel__item {
@@ -713,6 +725,7 @@
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-panel__menu .ribbon-menu-item {
+  min-height: 22px;
   padding: 4px 7px;
   gap: 7px;
   border-radius: 2px;
@@ -756,11 +769,23 @@
 /* The caret that opens a variant menu: a small, square hit box on the item's
    trailing edge, bright enough to find without competing with the glyph. */
 :root[data-domain="bim"] .domain-ribbon .ribbon-item__caret {
+  position: relative;
   width: 16px;
-  height: 20px;
+  height: 22px;
   align-self: center;
   border-radius: 2px;
   color: #5a5a5a;
+}
+
+/* The caret is a narrow glyph cell beside the item's button. Its invisible hit
+   area reaches 22px on both axes without widening the 104px small column. */
+:root[data-domain="bim"] .domain-ribbon .ribbon-item__caret::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  right: -3px;
 }
 
 :root[data-domain="bim"] .domain-ribbon .ribbon-item__caret:hover {
