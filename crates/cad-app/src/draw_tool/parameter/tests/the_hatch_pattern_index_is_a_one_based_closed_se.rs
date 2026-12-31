@@ -212,8 +212,8 @@ pub(crate) fn text_rotation_and_mtext_attachment_are_appended_after_the_gradient
     // appended last: they ride this one channel and are intercepted by the
     // session before the retained parameter store. 71 once EXTRUDE/EXTRUDECUT's
     // `extrudeSymmetric` mid-plane flag was appended after them.
-    assert_eq!(ToolParameter::COUNT, 71);
-    assert_eq!(ToolParameter::ALL.len(), 71);
+    assert_eq!(ToolParameter::COUNT, 72);
+    assert_eq!(ToolParameter::ALL.len(), 72);
     assert_eq!(
         ToolParameter::TextRotation.default_value(),
         ToolValue::Number(TEXT_DEFAULT_ROTATION_DEGREES)

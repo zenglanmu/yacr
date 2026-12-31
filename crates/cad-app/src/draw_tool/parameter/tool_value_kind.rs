@@ -417,4 +417,10 @@ pub enum ToolParameter {
     /// sides about the profile plane. Symmetric ignores the distance sign: the
     /// total length is the distance magnitude and each side gets half.
     ExtrudeSymmetric,
+    /// INTERFERE's "Create interference solids? [Yes/No]" answer: `false`
+    /// (default) reports only; `true` creates one exact intersection solid per
+    /// overlapping pair of the current selection. Appended last for index
+    /// stability; it is the `interfereCreate` flag the `cad_set_tool_parameter`
+    /// wire channel carries.
+    InterfereCreate,
 }

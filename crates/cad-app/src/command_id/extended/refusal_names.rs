@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (303 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (302 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
 //! (`CAMERA`, `XCLIP`, `XEDGES`, the refedit set) and ADR-0056's seven
 //! action-recorder names: `REFEDIT`, `-REFEDIT`, `REFSET` and `REFCLOSE` are now the bounded
@@ -33,7 +33,7 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (303 names: the numbered batches minus the
+        /// One named-refusal command (302 names: the numbered batches minus the
         /// names that graduated to real commands, including
         /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `MATBROWSEROPEN` and
         /// `MATEDITOROPEN`).
@@ -209,8 +209,7 @@ refusal_names! {
     Hyperlink => "HYPERLINK" => "hyperlink.unsupported: this build has no hyperlink storage model",
     DashInsertcontent => "-INSERTCONTENT" => "-insertcontent.unsupported: this build has no content-palette insertion model",
     Insertobj => "INSERTOBJ" => "insertobj.unsupported: this build has no OLE object storage model",
-    DashInterfere => "-INTERFERE" => "-interfere.unsupported: 3D solids are not modeled, so interference has nothing to compute",
-    Interfere => "INTERFERE" => "interfere.unsupported: 3D solids are not modeled, so interference has nothing to compute",
+    DashInterfere => "-INTERFERE" => "-interfere.unsupported: the command-line INTERFERE prompt is not modeled; use INTERFERE with the current selection",
     Light => "LIGHT" => "light.unsupported: 3D light objects are not modeled",
     Lightlist => "LIGHTLIST" => "lightlist.unsupported: 3D light objects are not modeled",
     Lightlistclose => "LIGHTLISTCLOSE" => "lightlistclose.unsupported: 3D light objects are not modeled",

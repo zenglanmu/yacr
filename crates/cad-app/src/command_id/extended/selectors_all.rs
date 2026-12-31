@@ -444,5 +444,6 @@ impl ExtendedCommandId {
         Self::ActionRecorder(ActionRecorderCommandId::ActManager),
         Self::AdcInsert,
         Self::ExplodeAssembly,
+        Self::Interfere,
     ];
 }

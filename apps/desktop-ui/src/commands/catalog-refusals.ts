@@ -1,4 +1,4 @@
-// The Wave 17-24 named-refusal catalog rows (190 names). The seven ADR-0056
+// The Wave 17-24 named-refusal catalog rows (189 names). The seven ADR-0056
 // action-recorder names moved to `catalog-recorder.ts` when they graduated.
 //
 // Split out of `catalog.ts` to keep every frontend file inside the
@@ -156,7 +156,6 @@ export const REFUSAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.fr
   { id: '-INSERTCONTENT', labelKey: 'draw.kind.dashinsertcontent', icon: 'settings', group: 'modify' },
   { id: 'INSERTOBJ', labelKey: 'draw.kind.insertobj', icon: 'settings', group: 'modify' },
   { id: '-INTERFERE', labelKey: 'draw.kind.dashinterfere', icon: 'settings', group: 'modify' },
-  { id: 'INTERFERE', labelKey: 'draw.kind.interfere', icon: 'settings', group: 'modify' },
   { id: 'LIGHT', labelKey: 'draw.kind.light', icon: 'settings', group: 'modify' },
   { id: 'LIGHTLIST', labelKey: 'draw.kind.lightlist', icon: 'settings', group: 'modify' },
   { id: 'LIGHTLISTCLOSE', labelKey: 'draw.kind.lightlistclose', icon: 'settings', group: 'modify' },

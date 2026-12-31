@@ -367,6 +367,12 @@ impl DrawTool {
                 start: self.points[1],
                 end: self.points[2],
             },
+            // SLICE: the three free plane points, exactly as clicked.
+            DrawToolKind::Slice => DrawIntent::Slice {
+                first: self.points[0],
+                second: self.points[1],
+                third: self.points[2],
+            },
             // ARRAYPOLAR: the single captured point is the array centre; the item
             // count, fill angle and rotate-items flag are the session typed channel,
             // read by the command layer.

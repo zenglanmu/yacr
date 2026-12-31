@@ -103,6 +103,8 @@ const DRAW_SELECTORS: &[(&str, &str)] = &[
     // SWEEP is the exact solid sweep over one straight path (two selections).
     ("FOLLOWME", "draw.followme"),
     ("SWEEP", "draw.sweep"),
+    // SLICE captures three plane points over one selected exact closed solid.
+    ("SLICE", "draw.slice"),
 ];
 
 fn fresh_session() -> CadSession {

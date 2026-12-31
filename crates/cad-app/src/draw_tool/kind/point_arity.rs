@@ -71,7 +71,7 @@ impl DrawToolKind {
     /// Every kind, in the order the UI selector presents them. This is the one
     /// authoritative ordering; the UI shell mirrors it instead of keeping a
     /// second hand-written list that can drift.
-    pub const ALL: [DrawToolKind; 80] = [
+    pub const ALL: [DrawToolKind; 81] = [
         DrawToolKind::Line,
         DrawToolKind::Circle,
         DrawToolKind::Arc,
@@ -214,6 +214,9 @@ impl DrawToolKind {
         // internal point, more accepted); appended last so every pre-existing
         // index stays stable.
         DrawToolKind::HatchPick,
+        // SLICE's three-point cutting-plane capture is appended last so every
+        // pre-existing index stays stable (the shell mirrors `ALL` by index).
+        DrawToolKind::Slice,
     ];
 
     /// Stable, locale-independent machine key (never translated).
@@ -299,6 +302,7 @@ impl DrawToolKind {
             Self::FollowMe => "followme",
             Self::RectangRotated => "rectangrotated",
             Self::Pie => "pie",
+            Self::Slice => "slice",
         }
     }
 
@@ -386,6 +390,7 @@ impl DrawToolKind {
             "followme" => Some(Self::FollowMe),
             "rectangrotated" => Some(Self::RectangRotated),
             "pie" => Some(Self::Pie),
+            "slice" => Some(Self::Slice),
             _ => None,
         }
     }

@@ -498,7 +498,7 @@
 | `-INPUTSEARCHOPTIONS` | 部分实现 | 具名拒绝（`-inputsearchoptions.unsupported`）：同一具名拒绝的命令行拼写。 |
 | `-INSERT` | 已实现 | `INSERT` 的命令行拼写；同一实现/写入路径。 |
 | `-INSERTCONTENT` | 部分实现 | 具名拒绝（`-insertcontent.unsupported: this build has no content-palette insertion model`）。 |
-| `-INTERFERE` | 部分实现 | 具名拒绝（`-interfere.unsupported: 3D solids are not modeled, so interference has nothing to compute`）。 |
+| `-INTERFERE` | 部分实现 | 具名拒绝（`-interfere.unsupported: the command-line INTERFERE prompt is not modeled; use INTERFERE with the current selection`）。 |
 | `-LAYDEL` | 完整实现 | `LAYDEL` 的命令行拼写，同一实现：全部空间实体 + 各图纸视口 `layer_overrides` 剪除 + 层行，一条事务/一步撤销。 |
 | `-LAYER` | 已实现 | 裸命令/`? [pattern]` 为只读图层表报告（名称/可见/off/frozen/locked/当前层，`layer.entry`；`*`/`?` 通配符过滤，无匹配报 `layer.no_match`）；写形式一行一个选项（大小写不敏感）：`NEW/N`、`MAKE/M`、`SET/S`、`RENAME/R`、`DELETE/D`、`ON`/`OFF`、`FREEZE/F`/`THAW/T`、`LOCK/LO`/`UNLOCK/U`、`COLOR/C`（ACI 数字/七个标准色名/`aci:N`/`#RRGGBB`/`rgb:…`）、`LTYPE/L`、`LWEIGHT/LW`、`PLOT/P Y/N`；名单逗号分隔，含空格的值/名称可用双引号；整行原子（先解析全部名称与值再发布候选库），一条事务/一步撤销（多行 patch 同一 `DrawingUndoRecord`），无变化为 `layer.unchanged` 且不升修订；`MAKE`/`SET` 复用当前层规则（locked/frozen/off 先拒绝），`OFF`/`FREEZE` 对当前层按 `layer.current_*` 拒绝；写形式经 Work-only `SetLayerProperty` 载体，Viewer 拒绝。逐选项交互重提示属全局范围。 |
 | `-LAYMCH` | 完整实现 | `LAYMCH` 的别名，同一实现：第一个选中对象的层为目标，其余顶层对象（模型/图纸空间，含顶层 INSERT）移入；一条事务/一步撤销 |
@@ -953,7 +953,7 @@
 | `INPUTSEARCHOPTIONS` | 部分实现 | 具名拒绝（`inputsearchoptions.unsupported`）：输入搜索设置未建模。 |
 | `INSERT` | 已实现 | — |
 | `INSERTOBJ` | 部分实现 | 具名拒绝（`insertobj.unsupported: this build has no OLE object storage model`）。 |
-| `INTERFERE` | 部分实现 | 具名拒绝（`interfere.unsupported: 3D solids are not modeled, so interference has nothing to compute`）。 |
+| `INTERFERE` | 部分实现 | 当前选择 2–8 个整实体/网格的只读两两干涉报告（复用 `INTERFERENCECHECK` 的 AABB 证明、精确布尔求交/质量属性引擎、每命令 4 对预算与 `interference.*` 具名候选语义；无选 2–8 按 `interference.selection` 拒绝、非实体/非闭合/无精确 B-Rep 按名拒绝/候选）。默认只报告；会话工具参数 `interfereCreate`（`cad_set_tool_parameter` 标志，默认 false；无命令参数词表项、无 UI 控件）为 true 时每个正体积重叠对创建一个新的精确 `AcDb3dSolid`（新 id，layer/space/显示属性沿用该对第一个选中实体），全部新体一条事务/一步撤销；非重叠/接触/零体积不建实体，候选对不建实体。无 modeler/内核忙/网格等按 `interference.no_modeler`/`interference.kernel_busy`/`interference.mesh_not_supported` 候选报告；`-INTERFERE` 仍是具名拒绝。证据仅 Linux 契约（`cad-app` 合成模型器 + `cad-cli-tools` 真实 `solidcore` 重叠两盒体积/层/undo），GPU/像素/非 Linux **NOT VERIFIED**。 |
 | `INTERSECT` | 完整实现 | 后台布尔（C2）：选中 ≥2 个平面或曲面 `AcDb3dSolid` 实体，worker 折叠后一条事务/一步撤销替换为一个实体；曲面操作数参与内核布尔（`nurbs.faces`；无 box / 无精确 pcurve 仍按名拒绝）；无模型器按 `unsupported-runtime: solid-modeler` 拒绝；操作数被编辑则 `Stale`（状态 `solid.boolean_stale`，图纸不变）；布尔运行期间图元创建按 `solid.boolean_busy` 拒绝；布尔结果在提交前校验为单个连通非空壳，多壳/空壳按 `solid.boolean_result_not_single_shell` 拒绝且不写库/不升修订/不退操作数。 |
 | `ISODRAFT` | 部分实现 | 会话令牌 `isodraft`；不切换等轴测平面/光标，无视觉变化。 |
 | `ISOLATEOBJECTS` | 部分实现 | 会话隐藏集：隐藏除当前选择外的模型空间对象；无数据库写/撤销 |
@@ -1260,7 +1260,7 @@
 | `SHOWURLS` | 部分实现 | 只读：本数据库不保留超链接/URL 数据（`showurls.not_retained`），不虚构 URL 行、不写库。 |
 | `SIGVALIDATE` | 部分实现 | 具名拒绝（`sigvalidate.unsupported`）：无数字签名模型。 |
 | `SKETCH` | 部分实现 | 仅 `CommandPayload::Points`：一条活动层开放 LWPOLYLINE；两点以上且有限；一条事务/一步撤销；交互式定时采样 NOT IMPLEMENTED |
-| `SLICE` | 部分实现 | 具名拒绝（`slice.unsupported: no 3D slicing model`）。 |
+| `SLICE` | 部分实现 | 选中恰一个精确闭合实体，用 3 个平面点（`CommandPayload::Points([p1,p2,p3])`，交互 `draw.slice` 三次拾取）定义的平面切成两块：半空间大盒（局部 +Z=平面法向，`Transform` 旋转平移）+ 精确布尔 `Intersect` 得两侧，`value`/质量属性保证两侧均为正体积（平面不相交/相切/切不出正体积按 `slice.plane_no_intersection` 零写入拒绝）；退化/共线点按 `slice.plane_degenerate` 拒绝；两半新 id、layer/space/显示属性沿用源实体并替换源实体，一条事务/一步撤销/redo。非实体按 `slice.not_body`、非闭合按 `slice.not_closed`、无精确 B-Rep 按 `slice.no_exact`、无 modeler 按 `unsupported-runtime: solid-modeler`、内核忙按 `slice.kernel_busy` 具名拒绝。仅三点点选平面，无 Faces/Surface/Zaxis/View/XY/YZ/ZX 选项（具名未实现）。证据仅 Linux 契约（`cad-app` 合成模型器 + `cad-cli-tools` 真实 `solidcore` 盒沿中面切两半体积和/层/undo/redo），GPU/像素/非 Linux **NOT VERIFIED**。 |
 | `SNAP` | 已实现 | — |
 | `SOLDRAW` | 部分实现 | 具名拒绝（`soldraw.unsupported: no 3D solid-to-2D drawing view model`）。 |
 | `SOLID` | 完整实现 | 3-4 个 `x,y` 点 → 两三角 `Mesh`（`AcDbSolid`），一条事务/一步撤销；**创建与导入的 SOLID 都导出真 `SOLID` 记录**（`0/SOLID` + `100/AcDbTrace`，10/11/12/13，边界序与存储序末两位互换，三角重复 13），`TRACE` 单独写 `0/TRACE`（类溯源经 `Solid::is_trace` 保留，DXF 与 DWG 两条路径都有往返测试） | 声明式边界（不静默）：角点不在 `+Z` 共面（3D 旋转块内）、带逐点颜色、异三角化 → 保留 polyface 并在报告里注明想要的类；厚度/挤出无模型（导入侧已标 Partial） |
@@ -1894,8 +1894,8 @@
 | 449 | `INSERT` | 已实现 | Displays the Blocks palette, which you can use to insert blocks and drawings into the current drawing. | — |
 | 450 | `-INSERTCONTENT` | 部分实现 | Inserts a drawing or block into the current drawing. | 具名拒绝（`-insertcontent.unsupported: this build has no content-palette insertion model`）。 |
 | 451 | `INSERTOBJ` | 部分实现 | Inserts a linked or embedded object. | 具名拒绝（`insertobj.unsupported: this build has no OLE object storage model`）。 |
-| 452 | `-INTERFERE` | 部分实现 | At the Command prompt, creates a temporary 3D solid from the interferences between two sets of selected 3D solids | 具名拒绝（`-interfere.unsupported: 3D solids are not modeled, so interference has nothing to compute`）。 |
-| 453 | `INTERFERE` | 部分实现 | Creates a temporary 3D solid from the interferences between two sets of selected 3D solids. | 具名拒绝（`interfere.unsupported: 3D solids are not modeled, so interference has nothing to compute`）。 |
+| 452 | `-INTERFERE` | 部分实现 | At the Command prompt, creates a temporary 3D solid from the interferences between two sets of selected 3D solids | 具名拒绝（`-interfere.unsupported: the command-line INTERFERE prompt is not modeled; use INTERFERE with the current selection`）。 |
+| 453 | `INTERFERE` | 部分实现 | Creates a temporary 3D solid from the interferences between two sets of selected 3D solids. | 当前选择 2–8 个整实体/网格的精确两两干涉报告（复用 `INTERFERENCECHECK` 引擎/4 对预算/`interference.*` 具名原因）；默认只报告，会话工具参数 `interfereCreate=true` 时每个重叠对创建一个精确交集 `AcDb3dSolid`（layer/space/显示属性沿用该对第一个实体），全部新体一条事务/一步撤销；非重叠/接触不建体，mesh/无 modeler/忙/内核拒绝按名候选报告；`-INTERFERE` 仍具名拒绝。证据仅 Linux 契约，GPU/像素/非 Linux **NOT VERIFIED**。 |
 | 454 | `INTERSECT` | 完整实现 | Creates a 3D solid, surface, or 2D region from overlapping solids, surfaces, or regions. | 后台布尔（C2）：选中 ≥2 个平面或曲面 `AcDb3dSolid` 实体，worker 折叠后一条事务/一步撤销替换为一个实体；曲面操作数参与内核布尔（`nurbs.faces`；无 box / 无精确 pcurve 仍按名拒绝）；无模型器按 `unsupported-runtime: solid-modeler` 拒绝；操作数被编辑则 `Stale`（状态 `solid.boolean_stale`，图纸不变）；布尔运行期间图元创建按 `solid.boolean_busy` 拒绝；布尔结果在提交前校验为单个连通非空壳，多壳/空壳按 `solid.boolean_result_not_single_shell` 拒绝且不写库/不升修订/不退操作数。 |
 | 455 | `ISODRAFT` | 部分实现 | Turns isometric drafting settings on or off, and specifies the current 2D isometric drafting plane. | 会话令牌 `isodraft`；不切换等轴测平面/光标，无视觉变化。 |
 | 456 | `ISOLATEOBJECTS` | 部分实现 | Temporarily suppresses the display of all objects except those you select. | 会话隐藏集：隐藏除当前选择外的模型空间对象；无数据库写/撤销 |
@@ -2245,7 +2245,7 @@
 | 800 | `SHP2BLK` | 已实现 | Converts all instances of a selected shape object with an equivalent block. | 选中 SHAPE → 按 `(font, code)` 建块（字形轮廓多段线）+ 每个源位置一个 INSERT（`T·R·S`），删除源，一条事务；需要宿主安装字体引擎，否则 `shp2blk.font_unavailable` |
 | 801 | `SIGVALIDATE` | 部分实现 | Displays information about the digital signature attached to a drawing file. | 具名拒绝（`sigvalidate.unsupported`）：无数字签名模型。 |
 | 802 | `SKETCH` | 部分实现 | Creates a series of freehand line segments. | 仅 `CommandPayload::Points`：一条活动层开放 LWPOLYLINE；两点以上且有限；一条事务/一步撤销；交互式定时采样 NOT IMPLEMENTED |
-| 803 | `SLICE` | 部分实现 | Creates new 3D solids and surfaces by slicing, or dividing, existing objects. | 具名拒绝（`slice.unsupported: no 3D slicing model`）。 |
+| 803 | `SLICE` | 部分实现 | Creates new 3D solids and surfaces by slicing, or dividing, existing objects. | 选中恰一个精确闭合实体，按 3 个平面点切分：半空间大盒 + 精确布尔求两侧正体积两块；两半新 id、属性沿用源实体并替换源实体，一条事务/一步撤销/redo；平面相交/相切/退化、非实体/非闭合/无精确 B-Rep/无 modeler/忙均具名拒绝零写入；仅 3 点平面，无 Faces/Surface 等选项。证据仅 Linux 契约，GPU/像素/非 Linux **NOT VERIFIED**。 |
 | 804 | `SNAP` | 已实现 | Restricts cursor movement to specified intervals. | — |
 | 805 | `SOLDRAW` | 部分实现 | Generates profiles and sections in layout viewports created with SOLVIEW. | 具名拒绝（`soldraw.unsupported: no 3D solid-to-2D drawing view model`）。 |
 | 806 | `SOLID` | 完整实现 | Creates solid-filled triangles and quadrilaterals. | 3-4 个 `x,y` 点 → 两三角 `Mesh`（`AcDbSolid`），一条事务/一步撤销；导出写**真类记录**：`SOLID`→`0/SOLID`、`TRACE`→`0/TRACE`（均 `100/AcDbTrace`，10/11/12/13 边界序、三角重复 13），类溯源由导入器 `Solid::is_trace` 给出并有导入→导出→再导入（DXF/DWG 双路径）往返测试 | 5+ 点/逐点颜色/不在 `+Z` 共面/异三角化 → 保留 polyface 并在 `export.converted.mesh` 里注明类；无厚度/挤出 |

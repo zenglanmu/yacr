@@ -1,4 +1,3 @@
-
 impl HostController {
     pub(super) fn create_intent_payload(
         &self,
@@ -356,6 +355,16 @@ impl HostController {
             DrawIntent::Pie { center, start, end } => (
                 crate::CommandId::Extended(crate::ExtendedCommandId::Pie),
                 crate::CommandPayload::Points(vec![center, start, end]),
+            ),
+            // SLICE: the three plane points travel exactly as captured; the
+            // command derives the plane and replaces the selected solid.
+            DrawIntent::Slice {
+                first,
+                second,
+                third,
+            } => (
+                crate::CommandId::Extended(crate::ExtendedCommandId::Slice),
+                crate::CommandPayload::Points(vec![first, second, third]),
             ),
             // ARRAYRECT/ARRAYPOLAR: the selection snapshot travels as the refs;
             // the row/column/item parameters and the fill angle are the session

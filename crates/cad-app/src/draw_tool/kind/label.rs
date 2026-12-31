@@ -161,6 +161,7 @@ impl DrawToolKind {
             Self::FollowMe => "FOLLOWME",
             Self::RectangRotated => "RECTANGROTATED",
             Self::Pie => "PIE",
+            Self::Slice => "SLICE",
         }
     }
 
@@ -278,9 +279,10 @@ impl DrawToolKind {
             | Self::Divide
             | Self::Lengthen
             | Self::ScaleText => PointArity::Exact(0),
-            // RECTANGROTATED/PIE take three free points: a corner and the two
-            // construction points (edge end + width point / centre + arc + end).
-            Self::RectangRotated | Self::Pie => PointArity::Exact(3),
+            // RECTANGROTATED/PIE/SLICE take three free points: a corner and the
+            // two construction points (edge end + width point / centre + arc +
+            // end), or the three points that define the cutting plane.
+            Self::RectangRotated | Self::Pie | Self::Slice => PointArity::Exact(3),
             // Two endpoints, centre+radius point, two opposite rectangle
             // corners, a move/copy delta, target+boundary, or a rotate angle /
             // mirror axis.
@@ -377,6 +379,9 @@ impl DrawToolKind {
                 | Self::ChamferEdge
                 | Self::FilletEdge
                 | Self::PressPull
+                // SLICE cuts the **selected** exact solid; an empty selection
+                // must never be confirmable.
+                | Self::Slice
                 // EXTRUDE reads the selected closed profile and FOLLOWME reads
                 // the profile **and** the path, so an empty selection must never
                 // be confirmable.

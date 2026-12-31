@@ -127,9 +127,19 @@ fn kernel_detail(diagnostics: &[Diagnostic]) -> String {
     }
 }
 
+/// One exact intersection body produced for a pair, with the pair's first
+/// entity (the row whose layer/space/display attributes the created
+/// `AcDb3dSolid` inherits).
+struct CreatedIntersection {
+    first: EntityId,
+    second: EntityId,
+    brep: BrepData,
+}
+
 /// One `interference.candidate` row: AABB overlap plus the named reason the exact
 /// volume is unavailable. No penetration volume is ever claimed here.
 fn candidate(
+    command: &str,
     id_a: u128,
     id_b: u128,
     overlap_min: Point3,
@@ -141,10 +151,11 @@ fn candidate(
         object: None,
         code: "interference.candidate".into(),
         message: format!(
-            "INTERFERENCECHECK: entities {} and {} have overlapping AABBs \
+            "{}: entities {} and {} have overlapping AABBs \
              min=({:.6}, {:.6}, {:.6}) max=({:.6}, {:.6}, {:.6}); exact boolean interference \
              was not computed (reason: {} — {}); this is a candidate only, no penetration \
              volume is reported and no temporary entity is created",
+            command,
             id_a,
             id_b,
             overlap_min.x,
@@ -180,8 +191,15 @@ fn selected_outcome(
 struct PairContext<'a> {
     drawing: &'a DrawingDatabase,
     stamp: TaskStamp,
+    /// The command name printed in every diagnostic ("INTERFERENCECHECK" or
+    /// "INTERFERE"): the pair engine is shared, the reporter is not.
+    command: &'a str,
     exact_pairs_used: usize,
     diagnostics: &'a mut Vec<Diagnostic>,
+    /// When set, every exact intersection with positive volume is also pushed
+    /// here for the caller to commit (INTERFERE's `Create` answer). A read-only
+    /// checker passes `None` and keeps its no-write contract.
+    create: Option<&'a mut Vec<CreatedIntersection>>,
 }
 
 /// The legacy arity refusal, worded the same for the bare and filtered forms.

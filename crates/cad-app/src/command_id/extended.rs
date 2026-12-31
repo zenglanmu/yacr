@@ -1028,6 +1028,11 @@ pub enum ExtendedCommandId {
     ExplodeAssembly,
     /// `Refusal(name)`: one Wave 17-24 feature with no model in this build.
     Refusal(RefusalId),
+    /// `INTERFERE` (Work-only): pairwise exact interference report of the selected
+    /// 2..=8 closed bodies, optionally creating one exact intersection solid per
+    /// overlapping pair (`ToolParameter::InterfereCreate`). Contract:
+    /// `crate::app_interference::interfere`.
+    Interfere,
 }
 
 impl ExtendedCommandId {}

@@ -34,7 +34,9 @@ const SELECTION_SOLID = [...ONE_PICK_SOLID, EXTRUDE, 'REVOLVE', THICKEN, SWEEP, 
 // refusals.
 const TRANSFORM_3D = ['MIRROR3D','ROTATE3D'];
 // Everything else in the batch is still a stable named refusal.
-const REFUSALS = ['POLYSOLID','SLICE','IMPRINT','OFFSETEDGE','EDGE'];
+// SLICE (Round 58) is now a real three-point cutting-plane capture, so it is no
+// longer a named refusal; the remaining five names stay refused.
+const REFUSALS = ['POLYSOLID','IMPRINT','OFFSETEDGE','EDGE'];
 const BATCH = [...PRIMITIVES, ...BOOLEANS, ...SELECTION_SOLID, ...REFUSALS, ...TRANSFORM_3D];
 const DOC={documentLabel:'drawing.dwg',loading:false}; const NO_DOC={documentLabel:null,loading:false};
 const SEL2={...DOC,selection:{count:2}};

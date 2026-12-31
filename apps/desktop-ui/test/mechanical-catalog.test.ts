@@ -68,6 +68,7 @@ const NEW_ROWS = [
   ['MATLISTEXPORT', 'draw.kind.matlistexport', 'table', 'annotate'],
   ['SHEETLISTEXPORT', 'draw.kind.sheetlistexport', 'table', 'annotate'],
   ['REVISIONTABLEEXPORT', 'draw.kind.revisiontableexport', 'table', 'annotate'],
+  ['INTERFERE', 'draw.kind.interfere', 'alert', 'properties'],
 ] as const;
 
 const NEW_OWNERS = [

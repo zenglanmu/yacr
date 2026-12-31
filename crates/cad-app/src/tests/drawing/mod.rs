@@ -668,6 +668,7 @@ mod section_props;
 // The HATCH-/spline-bounded `SECTIONPROPS` cases, split out for the code-size limit.
 mod section_props_hatch_spline;
 // `INTERFERENCECHECK`: read-only AABB screening plus exact B-Rep intersection volume.
+mod interfere_slice;
 mod interference;
 // `INTERFERENCECHECK` multi-body contracts: pairwise screening, exact pair budget.
 mod interference_multi;

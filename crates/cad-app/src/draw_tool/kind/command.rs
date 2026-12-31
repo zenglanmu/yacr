@@ -109,6 +109,7 @@ impl DrawToolKind {
             Self::FollowMe => CommandId::Extended(ExtendedCommandId::FollowMe),
             Self::RectangRotated => CommandId::Extended(ExtendedCommandId::RectangRotated),
             Self::Pie => CommandId::Extended(ExtendedCommandId::Pie),
+            Self::Slice => CommandId::Extended(ExtendedCommandId::Slice),
             Self::Text => CommandId::CreateText,
             // INSERT is point-then-name; the reference is created from existing
             // block metadata, never by writing the block table.

@@ -64,6 +64,11 @@ pub(crate) fn authorizing_commands(parameter: ToolParameter) -> &'static [Comman
             &[CommandId::DraftCheck]
         }
         ToolParameter::ThickenDistance => &[CommandId::Extended(crate::ExtendedCommandId::Thicken)],
+        // INTERFERE's create flag is read only by INTERFERE, so a Viewer-mode set
+        // is refused exactly like the other Work-only parameters.
+        ToolParameter::InterfereCreate => {
+            &[CommandId::Extended(crate::ExtendedCommandId::Interfere)]
+        }
         // SWEEP reads the total twist when it builds the swept solid, so a
         // Viewer-mode set is refused exactly like the other Work-only tools.
         ToolParameter::SweepTwist | ToolParameter::SweepTwistLaw => {
