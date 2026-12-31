@@ -210,6 +210,12 @@ impl DrawingDatabase {
         if !project_info.is_empty() {
             tables.set(TableKind::ProjectInfo, project_info);
         }
+        // Document-level georeference (minor 117). Written only when the
+        // database holds one, so an ordinary document keeps its lower minor.
+        let georeference = super::super::georeference::encode_georeference(self);
+        if !georeference.is_empty() {
+            tables.set(TableKind::Georeference, georeference);
+        }
         // Dynamic text field hosts (minor 72). Written only when a consistent
         // row remains, so a document without fields never pays the gate.
         if let Some(fields) = crate::snapshot::field::encode_fields(self) {

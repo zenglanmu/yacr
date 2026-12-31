@@ -67,6 +67,11 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // A lower-minor archive carrying a georeference came from a writer that did
+    // not model the table: keeping it would reopen without the document's
+    // coordinate system, points, directions and unit settings. Refuse first so
+    // any pre-117 archive carrying the table reports the minor-117 tier.
+    super::georeference_gate::reject_georeference_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive carrying an attribute single-line value came from a
     // writer that did not model the sparse key: keeping it would lose the
     // DXF group-1 single-line value. Refuse first so any pre-116 archive

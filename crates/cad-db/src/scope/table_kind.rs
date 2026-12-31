@@ -290,6 +290,12 @@ pub enum TableKind {
     /// `author`). Document content like [`TableKind::Sections`]; contributes
     /// the minor-114 tier and is written only when a non-empty record exists.
     ProjectInfo,
+    /// Document-level georeference (`tables/georeference.json`): one object
+    /// record carrying the model-space `GeoData` georeference (CRS, points,
+    /// directions, unit codes/scales and the raw definition). Document content
+    /// like [`TableKind::Sections`]; contributes the minor-117 tier and is
+    /// written only when the document holds a georeference.
+    Georeference,
 }
 /// The set of persisted rows one commit made stale.
 ///

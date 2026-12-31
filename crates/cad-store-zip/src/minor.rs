@@ -86,6 +86,7 @@
 //! | project information (`tables/project-info.json`) | `114` | the persisted project name/number/client/address/status/issue date/author |
 //! | table row text angle / border line-type name (`rotation`/`data_row_rotation`/`linetype` on `cad:Table`) | `115` | the row text angle and the per-border line type |
 //! | attribute single-line value (`single_line_value` on `cad:AttributeDefinition`/`cad:Insert.attributes`) | `116` | the DXF group-1 single-line value kept beside a multi-line attribute |
+//! | georeference (`tables/georeference.json`) | `117` | the document's model-space CRS, points, directions and unit settings |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -146,9 +147,10 @@ mod tests {
     /// The top tier is the format constant, not an independent number.
     #[test]
     fn the_top_tier_is_the_format_minor() {
+        assert_eq!(FORMAT_MINOR_GEOREFERENCE, cad_domain::ymodel::FORMAT_MINOR);
         assert_eq!(
             FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE,
-            cad_domain::ymodel::FORMAT_MINOR
+            FORMAT_MINOR_GEOREFERENCE - 1
         );
         assert_eq!(
             FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE,
@@ -463,8 +465,8 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
     FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
     FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS,
-    FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GLOBAL_PARAMETERS, FORMAT_MINOR_GROUPS,
-    FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
+    FORMAT_MINOR_FIX_CONSTRAINT, FORMAT_MINOR_GEOREFERENCE, FORMAT_MINOR_GLOBAL_PARAMETERS,
+    FORMAT_MINOR_GROUPS, FORMAT_MINOR_GUIDES, FORMAT_MINOR_GUIDE_POINTS, FORMAT_MINOR_GUIDE_STYLE,
     FORMAT_MINOR_HATCH_ASSOC, FORMAT_MINOR_KERNEL_RECORD, FORMAT_MINOR_KEYNOTE_LIBRARY,
     FORMAT_MINOR_LAYER_SETTINGS, FORMAT_MINOR_LAYOUT_VIEWPORT_FRAMES,
     FORMAT_MINOR_LAYOUT_VIEWPORT_P2, FORMAT_MINOR_MATERIALS, FORMAT_MINOR_MATERIAL_FACES,

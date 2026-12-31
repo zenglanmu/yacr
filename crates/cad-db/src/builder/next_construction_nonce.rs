@@ -60,6 +60,7 @@ impl DrawingDatabaseBuilder {
                 global_parameters: None,
                 keynote_library: None,
                 project_info: None,
+                georeference: None,
                 design_options: None,
                 guides: cad_domain::guide::GuideTable::new(),
                 fields: BTreeMap::new(),

@@ -73,6 +73,7 @@ pub mod field_eval;
 mod fields_static;
 mod format_report;
 mod geometry;
+mod georeference;
 mod hatch;
 mod mleader_style;
 mod plot;

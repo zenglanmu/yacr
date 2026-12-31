@@ -475,6 +475,9 @@ pub struct DrawingDatabase {
     /// Document-level project information (`tables/project-info.json`, minor
     /// 114). `None` when the document has no project information record.
     pub(crate) project_info: Option<ProjectInfo>,
+    /// Document-level georeference (`tables/georeference.json`, minor 117).
+    /// `None` when the document holds no georeference.
+    pub(crate) georeference: Option<GeoReference>,
     /// Document-level design options (`tables/design-options.json`, minor 107).
     /// `None` when the document has no design options record.
     pub(crate) design_options: Option<DesignOptions>,

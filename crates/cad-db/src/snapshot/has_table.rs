@@ -602,6 +602,18 @@ impl DocumentSnapshot {
         })
     }
 
+    /// Whether this document carries a georeference
+    /// (`tables/georeference.json`, minor 117). An empty table or an empty
+    /// object row is treated as no table.
+    pub fn has_georeference(&self) -> bool {
+        self.tables
+            .get(TableKind::Georeference)
+            .is_some_and(|rows| {
+                rows.iter()
+                    .any(|row| row.as_object().is_some_and(|object| !object.is_empty()))
+            })
+    }
+
     /// Whether any `cad:Table` payload carries the minor-115 border line-type
     /// name (`linetype` on a style, title/header row or cell border).
     pub fn has_table_border_linetype(&self) -> bool {

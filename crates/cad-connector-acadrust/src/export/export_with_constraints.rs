@@ -55,6 +55,8 @@ pub fn export_with_constraints(
     }
 
     write_units(&mut doc, request, &mut report);
+    let georeference_counts =
+        georeference::write_georeference(&mut doc, request.database, &mut report);
     write_point_display_style(&mut doc, request.database);
     write_layer_settings(&mut doc, request.database, &mut report);
     write_linetype_scale(&mut doc, request.database, &mut report);
@@ -192,6 +194,10 @@ pub fn export_with_constraints(
     // the geometry counts are installed.
     report.counts.converted += view_counts.0;
     report.counts.dropped += view_counts.1;
+    // The georeference pass records its dropped entries before the entity
+    // accumulator replaced the counters, so fold them in beside the view counts.
+    report.counts.converted += georeference_counts.0;
+    report.counts.dropped += georeference_counts.1;
 
     // Add every mapped entity to the document (handles are allocated here, never
     // fabricated by us) and route it to model space. The accumulator already

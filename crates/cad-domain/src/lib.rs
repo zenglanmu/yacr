@@ -21,6 +21,7 @@ mod dimension;
 mod dimension_synthesis;
 pub mod display;
 pub mod field;
+pub mod georeference;
 pub mod hatch;
 pub mod hatch_entity;
 pub mod material;
@@ -81,6 +82,10 @@ pub use dimension_synthesis::{
     readable_angle, resolve_measurement_text, SynthesizedDimension,
 };
 pub use field::{FieldRow, FieldSpan, MAX_FIELDS_PER_HOST};
+pub use georeference::{
+    GeoReference, GeoReferenceAxis, GeoReferenceKind, GEOREFERENCE_DEFINITION_MAX_CHARS,
+    GEOREFERENCE_NAME_MAX_CHARS, GEOREFERENCE_UNIT_MAX_CHARS, GEOREFERENCE_WKT_MAX_CHARS,
+};
 /// The ADR's `BoundaryEdge`, re-exported under a qualifying name so the
 /// importer's acadrust `BoundaryEdge` stays unambiguous; the unaliased type is
 /// [`hatch_entity::BoundaryEdge`].
