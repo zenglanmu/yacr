@@ -22,7 +22,7 @@ pub(super) const ROWS: &[Row] = &[
     // exact horizontal mullion solid.
     ("MULLIONH", CommandId::MullionH),
     // `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-    // [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]`:
-    // create one exact curtain-wall grid of mullion solids.
+    // [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [MATERIAL <material...>]
+    // [NAME <name...>]`: create one exact curtain-wall grid of mullion solids.
     ("CURTAINGRID", CommandId::CurtainGrid),
 ];

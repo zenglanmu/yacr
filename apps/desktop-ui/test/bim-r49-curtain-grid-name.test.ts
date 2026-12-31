@@ -1,15 +1,18 @@
 // Round-49 BIM registry contracts for the optional curtain-grid group name:
 // `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-// [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]`.
+// [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [MATERIAL <material...>]
+// [NAME <name...>]`.
 //
 // `NAME` is the last keyword, ASCII case-insensitive, and the remaining
 // tokens (at least one) join with one space into a `1..=64`-code-point name
 // without control characters. Once `NAME` is seen every remaining token is
-// name text, so tokens that look like PANEL/XPOS/ZPOS/NAME stay in the name.
+// name text, so tokens that look like PANEL/XPOS/ZPOS/MATERIAL/NAME stay in
+// the name.
 // The name is refused locally when empty, containing control characters or
 // longer than 64 code points; the host owns `curtaingrid.name` and the panel
 // model validates it too. The catalogs add `bim.curtaingrid.name` and the
-// extended hint (11520 keys in both catalogs). This file covers the grammar,
+// extended hint (round 50 adds `bim.curtaingrid.material`, 11521 keys in both
+// catalogs). This file covers the grammar,
 // BIM-domain admission, wire text and catalog contracts; the panel helper's
 // `curtainGridCommand` output is covered by the UI agent's panel tests.
 import test from 'node:test';
@@ -41,8 +44,8 @@ const parse = ARCHITECTURE_ARGUMENT_COMMANDS.CURTAINGRID.parse;
 const NEW_KEYS = {
   'bim.curtaingrid.title': { zh: '幕墙网格', en: 'Curtain Grid' },
   'bim.curtaingrid.hint': {
-    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格，X/Z 偏移可用空格或逗号分列自定义网格线，组名称标记整组。',
-    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.',
+    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格（可指定嵌板材料），X/Z 偏移可用空格或逗号分列自定义网格线，组名称标记整组。',
+    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid (with an optional panel material), X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.',
   },
   'bim.curtaingrid.spacing': { zh: '间距', en: 'Spacing' },
   'bim.curtaingrid.create': { zh: '创建幕墙网格', en: 'Create Curtain Grid' },
@@ -53,6 +56,7 @@ const NEW_KEYS = {
   'bim.curtaingrid.panel': { zh: '嵌板厚度', en: 'Panel Thickness' },
   'bim.curtaingrid.xpos': { zh: '网格线 X 偏移', en: 'X Grid Positions' },
   'bim.curtaingrid.zpos': { zh: '网格线 Z 偏移', en: 'Z Grid Positions' },
+  'bim.curtaingrid.material': { zh: '嵌板材料（可选）', en: 'Panel Material (optional)' },
   'bim.curtaingrid.name': { zh: '组名称（可选）', en: 'Group Name (optional)' },
 } as const;
 
@@ -182,16 +186,16 @@ test('round-49 NAME tail keeps the typed keyword and name case on the wire', () 
   );
 });
 
-test('the round-49 name key and extended hint carry exact bilingual copy with 11520 keys', async () => {
+test('the round-49 name key and extended hint carry exact bilingual copy with 11521 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11520, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11520, 'en key count');
+  assert.equal(Object.keys(zh).length, 11521, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11521, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(
     Object.keys(zh).filter(key => key.startsWith('bim.curtaingrid.')).length,
-    9,
-    'exactly nine curtain-grid keys',
+    10,
+    'exactly ten curtain-grid keys',
   );
   for (const [key, copy] of Object.entries(NEW_KEYS)) {
     assert.equal(zh[key], copy.zh, `zh-CN ${key}`);

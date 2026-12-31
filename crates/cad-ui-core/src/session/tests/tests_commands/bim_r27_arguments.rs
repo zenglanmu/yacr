@@ -1,16 +1,21 @@
-//! Round-45/47/48/49 BIM typed line:
+//! Round-45/47/48/49/50 BIM typed line:
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-//! [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]`.
+//! [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [MATERIAL <material...>]
+//! [NAME <name...>]`.
 //!
 //! Eight finite signed decimals, optionally followed in that fixed order by
 //! the case-insensitive `PANEL` keyword with one finite signed decimal
 //! thickness, then optional `XPOS` and `ZPOS` groups of one or more finite
 //! signed decimal grid-line positions (the same `parse_signed_decimal` shape
-//! `MULLION`/`MULLIONH` use: no exponent, no bare `.`/`5.`), and finally the
-//! optional `NAME` keyword whose remaining one-or-more tokens join with one
-//! space into the group name (the host owns the `curtaingrid.name`
-//! length/control validation). The host owns the coordinate/positive-size
-//! bounds (`curtaingrid.x/y/z/size`), the positive panel thickness bound
+//! `MULLION`/`MULLIONH` use: no exponent, no bare `.`/`5.`), then the optional
+//! `MATERIAL` keyword whose tokens collect until the `NAME` keyword or the
+//! end (at least one; `PANEL`/`XPOS`/`ZPOS`/`MATERIAL` words stay material
+//! text), and finally the optional `NAME` keyword whose remaining
+//! one-or-more tokens join with one space into the group name. Material and
+//! name tokens join with one space and trim; the host owns the
+//! `curtaingrid.material` and `curtaingrid.name` length/control validation.
+//! The host owns the coordinate/positive-size bounds
+//! (`curtaingrid.x/y/z/size`), the positive panel thickness bound
 //! (`curtaingrid.panel`), the position bounds/order/count
 //! (`curtaingrid.positions`), the payload shape (`curtaingrid.payload`) and
 //! the frame cap (`curtaingrid.count`).
@@ -65,6 +70,7 @@ fn curtaingrid_full(
         panel,
         x_positions,
         z_positions,
+        material: None,
         name: None,
     })
 }
@@ -166,6 +172,7 @@ fn cg_named_tail(
         panel,
         x_positions,
         z_positions,
+        material: None,
         name: name.map(str::to_string),
     })
 }

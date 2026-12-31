@@ -1,14 +1,15 @@
-// Round-45/47/48/49 BIM registry contracts: `CURTAINGRID <x> <y> <z> <width>
-// <height> <spacing> <mullion> <depth> [PANEL <thickness>] [XPOS <x>...]
-// [ZPOS <z>...] [NAME <name...>]` is a host-admitted, catalogued, BIM-owned,
-// Work-only curtain-wall grid of mullion solids with eight signed decimals
-// plus an optional positive panel thickness, optional custom grid-line
-// position groups and an optional group name. The curtain-grid panel exposes
-// the twelve contracted fields (the eight required values, the optional panel
-// thickness, the two optional position groups and the optional group name,
-// reusing the shared mullion labels and the spacing/panel/xpos/zpos/name
-// labels), the Massing Model by Face panel carries its fifth row, and the
-// fixture keeps no pending tool.
+// Round-45/47/48/49/50 BIM registry contracts: `CURTAINGRID <x> <y> <z>
+// <width> <height> <spacing> <mullion> <depth> [PANEL <thickness>]
+// [XPOS <x>...] [ZPOS <z>...] [MATERIAL <material...>] [NAME <name...>]` is a
+// host-admitted, catalogued, BIM-owned, Work-only curtain-wall grid of mullion
+// solids with eight signed decimals plus an optional positive panel
+// thickness, optional custom grid-line position groups, an optional material
+// and an optional group name. The curtain-grid panel exposes the thirteen
+// contracted fields (the eight required values, the optional panel thickness,
+// the two optional position groups, the optional material and the optional
+// group name, reusing the shared mullion labels and the
+// spacing/panel/xpos/zpos/material/name labels), the Massing Model by Face
+// panel carries its fifth row, and the fixture keeps no pending tool.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -58,8 +59,8 @@ const ROW = {
 const NEW_KEYS = {
   'bim.curtaingrid.title': { zh: '幕墙网格', en: 'Curtain Grid' },
   'bim.curtaingrid.hint': {
-    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格，X/Z 偏移可用空格或逗号分列自定义网格线，组名称标记整组。',
-    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid, X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.',
+    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格（可指定嵌板材料），X/Z 偏移可用空格或逗号分列自定义网格线，组名称标记整组。',
+    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid (with an optional panel material), X/Z positions may list custom grid lines separated by spaces or commas, and a group name labels the whole grid.',
   },
   'bim.curtaingrid.spacing': { zh: '间距', en: 'Spacing' },
   'bim.curtaingrid.create': { zh: '创建幕墙网格', en: 'Create Curtain Grid' },
@@ -70,6 +71,7 @@ const NEW_KEYS = {
   'bim.curtaingrid.panel': { zh: '嵌板厚度', en: 'Panel Thickness' },
   'bim.curtaingrid.xpos': { zh: '网格线 X 偏移', en: 'X Grid Positions' },
   'bim.curtaingrid.zpos': { zh: '网格线 Z 偏移', en: 'Z Grid Positions' },
+  'bim.curtaingrid.material': { zh: '嵌板材料（可选）', en: 'Panel Material (optional)' },
   'bim.curtaingrid.name': { zh: '组名称（可选）', en: 'Group Name (optional)' },
 } as const;
 
@@ -98,6 +100,14 @@ const ACCEPTED = [
   '1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 NAME Lobby West',
   '1 2 3 4 5 6 7 8 NAME PANEL XPOS ZPOS NAME',
   '  1   2  3   4  5   6  7   8   NAME   Lobby   West  ',
+  '1 2 3 4 5 6 7 8 MATERIAL Glass',
+  '1 2 3 4 5 6 7 8 material Tempered Glass',
+  '1 2 3 4 5 6 7 8 Material Glass',
+  '1 2 3 4 5 6 7 8 MATERIAL PANEL XPOS ZPOS MATERIAL',
+  '1 2 3 4 5 6 7 8 MATERIAL Glass NAME Corner',
+  '1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 MATERIAL Glass NAME Lobby West',
+  '1 2 3 4 5 6 7 8 XPOS 1 MATERIAL Glass',
+  '  1   2  3   4  5   6  7   8   MATERIAL   Tempered    Glass  ',
 ] as const;
 
 const REFUSED = [
@@ -178,6 +188,19 @@ const REFUSED = [
   '1 2 3 4 5 6 7 8 NAME Lobby\u0000',
   '1 2 3 4 5 6 7 8 NAME Lobby\u0007',
   `1 2 3 4 5 6 7 8 NAME ${'x'.repeat(65)}`,
+  '1 2 3 4 5 6 7 8 MATERIAL',
+  '1 2 3 4 5 6 7 8 MATERIAL NAME Corner',
+  '1 2 3 4 5 6 7 8 MATERIAL NAME',
+  '1 2 3 4 5 6 7 8 MATERIAL Glass NAME',
+  '1 2 3 4 5 6 7 8 MATERIAL Glass\u0000',
+  '1 2 3 4 5 6 7 8 MATERIAL Glass\u0007',
+  `1 2 3 4 5 6 7 8 MATERIAL ${'x'.repeat(65)}`,
+  '1 2 3 4 5 6 7 8 XPOS MATERIAL Glass',
+  '1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1 MATERIAL Glass',
+  '1 2 3 4 5 6 7 8 XPOS 1 XPOS 2 MATERIAL Glass',
+  '1 2 3 4 5 6 7 8 ZPOS 1 XPOS 2 MATERIAL Glass',
+  '1 2 3 4 5 6 7 8 XPOS 1 PANEL 0.05 MATERIAL Glass',
+  '1 2 3 4 5 6 7 8 FOO 1 MATERIAL Glass',
 ] as const;
 
 test('round-45 curtain grid is host-admitted, catalogued, BIM-owned and in the argument tables', async () => {
@@ -219,7 +242,7 @@ test('round-45 curtain grid is host-admitted, catalogued, BIM-owned and in the a
   assert.ok(icons.includes('bimCurtainByFace:'), 'bimCurtainByFace is an existing colored icon');
 });
 
-test('round-45 grammar takes eight signed decimals plus optional PANEL, XPOS, ZPOS and NAME tails', () => {
+test('round-45 grammar takes eight signed decimals plus optional PANEL, XPOS, ZPOS, MATERIAL and NAME tails', () => {
   const parse = ARCHITECTURE_ARGUMENT_COMMANDS.CURTAINGRID.parse;
   for (const argument of ACCEPTED) {
     assert.equal(parse(argument), true, JSON.stringify(argument));
@@ -323,6 +346,33 @@ test('round-45 grammar takes eight signed decimals plus optional PANEL, XPOS, ZP
   ]) {
     assert.equal(parse(argument), false, argument);
   }
+  // MATERIAL collects tokens until a standalone NAME or the end (at least
+  // one token); keyword-looking tokens stay material text, and a standalone
+  // NAME ends the material run and starts the group name.
+  for (const argument of [
+    '1 2 3 4 5 6 7 8 MATERIAL Glass',
+    '1 2 3 4 5 6 7 8 material Tempered Glass',
+    '1 2 3 4 5 6 7 8 Material Glass',
+    '1 2 3 4 5 6 7 8 MATERIAL PANEL XPOS ZPOS MATERIAL',
+    '1 2 3 4 5 6 7 8 MATERIAL Glass PANEL 0.05',
+    '1 2 3 4 5 6 7 8 MATERIAL Glass NAME Corner',
+    '1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 MATERIAL Glass NAME Lobby West',
+    '1 2 3 4 5 6 7 8 NAME Corner MATERIAL Glass',
+    `1 2 3 4 5 6 7 8 MATERIAL ${'x'.repeat(64)}`,
+  ]) {
+    assert.equal(parse(argument), true, argument);
+  }
+  for (const argument of [
+    '1 2 3 4 5 6 7 8 MATERIAL',
+    '1 2 3 4 5 6 7 8 MATERIAL NAME Corner',
+    '1 2 3 4 5 6 7 8 MATERIAL Glass NAME',
+    '1 2 3 4 5 6 7 8 MATERIAL Glass\u0000',
+    `1 2 3 4 5 6 7 8 MATERIAL ${'x'.repeat(65)}`,
+    '1 2 3 4 5 6 7 8 XPOS MATERIAL Glass',
+    '1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1 MATERIAL Glass',
+  ]) {
+    assert.equal(parse(argument), false, argument);
+  }
 });
 
 test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
@@ -342,6 +392,10 @@ test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
     'curtaingrid 1 2 3 4 5 6 7 8 name Lobby West',
     'CurtainGrid 1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 Name Lobby',
     'CURTAINGRID 1 2 3 4 5 6 7 8 NAME PANEL XPOS',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 MATERIAL Glass',
+    'curtaingrid 1 2 3 4 5 6 7 8 material Tempered Glass',
+    'CurtainGrid 1 2 3 4 5 6 7 8 MATERIAL Glass NAME Corner',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 MATERIAL Glass NAME Lobby',
   ]) {
     const admission = admitCommandText(typed, { status: loaded, domain: 'bim' });
     assert.equal(admission.kind, 'admitted', typed);
@@ -375,6 +429,10 @@ test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
     'CURTAINGRID 1 2 3 4 5 6 7 8 XPOS NAME Lobby',
     'CURTAINGRID 1 2 3 4 5 6 7 8 NAME Lobby\u0000',
     `CURTAINGRID 1 2 3 4 5 6 7 8 NAME ${'x'.repeat(65)}`,
+    'CURTAINGRID 1 2 3 4 5 6 7 8 MATERIAL',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 MATERIAL NAME Corner',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 MATERIAL Glass\u0000',
+    `CURTAINGRID 1 2 3 4 5 6 7 8 MATERIAL ${'x'.repeat(65)}`,
   ]) {
     const refusal = admitCommandText(bad, { status: loaded, domain: 'bim' });
     assert.equal(refusal.kind, 'unsupported', bad);
@@ -424,6 +482,14 @@ test('CURTAINGRID keeps the typed numeric tail and upper-cases the selector', ()
       'curtaingrid  1  2  3  4  5  6  7  8  NAME  Lobby   West ',
       'CURTAINGRID  1  2  3  4  5  6  7  8  NAME  Lobby   West',
     ],
+    [
+      'curtaingrid 1 2 3 4 5 6 7 8 material Tempered Glass',
+      'CURTAINGRID 1 2 3 4 5 6 7 8 material Tempered Glass',
+    ],
+    [
+      'CurtainGrid 1 2 3 4 5 6 7 8 Material Glass Name Corner',
+      'CURTAINGRID 1 2 3 4 5 6 7 8 Material Glass Name Corner',
+    ],
   ]) {
     assert.equal(commandTextForHost(splitCommandText(typed), typed), expected, typed);
   }
@@ -443,12 +509,12 @@ test('CURTAINGRID is suggested by the CUR/CURTAIN prefixes and marked supported'
   }
 });
 
-test('the round-45/47/48/49 curtain grid keys exist with exact copy and count 11520', async () => {
-  assert.equal(Object.keys(NEW_KEYS).length, 9, 'the rounds add exactly nine keys in total');
+test('the round-45/47/48/49/50 curtain grid keys exist with exact copy and count 11521', async () => {
+  assert.equal(Object.keys(NEW_KEYS).length, 10, 'the rounds add exactly ten keys in total');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11520, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11520, 'en key count');
+  assert.equal(Object.keys(zh).length, 11521, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11521, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
@@ -462,13 +528,13 @@ test('the round-45/47/48/49 curtain grid keys exist with exact copy and count 11
   }
 });
 
-test('the curtain grid panel exposes the twelve fields, reuses mullion labels and references the new keys', async () => {
-  assert.equal(CURTAIN_GRID_FIELDS.length, 12);
+test('the curtain grid panel exposes the thirteen fields, reuses mullion labels and references the new keys', async () => {
+  assert.equal(CURTAIN_GRID_FIELDS.length, 13);
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.key),
     [
       'x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth', 'panel',
-      'xpos', 'zpos', 'name',
+      'xpos', 'zpos', 'material', 'name',
     ],
   );
   assert.deepEqual(
@@ -485,6 +551,7 @@ test('the curtain grid panel exposes the twelve fields, reuses mullion labels an
       'bim.curtaingrid.panel',
       'bim.curtaingrid.xpos',
       'bim.curtaingrid.zpos',
+      'bim.curtaingrid.material',
       'bim.curtaingrid.name',
     ],
   );
@@ -502,13 +569,14 @@ test('the curtain grid panel exposes the twelve fields, reuses mullion labels an
       'positive-length',
       'positions',
       'positions',
+      'material',
       'name',
     ],
   );
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.optional),
-    [false, false, false, false, false, false, false, false, true, true, true, true],
-    'only the panel thickness, the two grid-line position groups and the group name are optional',
+    [false, false, false, false, false, false, false, false, true, true, true, true, true],
+    'only the panel thickness, the two grid-line position groups, the material and the group name are optional',
   );
   const panel = await readModule('domains/bim/BimCurtainGridTools.tsx');
   assert.ok(panel.includes('bim-curtaingrid'), 'the root class');
@@ -521,6 +589,7 @@ test('the curtain grid panel exposes the twelve fields, reuses mullion labels an
   assert.ok(model.includes("'bim.curtaingrid.panel'"), 'the new panel label');
   assert.ok(model.includes("'bim.curtaingrid.xpos'"), 'the new X position label');
   assert.ok(model.includes("'bim.curtaingrid.zpos'"), 'the new Z position label');
+  assert.ok(model.includes("'bim.curtaingrid.material'"), 'the new material label');
   assert.ok(model.includes("'bim.curtaingrid.name'"), 'the new group name label');
   for (const key of [
     'bim.mullion.x',
