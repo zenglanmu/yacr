@@ -2,11 +2,11 @@
 //! `MITER`.
 //!
 //! Every numeric token is a finite signed decimal; the host owns the semantic
-//! range checks (positive spacing/mullion/depth, the member-length bound on a
-//! shorten distance and the `(0, 90)` miter angle). `PHASING` takes the whole
-//! trimmed remainder as its phase name. `SHORTEN`/`MITER` take exactly two
-//! tokens: a case-insensitive `START`/`END` end and the value; extra tokens are
-//! refused.
+//! range checks (positive spacing/mullion/depth, the optional positive panel
+//! thickness, the member-length bound on a shorten distance and the `(0, 90)`
+//! miter angle). `PHASING` takes the whole trimmed remainder as its phase name.
+//! `SHORTEN`/`MITER` take exactly two tokens: a case-insensitive `START`/`END`
+//! end and the value; extra tokens are refused.
 
 use cad_app::{
     ArchCommand, CommandId, CommandPayload, CurtainByFaceInput, MiterInput, PhasingInput,
@@ -46,8 +46,16 @@ pub(crate) fn parse_phasing_argument(argument: &str, text: &str) -> Result<Comma
     )))
 }
 
-/// Parse one `CURTAINBYFACE <spacing> <mullion> <depth> [name]` line,
-/// refusing a malformed value with `curtainbyface.payload`.
+/// Parse one `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>]
+/// [name...]` line, refusing a malformed value with `curtainbyface.payload`.
+///
+/// The first token after the depth is checked for an ASCII case-insensitive
+/// `PANEL` keyword: when present it requires a following thickness token (a
+/// signed decimal passed through to the host, which owns the positive bound and
+/// refuses zero/negative values as `curtainbyface.panel`), and the optional
+/// name starts after that thickness. Otherwise the remaining tokens after the
+/// depth are the name, exactly as before. A `PANEL` token in any later name
+/// position is ordinary name text.
 pub(crate) fn parse_curtain_by_face_argument(
     argument: &str,
     text: &str,
@@ -55,18 +63,34 @@ pub(crate) fn parse_curtain_by_face_argument(
     let parts: Vec<&str> = argument.split_whitespace().collect();
     if parts.len() < 3 {
         return Err(format!(
-            "curtainbyface.payload: CURTAINBYFACE takes <spacing> <mullion> <depth> [name]; got {text}"
+            "curtainbyface.payload: CURTAINBYFACE takes <spacing> <mullion> <depth> [PANEL <thickness>] [name...]; got {text}"
         ));
     }
     let spacing = number(parts[0], 0, "curtainbyface")?;
     let mullion = number(parts[1], 1, "curtainbyface")?;
     let depth = number(parts[2], 2, "curtainbyface")?;
-    let name = (parts.len() > 3).then(|| parts[3..].join(" "));
+    let (panel, name) = if parts
+        .get(3)
+        .is_some_and(|token| token.eq_ignore_ascii_case("PANEL"))
+    {
+        if parts.len() < 5 {
+            return Err(format!(
+                "curtainbyface.payload: PANEL takes <thickness>; got {text}"
+            ));
+        }
+        let thickness = number(parts[4], 4, "curtainbyface")?;
+        let name = (parts.len() > 5).then(|| parts[5..].join(" "));
+        (Some(thickness), name)
+    } else {
+        let name = (parts.len() > 3).then(|| parts[3..].join(" "));
+        (None, name)
+    };
     Ok(CommandPayload::Architecture(ArchCommand::CurtainByFace(
         CurtainByFaceInput {
             spacing,
             mullion,
             depth,
+            panel,
             name,
         },
     )))

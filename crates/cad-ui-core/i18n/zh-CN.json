@@ -11519,5 +11519,9 @@
   "bim.curtaingrid.xpos": "网格线 X 偏移",
   "bim.curtaingrid.zpos": "网格线 Z 偏移",
   "bim.curtaingrid.material": "嵌板材料（可选）",
-  "bim.curtaingrid.name": "组名称（可选）"
+  "bim.curtaingrid.name": "组名称（可选）",
+  "bim.curtainbyface.title": "按面幕墙",
+  "bim.curtainbyface.hint": "先在模型中选择一个平面面，再输入间距、竖梃宽度、深度与可选嵌板厚度以创建按面幕墙网格。",
+  "bim.curtainbyface.create": "创建按面幕墙",
+  "bim.curtainbyface.invalid": "请输入有效的间距、竖梃宽度、深度、嵌板厚度与名称。"
 }

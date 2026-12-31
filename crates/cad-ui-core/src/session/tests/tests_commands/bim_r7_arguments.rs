@@ -107,6 +107,7 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
             spacing: 1.5,
             mullion: 0.1,
             depth: 0.2,
+            panel: None,
             name: None,
         })
     );
@@ -122,9 +123,92 @@ fn the_line_parsers_build_the_exact_architecture_payload() {
             spacing: -1.5,
             mullion: 0.1,
             depth: 0.2,
+            panel: None,
             name: Some("Curtain A".into()),
         })
     );
+    assert_eq!(
+        architecture(
+            parse_curtain_by_face_argument(
+                "1.5 0.1 0.2 PANEL 0.05",
+                "CURTAINBYFACE 1.5 0.1 0.2 PANEL 0.05"
+            )
+            .expect("panelled curtain")
+        ),
+        ArchCommand::CurtainByFace(CurtainByFaceInput {
+            spacing: 1.5,
+            mullion: 0.1,
+            depth: 0.2,
+            panel: Some(0.05),
+            name: None,
+        })
+    );
+    assert_eq!(
+        architecture(
+            parse_curtain_by_face_argument(
+                "1.5 0.1 0.2 panel +0.05 Curtain A",
+                "CURTAINBYFACE 1.5 0.1 0.2 panel +0.05 Curtain A"
+            )
+            .expect("panelled and named curtain")
+        ),
+        ArchCommand::CurtainByFace(CurtainByFaceInput {
+            spacing: 1.5,
+            mullion: 0.1,
+            depth: 0.2,
+            panel: Some(0.05),
+            name: Some("Curtain A".into()),
+        })
+    );
+    assert_eq!(
+        architecture(
+            parse_curtain_by_face_argument(
+                "1.5 0.1 0.2 PaNeL 0.05 PANEL Glass",
+                "CURTAINBYFACE 1.5 0.1 0.2 PaNeL 0.05 PANEL Glass"
+            )
+            .expect("a later PANEL token stays name text")
+        ),
+        ArchCommand::CurtainByFace(CurtainByFaceInput {
+            spacing: 1.5,
+            mullion: 0.1,
+            depth: 0.2,
+            panel: Some(0.05),
+            name: Some("PANEL Glass".into()),
+        })
+    );
+    assert_eq!(
+        architecture(
+            parse_curtain_by_face_argument(
+                "1.5 0.1 0.2 Curtain PANEL 0.05",
+                "CURTAINBYFACE 1.5 0.1 0.2 Curtain PANEL 0.05"
+            )
+            .expect("a non-leading PANEL token stays name text")
+        ),
+        ArchCommand::CurtainByFace(CurtainByFaceInput {
+            spacing: 1.5,
+            mullion: 0.1,
+            depth: 0.2,
+            panel: None,
+            name: Some("Curtain PANEL 0.05".into()),
+        })
+    );
+    // The parser passes a zero/negative thickness through; the host refuses it
+    // as `curtainbyface.panel`.
+    for thickness in ["0", "-0.05"] {
+        let argument = format!("1.5 0.1 0.2 PANEL {thickness}");
+        assert_eq!(
+            architecture(
+                parse_curtain_by_face_argument(&argument, &format!("CURTAINBYFACE {argument}"))
+                    .expect("semantic panel bound is the host's")
+            ),
+            ArchCommand::CurtainByFace(CurtainByFaceInput {
+                spacing: 1.5,
+                mullion: 0.1,
+                depth: 0.2,
+                panel: Some(thickness.parse::<f64>().expect("test thickness")),
+                name: None,
+            })
+        );
+    }
     assert_eq!(
         architecture(parse_shorten_argument("end 12.5", "SHORTEN end 12.5").expect("end shorten")),
         ArchCommand::Shorten(ShortenInput {
@@ -168,6 +252,19 @@ fn the_line_parsers_refuse_malformed_lines_by_name() {
         ("1.5 0.1", "CURTAINBYFACE 1.5 0.1"),
         ("1.5 wide 0.2", "CURTAINBYFACE 1.5 wide 0.2"),
         ("1.5 0.1 deep", "CURTAINBYFACE 1.5 0.1 deep"),
+        ("1.5 0.1 0.2 PANEL", "CURTAINBYFACE 1.5 0.1 0.2 PANEL"),
+        (
+            "1.5 0.1 0.2 panel",
+            "CURTAINBYFACE 1.5 0.1 0.2 panel",
+        ),
+        (
+            "1.5 0.1 0.2 PANEL Curtain",
+            "CURTAINBYFACE 1.5 0.1 0.2 PANEL Curtain",
+        ),
+        (
+            "1.5 0.1 0.2 PANEL 0.05x",
+            "CURTAINBYFACE 1.5 0.1 0.2 PANEL 0.05x",
+        ),
     ] {
         let reason = refusal(parse_curtain_by_face_argument(argument, text), argument);
         assert!(reason.starts_with("curtainbyface.payload"), "{reason}");
