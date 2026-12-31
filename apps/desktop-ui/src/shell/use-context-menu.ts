@@ -13,7 +13,7 @@ import type { CadStatus } from '../cad/cad-status.ts';
 
 export interface ContextMenuWiringInput {
   readonly status: CadStatus | null;
-  /** The command line's own newest-first history (its one log). */
+  /** The command line's own command-only history, oldest first (its one log). */
   readonly commands: readonly string[];
   /** The CAD partition element, for the viewport-anchored menu. */
   readonly surfaceNodeRef: RefObject<HTMLDivElement | null>;

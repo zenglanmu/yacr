@@ -214,6 +214,7 @@ export function ContextMenu({ menu, anchor, leading, onRun, onDismiss }: Context
       ref={rootRef}
       className={['context-menu', placed ? '' : 'is-unplaced'].filter(Boolean).join(' ')}
       role="menu"
+      aria-label={menu?.ariaLabelKey ? t(menu.ariaLabelKey) : undefined}
       tabIndex={-1}
       aria-activedescendant={activeId}
       style={{ left: `${placed?.left ?? 0}px`, top: `${placed?.top ?? 0}px` }}
