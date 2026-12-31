@@ -20,7 +20,7 @@
 // Not available: the other field categories, nested/table fields, automatic
 // field update and the in-place editor insertion. There are no fake controls
 // for them; only `Help` stays disabled with the short neutral status.
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -83,33 +83,62 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
   const canOk = fieldOkAllowed(shell.status, shellBusy, plan) && admitted;
   const [openWithOk] = useState(() => canOk);
 
-  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
+  // A write in flight keeps the dialog open: fields and the footer actions are
+  // disabled while busy, so Escape, the backdrop and Close/Cancel share one
+  // lock instead of dismissing the dialog behind the pending command.
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
+
+  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, requestClose);
 
   const unavailableTitle = t('field.pending.unavailable');
   const okTitle = !hasDocument
     ? t(loading ? 'field.loading' : 'field.no_document')
     : shellBusy
       ? t('linux.busy')
-      : plan.kind === 'command' && !admitted
-        ? t('field.error.not_admitted')
-        : undefined;
+      : plan.kind === 'refused'
+        ? t(plan.reasonKey)
+        : !admitted
+          ? t('field.error.not_admitted')
+          : undefined;
+  const valueLabel = t('field.value.label', { field: t(field.nameKey) });
+  const describedBy = [
+    !hasDocument ? 'field-dialog-notice' : null,
+    plan.kind === 'refused' ? 'field-dialog-refusal' : null,
+    plan.kind === 'command' && !admitted ? 'field-dialog-not-admitted' : null,
+    error !== null ? 'field-dialog-host-error' : null,
+  ].filter(Boolean).join(' ');
 
   function chooseCategory(next: FieldCategoryId): void {
+    if (busy) return;
     setCategory(next);
     const nextField = defaultFieldForCategory(next);
     setFieldId(nextField.id);
     setFormatId(defaultFieldFormat(nextField));
+    setError(null);
   }
 
   function chooseField(nextId: string): void {
+    if (busy) return;
     const nextField = fieldById(nextId);
     if (nextField === null) return;
     setFieldId(nextField.id);
     setFormatId(defaultFieldFormat(nextField));
+    setError(null);
+  }
+
+  function chooseFormat(nextId: string): void {
+    if (busy) return;
+    setFormatId(nextId);
+    setError(null);
   }
 
   function setDraftField(key: keyof FieldDraft, value: string): void {
+    if (busy) return;
     setDraft(current => ({ ...current, [key]: value }));
+    setError(null);
   }
 
   async function runCreate(): Promise<void> {
@@ -132,7 +161,7 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
   return createPortal(
     <div
       className="field-dialog__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <div
         ref={dialogRef}
@@ -140,6 +169,8 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="field-dialog-heading"
+        aria-describedby={describedBy.length > 0 ? describedBy : undefined}
+        aria-busy={busy || undefined}
         data-testid="field-dialog"
         tabIndex={-1}
       >
@@ -152,12 +183,14 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
             icon="close"
             size="xs"
             label={t('field.close')}
-            onClick={onClose}
+            title={busy ? t('linux.busy') : t('field.close')}
+            disabled={busy}
+            onClick={requestClose}
           />
         </header>
         <div className="field-dialog__body">
           {!hasDocument ? (
-            <p className="field-dialog__notice" role="status">
+            <p id="field-dialog-notice" className="field-dialog__notice" role="status">
               {loading ? t('field.loading') : t('field.no_document')}
             </p>
           ) : null}
@@ -173,6 +206,7 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
                   className="field-dialog__control"
                   data-testid="field-dialog-category"
                   value={category}
+                  disabled={busy}
                   onChange={event => chooseCategory(event.target.value as FieldCategoryId)}
                 >
                   {FIELD_CATEGORY_OPTIONS.map(option => (
@@ -189,17 +223,24 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
                 data-testid="field-dialog-names"
                 size={8}
                 value={field.id}
+                disabled={busy}
                 onChange={event => chooseField(event.target.value)}
               >
                 {fields.map(entry => (
-                  <option key={entry.id} value={entry.id}>{t(entry.nameKey)}</option>
+                  <option key={entry.id} value={entry.id} title={t(entry.nameKey)}>
+                    {t(entry.nameKey)}
+                  </option>
                 ))}
               </select>
             </section>
 
             <section className="field-dialog__column" aria-label={t('field.format.label')}>
-              <label className="field-dialog__label" htmlFor="field-dialog-value">
-                {t('field.value.label', { field: t(field.nameKey) })}
+              <label
+                className="field-dialog__label"
+                htmlFor="field-dialog-value"
+                title={valueLabel}
+              >
+                {valueLabel}
               </label>
               <input
                 id="field-dialog-value"
@@ -207,6 +248,7 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
                 data-testid="field-dialog-value"
                 type="text"
                 readOnly
+                title={preview}
                 value={preview}
               />
               <label className="field-dialog__label" htmlFor="field-dialog-format">
@@ -218,13 +260,17 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
                 data-testid="field-dialog-format"
                 size={6}
                 value={selectedFormat}
-                onChange={event => setFormatId(event.target.value)}
+                disabled={busy}
+                onChange={event => chooseFormat(event.target.value)}
               >
-                {formats.map(option => (
-                  <option key={option.id} value={option.id}>
-                    {option.labelKey !== null ? t(option.labelKey) : option.label ?? option.id}
-                  </option>
-                ))}
+                {formats.map(option => {
+                  const label = option.labelKey !== null
+                    ? t(option.labelKey)
+                    : option.label ?? option.id;
+                  return (
+                    <option key={option.id} value={option.id} title={label}>{label}</option>
+                  );
+                })}
               </select>
             </section>
           </div>
@@ -240,6 +286,7 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
               readOnly
               rows={2}
               spellCheck={false}
+              title={expression}
               value={expression}
             />
           </div>
@@ -262,6 +309,7 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
                 type="text"
                 inputMode="decimal"
                 value={draft.x}
+                disabled={busy}
                 aria-invalid={plan.kind === 'refused' && plan.reasonKey === 'field.error.point' || undefined}
                 onChange={event => setDraftField('x', event.target.value)}
               />
@@ -275,6 +323,7 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
                 type="text"
                 inputMode="decimal"
                 value={draft.y}
+                disabled={busy}
                 aria-invalid={plan.kind === 'refused' && plan.reasonKey === 'field.error.point' || undefined}
                 onChange={event => setDraftField('y', event.target.value)}
               />
@@ -288,6 +337,7 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
                 type="text"
                 inputMode="decimal"
                 value={draft.height}
+                disabled={busy}
                 aria-invalid={plan.kind === 'refused' && plan.reasonKey === 'field.error.height' || undefined}
                 onChange={event => setDraftField('height', event.target.value)}
               />
@@ -297,15 +347,17 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
 
           <div className="field-dialog__messages">
             {plan.kind === 'refused' ? (
-              <p className="field-dialog__error" role="alert">{t(plan.reasonKey)}</p>
+              <p id="field-dialog-refusal" className="field-dialog__error" role="alert">
+                {t(plan.reasonKey)}
+              </p>
             ) : null}
             {plan.kind === 'command' && !admitted ? (
-              <p className="field-dialog__notice" role="status">
+              <p id="field-dialog-not-admitted" className="field-dialog__notice" role="status">
                 {t('field.error.not_admitted')}
               </p>
             ) : null}
             {error !== null ? (
-              <p className="field-dialog__error" role="alert">{error}</p>
+              <p id="field-dialog-host-error" className="field-dialog__error" role="alert">{error}</p>
             ) : null}
           </div>
         </div>
@@ -326,7 +378,9 @@ export function FieldDialog({ onClose }: FieldDialogProps) {
           <Button
             ref={openWithOk ? undefined : initialRef}
             size="xs"
-            onClick={onClose}
+            disabled={busy}
+            title={busy ? t('linux.busy') : undefined}
+            onClick={requestClose}
           >
             {t('field.cancel')}
           </Button>

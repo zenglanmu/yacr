@@ -297,7 +297,7 @@ test('the dialog renders the reference layout with real previews and disabled He
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('aria-labelledby="field-dialog-heading"'));
   assert.ok(dialog.includes('useConfirmDialogFocus('));
-  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}'));
   assert.ok(dialog.includes("import './field-dialog.css'"));
   assert.equal(CJK.test(dialog), false, 'no hardcoded CJK');
   assert.equal(PRODUCT.test(dialog), false, 'no reference product name in the dialog');
