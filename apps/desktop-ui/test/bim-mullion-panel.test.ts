@@ -555,7 +555,7 @@ test('the Massing mullion ribbon row opens its panel exactly once', async () => 
   assert.ok(panel, 'bim.model_by_face panel');
   assert.deepEqual(
     panel.items.map(item => item.id),
-    ['bim.wall_by_face', 'bim.roof_by_face', 'bim.curtain_by_face', 'bim.mullion'],
+    ['bim.wall_by_face', 'bim.roof_by_face', 'bim.curtain_by_face', 'bim.mullion', 'bim.curtaingrid'],
     'the mullion row appends to the existing Model by Face panel',
   );
   const rows = panel.items.filter(item => item.id === 'bim.mullion');
@@ -596,7 +596,7 @@ test('the Massing mullion ribbon row opens its panel exactly once', async () => 
   }
 });
 
-test('the Massing tab keeps its recorded width after adding the third small row', async () => {
+test('the Massing tab keeps its recorded width after adding the fourth small row', async () => {
   const tab = BIM_RIBBON_TABS.find(entry => entry.id === 'bim.massing');
   assert.ok(tab);
   const panels = offeredPanels(tab.panels, true);
@@ -605,7 +605,7 @@ test('the Massing tab keeps its recorded width after adding the third small row'
   const en = await readCatalog('en');
   for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
     const { total } = panelsWidth(panels, catalog, metrics);
-    const expected = locale === 'zh-CN' ? 677.5 : 692.0;
+    const expected = locale === 'zh-CN' ? 783.5 : 798.0;
     assert.ok(
       Math.abs(total - expected) <= 0.05,
       `${locale} Massing width moved: ${total}px (expected ${expected}px)`,

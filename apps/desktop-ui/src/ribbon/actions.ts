@@ -215,6 +215,8 @@ export const SHELL_ACTIONS = Object.freeze({
   openingTools: 'openingTools',
   /** Opens the BIM tray's mullion-tools panel (`MULLION <x> <y> <z> <height> <width> <depth> [name]`). */
   mullion: 'mullion',
+  /** Opens the BIM tray's curtain-grid panel (`CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`). */
+  curtainGrid: 'curtainGrid',
   /** Opens the BIM tray's datum-and-scope panel (base point, survey point, scope/section boxes, crop). */
   datumTools: 'datumTools',
   /** Opens the BIM tray's placement-tables panel (`SCHEDULE`/`LEGEND` lines). */
