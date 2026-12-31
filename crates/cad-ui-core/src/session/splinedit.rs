@@ -11,9 +11,13 @@
 //! * `SPLINEDIT CLOSE` / `SPLINEDIT OPEN` — close or open the spline;
 //! * `SPLINEDIT REVERSE` — reverse the control frame and knot vector;
 //! * `SPLINEDIT WEIGHT <index> <w>` — set one control-point weight;
-//! * `SPLINEDIT ELEVATE` / `SPLINEDIT FIT …` — admitted only to answer with the
-//!   stable `splinedit.unsupported` reason (degree elevation and fit-data edits
-//!   are not implemented).
+//! * `SPLINEDIT ELEVATE [<new_degree>]` — exact degree elevation of a clamped
+//!   spline; the optional target degree is an integer in `2..=8` and a bare
+//!   `ELEVATE` raises the current degree by one (the host owns the
+//!   `splinedit.degree` / `splinedit.max_degree` / `splinedit.not_clamped` /
+//!   `splinedit.point_budget` refusals);
+//! * `SPLINEDIT FIT …` — admitted only to answer with the stable
+//!   `splinedit.unsupported` reason (fit-data edits are not implemented).
 //!
 //! This module owns the **syntax** only; `cad-app::app_splinedit` owns the
 //! selection/space rules, the NURBS algebra and every named refusal. A bare
@@ -26,7 +30,10 @@
 //! uses). The host validates the index range, point finiteness and the positive
 //! weight.
 
-use cad_app::{CommandId, CommandPayload, ExtendedCommandId, SplineEditCommand};
+use cad_app::{
+    CommandId, CommandPayload, ExtendedCommandId, SplineEditCommand, SPLINE_ELEVATE_MAX_DEGREE,
+    SPLINE_ELEVATE_MIN_DEGREE,
+};
 use cad_domain::Point3;
 
 use super::diagnostics::cad_error_text;
@@ -59,9 +66,12 @@ fn parse_point(tokens: &[&str]) -> Option<Point3> {
 ///
 /// Returns `None` for an argument outside the typed grammar (wrong arity,
 /// non-numeric index/coordinate, unknown keyword); the caller answers
-/// [`invalid_splinedit_argument_reason`]. `ELEVATE` and `FIT` parse into the
-/// payload's [`SplineEditCommand::Unsupported`] arm so the host can name the
-/// unimplemented option (`splinedit.unsupported: ...`).
+/// [`invalid_splinedit_argument_reason`]. `ELEVATE` parses into the
+/// [`SplineEditCommand::Elevate`] arm (the grammar itself bounds the target
+/// degree to `SPLINE_ELEVATE_MIN_DEGREE..=SPLINE_ELEVATE_MAX_DEGREE`; whether
+/// the target exceeds the selected spline's current degree is the host's call),
+/// while `FIT` parses into [`SplineEditCommand::Unsupported`] so the host can
+/// name the unimplemented option (`splinedit.unsupported: ...`).
 pub fn parse_splinedit_argument(argument: &str) -> Option<SplineEditCommand> {
     let tokens: Vec<&str> = argument.split_whitespace().collect();
     let head = tokens.first()?.to_ascii_uppercase();
@@ -89,7 +99,15 @@ pub fn parse_splinedit_argument(argument: &str) -> Option<SplineEditCommand> {
             index: parse_index(args[0])?,
             weight: super::commands::parse_signed_decimal(args[1])?,
         }),
-        "ELEVATE" if args.is_empty() => Some(SplineEditCommand::Unsupported { option: "ELEVATE" }),
+        "ELEVATE" if args.is_empty() => Some(SplineEditCommand::Elevate { degree: None }),
+        "ELEVATE" if args.len() == 1 => {
+            let target = parse_index(args[0]).and_then(|index| u32::try_from(index).ok())?;
+            (SPLINE_ELEVATE_MIN_DEGREE..=SPLINE_ELEVATE_MAX_DEGREE)
+                .contains(&target)
+                .then_some(SplineEditCommand::Elevate {
+                    degree: Some(target),
+                })
+        }
         "FIT" => Some(SplineEditCommand::Unsupported { option: "FIT" }),
         _ => None,
     }
@@ -101,8 +119,8 @@ pub fn invalid_splinedit_argument_reason(text: &str) -> String {
         "splinedit.argument: `{}` is not a typed SPLINEDIT line; the forms are \
          `SPLINEDIT MOVE <index> <x> <y> [<z>]`, `SPLINEDIT ADD <index> [<x> <y> [<z>]]`, \
          `SPLINEDIT DELETE <index>`, `SPLINEDIT CLOSE`, `SPLINEDIT OPEN`, `SPLINEDIT REVERSE`, \
-         `SPLINEDIT WEIGHT <index> <w>`, `SPLINEDIT ELEVATE` and `SPLINEDIT FIT …`. The \
-         interactive prompts are not available; nothing was written",
+         `SPLINEDIT WEIGHT <index> <w>`, `SPLINEDIT ELEVATE [<new_degree>]` and \
+         `SPLINEDIT FIT …`. The interactive prompts are not available; nothing was written",
         text.trim()
     )
 }

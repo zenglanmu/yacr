@@ -18,10 +18,22 @@
 //! | `OPEN` | a closed spline is opened: a clamped spline with coincident end control points drops its last (repeated-start) control point and the last knot; a flag-only closure clears the flag | shape of the kept spans is unchanged |
 //! | `REVERSE` | control points, weights and the knot vector are reversed (`k' = k_min + k_max − k`); the same curve is traced in the opposite direction | **exact**: same point set |
 //! | `WEIGHT <index> <w>` | one control-point weight is set (`w` finite and `> 0`) | rational shape change; an all-ones shorthand becomes explicit |
+//! | `ELEVATE [<new_degree>]` | exact NURBS degree elevation of a clamped spline: the target degree is the argument, or the current degree plus one when bare (2..=8) | **exact**: the same curve at the higher degree |
 //!
-//! `ELEVATE` (degree/order elevation) and `FIT` (fit-data edits) are admitted to
-//! the typed parser and refused by name (`splinedit.unsupported: ...`) without
-//! writing; nothing half-wired is silently accepted.
+//! `ELEVATE` is implemented by [`elevate`] (Bézier decomposition, exact Bézier
+//! elevation in homogeneous coordinates, then exact inverse knot insertion back
+//! to the minimal knot multiplicities: internal multiplicity `m` becomes
+//! `m + t`, the clamped end multiplicities become `degree + t + 1`, and the
+//! control-point count is `n + t·(distinct_knots − 1)`). The target degree is a
+//! typed **degree**, not the official "new order" prompt's order
+//! (`order = degree + 1`); a bare `ELEVATE` raises the degree by one, which is
+//! the official default of "new order = current order + 1". The build bounds
+//! are degree ≤ 8 (`splinedit.max_degree`) and at most 1024 elevated control
+//! points (`splinedit.point_budget`); a non-increasing target is
+//! `splinedit.degree`, and an unclamped source is `splinedit.not_clamped`.
+//! `FIT` (fit-data edits) is still admitted to the typed parser and refused by
+//! name (`splinedit.unsupported: ...`) without writing; nothing half-wired is
+//! silently accepted.
 //!
 //! ## Definition rules
 //!
@@ -30,9 +42,11 @@
 //! `weights: []` is one per control point. Every option materialises them for
 //! its computation; options that do not need to change a vector (`MOVE`, `CLOSE`,
 //! `REVERSE`, `WEIGHT` on an explicit vector) copy the stored shorthand through
-//! unchanged. `ADD`, `DELETE`, `OPEN` (trim) and a weight change from the
-//! shorthand write explicit vectors — each is the same geometry the shorthand
-//! names, never a repair of a malformed non-empty vector. A stored definition
+//! unchanged. `ADD`, `DELETE`, `OPEN` (trim), `ELEVATE` and a weight change
+//! from the shorthand write explicit vectors — each is the same geometry the
+//! shorthand names, never a repair of a malformed non-empty vector. `ELEVATE`
+//! always writes explicit knots (they change) and keeps the empty all-ones
+//! weight shorthand when the source carried it. A stored definition
 //! that is malformed (wrong knot/weight count, non-monotone knots, non-finite
 //! point, non-positive weight) is refused by `splinedit.invalid_definition`
 //! before any transaction.
@@ -58,6 +72,8 @@ use cad_history::{drawing_patch, DrawingUndoRecord};
 
 use super::*;
 
+mod elevate;
+
 /// Endpoint-coincidence tolerance for the closed-spline rules, matching the
 /// closed-spline inference tolerance the JOIN/LENGTHEN paths use
 /// (`TolerancePolicy::default()` → `computation_world 1e-9` / `topology_world
@@ -77,9 +93,6 @@ fn unsupported(code: &str, detail: impl std::fmt::Display) -> CadError {
 /// The named refusal for a recognised but unimplemented official option.
 fn unsupported_option(option: &str) -> CadError {
     let detail = match option {
-        "ELEVATE" => {
-            "ELEVATE (degree/order elevation) has no NURBS elevation operation in this build"
-        }
         "FIT" => {
             "FIT DATA edits (fit-point add/close/delete/join/move/open/purge/tangency/tolerance) \
                   are not implemented"
@@ -654,6 +667,39 @@ fn plan_option(
                 "WEIGHT",
             )
         }
+        SplineEditCommand::Elevate { degree: target } => {
+            let target = match target {
+                Some(target) => *target,
+                None => degree.checked_add(1).ok_or_else(|| {
+                    invalid(
+                        "max_degree",
+                        format!(
+                            "a stored spline of degree {degree} has no representable higher \
+                             degree (the build supports degrees up to {})",
+                            crate::SPLINE_ELEVATE_MAX_DEGREE
+                        ),
+                    )
+                })?,
+            };
+            let elevated =
+                elevate::elevate_degree(degree, target, &knots, control_points, &weights)?;
+            write(
+                SemanticGeometry::Spline {
+                    degree: target,
+                    knots: elevated.knots,
+                    control_points: elevated.control_points,
+                    // The all-ones shorthand stays the empty shorthand: an
+                    // elevated polynomial spline is still polynomial.
+                    weights: if weights_shorthand {
+                        Vec::new()
+                    } else {
+                        elevated.weights
+                    },
+                    closed,
+                },
+                "ELEVATE",
+            )
+        }
     }
 }
 
@@ -674,8 +720,8 @@ impl Application {
                     "argument",
                     "SPLINEDIT needs a typed option on the current single selected SPLINE: MOVE \
                      <index> <x> <y> [<z>] | ADD <index> [<x> <y> [<z>]] | DELETE <index> | \
-                     CLOSE | OPEN | REVERSE | WEIGHT <index> <w>. The interactive prompts are not \
-                     available",
+                     CLOSE | OPEN | REVERSE | WEIGHT <index> <w> | ELEVATE [<new_degree>]. The \
+                     interactive prompts are not available",
                 ));
             }
             _ => {

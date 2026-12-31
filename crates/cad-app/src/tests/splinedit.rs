@@ -1,4 +1,4 @@
-//! `SPLINEDIT` typed NURBS-edit contracts (Round 58).
+//! `SPLINEDIT` typed NURBS-edit contracts (Round 58; `ELEVATE` in Round 59).
 //!
 //! `SPLINEDIT` replaces its Wave 4 named refusal (`splinedit.unsupported: this
 //! build has no NURBS edit surface`) with a bounded typed command over the one
@@ -7,7 +7,9 @@
 //! (knot count `n + degree + 1`, non-decreasing knots, one weight per control
 //! point), keep the entity row (id/layer/space/draw order), write one
 //! transaction / one undo step with a symmetric redo, and every refusal and
-//! no-op writes nothing. `ELEVATE` and `FIT` stay named refusals.
+//! no-op writes nothing. `ELEVATE` is the exact degree elevation of
+//! [`elevate`]: its contracts (degree/knot/weight/closed/curve, bounds and
+//! refusals) live in `tests::splinedit::elevate`. `FIT` stays a named refusal.
 
 use std::sync::Arc;
 
@@ -852,4 +854,5 @@ fn splinedit_keeps_empty_knot_and_weight_shorthands_until_an_option_needs_them()
     }
 }
 
+mod elevate;
 mod refusals;

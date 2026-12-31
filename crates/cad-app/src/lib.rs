@@ -395,7 +395,8 @@ pub use command_payload::{
     TextMaskKind, TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
     Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand, ViewRangeCommand,
     WBlockCommand, WBlockMode, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings,
-    XrefAttachSpec, XrefRuntimeAction, XrefRuntimeCommand,
+    XrefAttachSpec, XrefRuntimeAction, XrefRuntimeCommand, SPLINE_ELEVATE_MAX_CONTROL_POINTS,
+    SPLINE_ELEVATE_MAX_DEGREE, SPLINE_ELEVATE_MIN_DEGREE,
 };
 pub use command_payload::{DimArcCommand, DimJoggedCommand};
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};

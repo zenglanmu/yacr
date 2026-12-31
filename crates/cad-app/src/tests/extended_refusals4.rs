@@ -3,8 +3,9 @@
 //!
 //! `SPLINEDIT` graduated on 2027-01-01 to bounded real NURBS edits
 //! (`app_splinedit`): its contracts live in `tests::splinedit`; the bare
-//! selector answers `splinedit.argument` and the unimplemented `ELEVATE`/`FIT`
-//! options keep `splinedit.unsupported`.
+//! selector answers `splinedit.argument`, `ELEVATE` elevates the degree exactly
+//! (`tests::splinedit::elevate`) and the unimplemented `FIT` option keeps
+//! `splinedit.unsupported`.
 //!
 //! `BURST` graduated on 2026-11-24 (ADR-0055 M3): it is the EXPLODE
 //! decomposition plus attribute-value-to-TEXT conversion and is no longer part
