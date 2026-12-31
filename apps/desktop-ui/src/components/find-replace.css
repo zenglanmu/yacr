@@ -50,14 +50,32 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.find-replace__form { display: flex; flex-direction: column; min-height: 0; }
+.find-replace__head h2 .find-replace__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.find-replace__head .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
+}
+.find-replace__form {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
 .find-replace__body {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
   padding: 10px 14px 12px;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
 }
 .find-replace__top {
@@ -119,10 +137,11 @@
   background: var(--line);
 }
 .find-replace__label {
+  min-width: 0;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11.5px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .find-replace__control {
   min-width: 0;
@@ -147,14 +166,17 @@
 .find-replace__control[aria-invalid='true'] { border-color: var(--danger); }
 .find-replace__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  row-gap: 6px;
   min-height: 24px;
 }
-.find-replace__actions-spacer { flex: 1 1 auto; }
+.find-replace__actions-spacer { flex: 1 1 auto; min-width: 0; }
 .find-replace__actions .ui-button {
   flex: 0 0 auto;
   width: 82px;
+  min-height: 22px;
   justify-content: center;
   min-width: 0;
 }
@@ -165,6 +187,8 @@
   justify-content: center;
   width: 22px;
   height: 22px;
+  min-width: 22px;
+  min-height: 22px;
   padding: 0;
   background: var(--field);
   color: var(--text-dim);
@@ -192,10 +216,12 @@
   border-radius: var(--radius);
 }
 .find-replace__group legend {
+  max-width: 100%;
   padding: 0 4px;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
+  overflow-wrap: anywhere;
 }
 .find-replace__group-rows {
   display: flex;
@@ -207,12 +233,16 @@
   align-items: center;
   gap: 7px;
   min-width: 0;
-  min-height: 18px;
+  min-height: 22px;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11.5px;
   line-height: 1.35;
   cursor: pointer;
+}
+.find-replace__check > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .find-replace__check input {
   flex: 0 0 auto;
@@ -233,4 +263,16 @@
   font-size: 10.5px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+/* Narrow windows stack the two columns and let the action row wrap so the
+   card scrolls inside its body instead of overflowing horizontally. */
+@media (max-width: 520px) {
+  .find-replace__top {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .find-replace__groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

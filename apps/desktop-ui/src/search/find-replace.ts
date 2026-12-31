@@ -18,7 +18,7 @@ export const DEFAULT_FIND_REPLACE_DRAFT: FindReplaceDraft = Object.freeze({
   replacement: '',
 });
 
-const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 /**
  * The host-reported FIND switches, or `null` when the host omitted
@@ -48,6 +48,11 @@ export function findReplaceErrorKey(needle: string, replacement = ''): string | 
   if (trimmed.length === 0) return 'find_replace.needle_required';
   if (trimmed.includes('=>')) return 'find_replace.needle_arrow';
   return null;
+}
+
+/** The catalog error key for the replacement field alone (control characters), or `null`. */
+export function findReplaceReplacementErrorKey(replacement: string): string | null {
+  return CONTROL.test(replacement) ? 'find_replace.control_char' : null;
 }
 
 /** `FIND <needle>` report-only line, or `null` when invalid. */
