@@ -61,6 +61,7 @@ fn grid_with(
         panel,
         x_positions,
         z_positions,
+        material: None,
         name: None,
     }))
 }

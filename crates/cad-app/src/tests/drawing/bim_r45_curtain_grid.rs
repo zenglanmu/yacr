@@ -98,6 +98,7 @@ fn grid_payload(
         panel: None,
         x_positions: Vec::new(),
         z_positions: Vec::new(),
+        material: None,
         name: None,
     }))
 }
