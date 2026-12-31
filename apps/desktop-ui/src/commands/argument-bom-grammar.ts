@@ -18,7 +18,7 @@
 import { tokens } from './argument-clip-grammar.ts';
 import { splitQuotedTokens } from './argument-extras-grammar.ts';
 import type { ArgumentSpec } from './argument-spec.ts';
-import { CONTROL, SWEEP_TWIST_MAX_DEGREES, U32_MAX, U64_MAX, byteLength, detailBoundaryWithScale, isBomColumnArgument, isBomCopyArgument, isBomDeleteArgument, isBomDerivedArgument, isBomInsertArgument, isBomKey, isBomMoveArgument, isBomSetArgument, isBomSortArgument, isBomTemplateArgument, isBomTemplatePresetArgument, isDatumArgument, isDetailViewArgument, isDraftCheckArgument, isDrawDimArgument, isDrawTitleArgument, isDrawViewArgument, isFiniteDecimal, isPositiveFiniteDecimal, isPositiveItem, isSectionViewArgument, isThickenArgument, parseUnsigned, splitWhitespaceLimit } from "./set-delete.ts";
+import { CONTROL, SWEEP_TWIST_MAX_DEGREES, U32_MAX, U64_MAX, byteLength, detailBoundaryWithScale, isBomColumnArgument, isBomCopyArgument, isBomDeleteArgument, isBomDerivedArgument, isBomInsertArgument, isBomKey, isBomMoveArgument, isBomSetArgument, isBomSortArgument, isBomTemplateArgument, isBomTemplatePresetArgument, isDatumArgument, isDetailViewArgument, isDraftCheckArgument, isDrawDimArgument, isDrawTitleArgument, isDrawViewArgument, isViewBaseArgument, isViewProjArgument, isFiniteDecimal, isPositiveFiniteDecimal, isPositiveItem, isSectionViewArgument, isThickenArgument, parseUnsigned, splitWhitespaceLimit } from "./set-delete.ts";
 
 /**
  * `DRAWNOTE [BORDER [SHAPE]] x y [LEADER <tx> <ty>] [HEIGHT <mm>] [ANGLE <deg>]
@@ -237,6 +237,8 @@ export const MECHANICAL_DRAWING_ARGUMENT_COMMANDS: Readonly<Record<string, Argum
   DRAWVIEW: Object.freeze({ parse: isDrawViewArgument }),
   SECTIONVIEW: Object.freeze({ parse: isSectionViewArgument }),
   DETAILVIEW: Object.freeze({ parse: isDetailViewArgument }),
+  VIEWBASE: Object.freeze({ parse: isViewBaseArgument }),
+  VIEWPROJ: Object.freeze({ parse: isViewProjArgument }),
   DRAWNOTE: Object.freeze({ parse: isDrawNoteArgument }),
   FEATUREEDIT: Object.freeze({ parse: isFeatureEditArgument }),
   FEATURESUPPRESS: Object.freeze({ parse: isUnsignedU32Argument }),
@@ -254,4 +256,4 @@ export const MECHANICAL_DRAWING_ARGUMENT_COMMANDS: Readonly<Record<string, Argum
   ENDTRIM: Object.freeze({ parse: isPositiveDecimalArgument }),
   WELDSYMBOL: Object.freeze({ parse: isWeldSymbolArgument }),
 });
-export { isBomColumnArgument, isBomCopyArgument, isBomDeleteArgument, isBomDerivedArgument, isBomInsertArgument, isBomMoveArgument, isBomSetArgument, isBomSortArgument, isBomTemplateArgument, isBomTemplatePresetArgument, isDatumArgument, isDetailViewArgument, isDraftCheckArgument, isDrawDimArgument, isDrawTitleArgument, isDrawViewArgument, isSectionViewArgument, isThickenArgument } from "./set-delete.ts";
+export { isBomColumnArgument, isBomCopyArgument, isBomDeleteArgument, isBomDerivedArgument, isBomInsertArgument, isBomMoveArgument, isBomSetArgument, isBomSortArgument, isBomTemplateArgument, isBomTemplatePresetArgument, isDatumArgument, isDetailViewArgument, isDraftCheckArgument, isDrawDimArgument, isDrawTitleArgument, isDrawViewArgument, isViewBaseArgument, isViewProjArgument, isSectionViewArgument, isThickenArgument } from "./set-delete.ts";

@@ -760,6 +760,17 @@ pub enum CommandId {
     SectionView,
     /// `DETAILVIEW` (Work-only): add one circular detail view.
     DetailView,
+    /// `VIEWBASE <DIRECTION> [SCALE <factor>] [HIDDEN]` (Work-only): add one
+    /// recorded base view of the selected exact model sources on the active
+    /// paper sheet (derived `VIEW_BASE_<n>` copy rows + viewport + label).
+    ViewBase,
+    /// `VIEWPROJ <DIRECTION> [SCALE <factor>] [HIDDEN]` (Work-only): add one
+    /// recorded projected view re-derived from the selected base view's source
+    /// entities (`VIEW_PROJ_<n>` copy rows + viewport + label).
+    ViewProjection,
+    /// `VIEWUPDATE` (Work-only): rebuild every recorded source view of the
+    /// current document from its recorded sources' current exact geometry.
+    ViewUpdate,
     /// `DRAWNOTE` (Work-only): write one free-text paper annotation.
     DrawNote,
     /// `BALLOON <item> <x> <y> [LEADER <tx> <ty>]` (Work-only): one paper item-number circle, its decimal text and optional leader on layer 0. No associative BOM link.

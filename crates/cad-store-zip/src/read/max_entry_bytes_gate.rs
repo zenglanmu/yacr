@@ -67,6 +67,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Persisted model-document source-view records are the newest tier (127):
+    // a pre-127 reader does not model `tables/drawing-view-records.json` and
+    // would silently drop the `VIEWBASE`/`VIEWPROJ` records. Refuse instead
+    // (ADR-0037 D11/D13).
+    super::drawing_view_records_gate::reject_view_records_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // The tolerance-stack alignment and fraction format inside the dimension
     // text-format snapshot are the newest tier (126): a pre-126 reader refuses
     // the unknown `tolerance_vertical`/`fraction_format` keys and would lay the

@@ -607,6 +607,8 @@ impl CadSession {
             "REVISIONTABLE" => self.revisiontable_argument(argument, text),
             "MAKE2D" => self.make2d_argument(argument, text),
             "DRAWVIEW" => self.drawview_argument(argument, text),
+            "VIEWBASE" => self.viewbase_argument(argument, text),
+            "VIEWPROJ" => self.viewproj_argument(argument, text),
             "SECTIONVIEW" => self.sectionview_argument(argument, text),
             "DETAILVIEW" => self.detailview_argument(argument, text),
             "DRAWNOTE" => self.drawnote_argument(argument, text),

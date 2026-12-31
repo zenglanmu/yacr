@@ -64,9 +64,11 @@ pub(crate) fn hidden_argument_error(hidden: bool, direction: &str) -> Option<Cad
     (direction == "STANDARD").then(hidden_standard_refusal)
 }
 
-struct HiddenLines {
-    visible: Vec<SemanticGeometry>,
-    hidden: Vec<SemanticGeometry>,
+/// The visible + hidden output runs of one bounded HLR pass, in paper
+/// coordinates (paper x/y from the view axes, z = 0).
+pub(crate) struct HiddenLines {
+    pub(crate) visible: Vec<SemanticGeometry>,
+    pub(crate) hidden: Vec<SemanticGeometry>,
 }
 
 fn scene_extent(scene: &geom::Scene) -> Option<f64> {
@@ -161,20 +163,40 @@ fn lines_from_runs(runs: &[Vec<[f64; 2]>]) -> Vec<SemanticGeometry> {
 }
 
 fn generate_hidden_lines(drawing: &DrawingDatabase, direction: &str) -> CadResult<HiddenLines> {
-    let Some(axes) = hidden_axes(direction) else {
+    hidden_lines_filtered(drawing, direction, |entity| {
+        is_model_source_layer(drawing, entity.layer)
+    })
+}
+
+/// The bounded HLR pass restricted to the model-space entities accepted by
+/// `include` (the source predicate `geom::collect_filtered` applies). This is
+/// the same classification `DRAWVIEW ... HIDDEN` runs; `VIEWBASE`/`VIEWPROJ`/
+/// `VIEWUPDATE` pass a selected-source-id predicate so a base view only draws
+/// the entities it was created from.
+pub(crate) fn hidden_lines_filtered(
+    drawing: &DrawingDatabase,
+    direction: &str,
+    include: impl Fn(&DbEntity) -> bool,
+) -> CadResult<HiddenLines> {
+    let Some(axes) = hidden_axes_any(direction) else {
         return Err(invalid(
             "drawing.view_unsupported",
             format!("hidden lines are not available for {direction}"),
         ));
     };
-    let scene = geom::collect_filtered(
-        drawing,
-        &axes,
-        |entity| is_model_source_layer(drawing, entity.layer),
-        &mut |_, _| {},
-        &|| false,
-    )
-    .ok_or(CadError::Cancelled)?;
+    hidden_lines_with_axes(drawing, &axes, include)
+}
+
+/// [`hidden_lines_filtered`] with an explicit frame (the caller supplies the
+/// `ViewAxes` for the recorded direction).
+pub(crate) fn hidden_lines_with_axes(
+    drawing: &DrawingDatabase,
+    axes: &ViewAxes,
+    include: impl Fn(&DbEntity) -> bool,
+) -> CadResult<HiddenLines> {
+    let axes = *axes;
+    let scene = geom::collect_filtered(drawing, &axes, include, &mut |_, _| {}, &|| false)
+        .ok_or(CadError::Cancelled)?;
     if scene.edges.is_empty() && scene.triangles.is_empty() {
         return Err(invalid(
             "drawing.view_empty",
@@ -234,7 +256,17 @@ fn hidden_axes(direction: &str) -> Option<ViewAxes> {
     ViewAxes::from_direction(direction).or_else(|| ViewAxes::from_view_rotation(direction))
 }
 
-fn layer_row(id: LayerId, name: String, attributes: LayerAttributes) -> LayerRow {
+/// The HLR frame for any modelled source-view direction: the six axis-aligned
+/// directions (including the plan `TOP` the `DRAWVIEW` vocabulary does not
+/// take) and the three axonometric ones.
+pub(crate) fn hidden_axes_any(direction: &str) -> Option<ViewAxes> {
+    if direction == "TOP" {
+        return ViewAxes::from_direction("TOP");
+    }
+    hidden_axes(direction)
+}
+
+pub(crate) fn layer_row(id: LayerId, name: String, attributes: LayerAttributes) -> LayerRow {
     LayerRow {
         layer: Layer {
             id,
@@ -256,14 +288,14 @@ const HIDDEN_DASHED_ELEMENTS: [f64; 2] = [0.5, -0.25];
 /// name when one resolves ASCII case-insensitively (its pattern and spelling
 /// are never touched), otherwise a new deterministic row installed with the
 /// rest of the HIDDEN write in the same transaction.
-struct HiddenDashedLinetype {
+pub(crate) struct HiddenDashedLinetype {
     /// The row name stored on the hidden layer (existing spelling or `DASHED`).
-    name: String,
+    pub(crate) name: String,
     /// The new row, when the drawing had no resolvable `DASHED` row.
-    row: Option<cad_db::LineType>,
+    pub(crate) row: Option<cad_db::LineType>,
 }
 
-fn hidden_dashed_linetype(candidate: &mut DrawingDatabase) -> HiddenDashedLinetype {
+pub(crate) fn hidden_dashed_linetype(candidate: &mut DrawingDatabase) -> HiddenDashedLinetype {
     if let Some(existing) = candidate
         .linetypes()
         .find(|linetype| linetype.name.eq_ignore_ascii_case(HIDDEN_DASHED_NAME))
@@ -287,7 +319,7 @@ fn hidden_dashed_linetype(candidate: &mut DrawingDatabase) -> HiddenDashedLinety
 }
 
 /// The hidden layer always references the resolved/created `DASHED` row.
-fn hidden_layer_attributes(linetype: &str) -> LayerAttributes {
+pub(crate) fn hidden_layer_attributes(linetype: &str) -> LayerAttributes {
     let mut attributes = LayerAttributes::default();
     attributes.linetype = linetype.to_string();
     attributes

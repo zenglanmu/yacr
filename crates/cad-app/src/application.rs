@@ -34,6 +34,8 @@ impl Application {
             ),
             // DRAWVIEW ROTATE records for DRAWMODELITEMS (persisted table).
             drawing_view_rotations: BTreeMap::new(),
+            // VIEWBASE/VIEWPROJ records for VIEWUPDATE (persisted table).
+            drawing_view_records: BTreeMap::new(),
             // Pending typed WBLOCK bytes for the session's host write.
             wblock_output: None,
         }

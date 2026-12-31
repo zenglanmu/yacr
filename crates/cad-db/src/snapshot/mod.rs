@@ -71,6 +71,7 @@ mod dimension_arc_jog_tier;
 mod dimension_assoc_tier;
 mod dimension_text_format_tier;
 mod drawing_revisions_tier;
+mod drawing_view_records_tier;
 mod drawing_view_rotations_tier;
 mod has_bom_rollup;
 mod header_settings;

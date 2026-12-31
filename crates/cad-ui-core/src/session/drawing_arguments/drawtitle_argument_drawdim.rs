@@ -390,3 +390,117 @@ pub(crate) fn parse_bomset_argument(
     }
     Ok(cad_app::BomSetInput { item, field, value })
 }
+
+/// `VIEWBASE <DIRECTION> [SCALE <factor>] [HIDDEN]` /
+/// `VIEWPROJ <DIRECTION> [SCALE <factor>] [HIDDEN]`: one of the nine source-view
+/// direction words (`FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|TRIMETRIC`,
+/// ASCII case-insensitive) followed by optional `SCALE <factor>` (finite,
+/// `(0, 1000]`, default `1.0`) and a standalone `HIDDEN` token, each at most
+/// once and in any order. The host owns the selection, layout, exact-body and
+/// budget refusals; this mirrors `app_drawing_viewbase::validate_direction` /
+/// `validate_scale`.
+fn parse_source_view_argument(
+    argument: &str,
+    command: &str,
+    text: &str,
+) -> Result<(String, f64, bool), String> {
+    let code = command.to_ascii_lowercase();
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    let direction = parts
+        .first()
+        .map(|word| word.to_ascii_uppercase())
+        .unwrap_or_default();
+    if !matches!(
+        direction.as_str(),
+        "FRONT" | "BACK" | "LEFT" | "RIGHT" | "TOP" | "BOTTOM" | "ISO" | "DIMETRIC" | "TRIMETRIC"
+    ) {
+        return Err(format!(
+            "{code}.argument: {command} takes <FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|\
+             TRIMETRIC> [SCALE <factor>] [HIDDEN]; got {text}"
+        ));
+    }
+    let mut scale = 1.0;
+    let mut seen_scale = false;
+    let mut hidden = false;
+    let mut index = 1;
+    while index < parts.len() {
+        let keyword = parts[index];
+        if keyword.eq_ignore_ascii_case("HIDDEN") {
+            if hidden {
+                return Err(format!(
+                    "{code}.argument: {command} takes <DIRECTION> [SCALE <factor>] [HIDDEN] \
+                     at most once each; got {text}"
+                ));
+            }
+            hidden = true;
+            index += 1;
+            continue;
+        }
+        let Some(value) = parts.get(index + 1).copied() else {
+            return Err(format!(
+                "{code}.argument: {command} takes <DIRECTION> [SCALE <factor>] [HIDDEN]; got \
+                 {text}"
+            ));
+        };
+        if keyword.eq_ignore_ascii_case("SCALE") {
+            if seen_scale {
+                return Err(format!(
+                    "{code}.argument: {command} takes <DIRECTION> [SCALE <factor>] [HIDDEN] \
+                     at most once each; got {text}"
+                ));
+            }
+            seen_scale = true;
+            let Ok(factor) = value.parse::<f64>() else {
+                return Err(format!(
+                    "{code}.scale: the view scale must be a number; got {value:?}"
+                ));
+            };
+            if !(factor.is_finite() && factor > 0.0 && factor <= 1000.0) {
+                return Err(format!(
+                    "{code}.scale: the view scale must be finite, greater than 0 and at most \
+                     1000; got {factor}"
+                ));
+            }
+            scale = factor;
+        } else {
+            return Err(format!(
+                "{code}.argument: {command} takes <DIRECTION> [SCALE <factor>] [HIDDEN]; got \
+                 {text}"
+            ));
+        }
+        index += 2;
+    }
+    Ok((direction, scale, hidden))
+}
+
+impl super::super::CadSession {
+    /// `VIEWBASE <DIRECTION> [SCALE <factor>] [HIDDEN]`: record one base view of
+    /// the selected exact model sources on the active paper sheet.
+    pub(crate) fn viewbase_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let (direction, scale, hidden) = parse_source_view_argument(argument, "VIEWBASE", text)?;
+        self.dispatch_typed_argument(
+            "VIEWBASE",
+            cad_app::CommandId::ViewBase,
+            cad_app::CommandPayload::ViewBase(cad_app::ViewBaseInput {
+                direction,
+                scale,
+                hidden,
+            }),
+        )
+    }
+
+    /// `VIEWPROJ <DIRECTION> [SCALE <factor>] [HIDDEN]`: record one projected
+    /// view re-derived from the selected (or only) recorded view's sources.
+    pub(crate) fn viewproj_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        let (direction, scale, hidden) = parse_source_view_argument(argument, "VIEWPROJ", text)?;
+        self.dispatch_typed_argument(
+            "VIEWPROJ",
+            cad_app::CommandId::ViewProjection,
+            cad_app::CommandPayload::ViewProjection(cad_app::ViewProjInput {
+                direction,
+                scale,
+                hidden,
+            }),
+        )
+    }
+}

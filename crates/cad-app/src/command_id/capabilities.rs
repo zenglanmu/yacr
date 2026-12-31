@@ -345,6 +345,9 @@ impl CommandId {
                 | Self::FeatureDelete
                 | Self::FeatureReorder
                 | Self::DrawView
+                | Self::ViewBase
+                | Self::ViewProjection
+                | Self::ViewUpdate
                 | Self::SectionView
                 | Self::DetailView
                 | Self::DrawNote

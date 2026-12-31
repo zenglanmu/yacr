@@ -1377,24 +1377,24 @@
 | `VBAUNLOAD` | 部分实现 | 具名拒绝（`vbaunload.unsupported: no VBA runtime`）。 |
 | `VIEW` | 完整实现 | `SAVE/RESTORE/LIST/DELETE <name>`；命名视图持久化到文档 `tables/views.json`（minor 18：相机 + 2D/3D 模式 + 保存的 2D 相机 + 工作平面 + 活动空间），上限 32，第 33 个按 `view.cap_exceeded` 拒绝且不驱逐；`SAVE`/`DELETE` 一条事务/一步撤销；DXF/DWG `VIEW` 表经 acadrust 导入导出，世界高度↔像素比例转换按行报告 |
 | `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；**2026-12-06**：ViewCube 的 `cad_orbit` 带 `phase begin/update/end`，拖拽结束即收口一次历史段；**2027-01-01**：`probe_input` 的 `pinch` 可选 `phase begin/update/end`，一次带相位 pinch 手势（中点平移+增量缩放的任意组合）记入一段，`end`/取消收口且不丢已记录段；原生指针 drag pan/orbit 由 `pointer_down`/`pointer_up`/`pointer_cancel` 自括边界（抬起即收口）；空栈为 `view.back.empty` no-op | 剩余边界：无 `phase` 的 pinch（旧前端、Linux GTK 原生触控板 `NativePinch`）仍为连续导航不记历史；单次 wheel 刻度/轮滚突发不记历史（既有规则）；离散 `ZOOM <factor>` 仍各记一段 |
-| `VIEWBASE` | 部分实现 | 具名拒绝（`viewbase.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| `VIEWBASE` | 部分实现 | `VIEWBASE <FRONT\|BACK\|LEFT\|RIGHT\|TOP\|BOTTOM\|ISO\|DIMETRIC\|TRIMETRIC> [SCALE <factor>] [HIDDEN]`：从选中的模型空间顶层精确实体/可投影曲线在活动图纸创建**记录基础视图**——新复制层 `VIEW_BASE_<n>`（`HIDDEN` 另有 `VIEW_BASE_HIDDEN_<n>` + `DASHED` 线型）写派生 LINE/CIRCLE/ARC/… 行（非 HIDDEN 复用 `DRAWVIEW` 精确投影；`HIDDEN` 复用 MAKE2D HLR，仅所选源）、paper viewport（初始图纸视口留左带，记录视图在右列按带堆叠，最多 4 条/5 viewport）与纸面标签 `VIEWBASE <dir>`；一条事务/一步撤销；记录源实体 id/方向/缩放/隐藏/层/视口/父层存 `tables/drawing-view-records.json`（minor 127）。边界：源须 `Body3d` `BodyExact::Exact` 或 LINE/POLYLINE/POINT/CIRCLE/ARC/ELLIPSE/SPLINE（非精确体 `viewbase.not_exact`、其它 `viewbase.unsupported_source`）；模型空间/无图纸 `drawing.no_sheet`，空图纸 `drawing.no_view`，非 source-view 布局 `viewbase.layout`，>64 源或 >5000 派生行 `viewbase.budget`，HLR 超限 `drawing.view_hlr_budget`（均零写入）；静态，不自动更新、无精确 B-rep HLR（HLR 基于显示三角化）。`VIEWDETAIL`/`VIEWSECTION` 仍保持具名拒绝（既有 `DETAILVIEW`/`SECTIONVIEW` 命令提供局部/剖视） |
 | `VIEWCOMPONENT` | 部分实现 | 具名拒绝（`viewcomponent.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
-| `VIEWDETAIL` | 部分实现 | 具名拒绝（`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| `VIEWDETAIL` | 部分实现 | 具名拒绝（`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model`）；既有圆形/矩形/多边形 `DETAILVIEW` 仍可用，本命令不委托。 |
 | `VIEWDETAILSTYLE` | 部分实现 | 具名拒绝（`viewdetailstyle.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWEDIT` | 部分实现 | 具名拒绝（`viewedit.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWFORWARD` | 部分实现 | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；ViewCube 拖拽由 `cad_orbit` phase 结束信号收口（2026-12-06）；带相位的 pinch 与指针 drag pan/orbit 由各自 end/抬起信号收口（2027-01-01） | 剩余边界同 `VIEWBACK`：无相位 pinch（旧前端、Linux GTK 原生触控板）不记录；wheel 不记录 |
 | `VIEWGO` | 完整实现 | 与 `VIEW RESTORE` 同一持久化恢复路径；未知名称按 `view.unknown` 拒绝 |
 | `VIEWPLAY` | 部分实现 | 具名拒绝（`viewplay.unsupported: no named-view animation model`）。 |
 | `VIEWPLOTDETAILS` | 部分实现 | 具名拒绝（`viewplotdetails.unsupported`）：无打印详细信息模型。 |
-| `VIEWPROJ` | 部分实现 | 具名拒绝（`viewproj.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| `VIEWPROJ` | 部分实现 | `VIEWPROJ <DIRECTION> [SCALE <factor>] [HIDDEN]`：从选中的记录视图层实体（或该图纸唯一记录视图）的**记录源实体**按新方向重新投影（非 2D 副本）创建 `VIEW_PROJ_<n>` 复制层 + paper viewport + 标签 `VIEWPROJ <dir>`，记录父视图层与方向；复用 `VIEWBASE` 的布局/上限/预算。拒绝：`viewproj.parent`（无/歧义选择）、`viewproj.source`（父源缺失或不再为精确体/可投影曲线，提示先跑 `VIEWUPDATE`）、`viewbase.layout`/`viewbase.view_limit`、`viewbase.budget`/`drawing.view_hlr_budget`，均零写入 |
 | `VIEWRES` | 完整实现 | 整数 `1..=1000`（越界 `viewres.out_of_range`）经 `DisplaySettings.curve_segments` → `RepresentationContext::curve_segments` 成为**弦分段上限**：约束样条、折线 bulge 弧、非 SDF 圆锥的弦回退与宽折线带；`1..=2` 夹到 3 段下限以免闭合曲线消失。**声明**：圆/弧/椭圆是解析 SDF，无弦可限，故本变量不改变其平滑度；这是显示容差上限而非平滑度设置；像素效果 NOT VERIFIED |
-| `VIEWSECTION` | 部分实现 | 具名拒绝（`viewsection.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| `VIEWSECTION` | 部分实现 | 具名拒绝（`viewsection.unsupported: no 3D model-to-drawing base/detail/section view model`）；既有 `SECTIONVIEW` 真实剖视仍可用，本命令不委托。 |
 | `VIEWSECTIONSTYLE` | 部分实现 | 具名拒绝（`viewsectionstyle.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWSETPROJ` | 部分实现 | 具名拒绝（`viewsetproj.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWSKETCHCLOSE` | 部分实现 | 具名拒绝（`viewsketchclose.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWSTD` | 部分实现 | 具名拒绝（`viewstd.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWSYMBOLSKETCH` | 部分实现 | 具名拒绝（`viewsymbolsketch.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
-| `VIEWUPDATE` | 部分实现 | 具名拒绝（`viewupdate.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| `VIEWUPDATE` | 部分实现 | payload-free：按每条记录的源实体**当前**精确几何/HLR 重建该记录视图的派生行（替换其复制层既有派生实体），保留 layer/viewport/标签/布局与视图层 id；一条事务/一步撤销。源缺失/非精确体/位移到非顶层→按名诊断跳过（`viewupdate.source_missing`、`viewbase.not_exact`、`viewupdate.skipped`、`viewupdate.empty`、`viewupdate.layer_missing`），无可用源时视图不变且成功返回；预算超限（`viewbase.budget`/`drawing.view_hlr_budget`）拒绝零写入不截断；无记录 `viewupdate.no_views` 空操作；不自动触发（静态） |
 | `VISUALSTYLES` | 部分实现 | 具名拒绝（`visualstyles.unsupported: no visual-style/3D display model; VSCURRENT owns the 2D display token`）。 |
 | `VISUALSTYLESCLOSE` | 部分实现 | 具名拒绝（`visualstylesclose.unsupported: no visual-style/3D display model; VSCURRENT owns the 2D display token`）。 |
 | `VLISP` | 部分实现 | 具名拒绝（`vlisp.unsupported: no AutoLISP runtime/IDE`）。 |
@@ -2371,24 +2371,24 @@
 | 912 | `-VIEW` | 完整实现 | Saves and restores named model space views, layout views, and preset views from the Command prompt. | `VIEW` 的别名，同一实现与同一持久化表 |
 | 913 | `VIEW` | 完整实现 | Saves and restores named model space views, layout views, and preset views. | `SAVE/RESTORE/LIST/DELETE <name>`；持久化 `tables/views.json`（minor 18：相机+模式+保存的 2D 相机+工作平面+空间），上限 32（第 33 个按 `view.cap_exceeded` 拒绝）；SAVE/DELETE 一条事务/一步撤销；DXF/DWG 表达有损且逐行报告 |
 | 914 | `VIEWBACK` | 部分实现 | Restores sequential views backward after changing the view. | 复用每视口后退栈；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；ViewCube 的 `cad_orbit` phase `begin/update/end` 收口；`probe_input` 的 pinch 带 `phase begin/update/end` 时一次手势记入一段（空/无变化不记，取消保留已记录段）；空栈为 `view.back.empty` no-op；剩余边界：无相位 pinch（旧前端/Linux GTK 原生触控板）与 wheel 不记历史 |
-| 915 | `VIEWBASE` | 部分实现 | Creates a base view from model space or Autodesk Inventor models. | 具名拒绝（`viewbase.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| 915 | `VIEWBASE` | 部分实现 | Creates a base view from model space or Autodesk Inventor models. | `VIEWBASE <FRONT\|BACK\|LEFT\|RIGHT\|TOP\|BOTTOM\|ISO\|DIMETRIC\|TRIMETRIC> [SCALE <factor>] [HIDDEN]`：选中精确实体/曲线→活动图纸记录基础视图（`VIEW_BASE_<n>`/隐藏层/视口/标签），一条事务/撤销；记录 `tables/drawing-view-records.json`（minor 127）；有界（64 源/5000 行/4 视图/5 视口）；静态。Boundary: exact/curve sources only, source-view layouts only; `VIEWDETAIL`/`VIEWSECTION` stay named refusals (use `DETAILVIEW`/`SECTIONVIEW`). |
 | 916 | `VIEWCOMPONENT` | 部分实现 | Selects components from a model documentation drawing view for editing. | 具名拒绝（`viewcomponent.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
-| 917 | `VIEWDETAIL` | 部分实现 | Creates a detail view of a portion of a model documentation drawing view. | 具名拒绝（`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| 917 | `VIEWDETAIL` | 部分实现 | Creates a detail view of a portion of a model documentation drawing view. | 具名拒绝（`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model`）；既有 `DETAILVIEW` 不委托。 |
 | 918 | `VIEWDETAILSTYLE` | 部分实现 | Creates and modifies detail view styles. | 具名拒绝（`viewdetailstyle.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 919 | `VIEWEDIT` | 部分实现 | Edits an existing model documentation drawing view. | 具名拒绝（`viewedit.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 920 | `VIEWFORWARD` | 部分实现 | Restores sequential views forward after displaying a previous view with VIEWBACK or Zoom Previous. | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；不再有独立引擎偏离；ViewCube `cad_orbit` phase 与带相位 pinch / 指针 drag 的结束信号收口；剩余边界同 `VIEWBACK` |
 | 921 | `VIEWGO` | 完整实现 | Restores a named view. | 与 `VIEW RESTORE` 同一持久化路径；未知名称按 `view.unknown` 拒绝 |
 | 922 | `VIEWPLAY` | 部分实现 | Plays the animation associated to a named view. | 具名拒绝（`viewplay.unsupported: no named-view animation model`）。 |
 | 923 | `VIEWPLOTDETAILS` | 部分实现 | Displays information about completed plot and publish jobs. | 具名拒绝（`viewplotdetails.unsupported`）：无打印详细信息模型。 |
-| 924 | `VIEWPROJ` | 部分实现 | Creates one or more projected views from an existing model documentation drawing view. | 具名拒绝（`viewproj.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| 924 | `VIEWPROJ` | 部分实现 | Creates one or more projected views from an existing model documentation drawing view. | `VIEWPROJ <DIRECTION> [SCALE <factor>] [HIDDEN]`：从记录源实体按新方向重投影（非 2D 副本）→ `VIEW_PROJ_<n>`/视口/标签 + 父层记录；`viewproj.parent`/`viewproj.source`/布局上限/预算按名拒绝零写入 |
 | 925 | `VIEWRES` | 完整实现 | Sets the tessellation for objects in the current viewport when WHIPARC is turned off. | 会话值成为弦分段上限（样条/bulge 弧/弦回退/宽折线带），`1..=2` 夹到 3 段；解析圆锥（圆/弧/椭圆）不受影响（声明）；越界 `viewres.out_of_range`；无库写 |
-| 926 | `VIEWSECTION` | 部分实现 | Creates a section view of a 3D model that was created in AutoCAD or in Autodesk Inventor. | 具名拒绝（`viewsection.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| 926 | `VIEWSECTION` | 部分实现 | Creates a section view of a 3D model that was created in AutoCAD or in Autodesk Inventor. | 具名拒绝（`viewsection.unsupported: no 3D model-to-drawing base/detail/section view model`）；既有 `SECTIONVIEW` 不委托。 |
 | 927 | `VIEWSECTIONSTYLE` | 部分实现 | Creates and modifies section view styles. | 具名拒绝（`viewsectionstyle.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 928 | `VIEWSETPROJ` | 部分实现 | Specifies the active project file for drawings containing model documentation drawing views from Inventor models. | 具名拒绝（`viewsetproj.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 929 | `VIEWSKETCHCLOSE` | 部分实现 | Exits the symbol sketch mode. | 具名拒绝（`viewsketchclose.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 930 | `VIEWSTD` | 部分实现 | Defines the default settings for model documentation drawing views. | 具名拒绝（`viewstd.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 931 | `VIEWSYMBOLSKETCH` | 部分实现 | Opens an editing environment so you can constrain section lines or detail boundaries to drawing view geometry. | 具名拒绝（`viewsymbolsketch.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
-| 932 | `VIEWUPDATE` | 部分实现 | Updates drawing views that have become out-of-date because the source model has changed. | 具名拒绝（`viewupdate.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
+| 932 | `VIEWUPDATE` | 部分实现 | Updates drawing views that have become out-of-date because the source model has changed. | payload-free 重建全部记录视图（源当前几何/HLR，保留层/视口/标签/位置），一条事务/撤销；源缺失/非精确→诊断跳过，预算→按名拒绝零写入，无记录→`viewupdate.no_views`；不自动触发 |
 | 933 | `-VISUALSTYLES` | 部分实现 | Creates and modifies visual styles from the command line. | 具名拒绝（`-visualstyles.unsupported: no visual-style/3D display model; VSCURRENT owns the 2D display token`）。 |
 | 934 | `VISUALSTYLES` | 部分实现 | Creates and modifies visual styles and applies a visual style to a viewport. | 具名拒绝（`visualstyles.unsupported: no visual-style/3D display model; VSCURRENT owns the 2D display token`）。 |
 | 935 | `VISUALSTYLESCLOSE` | 部分实现 | Closes the Visual Styles Manager. | 具名拒绝（`visualstylesclose.unsupported: no visual-style/3D display model; VSCURRENT owns the 2D display token`）。 |

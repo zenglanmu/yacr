@@ -413,6 +413,16 @@ impl HostController {
         if !rotation_rows.is_empty() {
             tables.push((cad_db::TableKind::DrawingViewRotations, rotation_rows));
         }
+        // Persisted model-document source-view records (minor 127):
+        // host/session metadata for the current document only, written only
+        // when at least one active VIEWBASE/VIEWPROJ record exists.
+        let view_record_rows =
+            crate::app_drawing_viewbase::rows_to_json(&self.application, document.id).map_err(
+                |error| CadError::Unsupported(format!("viewbase.view_record_row: {error}")),
+            )?;
+        if !view_record_rows.is_empty() {
+            tables.push((cad_db::TableKind::DrawingViewRecords, view_record_rows));
+        }
         Ok(tables)
     }
 }

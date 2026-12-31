@@ -139,6 +139,7 @@ mod tests {
             TableKind::Fields,
             TableKind::DrawingRevisions,
             TableKind::DrawingViewRotations,
+            TableKind::DrawingViewRecords,
             TableKind::RebarCover,
             TableKind::Phasing,
             TableKind::ColorScheme,
@@ -205,6 +206,7 @@ mod tests {
                 TableKind::Fields => "Fields",
                 TableKind::DrawingRevisions => "DrawingRevisions",
                 TableKind::DrawingViewRotations => "DrawingViewRotations",
+                TableKind::DrawingViewRecords => "DrawingViewRecords",
                 TableKind::RebarCover => "RebarCover",
                 TableKind::Phasing => "Phasing",
                 TableKind::ColorScheme => "ColorScheme",
@@ -282,6 +284,7 @@ mod design_options_gate;
 mod dimension_arc_jog_gate;
 mod dimension_assoc_gate;
 mod dimension_text_format_gate;
+mod drawing_view_records_gate;
 mod drawing_view_rotations_gate;
 mod dynamic_block_instance_parameters_gate;
 mod dynamic_block_parameters_gate;

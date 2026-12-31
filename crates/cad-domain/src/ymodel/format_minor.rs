@@ -694,4 +694,12 @@
 /// carrying only the pre-126 fields keeps its exact keys and the minor-123
 /// tier; a pre-126 reader refuses the unknown keys, so the read gate refuses a
 /// lower-minor archive carrying either key as `unsupported_minor`.
-pub const FORMAT_MINOR: u32 = 126;
+/// `127` adds the model-document source-view records (`tables/drawing-view-records.json`):
+/// one host/session row per `VIEWBASE`/`VIEWPROJ` recorded view (layout, view
+/// layer, hidden layer, direction, scale, hidden flag, source entity ids and
+/// parent view layer). The writer emits the table only when at least one active
+/// record exists, so a document without source views keeps its lower minor; a
+/// pre-127 reader does not model the table and would silently drop the records
+/// (leaving `VIEWUPDATE`/`VIEWPROJ` unable to find the views), so the read gate
+/// refuses a lower-minor archive carrying it as `unsupported_minor`.
+pub const FORMAT_MINOR: u32 = 127;
