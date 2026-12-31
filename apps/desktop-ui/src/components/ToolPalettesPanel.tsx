@@ -51,6 +51,7 @@ import {
   setToolPalettesView,
   subscribeToolPalettesView,
   toolAdmission,
+  toolPalettesEmptyStateKey,
   toolPalettesIconPx,
   toolPalettesIsList,
   toolPalettesShowsText,
@@ -85,6 +86,7 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
   // request — including the second `TOOLPALETTES` while the float is already up
   // (the shared focus hook focused on mount only).
   const tabRef = useRef<HTMLButtonElement | null>(null);
+  const viewOptionsButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLUListElement | null>(null);
   const listHostRef = useRef<HTMLDivElement | null>(null);
@@ -156,7 +158,10 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
 
   const rows = blockRows(shell.status);
   const loading = Boolean(shell.status?.loading);
-  const documentOpen = Boolean(shell.status?.documentLabel) && !loading;
+  // `loading` has its own admission reason (`busy`): folding it into
+  // `documentOpen` would hide an in-flight load behind "open a drawing" and
+  // make the busy sentence unreachable.
+  const documentOpen = Boolean(shell.status?.documentLabel);
   const toolActive = Boolean(shell.status?.tool?.key);
   const isList = toolPalettesIsList(view);
   const iconPx = toolPalettesIconPx(view);
@@ -191,7 +196,8 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
     if (host === null || item === null || !host.contains(item)) return;
     const siblings = Array.from(item.parentElement?.children ?? []);
     const index = siblings.indexOf(item);
-    setSelectedName(index >= 0 ? rows[index]?.name ?? null : null);
+    const name = index >= 0 ? rows[index]?.name ?? null : null;
+    if (name !== null) setSelectedName(name);
   }
 
   /**
@@ -232,6 +238,10 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
 
   function runMenuItem(item: ToolPalettesMenuItem): void {
     if (item.opens === null) return;
+    // The dialog shell restores focus to the element that was active when it
+    // opened. A menu item is about to unmount with the menu, so hand the
+    // keyboard to the header button first instead of stranding it on <body>.
+    menuButtonRef.current?.focus({ preventScroll: true });
     setMenuOpen(false);
     if (item.opens === 'viewOptions') {
       void openViewOptions();
@@ -248,6 +258,14 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
       event.stopPropagation();
       setMenuOpen(false);
       menuButtonRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (event.key === 'Tab') {
+      // A menu is transient: leaving it with Tab closes it and keeps the
+      // keyboard in the palette (previous control: menu button; next: tab).
+      event.preventDefault();
+      setMenuOpen(false);
+      (event.shiftKey ? menuButtonRef.current : tabRef.current)?.focus({ preventScroll: true });
       return;
     }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -271,6 +289,15 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
       ? t('toolpalettes.tools.none_selected')
       : t('classicinsert.action.insert');
   const pendingTitle = t('toolpalettes.menu.pending');
+  const selectedLabel = selectedRow === null
+    ? t('toolpalettes.tools.none_selected')
+    : selectedRow.name ?? t('classicinsert.unnamed');
+  const selectedMeta = selectedRow === null
+    ? null
+    : `${t('classicinsert.memberCount', { count: selectedRow.memberCount })} · `
+      + `${t('classicinsert.basePoint')}: `
+      + `${formatToolPoint(selectedRow.basePoint) ?? t('toolpalettes.view.none')}`;
+  const emptyKey = toolPalettesEmptyStateKey({ documentOpen, loading });
 
   return (
     <aside
@@ -292,13 +319,21 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
       <header className="quick-view__head">
         <span className="quick-view__title" title={t('toolpalettes.tpstate_pending')}>
           <Icon name="palette" size={14} />
-          {t('toolpalettes.title')}
+          <span className="tool-palettes__title-text" title={t('toolpalettes.title')}>
+            {t('toolpalettes.title')}
+          </span>
         </span>
         <IconButton
+          ref={viewOptionsButtonRef}
           icon="grid"
           size="xs"
           label={t('toolpalettes.view_options')}
-          onClick={() => { void openViewOptions(); }}
+          onClick={() => {
+            // The dialog restores focus to its opener even on carriers that do
+            // not focus a button on click; name that opener explicitly.
+            viewOptionsButtonRef.current?.focus({ preventScroll: true });
+            void openViewOptions();
+          }}
         />
         <IconButton
           icon="more"
@@ -337,7 +372,7 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
       ) : null}
       {/* One tab, and it is the panel's real state: `TPNAVIGATE Blocks` is this
           tab, so the tablist is one honest row rather than a fake chooser. */}
-      <div className="quick-view__tabs" role="tablist">
+      <div className="quick-view__tabs" role="tablist" aria-label={t('toolpalettes.title')}>
         <button
           ref={tabRef}
           type="button"
@@ -351,7 +386,7 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
         </button>
       </div>
       {rows.length === 0 ? (
-        <p className="quick-view__empty">{t('toolpalettes.empty')}</p>
+        <p className="quick-view__empty" role="status">{t(emptyKey)}</p>
       ) : isList ? (
         <div
           ref={listHostRef}
@@ -387,7 +422,11 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
                   aria-label={label}
                   aria-pressed={row.name === null ? undefined : selected}
                   title={row.name === null ? t('classicinsert.refusal.no_metadata') : label}
-                  onClick={() => setSelectedName(row.name)}
+                  onClick={() => {
+                    // A row with no stored name cannot be the selected tool;
+                    // pressing it must not clear a real selection.
+                    if (row.name !== null) setSelectedName(row.name);
+                  }}
                   onDoubleClick={() => {
                     if (rowAdmission.enabled) insertRow(row);
                   }}
@@ -400,18 +439,12 @@ export function ToolPalettesPanel({ focusRevision, onClose, onInsert }: ToolPale
           </div>
           <div className="tool-palettes__actionbar">
             <p className="tool-palettes__selected" aria-live="polite">
-              <span className="tool-palettes__selected-name">
-                {selectedRow === null
-                  ? t('toolpalettes.tools.none_selected')
-                  : selectedRow.name ?? t('classicinsert.unnamed')}
+              <span className="tool-palettes__selected-name" title={selectedLabel}>
+                {selectedLabel}
               </span>
-              {selectedRow === null ? null : (
-                <span className="tool-palettes__selected-meta">
-                  {t('classicinsert.memberCount', { count: selectedRow.memberCount })}
-                  {' · '}
-                  {t('classicinsert.basePoint')}
-                  {': '}
-                  {formatToolPoint(selectedRow.basePoint) ?? t('toolpalettes.view.none')}
+              {selectedMeta === null ? null : (
+                <span className="tool-palettes__selected-meta" title={selectedMeta}>
+                  {selectedMeta}
                 </span>
               )}
             </p>
