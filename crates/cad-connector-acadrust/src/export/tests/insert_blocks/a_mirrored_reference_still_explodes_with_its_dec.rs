@@ -229,11 +229,89 @@ pub(crate) fn a_rotated_clipped_reference_round_trips_its_block_local_boundary()
     assert!(restored.is_active());
 }
 #[test]
-pub(crate) fn an_inverted_clip_is_declared_and_not_written() {
-    // The format has no clip-mode field, so an inverted region cannot be stored;
-    // the reference is still a real INSERT, and the boundary is refused by name.
-    let database = clipped_database(BlockClip::new(vec![[-2.0, -1.0], [3.0, 4.0]], false, true));
+pub(crate) fn an_inverted_clip_round_trips_through_the_roundtrip_record() {
+    // An inverted clip (`inside == false`) is written as a plain SPATIAL_FILTER
+    // whose boundary is the kept frame-with-hole polygon, plus the
+    // ACAD_XREC_ROUNDTRIP record that names the drawn boundary. acadrust reads
+    // that record back as an inverted clip, and our importer recovers
+    // `inside == false` and the drawn boundary in the block's local space.
+    let stored = BlockClip::new(vec![[-2.0, -1.0], [3.0, 4.0]], false, true);
+    let database = clipped_database(stored.clone());
     let (bytes, report) = export_db(&database);
+    assert!(
+        report
+            .entries
+            .iter()
+            .all(|entry| entry.code != "export.xclip_clip_dropped"
+                && entry.code != "export.xclip_depth_dropped"),
+        "the inverted clip is written: {:?}",
+        report.entries
+    );
+    assert_eq!(count_records(&bytes, "INSERT"), 1);
+    assert_eq!(count_records(&bytes, "SPATIAL_FILTER"), 1);
+    assert_eq!(count_records(&bytes, "XRECORD"), 1);
+    let text = std::str::from_utf8(&bytes).expect("ASCII DXF is valid UTF-8");
+    assert!(
+        text.contains("ACAD_INVERTEDCLIP_ROUNDTRIP"),
+        "the round-trip record names the drawn boundary"
+    );
+
+    // acadrust reads the clip as inverted: the drawn ring (in the filter's
+    // boundary coordinates) and a copy of the filter's stored boundary.
+    let document = read_document(&bytes);
+    let filter = document
+        .objects
+        .iter()
+        .find_map(|(handle, object)| match object {
+            acadrust::objects::ObjectType::SpatialFilter(_) => Some(*handle),
+            _ => None,
+        })
+        .expect("the exported SPATIAL_FILTER");
+    let inverted = document
+        .inverted_clip(filter)
+        .expect("acadrust reads the inverted-clip round-trip record");
+    assert_eq!(
+        inverted.boundary.len(),
+        2,
+        "a rectangle keeps its two drawn corners"
+    );
+    // The reference sits at (10, 20) and is turned by 30°; the record's points
+    // are the drawn corners in that boundary frame.
+    let reference = placement(p(10.0, 20.0, 0.0), std::f64::consts::FRAC_PI_6, [1.0; 3]);
+    for (record_point, vertex) in inverted.boundary.iter().zip([[-2.0, -1.0], [3.0, 4.0]]) {
+        let mapped = reference.apply_point(p(vertex[0], vertex[1], 0.0));
+        assert!(
+            (record_point.x - mapped.x).abs() < 1e-9 && (record_point.y - mapped.y).abs() < 1e-9,
+            "drawn corner {vertex:?} is stored as ({}, {}), expected ({}, {})",
+            record_point.x,
+            record_point.y,
+            mapped.x,
+            mapped.y
+        );
+    }
+    assert!(
+        inverted.stored.len() > inverted.boundary.len(),
+        "the stored boundary is the kept frame-with-hole polygon, not the drawn ring"
+    );
+
+    let reimported = import_bytes(&bytes);
+    let restored = model_clip(&reimported).expect("the inverted clip comes back");
+    assert!(
+        !restored.inside,
+        "inside = false survives the export→import round trip"
+    );
+    assert_vertices_close(&restored.vertices, &stored.vertices);
+    assert!(restored.visible);
+}
+#[test]
+pub(crate) fn an_inverted_clip_is_refused_by_name_for_a_binary_dwg() {
+    // acadrust 0.7.0's DWG writer writes a SPATIAL_FILTER without the
+    // extension-dictionary link that holds the round-trip record, so the clip
+    // would read back as a plain inside clip on the stored frame. The DWG
+    // request refuses the boundary by name and writes no clip chain; the INSERT
+    // itself is still a real record.
+    let database = clipped_database(BlockClip::new(vec![[-2.0, -1.0], [3.0, 4.0]], false, true));
+    let (bytes, report) = export_db_format(&database, ExportFormat::Dwg);
     let dropped: Vec<&crate::export::ExportDiagnostic> = report
         .entries
         .iter()
@@ -241,20 +319,25 @@ pub(crate) fn an_inverted_clip_is_declared_and_not_written() {
         .collect();
     assert_eq!(dropped.len(), 1, "{:?}", report.entries);
     assert!(
-        dropped[0].message.contains("inverted"),
-        "the reason names the missing clip mode: {}",
+        dropped[0].message.contains("inverted") && dropped[0].message.contains("DWG"),
+        "the reason names the inverted clip and the DWG writer gap: {}",
         dropped[0].message
     );
-    assert_eq!(
-        count_records(&bytes, "INSERT"),
-        1,
-        "the reference itself is still written"
-    );
-    assert_eq!(count_records(&bytes, "SPATIAL_FILTER"), 0);
-    let reimported = import_bytes(&bytes);
+    let document = DwgReader::from_stream(Cursor::new(bytes.to_vec()))
+        .read()
+        .expect("acadrust reads back its own DWG output");
     assert!(
-        model_clip(&reimported).is_none(),
-        "an inverted boundary is not silently written as an inside one"
+        document
+            .entities()
+            .any(|entity| matches!(entity, EntityType::Insert(_))),
+        "the INSERT itself is still written"
+    );
+    assert!(
+        document
+            .objects
+            .values()
+            .all(|object| !matches!(object, acadrust::objects::ObjectType::SpatialFilter(_))),
+        "a refused inverted clip writes no SPATIAL_FILTER"
     );
 }
 #[test]

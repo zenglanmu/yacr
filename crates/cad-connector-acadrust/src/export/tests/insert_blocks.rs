@@ -27,8 +27,9 @@ pub(crate) use a_mirrored_reference_still_explodes_with_its_dec::{
     a_mirrored_reference_still_explodes_with_its_declared_reason,
     a_real_fixture_keeps_its_block_instances_across_a_save,
     a_rotated_clipped_reference_round_trips_its_block_local_boundary,
-    an_inverted_clip_is_declared_and_not_written, clipped_database, clipped_database_with_scale,
-    fixture_bytes, model_clip,
+    an_inverted_clip_is_refused_by_name_for_a_binary_dwg,
+    an_inverted_clip_round_trips_through_the_roundtrip_record, clipped_database,
+    clipped_database_with_scale, fixture_bytes, model_clip,
 };
 pub(crate) use a_non_uniform_reference_is_written_as_one_insert::{
     a_named_block_that_contains_itself_does_not_write_a_recursive_definition,
