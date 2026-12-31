@@ -9726,6 +9726,7 @@
   "block_attribute.refusal.bad_height": "高度必须是正数。",
   "block_attribute.refusal.bad_width": "宽度因子与边界宽度必须是正数。",
   "system_variables.desc.hpassoc": "控制新建填充是否记录边界关联：1（默认）记录每个边界环的源图元，0 创建不关联的填充。它只影响新建填充，不清除已有填充的关联，也不自动更新边界。随用户偏好保存；读取和写入经 SETVAR HPASSOC / SYSVDLG HPASSOC。",
+  "system_variables.desc.hpgaptol": "控制填充的间隙公差（世界单位）：0（默认）不桥接任何间隙；正值在创建新填充时，把距离不超过该公差的 LINE/ARC 边界开放端点用直线段桥接闭合。已在拼接公差内接合的端点不受影响。只影响新建填充，不改变源几何。随用户偏好保存；读取和写入经 SETVAR HPGAPTOL / SYSVDLG HPGAPTOL。",
   "system_variables.desc.dimassoc": "DIMASSOC 控制新建尺寸是否自动记录与源对象的关联：2（默认）允许创建时记录有界关联（CIRCLE/ARC 源）；1 创建不关联（定义点级关联未支持）；0 创建不关联，且“分解为独立图元”的行为未实现，尺寸仍作为单个非关联实体创建并给出说明。只影响新建尺寸，不清除已有尺寸的关联，显式 DIMREASSOCIATE 在任何取值下仍可建立关联。随用户偏好保存；读取和写入经 SETVAR DIMASSOC / SYSVDLG DIMASSOC。",
   "system_variables.desc.vplayeroverridesmode": "控制图纸空间视口的逐层冻结替代是否用于显示与打印：1（默认）显示和打印应用视口替代，0 忽略这些替代但不删除它们、也不阻止 VPLAYER/LAYVPI 继续设置。随用户偏好保存；读取和写入经 SETVAR VPLAYEROVERRIDESMODE / SYSVDLG VPLAYEROVERRIDESMODE。",
   "system_variables.desc.vplayeroverrides": "报告当前图纸布局的当前视口是否有逐层替代：1 表示有，0 表示没有；模型空间、无图形或当前布局没有视口时报告 0。读取经 SETVAR VPLAYEROVERRIDES / SYSVDLG VPLAYEROVERRIDES；写入会被拒绝，修改替代请用 VPLAYER FREEZE|THAW 或 LAYVPI。",

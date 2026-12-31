@@ -20,6 +20,7 @@ pub(crate) fn prepare_edges(
                 };
                 prepared.push(PreparedEdge {
                     source: edge.source,
+                    bridge: false,
                     curve: PreparedCurve::Line,
                     start,
                     end,
@@ -65,6 +66,7 @@ pub(crate) fn prepare_edges(
                 let end_tangent = [-sign * swept_angle.sin(), sign * swept_angle.cos()];
                 prepared.push(PreparedEdge {
                     source: edge.source,
+                    bridge: false,
                     curve: PreparedCurve::Arc {
                         center,
                         radius: radius_2d,
@@ -236,16 +238,26 @@ pub(crate) fn face_loop(
     }
     let mut sources: Vec<EntityId> = Vec::new();
     for half in cycle.iter().copied() {
+        // An `HPGAPTOL` bridge has no source entity: the face walk must never
+        // record the synthetic sentinel id as a boundary source.
+        if prepared[half_edge[half]].bridge {
+            continue;
+        }
         let source = prepared[half_edge[half]].source;
         if !sources.contains(&source) {
             sources.push(source);
         }
     }
+    let bridged_gaps = cycle
+        .iter()
+        .filter(|half| prepared[half_edge[**half]].bridge)
+        .count();
     Some(FaceLoop {
         points,
         bulges,
         signed_area,
-        edge_count: cycle.len(),
+        edge_count: cycle.len() - bridged_gaps,
+        bridged_gaps,
         sources,
     })
 }

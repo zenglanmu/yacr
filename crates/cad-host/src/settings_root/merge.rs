@@ -13,7 +13,7 @@ use super::RootPreferences;
 use super::*;
 use cad_domain::{CadError, CadResult};
 
-/// Merge the twenty host-owned leaves into the projected preference document.
+/// Merge the twenty-one host-owned leaves into the projected preference document.
 ///
 /// `projected` is the store's allowed-leaf projection (exactly what the host
 /// persists). A chosen leaf is written at the root; an unchosen (`None`) leaf is
@@ -70,6 +70,20 @@ pub(crate) fn merge_root_preferences_into_preference(
         }
         None => {
             object.remove("dimAssoc");
+        }
+    }
+    // `HPGAPTOL` (`hpgapTol`): a chosen tolerance is written as a root number;
+    // an unchosen/cleared one removes the leaf so the documented `0.0` default
+    // applies. The stored value is always finite and non-negative.
+    match preferences.hpgap_tol {
+        Some(tolerance) => {
+            let number = serde_json::Number::from_f64(tolerance).ok_or_else(|| {
+                CadError::InvalidInput("hpgapTol preference is not a finite number".into())
+            })?;
+            object.insert("hpgapTol".to_string(), serde_json::Value::Number(number));
+        }
+        None => {
+            object.remove("hpgapTol");
         }
     }
     match preferences.navvcube_display {

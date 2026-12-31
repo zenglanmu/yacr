@@ -100,6 +100,22 @@ impl CadSession {
                 };
                 self.write_dim_assoc(SYSVDLG_SELECTOR, mode)
             }
+            // `HPGAPTOL` (registry-scoped hatch gap tolerance, default 0.0): the
+            // single-edit form writes through the same persisted root-preference
+            // path `SETVAR HPGAPTOL <decimal>` uses.
+            SysVarDialogArgument::Apply(assignments)
+                if assignments.len() == 1
+                    && assignments[0].name.trim().eq_ignore_ascii_case("HPGAPTOL") =>
+            {
+                let value = assignments[0].value.trim();
+                let Some(tolerance) = cad_app::SessionState::parse_hpgap_tol(value) else {
+                    return self.refuse_argument(format!(
+                        "sysvdlg.invalid_value: HPGAPTOL needs one non-negative finite decimal, \
+                         got '{value}'; nothing was written"
+                    ));
+                };
+                self.write_hpgap_tol(SYSVDLG_SELECTOR, tolerance)
+            }
             // `QPMODE` (registry-style Quick Properties mode, default `-1`):
             // the single-edit form writes through the same persisted root
             // preference path `SETVAR QPMODE <n>` uses.

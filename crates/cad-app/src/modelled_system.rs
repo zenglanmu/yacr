@@ -2,7 +2,7 @@
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 63] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 64] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -161,6 +161,13 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 63] = [
     // "explode into separate entities" behaviour is not implemented); an
     // explicit DIMREASSOCIATE still attaches a record at every value.
     "DIMASSOC",
+    // Round 60: the hatch gap tolerance (registry-scoped, default `0.0`, world
+    // units), persisted in this build's `preference.json` as the root
+    // `hpgapTol` leaf and mirrored into the session. A positive value bridges
+    // open `LINE`/`ARC` boundary chains whose free endpoints are within the
+    // tolerance when a new hatch is created; `0` bridges nothing (the exact
+    // pre-HPGAPTOL behaviour).
+    "HPGAPTOL",
 ];
 
 /// The modelled system variables that are **read-only**: a write through
@@ -283,6 +290,14 @@ pub fn modelled_system_variable(
         // preference and written through the settings path, so the report
         // cannot drift from `preference.json`.
         "DIMASSOC" => ModelledValue::Value(session.dim_assoc().to_string(), "integer"),
+        // `HPGAPTOL` is the persisted hatch gap tolerance (default `0.0`, world
+        // units). Reported as the shortest round-trip decimal (`0`, `0.5`, `10`)
+        // with no meaningless trailing zeros; the session mirror is seeded from
+        // the host preference and written through the settings path.
+        "HPGAPTOL" => ModelledValue::Value(
+            SessionState::format_hpgap_tol(session.hpgap_tol()),
+            "real",
+        ),
         // The seven dynamic-input preference tokens: stored as persisted
         // `interaction.*` leaves and mirrored into the session for the command
         // layer. Reported one integer each; nothing is fabricated.

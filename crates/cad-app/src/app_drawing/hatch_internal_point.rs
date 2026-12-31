@@ -44,6 +44,13 @@
 //!   transaction / one undo step on the active layer;
 //! * the existing `HatchGeometry::new` creation-path validator measures the
 //!   loop's **chords**, so its chord/bulge blind spot still applies here.
+//! * when the session `HPGAPTOL` is positive, free endpoints (degree one) of
+//!   the `LINE`/`ARC` graph within that distance are bridged by straight
+//!   segments before dangling chains are pruned (`gap_bridge`; greedy nearest
+//!   gap, one bridge per endpoint, no source entity). The bridged face flows
+//!   through the same discovery/creation pipeline; a tolerance that yields a
+//!   self-intersecting or degenerate face is refused by `HatchGeometry::new`,
+//!   never repaired. `HPGAPTOL 0` changes nothing.
 //!
 //! The final pipeline is the same one [`super::hatch::create_hatch`] uses
 //! (`HatchGeometry::new` → `commit_new_entity`), and the loops are built in the

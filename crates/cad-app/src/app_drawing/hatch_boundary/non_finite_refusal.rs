@@ -220,6 +220,11 @@ pub(crate) fn boundary_loops_and_sources(
                     loops.push(stitched_loop(loop_, shapes, stitched, plane)?);
                     let mut loop_sources: Vec<EntityId> = Vec::new();
                     for segment in &loop_.segments {
+                        // An `HPGAPTOL` bridge segment has no source entity: it is
+                        // the derived closing segment between two free endpoints.
+                        if segment.edge >= stitched.edge_shape.len() {
+                            continue;
+                        }
                         let source = shapes[stitched.edge_shape[segment.edge]].object();
                         if !loop_sources.contains(&source) {
                             loop_sources.push(source);
@@ -253,10 +258,43 @@ pub(crate) fn stitched_loop(
     let to_2d = plane_projection(plane);
     let mut points = Vec::with_capacity(loop_.segments.len());
     let mut bulges = Vec::with_capacity(loop_.segments.len());
+    // A two-segment loop (one arc and one closing chord/bridge) is the thinnest
+    // loop the creation validator can represent: it needs three vertices, so the
+    // arc is split **exactly** into two half-arcs (same circle, `tan(sweep/8)`
+    // each) — never sampled. This mirrors the face walk's exact split.
+    let split_two = loop_.segments.len() == 2;
     for (index, segment) in loop_.segments.iter().enumerate() {
         points.push(to_2d(loop_.points[index]));
+        // An `HPGAPTOL` gap bridge is a straight segment between two formerly
+        // free endpoints: bulge 0, no source shape.
+        if segment.edge >= stitched.edge_shape.len() {
+            bulges.push(0.0);
+            continue;
+        }
         let shape = &shapes[stitched.edge_shape[segment.edge]];
-        bulges.push(segment_bulge(shape, segment.reversed, plane)?);
+        let bulge = segment_bulge(shape, segment.reversed, plane)?;
+        let BoundaryShape::Arc { center, sweep, .. } = shape else {
+            bulges.push(bulge);
+            continue;
+        };
+        if !split_two {
+            bulges.push(bulge);
+            continue;
+        }
+        let sweep = if segment.reversed { -*sweep } else { *sweep };
+        let center_2d = to_2d(*center);
+        let start_2d = to_2d(loop_.points[index]);
+        let radius = (start_2d[0] - center_2d[0]).hypot(start_2d[1] - center_2d[1]);
+        let middle_angle =
+            (start_2d[1] - center_2d[1]).atan2(start_2d[0] - center_2d[0]) + sweep / 2.0;
+        let middle = [
+            center_2d[0] + radius * middle_angle.cos(),
+            center_2d[1] + radius * middle_angle.sin(),
+        ];
+        let half = (sweep / 8.0).tan();
+        bulges.push(half);
+        points.push(middle);
+        bulges.push(half);
     }
     Ok(HatchLoop::new(
         points,

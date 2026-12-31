@@ -61,6 +61,11 @@ impl HostCore {
             }
         }
         if result.is_ok() && sync_dyn_preferences {
+            if let Err(error) = self.sync_hpgap_tol_preference() {
+                self.note_post_commit_error(&error);
+            }
+        }
+        if result.is_ok() && sync_dyn_preferences {
             if let Err(error) = self.sync_vplayer_overrides_mode_preference() {
                 self.note_post_commit_error(&error);
             }
@@ -175,6 +180,30 @@ impl HostCore {
                 .session
                 .set_dim_assoc(effective)
                 .expect("a stored DIMASSOC is in 0..=2");
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Persist a `HPGAPTOL` session-mirror change made by a multi-assignment
+    /// `SYSVDLG` apply/restore (a single `SETVAR HPGAPTOL` / `SYSVDLG HPGAPTOL`
+    /// edit already writes through the host setting directly).
+    ///
+    /// No write happens when the mirror already equals the effective root
+    /// preference. A failed persistence restores the mirror so the session does
+    /// not report a value the preference file never stored.
+    fn sync_hpgap_tol_preference(&self) -> CadResult<()> {
+        let session_value = self.controller.borrow().session.hpgap_tol();
+        let effective = self.hpgap_tol();
+        if session_value == effective {
+            return Ok(());
+        }
+        if let Err(error) = self.apply_hpgap_tol(session_value) {
+            self.controller
+                .borrow_mut()
+                .session
+                .set_hpgap_tol(effective)
+                .expect("a stored HPGAPTOL is non-negative and finite");
             return Err(error);
         }
         Ok(())

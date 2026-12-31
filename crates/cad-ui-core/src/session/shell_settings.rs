@@ -245,6 +245,32 @@ impl CadSession {
         }
     }
 
+    /// Write the persisted `HPGAPTOL` tolerance through the host's validated
+    /// root preference (`hpgapTol`) and accept the new session state.
+    ///
+    /// One funnel for `SETVAR HPGAPTOL <decimal>` and the single-edit `SYSVDLG
+    /// HPGAPTOL <decimal>`, so the durable preference refusal (rolled back in
+    /// memory) and the session error/command record cannot drift between the
+    /// two spellings.
+    pub(super) fn write_hpgap_tol(
+        &self,
+        selector: &'static str,
+        tolerance: f64,
+    ) -> Result<(), String> {
+        self.core.record_command(selector);
+        match self.core.apply_hpgap_tol(tolerance) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(error) => {
+                let text = cad_error_text(&error);
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
+
     /// Write the persisted `VPLAYEROVERRIDESMODE` gate through the host's
     /// validated root preference (`vplayerOverridesMode`) and accept the new
     /// session state.

@@ -36,11 +36,18 @@
 //!   the discovery sources, `excluded` removes sources **before** discovery
 //!   (re-discovery, never a forced loop deletion) and `additions` merges whole
 //!   closed loops into the result; the source entities are retained;
-//! * no gap tolerance (`HPGAPTOL`), no live preview, no in-canvas object-pick
-//!   mode for Remove/Add (the option selectors consume the current selection)
-//!   and no current-viewport boundary-set default — all declared out of scope.
+//! * no live preview, no in-canvas object-pick mode for Remove/Add (the option
+//!   selectors consume the current selection) and no current-viewport
+//!   boundary-set default — all declared out of scope. `HPGAPTOL` (the session
+//!   system variable, default `0.0`) **is** read: when positive, the internal-
+//!   point face walk bridges free endpoints of open `LINE`/`ARC` chains whose
+//!   distance is at most the tolerance with straight segments (greedy nearest
+//!   gap, each endpoint used once) before dangling chains are pruned — the
+//!   selection stitcher uses the same rule, and `hatch.gap_bridged` reports the
+//!   count and tolerance. `0` keeps the pre-tolerance discovery exactly.
 //!   A boundary association IS recorded for the final source entities (a
-//!   record only: boundary edits do not update the hatch automatically);
+//!   record only: boundary edits do not update the hatch automatically; a
+//!   bridge segment is never an association source);
 //! * the boundary entities are **retained**; one transaction / one undo step.
 //!
 //! # Refusals (stable codes, nothing written)
@@ -101,7 +108,7 @@ use super::hatch_internal_point::{
     whole_closed_candidate, SourceFilter,
 };
 use super::hatch_parameters::{
-    hatch_creation_refusal, hatch_diagnostic, hatch_parameters, hatch_style,
+    gap_bridged_diagnostic, hatch_creation_refusal, hatch_diagnostic, hatch_parameters, hatch_style,
 };
 use crate::command_id::hatch::HatchPickOptions;
 include!("ring_tolerance.rs");

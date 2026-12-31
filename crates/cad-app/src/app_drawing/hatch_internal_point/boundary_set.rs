@@ -111,7 +111,7 @@ pub(crate) fn whole_closed_candidate(
             entity.id.0
         )
     })?;
-    boundary_candidate(loop_, 0, vec![entity.id]).ok_or_else(|| {
+    boundary_candidate(loop_, 0, vec![entity.id], 0).ok_or_else(|| {
         format!(
             "boundary entity {} has no non-degenerate boundary loop",
             entity.id.0

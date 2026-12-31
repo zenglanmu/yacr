@@ -113,8 +113,8 @@ use super::hatch_boundary::{
 use super::hatch_edit_pattern_file::{resolve_file_pattern, PatternChoice};
 use super::hatch_edit_pattern_name::resolve_builtin_pattern;
 use super::hatch_parameters::{
-    gradient_parameters, hatch_creation_refusal, hatch_diagnostic, hatch_parameters,
-    hatch_pattern_refusal, hatch_style, pattern_parameters, HatchFillMode,
+    gap_bridged_diagnostic, gradient_parameters, hatch_creation_refusal, hatch_diagnostic,
+    hatch_parameters, hatch_pattern_refusal, hatch_style, pattern_parameters, HatchFillMode,
 };
 use crate::command_id::hatch::HatchPatternRequest;
 
@@ -297,9 +297,13 @@ impl Application {
         } else {
             hatch_parameters(session)?
         };
+        // `HPGAPTOL`: a positive gap tolerance lets the stitcher bridge open
+        // `LINE`/`ARC` chains whose free endpoints are within it; `0` (the
+        // default) changes nothing.
+        let gap_tolerance = session.hpgap_tol();
 
         let document_id = command.document;
-        let (loops, plane, stitched_edges, space, loop_sources) = {
+        let (loops, plane, stitched_edges, space, loop_sources, bridged_gaps) = {
             let document = self
                 .workspace
                 .documents
@@ -329,7 +333,8 @@ impl Application {
             let space = hatch_target_space(&sources, if gradient { "gradient" } else { "hatch" })
                 .map_err(|error| mode.relabel(error))?;
             let shapes = boundary_shapes(&sources).map_err(|error| mode.relabel(error))?;
-            let stitched = stitch_boundary(&shapes).map_err(|error| mode.relabel(error))?;
+            let stitched =
+                stitch_boundary(&shapes, gap_tolerance).map_err(|error| mode.relabel(error))?;
             let plane = resolve_plane(&shapes, &stitched).map_err(|error| mode.relabel(error))?;
             if gradient && plane.normal.z < 1.0 - 1e-9 {
                 return Err(CadError::InvalidInput(format!(
@@ -341,7 +346,8 @@ impl Application {
             let (loops, loop_sources) = boundary_loops_and_sources(&shapes, &stitched, &plane)
                 .map_err(|error| mode.relabel(error))?;
             let edge_count = stitched.edge_count();
-            (loops, plane, edge_count, space, loop_sources)
+            let bridged_gaps = stitched.bridged_gaps();
+            (loops, plane, edge_count, space, loop_sources, bridged_gaps)
         };
         let loop_count = loops.len();
         let style = hatch_style(parameters.style)?;
@@ -399,6 +405,14 @@ impl Application {
                 pattern.as_ref(),
                 assoc_recorded,
             ));
+            if bridged_gaps > 0 {
+                outcome.diagnostics.push(gap_bridged_diagnostic(
+                    if gradient { "GRADIENT" } else { "HATCH" },
+                    object,
+                    bridged_gaps,
+                    gap_tolerance,
+                ));
+            }
         }
         Ok(outcome)
     }

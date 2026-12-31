@@ -83,7 +83,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
     "ui.quickProperties.minRows"
 ]}}}"#;
 
-/// The twenty host-owned appearance/navigation/notice/sysvar/display/Layer
+/// The twenty-one host-owned appearance/navigation/notice/sysvar/display/Layer
 /// Settings/profiles preference keys.
 ///
 /// They are **root-level** leaves of `preference.json`, exactly like
@@ -92,7 +92,7 @@ pub const HOST_ALLOWED_PATHS_JSON: &str = r#"{"ui":{"userCustomization":{"allowe
 /// Options, local Quick Properties customization), not the `ViewerConfig` scene
 /// schema, so they are not camelCased into a dotted viewer path and are not in
 /// [`HOST_ALLOWED_PATHS_JSON`].
-pub const ROOT_PREFERENCE_KEYS: [&str; 20] = [
+pub const ROOT_PREFERENCE_KEYS: [&str; 21] = [
     "theme",
     "navbarVisible",
     "navvcubeDisplay",
@@ -105,6 +105,10 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 20] = [
     // `0`/`1`/`2`): only `2` records the bounded source association on new
     // entity-picked dimensions.
     "dimAssoc",
+    // `HPGAPTOL` (registry-scoped hatch gap tolerance, default `0.0` world
+    // units): a positive value bridges open `LINE`/`ARC` boundary chains whose
+    // free endpoints are within the tolerance when a new hatch is created.
+    "hpgapTol",
     // `VPLAYEROVERRIDESMODE` (registry-scoped display/plot gate, default `1`).
     "vplayerOverridesMode",
     // `QPMODE` (registry-scoped Quick Properties mode, default `-1`).
@@ -138,7 +142,7 @@ pub const ROOT_PREFERENCE_KEYS: [&str; 20] = [
     crate::profiles::PROFILES_PREFERENCE_KEY,
 ];
 
-/// The twenty host-owned leaves, in the shape the host keeps in memory.
+/// The twenty-one host-owned leaves, in the shape the host keeps in memory.
 ///
 /// `None` means "the user never chose", which is exactly the documented default
 /// ([`HostSettings::theme`] etc.). Keeping `None` present-or-absent lets a real
@@ -158,6 +162,9 @@ pub(crate) struct RootPreferences {
     /// created entity-picked radial/diameter/arc-length/jogged dimension records
     /// its bounded CIRCLE/ARC source association.
     pub(crate) dim_assoc: Option<u8>,
+    /// `HPGAPTOL` (`hpgapTol`, default `0.0`, world units): the hatch gap
+    /// tolerance a new hatch applies to open `LINE`/`ARC` boundary chains.
+    pub(crate) hpgap_tol: Option<f64>,
     /// `VPLAYEROVERRIDESMODE` (`vplayerOverridesMode`, default `1`): whether
     /// paper viewport layer overrides apply to display and plot.
     pub(crate) vplayer_overrides_mode: Option<bool>,
@@ -247,6 +254,12 @@ impl RootPreferences {
         self.dim_assoc.unwrap_or(2)
     }
 
+    /// The `HPGAPTOL` hatch gap tolerance, or the documented `0.0` default (no
+    /// gap is bridged).
+    pub(crate) fn hpgap_tol(&self) -> f64 {
+        self.hpgap_tol.unwrap_or(0.0)
+    }
+
     /// The `VPLAYEROVERRIDESMODE` gate, or the documented `true` default (`1`:
     /// display and plot honour per-viewport freeze overrides).
     pub(crate) fn vplayer_overrides_mode(&self) -> bool {
@@ -311,7 +324,7 @@ impl RootPreferences {
     }
 }
 
-/// Extract the twenty host-owned leaves from a durable preference document.
+/// Extract the twenty-one host-owned leaves from a durable preference document.
 ///
 /// One malformed or absent leaf yields that leaf's default (`None` = "not
 /// chosen"), never an error and never a whole-document rejection: a preference
@@ -353,6 +366,14 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         .and_then(serde_json::Value::as_u64)
         .and_then(|value| u8::try_from(value).ok())
         .filter(|value| *value <= 2);
+    // `HPGAPTOL` is one finite non-negative number; a non-number, a negative
+    // value or a non-finite value is ignored as absent so the documented `0.0`
+    // default applies — never clamped. `-0.0` is normalised to `0.0`.
+    let hpgap_tol = document
+        .get("hpgapTol")
+        .and_then(serde_json::Value::as_f64)
+        .filter(|value| value.is_finite() && *value >= 0.0)
+        .map(|value| if value == 0.0 { 0.0 } else { value });
     let vplayer_overrides_mode = document
         .get("vplayerOverridesMode")
         .and_then(serde_json::Value::as_bool);
@@ -420,6 +441,7 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
         format_notice_enabled,
         hatch_assoc,
         dim_assoc,
+        hpgap_tol,
         vplayer_overrides_mode,
         zoom_wheel,
         layer_eval_ctl,
@@ -436,7 +458,7 @@ pub(crate) fn root_preferences_from_preference(text: &str) -> RootPreferences {
     }
 }
 
-/// Remove the twenty host-owned leaves from a durable preference document.
+/// Remove the twenty-one host-owned leaves from a durable preference document.
 ///
 /// The store's allowed-path validation is strict, so the leaves are captured
 /// separately ([`root_preferences_from_preference`]) and stripped here before the

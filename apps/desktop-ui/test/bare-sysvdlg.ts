@@ -74,17 +74,17 @@ test('bare SYSVARMONITOR opens the monitor surface over watched rows', () => {
   assert.deepEqual(watchedSystemVariableRows([live, absent]), [live]);
 });
 
-test('the metadata table mirrors the host 63-variable set in report order', async () => {
-  assert.equal(SYSTEM_VARIABLE_METADATA.length, 63);
+test('the metadata table mirrors the host 64-variable set in report order', async () => {
+  assert.equal(SYSTEM_VARIABLE_METADATA.length, 64);
   const rust = await readSplitSource(new URL('../../../crates/cad-app/src/app_extended_sysvar.rs', import.meta.url));
   const block = rust.match(
-    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 63\] = \[([\s\S]*?)\];/,
+    /pub const MODELLED_SYSTEM_VARIABLES: \[&str; 64\] = \[([\s\S]*?)\];/,
   );
   assert.ok(block, 'host modelled variable table exists');
   const hostNames = [...block[1].matchAll(/"([A-Z0-9]+)"/g)].map(match => match[1]);
-  assert.equal(hostNames.length, 63);
+  assert.equal(hostNames.length, 64);
   assert.deepEqual(SYSTEM_VARIABLE_METADATA.map(metadata => metadata.name), hostNames);
-  assert.equal(new Set(hostNames).size, 63);
+  assert.equal(new Set(hostNames).size, 64);
 });
 
 test('metadata separates host storage from the reference column', () => {
@@ -110,7 +110,7 @@ test('metadata separates host storage from the reference column', () => {
       'VPLAYEROVERRIDESMODE', 'VPLAYEROVERRIDES', 'ZOOMWHEEL',
       'LAYEREVALCTL', 'SHOWLAYERUSAGE', 'VISRETAINMODE',
       'CLAYER', 'VIEWRES', 'POLYSIDES', 'FILLETRAD', 'CHAMFERA', 'CHAMFERB',
-      'DIMASSOC',
+      'DIMASSOC', 'HPGAPTOL',
     ],
   );
   // `ZOOMWHEEL`: registry-scoped mouse-wheel zoom direction, initial 0,
@@ -222,6 +222,19 @@ test('metadata separates host storage from the reference column', () => {
   );
   assert.match(en[systemVariableMetadata('DIMASSOC')!.descriptionKey], /SETVAR DIMASSOC/);
   assert.match(zh[systemVariableMetadata('DIMASSOC')!.descriptionKey], /SETVAR DIMASSOC/);
+  // `HPGAPTOL`: registry-scoped hatch gap tolerance, initial 0, persisted in
+  // this build's preference file and mirrored in the session.
+  assert.equal(systemVariableMetadata('HPGAPTOL')?.initial, '0');
+  assert.equal(systemVariableMetadata('HPGAPTOL')?.savedIn, 'session');
+  assert.equal(systemVariableMetadata('HPGAPTOL')?.referenceSavedIn, 'registry');
+  assert.equal(
+    systemVariableMetadata('HPGAPTOL')?.descriptionKey,
+    'system_variables.desc.hpgaptol',
+  );
+  assert.match(en[systemVariableMetadata('HPGAPTOL')!.descriptionKey], /SETVAR HPGAPTOL/);
+  assert.match(zh[systemVariableMetadata('HPGAPTOL')!.descriptionKey], /SETVAR HPGAPTOL/);
+  assert.match(en[systemVariableMetadata('HPGAPTOL')!.descriptionKey], /user preferences/i);
+  assert.match(zh[systemVariableMetadata('HPGAPTOL')!.descriptionKey], /用户偏好/);
   // `PICKADD`: initial 2; the reference column is User-settings (distinct from
   // the Registry-scoped session tokens) while this build keeps it in-session.
   assert.equal(systemVariableMetadata('PICKADD')?.initial, '2');

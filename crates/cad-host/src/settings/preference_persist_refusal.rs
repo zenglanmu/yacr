@@ -107,6 +107,7 @@ impl HostCore {
         let previous_dyn = self.controller.borrow().session.dyn_input_settings();
         let previous_hatch_assoc = self.controller.borrow().session.hatch_assoc();
         let previous_dim_assoc = self.controller.borrow().session.dim_assoc();
+        let previous_hpgap_tol = self.controller.borrow().session.hpgap_tol();
         let previous_vplayer_overrides_mode =
             self.controller.borrow().session.vplayer_overrides_mode();
         let previous_qp_mode = self.controller.borrow().session.qp_mode();
@@ -134,6 +135,13 @@ impl HostCore {
             .session
             .set_dim_assoc(2)
             .expect("the documented DIMASSOC default is in 0..=2");
+        // `HPGAPTOL` is a persisted root preference too: a real clear drops the
+        // leaf and returns the session mirror to its documented `0.0` default.
+        self.controller
+            .borrow_mut()
+            .session
+            .set_hpgap_tol(0.0)
+            .expect("the documented HPGAPTOL default is valid");
         // `VPLAYEROVERRIDESMODE` is a persisted root preference too: a real
         // clear drops the leaf and returns the session mirror to `1`.
         self.controller
@@ -208,6 +216,11 @@ impl HostCore {
                 .session
                 .set_dim_assoc(previous_dim_assoc)
                 .expect("a stored DIMASSOC is in 0..=2");
+            self.controller
+                .borrow_mut()
+                .session
+                .set_hpgap_tol(previous_hpgap_tol)
+                .expect("a stored HPGAPTOL is valid");
             self.controller
                 .borrow_mut()
                 .session

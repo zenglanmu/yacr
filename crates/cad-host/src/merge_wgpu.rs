@@ -209,6 +209,44 @@ impl HostCore {
         Ok(())
     }
 
+    /// The persisted `HPGAPTOL` hatch gap tolerance (root `hpgapTol` leaf,
+    /// default `0.0` world units = bridge nothing).
+    pub fn hpgap_tol(&self) -> f64 {
+        self.root_preferences.borrow().hpgap_tol()
+    }
+
+    /// Apply `HPGAPTOL <decimal>`: validate the non-negative finite decimal,
+    /// persist the root `hpgapTol` leaf and keep the session mirror the HATCH
+    /// creation paths read in step.
+    ///
+    /// All-or-nothing: a failed preference write restores the previous root
+    /// value and leaves the session mirror untouched, so neither a later status
+    /// read nor a new HATCH sees a value that would disappear on restart. The
+    /// drawing is never touched.
+    pub fn apply_hpgap_tol(&self, tolerance: f64) -> CadResult<()> {
+        if !tolerance.is_finite() || tolerance < 0.0 {
+            return Err(CadError::InvalidInput(SETTINGS_INVALID_VALUE.into()));
+        }
+        // `-0.0` is the same tolerance as `0.0`; store and persist the
+        // normalised value so `SETVAR`/`SYSVDLG` always render `0`.
+        let tolerance = if tolerance == 0.0 { 0.0 } else { tolerance };
+        let previous = self
+            .root_preferences
+            .borrow_mut()
+            .hpgap_tol
+            .replace(tolerance);
+        if let Err(error) = self.persist_preference() {
+            self.root_preferences.borrow_mut().hpgap_tol = previous;
+            return Err(preference_persist_refusal(&error));
+        }
+        self.controller
+            .borrow_mut()
+            .session
+            .set_hpgap_tol(tolerance)
+            .expect("a validated HPGAPTOL is non-negative and finite");
+        Ok(())
+    }
+
     /// The persisted `VPLAYEROVERRIDESMODE` gate (root `vplayerOverridesMode`
     /// leaf, default `true` = `1`).
     pub fn vplayer_overrides_mode(&self) -> bool {

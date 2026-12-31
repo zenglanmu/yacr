@@ -19,8 +19,10 @@
 //!    large drawings. `1e-6` world units is the DXF/`WCS` chaining magnitude: a
 //!    genuine endpoint match is exact (or differs by double-rounding noise, many
 //!    orders below it), while a visible gap is refused. When a gap exceeds the
-//!    tolerance the nodes stay distinct, the chain ends there and the loop set is
-//!    refused as open — nothing is ever bridged by extrapolation.
+//!    tolerance the nodes stay distinct and the chain ends there; with the
+//!    default `HPGAPTOL 0` the loop set is refused as open — nothing is ever
+//!    bridged by extrapolation. A positive `HPGAPTOL` opts into the explicit
+//!    straight-segment bridge rule below.
 //! 2. **Branch check.** A node where more than two edge ends meet has no unique
 //!    pairing, so the whole command refuses it (`hatch.boundary_branch`, naming
 //!    the node and how many edges meet there). A pairing is never guessed.
@@ -36,6 +38,26 @@
 //!    Leftover edges are an open chain and are refused by name
 //!    (`hatch.boundary_open`) together with the number of unconsumed edges.
 //!
+//! # Gap tolerance (`HPGAPTOL`)
+//!
+//! When the session `HPGAPTOL` is positive, the stitcher first pairs **free
+//! endpoints** (nodes of degree one) whose distance is at most `HPGAPTOL`:
+//! candidates are taken greedily from the smallest gap up (ties by ascending
+//! node-index pair), each free endpoint is used at most once, and every accepted
+//! pair becomes a straight **bridge** segment (bulge `0`) between the two
+//! endpoints — no source edge is moved, extended or trimmed. A bridge has no
+//! source entity, so it never enters the recorded boundary association and is
+//! not counted as a selected edge. Bridging is per gap, so a chain with one gap
+//! closes into one loop and several chains may join into one loop; a free
+//! endpoint left without a partner within `HPGAPTOL` keeps its chain open and the
+//! command refuses `hatch.boundary_open` (with the open chain count), exactly as
+//! before. `HPGAPTOL = 0` (the default) performs no matching, so the pre-gap
+//! behaviour and messages are unchanged. A tolerance large enough to pair
+//! endpoints the user did not intend follows the same nearest-gap rule; if the
+//! resulting loop is self-intersecting, degenerate or cannot be filled,
+//! `HatchGeometry::new` refuses the whole command by name with zero writes
+//! (never repaired). The same rule (`gap_bridge`) drives the face walk below.
+//!
 //! Degenerate input (a zero-length `LINE`, a zero-sweep `ARC`) is refused **by
 //! name before stitching** by the classifier in the parent module
 //! (`hatch.boundary_degenerate`); the stitcher itself only sees edges with a real
@@ -50,6 +72,11 @@
 //!
 //! * every visible, in-plane `LINE`/`ARC` is one undirected edge with two
 //!   half-edges; endpoints cluster at the same absolute [`STITCH_TOLERANCE`];
+//! * when `HPGAPTOL > 0`, free endpoints (degree one) within the tolerance are
+//!   bridged by straight segments **before** the dangling-chain pruning, so a
+//!   nearly closed loop (or two open chains) becomes a face; the bridge rule is
+//!   the selection stitcher's (greedy nearest gap, one bridge per endpoint,
+//!   no source entity, bulge 0);
 //! * dangling chains (a node of degree 1) bound no face and are pruned, so an
 //!   unrelated spur — attached or not — never changes the result;
 //! * at each node the incident half-edges are sorted by their outgoing **tangent**
@@ -87,9 +114,11 @@ use super::hatch_boundary::plane_projection;
 use super::*;
 
 mod dot_2d;
+mod gap_bridge;
 mod prepare_edges;
 mod stitch_tolerance;
 pub(crate) use dot_2d::{angle_delta, cross_2d, distance_2d, dot_2d, unit_2d};
+pub(crate) use gap_bridge::{bridge_free_endpoints, GapBridge};
 pub(crate) use prepare_edges::{
     angle_within, degenerate_face_refusal, exact_signed_area, face_loop, face_ring, finite_2d,
     locate_half, next_half_edge, node_index_2d, prepare_edges, prune_dangling, ray_hits,

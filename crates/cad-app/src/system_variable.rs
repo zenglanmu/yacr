@@ -263,6 +263,11 @@ impl Application {
         if let Some(mode) = parsed.dim_assoc {
             session.set_dim_assoc(mode)?;
         }
+        // `HPGAPTOL`: update the session mirror; the host persists a changed
+        // mirror after the command returns through the one settings path.
+        if let Some(tolerance) = parsed.hpgap_tol {
+            session.set_hpgap_tol(tolerance)?;
+        }
         // `VPLAYEROVERRIDESMODE`: update the session mirror; the host persists
         // a changed mirror after the command returns through the one settings
         // path (`SETVAR`/single-edit `SYSVDLG` already write through it).
@@ -458,6 +463,8 @@ struct ParsedAssignments {
     hatch_assoc: Option<bool>,
     // `DIMASSOC`: the persisted dimension-associativity switch (0, 1 or 2).
     dim_assoc: Option<u8>,
+    // `HPGAPTOL`: the persisted hatch gap tolerance (a non-negative decimal).
+    hpgap_tol: Option<f64>,
     // `VPLAYEROVERRIDESMODE`: the persisted viewport-override display/plot gate (0/1).
     vplayer_overrides_mode: Option<bool>,
     // `ZOOMWHEEL`: the persisted mouse-wheel zoom direction (0/1).

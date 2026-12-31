@@ -49,6 +49,16 @@ impl HostCore {
             .session
             .set_dim_assoc(dim_assoc)
             .expect("a stored DIMASSOC is in 0..=2");
+        // `HPGAPTOL` is a root preference too: seed its session mirror from the
+        // effective `hpgapTol` leaf (default `0.0`) so a fresh session and a
+        // document replacement agree with `SETVAR HPGAPTOL` and the HATCH
+        // creation paths.
+        let hpgap_tol = self.hpgap_tol();
+        self.controller
+            .borrow_mut()
+            .session
+            .set_hpgap_tol(hpgap_tol)
+            .expect("a stored HPGAPTOL is non-negative and finite");
         // `VPLAYEROVERRIDESMODE` is a root preference too: seed its session
         // mirror from the effective `vplayerOverridesMode` leaf (default `1`)
         // so a fresh session and a document replacement agree with

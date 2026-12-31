@@ -162,6 +162,13 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // the bounded CIRCLE/ARC source record, and an explicit `DIMREASSOCIATE`
     // attaches a record at every value.
     "DIMASSOC",
+    // `HPGAPTOL` (registry-scoped hatch gap tolerance, default `0.0` world
+    // units): persisted in the host's `preference.json` root `hpgapTol` leaf
+    // and mirrored into the session. `SETVAR HPGAPTOL <decimal>` writes one
+    // plain non-negative finite decimal through that settings path; a positive
+    // value bridges open `LINE`/`ARC` boundary endpoints within the tolerance
+    // when a new hatch is created (`0` bridges nothing).
+    "HPGAPTOL",
 ];
 /// The three shell settings `SETVAR` can **write** but not read.
 ///

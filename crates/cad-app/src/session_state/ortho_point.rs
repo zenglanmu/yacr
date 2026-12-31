@@ -49,6 +49,7 @@ impl SessionState {
             dyn_settings: crate::session_state::DynInputSettings::default(),
             dim_assoc: crate::session_state::dim_assoc::DEFAULT_DIM_ASSOC,
             hatch_assoc: crate::session_state::hatch_assoc::DEFAULT_HATCH_ASSOC,
+            hpgap_tol: crate::session_state::hpgap_tol::DEFAULT_HPGAPTOL,
             vplayer_overrides_mode:
                 crate::session_state::viewport_overrides_mode::DEFAULT_VPLAYER_OVERRIDES_MODE,
             zoom_wheel_reversed: crate::session_state::zoom_wheel::DEFAULT_ZOOM_WHEEL_REVERSED,
