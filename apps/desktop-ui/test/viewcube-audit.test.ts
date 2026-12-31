@@ -203,10 +203,11 @@ test('accessible names, titles, disabled reasons and the explicit fallback are s
   assert.ok(view.includes('standardViewUnavailableReasonKey(shell, \'isometric\')'));
 
   // Every literal catalog key in the component, plus the dynamic direction /
-  // short-name tables and the menu rows, exists in both catalogs.
+  // short-name tables and the menu rows' label keys, exists in both catalogs.
+  // The menu row ids (`viewcube.view.*`) are stable item identifiers, not
+  // catalog keys; the label keys above are `view.standard.*`.
   const referenced = new Set([
     ...[...view.matchAll(/'((?:viewcube|view)\.[a-z0-9_.]+)'/g)].map(match => match[1]),
-    ...Object.values(VIEWCUBE_STANDARD_VIEW_IDS),
     ...STANDARD_VIEWS.map(entry => entry.labelKey),
     ...viewCubeMenu(true, true, true, () => true).sections.flatMap(section => section.items.map(row => row.key)),
   ]);
