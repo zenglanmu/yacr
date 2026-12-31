@@ -4,10 +4,21 @@
 //! single drawing transaction (one revision / one undo step). Only the
 //! supported acadrust subset is evaluated — `AcVar Date` (the host clock) and
 //! the document-summary properties `Title`/`Author`/`Subject`/`Keywords`/
-//! `Comments` plus `CustomDP.<name>` — through
+//! `Comments` plus `CustomDP.<name>` — and the `AnnotationScale` addition:
+//! `\AcVar AnnotationScale` reads the drawing's active annotation scale
+//! (`CANNOSCALE`), because a field row carries no layout-viewport link. A
+//! viewport `\AcObjProp ...AnnotationScale` field is therefore reported as
+//! `updatefield.not_evaluated` and keeps its cached text instead of borrowing
+//! the document scale. All of it goes through
 //! [`cad_connector_acadrust::field_eval`]. A host with an unsupported evaluator
 //! keeps its cached display text and gets a stable `updatefield.unsupported`
 //! diagnostic; nothing is rewritten to `####`.
+//!
+//! A host's child values are evaluated in the FIELD child-list order the
+//! connector imported (`FieldRow::fields`); the template's inline
+//! `%<\_FldIdx N>%` markers are then substituted by `FieldRow::with_values` in
+//! that same order, so an out-of-handle-order FIELD list keeps its template
+//! order.
 //!
 //! Automatic field update (`FIELDEVAL`) and field display shading
 //! (`FIELDDISPLAY`) are NOT modeled: this command runs only when the user
@@ -24,7 +35,7 @@ use super::*;
 use crate::app_drawing::next_transaction_id;
 use crate::app_reports_ext::diagnostic;
 use cad_connector_acadrust::field_eval::{
-    evaluate_field_code, julian_from_unix_seconds, FieldEvalOutcome,
+    evaluate_field_code_with_source, julian_from_unix_seconds, FieldEvalOutcome, FieldEvalSource,
 };
 use cad_db::{DbEntity, DrawingDatabase};
 use cad_domain::FieldRow;
@@ -135,6 +146,15 @@ pub(crate) fn update_fields(
     }
 
     let metadata = drawing.document_metadata().clone();
+    // A field row carries field codes, not the parsed viewport XRecord/Scale
+    // link, so only the document's active annotation scale (`CANNOSCALE`) is a
+    // real source here; a viewport annotation-scale property stays
+    // `NotEvaluated` rather than guessing the document value.
+    let annotation_scale = drawing.annotation_scale_name().map(str::to_owned);
+    let source = FieldEvalSource {
+        viewport_annotation_scale: None,
+        document_annotation_scale: annotation_scale.as_deref(),
+    };
     let now_julian = current_julian();
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
     let mut field_hosts = 0usize;
@@ -164,11 +184,16 @@ pub(crate) fn update_fields(
         };
         let mut values: Vec<String> = Vec::with_capacity(row.fields.len());
         let mut unsupported: Option<(String, String)> = None;
+        let mut not_evaluated: Option<(String, String)> = None;
         for field in &row.fields {
-            match evaluate_field_code(&field.code, &metadata, now_julian) {
+            match evaluate_field_code_with_source(&field.code, &metadata, now_julian, &source) {
                 FieldEvalOutcome::Evaluated(value) => values.push(value),
                 FieldEvalOutcome::Unsupported(reason) => {
                     unsupported = Some((field.evaluator.clone(), reason));
+                    break;
+                }
+                FieldEvalOutcome::NotEvaluated(reason) => {
+                    not_evaluated = Some((field.evaluator.clone(), reason));
                     break;
                 }
             }
@@ -179,7 +204,20 @@ pub(crate) fn update_fields(
                 code: "updatefield.unsupported".into(),
                 message: format!(
                     "entity {} field evaluator '{evaluator}' is outside the supported \
-                     AcVar Date/Document-summary subset; the cached display text is kept: {reason}",
+                     AcVar Date/Document-summary/AnnotationScale subset; the cached display \
+                     text is kept: {reason}",
+                    id.0
+                ),
+            });
+            continue;
+        }
+        if let Some((evaluator, reason)) = not_evaluated {
+            diagnostics.push(Diagnostic {
+                object: Some(ObjectId(id.0)),
+                code: "updatefield.not_evaluated".into(),
+                message: format!(
+                    "entity {} field evaluator '{evaluator}' is supported but has no value \
+                     source in this document context; the cached display text is kept: {reason}",
                     id.0
                 ),
             });

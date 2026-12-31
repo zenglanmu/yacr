@@ -66,6 +66,106 @@ fn field_text_doc(value: &str) -> (acadrust::CadDocument, acadrust::Handle) {
     (doc, host)
 }
 
+const TWO_CHILD_TEMPLATE: &str = "%<\\_FldIdx 0>% / DRAWN: %<\\_FldIdx 1>%";
+const TWO_CHILD_SHOWN: &str = "2026-12-31 / DRAWN: Pump Station";
+
+/// Move the children of the field `parent` to each other's handles, so the
+/// handles run against the FIELD child list; the list keeps the order in which
+/// the fields were made. Mirrors acadrust's own `field_child_order` test.
+fn turn_child_handles(doc: &mut acadrust::CadDocument, parent: acadrust::Handle) {
+    let field =
+        |doc: &acadrust::CadDocument, handle: acadrust::Handle| match doc.objects.get(&handle) {
+            Some(acadrust::objects::ObjectType::Field(field)) => (**field).clone(),
+            other => panic!("{handle:?} is a FIELD, not {other:?}"),
+        };
+    let mut list = field(doc, parent).child_fields;
+    let children: Vec<_> = list.iter().map(|child| field(doc, *child)).collect();
+    list.reverse();
+    for (mut child, &handle) in children.into_iter().zip(&list) {
+        assert!(
+            child.child_fields.is_empty(),
+            "only for fields without children"
+        );
+        child.handle = handle;
+        let index = doc.fields.get_mut(&handle).expect("child definition");
+        index.evaluator.clone_from(&child.evaluator_id);
+        index.code.clone_from(&child.code);
+        index.objects.clone_from(&child.referenced_objects);
+        doc.objects.insert(
+            handle,
+            acadrust::objects::ObjectType::Field(Box::new(child)),
+        );
+    }
+    let Some(acadrust::objects::ObjectType::Field(parent)) = doc.objects.get_mut(&parent) else {
+        panic!("the parent is not a FIELD");
+    };
+    assert!(list
+        .windows(2)
+        .all(|pair| pair[0].value() > pair[1].value()));
+    parent.child_fields = list;
+}
+
+/// A TEXT host with two child fields whose handles run against the FIELD child
+/// list order: list[0] is Date (higher handle), list[1] is Title (lower).
+fn two_child_text_with_turned_handles(
+) -> (acadrust::CadDocument, acadrust::Handle, acadrust::Handle) {
+    let mut doc = acadrust::CadDocument::new();
+    let mut text = acadrust::entities::Text::new();
+    text.height = 2.5;
+    let host = doc.add_entity(EntityType::Text(text)).expect("add TEXT");
+    let container = doc
+        .set_text_field(
+            host,
+            TWO_CHILD_TEMPLATE,
+            vec![
+                acadrust::fields::NewField::new("\\AcVar Date \\f \"yyyy-MM-dd\"", "2026-12-31"),
+                acadrust::fields::NewField::new("\\AcVar Title", "Pump Station"),
+            ],
+        )
+        .expect("attach two fields to the TEXT");
+    turn_child_handles(&mut doc, container);
+    (doc, host, container)
+}
+
+#[test]
+fn multi_child_field_rows_follow_the_field_list_order_not_handle_order() {
+    let (doc, _host, _container) = two_child_text_with_turned_handles();
+    let drawing = import(dxf_bytes(&doc));
+
+    assert_eq!(text_of(&drawing).as_deref(), Some(TWO_CHILD_SHOWN));
+    let row = field_row_of(&drawing).expect("the two-child host is modeled");
+    assert_eq!(row.template, TWO_CHILD_TEMPLATE);
+    assert_eq!(row.fields.len(), 2);
+    // The child list order (Date, Title), not the ascending handle order
+    // (which would put Title first). `%<\_FldIdx N>%` names list index N.
+    assert_eq!(row.fields[0].code, "\\AcVar Date \\f \"yyyy-MM-dd\"");
+    assert_eq!(row.fields[0].display, "2026-12-31");
+    assert_eq!(row.fields[1].code, "\\AcVar Title");
+    assert_eq!(row.fields[1].display, "Pump Station");
+    let diagnostics = &drawing.report.diagnostics;
+    assert!(
+        has_code(diagnostics, "import.field_modeled"),
+        "{diagnostics:?}"
+    );
+    assert!(
+        !has_code(diagnostics, "import.field_malformed"),
+        "{diagnostics:?}"
+    );
+    assert_eq!((row.fields[0].start, row.fields[0].end), (0, 10));
+    assert_eq!((row.fields[1].start, row.fields[1].end), (20, 32));
+}
+
+#[test]
+fn cached_template_resolves_inline_fldidx_in_field_list_order() {
+    let (doc, _host, container) = two_child_text_with_turned_handles();
+    // The container's template is inline `%<\_FldIdx N>%`; the cached children
+    // come from the FIELD child list (Date, Title), not ascending handles.
+    assert_eq!(
+        crate::fields_static::cached_cell_field_display(&doc, container).as_deref(),
+        Some(TWO_CHILD_SHOWN)
+    );
+}
+
 /// A block definition plus an INSERT whose ATTRIB child carries a field.
 ///
 /// A standalone ATTRIB is deliberately not a model-space block child in
