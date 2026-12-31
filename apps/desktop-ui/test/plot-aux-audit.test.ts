@@ -116,6 +116,12 @@ function assertBoxFinite(box, label) {
   }
 }
 
+function assertLineFinite(line, label) {
+  for (const key of ['x1', 'y1', 'x2', 'y2']) {
+    assert.ok(Number.isFinite(line[key]), `${label}.${key} is finite`);
+  }
+}
+
 test('plot options keep the real fixed truths, pending rows and Page Setup subset', () => {
   assert.deepEqual(PLOT_OPTION_ROWS.map(row => row.id), [
     'plot_in_background',
@@ -264,7 +270,7 @@ test('shared sections keep stored-field callbacks, disabled truth and accessible
   assert.equal(shaded.includes('onChange'), false);
   assert.equal(shaded.includes('defaultChecked'), false);
 
-  const orientation = slice(sections, 'export function PlotOrientationSection', 'export { PlotPaperSizeSection');
+  const orientation = slice(sections, 'export function PlotOrientationSection', 'export interface PlotPaperView');
   assert.ok(orientation.includes('aria-labelledby={`${idPrefix}-orientation-heading`}'));
   assert.ok(orientation.includes('PLOT_ORIENTATION_ROWS.map(row =>'));
   assert.ok(orientation.includes('type="radio"'));
@@ -332,7 +338,12 @@ test('shared sections keep stored-field callbacks, disabled truth and accessible
   assert.ok(preview.includes('formatPlotPreviewNumber(width)'));
   assert.ok(preview.includes('formatPlotPreviewNumber(height)'));
 
-  assert.ok(sections.includes('export { PlotPaperSizeSection, PlotPlotAreaSection, PlotPrinterSection } from "./paper-view.tsx";'));
+  // `readModule` folds the split paper-view piece into PlotLayoutSections and
+  // strips the import/export scaffold, so the logical module keeps the three
+  // exported section functions in piece order.
+  assert.ok(sections.includes('export function PlotPaperSizeSection'));
+  assert.ok(sections.includes('export function PlotPlotAreaSection'));
+  assert.ok(sections.includes('export function PlotPrinterSection'));
 });
 
 test('paper preview keeps aspect ratio, orientation, bounds and real margins', () => {
@@ -344,8 +355,8 @@ test('paper preview keeps aspect ratio, orientation, bounds and real margins', (
     const geometry = plotPaperPreviewGeometry(width, height);
     assert.ok(geometry, `${width}x${height}: geometry`);
     assertBoxFinite(geometry.sheet, `${width}x${height} sheet`);
-    assertBoxFinite(geometry.widthLine, `${width}x${height} widthLine`);
-    assertBoxFinite(geometry.heightLine, `${width}x${height} heightLine`);
+    assertLineFinite(geometry.widthLine, `${width}x${height} widthLine`);
+    assertLineFinite(geometry.heightLine, `${width}x${height} heightLine`);
     assert.ok(Math.abs(geometry.sheet.width / geometry.sheet.height - width / height) < 1e-9);
     assert.ok(geometry.sheet.width <= PLOT_PAPER_PREVIEW_MAX_WIDTH + 1e-9);
     assert.ok(geometry.sheet.height <= PLOT_PAPER_PREVIEW_MAX_HEIGHT + 1e-9);

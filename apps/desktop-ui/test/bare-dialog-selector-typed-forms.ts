@@ -200,7 +200,9 @@ test('the Page Setup dialog mounts through the shared chrome surface and keys ex
   assert.ok(dialog.includes('idPrefix="page-setup"'));
   assert.ok(optionsGroup.includes('readonly rows?: readonly PlotOptionRow[]'));
   assert.ok(paper.includes('export function PlotPrinterSection'));
-  assert.ok(sections.includes('export { PlotPaperSizeSection, PlotPlotAreaSection, PlotPrinterSection } from "./paper-view.tsx";'));
+  assert.ok(paper.includes('export function PlotPaperSizeSection'));
+  assert.ok(paper.includes('export function PlotPlotAreaSection'));
+  assert.ok(sections.includes('export function PlotPrinterSection'));
   assert.equal(dialog.includes('page-setup__layout'), false, 'no custom layout list');
   assert.equal(dialog.includes('page-setup__badge'), false, 'no custom badges');
   assert.equal(dialog.includes('page_setup.hint'), false, 'no development hint');
