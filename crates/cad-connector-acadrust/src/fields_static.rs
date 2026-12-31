@@ -6,7 +6,8 @@
 //! cached display spans. Its cached display text is kept verbatim (fields are
 //! never evaluated during import) and the host stays `Partial`, because
 //! automatic update is not modeled: only an explicit `UPDATEFIELD` evaluates
-//! the supported AcVar Date/Document-summary subset.
+//! the supported AcVar Date/Document-summary/AnnotationScale, AcExpr and
+//! AcDiesel subsets (an `AcDiesel` child is modeled like any other child).
 //!
 //! `ATTDEF` fields are modeled on the definition entity itself, and a TABLE
 //! cell's `_text` field is modeled on its table entity (host location: cell

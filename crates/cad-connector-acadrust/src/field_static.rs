@@ -376,8 +376,9 @@ impl FieldStaticTally {
                 message: format!(
                     "{} TEXT/MTEXT host(s) carry {} field object(s) ({samples}); their field \
                      definitions were imported into the field table and their cached display text \
-                     is kept; UPDATEFIELD evaluates the supported AcVar Date, Document summary \
-                     and AnnotationScale fields on demand (automatic update is not modeled)",
+                     is kept; UPDATEFIELD evaluates the supported AcVar Date, Document summary, \
+                     AnnotationScale, AcExpr and AcDiesel fields on demand (automatic update is \
+                     not modeled)",
                     self.modeled_hosts, self.modeled_fields
                 ),
             });
@@ -397,8 +398,8 @@ impl FieldStaticTally {
                     "{} TABLE-cell/ATTDEF/ATTRIB host(s) carry {} field object(s) ({samples}); \
                      their field definitions were imported into the field table and their cached \
                      display text is kept; UPDATEFIELD evaluates the supported AcVar \
-                     Date/Document summary/AnnotationScale fields on demand (automatic update is \
-                     not modeled)",
+                     Date/Document summary/AnnotationScale, AcExpr and AcDiesel fields on demand \
+                     (automatic update is not modeled)",
                     self.modeled_other_hosts, self.modeled_other_fields
                 ),
             });

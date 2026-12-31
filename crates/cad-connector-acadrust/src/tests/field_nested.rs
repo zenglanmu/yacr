@@ -360,7 +360,10 @@ fn nested_evaluation_is_bounded_to_eight_levels_by_name() {
 }
 
 #[test]
-fn a_nested_unsupported_operand_leaves_the_formula_unresolved() {
+fn a_nested_unevaluable_operand_leaves_the_formula_unresolved() {
+    // `AcDiesel` is evaluated now, but `getvar x` has no value source in this
+    // metadata context (Round 60): the operand is NotEvaluated, so the formula
+    // that reads it stays unresolved instead of reading a guessed value.
     let nested = vec![child("AcDiesel", "\\AcDiesel $(getvar, \"x\")", "7")];
     match eval_with_nested("\\AcExpr (%<\\_FldIdx 0>%+1)", &nested) {
         FieldEvalOutcome::NotEvaluated(reason) => {
