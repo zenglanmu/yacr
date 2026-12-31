@@ -393,20 +393,52 @@ impl<'a> ImporterBuilder<'a> {
             EntityType::Viewport(v) => viewport_frame_semantics(v, self.acad),
             EntityType::MLine(m) => self.mline_semantics(m),
             EntityType::Tolerance(t) => {
-                let (frame, _width, _height) = tolerance_frame(t);
-                let style_name = self.dim_text_style(&t.dimension_style_name);
+                // The frame sizes come from the entity's stored R13/R14
+                // values or, when the file stores none (every R2000+ DWG and
+                // DXF), its DIMSTYLE with the entity's DSTYLE overrides
+                // applied. A style the drawing does not define is reported
+                // instead of pinning the metric Standard.
+                let style = self
+                    .tolerance_dim_style(&t.dimension_style_name, Some(&t.common.extended_data));
+                let (frame, _width, _height, text_height, gap) = tolerance_frame(t, style.as_ref());
+                let uses_style_height = !(t.text_height.is_finite() && t.text_height > 0.0);
+                let uses_style_gap = !(t.dimension_gap.is_finite() && t.dimension_gap > 0.0);
+                let style_missing = style.is_none() && (uses_style_height || uses_style_gap);
+                let style_name = style
+                    .as_ref()
+                    .map(|style| style.text_style_name.clone())
+                    .unwrap_or_else(|| self.dim_text_style(&t.dimension_style_name));
                 let text = self.attribute_fallback_text(
                     &style_name,
                     t.text.clone(),
                     p3(t.insertion_point),
-                    t.text_height,
+                    text_height,
                     0.0,
                 );
+                let mut reasons = vec![format!(
+                    "tolerance frame width is estimated from the text length; the frame sizes \
+                     the text at height {text_height} and gap {gap} from its stored R13/R14 \
+                     sizes or its resolved DIMSTYLE/DSTYLE"
+                )];
+                if style_missing {
+                    let reason = format!(
+                        "tolerance dimension style {:?} is missing from the drawing; the frame \
+                         uses height {text_height} and gap {gap} (acadrust's 0.18 / 0.09 fallback \
+                         for the sizes the entity does not store)",
+                        t.dimension_style_name
+                    );
+                    if self.reported_reasons.insert(reason.clone()) {
+                        self.diagnostics.push(Diagnostic {
+                            object: None,
+                            code: "import.tolerance_style_missing".into(),
+                            message: reason.clone(),
+                        });
+                    }
+                    reasons.push(reason);
+                }
                 (
                     SemanticGeometry::Compound(vec![frame, text]),
-                    Completeness::Partial(vec![
-                        "tolerance frame width is estimated from the text length".into(),
-                    ]),
+                    Completeness::Partial(reasons),
                 )
             }
             EntityType::MultiLeader(ml) => self.multileader_semantics(ml),

@@ -241,23 +241,40 @@ pub(crate) fn viewport_frame_semantics(
 }
 /// A geometric TOLERANCE: a frame rectangle plus the (font-dependent) text.
 ///
-/// The frame is sized from the text: the width from the widest of the frame's
-/// `^J`-separated lines and the height from the line count, so a multi-line
-/// feature-control frame is not sized as a single line. The width is still an
-/// estimate (the exact extent needs shaped glyph metrics) and stays `Partial`
-/// at the call site; the signature is unchanged so the dispatch site compiles.
-pub(crate) fn tolerance_frame(t: &acadrust::entities::Tolerance) -> (SemanticGeometry, f64, f64) {
+/// The sizes follow the entity's own stored R13/R14 values (`text_height` /
+/// `dimension_gap`) when it has them. Every R2000+ DWG and every DXF stores
+/// none (acadrust 0.7.0 leaves both 0), so there the row height is the
+/// resolved DIMSTYLE's `DIMTXT * DIMSCALE` and the spacing is `DIMGAP *
+/// DIMSCALE`, with the entity's DSTYLE overrides already applied. Only a
+/// tolerance whose style cannot be resolved at all falls back to acadrust's
+/// 0.18 text height and 0.09 gap. The frame pads the widest `^J`-separated
+/// line by one gap on each side and gives each line 1.6 row heights, so a
+/// multi-line feature-control frame is not sized as a single line.
+///
+/// The width is still an estimate (the exact extent needs shaped glyph
+/// metrics) and stays `Partial` at the call site. Returns the frame geometry,
+/// its width and height, and the text height and gap it was sized from, so
+/// the caller models the same text height and reports both sizes.
+pub(crate) fn tolerance_frame(
+    t: &acadrust::entities::Tolerance,
+    style: Option<&DimensionStyleValues>,
+) -> (SemanticGeometry, f64, f64, f64, f64) {
     let origin = p3(t.insertion_point);
-    // acadrust 0.7.0 leaves text_height 0 when the file stores none (every
-    // DXF and every DWG from R2000 on); its own bounding_box falls back to
-    // 0.18 there, so the frame keeps that size instead of inventing a metric
-    // height. The real size is DIMTXT * DIMSCALE of the entity's style (with
-    // DSTYLE overrides); that needs the style lookup this frame-only helper
-    // does not have, so the import reports the size as Partial.
     let height = if t.text_height.is_finite() && t.text_height > 0.0 {
         t.text_height
     } else {
-        0.18
+        style
+            .map(|style| style.text_height)
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(0.18)
+    };
+    let gap = if t.dimension_gap.is_finite() && t.dimension_gap > 0.0 {
+        t.dimension_gap
+    } else {
+        style
+            .map(|style| style.text_gap)
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .unwrap_or(0.09)
     };
     let lines = t.text_lines();
     let line_count = lines.len().max(1);
@@ -268,7 +285,7 @@ pub(crate) fn tolerance_frame(t: &acadrust::entities::Tolerance) -> (SemanticGeo
         .unwrap_or(0)
         .max(1);
     let frame_height = height * 1.6 * line_count as f64;
-    let frame_width = (widest as f64) * height * 0.62 + height;
+    let frame_width = (widest as f64) * height * 0.62 + 2.0 * gap;
     let direction = cad_geometry::normalize(p3(t.direction));
     let angle = direction.y.atan2(direction.x);
     let ux = Point3 {
@@ -294,7 +311,13 @@ pub(crate) fn tolerance_frame(t: &acadrust::entities::Tolerance) -> (SemanticGeo
         corner(0.0, frame_height),
     ];
     points.dedup();
-    (polyline_semantics(points, true), frame_width, frame_height)
+    (
+        polyline_semantics(points, true),
+        frame_width,
+        frame_height,
+        height,
+        gap,
+    )
 }
 /// A RASTERIMAGE as a real [`SemanticGeometry::Image`].
 ///
