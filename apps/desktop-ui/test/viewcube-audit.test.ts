@@ -260,7 +260,8 @@ test('keyboard menu wiring anchors on the cube, restores the focused trigger and
   assert.ok(hook.includes('if (visible) return;'));
   assert.ok(hook.includes('setAnchor(null)'));
   assert.ok(hook.includes('const onKeyDown ='));
-  assert.ok(hook.includes('return { onContextMenu, onKeyDown, menu };'));
+  assert.ok(hook.includes('const onMenuClick ='));
+  assert.ok(hook.includes('return { onContextMenu, onKeyDown, onMenuClick, menu };'));
 
   assert.ok(view.includes('const visible = Boolean(shell.status)'));
   assert.ok(view.includes('shell.documentVisible'));

@@ -66,6 +66,10 @@ export interface CubeDrawState extends SphereDrawState {
    * geometry labels and the component can override just the six faces.
    */
   readonly labels?: Partial<Record<SphereDirectionId, string>>;
+  /** The edge or corner under the pointer, or `null`/absent. */
+  readonly hoverPart?: CubePart | null;
+  /** The edge or corner whose hidden button has keyboard focus, or `null`/absent. */
+  readonly focusPart?: CubePart | null;
 }
 
 /** The token each cube palette entry comes from (documented, not re-derived). */
@@ -232,6 +236,289 @@ export function pickCube(
     if (!hit || face.depth > hit.depth) hit = face;
   }
   return hit?.id ?? null;
+}
+
+// --- Clickable edges and corners -------------------------------------------
+
+/** A face part: one cube face. */
+export interface CubeFacePart {
+  readonly kind: 'face';
+  readonly faces: readonly [SphereDirectionId];
+  readonly id: string;
+}
+
+/** An edge shared by two adjacent faces. */
+export interface CubeEdge {
+  readonly kind: 'edge';
+  readonly faces: readonly [SphereDirectionId, SphereDirectionId];
+  /** The two cube corner indices (see `cubeCorners`) the edge joins. */
+  readonly corners: readonly [number, number];
+  readonly id: string;
+}
+
+/** A corner where three faces meet. */
+export interface CubeCorner {
+  readonly kind: 'corner';
+  readonly faces: readonly [SphereDirectionId, SphereDirectionId, SphereDirectionId];
+  /** The corner index (see `cubeCorners`). */
+  readonly corner: number;
+  readonly id: string;
+}
+
+/** One clickable part of the cube: a face, an edge or a corner. */
+export type CubePart = CubeFacePart | CubeEdge | CubeCorner;
+
+/** The part identity of a face. */
+export function facePart(face: SphereDirectionId): CubeFacePart {
+  return { kind: 'face', faces: [face], id: `face:${face}` };
+}
+
+function buildCubeEdges(): readonly CubeEdge[] {
+  const edges: CubeEdge[] = [];
+  for (let first = 0; first < SPHERE_DIRECTIONS.length; first += 1) {
+    for (let second = first + 1; second < SPHERE_DIRECTIONS.length; second += 1) {
+      const a = SPHERE_DIRECTIONS[first];
+      const b = SPHERE_DIRECTIONS[second];
+      if (!a || !b) continue;
+      // Adjacent faces share exactly two corners; opposite faces share none.
+      const shared = CUBE_FACE_CORNERS[a.id].filter(corner => CUBE_FACE_CORNERS[b.id].includes(corner));
+      if (shared.length !== 2) continue;
+      const start = shared[0];
+      const end = shared[1];
+      edges.push({
+        kind: 'edge',
+        faces: [a.id, b.id],
+        corners: [start, end],
+        id: `edge:${a.id}+${b.id}`,
+      });
+    }
+  }
+  return Object.freeze(edges);
+}
+
+/** The twelve cube edges, each joining two adjacent faces. */
+export const CUBE_EDGES: readonly CubeEdge[] = buildCubeEdges();
+
+function buildCubeCorners(): readonly CubeCorner[] {
+  const corners: CubeCorner[] = [];
+  for (let corner = 0; corner < 8; corner += 1) {
+    const faces = SPHERE_DIRECTIONS
+      .filter(direction => CUBE_FACE_CORNERS[direction.id].includes(corner))
+      .map(direction => direction.id);
+    if (faces.length !== 3) continue;
+    const first = faces[0];
+    const second = faces[1];
+    const third = faces[2];
+    corners.push({
+      kind: 'corner',
+      faces: [first, second, third],
+      corner,
+      id: `corner:${first}+${second}+${third}`,
+    });
+  }
+  return Object.freeze(corners);
+}
+
+/** The eight cube corners, each joining three faces. */
+export const CUBE_CORNERS: readonly CubeCorner[] = buildCubeCorners();
+
+/** One projected cube edge in CSS px, with its depth and visibility. */
+export interface ProjectedCubeEdge {
+  readonly part: CubeEdge;
+  readonly start: SpherePoint;
+  readonly end: SpherePoint;
+  readonly depth: number;
+  readonly visible: boolean;
+}
+
+/** One projected cube corner in CSS px, with its depth and visibility. */
+export interface ProjectedCubeCorner {
+  readonly part: CubeCorner;
+  readonly point: SpherePoint;
+  readonly depth: number;
+  readonly visible: boolean;
+}
+
+function visibleFaceSet(basis: ViewCubeBasis, size: number): Set<SphereDirectionId> {
+  return new Set(projectCube(basis, size).filter(face => face.visible).map(face => face.id));
+}
+
+function projectedCornerPoints(
+  basis: ViewCubeBasis,
+  size: number,
+): readonly { readonly screen: SpherePoint; readonly depth: number }[] {
+  const half = CUBE_HALF_RATIO * size;
+  return cubeCorners(half).map(corner => projectPoint(corner, basis.axes, size / 2));
+}
+
+/** Project the twelve edges; an edge is visible when either adjacent face is. */
+export function projectCubeEdges(basis: ViewCubeBasis, sizePx: number): readonly ProjectedCubeEdge[] {
+  const size = boxSize(sizePx);
+  if (size === 0) return [];
+  const points = projectedCornerPoints(basis, size);
+  const visible = visibleFaceSet(basis, size);
+  const edges: ProjectedCubeEdge[] = [];
+  for (const part of CUBE_EDGES) {
+    const [startIndex, endIndex] = part.corners;
+    const start = points[startIndex];
+    const end = points[endIndex];
+    if (!start || !end) continue;
+    edges.push({
+      part,
+      start: start.screen,
+      end: end.screen,
+      depth: (start.depth + end.depth) / 2,
+      visible: part.faces.some(face => visible.has(face)),
+    });
+  }
+  return edges;
+}
+
+/** Project the eight corners; a corner is visible when any adjacent face is. */
+export function projectCubeCorners(basis: ViewCubeBasis, sizePx: number): readonly ProjectedCubeCorner[] {
+  const size = boxSize(sizePx);
+  if (size === 0) return [];
+  const points = projectedCornerPoints(basis, size);
+  const visible = visibleFaceSet(basis, size);
+  const corners: ProjectedCubeCorner[] = [];
+  for (const part of CUBE_CORNERS) {
+    const point = points[part.corner];
+    if (!point) continue;
+    corners.push({
+      part,
+      point: point.screen,
+      depth: point.depth,
+      visible: part.faces.some(face => visible.has(face)),
+    });
+  }
+  return corners;
+}
+
+/** Corner pick radius as a share of the box (clamped to a usable target). */
+const CORNER_PICK_RATIO = 0.075;
+/** Edge pick half-width as a share of the box. */
+const EDGE_PICK_RATIO = 0.06;
+const PART_PICK_MIN_PX = 5;
+const PART_PICK_MAX_PX = 11;
+
+function cornerPickPx(size: number): number {
+  return Math.max(PART_PICK_MIN_PX, Math.min(PART_PICK_MAX_PX, size * CORNER_PICK_RATIO));
+}
+
+function edgePickPx(size: number): number {
+  return Math.max(PART_PICK_MIN_PX, Math.min(PART_PICK_MAX_PX, size * EDGE_PICK_RATIO));
+}
+
+function pointToSegment(point: SpherePoint, start: SpherePoint, end: SpherePoint): number {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSq = dx * dx + dy * dy;
+  if (!(lengthSq > 1e-12)) return Math.hypot(point.x - start.x, point.y - start.y);
+  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq));
+  return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+}
+
+/**
+ * The visible edge or corner under `point`, or `null`.
+ *
+ * Corners win over edges, and both win over faces (the caller falls back to
+ * `pickCube` when this returns `null`). Only parts incident to a visible face
+ * are targets, so a hidden edge can never be clicked through the cube.
+ */
+export function pickCubePart(
+  basis: ViewCubeBasis,
+  point: SpherePoint,
+  sizePx: number,
+): CubeEdge | CubeCorner | null {
+  const size = boxSize(sizePx);
+  if (size === 0 || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  let hitCorner: CubeCorner | null = null;
+  let nearestCorner = Number.POSITIVE_INFINITY;
+  const cornerRange = cornerPickPx(size);
+  for (const corner of projectCubeCorners(basis, size)) {
+    if (!corner.visible) continue;
+    const away = Math.hypot(point.x - corner.point.x, point.y - corner.point.y);
+    if (away <= cornerRange && away < nearestCorner) {
+      hitCorner = corner.part;
+      nearestCorner = away;
+    }
+  }
+  if (hitCorner) return hitCorner;
+  let hitEdge: CubeEdge | null = null;
+  let nearestEdge = Number.POSITIVE_INFINITY;
+  const edgeRange = edgePickPx(size);
+  for (const edge of projectCubeEdges(basis, size)) {
+    if (!edge.visible) continue;
+    const away = pointToSegment(point, edge.start, edge.end);
+    if (away <= edgeRange && away < nearestEdge) {
+      hitEdge = edge.part;
+      nearestEdge = away;
+    }
+  }
+  return hitEdge;
+}
+
+const FACE_NORMALS: ReadonlyMap<SphereDirectionId, Vec3> = new Map(
+  SPHERE_DIRECTIONS.map(direction => [direction.id, direction.normal] as const),
+);
+
+/**
+ * Each standard view as an outward direction in the cube-local frame, in the
+ * standard-view panel order so a tie resolves to the earlier view.
+ */
+const STANDARD_VIEW_AXES: readonly {
+  readonly view: StandardViewName;
+  readonly direction: Vec3;
+  readonly face: SphereDirectionId | null;
+}[] = Object.freeze([
+  { view: 'top', direction: [0, -1, 0], face: 'top' },
+  { view: 'bottom', direction: [0, 1, 0], face: 'bottom' },
+  { view: 'front', direction: [0, 0, 1], face: 'front' },
+  { view: 'back', direction: [0, 0, -1], face: 'back' },
+  { view: 'left', direction: [-1, 0, 0], face: 'left' },
+  { view: 'right', direction: [1, 0, 0], face: 'right' },
+  { view: 'isometric', direction: [1 / Math.sqrt(3), -1 / Math.sqrt(3), 1 / Math.sqrt(3)], face: null },
+]);
+
+/**
+ * The existing standard view nearest to `part`.
+ *
+ * A face maps to its own view. An edge or corner maps to the supported view
+ * whose direction is closest to the sum of the part's face normals (the
+ * multi-face isometric view normally wins for the three visible faces). When
+ * views tie, a face of the part that is not currently visible is preferred, so
+ * the click turns toward the side the user cannot see; otherwise the earlier
+ * standard view wins. Only the seven existing view names can be returned.
+ */
+export function partStandardView(
+  part: CubePart,
+  visibleFaces: readonly SphereDirectionId[] = [],
+): StandardViewName {
+  const sum: [number, number, number] = [0, 0, 0];
+  for (const face of part.faces) {
+    const normal = FACE_NORMALS.get(face);
+    if (!normal) continue;
+    sum[0] += normal[0];
+    sum[1] += normal[1];
+    sum[2] += normal[2];
+  }
+  const length = Math.hypot(sum[0], sum[1], sum[2]);
+  if (!(length > 1e-9)) return 'isometric';
+  const ideal: Vec3 = [sum[0] / length, sum[1] / length, sum[2] / length];
+  const visible = new Set<SphereDirectionId>(visibleFaces);
+  const scored = STANDARD_VIEW_AXES.map(candidate => ({
+    candidate,
+    score: ideal[0] * candidate.direction[0]
+      + ideal[1] * candidate.direction[1]
+      + ideal[2] * candidate.direction[2],
+  }));
+  const best = Math.max(...scored.map(entry => entry.score));
+  const ties = scored.filter(entry => best - entry.score < 1e-9);
+  const preferred = ties.find(entry => {
+    const face = entry.candidate.face;
+    return face !== null && part.faces.includes(face) && !visible.has(face);
+  });
+  return (preferred ?? ties[0]).candidate.view;
 }
 
 // --- Compass ---------------------------------------------------------------
