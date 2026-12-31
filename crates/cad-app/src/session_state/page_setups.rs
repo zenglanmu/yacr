@@ -10,10 +10,13 @@
 //! * [`HostController::install_snapshot`] restores it after the session is
 //!   rebuilt from the archive.
 //!
-//! The block is the archive seed only: `new`/import build a fresh session (an
-//! empty library) and never inherit the previous document's page setups. A
-//! library entry whose layout was deleted afterwards stays stored — it holds
-//! plot fields, not a layout reference — so the conversion here filters nothing.
+//! The block is the archive seed only: `new` builds a fresh session (an empty
+//! library), and an import builds a fresh session seeded from **its own**
+//! imported database (`publish_imported` restores the DXF/DWG
+//! `ACAD_PLOTSETTINGS` library the connector read) — neither inherits the
+//! previous document's page setups. A library entry whose layout was deleted
+//! afterwards stays stored — it holds plot fields, not a layout reference — so
+//! the conversion here filters nothing.
 
 use super::*;
 

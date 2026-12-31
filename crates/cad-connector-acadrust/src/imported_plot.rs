@@ -38,12 +38,39 @@ pub(crate) const PLOT_STYLE_UNSUPPORTED_CODE: &str = "import.plot_style_unsuppor
 /// shading this build does not produce (the plot path renders 2D linework).
 pub(crate) const SHADE_PLOT_UNSUPPORTED_CODE: &str = "import.shade_plot_unsupported";
 
+/// Stable diagnostic code: the layout's plot scale type is not the custom
+/// numerator:denominator ratio this build stores (it is scale-to-fit or a
+/// standard scale code), so the fit/standard selection is not reproduced.
+pub(crate) const PLOT_SCALE_UNSUPPORTED_CODE: &str = "import.plot_scale_unsupported";
+
+/// Stable diagnostic code: the layout stores a non-default plot offset or the
+/// plot-centered flag; this build does not model plot offset/centering.
+pub(crate) const PLOT_OFFSET_UNSUPPORTED_CODE: &str = "import.plot_offset_unsupported";
+
+/// Stable diagnostic code: the layout stores plot window bounds; this build
+/// models only the plot-area kind, not the window rectangle.
+pub(crate) const PLOT_WINDOW_UNSUPPORTED_CODE: &str = "import.plot_window_unsupported";
+
+/// Stable diagnostic code: the layout names a plot view; this build models
+/// only the plot-area kind, not the named view.
+pub(crate) const PLOT_VIEW_UNSUPPORTED_CODE: &str = "import.plot_view_unsupported";
+
+/// Stable diagnostic code: the layout sets plot flags this build does not
+/// model or apply (borders, hidden-line plot, lineweight scaling, ...).
+pub(crate) const PLOT_FLAGS_UNSUPPORTED_CODE: &str = "import.plot_flags_unsupported";
+
 /// Stable diagnostic code: the file carries a page-setup name that cannot be a
 /// stored binding name (control characters or over the name bound), so no
 /// binding is recorded instead of storing an invalid/truncated name.
 pub(crate) const PAGE_SETUP_NAME_UNSUPPORTED_CODE: &str = "import.page_setup_name_unsupported";
 
 /// The plot-style fields of whichever source won a layout's priority.
+///
+/// `plot_style_sheet`, `shade_plot_mode` and `page_setup_name` are read and
+/// (for the name) stored; the remaining fields are read only so an unsupported
+/// request is reported by value instead of silently dropped. They all belong to
+/// the same winning source: a standalone `PLOTSETTINGS` object overrides the
+/// layout's embedded fields as a whole.
 struct PlotSource {
     /// CTB/STB plot style table reference (`""` = none/default).
     plot_style_sheet: String,
@@ -52,22 +79,92 @@ struct PlotSource {
     /// Page setup name the source carries (DXF group 1), kept raw so an
     /// unrepresentable name is reported instead of silently dropped.
     page_setup_name: String,
+    /// Plot scale type (DXF group 75): `1` = custom scale, the only type this
+    /// build stores as a ratio; `0` = scale to fit and `16..=31` = standard.
+    plot_scale_type: i16,
+    /// Plot origin offset (DXF groups 46/47), in paper units.
+    plot_origin_x: f64,
+    plot_origin_y: f64,
+    /// Plot window rectangle (DXF groups 48/49/140/141).
+    plot_window: [f64; 4],
+    /// Named plot view (DXF group 6 / DWG plot-view reference).
+    plot_view_name: String,
+    /// Raw plot flags (DXF group 70).
+    plot_flags: acadrust::objects::PlotFlags,
+}
+
+impl Default for PlotSource {
+    /// The clean source: a custom-scale ratio and no offset/window/view/flags.
+    /// This is the shape the exporter writes for a fully modelled page setup,
+    /// so an unsupported-feature unit test can vary one field at a time.
+    fn default() -> Self {
+        PlotSource {
+            plot_style_sheet: String::new(),
+            shade_plot_mode: 0,
+            page_setup_name: String::new(),
+            plot_scale_type: acadrust::objects::ScaledType::CustomScale.to_code(),
+            plot_origin_x: 0.0,
+            plot_origin_y: 0.0,
+            plot_window: [0.0; 4],
+            plot_view_name: String::new(),
+            plot_flags: acadrust::objects::PlotFlags::default(),
+        }
+    }
+}
+
+/// Collect the read-only fields of a standalone `PLOTSETTINGS` object.
+fn source_from_plot_settings(settings: &acadrust::objects::PlotSettings) -> PlotSource {
+    PlotSource {
+        plot_style_sheet: settings.current_style_sheet.clone(),
+        shade_plot_mode: settings.shade_plot_mode.to_code(),
+        page_setup_name: settings.page_name.clone(),
+        plot_scale_type: settings.scale_type.to_code(),
+        plot_origin_x: settings.origin_x,
+        plot_origin_y: settings.origin_y,
+        plot_window: [
+            settings.plot_window.lower_left_x,
+            settings.plot_window.lower_left_y,
+            settings.plot_window.upper_right_x,
+            settings.plot_window.upper_right_y,
+        ],
+        plot_view_name: settings.plot_view_name.clone(),
+        plot_flags: settings.flags,
+    }
+}
+
+/// Collect the read-only fields of a layout's embedded plot settings.
+fn source_from_layout(layout: &acadrust::objects::Layout) -> PlotSource {
+    PlotSource {
+        plot_style_sheet: layout.plot_style_sheet.clone(),
+        shade_plot_mode: layout.shade_plot_mode,
+        page_setup_name: layout.plot_page_name.clone(),
+        plot_scale_type: layout.plot_scale_type,
+        plot_origin_x: layout.plot_origin_x,
+        plot_origin_y: layout.plot_origin_y,
+        plot_window: [
+            layout.plot_window_min_x,
+            layout.plot_window_min_y,
+            layout.plot_window_max_x,
+            layout.plot_window_max_y,
+        ],
+        plot_view_name: layout.plot_view_name.clone(),
+        plot_flags: layout.plot_flags,
+    }
 }
 
 /// Collect the explicit `Unsupported` findings a source's plot-style fields
-/// imply. A referenced plot style table or a non-default shade plot are both
-/// read but not applied, so neither may look like a silent success.
-fn unsupported_plot_features(
-    layout_name: &str,
-    source: &PlotSource,
-) -> Vec<UnsupportedPlotFeature> {
+/// imply. Every field the source carries beyond the modelled record
+/// (paper/rotation/type/scale ratio/margins/device/style/page-setup name) is
+/// reported with its own stable code, so a lossy import never looks like a
+/// silent success.
+fn unsupported_plot_features(subject: &str, source: &PlotSource) -> Vec<UnsupportedPlotFeature> {
     let mut out = Vec::new();
     let style = source.plot_style_sheet.trim();
     if !style.is_empty() {
         out.push(UnsupportedPlotFeature {
             code: PLOT_STYLE_UNSUPPORTED_CODE,
             detail: format!(
-                "layout '{layout_name}' references plot style table '{style}'; \
+                "{subject} references plot style table '{style}'; \
                  CTB/STB colours and lineweights are not applied"
             ),
         });
@@ -77,8 +174,101 @@ fn unsupported_plot_features(
         out.push(UnsupportedPlotFeature {
             code: SHADE_PLOT_UNSUPPORTED_CODE,
             detail: format!(
-                "layout '{layout_name}' requests shade plot mode {shade:?}; \
+                "{subject} requests shade plot mode {shade:?}; \
                  the plot path renders 2D linework only"
+            ),
+        });
+    }
+    // The record stores only a custom numerator:denominator ratio. A
+    // scale-to-fit or standard-scale selection has no record field, so the
+    // imported ratio stays as the file wrote it and the selection is reported.
+    let custom_scale = acadrust::objects::ScaledType::CustomScale.to_code();
+    if source.plot_scale_type != custom_scale {
+        let kind = acadrust::objects::ScaledType::from_code(source.plot_scale_type);
+        out.push(UnsupportedPlotFeature {
+            code: PLOT_SCALE_UNSUPPORTED_CODE,
+            detail: format!(
+                "{subject} requests plot scale type {kind:?} (DXF group 75 = {}); \
+                 this build stores only the custom scale ratio (numerator:denominator), so the \
+                 fit/standard-scale selection is not reproduced (the ratio is imported as stored)",
+                source.plot_scale_type
+            ),
+        });
+    }
+    if source.plot_origin_x != 0.0 || source.plot_origin_y != 0.0 || source.plot_flags.plot_centered
+    {
+        out.push(UnsupportedPlotFeature {
+            code: PLOT_OFFSET_UNSUPPORTED_CODE,
+            detail: format!(
+                "{subject} stores a plot offset/centering (origin ({}, {}), \
+                 centered {}); this build does not model the plot offset, so the sheet is still \
+                 centred on the printable area",
+                source.plot_origin_x, source.plot_origin_y, source.plot_flags.plot_centered
+            ),
+        });
+    }
+    if source.plot_window.iter().any(|value| *value != 0.0) {
+        out.push(UnsupportedPlotFeature {
+            code: PLOT_WINDOW_UNSUPPORTED_CODE,
+            detail: format!(
+                "{subject} stores plot window bounds [{}, {}, {}, {}]; this build \
+                 models only the plot-area kind, not the window rectangle",
+                source.plot_window[0],
+                source.plot_window[1],
+                source.plot_window[2],
+                source.plot_window[3]
+            ),
+        });
+    }
+    if !source.plot_view_name.trim().is_empty() {
+        out.push(UnsupportedPlotFeature {
+            code: PLOT_VIEW_UNSUPPORTED_CODE,
+            detail: format!(
+                "{subject} names plot view '{}'; this build models only the \
+                 plot-area kind, not the named view",
+                source.plot_view_name
+            ),
+        });
+    }
+    // `plot_centered` has its own offset finding and `use_standard_scale` is
+    // covered by the scale-type finding; the rest are reported together when
+    // set. Runtime state flags (update_paper, zoom_to_paper_on_update,
+    // initializing, prev_plot_init) and the model-type bit do not describe the
+    // plotted result and are not reported.
+    let flags = &source.plot_flags;
+    let mut set_flags: Vec<&str> = Vec::new();
+    if flags.plot_viewport_borders {
+        set_flags.push("plot_viewport_borders");
+    }
+    if flags.show_plot_styles {
+        set_flags.push("show_plot_styles");
+    }
+    if flags.plot_hidden {
+        set_flags.push("plot_hidden");
+    }
+    if flags.plot_plot_styles {
+        set_flags.push("plot_plot_styles");
+    }
+    if flags.scale_lineweights {
+        set_flags.push("scale_lineweights");
+    }
+    if flags.print_lineweights {
+        set_flags.push("print_lineweights");
+    }
+    if flags.draw_viewports_first {
+        set_flags.push("draw_viewports_first");
+    }
+    if !set_flags.is_empty() || flags.unknown_bits != 0 {
+        let mut parts: Vec<String> = set_flags.iter().map(|name| (*name).to_string()).collect();
+        if flags.unknown_bits != 0 {
+            parts.push(format!("unknown bits 0x{:X}", flags.unknown_bits));
+        }
+        let listed = parts.join(", ");
+        out.push(UnsupportedPlotFeature {
+            code: PLOT_FLAGS_UNSUPPORTED_CODE,
+            detail: format!(
+                "{subject} sets plot flags this build does not model: {listed}; \
+                 the flags are read but not applied"
             ),
         });
     }
@@ -87,7 +277,7 @@ fn unsupported_plot_features(
         out.push(UnsupportedPlotFeature {
             code: PAGE_SETUP_NAME_UNSUPPORTED_CODE,
             detail: format!(
-                "layout '{layout_name}' carries page setup name {:?} that cannot be stored as a \
+                "{subject} carries page setup name {:?} that cannot be stored as a \
                  binding name; no binding was recorded",
                 source.page_setup_name
             ),
@@ -314,11 +504,7 @@ pub(crate) fn read_plot_settings(
                 // name, and is imported as the binding below.
                 let layout = layout_id_by_object.get(&settings.owner).copied();
                 if let Some(layout) = layout {
-                    let source = PlotSource {
-                        plot_style_sheet: settings.current_style_sheet.clone(),
-                        shade_plot_mode: settings.shade_plot_mode.to_code(),
-                        page_setup_name: settings.page_name.clone(),
-                    };
+                    let source = source_from_plot_settings(settings);
                     consider(
                         layout,
                         2,
@@ -329,11 +515,7 @@ pub(crate) fn read_plot_settings(
             }
             ObjectType::Layout(object) => {
                 if let Some(layout) = layout_id_by_object.get(handle).copied() {
-                    let source = PlotSource {
-                        plot_style_sheet: object.plot_style_sheet.clone(),
-                        shade_plot_mode: object.shade_plot_mode,
-                        page_setup_name: object.plot_page_name.clone(),
-                    };
+                    let source = source_from_layout(object);
                     consider(layout, 1, record_from_layout(layout, object), source);
                 }
             }
@@ -348,7 +530,8 @@ pub(crate) fn read_plot_settings(
         .filter_map(|layout| {
             best.remove(&layout).map(|(_, record, source)| {
                 let layout_name = layout_name_by_id.get(&layout).cloned().unwrap_or_default();
-                let unsupported = unsupported_plot_features(&layout_name, &source);
+                let subject = format!("layout '{layout_name}'");
+                let unsupported = unsupported_plot_features(&subject, &source);
                 ImportedPlotSettings {
                     layout,
                     record,

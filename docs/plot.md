@@ -71,7 +71,8 @@ cad-cli-tools::run_plot ──────────────────�
 读取两处来源：
 
 1. **独立 `ObjectType::PlotSettings` 对象**（DXF PLOTSETTINGS）：通过 `owner` 指向布局
-   对象句柄关联；同一布局下优先级最高。`page_name` 仅作为回退匹配（匹配布局显示名）。
+   对象句柄关联；同一布局下优先级最高。DXF group 1 `page_name` 是**页面设置名**，作为
+   该布局的 `page_setup_name` 绑定导入，从不用来猜对象属于哪个布局。
 2. **布局对象 `ObjectType::Layout` 的内嵌 plot 字段**（native DWG 的存储方式）。
 
 关联**必须**经句柄：数据库 `LayoutId` 由块记录名（`*Paper_Space`）键控，而 `Layout`
@@ -88,15 +89,62 @@ cad-cli-tools::run_plot ──────────────────�
 | `scale_numerator` / `scale_denominator` | 同名字段 |
 | `plot_type` | `PlotType` |
 | `paper_units` | `PlotPaperUnits` |
+| `printer_name` / `plot_printer_name` | `device_name`（空/`none_device` = `None`，只存名称） |
+| `current_style_sheet` / `plot_style_sheet` | `plot_style_sheet`（空/`none_device` = `None`，只存名称） |
+| `page_name` / `plot_page_name` | `page_setup_name`（经 `validate_page_setup_name`；无效名不落库） |
 
 `has_paper()` 要求宽高均为正；零尺寸记录视为“无数据”不落库——否则会伪装成已导入但不可用
 的配置。落库记录 `provenance = Imported`。
 
-除纸张字段外，导入还会检查源里的 **plot-style 引用**：赢得优先级的来源若带非空
-`current_style_sheet`/`plot_style_sheet`，或非缺省 shade plot 模式，`cad-connector-acadrust`
-在导入报告里各产出一条显式诊断（`import.plot_style_unsupported` /
-`import.shade_plot_unsupported`）。这两个字段被读取但值本身无法在本系统内表达/应用，
-所以既不落库也不静默忽略（§8）。
+记录能表达的就是上表字段 + 三个名称。源里其余 plot 字段被读取但本构建**不建模**，任何非缺省值
+各产出稳定 `import.*` 诊断（都计入 `Partial`），不静默丢弃：
+
+| 源字段 | 诊断 |
+|---|---|
+| `current_style_sheet` / `plot_style_sheet` 非空 | `import.plot_style_unsupported`（名称入库并可往返，CTB/STB 笔表不应用） |
+| `shade_plot_mode` 非 `AsDisplayed`（group 76） | `import.shade_plot_unsupported` |
+| `scale_type`（group 75）不是 `CustomScale`（1，fit 或标准比例码） | `import.plot_scale_unsupported`（142/143 比值仍按源入库） |
+| `origin_x/y`（46/47）非零或 `plot_centered` 置位 | `import.plot_offset_unsupported` |
+| 窗口 48/49/140/141 非零 | `import.plot_window_unsupported` |
+| `plot_view_name`（group 6）非空 | `import.plot_view_unsupported` |
+| `plot_hidden`/`plot_viewport_borders`/`scale_lineweights` 等不应用的 flags | `import.plot_flags_unsupported`（`plot_centered` 归 offset、`use_standard_scale` 归 scale） |
+| `page_setup_name` 不能作为存储名 | `import.page_setup_name_unsupported` |
+
+### 3.1 导出/导入：存储页面设置写回 LAYOUT 与 ACAD_PLOTSETTINGS
+
+命名页面设置库（`document.json` `variables.page_setups`，`NamedPageSetup`）在 DXF/DWG 中是
+`ACAD_PLOTSETTINGS` 字典下的独立 `PLOTSETTINGS` 对象（字典键 = 页面设置名，对象 owner =
+字典句柄、`page_name` = 名称）。导出把库里每一行按 save 顺序写成这样的对象并在字典加条目；
+导入从 `ACAD_PLOTSETTINGS`（header 句柄或根 named-objects 字典条目）读回
+`DocumentPageSetups`：每行用与 `PlotSettingsRecord` 相同的字段映射 + `NamedPageSetup` 的
+确切校验规则；无效/多出的行（空纸名、非正尺寸/比例、重名、超过 32 行、条目不是
+`PLOTSETTINGS`）按 `import.page_setup_library_unsupported` 具名跳过，不修复/截断；
+非缺省未建模字段（CTB/STB、shade plot、fit/标准比例、偏移居中、窗口、打印视图、flags）
+同样产出 §3 列出的 `import.*` 诊断（主体为 `named page setup '<name>'`）。**空库是缺省**：
+默认文档不引入任何 `PlotSettings` 对象、`ACAD_PLOTSETTINGS` 字典保持空。
+
+`cad-connector-acadrust::export::write_page_setups` 在 DXF/DWG 写出前，把每个已存
+`PlotSettingsRecord`（`provenance` 为 `Imported` 或 `Authored`；查询时的 `DefaultPage` 回退不是
+存储数据，不写）写入输出文档中同名 `LAYOUT` 记录的 `AcDbPlotSettings` 内嵌字段，**不另建**布局
+自有的独立 `PLOTSETTINGS` 对象（独立对象只用于上面的命名库行）。写出的字段：`paper_size`/`paper_width`/`paper_height`（4/44/45）、
+margins（40–43）、`paper_units`（72）、`plot_rotation`（73）、`plot_type`（74）、
+`plot_scale_numerator`/`plot_scale_denominator`（142/143，`plot_scale_type` 写 `CustomScale`=1，
+因为记录存的就是自定义比值）、`plot_printer_name`（2）、`plot_style_sheet`（7）、
+`plot_page_name`（1；`None` 写空串）。未建模字段（偏移/居中、窗口、打印视图名、flags、shade plot）
+**不写**，保持输出布局的缺省值，不臆造。
+
+关联：本导出不写数据库布局结构，输出文档只有默认纸空间页签 `Layout1`。数据库布局按显示名（大小写
+不敏感）匹配输出 `LAYOUT`；数据库恰好一个布局且输出恰有一个纸空间页签时，即使显示名不同也把该页面
+设置写到这唯一页签（所有值逐字保留，布局显示名差异以 `export.plot_settings_single_tab` note 说明）；
+其余没有匹配 `LAYOUT` 的已存页面设置**不**挂到别的布局，而是产出具名
+`export.plot_settings_not_written`（`Dropped`，计入 dropped，完整性为 `Missing`）。
+命名库行若无法写出（输出文档没有可用的 `ACAD_PLOTSETTINGS` 字典或字典已有同名条目）产出
+`export.page_setup_not_written` 并计入 dropped。
+
+默认文档（没有已存页面设置）不写也不报：不引入 `PLOTSETTINGS` 对象，`Layout1` 保持 writer 缺省值，
+数据库里有布局行但没有页面设置也不改变输出字节；命名库为空时 `ACAD_PLOTSETTINGS` 字典保持空。
+DWG 与 DXF 走同一输出文档（上游 `DwgWriter` 写出
+LAYOUT 的 plot 字段）；证据仍只是上游 reader 的自回读，不是厂商兼容性结论。
 
 ## 4. 精确 vs 缺省/Partial
 
@@ -114,7 +162,8 @@ cad-cli-tools::run_plot ──────────────────�
   等），`build_paper_space` 按既有契约产出 `Partial` 诊断、不猜变换；该视口内容缺席，
   但图纸本身与其受支持内容仍会出图，`completeness` 如实反映。此逻辑与
   `docs/layouts.md` 一致，`plot` 不改写它。导入阶段读到但未应用的 plot-style 引用/
-  非缺省 shade plot 也计入 `Partial`（`import.*` 诊断），见 §3、§8。
+  非缺省 shade plot、fit/标准比例、偏移居中、窗口、打印视图、未建模 flags 也计入
+  `Partial`（`import.*` 诊断），见 §3、§8。
 
 ## 5. 回读纪律
 
@@ -171,7 +220,10 @@ cad-cli-tools plot <input.dwg> [--layout <name>] [--dpi <f64>|--width <u32> --he
   "frame": { "draw_calls": 1, "vertices": 2, "triangles": 0 },
   "timings": { "plan_ms": 0.01, "gpu_ms": 169.5, "total_ms": 215.0 },
   "adapter": { "backend": "vulkan", "name": "llvmpipe (LLVM 21.1.8, 128 bits)", "device_type": "cpu" },
-  "completeness": { "status": "complete" },
+  "completeness": {
+    "status": "partial",
+    "items": ["layout 'Layout1' requests plot scale type ScaleToFit (DXF group 75 = 0); …"]
+  },
   "status": "ok",
   "note": "raster paper-space plot; no vector PDF/HPGL export and no plot styles (see docs/plot.md)"
 }
@@ -188,6 +240,16 @@ cad-cli-tools plot <input.dwg> [--layout <name>] [--dpi <f64>|--width <u32> --he
   另有纯逻辑与端到端契约：非空 plot style 表引用产出 `import.plot_style_unsupported`、
   空/缺省引用不产出（`a_referenced_plot_style_sheet_is_reported_unsupported`、
   `a_layout_without_a_plot_style_sheet_is_not_reported_unsupported`）。
+- 页面设置导出往返（`export/tests/page_setup.rs`，仅 acadrust 上游 writer/reader 自回读）：
+  带非默认纸张/旋转/比例/边距/设备名/样式表名/页绑定的合成数据库经 DXF 与 DWG 导出→导入逐字段
+  等价、第二次往返稳定；默认文档与「有布局行但无页面设置」文档输出字节一致且不新增
+  `PLOTSETTINGS` 对象；单布局异名页签映射有 `export.plot_settings_single_tab` note 且值往返；
+  多布局中无匹配 `LAYOUT` 的页面设置产出 `export.plot_settings_not_written` 并计入 dropped；
+  未建模字段（fit 比例/偏移居中/窗口/打印视图/flags/shade/CTB）导入仍各自产出 `import.*` 诊断
+  （Partial）；`import.plot_style_unsupported` 的收窄点：样式表名入库并往返、笔表不应用仍报该码。
+  命名页面设置库（`ACAD_PLOTSETTINGS`）DXF/DWG 往返逐行等价（`the_named_page_setup_library_round_trips_through_dxf`/
+  `..._through_dwg`）；不可存储行（零纸张、重名、非 PlotSettings 条目）具名跳过并保持有效行
+  （`named_page_setup_rows_that_cannot_be_stored_are_reported_and_skipped`）。
 - `cad-representation`：规划器纯单测（§2）。
 - `cad-cli-tools`：`plot` 名称解析；缺文件在任何 GPU 工作前 `invalid_input`；未知布局
   `invalid_input`；在 lavapipe 上对合成 fixture 出图，断言 PNG 非空且 IHDR 尺寸与请求一致、
@@ -207,19 +269,29 @@ VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
 
 - **打印样式表（CTB/STB）不应用（引用已读、显式 Unsupported）**：
   `PlotSettings.current_style_sheet` 与 `Layout.plot_style_sheet` 现**被读取**，但名称本身
-  无法表达颜色/线宽/淡显映射（acadrust 只暴露引用名，不暴露解析后的表值），因此不导入、
-  不应用；颜色/线宽仍按既有实体样式渲染。**带非空样式表引用的布局会产出显式
+  无法表达颜色/线宽/淡显映射（acadrust 只暴露引用名，不暴露解析后的表值），因此笔表本身
+  不加载、不应用；颜色/线宽仍按既有实体样式渲染。**名称本身入 `plot_style_sheet` 并可经 DXF/DWG
+  导出→导入往返**（见 §3.1）；**带非空样式表引用的布局会产出显式
   `import.plot_style_unsupported` 诊断**（`cad-connector-acadrust::plot`），导入报告据此
   把完整性降为 `Partial`，不再静默成功。
-- **打印机/绘图仪配置未实现**：`printer_name` 未使用；输出尺寸由用户 DPI/像素决定，不查询
-  系统打印机能力。
+- **打印机/绘图仪配置未实现**：`device_name`（源 `printer_name`/`plot_printer_name`）只作为
+  名称入库并经导出写回 `plot_printer_name` 往返；不应用任何设备/PC3 配置，输出尺寸由用户
+  DPI/像素决定，不查询系统打印机能力。
 - **`Pixels` 纸张单位**：无物理尺寸，规划器显式 `Unsupported`，需用户给 DPI。
 - **渲染色 / 隐藏线 / 着色模式**：`shade_plot_mode`、`shade_plot_dpi`、
   `shade_plot_resolution`、`plot_hidden` 等未应用；`plot` 走统一的 2D 线/网格渲染。
   非缺省 shade plot 模式（`ShadePlotMode != AsDisplayed`）现产出显式
-  `import.shade_plot_unsupported` 诊断，同样不静默。
+  `import.shade_plot_unsupported` 诊断，非缺省 `plot_hidden`/`plot_viewport_borders`/
+  `scale_lineweights` 等 flags 产出 `import.plot_flags_unsupported`；这些字段不导出
+  （导出布局保持缺省值），同样不静默。
 - **打印偏差/居中标志**：`plot_centered`、`origin_x/y`、`paper_image_origin_*` 未应用；
-  当前画布总是居中纸张可打印区。
+  当前画布总是居中纸张可打印区。非缺省偏移/居中产出 `import.plot_offset_unsupported`，
+  非零窗口产出 `import.plot_window_unsupported`，非空打印视图名产出
+  `import.plot_view_unsupported`；不导出。
+- **打印比例类型（fit / 标准比例）**：记录只存自定义比值 `scale_numerator:scale_denominator`，
+  不存 group 75 的 fit/标准比例选择。源不是 `CustomScale` 时产出
+  `import.plot_scale_unsupported`（142/143 比值仍按源入库）；导出把存储的比值写成
+  `CustomScale`（1），不声称保留 fit/标准选择。
 - **黄金图未入库**：合成 fixture 只固定链路，不构成兼容性或视觉黄金证据。
 - **HPGL 未实现**：矢量导出只提供 SVG/PDF，HPGL 属独立工作。
 - **SVG/PDF 中未整形的文字**：文字在表示层已按字体整形为线段时进入矢量输出；若某实体
@@ -228,8 +300,9 @@ VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
 - **PDF 无字体/图像嵌入**：仅路径；不嵌入字体、不写图像 XObject。
 
 以上未实现项均**不伪造成功**：相关字段未读取即不声称支持，读取后不能应用的（plot-style
-引用、非缺省 shade plot）以显式 `import.*` 诊断报告；缺省页与合成场景都有显式
-provenance 标记。
+引用、非缺省 shade plot、fit/标准比例、偏移/居中、窗口、打印视图、未建模 flags）以显式
+`import.*` 诊断报告；不能写出的已存页面设置以 `export.plot_settings_not_written` 报告；
+缺省页与合成场景都有显式 provenance 标记。
 
 ## 9. 矢量导出（SVG/PDF，CPU-only）
 

@@ -297,6 +297,12 @@ impl HostController {
         // and the fresh session restores the imported values instead of the
         // defaults.
         let file_settings = imported.database.file_settings().clone();
+        // DXF/DWG named page setups (`ACAD_PLOTSETTINGS`) are read by the
+        // connector into the database's `page_setups` library; the fresh
+        // session below owns the live library, so seed it from the imported
+        // document the same way the file-level settings are seeded (never from
+        // the previous document — `reset_for_new_content` clears that first).
+        let page_setups = imported.database.page_setups().clone();
         // ADR-0053 D2: the connector names the document's initial interface
         // domain. A connector with no domain mapping leaves the header unnamed,
         // which the reader derives conservatively (never a guessed profile).
@@ -322,6 +328,7 @@ impl HostController {
         persistence.header.application_domain = domain;
         persistence.header.embed_resources = imported.database.embed_resources();
         persistence.header.file_settings = file_settings.clone();
+        persistence.header.page_setups = page_setups.clone();
         let document = Document {
             id: self.document_id,
             drawing: Arc::new(imported.database),
@@ -342,6 +349,7 @@ impl HostController {
         // Rebuild everything bound to the previous content identity.
         self.reset_for_new_content();
         self.session.restore_file_settings(&file_settings);
+        self.session.restore_page_setups(&page_setups);
         self.session.constraint_relations = constraint_relations;
         // After `reset_for_new_content`, which clears the replaced content's scope.
         self.mark_import_metadata_dirty();

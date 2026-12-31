@@ -84,6 +84,7 @@ mod tests;
 mod write_header_variables;
 mod write_layer_settings;
 mod write_linetype_scale;
+mod write_page_setups;
 mod write_plot_style;
 pub use acis_version::{export, AcisVersion, DxfTarget, ExportOptions, ExportRequest};
 pub use export_with_constraints::export_with_constraints;
@@ -93,4 +94,5 @@ pub(crate) use write_layer_settings::write_layer_settings;
 pub(crate) use write_linetype_scale::{
     scale_list_dictionary, write_header_points, write_linetype_scale, write_scale_list,
 };
+pub(crate) use write_page_setups::write_page_setups;
 pub(crate) use write_plot_style::write_plot_style;

@@ -58,6 +58,11 @@ fn committed_fixtures_report_their_expected_losses() {
                 "export.dropped.unreferenced_block",
                 "export.note.style_resolved",
                 "export.note.units_missing",
+                // The fixture carries two paper layouts ("Layout", "Layout2"),
+                // each with a stored page setup; the layout-less export has
+                // only its default Layout1 tab, so both page setups are dropped
+                // with the named code instead of being attached to a wrong tab.
+                "export.plot_settings_not_written",
                 // The fixture carries a VIEW table; the named-view export writes
                 // DXF's world-space height and reports that convention (see
                 // `export/views.rs`).

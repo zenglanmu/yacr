@@ -360,10 +360,12 @@ fn dxf_import_without_plot_names_stores_none() {
 }
 
 #[test]
-fn dxf_export_does_not_write_or_fabricate_the_stored_plot_names() {
-    // The exporter has no layout/PLOTSETTINGS mapping: a stored device or plot
-    // style name is import-only provenance here, so the DXF must not invent or
-    // echo it into a plotter/plot-style record.
+fn dxf_export_writes_the_stored_plot_names_into_the_matching_layout() {
+    // The stored device and plot style names are modelled record fields since
+    // minor 66; the exporter now writes them into the output LAYOUT record
+    // whose display name matches the database layout, and the reader returns
+    // the same names (the CTB/STB pen table itself is still not applied and is
+    // reported on import). No standalone PLOTSETTINGS object is invented.
     let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
     builder
         .insert_layer(cad_db::Layer {
@@ -411,6 +413,43 @@ fn dxf_export_does_not_write_or_fabricate_the_stored_plot_names() {
     .expect("the drawing exports");
     assert_eq!(report.counts.bytes, bytes.len());
     let text = String::from_utf8_lossy(&bytes);
-    assert!(!text.contains("DWG To PDF.pc3"));
-    assert!(!text.contains("monochrome.ctb"));
+    assert!(
+        text.contains("DWG To PDF.pc3"),
+        "the device name is written"
+    );
+    assert!(
+        text.contains("monochrome.ctb"),
+        "the plot style sheet name is written"
+    );
+    let acad = acadrust::DxfReader::from_reader(std::io::Cursor::new(bytes.clone()))
+        .expect("reader")
+        .read()
+        .expect("the exported DXF re-reads");
+    assert!(
+        !acad
+            .objects
+            .values()
+            .any(|object| matches!(object, acadrust::objects::ObjectType::PlotSettings(_))),
+        "no standalone PLOTSETTINGS object is added"
+    );
+
+    let importer = AcadrustImporter::new();
+    let reopened = importer
+        .import(&request(bytes), &|| false)
+        .expect("the exported DXF re-imports");
+    let layout = reopened
+        .database
+        .layouts()
+        .find(|layout| layout.name == "Layout1")
+        .expect("the output Layout1 is imported");
+    let record = reopened
+        .database
+        .plot_settings(layout.id)
+        .expect("the written page setup is imported");
+    assert_eq!(record.paper_size_name, "ISO_A4");
+    assert_eq!(record.paper_width, 210.0);
+    assert_eq!(record.paper_height, 297.0);
+    assert_eq!(record.device_name.as_deref(), Some("DWG To PDF.pc3"));
+    assert_eq!(record.plot_style_sheet.as_deref(), Some("monochrome.ctb"));
+    assert_eq!(record.rotation, cad_db::PlotRotation::None);
 }
