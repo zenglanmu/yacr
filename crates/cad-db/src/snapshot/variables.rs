@@ -41,6 +41,10 @@
 //!                                  scale?: [numerator, denominator],
 //!                                  plot_type?, paper_units?,
 //!                                  device_name?, plot_style_sheet?}]
+//! plot_style              absent | {mode?: "named",
+//!                                  current?: {kind: "by-layer" | "by-block" |
+//!                                            "dictionary-default" | "named",
+//!                                            name?: string}}
 //! document_times          absent | {created_at, updated_at} (Unix seconds)
 //! ```
 //!
@@ -120,6 +124,15 @@
 //! over the length limit, an out-of-cap block, a non-positive dimension or scale
 //! component, a negative margin, an unknown plot-area or paper-unit token and an
 //! unknown key inside a row are all refused rather than repaired.
+//!
+//! `plot_style` is the document-level current plot style (`$CEPSNTYPE` /
+//! `$CEPSNID` / CPSNID) plus `$PSTYLEMODE`, opt-in like the blocks above: an
+//! ordinary color-dependent ByLayer document writes no key and an old archive
+//! decodes to the documented default. `mode` is omitted for color-dependent
+//! (the default) and `current` for ByLayer; the named forms carry the
+//! `ACAD_PLOTSTYLENAME` dictionary key in `name`. A non-default block is the
+//! minor-118 tier: a lower-minor archive carrying the key is refused rather
+//! than losing the stored selection.
 //!
 //! `active_annotation_scale.scale` repeats the Scale table row the name resolves
 //! to (id, name, paper units, drawing units) so the header entry is readable on

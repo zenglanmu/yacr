@@ -67,6 +67,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // A lower-minor archive carrying the current plot style block came from a
+    // writer that did not model the header key: keeping it would lose the
+    // stored `$PSTYLEMODE` / `$CEPSNTYPE` selection. Refuse first so any
+    // pre-118 archive carrying the key reports the minor-118 tier.
+    super::current_plot_style_gate::reject_current_plot_style_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive carrying an attribute single-line value came from a
     // writer that did not model the sparse key: keeping it would lose the
     // DXF group-1 single-line value. Refuse first so any pre-116 archive

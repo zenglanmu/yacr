@@ -111,7 +111,7 @@ fn parameter_view_filter_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_a_keynote_library_is_minor_one_hundred_eleven() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 116);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 118);
     let rows = library_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 111);

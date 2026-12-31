@@ -43,6 +43,7 @@ impl DrawingDatabaseBuilder {
                 point_display_mode: 0,
                 point_display_size: 0.0,
                 plot_settings: BTreeMap::new(),
+                plot_style: crate::DocumentPlotStyle::default(),
                 render_attributes: BTreeMap::new(),
                 layer_attributes: BTreeMap::new(),
                 scales: BTreeMap::new(),

@@ -1,4 +1,3 @@
-
 /// A plot configuration read from the document, keyed by the layout it belongs
 /// to.
 pub(crate) struct ImportedPlotSettings {
@@ -26,6 +25,13 @@ pub(crate) struct UnsupportedPlotFeature {
 
 /// Stable diagnostic code: the layout references a CTB/STB plot style table
 /// whose colours/lineweights/screening this build does not apply.
+///
+/// This code covers only what is still unmodelled (the CTB/STB pen table
+/// itself, and the shade-plot request below). The document-level current plot
+/// style selection (`$CEPSNTYPE`/`$CEPSNID`, including a named plot style)
+/// is preserved in the header and never reported with this code; only an
+/// unresolvable/unknown header selection falls back to ByLayer with its own
+/// `import.current_plot_style_*` diagnostic.
 pub(crate) const PLOT_STYLE_UNSUPPORTED_CODE: &str = "import.plot_style_unsupported";
 
 /// Stable diagnostic code: the layout requests a non-default shade plot whose
@@ -351,4 +357,214 @@ pub(crate) fn read_plot_settings(
             })
         })
         .collect())
+}
+
+// ---- current plot style (`$CEPSNTYPE` / `$CEPSNID` / CPSNID / `$PSTYLEMODE`) ----
+
+/// Stable diagnostic code: the header's current plot style names a dictionary
+/// default (`$CEPSNTYPE` 2) or a placeholder handle (`$CEPSNTYPE` 3) that does
+/// not resolve to an `ACAD_PLOTSTYLENAME` dictionary key; the importer fell
+/// back to ByLayer (the upstream DWG writer's fallback for an unemitted
+/// CPSNID).
+pub(crate) const CURRENT_PLOT_STYLE_DANGLING_CODE: &str = "import.current_plot_style_dangling";
+
+/// Stable diagnostic code: the header's `$CEPSNTYPE` is outside the four
+/// modelled values (0 ByLayer, 1 ByBlock, 2 dictionary default, 3 handle), so
+/// there is no faithful selection to store and the importer fell back to
+/// ByLayer.
+pub(crate) const CURRENT_PLOT_STYLE_UNSUPPORTED_CODE: &str =
+    "import.current_plot_style_unsupported";
+
+/// The document-level current plot style read from the header.
+pub(crate) struct ImportedPlotStyle {
+    pub(crate) plot_style: cad_db::DocumentPlotStyle,
+    /// Findings for a selection that had to fall back to ByLayer.
+    pub(crate) unsupported: Vec<UnsupportedPlotFeature>,
+}
+
+/// The `ACAD_PLOTSTYLENAME` dictionary handle: the header field when it names
+/// an existing object, else the root named-objects dictionary's entry (the DXF
+/// reader does not fill the header field from the OBJECTS section).
+fn plotstyle_dictionary_handle(acad: &CadDocument) -> Option<acadrust::Handle> {
+    let declared = acad.header.acad_plotstylename_dict_handle;
+    if !declared.is_null() && acad.objects.contains_key(&declared) {
+        return Some(declared);
+    }
+    acad.named_objects_dictionary()?
+        .get("ACAD_PLOTSTYLENAME")
+        .filter(|handle| acad.objects.contains_key(handle))
+}
+
+/// The key of the dictionary entry whose handle is `target`.
+fn plotstyle_entry_name(
+    acad: &CadDocument,
+    dictionary: acadrust::Handle,
+    target: acadrust::Handle,
+) -> Option<String> {
+    let entries = match acad.objects.get(&dictionary)? {
+        ObjectType::DictionaryWithDefault(dict) => &dict.entries,
+        ObjectType::Dictionary(dict) => &dict.entries,
+        _ => return None,
+    };
+    entries
+        .iter()
+        .find(|(_, handle)| *handle == target)
+        .map(|(name, _)| name.clone())
+}
+
+/// The name of the `ACAD_PLOTSTYLENAME` dictionary default (`$CEPSNTYPE` 2).
+///
+/// A `DictionaryWithDefault` names it through `default_handle`; a plain
+/// `Dictionary` from another program is promoted by upstream with `Normal` as
+/// the default, else its first entry (the same rule the writers apply).
+fn plotstyle_default_name(acad: &CadDocument) -> Option<String> {
+    let dictionary = plotstyle_dictionary_handle(acad)?;
+    match acad.objects.get(&dictionary)? {
+        ObjectType::DictionaryWithDefault(dict) => {
+            let default = dict.default_handle;
+            if default.is_null() {
+                return None;
+            }
+            dict.entries
+                .iter()
+                .find(|(_, handle)| *handle == default)
+                .map(|(name, _)| name.clone())
+        }
+        ObjectType::Dictionary(dict) => {
+            let default = dict
+                .get("Normal")
+                .or_else(|| dict.entries.first().map(|(_, handle)| *handle))?;
+            dict.entries
+                .iter()
+                .find(|(_, handle)| *handle == default)
+                .map(|(name, _)| name.clone())
+        }
+        _ => None,
+    }
+}
+
+/// Resolve a `$CEPSNID` placeholder handle to its `ACAD_PLOTSTYLENAME`
+/// dictionary key.
+///
+/// The dictionary's entries are the authority (the handle points at a
+/// placeholder owned by the dictionary). When the header field is unset the
+/// placeholder's owner dictionary and then any dictionary holding the handle
+/// are consulted; two dictionaries disagreeing about the name is ambiguous and
+/// resolves to `None` rather than a guess.
+fn resolve_plotstyle_name(acad: &CadDocument, handle: acadrust::Handle) -> Option<String> {
+    if handle.is_null() {
+        return None;
+    }
+    if let Some(dictionary) = plotstyle_dictionary_handle(acad) {
+        if let Some(name) = plotstyle_entry_name(acad, dictionary, handle) {
+            return Some(name);
+        }
+    }
+    if let Some(ObjectType::PlaceHolder(placeholder)) = acad.objects.get(&handle) {
+        if let Some(name) = plotstyle_entry_name(acad, placeholder.owner, handle) {
+            return Some(name);
+        }
+    }
+    let mut found: Option<String> = None;
+    for object in acad.objects.values() {
+        let entries = match object {
+            ObjectType::Dictionary(dict) => &dict.entries,
+            ObjectType::DictionaryWithDefault(dict) => &dict.entries,
+            _ => continue,
+        };
+        for (name, entry) in entries {
+            if *entry != handle {
+                continue;
+            }
+            match &found {
+                Some(existing) if existing != name => return None,
+                _ => found = Some(name.clone()),
+            }
+        }
+    }
+    found
+}
+
+/// Read the drawing's current plot style from the header.
+///
+/// `$PSTYLEMODE` is mapped to [`cad_db::PlotStyleMode`] (upstream's
+/// `plotstyle_mode` is `true` for color-dependent) and `$CEPSNTYPE` to the
+/// current selection: 0 ByLayer, 1 ByBlock, 2 the dictionary default, 3 the
+/// placeholder handle in `$CEPSNID` resolved to its dictionary key. A dangling
+/// handle/default or an unknown type falls back to ByLayer with a stable
+/// `import.current_plot_style_*` diagnostic instead of dropping the header
+/// silently. The named plot style is only the selection: no CTB/STB pen table
+/// is loaded or applied, so the layout plot-style-sheet diagnostic is
+/// unchanged.
+pub(crate) fn read_current_plot_style(acad: &CadDocument) -> ImportedPlotStyle {
+    let mode = if acad.header.plotstyle_mode {
+        cad_db::PlotStyleMode::ColorDependent
+    } else {
+        cad_db::PlotStyleMode::Named
+    };
+    let raw_type = acad.header.current_plotstyle_type;
+    let mut unsupported = Vec::new();
+    let current = match raw_type {
+        0 => cad_db::CurrentPlotStyle::ByLayer,
+        1 => cad_db::CurrentPlotStyle::ByBlock,
+        2 => match plotstyle_default_name(acad) {
+            Some(name) => cad_db::CurrentPlotStyle::DictionaryDefault { name },
+            None => {
+                unsupported.push(UnsupportedPlotFeature {
+                    code: CURRENT_PLOT_STYLE_DANGLING_CODE,
+                    detail: "the drawing's current plot style ($CEPSNTYPE 2) names the \
+                             ACAD_PLOTSTYLENAME dictionary default, but no default entry could \
+                             be resolved; fell back to ByLayer"
+                        .into(),
+                });
+                cad_db::CurrentPlotStyle::ByLayer
+            }
+        },
+        3 => match resolve_plotstyle_name(acad, acad.header.current_plotstyle_handle) {
+            Some(name) => cad_db::CurrentPlotStyle::Named { name },
+            None => {
+                unsupported.push(UnsupportedPlotFeature {
+                    code: CURRENT_PLOT_STYLE_DANGLING_CODE,
+                    detail: format!(
+                        "the drawing's current plot style ($CEPSNTYPE 3) references handle \
+                         0x{:X}, which is not an ACAD_PLOTSTYLENAME dictionary entry; fell back \
+                         to ByLayer",
+                        acad.header.current_plotstyle_handle.value()
+                    ),
+                });
+                cad_db::CurrentPlotStyle::ByLayer
+            }
+        },
+        other => {
+            unsupported.push(UnsupportedPlotFeature {
+                code: CURRENT_PLOT_STYLE_UNSUPPORTED_CODE,
+                detail: format!(
+                    "the drawing's current plot style type $CEPSNTYPE {other} is not one of \
+                     0 ByLayer, 1 ByBlock, 2 dictionary default or 3 handle; fell back to ByLayer"
+                ),
+            });
+            cad_db::CurrentPlotStyle::ByLayer
+        }
+    };
+    let plot_style = cad_db::DocumentPlotStyle { mode, current };
+    if let Err(error) = plot_style.validate() {
+        unsupported.push(UnsupportedPlotFeature {
+            code: CURRENT_PLOT_STYLE_UNSUPPORTED_CODE,
+            detail: format!(
+                "the drawing's resolved current plot style cannot be stored ({error}); fell \
+                 back to ByLayer"
+            ),
+        });
+        return ImportedPlotStyle {
+            plot_style: cad_db::DocumentPlotStyle {
+                mode,
+                current: cad_db::CurrentPlotStyle::ByLayer,
+            },
+            unsupported,
+        };
+    }
+    ImportedPlotStyle {
+        plot_style,
+        unsupported,
+    }
 }

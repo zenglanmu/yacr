@@ -242,6 +242,69 @@ impl Reader {
         Ok(settings)
     }
 
+    /// Read the document-level current plot style block (`variables.plot_style`).
+    ///
+    /// A missing key (or `null`) is the documented default: color-dependent
+    /// `$PSTYLEMODE` and ByLayer `$CEPSNTYPE`. Inside a present block `mode` is
+    /// omitted for color-dependent and `current` for ByLayer; unknown keys,
+    /// unknown tokens and invalid names are refused rather than repaired.
+    pub(crate) fn take_plot_style(
+        &mut self,
+        variable: &str,
+    ) -> Result<crate::DocumentPlotStyle, SnapshotError> {
+        let Some(value) = self.map.remove(variable) else {
+            return Ok(crate::DocumentPlotStyle::default());
+        };
+        if value.is_null() {
+            return Ok(crate::DocumentPlotStyle::default());
+        }
+        let context = format!("{} {variable}", self.context);
+        let mut reader = Reader::new(&value, &context)?;
+        let mode = match reader.opt_string_if_present("mode")? {
+            None => crate::PlotStyleMode::ColorDependent,
+            Some(token) => match token.as_str() {
+                "color-dependent" => crate::PlotStyleMode::ColorDependent,
+                "named" => crate::PlotStyleMode::Named,
+                other => {
+                    return Err(
+                        reader.error(format!("mode: unknown plot style mode token {other:?}"))
+                    )
+                }
+            },
+        };
+        let current = match reader.map.remove("current") {
+            None | Some(Value::Null) => crate::CurrentPlotStyle::ByLayer,
+            Some(value) => {
+                let current_context = format!("{context}.current");
+                let mut current_reader = Reader::new(&value, &current_context)?;
+                let kind = current_reader.string("kind")?;
+                let current = match kind.as_str() {
+                    "by-layer" => crate::CurrentPlotStyle::ByLayer,
+                    "by-block" => crate::CurrentPlotStyle::ByBlock,
+                    "dictionary-default" => crate::CurrentPlotStyle::DictionaryDefault {
+                        name: current_reader.string("name")?,
+                    },
+                    "named" => crate::CurrentPlotStyle::Named {
+                        name: current_reader.string("name")?,
+                    },
+                    other => {
+                        return Err(current_reader.error(format!(
+                            "kind: unknown current plot style kind tag {other:?}"
+                        )))
+                    }
+                };
+                current_reader.finish()?;
+                current
+            }
+        };
+        reader.finish()?;
+        let style = crate::DocumentPlotStyle { mode, current };
+        style
+            .validate()
+            .map_err(|error| SnapshotError::invalid(format!("{context}: {error}")))?;
+        Ok(style)
+    }
+
     fn take_cvport(
         &mut self,
         field: &str,

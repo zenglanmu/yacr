@@ -41,6 +41,7 @@ pub(crate) fn apply_to(
     let multiline_styles = reader.take_multiline_styles("multiline_styles")?;
     let layer_states = reader.take_layer_states("layer_states")?;
     let page_setups = reader.take_page_setups("page_setups")?;
+    let plot_style = reader.take_plot_style("plot_style")?;
     reader.finish()?;
 
     db.linetype_scale = linetype_scale;
@@ -61,6 +62,7 @@ pub(crate) fn apply_to(
     db.multiline_styles = multiline_styles;
     db.layer_states = layer_states;
     db.page_setups = page_setups;
+    db.plot_style = plot_style;
 
     // `DrawingDatabase::invalidate_bounds_cache` is `pub(super)` to the
     // `drawing` module, so a sibling module cannot call it. Replacing the memo

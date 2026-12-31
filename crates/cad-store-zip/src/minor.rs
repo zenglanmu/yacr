@@ -86,6 +86,7 @@
 //! | project information (`tables/project-info.json`) | `114` | the persisted project name/number/client/address/status/issue date/author |
 //! | table row text angle / border line-type name (`rotation`/`data_row_rotation`/`linetype` on `cad:Table`) | `115` | the row text angle and the per-border line type |
 //! | attribute single-line value (`single_line_value` on `cad:AttributeDefinition`/`cad:Insert.attributes`) | `116` | the DXF group-1 single-line value kept beside a multi-line attribute |
+//! | current plot style header block (`variables.plot_style`: `$PSTYLEMODE` + `$CEPSNTYPE`/`$CEPSNID`) | `118` | the named/ByBlock/dictionary-default current plot style and the named-vs-color-dependent plot style mode |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -147,8 +148,14 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE,
+            FORMAT_MINOR_CURRENT_PLOT_STYLE,
             cad_domain::ymodel::FORMAT_MINOR
+        );
+        // `117` is reserved for the geodata tier landing in a parallel lane;
+        // on this branch the single-line attribute tier sits two below the top.
+        assert_eq!(
+            FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE,
+            FORMAT_MINOR_CURRENT_PLOT_STYLE - 2
         );
         assert_eq!(
             FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE,
@@ -454,9 +461,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_BOM_ROLLUP, FORMAT_MINOR_BOM_TEMPLATES, FORMAT_MINOR_CAST_SHADOWS,
     FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONFIG_DESCRIPTIONS,
     FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_CONSTRUCTION, FORMAT_MINOR_COORDINATE_DIMENSIONS,
-    FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
-    FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM,
-    FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
+    FORMAT_MINOR_CURRENT_PLOT_STYLE, FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_DIM_STYLE_A1,
+    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY,
+    FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
     FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_DRAWING_REVISIONS,
     FORMAT_MINOR_DRAWING_VIEW_ROTATIONS, FORMAT_MINOR_ENDPOINT_COORDINATES,
     FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC, FORMAT_MINOR_FEATURES,

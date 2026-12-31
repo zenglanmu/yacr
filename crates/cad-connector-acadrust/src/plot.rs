@@ -24,6 +24,15 @@
 //! they are modelled as [`UnsupportedPlotFeature`] and the caller turns each
 //! into an explicit `import.*` diagnostic on the import report, so a drawing
 //! carrying a plot style sheet reports `Unsupported` rather than success.
+//!
+//! The document-level current plot style selection (`$CEPSNTYPE` / `$CEPSNID`
+//! / `$PSTYLEMODE`) is read separately by [`read_current_plot_style`] and
+//! stored in the database header: a resolved named plot style (the
+//! `ACAD_PLOTSTYLENAME` dictionary key of the `$CEPSNID` placeholder), the
+//! dictionary default, ByBlock or ByLayer plus the plot style mode. Only an
+//! unresolvable or unknown selection falls back to ByLayer with its own
+//! `import.current_plot_style_*` diagnostic; the preserved selection never
+//! reports `import.plot_style_unsupported`.
 
 use acadrust::objects::{ObjectType, PlotPaperUnits as AcadUnits, PlotRotation as AcadRotation};
 use acadrust::CadDocument;

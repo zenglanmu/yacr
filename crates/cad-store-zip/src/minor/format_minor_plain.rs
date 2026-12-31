@@ -441,6 +441,18 @@ pub(crate) const FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE: u32 = 115;
 /// reader would refuse the unknown key, so the read gate refuses a lower-minor
 /// archive carrying it.
 pub(crate) const FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE: u32 = 116;
+/// The current plot style header block (`document.json` →
+/// `variables.plot_style`, minor 118): `$PSTYLEMODE` (color-dependent vs
+/// named) and the current plot style (`$CEPSNTYPE`/`$CEPSNID` — ByLayer,
+/// ByBlock, the `ACAD_PLOTSTYLENAME` dictionary default or a named style's
+/// dictionary key). The writer emits the key only when the document differs
+/// from the default (color-dependent, ByLayer), so an ordinary document keeps
+/// its lower minor; a pre-118 reader refuses the unknown header variable, so
+/// the read gate refuses a lower-minor archive carrying it.
+///
+/// `117` is reserved for the geodata tier landing in a parallel lane: this
+/// branch stamps 118 and leaves the gap to be filled on merge.
+pub(crate) const FORMAT_MINOR_CURRENT_PLOT_STYLE: u32 = 118;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -524,6 +536,11 @@ const _: () =
 const _: () = assert!(
     FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE == FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE + 1
 );
+// The current plot style block is the tier after the single-line attribute
+// value. `117` is reserved for the geodata tier landing in a parallel lane, so
+// on this branch the offset is +2; a merge keeps both tiers in order.
+const _: () =
+    assert!(FORMAT_MINOR_CURRENT_PLOT_STYLE == FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE + 2);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -569,7 +586,14 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // Attribute single-line values are the newest tier (116): a pre-116 reader
+    // The current plot style header block is the newest tier (118): a pre-118
+    // reader refuses the unknown `plot_style` header variable, so any document
+    // carrying the key is stamped here. A document at the default
+    // (color-dependent mode + ByLayer) writes no key and keeps its lower minor.
+    if snapshot.has_current_plot_style() {
+        return FORMAT_MINOR_CURRENT_PLOT_STYLE;
+    }
+    // Attribute single-line values are the next tier (116): a pre-116 reader
     // refuses the sparse `single_line_value` key, so any document carrying one
     // is stamped here. An ordinary attribute keeps the lower minor.
     if snapshot.has_attribute_single_line_value() {

@@ -610,4 +610,17 @@
 /// source had one, so an ordinary attribute keeps its minor-14 payload; a
 /// pre-116 reader would refuse the unknown key, so the read gate refuses a
 /// lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 116;
+///
+/// `117` is reserved for the geodata tier landing in a parallel lane. This
+/// branch stamps the next free tier directly instead of reusing the number:
+/// the merge keeps `117` for geodata and `118` for the current plot style.
+///
+/// `118` adds the `document.json` `variables.plot_style` block: the drawing's
+/// `$PSTYLEMODE` (color-dependent vs named) and current plot style
+/// (`$CEPSNTYPE`/`$CEPSNID`: ByLayer, ByBlock, dictionary default or a named
+/// plot style's `ACAD_PLOTSTYLENAME` dictionary key). The writer emits the key
+/// only when the document differs from the default (color-dependent, ByLayer),
+/// so an ordinary document keeps its lower minor and header; a pre-118 reader
+/// does not model the key and would refuse it, so the read gate refuses a
+/// lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 118;
