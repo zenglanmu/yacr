@@ -74,9 +74,9 @@ export function ToolPalettesDialogShell({
         tabIndex={-1}
       >
         <header className="tool-palettes-dialog__head">
-          <h2 id={headingId}>
+          <h2 id={headingId} title={title}>
             <Icon name={icon} size={14} />
-            {title}
+            <span className="tool-palettes-dialog__title">{title}</span>
           </h2>
           <IconButton icon="close" size="xs" label={t('toolpalettes.close')} onClick={onClose} />
         </header>
