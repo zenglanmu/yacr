@@ -64,9 +64,9 @@
 //! * an **inverted** clip (`inside == false`) is written as a plain
 //!   `SPATIAL_FILTER` whose boundary is the kept frame-with-hole polygon plus
 //!   the `ACAD_XREC_ROUNDTRIP` record naming the drawn boundary
-//!   (`CadDocument::set_inverted_clip`); a binary DWG request is refused by
-//!   name because acadrust 0.7.0's DWG writer does not write the filter's
-//!   extension-dictionary link, and a drawn shape with no faithful polygon
+//!   (`CadDocument::set_inverted_clip`); the same chain is written in
+//!   DXF and in a binary DWG (acadrust 0.7.0's DWG writer emits the filter's
+//!   extension-dictionary link), and a drawn shape with no faithful polygon
 //!   (degenerate or self-intersecting) is refused by name with zero writes;
 //! * a reference that is exploded (any reason above) has nowhere to attach the
 //!   chain, so its clip is reported with `export.xclip_clip_dropped`.

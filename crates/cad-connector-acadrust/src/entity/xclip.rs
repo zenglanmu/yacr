@@ -36,11 +36,10 @@
 //!   `ACAD_INVERTEDCLIP_ROUNDTRIP` lists in the filter's extension dictionary
 //!   (`CadDocument::inverted_clip`). An inverted clip stores the drawn boundary
 //!   as `BlockClip::vertices` with `inside = false`; a plain clip keeps the
-//!   filter's boundary with `inside = true`. The DXF export writes the stored
-//!   complement polygon plus the roundtrip record for an inverted clip, so an
-//!   inverted DXF clip round-trips; a binary DWG export still refuses it by
-//!   name (`export.xclip_clip_dropped`) because the upstream DWG writer does
-//!   not carry the extension-dictionary link.
+//!   filter's boundary with `inside = true`. The DXF and binary DWG exports
+//!   write the stored complement polygon plus the roundtrip record (and the
+//!   persistent reactor to the `ACAD_FILTER` dictionary) for an inverted clip,
+//!   so an inverted clip round-trips in both formats.
 //! * **Depth planes.** The front/back distances (flags `72`/`73`, groups
 //!   `40`/`41`) are read into `BlockClip` as a block-local `z` band. A filter
 //!   whose normal is not the block's `+Z`, whose inverse transform has no usable

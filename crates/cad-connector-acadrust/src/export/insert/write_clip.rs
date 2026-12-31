@@ -17,10 +17,14 @@ use crate::export::ExportFormat;
 /// by [`inverted_stored_boundary`]), and the filter's extension dictionary gets
 /// the `ACAD_XREC_ROUNDTRIP` record through
 /// `CadDocument::set_inverted_clip(filter, drawn)`, which stores the drawn ring
-/// plus a copy of the stored boundary. acadrust 0.7.0's binary DWG writer does
-/// not write the `SPATIAL_FILTER`'s extension-dictionary link, so an inverted
-/// clip is refused by name for a DWG request instead of being written as a
-/// plain clip on the stored polygon.
+/// plus a copy of the stored boundary. The `SPATIAL_FILTER`'s
+/// extension-dictionary link and reactor chain are written for DXF and binary
+/// DWG alike: acadrust 0.7.0 carries the link through the object's common
+/// data, and the vendored copy passes the filter's reactors and extension
+/// dictionary explicitly (`vendor/acadrust/PATCH.md`, recorded in
+/// `docs/acadrust-patches.md`). One write path therefore serves both formats,
+/// and no clip is silently written as a plain inside clip on the stored
+/// polygon.
 ///
 /// The second return value is a **depth-only** loss: the boundary was written,
 /// but `BlockClip`'s front/back distances could not be expressed as WCS lengths
@@ -31,7 +35,7 @@ pub(crate) fn write_clip(
     insert: Handle,
     clip: &BlockClip,
     placement: &Transform3,
-    format: ExportFormat,
+    _format: ExportFormat,
 ) -> Result<(Handle, Option<String>), String> {
     if clip.vertices.len() < 2 {
         return Err(format!(
@@ -70,16 +74,6 @@ pub(crate) fn write_clip(
     } else {
         Some(inverted_stored_boundary(&boundary)?)
     };
-    if stored.is_some() && format == ExportFormat::Dwg {
-        return Err(
-            "an inverted clip needs its ACAD_INVERTEDCLIP_ROUNDTRIP record in the \
-             SPATIAL_FILTER's extension dictionary; acadrust 0.7.0's binary DWG writer writes \
-             that filter without the extension-dictionary link, so the record would be orphaned \
-             and the clip would read back as a plain inside clip on the stored frame-with-hole \
-             polygon"
-                .into(),
-        );
-    }
 
     let xdict_handle = doc.allocate_handle();
     let filter_handle = doc.allocate_handle();
@@ -144,6 +138,11 @@ pub(crate) fn write_clip(
             );
         }
     }
+    // The `ACAD_FILTER` dictionary owns the filter and lists it as its
+    // persistent reactor, the way AutoCAD writes the record (`{ACAD_REACTORS`
+    // names the dictionary, then the owner group repeats it). The DWG writer
+    // takes it from the document side map.
+    doc.add_object_reactor(spatial_handle, filter_handle);
     Ok((xdict_handle, depth_loss))
 }
 

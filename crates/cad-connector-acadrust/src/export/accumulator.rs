@@ -208,8 +208,7 @@ impl ExportAccumulator {
     /// (see [`super::insert`]); this entry is for the cases where it is not.
     /// `reason` names which: the reference is exploded (with the exploded
     /// reference's own reason), the reference is refused outright, or the stored
-    /// clip is an inverted region the output cannot carry (a binary DWG write;
-    /// DXF writes the roundtrip record). The loss is named
+    /// clip cannot be attached to a written `INSERT` at all. The loss is named
     /// instead of silently exporting the block content unclipped. Deduped per
     /// source object: an array reference and every block-member walk reach the
     /// entity mapper with the same object identity.
