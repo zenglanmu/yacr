@@ -62,6 +62,38 @@ interface ManagerMenuState {
   readonly y: number;
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+/** Keep Tab inside the active modal card; Shift+Tab from the first control wraps. */
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const activeElement = document.activeElement;
+  const inside = activeElement !== null && node.contains(activeElement);
+  if (event.shiftKey && (!inside || activeElement === first)) {
+    event.preventDefault();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || activeElement === last)) {
+    event.preventDefault();
+    first.focus({ preventScroll: true });
+  }
+}
+
 function reasonText(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? '');
 }
@@ -84,10 +116,15 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<ManagerMenuState | null>(null);
   const pendingRef = useRef<string | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const compareDialogRef = useRef<HTMLElement | null>(null);
+  const compareOpenerRef = useRef<HTMLElement | null>(null);
+  const previousViewRef = useRef<ViewMode>('manager');
   const newNameRef = useRef<HTMLInputElement | null>(null);
   const renameNameRef = useRef<HTMLInputElement | null>(null);
   const menuTriggerRef = useRef<HTMLElement | null>(null);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const loading = shell.status?.loading === true;
+  const hasDocument = Boolean(shell.status?.documentLabel) && !loading;
   const disabled = busy || !hasDocument;
 
   const visibleStyles = useMemo(() => filterDimStyleRows(styles, listFilter), [styles, listFilter]);
@@ -96,6 +133,18 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   const deleteBlockReason = selectedStyle ? dimStyleDeleteBlockReason(selectedStyle) : null;
   const draftValues = draft ?? (selectedStyle ? dimStyleDraft(selectedStyle) : null);
   const plan = selectedStyle && draftValues ? dimStyleModifyPlan(selectedStyle, draftValues) : null;
+  const busyTitle = busy ? t('linux.busy') : undefined;
+  const notReadyTitle = !hasDocument
+    ? t(loading ? 'field.loading' : 'dim_style.no_document')
+    : undefined;
+  const disabledTitle = busy ? t('linux.busy') : notReadyTitle;
+  const setCurrentTitle = busy
+    ? t('linux.busy')
+    : !hasDocument
+      ? notReadyTitle
+      : selectedStyle?.current
+        ? t('dim_style.description.current')
+        : undefined;
   const textStyleOptions = useMemo(() => {
     const names = textStyleRows(shell.status).map(style => style.name);
     const currentTextStyle = selectedStyle?.textStyleName;
@@ -179,31 +228,89 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
     }
   }, [mode]);
 
+  // Initial focus lands on the selected row (or the first live control) and
+  // closing restores whatever had focus when the dialog opened.
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = dialogRef.current;
+    const target = root?.querySelector<HTMLElement>('[data-autofocus="true"]:not(:disabled)')
+      ?? root?.querySelector<HTMLElement>('[data-style-name]:not(:disabled)')
+      ?? root?.querySelector<HTMLElement>('button:not(:disabled)');
+    target?.focus?.({ preventScroll: true });
+    return () => {
+      if (previous && previous.isConnected && typeof previous.focus === 'function') {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  // Entering Modify focuses the active tab; returning to the manager restores
+  // focus to the still-selected row instead of dropping it on the body.
+  useEffect(() => {
+    if (view === 'modify') {
+      dialogRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]:not(:disabled)')
+        ?.focus?.({ preventScroll: true });
+    } else if (previousViewRef.current === 'modify') {
+      const selectedRow = dialogRef.current?.querySelector<HTMLElement>('[data-autofocus="true"]:not(:disabled)')
+        ?? dialogRef.current?.querySelector<HTMLElement>('[data-style-name]:not(:disabled)');
+      selectedRow?.focus?.({ preventScroll: true });
+    }
+    previousViewRef.current = view;
+  }, [view]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      if (menu !== null) return;
+      if (event.isComposing) return;
+      if (event.key !== 'Escape') {
+        if (event.key === 'Tab') {
+          trapTabKey(event, compareTarget !== null ? compareDialogRef.current : dialogRef.current);
+        }
+        return;
+      }
+      if (event.defaultPrevented || menu !== null) return;
       event.preventDefault();
       event.stopPropagation();
+      // A write in flight keeps the dialog open and the current view intact:
+      // Escape must not dismiss the manager or cancel Modify behind the busy
+      // lock, nor let the shell act on the same press.
+      if (busy) return;
       if (compareTarget !== null) {
-        setCompareTarget(null);
+        closeCompare();
         return;
       }
       if (view === 'modify') {
-        setDraft(null);
-        setError(null);
-        setView('manager');
+        cancelModify();
         return;
       }
       if (mode !== 'none') {
         setMode('none');
         return;
       }
-      onClose();
+      requestClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose, compareTarget, view, mode, menu]);
+  }, [onClose, compareTarget, view, mode, menu, busy]);
+
+  function requestClose(): void {
+    if (busy) return;
+    onClose();
+  }
+
+  function closeHeader(): void {
+    if (busy) return;
+    if (view === 'modify') cancelModify();
+    else onClose();
+  }
+
+  function closeCompare(): void {
+    setCompareTarget(null);
+    const opener = compareOpenerRef.current;
+    compareOpenerRef.current = null;
+    if (opener !== null && opener.isConnected && typeof opener.focus === 'function') {
+      opener.focus({ preventScroll: true });
+    }
+  }
 
   async function run(line: string | null, pendingName: string | null = null): Promise<boolean> {
     if (line === null) {
@@ -227,6 +334,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   function openNew() {
+    if (disabled) return;
     const base = selectedStyle?.name ?? current?.name ?? styles[0]?.name ?? '';
     setNewBase(base);
     setNewName(base === '' ? '' : t('dim_style.copy_of', { base }));
@@ -237,6 +345,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   function openRename(targetName?: string) {
+    if (disabled) return;
     const target = targetName === undefined
       ? selectedStyle
       : styles.find(style => style.name === targetName) ?? null;
@@ -249,6 +358,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   function openDelete(targetName?: string) {
+    if (disabled) return;
     const target = targetName === undefined
       ? selectedStyle
       : styles.find(style => style.name === targetName) ?? null;
@@ -260,7 +370,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   function openModify() {
-    if (!selectedStyle) return;
+    if (disabled || !selectedStyle) return;
     setDraft(null);
     setError(null);
     setView('modify');
@@ -268,12 +378,15 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   function cancelModify() {
+    if (busy) return;
     setDraft(null);
     setError(null);
     setView('manager');
   }
 
   function openCompare() {
+    if (disabled || styles.length === 0) return;
+    compareOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const compare = current?.name ?? selectedStyle?.name ?? styles[0]?.name ?? '';
     let withName = selectedStyle && selectedStyle.name !== compare ? selectedStyle.name : '';
     if (withName === '') withName = styles.find(style => style.name !== compare)?.name ?? compare;
@@ -294,6 +407,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   function openRowMenu(style: CadDimStyleStatus, event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     event.stopPropagation();
+    if (disabled) return;
     setSelected(style.name);
     setError(null);
     menuTriggerRef.current = event.currentTarget;
@@ -307,6 +421,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
     event.preventDefault();
     event.stopPropagation();
+    if (disabled) return;
     setSelected(style.name);
     setError(null);
     const rect = event.currentTarget.getBoundingClientRect();
@@ -317,7 +432,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   function runRowMenu(item: ContextMenuItem) {
     const open = menu;
     setMenu(null);
-    if (open === null) return;
+    if (open === null || disabled) return;
     if (item.id === 'rename') openRename(open.styleName);
     if (item.id === 'delete') openDelete(open.styleName);
   }
@@ -358,17 +473,17 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
   }
 
   async function confirmDelete() {
-    if (!selectedStyle || deleteBlockReason !== null) return;
+    if (busy || !selectedStyle || deleteBlockReason !== null) return;
     await run(dimStyleDeleteCommand(selectedStyle.name), null);
   }
 
   async function setCurrent() {
-    if (!selectedStyle || selectedStyle.current) return;
+    if (busy || !selectedStyle || selectedStyle.current) return;
     await run(dimStyleSetCommand(selectedStyle.name));
   }
 
   async function submitModify() {
-    if (!selectedStyle || !plan || !plan.changed || plan.errorKey !== null) return;
+    if (busy || !selectedStyle || !plan || !plan.changed || plan.errorKey !== null) return;
     const line = dimStyleModifyCommand(selectedStyle.name, plan.assignments);
     if (line === null) {
       setError(t('dim_style.error.invalid_name'));
@@ -396,23 +511,29 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
     <>
       <div
         className="dim-style__backdrop"
-        onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+        onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
       >
         <section
+          ref={dialogRef}
           className={['dim-style', view === 'modify' ? 'dim-style--modify' : 'dim-style--manager'].join(' ')}
           role="dialog"
           aria-modal="true"
           aria-labelledby="dim-style-heading"
+          aria-hidden={compareTarget !== null || undefined}
+          aria-busy={busy || undefined}
+          tabIndex={-1}
           data-testid="dimension-style"
           data-view={view}
         >
           <header className="dim-style__head">
-            <h2 id="dim-style-heading"><Icon name="dimlinear" size={15} />{headerTitle}</h2>
+            <h2 id="dim-style-heading" title={headerTitle}><Icon name="dimlinear" size={15} />{headerTitle}</h2>
             <IconButton
               icon="close"
               size="xs"
               label={t('dialog.options.close')}
-              onClick={view === 'modify' ? cancelModify : onClose}
+              title={busy ? t('linux.busy') : t('dialog.options.close')}
+              disabled={busy}
+              onClick={closeHeader}
             />
           </header>
           {view === 'modify' && selectedStyle && draftValues && plan ? (
@@ -438,7 +559,9 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
             <>
               <div className="dim-style__body">
                 {!hasDocument ? (
-                  <p className="dim-style__notice" role="status">{t('dim_style.no_document')}</p>
+                  <p className="dim-style__notice" role="status">
+                    {t(loading ? 'field.loading' : 'dim_style.no_document')}
+                  </p>
                 ) : styles.length === 0 ? (
                   <p className="dim-style__notice" role="status">{t('dim_style.empty')}</p>
                 ) : (
@@ -459,6 +582,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                                 aria-current={style.current ? 'true' : undefined}
                                 aria-haspopup="menu"
                                 data-style-name={style.name}
+                                data-autofocus={style.name === selected ? 'true' : undefined}
                                 disabled={disabled}
                                 onClick={() => setSelected(style.name)}
                                 onDoubleClick={openModify}
@@ -488,6 +612,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                                 autoComplete="off"
                                 spellCheck={false}
                                 disabled={busy}
+                                title={busyTitle}
                                 onChange={event => { setNewName(event.target.value); setError(null); }}
                               />
                             </label>
@@ -497,6 +622,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                                 id="dim-style-new-base"
                                 value={newBase}
                                 disabled={busy}
+                                title={busyTitle ?? (newBase || undefined)}
                                 onChange={event => setNewBase(event.target.value)}
                               >
                                 {styles.map(style => (
@@ -515,8 +641,8 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                               </select>
                             </label>
                             <div className="dim-style__inline-actions">
-                              <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('dim_style.continue')}</Button>
-                              <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('dialog.options.cancel')}</Button>
+                              <Button type="submit" variant="solid" size="xs" disabled={busy} title={busyTitle}>{t('dim_style.continue')}</Button>
+                              <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>{t('dialog.options.cancel')}</Button>
                             </div>
                           </form>
                         ) : null}
@@ -532,12 +658,13 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                                 autoComplete="off"
                                 spellCheck={false}
                                 disabled={busy}
+                                title={busyTitle}
                                 onChange={event => { setRenameName(event.target.value); setError(null); }}
                               />
                             </label>
                             <div className="dim-style__inline-actions">
-                              <Button type="submit" variant="solid" size="xs" disabled={busy}>{t('dim_style.apply_rename')}</Button>
-                              <Button size="xs" disabled={busy} onClick={() => setMode('none')}>{t('dialog.options.cancel')}</Button>
+                              <Button type="submit" variant="solid" size="xs" disabled={busy} title={busyTitle}>{t('dim_style.apply_rename')}</Button>
+                              <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>{t('dialog.options.cancel')}</Button>
                             </div>
                           </form>
                         ) : null}
@@ -553,11 +680,12 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                               icon="trash"
                               iconSize={13}
                               disabled={busy || deleteBlockReason !== null}
+                              title={busyTitle}
                               onClick={() => { void confirmDelete(); }}
                             >
                               {t('dim_style.delete')}
                             </Button>
-                            <Button size="xs" disabled={busy} onClick={() => setMode('none')}>
+                            <Button size="xs" disabled={busy} title={busyTitle} onClick={() => setMode('none')}>
                               {t('dialog.options.cancel')}
                             </Button>
                           </div>
@@ -569,6 +697,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                               id="dim-style-list-filter"
                               value={listFilter}
                               disabled={disabled}
+                              title={disabled ? disabledTitle : undefined}
                               onChange={event => setListFilter(event.target.value as DimStyleListFilterId)}
                             >
                               {DIM_STYLE_LIST_FILTERS.map(filter => {
@@ -590,7 +719,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                         </div>
                       </div>
                       <div className="dim-style__manager-center">
-                        <h3 className="dim-style__preview-title">
+                        <h3 className="dim-style__preview-title" title={selectedStyle?.name ?? undefined}>
                           {t('dim_style.preview_of', { name: selectedStyle?.name ?? '' })}
                         </h3>
                         <div className="dim-style__preview-box" data-testid="dim-style-preview">
@@ -614,20 +743,42 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                           icon="check"
                           iconSize={13}
                           disabled={disabled || !selectedStyle || selectedStyle.current}
+                          title={setCurrentTitle}
                           onClick={() => { void setCurrent(); }}
                         >
                           {t('dim_style.set_current')}
                         </Button>
-                        <Button size="xs" icon="plus" iconSize={13} disabled={disabled || styles.length === 0} onClick={openNew}>
+                        <Button
+                          size="xs"
+                          icon="plus"
+                          iconSize={13}
+                          disabled={disabled || styles.length === 0}
+                          title={disabled || styles.length === 0 ? disabledTitle : undefined}
+                          onClick={openNew}
+                        >
                           {t('dim_style.new')}
                         </Button>
-                        <Button size="xs" icon="pencil" iconSize={13} disabled={disabled || !selectedStyle} onClick={openModify}>
+                        <Button
+                          size="xs"
+                          icon="pencil"
+                          iconSize={13}
+                          disabled={disabled || !selectedStyle}
+                          title={disabled || !selectedStyle ? disabledTitle : undefined}
+                          onClick={openModify}
+                        >
                           {t('dim_style.modify')}
                         </Button>
                         <Button size="xs" disabled data-pending="true" title={t('dim_style.pending_tip')}>
                           {t('dim_style.override')}
                         </Button>
-                        <Button size="xs" icon="list" iconSize={13} disabled={disabled || styles.length === 0} onClick={openCompare}>
+                        <Button
+                          size="xs"
+                          icon="list"
+                          iconSize={13}
+                          disabled={disabled || styles.length === 0}
+                          title={disabled || styles.length === 0 ? disabledTitle : undefined}
+                          onClick={openCompare}
+                        >
                           {t('dim_style.compare')}
                         </Button>
                       </div>
@@ -637,7 +788,7 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
                 {error !== null ? <p className="dim-style__error" role="alert">{error}</p> : null}
               </div>
               <footer className="dim-style__footer">
-                <Button onClick={onClose}>{t('dialog.options.close')}</Button>
+                <Button disabled={busy} title={busyTitle} onClick={requestClose}>{t('dialog.options.close')}</Button>
                 <Button disabled data-pending="true" title={t('dim_style.pending_tip')}>{t('dim_style.help')}</Button>
               </footer>
             </>
@@ -656,10 +807,11 @@ export function DimensionStyleDialog({ onClose }: DimensionStyleDialogProps) {
       ) : null}
       {compareTarget !== null ? (
         <DimensionStyleCompare
+          dialogRef={compareDialogRef}
           styles={styles}
           initialCompare={compareTarget.compare}
           initialWith={compareTarget.with}
-          onClose={() => setCompareTarget(null)}
+          onClose={closeCompare}
         />
       ) : null}
     </>,
