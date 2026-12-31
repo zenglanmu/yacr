@@ -366,7 +366,9 @@ pub(crate) fn created_text_with_a_newline_still_exports_as_mtext() {
     // heuristic must keep promoting it.
     let (bytes, report) = export_text_as("AcDbText", "LINE1\nLINE2", None);
     match &read_entities(&bytes)[0] {
-        EntityType::MText(mtext) => assert_eq!(mtext.value, "LINE1\\PLINE2"),
+        // acadrust 0.7.0 writes the line break as the stream-level newline
+        // encoding and reads it back as a newline, not as the \\P escape.
+        EntityType::MText(mtext) => assert_eq!(mtext.value, "LINE1\nLINE2"),
         other => panic!("expected MTEXT, got {other:?}"),
     }
     assert_eq!(report.counts.converted, 1);

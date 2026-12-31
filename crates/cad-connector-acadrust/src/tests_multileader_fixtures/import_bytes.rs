@@ -46,7 +46,7 @@ pub(crate) fn adversarial_style(doc: &mut CadDocument) -> AcadHandle {
     style.arrowhead_size = 0.2;
     style.text_height = 0.25;
     doc.objects
-        .insert(handle, AcadObjectType::MultiLeaderStyle(style));
+        .insert(handle, AcadObjectType::MultiLeaderStyle(Box::new(style)));
     handle
 }
 /// A two-root, three-line source whose entity-level attachment direction (`271`)

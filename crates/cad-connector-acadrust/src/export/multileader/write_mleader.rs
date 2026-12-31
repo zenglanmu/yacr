@@ -54,7 +54,7 @@ pub(crate) fn write_mleader_styles(
         record.handle = handle;
         record.owner_handle = dictionary;
         doc.objects
-            .insert(handle, ObjectType::MultiLeaderStyle(record));
+            .insert(handle, ObjectType::MultiLeaderStyle(Box::new(record)));
     }
 }
 
@@ -334,7 +334,7 @@ pub(crate) fn ensure_style_record(
                 .or_else(|| style_dictionary(doc))
                 .unwrap_or(Handle::NULL);
             let mut record = match doc.objects.get(&handle) {
-                Some(ObjectType::MultiLeaderStyle(existing)) => existing.clone(),
+                Some(ObjectType::MultiLeaderStyle(existing)) => existing.as_ref().clone(),
                 _ => style_record(style_name, geometry, text_style_handle),
             };
             if let Some(stored) = database.mleader_style_by_name(style_name) {
@@ -360,7 +360,7 @@ pub(crate) fn ensure_style_record(
             record.handle = handle;
             record.owner_handle = owner;
             doc.objects
-                .insert(handle, ObjectType::MultiLeaderStyle(record));
+                .insert(handle, ObjectType::MultiLeaderStyle(Box::new(record)));
             handle
         }
         None => {
@@ -383,7 +383,7 @@ pub(crate) fn ensure_style_record(
                 }
             }
             doc.objects
-                .insert(handle, ObjectType::MultiLeaderStyle(record));
+                .insert(handle, ObjectType::MultiLeaderStyle(Box::new(record)));
             handle
         }
     };

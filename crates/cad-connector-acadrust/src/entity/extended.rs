@@ -207,7 +207,8 @@ impl<'a> ImporterBuilder<'a> {
             ExtendedEntityData::Arch(d) => arch_semantics(x.class_name(), d),
             // No display path by design, or content that is not loaded from a
             // drawing file: kept explicit Opaque/Unverified rather than faked.
-            ExtendedEntityData::Camera { .. }
+            ExtendedEntityData::Aec(_)
+            | ExtendedEntityData::Camera { .. }
             | ExtendedEntityData::DynamicBlock(_)
             | ExtendedEntityData::CoordinationModel(_)
             | ExtendedEntityData::OleFrame(_)
@@ -295,7 +296,7 @@ fn rtext_unhandled_flags(flags: i16) -> Vec<String> {
 /// is reported by name instead of being faked.
 fn arch_semantics(
     class_name: &str,
-    data: &acadrust::classes::arch::ArchEntityData,
+    data: &acadrust::classes::ToolsetEntity,
 ) -> (SemanticGeometry, Completeness) {
     // Native straight-wall parameters are authored geometry, unlike the
     // proxy-graphics preview profile, so they win when present.
@@ -356,9 +357,9 @@ fn arch_semantics(
 /// when acadrust cannot build a finite outline (degenerate baseline, non-positive
 /// thickness, non-finite coordinates).
 pub(crate) fn wall_footprint(
-    geometry: &acadrust::classes::arch::StraightWallGeometry,
+    geometry: &acadrust::classes::aec::arch::StraightWallGeometry,
 ) -> Option<Vec<Point3>> {
-    let outline = acadrust::classes::arch::continuous_wall_outline(
+    let outline = acadrust::classes::aec::arch::continuous_wall_outline(
         &[geometry.start, geometry.end],
         geometry.width,
     )?;
@@ -382,7 +383,7 @@ pub(crate) fn wall_footprint(
 #[cfg(test)]
 impl<'a> ImporterBuilder<'a> {
     pub(crate) fn wall_footprint_for_test(
-        geometry: &acadrust::classes::arch::StraightWallGeometry,
+        geometry: &acadrust::classes::aec::arch::StraightWallGeometry,
     ) -> Option<Vec<Point3>> {
         wall_footprint(geometry)
     }

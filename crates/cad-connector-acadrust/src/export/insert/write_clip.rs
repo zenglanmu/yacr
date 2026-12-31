@@ -22,9 +22,10 @@ pub(crate) fn write_clip(
 ) -> Result<(Handle, Option<String>), String> {
     if !clip.inside {
         return Err(
-            "the stored clip is inverted (XCLIP INVERT), and AcDbSpatialFilter as modelled and \
-             written (groups 70/10/20/210/11/71/72/73/40/41) has no clip-mode field, so an \
-             inverted boundary cannot be told apart from an inside one"
+            "the stored clip is inverted (XCLIP INVERT); acadrust 0.7.0 can write the \
+             ACAD_INVERTEDCLIP_ROUNDTRIP record, but the stored model keeps only the drawn \
+             boundary, not the complement polygon the filter's boundary points must hold, so \
+             the inverted clip cannot be written faithfully"
                 .into(),
         );
     }
@@ -97,7 +98,7 @@ pub(crate) fn write_clip(
     doc.objects
         .insert(filter_handle, ObjectType::Dictionary(filter));
     doc.objects
-        .insert(spatial_handle, ObjectType::SpatialFilter(spatial));
+        .insert(spatial_handle, ObjectType::SpatialFilter(Box::new(spatial)));
     Ok((xdict_handle, depth_loss))
 }
 /// Convert a stored block-local depth band into the WCS distances the filter

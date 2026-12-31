@@ -195,7 +195,7 @@ fn synthetic_dxf_with_standalone_plot_settings_page(
     settings.current_style_sheet = style_sheet.into();
     doc.objects.insert(
         settings.handle,
-        acadrust::objects::ObjectType::PlotSettings(settings),
+        acadrust::objects::ObjectType::PlotSettings(Box::new(settings)),
     );
     acadrust::DxfWriter::new(&doc)
         .write_to_vec()

@@ -55,6 +55,10 @@ $LIMMAX
  20
 0.0
   9
+$LIMCHECK
+ 70
+     0
+  9
 $ORTHOMODE
  70
      0
@@ -115,6 +119,14 @@ $CHAMFERB
  40
 0.0
   9
+$CHAMFERC
+ 40
+0.0
+  9
+$CHAMFERD
+ 40
+0.0
+  9
 $SKETCHINC
  40
 0.1
@@ -131,6 +143,14 @@ $CMLSTYLE
   2
 Standard
   9
+$CMLJUST
+ 70
+     0
+  9
+$CMLSCALE
+ 40
+1.0
+  9
 $CLAYER
   8
 0
@@ -146,6 +166,10 @@ $CECOLOR
 $CELWEIGHT
 370
     -1
+  9
+$CEPSNTYPE
+380
+     0
   9
 $CELTSCALE
  40
@@ -174,6 +198,10 @@ $AUNITS
 $AUPREC
  70
      0
+  9
+$MENU
+  1
+
   9
 $ANGBASE
  50
@@ -511,6 +539,14 @@ $SHOWHIST
 280
 1
   9
+$STEPSPERSEC
+ 40
+2.0
+  9
+$STEPSIZE
+ 40
+6.0
+  9
 $3DDWFPREC
  40
 2.0
@@ -627,13 +663,217 @@ $TILEMODE
  70
      1
   9
+$PINSBASE
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  9
 $PLIMCHECK
  70
      0
   9
+$PEXTMIN
+ 10
+1.0000000000000000e20
+ 20
+1.0000000000000000e20
+ 30
+1.0000000000000000e20
+  9
+$PEXTMAX
+ 10
+-1.0000000000000000e20
+ 20
+-1.0000000000000000e20
+ 30
+-1.0000000000000000e20
+  9
+$PLIMMIN
+ 10
+0.0
+ 20
+0.0
+  9
+$PLIMMAX
+ 10
+0.0
+ 20
+0.0
+  9
 $VISRETAIN
  70
      1
+  9
+$DIMASO
+ 70
+     1
+  9
+$DIMSHO
+ 70
+     1
+  9
+$USRTIMER
+ 70
+     1
+  9
+$TDUSRTIMER
+ 40
+0.0
+  9
+$SHADEDGE
+ 70
+     3
+  9
+$SHADEDIF
+ 70
+    70
+  9
+$TREEDEPTH
+ 70
+  3020
+  9
+$PROXYGRAPHICS
+ 70
+     1
+  9
+$UCSORTHOVIEW
+ 70
+     0
+  9
+$PUCSORTHOVIEW
+ 70
+     0
+  9
+$ENDCAPS
+280
+     0
+  9
+$JOINSTYLE
+280
+     0
+  9
+$PSVPSCALE
+ 40
+0.0
+  9
+$EXTNAMES
+290
+     1
+  9
+$OLESTARTUP
+290
+     0
+  9
+$XEDIT
+290
+     1
+  9
+$STYLESHEET
+  1
+
+  9
+$SORTENTS
+280
+   127
+  9
+$INDEXCTL
+280
+     0
+  9
+$HIDETEXT
+280
+     1
+  9
+$HALOGAP
+280
+     0
+  9
+$OBSCOLOR
+ 70
+   257
+  9
+$INTERSECTIONCOLOR
+ 70
+   257
+  9
+$OBSLTYPE
+280
+     0
+  9
+$INTERSECTIONDISPLAY
+280
+     0
+  9
+$DIMASSOC
+280
+     2
+  9
+$PROJECTNAME
+  1
+
+  9
+$LENSLENGTH
+ 40
+50.0
+  9
+$CAMERAHEIGHT
+ 40
+0.0
+  9
+$LOFTANG1
+ 40
+1.5707963267948966
+  9
+$LOFTANG2
+ 40
+1.5707963267948966
+  9
+$LOFTMAG1
+ 40
+0.0
+  9
+$LOFTMAG2
+ 40
+0.0
+  9
+$LATITUDE
+ 40
+37.795
+  9
+$LONGITUDE
+ 40
+-122.394
+  9
+$NORTHDIRECTION
+ 40
+0.0
+  9
+$SHADOWPLANELOCATION
+ 40
+0.0
+  9
+$CAMERADISPLAY
+290
+     0
+  9
+$LOFTPARAM
+ 70
+     7
+  9
+$LOFTNORMALS
+280
+     1
+  9
+$TIMEZONE
+ 70
+ -8000
+  9
+$CSHADOW
+280
+     0
   9
 $PSTYLEMODE
 290
@@ -680,6 +920,30 @@ $UCSXDIR
 0.0
   9
 $UCSYDIR
+ 10
+0.0
+ 20
+1.0
+ 30
+0.0
+  9
+$PUCSORG
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  9
+$PUCSXDIR
+ 10
+1.0
+ 20
+0.0
+ 30
+0.0
+  9
+$PUCSYDIR
  10
 0.0
  20
@@ -1159,7 +1423,7 @@ ObjectDBX Classes
   0
 CLASS
   1
-ACDBPOINTCLOUD
+POINTCLOUD
   2
 AcDbPointCloud
   3
@@ -1175,7 +1439,7 @@ AcDbPointCloudObj
   0
 CLASS
   1
-ACDBPOINTCLOUDEX
+POINTCLOUDEX
   2
 AcDbPointCloudEx
   3
@@ -1710,6 +1974,54 @@ AcDbAssocAsmBodyActionParam
 ObjectDBX Classes
  90
      0
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+ACDBASSOCTRIMMINGPATHACTIONPARAM
+  2
+AcDbAssocTrimmingPathActionParam
+  3
+ObjectDBX Classes
+ 90
+  1025
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+ACDBASSOCTRIMMINGBODYACTIONPARAM
+  2
+AcDbAssocTrimmingBodyActionParam
+  3
+ObjectDBX Classes
+ 90
+  1025
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+ACDBASSOCIMPLIEDSURFACEORSOLIACTIONBODY
+  2
+AcDbAssocImpliedSurfaceOrSolidActionBody
+  3
+ObjectDBX Classes
+ 90
+  1025
  91
      0
 280
@@ -2362,6 +2674,38 @@ CLASS
 ACSH_SPHERE_CLASS
   2
 AcDbShSphere
+  3
+ObjectDBX Classes
+ 90
+     0
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+ACSH_SUBENT_COLOR_CLASS
+  2
+AcDbShSubentColor
+  3
+ObjectDBX Classes
+ 90
+     0
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
+ACSH_SUBENT_MATERIAL_CLASS
+  2
+AcDbShSubentMaterial
   3
 ObjectDBX Classes
  90
@@ -3255,6 +3599,22 @@ ObjectDBX Classes
   0
 CLASS
   1
+VLO-VL
+  2
+vlo_VL
+  3
+VL|AutoLISP based application
+ 90
+   129
+ 91
+     0
+280
+0
+281
+0
+  0
+CLASS
+  1
 PARTIAL_VIEWING_INDEX
   2
 OdDbPartialViewingIndex
@@ -3623,7 +3983,7 @@ SCENEOE
   0
 CLASS
   1
-ACDBPOINTCLOUDDEF
+POINTCLOUDDEF
   2
 AcDbPointCloudDef
   3
@@ -3639,7 +3999,7 @@ AcDbPointCloudObj
   0
 CLASS
   1
-ACDBPOINTCLOUDDEF_EX
+POINTCLOUDDEFEX
   2
 AcDbPointCloudDefEx
   3
@@ -3655,7 +4015,7 @@ AcDbPointCloudObj
   0
 CLASS
   1
-ACDBPOINTCLOUDDEF_REACTOR
+POINTCLOUDDEF_REACTOR
   2
 AcDbPointCloudDefReactor
   3
@@ -3671,7 +4031,7 @@ AcDbPointCloudObj
   0
 CLASS
   1
-ACDBPOINTCLOUDDEF_REACTOR_EX
+POINTCLOUDDEF_REACTOR_EX
   2
 AcDbPointCloudDefReactorEx
   3
@@ -3687,7 +4047,7 @@ AcDbPointCloudObj
   0
 CLASS
   1
-ACDBPOINTCLOUDCOLORMAP
+POINTCLOUDCOLORMAP
   2
 AcDbPointCloudColorMap
   3
@@ -3785,17 +4145,17 @@ CLASS
   1
 GEOMAPIMAGE
   2
-AcDbGeomapImage
+AcDbGeoMap
   3
-ObjectDBX Classes
+AcGeolocationObj
  90
-     0
+     1
  91
      0
 280
 0
 281
-0
+1
   0
 CLASS
   1
@@ -4279,7 +4639,7 @@ ObjectDBX Classes
   0
 CLASS
   1
-ACDB_RADIMLGOBJECTCONTEXTDATA_CLASS
+ACDB_RADIMLRGOBJECTCONTEXTDATA_CLASS
   2
 AcDbRadialDimensionLargeObjectContextData
   3
@@ -5349,11 +5709,11 @@ Standard
  41
 0.18
  42
-0.625
+0.0625
  43
-3.75
+0.38
  44
-1.25
+0.18
  45
 0.0
  46
@@ -5377,33 +5737,33 @@ Standard
 146
 1.0
 147
-0.625
+0.09
  71
      0
  72
      0
  73
-     0
+     1
  74
-     0
+     1
  75
      0
  76
      0
  77
-     1
+     0
  78
-     8
+     0
  79
      0
 170
      0
 171
-     3
+     2
 172
      0
 173
-     1
+     0
 174
      0
 175
@@ -5417,13 +5777,13 @@ Standard
 179
      0
 271
-     2
+     4
 272
-     2
+     4
 273
      2
 274
-     3
+     2
 275
      0
 276
@@ -5441,9 +5801,9 @@ Standard
 282
      0
 283
-     0
+     1
 284
-     8
+     0
 285
      0
 286

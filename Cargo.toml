@@ -109,7 +109,7 @@ cad-platform = { path = "crates/cad-platform" }
 cad-diagnostics = { path = "crates/cad-diagnostics" }
 
 # Integration candidates only: not linked or validated by the scaffold.
-acadrust = { version = "0.6.9", features = ["serde", "import"] }
+acadrust = { version = "0.7.0", features = ["serde", "import", "arch"] }
 wgpu = "=30.0.2"
 glam = { version = "0.34", features = ["serde", "bytemuck"] }
 serde = { version = "1", features = ["derive"] }

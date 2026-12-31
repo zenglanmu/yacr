@@ -60,7 +60,7 @@ impl<'a> ImporterBuilder<'a> {
             .table_style_handle
             .and_then(|handle| self.acad.objects.get(&handle))
             .and_then(|object| match object {
-                acadrust::objects::ObjectType::TableStyle(style) => Some(style),
+                acadrust::objects::ObjectType::TableStyle(style) => Some(style.as_ref()),
                 _ => None,
             });
         let snapshot = table_style_snapshot(table_style);
@@ -564,7 +564,7 @@ fn table_content_for<'a>(
         })
         .and_then(|handle| acad.objects.get(&handle))
         .and_then(|object| match object {
-            ObjectType::TableContent(content) => Some(content),
+            ObjectType::TableContent(content) => Some(content.as_ref()),
             _ => None,
         });
     linked.or_else(|| {
@@ -573,7 +573,7 @@ fn table_content_for<'a>(
                 if !table.common.handle.is_null()
                     && content.common.owner_handle == table.common.handle =>
             {
-                Some(content)
+                Some(content.as_ref())
             }
             _ => None,
         })

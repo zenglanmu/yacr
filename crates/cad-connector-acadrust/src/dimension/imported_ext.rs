@@ -139,11 +139,34 @@ impl ImporterBuilder<'_> {
     /// `Standard` when the table entry is missing. The text style identity is
     /// resolved here so the domain synthesis never reaches back into the
     /// builder.
-    pub(super) fn dim_style_values(&self, name: &str) -> DimensionStyleValues {
-        let text_style_name = self.dim_text_style(name);
+    pub(super) fn dim_style_values(
+        &self,
+        name: &str,
+        xdata: Option<&acadrust::xdata::ExtendedData>,
+    ) -> DimensionStyleValues {
+        // acadrust 0.7.0 applies the entity's DSTYLE extended data
+        // (DimStyle::with_overrides) and resolves DIMTXSTY's text style handle;
+        // before it, an entity-level override was invisible here.
+        let effective = match (self.acad.dim_styles.get(name), xdata) {
+            (Some(style), Some(xdata)) => {
+                Some(self.acad.dim_style_in_effect(style, xdata))
+            }
+            (Some(style), None) => Some(style.clone()),
+            (None, _) => None,
+        };
+        let text_style_name = effective
+            .as_ref()
+            .map(|style| {
+                if !style.dimtxsty.is_empty() {
+                    return style.dimtxsty.clone();
+                }
+                self.text_style_name_for_handle(style.dimtxsty_handle)
+                    .unwrap_or_else(|| "Standard".to_string())
+            })
+            .unwrap_or_else(|| "Standard".to_string());
         let text_style = self.style_id(&text_style_name);
         let text_font = self.style_font(&text_style_name);
-        let entry = match self.acad.dim_styles.get(name) {
+        let entry = match effective.as_ref() {
             Some(style) => db_dim_style(
                 style,
                 DimStyleId(0),

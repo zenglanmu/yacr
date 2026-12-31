@@ -160,10 +160,10 @@ impl<'a> ImporterBuilder<'a> {
         let cell_set: BTreeSet<u64> = cell_handles.iter().map(|handle| handle.value()).collect();
         let mut malformed: BTreeSet<String> = BTreeSet::new();
         let mut unknown: BTreeSet<String> = BTreeSet::new();
-        if listed
-            .iter()
-            .any(|handle| !cell_set.contains(&handle.value()))
-        {
+        if listed.iter().any(|handle| {
+            !cell_set.contains(&handle.value())
+                && !table_content_field_copy(self.acad, *handle)
+        }) {
             malformed.insert("table lists field handles no cell references".to_string());
         }
 

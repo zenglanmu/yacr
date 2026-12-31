@@ -105,6 +105,8 @@ use support::*;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_acadrust_070;
+#[cfg(test)]
 mod tests_constraints;
 #[cfg(test)]
 mod tests_export_constraints;

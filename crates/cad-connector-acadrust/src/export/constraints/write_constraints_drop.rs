@@ -459,7 +459,7 @@ pub(crate) fn write_constraints(
     add_object(
         doc,
         group_handle,
-        AssociativeData::ConstraintGroup(group),
+        AssociativeData::ConstraintGroup(Box::new(group)),
         Handle::NULL,
         "ACDBASSOC2DCONSTRAINTGROUP",
         "AcDbAssoc2dConstraintGroup",

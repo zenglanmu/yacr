@@ -3,11 +3,10 @@ use super::*;
 
 pub(crate) fn arch_entity(
     profiles: Vec<Vec<acadrust::types::Vector3>>,
-) -> acadrust::classes::arch::ArchEntityData {
-    acadrust::classes::arch::ArchEntityData {
+) -> acadrust::classes::ToolsetEntity {
+    acadrust::classes::ToolsetEntity {
         dxf_name: "AEC_WALL".into(),
         cpp_class_name: "AecDbWall".into(),
-        kind: acadrust::classes::arch::ArchKind::Wall,
         profiles,
         dwg_type_code: 0,
         dwg_handle_bits: 0,
@@ -90,12 +89,13 @@ pub(crate) fn wall(
     start: acadrust::Vector3,
     end: acadrust::Vector3,
     width: f64,
-) -> acadrust::classes::arch::StraightWallGeometry {
-    acadrust::classes::arch::StraightWallGeometry {
+) -> acadrust::classes::aec::arch::StraightWallGeometry {
+    acadrust::classes::aec::arch::StraightWallGeometry {
         start,
         end,
         width,
         height: 3.0,
+        justification: 0.5,
     }
 }
 /// Absolute shoelace area of a closed point ring (first point == last).

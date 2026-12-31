@@ -44,6 +44,28 @@ fn owner_of(doc: &acadrust::CadDocument, handle: acadrust::Handle) -> Option<aca
     doc.object_owner(handle)
 }
 
+/// Whether a definition is a copy a table content object owns. acadrust 0.7.0
+/// saves a TABLE's cell fields as copies owned by the companion TABLECONTENT
+/// object; those copies mirror the entity's own fields and must not be indexed
+/// as a second `_text` container on the table.
+fn table_content_field_copy(doc: &acadrust::CadDocument, handle: acadrust::Handle) -> bool {
+    let mut current = handle;
+    for _ in 0..8 {
+        let Some(definition) = doc.fields.get(&current) else {
+            return false;
+        };
+        let owner = definition.owner;
+        if matches!(
+            doc.objects.get(&owner),
+            Some(acadrust::objects::ObjectType::TableContent(_))
+        ) {
+            return true;
+        }
+        current = owner;
+    }
+    false
+}
+
 /// Walk a field's owner chain up to the entity (or object) that hosts it.
 fn host_of(doc: &acadrust::CadDocument, field: acadrust::Handle) -> Option<acadrust::Handle> {
     let mut current = field;
@@ -103,6 +125,9 @@ impl FieldIndex {
             }
         }
         for (handle, definition) in definitions {
+            if table_content_field_copy(doc, handle) {
+                continue;
+            }
             let Some(host) = host_of(doc, handle) else {
                 index.unresolved += 1;
                 continue;

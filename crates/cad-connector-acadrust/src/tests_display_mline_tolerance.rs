@@ -422,3 +422,13 @@ fn tolerance_frame_height_reflects_the_line_count() {
     // Width is sized from the widest line, not the whole string.
     assert!((width - (2.0 * 0.62 + 2.0)).abs() < 1e-9, "{width}");
 }
+#[test]
+fn tolerance_without_a_stored_height_uses_the_upstream_fallback() {
+    // acadrust 0.7.0 reports 0 for a file that stores no size; the frame
+    // box matches its own bounding_box fallback (0.18), not an invented 2.5.
+    let tol = acadrust::entities::Tolerance::new();
+    assert_eq!(tol.text_height, 0.0);
+    let (_, width, height) = tolerance_frame(&tol);
+    assert!((height - 0.18 * 1.6).abs() < 1e-9, "{height}");
+    assert!((width - (0.18 * 0.62 + 0.18)).abs() < 1e-9, "{width}");
+}

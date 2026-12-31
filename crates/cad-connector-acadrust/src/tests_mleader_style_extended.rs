@@ -300,7 +300,7 @@ fn source_style_handles_resolve_to_table_names_on_import() {
     style.default_text = "SOURCE".into();
     doc.objects.insert(
         style_handle,
-        acadrust::objects::ObjectType::MultiLeaderStyle(style),
+        acadrust::objects::ObjectType::MultiLeaderStyle(Box::new(style)),
     );
     let bytes = DxfWriter::new(&doc).write_to_vec().expect("write source");
     let imported = import_bytes(&bytes);

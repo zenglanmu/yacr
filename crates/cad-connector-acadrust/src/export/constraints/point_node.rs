@@ -48,7 +48,7 @@ pub(crate) fn geom_dependency(doc: &mut CadDocument, owner: Handle, entity: Hand
     add_object(
         doc,
         handle,
-        AssociativeData::GeomDependency(dependency),
+        AssociativeData::GeomDependency(Box::new(dependency)),
         owner,
         "ACDBASSOCGEOMDEPENDENCY",
         "AcDbAssocGeomDependency",
@@ -71,7 +71,7 @@ pub(crate) fn value_dependency(doc: &mut CadDocument, owner: Handle, value: f64)
     add_object(
         doc,
         handle,
-        AssociativeData::ValueDependency(dependency),
+        AssociativeData::ValueDependency(Box::new(dependency)),
         owner,
         "ACDBASSOCVALUEDEPENDENCY",
         "AcDbAssocValueDependency",

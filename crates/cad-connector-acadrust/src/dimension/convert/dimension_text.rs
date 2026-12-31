@@ -97,7 +97,7 @@ impl ImporterBuilder<'_> {
                 "dimension lies off the world-XY plane; synthesis only handles XY".into(),
             );
         }
-        let style = self.dim_style_values(&base.style_name);
+        let style = self.dim_style_values(&base.style_name, Some(&base.common.extended_data));
         let has_block =
             !base.block_name.is_empty() && self.block_ids.contains_key(&base.block_name);
         if has_block {
@@ -324,19 +324,44 @@ impl ImporterBuilder<'_> {
             completeness =
                 Completeness::Partial(vec!["leader spline path drawn as straight segments".into()]);
         }
-        if l.hookline_enabled {
+        let style = self.dim_style_values(&l.dimension_style, Some(&l.common.extended_data));
+        // acadrust 0.7.0 gives the hook start the leader's own vertices omit:
+        // the last segment ends at it and the hook runs from it to the last
+        // vertex. A spline leader has no hook; a non-positive DIMASZ has no
+        // size to place one, which stays named Partial.
+        let hook_start = l.hookline_start(style.arrow_size);
+        if l.hookline_enabled && hook_start.is_none() && l.path_type != LeaderPathType::Spline {
             completeness = completeness.combine(Completeness::Partial(vec![
-                "leader hookline is not drawn".into(),
+                "leader hookline is not drawn: the dimension style has no positive arrow size"
+                    .into(),
             ]));
         }
+        let mut path = points.clone();
+        let mut hook = None;
+        if let Some(start) = hook_start {
+            let hook_point = p3(start);
+            if path.len() >= 2 {
+                let last_point = points[points.len() - 1];
+                let last_index = path.len() - 1;
+                path[last_index] = hook_point;
+                hook = Some(vec![hook_point, last_point]);
+            }
+        }
         let mut children = vec![SemanticGeometry::Polyline {
-            points: points.clone(),
+            points: path,
             bulges: Vec::new(),
             closed: false,
             width: 0.0,
         }];
+        if let Some(hook) = hook {
+            children.push(SemanticGeometry::Polyline {
+                points: hook,
+                bulges: Vec::new(),
+                closed: false,
+                width: 0.0,
+            });
+        }
         if l.arrow_enabled {
-            let style = self.dim_style_values(&l.dimension_style);
             let outward = cad_geometry::sub(points[0], points[1]);
             if style.arrow_size > 1e-9 && cad_geometry::length(outward) > 1e-9 {
                 children.push(arrowhead(points[0], outward, style.arrow_size));

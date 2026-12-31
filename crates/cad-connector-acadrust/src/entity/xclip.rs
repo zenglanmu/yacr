@@ -32,11 +32,12 @@
 //!
 //! # Declared boundaries
 //!
-//! * **Clip mode.** `AcDbSpatialFilter` as modelled (and as written by ACAD —
-//!   groups 70/10/20/210/11/71/72/73/40/41 only) has no inside/inverted field,
-//!   so every imported clip is stored as inside-mode and the model gap is
-//!   reported once per import (`import.xclip_mode_unmodelled`). An inverted clip
-//!   cannot be distinguished from an inside clip in this build.
+//! * **Clip mode.** acadrust 0.7.0 reads the inverted clip mode from the
+//!   `ACAD_INVERTEDCLIP_ROUNDTRIP` lists in the filter's extension dictionary
+//!   (`CadDocument::inverted_clip`). An inverted clip stores the drawn boundary
+//!   as `BlockClip::vertices` with `inside = false`; a plain clip keeps the
+//!   filter's boundary with `inside = true`. (The export side still refuses an
+//!   inverted clip: the stored complement polygon is not part of `BlockClip`.)
 //! * **Depth planes.** The front/back distances (flags `72`/`73`, groups
 //!   `40`/`41`) are read into `BlockClip` as a block-local `z` band. A filter
 //!   whose normal is not the block's `+Z`, whose inverse transform has no usable
@@ -50,7 +51,7 @@
 use super::*;
 
 use acadrust::objects::{ObjectType, SpatialFilter};
-use acadrust::types::{Handle, Vector3};
+use acadrust::types::{Handle, Vector2, Vector3};
 
 /// Stable importer codes for a clip this build cannot store faithfully.
 pub(crate) mod xclip_reason {
@@ -71,7 +72,8 @@ pub(crate) mod xclip_reason {
     pub const DEPTH_DIRECTION: &str = "import.xclip_depth_direction";
     /// The source pair is non-finite or `front > back`, so it names no band.
     pub const DEPTH_INVALID: &str = "import.xclip_depth_invalid";
-    /// The inside/inverted clip mode is not a field of the source model.
+    /// The inverted-clip round-trip record is malformed (kept for the export
+    /// and older import diagnostics). Inverted clips are now read from it.
     pub const MODE: &str = "import.xclip_mode_unmodelled";
 }
 
@@ -94,8 +96,8 @@ pub(crate) fn read_insert_clip(
     insert: &acadrust::entities::Insert,
 ) -> ReadInsertClip {
     let mut gaps = Vec::new();
-    let filter = match spatial_filter(acad, insert.common.handle) {
-        Ok(Some(filter)) => filter,
+    let (filter_handle, filter) = match spatial_filter(acad, insert.common.handle) {
+        Ok(Some(found)) => found,
         Ok(None) => {
             return ReadInsertClip { clip: None, gaps };
         }
@@ -111,27 +113,35 @@ pub(crate) fn read_insert_clip(
         }
     };
 
+    // An inverted clip stores the boundary the user drew in the round-trip
+    // record; the filter's own boundary points are the polygon that stays (the
+    // complement). `BlockClip` stores the drawn boundary plus the inside flag.
+    let inverted = acad.inverted_clip(filter_handle);
+    let boundary_points: Vec<Vector2> = match &inverted {
+        Some(clip) => clip.boundary.clone(),
+        None => filter.boundary_points.clone(),
+    };
     // No points at all is the "filter object exists, boundary never set" state,
     // which really is no clip.
-    if filter.boundary_points.is_empty() {
+    if boundary_points.is_empty() {
         return ReadInsertClip { clip: None, gaps };
     }
-    if filter.boundary_points.len() < 2 {
+    if boundary_points.len() < 2 {
         gaps.push((
             xclip_reason::ARITY,
             format!(
                 "the clip boundary has {} point(s); a rectangle needs two opposite corners \
                  and a polygon at least three, so no region is stored",
-                filter.boundary_points.len()
+                boundary_points.len()
             ),
         ));
         return ReadInsertClip { clip: None, gaps };
     }
 
-    let mut vertices = Vec::with_capacity(filter.boundary_points.len());
+    let mut vertices = Vec::with_capacity(boundary_points.len());
     let mut min_z = f64::INFINITY;
     let mut max_z = f64::NEG_INFINITY;
-    for point in &filter.boundary_points {
+    for point in &boundary_points {
         let mapped = filter
             .inverse_block_transform
             .transform_point(Vector3::new(point.x, point.y, 0.0));
@@ -162,19 +172,11 @@ pub(crate) fn read_insert_clip(
         ));
     }
     let (front_clip, back_clip) = read_depth(filter, &mut gaps);
-    gaps.push((
-        xclip_reason::MODE,
-        "the source's clip mode (inside/inverted) is not a field of the \
-         AcDbSpatialFilter model (the built-in DWG reader exposes no clip-mode flag), so this \
-         clip is read as an inside clip; an inverted clip cannot be distinguished"
-            .into(),
-    ));
 
     ReadInsertClip {
         clip: Some(BlockClip {
             vertices,
-            // No clip-mode field exists in the source model; see `MODE` above.
-            inside: true,
+            inside: inverted.is_none(),
             visible: filter.display_enabled,
             front_clip,
             back_clip,
@@ -290,7 +292,7 @@ fn read_depth(
 fn spatial_filter(
     acad: &acadrust::CadDocument,
     insert: Handle,
-) -> Result<Option<&SpatialFilter>, &'static str> {
+) -> Result<Option<(Handle, &SpatialFilter)>, &'static str> {
     let Some(xdictionary) = acad.extension_dictionary_handle(insert) else {
         return Ok(None);
     };
@@ -301,7 +303,7 @@ fn spatial_filter(
         return Ok(None);
     };
     match acad.objects.get(&spatial) {
-        Some(ObjectType::SpatialFilter(filter)) => Ok(Some(filter)),
+        Some(ObjectType::SpatialFilter(filter)) => Ok(Some((spatial, filter))),
         Some(other) => Err(class_name(other)),
         None => Ok(None),
     }

@@ -104,7 +104,7 @@ pub(crate) fn synthetic_dynamic_document(
         .insert(param.handle, param.clone());
     doc.objects.insert(
         param.handle,
-        acadrust::objects::ObjectType::BlockVisibilityParameter(param),
+        acadrust::objects::ObjectType::BlockVisibilityParameter(Box::new(param)),
     );
     (doc, block_handle, handles)
 }

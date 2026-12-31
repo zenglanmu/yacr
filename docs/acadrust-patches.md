@@ -1,7 +1,7 @@
 # acadrust 补丁台账（`[patch]` policy）
 
-> **当前状态（2026-12-09 复核）：没有补丁。** 上游 `acadrust` **0.6.9**（`rsproxy` registry，
-> features `serde` + `import`）未被修改，`Cargo.toml` 中没有 `[patch]`。实验性 DWG 导出使用的是
+> **当前状态（2026-12-31 复核）：没有补丁。** 上游 `acadrust` **0.7.0**（`rsproxy` registry，
+> features `serde` + `import` + `arch`）未被修改，`Cargo.toml` 中没有 `[patch]`。实验性 DWG 导出使用的是
 > 上游已有的 `acadrust::DwgWriter`，不是本地补丁。
 
 > 2026-11-09：本轮确认补丁**允许路径**已放宽为“只允许 `acadrust` + 固定版本/rev + 台账登记”，但**不是**强制打补丁；本轮未修改上游，台账仍为空。任何未来补丁必须先在本文件登记再进入 `Cargo.toml`。
@@ -19,7 +19,7 @@
 
 1. **只允许 `acadrust`**：根 `Cargo.toml` 的 patch 表只能是 `[patch.crates-io]`，且其唯一键
    必须是 `acadrust`。任何其它 crate 的 patch 或任何其它 patch 表一律拒绝。
-2. **固定版本/revision**：workspace 依赖仍然钉住一个明确的 `acadrust` 版本（当前 `0.6.9`）；
+2. **固定版本/revision**：workspace 依赖仍然钉住一个明确的 `acadrust` 版本（当前 `0.7.0`）；
    补丁源必须是固定的 git revision 或仓库内固定路径，不跟随浮动分支。
 3. **必须先登记**：存在 `[patch.crates-io] acadrust` 时，`docs/acadrust-patches.md` 必须存在，
    且正文必须包含 workspace 解析出的 `acadrust` 版本字符串。缺失台账或不含该版本 ⇒ 架构门禁
@@ -47,7 +47,7 @@
    [patch.crates-io]
    acadrust = { git = "https://github.com/<owner>/acadrust", rev = "<40-hex>" }
    ```
-   同时在 `docs/acadrust-patches.md` 台账新增一行（含 `0.6.9` / 新版本字符串，门禁会检查）。
+   同时在 `docs/acadrust-patches.md` 台账新增一行（含 `0.7.0` / 新版本字符串，门禁会检查）。
 5. **补测试与证据**：补丁必须有契约测试（优先在 `cad-connector-acadrust` 内，用合成夹具）；跑
    `cargo test -p cad-connector-acadrust --locked`，并如实登记未运行项。
 6. **跑门禁**：`python3 scripts/check-architecture.py`、`cargo check --workspace --all-targets

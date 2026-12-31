@@ -122,7 +122,7 @@ fn written_style(bytes: &[u8], name: &str) -> acadrust::objects::TableStyle {
         .iter()
         .find_map(|(_, object)| match object {
             ObjectType::TableStyle(style) if style.name.eq_ignore_ascii_case(name) => {
-                Some(style.clone())
+                Some(style.as_ref().clone())
             }
             _ => None,
         })
@@ -304,7 +304,7 @@ fn written_table_content(bytes: &[u8]) -> acadrust::entities::Table {
         .objects
         .iter()
         .find_map(|(_, object)| match object {
-            ObjectType::TableContent(content) => Some(content.clone()),
+            ObjectType::TableContent(content) => Some(content.as_ref().clone()),
             _ => None,
         })
         .expect("one TABLECONTENT object")

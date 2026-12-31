@@ -45,7 +45,9 @@ impl ImporterBuilder<'_> {
             .objects
             .values()
             .filter_map(|object| match object {
-                acadrust::objects::ObjectType::MultiLeaderStyle(style) => Some(style.clone()),
+                acadrust::objects::ObjectType::MultiLeaderStyle(style) => {
+                    Some(style.as_ref().clone())
+                }
                 _ => None,
             })
             .filter(|style| !style.name.trim().is_empty())

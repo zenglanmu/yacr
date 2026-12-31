@@ -55,7 +55,7 @@ fn geom_dependency(doc: &mut CadDocument, owner: Handle, entity: Handle) -> Hand
     add_assoc(
         doc,
         handle,
-        AssociativeData::GeomDependency(dependency),
+        AssociativeData::GeomDependency(Box::new(dependency)),
         owner,
         "ACDBASSOCGEOMDEPENDENCY",
         "AcDbAssocGeomDependency",
@@ -79,7 +79,7 @@ fn value_dependency(doc: &mut CadDocument, owner: Handle, value: f64) -> Handle 
     add_assoc(
         doc,
         handle,
-        AssociativeData::ValueDependency(dependency),
+        AssociativeData::ValueDependency(Box::new(dependency)),
         owner,
         "ACDBASSOCVALUEDEPENDENCY",
         "AcDbAssocValueDependency",
@@ -350,7 +350,7 @@ fn fixture_document() -> CadDocument {
     add_assoc(
         &mut doc,
         group_handle,
-        AssociativeData::ConstraintGroup(group),
+        AssociativeData::ConstraintGroup(Box::new(group)),
         Handle::NULL,
         "ACDBASSOC2DCONSTRAINTGROUP",
         "AcDbAssoc2dConstraintGroup",

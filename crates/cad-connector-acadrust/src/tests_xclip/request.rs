@@ -91,7 +91,7 @@ pub(crate) fn clipped_insert_document(
         doc.objects
             .insert(filter_dict_handle, ObjectType::Dictionary(filter_dict));
         doc.objects
-            .insert(spatial_handle, ObjectType::SpatialFilter(filter));
+            .insert(spatial_handle, ObjectType::SpatialFilter(Box::new(filter)));
         insert.common.xdictionary_handle = Some(Handle::new(xdict_handle.value()));
     }
 
@@ -162,12 +162,61 @@ pub(crate) fn xclip_boundary_is_read_into_block_local_space() {
         "two boundary points are the rectangle's opposite corners"
     );
     assert!(clip.visible, "group 71 = 1 is the enabled clip");
-    assert!(clip.inside, "the source model carries no clip-mode field");
+    assert!(clip.inside, "a plain clip is inside-mode");
     assert!(clip.is_active());
     let codes = diagnostic_codes(&drawing);
     assert!(
-        codes.iter().any(|c| c == "import.xclip_mode_unmodelled"),
-        "the model's missing clip-mode field is declared: {codes:?}"
+        !codes.iter().any(|c| c == "import.xclip_mode_unmodelled"),
+        "the clip mode is read, not declared lost: {codes:?}"
+    );
+}
+#[test]
+pub(crate) fn xclip_inverted_clip_reads_the_drawn_boundary_and_inside_false() {
+    // Inverted clips store the complement (the polygon that stays) in the
+    // filter and the drawn boundary (the hole) in the round-trip record.
+    let mut doc = clipped_insert_document(
+        "CLIPPED",
+        [10.0, 20.0],
+        Some((
+            &[
+                [0.0, 0.0],
+                [100.0, 0.0],
+                [100.0, 100.0],
+                [0.0, 100.0],
+                [0.0, 0.0],
+                [2.0, 2.0],
+                [4.0, 2.0],
+                [4.0, 4.0],
+                [2.0, 4.0],
+                [2.0, 2.0],
+            ],
+            true,
+        )),
+    );
+    let spatial_handle = doc
+        .objects
+        .iter()
+        .find_map(|(handle, object)| match object {
+            acadrust::objects::ObjectType::SpatialFilter(_) => Some(*handle),
+            _ => None,
+        })
+        .expect("the fixture's SPATIAL_FILTER");
+    use acadrust::types::Vector2;
+    let hole = [Vector2::new(2.0, 2.0), Vector2::new(4.0, 4.0)];
+    doc.set_inverted_clip(spatial_handle, &hole)
+        .expect("the inverted clip record is written");
+    let drawing = import_document(&doc);
+    let clip = model_insert_clip(&drawing).expect("the inverted clip is imported");
+    assert!(!clip.inside, "an inverted clip keeps inside = false");
+    assert_eq!(
+        clip.vertices,
+        vec![[-8.0, -18.0], [-6.0, -16.0]],
+        "the drawn boundary wins over the stored complement, in block-local space"
+    );
+    let codes = diagnostic_codes(&drawing);
+    assert!(
+        !codes.iter().any(|c| c == "import.xclip_mode_unmodelled"),
+        "the inverted mode is read: {codes:?}"
     );
 }
 #[test]
@@ -343,7 +392,7 @@ pub(crate) fn nested_block_reference_clip_is_stored_on_the_inner_insert() {
     doc.objects
         .insert(filter_dict_handle, ObjectType::Dictionary(filter_dict));
     doc.objects
-        .insert(spatial_handle, ObjectType::SpatialFilter(filter));
+        .insert(spatial_handle, ObjectType::SpatialFilter(Box::new(filter)));
     nested.common.xdictionary_handle = Some(xdict_handle);
     doc.add_entity(EntityType::Insert(nested))
         .expect("add nested insert");

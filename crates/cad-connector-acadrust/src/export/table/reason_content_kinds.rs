@@ -328,7 +328,7 @@ pub(crate) fn ensure_table_style(
     match existing_table_style_handle(doc, &style.name) {
         Some(handle) => {
             let existing = doc.objects.get(&handle).and_then(|object| match object {
-                ObjectType::TableStyle(existing) => Some(existing),
+                ObjectType::TableStyle(existing) => Some(existing.as_ref()),
                 _ => None,
             });
             let matches =
@@ -344,7 +344,8 @@ pub(crate) fn ensure_table_style(
                 record.owner_handle = existing
                     .map(|existing| existing.owner_handle)
                     .unwrap_or(Handle::NULL);
-                doc.objects.insert(handle, ObjectType::TableStyle(record));
+                doc.objects
+                    .insert(handle, ObjectType::TableStyle(Box::new(record)));
                 reasons.push(REASON_STYLE_TEXT_LOSSES.to_string());
             } else if !matches {
                 reasons.push(format!(
@@ -373,7 +374,8 @@ pub(crate) fn ensure_table_style(
                         .into(),
                 ),
             }
-            doc.objects.insert(handle, ObjectType::TableStyle(record));
+            doc.objects
+                .insert(handle, ObjectType::TableStyle(Box::new(record)));
             reasons.push(REASON_STYLE_TEXT_LOSSES.to_string());
             (handle, reasons)
         }

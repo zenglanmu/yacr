@@ -248,10 +248,16 @@ pub(crate) fn viewport_frame_semantics(
 /// at the call site; the signature is unchanged so the dispatch site compiles.
 pub(crate) fn tolerance_frame(t: &acadrust::entities::Tolerance) -> (SemanticGeometry, f64, f64) {
     let origin = p3(t.insertion_point);
+    // acadrust 0.7.0 leaves text_height 0 when the file stores none (every
+    // DXF and every DWG from R2000 on); its own bounding_box falls back to
+    // 0.18 there, so the frame keeps that size instead of inventing a metric
+    // height. The real size is DIMTXT * DIMSCALE of the entity's style (with
+    // DSTYLE overrides); that needs the style lookup this frame-only helper
+    // does not have, so the import reports the size as Partial.
     let height = if t.text_height.is_finite() && t.text_height > 0.0 {
         t.text_height
     } else {
-        2.5
+        0.18
     };
     let lines = t.text_lines();
     let line_count = lines.len().max(1);

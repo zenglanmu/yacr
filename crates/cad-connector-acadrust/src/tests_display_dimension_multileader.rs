@@ -303,7 +303,7 @@ pub(crate) fn mleader_with_style() -> (acadrust::CadDocument, acadrust::entities
     style.landing_gap = 0.05;
     doc.objects.insert(
         handle,
-        acadrust::objects::ObjectType::MultiLeaderStyle(style),
+        acadrust::objects::ObjectType::MultiLeaderStyle(Box::new(style)),
     );
 
     let mut ml = acadrust::entities::MultiLeader::new();

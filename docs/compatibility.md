@@ -798,27 +798,55 @@ P5a 让标注成为一级域实体并迁入两分支导入 + 导出；**P5b** �
 | i18n | P5b **0 新键**；P5c **+9 键** | P5b **无 UI 表面**（无命令/面板/状态投影），诚实计数为**零**（计划里 P5c 行写的 "+ i18n" 指 **P5b**）；**P5c** 新增 9 键：`tool.prompt.dim.{origin_first,origin_second,location_linear,location_aligned,ready}`、`tool.draw.{dimlinear,dimaligned}`、`draw.kind.{dimlinear,dimaligned}` |
 
 
-## acadrust 依赖能力（0.6.9）
+## acadrust 依赖能力（0.7.0）
 
-`acadrust` 已由 0.5.5 → 0.6.3 → 0.6.5 → 0.6.8 → **0.6.9**（features `serde` + `import`，registry `rsproxy`；
+`acadrust` 已由 0.5.5 → 0.6.3 → 0.6.5 → 0.6.8 → 0.6.9 → **0.7.0**（features `serde` + `import` + `arch`，registry `rsproxy`；
 上游代码**未修改**、当前没有 `[patch]`；如确需补丁，只允许 `acadrust` 且必须固定版本/revision 并在
 `docs/acadrust-patches.md` 登记，`scripts/check-architecture.py` 强制该台账——见 ADR-0031）。
 `cad-connector-acadrust` 是唯一消费方；`cad-proxy` 不依赖 acadrust，只消费原始字节。下表为源码核对后的能力增量，「本项目处理」一列说明 yacr 当前的读取/建模，不改变任何
-Unsupported 语义。**0.6.8 → 0.6.9 的差异**单列在表后的「0.6.9 增量」小节（更早的 0.6.5 → 0.6.8
-另列）；只有被我们**实际执行**过的能力才写"已接入/已验证"，其余明确标注"上游已提供、本项目未消费"。
+Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增量」小节（更早的 0.6.8 → 0.6.9、
+0.6.5 → 0.6.8 另列）；只有被我们**实际执行**过的能力才写"已接入/已验证"，其余明确标注"上游已提供、本项目未消费"。
 
 | 能力 | acadrust 0.6.9 | 本项目处理 |
 |---|---|---|
 | STYLE xdata 字体面 | **支持（已类型化）**：`TextStyle.true_type_font` / `true_type_font_flags`；DXF 读 `1001 ACAD`/`1000`，DWG 经 `io/dwg/typeface_eed.rs` 按 APPID 名解析 | 已接入字体解析，链为 `类型化 true_type_font > group 3/4 声明字体 > 字节扫描`（`read_styles` 对 DXF/DWG 统一，DWG 经此通道自动生效）；字节扫描自身仍不覆盖 group 3/4 |
 | LAYOUT `group 72`/`group 73` | **支持**：`read_layout`/`read_plot_settings` 映射到 `Layout.plot_paper_units`/`plot_rotation` | `record_from_layout` 直接读取这两个字段；标准纸名带单位记号时仍优先用纸名（不伪造），仅当文件未声明旋转时才按视口范围推断 |
 | plot-style 解析值 | **不支持**：`PlotSettings` 只有 `current_style_sheet` 与标志，无颜色/线宽/alpha；引用名已类型化（0.6.9 字段集未变；CTB/STB `resolve_lineweight` 的差一修复见增量小节） | 显式 Unsupported：`cad-connector-acadrust::plot` 读取 `current_style_sheet`/`Layout.plot_style_sheet` 与非缺省 shade plot，各产出 `import.plot_style_unsupported`/`import.shade_plot_unsupported` 诊断；颜色/线宽/alpha 仍不应用（`docs/render-order.md`、`docs/plot.md`） |
-| 代理记录 opcode | **不支持（0.6.9 仍未变）**：`proxy_graphics` 在 0.6.9 拆成 `records`/`checked` 子模块并新增校验 API，但记录 opcode 仍只有 FillOff(21, 空 payload)/UnicodeText(36)/Unknown | 显式 Unsupported：仅证据支持的记录被解码，其余保留原字节（`docs/proxy-support.md`） |
+| 代理记录 opcode | **部分（0.7.0 扩充）**：新增 `CheckedProxyGraphics`/`decode_checked`/`encode_checked` 与类型化记录 XLine/Ray/LwPolyline/Mesh/Shell/PlotStyleName/PushClip/PopClip/PushTransform2 等，带字节/条数/变换深度上限；本仓 `cad-proxy` 尚未消费新记录 | 显式 Unsupported 按既有 21/36 证据（`docs/proxy-support.md`）；其余保留原字节并具名 Partial；0.7.0 新记录与 `proxy_graphics_bytes()`/`checked_proxy_graphics()` 数据源切换列为后续项 |
 | DWG xdata（实体/对象） | **部分**：实体 EED 仅在 APPID 句柄经 `document.app_ids` 解析时解码，否则保留 `raw_dwg_eed`。**0.6.8 起对象 EED 可读**：`CadDocument::object_xdata(handle) -> Option<&ExtendedData>` 公开，另有 `set_object_xdata_record`/`remove_object_xdata_record`（0.6.5 的 `document.object_xdata` 字段是 crate-private） | 实体 xdata 仍为显式 Partial（未解码 EED 保留原字节，不猜测）。**对象 EED 已读入报告（2026-11-03）**：`ImportReport.object_xdata: Vec<ObjectXdataApplication>`（按应用名排序、`objects` 为“携带该应用的**对象数**”，同一对象重复记录不重复计数）+ 一条 `xdata.object_ignored` 诊断（最多列 5 个应用名）。**只报告、不应用**到几何/图层/任何导入状态 |
 | DXF 已知实体上的未知码 | **不支持（0.6.9 仍未变）**：未知码不保留；`EntityCommon.raw_record` 在 0.6.9 仍只由 DWG 读取器填充 | 显式 Unsupported；DWG 侧 `raw_record`（可变访问即失效）与 `layer_handle` 本项目仍未使用 |
 | UnknownEntity 原始数据 | 不变（仅 `Entity` trait 形状改变） | 现有 raw 保留路径不变 |
 | **ACAD Architecture（AEC）实体** | **新支持（0.6.8）**：`ExtendedEntityData::Arch(ArchEntityData)`；`classes::arch` 提供 `ArchKind`（wall/door/window/stair/space/…）、**已解码的 `profiles: Vec<Vec<Vector3>>`（世界坐标，取自 proxy-graphics 预览）**、`DecodedAec`（`decode()`：placement/strings/handles）、`straight_wall_geometry()`（仅 AC1032 `AEC_WALL` 的直墙帧）、以及创建/编辑 API | **已接入读取（2026-11-03）**：① **直墙优先用原生参数**——`straight_wall_geometry()`（仅 AC1032 DWG 且类体为直墙参数布局的 `AEC_WALL`）存在时，用 `continuous_wall_outline([start, end], width)` 画**闭合定向轮廓**（矩形足迹），具名声明“高度不画、开洞不切、共享端点不做 miter（每段方头）”；② 否则每个 ≥2 点的 profile 画成**开放折线**（编码记录本身没有闭合标志；首尾重合的开放折线与闭合轮廓渲染等价，不臆造 `closed`），恒 `Partial` 并声明“只有 proxy-graphics 预览轮廓；开洞、3D 体量、类参数与样式对象未建模”；③ 无原生几何且无 profile ⇒ `Opaque` + `Partial` 具名原因。**不消费**创建/编辑/连续墙链级 miter |
 | 导入资源上限 | **新支持（0.6.8）**：`DwgReadOptions` 新增 `max_mesh_faces` / `max_mesh_face_indices` / `max_decompressed_bytes`（默认全 `None`） | **已接入（2026-11-03）**：`ImportLimits` 新增同三字段（`Option<usize>`，默认全 `None`），经 `dwg_read_options()` 逐字传入 DWG 读取器。默认 `None` = acadrust 自身行为，因此**不静默改变**接受/拒绝；宿主设 `Some(n)` 才收紧。**证据边界**：契约测试只证明选项透传，未用带 MESH 的 DWG 验证截断语义 |
 
+
+### 0.6.9 → 0.7.0 增量（源码核对 + 编译/测试，2026-12-31）
+
+升级由 `Cargo.toml`/`Cargo.lock` 完成（`acadrust 0.7.0`，features `serde` + `import` + `arch`；
+无 `[patch]`、未改上游）。`arch` 是必需的：0.7.0 把工具集类放到 feature 之后（默认关闭），并把
+`classes::arch` 移到 `classes::aec::arch`、`classes::arch::ArchEntityData` 改名为
+`classes::ToolsetEntity`。本仓库启用 `arch`（连带 `aec`）后继续读取 ACAD Architecture 实体；其它
+工具集（civil/mep/mechanical/plant/map/raster）不启用，其记录按未知实体/对象原样保留。
+
+| 变更 | acadrust 0.7.0 行为 | 对 yacr 的影响 |
+|---|---|---|
+| **工具集 feature 与模块迁移** | `classes::arch` → `classes::aec::arch`；`ArchEntityData`/`ArchObject` → `ToolsetEntity`/`ToolsetObject`；`ExtendedEntityData`/`ObjectType` 按工具集增变体 | connector 启用 `arch`；`entity/extended.rs` 改路径；`ExtendedEntityData::Aec`（基础 AEC 平台）按既有 `Opaque` 处理 |
+| **大 enum 载荷装箱** | `ObjectType` 的 Layout/PlotSettings/Material/Field/GeoData/TableStyle/MultiLeaderStyle/SpatialFilter 等，`AssociativeData` 的 ConstraintGroup/GeomDependency/ValueDependency，`TableContent` 改 `Box<Table>` | connector 构造处补 `Box::new`，克隆处 `.as_ref().clone()`，表样式/表内容查找 `.as_ref()`；行为不变 |
+| **表字段副本（TABLECONTENT）** | 写出 TABLE 时把单元格字段复制给伴生的 TABLECONTENT 对象，实体的 `field_handles` 指向副本 | 字段索引跳过 TABLECONTENT 拥有的副本，不再误报 `multiple _text field containers` / `table lists field handles no cell references` |
+| **MTEXT 换行写出** | DXF 写出直接写换行（流层编码），不再改写为 `\P`；读回仍是换行 | 既有“新建多行文本 → MTEXT”契约的断言从 `LINE1\\PLINE2` 改为 `LINE1\nLINE2`（更保真） |
+| **TOLERANCE / GDT** | R2000+ 不再臆造 0.18/0.09，`Tolerance::new()` 两个尺寸为 0；`gdt_symbols`/`gdt_shapes` 值修正 | `tolerance_frame` 的 `<=0` 回落从旧的 `2.5` 改为上游 `bounding_box` 同款 `0.18`（避免 0.7.0 把 R2000+ 高度从 0.18 变 2.5）；新增契约测试。未消费 GDT 辅助函数 |
+| **反转 XCLIP** | 新增 `CadDocument::inverted_clip` / `set_inverted_clip` / `clear_inverted_clip`（`ACAD_INVERTEDCLIP_ROUNDTRIP`） | **已接入导入**：反转裁剪存绘制的边界并置 `inside=false`，移除 `import.xclip_mode_unmodelled`；导出仍显式拒绝（缺补集多边形） |
+| **ATTDEF/ATTRIB 单行值 + 预 R2018 放置** | 新增 `single_line_value`；多行合并保留单行值与 MTEXT 推导放置 | 上游导入保真提高；connector 仍按既有文本/属性模型导入（未用 `single_line_value`），列为后续项 |
+| **表格样式行文字角 / 边框线型** | `TableStyle` 行的 `rotation` 与 `TableCellBorder::line_type` 读写 | 上游可往返；域 `TableRowStyle` 尚未建模，仍为 pending 项 |
+| **DSTYLE 覆盖** | `DimStyle::with_overrides` 补 `DIMTXSTY`；新增 `CadDocument::dim_style_in_effect` | **已接入**：`dimension/imported_ext.rs::dim_style_values` 对维度与 LEADER 先 `dim_style_in_effect(style, &entity.common.extended_data)` 再映射；DSTYLE 的 DIMASZ/DIMTXT/DIMGAP/箭头块/文字样式句柄现在生效（`tests_acadrust_070` 覆盖 DIMASZ 覆盖） |
+| **LEADER 钩线起点** | 新增 `Leader::hookline_start(arrow_size)`（最后一段止于钩线起点，钩线连到末顶点；样条无钩线） | **已接入**：`dimension/convert/dimension_text.rs::leader_semantics` 按生效样式的 `DIMASZ` 画路径+钩线两段，缺正箭头尺寸时才保留 Partial 原因；契约测试覆盖表样式值与 DSTYLE 覆盖 |
+| **XREF 保真与辅助** | DXF 保留未加载 xref 的组 71/覆盖位；外部参照应用名保留 `|` 与块；新增 `add_xref_layer`/`add_xref_linetype` | 导入侧自动受益；ATTACH 写出辅助本轮未接入 |
+| **其它自动收益** | R14 hatch 重建为 HATCH；DXF 实体材质组 347；XRecord/FILTER reactors；动态块约束参数属性；XREF/表格/标注/代理/导出多修复 | 导入保真提高，未逐项新增夹具；相关兼容性仍按既有状态标注 |
+| **新 API 未消费** | `model_space_geodata`/`GeoData::georeference`、`GEOMAPIMAGE`、`DwgWriter::encode_records`、`proxy_graphics` 校验增强 | 记录在 `docs/acadrust-upgrade-round53.md`，后续按需接入 |
+
+**导出夹具**：写出器字节再次变化（精度/表内容/对象顺序），已用
+`regenerate_synthetic_acis_cube_dxf` 重写 `fixtures/dxf/synthetic-acis-cube.dxf` 并复核仍是一实体
+立方体、可离散。提交的夹具是合成数据，不是真实 vendor DWG/DXF 证据。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 
@@ -2821,7 +2849,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `PARTIALOAD` | **部分实现（具名拒绝）**：`partiaload.unsupported: no partial layer-index open/load model` | 不写库/不升修订/不入历史 |
 | `SHELL` | **部分实现（具名拒绝）**：`shell.unsupported: the host owns process spawning; this command layer has no OS shell` | 不写库/不升修订/不入历史 |
 | `SECURITYOPTIONS` | **部分实现（具名拒绝）**：`securityoptions.unsupported: no security/executable-trust settings model` | 不写库/不升修订/不入历史 |
-| `XCLIP` | 完整实现 | 真实（display-only）+ **导入/导出双向**：矩形/旋转矩形/任意简单多边形真实裁剪（嵌套取交集）；**裁剪深度** `front/back` 存块局部 z 区间（`None` 逐字节不变），DXF `40`/`41`+`72`/`73` 往返，显示真过滤（跨区间整块保留并具名）；导入解析 `ACAD_FILTER`/`SPATIAL_FILTER` 链（含 `display_enabled`），导出写同一链 ⇒ 导入→导出→再导入边界/`visible`/`inside`/深度相等；`XCLIP CLIPDEPTH` 一条事务/一步撤销 | 声明边界：`INVERT` 无模式字段（按名拒绝）；`40`/`41` 按 z 区间读写、不镜像 AutoCAD 的「back 沿 −normal」约定；跨区间不按深度面切割（2D 优先，逐图元具名）；`CLIP POLY` 对块参照仍是 `CLIP` 的边界 |
+| `XCLIP` | 完整实现 | 真实（display-only）+ **导入/导出双向**：矩形/旋转矩形/任意简单多边形真实裁剪（嵌套取交集）；**裁剪深度** `front/back` 存块局部 z 区间（`None` 逐字节不变），DXF `40`/`41`+`72`/`73` 往返，显示真过滤（跨区间整块保留并具名）；导入解析 `ACAD_FILTER`/`SPATIAL_FILTER` 链（含 `display_enabled`），导出写同一链 ⇒ 导入→导出→再导入边界/`visible`/`inside`/深度相等；**acadrust 0.7.0 起导入读取反转裁剪**（`CadDocument::inverted_clip` → 绘制的边界 + `inside=false`，不再发 `import.xclip_mode_unmodelled`）；`XCLIP CLIPDEPTH` 一条事务/一步撤销 | 声明边界：`INVERT` **导出**仍按名拒绝（`BlockClip` 只存绘制边界，不存 SPATIAL_FILTER 要求的补集多边形；上游已有 `set_inverted_clip` 但无补集几何来源）；`40`/`41` 按 z 区间读写、不镜像 AutoCAD 的「back 沿 −normal」约定；跨区间不按深度面切割（2D 优先，逐图元具名）；`CLIP POLY` 对块参照仍是 `CLIP` 的边界 |
 | `PASTESPEC` | **部分实现（具名拒绝）**：`pastespec.unsupported: clipboard special-paste (OLE/format selection) is not modeled; use PASTECLIP or PASTEBLOCK` | 不写库/不升修订/不入历史 |
 ## Wave 28 边界更新（2026-11-12，官方名收尾：39 条具名拒绝）
 

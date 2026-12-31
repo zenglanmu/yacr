@@ -168,8 +168,10 @@ pub(crate) fn table_style_object_is_resolved_from_objects_by_handle() {
     // A one-row table's row 0 is the **title** row (both row types are shown by
     // default), so the title value set is the one that reaches it.
     style.title_row_style.top_border.is_invisible = true;
-    acad.objects
-        .insert(handle, acadrust::objects::ObjectType::TableStyle(style));
+    acad.objects.insert(
+        handle,
+        acadrust::objects::ObjectType::TableStyle(Box::new(style)),
+    );
 
     let req = make_request();
     let builder = ImporterBuilder::new(&req, &acad, ReadStats::default(), compute_identity(&[]));

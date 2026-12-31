@@ -58,7 +58,7 @@ fn generate_plot_fixture() {
     settings.scale_denominator = 1.0;
     doc.objects.insert(
         settings_handle,
-        acadrust::objects::ObjectType::PlotSettings(settings),
+        acadrust::objects::ObjectType::PlotSettings(Box::new(settings)),
     );
     let bytes = DwgWriter::write_to_vec(&doc).unwrap();
     std::fs::write(&out, &bytes).unwrap();
