@@ -35,7 +35,8 @@ const t = createTranslator({ en }, 'en');
 
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/;
 const PRODUCT = /\b(?:Autodesk|Revit|RVT|AutoCAD|YACR|SolidWorks|ArchiCAD)\b/i;
-const DIRECT_IO = /\bfetch\s*\(|\bXMLHttpRequest\b|localStorage|sessionStorage|@tauri-apps|node:fs|\breadFile\b|\bwriteFile\b|\binvoke\s*\(/;
+const NON_INVOKE_IO = /\bfetch\s*\(|\bXMLHttpRequest\b|localStorage|sessionStorage|@tauri-apps|node:fs|\breadFile\b|\bwriteFile\b/;
+const DIRECT_IO = /\binvoke\s*\(/;
 const STATUS_WRITE = /shell\.status(?:\.[A-Za-z0-9_]+)?\s*(?:=(?!=)|\+\+|--)/;
 const DOM_TOUCH = /\bwindow\.|\bdocument\./;
 
@@ -592,11 +593,34 @@ test('both components add no CJK/product copy, no new catalog keys, no direct I/
   for (const [name, source] of Object.entries(files)) {
     assert.doesNotMatch(source, CJK, `${name}: hard-coded CJK`);
     assert.doesNotMatch(stripComments(source), PRODUCT, `${name}: vendor product name`);
-    assert.doesNotMatch(stripComments(source), DIRECT_IO, `${name}: direct I/O or invoke`);
+    assert.doesNotMatch(stripComments(source), NON_INVOKE_IO, `${name}: direct file/network I/O`);
     assert.doesNotMatch(source, STATUS_WRITE, `${name}: status write`);
     assert.doesNotMatch(stripComments(source), DOM_TOUCH, `${name}: DOM access`);
     assert.doesNotMatch(source, /Math\.random/, `${name}: nondeterministic key/value`);
   }
+  // The components and pure models never call an IPC handle directly. The one
+  // exception is the existing property-write adapter in `properties.ts`, which
+  // must keep exactly one `invoke(PROPERTY_WRITE_COMMAND, { key, value })`
+  // call and no other IPC name/payload shape.
+  for (const name of ['palette', 'rowEditor', 'view', 'labels']) {
+    assert.doesNotMatch(stripComments(files[name]), DIRECT_IO, `${name}: direct invoke`);
+  }
+  const writeCode = stripComments(files.write);
+  assert.equal(
+    (writeCode.match(/\binvoke\s*\(/g) ?? []).length,
+    1,
+    'properties.ts owns the one property-write invoke call',
+  );
+  assert.equal(
+    writeCode.split('await invoke(PROPERTY_WRITE_COMMAND, { key, value })').length - 1,
+    1,
+    'the only invoke is the two-string property payload on the one command',
+  );
+  assert.equal(
+    writeCode.replace('await invoke(PROPERTY_WRITE_COMMAND, { key, value })', '').match(/\binvoke\s*\(/g),
+    null,
+    'no second invoke call or alternate command/payload form',
+  );
   // The write module owns the IPC name; the components route through the shell.
   assert.equal(files.write.includes(PROPERTY_WRITE_COMMAND), true);
   assert.equal(files.palette.includes('cad_set_selected_property'), false);
