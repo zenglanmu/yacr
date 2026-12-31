@@ -83,24 +83,35 @@ pub(crate) fn parse_mullion_h_argument(
 }
 
 /// Parse one `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion>
-/// <depth> [PANEL <thickness>]` line.
+/// <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]` line.
 ///
-/// Exactly eight signed decimals, followed optionally by the ASCII
-/// case-insensitive `PANEL` keyword and one signed decimal thickness. A
-/// missing token, a non-numeric token, a `PANEL` without a value, a second
+/// Eight signed decimals, optionally followed in that fixed order by the
+/// ASCII case-insensitive `PANEL` keyword with one signed decimal thickness,
+/// then optional `XPOS` and `ZPOS` groups of one or more signed decimal
+/// grid-line positions each. Every value uses `parse_signed_decimal`, so zero
+/// and negative positions pass through unchanged as `x_positions`/
+/// `z_positions` (the host validates range, increasing order and count). A
+/// control character, a missing token, a non-numeric token, a keyword without
+/// a value, a keyword used as a value, a duplicate/out-of-order/unknown
 /// keyword or any other extra token reports `curtaingrid.payload`. The host
 /// owns the coordinate/positive-size bounds (`curtaingrid.x/y/z/size`), the
-/// positive thickness bound (`curtaingrid.panel`) and the frame cap
-/// (`curtaingrid.count`), so a zero/negative thickness token is passed through
-/// as `panel: Some(value)`; there is no name token.
+/// positive thickness bound (`curtaingrid.panel`), the explicit position
+/// bounds/order/count (`curtaingrid.positions`) and the frame cap
+/// (`curtaingrid.count`), so a zero/negative thickness token is passed
+/// through as `panel: Some(value)`; there is no name token.
 pub(crate) fn parse_curtaingrid_argument(
     argument: &str,
     text: &str,
 ) -> Result<CommandPayload, String> {
-    let parts: Vec<&str> = argument.split_whitespace().collect();
-    if parts.len() != 8 && parts.len() != 10 {
+    if argument.chars().any(char::is_control) {
         return Err(format!(
-            "curtaingrid.payload: CURTAINGRID takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth> [PANEL <thickness>]; got {text}"
+            "curtaingrid.payload: control characters are not allowed: {text}"
+        ));
+    }
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() < 8 {
+        return Err(format!(
+            "curtaingrid.payload: CURTAINGRID takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]; got {text}"
         ));
     }
     let mut values = [0.0f64; 8];
@@ -113,24 +124,92 @@ pub(crate) fn parse_curtaingrid_argument(
             )
         })?;
     }
-    let panel = if parts.len() == 10 {
-        if !parts[8].eq_ignore_ascii_case("PANEL") {
-            return Err(format!(
-                "curtaingrid.payload: expected PANEL after the eighth value, got: {}",
-                parts[8]
-            ));
+    let keyword = |token: &str| -> &'static str {
+        if token.eq_ignore_ascii_case("PANEL") {
+            "PANEL"
+        } else if token.eq_ignore_ascii_case("XPOS") {
+            "XPOS"
+        } else if token.eq_ignore_ascii_case("ZPOS") {
+            "ZPOS"
+        } else {
+            ""
         }
-        Some(
-            super::super::commands::parse_signed_decimal(parts[9]).ok_or_else(|| {
-                format!(
-                    "curtaingrid.payload: panel thickness is not a number: {}",
-                    parts[9]
-                )
-            })?,
-        )
-    } else {
-        None
     };
+    let decimal = |index: usize| -> Result<f64, String> {
+        super::super::commands::parse_signed_decimal(parts[index]).ok_or_else(|| {
+            format!(
+                "curtaingrid.payload: value is not a number: {}",
+                parts[index]
+            )
+        })
+    };
+    let mut panel = None;
+    let mut x_positions = Vec::new();
+    let mut z_positions = Vec::new();
+    let mut index = 8;
+    while index < parts.len() {
+        let token = parts[index];
+        match keyword(token) {
+            "PANEL" => {
+                if panel.is_some() || !x_positions.is_empty() || !z_positions.is_empty() {
+                    return Err(format!(
+                        "curtaingrid.payload: PANEL must appear once before XPOS/ZPOS, got: {token}"
+                    ));
+                }
+                index += 1;
+                let value = *parts.get(index).ok_or_else(|| {
+                    format!("curtaingrid.payload: PANEL requires a thickness value: {text}")
+                })?;
+                panel = Some(
+                    super::super::commands::parse_signed_decimal(value).ok_or_else(|| {
+                        format!("curtaingrid.payload: panel thickness is not a number: {value}")
+                    })?,
+                );
+                index += 1;
+            }
+            "XPOS" => {
+                if !x_positions.is_empty() || !z_positions.is_empty() {
+                    return Err(format!(
+                        "curtaingrid.payload: XPOS must appear once before ZPOS, got: {token}"
+                    ));
+                }
+                index += 1;
+                let start = index;
+                while index < parts.len() && keyword(parts[index]).is_empty() {
+                    x_positions.push(decimal(index)?);
+                    index += 1;
+                }
+                if index == start {
+                    return Err(format!(
+                        "curtaingrid.payload: XPOS requires at least one position: {text}"
+                    ));
+                }
+            }
+            "ZPOS" => {
+                if !z_positions.is_empty() {
+                    return Err(format!(
+                        "curtaingrid.payload: ZPOS must appear once, got: {token}"
+                    ));
+                }
+                index += 1;
+                let start = index;
+                while index < parts.len() && keyword(parts[index]).is_empty() {
+                    z_positions.push(decimal(index)?);
+                    index += 1;
+                }
+                if index == start {
+                    return Err(format!(
+                        "curtaingrid.payload: ZPOS requires at least one position: {text}"
+                    ));
+                }
+            }
+            _ => {
+                return Err(format!(
+                    "curtaingrid.payload: expected PANEL, XPOS or ZPOS after the eighth value, got: {token}"
+                ));
+            }
+        }
+    }
     Ok(CommandPayload::Architecture(ArchCommand::CurtainGrid(
         CurtainGridInput {
             x: values[0],
@@ -142,6 +221,8 @@ pub(crate) fn parse_curtaingrid_argument(
             mullion: values[6],
             depth: values[7],
             panel,
+            x_positions,
+            z_positions,
         },
     )))
 }
@@ -166,7 +247,8 @@ impl super::super::CadSession {
     }
 
     /// Apply one typed `CURTAINGRID <x> <y> <z> <width> <height> <spacing>
-    /// <mullion> <depth> [PANEL <thickness>]` line.
+    /// <mullion> <depth> [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`
+    /// line.
     pub(crate) fn curtaingrid_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_curtaingrid_argument(argument, text) {
             Ok(payload) => {

@@ -1,14 +1,17 @@
-//! Round-45/47 BIM typed line:
+//! Round-45/47/48 BIM typed line:
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-//! [PANEL <thickness>]`.
+//! [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`.
 //!
-//! Exactly eight finite signed decimals, optionally followed by the
-//! case-insensitive `PANEL` keyword and one finite signed decimal thickness
-//! (the same `parse_signed_decimal` shape `MULLION`/`MULLIONH` use: no
-//! exponent, no bare `.`/`5.`); there is no name token. The host owns the
-//! coordinate/positive-size bounds (`curtaingrid.x/y/z/size`), the positive
-//! panel thickness bound (`curtaingrid.panel`), the payload shape
-//! (`curtaingrid.payload`) and the frame cap (`curtaingrid.count`).
+//! Eight finite signed decimals, optionally followed in that fixed order by
+//! the case-insensitive `PANEL` keyword with one finite signed decimal
+//! thickness, then optional `XPOS` and `ZPOS` groups of one or more finite
+//! signed decimal grid-line positions (the same `parse_signed_decimal` shape
+//! `MULLION`/`MULLIONH` use: no exponent, no bare `.`/`5.`); there is no name
+//! token. The host owns the coordinate/positive-size bounds
+//! (`curtaingrid.x/y/z/size`), the positive panel thickness bound
+//! (`curtaingrid.panel`), the position bounds/order/count
+//! (`curtaingrid.positions`), the payload shape (`curtaingrid.payload`) and
+//! the frame cap (`curtaingrid.count`).
 
 #![allow(unused_imports, unused_macros)]
 use super::super::super::*;
@@ -35,7 +38,7 @@ fn refusal(result: Result<CommandPayload, String>, context: &str) -> String {
     }
 }
 
-fn curtaingrid(
+fn curtaingrid_full(
     x: f64,
     y: f64,
     z: f64,
@@ -45,6 +48,8 @@ fn curtaingrid(
     mullion: f64,
     depth: f64,
     panel: Option<f64>,
+    x_positions: Vec<f64>,
+    z_positions: Vec<f64>,
 ) -> ArchCommand {
     ArchCommand::CurtainGrid(CurtainGridInput {
         x,
@@ -56,7 +61,86 @@ fn curtaingrid(
         mullion,
         depth,
         panel,
+        x_positions,
+        z_positions,
     })
+}
+
+fn curtaingrid(
+    x: f64,
+    y: f64,
+    z: f64,
+    width: f64,
+    height: f64,
+    spacing: f64,
+    mullion: f64,
+    depth: f64,
+    panel: Option<f64>,
+) -> ArchCommand {
+    curtaingrid_full(
+        x,
+        y,
+        z,
+        width,
+        height,
+        spacing,
+        mullion,
+        depth,
+        panel,
+        Vec::new(),
+        Vec::new(),
+    )
+}
+
+/// The base `1 2 3 4 5 6 7 8` line plus optional position groups.
+fn cg_positions(x_positions: Vec<f64>, z_positions: Vec<f64>) -> ArchCommand {
+    curtaingrid_full(
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        None,
+        x_positions,
+        z_positions,
+    )
+}
+
+/// The base `1 2 3 4 5 6 7 8 PANEL <panel>` line plus position groups.
+fn cg_panel_positions(panel: f64, x_positions: Vec<f64>, z_positions: Vec<f64>) -> ArchCommand {
+    curtaingrid_full(
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        Some(panel),
+        x_positions,
+        z_positions,
+    )
+}
+
+/// The signed `-1 +2 3.5 4 5 6 0.5 0.25` line plus optional position groups.
+fn cg_signed_positions(x_positions: Vec<f64>, z_positions: Vec<f64>) -> ArchCommand {
+    curtaingrid_full(
+        -1.0,
+        2.0,
+        3.5,
+        4.0,
+        5.0,
+        6.0,
+        0.5,
+        0.25,
+        None,
+        x_positions,
+        z_positions,
+    )
 }
 
 #[test]
@@ -361,5 +445,200 @@ fn curtaingrid_parser_refuses_malformed_numeric_lines_by_name() {
     ] {
         let reason = refusal(parse_curtaingrid_argument(argument, text), argument);
         assert!(reason.starts_with("curtaingrid.payload"), "{reason}");
+    }
+}
+
+#[test]
+fn curtaingrid_parser_accepts_optional_xpos_and_zpos_positions() {
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 XPOS 1 2 3",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 XPOS 1 2 3"
+            )
+            .expect("single XPOS group")
+        ),
+        cg_positions(vec![1.0, 2.0, 3.0], Vec::new())
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 ZPOS 3.5 -0.25",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 ZPOS 3.5 -0.25"
+            )
+            .expect("single ZPOS group")
+        ),
+        cg_positions(Vec::new(), vec![3.5, -0.25])
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "-1 +2 3.5 4 5 6 0.5 0.25 XPOS 1 +2 ZPOS -3 4.5",
+                "CURTAINGRID -1 +2 3.5 4 5 6 0.5 0.25 XPOS 1 +2 ZPOS -3 4.5"
+            )
+            .expect("both position groups")
+        ),
+        cg_signed_positions(vec![1.0, 2.0], vec![-3.0, 4.5])
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 3",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 3"
+            )
+            .expect("PANEL plus both position groups")
+        ),
+        cg_panel_positions(0.05, vec![1.0], vec![2.0, 3.0])
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "  1   2  3   4  5   6  7   8   XPOS   1   2   ZPOS   3  ",
+                "CURTAINGRID   1   2  3   4  5   6  7   8   XPOS   1   2   ZPOS   3  "
+            )
+            .expect("surrounding/run whitespace is ignored")
+        ),
+        cg_positions(vec![1.0, 2.0], vec![3.0])
+    );
+}
+
+#[test]
+fn curtaingrid_parser_keywords_are_ascii_case_insensitive() {
+    for keyword in ["XPOS", "xpos", "Xpos", "xPoS"] {
+        let argument = format!("1 2 3 4 5 6 7 8 {keyword} 0.5 1.5");
+        let text = format!("CURTAINGRID {argument}");
+        assert_eq!(
+            architecture(
+                parse_curtaingrid_argument(&argument, &text)
+                    .unwrap_or_else(|reason| panic!("{keyword}: {reason}"))
+            ),
+            cg_positions(vec![0.5, 1.5], Vec::new()),
+            "{keyword} is ASCII case-insensitive"
+        );
+    }
+    for keyword in ["ZPOS", "zpos", "Zpos", "zPoS"] {
+        let argument = format!("1 2 3 4 5 6 7 8 {keyword} 0.5 1.5");
+        let text = format!("CURTAINGRID {argument}");
+        assert_eq!(
+            architecture(
+                parse_curtaingrid_argument(&argument, &text)
+                    .unwrap_or_else(|reason| panic!("{keyword}: {reason}"))
+            ),
+            cg_positions(Vec::new(), vec![0.5, 1.5]),
+            "{keyword} is ASCII case-insensitive"
+        );
+    }
+    for (argument, x_positions, z_positions) in [
+        (
+            "1 2 3 4 5 6 7 8 panel 0.05 xpos 1 zpos 2",
+            vec![1.0],
+            vec![2.0],
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PaNeL 0.05 XpOs 1 2 zPoS 3",
+            vec![1.0, 2.0],
+            vec![3.0],
+        ),
+    ] {
+        let text = format!("CURTAINGRID {argument}");
+        assert_eq!(
+            architecture(
+                parse_curtaingrid_argument(argument, &text)
+                    .unwrap_or_else(|reason| panic!("{argument}: {reason}"))
+            ),
+            cg_panel_positions(0.05, x_positions, z_positions),
+            "{argument}"
+        );
+    }
+}
+
+#[test]
+fn curtaingrid_parser_passes_position_values_to_the_host() {
+    // Zero, negative and out-of-range positions keep their signed-decimal
+    // shape and pass through; the host owns the range/order/count refusals.
+    for (group, expected) in [
+        ("XPOS 0", vec![0.0]),
+        ("XPOS -1.5 +0.25 -0", vec![-1.5, 0.25, -0.0]),
+        ("XPOS 1000001 -1000001", vec![1000001.0, -1000001.0]),
+        ("ZPOS 0 -2.5 +3", vec![0.0, -2.5, 3.0]),
+        ("ZPOS 1000001", vec![1000001.0]),
+    ] {
+        let argument = format!("1 2 3 4 5 6 7 8 {group}");
+        let text = format!("CURTAINGRID {argument}");
+        let (x_positions, z_positions) = if group.starts_with("XPOS") {
+            (expected.clone(), Vec::new())
+        } else {
+            (Vec::new(), expected.clone())
+        };
+        assert_eq!(
+            architecture(
+                parse_curtaingrid_argument(&argument, &text)
+                    .unwrap_or_else(|reason| panic!("{group}: {reason}"))
+            ),
+            cg_positions(x_positions, z_positions),
+            "{group}"
+        );
+    }
+}
+
+#[test]
+fn curtaingrid_parser_refuses_malformed_position_suffixes_by_name() {
+    for argument in [
+        // A keyword with no value or a keyword used as a value.
+        "1 2 3 4 5 6 7 8 XPOS",
+        "1 2 3 4 5 6 7 8 ZPOS",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 XPOS",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 ZPOS",
+        "1 2 3 4 5 6 7 8 XPOS ZPOS 1",
+        "1 2 3 4 5 6 7 8 XPOS XPOS 1",
+        "1 2 3 4 5 6 7 8 ZPOS ZPOS 1",
+        "1 2 3 4 5 6 7 8 ZPOS XPOS 1",
+        "1 2 3 4 5 6 7 8 PANEL XPOS 1",
+        "1 2 3 4 5 6 7 8 XPOS ZPOS",
+        "1 2 3 4 5 6 7 8 ZPOS PANEL 0.05",
+        // Duplicate keywords.
+        "1 2 3 4 5 6 7 8 XPOS 1 XPOS 2",
+        "1 2 3 4 5 6 7 8 ZPOS 1 ZPOS 2",
+        "1 2 3 4 5 6 7 8 XPOS 1 ZPOS 2 XPOS 3",
+        "1 2 3 4 5 6 7 8 XPOS 1 ZPOS 2 ZPOS 3",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 PANEL 0.1",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 ZPOS 1 PANEL 0.1",
+        "1 2 3 4 5 6 7 8 XPOS 1 ZPOS 2 PANEL 0.05",
+        // Out of order (PANEL after a position group, XPOS after ZPOS).
+        "1 2 3 4 5 6 7 8 XPOS 1 PANEL 0.05",
+        "1 2 3 4 5 6 7 8 ZPOS 1 PANEL 0.05",
+        "1 2 3 4 5 6 7 8 ZPOS 1 XPOS 2",
+        "1 2 3 4 5 6 7 8 ZPOS 1 2 XPOS 3 4",
+        // Unknown keywords or extra tokens.
+        "1 2 3 4 5 6 7 8 FOO 1",
+        "1 2 3 4 5 6 7 8 XPOS 1 FOO 2",
+        "1 2 3 4 5 6 7 8 ZPOS 1 BAR 2",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 0.1",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 1 2",
+        // Non-numeric position values.
+        "1 2 3 4 5 6 7 8 XPOS x",
+        "1 2 3 4 5 6 7 8 XPOS 1 x",
+        "1 2 3 4 5 6 7 8 XPOS 1e3",
+        "1 2 3 4 5 6 7 8 XPOS .5",
+        "1 2 3 4 5 6 7 8 XPOS 5.",
+        "1 2 3 4 5 6 7 8 XPOS NaN",
+        "1 2 3 4 5 6 7 8 XPOS Infinity",
+        "1 2 3 4 5 6 7 8 XPOS 1,2",
+        "1 2 3 4 5 6 7 8 ZPOS 1 bad",
+        "1 2 3 4 5 6 7 8 ZPOS --1",
+        // Control characters anywhere in the tail.
+        "1 2 3 4 5 6 7 8 XPOS 1\u{0000}",
+        "1 2 3 4 5 6 7 8 XPOS 1\u{0007}",
+        "1 2 3 4 5 6 7 8 XPOS\u{0009}1",
+        "1 2 3 4 5 6 7 8 ZPOS 1\u{0000}",
+        "1 2 3 4 5 6 7 8 PANEL 0.05\u{0000} XPOS 1",
+    ] {
+        let text = format!("CURTAINGRID {argument}");
+        let reason = refusal(parse_curtaingrid_argument(argument, &text), argument);
+        assert!(
+            reason.starts_with("curtaingrid.payload"),
+            "{argument}: {reason}"
+        );
     }
 }

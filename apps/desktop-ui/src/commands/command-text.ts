@@ -367,8 +367,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // name is user data stored verbatim, so the tail keeps its typed spelling,
   // case and inner spaces.
   MULLIONH: () => true,
-  // `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`:
-  // the tail is eight numbers, kept verbatim as typed.
+  // `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
+  // [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`: the tail is numbers and
+  // the optional keyword groups, kept verbatim as typed (keyword case is
+  // preserved).
   CURTAINGRID: () => true,
   // `KEYNOTELEADER <x> <y> <dx> <dy> <key>`: the key is stored and displayed
   // verbatim, so the tail keeps its typed spelling (the offsets are numbers).

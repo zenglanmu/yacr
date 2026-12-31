@@ -577,22 +577,63 @@ export function isMullionHArgument(argument: string): boolean {
 
 /**
  * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
- * [PANEL <thickness>]`: eight finite signed decimals, optionally followed by
- * the ASCII case-insensitive `PANEL` keyword and one finite positive decimal
- * thickness (an explicit `+` sign is admitted; zero, negative, exponent, bare
- * `.`/`5.` and non-decimal tokens are refused locally). There is no name
- * token (the host auto-names every frame). Raw control characters,
- * missing/extra tokens, a missing `PANEL` value and a second keyword are
- * refused locally; the coordinate/positive-size bounds and the frame cap stay
- * the host's (`curtaingrid.x/y/z/size/panel/count`).
+ * [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`: eight finite signed
+ * decimals, optionally followed in that fixed order by the ASCII
+ * case-insensitive `PANEL` keyword with one finite positive decimal thickness
+ * (an explicit `+` sign is admitted; zero, negative, exponent, bare `.`/`5.`
+ * and non-decimal tokens are refused locally), then optional `XPOS` and `ZPOS`
+ * groups of one or more finite signed decimal grid-line positions each.
+ * `XPOS`/`ZPOS` values keep their signed-decimal shape including zero and
+ * negative values; the host (and the panel model) own the range, ordering and
+ * count checks. There is no name token (the host auto-names every frame). Raw
+ * control characters, unknown/duplicate/out-of-order keywords, a keyword used
+ * as a value, a missing or non-numeric value and extra tokens are refused
+ * locally; the coordinate/positive-size bounds and the frame cap stay the
+ * host's (`curtaingrid.x/y/z/size/panel/count`).
  */
 export function isCurtainGridArgument(argument: string): boolean {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
   const parts = tokens(argument);
-  if (parts.length !== 8 && parts.length !== 10) return false;
+  if (parts.length < 8) return false;
   if (!parts.slice(0, 8).every(isSignedDecimal)) return false;
-  if (parts.length === 8) return true;
-  if (parts[8].toUpperCase() !== 'PANEL') return false;
-  return isSignedDecimal(parts[9]) && Number(parts[9]) > 0;
+  const keyword = (token: string): string => token.toUpperCase();
+  let index = 8;
+  let seenPanel = false;
+  let seenXPos = false;
+  let seenZPos = false;
+  while (index < parts.length) {
+    const word = keyword(parts[index]);
+    if (word === 'PANEL') {
+      if (seenPanel || seenXPos || seenZPos) return false;
+      seenPanel = true;
+      index += 1;
+      if (index >= parts.length) return false;
+      if (!isSignedDecimal(parts[index]) || !(Number(parts[index]) > 0)) return false;
+      index += 1;
+      continue;
+    }
+    if (word === 'XPOS' || word === 'ZPOS') {
+      if (word === 'XPOS') {
+        if (seenXPos || seenZPos) return false;
+        seenXPos = true;
+      } else {
+        if (seenZPos) return false;
+        seenZPos = true;
+      }
+      index += 1;
+      let count = 0;
+      while (index < parts.length) {
+        const head = keyword(parts[index]);
+        if (head === 'PANEL' || head === 'XPOS' || head === 'ZPOS') break;
+        if (!isSignedDecimal(parts[index])) return false;
+        count += 1;
+        index += 1;
+      }
+      if (count === 0) return false;
+      continue;
+    }
+    return false;
+  }
+  return true;
 }
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";
