@@ -12,12 +12,14 @@ import { readFile } from 'node:fs/promises';
 import { readCatalog, readModule } from './helpers.ts';
 import {
   CURTAIN_GRID_FIELDS,
+  CURTAIN_GRID_MATERIAL_MAX_CHARS,
   CURTAIN_GRID_NAME_MAX_CHARS,
   CURTAIN_GRID_TOOLS_INVALID_KEY,
   CURTAIN_GRID_TOOLS_MAX_EXTENT,
   curtainGridCommand,
   curtainGridFieldValid,
   curtainGridInputError,
+  curtainGridMaterial,
   curtainGridName,
   isCurtainGridCoordinate,
   isCurtainGridPositiveLength,
@@ -86,13 +88,13 @@ test('curtain grid coordinates and sizes follow the shared decimal and extent co
   }
 });
 
-test('the panel exposes the twelve contracted fields in command order', () => {
-  assert.equal(CURTAIN_GRID_FIELDS.length, 12);
+test('the panel exposes the thirteen contracted fields in command order', () => {
+  assert.equal(CURTAIN_GRID_FIELDS.length, 13);
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.key),
     [
       'x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth',
-      'panel', 'xpos', 'zpos', 'name',
+      'panel', 'xpos', 'zpos', 'material', 'name',
     ],
   );
   assert.deepEqual(
@@ -109,6 +111,7 @@ test('the panel exposes the twelve contracted fields in command order', () => {
       'bim.curtaingrid.panel',
       'bim.curtaingrid.xpos',
       'bim.curtaingrid.zpos',
+      'bim.curtaingrid.material',
       'bim.curtaingrid.name',
     ],
   );
@@ -126,20 +129,22 @@ test('the panel exposes the twelve contracted fields in command order', () => {
       'positive-length',
       'positions',
       'positions',
+      'material',
       'name',
     ],
   );
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.optional === true),
-    [false, false, false, false, false, false, false, false, true, true, true, true],
-    'only the trailing panel, position and name fields are optional',
+    [false, false, false, false, false, false, false, false, true, true, true, true, true],
+    'only the trailing panel, position, material and name fields are optional',
   );
   const x = CURTAIN_GRID_FIELDS[0];
   const width = CURTAIN_GRID_FIELDS[3];
   const panel = CURTAIN_GRID_FIELDS[8];
   const xpos = CURTAIN_GRID_FIELDS[9];
   const zpos = CURTAIN_GRID_FIELDS[10];
-  const name = CURTAIN_GRID_FIELDS[11];
+  const material = CURTAIN_GRID_FIELDS[11];
+  const name = CURTAIN_GRID_FIELDS[12];
   assert.equal(curtainGridFieldValid(x, '-12.5'), true);
   assert.equal(curtainGridFieldValid(x, '1000000.0001'), false);
   assert.equal(curtainGridFieldValid(width, '0.0001'), true);
@@ -174,6 +179,23 @@ test('the panel exposes the twelve contracted fields in command order', () => {
     ]) {
       assert.equal(curtainGridFieldValid(field, bad), false, `${field.key}=${bad}`);
     }
+  }
+  assert.equal(material.key, 'material');
+  assert.equal(material.labelKey, 'bim.curtaingrid.material');
+  assert.equal(material.kind, 'material');
+  assert.equal(material.optional, true);
+  assert.equal(curtainGridFieldValid(material, ''), true, 'a blank optional material is valid');
+  assert.equal(curtainGridFieldValid(material, '   '), true, 'a blank optional material is valid');
+  for (const good of [
+    '  Glass A  ', 'Low-E Glass', 'a'.repeat(64), 'PANEL', 'XPOS ZPOS', 'Glass NameX',
+  ]) {
+    assert.equal(curtainGridFieldValid(material, good), true, `material=${good}`);
+  }
+  for (const bad of [
+    'a'.repeat(65), 'NAME', 'name', 'Name', 'Glass NAME', 'Glass  Name  Panel',
+    'A\u0000B', 'A\tB', 'A\nB', '\u007f', 'A\u009fB', 'A\u2028B', 'A\u2029B',
+  ]) {
+    assert.equal(curtainGridFieldValid(material, bad), false, `material=${JSON.stringify(bad)}`);
   }
   assert.equal(name.key, 'name');
   assert.equal(name.labelKey, 'bim.curtaingrid.name');
@@ -447,6 +469,31 @@ test('curtain grid name contract: 1..64 code points, spaces collapse, controls r
   );
 });
 
+test('curtain grid material contract: 1..64 code points, spaces collapse, controls and standalone NAME refused', () => {
+  assert.equal(CURTAIN_GRID_MATERIAL_MAX_CHARS, 64);
+  for (const [raw, expected] of [
+    ['Glass', 'Glass'],
+    ['  Glass   A  ', 'Glass A'],
+    ['Low-E\u00a0Glass', 'Low-E Glass'],
+    ['a'.repeat(64), 'a'.repeat(64)],
+    ['Glass NameX', 'Glass NameX'],
+    ['Glass NAME,', 'Glass NAME,'],
+    ['PANEL XPOS ZPOS', 'PANEL XPOS ZPOS'],
+  ] as const) {
+    assert.equal(curtainGridMaterial(raw), expected, JSON.stringify(raw));
+  }
+  assert.equal(curtainGridMaterial('a'.repeat(65)), null);
+  assert.equal(curtainGridMaterial('😀'.repeat(64)), '😀'.repeat(64), '64 astral characters fit');
+  assert.equal(curtainGridMaterial('😀'.repeat(65)), null, '65 astral characters are too long');
+  for (const bad of [
+    '', '   ', 'NAME', 'name', 'Name', 'nAmE', 'Glass NAME', 'Glass  name', 'NAME Glass',
+    'Glass\tNAME', 'A\u0000B', '\u0000', 'A\u001fB', '\u007f', 'A\u0080B', 'A\u009fB',
+    'A\tB', 'A\nB', 'A\rB', 'A\u0085B', 'A\u2028B', 'A\u2029B',
+  ]) {
+    assert.equal(curtainGridMaterial(bad), null, JSON.stringify(bad));
+  }
+});
+
 test('curtain grid appends NAME last after PANEL, XPOS and ZPOS and keeps the old line without it', () => {
   const base = 'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1';
   assert.equal(curtainGridCommand(VALID), base, 'no name keeps the old command verbatim');
@@ -475,10 +522,79 @@ test('curtain grid appends NAME last after PANEL, XPOS and ZPOS and keeps the ol
   assert.equal(curtainGridCommand({ ...VALID, xpos: '0 5', name: 'a'.repeat(65) }), null);
 });
 
+test('curtain grid appends MATERIAL after ZPOS and before NAME only with a panel', () => {
+  const base = 'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1';
+  for (const blank of [undefined, '', '   ', ' \t ']) {
+    assert.equal(
+      curtainGridCommand({ ...VALID, panel: '0.04', material: blank }),
+      `${base} PANEL 0.04`,
+      `a blank or omitted material ${JSON.stringify(blank)} omits only its tail`,
+    );
+    assert.equal(
+      curtainGridCommand({ ...VALID, material: blank }),
+      base,
+      `a blank material ${JSON.stringify(blank)} keeps the historical command verbatim`,
+    );
+  }
+  assert.equal(curtainGridCommand({ ...VALID, panel: '0.04', material: 'Glass A' }),
+    `${base} PANEL 0.04 MATERIAL Glass A`);
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.04', material: '  Glass   A  ' }),
+    `${base} PANEL 0.04 MATERIAL Glass A`,
+    'the material text is trimmed and whitespace-collapsed, not quoted',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: ' 0.04 ', material: 'Low-E\u00a0Glass' }),
+    `${base} PANEL 0.04 MATERIAL Low-E Glass`,
+  );
+  assert.equal(
+    curtainGridCommand({
+      ...VALID, panel: '0.04', xpos: '0 2.5 5', zpos: '0 4', material: 'Glass A', name: 'Grid A',
+    }),
+    `${base} PANEL 0.04 XPOS 0 2.5 5 ZPOS 0 4 MATERIAL Glass A NAME Grid A`,
+    'MATERIAL follows ZPOS and precedes NAME',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.04', zpos: '0 4', material: 'Glass' }),
+    `${base} PANEL 0.04 ZPOS 0 4 MATERIAL Glass`,
+  );
+  assert.equal(curtainGridCommand({ ...VALID, panel: '0.04', material: 'Glass', name: 'Grid' }),
+    `${base} PANEL 0.04 MATERIAL Glass NAME Grid`);
+  // Material is only emitted with a panel thickness.
+  for (const blank of [undefined, '', '   ']) {
+    assert.equal(curtainGridCommand({ ...VALID, panel: blank, material: 'Glass A' }), null);
+  }
+  assert.equal(curtainGridCommand({ ...VALID, material: 'Glass' }), null);
+  assert.equal(curtainGridCommand({ ...VALID, panel: '0', material: 'Glass' }), null);
+  assert.equal(curtainGridCommand({ ...VALID, panel: '0.04', material: 'a'.repeat(65) }), null);
+  // Keyword-shaped material tokens stay material text, except the standalone NAME keyword.
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.04', material: 'PANEL XPOS ZPOS' }),
+    `${base} PANEL 0.04 MATERIAL PANEL XPOS ZPOS`,
+    'only NAME terminates the material text in the host parser',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.04', material: 'PANEL XPOS ZPOS', name: 'Grid' }),
+    `${base} PANEL 0.04 MATERIAL PANEL XPOS ZPOS NAME Grid`,
+  );
+  assert.equal(curtainGridCommand({ ...VALID, panel: '0.04', material: 'Glass NameX' }),
+    `${base} PANEL 0.04 MATERIAL Glass NameX`);
+  for (const bad of [
+    'NAME', 'name', 'Name', 'nAmE', 'Glass NAME', 'Glass name', 'Glass  Name', 'NAME Glass',
+  ]) {
+    assert.equal(curtainGridCommand({ ...VALID, panel: '0.04', material: bad }), null, bad);
+    assert.equal(
+      curtainGridCommand({ ...VALID, panel: '0.04', material: bad, name: 'Grid' }),
+      null,
+      `${bad} with a name`,
+    );
+  }
+});
+
 test('the curtain grid group stays quiet when empty and reports the shared invalid key', () => {
   const empty = {
     x: '', y: '', z: '', width: '', height: '', spacing: '', mullion: '', depth: '', panel: '',
-    xpos: '', zpos: '', name: '',
+    xpos: '', zpos: '', material: '', name: '',
   };
   assert.equal(curtainGridInputError(empty), null);
   assert.equal(curtainGridInputError({}), null);
@@ -486,12 +602,22 @@ test('the curtain grid group stays quiet when empty and reports the shared inval
   assert.equal(curtainGridInputError({ ...empty, panel: '   ' }), null, 'blank panel stays quiet');
   assert.equal(curtainGridInputError({ ...empty, xpos: '   ' }), null, 'blank xpos stays quiet');
   assert.equal(curtainGridInputError({ ...empty, zpos: ' \t ' }), null, 'blank zpos stays quiet');
+  assert.equal(curtainGridInputError({ ...empty, material: '   ' }), null, 'blank material stays quiet');
   assert.equal(curtainGridInputError({ ...empty, name: '   ' }), null, 'blank name stays quiet');
   assert.equal(
-    curtainGridInputError({ ...empty, panel: '  ', xpos: ' ', zpos: '', name: ' \t ' }),
+    curtainGridInputError({
+      ...empty, panel: '  ', xpos: ' ', zpos: '', material: ' ', name: ' \t ',
+    }),
     null,
     'the whole optional group blank stays quiet',
   );
+  for (const value of [
+    { ...empty, material: 'Glass' },
+    { ...empty, panel: '0.04', material: 'Glass' },
+    { ...empty, material: 'NAME' },
+  ]) {
+    assert.equal(curtainGridInputError(value), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  }
   assert.equal(
     curtainGridInputError({ ...empty, name: 'Group' }),
     CURTAIN_GRID_TOOLS_INVALID_KEY,
@@ -544,6 +670,30 @@ test('the curtain grid group stays quiet when empty and reports the shared inval
   assert.equal(curtainGridInputError({ ...VALID, xpos: '' }), null);
   assert.equal(curtainGridInputError({ ...VALID, xpos: '   ' }), null);
   assert.equal(curtainGridInputError({ ...VALID, zpos: '   ' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, material: '' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, material: '   ' }), null);
+  assert.equal(
+    curtainGridInputError({ ...VALID, material: 'Glass A' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+    'material without a panel reports invalid',
+  );
+  assert.equal(
+    curtainGridInputError({ ...VALID, material: 'Glass A', name: 'Grid' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+    'material without a panel stays invalid even with a name',
+  );
+  assert.equal(curtainGridInputError({ ...VALID, panel: '0.04', material: 'Glass A' }), null);
+  assert.equal(
+    curtainGridInputError({ ...VALID, panel: '0.04', material: 'Glass A', name: 'Grid' }),
+    null,
+  );
+  for (const bad of ['a'.repeat(65), 'Glass NAME', 'A\u2028B']) {
+    assert.equal(
+      curtainGridInputError({ ...VALID, panel: '0.04', material: bad }),
+      CURTAIN_GRID_TOOLS_INVALID_KEY,
+      `material=${JSON.stringify(bad)}`,
+    );
+  }
   assert.equal(curtainGridInputError({ ...VALID, name: '' }), null);
   assert.equal(curtainGridInputError({ ...VALID, name: '   ' }), null);
   assert.equal(curtainGridInputError({ ...VALID, name: 'Group A' }), null);
@@ -604,7 +754,7 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.match(source, /t\('bim\.curtaingrid\.invalid'\)/);
   assert.match(source, /t\('bim\.curtaingrid\.hint'\)/);
   assert.match(source, /t\('bim\.curtaingrid\.create'\)/);
-  // The twelve fields render through the model's ordered descriptor list.
+  // The thirteen fields render through the model's ordered descriptor list.
   assert.match(source, /CURTAIN_GRID_FIELDS\.map\(field => \(/);
   assert.match(source, /key=\{field\.key\}/);
   assert.match(source, /value=\{values\[field\.key\]\}/);
@@ -614,14 +764,23 @@ test('the panel dispatches through useShell and keeps the contracted source shap
     source,
     /aria-invalid=\{typed && !curtainGridFieldValid\(field, values\[field\.key\]\)\s*\?\s*true\s*:\s*undefined\}/,
   );
-  assert.match(source, /inputMode=\{field\.kind === 'name' \? 'text' : 'decimal'\}/);
+  assert.match(
+    source,
+    /inputMode=\{field\.kind === 'name' \|\| field\.kind === 'material' \? 'text' : 'decimal'\}/,
+  );
   assert.match(source, /type="text"/);
   assert.match(source, /panel: ''/, 'the panel state starts blank');
   assert.match(source, /xpos: ''/, 'the XPOS state starts blank');
   assert.match(source, /zpos: ''/, 'the ZPOS state starts blank');
+  assert.match(source, /material: ''/, 'the material state starts blank');
   assert.match(source, /name: ''/, 'the NAME state starts blank');
-  assert.equal(CURTAIN_GRID_FIELDS.length, 12, 'the map renders twelve inputs');
+  assert.equal(CURTAIN_GRID_FIELDS.length, 13, 'the map renders thirteen inputs');
   assert.equal(CURTAIN_GRID_FIELDS.at(-1)?.key, 'name', 'the optional NAME input comes last');
+  assert.equal(
+    CURTAIN_GRID_FIELDS.at(-2)?.key,
+    'material',
+    'the optional material input sits directly before NAME',
+  );
   assert.match(source, /bim-curtaingrid__input/, 'the optional input keeps the shared class');
   // One create button gates on the built command and the one dispatch call.
   const buttons = source.match(/<button\b[^>]*>/g) ?? [];
@@ -661,14 +820,17 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.ok(model.includes("'bim.curtaingrid.panel'"));
   assert.ok(model.includes("'bim.curtaingrid.xpos'"));
   assert.ok(model.includes("'bim.curtaingrid.zpos'"));
+  assert.ok(model.includes("'bim.curtaingrid.material'"));
   assert.ok(model.includes("'bim.curtaingrid.name'"));
   assert.ok(model.includes('panel?: string'), 'the panel field is optional in the input type');
   assert.ok(model.includes('xpos?: string'), 'the XPOS field is optional in the input type');
   assert.ok(model.includes('zpos?: string'), 'the ZPOS field is optional in the input type');
+  assert.ok(model.includes('material?: string'), 'the material field is optional in the input type');
   assert.ok(model.includes('name?: string'), 'the name field is optional in the input type');
   assert.ok(model.includes("PANEL ${panel}"), 'the PANEL tail is only built for a non-blank panel');
   assert.ok(model.includes("XPOS ${xpos.join(' ')}"), 'the XPOS tail joins the tokens with one space');
   assert.ok(model.includes("ZPOS ${zpos.join(' ')}"), 'the ZPOS tail joins the tokens with one space');
+  assert.ok(model.includes("MATERIAL ${material}"), 'the MATERIAL tail is only built for a non-blank material');
   assert.ok(model.includes("NAME ${name}"), 'the NAME tail is appended last for a non-blank name');
   for (const key of [
     'bim.mullion.x',
@@ -697,6 +859,7 @@ test('the panel dispatches through useShell and keeps the contracted source shap
     'bim.curtaingrid.create',
     'bim.curtaingrid.hint',
     'bim.curtaingrid.invalid',
+    'bim.curtaingrid.material',
     'bim.curtaingrid.name',
     'bim.curtaingrid.panel',
     'bim.curtaingrid.spacing',
