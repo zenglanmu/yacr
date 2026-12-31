@@ -228,9 +228,12 @@ const CASES = [
   {
     selector: 'MLEADER',
     accepted: ['0 0 10 2 Note', 'attach 1 4 DOGLEGANGLE 90 dogleg 2.5 -3 1 7 2 label',
-      'TEXTANGLE PARALLEL 0 0 10 2 Note', 'CONTENT BLOCK Door 0 0 10 2', 'STYLE Callout 0 0 10 2'],
+      'TEXTANGLE PARALLEL 0 0 10 2 Note', 'CONTENT BLOCK Door 0 0 10 2', 'STYLE Callout 0 0 10 2',
+      'PATHTYPE SPLINE 0 0 10 2 Note', 'pathtype line -3 1 7 2 label'],
     refused: ['', '0 0 10', 'TEXTANGLE 90 0 0 10 2 Note', 'STYLE A STYLE B 0 0 10 2 Note',
-      'TEXTANGLE PARALLEL ANGLE HORIZONTAL 0 0 10 2 Note', 'CONTENT BLOCK 0 0 10 2'],
+      'TEXTANGLE PARALLEL ANGLE HORIZONTAL 0 0 10 2 Note', 'CONTENT BLOCK 0 0 10 2',
+      'PATHTYPE INVISIBLE 0 0 10 2 Note', 'PATHTYPE 0 0 10 2 Note',
+      'PATHTYPE SPLINE PATHTYPE LINE 0 0 10 2 Note'],
   },
   {
     selector: 'OVERKILL',

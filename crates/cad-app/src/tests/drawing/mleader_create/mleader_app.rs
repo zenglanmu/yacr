@@ -90,6 +90,7 @@ pub(crate) fn payload(arrow: Point3, landing: Point3, text: &str) -> CommandPayl
         dogleg_angle: None,
         attachment: None,
         text_angle: None,
+        path_type: None,
         content: None,
     }
 }
@@ -339,6 +340,7 @@ pub(crate) fn create_mleader_refuses_bad_text_points_and_payloads_without_writin
                 dogleg_angle: None,
                 attachment: None,
                 text_angle: None,
+                path_type: None,
                 content: None,
             },
         ),

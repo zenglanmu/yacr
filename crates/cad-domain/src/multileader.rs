@@ -56,5 +56,5 @@ pub use m_leader_path_type::{
     MLeaderBackground, MLeaderBreak, MLeaderColor, MLeaderColumns, MLeaderCreateOptions,
     MLeaderLine, MLeaderLineBreak, MLeaderLineExtras, MLeaderPathType, MLeaderReserved,
     MLeaderRoot, MLeaderRootExtras, MLeaderStyleValues, MLeaderText, MultiLeaderGeometry,
-    MultiLeaderParts, PlaneFrame, CREATED_TEXT_ATTACHMENT_POINT,
+    MultiLeaderParts, PlaneFrame, CREATED_TEXT_ATTACHMENT_POINT, MAX_SPLINE_LEADER_POINTS,
 };

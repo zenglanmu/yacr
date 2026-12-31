@@ -404,3 +404,178 @@ pub(crate) fn the_interactive_capture_still_requires_the_text() {
         "{error:?}"
     );
 }
+
+fn with_path_type(mut request: CommandPayload, path_type: MLeaderPathType) -> CommandPayload {
+    match &mut request {
+        CommandPayload::MLeader {
+            path_type: slot, ..
+        } => *slot = Some(path_type),
+        _ => panic!("expected an MLeader payload"),
+    }
+    request
+}
+
+#[test]
+pub(crate) fn create_mleader_pathtype_spline_stores_and_displays_a_spline_path() {
+    let (mut app, mut session) = mleader_app(Vec::new(), None);
+    let before = revision(&app);
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::MLeader,
+        with_path_type(
+            payload(p3(0.0, 0.0, 0.0), p3(10.0, 2.0, 0.0), "Spline"),
+            MLeaderPathType::Spline,
+        ),
+    )
+    .expect("PATHTYPE SPLINE creates a spline leader line");
+    assert_eq!(outcome.objects.len(), 1);
+    assert_eq!(revision(&app), Revision(before.0 + 1), "one transaction");
+    assert!(app.can_undo(&DocumentId(1)), "one undo step");
+
+    let (_, leader) = the_leader(&app);
+    assert_eq!(leader.style().path_type, MLeaderPathType::Spline);
+    let line = &leader.lines()[0];
+    assert_eq!(line.path_type, MLeaderPathType::Spline);
+    assert_eq!(
+        line.override_flags & MLeaderLine::PATH_TYPE,
+        MLeaderLine::PATH_TYPE,
+        "the typed option is stored as a per-line override, so a reload prefers it"
+    );
+    assert_eq!(
+        line.points.len(),
+        2,
+        "a created leader still has two vertices"
+    );
+    assert!(
+        leader.display().iter().any(|child| matches!(
+            child,
+            SemanticGeometry::Spline {
+                degree: 1,
+                control_points,
+                ..
+            } if control_points == &line.points
+        )),
+        "the derived display path is the spline through the created vertices: {:?}",
+        leader.display()
+    );
+    assert!(
+        leader
+            .display()
+            .iter()
+            .all(|child| !matches!(child, SemanticGeometry::Polyline { .. })),
+        "the spline path is not also emitted as a polyline: {:?}",
+        leader.display()
+    );
+    assert!(outcome.diagnostics.iter().any(
+        |row| row.code == "mleader.options_applied" && row.message.contains("LEADER_LINE 170")
+    ));
+    assert!(
+        outcome
+            .diagnostics
+            .iter()
+            .any(|row| row.code == "mleader.spline_two_vertices"),
+        "the two-vertex spline limit is reported, never hidden"
+    );
+}
+
+#[test]
+pub(crate) fn create_mleader_pathtype_line_overrides_a_spline_style() {
+    let mut standard = MLeaderStyle::standard_metric(MLeaderStyleId(0));
+    standard.path_type = MLeaderPathType::Spline;
+    let (mut app, mut session) = mleader_app(Vec::new(), Some(standard));
+    let outcome = execute(
+        &mut app,
+        &mut session,
+        CommandId::MLeader,
+        with_path_type(
+            payload(p3(0.0, 0.0, 0.0), p3(10.0, 2.0, 0.0), "Line"),
+            MLeaderPathType::StraightLineSegments,
+        ),
+    )
+    .expect("PATHTYPE LINE overrides a spline style");
+    assert_eq!(outcome.objects.len(), 1);
+
+    let (_, leader) = the_leader(&app);
+    assert_eq!(
+        leader.style().path_type,
+        MLeaderPathType::StraightLineSegments
+    );
+    let line = &leader.lines()[0];
+    assert_eq!(line.path_type, MLeaderPathType::StraightLineSegments);
+    assert_eq!(
+        line.override_flags & MLeaderLine::PATH_TYPE,
+        MLeaderLine::PATH_TYPE
+    );
+    assert_eq!(line.points.len(), 2);
+    assert!(
+        leader.display().iter().any(|child| matches!(
+            child,
+            SemanticGeometry::Polyline { points, .. } if points == &line.points
+        )),
+        "the explicit LINE option displays a polyline: {:?}",
+        leader.display()
+    );
+    assert!(
+        leader
+            .display()
+            .iter()
+            .all(|child| !matches!(child, SemanticGeometry::Spline { .. })),
+        "the spline style no longer leaks into the display: {:?}",
+        leader.display()
+    );
+}
+
+#[test]
+pub(crate) fn create_mleader_without_pathtype_keeps_the_straight_default() {
+    let (mut app, mut session) = mleader_app(Vec::new(), None);
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::MLeader,
+        payload(p3(0.0, 0.0, 0.0), p3(10.0, 2.0, 0.0), "Default"),
+    )
+    .expect("the plain creation path is unchanged");
+    let (_, leader) = the_leader(&app);
+    assert_eq!(
+        leader.style().path_type,
+        MLeaderPathType::StraightLineSegments
+    );
+    let line = &leader.lines()[0];
+    assert_eq!(line.path_type, MLeaderPathType::StraightLineSegments);
+    assert_eq!(
+        line.override_flags, 0,
+        "no typed path option invents a per-line override"
+    );
+    assert!(
+        leader
+            .display()
+            .iter()
+            .any(|child| matches!(child, SemanticGeometry::Polyline { .. })),
+        "the default leader path stays a straight polyline: {:?}",
+        leader.display()
+    );
+    assert!(leader
+        .display()
+        .iter()
+        .all(|child| !matches!(child, SemanticGeometry::Spline { .. })));
+}
+
+#[test]
+pub(crate) fn create_mleader_pathtype_invisible_is_refused_by_name() {
+    let (mut app, mut session) = mleader_app(Vec::new(), None);
+    let before = revision(&app);
+    let error = execute(
+        &mut app,
+        &mut session,
+        CommandId::MLeader,
+        with_path_type(
+            payload(p3(0.0, 0.0, 0.0), p3(10.0, 2.0, 0.0), "Hidden"),
+            MLeaderPathType::Invisible,
+        ),
+    )
+    .expect_err("an invisible created path is refused");
+    assert!(error.to_string().contains("mleader.path_type"), "{error:?}");
+    assert_eq!(revision(&app), before, "the refusal writes nothing");
+    assert!(!app.can_undo(&DocumentId(1)), "and opens no transaction");
+}

@@ -300,6 +300,7 @@ impl HostController {
                     dogleg_angle: None,
                     attachment: None,
                     text_angle: None,
+                    path_type: None,
                     // The interactive tool captures points and text only, so the
                     // content kind is the text-driven default (MText / none).
                     content: None,

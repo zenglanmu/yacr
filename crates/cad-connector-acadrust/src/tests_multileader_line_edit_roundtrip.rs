@@ -13,7 +13,10 @@
 //! rather than restating the derivation.
 
 use super::*;
-use crate::tests_multileader_fixtures::{export_one, import_bytes, imported_geometries};
+use crate::export::{
+    self, AcisVersion, DxfTarget, ExportFormat, ExportLimits, ExportRequest, ExportSpace,
+};
+use crate::tests_multileader_fixtures::{db_with, export_one, import_bytes, imported_geometries};
 
 fn approx(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
@@ -195,4 +198,137 @@ fn mleaderedit_line_overrides_survive_a_dxf_round_trip() {
     assert_eq!(stored.override_flags, 0, "no override bit came back");
     assert_eq!(stored.path_type, MLeaderPathType::StraightLineSegments);
     assert!(approx(stored.arrowhead_size, 0.5));
+}
+
+/// Export one geometry in `format`, the same `export::export` entry point the
+/// application uses (DXF text and the experimental upstream DWG writer).
+fn export_in_format(geometry: SemanticGeometry, format: ExportFormat) -> Vec<u8> {
+    let database = db_with(vec![geometry]);
+    let (bytes, _report) = export::export(&ExportRequest {
+        database: &database,
+        document_id: DocumentId(1),
+        space: ExportSpace::Model,
+        format,
+        acis_version: AcisVersion::default(),
+        dxf_target: match format {
+            ExportFormat::DxfText => DxfTarget::default(),
+            ExportFormat::Dwg => DxfTarget::R2018,
+        },
+        limits: ExportLimits::default(),
+        units: None,
+    })
+    .expect("the spline-path leader exports");
+    bytes
+}
+
+/// A four-vertex leader line whose own path is an overridden `SPLINE` while the
+/// resolved style stays straight.
+fn spline_override_leader(vertices: &[Point3]) -> MultiLeaderGeometry {
+    let mut spline = line(vertices[0], *vertices.last().expect("a last vertex"));
+    spline.points = vertices.to_vec();
+    spline.path_type = MLeaderPathType::Spline;
+    spline.override_flags = MLeaderLine::PATH_TYPE;
+    MultiLeaderGeometry::from_import(parts(vec![spline], 2, 2)).0
+}
+
+#[test]
+fn a_spline_leader_line_override_round_trips_its_path_type_and_vertices_in_dxf_and_dwg() {
+    let vertices = vec![at(0.0, 5.0), at(3.0, 7.0), at(6.0, 4.0), at(9.0, 5.0)];
+    for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+        let source = spline_override_leader(&vertices);
+        assert!(
+            source
+                .display()
+                .iter()
+                .any(|child| matches!(child, SemanticGeometry::Spline { .. })),
+            "{format:?}: the source display is a spline path"
+        );
+        let bytes = export_in_format(SemanticGeometry::MultiLeader(Box::new(source)), format);
+        let reimported = import_bytes(&bytes);
+        let geometries = imported_geometries(&reimported);
+        assert_eq!(
+            geometries.len(),
+            1,
+            "{format:?}: one MULTILEADER round-trips"
+        );
+        let leader = &geometries[0];
+        assert_eq!(
+            leader.style().path_type,
+            MLeaderPathType::StraightLineSegments,
+            "{format:?}: the per-line override leaves the style path straight"
+        );
+        let stored = &leader.lines()[0];
+        assert_eq!(stored.path_type, MLeaderPathType::Spline, "{format:?}");
+        assert_eq!(
+            stored.override_flags & MLeaderLine::PATH_TYPE,
+            MLeaderLine::PATH_TYPE,
+            "{format:?}: the path override bit survives"
+        );
+        assert_eq!(stored.points, vertices, "{format:?}: every vertex survives");
+
+        let (degree, control_points) = leader
+            .display()
+            .iter()
+            .find_map(|child| match child {
+                SemanticGeometry::Spline {
+                    degree,
+                    control_points,
+                    ..
+                } => Some((*degree, control_points.clone())),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{format:?}: the reimported display is a spline path"));
+        assert_eq!(
+            degree, 3,
+            "{format:?}: four control points build a cubic spline"
+        );
+        assert_eq!(
+            control_points, vertices,
+            "{format:?}: the spline uses the stored vertices"
+        );
+    }
+}
+
+#[test]
+fn a_spline_style_leader_path_round_trips_in_dxf_and_dwg() {
+    let vertices = vec![at(0.0, 5.0), at(3.0, 7.0), at(6.0, 4.0), at(9.0, 5.0)];
+    for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+        let mut style = style();
+        style.path_type = MLeaderPathType::Spline;
+        let mut spline = line(vertices[0], vertices[3]);
+        spline.points = vertices.clone();
+        spline.path_type = MLeaderPathType::Spline;
+        let mut source_parts = parts(vec![spline], 2, 2);
+        source_parts.style = style;
+        let (source, _) = MultiLeaderGeometry::from_import(source_parts);
+        let bytes = export_in_format(SemanticGeometry::MultiLeader(Box::new(source)), format);
+        let reimported = import_bytes(&bytes);
+        let geometries = imported_geometries(&reimported);
+        assert_eq!(
+            geometries.len(),
+            1,
+            "{format:?}: one MULTILEADER round-trips"
+        );
+        let leader = &geometries[0];
+        assert_eq!(
+            leader.style().path_type,
+            MLeaderPathType::Spline,
+            "{format:?}: the style path survives through the MLEADERSTYLE record"
+        );
+        let stored = &leader.lines()[0];
+        assert_eq!(stored.path_type, MLeaderPathType::Spline, "{format:?}");
+        assert_eq!(
+            stored.override_flags & MLeaderLine::PATH_TYPE,
+            0,
+            "{format:?}: no per-line override is invented on a style-driven path"
+        );
+        assert_eq!(stored.points, vertices, "{format:?}: every vertex survives");
+        assert!(
+            leader
+                .display()
+                .iter()
+                .any(|child| matches!(child, SemanticGeometry::Spline { .. })),
+            "{format:?}: the reimported display is a spline path"
+        );
+    }
 }

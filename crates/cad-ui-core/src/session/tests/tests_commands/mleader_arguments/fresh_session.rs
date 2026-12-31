@@ -223,6 +223,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
             dogleg_angle: None,
             attachment: None,
             text_angle: None,
+            path_type: None,
             content: None,
         })
     );
@@ -239,6 +240,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
             dogleg_angle: None,
             attachment: None,
             text_angle: None,
+            path_type: None,
             content: None,
         })
     );
@@ -273,6 +275,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
             dogleg_angle: None,
             attachment: None,
             text_angle: Some(MLeaderTextAngle::ParallelToLastLeaderLine),
+            path_type: None,
             content: None,
         })
     );
@@ -345,6 +348,40 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
             .content,
         None
     );
+
+    // `PATHTYPE` names the created leader line's own path type. Both supported
+    // paths are admitted case-insensitively; `INVISIBLE` is outside the creation
+    // grammar (creation always derives a visible leader path).
+    for (text, expected) in [
+        ("PATHTYPE SPLINE 0 0 10 2 Note", MLeaderPathType::Spline),
+        (
+            "pathtype line 0 0 10 2 Note",
+            MLeaderPathType::StraightLineSegments,
+        ),
+        (
+            "STYLE Callout PATHTYPE SPLINE 0 0 10 2 Note",
+            MLeaderPathType::Spline,
+        ),
+    ] {
+        assert_eq!(
+            parse_mleader_argument(text)
+                .unwrap_or_else(|error| panic!("{text}: {error:?}"))
+                .path_type,
+            Some(expected),
+            "{text}"
+        );
+    }
+    for refused in [
+        "PATHTYPE INVISIBLE 0 0 10 2 Note",
+        "PATHTYPE 0 0 10 2 Note",
+        "PATHTYPE SPLINE PATHTYPE LINE 0 0 10 2 Note",
+    ] {
+        assert_eq!(
+            parse_mleader_argument(refused),
+            Err(MLeaderParseError::Invalid),
+            "{refused}"
+        );
+    }
     for refused in [
         // a duplicated option
         "CONTENT MTEXT CONTENT BLOCK A 0 0 10 2",
@@ -374,6 +411,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
             dogleg_angle: None,
             attachment: None,
             text_angle: None,
+            path_type: None,
             content: None,
         })
     );

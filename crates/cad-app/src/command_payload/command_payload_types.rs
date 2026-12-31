@@ -24,8 +24,8 @@ use crate::{
     WipeoutFrames,
 };
 use cad_domain::{
-    LayerId, MLeaderTextAngle, Point3, SelectionRef, SemanticGeometry, SpaceId, TextAlignH,
-    TextAlignV,
+    LayerId, MLeaderPathType, MLeaderTextAngle, Point3, SelectionRef, SemanticGeometry, SpaceId,
+    TextAlignH, TextAlignV,
 };
 
 #[rustfmt::skip]
@@ -324,8 +324,9 @@ pub enum CommandPayload {
     /// * `dogleg_angle` → the dogleg direction in radians about `+Z`, the direction the dogleg travels **toward the annotation** (`LEADER 11`; derived from the arrow/text side when `None`);
     /// * `attachment` → the annotation text attachment pair (horizontal entity `179` / `CONTEXT_DATA 171`, vertical entity `173` / `CONTEXT_DATA 174`; centred / the style's left attachment when `None`);
     /// * `text_angle` → the annotation text angle **type** (entity `174` / style `175`; the three DXF modes, not a rotation in degrees), with the `0x2000` override bit when it differs from the style's.
+    /// * `path_type` → the created leader line's own path type (`LEADER_LINE 170` + override bit `1`): `LINE` or `SPLINE`; `None` follows the resolved style path, and `INVISIBLE` is refused by name because creation derives a visible path.
     ///
-    /// Every other style value (landing gap, arrowhead size, text height, text style, path type, content kind) is read from the drawing's `MLeaderStyle` table, so none of them is a payload field: a caller cannot smuggle a second, contradictory style source in.
+    /// Every other style value (landing gap, arrowhead size, text height, text style, content kind) is read from the drawing's `MLeaderStyle` table, so none of them is a payload field: a caller cannot smuggle a second, contradictory style source in.
     MLeader {
         arrow: Point3,
         landing: Point3,
@@ -335,6 +336,7 @@ pub enum CommandPayload {
         dogleg_angle: Option<f64>,
         attachment: Option<MLeaderAttachment>,
         text_angle: Option<MLeaderTextAngle>,
+        path_type: Option<MLeaderPathType>,
         content: Option<MLeaderContentSpec>,
     },
     /// TEXTEDIT: replace the string of an existing text-bearing entity (ADR 0020 amendment A/B; ADR-0021 D4 generalises it to MTEXT and MULTILEADER text). `target` is the ref resolved at pick time (interactive path) or the current single selection (panel path). The handler re-reads it and refuses by name when it is gone or not a directly addressable text entity; only the `text` field changes, through `update_entity` in one transaction / one undo step. A MULTILEADER is replaced through `MultiLeaderGeometry::with_text`, which also rebuilds its derived display. Compound children and block-instance members are not editable (a ref with an instance path or sub-element is refused). Newline policy (ADR-0021 D4): `AcDbMText` / MULTILEADER drafts store `\r\n`, `\r`, `\n` as `\P`; an `AcDbText` draft containing them is refused (`textedit.newline_text`). Every other code passes through verbatim.

@@ -40,6 +40,7 @@ pub(crate) fn create_leader(
             dogleg_angle: None,
             attachment: None,
             text_angle: None,
+            path_type: None,
             content,
         },
     )

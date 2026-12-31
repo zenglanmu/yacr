@@ -376,13 +376,14 @@ function isAttachmentCode(token: string): boolean {
 function isMleaderArgument(argument: string): boolean {
   let rest = argument.trimStart();
   const seen = {
-    style: false, dogleg: false, doglegAngle: false, attachment: false, textAngle: false, content: false,
+    style: false, dogleg: false, doglegAngle: false, attachment: false, textAngle: false,
+    pathType: false, content: false,
   };
   while (true) {
     const wordPart = firstToken(rest);
     if (!wordPart) return false;
     const word = wordPart.token.toUpperCase();
-    if (!['TEXTANGLE', 'ANGLE', 'STYLE', 'DOGLEG', 'DOGLEGANGLE', 'CONTENT', 'ATTACH'].includes(word)) break;
+    if (!['TEXTANGLE', 'ANGLE', 'STYLE', 'DOGLEG', 'DOGLEGANGLE', 'CONTENT', 'PATHTYPE', 'ATTACH'].includes(word)) break;
     const valuePart = firstToken(wordPart.rest);
     if (!valuePart) return false;
     if (word === 'TEXTANGLE' || word === 'ANGLE') {
@@ -417,6 +418,12 @@ function isMleaderArgument(argument: string): boolean {
       } else {
         return false;
       }
+    } else if (word === 'PATHTYPE') {
+      if (seen.pathType) return false;
+      seen.pathType = true;
+      const path = valuePart.token.toUpperCase();
+      if (path !== 'LINE' && path !== 'SPLINE') return false;
+      rest = valuePart.rest;
     } else {
       if (seen.attachment) return false;
       seen.attachment = true;

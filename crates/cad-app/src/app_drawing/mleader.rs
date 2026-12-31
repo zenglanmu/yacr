@@ -86,7 +86,8 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use crate::app_drawing::annot_batch::leader::{
-    check_leader_points, options_report, plan_leader_options, MAX_CREATED_LEADER_POINTS,
+    check_leader_points, options_report, plan_leader_options, plan_leader_options_with_path,
+    MAX_CREATED_LEADER_POINTS,
 };
 use crate::command_payload::MLeaderContentSpec;
 use cad_domain::{
