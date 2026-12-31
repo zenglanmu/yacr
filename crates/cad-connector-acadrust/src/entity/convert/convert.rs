@@ -492,7 +492,19 @@ impl<'a> ImporterBuilder<'a> {
                 self.construct_line_semantics(p3(x.base_point), p3(x.direction), false)
             }
             EntityType::Table(t) => self.table_semantics(t),
-            EntityType::RasterImage(img) => raster_image_semantics(img),
+            // A GEOMAPIMAGE is read as a `RasterImage` whose `stored_class`
+            // carries the online map (pixels and map metadata). That payload
+            // needs a document image resource, which only the builder can
+            // record; every other RasterImage keeps the old conversion
+            // byte-for-byte.
+            EntityType::RasterImage(img) => match img
+                .stored_class
+                .as_ref()
+                .and_then(|class| class.online_map.as_deref())
+            {
+                Some(map) => self.geomapimage_semantics(img, map),
+                None => raster_image_semantics(img),
+            },
             EntityType::Shape(s) => {
                 let code = if s.shape_number > 0 {
                     s.shape_number as u32

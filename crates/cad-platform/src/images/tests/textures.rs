@@ -57,6 +57,56 @@ pub(crate) fn document_textures_decode_into_the_cache_without_a_file() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+pub(crate) fn embedded_image_resources_decode_into_the_cache_without_a_file() {
+    use cad_resources::{ResourceKey, ResourceLimits};
+    const KEY: &str = "9f3a1c0d5e7b2468ace013579bdf2468.png";
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(7));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_resource(
+            cad_domain::BundledKind::Image,
+            KEY,
+            "geomapimage.png",
+            std::sync::Arc::from(two_by_two_png().into_boxed_slice()),
+        )
+        .unwrap();
+    let db = builder.finish().unwrap();
+    // A missing drawing directory proves nothing came from disk: the image
+    // resource is document state, like a mesh texture.
+    let missing = std::path::Path::new("/definitely/not/a/drawing/dir");
+    let (cache, report) = local::load_image_cache_for_document(
+        &db,
+        &[KEY.to_string()],
+        Some(missing),
+        None,
+        &ResourceLimits::default(),
+    )
+    .unwrap();
+
+    assert_eq!(report.requested, vec![KEY.to_string()]);
+    assert_eq!(report.loaded, vec![KEY.to_string()]);
+    assert!(report.unresolved.is_empty());
+    assert!(report.failed.is_empty());
+    assert_eq!(
+        cad_resources::image_resource_key(KEY),
+        Some(ResourceKey(KEY.to_string())),
+        "the representation's image-key normaliser must keep the content key intact"
+    );
+    let decoded = cache
+        .get(&ResourceKey(KEY.to_string()))
+        .expect("the embedded image decodes under its resource key");
+    assert_eq!((decoded.width, decoded.height), (2, 2));
+    assert_eq!(&decoded.rgba[0..4], &[255, 0, 0, 255]);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 pub(crate) fn an_undecodable_document_texture_is_reported_by_key_and_left_out() {
     use cad_resources::ResourceLimits;
     let db = database_with_texture(TEXTURE_KEY, b"not really a png".to_vec());

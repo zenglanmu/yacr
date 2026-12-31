@@ -496,3 +496,300 @@ pub(crate) fn unit_context_from_insertion_units(insertion_units: i16) -> UnitCon
         _ => UnitContext::drawing_units(),
     }
 }
+
+/// The logical name an embedded GEOMAPIMAGE online-map PNG is recorded under.
+pub(crate) const GEOMAPIMAGE_RESOURCE_NAME: &str = "geomapimage.png";
+
+impl<'a> ImporterBuilder<'a> {
+    /// A `GEOMAPIMAGE` online map (`RasterImage` with
+    /// `stored_class.online_map`) as a displayed image with embedded pixels.
+    ///
+    /// The DWG record stores the pixels as top-row-first RGBA and has no file
+    /// path. They are encoded as a minimal PNG and recorded as a bundled image
+    /// resource under its content-addressed key, which becomes
+    /// `SemanticGeometry::Image.file`. Placement, pixel size, clip, visibility
+    /// and brightness/contrast/fade are exactly what
+    /// [`raster_image_semantics`] already maps. The map-only metadata has no
+    /// domain field, so the verdict is a named `Partial`; nothing here claims a
+    /// complete map model. A plain RasterImage never reaches this method.
+    pub(crate) fn geomapimage_semantics(
+        &mut self,
+        img: &acadrust::entities::RasterImage,
+        map: &acadrust::entities::OnlineMap,
+    ) -> (SemanticGeometry, Completeness) {
+        let (mut geometry, base) = raster_image_semantics(img);
+        let mut extra: Vec<String> = Vec::new();
+        let mut embedded_key: Option<String> = None;
+
+        match geomapimage_png(img, map) {
+            Ok((key, png)) => {
+                let bytes: std::sync::Arc<[u8]> = std::sync::Arc::from(png.into_boxed_slice());
+                match self.builder.insert_resource(
+                    cad_domain::BundledKind::Image,
+                    &key,
+                    GEOMAPIMAGE_RESOURCE_NAME,
+                    bytes,
+                ) {
+                    Ok(()) => {
+                        if let SemanticGeometry::Image { file, .. } = &mut geometry {
+                            *file = Some(key.clone());
+                        }
+                        extra.push(format!(
+                            "GEOMAPIMAGE online map: pixels are embedded as image resource \
+                             {key:?} (logical name {GEOMAPIMAGE_RESOURCE_NAME:?}, PNG RGBA); \
+                             retained placement origin/u/v, pixel size, clip boundary, visibility \
+                             and brightness/contrast/fade; map metadata copyrights, map_type, \
+                             level_of_detail, resolution, mark, text_color, text_height, reserved \
+                             handles and the map image body/adjust have no model field and are not \
+                             imported"
+                        ));
+                        embedded_key = Some(key);
+                    }
+                    Err(error) => {
+                        extra.push(format!(
+                            "GEOMAPIMAGE online map: pixels were not embedded; image resource \
+                             {key:?} under the logical name {GEOMAPIMAGE_RESOURCE_NAME:?} was \
+                             refused: {error}; retained placement origin/u/v, pixel size, clip \
+                             boundary, visibility and brightness/contrast/fade; map metadata \
+                             copyrights, map_type, level_of_detail, resolution, mark, text_color, \
+                             text_height and reserved handles have no model field and are not \
+                             imported"
+                        ));
+                    }
+                }
+            }
+            Err(reason) => {
+                extra.push(format!(
+                    "GEOMAPIMAGE online map: {reason}; retained placement origin/u/v, pixel size, \
+                     clip boundary, visibility and brightness/contrast/fade; map metadata \
+                     copyrights, map_type, level_of_detail, resolution, mark, text_color, \
+                     text_height and reserved handles have no model field and are not imported"
+                ));
+            }
+        }
+
+        if embedded_key.is_some() && !img.file_path.trim().is_empty() {
+            extra.push(format!(
+                "GEOMAPIMAGE online map: the entity also carried file path {:?}; the embedded \
+                 online-map pixels take precedence",
+                img.file_path
+            ));
+        }
+        let image_size_differs = |stored: f64, actual: f64| {
+            (stored - actual).abs() > 1e-9 * (1.0 + stored.abs().max(actual.abs()))
+        };
+        if image_size_differs(map.image_size.x, img.size.x)
+            || image_size_differs(map.image_size.y, img.size.y)
+        {
+            extra.push(format!(
+                "GEOMAPIMAGE online map: the stored map image size {}x{} differs from the entity \
+                 pixel size {}x{}; the entity pixel size is kept",
+                map.image_size.x, map.image_size.y, img.size.x, img.size.y
+            ));
+        }
+        if let Some(reason) = geomapimage_corners_mismatch(img, map) {
+            extra.push(reason);
+        }
+
+        for reason in &extra {
+            if self.reported_reasons.insert(reason.clone()) {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "import.geomapimage_partial".into(),
+                    message: reason.clone(),
+                });
+            }
+        }
+        (geometry, base.combine(Completeness::Partial(extra)))
+    }
+}
+
+/// Encode a GEOMAPIMAGE online map's pixels as a PNG and name it by content.
+///
+/// Returns the bundled-resource key (`<sha256 first 32 hex>.png`) and the PNG
+/// bytes, or a named reason the payload cannot be embedded honestly.
+fn geomapimage_png(
+    img: &acadrust::entities::RasterImage,
+    map: &acadrust::entities::OnlineMap,
+) -> Result<(String, Vec<u8>), String> {
+    let Some(width) = png_dimension(img.size.x) else {
+        return Err(format!(
+            "pixel size {}x{} is not a positive whole number of pixels, so no PNG was built",
+            img.size.x, img.size.y
+        ));
+    };
+    let Some(height) = png_dimension(img.size.y) else {
+        return Err(format!(
+            "pixel size {}x{} is not a positive whole number of pixels, so no PNG was built",
+            img.size.x, img.size.y
+        ));
+    };
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|count| count.checked_mul(4));
+    if expected != Some(map.pixels.len()) {
+        let needed = expected.map_or_else(
+            || "an unrepresentable count".to_string(),
+            |count| count.to_string(),
+        );
+        return Err(format!(
+            "pixel payload is {} bytes but a {}x{} RGBA image needs {} bytes, so no PNG was \
+             built",
+            map.pixels.len(),
+            width,
+            height,
+            needed
+        ));
+    }
+    let png = encode_png_rgba(width, height, &map.pixels);
+    Ok((geomapimage_png_key(&png), png))
+}
+
+/// A positive whole pixel count that fits a PNG's `u32` dimension.
+fn png_dimension(value: f64) -> Option<u32> {
+    if value.is_finite() && value > 0.0 && value.fract() == 0.0 && value <= u32::MAX as f64 {
+        Some(value as u32)
+    } else {
+        None
+    }
+}
+
+/// The content-addressed bundled image key for PNG bytes.
+fn geomapimage_png_key(png: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    let digest = Sha256::digest(png);
+    let mut key = String::with_capacity(36);
+    for &byte in digest.iter().take(16) {
+        let _ = write!(key, "{byte:02x}");
+    }
+    key.push_str(".png");
+    key
+}
+
+/// The expected corners of the captured area from the image placement.
+fn geomapimage_corners_mismatch(
+    img: &acadrust::entities::RasterImage,
+    map: &acadrust::entities::OnlineMap,
+) -> Option<String> {
+    let rows = img.size.y;
+    let mut boundary: Vec<acadrust::types::Vector2> = img.clip_boundary.vertices.clone();
+    if boundary.is_empty() {
+        let low = acadrust::types::Vector2::new(-0.5, -0.5);
+        let high = acadrust::types::Vector2::new(img.size.x - 0.5, rows - 0.5);
+        boundary = vec![
+            acadrust::types::Vector2::new(low.x, high.y),
+            high,
+            acadrust::types::Vector2::new(high.x, low.y),
+            low,
+        ];
+    }
+    if boundary.len() < 4 {
+        return None;
+    }
+    let place = [img.insertion_point, img.u_vector, img.v_vector];
+    for (index, pixel) in boundary.iter().take(4).enumerate() {
+        let expected = place[0] + place[1] * (pixel.x + 0.5) + place[2] * (rows - pixel.y - 0.5);
+        let stored = map.corners[index];
+        let scale = expected
+            .x
+            .abs()
+            .max(expected.y.abs())
+            .max(expected.z.abs())
+            .max(stored.x.abs())
+            .max(stored.y.abs())
+            .max(stored.z.abs());
+        let tolerance = 1e-6 * (1.0 + scale);
+        if (stored.x - expected.x).abs() > tolerance
+            || (stored.y - expected.y).abs() > tolerance
+            || (stored.z - expected.z).abs() > tolerance
+        {
+            return Some(format!(
+                "GEOMAPIMAGE online map: stored corner {index} does not match the image placement \
+                 (origin/u/v, pixel size and clip boundary); the placement is kept and the \
+                 georeferencing corners are not modelled"
+            ));
+        }
+    }
+    None
+}
+
+/// Encode top-row-first RGBA8 pixels as a minimal PNG (8-bit RGBA, filter 0,
+/// zlib stored blocks). No extra dependency: the container is small enough to
+/// write directly, with CRC-32 and Adler-32 computed here.
+fn encode_png_rgba(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    let row_len = width as usize * 4;
+    let mut filtered = Vec::with_capacity((row_len + 1) * height as usize);
+    for row in 0..height as usize {
+        filtered.push(0); // filter type 0 (None)
+        let start = row * row_len;
+        filtered.extend_from_slice(&rgba[start..start + row_len]);
+    }
+
+    // zlib stream with stored (uncompressed) deflate blocks.
+    let mut zlib = Vec::with_capacity(filtered.len() + filtered.len() / 65535 * 5 + 8);
+    zlib.extend_from_slice(&[0x78, 0x01]);
+    let mut offset = 0;
+    while offset < filtered.len() {
+        let end = (offset + 65535).min(filtered.len());
+        let chunk = &filtered[offset..end];
+        zlib.push(u8::from(end == filtered.len()));
+        let len = chunk.len() as u16;
+        zlib.extend_from_slice(&len.to_le_bytes());
+        zlib.extend_from_slice(&(!len).to_le_bytes());
+        zlib.extend_from_slice(chunk);
+        offset = end;
+    }
+    zlib.extend_from_slice(&png_adler32(&filtered).to_be_bytes());
+
+    let mut png = Vec::with_capacity(zlib.len() + 64);
+    png.extend_from_slice(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+    png_chunk(&mut png, b"IHDR", &ihdr);
+    png_chunk(&mut png, b"IDAT", &zlib);
+    png_chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let crc = png_crc32(&[kind, data]);
+    out.extend_from_slice(&crc.to_be_bytes());
+}
+
+fn png_crc32(parts: &[&[u8]]) -> u32 {
+    let mut table = [0u32; 256];
+    for (n, slot) in table.iter_mut().enumerate() {
+        let mut c = n as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
+        }
+        *slot = c;
+    }
+    let mut crc = 0xFFFF_FFFFu32;
+    for part in parts {
+        for &byte in *part {
+            crc = table[((crc ^ u32::from(byte)) & 0xFF) as usize] ^ (crc >> 8);
+        }
+    }
+    !crc
+}
+
+fn png_adler32(bytes: &[u8]) -> u32 {
+    const MOD: u32 = 65521;
+    let (mut a, mut b) = (1u32, 0u32);
+    for &byte in bytes {
+        a = (a + u32::from(byte)) % MOD;
+        b = (b + a) % MOD;
+    }
+    (b << 16) | a
+}
