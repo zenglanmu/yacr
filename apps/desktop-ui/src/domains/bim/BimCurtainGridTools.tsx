@@ -3,8 +3,9 @@
 // The host owns every geometry check, the frame result and the document
 // refusal: the panel emits `CURTAINGRID <x> <y> <z> <width> <height> <spacing>
 // <mullion> <depth> [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2>
-// ...] [NAME <name>]`. This panel only reads the typed fields, builds the
-// command line through `./curtaingrid-tools-model.ts`, and dispatches it on
+// ...] [MATERIAL <material...>] [NAME <name>]`. This panel only reads the
+// typed fields, builds the command line through `./curtaingrid-tools-model.ts`,
+// and dispatches it on
 // the shell's one command funnel. It never writes geometry, never reads or
 // writes a file and never reports success on its own; the host's command
 // status and error channel own the outcome.
@@ -40,6 +41,7 @@ export function BimCurtainGridToolsBody() {
     panel: '',
     xpos: '',
     zpos: '',
+    material: '',
     name: '',
   });
 
@@ -59,7 +61,7 @@ export function BimCurtainGridToolsBody() {
             <input
               className="bim-schedule__input bim-curtaingrid__input"
               type="text"
-              inputMode={field.kind === 'name' ? 'text' : 'decimal'}
+              inputMode={field.kind === 'name' || field.kind === 'material' ? 'text' : 'decimal'}
               value={values[field.key]}
               title={t(field.labelKey)}
               aria-label={t(field.labelKey)}
