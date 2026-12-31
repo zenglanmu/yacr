@@ -10,7 +10,9 @@
 //! `mullion.name` validation (`1..=64` characters, no control characters),
 //! while the name tokens are passed through unchanged.
 
-use cad_app::{ArchCommand, CommandId, CommandPayload, MullionHInput, MullionInput};
+use cad_app::{
+    ArchCommand, CommandId, CommandPayload, CurtainGridInput, MullionHInput, MullionInput,
+};
 
 /// Parse one `MULLION <x> <y> <z> <height> <width> <depth> [name...]` line.
 pub(crate) fn parse_mullion_argument(argument: &str, text: &str) -> Result<CommandPayload, String> {
@@ -80,6 +82,47 @@ pub(crate) fn parse_mullion_h_argument(
     )))
 }
 
+/// Parse one `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion>
+/// <depth>` line.
+///
+/// Exactly eight signed decimals are expected: a missing token, a non-numeric
+/// token or any extra token reports `curtaingrid.payload`. The host owns the
+/// coordinate/positive-size bounds (`curtaingrid.x/y/z/size`) and the frame
+/// cap (`curtaingrid.count`); there is no name token.
+pub(crate) fn parse_curtaingrid_argument(
+    argument: &str,
+    text: &str,
+) -> Result<CommandPayload, String> {
+    let parts: Vec<&str> = argument.split_whitespace().collect();
+    if parts.len() != 8 {
+        return Err(format!(
+            "curtaingrid.payload: CURTAINGRID takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth>; got {text}"
+        ));
+    }
+    let mut values = [0.0f64; 8];
+    for (index, value) in values.iter_mut().enumerate() {
+        *value = super::super::commands::parse_signed_decimal(parts[index]).ok_or_else(|| {
+            format!(
+                "curtaingrid.payload: value {} is not a number: {}",
+                index + 1,
+                parts[index]
+            )
+        })?;
+    }
+    Ok(CommandPayload::Architecture(ArchCommand::CurtainGrid(
+        CurtainGridInput {
+            x: values[0],
+            y: values[1],
+            z: values[2],
+            width: values[3],
+            height: values[4],
+            spacing: values[5],
+            mullion: values[6],
+            depth: values[7],
+        },
+    )))
+}
+
 impl super::super::CadSession {
     /// Apply one typed `MULLION <x> <y> <z> <height> <width> <depth> [name...]`
     /// line.
@@ -95,6 +138,17 @@ impl super::super::CadSession {
     pub(crate) fn mullion_h_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_mullion_h_argument(argument, text) {
             Ok(payload) => self.dispatch_typed_argument("MULLIONH", CommandId::MullionH, payload),
+            Err(reason) => self.refuse_argument(reason),
+        }
+    }
+
+    /// Apply one typed `CURTAINGRID <x> <y> <z> <width> <height> <spacing>
+    /// <mullion> <depth>` line.
+    pub(crate) fn curtaingrid_argument(&self, argument: &str, text: &str) -> Result<(), String> {
+        match parse_curtaingrid_argument(argument, text) {
+            Ok(payload) => {
+                self.dispatch_typed_argument("CURTAINGRID", CommandId::CurtainGrid, payload)
+            }
             Err(reason) => self.refuse_argument(reason),
         }
     }

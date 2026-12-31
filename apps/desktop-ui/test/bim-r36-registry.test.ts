@@ -133,14 +133,14 @@ test('round-36 horizontal mullion is host-admitted, catalogued, BIM-owned and in
     true,
     'MULLIONH requires an argument',
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 426, 'the argument table now has 426 entries');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'MULLIONH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'MULLION');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'ASSEMBLYRENAME');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLYLIST');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYDELETE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 427, 'the argument table now has 427 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'MULLIONH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLION');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLYRENAME');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYLIST');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLYDELETE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'PROJECTINFO');
   const icons = await readModule('icons.tsx');
   assert.ok(icons.includes('bimCurtainByFace:'), 'bimCurtainByFace is an existing colored icon');
 });
@@ -215,8 +215,8 @@ test('the five round-36 keys and the updated hint exist in both catalogs with th
   assert.equal(Object.keys(NEW_KEYS).length, 5, 'the round adds exactly five new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11511, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11511, 'en key count');
+  assert.equal(Object.keys(zh).length, 11516, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11516, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh['bim.mullion.hint'], HINT.zh, 'zh-CN updated hint');
   assert.equal(en['bim.mullion.hint'], HINT.en, 'en updated hint');

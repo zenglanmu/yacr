@@ -541,6 +541,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "MULLION",
             // Round-36 BIM horizontal mullion.
             "MULLIONH",
+            // Round-45 BIM curtain grid.
+            "CURTAINGRID",
         ]
     );
     assert_eq!(

@@ -574,4 +574,18 @@ export function isMullionArgument(argument: string): boolean {
 export function isMullionHArgument(argument: string): boolean {
   return isMullionArgument(argument);
 }
+
+/**
+ * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`:
+ * exactly eight finite signed decimals with no optional name (the host
+ * auto-names every frame). Raw control characters, missing/extra tokens and a
+ * non-decimal token are refused locally; the coordinate/positive-size bounds
+ * and the frame cap stay the host's (`curtaingrid.x/y/z/size/count`).
+ */
+export function isCurtainGridArgument(argument: string): boolean {
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
+  const parts = tokens(argument);
+  if (parts.length !== 8) return false;
+  return parts.every(isSignedDecimal);
+}
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";
