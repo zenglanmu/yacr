@@ -298,7 +298,7 @@ impl Application {
             let vertical_level = level_pset_for_z(drawing, z);
             let horizontal_levels: Vec<Option<BimPropertySet>> = z_positions
                 .iter()
-                .map(|&elevation| level_pset_for_z(drawing, elevation))
+                .map(|&local_z| level_pset_for_z(drawing, z + local_z))
                 .collect();
             (first_number, vertical_level, horizontal_levels)
         };
