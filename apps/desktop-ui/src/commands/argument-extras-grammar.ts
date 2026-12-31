@@ -17,11 +17,9 @@
 //
 // This module imports only the shared token helpers, so the dependency stays
 // one-way: `argument-commands.ts` imports from here, never the reverse.
-
 import { isPositiveDecimal, isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import { BALLOON_SHAPES, isConfigDescriptionTail, isCoordinatePair, isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isLinetypeCreate, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens, splitWord } from "./split-quoted.ts";
 import type { SplitWord } from "./split-quoted.ts";
-
 /**
  * `BALLOON <item> <x> <y> [LEADER <tx> <ty>] [SHAPE CIRCLE|SQUARE|TRIANGLE|HEXAGON|DIAMOND|FLAG|PENTAGON|FLAG_TRIANGLE|CIRCULAR_SPLIT_LINE|BOX|SQUARE_SPLIT_LINE|NONE|UNDERLINE|SQUARE_CIRCLE_INSPECTION] [SIZE TIGHT|<mm>]`:
  * one positive BOM item, two finite paper coordinates, and optional
@@ -68,12 +66,10 @@ export function isBalloonArgument(argument: string): boolean {
   }
   return true;
 }
-
 const BALLOON_STACK_KEYWORDS = new Set(['DIRECTION', 'SPACING', 'SHAPE', 'SIZE', 'LEADER']);
 const BALLOON_STACK_DIRECTIONS = new Set(['UP', 'DOWN', 'LEFT', 'RIGHT']);
 const BALLOON_STACK_MAX_ITEMS = 64;
 const BALLOON_STACK_MAX_SPACING = 1000;
-
 /**
  * `BALLOONSTACK <x> <y> <item> [<item> ...] [DIRECTION UP|DOWN|LEFT|RIGHT] [SPACING <mm>] [SHAPE ...] [SIZE TIGHT|<mm>] [LEADER <tx> <ty> ...]`:
  * two finite paper coordinates, 1..64 positive integer items, and optional
@@ -331,7 +327,6 @@ export function isLinkIfcPathArgument(argument: string): boolean {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
   return path.toLowerCase().endsWith('.ifc');
 }
-
 /**
  * The `LINKREVIT <path.rvt|rte>` / `LINKREVITMODEL <path.rvt|rte>` path tail:
  * the whole trimmed argument, non-empty, without control characters and ending
@@ -344,7 +339,6 @@ export function isLinkRevitPathArgument(argument: string): boolean {
   const lower = path.toLowerCase();
   return lower.endsWith('.rvt') || lower.endsWith('.rte');
 }
-
 /**
  * Split the `FAMILYTYPEEDIT`/`SETTYPE` quoted-field grammar: whitespace-separated
  * fields, each an unquoted run of non-whitespace characters or a double-quoted
@@ -400,7 +394,6 @@ function quotedFields(argument: string, limit: number): string[] | null {
   }
   return fields;
 }
-
 /**
  * The `FAMILYTYPEEDIT <family> <type> <parameter> <value>` grammar: exactly
  * four whitespace-separated fields with the quoted/unquoted rules above; empty
@@ -414,7 +407,6 @@ export function isFamilyTypeEditArgument(argument: string): boolean {
   const fields = quotedFields(argument, 4);
   return fields !== null && fields.length === 4;
 }
-
 /**
  * `SETTYPE <family> <type>`: exactly two fields with the same quoted/unquoted
  * grammar as `FAMILYTYPEEDIT`; each trimmed field must be `1..=64` characters
@@ -428,7 +420,6 @@ export function isSetTypeArgument(argument: string): boolean {
     return trimmed.length > 0 && Array.from(trimmed).length <= 64;
   });
 }
-
 /**
  * `FAMILYTYPE DELETE <family> <type>` /
  * `FAMILYTYPE RENAME <family> <type> <new-type>`: the same quoted/unquoted
@@ -448,12 +439,10 @@ export function isFamilyTypeArgument(argument: string): boolean {
     return trimmed.length > 0 && Array.from(trimmed).length <= 64;
   });
 }
-
 const PROJECT_INFO_FIELDS = new Set([
   'name', 'number', 'client', 'address', 'status', 'issue_date', 'author',
 ]);
 const PROJECT_INFO_VALUE_MAX_CHARS = 256;
-
 /**
  * `PROJECTINFO LIST` / `PROJECTINFO SET <field> <value...>` /
  * `PROJECTINFO CLEAR <field>`: whitespace-split tokens, with double quotes
@@ -481,7 +470,6 @@ export function isProjectInfoArgument(argument: string): boolean {
   }
   return false;
 }
-
 /**
  * `ASSEMBLY <name...>`: at least one token; the remaining tokens join with one
  * space and are trimmed into a `1..=64`-character name without control

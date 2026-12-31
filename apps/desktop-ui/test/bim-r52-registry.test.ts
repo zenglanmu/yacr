@@ -22,7 +22,11 @@ import {
   setCommandCatalog,
 } from '../src/commands/commands.ts';
 import { ARGUMENT_COMMANDS } from '../src/commands/gating.ts';
-import { DOMAIN_COMMANDS, commandOwnerDomains } from '../src/commands/command-domains.ts';
+import {
+  DOMAIN_COMMANDS,
+  commandAllowedInDomain,
+  commandOwnerDomains,
+} from '../src/commands/command-domains.ts';
 import { ARCHITECTURE_ARGUMENT_COMMANDS } from '../src/commands/argument-architecture-grammar.ts';
 import { commandTextForHost, splitCommandText } from '../src/commands/command-text.ts';
 import { BIM_TRAY } from '../src/domains/bim/tray.ts';
@@ -68,8 +72,9 @@ test('round-52 ASSEMBLYVIEW stays host-admitted, catalogued, BIM-owned and in th
   );
   assert.deepEqual(commandOwnerDomains('ASSEMBLYVIEW'), ['bim'], 'ASSEMBLYVIEW is BIM-owned');
   assert.equal(DOMAIN_COMMANDS.bim.has('ASSEMBLYVIEW'), true, 'ASSEMBLYVIEW in BIM domain table');
+  assert.equal(commandAllowedInDomain('ASSEMBLYVIEW', 'bim'), true, 'ASSEMBLYVIEW allowed in bim');
   for (const other of ['cad2d', 'concept', 'mechanical'] as const) {
-    assert.equal(DOMAIN_COMMANDS[other].has('ASSEMBLYVIEW'), false, `ASSEMBLYVIEW not ${other}`);
+    assert.equal(commandAllowedInDomain('ASSEMBLYVIEW', other), false, `ASSEMBLYVIEW not ${other}`);
   }
   assert.ok(AGENT_DOMAIN_COMMANDS.bim.has('ASSEMBLYVIEW'), 'ASSEMBLYVIEW in the plugin mirror');
   assert.ok(ARGUMENT_COMMANDS.ASSEMBLYVIEW, 'ASSEMBLYVIEW in ARGUMENT_COMMANDS');

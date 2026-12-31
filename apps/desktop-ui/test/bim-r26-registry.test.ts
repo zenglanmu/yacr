@@ -1,10 +1,10 @@
 // Round-26 BIM registry contracts: `ASSEMBLY <name...>` is host-admitted,
 // catalogued, BIM-owned, covered by the local argument grammar and keeps the
 // typed case and inner spaces of the name. The assembly panel, tray entry and
-// fixture reference the ten assembly keys (create inputs, invalid/empty
-// states, the member-count template, delete and the inline rename); all are
-// translated in both catalogs with the contracted copy, and the fixture keeps
-// no pending tool.
+// fixture reference the eleven assembly keys (create inputs, invalid/empty
+// states, the member-count template, delete, the inline rename and the view
+// action); all are translated in both catalogs with the contracted copy, and
+// the fixture keeps no pending tool.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -59,6 +59,7 @@ const NEW_KEYS = {
   'bim.assembly.members': { zh: '{count} 个成员', en: '{count} members' },
   'bim.assembly.rename': { zh: '重命名装配', en: 'Rename Assembly' },
   'bim.assembly.rename_apply': { zh: '确定', en: 'OK' },
+  'bim.assembly.view': { zh: '创建视图', en: 'Create View' },
 } as const;
 
 const ACCEPTED = [
@@ -188,8 +189,8 @@ test('ASSEMBLY is suggested by prefix and marked supported', () => {
   }
 });
 
-test('the ten assembly keys exist in both catalogs with the exact contracted copy', async () => {
-  assert.equal(Object.keys(NEW_KEYS).length, 10, 'the assembly panel owns exactly ten keys');
+test('the eleven assembly keys exist in both catalogs with the exact contracted copy', async () => {
+  assert.equal(Object.keys(NEW_KEYS).length, 11, 'the assembly panel owns exactly eleven keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.equal(Object.keys(zh).length, 11526, 'zh-CN key count');
@@ -207,7 +208,7 @@ test('the ten assembly keys exist in both catalogs with the exact contracted cop
   }
 });
 
-test('the assembly panel, tray entry and registry reference the ten assembly keys', async () => {
+test('the assembly panel, tray entry and registry reference the eleven assembly keys', async () => {
   const files = [
     'domains/bim/BimAssemblyTools.tsx',
     'domains/bim/assembly-tools-model.ts',
@@ -223,7 +224,7 @@ test('the assembly panel, tray entry and registry reference the ten assembly key
   assert.deepEqual(
     [...referenced].sort(),
     Object.keys(NEW_KEYS).sort(),
-    'the panel, model and tray reference the ten assembly keys',
+    'the panel, model and tray reference the eleven assembly keys',
   );
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');

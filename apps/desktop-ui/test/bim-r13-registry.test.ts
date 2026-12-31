@@ -78,39 +78,39 @@ test('VIEWTEMPLATE is host-admitted, catalogued, BIM-owned and in the argument t
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-34), 'VIEWTEMPLATE');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-35), 'LOADFAMILYGEOM');
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-19, -17),
+    Object.keys(ARGUMENT_COMMANDS).slice(-20, -18),
     ['KEYNOTELEADER', 'SPOTELEVATION'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-17, -14),
+    Object.keys(ARGUMENT_COMMANDS).slice(-18, -15),
     ['KEYNOTEKEY', 'SETTYPE', 'SPOTCOORDINATE'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-14, -13),
+    Object.keys(ARGUMENT_COMMANDS).slice(-15, -14),
     ['DETAIL'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-13, -11),
+    Object.keys(ARGUMENT_COMMANDS).slice(-14, -12),
     ['AREATAG', 'SPACETAG'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-11, -10),
+    Object.keys(ARGUMENT_COMMANDS).slice(-12, -11),
     ['SCHEDULEREFRESH'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-10, -9),
+    Object.keys(ARGUMENT_COMMANDS).slice(-11, -10),
     ['LEGENDREFRESH'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-9, -8),
+    Object.keys(ARGUMENT_COMMANDS).slice(-10, -9),
     ['FAMILYTYPE'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-8, -7),
+    Object.keys(ARGUMENT_COMMANDS).slice(-9, -8),
     ['PROJECTINFO'],
   );
   assert.deepEqual(
-    Object.keys(ARGUMENT_COMMANDS).slice(-7, -6),
+    Object.keys(ARGUMENT_COMMANDS).slice(-8, -7),
     ['ASSEMBLY'],
   );
 });
