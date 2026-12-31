@@ -351,7 +351,8 @@ impl ToolParameter {
             // BREAK `F` / DIVIDE block: booleans only.
             (Self::BreakFirstPoint, ToolValue::Flag(_))
             | (Self::DivideUseBlock, ToolValue::Flag(_))
-            | (Self::DivideAlignBlock, ToolValue::Flag(_)) => Ok(()),
+            | (Self::DivideAlignBlock, ToolValue::Flag(_))
+            | (Self::InterfereCreate, ToolValue::Flag(_)) => Ok(()),
             // Transient dynamic-input lock keys: the per-step range and field
             // applicability (positive distance, offered field, family conflict)
             // are validated by the session's `set_dyn_lock`; the channel table

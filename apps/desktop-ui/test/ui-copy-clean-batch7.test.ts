@@ -1,4 +1,4 @@
-// Seventh batch of user-visible copy cleanup: the 173 `draw.kind.*.hint`
+// Seventh batch of user-visible copy cleanup: the 172 `draw.kind.*.hint`
 // values that used to expose the generic named-refusal/development sentence now
 // state only that the feature is unavailable in this version. Every `.label`
 // stays untouched.
@@ -155,7 +155,6 @@ const KEYS = [
   'draw.kind.hlsettings.hint',
   'draw.kind.hyperlink.hint',
   'draw.kind.insertobj.hint',
-  'draw.kind.interfere.hint',
   'draw.kind.light.hint',
   'draw.kind.lightlist.hint',
   'draw.kind.lightlistclose.hint',
@@ -191,7 +190,7 @@ const DEV_COPY =
 test('the 173 batch-7 hints exist in both catalogs and state only unavailability', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(KEYS.length, 173);
+  assert.equal(KEYS.length, 172);
   for (const key of KEYS) {
     assert.equal(zh[key], UNAVAILABLE_ZH, `zh-CN ${key}`);
     assert.equal(en[key], UNAVAILABLE_EN, `en ${key}`);

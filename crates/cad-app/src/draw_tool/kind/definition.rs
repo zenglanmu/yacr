@@ -998,4 +998,15 @@ pub enum DrawToolKind {
     /// (`create_circle_diameter`); a coincident or non-finite pair is
     /// `circlediameter.degenerate`. Work-only.
     CircleDiameter,
+    /// `SLICE`: three free points defining the cutting plane of the one selected
+    /// exact closed solid (`PointArity::Exact(3)`).
+    ///
+    /// The three picks travel as `CommandPayload::Points([p1, p2, p3])`; the
+    /// command layer derives the plane normal from them (collinear/coincident or
+    /// non-finite points are `slice.plane_degenerate`) and cuts the selected
+    /// solid into two exact halves with two half-space booleans. The selection
+    /// must be exactly one whole exact closed solid before the capture is ready
+    /// (`slice.selection` / `slice.not_solid` / `slice.no_exact` otherwise).
+    /// Work-only.
+    Slice,
 }

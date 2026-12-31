@@ -38,9 +38,11 @@ fn required_points_and_selection_are_explicit_per_kind() {
             // CIRCLE 3P is the three-point circumcircle.
             | DrawToolKind::Circle3P
             | DrawToolKind::DimAngular
-            // RECTANGROTATED and PIE are three free construction clicks.
+            // RECTANGROTATED and PIE are three free construction clicks;
+            // SLICE's three free clicks define its cutting plane.
             | DrawToolKind::RectangRotated
-            | DrawToolKind::Pie => 3,
+            | DrawToolKind::Pie
+            | DrawToolKind::Slice => 3,
             DrawToolKind::Spline | DrawToolKind::Align | DrawToolKind::Stretch => 4,
             DrawToolKind::Offset
             | DrawToolKind::Point

@@ -122,12 +122,17 @@ impl Application {
             ExtendedCommandId::Sweep => self.sweep_selected_profile(session, command)?,
             // `LOFT`: two parallel closed profiles joined into an exact solid.
             ExtendedCommandId::Loft => self.loft_selected_profiles(session, command)?,
+            // INTERFERE: pairwise exact interference report of the current
+            // selection, optionally creating one intersection solid per pair.
+            ExtendedCommandId::Interfere => self.interfere(session, command)?,
+            // SLICE: cut one exact closed solid by the three-point payload plane
+            // into its two exact halves (one transaction / one undo step).
+            ExtendedCommandId::Slice => self.slice_selected_solid(session, command)?,
             // Wave 14: MIRROR3D/ROTATE3D are real world-axis transforms; the
             // remaining names are stable named refusals.
             ExtendedCommandId::Mirror3D => self.mirror3d_selection(session, command)?,
             ExtendedCommandId::Rotate3D => self.rotate3d_selection(session, command)?,
             ExtendedCommandId::PolySolid
-            | ExtendedCommandId::Slice
             | ExtendedCommandId::Imprint
             | ExtendedCommandId::OffsetEdge
             | ExtendedCommandId::Edge => self.extended_w14_refusals(command, ext)?,

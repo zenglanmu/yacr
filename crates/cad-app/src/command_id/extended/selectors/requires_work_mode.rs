@@ -160,6 +160,13 @@ impl ExtendedCommandId {
                 | Self::Thicken
                 | Self::Sweep
                 | Self::Loft
+                // INTERFERE can create one intersection solid per overlapping
+                // pair; SLICE replaces one solid with its two halves. Both write
+                // entity rows (one transaction / one undo step), so both are
+                // Work-only. Their report-only / refusal paths still refuse before
+                // any write, like every other Work-only command.
+                | Self::Interfere
+                | Self::Slice
                 // FOLLOWME/RECTANGROTATED/PIE insert drawing rows.
                 | Self::FollowMe
                 | Self::RectangRotated | Self::Pie

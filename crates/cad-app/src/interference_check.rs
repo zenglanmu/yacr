@@ -1,4 +1,3 @@
-
 impl Application {
     /// `INTERFERENCECHECK`: read-only interference evaluation of two to eight
     /// selected bodies/meshes, pairwise in selection order. With no selection
@@ -129,8 +128,10 @@ impl Application {
         let mut context = PairContext {
             drawing: &drawing,
             stamp: TaskStamp::new(command.document, session.generation),
+            command: "INTERFERENCECHECK",
             exact_pairs_used: 0,
             diagnostics: &mut diagnostics,
+            create: None,
         };
         for (i, a) in rows.iter().enumerate() {
             for b in &rows[i + 1..] {
@@ -163,9 +164,9 @@ impl Application {
                 object: None,
                 code: "interference.none".into(),
                 message: format!(
-                    "INTERFERENCECHECK: entities {} and {} are AABB-disjoint, so they cannot \
+                    "{}: entities {} and {} are AABB-disjoint, so they cannot \
                      interfere (an exact boolean check is unnecessary)",
-                    id_a, id_b
+                    context.command, id_a, id_b
                 ),
             });
             return Ok(());
@@ -191,6 +192,7 @@ impl Application {
             (Ok(brep_a), Ok(brep_b)) => (brep_a, brep_b),
             (Err((code, detail)), _) | (_, Err((code, detail))) => {
                 context.diagnostics.push(candidate(
+                    context.command,
                     id_a,
                     id_b,
                     overlap_min,
@@ -209,13 +211,14 @@ impl Application {
                 object: None,
                 code: "interference.kernel_busy".into(),
                 message: format!(
-                    "INTERFERENCECHECK: a background solid boolean is running; the exact \
+                    "{}: a background solid boolean is running; the exact \
                      intersection of entities {} and {} is not evaluated (the bounded \
                      synchronous read refuses instead of queueing behind the kernel)",
-                    id_a, id_b
+                    context.command, id_a, id_b
                 ),
             });
             context.diagnostics.push(candidate(
+                context.command,
                 id_a,
                 id_b,
                 overlap_min,
@@ -227,6 +230,7 @@ impl Application {
         }
         let Some(modeler) = self.solid_modeler.clone() else {
             context.diagnostics.push(candidate(
+                context.command,
                 id_a,
                 id_b,
                 overlap_min,
@@ -238,6 +242,7 @@ impl Application {
         };
         if context.exact_pairs_used >= INTERFERENCE_MAX_EXACT_PAIRS {
             context.diagnostics.push(candidate(
+                context.command,
                 id_a,
                 id_b,
                 overlap_min,
@@ -270,6 +275,7 @@ impl Application {
             SolidOutcome::Success(SolidProduct::Body { brep, .. }) => brep,
             SolidOutcome::Success(SolidProduct::Mass(_)) => {
                 context.diagnostics.push(candidate(
+                    context.command,
                     id_a,
                     id_b,
                     overlap_min,
@@ -282,6 +288,7 @@ impl Application {
             SolidOutcome::Unsupported { reason } => {
                 let detail = format!("{}: {}", reason.code, reason.detail);
                 context.diagnostics.push(candidate(
+                    context.command,
                     id_a,
                     id_b,
                     overlap_min,
@@ -305,17 +312,18 @@ impl Application {
                         object: None,
                         code: "interference.none".into(),
                         message: format!(
-                            "INTERFERENCECHECK: entities {} and {} have overlapping AABBs, but \
+                            "{}: entities {} and {} have overlapping AABBs, but \
                              the exact boolean intersection is empty (the solids only touch or \
                              do not actually overlap); no interference volume and no temporary \
                              entity",
-                            id_a, id_b
+                            context.command, id_a, id_b
                         ),
                     });
                     return Ok(());
                 }
                 let detail = kernel_detail(&kernel);
                 context.diagnostics.push(candidate(
+                    context.command,
                     id_a,
                     id_b,
                     overlap_min,
@@ -342,6 +350,7 @@ impl Application {
             SolidOutcome::Success(SolidProduct::Mass(mass)) => mass,
             SolidOutcome::Success(SolidProduct::Body { .. }) => {
                 context.diagnostics.push(candidate(
+                    context.command,
                     id_a,
                     id_b,
                     overlap_min,
@@ -354,6 +363,7 @@ impl Application {
             SolidOutcome::Unsupported { reason } => {
                 let detail = format!("{}: {}", reason.code, reason.detail);
                 context.diagnostics.push(candidate(
+                    context.command,
                     id_a,
                     id_b,
                     overlap_min,
@@ -368,6 +378,7 @@ impl Application {
             } => {
                 let detail = kernel_detail(&kernel);
                 context.diagnostics.push(candidate(
+                    context.command,
                     id_a,
                     id_b,
                     overlap_min,
@@ -388,6 +399,7 @@ impl Application {
             || mass.volume < 0.0
         {
             context.diagnostics.push(candidate(
+                context.command,
                 id_a,
                 id_b,
                 overlap_min,
@@ -406,10 +418,10 @@ impl Application {
                 object: None,
                 code: "interference.none".into(),
                 message: format!(
-                    "INTERFERENCECHECK: entities {} and {} have overlapping AABBs, but the \
+                    "{}: entities {} and {} have overlapping AABBs, but the \
                      exact boolean intersection encloses zero volume (contact or degenerate \
                      overlap, volume={:.6}); no interference volume and no temporary entity",
-                    id_a, id_b, mass.volume
+                    context.command, id_a, id_b, mass.volume
                 ),
             });
             return Ok(());
@@ -419,14 +431,33 @@ impl Application {
                 "kernel estimate at requested relative accuracy {relative:e}, not a proved bound"
             ),
         };
+        // INTERFERE's `Create` answer: the pair engine hands the exact
+        // intersection body back to the caller, which commits one new solid per
+        // pair in a single transaction. A read-only checker passes `None`.
+        let create_requested = context.create.is_some();
+        if let Some(sink) = context.create.as_deref_mut() {
+            sink.push(CreatedIntersection {
+                first: a.0,
+                second: b.0,
+                brep: intersection,
+            });
+        }
+        let tail = if context.command == "INTERFERENCECHECK" {
+            "no temporary entity is created and the drawing, revision and undo history are \
+             unchanged"
+        } else if create_requested {
+            "one new intersection solid is added to this command's creation batch"
+        } else {
+            "no entity is created and the drawing, revision and undo history are unchanged"
+        };
         context.diagnostics.push(Diagnostic {
             object: None,
             code: "interference.volume".into(),
             message: format!(
-                "INTERFERENCECHECK: entities {} and {} intersect; exact boolean intersection \
-                 volume={:.6} surface_area={:.6} centroid={} (drawing units); {accuracy}; no \
-                 temporary entity is created and the drawing, revision and undo history are \
-                 unchanged",
+                "{}: entities {} and {} intersect; exact boolean intersection \
+                 volume={:.6} surface_area={:.6} centroid={} (drawing units); {accuracy}; \
+                 {tail}",
+                context.command,
                 id_a,
                 id_b,
                 mass.volume,

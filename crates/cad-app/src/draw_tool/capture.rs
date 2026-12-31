@@ -160,6 +160,9 @@ impl DrawTool {
                 | DrawToolKind::RectangRotated
                 | DrawToolKind::HatchPick
                 | DrawToolKind::Freehand
+                // The three plane points are full 3D picks, not a polar
+                // displacement from the previous point.
+                | DrawToolKind::Slice
         )
     }
 

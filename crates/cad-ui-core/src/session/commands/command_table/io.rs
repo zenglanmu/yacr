@@ -295,6 +295,7 @@ pub(super) const ROWS: &[Row] = &[
     ("UNION", CommandId::Extended(ExtendedCommandId::Union)),
     ("SUBTRACT", CommandId::Extended(ExtendedCommandId::Subtract)),
     ("SLICE", CommandId::Extended(ExtendedCommandId::Slice)),
+    ("INTERFERE", CommandId::Extended(ExtendedCommandId::Interfere)),
     ("THICKEN", CommandId::Extended(ExtendedCommandId::Thicken)),
     (
         "PRESSPULL",

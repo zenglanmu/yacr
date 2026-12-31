@@ -25,20 +25,19 @@
 //! MIRROR3D and ROTATE3D graduated later: they are real Work-only world-axis
 //! transforms (`tests/drawing/mirror3d.rs` / `rotate3d.rs`), not refusals.
 //!
+//! Round 58 graduated SLICE (three-point plane split, `interfere_slice.rs`) and
+//! INTERFERE (pairwise report/create) to real Work-only solid commands.
+//!
 //! Every **remaining** name is admitted by the vocabulary and refused with
 //! `CadError::Unsupported` carrying a stable reason; nothing is written, no
 //! revision is bumped and no history entry appears. All are Viewer-legal.
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 5] = [
+const REFUSALS: [(ExtendedCommandId, &str); 4] = [
     (
         ExtendedCommandId::PolySolid,
         "polysolid.unsupported: 3D solid primitives are not implemented",
-    ),
-    (
-        ExtendedCommandId::Slice,
-        "slice.unsupported: no 3D slicing model",
     ),
     (
         ExtendedCommandId::Imprint,
@@ -131,6 +130,25 @@ fn the_three_booleans_are_drawing_writes_not_viewer_refusals() {
             ext.requires_work_mode(),
             "{ext:?} replaces the operands, so it is Work-only"
         );
+    }
+}
+
+#[test]
+fn slice_and_interfere_are_drawing_writes_not_viewer_refusals() {
+    assert!(ExtendedCommandId::Slice.requires_work_mode());
+    assert!(ExtendedCommandId::Interfere.requires_work_mode());
+    for ext in [ExtendedCommandId::Slice, ExtendedCommandId::Interfere] {
+        let (mut app, mut session) = application_with_document();
+        session
+            .switch_mode(AppMode::Viewer)
+            .expect("Viewer is legal");
+        let error = app
+            .execute(
+                &mut session,
+                command(CommandId::Extended(ext), CommandPayload::None),
+            )
+            .expect_err("Viewer is read-only");
+        assert_eq!(error, CadError::PermissionDenied, "{ext:?}");
     }
 }
 

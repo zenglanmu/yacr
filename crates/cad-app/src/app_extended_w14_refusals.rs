@@ -11,7 +11,8 @@
 //! dispatched before this refusal arm, so they no longer appear in `reason`.
 //! Phase C2 did the same for `UNION`/`SUBTRACT`/`INTERSECT`: they start a
 //! background boolean job (`tasks::solid`) and are dispatched ahead of this arm.
-//! Everything else here is still a refusal.
+//! Round 58 graduated `SLICE` (three-point plane split) and `INTERFERE`
+//! (pairwise report/create) as well; everything else here is still a refusal.
 
 use super::*;
 use crate::app_utility::require_none_payload;
@@ -36,7 +37,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         ExtendedCommandId::Extrude => "extrude.unsupported: 3D extrusion is not implemented",
         ExtendedCommandId::Sweep => "sweep.unsupported: 3D sweep is not implemented",
         ExtendedCommandId::Loft => "loft.unsupported: 3D loft is not implemented",
-        ExtendedCommandId::Slice => "slice.unsupported: no 3D slicing model",
         ExtendedCommandId::Thicken => "thicken.unsupported: no surface-to-solid model",
         ExtendedCommandId::PressPull => "presspull.unsupported: no press/pull model",
         ExtendedCommandId::Imprint => "imprint.unsupported: no 3D imprint model",

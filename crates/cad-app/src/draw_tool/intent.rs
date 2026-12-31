@@ -679,6 +679,14 @@ pub enum DrawIntent {
         start: Point3,
         end: Point3,
     },
+    /// `SLICE`: the three free points that define the cutting plane of the one
+    /// selected exact closed solid. The plane normal, the split and every
+    /// degeneracy/intersection refusal are the command layer's.
+    Slice {
+        first: Point3,
+        second: Point3,
+        third: Point3,
+    },
     /// `FOLLOWME`: sweep the selected closed profile along the selected open
     /// path into a new mesh body.
     ///

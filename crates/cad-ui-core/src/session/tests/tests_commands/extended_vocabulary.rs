@@ -199,6 +199,10 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::Thicken
                 | ExtendedCommandId::Sweep
                 | ExtendedCommandId::Loft
+                // INTERFERE can create intersection solids; SLICE replaces one
+                // solid with its two halves (both one transaction / one undo).
+                | ExtendedCommandId::Interfere
+                | ExtendedCommandId::Slice
                 // PAINT writes the material table (one transaction / one undo);
                 // MATERIALS is a read-only report and stays Viewer-legal.
                 | ExtendedCommandId::Paint

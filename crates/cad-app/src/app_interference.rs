@@ -47,3 +47,5 @@ use cad_db::DbEntity;
 use cad_domain::{BodyExact, BodyKind, BrepData, TaskStamp};
 include!("volume_tolerance.rs");
 include!("interference_check.rs");
+include!("interference_interfere.rs");
+include!("interference_slice.rs");

@@ -1,7 +1,6 @@
-
 impl ToolParameter {
     /// Every member, in a fixed order (the key round-trip uses it).
-    pub const ALL: [ToolParameter; 71] = [
+    pub const ALL: [ToolParameter; 72] = [
         ToolParameter::PolygonSides,
         ToolParameter::FilletRadius,
         ToolParameter::ChamferDistanceA,
@@ -99,10 +98,12 @@ impl ToolParameter {
         // EXTRUDE/EXTRUDECUT's mid-plane flag is appended after every
         // pre-existing member for the same index-stability reason.
         ToolParameter::ExtrudeSymmetric,
+        // INTERFERE's create flag is appended last for index stability.
+        ToolParameter::InterfereCreate,
     ];
 
     /// Number of members (the store's fixed width).
-    pub const COUNT: usize = 71;
+    pub const COUNT: usize = 72;
 
     /// The dense index of this member in [`Self::ALL`] (the store's slot).
     pub fn index(self) -> usize {
@@ -180,6 +181,7 @@ impl ToolParameter {
             Self::DynLockAngle => 68,
             Self::DynLockClear => 69,
             Self::ExtrudeSymmetric => 70,
+            Self::InterfereCreate => 71,
         }
     }
 
@@ -261,6 +263,7 @@ impl ToolParameter {
             Self::DynLockAngle => "dynLockAngle",
             Self::DynLockClear => "dynLockClear",
             Self::ExtrudeSymmetric => "extrudeSymmetric",
+            Self::InterfereCreate => "interfereCreate",
         }
     }
 
@@ -278,7 +281,7 @@ impl ToolParameter {
             Self::BreakFirstPoint | Self::DivideUseBlock | Self::DivideAlignBlock => {
                 ToolValueKind::Flag
             }
-            Self::DynLockClear => ToolValueKind::Flag,
+            Self::DynLockClear | Self::InterfereCreate => ToolValueKind::Flag,
             _ => ToolValueKind::Number,
         }
     }
@@ -438,6 +441,9 @@ impl ToolParameter {
             // Zero is the documented one-sided default: the signed distance
             // keeps its usual direction and magnitude.
             Self::ExtrudeSymmetric => ToolValue::Number(0.0),
+            // No is AutoCAD's default answer to "Create interference solids?":
+            // INTERFERE reports only unless the flag is explicitly set.
+            Self::InterfereCreate => ToolValue::Flag(false),
         }
     }
 

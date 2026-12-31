@@ -1,10 +1,10 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (303 rows:
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (302 rows:
 //! the numbered batches minus the names that graduated to real commands:
 //! the four in-place refedit names, the three Parameter Manager names, `XCLIP`,
 //! `XEDGES`, the seven ADR-0056 action-recorder names, `MATERIALS`,
 //! `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `DATAEXTRACTION`, the graduated
-//! `MATBROWSEROPEN` and `MATEDITOROPEN` report commands, and the earlier wave
-//! graduations).
+//! `MATBROWSEROPEN` and `MATEDITOROPEN` report commands, `INTERFERE` (now the
+//! real pairwise interference command) and the earlier wave graduations).
 //!
 //! Kept in a sibling table (not `COMMAND_TABLE`) so `commands.rs` stays inside
 //! the 1000-line code gate. `normalize_command`, `canonical_command_name`,
@@ -163,7 +163,6 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("-INSERTCONTENT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::DashInsertcontent))),
     ("INSERTOBJ", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Insertobj))),
     ("-INTERFERE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::DashInterfere))),
-    ("INTERFERE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Interfere))),
     ("LIGHT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Light))),
     ("LIGHTLIST", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Lightlist))),
     ("LIGHTLISTCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Lightlistclose))),

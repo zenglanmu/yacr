@@ -206,6 +206,12 @@ pub(crate) fn interaction_request_for(
         CommandId::Extended(cad_app::ExtendedCommandId::Pie) => {
             Some(InteractionRequest::BeginDraw(DrawToolKind::Pie))
         }
+        // SLICE is a three-point cutting-plane capture over the selected exact
+        // closed solid; the points define the plane, the command replaces the
+        // solid with both halves.
+        CommandId::Extended(cad_app::ExtendedCommandId::Slice) => {
+            Some(InteractionRequest::BeginDraw(DrawToolKind::Slice))
+        }
         CommandId::FilletLines => Some(InteractionRequest::BeginDraw(DrawToolKind::Fillet)),
         CommandId::ArrayRectangular => Some(InteractionRequest::BeginDraw(DrawToolKind::ArrayRect)),
         CommandId::ArrayPolar => Some(InteractionRequest::BeginDraw(DrawToolKind::ArrayPolar)),

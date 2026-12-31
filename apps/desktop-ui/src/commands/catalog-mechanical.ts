@@ -64,4 +64,7 @@ export const MECHANICAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object
   { id: 'MATLISTEXPORT', labelKey: 'draw.kind.matlistexport', icon: 'table', group: 'annotate' },
   { id: 'SHEETLISTEXPORT', labelKey: 'draw.kind.sheetlistexport', icon: 'table', group: 'annotate' },
   { id: 'REVISIONTABLEEXPORT', labelKey: 'draw.kind.revisiontableexport', icon: 'table', group: 'annotate' },
+  // Round 58: INTERFERE is a real pairwise interference report/create command
+  // (no longer a named refusal); the row stays appended so no shipped row moves.
+  { id: 'INTERFERE', labelKey: 'draw.kind.interfere', icon: 'alert', group: 'properties' },
 ]);

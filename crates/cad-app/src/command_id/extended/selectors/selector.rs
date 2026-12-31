@@ -440,6 +440,7 @@ impl ExtendedCommandId {
             Self::AdcInsert => "ADCINSERT",
             Self::ExplodeAssembly => "EXPLODEASSEMBLY",
             Self::Refusal(name) => name.selector(),
+            Self::Interfere => "INTERFERE",
         }
     }
 }
