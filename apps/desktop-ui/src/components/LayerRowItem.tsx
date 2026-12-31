@@ -469,6 +469,10 @@ export function LayerRowItem({
       // The keyboard context-menu key (or Shift+F10) opens the same menu near
       // the row's own box.
       onKeyDown={event => {
+        // An IME composition owns its keys: the rename field's own handler
+        // ignores a composing Enter/Escape, so the row must not treat the same
+        // Escape as a form cancel (a composition cancel would close the field).
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
           if (event.target instanceof HTMLElement && event.target.tagName === 'INPUT') return;
           event.preventDefault();
@@ -476,10 +480,20 @@ export function LayerRowItem({
           onOpenContextMenu(layer, rect.left + 12, rect.bottom);
           return;
         }
-        if (!editing || event.key !== 'Escape' || event.defaultPrevented) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onCancelForm();
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        if (editing) {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancelForm();
+          return;
+        }
+        // The details line has its own Escape while focus is inside it; with
+        // focus on the row's own controls the same press closes it here.
+        if (detailsOpen) {
+          event.preventDefault();
+          event.stopPropagation();
+          onCloseDetails();
+        }
       }}
       // Blur cancels — a rename is never committed by looking away.
       // Focus moving *inside the row* (its own action buttons) is not

@@ -70,6 +70,8 @@ export function LayerDetails({
       // The panel's own Escape: closing here keeps the row's form handler from
       // receiving an event it would treat as a second cancel.
       onKeyDown={event => {
+        // An IME composition keeps its own Escape; never close under it.
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();

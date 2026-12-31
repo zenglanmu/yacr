@@ -49,7 +49,7 @@ test('the default column order is AutoCAD 2024\'s Status, Name, On, Freeze, Lock
   // The stylesheet default template puts plot between lock and color and its
   // sum still matches the table min-width.
   const css = await readModule('layers-palette.css');
-  const template = '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 56px';
+  const template = '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 72px';
   assert.ok(css.includes(`--layers-grid: ${template};`));
   assert.equal(layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY), template);
 });
@@ -80,7 +80,7 @@ test('the grid template follows a combined order, visibility and width state', (
   ]);
   assert.equal(
     layerGridTemplate(hidden, widths, order),
-    '140px 28px 30px 30px 34px 82px 82px 66px 72px 56px',
+    '140px 28px 30px 30px 34px 82px 82px 66px 72px 72px',
     'custom order + hidden track + pixel width all reach the template',
   );
   assert.equal(layerColumnsCustomized(DEFAULT_LAYER_COLUMN_VISIBILITY, DEFAULT_LAYER_COLUMN_WIDTHS, order), true);

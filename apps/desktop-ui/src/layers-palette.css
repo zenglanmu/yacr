@@ -250,7 +250,8 @@
 .layers .palette__head .ui-icon-button,
 .layers__toolbar .ui-icon-button,
 .layers__search .ui-icon-button,
-.layers__details-head .ui-icon-button {
+.layers__details-head .ui-icon-button,
+.layers__actions .ui-icon-button {
   width: 22px; height: 22px;
 }
 
@@ -271,7 +272,7 @@
    narrower than the table's min-width, and the sticky band stays on top. */
 .layers__body {
   padding: 0;
-  --layers-grid: 28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 56px;
+  --layers-grid: 28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 72px;
 }
 .layers__body > .palette__empty { margin: 0; padding: 8px 10px; }
 .layers__error {
@@ -300,7 +301,7 @@
   position: sticky; top: 0; z-index: 1;
   display: grid;
   grid-template-columns: var(--layers-grid);
-  min-width: 620px;
+  min-width: 636px;
   align-items: stretch;
   height: 22px;
   background: var(--chrome-2);
@@ -429,7 +430,7 @@
 /* Rows ------------------------------------------------------------------- */
 .layers__list {
   display: flex; flex-direction: column;
-  min-width: 620px;
+  min-width: 636px;
   margin: 0; padding: 0; list-style: none;
 }
 .layers__row {
@@ -655,6 +656,9 @@
 /* The close button sits at the far end of the head, so it stays put whatever the
  * layer's hex/index text is. */
 .layers__details-head .ui-icon-button { margin-left: auto; }
+/* The details colour swatch is the shared trigger at its own 22px hit target
+   (the row's 12px swatch widens its hit area with a pseudo-element instead). */
+.layers__details-head .color-field__trigger { width: 22px; height: 22px; }
 .layers__flags { display: flex; flex-wrap: wrap; gap: 3px; }
 /* Read-only secondaries in the details line: the mono scale, verbatim values. */
 .layers__attrs {

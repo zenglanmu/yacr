@@ -63,8 +63,12 @@ export const LAYER_COLUMNS: readonly LayerColumnSpec[] = Object.freeze([
   Object.freeze({ key: 'transparency', labelKey: 'layers.column.transparency', width: '72px', sortKey: 'transparency' }),
 ]);
 
-/** The actions column is always present (row controls stay reachable). */
-export const LAYER_ACTIONS_WIDTH = '56px';
+/**
+ * The actions column is always present (row controls stay reachable). Its
+ * 72px holds the details chevron plus the rename/delete pair at the palette's
+ * 22px touch target (3 * 22px + two 1px gaps + the 4px cell padding).
+ */
+export const LAYER_ACTIONS_WIDTH = '72px';
 
 /** Bounds and keyboard step (px) for a user-resized column track. */
 export const LAYER_COLUMN_MIN_WIDTH = 24;
