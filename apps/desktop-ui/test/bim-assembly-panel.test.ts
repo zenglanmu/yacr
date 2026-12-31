@@ -1,6 +1,6 @@
-// The BIM assembly tools panel: pure command construction (create, delete and
-// inline rename) + component source contract + CSS scoping + tray/fixture
-// wiring.
+// The BIM assembly tools panel: pure command construction (create, delete,
+// create view and inline rename) + component source contract + CSS scoping +
+// tray/fixture wiring.
 //
 // The host owns the current selection, assembly semantics and every refusal.
 // These tests pin only the line the panel emits, the invalid-input gate, the
@@ -19,6 +19,7 @@ import {
   ASSEMBLY_RENAME_APPLY_KEY,
   ASSEMBLY_RENAME_CANCEL_KEY,
   ASSEMBLY_RENAME_KEY,
+  ASSEMBLY_VIEW_KEY,
   assemblyCommand,
   assemblyDeleteCommand,
   assemblyInputError,
@@ -27,6 +28,7 @@ import {
   assemblyRenameInputError,
   assemblyRowKey,
   assemblyRows,
+  assemblyViewCommand,
   normalizedAssemblyName,
   quoteAssemblyRenameField,
 } from '../src/domains/bim/assembly-tools-model.ts';
@@ -153,6 +155,44 @@ test('assembly delete rejects blanks, overlong names and every control range', (
     'bad\u009fname',
   ]) {
     assert.equal(assemblyDeleteCommand(name), null, JSON.stringify(name));
+  }
+});
+
+test('assembly view emits ASSEMBLYVIEW <name...> with the stored name unquoted', () => {
+  assert.equal(assemblyViewCommand('Assembly 1'), 'ASSEMBLYVIEW Assembly 1');
+  assert.equal(assemblyViewCommand('Tower A'), 'ASSEMBLYVIEW Tower A');
+  assert.equal(assemblyViewCommand('Curtain Wall Assembly'), 'ASSEMBLYVIEW Curtain Wall Assembly');
+  assert.equal(assemblyViewCommand('  Assembly 1  '), 'ASSEMBLYVIEW Assembly 1');
+  assert.equal(assemblyViewCommand('As-Built'), 'ASSEMBLYVIEW As-Built');
+  assert.equal(
+    assemblyViewCommand('a'.repeat(ASSEMBLY_NAME_MAX_CHARS)),
+    `ASSEMBLYVIEW ${'a'.repeat(ASSEMBLY_NAME_MAX_CHARS)}`,
+  );
+  // The stored name is passed verbatim: no quotes are added and inner spacing
+  // is not collapsed (host-created assemblies are already single-spaced; the
+  // host's rest-join parser owns the name match).
+  assert.equal(assemblyViewCommand('A  B'), 'ASSEMBLYVIEW A  B');
+  assert.equal(assemblyViewCommand('A"B'), 'ASSEMBLYVIEW A"B');
+  assert.doesNotMatch(assemblyViewCommand('Tower A'), /["']/);
+  assert.equal(ASSEMBLY_VIEW_KEY, 'bim.assembly.view');
+});
+
+test('assembly view rejects blanks, overlong names and every control range', () => {
+  for (const name of [
+    '',
+    '   ',
+    '\t\n',
+    'a'.repeat(ASSEMBLY_NAME_MAX_CHARS + 1),
+    'bad\nname',
+    'bad\tname',
+    'bad\rname',
+    'bad\u0000name',
+    'bad\u001fname',
+    'bad\u007fname',
+    'bad\u0085name',
+    'bad\u009fname',
+  ]) {
+    assert.equal(assemblyViewCommand(name), null, JSON.stringify(name));
   }
 });
 
@@ -330,6 +370,7 @@ test('the panel dispatches through useShell and uses the contracted i18n keys', 
     'bim.assembly.name',
     'bim.assembly.create',
     'bim.assembly.delete',
+    'bim.assembly.view',
     'bim.assembly.rename',
     'bim.assembly.rename_apply',
     'bim.assembly.empty',
@@ -358,9 +399,26 @@ test('the panel renders the name input, create button, disabled gate and invalid
   assert.match(source, /disabled=\{command === null\}/);
   assert.match(source, /role="alert"/);
   assert.match(source, /t\(error\)/);
-  // Create plus the per-row rename/apply/cancel/delete buttons.
-  assert.equal((source.match(/<button\b/g) ?? []).length, 5);
+  // Create plus the per-row rename/view/delete and apply/cancel buttons.
+  assert.equal((source.match(/<button\b/g) ?? []).length, 6);
   assert.match(source, /if \(command !== null\) shell\.runCommand\(command\)/);
+});
+
+test('each assembly row creates a named view through ASSEMBLYVIEW and shell.runCommand', async () => {
+  const source = await readModule('domains/bim/BimAssemblyTools.tsx');
+  assert.match(source, /import \{[\s\S]*?assemblyViewCommand[\s\S]*?\} from '\.\/assembly-tools-model\.ts'/);
+  // The row builder emits `ASSEMBLYVIEW <stored name>` verbatim.
+  assert.match(source, /const viewCommand = assemblyViewCommand\(row\.name\)/);
+  assert.match(source, /className="bim-assembly__view"/);
+  assert.match(source, /title=\{t\('bim\.assembly\.view'\)\}/);
+  assert.match(source, /aria-label=\{t\('bim\.assembly\.view'\)\}/);
+  assert.match(source, /disabled=\{viewCommand === null\}/);
+  assert.match(source, /if \(viewCommand !== null\) shell\.runCommand\(viewCommand\)/);
+  assert.doesNotMatch(source, /runCommand\(`ASSEMBLYVIEW/);
+  // No optimistic view paint, no new status/read channel, no local state.
+  assert.doesNotMatch(source, /setView|setViews|setViewRows|\bviews\b/);
+  assert.doesNotMatch(source, /shell\.status\?\.views|shell\.status\.views/);
+  assert.doesNotMatch(source, /\bfetch\s*\(|\binvoke\s*\(|XMLHttpRequest|localStorage|sessionStorage/);
 });
 
 test('each assembly row renames inline through ASSEMBLYRENAME and shell.runCommand', async () => {
@@ -474,7 +532,7 @@ test('the assembly stylesheet stays scoped to the panel root', async () => {
   }
   assert.match(stripped, /\.bim-assembly__name\b/);
   assert.match(stripped, /\.bim-assembly__fields\b/);
-  for (const block of ['list', 'item', 'name', 'members', 'delete', 'empty']) {
+  for (const block of ['list', 'item', 'name', 'members', 'delete', 'view', 'empty']) {
     assert.match(stripped, new RegExp(`\\.bim-assembly__${block}\\b`), `missing .bim-assembly__${block}`);
   }
   for (const block of ['rename', 'rename-editor', 'rename-input', 'rename-apply', 'rename-cancel', 'rename-error']) {
@@ -485,6 +543,14 @@ test('the assembly stylesheet stays scoped to the panel root', async () => {
   assert.ok(deleteRule, 'missing .bim-assembly__delete block');
   assert.match(deleteRule[1], /min-width:\s*(?:2[2-9]|[3-9]\d)px/);
   assert.match(deleteRule[1], /min-height:\s*(?:2[2-9]|[3-9]\d)px/);
+  // The create-view target also stays at least 22px in both directions and
+  // wraps inside a narrow tray instead of overflowing.
+  const viewRule = /\.bim-assembly__view\s*\{([\s\S]*?)\}/.exec(stripped);
+  assert.ok(viewRule, 'missing .bim-assembly__view block');
+  assert.match(viewRule[1], /min-width:\s*(?:2[2-9]|[3-9]\d)px/);
+  assert.match(viewRule[1], /min-height:\s*(?:2[2-9]|[3-9]\d)px/);
+  assert.match(viewRule[1], /max-width:\s*100%/);
+  assert.match(viewRule[1], /overflow-wrap:\s*anywhere/);
   // Rename buttons and the input also stay at least 22px, and the editor wraps.
   const renameButtons = /\.bim-assembly__rename,\s*\.bim-assembly__rename-apply,\s*\.bim-assembly__rename-cancel\s*\{([\s\S]*?)\}/.exec(stripped);
   assert.ok(renameButtons, 'missing rename button block');

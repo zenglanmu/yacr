@@ -12,6 +12,9 @@
 //     is only addressable when collapsing leaves it unchanged, so a stored
 //     name with a multi-space run is never rewritten into another assembly's
 //     name)
+//   * `ASSEMBLYVIEW <name...>` (the row's stored name trimmed and kept
+//     verbatim, never quoted; the host's rest-join parser owns the name match
+//     and creates the named view, so the panel never optimistically adds one)
 //   * `ASSEMBLYRENAME <old> <new>` (two whitespace-separated fields; each
 //     trimmed field is 1..=64 characters without control characters and keeps
 //     its internal whitespace verbatim, matching the host's quoted-field
@@ -50,6 +53,9 @@ export const ASSEMBLY_MEMBERS_KEY = 'bim.assembly.members';
 
 /** The i18n key of the per-row rename action and its editor label. */
 export const ASSEMBLY_RENAME_KEY = 'bim.assembly.rename';
+
+/** The i18n key of the per-row create-view action. */
+export const ASSEMBLY_VIEW_KEY = 'bim.assembly.view';
 
 /** The i18n key of the inline rename confirm button. */
 export const ASSEMBLY_RENAME_APPLY_KEY = 'bim.assembly.rename_apply';
@@ -119,6 +125,20 @@ export function assemblyDeleteCommand(name: string): string | null {
   const exact = trimmedAssemblyName(name);
   if (normalized === null || exact === null || normalized !== exact) return null;
   return `ASSEMBLYDELETE ${exact}`;
+}
+
+/**
+ * `ASSEMBLYVIEW <name...>`, or null for an unusable name.
+ *
+ * The row's stored name is trimmed and kept verbatim: inner spacing is not
+ * collapsed, nothing is quoted or escaped, and the host's rest-join parser
+ * owns the name match. Host-created assembly names are already single-spaced,
+ * so an emitted line addresses exactly the row the panel shows; the host still
+ * owns the authoritative existence check, the view creation and the refusal.
+ */
+export function assemblyViewCommand(name: string): string | null {
+  const exact = trimmedAssemblyName(name);
+  return exact === null ? null : `ASSEMBLYVIEW ${exact}`;
 }
 
 /**
