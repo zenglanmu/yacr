@@ -10466,7 +10466,7 @@
       "status": "partial",
       "projectStatus": "部分实现",
       "officialDescription": "Creates geometric tolerances contained in a feature control frame.",
-      "projectNote": "`TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）与 GDT 符号字体、`%%v`、`^J`；这些输入按 `tolerance.gdt_symbol`/`tolerance.multiline`/`tolerance.dxf_separator` 具名拒绝",
+      "projectNote": "`TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）；`{\\Fgdt;…}`/`\\Fgdt;` 的 19 个 GDT 符号码以内置确定性矢量字形渲染（未定义字符仍 `tolerance.gdt_symbol` 具名拒绝）；`^J`/`%%v` 仍 `tolerance.multiline`/`tolerance.dxf_separator` 拒绝；仅命令路径，DXF 导入 TOLERANCE / MULTILEADER TOLERANCE 的 GDT 显示未接矢量映射",
       "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,

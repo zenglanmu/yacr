@@ -229,3 +229,24 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 - **未做（后续轮）**
   - §2 J GEODATA 地理参考、§2 K GEOMAPIMAGE 内嵌地图像素→资源（需要新表/导入资源通道，单独立项）。
   - §2 S CPSNID/plot、§2 T GDT 字体渲染、§2 U Fields 子集、§2 V 动态块约束参数（保留不做/未消费）。
+
+## 6. Round 55 落地进展（2026-12-31 晚，8 条并行 lane）
+
+> 验证记录见 `docs/validation-round55-2026-12-31.md`；均为合成/契约证据。
+
+- **已落地**
+  - §2 J GEODATA：`GeoReference` + `tables/georeference.json`（minor **117**）+ connector 导入（`model_space_geodata`）/导出（`set_model_space_geodata`）
+    DXF/DWG 往返；`GEOGRAPHICLOCATION` 命令仍拒绝。边界：无 EPSG 数据库；R2013+ writer 不写 WKT（`export.georeference.wkt_not_written`）。
+  - §2 K GEOMAPIMAGE：`online_map` RGBA → 最小自写 PNG → `DrawingDatabaseBuilder::insert_resource(BundledKind::Image, <sha256-32>.png, …)`；
+    `Image.file` 指向资源 key；`cad-platform` 本地图片缓存按数据库内嵌 image 资源解码；版权/地图类型等元数据具名 `import.geomapimage_partial`。
+  - §2 S CPSNID：`variables.plot_style`（minor **118**）保存 `$PSTYLEMODE` + 当前打印样式选择；导入解析 `current_plotstyle_type/handle` + `ACAD_PLOTSTYLENAME`
+    字典，导出写 header 并重建 PlaceHolder；悬空/未知 type 回退 ByLayer + 诊断；CTB/STB 解析仍不实现。
+  - §2 T GDT：`TOLERANCE` 的 `{\Fgdt;…}`/`\Fgdt;` 19 个符号码渲染为内置矢量字形（acadrust 0.7.0 `gdt_symbols`）；未定义字符仍 `tolerance.gdt_symbol`；
+    仅命令路径（DXF 导入 TOLERANCE、MULTILEADER TOLERANCE 未接）。
+  - §2 U Fields：`child_fields` 列表顺序、内联 `%<\_FldIdx N>%`、`\AcVar AnnotationScale` + 上游 `\AcObjProp Object(...).AnnotationScale`（视口 XRecord→Scale）；
+    无来源 `NotEvaluated`；其它 AcVar/AcObjProp/AcDiesel/AcExpr 仍拒绝。
+  - §2 V 动态块：`dynamic_block_properties` 参数（radial/diameter/angular 等）只读投影到 `DynamicBlockParameter` + `tables/blocks.json` `dynamic_parameters`
+    （minor **119**）+ `cad_status.blocks[].dynamicParameters`；无动作/编辑；前端仅 wire 类型，面板未显示。
+  - 另外：WBLOCK/-WBLOCK typed 写块（见 `docs/autocad-2026-command-coverage.md`）、ViewCube 边/角/小菜单与高亮（见验证文档）。
+- **仍未做**：CPSNID 之外的完整 plot 导出/CTB-STB 应用、Fields 其它 evaluator、GDT SHX 读取器消费、动态块动作求值、GEOMAPIMAGE wasm 图片安装路径、
+  `DwgWriter::encode_records`/`.ymodel` L0 直通。

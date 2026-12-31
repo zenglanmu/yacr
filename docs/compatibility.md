@@ -842,7 +842,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 | **LEADER 钩线起点** | 新增 `Leader::hookline_start(arrow_size)`（最后一段止于钩线起点，钩线连到末顶点；样条无钩线） | **已接入**：`dimension/convert/dimension_text.rs::leader_semantics` 按生效样式的 `DIMASZ` 画路径+钩线两段，缺正箭头尺寸时才保留 Partial 原因；契约测试覆盖表样式值与 DSTYLE 覆盖 |
 | **XREF 保真与辅助** | DXF 保留未加载 xref 的组 71/覆盖位；外部参照应用名保留 `|` 与块；新增 `add_xref_layer`/`add_xref_linetype` | **原生导出已接入（round 54）**：xref 定义写真实 `BLOCK_RECORD`（路径/未加载/overlay 标志、空 `entity_handles` 不展开）、`<xref>|name` 依赖线型与图层经 `add_xref_linetype`/`add_xref_layer` 写出、放置 INSERT 不展开；替代旧 `export.xref_content_dropped`/`export.xref_definition_not_written`；缺路径/块不可用/块名冲突/嵌套/不可表达放置/无 INSERT 按名报告（见 `docs/xref.md`）。导入 overlay/unloaded 标志有 DXF 合成测试。未与 AutoCAD/ODA 对照 |
 | **其它自动收益** | R14 hatch 重建为 HATCH；DXF 实体材质组 347；XRecord/FILTER reactors；动态块约束参数属性；XREF/表格/标注/代理/导出多修复 | **round 54 补回归（合成为主）**：下存注释分解（TEXT/MTEXT 多比例上下文精确，MText 上下文 rotation 修复；块/尺寸/填充具名 Partial）、DWG underlay 类名（PDF/DWF/DGN reference → 裁剪边界折线 + Partial）、R14 hatch（重建 HATCH/图案/种子、块被其它引用保留、样条边仍 INSERT）；约束节点 id（R2010 内联 / R2013+ registry）与预 R2010 折线顶点 id 往返测试；损坏 HANDLES 读诊断映射到 `import.read_*` + Partial，无可用数据返回 `CorruptData`；POINT 角度 `import.point_partial`、LIGHT `import.light_unmodelled`、宽折线顶点显式 0 宽 `Partial`、per-vertex lineweight 覆盖 `import.polyline_display_partial`；重名 LTYPE 独立行、TABLESTYLE 无填充色读 `None`、命名视图 UCS 等 DXF 测试。全部合成为主，非 vendor 样本验收 |
-| **新 API 未消费** | `model_space_geodata`/`GeoData::georeference`、`GEOMAPIMAGE` 内嵌在线地图像素、`DwgWriter::encode_records`、`add_xref_*` 已消费、`checked_proxy_graphics` 解码未直接调用（`cad-proxy` 镜像其校验） | `proxy_graphics_bytes` 已接入；GEODATA/GEOMAPIMAGE 仍登记为后续（`docs/acadrust-upgrade-round53.md`，需新表/资源通道） |
+| **新 API 未消费** | `DwgWriter::encode_records`、`checked_proxy_graphics` 解码未直接调用（`cad-proxy` 镜像其校验）、`AvVar/ObjProp` 其它字段 | `proxy_graphics_bytes`（R54）、`model_space_geodata`/`GeoData::georeference`、`GEOMAPIMAGE` `online_map`、`current_plotstyle_type/handle`、`dynamic_block_properties`、`fields` 子字段/FldIdx 已接入（R55，见下方 Round 55 节）；GEODATA/GEOMAPIMAGE 边界见该节 |
 
 **导出夹具**：写出器字节再次变化（精度/表内容/对象顺序），已用
 `regenerate_synthetic_acis_cube_dxf` 重写 `fixtures/dxf/synthetic-acis-cube.dxf` 并复核仍是一实体
@@ -882,6 +882,44 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **界面**：共享 chrome 图标（`icons.tsx` P 映射 139 个非 bim 图标）改为显式多色内联 SVG（沿用 BIM 彩色图标色系；无 `currentColor`
   回退、无外链/位图；`Icon`/`IconName` API 与名册不变；16px 描边 ≥1.2）；新增 `chrome-color-icons.test.ts` 契约，旧 `currentColor`
   断言同步。禁用态不再靠 `color` 改变图标内部颜色（与 BIM 彩色图标一致）。**未做真实宿主截图/逐像素对照**（见 validation）。
+
+### Round 55：0.7.0 剩余项（GEODATA / GEOMAPIMAGE / GDT / Fields / CPSNID / 动态块参数）+ WBLOCK + ViewCube（2026-12-31）
+
+> 8 条并行 lane；验证记录 `docs/validation-round55-2026-12-31.md`。全部为合成/契约证据，非 AutoCAD/ODA/vendor 验收。
+
+- **GEODATA 地理参考（minor 117）**：`GeoReference` 文档级类型（CRS kind/名称/EPSG/单位/轴/WKT/原始定义/设计点/参考点/北向/上向/单位比例/比例估计/海平面/投影半径），
+  `tables/georeference.json` 单对象表，低 minor 读门；connector 从 `model_space_geodata()` 导入（MapGuide 短定义解析，缺字段/未建模字段具名 Partial），
+  导出 `set_model_space_geodata` 写回（DXF/DWG round-trip 测试；R2013+ writer 不写 WKT → `export.georeference.wkt_not_written`，WKT 仅 `.ymodel` 保留；
+  无 EPSG 数据库/大地测量校核）。`GEOGRAPHICLOCATION` 命令仍保持原拒绝。
+- **GEOMAPIMAGE 内嵌在线地图（无 minor）**：`stored_class.online_map` RGBA 像素编码为最小 PNG（自写 zlib stored blocks/CRC/Adler，无新运行时依赖），
+  经 `DrawingDatabaseBuilder::insert_resource(BundledKind::Image, <sha256前32hex>.png, "geomapimage.png", bytes)` 嵌入，`Image.file` 指向资源 key；
+  `cad-platform` 本地图片缓存新增按数据库内嵌 image 资源解码（无文件系统）；版权/地图类型/分辨率等未建模元数据 → `import.geomapimage_partial`；普通 RasterImage 不变。
+  边界：同一导入中多个不同内容的 GEOMAPIMAGE 因固定名冲突保守不嵌入（Partial）；`ClipMode::Outside` 多边形裁剪仍走旧 frame 限制；wasm 图片安装路径未接。
+- **GDT 渲染（TOLERANCE）**：`{\Fgdt;…}`/`\Fgdt;` 组/裸字体切换、`|` 格、`\F>` 前缀解析；acadrust 0.7.0 `gdt_symbols` 19 个符号码映射到内置确定性矢量字形
+  （角度/垂直/平面/面轮廓/圆度/平行/圆柱/圆跳动/对称/位置/线轮廓/LMC/MMC/直径/投影区/同心/RFS/全跳动/直线度）；占位文本走既有 frame 几何后替换为 TEXT+矢量图元，
+  无 GDT 输入逐字不变；未定义字符仍 `tolerance.gdt_symbol` 具名拒绝。仅 `TOLERANCE` 命令路径；DXF 导入的 TOLERANCE 与 MULTILEADER CONTENT TOLERANCE 的
+  GDT 显示仍未接矢量映射（见 round55 验证文档边界）。
+- **Fields**：`FieldEvalSource`/`evaluate_field_code_with_source`/`evaluate_field_code_in_document`/`fill_field_template`；`\AcVar AnnotationScale`
+  （视口优先、文档 CANNOSCALE 回退；上游 0.7.0 实际新增是 `\AcObjProp Object(...).AnnotationScale`——仅视口对象生效，文档路径按上游 XRecord→Scale 语义）、
+  FIELD `child_fields` 按列表顺序、内联 `%<\_FldIdx N>%` 按列表索引替换。cad-app `UPDATEFIELD`：`\AcVar AnnotationScale` 用文档 CANNOSCALE，
+  视口语义因 db 无 per-viewport scale 链接恒 `updatefield.not_evaluated`（保留缓存，不冒充）；其它 AcVar/AcObjProp/AcDiesel/AcExpr 仍拒绝。
+  新增 `FieldEvalOutcome::NotEvaluated`。
+- **CPSNID / 当前命名打印样式（minor 118）**：`document.json` `variables.plot_style`（`$PSTYLEMODE` + 当前选择 ByLayer/ByBlock/字典默认/命名样式）；
+  导入解析 `current_plotstyle_type/handle` 与 `ACAD_PLOTSTYLENAME` 字典（含 DWG/DXF 读取差异回退），悬空/未知 type 回退 ByLayer + `import.current_plot_style_dangling|unsupported`；
+  导出写 `$PSTYLEMODE`/`$CEPSNTYPE`/`$CEPSNID` 并在输出字典建/复用 PlaceHolder 条目；默认文档不写键、不碰 header；解析不到字典回退 + `export.current_plot_style_not_written`。
+  `import.plot_style_unsupported` 收窄为布局/PLOTSETTINGS 的 CTB/STB 表名与 shade plot 未建模部分；不解析/应用 CTB/STB 颜色/线宽/alpha，无完整 plot 导出。
+- **动态块参数只读投影（minor 119）**：`DynamicBlockParameter`（name/description/type_code/units/value/allowed_values/show/visible/read_only/parameter_handle/source_unresolved）；
+  connector 调 `CadDocument::dynamic_block_properties` 收集 radial/diameter/angular 等标量参数（跳过 visibility，旧路径不变），解析失败/空 lookup 标 `source_unresolved` +
+  `import.dynamic_block_parameters` 诊断；随块行 `dynamic_parameters` 持久化（仅存在时写，minor 119，读门拒绝低 minor 带键）；`cad_status.blocks[].dynamicParameters`
+  可选投影（空省略）；`read_only` 恒 true（无动作求值/编辑）。前端仅 wire 类型校验，属性面板尚未显示列表。
+- **WBLOCK / -WBLOCK（typed）**：`WBLOCK <block-name> <path.dxf|dwg>` / `-WBLOCK` 写独立块文件：临时 `DrawingDatabase` 带闭合块定义（含嵌套 INSERT，防环）+
+  成员实体/渲染属性/ATTDEF + 用到的图层/样式/线型/标注/引线/比例行 + 块基点处 `PARTS` 身份 INSERT（导出器只为被引用块写 BLOCK_RECORD）；
+  经 `ConnectorRegistry` 导出 DXF/DWG（DWG 为实验性有损 writer）+ `HostResources::write_named_file` 写文件；无文件系统 → `unsupported-runtime: wblock`；
+  不修改文档/不升修订/不入历史；裸 `WBLOCK`/`-WBLOCK` 保留发布拒绝与交互式选项未实现；拒绝：未知块/嵌套块/非法块名/路径/扩展名（`wblock.*`）零写入。
+  前端 `ARGUMENT_COMMANDS` 428→430（WBLOCK/-WBLOCK），i18n 仅更新既有 hint 键；`plugins/ai-agent` 无需所有权镜像。
+- **界面（ViewCube）**：保留既有 host 相机基座 2D canvas 立方体（六面/本地化标签/罗盘/home/面点击/拖拽 orbit/右键菜单），补齐 12 边/8 角 hover 高亮与可点/键盘按钮
+  （每边/角映射到既有 7 个标准视图之一，不新增视角枚举/后端命令）、右上小菜单按钮（共用右键 ContextMenu，focus 归还）、hover/focus-visible 主题令牌样式；
+  新增 `viewcube-parts.test.ts` 8 项，更新 `viewcube-audit.test.ts`；无新 i18n 键/无外部资源/无产品名。未做真实宿主截图对照，边/角命中手感未验收。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 
@@ -2751,7 +2789,7 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `MLEADERALIGN` | 部分实现 | LEFT/RIGHT/CENTER + 等距纵排；箭头锚定，其余平移 | 无 distribute/column 选项；有保留断点的引线拒绝 |
 | `MLEADEREDIT` | 部分实现 | ADD 根 0 一条线 / REMOVE 一条（不可清空） | 无逐线覆盖/箭头编辑；不可见路径样式拒绝 |
 | `MLEADERCOLLECT` | 部分实现 | ≥2 条合并为一条（根/线拼接、文本 `\P`、首样式/平面、根落点重定向），删除源 | 样式/覆盖掩码/平面必须一致；无堆叠文本/分栏/关联性 |
-| `TOLERANCE` | 部分实现 | `TOLERANCE <x> <y> <text>` 生成边框+分隔线+每格 TEXT | 独立实体非 `AcDbFcf`；轴对齐；格宽/行高为估计；≤6 格；**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）与 GDT 符号字体、`%%v`、`^J`（`tolerance.gdt_symbol`/`tolerance.multiline`/`tolerance.dxf_separator` 具名拒绝） |
+| `TOLERANCE` | 部分实现 | `TOLERANCE <x> <y> <text>` 生成边框+分隔线+每格 TEXT | 独立实体非 `AcDbFcf`；轴对齐；格宽/行高为估计；≤6 格；**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）；GDT 符号字体 19 码已渲染为内置矢量字形（未定义字符仍 `tolerance.gdt_symbol` 具名拒绝）；`%%v`/`^J` 分别 `tolerance.dxf_separator`/`tolerance.multiline` 拒绝；仅命令路径，DXF 导入 TOLERANCE / MULTILEADER TOLERANCE 未接 GDT 矢量映射 |
 | `CLASSICXREF` | 部分实现 | 只读 xref 报告 + chrome 面板（真实 `cad_status.references`） | attach/detach/reload 仍按名拒绝；面板不写库 |
 | `PMTOGGLE` | **完整实现** | 切换选项板可见性（与 HIDEPALETTES/SHOWPALETTES 同状态） | chrome 本地选择子，不进入 `cad_command` |
 | `SYSVARMONITOR` | 部分实现 | ADD/REMOVE/LIST + 查询时快照变化检测 | 无后台通知；会话状态不持久化；仅 SETVAR 闭集变量 |

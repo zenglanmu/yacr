@@ -561,7 +561,7 @@ fn pset_real(element: &cad_db::BimElement, set: &str, name: &str) -> Option<f64>
 }
 
 #[cfg(test)]
-mod tests {
+mod dynamic_parameter_tests {
     use super::*;
 
     fn definition() -> cad_db::BlockDefinition {

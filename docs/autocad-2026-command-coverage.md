@@ -538,7 +538,7 @@
 | `-VIEW` | 部分实现 | `VIEW` 的别名，同一实现 |
 | `-VISUALSTYLES` | 部分实现 | 具名拒绝（`-visualstyles.unsupported: no visual-style/3D display model; VSCURRENT owns the 2D display token`）。 |
 | `-VPORTS` | 部分实现 | `VPORTS` 的别名，同一实现（显式网格 + 对称标准配置；同一次写入建链接的 `AcDbViewport` 帧实体）；同一边界 |
-| `-WBLOCK` | 部分实现 | 具名拒绝（`-wblock.unsupported`）：将块定义写入独立图形文件未实现。 |
+| `-WBLOCK` | 部分实现 | typed `-WBLOCK <block-name> <path.dxf|dwg>` 写独立块文件（闭合块定义+嵌套块+成员/依赖样式表行+块基点 INSERT，经 connector 导出 DXF/DWG 与宿主 named-file 写通道；不修改文档/不升修订/不入历史；未知块/坏路径/扩展名按名拒绝零写入；DWG 为实验性有损 writer）。裸 `-WBLOCK` 仍为 `-wblock.unsupported`；交互式 Select objects/Whole drawing/Insertion base 未实现。 |
 | `-XBIND` | 部分实现 | 具名拒绝（`-xbind.unsupported`）：本构建无外部参照绑定/插入模型；命令行拼写。 |
 | `-XREF` | 部分实现 | 只读：外部参照导入溯源报告（`-xref.entry`/`-xref.summary`）；附着/卸载/重载/绑定未实现。 |
 | `3DALIGN` | 部分实现 | 具名拒绝（`3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path`）。 |
@@ -1323,7 +1323,7 @@
 | `TIME` | 部分实现 | 真实 UTC/文档/修订/计数 + 持久化的创建/最后更新时间（`time.creation`/`time.last_updated`；旧档/未保存 `time.not_stored`，不杜撰日期）+ 2 个显式 `time.not_tracked`（命令耗时、计时器） |
 | `TINSERT` | 部分实现 | **无块进入单元格的创建**（`tinsert.unsupported`）；导入的单元格块内容未建模。
 | `TJUST` | 部分实现 | `JUSTIFYTEXT` 的别名，同一语法与实现 |
-| `TOLERANCE` | 部分实现 | `TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）与 GDT 符号字体、`%%v`、`^J`；这些输入按 `tolerance.gdt_symbol`/`tolerance.multiline`/`tolerance.dxf_separator` 具名拒绝 |
+| `TOLERANCE` | 部分实现 | `TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）；`{\Fgdt;…}`/`\Fgdt;` 的 19 个 GDT 符号码以内置确定性矢量字形渲染（未定义字符仍 `tolerance.gdt_symbol` 具名拒绝）；`^J`/`%%v` 仍 `tolerance.multiline`/`tolerance.dxf_separator` 拒绝；仅命令路径，DXF 导入 TOLERANCE / MULTILEADER TOLERANCE 的 GDT 显示未接矢量映射 |
 | `TOOLPALETTES` | 部分实现 | chrome 本地选择子：非模态工具选项板浮窗，仅 Blocks 页列出真实块定义并可启动既有 INSERT；无工具内容页，不进入 `cad_command`。 |
 | `TOOLPALETTESCLOSE` | 已实现 | chrome 本地选择子：关闭工具选项板浮窗（幂等成功）。 |
 | `TORIENT` | 已实现 | 裸命令 Most Readable、`TORIENT <角度>` 绝对旋转、`TORIENT REVERSE|R` 再加 180°（**本项目扩展**，AutoCAD 2026 无此选项）；只改 TEXT/MTEXT 的 rotation，位置不变；ATTDEF/ATTRIB 与带属性块的旋转不在本命令支持域（只处理 TEXT/MTEXT 的 rotation） |
@@ -1397,7 +1397,7 @@
 | `VSSAVE` | 部分实现 | 具名拒绝（`vssave.unsupported: no slide (.sld) format model`）。 |
 | `VTOPTIONS` | 部分实现 | 只读：视图过渡设置未建模（`vtoptions.not_tracked`），不杜撰平滑/时长数值。 |
 | `WALKFLYSETTINGS` | 部分实现 | 具名拒绝（`walkflysettings.unsupported: no 3D walk/fly navigation model`）。 |
-| `WBLOCK` | 部分实现 | 具名拒绝（`wblock.unsupported`）：将块定义写入独立图形文件未实现。 |
+| `WBLOCK` | 部分实现 | typed `WBLOCK <block-name> <path.dxf|dwg>` 同 `-WBLOCK`（写块定义到独立文件）；裸 `WBLOCK` 仍为 `wblock.unsupported`；交互式选项未实现。 |
 | `WEBLIGHT` | 部分实现 | 具名拒绝（`weblight.unsupported: no 3D light model`）。 |
 | `WEBLOAD` | 部分实现 | 具名拒绝（`webload.unsupported: no JavaScript/web-load runtime`）。 |
 | `WEDGE` | 完整实现 | 显式三点 + typed Cube/Center+corner/Center+Length/Length（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；高面固定在最小 x 一侧；一条事务/一步撤销。 |
@@ -2310,7 +2310,7 @@
 | 865 | `TIME` | 部分实现 | Displays the date and time statistics of a drawing. | 真实 UTC/文档/修订/计数 + 持久化创建/最后更新时间（`time.creation`/`time.last_updated`，旧档/未保存 `time.not_stored`）+ 2 个显式 `time.not_tracked`（命令耗时、计时器） |
 | 866 | `TINSERT` | 部分实现 | Inserts a block in a table cell. | **无块进入单元格的创建**（`tinsert.unsupported`）；导入的单元格块内容未建模。
 | 867 | `TJUST` | 部分实现 | Changes the justification point of a text object without moving the text. Works with text, mtext, and attribute definition objects. | `JUSTIFYTEXT` 的别名，同一语法与实现 |
-| 868 | `TOLERANCE` | 部分实现 | Creates geometric tolerances contained in a feature control frame. | `TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）与 GDT 符号字体、`%%v`、`^J`；这些输入按 `tolerance.gdt_symbol`/`tolerance.multiline`/`tolerance.dxf_separator` 具名拒绝 |
+| 868 | `TOLERANCE` | 部分实现 | Creates geometric tolerances contained in a feature control frame. | `TOLERANCE <x> <y> <text>`（`|` 分格）→ 闭合边框 LWPOLYLINE + 分隔 LINE + 每格 TEXT，活动图层，一条事务；是独立实体而非单个 `AcDbFcf`；轴对齐、格宽/行高为声明估计、≤6 格。**单元格语法缺口**：未实现对话框的槽位语义（两个公差槽、三个基准槽、投影高度、基准标识）；`{\Fgdt;…}`/`\Fgdt;` 的 19 个 GDT 符号码以内置确定性矢量字形渲染（未定义字符仍 `tolerance.gdt_symbol` 具名拒绝）；`^J`/`%%v` 仍 `tolerance.multiline`/`tolerance.dxf_separator` 拒绝；仅命令路径，DXF 导入 TOLERANCE / MULTILEADER TOLERANCE 的 GDT 显示未接矢量映射 |
 | 869 | `-TOOLBAR` | 已实现 | Displays, hides, and customizes toolbars from the Command prompt. | chrome 本地选择子：`-TOOLBAR [SHOW|HIDE]` 设置快速访问工具栏可见性 |
 | 870 | `TOOLBAR` | 已实现 | Displays, hides, and customizes toolbars. | chrome 本地选择子：显示快速访问工具栏 |
 | 871 | `TOOLPALETTES` | 部分实现 | Opens the Tool Palettes window. | chrome 本地选择子：非模态工具选项板浮窗，仅 Blocks 页列出真实块定义并可启动既有 INSERT；无工具内容页，不进入 `cad_command`。 |
@@ -2393,8 +2393,8 @@
 | 948 | `VSSAVE` | 部分实现 | Saves the current visual style under a new name. | 具名拒绝（`vssave.unsupported: no slide (.sld) format model`）。 |
 | 949 | `VTOPTIONS` | 部分实现 | Displays a change in view as a smooth transition. | 只读：视图过渡设置未建模（`vtoptions.not_tracked`），不杜撰平滑/时长数值。 |
 | 950 | `WALKFLYSETTINGS` | 部分实现 | Controls the walk and fly navigation settings. | 具名拒绝（`walkflysettings.unsupported: no 3D walk/fly navigation model`）。 |
-| 951 | `-WBLOCK` | 部分实现 | Saves selected objects or converts a block to a specified drawing file. | 具名拒绝（`-wblock.unsupported`）：将块定义写入独立图形文件未实现。 |
-| 952 | `WBLOCK` | 部分实现 | Saves selected objects or converts a block to a specified drawing file. | 具名拒绝（`wblock.unsupported`）：将块定义写入独立图形文件未实现。 |
+| 951 | `-WBLOCK` | 部分实现 | Saves selected objects or converts a block to a specified drawing file. | typed `-WBLOCK <block-name> <path.dxf|dwg>` 写独立块文件（含嵌套块/依赖表/基点 INSERT；不修改文档；DWG 实验性）；裸形式仍拒；Select objects/Whole drawing 未实现。 |
+| 952 | `WBLOCK` | 部分实现 | Saves selected objects or converts a block to a specified drawing file. | typed `WBLOCK <block-name> <path.dxf|dwg>` 同 `-WBLOCK`；裸形式仍拒；交互式选项未实现。 |
 | 953 | `WEBLIGHT` | 部分实现 | Creates a precise 3D representation of the light intensity distribution of a light source. | 具名拒绝（`weblight.unsupported: no 3D light model`）。 |
 | 954 | `WEBLOAD` | 部分实现 | Loads a JavaScript file from a URL, and then executes the JavaScript code contained in the file. | 具名拒绝（`webload.unsupported: no JavaScript/web-load runtime`）。 |
 | 955 | `WEDGE` | 完整实现 | Creates a 3D solid wedge. | 完整实现：显式三点 + typed Cube/Center+corner/Center+Length/Length（plan 基面取会话 `ELEV`）→ `AcDb3dSolid`；高面固定在最小 x 一侧；一条事务/一步撤销。 |
@@ -2565,7 +2565,7 @@
 | `INSERT`（**读取**侧） | 实现 | 块定义与实例分离、实例展开几何（嵌套有界，保留 instance path）、可拾取、插入点夹点可拖（仅 `native-below` 宿主） |
 | `INSERT`（**创建**侧） | **实现（v1，2026-11-01）** | **点-后-名**：先拾取插入点，再输入**本图已有块**的名称（终端文本通道）；`T(插入点)·T(−块基点)`，type-key `AcDbBlockReference`，活动图层/模型空间，一条事务/一步撤销。**无块表写入**（只读块定义 + 名称/基点元数据）；**无**块选择器/palette、比例/旋转/属性值/动态块参数；未知名称/缺元数据/空名/换行/非有限点按名拒绝。`BLOCK`/`PASTEBLOCK` 已实现 v1；`WBLOCK` 是具名拒绝（未实现单文件写出） |
 | `BLOCK` | **实现（v1，2026-11-01）** | **选择 → 基点 → 名称**（终端文本）：选中模型空间顶层实体写入新块定义并移入 `SpaceId::Block`，几何**逐位保留**、只改空间；元数据存基点；参照为 identity `T(基点)·T(−基点)`，后续 `INSERT` 仍按 `T(I)·T(−基点)`；**一条事务/一步撤销**，块级 undo 补丁；参照 draw_order = 成员最大 draw_order、参照在活动图层。**v1 上限**：无 ATTDEF/ATTRIB、动态块参数、retain/delete 选择、块选择器；重名（精确/ASCII 大小写不敏感）拒绝；实例路径/子元素/图纸空间/块成员拒绝；名称非法字符/空/换行拒绝 |
-| `WBLOCK` | **部分实现（具名拒绝）** | `wblock.unsupported`：无「写块到文件」；不写库/不升修订/不入历史 |
+| `WBLOCK` | **部分实现（typed 写块；裸形式仍拒）** | `WBLOCK`/`-WBLOCK <block-name> <path.dxf|dwg>` 写独立块文件（闭合块定义+嵌套块+成员实体/渲染属性/ATTDEF+用到的图层/样式/线型/标注/引线/比例行+块基点 `PARTS` 身份 INSERT；经 connector 导出 DXF/DWG 与宿主 named-file 写通道；不修改文档/不升修订/不入历史；未知块/嵌套块/非法块名/路径/扩展名 `wblock.*` 零写入；无文件系统 `unsupported-runtime: wblock`；DWG 为实验性有损 writer）。裸 `WBLOCK`/`-WBLOCK` 保留原 `wblock.unsupported`/`-wblock.unsupported`；交互式 Select objects/Whole drawing/Insertion base 与对话框未实现 |
 | `XREF` | **部分实现（只读报告）；只读导入期合并 v1** | `XREF`/`-XREF`/`EXTERNALREFERENCES` 只读报告 `drawing.external_references()` 中的导入期溯源行（`xref.entry`/`xref.summary` 等），`EXTERNALREFERENCESCLOSE` 是具名 no-op（无选项板）。**仍无**附着/卸载/重载（RELOAD）/绑定（BIND）/编辑/xref 编写，也无 External References 选项板。打开图纸时按路径策略读取并合并被参照图纸的模型空间到宿主 xref 块，图层 `xref\|layer`、块 `xref$0$name` 命名空间，状态见 `docs/xref.md`。浏览器无文件系统 ⇒ 显式 `browser-unavailable` 提示，**不 fetch/不猜**；另存为原生 xref 导出（`docs/xref.md`）：写 xref `BLOCK_RECORD`（路径/未加载/overlay 标志）、`<xref>|name` 依赖线型与图层、放置 INSERT 不展开参照内容；无法表达的放置/缺路径/块名冲突按名报告（`export.xref_path_missing`/`export.xref_block_unavailable`/`export.xref_block_name_conflict`/`export.xref_insert_not_written`/`export.xref_insert_not_representable`/`export.xref_insert_missing`），不再整段丢弃（旧 `export.xref_content_dropped`/`export.xref_definition_not_written` 已移除） |
 | `IMPORT` | **未实现** | 打开 DWG/DXF 是**打开管线**，不是 `IMPORT` 命令（无 `IMPORT` 选择子） |
 | `PUBLISH` | **未实现** | 无多布局批量出图 |
@@ -2633,7 +2633,7 @@
 | 协作 `TRACE`（trace/标记/评审模型） | **L** | 2026 的 `TRACE` 是协作追踪；本构建同名命令是旧式宽线带，**不计覆盖**，无 trace 模型 |
 | `POLYLINE`（旧式 heavy 2D 折线实体）创建 | **M** | 需要写 `AcDb2dPolyline` + 顶点子实体；**不得**把 `POLYLINE` 别名到 `PLINE`（不在官方 981 索引） |
 | `XLINE`/`RAY` 真正的无限几何 | **L** | 命令已实现（有界线段）；真正无限表示要新增几何变体，影响 validate/bounds/transform/渲染/选择/导出等约 14 处强制点 + 约 12 处兜底 |
-| `WBLOCK` | **L** | `BLOCK`/`PASTEBLOCK` 已有运行时块写入口；缺单文件写出、块定义导出与 `SavePurpose::WBlock` |
+| `WBLOCK` | **已部分关闭（R55）** | typed `WBLOCK`/`-WBLOCK <block> <path.dxf|dwg>` 写独立块文件（见上）；仍缺交互式 Select objects/Whole drawing/Insertion base 与对话框 |
 | `XREF` 命令面 | **L** | 只读导入期合并 v1 + Wave 5 的 `XREF`/`-XREF`/`EXTERNALREFERENCES` 溯源报告已落地；仍缺附着/卸载/重载/绑定、xref 记录与路径往返、`XCLIP`/完整 `VISRETAIN` 与选项板 |
 | `IMPORT` | **L** | 依赖 acadrust 格式能力与迁移策略；打开 DWG/DXF 走 `OPEN`，不是 `IMPORT` |
 | `PUBLISH` | **L** | 多布局/多图幅批量出图 + 设备/图幅/打印样式；`PLOT` 只到矢量单页 |

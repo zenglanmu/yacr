@@ -21,9 +21,7 @@ pub(crate) fn read_georeference(
     acad: &acadrust::CadDocument,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Option<GeoReference> {
-    let Some(geodata) = acad.model_space_geodata() else {
-        return None;
-    };
+    let geodata = acad.model_space_geodata()?;
     let expected_kind = match geodata.coordinate_type {
         2 => GeoReferenceKind::Projected,
         3 => GeoReferenceKind::Geographic,
@@ -278,10 +276,7 @@ fn parse_axes(definition: &str) -> Option<[GeoReferenceAxis; 2]> {
             .iter()
             .find_map(|tag| element_text(block, tag))
             .and_then(|text| GeoReferenceAxis::parse(text.trim()));
-        match axis {
-            Some(axis) => axes.push(axis),
-            None => return None,
-        }
+        axes.push(axis?);
         remaining = &after[end + "</CoordinateSystemAxis>".len()..];
         if axes.len() > 2 {
             return None;

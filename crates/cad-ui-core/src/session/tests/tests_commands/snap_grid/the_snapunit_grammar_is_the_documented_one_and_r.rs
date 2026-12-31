@@ -160,6 +160,10 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // `PUBLISH PDF <path.pdf> [layout...]`: the selected-layout PDF
             // subset of PUBLISH (bare `PUBLISH` keeps its named refusal).
             "PUBLISH",
+            // `WBLOCK <block-name> <path.dxf|path.dwg>` / `-WBLOCK …`: the
+            // typed block-to-file form (bare selectors keep their refusal).
+            "WBLOCK",
+            "-WBLOCK",
             // The 2026-11-07 view batch.
             "VIEW",
             "VIEWGO",

@@ -242,7 +242,7 @@ fn wblock_refusals_leave_no_file_and_no_document_change() {
     let dir = temp_dir("refuse");
     let session = session_with_block(Rc::new(NativeFiles));
     let before = revision(&session);
-    let cases: [(&str, &str, &str); 6] = [
+    let cases: [(&str, &str); 6] = [
         ("WBLOCK NOPE out.dxf", "wblock.unknown_block"),
         ("WBLOCK PARTS out.stl", "wblock.extension"),
         ("WBLOCK PARTS out", "wblock.path"),
