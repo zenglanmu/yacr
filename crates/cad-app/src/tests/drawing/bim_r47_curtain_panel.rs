@@ -909,10 +909,10 @@ fn curtaingrid_without_name_keeps_legacy_psets_and_diagnostic() {
             "no Group row without NAME"
         );
         assert!(
-            element
-                .psets
+            element.psets.iter().all(|pset| pset
+                .properties
                 .iter()
-                .all(|pset| pset.properties.iter().all(|property| property.name != "Group")),
+                .all(|property| property.name != "Group")),
             "no Group property anywhere without NAME"
         );
     }
