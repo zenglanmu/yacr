@@ -102,6 +102,7 @@ const {
   MULLION: _mullionGrammar,
   MULLIONH: _mullionHGrammar,
   CURTAINGRID: _curtainGridGrammar,
+  ASSEMBLYVIEW: _assemblyViewGrammar,
   ...ARCHITECTURE_ARGUMENTS_WITHOUT_WORKSHARING
 } = ARCHITECTURE_ARGUMENT_COMMANDS;
 
@@ -702,4 +703,8 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // Round-45 BIM: one exact curtain-wall grid of mullion solids. Appended
   // after `MULLIONH` so the table order matches the Rust `ARGUMENT_SELECTORS`.
   CURTAINGRID: ARCHITECTURE_ARGUMENT_COMMANDS.CURTAINGRID,
+  // Round-52 BIM: create one named view from a stored assembly marker.
+  // Appended after `CURTAINGRID` so the table order matches the Rust
+  // `ARGUMENT_SELECTORS`.
+  ASSEMBLYVIEW: ARCHITECTURE_ARGUMENT_COMMANDS.ASSEMBLYVIEW,
 });

@@ -47,13 +47,13 @@ test('DETAIL takes exactly one case-insensitive level token and requires it', ()
   assert.ok(ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL, 'DETAIL architecture grammar');
   assert.equal(ARGUMENT_COMMANDS.DETAIL.requiresArgument, true);
   assert.equal(ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL.requiresArgument, true);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 427);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'SCHEDULEREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-12), 'SPACETAG');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 428);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-12), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-13), 'SPACETAG');
   const parse = ARCHITECTURE_ARGUMENT_COMMANDS.DETAIL.parse;
   for (const argument of ['COARSE', 'coarse', 'Medium', 'FINE', '  fine  ']) {
     assert.equal(parse(argument), true, JSON.stringify(argument));

@@ -320,6 +320,9 @@ pub const MULLIONH_SELECTOR: &str = "MULLIONH";
 /// with their BIM identities, optionally filled with panels, a panel
 /// material, custom grid lines and/or a group name.
 pub const CURTAINGRID_SELECTOR: &str = "CURTAINGRID";
+/// `ASSEMBLYVIEW <name...>`: create one named view from a stored assembly
+/// grouping marker.
+pub const ASSEMBLYVIEW_SELECTOR: &str = "ASSEMBLYVIEW";
 
 /// The selectors that accept a **typed argument** on the command line.
 ///
@@ -1000,4 +1003,7 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-45 BIM: create one exact curtain-wall grid of mullion solids
     // (appended last so no shipped row moves).
     CURTAINGRID_SELECTOR,
+    // Round-52 BIM: create one named view from a stored assembly grouping
+    // marker (appended last so no shipped row moves).
+    ASSEMBLYVIEW_SELECTOR,
 ];

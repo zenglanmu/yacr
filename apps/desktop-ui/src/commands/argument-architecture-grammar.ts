@@ -144,6 +144,8 @@
 //   are ordinary characters; the host owns every semantic refusal)
 // * `ASSEMBLYDELETE <name...>` (the same name grammar as `ASSEMBLY`; the host
 //   owns every semantic refusal)
+// * `ASSEMBLYVIEW <name...>` (the same name grammar as `ASSEMBLY`; the host
+//   owns every semantic refusal)
 // * `ASSEMBLYLIST` (no argument; only an empty tail is admitted)
 // * `ASSEMBLYRENAME <old> <new>` (two quoted/unquoted fields with the
 //   `FAMILYTYPEEDIT` rules; each trimmed field is `1..=64` characters
@@ -169,6 +171,7 @@ import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isAssemblyArgument,
   isAssemblyDeleteArgument,
+  isAssemblyViewArgument,
   isAssemblyListArgument,
   isAssemblyRenameArgument,
   isFamilyTypeArgument,
@@ -796,5 +799,10 @@ export const ARCHITECTURE_ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpe
   CURTAINGRID: Object.freeze({
     requiresArgument: true,
     parse: (argument: string) => isCurtainGridArgument(argument),
+  }),
+  // Round-52 BIM: create one named view from a stored assembly marker.
+  ASSEMBLYVIEW: Object.freeze({
+    requiresArgument: true,
+    parse: (argument: string) => isAssemblyViewArgument(argument),
   }),
 });

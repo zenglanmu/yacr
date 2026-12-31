@@ -543,6 +543,8 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "MULLIONH",
             // Round-45 BIM curtain grid.
             "CURTAINGRID",
+            // Round-52 BIM assembly view.
+            "ASSEMBLYVIEW",
         ]
     );
     assert_eq!(

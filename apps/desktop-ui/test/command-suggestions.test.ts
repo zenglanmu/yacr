@@ -252,6 +252,15 @@ test('round-45 CURTAINGRID is suggested by the CUR/CURTAIN prefixes and marked s
   }
 });
 
+test('round-52 ASSEMBLYVIEW is suggested by the ASSEMBLY prefixes and marked supported', () => {
+  for (const query of ['ASSEMBLYVIEW', 'ASSEMBLYVIE', 'ASSEMBLYVI', 'ASSEMBLYV', 'ASSEMBLY', 'ASSEMBL']) {
+    const rows = filterCommandSuggestions(query, { limit: 64 });
+    const row = rows.find(suggestion => suggestion.id === 'ASSEMBLYVIEW');
+    assert.ok(row, `ASSEMBLYVIEW is suggested for ${query}`);
+    assert.equal(row.supported, true, `ASSEMBLYVIEW is supported for ${query}`);
+  }
+});
+
 test('history cursor walks older entries then returns to the draft', () => {
   const history = ['OPEN', 'FIT', 'LINE'];
   let index = null;

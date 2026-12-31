@@ -219,6 +219,8 @@ export const HOST_NAMES_TAIL: string[] = [
   'MULLIONH',
   // Round-45 BIM curtain grid.
   'CURTAINGRID',
+  // Round-52 BIM assembly view.
+  'ASSEMBLYVIEW',
   'PRESSPULL',
   'IMPRINT',
   'OFFSETEDGE',
