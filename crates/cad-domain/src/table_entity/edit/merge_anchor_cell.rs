@@ -199,7 +199,7 @@ impl TableGeometry {
             target.style_name = style_source.style_name.clone();
             target.style = style_source.style;
             target.font = style_source.font.clone();
-            target.borders = style_source.borders;
+            target.borders = style_source.borders.clone();
             target.alignment = style_source.alignment;
             target.rotation = style_source.rotation;
             target.text_color = style_source.text_color;

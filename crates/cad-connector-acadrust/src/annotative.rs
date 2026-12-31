@@ -186,7 +186,7 @@ fn annotative_xdata(entity: &EntityType) -> bool {
     });
     // `1` is the class version; the last short is the annotative flag.
     let _version = ints.next();
-    ints.last().is_some_and(|flag| flag != 0)
+    ints.next_back().is_some_and(|flag| flag != 0)
 }
 
 /// Walk `entity xdict -> "AcDbContextDataManager" -> "ACDB_ANNOTATIONSCALES"`

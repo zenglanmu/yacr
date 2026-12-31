@@ -812,7 +812,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 | STYLE xdata 字体面 | **支持（已类型化）**：`TextStyle.true_type_font` / `true_type_font_flags`；DXF 读 `1001 ACAD`/`1000`，DWG 经 `io/dwg/typeface_eed.rs` 按 APPID 名解析 | 已接入字体解析，链为 `类型化 true_type_font > group 3/4 声明字体 > 字节扫描`（`read_styles` 对 DXF/DWG 统一，DWG 经此通道自动生效）；字节扫描自身仍不覆盖 group 3/4 |
 | LAYOUT `group 72`/`group 73` | **支持**：`read_layout`/`read_plot_settings` 映射到 `Layout.plot_paper_units`/`plot_rotation` | `record_from_layout` 直接读取这两个字段；标准纸名带单位记号时仍优先用纸名（不伪造），仅当文件未声明旋转时才按视口范围推断 |
 | plot-style 解析值 | **不支持**：`PlotSettings` 只有 `current_style_sheet` 与标志，无颜色/线宽/alpha；引用名已类型化（0.6.9 字段集未变；CTB/STB `resolve_lineweight` 的差一修复见增量小节） | 显式 Unsupported：`cad-connector-acadrust::plot` 读取 `current_style_sheet`/`Layout.plot_style_sheet` 与非缺省 shade plot，各产出 `import.plot_style_unsupported`/`import.shade_plot_unsupported` 诊断；颜色/线宽/alpha 仍不应用（`docs/render-order.md`、`docs/plot.md`） |
-| 代理记录 opcode | **部分（0.7.0 扩充）**：新增 `CheckedProxyGraphics`/`decode_checked`/`encode_checked` 与类型化记录 XLine/Ray/LwPolyline/Mesh/Shell/PlotStyleName/PushClip/PopClip/PushTransform2 等，带字节/条数/变换深度上限；本仓 `cad-proxy` 尚未消费新记录 | 显式 Unsupported 按既有 21/36 证据（`docs/proxy-support.md`）；其余保留原字节并具名 Partial；0.7.0 新记录与 `proxy_graphics_bytes()`/`checked_proxy_graphics()` 数据源切换列为后续项 |
+| 代理记录 opcode | **部分（0.7.0 扩充）**：新增 `CheckedProxyGraphics`/`decode_checked`/`encode_checked` 与类型化记录 XLine/Ray/LwPolyline/Mesh/Shell/PlotStyleName/PushClip/PopClip/PushTransform2 等，带字节/条数/变换深度上限 | **已接入（round 54）**：connector 改用 `EntityType::proxy_graphics_bytes()`（`ExtendedEntityData::Proxy.graphics` 优先、其次 `common.graphic_data`，ACAD_PROXY_ENTITY 也能解码）；`cad-proxy` 消费类型化记录——XLine/Ray/LwPolyline 产出几何（具名 Partial 说明其界）、Mesh/Shell 仅作显示网格（`SemanticGeometry::Mesh`，非精确 B-Rep，恒 Partial）、状态/特质/文本等记录在完整校验后保留到 `ProxyOutput.retained` 并记 Partial、畸形 payload 失败闭合为 `CorruptData`、新增 `max_transform_depth`（16）；逐条边界见 `docs/proxy-support.md`。证据仅合成字节（上游 encoder / 手写镜像），无真实 vendor 样本 |
 | DWG xdata（实体/对象） | **部分**：实体 EED 仅在 APPID 句柄经 `document.app_ids` 解析时解码，否则保留 `raw_dwg_eed`。**0.6.8 起对象 EED 可读**：`CadDocument::object_xdata(handle) -> Option<&ExtendedData>` 公开，另有 `set_object_xdata_record`/`remove_object_xdata_record`（0.6.5 的 `document.object_xdata` 字段是 crate-private） | 实体 xdata 仍为显式 Partial（未解码 EED 保留原字节，不猜测）。**对象 EED 已读入报告（2026-11-03）**：`ImportReport.object_xdata: Vec<ObjectXdataApplication>`（按应用名排序、`objects` 为“携带该应用的**对象数**”，同一对象重复记录不重复计数）+ 一条 `xdata.object_ignored` 诊断（最多列 5 个应用名）。**只报告、不应用**到几何/图层/任何导入状态 |
 | DXF 已知实体上的未知码 | **不支持（0.6.9 仍未变）**：未知码不保留；`EntityCommon.raw_record` 在 0.6.9 仍只由 DWG 读取器填充 | 显式 Unsupported；DWG 侧 `raw_record`（可变访问即失效）与 `layer_handle` 本项目仍未使用 |
 | UnknownEntity 原始数据 | 不变（仅 `Entity` trait 形状改变） | 现有 raw 保留路径不变 |
@@ -834,19 +834,54 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 | **大 enum 载荷装箱** | `ObjectType` 的 Layout/PlotSettings/Material/Field/GeoData/TableStyle/MultiLeaderStyle/SpatialFilter 等，`AssociativeData` 的 ConstraintGroup/GeomDependency/ValueDependency，`TableContent` 改 `Box<Table>` | connector 构造处补 `Box::new`，克隆处 `.as_ref().clone()`，表样式/表内容查找 `.as_ref()`；行为不变 |
 | **表字段副本（TABLECONTENT）** | 写出 TABLE 时把单元格字段复制给伴生的 TABLECONTENT 对象，实体的 `field_handles` 指向副本 | 字段索引跳过 TABLECONTENT 拥有的副本，不再误报 `multiple _text field containers` / `table lists field handles no cell references` |
 | **MTEXT 换行写出** | DXF 写出直接写换行（流层编码），不再改写为 `\P`；读回仍是换行 | 既有“新建多行文本 → MTEXT”契约的断言从 `LINE1\\PLINE2` 改为 `LINE1\nLINE2`（更保真） |
-| **TOLERANCE / GDT** | R2000+ 不再臆造 0.18/0.09，`Tolerance::new()` 两个尺寸为 0；`gdt_symbols`/`gdt_shapes` 值修正 | `tolerance_frame` 的 `<=0` 回落从旧的 `2.5` 改为上游 `bounding_box` 同款 `0.18`（避免 0.7.0 把 R2000+ 高度从 0.18 变 2.5）；新增契约测试。未消费 GDT 辅助函数 |
-| **反转 XCLIP** | 新增 `CadDocument::inverted_clip` / `set_inverted_clip` / `clear_inverted_clip`（`ACAD_INVERTEDCLIP_ROUNDTRIP`） | **已接入导入**：反转裁剪存绘制的边界并置 `inside=false`，移除 `import.xclip_mode_unmodelled`；导出仍显式拒绝（缺补集多边形） |
-| **ATTDEF/ATTRIB 单行值 + 预 R2018 放置** | 新增 `single_line_value`；多行合并保留单行值与 MTEXT 推导放置 | 上游导入保真提高；connector 仍按既有文本/属性模型导入（未用 `single_line_value`），列为后续项 |
-| **表格样式行文字角 / 边框线型** | `TableStyle` 行的 `rotation` 与 `TableCellBorder::line_type` 读写 | 上游可往返；域 `TableRowStyle` 尚未建模，仍为 pending 项 |
+| **TOLERANCE / GDT** | R2000+ 不再臆造 0.18/0.09，`Tolerance::new()` 两个尺寸为 0；`gdt_symbols`/`gdt_shapes` 值修正 | **已按样式解析（round 54）**：TOLERANCE 的 `text_height`/`dimension_gap` 为 0 时按实体 DIMSTYLE（经 `dim_style_in_effect` 应用 DSTYLE，含 `DIMTXT*DIMSCALE`/`DIMGAP` 与 `DIMTXSTY` 文字样式）解析，frame 与文字高用解析值；仅样式表无该行且实体未存尺寸时回落 `0.18`/`0.09` 并报 `import.tolerance_style_missing` + `Partial`。frame 宽度仍是字符数估计（`Partial`）；`{\Fgdt;…}` 仍具名拒绝（无 GDT 字体渲染） |
+| **反转 XCLIP** | 新增 `CadDocument::inverted_clip` / `set_inverted_clip` / `clear_inverted_clip`（`ACAD_INVERTEDCLIP_ROUNDTRIP`） | **导入与 DXF 导出均已接入（round 54）**：导入存绘制的边界并置 `inside=false`（移除 `import.xclip_mode_unmodelled`）；DXF 导出先写 stored 补集多边形（frame 外框 + 洞 + slit）再调 `set_inverted_clip(spatial_handle, &drawn)` 写 roundtrip 记录，导出→导入后 `BlockClip{inside:false, vertices}` 与输入相等；自交/折叠/零面积/少于 2 点具名拒绝零写入；**二进制 DWG 仍具名拒绝**（上游 DWG 写器不写扩展字典链接，见 `export.xclip_clip_dropped`）。仅合成 DXF 往返，非 AutoCAD/ODA 兼容证据；stored 外框由绘制边界包围盒扩张派生（`BlockClip` 不存 block 外框） |
+| **ATTDEF/ATTRIB 单行值 + 预 R2018 放置** | 新增 `single_line_value`；多行合并保留单行值与 MTEXT 推导放置 | **已接入（round 54）**：域 `AttributeDefinition`/`AttributeValue` 增可选 `single_line_value`；导入读取该字段，导出写回；仅 `Some` 时写 `.ymodel`（minor **116**，低 minor 读门拒绝）；R14–R2016 多行属性保真；R2010/R2013 DXF 导出经上游 down-save 再导入时 `%%C` 等码会合成成实际字符（内容不丢、拼写变），R2018 保留原拼写 |
+| **表格样式行文字角 / 边框线型** | `TableStyle` 行的 `rotation` 与 `TableCellBorder::line_type` 读写 | **已建模并往返（round 54，minor 115）**：域 `TableRowStyle.rotation`（行级默认文字角，单元格自身 rotation 非 0 时优先）与 `TableBorder.linetype`（边框线型名）；导入解析句柄为线型名、导出按名查表写回句柄；仅非默认/`Some` 时写 `.ymodel`，低 minor 读门拒绝；显示几何应用行 rotation，边框线型仍**不画虚线**（无 per-primitive dash 源，仅存数据）；未解析句柄/名称具名 Partial/报告，不伪造。另：表格流向改为 `Table::own_flow_direction()` 优先（R2010+ 上流表不再画反） |
 | **DSTYLE 覆盖** | `DimStyle::with_overrides` 补 `DIMTXSTY`；新增 `CadDocument::dim_style_in_effect` | **已接入**：`dimension/imported_ext.rs::dim_style_values` 对维度与 LEADER 先 `dim_style_in_effect(style, &entity.common.extended_data)` 再映射；DSTYLE 的 DIMASZ/DIMTXT/DIMGAP/箭头块/文字样式句柄现在生效（`tests_acadrust_070` 覆盖 DIMASZ 覆盖） |
 | **LEADER 钩线起点** | 新增 `Leader::hookline_start(arrow_size)`（最后一段止于钩线起点，钩线连到末顶点；样条无钩线） | **已接入**：`dimension/convert/dimension_text.rs::leader_semantics` 按生效样式的 `DIMASZ` 画路径+钩线两段，缺正箭头尺寸时才保留 Partial 原因；契约测试覆盖表样式值与 DSTYLE 覆盖 |
-| **XREF 保真与辅助** | DXF 保留未加载 xref 的组 71/覆盖位；外部参照应用名保留 `|` 与块；新增 `add_xref_layer`/`add_xref_linetype` | 导入侧自动受益；ATTACH 写出辅助本轮未接入 |
-| **其它自动收益** | R14 hatch 重建为 HATCH；DXF 实体材质组 347；XRecord/FILTER reactors；动态块约束参数属性；XREF/表格/标注/代理/导出多修复 | 导入保真提高，未逐项新增夹具；相关兼容性仍按既有状态标注 |
-| **新 API 未消费** | `model_space_geodata`/`GeoData::georeference`、`GEOMAPIMAGE`、`DwgWriter::encode_records`、`proxy_graphics` 校验增强 | 记录在 `docs/acadrust-upgrade-round53.md`，后续按需接入 |
+| **XREF 保真与辅助** | DXF 保留未加载 xref 的组 71/覆盖位；外部参照应用名保留 `|` 与块；新增 `add_xref_layer`/`add_xref_linetype` | **原生导出已接入（round 54）**：xref 定义写真实 `BLOCK_RECORD`（路径/未加载/overlay 标志、空 `entity_handles` 不展开）、`<xref>|name` 依赖线型与图层经 `add_xref_linetype`/`add_xref_layer` 写出、放置 INSERT 不展开；替代旧 `export.xref_content_dropped`/`export.xref_definition_not_written`；缺路径/块不可用/块名冲突/嵌套/不可表达放置/无 INSERT 按名报告（见 `docs/xref.md`）。导入 overlay/unloaded 标志有 DXF 合成测试。未与 AutoCAD/ODA 对照 |
+| **其它自动收益** | R14 hatch 重建为 HATCH；DXF 实体材质组 347；XRecord/FILTER reactors；动态块约束参数属性；XREF/表格/标注/代理/导出多修复 | **round 54 补回归（合成为主）**：下存注释分解（TEXT/MTEXT 多比例上下文精确，MText 上下文 rotation 修复；块/尺寸/填充具名 Partial）、DWG underlay 类名（PDF/DWF/DGN reference → 裁剪边界折线 + Partial）、R14 hatch（重建 HATCH/图案/种子、块被其它引用保留、样条边仍 INSERT）；约束节点 id（R2010 内联 / R2013+ registry）与预 R2010 折线顶点 id 往返测试；损坏 HANDLES 读诊断映射到 `import.read_*` + Partial，无可用数据返回 `CorruptData`；POINT 角度 `import.point_partial`、LIGHT `import.light_unmodelled`、宽折线顶点显式 0 宽 `Partial`、per-vertex lineweight 覆盖 `import.polyline_display_partial`；重名 LTYPE 独立行、TABLESTYLE 无填充色读 `None`、命名视图 UCS 等 DXF 测试。全部合成为主，非 vendor 样本验收 |
+| **新 API 未消费** | `model_space_geodata`/`GeoData::georeference`、`GEOMAPIMAGE` 内嵌在线地图像素、`DwgWriter::encode_records`、`add_xref_*` 已消费、`checked_proxy_graphics` 解码未直接调用（`cad-proxy` 镜像其校验） | `proxy_graphics_bytes` 已接入；GEODATA/GEOMAPIMAGE 仍登记为后续（`docs/acadrust-upgrade-round53.md`，需新表/资源通道） |
 
 **导出夹具**：写出器字节再次变化（精度/表内容/对象顺序），已用
 `regenerate_synthetic_acis_cube_dxf` 重写 `fixtures/dxf/synthetic-acis-cube.dxf` 并复核仍是一实体
 立方体、可离散。提交的夹具是合成数据，不是真实 vendor DWG/DXF 证据。
+
+### Round 54：0.7.0 剩余解锁项落地与界面彩色图标（2026-12-31）
+
+> 8 条并行 lane 的合并验证记录见 `docs/validation-round54-2026-12-31.md`；逐项边界见 `docs/proxy-support.md`、
+> `docs/xref.md` 与上方 0.7.0 增量表（已按本轮更新）。全部为合成/契约证据，**非** AutoCAD/ODA/vendor 验收。
+
+- **XCLIP 反转导出（DXF）**：`write_clip` 先写 stored 补集多边形再 `set_inverted_clip(spatial_handle, &drawn)`；
+  `inside=true` 路径逐字不变；DXF 导出→导入 `BlockClip{inside:false, vertices}` 等价；自交/折叠/零面积/少于 2 点具名拒绝零写入；
+  二进制 DWG 具名拒绝（上游 DWG 写器不写扩展字典链接，roundtrip 记录会成孤儿）。
+- **表格保真（minor 115）**：`Table::own_flow_direction()` 优先于样式流向；`TableRowStyle.rotation` 作为单元格默认文字角
+  （单元格自身 rotation 非 0 优先）并参与显示几何；`TableBorder.linetype` 按句柄解析为线型名、导出按名查表写回句柄；
+  仅非默认/`Some` 写 `.ymodel` 且低 minor 读门拒绝；边框线型**仍不画虚线**（无 per-primitive dash 源），命令不编辑线型；
+  未解析句柄/名称具名 Partial/诊断，不伪造默认名或悬空句柄。
+- **属性单行值（minor 116）**：`AttributeDefinition`/`AttributeValue.single_line_value` 导入/导出/持久化；仅 `Some` 写；
+  R2010/R2013 DXF 导出经上游 down-save 再导入时 `%%C` 等会合成成字符（内容不丢、拼写变），R2018 保留原拼写。
+  `FORMAT_MINOR = 116`；`cad-store-zip` 新增 115/116 读门与 21 个 `*_minor.rs` 断言同步。
+- **原生 XREF 导出**：写 xref `BLOCK_RECORD`（`xref_path`/`is_xref`/`is_xref_overlay`/`is_xref_unloaded`、空 `entity_handles`）、
+  `<xref>|name` 依赖线型/图层（`add_xref_linetype`/`add_xref_layer`）、放置 INSERT 不展开；`<xref>$0$…` 与嵌套 xref 块归 xref 内容，
+  不误报 `unreferenced_block`；命名边界 `export.xref_path_missing`/`xref_block_unavailable`/`xref_block_name_conflict`/
+  `xref_insert_not_written`/`xref_insert_not_representable`/`xref_insert_missing`（均为报告可见的丢失/Partial），成功 note
+  `export.note.xref_attachments`；镜像/倾斜放置不做 explode。旧两个丢弃码移除。
+- **代理图形**：connector 改用 `proxy_graphics_bytes()`（实体保存图形优先于 `common.graphic_data`，同一实体只回放一次）；
+  `cad-proxy` 消费 0.7.0 类型化记录（XLine/Ray/LwPolyline 几何；Mesh/Shell → `SemanticGeometry::Mesh` 近似并恒 Partial；
+  状态/特质/文本记录完整校验后保留到 `ProxyOutput.retained` 并 Partial；畸形 payload → `CorruptData` 保留原始字节；
+  `DecodeLimits::max_transform_depth` 默认 16）；`UnicodeText` 长度按 checked 布局加严。
+- **TOLERANCE/LEADER**：见上方 0.7.0 增量表。
+- **自动受益回归（合成）**：下存注释对象分解（TEXT/MTEXT 各比例上下文放置与 MText 上下文 rotation 精确；块/尺寸/填充具名
+  `annotative.context_unsupported` Partial）、DWG underlay 类名 → 裁剪边界 + Partial、R14 HATCH 重建（图案/种子/块保留/样条边仍
+  INSERT）、约束节点 id（R2010 内联 / R2013+ registry / 弧与椭圆版本布局）、损坏 HANDLES 读诊断映射 `import.read_<code>` 并入
+  Partial（无可用数据 → `CadError::CorruptData`）、POINT 角度 `import.point_partial`、LIGHT `import.light_unmodelled`、宽折线显式 0
+  宽 `Partial`、per-vertex lineweight 覆盖 `import.polyline_display_partial`、重名 LTYPE 独立行、DXF TABLESTYLE 无填充色读 `None`、
+  命名视图 UCS、xref overlay/unloaded 组 70/71 读入；另修正 `tests/ocs.rs` 宽折线夹具（顶点携带头宽度）。
+- **界面**：共享 chrome 图标（`icons.tsx` P 映射 139 个非 bim 图标）改为显式多色内联 SVG（沿用 BIM 彩色图标色系；无 `currentColor`
+  回退、无外链/位图；`Icon`/`IconName` API 与名册不变；16px 描边 ≥1.2）；新增 `chrome-color-icons.test.ts` 契约，旧 `currentColor`
+  断言同步。禁用态不再靠 `color` 改变图标内部颜色（与 BIM 彩色图标一致）。**未做真实宿主截图/逐像素对照**（见 validation）。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 

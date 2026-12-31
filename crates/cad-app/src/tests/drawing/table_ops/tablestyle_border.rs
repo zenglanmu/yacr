@@ -25,10 +25,10 @@ pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() 
     assert_eq!(undo_depth(&app), undo_before + 1, "one undo step");
     let hidden = stored_table_of(&app, id).style().borders.clone();
     for (edge, border) in [
-        ("top", hidden.top),
-        ("right", hidden.right),
-        ("bottom", hidden.bottom),
-        ("left", hidden.left),
+        ("top", &hidden.top),
+        ("right", &hidden.right),
+        ("bottom", &hidden.bottom),
+        ("left", &hidden.left),
     ] {
         assert!(!border.visible, "{edge} is hidden");
     }
@@ -69,10 +69,10 @@ pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() 
     assert_eq!(undo_depth(&app), undo_before + 2, "one more undo step");
     let shown = stored_table_of(&app, id).style().borders.clone();
     for (edge, border) in [
-        ("top", shown.top),
-        ("right", shown.right),
-        ("bottom", shown.bottom),
-        ("left", shown.left),
+        ("top", &shown.top),
+        ("right", &shown.right),
+        ("bottom", &shown.bottom),
+        ("left", &shown.left),
     ] {
         assert!(border.visible, "{edge} is shown");
     }

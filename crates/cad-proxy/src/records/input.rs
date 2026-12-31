@@ -98,7 +98,7 @@ impl<'a> Input<'a> {
             }
         }
         let end = self.offset - 1;
-        while self.offset % 4 != 0 {
+        while !self.offset.is_multiple_of(4) {
             self.take::<1>()?;
         }
         Ok(&bytes[start..end])
@@ -115,7 +115,7 @@ impl<'a> Input<'a> {
             }
             units.push(unit);
         }
-        while self.offset % 4 != 0 {
+        while !self.offset.is_multiple_of(4) {
             self.take::<1>()?;
         }
         String::from_utf16(&units).map_err(|_| corrupt("proxy record has invalid UTF-16 text"))

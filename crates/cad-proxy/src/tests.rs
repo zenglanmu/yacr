@@ -23,7 +23,7 @@ fn text_record(text: &str) -> Vec<u8> {
     payload.extend_from_slice(&0u16.to_le_bytes());
     // acadrust 0.7.0's checked decoder requires the record payload to be the
     // exact 4-byte-aligned form its encoder produces.
-    while (8 + payload.len()) % 4 != 0 {
+    while !(8 + payload.len()).is_multiple_of(4) {
         payload.push(0);
     }
     encode_for_test(36, &payload)
@@ -320,7 +320,7 @@ struct BitWriter {
 impl BitWriter {
     fn put(&mut self, value: u64, count: usize) {
         for index in (0..count).rev() {
-            if self.used % 8 == 0 {
+            if self.used.is_multiple_of(8) {
                 self.data.push(0);
             }
             if (value >> index) & 1 == 1 {
@@ -391,7 +391,7 @@ impl BitWriter {
     fn payload(self) -> Vec<u8> {
         let mut payload = (self.data.len() as u32).to_le_bytes().to_vec();
         payload.extend_from_slice(&self.data);
-        while (8 + payload.len()) % 4 != 0 {
+        while !(8 + payload.len()).is_multiple_of(4) {
             payload.push(0);
         }
         payload
@@ -913,7 +913,7 @@ fn unicode_text_requires_the_exact_padded_length() {
         out.unsupported[0].reason
     );
     // The padded form (as acadrust's encoder writes it) decodes cleanly.
-    while (8 + payload.len()) % 4 != 0 {
+    while !(8 + payload.len()).is_multiple_of(4) {
         payload.push(0);
     }
     let out = replay_one(36, &payload);

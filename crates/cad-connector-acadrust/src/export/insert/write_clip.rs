@@ -223,8 +223,8 @@ fn inverted_stored_boundary(drawn: &[Vector2]) -> Result<Vec<Vector2>, String> {
 /// touches the ring only at its hole vertex.
 fn slit_endpoints(corners: &[[f64; 2]; 4], ring: &[[f64; 2]]) -> Option<(usize, usize)> {
     let n = ring.len();
-    for corner_index in 0..4 {
-        let corner = corners[corner_index];
+    for (corner_index, corner) in corners.iter().enumerate() {
+        let corner = *corner;
         for hole_start in 0..n {
             let hole = ring[hole_start];
             let clear = ring.iter().enumerate().all(|(index, vertex)| {

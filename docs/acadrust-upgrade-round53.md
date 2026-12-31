@@ -205,3 +205,27 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
 - `python3 scripts/check-file-size.py`：通过（9197 files）。
 - **NOT RUN**：全量 workspace 测试、`cargo fmt --all -- --check`、全量 clippy、wasm32 构建、
   `check-i18n.py` 等全量门禁；真实 vendor DWG/DXF 样本回归。
+
+## 5. Round 54 落地进展（2026-12-31，8 条并行 lane）
+
+> 本节记录审计之后**已落地并合并**的项；上方 §0–§4 保持审计当时的静态结论不变。验证记录见
+> `docs/validation-round54-2026-12-31.md`。全部证据仍以合成夹具/Rust 契约测试为主，**不是** AutoCAD/ODA 验收。
+
+- **已落地**
+  - §2 A/B 反转 XCLIP：导入（升级 lane）+ **DXF 导出**（stored 补集多边形 + `set_inverted_clip` roundtrip 记录；
+    导出→导入等价测试）；二进制 DWG 仍具名拒绝 `export.xclip_clip_dropped`（上游 DWG 写器不写扩展字典链接）。
+  - §2 C/C1/D 标注：TOLERANCE 按 DIMSTYLE/DSTYLE 解析 `DIMTXT*DIMSCALE`/`DIMGAP`（无样式才回落 0.18/0.09 +
+    `import.tolerance_style_missing`），文字高/文字样式用 resolved 值；LEADER 箭头/钩线用 resolved `DIMASZ`（测试钉住）。
+  - §2 E/F/G 表格与属性：`Table::own_flow_direction()` 流向；行级 `RowCellStyle.rotation` 默认文字角；
+    边框线型名/句柄保真（**不画虚线**，仅存储/回写，未解析具名报告）；`.ymodel` minor **115**；
+    `single_line_value` 导入/导出/领域字段，`.ymodel` minor **116**。`FORMAT_MINOR = 116`。
+  - §2 H 原生 XREF 导出：xref `BLOCK_RECORD`（路径/未加载/overlay）+ `add_xref_linetype`/`add_xref_layer` 依赖表 +
+    INSERT 不展开；旧 `export.xref_content_dropped`/`export.xref_definition_not_written` 移除；命名边界见 `docs/xref.md`。
+  - §2 L 代理图形：`proxy_graphics_bytes()` 数据源（任意类/ACAD_PROXY_ENTITY 的保存图形）；`cad-proxy` 类型化记录
+    （XLine/Ray/LwPolyline 几何；Mesh/Shell 仅显示网格；状态/文本记录保留 + Partial；畸形失败闭合；transform 深度 16）。
+    逐条证据见 `docs/proxy-support.md`。天正插件回归（`plugins/tch` `npm test` 762 passed）已跑。
+  - §2 M/N/O/P/Q/R/I 自动受益回归（合成）：下存注释分解、DWG underlay 类名、R14 HATCH、约束节点 id、损坏 HANDLES
+    错误分类、POINT/LIGHT/宽折线/重名 LTYPE/TABLESTYLE/命名视图 UCS/xref 标志等（见 compatibility 表）。
+- **未做（后续轮）**
+  - §2 J GEODATA 地理参考、§2 K GEOMAPIMAGE 内嵌地图像素→资源（需要新表/导入资源通道，单独立项）。
+  - §2 S CPSNID/plot、§2 T GDT 字体渲染、§2 U Fields 子集、§2 V 动态块约束参数（保留不做/未消费）。

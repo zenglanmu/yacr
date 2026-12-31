@@ -264,6 +264,10 @@ pub struct TableRowStyle {
     /// its row's old value is an inheriting cell and follows a style edit
     /// (value identity, exactly like alignment and colours).
     pub format: TableCellFormat,
+    /// Row-level text rotation in radians (the cell default when the cell's own
+    /// rotation is zero); `0.0` is the neutral default and is omitted from the
+    /// `.ymodel` row (minor 115).
+    pub rotation: f64,
 }
 
 impl Default for TableRowStyle {

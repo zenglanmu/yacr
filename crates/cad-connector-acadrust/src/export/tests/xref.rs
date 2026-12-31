@@ -283,7 +283,7 @@ fn loaded_xref_database() -> DrawingDatabase {
             ExternalReferenceStatus::Loaded,
         ))
         .unwrap();
-    builder
+    builder.finish().expect("the xref database builds")
 }
 
 #[test]

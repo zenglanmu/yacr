@@ -4,6 +4,7 @@
 //! and keep its base geometry with a named `Partial` -- never claim exact
 //! per-scale placement.
 
+use super::reader_rewrites::*;
 use super::*;
 
 use acadrust::entities::{Dimension, DimensionLinear, Insert};
