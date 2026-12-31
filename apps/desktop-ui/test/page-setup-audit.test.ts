@@ -164,7 +164,7 @@ test('page setup models keep real commands, validation and loading/empty admissi
   assert.equal(pageSetupFieldErrorKey('rotation', '45'), 'page_setup.error.rotation');
 
   assert.equal(pageSetupSaveCommand('Plot A3', 'Layout1'), 'PAGESETUP SAVE "Plot A3" Layout1');
-  assert.equal(pageSetupRenameCommand('Plot A3', 'Plot A4'), 'PAGESETUP RENAME "Plot A3" Plot A4');
+  assert.equal(pageSetupRenameCommand('Plot A3', 'Plot A4'), 'PAGESETUP RENAME "Plot A3" "Plot A4"');
   assert.equal(pageSetupRenameCommand('Same', 'Same'), null);
   assert.equal(pageSetupDeleteCommand('Plot A3'), 'PAGESETUP DELETE "Plot A3"');
   assert.equal(
