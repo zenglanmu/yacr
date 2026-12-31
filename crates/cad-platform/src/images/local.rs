@@ -11,8 +11,7 @@ use std::sync::Arc;
 
 use cad_domain::{CadError, CadResult};
 use cad_resources::{
-    decode_image, image_resource_key, is_safe_reference, DecodedImageCache, ResourceKey,
-    ResourceLimits,
+    decode_image, image_resource_key, is_safe_reference, DecodedImageCache, ResourceLimits,
 };
 
 use super::*;
@@ -171,7 +170,7 @@ pub fn load_image_cache(
     limits: &ResourceLimits,
 ) -> CadResult<(Arc<DecodedImageCache>, ImageLoadReport)> {
     let roots = roots(drawing_dir, images_dir);
-    let requested = dedup(requested);
+    let requested = super::document::dedup(requested);
     let mut cache = DecodedImageCache::new();
     let mut report = ImageLoadReport {
         requested: requested.clone(),
@@ -215,70 +214,19 @@ pub fn load_image_cache_for_document(
     limits: &ResourceLimits,
 ) -> CadResult<(Arc<DecodedImageCache>, ImageLoadReport)> {
     let roots = roots(drawing_dir, images_dir);
-    let mut cache = DecodedImageCache::new();
-    let mut report = ImageLoadReport::default();
-
-    // The document's own textures, first (D10), in key order.
-    let mut document_keys: Vec<String> = Vec::new();
-    for (key, bytes) in database.textures() {
-        document_keys.push(key.to_string());
-        report.requested.push(key.to_string());
-        // `cad-db` already refuses a non-canonical key on insert, so this is
-        // defence in depth for a database built by another path: an unsafe
-        // key is reported and never inserted, but never guessed at either.
-        if !cad_domain::is_valid_texture_key(key) {
-            report
-                .failed
-                .push(format!("{key}: cad:texture.key: not a valid texture key"));
-            continue;
-        }
-        match decode_image(bytes, limits) {
-            Ok(image) => match cache.insert(ResourceKey(key.to_string()), image, limits) {
-                Ok(()) => report.loaded.push(key.to_string()),
-                Err(issue) => report.failed.push(format!("{key}: {}", issue.code)),
-            },
-            Err(issue) => report.failed.push(format!("{key}: {}", issue.code)),
-        }
-    }
-
-    // The document's bundled image resources (a GEOMAPIMAGE online-map PNG is
-    // recorded here under its content-addressed key and named by
-    // `cad:Image.file`), decoded exactly like textures: from the database bytes
-    // with no filesystem access. They join `document_keys` so a same-named
-    // file reference can never shadow the bytes the document owns.
-    for (kind, key, bytes) in database.resources() {
-        if kind != cad_domain::BundledKind::Image {
-            continue;
-        }
-        if document_keys.iter().any(|existing| existing == key) {
-            continue;
-        }
-        document_keys.push(key.to_string());
-        report.requested.push(key.to_string());
-        if !cad_domain::is_valid_bundled_key(kind, key) {
-            report.failed.push(format!(
-                "{key}: {}: not a valid image resource key",
-                cad_domain::ymodel::markers::RESOURCE_UNSUPPORTED_KIND
-            ));
-            continue;
-        }
-        match decode_image(bytes, limits) {
-            Ok(image) => match cache.insert(ResourceKey(key.to_string()), image, limits) {
-                Ok(()) => report.loaded.push(key.to_string()),
-                Err(issue) => report.failed.push(format!("{key}: {}", issue.code)),
-            },
-            Err(issue) => report.failed.push(format!("{key}: {}", issue.code)),
-        }
-    }
+    // The document's own bytes first (D10): mesh textures then bundled image
+    // resources, decoded by the shared pass that also compiles for wasm.
+    let (mut cache, mut report, document_keys) =
+        super::document::decode_document_images(database, limits);
 
     // File references, skipping a key the document already contributed. The
     // comparison also uses the normalised form (the cache identity), so a
     // differently spelled file reference can never replace a document
     // texture under the same `ResourceKey`.
-    let requested = dedup(requested);
+    let requested = super::document::dedup(requested);
     let file_keys: Vec<String> = requested
         .into_iter()
-        .filter(|key| !document_supplies(&document_keys, key))
+        .filter(|key| !super::document::document_supplies(&document_keys, key))
         .collect();
     report.requested.extend(file_keys.iter().cloned());
     resolve_files(&roots, &file_keys, &mut cache, &mut report, limits);
@@ -297,19 +245,6 @@ fn roots(drawing_dir: Option<&Path>, images_dir: Option<&Path>) -> Vec<PathBuf> 
         roots.push(dir.to_path_buf());
     }
     roots
-}
-
-/// Whether the document's texture table already answers this file key, by
-/// exact spelling or by the normalised `ResourceKey` identity.
-fn document_supplies(document_keys: &[String], key: &str) -> bool {
-    if document_keys.iter().any(|existing| existing == key) {
-        return true;
-    }
-    image_resource_key(key).is_some_and(|resource| {
-        document_keys
-            .iter()
-            .any(|existing| existing == resource.as_str())
-    })
 }
 
 /// Resolve the file-based keys into `cache`, recording every outcome.
@@ -355,14 +290,4 @@ fn resolve_files(
             Ok(None) | Err(_) => report.unresolved.push(key.clone()),
         }
     }
-}
-
-fn dedup(keys: &[String]) -> Vec<String> {
-    let mut out = Vec::new();
-    for key in keys {
-        if !out.iter().any(|existing| existing == key) {
-            out.push(key.clone());
-        }
-    }
-    out
 }

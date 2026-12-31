@@ -3,6 +3,11 @@ struct UploadOutcome {
     batches: usize,
     chunks: usize,
     peak_batches_per_chunk: usize,
+    /// Resident raster-image quads the renderer uploaded for this scene.
+    images: usize,
+    /// Named diagnostic for image quads the renderer could not resolve from
+    /// the decoded cache (`image.unresolved`), or `None`.
+    image_issue: Option<String>,
 }
 
 struct PreparedDoc {
@@ -10,6 +15,9 @@ struct PreparedDoc {
     fonts: Option<Arc<FontEngine>>,
     font_report: Option<FontLoadReport>,
     font_issue: Option<String>,
+    /// Named diagnostic for the document image pass (`image.unresolved`), or
+    /// `None` when every referenced image decoded from the document bytes.
+    image_issue: Option<String>,
 }
 
 pub struct Session {
@@ -24,6 +32,8 @@ pub struct Session {
     pub bytes: usize,
     pub import_ms: f64,
     pub batches: usize,
+    /// Resident raster-image quads uploaded from the scene's `images` list.
+    pub images: usize,
     pub draws: u64,
     pub upload_chunks: usize,
     pub peak_batches_per_chunk: usize,
@@ -31,6 +41,9 @@ pub struct Session {
     pub import_count: u64,
     pub last_error: Option<Failure>,
     pub font_issue: Option<String>,
+    /// Named `image.unresolved` diagnostic for images the carrier could not
+    /// decode or upload, or `None` when every referenced image is drawn.
+    pub image_issue: Option<String>,
     pub fonts: Option<Arc<FontEngine>>,
     pub font_report: Option<FontLoadReport>,
     pub requested_fonts: Vec<String>,
@@ -117,11 +130,13 @@ fn prepare_document(label: &str, bytes: &[u8], logical: [f64; 2]) -> Result<Prep
     if let Err(refusal) = budget::check_heap_after_build(label, wasm_heap_bytes()) {
         return Err(Failure::from_refusal(refusal));
     }
+    let image_issue = document::image_issue(&loaded.image_report);
     Ok(PreparedDoc {
         loaded,
         fonts,
         font_report,
         font_issue,
+        image_issue,
     })
 }
 
@@ -137,10 +152,36 @@ fn release_uploaded_geometry(batches: &mut [cad_scene::RenderBatch]) {
     }
 }
 
+/// Named diagnostic for image quads and mesh material textures the renderer
+/// could not resolve from the decoded cache, or `None` when every requested
+/// key became resident.
+fn upload_image_issue(
+    image_report: &cad_render_wgpu::ImageUploadReport,
+    mesh_report: &cad_render_wgpu::ImageUploadReport,
+) -> Option<String> {
+    if image_report.unresolved.is_empty() && mesh_report.unresolved.is_empty() {
+        return None;
+    }
+    let keys = image_report
+        .unresolved
+        .iter()
+        .chain(mesh_report.unresolved.iter())
+        .map(|key| key.as_str())
+        .collect::<Vec<_>>()
+        .join("; ");
+    Some(format!(
+        "image.unresolved: unsupported-resources: images: {} uploaded, {} unresolved: {}",
+        image_report.uploaded + mesh_report.uploaded,
+        image_report.unresolved.len() + mesh_report.unresolved.len(),
+        keys
+    ))
+}
+
 fn upload_scene(
     renderer: &mut Renderer,
     label: &str,
     delta: &mut SceneDelta,
+    images: &cad_resources::DecodedImageCache,
 ) -> Result<UploadOutcome, Failure> {
     let total = delta.added.len();
     let mut staged: Option<PreparedUpload> = None;
@@ -172,11 +213,28 @@ fn upload_scene(
     renderer
         .commit_upload(prepared, 0)
         .map_err(|error| Failure::new(STEP_UPLOAD, format!("{label}: {error}")))?;
+    // Raster images are a resident set separate from the geometry batches: the
+    // scene's `images` entries are resolved through the decoded document-image
+    // cache and uploaded as WebGL2 textures. An unresolved key is returned in
+    // the report and surfaced as `image.unresolved`, never drawn as a
+    // placeholder.
+    let image_report = renderer
+        .upload_images(&delta.images, images)
+        .map_err(|error| Failure::new(STEP_UPLOAD, format!("{label}: {error}")))?;
+    // Mesh material textures (base colour + PBR slots, ADR-0038 D10/ADR-0039)
+    // resolve from the same decoded document cache; the committed batches
+    // declare exactly which keys are resident. Unresolved keys are named in the
+    // report and never bound to a placeholder.
+    let mesh_keys = cad_scene::mesh_texture_keys(delta.added.iter());
+    let mesh_report = renderer
+        .upload_mesh_textures(&mesh_keys, images)
+        .map_err(|error| Failure::new(STEP_UPLOAD, format!("{label}: {error}")))?;
     renderer
         .upload_masks(&delta.masks)
         .map_err(|error| Failure::new(STEP_UPLOAD, format!("{label}: {error}")))?;
     let batches = renderer.batch_count();
-    if batches == 0 {
+    let images = image_report.uploaded;
+    if batches == 0 && images == 0 {
         return Err(Failure::new(
             STEP_EMPTY_SCENE,
             format!("{label}: the uploaded scene holds no draw batches"),
@@ -195,5 +253,7 @@ fn upload_scene(
         batches,
         chunks,
         peak_batches_per_chunk,
+        images,
+        image_issue: upload_image_issue(&image_report, &mesh_report),
     })
 }

@@ -220,6 +220,7 @@ pub fn document() -> String {
             "ok": false,
             "label": null,
             "batches": 0,
+            "images": 0,
             "draws": 0,
             "presented": 0,
             "bytes": 0,

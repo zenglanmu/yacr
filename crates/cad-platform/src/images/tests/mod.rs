@@ -3,6 +3,14 @@ use super::*;
 use cad_db::{DbEntity, DbObject, DrawingDatabaseBuilder, Layer};
 use cad_domain::{DatabaseId, EntityId, LayerId, ObjectId, Point3, Revision, SpaceId};
 
+mod document;
+pub(crate) use document::{
+    a_document_image_resource_answers_a_same_spelled_file_reference,
+    a_file_reference_the_document_does_not_supply_stays_unresolved,
+    an_over_budget_embedded_image_is_reported_and_not_cached,
+    an_undecodable_embedded_image_is_reported_by_key_and_left_out,
+    embedded_image_resources_decode_without_any_file_pass,
+};
 mod geometry;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use geometry::{

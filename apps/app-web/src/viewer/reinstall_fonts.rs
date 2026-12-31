@@ -13,17 +13,20 @@ impl Session {
         let (engine, report) =
             crate::fonts::load_package(package.as_ref(), &requested, text_needed, locale)
                 .map_err(|error| format!("font.reinstall_failed: {error}"))?;
-        let mut delta = document::rebuild_scene(&database, engine.clone())
+        let (mut delta, images, image_report) = document::rebuild_scene(&database, engine.clone())
             .map_err(|failure| format!("font.reinstall_failed: {}", failure.describe()))?;
+        let image_issue = document::image_issue(&image_report);
         let Some(renderer) = self.renderer.as_mut() else {
             return Err("font.no_session: no renderer is attached".to_string());
         };
         let label = self.label.clone().unwrap_or_else(|| "drawing".to_string());
-        let outcome = upload_scene(renderer, &label, &mut delta)
+        let outcome = upload_scene(renderer, &label, &mut delta, images.as_ref())
             .map_err(|failure| format!("font.reinstall_failed: {}", failure.describe()))?;
         self.batches = outcome.batches;
+        self.images = outcome.images;
         self.upload_chunks = outcome.chunks;
         self.peak_batches_per_chunk = outcome.peak_batches_per_chunk;
+        self.image_issue = document::merge_issue(image_issue, outcome.image_issue);
         self.fonts = engine;
         self.font_report = Some(report);
         self.requested_fonts = requested;
@@ -46,7 +49,8 @@ impl Session {
             .last_error
             .as_ref()
             .map(|failure| failure.message.clone())
-            .or_else(|| self.font_issue.clone());
+            .or_else(|| self.font_issue.clone())
+            .or_else(|| self.image_issue.clone());
         let camera = self
             .camera
             .camera2d_params()
@@ -89,6 +93,7 @@ impl Session {
             "label": self.label,
             "bytes": self.bytes,
             "batches": self.batches,
+            "images": self.images,
             "draws": self.draws,
             "presented": self.presenter.presented_frames(),
             "configure_count": self.presenter.configure_count(),
@@ -118,6 +123,9 @@ impl Session {
         } else if let Some(issue) = &self.font_issue {
             value["step"] = json!("session");
             value["error"] = json!(issue);
+        } else if let Some(issue) = &self.image_issue {
+            value["step"] = json!("session");
+            value["error"] = json!(issue);
         }
         value
     }
@@ -128,6 +136,7 @@ impl Session {
             "ok": ok,
             "label": self.label,
             "batches": self.batches,
+            "images": self.images,
             "draws": self.draws,
             "presented": self.presenter.presented_frames(),
             "bytes": self.bytes,

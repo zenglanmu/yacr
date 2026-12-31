@@ -19,6 +19,11 @@
 //!    document's own textures, decoded first from the database bytes with the
 //!    same [`cad_resources::ResourceLimits`] and **no filesystem access**
 //!    (ADR-0038 D10).
+//! 4. [`load_document_image_cache`] is that document-owned pass **without** any
+//!    file resolution: it decodes the database's mesh textures and bundled
+//!    `BundledKind::Image` resources and reports every other referenced key as
+//!    unresolved. That is the whole image pass for a carrier with no
+//!    filesystem, such as the wasm browser viewer.
 //!
 //! Resolution is deliberately defensive: an absolute path, a `..` escape, a
 //! URL or an empty key is rejected before any read (`is_safe_reference`), and a
@@ -37,8 +42,10 @@ use cad_domain::SemanticGeometry;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod local;
 
+mod document;
 mod image_load_report;
 #[cfg(test)]
 mod tests;
+pub use document::load_document_image_cache;
 pub(crate) use image_load_report::collect_images;
 pub use image_load_report::{has_document_textures, requested_images, ImageLoadReport};
