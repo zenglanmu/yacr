@@ -245,10 +245,7 @@ fn parse_assembly_members(
 }
 
 /// The sorted top-level model-space ids that are not members.
-fn assembly_hidden_ids(
-    top_level: &BTreeSet<EntityId>,
-    members: &[EntityId],
-) -> Vec<EntityId> {
+fn assembly_hidden_ids(top_level: &BTreeSet<EntityId>, members: &[EntityId]) -> Vec<EntityId> {
     let member_ids: BTreeSet<EntityId> = members.iter().copied().collect();
     top_level
         .iter()
@@ -377,11 +374,7 @@ impl Application {
                 ),
             ));
         }
-        self.write_named_view(
-            document_id,
-            planned.patch,
-            &format!("ASSEMBLYVIEW {name}"),
-        )?;
+        self.write_named_view(document_id, planned.patch, &format!("ASSEMBLYVIEW {name}"))?;
         let count = self.drawing(document_id)?.named_views().len();
         let member_list = members
             .iter()

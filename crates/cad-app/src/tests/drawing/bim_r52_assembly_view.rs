@@ -284,7 +284,13 @@ fn add_common(builder: &mut DrawingDatabaseBuilder) {
     }
 }
 
-fn add_marker(builder: &mut DrawingDatabaseBuilder, id: u128, name: &str, members: Option<&str>, order: i64) {
+fn add_marker(
+    builder: &mut DrawingDatabaseBuilder,
+    id: u128,
+    name: &str,
+    members: Option<&str>,
+    order: i64,
+) {
     builder
         .insert_entity(row(
             id,
@@ -526,7 +532,13 @@ fn assembly_view_creates_member_only_view_with_one_revision_and_session_untouche
     assert_eq!(outcome.diagnostics.len(), 1);
     let diagnostic = &outcome.diagnostics[0];
     assert_eq!(diagnostic.code, "assemblyview.created");
-    for expected in ["Tower A", "2 member(s)", "4 hidden", "10, 11", "marker entity 40"] {
+    for expected in [
+        "Tower A",
+        "2 member(s)",
+        "4 hidden",
+        "10, 11",
+        "marker entity 40",
+    ] {
         assert!(
             diagnostic.message.contains(expected),
             "missing {expected:?} in {:?}",
@@ -535,14 +547,21 @@ fn assembly_view_creates_member_only_view_with_one_revision_and_session_untouche
     }
 
     let after = h.state();
-    assert_eq!(after.revision, Revision(before.revision.0 + 1), "one revision");
+    assert_eq!(
+        after.revision,
+        Revision(before.revision.0 + 1),
+        "one revision"
+    );
     assert_eq!(after.entities, before.entities, "no entity is written");
     assert_eq!(after.bims, before.bims, "no BIM row is written");
     assert_eq!(after.views, 1, "the named view is added to the table");
     assert_eq!((after.undo, after.redo), (1, 0), "one undo step");
     assert_eq!(after.hidden, before.hidden, "session hidden set unchanged");
     assert_eq!(after.selection, before.selection, "selection unchanged");
-    assert_eq!(after.active_space, before.active_space, "active space unchanged");
+    assert_eq!(
+        after.active_space, before.active_space,
+        "active space unchanged"
+    );
     assert_eq!(after.viewport, before.viewport, "viewport unchanged");
 
     let view = named_view(&h.app, "Tower A").expect("saved view");
@@ -554,7 +573,10 @@ fn assembly_view_creates_member_only_view_with_one_revision_and_session_untouche
     assert_eq!(view.hidden, Some(expected_hidden.clone()));
     let hidden = view.hidden.as_ref().expect("hidden snapshot");
     assert!(hidden.contains(&EntityId(TOWER_MARKER)), "marker is hidden");
-    assert!(hidden.contains(&EntityId(PLAIN)), "non-BIM model row is hidden");
+    assert!(
+        hidden.contains(&EntityId(PLAIN)),
+        "non-BIM model row is hidden"
+    );
     for member in [WALL, DOOR] {
         assert!(
             !hidden.contains(&EntityId(member)),
@@ -595,7 +617,9 @@ fn assembly_view_refuses_duplicate_view_names_without_overwriting() {
     // A view saved by VIEW SAVE occupies the name before ASSEMBLYVIEW runs.
     let mut h = Harness::new();
     h.view_save("Tower A");
-    let existing = named_view(&h.app, "Tower A").expect("VIEW SAVE row").clone();
+    let existing = named_view(&h.app, "Tower A")
+        .expect("VIEW SAVE row")
+        .clone();
     assert_eq!(existing.hidden, Some(Vec::new()));
     assert_view_refused(&mut h, "Tower A", "assemblyview.duplicate");
     assert_eq!(
@@ -607,7 +631,9 @@ fn assembly_view_refuses_duplicate_view_names_without_overwriting() {
     // The table compares names case-insensitively.
     let mut h = Harness::new();
     h.view_save("tower a");
-    let existing = named_view(&h.app, "tower a").expect("VIEW SAVE row").clone();
+    let existing = named_view(&h.app, "tower a")
+        .expect("VIEW SAVE row")
+        .clone();
     assert_view_refused(&mut h, "Tower A", "assemblyview.duplicate");
     assert_eq!(
         named_view(&h.app, "tower a"),
@@ -648,7 +674,10 @@ fn assembly_view_refuses_missing_and_ambiguous_markers_with_zero_writes() {
     let error = run_command(&mut app, &mut session, payload("Dup")).expect_err("ambiguous");
     let text = format!("{error:?}");
     assert!(text.contains("assemblyview.ambiguous"), "{text}");
-    assert!(text.contains("40") && text.contains("41"), "candidate ids: {text}");
+    assert!(
+        text.contains("40") && text.contains("41"),
+        "candidate ids: {text}"
+    );
     assert_eq!(
         (
             app.workspace.documents[&DocumentId(1)].drawing.revision(),
