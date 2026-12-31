@@ -263,3 +263,11 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
   导出仍只写 TEXT/MTEXT 行。
 - 未消费/后续：GEODATA `GEOGRAPHICLOCATION` 命令面；GEOMAPIMAGE Web 查看器图片解码；动态块动作/编辑；`.ymodel` L0 直通；`DwgWriter::encode_records`。
 - 另：DIMARC/DIMJOGGED（acadrust `DimensionArc`/`DimensionLargeRadial`，minor 121）、header 变量 8 项往返、HATCH 关联重建补齐、图标状态、WBLOCK（R55）已落地。
+
+## 8. Round 57 进展（2027-01-01，8 条并行 lane）
+
+- §2 K GEOMAPIMAGE：Web `viewer` wasm 会话已解码并上传文档自有图片资源（`BundledKind::Image` + textures）到 WebGL2（wasm 编译+host 测试通过，实际绘制 NOT VERIFIED）；文件型引用仍无解（frame + `image.unresolved`）。
+- §2 U Fields：导出补齐 ATTDEF/ATTRIB/TABLE cell 主机 FIELD 对象；AcExpr 有界子集与表格公式重算（依赖顺序/环检测/格式图边界）；跨表引用/头依赖格式图/字符串运算仍不支持。
+- §2 S/plots：命名页面设置库与布局 `PlotSettings` DXF/DWG 往返（模型化字段），未建模偏移/窗口/视图/flags/shade plot 仍具名 Partial；完整 plot 渲染/CTB-STB 应用仍未做。
+- 另：每 INSERT 动态块参数（minor 122）、WBLOCK `*`/`SELECT` 模式、Sysvar 62、绘图区右键菜单。
+- 仍未做：动态块动作求值/编辑；`.ymodel` L0 直通；`DwgWriter::encode_records`；GEOGRAPHICLOCATION 命令面；XLINE/RAY 真无限几何；PUBLISH/IMPORT/WBLOCK 交互式模式。

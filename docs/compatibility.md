@@ -912,9 +912,9 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   `host.attribute` 行（attribute index）、将 ATTDEF 字段建模为 `host.attdef` 行（定义实体的默认值）；
   结构不可表达的单元格（非 `_text`、一个单元格多个 field content）仍静态缓存并报 `import.field_static`/`import.field_malformed`。
   `UPDATEFIELD` 的选择范围扩到 TEXT/MTEXT/ATTDEF/TABLE 单元格/INSERT 属性值：仍然只求值受支持的 AcVar 子集，
-  一步事务/一步撤销，`updatefield.unsupported`/`not_evaluated`/`stale` 保留缓存不写坏值；`AcExpr` 表格公式不重算（无缓存改写）。
+  一步事务/一步撤销，`updatefield.unsupported`/`not_evaluated`/`stale` 保留缓存不写坏值；`AcExpr` 表格公式在 **Round 57** 已支持有界求值与重算（见下）。
   `host` 键仅 ATTDEF/单元格/属性主机写出，低 minor 归档带 `host` 由读门以 `unsupported_minor` 拒绝；TEXT/MTEXT 实体主机行仍为 minor 72 载荷。
-  已知边界：字段导出仍只写 TEXT/MTEXT 主机，ATTDEF/单元格/ATTRIB 字段导出不写回；多行属性（`multiple_lines`）字段只比较默认值文本。
+  已知边界：字段导出在 **Round 57** 补齐 ATTDEF/单元格/ATTRIB 主机（见下）；多行属性（`multiple_lines`）字段只比较默认值文本。
 - **CPSNID / 当前命名打印样式（minor 118）**：`document.json` `variables.plot_style`（`$PSTYLEMODE` + 当前选择 ByLayer/ByBlock/字典默认/命名样式）；
   导入解析 `current_plotstyle_type/handle` 与 `ACAD_PLOTSTYLENAME` 字典（含 DWG/DXF 读取差异回退），悬空/未知 type 回退 ByLayer + `import.current_plot_style_dangling|unsupported`；
   导出写 `$PSTYLEMODE`/`$CEPSNTYPE`/`$CEPSNID` 并在输出字典建/复用 PlaceHolder 条目；默认文档不写键、不碰 header；解析不到字典回退 + `export.current_plot_style_not_written`。
@@ -992,6 +992,40 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **未验证 / 边界**：wasm32 编译（`cargo check -p app-web --target wasm32-unknown-unknown ...`）、`cargo test -p app-web`/`cad-platform` 运行、WebGL2 纹理上传/绘制、真实 GEOMAPIMAGE/`.ymodel` 浏览器打开与真实 GPU/像素均 **NOT VERIFIED / NOT RUN**（本 lane 按分工未运行 cargo）；
   `BrowserResources::install_images` full-session 仍 named 拒绝；文件型 `Image.file` 在浏览器无解（仍画 frame + 报告）；provider 表示层诊断（无 key 的 image、clip 拒绝等）仍不经 viewer 状态表面化（既有行为，本轮只表面化解码/未解析与 upload 报告）；每实体 IMAGECLIP 写入边界不变。
   `upload_images`/`upload_mesh_textures` 在 WebGL2 下的实际效果（含 mesh PBR 贴图）仅有 native/共享渲染器既有证据，wasm 运行时 **NOT VERIFIED**；解码在 open 路径同步执行，受 `ResourceLimits`（像素上限 8192²、解码总字节 256 MiB）与既有 `MAX_WASM_HEAP_BYTES` 构建后堆预算约束（无新进度通道）。
+
+### Round 57（续）：WBLOCK 模式、字段导出/公式、页面设置往返、动态块实例参数（minor 122）、Sysvar 62、绘图区右键菜单（2027-01-01）
+
+> 与上节 Web 图片 lane 同一轮的其余 7 条 lane；验证记录 `docs/validation-round57-2027-01-01.md`。合成/契约证据。
+
+- **WBLOCK 模式**：`WBLOCK`/`-WBLOCK` 支持 `*`（整图：当前文档 `Arc<DrawingDatabase>` 经 connector 导出管线写出 DXF/DWG，不改文档）、
+  `SELECT <path>`（当前选择集：模型空间顶层整实体 + INSERT 可达块闭包 + 依赖图层/样式/线型/标注/引线/比例行；空选择/纸面/成员/子元素/foreign/missing
+  按名 `wblock.*` 拒绝零写入）与既有 `<block-name> <path>`；经宿主 named-file 写通道、无文件系统 `unsupported-runtime: wblock`；DWG 实验性；i18n 仅更新 2 条 hint。
+- **Fields 导出**：ATTDEF 默认值、INSERT 属性、TABLE 单元格 `_text` 的字段行写出真实 FIELD 对象与宿主字段句柄（ATTDEF/ATTRIB 经 `set_text_field`/`ACAD_XDICTIONARY→ACAD_FIELD`
+  链、TABLE 经 `set_table_cell_field` 并恢复单元格文本外观三字段），DXF/DWG 往返保持 host/template/spans/缓存；不可表达形状保留静态文本 + `export.field_*` 具名诊断
+  （`field_invalid_row`/`field_stale`/`field_mtext_mismatch`/`field_host_not_text`/`field_host_not_written`/`field_referenced_objects_not_modeled`/`field_host_unsupported`）；
+  无字段实体不增加 FIELD/FIELDLIST。`export.note.fields_written` 现覆盖四类宿主。
+- **Fields 公式（AcExpr）**：有界子集——数字字面量/`pi`/`+ - * / ^`（整数 32 位、左结合）/一元 ±/括号/`abs`/`sqrt`/`round`、`%<\_FldIdx N>%` 读同行子字段显示文本首个数字、
+  内联字段码递归（深度 8）、仅表格单元格的 A1 引用/范围/`sum`/`average`/`mean`/`count`/`min`/`max`/`product`；上游 AcExpr 没有字符串/比较/连接/`sin`/`cos`/`if`/`log`
+  → 仍具名 unsupported；格式图依赖图纸头（`%lu6` 等）具名拒绝；`UPDATEFIELD` 所有 host 走同一求值；TABLE 公式按依赖递归（不受顺序影响），环/非公式引用 →
+  `updatefield.not_evaluated` 保留缓存；非有限/除零/`sqrt` 负 → `updatefield.unsupported`；一条事务/一步撤销。导入侧嵌套子字段不建模（`\_FldIdx` 仅对已建模扁平 FieldRow 的槽位）；
+  跨表引用（`table(%<\_ObjIdx n>%)`）不支持。修复表格公式行/列键序 bug（host 行 map 以 `(row,column)` 索引，A1 引用按 `(column,row)` 解析）。
+- **页面设置往返（PlotSettings）**：导出把布局自有 `PlotSettingsRecord` 写入 `LAYOUT` 内嵌 `AcDbPlotSettings`（纸张名/宽高、边距、paper units、rotation、plot type、
+  自定义 scale 分子分母、设备名、打印样式表名、页面设置名）；命名页面设置库经 `ACAD_PLOTSETTINGS` 字典 + 独立 `PLOTSETTINGS` 对象往返（导入 `DocumentPageSetups`）；
+  默认文档不写不报、字节不变；未匹配 LAYOUT/命名库行不可写按 `export.plot_settings_not_written`/`export.page_setup_not_written` 报告；fit/标准 scale、偏移/居中、窗口、
+  打印视图、flags、shade plot 不建模/不导出，导入看到非缺省仍具名 Partial（`import.plot_scale_unsupported`/`plot_offset_unsupported`/`plot_window_unsupported`/
+  `plot_view_unsupported`/`plot_flags_unsupported`），`import.plot_style_unsupported`/`shade_plot_unsupported` 保留；app `publish_imported` 将导入命名库装入 session 作 baseline。
+  `docs/plot.md` 更新。无 minor。
+- **动态块实例参数（minor 122）**：`dynamic_block_properties(definition, Some(insert))` 读每 INSERT 保存的求值缓存（radial/diameter/angular/lookup/visibility 等，按统一缩放缩放）；
+  `DrawingDatabase::entity_dynamic_parameters(EntityId)` 旁表 + 元素 payload 可选 `dynamic_parameters`（非空才写，122 档 + 读门 `dynamic_block_instance_parameters_gate`）；
+  `cad_status.blockAttributes.selectedInsert.dynamicParameters[]`（空省略；块定义级 `blocks[].dynamicParameters` 仍定义值）；非统一缩放无值 + `dynamic_block_instance_scale_nonuniform` Partial；
+  只读（无动作求值/编辑）。`cad-db` 元素 `encode` 签名 +1 参数（未引用死文件未改，复活需同步）。
+- **Sysvar 闭集 53→62**：`GRIDMODE`/`SNAPMODE`/`ORTHOMODE`（与 GRID/SNAP/ORTHO 同一会话开关）、`CLAYER`（当前图层，复用 `resolve_layer` 规则 + 锁定/冻结/关闭/Viewer 拒绝）、
+  `VIEWRES`、`POLYSIDES`、`FILLETRAD`、`CHAMFERA`、`CHAMFERB`；SETVAR/SYSVDLG/SYSVARMONITOR 全部覆盖；会话状态不改文档/不升修订/无 undo；i18n +9 键（11526→11535）、
+  前端 `sysvar-control.ts` 62 条镜像、44 个 UI 计数断言同步；未建模名称仍具名拒绝。
+- **绘图区右键菜单**：仓库已有快捷菜单模型/浮层，本轮补 `recent`（最近输入=命令行历史同规则、上限 10、扁平区）、`visibility`（隔离对象/隐藏对象/取消隔离）、`cancel`
+  区与 `selection.quickproperties`、禁用项 `pendingKey` 原因、根 `aria-label`；新增 `cad/right-click-gesture.ts` 4px 拖拽阈值状态机（右键拖拽不误弹菜单、不阻断 pan/orbit、
+  迟到 contextmenu 吞掉、blur/pointercancel 清理）；无文档不弹菜单；剪贴板空禁用尚无状态字段（生产仍由 host 接受/拒绝，模型已支持 `clipboardHasContent=false`）；
+  无新增 i18n 键。测试 `context-menu.test.ts`/`defaults.test.ts`/`grip-session.test.ts` 扩展。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 

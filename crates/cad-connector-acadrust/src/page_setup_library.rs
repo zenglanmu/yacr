@@ -1,28 +1,28 @@
-//! Named page-setup library (`ACAD_PLOTSETTINGS` dictionary) import.
-//!
-//! In DXF/DWG a **named page setup** is a standalone `PLOTSETTINGS` object whose
-//! owner is the `ACAD_PLOTSETTINGS` dictionary (the entry key is the page-setup
-//! name); a layout's own page setup is the `AcDbPlotSettings` data embedded in
-//! its `LAYOUT` record (or, in some writers, a standalone object owned by the
-//! layout). The layout data is read by [`read_plot_settings`]; this module reads
-//! the named library into [`cad_db::DocumentPageSetups`], the same
-//! `variables.page_setups` model `PAGESETUP SAVE/APPLY` and the `.ymodel` header
-//! use.
-//!
-//! The dictionary is resolved through the header handle when it names an
-//! existing `Dictionary`, else through the root named-objects dictionary's
-//! `ACAD_PLOTSETTINGS` entry (the DXF reader does not fill the header field from
-//! the OBJECTS section). Rows are validated with the exact stored-name / paper /
-//! scale / margin / plot-name rules of [`cad_db::NamedPageSetup`]; an entry
-//! outside those rules is skipped with a named finding instead of being repaired
-//! or truncated, and the model's [`cad_db::PAGE_SETUP_CAP`] keeps the first rows
-//! in dictionary order while reporting the rest.
-//!
-//! Like the layout reader, a named setup's unmodelled plot fields (CTB/STB
-//! table, shade plot, fit/standard scale, offset/centering, window, view name,
-//! flags) produce the shared `import.*` findings under a
-//! `named page setup '<name>'` subject, so the library import is not silently
-//! lossy.
+// Named page-setup library (`ACAD_PLOTSETTINGS` dictionary) import.
+//
+// In DXF/DWG a **named page setup** is a standalone `PLOTSETTINGS` object whose
+// owner is the `ACAD_PLOTSETTINGS` dictionary (the entry key is the page-setup
+// name); a layout's own page setup is the `AcDbPlotSettings` data embedded in
+// its `LAYOUT` record (or, in some writers, a standalone object owned by the
+// layout). The layout data is read by [`read_plot_settings`]; this module reads
+// the named library into [`cad_db::DocumentPageSetups`], the same
+// `variables.page_setups` model `PAGESETUP SAVE/APPLY` and the `.ymodel` header
+// use.
+//
+// The dictionary is resolved through the header handle when it names an
+// existing `Dictionary`, else through the root named-objects dictionary's
+// `ACAD_PLOTSETTINGS` entry (the DXF reader does not fill the header field from
+// the OBJECTS section). Rows are validated with the exact stored-name / paper /
+// scale / margin / plot-name rules of [`cad_db::NamedPageSetup`]; an entry
+// outside those rules is skipped with a named finding instead of being repaired
+// or truncated, and the model's [`cad_db::PAGE_SETUP_CAP`] keeps the first rows
+// in dictionary order while reporting the rest.
+//
+// Like the layout reader, a named setup's unmodelled plot fields (CTB/STB
+// table, shade plot, fit/standard scale, offset/centering, window, view name,
+// flags) produce the shared `import.*` findings under a
+// `named page setup '<name>'` subject, so the library import is not silently
+// lossy.
 
 /// The named page-setup library read from the file plus its findings.
 pub(crate) struct ImportedPageSetupLibrary {
