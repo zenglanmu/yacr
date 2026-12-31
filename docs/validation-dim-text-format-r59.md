@@ -49,7 +49,8 @@ DIMSTYLE 记录导出/测试、`cad-app` 的 `DIMSTYLE MODIFY` 文本消费测�
 （测试只跑 DXF 往返，DWG 运行时 NOT VERIFIED）。导入完整性（`dimension_text/convert` 的 `unit_degradation`）
 不再对角度公差/极限报 `Partial`，新增 `DIMFRAC` 降级原因；`DIMLUNIT 6`/`DIMALTU 8` 仍具名 `Partial`。
 `DIMOVERRIDE` 的命令文法未放宽（不在本 lane 范围）：仍只接受 `DIMLUNIT 2` 与
-`DIMZIN ∈ {0,4,8,12}`，其拒绝消息的措辞（“renders decimal only”）已过时，属已知后续项；
+`DIMZIN ∈ {0,4,8,12}`，其拒绝消息的措辞（“renders decimal only”）已过时，属已知后续项
+（R60 已关闭：DIMOVERRIDE 现接受这些变量，见文末「R60 update」）；
 经 `DIMSTYLE MODIFY`、DXF/DWG 导入或 `.ymodel` 打开的样式行可携带新值。
 
 ## 测试（合并后运行）
@@ -121,6 +122,20 @@ DIMSTYLE 记录导出/测试、`cad-app` 的 `DIMSTYLE MODIFY` 文本消费测�
 - 公差/极限的换算块、用户文字覆盖语义、`DIMGAP<0` 的 Basic 框、`DIMTMOVE`/`DIMUPT` 等布局
   变量不在本 lane 范围；`DIMTOLJ` 不改变换算块（`[ ]`）内部的行序。
 - `DIMOVERRIDE` 文法未放宽（只接受 `DIMLUNIT 2`、`DIMZIN ∈ {0,4,8,12}`）；新单位格式/英尺
-  英寸零位经 `DIMSTYLE MODIFY`、DXF/DWG 导入或 `.ymodel` 生效。
+  英寸零位经 `DIMSTYLE MODIFY`、DXF/DWG 导入或 `.ymodel` 生效。（R59 时点；R60 已放宽，见文末）
 - `cad-app` 的 DIMSTYLE 表行/状态投影（`cad-ui-core`）不加新字段：`DIMTOLJ`/`DIMFRAC` 已在表行
   与状态行中；仅实体快照新增两个嵌套键。
+
+## R60 update（2027-01-01）
+
+`DIMOVERRIDE` 的过时拒绝已关闭（lane `dimoverride-grammar`）：命令现接受
+`DIMLUNIT 1..=5`、`DIMZIN`/`DIMALTZ`/`DIMTZIN`/`DIMALTTZ 0..=15`，以及
+`DimensionTextFormat` 的全部快照变量（`DIMTOL`/`DIMLIM` 互斥、`DIMTP`/`DIMTM`/`DIMTDEC`/
+`DIMTZIN`/`DIMTOLJ 0..=2`/`DIMFRAC 0..=4`/`DIMTFAC`/`DIMALT`/`DIMALTF`/`DIMALTD`/
+`DIMALTRND`/`DIMALTU 1..=7`/`DIMALTZ`/`DIMAPOST`/`DIMALTTD`/`DIMALTTZ`/`DIMAUNIT`/`DIMADEC`/
+`DIMAZIN`）。旧的 `dimoverride.unsupported_value`（“renders decimal only”与英尺英寸位未实现）
+已移除：域外/非法值是 `dimoverride.bad_value`；无快照槽的 `DIMSTYLE` 字段（颜色、文字适配、
+`DIMJUST`/`DIMTIH`/`DIMTOH`、`DIMLWD`/`DIMLWE`、箭头块、填充等）保持
+`dimoverride.unsupported_variable`。覆盖经共享合成重建并实际改变显示文本（DIMSTYLE 表不变），
+一条事务/一步撤销、undo/redo 对称。`DIMOVERRIDE` 的命令文法仍是变量 + 逐字值，parser 与前端
+grammar 判定/计数不变。上面“文法未放宽”的记录是 R59 时点状态，现由本条取代。
