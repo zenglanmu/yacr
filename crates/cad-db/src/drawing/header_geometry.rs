@@ -23,13 +23,15 @@
 //! # Why the values are `Option`
 //!
 //! Both are stored as an explicit `None` until something writes them. `None`
-//! means "this database carries no such header value": the importer of this build
-//! does not read `$INSBASE`/`$LIMMIN`/`$LIMMAX` from a source file, so a
-//! fabricated `(0,0,0)` would be indistinguishable from a real origin base point.
-//! The readers [`DrawingDatabase::insertion_base`] /
-//! [`DrawingDatabase::limits_min`] / [`DrawingDatabase::limits_max`] therefore
-//! report `None` and every command that prints the value names the absence
+//! means "this database carries no such header value": a blank/new document
+//! starts with `None` and every command that prints the value names the absence
 //! (`base.not_stored` / `limits.not_stored`) instead of printing a default.
+//! The DXF/DWG connector reads the source header's `$INSBASE` / `$LIMMIN` /
+//! `$LIMMAX` through [`crate::DrawingDatabaseBuilder::set_insertion_base`] and
+//! [`crate::DrawingDatabaseBuilder::set_model_limits`] (acadrust materialises the
+//! source header, so a file that omitted the variable imports as that
+//! materialised value), which closes the import→export round trip for the
+//! three vector header values.
 //!
 //! # The limits are two independent header variables
 //!
@@ -188,5 +190,59 @@ impl DrawingDatabase {
             changes: Vec::new(),
             scope,
         }
+    }
+}
+
+impl crate::DrawingDatabaseBuilder {
+    /// Seed the source header's insertion base point (`$INSBASE`) on import.
+    ///
+    /// Stored raw after the same finiteness refusal as
+    /// [`DrawingDatabase::set_insertion_base`]; no revision is raised because
+    /// the database is still being constructed.
+    pub fn set_insertion_base(&mut self, base: cad_domain::Point3) -> CadResult<()> {
+        for (label, value) in [("x", base.x), ("y", base.y), ("z", base.z)] {
+            if !value.is_finite() {
+                return Err(CadError::InvalidInput(format!(
+                    "base.invalid_point: the insertion base point has the non-finite {label} \
+                     coordinate {value}"
+                )));
+            }
+        }
+        self.database.insertion_base = Some(base);
+        Ok(())
+    }
+
+    /// Seed one or both model-space limit corners (`$LIMMIN` / `$LIMMAX`) on
+    /// import. `None` leaves that corner unstored; a non-finite component is
+    /// refused by name before anything is written.
+    pub fn set_model_limits(
+        &mut self,
+        min: Option<[f64; 2]>,
+        max: Option<[f64; 2]>,
+    ) -> CadResult<()> {
+        if min.is_none() && max.is_none() {
+            return Err(CadError::InvalidInput(
+                "limits.no_corners: set_model_limits needs at least one corner".into(),
+            ));
+        }
+        for (corner, label) in [(&min, "$LIMMIN"), (&max, "$LIMMAX")] {
+            if let Some([x, y]) = corner {
+                for (axis, value) in [("x", *x), ("y", *y)] {
+                    if !value.is_finite() {
+                        return Err(CadError::InvalidInput(format!(
+                            "limits.invalid_point: {label} has the non-finite {axis} coordinate \
+                             {value}"
+                        )));
+                    }
+                }
+            }
+        }
+        if let Some(min) = min {
+            self.database.limits_min = Some(min);
+        }
+        if let Some(max) = max {
+            self.database.limits_max = Some(max);
+        }
+        Ok(())
     }
 }

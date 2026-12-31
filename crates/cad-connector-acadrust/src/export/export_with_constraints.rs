@@ -61,6 +61,7 @@ pub fn export_with_constraints(
     write_layer_settings(&mut doc, request.database, &mut report);
     write_plot_style(&mut doc, request.database, &mut report);
     write_linetype_scale(&mut doc, request.database, &mut report);
+    write_header_variables(&mut doc, request.database, &mut report);
     write_header_points(&mut doc, request.database, &mut report);
     write_scale_list(&mut doc, request.database, &mut report);
     // Xref attachments are written as real xref BLOCK_RECORDs first, so the

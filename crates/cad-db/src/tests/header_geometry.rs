@@ -1,9 +1,9 @@
 //! Post-import writes for `$INSBASE` / `$LIMMIN` / `$LIMMAX`.
 //!
 //! The database stores the values raw and reports `None` until something writes
-//! them (the importer does not read these variables — see
-//! `drawing::header_geometry`), so a read either returns the stored value or an
-//! explicit absence, never an invented default.
+//! them (a blank database starts unstored; the DXF/DWG importer seeds the
+//! source header values — see `drawing::header_geometry`), so a read either
+//! returns the stored value or an explicit absence, never an invented default.
 
 use super::*;
 

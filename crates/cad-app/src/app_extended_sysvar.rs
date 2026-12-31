@@ -10,8 +10,9 @@
 //!
 //! Membership is not the same question as having a value. `INSBASE`, `LIMMIN`,
 //! `LIMMAX` and `CVPORT` are modelled but a particular drawing/session may hold
-//! no value for them (the importer does not read the three header points, and
-//! `CVPORT` has no value outside a paper layout with a viewport). Those cases are
+//! no value for them (a blank drawing has never stored the three header points —
+//! the DXF/DWG importer seeds them from the source header — and `CVPORT` has no
+//! value outside a paper layout with a viewport). Those cases are
 //! [`ModelledValue::Absent`] with a stable reason — never a fabricated `0`, `0,0`
 //! or `1`.
 //!

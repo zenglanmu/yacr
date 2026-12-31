@@ -70,8 +70,23 @@ impl HostController {
             .documents
             .get(&self.document_id)
             .ok_or_else(|| CadError::InvalidInput("document not open".into()))?;
+        // DXF/DWG carry the session-owned file-level header variables
+        // (`$CECOLOR`/`$CELTYPE`/`$CELWEIGHT`/`$TEXTSTYLE`/`$TEXTSIZE`). The
+        // database only holds the archive/import seed, so hand the exporter a
+        // copy carrying the live session values; other formats do not read
+        // them and run on the uncopied database.
+        let live_file_settings = self.session.persisted_file_settings();
+        let synced_database;
+        let database = if (format_id == "dxf" || format_id == "dwg")
+            && live_file_settings != *document.drawing.file_settings()
+        {
+            synced_database = document.drawing.with_file_settings(live_file_settings)?;
+            &synced_database
+        } else {
+            document.drawing.as_ref()
+        };
         let job = cad_connector_core::ExportJob {
-            database: document.drawing.as_ref(),
+            database,
             document_id: self.document_id,
             units: Some(&document.units),
             space: cad_connector_core::ExportSpace::Model,
@@ -122,8 +137,19 @@ impl HostController {
             ExportFormat::DxfText => self.export_options.dxf_target,
             ExportFormat::Dwg => DxfTarget::R2018,
         };
+        // The file-level header variables are session-owned while a document is
+        // open; hand the exporter a copy carrying the live values (the drawing
+        // itself keeps only the archive/import seed).
+        let live_file_settings = self.session.persisted_file_settings();
+        let synced_database;
+        let database = if live_file_settings != *document.drawing.file_settings() {
+            synced_database = document.drawing.with_file_settings(live_file_settings)?;
+            &synced_database
+        } else {
+            document.drawing.as_ref()
+        };
         let request = ExportRequest {
-            database: document.drawing.as_ref(),
+            database,
             document_id: self.document_id,
             space: ExportSpace::Model,
             format,

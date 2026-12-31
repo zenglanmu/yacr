@@ -290,6 +290,13 @@ impl HostController {
     ) -> CadResult<OpenedDrawing> {
         let vendor_records = std::mem::take(&mut imported.vendor_records);
         let constraint_relations = import_constraints::take_imported_constraints(&mut imported);
+        // The source header's file-level settings (`$CECOLOR`, `$CELTYPE`,
+        // `$CELWEIGHT`, `$TEXTSTYLE`, `$TEXTSIZE`, ...) are carried by the
+        // connector as the database seed. The live session owns them while a
+        // document is open, so publish them here: the baseline matches the seed
+        // and the fresh session restores the imported values instead of the
+        // defaults.
+        let file_settings = imported.database.file_settings().clone();
         // ADR-0053 D2: the connector names the document's initial interface
         // domain. A connector with no domain mapping leaves the header unnamed,
         // which the reader derives conservatively (never a guessed profile).
@@ -314,6 +321,7 @@ impl HostController {
         let mut persistence = crate::PersistenceState::imported();
         persistence.header.application_domain = domain;
         persistence.header.embed_resources = imported.database.embed_resources();
+        persistence.header.file_settings = file_settings.clone();
         let document = Document {
             id: self.document_id,
             drawing: Arc::new(imported.database),
@@ -333,6 +341,7 @@ impl HostController {
 
         // Rebuild everything bound to the previous content identity.
         self.reset_for_new_content();
+        self.session.restore_file_settings(&file_settings);
         self.session.constraint_relations = constraint_relations;
         // After `reset_for_new_content`, which clears the replaced content's scope.
         self.mark_import_metadata_dirty();

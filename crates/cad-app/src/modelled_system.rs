@@ -1,4 +1,3 @@
-
 /// The `SETVAR` closed set: the system variables this build really models, in
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
@@ -356,9 +355,10 @@ pub fn modelled_system_variable(
             ),
         },
         // The three vector header values are stored by `BASE`/`LIMITS`
-        // (`cad_db::drawing::header_geometry`). `None` means this database holds
-        // no value at all: the importer does not read these variables, so a
-        // default would be indistinguishable from a real one.
+        // (`cad_db::drawing::header_geometry`) and seeded from the source header
+        // on DXF/DWG import. `None` means this database holds no value at all
+        // (a blank document, or no command has written one), so a default would
+        // be indistinguishable from a real stored value.
         "INSBASE" => match drawing.insertion_base() {
             Some(base) => ModelledValue::Value(
                 format!("{},{},{}", base.x, base.y, base.z),
@@ -366,8 +366,8 @@ pub fn modelled_system_variable(
             ),
             None => ModelledValue::Absent(
                 "setvar.not_stored: INSBASE ($INSBASE) is modelled but this drawing stores no \
-                 insertion base point — the importer of this build does not read $INSBASE, so no \
-                 origin value is reported as if it were the file's (set it with `BASE <x> <y> \
+                 insertion base point — neither an import nor a command has written one, so no \
+                 origin value is reported as if it were stored (set it with `BASE <x> <y> \
                  [<z>]`)"
                     .into(),
             ),
@@ -376,8 +376,8 @@ pub fn modelled_system_variable(
             Some([x, y]) => ModelledValue::Value(format!("{x},{y}"), "point"),
             None => ModelledValue::Absent(
                 "setvar.not_stored: LIMMIN ($LIMMIN) is modelled but this drawing stores no minimum \
-                 limit corner — the importer of this build does not read it and no command has \
-                 written it (set both corners with `LIMITS <min_x> <min_y> <max_x> <max_y>`)"
+                 limit corner — neither an import nor a command has written one (set both \
+                 corners with `LIMITS <min_x> <min_y> <max_x> <max_y>`)"
                     .into(),
             ),
         },
@@ -385,8 +385,8 @@ pub fn modelled_system_variable(
             Some([x, y]) => ModelledValue::Value(format!("{x},{y}"), "point"),
             None => ModelledValue::Absent(
                 "setvar.not_stored: LIMMAX ($LIMMAX) is modelled but this drawing stores no maximum \
-                 limit corner — the importer of this build does not read it and no command has \
-                 written it (set both corners with `LIMITS <min_x> <min_y> <max_x> <max_y>`)"
+                 limit corner — neither an import nor a command has written one (set both \
+                 corners with `LIMITS <min_x> <min_y> <max_x> <max_y>`)"
                     .into(),
             ),
         },

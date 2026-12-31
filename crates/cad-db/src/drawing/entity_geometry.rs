@@ -177,10 +177,12 @@ pub struct DrawingDatabase {
     /// Model-space insertion base point (`$INSBASE`), or `None` when this
     /// database carries no value.
     ///
-    /// `None` is the honest state: the importer does not read the variable, so a
-    /// fabricated `(0,0,0)` would be indistinguishable from a real origin base.
-    /// Written only by [`DrawingDatabase::set_insertion_base`] and exported from
-    /// here.
+    /// `None` is the honest state for a blank document (or one whose value was
+    /// never stored): a fabricated `(0,0,0)` would be indistinguishable from a
+    /// real origin base. The DXF/DWG importer seeds the source header's value
+    /// ([`crate::DrawingDatabaseBuilder::set_insertion_base`]); post-import writes go
+    /// through [`DrawingDatabase::set_insertion_base`], and the exporter writes
+    /// the stored value from here.
     pub(crate) insertion_base: Option<Point3>,
     /// Model-space limits minimum corner (`$LIMMIN`), or `None` when unset.
     ///

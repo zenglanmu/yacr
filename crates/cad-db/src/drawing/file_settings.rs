@@ -272,6 +272,22 @@ impl DrawingDatabase {
         &self.file_settings
     }
 
+    /// A copy of this drawing whose `file_settings` seed is `settings`.
+    ///
+    /// Used by the host's reverse-mapping export: while a document is open the
+    /// live session owns the file-level settings (the drawing keeps only the
+    /// archive/import seed), so the host hands the exporter a copy carrying
+    /// the session's current values instead of publishing a session write into
+    /// the authoritative drawing. The supplied settings are validated first
+    /// (nothing is clamped or silently defaulted); a refusal leaves the
+    /// original database untouched.
+    pub fn with_file_settings(&self, settings: DocumentFileSettings) -> CadResult<Self> {
+        settings.validate()?;
+        let mut copy = self.clone();
+        copy.file_settings = settings;
+        Ok(copy)
+    }
+
     /// The named UCS rows decoded from the header, in definition order.
     pub fn named_ucs(&self) -> &[NamedUcsEntry] {
         &self.named_ucs

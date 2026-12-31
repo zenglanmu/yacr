@@ -59,10 +59,9 @@ pub(crate) fn write_linetype_scale(
 /// DXF default. That state is reported (`export.note.limits_half_stored`) instead
 /// of being called a preserved pair.
 ///
-/// The **import** side of this build does not read `$INSBASE`/`$LIMMIN`/`$LIMMAX`
-/// (a separate, still-open read gap), so this function makes a value written in
-/// this build survive SAVE→OPEN; it does not restore a value a source file
-/// carried.
+/// The **import** side reads `$INSBASE`/`$LIMMIN`/`$LIMMAX` from the source
+/// header (`builder/read_header_variables.rs`), so a stored value survives a
+/// full export → import round trip as well as a value written in this build.
 pub(crate) fn write_header_points(
     doc: &mut CadDocument,
     database: &DrawingDatabase,

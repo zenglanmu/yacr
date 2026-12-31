@@ -95,10 +95,10 @@ impl Application {
                     ),
                     None => diagnostic(
                         "base.not_stored",
-                        "BASE: this drawing stores no insertion base point ($INSBASE). The \
-                         importer of this build does not read $INSBASE from a source file, so no \
-                         origin value is reported as if it were the file's base point; set it with \
-                         `BASE <x> <y> [<z>]`"
+                        "BASE: this drawing stores no insertion base point ($INSBASE). A blank \
+                         drawing stores none and no command has written one here, so no origin \
+                         value is reported as if it were stored; set it with `BASE <x> <y> \
+                         [<z>]`"
                             .into(),
                     ),
                 }]));
@@ -201,10 +201,9 @@ impl Application {
                             match (min, max) {
                                 (Some(min), _) => format!("$LIMMIN = {} {}", min[0], min[1]),
                                 (_, Some(max)) => format!("$LIMMAX = {} {}", max[0], max[1]),
-                                _ =>
-                                    "the importer of this build does not read $LIMMIN/$LIMMAX from \
-                                      a source file and no command has written them"
-                                        .to_string(),
+                                _ => "a blank drawing stores neither $LIMMIN nor $LIMMAX and no \
+                                      command has written them here"
+                                    .to_string(),
                             }
                         ),
                     )),
