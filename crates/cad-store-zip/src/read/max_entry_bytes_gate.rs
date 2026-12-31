@@ -70,10 +70,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
     // A lower-minor archive carrying a georeference came from a writer that
     // did not model `tables/georeference.json`: keeping it would lose the
     // saved coordinate system. Refuse a pre-117 archive carrying the table.
-    super::georeference_gate::reject_georeference_below_minor(
-        manifest.format.minor,
-        &snapshot,
-    )?;
+    super::georeference_gate::reject_georeference_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive carrying the current plot style block came from a
     // writer that did not model the header key: keeping it would lose the
     // stored `$PSTYLEMODE` / `$CEPSNTYPE` selection. Refuse first so any
