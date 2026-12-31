@@ -305,10 +305,10 @@ impl<'a> ImporterBuilder<'a> {
             }
             EntityType::Insert(i) => self.insert_semantics(i),
             EntityType::Unknown(u) => {
-                self.proxy_geometry(&u.dxf_name, common, u.raw_dwg_data.as_deref())
+                self.proxy_geometry(&u.dxf_name, entity, common, u.raw_dwg_data.as_deref())
             }
             EntityType::Extended(x) if x.class_name() == "ACAD_PROXY_ENTITY" => {
-                self.proxy_geometry(x.class_name(), common, None)
+                self.proxy_geometry(x.class_name(), entity, common, None)
             }
             EntityType::Extended(x) => self.extended_semantics(x),
             EntityType::Hatch(h) => self.hatch_semantics(h),

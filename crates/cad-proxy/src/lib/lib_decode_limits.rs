@@ -8,6 +8,11 @@ pub struct DecodeLimits {
     pub max_records: usize,
     pub max_vertices: usize,
     pub max_stack_depth: usize,
+    /// Deepest nesting of transform pushes (record types 29 and 30) before a
+    /// matching pop (type 31). Matches acadrust 0.7.0's
+    /// `MAX_PROXY_TRANSFORM_DEPTH`; a stream that nests deeper is rejected
+    /// rather than replayed with untrusted state.
+    pub max_transform_depth: usize,
 }
 impl Default for DecodeLimits {
     fn default() -> Self {
@@ -16,6 +21,7 @@ impl Default for DecodeLimits {
             max_records: 200_000,
             max_vertices: 5_000_000,
             max_stack_depth: 64,
+            max_transform_depth: 16,
         }
     }
 }
@@ -46,6 +52,25 @@ pub struct UnsupportedRecord {
     /// The exact payload bytes after the 8-byte record header.
     pub data: Vec<u8>,
 }
+/// A record whose layout decoded with evidence but whose effect this build
+/// cannot render.
+///
+/// Unlike [`UnsupportedRecord`], the record was understood: replay continues
+/// (later records stay trustworthy), the payload is kept verbatim for later
+/// evidence collection, and the stream's completeness is downgraded to
+/// [`Completeness::Partial`] with the record's named reason. Typical cases are
+/// trait/state instructions (colour, layer, clip, transform) that have no
+/// render target in the decoded proxy geometry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RetainedRecord {
+    pub record_type: u32,
+    /// Short source name of the record (for example `PlotStyleName`).
+    pub name: String,
+    /// The named reason recorded in the stream's `Partial` completeness.
+    pub reason: String,
+    /// The exact payload bytes after the 8-byte record header.
+    pub data: Vec<u8>,
+}
 /// Replay state carried across records.
 #[derive(Debug, Clone)]
 pub struct ReplayState {
@@ -54,6 +79,12 @@ pub struct ReplayState {
     pub fill: bool,
     /// False once an unknown or malformed opcode makes later state untrusted.
     pub state_reliable: bool,
+    /// Current nesting depth of transform pushes (types 29/30) minus pops (31).
+    pub transform_depth: usize,
+    /// Records decoded with evidence but kept as data only (no render target).
+    pub retained: Vec<RetainedRecord>,
+    /// Distinct named reasons why the decoded stream is not fully applied.
+    pub partial: Vec<String>,
 }
 impl Default for ReplayState {
     fn default() -> Self {
@@ -62,6 +93,21 @@ impl Default for ReplayState {
             rgba: [255, 255, 255, 255],
             fill: true,
             state_reliable: true,
+            transform_depth: 0,
+            retained: Vec::new(),
+            partial: Vec::new(),
+        }
+    }
+}
+impl ReplayState {
+    /// Record a named `Partial` reason once (duplicates are collapsed).
+    ///
+    /// Decoders call this for a record whose layout decoded but whose effect
+    /// has no render target; the replay then reports `Partial` instead of
+    /// claiming `Complete`.
+    pub fn note_partial(&mut self, reason: &str) {
+        if !self.partial.iter().any(|existing| existing == reason) {
+            self.partial.push(reason.to_string());
         }
     }
 }
@@ -76,6 +122,11 @@ pub struct ProxyOutput {
     /// Empty means every record present was decoded with evidence (which may
     /// still be [`Completeness::Missing`] if the cache itself was empty).
     pub unsupported: Vec<UnsupportedRecord>,
+    /// Records decoded with evidence but kept as data only (no render target).
+    ///
+    /// Non-empty generally accompanies a `Partial` completeness verdict; the
+    /// payloads are preserved verbatim and never interpreted as geometry.
+    pub retained: Vec<RetainedRecord>,
 }
 impl ProxyOutput {
     pub fn empty_missing(reason: impl Into<String>) -> Self {
@@ -84,6 +135,7 @@ impl ProxyOutput {
             completeness: Completeness::Missing(vec![reason.into()]),
             diagnostics: Vec::new(),
             unsupported: Vec::new(),
+            retained: Vec::new(),
         }
     }
 }
@@ -97,7 +149,8 @@ pub trait ProxyRecordDecoder {
         limits: &DecodeLimits,
     ) -> CadResult<Vec<SemanticGeometry>>;
 }
-/// The opcodes acadrust 0.6.3 itself types, and therefore evidence-backed.
+/// The opcodes acadrust itself types (legacy 21/36 plus the 0.7.0 typed
+/// command records), and therefore evidence-backed.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct KnownOpcodeDecoder;
 impl KnownOpcodeDecoder {
@@ -113,7 +166,11 @@ impl ProxyRecordDecoder for KnownOpcodeDecoder {
             version: 1,
             priority: 100,
             entity_types: vec!["ACAD_PROXY_ENTITY".into()],
-            capabilities: vec!["FillOff".into(), "UnicodeText".into()],
+            capabilities: vec![
+                "FillOff".into(),
+                "UnicodeText".into(),
+                "TypedProxyCommands".into(),
+            ],
         }
     }
 
@@ -163,9 +220,12 @@ impl ProxyRecordDecoder for KnownOpcodeDecoder {
                     mirrored: false,
                 }])
             }
-            other => Err(CadError::Unsupported(format!(
-                "proxy opcode {other} has no evidence-backed decoder"
-            ))),
+            other => match crate::records::decode(other, record.data, state, limits) {
+                Some(result) => result,
+                None => Err(CadError::Unsupported(format!(
+                    "proxy opcode {other} has no evidence-backed decoder"
+                ))),
+            },
         }
     }
 }
@@ -181,7 +241,10 @@ impl ProxyRecordDecoder for KnownOpcodeDecoder {
 ///   being silently truncated;
 /// * invalid UTF-16 (unpaired surrogates) is rejected instead of being lossily
 ///   replaced;
-/// * non-finite vectors/height are rejected.
+/// * non-finite fixed fields are rejected;
+/// * the payload must be the exact 4-byte-aligned form acadrust 0.7.0's checked
+///   decoder accepts (`decode_unicode_text` pads the record to a multiple of 4
+///   bytes), so extra bytes after the padding are corrupt rather than ignored.
 ///
 /// Each rejection becomes `CorruptData`, which `replay` records as an
 /// unsupported record with the raw bytes retained.
@@ -191,6 +254,18 @@ pub(crate) fn decode_unicode_text(data: &[u8]) -> CadResult<(String, Point3, f64
         return Err(CadError::CorruptData(
             "Unicode text record is truncated".into(),
         ));
+    }
+    // acadrust 0.7.0's checked decoder validates all twelve fixed f64 fields
+    // (position, normal, direction, height, width factor, oblique angle) as
+    // finite; the previous decoder checked only position and height.
+    for offset in (0..FIXED).step_by(8) {
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(&data[offset..offset + 8]);
+        if !f64::from_le_bytes(bytes).is_finite() {
+            return Err(CadError::CorruptData(
+                "Unicode text has a non-finite field".into(),
+            ));
+        }
     }
     let f = |off: usize| -> f64 {
         let mut b = [0u8; 8];
@@ -227,19 +302,24 @@ pub(crate) fn decode_unicode_text(data: &[u8]) -> CadResult<(String, Point3, f64
     let terminator = units.iter().position(|u| *u == 0).ok_or_else(|| {
         CadError::CorruptData("Unicode text is missing its 0x0000 terminator".into())
     })?;
+    // The padded payload length is `align4(FIXED + 2 * (terminator + 1))`,
+    // matching acadrust 0.7.0's checked validator. Any other length is a
+    // corrupt record (trailing garbage or missing padding).
+    let text_end = FIXED + 2 * (terminator + 1);
+    let padded_end = text_end
+        .checked_add(3)
+        .map(|end| end & !3)
+        .ok_or_else(|| CadError::CorruptData("Unicode text length overflows".into()))?;
+    if data.len() != padded_end {
+        return Err(CadError::CorruptData(format!(
+            "Unicode text payload is {} bytes; the padded record must be {padded_end} bytes",
+            data.len()
+        )));
+    }
     let text = String::from_utf16(&units[..terminator])
         .map_err(|_| CadError::CorruptData("Unicode text has invalid UTF-16".into()))?;
 
     let rotation = direction.y.atan2(direction.x);
-    if !position.x.is_finite()
-        || !position.y.is_finite()
-        || !position.z.is_finite()
-        || !height.is_finite()
-    {
-        return Err(CadError::CorruptData(
-            "Unicode text has non-finite fields".into(),
-        ));
-    }
     Ok((text, position, height, rotation))
 }
 /// Replays a proxy metafile through a chain of decoders.

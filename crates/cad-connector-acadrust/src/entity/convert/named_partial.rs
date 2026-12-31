@@ -24,6 +24,7 @@ impl<'a> ImporterBuilder<'a> {
     pub(crate) fn proxy_geometry(
         &mut self,
         class_name: &str,
+        entity: &EntityType,
         common: &EntityCommon,
         raw: Option<&[u8]>,
     ) -> (SemanticGeometry, Completeness) {
@@ -33,8 +34,16 @@ impl<'a> ImporterBuilder<'a> {
             application: None,
             dwg_version: format!("{:?}", self.stats.source_version),
         };
-        match common.graphic_data.as_deref() {
-            Some(data) => match self.proxy.replay(&source, data) {
+        // acadrust 0.7.0's `EntityType::proxy_graphics_bytes()` selects the
+        // saved proxy graphics of any class: an ACAD_PROXY_ENTITY keeps them
+        // in `ExtendedEntityData::Proxy.graphics`, every other class in
+        // `common.graphic_data`. The entity-saved proxy data wins when both
+        // exist, and the bytes are replayed exactly once so the same cache is
+        // never drawn twice (we mirror that order instead of reading
+        // `common.graphic_data` alone, which dropped an ACAD_PROXY_ENTITY's
+        // saved graphics).
+        match entity.proxy_graphics_bytes() {
+            Some(data) => match self.proxy.replay(&source, &data) {
                 Ok(out) if !out.geometry.is_empty() => {
                     self.diagnostics.extend(out.diagnostics);
                     let completeness = out.completeness.clone();

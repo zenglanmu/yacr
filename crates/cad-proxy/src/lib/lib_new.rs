@@ -104,6 +104,37 @@ impl ProxyPlayer {
                 // again. The remaining framing is still bounded by max_records.
                 continue;
             }
+            // Transform push/pop nesting is bounded like acadrust 0.7.0's
+            // `MAX_PROXY_TRANSFORM_DEPTH`: a stream that nests deeper is
+            // rejected before the over-deep push is decoded, with the raw
+            // payload retained for evidence.
+            if matches!(raw.record_type, 29 | 30) {
+                if state.transform_depth >= self.limits.max_transform_depth {
+                    let reason = format!(
+                        "transform push (record type {}) exceeds the nesting limit of {}",
+                        raw.record_type, self.limits.max_transform_depth
+                    );
+                    unsupported.push(UnsupportedRecord {
+                        record_type: raw.record_type,
+                        reason: reason.clone(),
+                        data: raw.data.to_vec(),
+                    });
+                    state.state_reliable = false;
+                    stop_reason = Some(reason);
+                    diagnostics.push(Diagnostic {
+                        object: None,
+                        code: "proxy.limit".into(),
+                        message: format!(
+                            "record type {} would nest transforms deeper than {}",
+                            raw.record_type, self.limits.max_transform_depth
+                        ),
+                    });
+                    continue;
+                }
+                state.transform_depth += 1;
+            } else if raw.record_type == 31 {
+                state.transform_depth = state.transform_depth.saturating_sub(1);
+            }
             let record = ProxyRecord {
                 record_type: raw.record_type,
                 data: raw.data,
@@ -168,19 +199,34 @@ impl ProxyPlayer {
             }
         }
 
+        // A decoded record retained as data only (no render target) makes the
+        // stream `Partial` even when every record decoded: it must never be
+        // silently reported as `Complete`.
+        let partial = state.partial;
+        let retained = state.retained;
         let completeness = match &stop_reason {
-            None => Completeness::Complete,
-            Some(reason) if geometry.is_empty() => Completeness::Missing(vec![reason.clone()]),
-            Some(reason) => Completeness::Partial(vec![format!(
-                "{decoded_records} of {} records decoded before {reason}",
-                records.len()
-            )]),
+            None if partial.is_empty() => Completeness::Complete,
+            None => Completeness::Partial(partial),
+            Some(reason) if geometry.is_empty() => {
+                let mut reasons = vec![reason.clone()];
+                reasons.extend(partial);
+                Completeness::Missing(reasons)
+            }
+            Some(reason) => {
+                let mut reasons = vec![format!(
+                    "{decoded_records} of {} records decoded before {reason}",
+                    records.len()
+                )];
+                reasons.extend(partial);
+                Completeness::Partial(reasons)
+            }
         };
         Ok(ProxyOutput {
             geometry,
             completeness,
             diagnostics,
             unsupported,
+            retained,
         })
     }
 
@@ -201,6 +247,7 @@ impl ProxyPlayer {
                 ),
             }],
             unsupported: Vec::new(),
+            retained: Vec::new(),
         })
     }
 }
