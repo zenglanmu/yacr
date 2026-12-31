@@ -1,10 +1,11 @@
-// Round-45 BIM registry contracts: `CURTAINGRID <x> <y> <z> <width> <height>
-// <spacing> <mullion> <depth>` is a host-admitted, catalogued, BIM-owned,
-// Work-only curtain-wall grid of mullion solids with exactly eight signed
-// decimals and no name. The curtain-grid panel exposes the eight contracted
-// fields (reusing the shared mullion labels and the new spacing label), the
-// Massing Model by Face panel carries its fifth row, and the fixture keeps no
-// pending tool.
+// Round-45/47 BIM registry contracts: `CURTAINGRID <x> <y> <z> <width> <height>
+// <spacing> <mullion> <depth> [PANEL <thickness>]` is a host-admitted,
+// catalogued, BIM-owned, Work-only curtain-wall grid of mullion solids with
+// eight signed decimals plus an optional positive panel thickness and no name.
+// The curtain-grid panel exposes the nine contracted fields (eight required
+// values plus the optional panel thickness, reusing the shared mullion labels
+// and the new spacing/panel labels), the Massing Model by Face panel carries
+// its fifth row, and the fixture keeps no pending tool.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -54,8 +55,8 @@ const ROW = {
 const NEW_KEYS = {
   'bim.curtaingrid.title': { zh: '幕墙网格', en: 'Curtain Grid' },
   'bim.curtaingrid.hint': {
-    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格。',
-    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid.',
+    zh: '输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格。',
+    en: 'Enter the grid origin, extents, spacing and mullion size to create a curtain grid; an optional panel thickness fills the grid.',
   },
   'bim.curtaingrid.spacing': { zh: '间距', en: 'Spacing' },
   'bim.curtaingrid.create': { zh: '创建幕墙网格', en: 'Create Curtain Grid' },
@@ -63,6 +64,7 @@ const NEW_KEYS = {
     zh: '请输入有效的幕墙网格原点、尺寸、间距与竖梃。',
     en: 'Enter valid curtain grid origin, sizes, spacing and mullion.',
   },
+  'bim.curtaingrid.panel': { zh: '嵌板厚度', en: 'Panel Thickness' },
 } as const;
 
 const ACCEPTED = [
@@ -72,6 +74,11 @@ const ACCEPTED = [
   '0001.50 -0 +0.25 1 2 3 4 5',
   '1000000 -1000000 0 1000000 1000000 1000000 1000000 1000000',
   '  1   2  3   4  5   6  7   8   ',
+  '1 2 3 4 5 6 7 8 PANEL 0.05',
+  '1 2 3 4 5 6 7 8 panel 12',
+  '1 2 3 4 5 6 7 8 Panel 0.025',
+  '-1 +2 3.5 4 5 6 0.5 0.25 PANEL +0.05',
+  '  1   2  3   4  5   6  7   8   PANEL   0.05  ',
 ] as const;
 
 const REFUSED = [
@@ -100,6 +107,21 @@ const REFUSED = [
   '1\u0000 2 3 4 5 6 7 8',
   '1 2 3 4 5 6 7 8\u0007',
   `${'9'.repeat(400)} 2 3 4 5 6 7 8`,
+  '1 2 3 4 5 6 7 8 PANEL',
+  '1 2 3 4 5 6 7 8 PANEL 0',
+  '1 2 3 4 5 6 7 8 PANEL -1',
+  '1 2 3 4 5 6 7 8 PANEL 0.05 0.1',
+  '1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1',
+  '1 2 3 4 5 6 7 8 PANEL PANEL',
+  '1 2 3 4 5 6 7 8 PANEL x',
+  '1 2 3 4 5 6 7 8 PANEL 1e3',
+  '1 2 3 4 5 6 7 8 PANEL .5',
+  '1 2 3 4 5 6 7 8 PANEL 5.',
+  '1 2 3 4 5 6 7 8 PANEL NaN',
+  '1 2 3 4 5 6 7 8 PANEL Infinity',
+  '1 2 3 4 5 6 7 8 BANEL 0.05',
+  '1 2 3 4 5 6 7 8 9 PANEL',
+  '1 2 3 4 5 6 7 8 PANEL 0.05\u0000',
 ] as const;
 
 test('round-45 curtain grid is host-admitted, catalogued, BIM-owned and in the argument tables', async () => {
@@ -141,7 +163,7 @@ test('round-45 curtain grid is host-admitted, catalogued, BIM-owned and in the a
   assert.ok(icons.includes('bimCurtainByFace:'), 'bimCurtainByFace is an existing colored icon');
 });
 
-test('round-45 grammar takes exactly eight signed decimals and no name', () => {
+test('round-45 grammar takes eight signed decimals plus an optional PANEL thickness', () => {
   const parse = ARCHITECTURE_ARGUMENT_COMMANDS.CURTAINGRID.parse;
   for (const argument of ACCEPTED) {
     assert.equal(parse(argument), true, JSON.stringify(argument));
@@ -158,6 +180,30 @@ test('round-45 grammar takes exactly eight signed decimals and no name', () => {
   ]) {
     assert.equal(parse(argument), true, argument);
   }
+  // The panel keyword is ASCII case-insensitive and the thickness is a plain
+  // finite positive decimal (an explicit `+` sign is legal); zero, negative
+  // and malformed shapes are refused locally.
+  for (const argument of [
+    '1 2 3 4 5 6 7 8 PANEL 1',
+    '1 2 3 4 5 6 7 8 panel 0.5',
+    '1 2 3 4 5 6 7 8 PaNeL 1000000',
+    '1 2 3 4 5 6 7 8 PANEL +0.05',
+    '1 2 3 4 5 6 7 8 PANEL 0.0001',
+  ]) {
+    assert.equal(parse(argument), true, argument);
+  }
+  for (const argument of [
+    '1 2 3 4 5 6 7 8 PANEL 0',
+    '1 2 3 4 5 6 7 8 PANEL -0.05',
+    '1 2 3 4 5 6 7 8 PANEL +0',
+    '1 2 3 4 5 6 7 8 PANEL',
+    '1 2 3 4 5 6 7 8 PANEL 0.05 extra',
+    '1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1',
+    '1 2 3 4 5 6 7 8 PANEL x',
+    '1 2 3 4 5 6 7 8 BANEL 0.05',
+  ]) {
+    assert.equal(parse(argument), false, argument);
+  }
 });
 
 test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
@@ -167,6 +213,9 @@ test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
     'CURTAINGRID 0 0 0 0.1 0.1 0.1 0.05 0.1',
     'CURTAINGRID 1000000 -1000000 0 1000000 1000000 1000000 1000000 1000000',
     '  curtaingrid   1 2 3 4 5 6 7 8  ',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05',
+    'curtaingrid 1 2 3 4 5 6 7 8 panel 12',
+    'CurtainGrid 1 2 3 4 5 6 7 8 Panel 0.025',
   ]) {
     const admission = admitCommandText(typed, { status: loaded, domain: 'bim' });
     assert.equal(admission.kind, 'admitted', typed);
@@ -186,6 +235,12 @@ test('CURTAINGRID is admitted in BIM only and refused in other domains', () => {
     'CURTAINGRID bad 2 3 4 5 6 7 8',
     'CURTAINGRID 1 2 3 4 5 6 7 1e3',
     'CURTAINGRID 1 2 3 4 5 6 7 8\u0000',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL -0.05',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 0.1',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1',
+    'CURTAINGRID 1 2 3 4 5 6 7 8 BANEL 0.05',
   ]) {
     const refusal = admitCommandText(bad, { status: loaded, domain: 'bim' });
     assert.equal(refusal.kind, 'unsupported', bad);
@@ -199,6 +254,18 @@ test('CURTAINGRID keeps the typed numeric tail and upper-cases the selector', ()
     ['CurtainGrid -1 +2 3.5 4 5 6 0.05 0.1', 'CURTAINGRID -1 +2 3.5 4 5 6 0.05 0.1'],
     ['curtaingrid   1   2  3   4  5   6  7   8', 'CURTAINGRID   1   2  3   4  5   6  7   8'],
     ['  curtaingrid 1 2 3 4 5 6 7 8  ', 'CURTAINGRID 1 2 3 4 5 6 7 8'],
+    [
+      'curtaingrid 1 2 3 4 5 6 7 8 panel 0.05',
+      'CURTAINGRID 1 2 3 4 5 6 7 8 panel 0.05',
+    ],
+    [
+      'CurtainGrid 1 2 3 4 5 6 7 8 PANEL 0.05',
+      'CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05',
+    ],
+    [
+      'curtaingrid  1  2  3  4  5  6  7  8  PaNeL  0.05 ',
+      'CURTAINGRID  1  2  3  4  5  6  7  8  PaNeL  0.05',
+    ],
   ]) {
     assert.equal(commandTextForHost(splitCommandText(typed), typed), expected, typed);
   }
@@ -218,12 +285,12 @@ test('CURTAINGRID is suggested by the CUR/CURTAIN prefixes and marked supported'
   }
 });
 
-test('the five round-45 keys exist in both catalogs with the exact copy and count 11516', async () => {
-  assert.equal(Object.keys(NEW_KEYS).length, 5, 'the round adds exactly five new keys');
+test('the five round-45 keys plus the round-47 panel key exist with exact copy and count 11517', async () => {
+  assert.equal(Object.keys(NEW_KEYS).length, 6, 'the round adds exactly six keys in total');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11516, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11516, 'en key count');
+  assert.equal(Object.keys(zh).length, 11517, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11517, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   const product = /revit|autocad|autodesk|solidworks|sketchup|archicad|yacr/i;
   const dev = /尚未实现|未实现|未建模|未接线|宿主|本构建|本宿主|本版本|待定|占位|\bpending\b|not implemented|not modeled|not modelled|not wired|\bhost\b|\bADR\b|this build|this host|placeholder/i;
@@ -237,11 +304,11 @@ test('the five round-45 keys exist in both catalogs with the exact copy and coun
   }
 });
 
-test('the curtain grid panel exposes the eight fields, reuses mullion labels and references the new keys', async () => {
-  assert.equal(CURTAIN_GRID_FIELDS.length, 8);
+test('the curtain grid panel exposes the nine fields, reuses mullion labels and references the new keys', async () => {
+  assert.equal(CURTAIN_GRID_FIELDS.length, 9);
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.key),
-    ['x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth'],
+    ['x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth', 'panel'],
   );
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.labelKey),
@@ -254,7 +321,27 @@ test('the curtain grid panel exposes the eight fields, reuses mullion labels and
       'bim.curtaingrid.spacing',
       'bim.mullion.title',
       'bim.mullion.depth',
+      'bim.curtaingrid.panel',
     ],
+  );
+  assert.deepEqual(
+    CURTAIN_GRID_FIELDS.map(field => field.kind),
+    [
+      'coordinate',
+      'coordinate',
+      'coordinate',
+      'positive-length',
+      'positive-length',
+      'positive-length',
+      'positive-length',
+      'positive-length',
+      'positive-length',
+    ],
+  );
+  assert.deepEqual(
+    CURTAIN_GRID_FIELDS.map(field => field.optional),
+    [false, false, false, false, false, false, false, false, true],
+    'only the panel thickness is optional',
   );
   const panel = await readModule('domains/bim/BimCurtainGridTools.tsx');
   assert.ok(panel.includes('bim-curtaingrid'), 'the root class');
@@ -264,6 +351,7 @@ test('the curtain grid panel exposes the eight fields, reuses mullion labels and
   const model = await readModule('domains/bim/curtaingrid-tools-model.ts');
   assert.ok(model.includes("'bim.curtaingrid.spacing'"), 'the new spacing label');
   assert.ok(model.includes("'bim.curtaingrid.invalid'"), 'the new invalid message key');
+  assert.ok(model.includes("'bim.curtaingrid.panel'"), 'the new panel label');
   for (const key of [
     'bim.mullion.x',
     'bim.mullion.y',

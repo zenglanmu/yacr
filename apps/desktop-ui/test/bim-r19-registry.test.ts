@@ -28,12 +28,12 @@ const DEV_COPY =
 
 const PLACEHOLDER = /\{[A-Za-z_][A-Za-z0-9_]*\}/;
 
-test('the five round-19 keys exist in both catalogs with exact copy and 11516 keys', async () => {
+test('the five round-19 keys exist in both catalogs with exact copy and 11517 keys', async () => {
   assert.equal(Object.keys(NEW_KEYS).length, 5, 'the round adds exactly five keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11516, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11516, 'en key count');
+  assert.equal(Object.keys(zh).length, 11517, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11517, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   for (const [key, copy] of Object.entries(NEW_KEYS)) {
     assert.equal(zh[key], copy.zh, `zh-CN ${key}`);

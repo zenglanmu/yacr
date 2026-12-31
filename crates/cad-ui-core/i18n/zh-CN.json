@@ -11511,8 +11511,9 @@
   "bim.mullion.length": "长度",
   "bim.mullion.horizontal_title": "水平竖梃",
   "bim.curtaingrid.title": "幕墙网格",
-  "bim.curtaingrid.hint": "输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格。",
+  "bim.curtaingrid.hint": "输入网格原点、范围、间距与竖梃尺寸以创建幕墙网格；可选嵌板厚度填充网格。",
   "bim.curtaingrid.spacing": "间距",
   "bim.curtaingrid.create": "创建幕墙网格",
-  "bim.curtaingrid.invalid": "请输入有效的幕墙网格原点、尺寸、间距与竖梃。"
+  "bim.curtaingrid.invalid": "请输入有效的幕墙网格原点、尺寸、间距与竖梃。",
+  "bim.curtaingrid.panel": "嵌板厚度"
 }
