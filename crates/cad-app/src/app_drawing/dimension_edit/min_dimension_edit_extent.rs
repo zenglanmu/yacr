@@ -37,6 +37,8 @@ pub(crate) fn plane_z(points: &DimensionPoints) -> f64 {
         DimensionPoints::Angular2Ln { arc_point, .. } => arc_point.z,
         DimensionPoints::Angular3Pt { arc_point, .. } => arc_point.z,
         DimensionPoints::Ordinate { feature, .. } => feature.z,
+        DimensionPoints::ArcLength { center, .. } => center.z,
+        DimensionPoints::LargeRadial { definition, .. } => definition.z,
     }
 }
 /// The text anchor for `DIMTEDIT LEFT|RIGHT|CENTER`.
@@ -197,6 +199,8 @@ pub(crate) fn describe_dimension_kind(kind: DimensionKind) -> &'static str {
         DimensionKind::Radius => "a radius dimension",
         DimensionKind::Diameter => "a diameter dimension",
         DimensionKind::Ordinate { .. } => "an ordinate dimension",
+        DimensionKind::ArcLength { .. } => "an arc-length dimension",
+        DimensionKind::LargeRadial { .. } => "a jogged large-radius dimension",
     }
 }
 /// The XY unit direction of a linear dimension's group-50 rotation.

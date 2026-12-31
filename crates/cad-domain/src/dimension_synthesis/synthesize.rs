@@ -115,6 +115,52 @@ pub(crate) fn synthesize(
                 base,
             },
         ) => ordinate_synthesis(*feature, *leader_end, *base, x_ordinate),
+        (
+            DimensionKind::ArcLength {
+                radius,
+                start_angle,
+                end_angle,
+                has_leader,
+                ..
+            },
+            DimensionPoints::ArcLength {
+                center,
+                first_extension,
+                second_extension,
+                arc_point,
+                first_leader,
+                second_leader,
+            },
+        ) => arc_length_synthesis(
+            *center,
+            *first_extension,
+            *second_extension,
+            *arc_point,
+            *radius,
+            *start_angle,
+            *end_angle,
+            *has_leader,
+            *first_leader,
+            *second_leader,
+            definition.normal,
+            style,
+        ),
+        (
+            DimensionKind::LargeRadial { jog_angle },
+            DimensionPoints::LargeRadial {
+                definition: definition_point,
+                chord,
+                override_center,
+                jog,
+            },
+        ) => large_radial_synthesis(
+            *definition_point,
+            *chord,
+            *override_center,
+            *jog,
+            *jog_angle,
+            style,
+        ),
         _ => None,
     };
     synthesized.ok_or_else(|| CadError::InvalidInput("dimension points are degenerate".to_string()))

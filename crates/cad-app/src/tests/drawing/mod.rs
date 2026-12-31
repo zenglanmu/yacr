@@ -425,6 +425,7 @@ mod create_trim;
 mod create_trim_undo;
 mod dimension;
 mod dimension_angular_ordinate;
+mod dimension_arc_jog;
 mod dimension_chain;
 mod dimension_edit;
 mod dimension_edit_override;

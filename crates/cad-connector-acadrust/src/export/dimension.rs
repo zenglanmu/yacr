@@ -10,8 +10,9 @@
 //! defaults to `Center` (declared).
 
 use acadrust::entities::{
-    Dimension, DimensionAligned, DimensionAngular2Ln, DimensionAngular3Pt, DimensionBase,
-    DimensionDiameter, DimensionLinear, DimensionOrdinate, DimensionRadius, EntityType,
+    Dimension, DimensionAligned, DimensionAngular2Ln, DimensionAngular3Pt, DimensionArc,
+    DimensionBase, DimensionDiameter, DimensionLargeRadial, DimensionLinear, DimensionOrdinate,
+    DimensionRadius, DimensionType, EntityType,
 };
 use acadrust::tables::{BlockRecord, DimStyle};
 use acadrust::types::Vector3;
@@ -363,6 +364,59 @@ fn build_dimension(definition: &DimensionDefinition, base: DimensionBase) -> Cad
             leader_endpoint: v3(*leader_end),
             is_ordinate_type_x: x_ordinate,
         }),
+        (
+            DimensionKind::ArcLength {
+                radius: _,
+                start_angle,
+                end_angle,
+                is_partial,
+                has_leader,
+            },
+            DimensionPoints::ArcLength {
+                center,
+                first_extension,
+                second_extension,
+                arc_point,
+                first_leader,
+                second_leader,
+            },
+        ) => {
+            let mut base = base;
+            base.dimension_type = DimensionType::ArcLength;
+            Dimension::Arc(DimensionArc {
+                base,
+                definition_point: v3(*arc_point),
+                first_extension_point: v3(*first_extension),
+                second_extension_point: v3(*second_extension),
+                center_point: v3(*center),
+                is_partial: *is_partial,
+                arc_start_parameter: *start_angle,
+                arc_end_parameter: *end_angle,
+                has_leader: *has_leader,
+                first_leader_point: v3(*first_leader),
+                second_leader_point: v3(*second_leader),
+            })
+        }
+        (
+            DimensionKind::LargeRadial { jog_angle },
+            DimensionPoints::LargeRadial {
+                definition,
+                chord,
+                override_center,
+                jog,
+            },
+        ) => {
+            let mut base = base;
+            base.dimension_type = DimensionType::LargeRadial;
+            Dimension::LargeRadial(DimensionLargeRadial {
+                base,
+                definition_point: v3(*definition),
+                chord_point: v3(*chord),
+                jog_angle: *jog_angle,
+                override_center: v3(*override_center),
+                jog_point: v3(*jog),
+            })
+        }
         _ => {
             return Err(CadError::InvalidInput(
                 "dimension subtype and point slots disagree".to_string(),

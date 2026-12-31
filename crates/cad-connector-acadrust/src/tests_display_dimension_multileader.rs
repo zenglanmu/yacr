@@ -27,6 +27,7 @@ fn count_lines(geometry: &SemanticGeometry) -> usize {
         SemanticGeometry::MultiLeader(multileader) => {
             multileader.display().iter().map(count_lines).sum()
         }
+        SemanticGeometry::Dimension(dimension) => dimension.display().iter().map(count_lines).sum(),
         _ => 0,
     }
 }
@@ -37,6 +38,9 @@ pub(crate) fn count_meshes(geometry: &SemanticGeometry) -> usize {
         SemanticGeometry::Compound(children) => children.iter().map(count_meshes).sum(),
         SemanticGeometry::MultiLeader(multileader) => {
             multileader.display().iter().map(count_meshes).sum()
+        }
+        SemanticGeometry::Dimension(dimension) => {
+            dimension.display().iter().map(count_meshes).sum()
         }
         _ => 0,
     }
@@ -49,6 +53,7 @@ pub(crate) fn has_polyline(geometry: &SemanticGeometry) -> bool {
         SemanticGeometry::MultiLeader(multileader) => {
             multileader.display().iter().any(has_polyline)
         }
+        SemanticGeometry::Dimension(dimension) => dimension.display().iter().any(has_polyline),
         _ => false,
     }
 }
@@ -58,6 +63,7 @@ pub(crate) fn has_spline(geometry: &SemanticGeometry) -> bool {
         SemanticGeometry::Spline { .. } => true,
         SemanticGeometry::Compound(children) => children.iter().any(has_spline),
         SemanticGeometry::MultiLeader(multileader) => multileader.display().iter().any(has_spline),
+        SemanticGeometry::Dimension(dimension) => dimension.display().iter().any(has_spline),
         _ => false,
     }
 }
@@ -69,6 +75,7 @@ pub(crate) fn find_text(geometry: &SemanticGeometry) -> Option<&SemanticGeometry
         SemanticGeometry::MultiLeader(multileader) => {
             multileader.display().iter().find_map(find_text)
         }
+        SemanticGeometry::Dimension(dimension) => dimension.display().iter().find_map(find_text),
         _ => None,
     }
 }

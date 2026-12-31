@@ -541,6 +541,12 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // implemented).
     "WBLOCK",
     "-WBLOCK",
+    // `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>` and the
+    // typed `DIMJOGGED` forms: real arc-length / jogged large-radius
+    // dimensions (the bare DIMARC is the selection form; a bare DIMJOGGED is
+    // refused by name because the interactive prompts are not implemented).
+    "DIMARC",
+    "DIMJOGGED",
     VIEW_SELECTOR,
     VIEWGO_SELECTOR,
     VIEWSOURCE_SELECTOR,

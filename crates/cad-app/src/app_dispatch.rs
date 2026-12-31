@@ -98,9 +98,13 @@ impl Application {
             | ExtendedCommandId::BlockList
             | ExtendedCommandId::DimReassoc
             | ExtendedCommandId::DimReassociate => self.extended_report3(session, command, ext)?,
+            // DIMARC (arc-length) and DIMJOGGED (jogged large-radius) are real
+            // dimension creators (selection or typed payload, one transaction /
+            // one undo step); both refuse by name on bad input.
+            ExtendedCommandId::DimArc => self.dim_arc(session, command)?,
+            ExtendedCommandId::DimJogged => self.dim_jogged(session, command)?,
             // Wave 3 named refusals: a stable `Unsupported` reason per name.
-            ExtendedCommandId::DimJogged
-            | ExtendedCommandId::DimInspect
+            ExtendedCommandId::DimInspect
             | ExtendedCommandId::DashDimInspect
             | ExtendedCommandId::AnnoReset
             | ExtendedCommandId::AnnoUpdate
@@ -296,7 +300,6 @@ impl Application {
             | ExtendedCommandId::Blend
             | ExtendedCommandId::BreakLine
             | ExtendedCommandId::DimRouter
-            | ExtendedCommandId::DimArc
             | ExtendedCommandId::Calc => self.extended_w9_draw(session, command, ext)?,
             // Wave 9's MULTILEADER edits and the TOLERANCE frame are real writes:
             // each rebuilds/inserts entities in one transaction / one undo step.

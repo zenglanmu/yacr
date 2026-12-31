@@ -32,6 +32,7 @@ mod command_overrides;
 mod commands;
 mod constraint_arguments;
 mod diagnostics;
+mod dim_arc_jog;
 mod dim_arguments;
 mod directory_pick;
 mod display_arguments;

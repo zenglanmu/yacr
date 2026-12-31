@@ -395,6 +395,7 @@ pub use command_payload::{
     WBlockCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings, XrefAttachSpec,
     XrefRuntimeAction, XrefRuntimeCommand,
 };
+pub use command_payload::{DimArcCommand, DimJoggedCommand};
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
 
 pub use app_audit::AuditRequest;

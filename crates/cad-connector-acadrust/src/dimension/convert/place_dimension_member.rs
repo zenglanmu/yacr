@@ -60,8 +60,8 @@ pub(crate) fn place_dimension_member(
 }
 /// Map an acadrust dimension to the domain definition points (ADR 0017 A.3).
 ///
-/// Returns `None` for the subtypes the domain variant does not model
-/// (arc-length, large-radial).
+/// Returns `None` for a subtype the domain variant does not model (defensive;
+/// every `Dimension` variant acadrust exposes now maps).
 pub(crate) fn dimension_definition(d: &Dimension) -> Option<DimensionDefinition> {
     let base = d.base();
     let text_middle = p3(base.text_middle_point);
@@ -152,6 +152,44 @@ pub(crate) fn dimension_definition(d: &Dimension) -> Option<DimensionDefinition>
                 feature: p3(o.feature_location),
                 leader_end: p3(o.leader_endpoint),
                 base: p3(o.definition_point),
+            },
+            text_middle,
+            text_rotation,
+            normal,
+        },
+        Dimension::Arc(a) => {
+            let center = p3(a.center_point);
+            let first_extension = p3(a.first_extension_point);
+            DimensionDefinition {
+                kind: DimensionKind::ArcLength {
+                    radius: cad_geometry::distance(center, first_extension),
+                    start_angle: a.arc_start_parameter,
+                    end_angle: a.arc_end_parameter,
+                    is_partial: a.is_partial,
+                    has_leader: a.has_leader,
+                },
+                points: DimensionPoints::ArcLength {
+                    center,
+                    first_extension,
+                    second_extension: p3(a.second_extension_point),
+                    arc_point: p3(a.definition_point),
+                    first_leader: p3(a.first_leader_point),
+                    second_leader: p3(a.second_leader_point),
+                },
+                text_middle,
+                text_rotation,
+                normal,
+            }
+        }
+        Dimension::LargeRadial(lr) => DimensionDefinition {
+            kind: DimensionKind::LargeRadial {
+                jog_angle: lr.jog_angle,
+            },
+            points: DimensionPoints::LargeRadial {
+                definition: p3(lr.definition_point),
+                chord: p3(lr.chord_point),
+                override_center: p3(lr.override_center),
+                jog: p3(lr.jog_point),
             },
             text_middle,
             text_rotation,

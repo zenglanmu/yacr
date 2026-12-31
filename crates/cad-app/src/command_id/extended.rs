@@ -126,7 +126,10 @@ pub enum ExtendedCommandId {
     DimReassociate,
 
     // -- Wave 3: named refusals (app_extended_refusals3) ---------------------
-    /// `DIMJOGGED`: the dimension domain stores no jog field.
+    /// `DIMJOGGED`: a real jogged large-radius dimension from one selected
+    /// CIRCLE/ARC plus typed jog parameters, or the explicit point form
+    /// (`app_drawing::dimension::arc_jog`); the bare selector keeps a named
+    /// refusal because the interactive centre/jog prompts are not implemented.
     DimJogged,
     /// `DIMINSPECT`: the dimension domain stores no inspection data.
     DimInspect,
@@ -488,7 +491,10 @@ pub enum ExtendedCommandId {
     Tolerance,
     /// `DIM`: read-only router report listing the implemented DIM* creation commands; no dimension is created.
     DimRouter,
-    /// `DIMARC`: arc-length dimensions are NOT IMPLEMENTED (the dimension domain has no arc-length kind).
+    /// `DIMARC`: a real arc-length dimension from one selected ARC entity, or
+    /// the typed `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>`
+    /// form (`app_drawing::dimension::arc_jog`); the bare selector requires the
+    /// selection and the interactive prompts are not implemented.
     DimArc,
     /// `CAL`: expression evaluation is NOT IMPLEMENTED; reports the missing evaluator and writes nothing.
     Calc,

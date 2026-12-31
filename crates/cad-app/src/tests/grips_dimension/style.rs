@@ -211,6 +211,27 @@ pub(crate) fn documented_slots(definition: &DimensionDefinition) -> Vec<Point3> 
             leader_end,
             base,
         } => vec![*feature, *leader_end, *base],
+        DimensionPoints::ArcLength {
+            center,
+            first_extension,
+            second_extension,
+            arc_point,
+            first_leader,
+            second_leader,
+        } => vec![
+            *center,
+            *first_extension,
+            *second_extension,
+            *arc_point,
+            *first_leader,
+            *second_leader,
+        ],
+        DimensionPoints::LargeRadial {
+            definition,
+            chord,
+            override_center,
+            jog,
+        } => vec![*definition, *chord, *override_center, *jog],
     };
     slots.push(definition.text_middle);
     slots

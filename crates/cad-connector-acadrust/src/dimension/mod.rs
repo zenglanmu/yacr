@@ -6,11 +6,12 @@
 //! definition points and omit the block. Without synthesis those dimensions
 //! have no display geometry and are reported as unsupported.
 //!
-//! The seven subtypes the domain variant models (ADR 0017 A.1/A.3) are built by
-//! `cad-domain`'s shared synthesis (`DimensionGeometry::synthesized`), so the
-//! block-less import and the creation path share one builder. Arc-length and
-//! large-radial dimensions, which the ADR kind set does not cover, keep the
-//! pre-P5a compound synthesis (see [`crate::dimension::angular`]).
+//! The nine subtypes the domain variant models now include arc-length and
+//! jogged large-radius (Round 56). Every one is built by `cad-domain`'s shared
+//! synthesis (`DimensionGeometry::synthesized`), so the block-less import and
+//! the creation path share one builder. The pre-P5a compound helpers in
+//! [`crate::dimension::angular`] remain only as the defensive fallback for a
+//! dimension whose subtype/points are inconsistent.
 
 use super::*;
 

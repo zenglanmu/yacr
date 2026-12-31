@@ -21,6 +21,22 @@ pub enum DimensionKind {
     Diameter,
     /// Ordinate dimension (DXF type 6); `x_ordinate` mirrors group 70 bit 0x40.
     Ordinate { x_ordinate: bool },
+    /// Arc-length dimension (DXF `ARC_DIMENSION`, type 8).
+    ///
+    /// `radius` is the arc radius (upstream derives it from
+    /// `center -> first_extension_point`), the angles are the upstream
+    /// `arc_start_parameter` / `arc_end_parameter` in radians, and the two flags
+    /// mirror DXF group 70 / 71.
+    ArcLength {
+        radius: f64,
+        start_angle: f64,
+        end_angle: f64,
+        is_partial: bool,
+        has_leader: bool,
+    },
+    /// Jogged / large-radius radial dimension (DXF `LARGE_RADIAL_DIMENSION`, type
+    /// 9); `jog_angle` is DXF group 40 in radians.
+    LargeRadial { jog_angle: f64 },
 }
 /// The DXF-equivalent definition points, grouped by the subtype that consumes
 /// them (ADR 0017 A.3). Every variant's `text_middle` (group 11) and
@@ -62,6 +78,26 @@ pub enum DimensionPoints {
         leader_end: Point3,
         base: Point3,
     },
+    /// Arc-length dimension points: `15` centre, `13`/`14` the two extension
+    /// points on the arc, `10` the dimension-arc location, and `16`/`17` the
+    /// optional leader endpoints (upstream `DimensionArc`).
+    ArcLength {
+        center: Point3,
+        first_extension: Point3,
+        second_extension: Point3,
+        arc_point: Point3,
+        first_leader: Point3,
+        second_leader: Point3,
+    },
+    /// Large-radial dimension points: `10` definition point, `15` chord point,
+    /// `13` override centre and `14` jog point (upstream
+    /// `DimensionLargeRadial`).
+    LargeRadial {
+        definition: Point3,
+        chord: Point3,
+        override_center: Point3,
+        jog: Point3,
+    },
 }
 /// A dimension's subtype plus its DXF-equivalent definition points and the two
 /// common text fields (group 11 middle point, group 53 rotation).
@@ -102,9 +138,31 @@ impl DimensionDefinition {
             ) | (
                 DimensionKind::Ordinate { .. },
                 DimensionPoints::Ordinate { .. }
+            ) | (
+                DimensionKind::ArcLength { .. },
+                DimensionPoints::ArcLength { .. }
+            ) | (
+                DimensionKind::LargeRadial { .. },
+                DimensionPoints::LargeRadial { .. }
             )
         );
+        let scalars_finite = match self.kind {
+            DimensionKind::ArcLength {
+                radius,
+                start_angle,
+                end_angle,
+                ..
+            } => {
+                radius.is_finite()
+                    && radius > 0.0
+                    && start_angle.is_finite()
+                    && end_angle.is_finite()
+            }
+            DimensionKind::LargeRadial { jog_angle } => jog_angle.is_finite(),
+            _ => true,
+        };
         kind_matches
+            && scalars_finite
             && self.points_are_finite()
             && is_finite_point(self.text_middle)
             && is_finite_point(self.normal)
@@ -147,6 +205,27 @@ impl DimensionDefinition {
                 leader_end,
                 base,
             } => all(&[*feature, *leader_end, *base]),
+            DimensionPoints::ArcLength {
+                center,
+                first_extension,
+                second_extension,
+                arc_point,
+                first_leader,
+                second_leader,
+            } => all(&[
+                *center,
+                *first_extension,
+                *second_extension,
+                *arc_point,
+                *first_leader,
+                *second_leader,
+            ]),
+            DimensionPoints::LargeRadial {
+                definition,
+                chord,
+                override_center,
+                jog,
+            } => all(&[*definition, *chord, *override_center, *jog]),
         }
     }
 
@@ -210,10 +289,53 @@ impl DimensionDefinition {
                 leader_end: p(*leader_end),
                 base: p(*base),
             },
+            DimensionPoints::ArcLength {
+                center,
+                first_extension,
+                second_extension,
+                arc_point,
+                first_leader,
+                second_leader,
+            } => DimensionPoints::ArcLength {
+                center: p(*center),
+                first_extension: p(*first_extension),
+                second_extension: p(*second_extension),
+                arc_point: p(*arc_point),
+                first_leader: p(*first_leader),
+                second_leader: p(*second_leader),
+            },
+            DimensionPoints::LargeRadial {
+                definition,
+                chord,
+                override_center,
+                jog,
+            } => DimensionPoints::LargeRadial {
+                definition: p(*definition),
+                chord: p(*chord),
+                override_center: p(*override_center),
+                jog: p(*jog),
+            },
         };
+        let scale_factor = transform.max_scale();
         let kind = match self.kind {
             DimensionKind::Linear { rotation } => DimensionKind::Linear {
                 rotation: rotation + delta,
+            },
+            DimensionKind::ArcLength {
+                radius,
+                start_angle,
+                end_angle,
+                is_partial,
+                has_leader,
+            } => DimensionKind::ArcLength {
+                radius: radius * scale_factor,
+                start_angle: start_angle + delta,
+                end_angle: end_angle + delta,
+                is_partial,
+                has_leader,
+            },
+            DimensionKind::LargeRadial { jog_angle } => DimensionKind::LargeRadial {
+                jog_angle: jog_angle + delta,
             },
             other => other,
         };
@@ -389,10 +511,10 @@ impl DimensionStyleValues {
             5 => "fractional",
             _ => {
                 return Some(format!(
-                "DIMLUNIT {} is not a known linear unit format; the measurement is rendered as \
+                    "DIMLUNIT {} is not a known linear unit format; the measurement is rendered as \
                  decimal (declared degradation)",
-                self.linear_unit_format
-            ))
+                    self.linear_unit_format
+                ));
             }
         };
         Some(format!(
