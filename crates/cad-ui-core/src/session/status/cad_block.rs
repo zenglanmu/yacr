@@ -8,8 +8,10 @@ pub struct CadBlockStatus {
     pub member_count: u64,
     /// The stored insertion base point, or `None` when the block has no metadata.
     pub base_point: Option<[f64; 3]>,
-    /// Read-only dynamic-block parameters in source order. Omitted when empty
-    /// so an ordinary block keeps the pre-existing wire shape.
+    /// Read-only dynamic-block parameter **definition** values in source order
+    /// (no sample INSERT state is overlaid; per-reference values are projected
+    /// on `blockAttributes.selectedInsert.dynamicParameters`). Omitted when
+    /// empty so an ordinary block keeps the pre-existing wire shape.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dynamic_parameters: Vec<CadDynamicBlockParameterStatus>,
 }

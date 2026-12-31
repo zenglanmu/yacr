@@ -41,6 +41,9 @@ impl<'a> ImporterBuilder<'a> {
                     entity_ids.push(e);
                     member_ids.insert(handle_value, e);
                     member_visible.insert(handle_value, visible);
+                    if let EntityType::Insert(insert) = entity {
+                        self.record_instance_dynamic_parameters(insert, e);
+                    }
                 }
                 since_report += 1;
                 if since_report >= batch {
@@ -93,6 +96,9 @@ impl<'a> ImporterBuilder<'a> {
                 if invisible {
                     hidden_entities.push(id);
                 }
+                if let EntityType::Insert(insert) = entity {
+                    self.record_instance_dynamic_parameters(insert, id);
+                }
             }
             since_report += 1;
             if since_report >= batch {
@@ -112,6 +118,9 @@ impl<'a> ImporterBuilder<'a> {
                 if let Some(id) = self.push_entity(entity, SpaceId::Paper(layout), layout) {
                     if invisible {
                         hidden_entities.push(id);
+                    }
+                    if let EntityType::Insert(insert) = entity {
+                        self.record_instance_dynamic_parameters(insert, id);
                     }
                 }
                 since_report += 1;

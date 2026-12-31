@@ -361,6 +361,7 @@ mod tests {
                 | FieldKind::RenderAttributes
                 | FieldKind::Bim
                 | FieldKind::Params
+                | FieldKind::DynamicBlockParameters
                 | FieldKind::AttributeFlags
                 | FieldKind::AttributeText
                 | FieldKind::AttributeValues => kind,
@@ -422,6 +423,7 @@ mod tests {
             FieldKind::RenderAttributes,
             FieldKind::Bim,
             FieldKind::Params,
+            FieldKind::DynamicBlockParameters,
             FieldKind::AttributeFlags,
             FieldKind::AttributeText,
             FieldKind::AttributeValues,

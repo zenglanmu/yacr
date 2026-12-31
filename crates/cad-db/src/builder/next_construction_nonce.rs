@@ -34,6 +34,7 @@ impl DrawingDatabaseBuilder {
                 block_name_order: Vec::new(),
                 block_source_handles: BTreeMap::new(),
                 block_dynamic_parameters: BTreeMap::new(),
+                entity_dynamic_parameters: BTreeMap::new(),
                 hidden_entities: BTreeSet::new(),
                 layouts: BTreeMap::new(),
                 styles: BTreeMap::new(),

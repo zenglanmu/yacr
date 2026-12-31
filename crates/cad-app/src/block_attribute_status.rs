@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 
-use cad_db::DrawingDatabase;
+use cad_db::{DrawingDatabase, DynamicBlockParameter};
 use cad_domain::{
     AttributeDefinition, AttributeFlags, AttributeValue, BlockId, DocumentId, EntityColor,
     EntityLineType, EntityLineWeight, SelectionRef, SemanticGeometry, SpaceId, TextAlignH,
@@ -129,6 +129,10 @@ pub struct SelectedInsertAttributes {
     pub block_id: String,
     /// The stored values in the order the `INSERT` carries them.
     pub attributes: Vec<InsertAttributeValueRow>,
+    /// The reference's read-only dynamic-block parameter values, in source
+    /// order; empty for an ordinary block reference (or one whose source
+    /// exposed no scalar dynamic property state).
+    pub dynamic_parameters: Vec<DynamicBlockParameter>,
 }
 
 /// Every block definition with at least one attribute definition.
@@ -244,6 +248,10 @@ pub fn selected_insert_attributes(
         block: drawing.block_name(*block).map(str::to_string),
         block_id: block.0.to_string(),
         attributes: rows,
+        dynamic_parameters: drawing
+            .entity_dynamic_parameters(entity.id)
+            .map(<[DynamicBlockParameter]>::to_vec)
+            .unwrap_or_default(),
     })
 }
 

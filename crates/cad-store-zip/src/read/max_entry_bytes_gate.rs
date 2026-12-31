@@ -67,6 +67,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Per-INSERT read-only dynamic-block parameters are the newest tier (122):
+    // a pre-122 reader refuses the unknown element key, so keeping the list
+    // would drop the instance values on resave. Refuse first so any pre-122
+    // archive carrying the key reports the minor-122 tier.
+    super::dynamic_block_instance_parameters_gate::reject_dynamic_block_instance_parameters_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // Arc-length / jogged large-radius dimension kinds are the newest tier
     // (121; 120 is owned by the parallel fields lane): a pre-121 reader has no
     // `DimensionKind` variant for either kind and would decode the payload as

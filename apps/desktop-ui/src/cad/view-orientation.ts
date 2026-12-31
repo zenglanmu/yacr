@@ -354,7 +354,10 @@ function isSelectedInsertAttributes(value: unknown): boolean {
     && (insert.block === null || typeof insert.block === 'string')
     && typeof insert.blockId === 'string' && insert.blockId.trim() !== ''
     && Array.isArray(insert.attributes)
-    && insert.attributes.every(isInsertAttributeValue);
+    && insert.attributes.every(isInsertAttributeValue)
+    && (insert.dynamicParameters === undefined
+      || (Array.isArray(insert.dynamicParameters)
+        && insert.dynamicParameters.every(isDynamicBlockParameter)));
 }
 
 /** Whether `value` is the additive `blockAttributes` read model. */

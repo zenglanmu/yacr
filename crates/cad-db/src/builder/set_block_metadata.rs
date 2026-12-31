@@ -135,6 +135,62 @@ impl DrawingDatabaseBuilder {
         Ok(())
     }
 
+    /// Attach (or replace) one `INSERT`'s read-only dynamic-block parameter
+    /// values.
+    ///
+    /// The entity must already exist and be an `INSERT` reference. An empty
+    /// list clears the entry so an ordinary reference stays `None`
+    /// ([`DrawingDatabase::entity_dynamic_parameters`]). Like the block-level
+    /// list, every descriptor must be read-only with finite real values: this
+    /// build projects these properties for information only and never offers a
+    /// setter or an action evaluator, so an editable or non-finite descriptor
+    /// is refused rather than stored.
+    pub fn set_entity_dynamic_parameters(
+        &mut self,
+        id: EntityId,
+        parameters: Vec<DynamicBlockParameter>,
+    ) -> CadResult<()> {
+        match self.database.entities.get(&id) {
+            Some(entity) if matches!(&entity.geometry, SemanticGeometry::Insert { .. }) => {}
+            Some(_) => {
+                return Err(CadError::Invariant(format!(
+                    "dynamic parameters for non-INSERT entity {id:?}"
+                )))
+            }
+            None => {
+                return Err(CadError::Invariant(format!(
+                    "dynamic parameters for unknown entity {id:?}"
+                )))
+            }
+        }
+        let finite = |value: &DynamicBlockParameterValue| match value {
+            DynamicBlockParameterValue::Real(value) => value.is_finite(),
+            _ => true,
+        };
+        for parameter in &parameters {
+            if !parameter.read_only {
+                return Err(CadError::Invariant(format!(
+                    "dynamic parameter {:?} must be read-only",
+                    parameter.name
+                )));
+            }
+            if !finite(&parameter.value) || !parameter.allowed_values.iter().all(finite) {
+                return Err(CadError::Invariant(format!(
+                    "dynamic parameter {:?} carries a non-finite real value",
+                    parameter.name
+                )));
+            }
+        }
+        if parameters.is_empty() {
+            self.database.entity_dynamic_parameters.remove(&id);
+        } else {
+            self.database
+                .entity_dynamic_parameters
+                .insert(id, parameters);
+        }
+        Ok(())
+    }
+
     /// Replace the set of entities the source file baked as hidden
     /// (`EntityCommon::invisible`).
     ///

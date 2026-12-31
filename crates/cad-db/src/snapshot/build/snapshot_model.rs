@@ -366,6 +366,7 @@ impl DrawingDatabase {
                     invisible,
                     bim,
                     params,
+                    dynamic_parameters,
                 } = elements::decode(&element.payload)?;
                 // The row id is the shard key; `decode` reads the copy inside the
                 // payload. They must agree or one of the two writers is lying.
@@ -408,6 +409,12 @@ impl DrawingDatabase {
                 if let Some(params) = params {
                     checked(
                         builder.set_param_bindings(id, params),
+                        format!("elements: entity {}", id.0),
+                    )?;
+                }
+                if let Some(dynamic_parameters) = dynamic_parameters {
+                    checked(
+                        builder.set_entity_dynamic_parameters(id, dynamic_parameters),
                         format!("elements: entity {}", id.0),
                     )?;
                 }
@@ -474,6 +481,9 @@ impl DrawingDatabase {
                 self.hidden_entities.contains(&entity.id),
                 self.bim_elements.get(&entity.id),
                 self.param_bindings.get(&entity.id),
+                self.entity_dynamic_parameters
+                    .get(&entity.id)
+                    .map(Vec::as_slice),
             )?;
             grouped
                 .entry((model, shard_of(entity.id.0)))

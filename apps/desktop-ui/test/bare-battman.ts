@@ -442,4 +442,54 @@ test('ATTSYNC and EATTEDIT commands are exactly the host grammar', () => {
   const admitted = admitCommandText('EATTEDIT door DOOR1=DOOR2', { status: baseStatus });
   assert.equal(admitted.kind, 'admitted');
 });
+
+test('selected INSERT dynamic parameters are validated when present and stay optional', () => {
+  const parameter = {
+    name: 'Radial',
+    description: 'radius',
+    typeCode: 1,
+    units: 2,
+    value: { kind: 'real', value: 20 },
+    allowedValues: [{ kind: 'real', value: 5 }],
+    readOnly: true,
+    show: true,
+    visible: true,
+    parameterHandle: 9001,
+    sourceUnresolved: false,
+  };
+  const withParameters = parseCadStatus({
+    ...baseStatus,
+    blockAttributes: {
+      blocks: REPORT.blocks,
+      selectedInsert: { ...REPORT.selectedInsert, dynamicParameters: [parameter] },
+    },
+  });
+  assert.equal(
+    blockAttributesOf(withParameters)?.selectedInsert?.dynamicParameters?.[0]?.name,
+    'Radial',
+  );
+  // The key is omitted for an ordinary INSERT; present values must be rows.
+  const omitted = parseCadStatus({
+    ...baseStatus,
+    blockAttributes: { blocks: REPORT.blocks, selectedInsert: REPORT.selectedInsert },
+  });
+  assert.equal(blockAttributesOf(omitted)?.selectedInsert?.dynamicParameters, undefined);
+  for (const dynamicParameters of [
+    'no',
+    null,
+    [{ ...parameter, readOnly: 'yes' }],
+    [{ ...parameter, value: { kind: 'real', value: 'twenty' } }],
+  ]) {
+    assert.throws(
+      () => parseCadStatus({
+        ...baseStatus,
+        blockAttributes: {
+          blocks: REPORT.blocks,
+          selectedInsert: { ...REPORT.selectedInsert, dynamicParameters },
+        },
+      }),
+      /CAD_STATUS_INVALID/,
+    );
+  }
+});
 export { NO_FLAGS, PRODUCT, REPORT, baseStatus, definition, en, zh };

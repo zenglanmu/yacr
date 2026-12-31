@@ -38,7 +38,8 @@ use cad_domain::{
     MLeaderPathType, MLeaderStyleId, MLeaderTextAngle, Point3, ScaleId, StyleId, Transform3,
 };
 pub(crate) use codec::{
-    decode, decode_layer_attributes, encode, encode_layer_attributes, pid, value_of_id,
+    decode, decode_dynamic_parameter, decode_layer_attributes, encode, encode_dynamic_parameter,
+    encode_layer_attributes, pid, value_of_id,
 };
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;

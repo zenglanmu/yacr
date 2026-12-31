@@ -501,3 +501,113 @@
     fn encode_f64_value(value: f64) -> Value {
         cad_domain::ymodel::json::encode_f64(value)
     }
+
+    #[test]
+    fn per_insert_dynamic_parameters_round_trip_beside_the_element() {
+        use crate::tables::{DynamicBlockParameter, DynamicBlockParameterValue};
+        let mut b = DrawingDatabaseBuilder::new(DatabaseId(7));
+        b.insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+        b.insert_block(BlockDefinition {
+            id: BlockId(1),
+            entities: vec![],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+        b.insert_entity(DbEntity {
+            object: DbObject {
+                id: ObjectId(4),
+                type_key: "AcDbBlockReference".into(),
+                revision: Revision(0),
+                source_handle: None,
+            },
+            id: EntityId(4),
+            layer: LayerId(0),
+            space: SpaceId::Model,
+            geometry: SemanticGeometry::Insert {
+                block: BlockId(1),
+                transform: Transform3::identity(),
+                attributes: Vec::new(),
+            },
+            draw_order: 0,
+        })
+        .unwrap();
+        let parameters = vec![DynamicBlockParameter {
+            name: "Radial".into(),
+            description: "radius".into(),
+            type_code: 1,
+            units: 2,
+            value: DynamicBlockParameterValue::Real(20.0),
+            allowed_values: vec![DynamicBlockParameterValue::Real(5.0)],
+            show: true,
+            visible: true,
+            read_only: true,
+            parameter_handle: Some(9001),
+            source_unresolved: false,
+        }];
+        b.set_entity_dynamic_parameters(EntityId(4), parameters.clone())
+            .unwrap();
+        let db = b.finish().unwrap();
+        let a = snapshot_of(&db, Revision(1));
+        assert_eq!(
+            a.shards[0].elements[0].payload["dynamic_parameters"][0]["name"],
+            Value::from("Radial")
+        );
+        assert_eq!(
+            a.shards[0].elements[0].payload["dynamic_parameters"][0]["value"]["value"],
+            Value::from(20.0)
+        );
+        let loaded = DrawingDatabase::from_snapshot(&a).expect("hydrate");
+        assert_eq!(
+            loaded.entity_dynamic_parameters(EntityId(4)),
+            Some(parameters.as_slice())
+        );
+        assert!(loaded.entity_dynamic_parameters(EntityId(5)).is_none());
+        let b = snapshot_of(&loaded, Revision(1));
+        assert_eq!(a, b, "snapshot -> database -> snapshot is a fixed point");
+        assert!(a.bytes_equal(&b));
+        // No key is written for an element without projected parameters.
+        let mut plain = DrawingDatabaseBuilder::new(DatabaseId(7));
+        plain
+            .insert_layer(Layer {
+                id: LayerId(0),
+                name: "0".into(),
+                visible: true,
+            })
+            .unwrap();
+        plain
+            .insert_block(BlockDefinition {
+                id: BlockId(1),
+                entities: vec![],
+                dynamic_visibility: None,
+            })
+            .unwrap();
+        plain
+            .insert_entity(DbEntity {
+                object: DbObject {
+                    id: ObjectId(4),
+                    type_key: "AcDbBlockReference".into(),
+                    revision: Revision(0),
+                    source_handle: None,
+                },
+                id: EntityId(4),
+                layer: LayerId(0),
+                space: SpaceId::Model,
+                geometry: SemanticGeometry::Insert {
+                    block: BlockId(1),
+                    transform: Transform3::identity(),
+                    attributes: Vec::new(),
+                },
+                draw_order: 0,
+            })
+            .unwrap();
+        let plain = snapshot_of(&plain.finish().unwrap(), Revision(1));
+        assert!(plain.shards[0].elements[0]
+            .payload
+            .get("dynamic_parameters")
+            .is_none());
+    }

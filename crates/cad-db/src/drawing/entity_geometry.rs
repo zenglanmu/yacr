@@ -82,6 +82,17 @@ pub struct DrawingDatabase {
     /// visibility-only dynamic blocks). Values never drive geometry, selection
     /// or actions; the database exposes no setter for these properties.
     pub(crate) block_dynamic_parameters: BTreeMap<BlockId, Vec<DynamicBlockParameter>>,
+    /// Read-only dynamic-block parameter values of one **INSERT instance**,
+    /// kept beside [`Self::entities`] so the element row stays unchanged.
+    ///
+    /// Projected at import time from the source's saved evaluation cache for
+    /// that reference (`acadrust` `dynamic_block_properties(definition,
+    /// Some(insert))`): a reference without an override carries the definition
+    /// value, one with an override carries its own saved value. Absent entries
+    /// mean "ordinary block, or no scalar dynamic property was available".
+    /// Values never drive geometry, selection or actions; the database exposes
+    /// no setter for these properties beyond the import/load builder.
+    pub(crate) entity_dynamic_parameters: BTreeMap<EntityId, Vec<DynamicBlockParameter>>,
     /// Entities the **source file itself** baked as hidden
     /// (`EntityCommon::invisible`), across top-level model/paper space entities
     /// **and** block members.

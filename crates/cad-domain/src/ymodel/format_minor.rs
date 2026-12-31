@@ -652,4 +652,12 @@
 /// document carrying either kind is stamped `121` and a reader with a lower
 /// minor refuses it as `unsupported_minor` instead of failing to decode the
 /// unknown kind as an invalid document.
-pub const FORMAT_MINOR: u32 = 121;
+///
+/// `122` adds the optional per-INSERT read-only dynamic-block parameter list
+/// (`dynamic_parameters` on a `cad:Element` payload): the reference's saved
+/// parameter values projected from the source's dynamic evaluation cache at
+/// import time. The writer emits the key only when the reference carries
+/// projected parameters, so an ordinary element and every earlier archive keep
+/// their lower minor; a pre-122 reader would refuse the unknown element key,
+/// so the read gate refuses a lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 122;

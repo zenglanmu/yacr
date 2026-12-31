@@ -9,7 +9,11 @@
 //!   reference counts and its definitions in declared order;
 //! * `selectedInsert` — the one selected top-level `INSERT`, its block name and
 //!   its stored values, with the prompt and flags resolved from the matching
-//!   definition (the edit authority).
+//!   definition (the edit authority). When the reference carries projected
+//!   read-only dynamic-block parameter values (projected at import time from
+//!   its saved evaluation cache), they appear as `dynamicParameters[]`;
+//!   the key is omitted when empty so an ordinary reference's wire is
+//!   unchanged.
 //! * `applyChangesToExistingReferences` — the session's real
 //!   `BATTMAN SETTINGS APPLY ON|OFF` switch (default `true`), which gates
 //!   `BATTMAN APPLY`. It is session state only: it is not persisted to disk and
@@ -20,6 +24,8 @@
 //! current definition reports `prompt: null`.
 
 use serde::Serialize;
+
+use super::CadDynamicBlockParameterStatus;
 
 /// The `ATTDEF` flag bits of one definition/value row.
 ///
@@ -151,6 +157,13 @@ pub struct CadSelectedInsertAttributesStatus {
     pub block_id: String,
     /// The stored values in the order the `INSERT` carries them.
     pub attributes: Vec<CadInsertAttributeValueStatus>,
+    /// Read-only dynamic-block parameter values of this reference, in source
+    /// order (projected at import time from the reference's saved evaluation
+    /// cache). Omitted when empty so an ordinary `INSERT` keeps the
+    /// pre-existing wire shape; informational only — no action evaluation and
+    /// no edit path.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dynamic_parameters: Vec<CadDynamicBlockParameterStatus>,
 }
 
 /// The drawing's block-attribute read model (`cad_status.blockAttributes`).
@@ -229,6 +242,11 @@ impl CadBlockAttributes {
                         },
                     })
                     .collect(),
+                dynamic_parameters: insert
+                    .dynamic_parameters
+                    .iter()
+                    .map(CadDynamicBlockParameterStatus::from_parameter)
+                    .collect(),
             }),
             apply_changes_to_existing_references,
         }
@@ -252,4 +270,102 @@ fn align_v_token(align: cad_domain::TextAlignV) -> String {
         cad_domain::TextAlignV::Top => "top",
     }
     .to_string()
+}
+
+#[cfg(test)]
+mod dynamic_parameter_tests {
+    use super::*;
+    use crate::session::status::CadDynamicBlockParameterValue;
+
+    fn parameter() -> CadDynamicBlockParameterStatus {
+        CadDynamicBlockParameterStatus {
+            name: "Radial".into(),
+            description: "radius".into(),
+            type_code: 1,
+            units: 2,
+            value: CadDynamicBlockParameterValue::Real { value: 20.0 },
+            allowed_values: vec![CadDynamicBlockParameterValue::Real { value: 5.0 }],
+            read_only: true,
+            show: true,
+            visible: true,
+            parameter_handle: Some(9001),
+            source_unresolved: false,
+        }
+    }
+
+    fn selected(
+        parameters: Vec<cad_db::DynamicBlockParameter>,
+    ) -> cad_app::block_attribute_status::SelectedInsertAttributes {
+        cad_app::block_attribute_status::SelectedInsertAttributes {
+            entity_id: "40".into(),
+            block: Some("DYN".into()),
+            block_id: "2".into(),
+            attributes: Vec::new(),
+            dynamic_parameters: parameters,
+        }
+    }
+
+    #[test]
+    fn selected_insert_projects_per_reference_dynamic_parameters() {
+        let value = serde_json::to_value(CadSelectedInsertAttributesStatus {
+            entity_id: "40".into(),
+            block: Some("DYN".into()),
+            block_id: "2".into(),
+            attributes: Vec::new(),
+            dynamic_parameters: vec![parameter()],
+        })
+        .expect("serialize the selected INSERT");
+        assert_eq!(value["dynamicParameters"][0]["name"], "Radial");
+        assert_eq!(value["dynamicParameters"][0]["value"]["kind"], "real");
+        assert_eq!(value["dynamicParameters"][0]["value"]["value"], 20.0);
+        assert_eq!(value["dynamicParameters"][0]["readOnly"], true);
+    }
+
+    #[test]
+    fn an_ordinary_selected_insert_omits_the_dynamic_parameter_field() {
+        let value = serde_json::to_value(CadSelectedInsertAttributesStatus {
+            entity_id: "40".into(),
+            block: Some("DYN".into()),
+            block_id: "2".into(),
+            attributes: Vec::new(),
+            dynamic_parameters: Vec::new(),
+        })
+        .expect("serialize the selected INSERT");
+        assert!(value.get("dynamicParameters").is_none());
+    }
+
+    #[test]
+    fn from_projection_maps_reference_dynamic_parameters() {
+        let attributes = CadBlockAttributes::from_projection(
+            Vec::new(),
+            Some(selected(vec![cad_db::DynamicBlockParameter {
+                name: "Radial".into(),
+                description: "radius".into(),
+                type_code: 1,
+                units: 2,
+                value: cad_db::DynamicBlockParameterValue::Real(20.0),
+                allowed_values: vec![cad_db::DynamicBlockParameterValue::Real(5.0)],
+                show: true,
+                visible: true,
+                read_only: true,
+                parameter_handle: Some(9001),
+                source_unresolved: false,
+            }])),
+            false,
+        );
+        let value = serde_json::to_value(&attributes).expect("serialize block attributes");
+        assert_eq!(
+            value["selectedInsert"]["dynamicParameters"][0]["name"],
+            "Radial"
+        );
+        assert_eq!(
+            value["selectedInsert"]["dynamicParameters"][0]["value"]["value"],
+            20.0
+        );
+
+        let empty =
+            CadBlockAttributes::from_projection(Vec::new(), Some(selected(Vec::new())), false);
+        let value = serde_json::to_value(&empty).expect("serialize block attributes");
+        assert!(value["selectedInsert"].get("dynamicParameters").is_none());
+    }
 }
