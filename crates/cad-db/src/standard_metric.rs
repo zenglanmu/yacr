@@ -72,6 +72,7 @@ mod tests {
         assert_eq!(style.tolerance_zero_suppression, 8);
         assert_eq!(style.alt_tolerance_decimals, 3);
         assert_eq!(style.alt_tolerance_zero_suppression, 0);
+        assert_eq!(style.fraction_format, 0);
         // Batch A3 stored-only defaults (minor 75).
         assert!(!style.annotative);
         assert_eq!(style.ext_line1_linetype, "ByBlock");
@@ -161,17 +162,26 @@ mod tests {
         assert_eq!(text.tolerance_zero_suppression, 15);
         assert_eq!(text.alt_tolerance_decimals, 4);
         assert_eq!(text.alt_tolerance_zero_suppression, 8);
+        assert_eq!(text.tolerance_vertical, 2);
         assert_ne!(changed, base);
-        // DIMTOLJ/DIMFRAC stay stored-only table fields: changing them does not
-        // enter the snapshot.
-        let mut only_stored = DimStyle::standard_metric(DimStyleId(0));
-        only_stored.tolerance_vertical = 2;
-        only_stored.fraction_format = 4;
-        assert_eq!(
-            only_stored.resolved("Standard".into(), StyleId(0), None),
-            base,
-            "DIMTOLJ/DIMFRAC remain stored-only: resolved must not consume them"
-        );
+        // DIMTOLJ/DIMFRAC entered the snapshot with `.ymodel` minor 126:
+        // changing them must change the resolved text-format snapshot.
+        let mut only_text = DimStyle::standard_metric(DimStyleId(0));
+        only_text.tolerance_vertical = 0;
+        only_text.fraction_format = 1;
+        let layout = only_text.resolved("Standard".into(), StyleId(0), None);
+        assert_eq!(layout.text_format.tolerance_vertical, 0);
+        assert_eq!(layout.text_format.fraction_format, 1);
+        assert_ne!(layout, base);
+        // Out-of-range stored values fall back to the official defaults and do
+        // not reach the snapshot raw.
+        let mut clamped = DimStyle::standard_metric(DimStyleId(0));
+        clamped.tolerance_vertical = 9;
+        clamped.fraction_format = 9;
+        let clamped = clamped.resolved("Standard".into(), StyleId(0), None);
+        assert_eq!(clamped.text_format.tolerance_vertical, 1);
+        assert_eq!(clamped.text_format.fraction_format, 0);
+        assert_eq!(clamped, base);
     }
 
     #[test]

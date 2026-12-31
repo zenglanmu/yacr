@@ -24,18 +24,27 @@ pub(crate) fn dimzin_bit_two_suppresses_the_leading_zero() {
 }
 #[test]
 pub(crate) fn dimlunit_other_than_decimal_is_a_declared_degradation() {
-    // ADR 0017 F.4: a non-decimal unit format must be declared unimplemented,
-    // not silently rendered as decimal.
+    // ADR 0017 F.4: a DIMLUNIT format this build cannot render must be declared
+    // unimplemented, not silently rendered as decimal. Round 59 implements
+    // `DIMLUNIT 1..=5` (scientific/decimal/engineering/architectural/fractional);
+    // `6` (Windows desktop) and unknown codes still fall back to decimal.
     let mut style = style();
     style.decimals = 2;
     assert!(style.measurement_unit_degradation().is_none());
-    for code in [1_i16, 3, 4, 5] {
+    for code in 1_i16..=5 {
+        style.linear_unit_format = code;
+        assert!(
+            style.measurement_unit_degradation().is_none(),
+            "DIMLUNIT {code} is implemented (Round 59)"
+        );
+    }
+    for code in [6_i16, 9] {
         style.linear_unit_format = code;
         let reason = style
             .measurement_unit_degradation()
             .unwrap_or_else(|| panic!("DIMLUNIT {code} must be declared unimplemented"));
         assert!(
-            reason.contains("not implemented") && reason.contains(&code.to_string()),
+            reason.contains("declared degradation") && reason.contains(&code.to_string()),
             "the declaration must name the format: {reason}"
         );
         // The render is the declared decimal fallback, not a silent success.

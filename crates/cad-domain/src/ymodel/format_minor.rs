@@ -686,4 +686,12 @@
 /// nested children, so every flat field row and earlier archive keep their
 /// lower minor (72/120); a pre-125 reader refuses the unknown field key, so
 /// the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 125;
+/// `126` adds the optional `tolerance_vertical` (`DIMTOLJ`) and
+/// `fraction_format` (`DIMFRAC`) keys inside the sparse
+/// `cad:Dimension.style.text_format` object: the tolerance-stack vertical
+/// alignment and the fraction style of the architectural/fractional unit
+/// formats. Each key is written only when non-default, so a text-format object
+/// carrying only the pre-126 fields keeps its exact keys and the minor-123
+/// tier; a pre-126 reader refuses the unknown keys, so the read gate refuses a
+/// lower-minor archive carrying either key as `unsupported_minor`.
+pub const FORMAT_MINOR: u32 = 126;

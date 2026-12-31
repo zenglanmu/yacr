@@ -788,8 +788,8 @@ P5a 让标注成为一级域实体并迁入两分支导入 + 导出；**P5b** �
 | `DIMGAP` | 仅文字位置 | 只影响**文字位置**；文字周围的**标注线断口未被建模**（B.2(a) 原行过度承诺） |
 | `DIMRND` | 仅显示文字 | 取整**只作用于显示文字**；组 42 保留**未取整**的测量值 |
 | `DIMPOST` | 有读法偏离 | 无 `<>` 的模板按**后缀**处理（对未言明情形的读法）；AutoCAD 的 `DIMPOST = "."` 表示"无后缀"**未被遵循**（会渲染出 `42.5.`） |
-| `DIMLUNIT` / `DIMDSEP` | 实为 (a)；≠2 降级 | 二者**被格式化消费**，故实为 **B.2(a)**（B.2 原表把它们列在 (b)）；`DIMLUNIT ≠ 2` 是**声明降级**，导入浮出 `Completeness::Partial`（诚实测试见 ADR-0017 P5b：`dimlunit_other_than_decimal_is_a_declared_degradation` / `non_decimal_dimlunit_is_declared_partial_not_a_silent_decimal`）；导出从**实体快照**写（非表） |
-| `DIMZIN` | bits 2+3；英尺/英寸未实现 | 现消费 **bits 2+3**（尾随 + 前导零抑制）；B.2(a) 原"仅消费 bit 3"格**已过时**；英尺/英寸位（1/2/16）**未实现** |
+| `DIMLUNIT` / `DIMDSEP` | 实为 (a)；1..=5 实现，6/未知降级 | 二者**被格式化消费**，故实为 **B.2(a)**（B.2 原表把它们列在 (b)）；Round 59 起 `DIMLUNIT 1..=5`（科学/十进制/工程/建筑/分数）按官方格式渲染，`6`（Windows desktop）与未知码回落十进制并浮出 `Completeness::Partial`（诚实测试 `non_decimal_dimlunit_is_declared_partial_not_a_silent_decimal` 改钉 `DIMLUNIT 6`）；建筑/分数以 `DIMDEC` 为分母指数（`2^DIMDEC`），`DIMFRAC` 选择分数样式；导出从**实体快照**写（非表） |
+| `DIMZIN` | bits 2+3；英尺/英寸用于英尺英寸格式 | 消费 **bits 2+3**（尾随 + 前导零抑制）；**low 2 bits（0..=3）**的官方英尺/英寸模式只在工程/建筑（英制）格式生效；十进制/纯分数忽略；B.2(a) 原"仅消费 bit 3"格**已过时** |
 | `DIMCONTINUEMODE` | 存储不可写 | 图纸级、acadrust 未建模；表带文档化默认，导出**无法写出** |
 | DIMSTYLE 记录来源 | **拆分（N1）** | B.2(a) 驱动显示的值来自**实体快照**，B.2(b) 来自**表**；缺失样式名回退到钉住的 `Standard`（**声明过的**报告行）；声明为 NOT IMPLEMENTED 的样式变量按 `DimStyle::new` 的**中性值**写出（非源值）；`DIMDLI`/`DIMDLE` **未缩放**地写进 `DIMSCALE=1` 记录，`DIMSCALE` 本身**不保留** |
 | `DIMTIH`/`DIMTOH`/`DIMTOFL` | **U 行（需出处或降级）** | 在 `standard_metric` 里断言为"Autodesk 公制 Standard"，但只有**英制**初值可核实（On/On，与 acadrust `dxf_defaults` 一致）；文档化的公制样式（ISO-25）让文字**与标注线对齐**（off/off）。属 B.2(b)（显示忽略）故**显示安全**，但该断言需要**引用出处**或**降级** |
@@ -1038,6 +1038,8 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   `DIMADEC`（-1 跟随 DIMDEC）、`DIMAZIN`、`DIMRND`、`DIMZIN`（十进制位 4/8；英尺英寸位声明无操作）、`DIMLFAC`、`DIMDSEP`。默认文本逐字不变
   （角度默认改由 DIMADEC=0 控制，符合官方）。边界：`DIMTOLJ`/`DIMFRAC` 仍 stored-only；`DIMLUNIT != 2`/`DIMALTU != 2` 回落十进制 Partial；角度公差/极限不合成；
   偏差/极限/换算为纯文本多行近似（非右对齐堆叠分数、无 DIMTOLJ 垂直对正）；用户文字覆盖时公差/极限/换算不附加。`docs/validation-dim-text-format-r58.md`。
+  **Round 59 续**：`DIMTOLJ`/`DIMFRAC` 进入快照（minor **126** 稀疏键 `tolerance_vertical`/`fraction_format`）并消费；`DIMLUNIT 1..=5`/`DIMALTU 1..=7` 实现；
+  `DIMZIN`/`DIMALTZ`/`DIMTZIN` 低 2 位英尺英寸模式用于英尺英寸格式；角度公差/极限合成；见 `docs/validation-dim-text-format-r59.md`。
 - **SPLINEDIT（typed 选项子集）**：`SPLINEDIT MOVE <index> <x> <y> [z]`（闭合样条重合端拒绝，先 OPEN；无位移具名空操作）、`ADD <index> [x y [z]]`（Boehm 精确节点插入；
   给坐标时显式放置新点）、`DELETE <index>`（闭合拒绝；点数 < degree+1/参数域塌缩拒绝）、`CLOSE`/`OPEN`（clamped 规则；OPEN 裁闭合跨）、`REVERSE`（控制点/权重/knot 反转同曲线）、
   `WEIGHT <index> <w>`（w>0，限于有理样条）；`ELEVATE`/`FIT ...` 仍 `splinedit.unsupported` 具名拒绝；裸命令 `splinedit.argument`；仅模型空间顶层单个 `AcDbSpline`（纸面/块成员按名拒绝）；

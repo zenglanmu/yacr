@@ -43,14 +43,17 @@
 //! 345/371/372 initial state), `DIMTFAC` is `1.0`, `DIMFRAC`/`DIMARCSYM` are
 //! `0`, and the three arrow-block names are empty (the built-in arrow).
 //!
-//! `DIMTFAC` now drives the tolerance/limit text height in the measurement-text
-//! composition (its resolved value lives in
-//! [`cad_domain::DimensionTextFormat::text_fraction_scale`]). The remaining
-//! extended variables stay **stored, not display-driving** in this build: the
-//! synthesizer still draws its own line geometry and built-in arrows, and
-//! `DIMFRAC`/scientific/architectural/fractional unit formats are still printed
-//! as decimal with a named degradation. They round-trip through save/open and
-//! the DXF table record.
+//! `DIMTFAC` now drives the tolerance/limit text height and the stacked-fraction
+//! digit height in the measurement-text composition (its resolved value lives
+//! in [`cad_domain::DimensionTextFormat::text_fraction_scale`]). Since `.ymodel`
+//! minor 126 `DIMFRAC` is consumed too (it lives in
+//! [`cad_domain::DimensionTextFormat::fraction_format`] and selects the fraction
+//! style of `DIMLUNIT 4/5`), and the scientific/engineering/architectural/
+//! fractional unit formats are rendered rather than printed as decimal. The
+//! remaining extended variables (linetypes/lineweights/arrow blocks/arc symbol)
+//! stay **stored, not display-driving** in this build: the synthesizer still
+//! draws its own line geometry and built-in arrows. They round-trip through
+//! save/open and the DXF table record.
 //!
 //! ## Batch A1 variables (minor 71)
 //!
@@ -85,9 +88,11 @@
 //! Since `.ymodel` minor 123 they are consumed: [`DimStyle::resolved`] copies
 //! them into the entity snapshot's [`cad_domain::DimensionTextFormat`] and the
 //! measurement-text composition renders symmetric/deviation tolerances, limit
-//! dimensions and the bracketed alternate-unit line from them. `DIMTOLJ`
-//! (vertical alignment of the tolerance stack) stays **stored-only**: the
-//! plain-text stack approximation does not consume it.
+//! dimensions and the bracketed alternate-unit line from them. Since `.ymodel`
+//! minor 126 `DIMTOLJ` (vertical alignment of the tolerance stack) is copied
+//! into the snapshot too ([`cad_domain::DimensionTextFormat::tolerance_vertical`])
+//! and the deviation layout consumes it (bottom mode puts the lower deviation on
+//! the nominal's row; see the `DimensionTextFormat` declared boundaries).
 //!
 //! The Tolerances `Method` is **derived** from the stored variables, exactly as
 //! the official dialog describes it: None = `DIMTOL=0, DIMLIM=0` with a

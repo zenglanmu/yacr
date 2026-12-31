@@ -217,7 +217,8 @@ fn a_referenced_dimension_record_carries_the_table_rows_stored_only_values() {
         .get("BatchA2")
         .expect("the referenced style record is written");
     // The entity pass replaces the record from the snapshot for display-driving
-    // values, but the stored-only Batch A2 values must come from the table row.
+    // values (including DIMTOLJ/DIMFRAC since `.ymodel` minor 126), while the
+    // remaining stored Batch A2 values must come from the table row.
     assert!(record.dimalt);
     assert_eq!(record.dimaltu, 3);
     assert_eq!(record.dimaltd, 4);

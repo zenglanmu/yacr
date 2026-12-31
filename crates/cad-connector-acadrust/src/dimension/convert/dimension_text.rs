@@ -395,26 +395,26 @@ fn definition_completeness(kind: DimensionKind) -> Completeness {
     }
 }
 /// The declared degradations of the unit/text format, folded into the
-/// dimension's completeness so a scientific/architectural/fractional primary
-/// unit, a non-decimal `DIMALTU`, a gradian/radian `DIMAUNIT` or an angular
-/// tolerance/limit is reported `Partial` rather than silently rendered in the
-/// fallback format (ADR 0017 F.4).
+/// dimension's completeness so a desktop/unknown `DIMLUNIT`/`DIMALTU`, an
+/// out-of-range `DIMFRAC` or a gradian/radian `DIMAUNIT` is reported `Partial`
+/// rather than silently rendered in the fallback format (ADR 0017 F.4).
+///
+/// The official unit formats (`DIMLUNIT` 1..=5, `DIMALTU` 1..=7), the
+/// `DIMTOLJ` tolerance alignment, the `DIMFRAC` fraction style and the angular
+/// tolerance/limit composition are implemented, so they no longer add a
+/// degradation; `DIMALT` stays not applicable to angular dimensions (official).
 pub(crate) fn unit_degradation(style: &DimensionStyleValues, kind: DimensionKind) -> Completeness {
     let mut reasons = Vec::new();
     if let Some(reason) = style.measurement_unit_degradation() {
+        reasons.push(reason);
+    }
+    if let Some(reason) = style.fraction_format_degradation() {
         reasons.push(reason);
     }
     let angular = matches!(kind, DimensionKind::Angular2Ln | DimensionKind::Angular3Pt);
     if angular {
         if let Some(reason) = style.angular_unit_degradation() {
             reasons.push(reason);
-        }
-        if style.text_format.tolerance_generate || style.text_format.tolerance_limits {
-            reasons.push(
-                "DIMTOL/DIMLIM tolerance or limit text is not composed for angular dimensions in \
-                 this build (declared degradation)"
-                    .to_string(),
-            );
         }
     } else if let Some(reason) = style.alternate_unit_degradation() {
         reasons.push(reason);

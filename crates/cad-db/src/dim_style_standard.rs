@@ -385,14 +385,17 @@ impl DimStyle {
             text_style_name,
             text_style,
             text_font,
-            // Text-format subset (`.ymodel` minor 123): tolerances/limits,
-            // alternate units and angular formatting are now consumed by the
-            // synthesis text composition. The sanitisation mirrors the other
-            // resolved fields: positive factors fall back to their pinned
-            // metric defaults, precisions clamp to 0..=8 (DIMADEC -1 stays -1
-            // so "follow DIMDEC" is preserved), and zero-suppression bit fields
-            // are carried verbatim (the decimal bits 4/8 are the implemented
-            // subset).
+            // Text-format subset (`.ymodel` minor 123, extended by minor 126
+            // with DIMTOLJ/DIMFRAC): tolerances/limits, alternate units,
+            // angular formatting, the tolerance-stack vertical alignment and
+            // the fraction format are consumed by the synthesis text
+            // composition. The sanitisation mirrors the other resolved fields:
+            // positive factors fall back to their pinned metric defaults,
+            // precisions clamp to 0..=8 (DIMADEC -1 stays -1 so "follow
+            // DIMDEC" is preserved), DIMTOLJ falls back to 1 and DIMFRAC to 0
+            // outside their official ranges, and zero-suppression bit fields
+            // are carried verbatim (decimal bits 4/8 and feet/inch low bits
+            // 0..=3 are the consumed subset).
             text_format: DimensionTextFormat {
                 text_fraction_scale: positive(self.text_fraction_scale, 1.0),
                 display_alternate_units: self.display_alternate_units,
@@ -420,6 +423,16 @@ impl DimStyle {
                     0.0
                 },
                 tolerance_zero_suppression: self.tolerance_zero_suppression,
+                tolerance_vertical: if (0..=2).contains(&self.tolerance_vertical) {
+                    self.tolerance_vertical
+                } else {
+                    1
+                },
+                fraction_format: if (0..=4).contains(&self.fraction_format) {
+                    self.fraction_format
+                } else {
+                    0
+                },
                 alt_tolerance_decimals: self.alt_tolerance_decimals.clamp(0, 8) as usize,
                 alt_tolerance_zero_suppression: self.alt_tolerance_zero_suppression,
                 angular_unit_format: self.angular_unit_format,

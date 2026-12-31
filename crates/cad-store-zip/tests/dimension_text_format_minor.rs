@@ -133,7 +133,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn a_dimension_with_a_text_format_snapshot_is_minor_one_hundred_twenty_three() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 125);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 126);
     let bytes = write_bytes(&snapshot(true));
     assert_eq!(
         manifest(&bytes)["format"]["minor"],
@@ -201,5 +201,101 @@ fn a_lower_minor_archive_without_the_key_still_opens() {
             .read(&mut source)
             .expect("a lower-minor archive with an ordinary dimension opens");
         assert!(!loaded.snapshot.has_dimension_text_format());
+    }
+}
+
+/// One element payload carrying a `cad:Dimension` whose `style.text_format`
+/// object is the given JSON value (the minor-126 layout keys are sparse inside
+/// it).
+fn payload_with_text_format(text_format: Value) -> Value {
+    json!({
+        "class": "cad:Element",
+        "id": EntityId(1).persistent().raw(),
+        "type_key": "AcDbDimension",
+        "space": {"kind": "model"},
+        "layer": 1,
+        "source_handle": null,
+        "invisible": false,
+        "render_attributes": null,
+        "geometry": {
+            "class": "cad:Dimension",
+            "style": {"text_format": text_format}
+        }
+    })
+}
+
+fn snapshot_with_text_format(text_format: Value) -> DocumentSnapshot {
+    let mut document = empty_snapshot();
+    document.models = vec![ModelRecord {
+        key: ModelKey::ModelSpace,
+        kind: ModelKind::ModelSpace,
+        name: None,
+        owner: None,
+    }];
+    document.shards = vec![ShardSnapshot {
+        model: ModelKey::ModelSpace,
+        shard: Shard(0),
+        elements: vec![ElementSnapshot {
+            id: EntityId(1),
+            payload: payload_with_text_format(text_format),
+        }],
+    }];
+    document
+}
+
+#[test]
+fn a_text_format_layout_key_is_minor_one_hundred_twenty_six() {
+    for key in ["tolerance_vertical", "fraction_format"] {
+        let bytes = write_bytes(&snapshot_with_text_format(json!({key: 0})));
+        assert_eq!(
+            manifest(&bytes)["format"]["minor"],
+            126,
+            "the {key} layout key inside style.text_format must be stamped 126"
+        );
+        let mut source = MemorySource::new(bytes);
+        let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+        assert!(loaded.snapshot.has_dimension_text_format());
+        assert!(loaded.snapshot.has_dimension_text_format_layout());
+    }
+}
+
+#[test]
+fn a_text_format_object_without_the_layout_keys_keeps_the_123_tier() {
+    let bytes = write_bytes(&snapshot_with_text_format(
+        json!({"tolerance_generate": true}),
+    ));
+    assert_eq!(
+        manifest(&bytes)["format"]["minor"],
+        123,
+        "a pre-126 text-format object keeps its exact keys and the minor-123 tier"
+    );
+    let mut source = MemorySource::new(bytes);
+    let loaded = ZipDocumentStore::new().read(&mut source).expect("read");
+    assert!(loaded.snapshot.has_dimension_text_format());
+    assert!(!loaded.snapshot.has_dimension_text_format_layout());
+}
+
+#[test]
+fn a_lower_minor_archive_carrying_a_layout_key_is_refused() {
+    let bytes = write_bytes(&snapshot_with_text_format(json!({"tolerance_vertical": 0})));
+    for minor in [123_u64, 125_u64] {
+        let mut source = MemorySource::new(with_minor(&bytes, minor));
+        let error = ZipDocumentStore::new()
+            .read(&mut source)
+            .expect_err("a pre-126 archive carrying a layout key is refused");
+        assert_eq!(
+            error.marker,
+            cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+            "{error}"
+        );
+        let message = format!("{error}");
+        assert!(
+            message.contains("126"),
+            "the refusal names minor 126: {message}"
+        );
+        assert!(
+            message.contains("tolerance_vertical") || message.contains("fraction_format"),
+            "the refusal names the layout key: {message}"
+        );
     }
 }

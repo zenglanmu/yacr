@@ -340,6 +340,34 @@ impl ObjectReader {
         }
     }
 
+    /// An integer whose **key may be absent** (absent → `default`).
+    ///
+    /// Used for the minor-126 additions to a `cad:Dimension`'s sparse
+    /// `style.text_format` object (`tolerance_vertical`/`fraction_format`): a
+    /// minor-123..=125 text-format object was written before those keys
+    /// existed, and the sparse writer omits each key at its default. A present
+    /// non-integer value is still refused, and the older required fields of the
+    /// object stay mandatory.
+    pub(crate) fn i16_if_present(
+        &mut self,
+        field: &'static str,
+        default: i16,
+    ) -> Result<i16, JsonError> {
+        match self.map.remove(field) {
+            None => Ok(default),
+            Some(value) => {
+                let raw = value.as_i64().ok_or(JsonError::WrongType {
+                    field,
+                    expected: "an integer",
+                })?;
+                i16::try_from(raw).map_err(|_| JsonError::WrongType {
+                    field,
+                    expected: "an i16",
+                })
+            }
+        }
+    }
+
     /// A raw nested value whose **key may be absent** (`None` only when absent).
     ///
     /// The third use of the ADR-0038 D4 exception, extended by ADR-0039 D2 for

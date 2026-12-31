@@ -259,3 +259,57 @@ fn dimstyle_set_current_style_selects_the_text_format_for_new_dimensions() {
     assert_eq!(session.current_dim_style_name(), "Fancy");
     assert_eq!(dimension_text(&mut app, &mut session), "10.0000 ±0.0500");
 }
+
+#[test]
+fn dimstyle_modify_unit_format_fraction_and_tolerance_justification_reach_text() {
+    let (mut app, mut session) = style_app();
+    modify(
+        &mut app,
+        &mut session,
+        &[
+            ("DIMLUNIT", "4"), // architectural
+            ("DIMDEC", "1"),   // 2^1 = 2: half-inch fractions
+            ("DIMZIN", "0"),   // suppress zero feet
+            ("DIMFRAC", "2"),  // not stacked
+            ("DIMTOL", "ON"),
+            ("DIMTP", "0.5"),
+            ("DIMTM", "0.5"),
+            ("DIMTDEC", "1"),
+            ("DIMTZIN", "0"),
+            ("DIMTOLJ", "1"),
+        ],
+    );
+    // A 10-unit linear dimension reads as 10 inches; the symmetric tolerance
+    // value is formatted in the same architectural unit format.
+    assert_eq!(dimension_text(&mut app, &mut session), "10\" ±1/2\"");
+
+    // DIMTOLJ 0 (bottom): the lower deviation shares the nominal's row.
+    modify(
+        &mut app,
+        &mut session,
+        &[("DIMTM", "0.25"), ("DIMTOLJ", "0")],
+    );
+    assert_eq!(
+        dimension_text(&mut app, &mut session),
+        "+1/2\"\n10\" -1/2\""
+    );
+
+    // DIMFRAC 0 selects the horizontal stacked fraction (MTEXT `\S` code).
+    modify(
+        &mut app,
+        &mut session,
+        &[("DIMTOLJ", "1"), ("DIMFRAC", "0")],
+    );
+    assert_eq!(
+        dimension_text(&mut app, &mut session),
+        "10\" +\\S1#2;\"\n-\\S1#2;\""
+    );
+
+    // DIMLUNIT 5 (fractional) drops the feet/inch marks; DIMFRAC 2 is plain.
+    modify(
+        &mut app,
+        &mut session,
+        &[("DIMLUNIT", "5"), ("DIMFRAC", "2")],
+    );
+    assert_eq!(dimension_text(&mut app, &mut session), "10 +1/2\n-1/2");
+}

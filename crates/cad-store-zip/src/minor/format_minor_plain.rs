@@ -510,6 +510,16 @@ pub(crate) const FORMAT_MINOR_DIMENSION_ASSOC: u32 = 124;
 /// so a flat field row keeps its lower minor (72/120); a pre-125 reader
 /// refuses the unknown field key instead of dropping the operands.
 pub(crate) const FORMAT_MINOR_FIELD_NESTED_CHILDREN: u32 = 125;
+/// Tolerance-stack vertical alignment and fraction format inside the
+/// per-dimension text-format snapshot (`tolerance_vertical`/`fraction_format`
+/// in `cad:Dimension.style.text_format`, minor 126): `DIMTOLJ` and `DIMFRAC`,
+/// sparse inside a present `text_format` object and written only when
+/// non-default, so a minor-123..=125 text-format object keeps its exact keys
+/// and lower minor. A pre-126 reader refuses the two unknown keys (or would
+/// drop them and lay the tolerance stack/fraction out differently), so the
+/// read gate refuses a lower-minor archive carrying either key and the writer
+/// stamps any document carrying one at 126.
+pub(crate) const FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT: u32 = 126;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -611,6 +621,8 @@ const _: () = assert!(
 );
 const _: () = assert!(FORMAT_MINOR_DIMENSION_ASSOC == FORMAT_MINOR_DIMENSION_TEXT_FORMAT + 1);
 const _: () = assert!(FORMAT_MINOR_FIELD_NESTED_CHILDREN == FORMAT_MINOR_DIMENSION_ASSOC + 1);
+const _: () =
+    assert!(FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT == FORMAT_MINOR_FIELD_NESTED_CHILDREN + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -656,7 +668,16 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // Nested child fields of a field row are the newest tier (125): a pre-125
+    // DIMTOLJ/DIMFRAC inside the dimension text-format snapshot are the newest
+    // tier (126): a pre-126 reader refuses the unknown
+    // `tolerance_vertical`/`fraction_format` keys inside `style.text_format`
+    // (or would silently drop them and change the text layout), so any
+    // document carrying either key is stamped here. A text-format object with
+    // only the pre-126 fields keeps its minor-123 tier.
+    if snapshot.has_dimension_text_format_layout() {
+        return FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT;
+    }
+    // Nested child fields of a field row are the next tier (125): a pre-125
     // reader refuses the unknown `children` key on a `tables/fields.json`
     // field object, so any document carrying one is stamped here. A flat row
     // omits the key and keeps its lower minor (72/120).

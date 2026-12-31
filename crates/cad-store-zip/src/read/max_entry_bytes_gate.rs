@@ -67,7 +67,16 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
-    // Nested child fields of a field row are the newest tier (125): a pre-125
+    // The tolerance-stack alignment and fraction format inside the dimension
+    // text-format snapshot are the newest tier (126): a pre-126 reader refuses
+    // the unknown `tolerance_vertical`/`fraction_format` keys and would lay the
+    // text out differently if dropped. Checked before the 123 gate because the
+    // keys live inside `style.text_format`.
+    super::dimension_text_format_gate::reject_dimension_text_format_layout_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
+    // Nested child fields of a field row are the next tier (125): a pre-125
     // reader refuses the unknown `children` key on a `tables/fields.json`
     // field object, and dropping it would lose an `AcExpr` formula's operands.
     super::field_nested_children_gate::reject_field_nested_children_below_minor(
