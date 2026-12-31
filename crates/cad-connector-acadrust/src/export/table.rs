@@ -13,8 +13,11 @@
 //!   title and header — plus the margins and the title/header suppression flags)
 //!   and the entity points at it, so the style name, its per-row values and the
 //!   title/header row classification round-trip;
-//! * block content and FIELD references are not representable (the model keeps
-//!   only the first content's text), so they are not written;
+//! * block content and contents after the first are not representable (the
+//!   model keeps only the first content's text), so they are not written; a
+//!   cell that carries a modeled `TableCell` field row is rewritten by the
+//!   field pass into a real field content wrapping the cell's cached text,
+//!   while a FIELD content with no modeled row stays static text;
 //! * the per-cell appearance **is** written: content colour (group 64),
 //!   background fill (63 + 283) and each border edge's colour/lineweight
 //!   (65-69, 275-279), plus the same four fields per `TABLESTYLE` row record

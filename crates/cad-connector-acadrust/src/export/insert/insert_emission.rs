@@ -359,6 +359,11 @@ pub(crate) fn ensure_block_written(
             continue;
         };
         let start = acc.entities.len();
+        // The member's source id rides on the emitted records so the handle the
+        // document assigns below can be recorded for post-passes that address a
+        // block member (a field host on an ATTDEF default, TABLE cell or nested
+        // INSERT attribute). It is consumed here and never reaches the
+        // top-level group handle map.
         if let Err(error) = emit(
             doc,
             child,
@@ -367,12 +372,12 @@ pub(crate) fn ensure_block_written(
             ctx,
             acc,
             stack,
-            None,
+            Some(child.id),
         ) {
             failure = Some(error);
             break;
         }
-        for (_, mut member_entity) in acc.entities.split_off(start) {
+        for (source, mut member_entity) in acc.entities.split_off(start) {
             // An emitted member normally has no owner yet (it is a plain
             // geometric record). A writer that already placed its own output —
             // the DIMENSION content-block children, for example — keeps that
@@ -380,11 +385,14 @@ pub(crate) fn ensure_block_written(
             if member_entity.common().owner_handle.is_null() {
                 member_entity.common_mut().owner_handle = block_handle;
             }
-            doc.add_entity(member_entity).map_err(|error| {
+            let handle = doc.add_entity(member_entity).map_err(|error| {
                 BlockWriteError::Failed(CadError::InvalidInput(format!(
                     "add block member failed: {error}"
                 )))
             })?;
+            if let Some(source) = source {
+                acc.block_member_handles.entry(source).or_insert(handle);
+            }
         }
     }
     stack.pop();
