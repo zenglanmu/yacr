@@ -1,11 +1,14 @@
-//! Round-45 BIM typed line:
-//! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`.
+//! Round-45/47 BIM typed line:
+//! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
+//! [PANEL <thickness>]`.
 //!
-//! Exactly eight finite signed decimals (the same `parse_signed_decimal`
-//! shape `MULLION`/`MULLIONH` use: no exponent, no bare `.`/`5.`); there is
-//! no name token. The host owns the coordinate/positive-size bounds
-//! (`curtaingrid.x/y/z/size`), the payload shape (`curtaingrid.payload`) and
-//! the frame cap (`curtaingrid.count`).
+//! Exactly eight finite signed decimals, optionally followed by the
+//! case-insensitive `PANEL` keyword and one finite signed decimal thickness
+//! (the same `parse_signed_decimal` shape `MULLION`/`MULLIONH` use: no
+//! exponent, no bare `.`/`5.`); there is no name token. The host owns the
+//! coordinate/positive-size bounds (`curtaingrid.x/y/z/size`), the positive
+//! panel thickness bound (`curtaingrid.panel`), the payload shape
+//! (`curtaingrid.payload`) and the frame cap (`curtaingrid.count`).
 
 #![allow(unused_imports, unused_macros)]
 use super::super::super::*;
@@ -41,6 +44,7 @@ fn curtaingrid(
     spacing: f64,
     mullion: f64,
     depth: f64,
+    panel: Option<f64>,
 ) -> ArchCommand {
     ArchCommand::CurtainGrid(CurtainGridInput {
         x,
@@ -51,6 +55,7 @@ fn curtaingrid(
         spacing,
         mullion,
         depth,
+        panel,
     })
 }
 
@@ -133,7 +138,7 @@ fn curtaingrid_parser_builds_the_exact_payload() {
             parse_curtaingrid_argument("1 2 3 4 5 6 7 8", "CURTAINGRID 1 2 3 4 5 6 7 8")
                 .expect("ints")
         ),
-        curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+        curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, None)
     );
     assert_eq!(
         architecture(
@@ -143,7 +148,7 @@ fn curtaingrid_parser_builds_the_exact_payload() {
             )
             .expect("signed decimals")
         ),
-        curtaingrid(-1.5, 2.25, -0.5, 3.75, 0.5, 1.25, 0.05, 0.1)
+        curtaingrid(-1.5, 2.25, -0.5, 3.75, 0.5, 1.25, 0.05, 0.1, None)
     );
     assert_eq!(
         architecture(
@@ -154,7 +159,15 @@ fn curtaingrid_parser_builds_the_exact_payload() {
             .expect("extent bounds pass through to the host")
         ),
         curtaingrid(
-            1000000.0, -1000000.0, 0.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0
+            1000000.0,
+            -1000000.0,
+            0.0,
+            1000000.0,
+            1000000.0,
+            1000000.0,
+            1000000.0,
+            1000000.0,
+            None,
         )
     );
     assert_eq!(
@@ -165,7 +178,7 @@ fn curtaingrid_parser_builds_the_exact_payload() {
             )
             .expect("surrounding/run whitespace is ignored")
         ),
-        curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+        curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, None)
     );
 }
 
@@ -181,15 +194,135 @@ fn curtaingrid_parser_passes_semantic_bounds_to_the_host() {
             )
             .expect("coordinate bound is the host's")
         ),
-        curtaingrid(1000001.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+        curtaingrid(1000001.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, None)
     );
     assert_eq!(
         architecture(
             parse_curtaingrid_argument("1 2 3 0 -1 6 -2 8", "CURTAINGRID 1 2 3 0 -1 6 -2 8")
                 .expect("negative sizes are the host's")
         ),
-        curtaingrid(1.0, 2.0, 3.0, 0.0, -1.0, 6.0, -2.0, 8.0)
+        curtaingrid(1.0, 2.0, 3.0, 0.0, -1.0, 6.0, -2.0, 8.0, None)
     );
+}
+
+#[test]
+fn curtaingrid_parser_accepts_optional_panel_thickness() {
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 PANEL 0.05",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05"
+            )
+            .expect("integer panel thickness")
+        ),
+        curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, Some(0.05))
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "-1.5 +2.25 -0.5 3.75 0.5 0.1 0.05 0.1 PANEL 12",
+                "CURTAINGRID -1.5 +2.25 -0.5 3.75 0.5 0.1 0.05 0.1 PANEL 12"
+            )
+            .expect("integer thickness")
+        ),
+        curtaingrid(-1.5, 2.25, -0.5, 3.75, 0.5, 0.1, 0.05, 0.1, Some(12.0))
+    );
+    for keyword in ["PANEL", "panel", "Panel", "pAnEl"] {
+        let argument = format!("1 2 3 4 5 6 7 8 {keyword} 0.025");
+        let text = format!("CURTAINGRID {argument}");
+        assert_eq!(
+            architecture(
+                parse_curtaingrid_argument(&argument, &text)
+                    .unwrap_or_else(|reason| panic!("{keyword}: {reason}"))
+            ),
+            curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, Some(0.025)),
+            "{keyword} is ASCII case-insensitive"
+        );
+    }
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "  1   2  3   4  5   6  7   8   PANEL   0.05  ",
+                "CURTAINGRID   1   2  3   4  5   6  7   8   PANEL   0.05  "
+            )
+            .expect("surrounding/run whitespace is ignored")
+        ),
+        curtaingrid(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, Some(0.05))
+    );
+}
+
+#[test]
+fn curtaingrid_parser_passes_panel_thickness_to_the_host() {
+    // The positive-thickness bound (`curtaingrid.panel`) is a host refusal:
+    // zero/negative tokens keep their signed-decimal shape and pass through.
+    for (thickness, expected) in [("0", 0.0), ("-1.5", -1.5), ("+0.25", 0.25)] {
+        let argument = format!("1 2 3 4 5 6 7 8 PANEL {thickness}");
+        let text = format!("CURTAINGRID {argument}");
+        assert_eq!(
+            architecture(
+                parse_curtaingrid_argument(&argument, &text)
+                    .unwrap_or_else(|reason| panic!("{thickness}: {reason}"))
+            ),
+            curtaingrid(
+                1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, Some(expected)
+            ),
+            "{thickness}"
+        );
+    }
+}
+
+#[test]
+fn curtaingrid_parser_refuses_malformed_panel_suffix_by_name() {
+    for (argument, text) in [
+        ("1 2 3 4 5 6 7 8 PANEL", "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL"),
+        (
+            "1 2 3 4 5 6 7 8 PANEL 0.05 0.1",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 0.1",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 PANEL 0.1",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL PANEL",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL PANEL",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL x",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL x",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL 1e3",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 1e3",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL .5",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL .5",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL 5.",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 5.",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL Infinity",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL Infinity",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 BANEL 0.05",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 BANEL 0.05",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 9 PANEL",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 9 PANEL",
+        ),
+        (
+            "1 2 3 4 5 6 7 8 PANEL 0.05\u{0000}",
+            "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05\u{0000}",
+        ),
+    ] {
+        let reason = refusal(parse_curtaingrid_argument(argument, text), argument);
+        assert!(reason.starts_with("curtaingrid.payload"), "{reason}");
+    }
 }
 
 #[test]

@@ -83,20 +83,24 @@ pub(crate) fn parse_mullion_h_argument(
 }
 
 /// Parse one `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion>
-/// <depth>` line.
+/// <depth> [PANEL <thickness>]` line.
 ///
-/// Exactly eight signed decimals are expected: a missing token, a non-numeric
-/// token or any extra token reports `curtaingrid.payload`. The host owns the
-/// coordinate/positive-size bounds (`curtaingrid.x/y/z/size`) and the frame
-/// cap (`curtaingrid.count`); there is no name token.
+/// Exactly eight signed decimals, followed optionally by the ASCII
+/// case-insensitive `PANEL` keyword and one signed decimal thickness. A
+/// missing token, a non-numeric token, a `PANEL` without a value, a second
+/// keyword or any other extra token reports `curtaingrid.payload`. The host
+/// owns the coordinate/positive-size bounds (`curtaingrid.x/y/z/size`), the
+/// positive thickness bound (`curtaingrid.panel`) and the frame cap
+/// (`curtaingrid.count`), so a zero/negative thickness token is passed through
+/// as `panel: Some(value)`; there is no name token.
 pub(crate) fn parse_curtaingrid_argument(
     argument: &str,
     text: &str,
 ) -> Result<CommandPayload, String> {
     let parts: Vec<&str> = argument.split_whitespace().collect();
-    if parts.len() != 8 {
+    if parts.len() != 8 && parts.len() != 10 {
         return Err(format!(
-            "curtaingrid.payload: CURTAINGRID takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth>; got {text}"
+            "curtaingrid.payload: CURTAINGRID takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth> [PANEL <thickness>]; got {text}"
         ));
     }
     let mut values = [0.0f64; 8];
@@ -109,6 +113,24 @@ pub(crate) fn parse_curtaingrid_argument(
             )
         })?;
     }
+    let panel = if parts.len() == 10 {
+        if !parts[8].eq_ignore_ascii_case("PANEL") {
+            return Err(format!(
+                "curtaingrid.payload: expected PANEL after the eighth value, got: {}",
+                parts[8]
+            ));
+        }
+        Some(
+            super::super::commands::parse_signed_decimal(parts[9]).ok_or_else(|| {
+                format!(
+                    "curtaingrid.payload: panel thickness is not a number: {}",
+                    parts[9]
+                )
+            })?,
+        )
+    } else {
+        None
+    };
     Ok(CommandPayload::Architecture(ArchCommand::CurtainGrid(
         CurtainGridInput {
             x: values[0],
@@ -119,6 +141,7 @@ pub(crate) fn parse_curtaingrid_argument(
             spacing: values[5],
             mullion: values[6],
             depth: values[7],
+            panel,
         },
     )))
 }
@@ -143,7 +166,7 @@ impl super::super::CadSession {
     }
 
     /// Apply one typed `CURTAINGRID <x> <y> <z> <width> <height> <spacing>
-    /// <mullion> <depth>` line.
+    /// <mullion> <depth> [PANEL <thickness>]` line.
     pub(crate) fn curtaingrid_argument(&self, argument: &str, text: &str) -> Result<(), String> {
         match parse_curtaingrid_argument(argument, text) {
             Ok(payload) => {

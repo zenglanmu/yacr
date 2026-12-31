@@ -576,16 +576,23 @@ export function isMullionHArgument(argument: string): boolean {
 }
 
 /**
- * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`:
- * exactly eight finite signed decimals with no optional name (the host
- * auto-names every frame). Raw control characters, missing/extra tokens and a
- * non-decimal token are refused locally; the coordinate/positive-size bounds
- * and the frame cap stay the host's (`curtaingrid.x/y/z/size/count`).
+ * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
+ * [PANEL <thickness>]`: eight finite signed decimals, optionally followed by
+ * the ASCII case-insensitive `PANEL` keyword and one finite positive decimal
+ * thickness (an explicit `+` sign is admitted; zero, negative, exponent, bare
+ * `.`/`5.` and non-decimal tokens are refused locally). There is no name
+ * token (the host auto-names every frame). Raw control characters,
+ * missing/extra tokens, a missing `PANEL` value and a second keyword are
+ * refused locally; the coordinate/positive-size bounds and the frame cap stay
+ * the host's (`curtaingrid.x/y/z/size/panel/count`).
  */
 export function isCurtainGridArgument(argument: string): boolean {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
   const parts = tokens(argument);
-  if (parts.length !== 8) return false;
-  return parts.every(isSignedDecimal);
+  if (parts.length !== 8 && parts.length !== 10) return false;
+  if (!parts.slice(0, 8).every(isSignedDecimal)) return false;
+  if (parts.length === 8) return true;
+  if (parts[8].toUpperCase() !== 'PANEL') return false;
+  return isSignedDecimal(parts[9]) && Number(parts[9]) > 0;
 }
 export { isDashParametersArgument, isLayoutArgument, isLinetypeArgument, isMlineArgument, isTableExportArgument, linetypeCreateCarriesDescription, parseVportsGrid, splitQuotedTokens } from "./split-quoted.ts";

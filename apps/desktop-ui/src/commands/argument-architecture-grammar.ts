@@ -151,9 +151,11 @@
 // * `MULLION <x> <y> <z> <height> <width> <depth> [name...]` (six finite
 //   signed decimals plus an optional `1..=64`-character name without control
 //   characters; the host owns the coordinate/size bounds)
-// * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`
-//   (exactly eight finite signed decimals with no name; the host owns the
-//   coordinate/size bounds and the frame cap)
+// * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
+//   [PANEL <thickness>]` (eight finite signed decimals plus an optional
+//   case-insensitive `PANEL` keyword and one finite positive decimal
+//   thickness; no name; the host owns the coordinate/size/panel bounds and
+//   the frame cap)
 import { isSignedDecimal, tokens } from './argument-clip-grammar.ts';
 import {
   isAssemblyArgument,
