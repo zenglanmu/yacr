@@ -138,7 +138,6 @@ export function isBalloonStackArgument(argument: string): boolean {
   }
   return true;
 }
-
 /**
  * `DATUMFEATURE <letter> <x> <y> [LEADER <tx> <ty>]`: one or two ASCII
  * uppercase letters/digits, two finite paper coordinates and an optional
@@ -155,7 +154,6 @@ export function isDatumFeatureArgument(argument: string): boolean {
   if (parts[3].toUpperCase() !== 'LEADER') return false;
   return parts.slice(4, 6).every(isFiniteDecimal);
 }
-
 /**
  * `GEOMTOL <x> <y> [LEADER <tx> <ty>] <text>`: two finite paper coordinates
  * and a non-empty text tail (spaces allowed). A leading `LEADER` with two
@@ -175,7 +173,6 @@ export function isGeomTolArgument(argument: string): boolean {
   }
   return tail.join(' ').trim().length > 0;
 }
-
 /**
  * `SURFACEFINISH <x> <y> [LEADER <tx> <ty>] <text>`: two finite paper
  * coordinates and a non-empty text tail (spaces allowed). A leading `LEADER`
@@ -195,7 +192,6 @@ export function isSurfaceFinishArgument(argument: string): boolean {
   }
   return tail.join(' ').trim().length > 0;
 }
-
 /**
  * `HOLECALLOUT <x> <y> [LEADER <tx> <ty>] <text>`: two finite paper
  * coordinates and a non-empty text tail (spaces allowed). A leading `LEADER`
@@ -215,9 +211,7 @@ export function isHoleCalloutArgument(argument: string): boolean {
   }
   return tail.join(' ').trim().length > 0;
 }
-
 const REVISION_CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
-
 /**
  * `REVISION ADD <description> [DATE <token>] [APPROVED <token>]` /
  * `REVISION DELETE <label>` / `REVISION CLEAR`: mirrors
@@ -262,7 +256,6 @@ export function isRevisionArgument(argument: string): boolean {
   if (action === 'CLEAR') return rest === '';
   return false;
 }
-
 /**
  * The decimal shape Rust's `f64` parser accepts here, without the hexadecimal
  * and whitespace forms JS `Number()` would also allow. Range is the host's.
@@ -271,7 +264,6 @@ function isFiniteDecimal(text: string): boolean {
   return /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(text)
     && Number.isFinite(Number(text));
 }
-
 /**
  * The single design-table CSV path tail shared by `DESIGNTABLEEXPORT` and
  * `DESIGNTABLEIMPORT`: the whole trimmed argument, non-empty, without control
@@ -284,7 +276,6 @@ export function isDesignTablePathArgument(argument: string): boolean {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(path)) return false;
   return path.toLowerCase().endsWith('.csv');
 }
-
 /**
  * The `LOADFAMILY <path.rfa|rft>` path tail: the whole trimmed argument,
  * non-empty, without control characters and ending in `.rfa` or `.rft`
@@ -298,7 +289,6 @@ export function isLoadFamilyPathArgument(argument: string): boolean {
   const lower = path.toLowerCase();
   return lower.endsWith('.rfa') || lower.endsWith('.rft');
 }
-
 /**
  * The `LOADFAMILYGEOM <path.rfa|rvt>` path tail: the whole trimmed argument,
  * non-empty, without control characters and ending in `.rfa` or `.rvt`
@@ -312,7 +302,6 @@ export function isLoadFamilyGeomPathArgument(argument: string): boolean {
   const lower = path.toLowerCase();
   return lower.endsWith('.rfa') || lower.endsWith('.rvt');
 }
-
 /**
  * The `LOADFAMILYTYPE <path.rfa|rft> <type-name>` grammar: the path ends at
  * the first whitespace boundary where the preceding text ends in `.rfa`/`.rft`
@@ -329,7 +318,6 @@ export function isLoadFamilyTypeArgument(argument: string): boolean {
   }
   return false;
 }
-
 /**
  * The `LINKIFC <path.ifc>` / `LINKIFCMODEL <path.ifc>` path tail: the whole
  * trimmed argument, non-empty, without control characters and ending in

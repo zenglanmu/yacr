@@ -253,10 +253,7 @@ fn the_line_parsers_refuse_malformed_lines_by_name() {
         ("1.5 wide 0.2", "CURTAINBYFACE 1.5 wide 0.2"),
         ("1.5 0.1 deep", "CURTAINBYFACE 1.5 0.1 deep"),
         ("1.5 0.1 0.2 PANEL", "CURTAINBYFACE 1.5 0.1 0.2 PANEL"),
-        (
-            "1.5 0.1 0.2 panel",
-            "CURTAINBYFACE 1.5 0.1 0.2 panel",
-        ),
+        ("1.5 0.1 0.2 panel", "CURTAINBYFACE 1.5 0.1 0.2 panel"),
         (
             "1.5 0.1 0.2 PANEL Curtain",
             "CURTAINBYFACE 1.5 0.1 0.2 PANEL Curtain",
