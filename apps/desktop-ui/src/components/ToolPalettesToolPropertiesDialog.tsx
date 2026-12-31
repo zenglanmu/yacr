@@ -40,7 +40,7 @@ export function ToolPalettesToolPropertiesDialog({
   const { t } = useI18n();
   const shell = useShell();
   const closeRef = useRef<HTMLButtonElement | null>(null);
-  const loading = Boolean(shell.status?.loading);
+  const loading = shell.status?.loading === true;
   const hasDocument = Boolean(shell.status?.documentLabel) && !loading;
   const model = toolPropertiesModel(shell.status, toolName, hasDocument);
   const absent = t('toolpalettes.view.none');
@@ -57,20 +57,35 @@ export function ToolPalettesToolPropertiesDialog({
       initialFocus={closeRef}
       onClose={onClose}
       footer={
-        <Button ref={closeRef} variant="solid" size="sm" onClick={onClose}>
+        <Button
+          ref={closeRef}
+          variant="solid"
+          size="sm"
+          title={t('toolpalettes.tool_properties.close_button')}
+          onClick={onClose}
+        >
           {t('toolpalettes.tool_properties.close_button')}
         </Button>
       }
     >
       <div className="tool-palettes-dialog__field">
-        <span className="tool-palettes-dialog__label">{t('toolpalettes.tool_properties.image')}</span>
+        <span className="tool-palettes-dialog__label" title={t('toolpalettes.tool_properties.image')}>
+          {t('toolpalettes.tool_properties.image')}
+        </span>
         <div className="tool-palettes-dialog__image" title={pendingTitle} data-pending="true">
           <Icon name="copy" size={24} />
         </div>
       </div>
 
-      <div className="tool-palettes-dialog__field">
-        <label className="tool-palettes-dialog__label" htmlFor="tool-palettes-tool-name">
+      <div
+        className="tool-palettes-dialog__field"
+        title={t('toolpalettes.tool_properties.read_only')}
+      >
+        <label
+          className="tool-palettes-dialog__label"
+          htmlFor="tool-palettes-tool-name"
+          title={t('toolpalettes.tool_properties.name')}
+        >
           {t('toolpalettes.tool_properties.name')}
         </label>
         <input
@@ -78,13 +93,17 @@ export function ToolPalettesToolPropertiesDialog({
           className="tool-palettes-dialog__control"
           readOnly
           aria-readonly="true"
-          title={t('toolpalettes.tool_properties.read_only')}
+          title={nameText}
           value={nameText}
         />
       </div>
 
       <div className="tool-palettes-dialog__field">
-        <label className="tool-palettes-dialog__label" htmlFor="tool-palettes-tool-description">
+        <label
+          className="tool-palettes-dialog__label"
+          htmlFor="tool-palettes-tool-description"
+          title={t('toolpalettes.tool_properties.description')}
+        >
           {t('toolpalettes.tool_properties.description')}
         </label>
         <input
@@ -99,23 +118,33 @@ export function ToolPalettesToolPropertiesDialog({
       </div>
 
       <div className="tool-palettes-dialog__group" role="group" aria-label={t('toolpalettes.tool_properties.general')}>
-        <p className="tool-palettes-dialog__group-title">{t('toolpalettes.tool_properties.general')}</p>
+        <p className="tool-palettes-dialog__group-title" title={t('toolpalettes.tool_properties.general')}>
+          {t('toolpalettes.tool_properties.general')}
+        </p>
         <div className="tool-palettes-dialog__prop">
-          <span>{t('toolpalettes.tool_properties.color')}</span>
-          <span>{colorText}</span>
+          <span title={t('toolpalettes.tool_properties.color')}>
+            {t('toolpalettes.tool_properties.color')}
+          </span>
+          <span title={colorText}>{colorText}</span>
         </div>
         <div className="tool-palettes-dialog__prop">
-          <span>{t('toolpalettes.tool_properties.layer')}</span>
+          <span title={t('toolpalettes.tool_properties.layer')}>
+            {t('toolpalettes.tool_properties.layer')}
+          </span>
           <span title={pendingTitle} data-pending="true">{absent}</span>
         </div>
         <div className="tool-palettes-dialog__prop">
-          <span>{t('toolpalettes.tool_properties.linetype')}</span>
-          <span>{linetypeText}</span>
+          <span title={t('toolpalettes.tool_properties.linetype')}>
+            {t('toolpalettes.tool_properties.linetype')}
+          </span>
+          <span title={linetypeText}>{linetypeText}</span>
         </div>
       </div>
 
       {model.hasDocument ? null : (
-        <p className="tool-palettes-dialog__note">{t('toolpalettes.tool_properties.no_document')}</p>
+        <p className="tool-palettes-dialog__note" role="status">
+          {t(loading ? 'field.loading' : 'toolpalettes.tool_properties.no_document')}
+        </p>
       )}
     </ToolPalettesDialogShell>
   );
