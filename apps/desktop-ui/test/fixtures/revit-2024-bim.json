@@ -121,6 +121,7 @@
     "bim.load_family",
     "bim.assembly",
     "bim.mullion",
+    "bim.curtaingrid",
     "bim.phasing",
     "bim.project_info",
     "bim.worksets",

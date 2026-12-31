@@ -285,7 +285,7 @@ test('the mullion panel, tray and Massing row reference copy keys that resolve',
   assert.ok(fixture.tray.includes('bim.mullion'), 'fixture tray keeps the mullion panel');
 });
 
-test('the Massing tab width is unchanged by the mullion row', async () => {
+test('the Massing tab width includes the mullion and curtain-grid rows', async () => {
   const tab = BIM_RIBBON_TABS.find(entry => entry.id === 'bim.massing');
   assert.ok(tab);
   const panels = offeredPanels(tab.panels, true);
@@ -294,7 +294,7 @@ test('the Massing tab width is unchanged by the mullion row', async () => {
   const en = await readCatalog('en');
   for (const [locale, catalog] of [['zh-CN', zh], ['en', en]]) {
     const { total } = panelsWidth(panels, catalog, metrics);
-    const expected = locale === 'zh-CN' ? 677.5 : 692.0;
+    const expected = locale === 'zh-CN' ? 783.5 : 798.0;
     assert.ok(
       Math.abs(total - expected) <= 0.05,
       `${locale} Massing width moved: ${total}px (expected ${expected}px)`,

@@ -128,6 +128,9 @@ export const PANEL_ACTIONS: Readonly<Record<string, () => void>> = Object.freeze
   // The BIM Massing & Site > Model by Face mullion row: show the tray and open
   // the mullion tools panel, which dispatches `MULLION ...`.
   mullion: () => focusTrayPanel('bim.mullion'),
+  // The BIM Massing & Site > Model by Face curtain-grid row: show the tray and
+  // open the curtain-grid panel, which dispatches `CURTAINGRID ...`.
+  curtainGrid: () => focusTrayPanel('bim.curtaingrid'),
   // The BIM Manage > Project Settings datum-and-scope row: show the tray and
   // open the datum tools panel, which dispatches `PROJECTBASEPOINT`,
   // `SURVEYPOINT`, `SCOPEBOX`, `SECTIONBOX` and `SCOPECROP`.

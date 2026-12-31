@@ -66,7 +66,7 @@ const EXPECTED_TOTALS = {
   'bim.insert': { zh: 823.3, en: 861.6 },
   'bim.annotate': { zh: 1145.0, en: 1181.0 },
   'bim.analyze': { zh: 562.3, en: 576.6 },
-  'bim.massing': { zh: 677.5, en: 692.0 },
+  'bim.massing': { zh: 783.5, en: 798.0 },
   'bim.collaborate': { zh: 542.0, en: 556.6 },
   'bim.view': { zh: 1511.0, en: 1549.6 },
   'bim.addins': { zh: 96.0, en: 96.0 },
