@@ -84,11 +84,11 @@ test('curtain grid coordinates and sizes follow the shared decimal and extent co
   }
 });
 
-test('the panel exposes the eight contracted fields in command order', () => {
-  assert.equal(CURTAIN_GRID_FIELDS.length, 8);
+test('the panel exposes the nine contracted fields in command order', () => {
+  assert.equal(CURTAIN_GRID_FIELDS.length, 9);
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.key),
-    ['x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth'],
+    ['x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth', 'panel'],
   );
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.labelKey),
@@ -101,6 +101,7 @@ test('the panel exposes the eight contracted fields in command order', () => {
       'bim.curtaingrid.spacing',
       'bim.mullion.title',
       'bim.mullion.depth',
+      'bim.curtaingrid.panel',
     ],
   );
   assert.deepEqual(
@@ -114,17 +115,34 @@ test('the panel exposes the eight contracted fields in command order', () => {
       'positive-length',
       'positive-length',
       'positive-length',
+      'positive-length',
     ],
+  );
+  assert.deepEqual(
+    CURTAIN_GRID_FIELDS.map(field => field.optional === true),
+    [false, false, false, false, false, false, false, false, true],
+    'only the trailing panel field is optional',
   );
   const x = CURTAIN_GRID_FIELDS[0];
   const width = CURTAIN_GRID_FIELDS[3];
+  const panel = CURTAIN_GRID_FIELDS[8];
   assert.equal(curtainGridFieldValid(x, '-12.5'), true);
   assert.equal(curtainGridFieldValid(x, '1000000.0001'), false);
   assert.equal(curtainGridFieldValid(width, '0.0001'), true);
   assert.equal(curtainGridFieldValid(width, '0'), false);
+  assert.equal(panel.key, 'panel');
+  assert.equal(panel.labelKey, 'bim.curtaingrid.panel');
+  assert.equal(panel.kind, 'positive-length');
+  assert.equal(panel.optional, true);
+  assert.equal(curtainGridFieldValid(panel, ''), true, 'a blank optional panel is valid');
+  assert.equal(curtainGridFieldValid(panel, '   '), true, 'a blank optional panel is valid');
+  assert.equal(curtainGridFieldValid(panel, ' 0.05 '), true);
+  for (const bad of ['0', '-0', '-1', 'NaN', 'Infinity', '1e3', 'abc', '1000000.0001']) {
+    assert.equal(curtainGridFieldValid(panel, bad), false, `panel=${bad}`);
+  }
 });
 
-test('curtain grid emits CURTAINGRID x y z width height spacing mullion depth', () => {
+test('curtain grid emits CURTAINGRID x y z width height spacing mullion depth with an optional PANEL tail', () => {
   assert.equal(
     curtainGridCommand(VALID),
     'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1',
@@ -153,6 +171,53 @@ test('curtain grid emits CURTAINGRID x y z width height spacing mullion depth', 
     'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1',
     'no name parameter is emitted',
   );
+  for (const blank of [undefined, '', '   ', ' \t ']) {
+    assert.equal(
+      curtainGridCommand({ ...VALID, panel: blank }),
+      'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1',
+      `a blank panel ${JSON.stringify(blank)} keeps the historical command verbatim`,
+    );
+  }
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.05' }),
+    'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1 PANEL 0.05',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: ' 0.05 ' }),
+    'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1 PANEL 0.05',
+    'the panel token is trimmed, not quoted',
+  );
+  assert.equal(
+    curtainGridCommand({
+      x: '-0', y: '+0', z: '0', width: '1', height: '2', spacing: '3', mullion: '4', depth: '5',
+      panel: ' 1000000 ',
+    }),
+    'CURTAINGRID -0 +0 0 1 2 3 4 5 PANEL 1000000',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.0001' }),
+    'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1 PANEL 0.0001',
+  );
+  for (const bad of [
+    '0', '-0', '+0', '-1', '-0.05', 'NaN', 'Infinity', '-Infinity', '∞', '1e3', '.5', '1.',
+    'abc', '1 2', '0x10', '1,5', '1000000.0001', '-1000000.0001', '9'.repeat(400),
+  ]) {
+    assert.equal(
+      curtainGridCommand({ ...VALID, panel: bad }),
+      null,
+      `panel=${JSON.stringify(bad)}`,
+    );
+  }
+  for (const bad of BAD_DECIMALS.filter(token => token.trim() !== '')) {
+    assert.equal(
+      curtainGridCommand({ ...VALID, panel: bad }),
+      null,
+      `panel=${JSON.stringify(bad)}`,
+    );
+  }
+  for (const bad of NEGATIVE_SIZES) {
+    assert.equal(curtainGridCommand({ ...VALID, panel: bad }), null, `panel=${bad}`);
+  }
   for (const field of ['x', 'y', 'z']) {
     for (const bad of BAD_DECIMALS) {
       assert.equal(
@@ -190,14 +255,34 @@ test('curtain grid emits CURTAINGRID x y z width height spacing mullion depth', 
 
 test('the curtain grid group stays quiet when empty and reports the shared invalid key', () => {
   const empty = {
-    x: '', y: '', z: '', width: '', height: '', spacing: '', mullion: '', depth: '',
+    x: '', y: '', z: '', width: '', height: '', spacing: '', mullion: '', depth: '', panel: '',
   };
   assert.equal(curtainGridInputError(empty), null);
   assert.equal(curtainGridInputError({}), null);
   assert.equal(curtainGridInputError({ ...empty, x: '   ' }), null);
+  assert.equal(curtainGridInputError({ ...empty, panel: '   ' }), null, 'blank panel stays quiet');
   assert.equal(curtainGridInputError({ ...empty, x: '1' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
   assert.equal(curtainGridInputError({ ...empty, spacing: '600' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...empty, panel: '0' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...empty, panel: '-1' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...empty, panel: 'NaN' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...empty, panel: 'Infinity' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...empty, panel: '1e3' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(
+    curtainGridInputError({ ...empty, panel: '1000000.0001' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+  );
+  assert.equal(
+    curtainGridInputError({ ...empty, panel: '0.05' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+    'a panel without the required fields reports invalid',
+  );
   assert.equal(curtainGridInputError(VALID), null);
+  assert.equal(curtainGridInputError({ ...VALID, panel: '' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, panel: '   ' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, panel: '0.05' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, panel: '0' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...VALID, panel: 'NaN' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
   assert.equal(curtainGridInputError({ ...VALID, spacing: '0' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
   assert.equal(curtainGridInputError({ ...VALID, mullion: 'NaN' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
   assert.equal(
@@ -231,7 +316,7 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.match(source, /t\('bim\.curtaingrid\.invalid'\)/);
   assert.match(source, /t\('bim\.curtaingrid\.hint'\)/);
   assert.match(source, /t\('bim\.curtaingrid\.create'\)/);
-  // The eight fields render through the model's ordered descriptor list.
+  // The nine fields render through the model's ordered descriptor list.
   assert.match(source, /CURTAIN_GRID_FIELDS\.map\(field => \(/);
   assert.match(source, /key=\{field\.key\}/);
   assert.match(source, /value=\{values\[field\.key\]\}/);
@@ -243,6 +328,10 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   );
   assert.match(source, /inputMode="decimal"/);
   assert.match(source, /type="text"/);
+  assert.match(source, /panel: ''/, 'the panel state starts blank');
+  assert.equal(CURTAIN_GRID_FIELDS.length, 9, 'the map renders nine inputs');
+  assert.equal(CURTAIN_GRID_FIELDS.at(-1)?.key, 'panel', 'the optional input follows depth');
+  assert.match(source, /bim-curtaingrid__input/, 'the optional input keeps the shared class');
   // One create button gates on the built command and the one dispatch call.
   const buttons = source.match(/<button\b[^>]*>/g) ?? [];
   assert.equal(buttons.length, 1, 'one create button');
@@ -278,6 +367,9 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.ok(model.includes("'bim.curtaingrid.invalid'"));
   assert.ok(model.includes('CURTAIN_GRID_TOOLS_INVALID_KEY'));
   assert.ok(model.includes("'bim.curtaingrid.spacing'"));
+  assert.ok(model.includes("'bim.curtaingrid.panel'"));
+  assert.ok(model.includes('panel?: string'), 'the panel field is optional in the input type');
+  assert.ok(model.includes("PANEL ${panel}"), 'the PANEL tail is only built for a non-blank panel');
   for (const key of [
     'bim.mullion.x',
     'bim.mullion.y',
@@ -305,6 +397,7 @@ test('the panel dispatches through useShell and keeps the contracted source shap
     'bim.curtaingrid.create',
     'bim.curtaingrid.hint',
     'bim.curtaingrid.invalid',
+    'bim.curtaingrid.panel',
     'bim.curtaingrid.spacing',
   ]);
 });
