@@ -316,6 +316,11 @@ pub(crate) fn rebuild_dimension(
         text_override,
     )?
     .with_text_h_align(h_align);
+    // R60: a text/style/override edit changes no definition point, so the
+    // jog / break line decorations stay valid; carry them through the
+    // re-synthesis.
+    let rebuilt =
+        rebuilt.with_line_decorations(dimension.jog().cloned(), dimension.breaks().to_vec())?;
     // R58: a dimension edit changes text placement/style/override, not the
     // source association: keep the bounded record through the re-synthesis.
     rebuilt.with_associativity(dimension.assoc().cloned())

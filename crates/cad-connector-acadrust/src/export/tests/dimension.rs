@@ -15,6 +15,7 @@ pub(crate) use fixture_bytes::{
     aligned_definition, angular_definition, blockless_dimensions_round_trip_as_dimensions,
     dimension_content_block_matches_display, dimension_export_report_declares_its_shape,
     dimension_group_70, dimension_records, dimensions, fixture_bytes,
+    jog_and_break_dimension_export_names_the_dropped_records,
     negative_z_normal_reports_the_group_210_drop,
     qcad_angular_dimensions_round_trip_with_radian_group_42, rounded_definition, style_values,
 };

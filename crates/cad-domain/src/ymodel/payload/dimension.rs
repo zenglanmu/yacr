@@ -19,9 +19,9 @@ use crate::dimension::DisplaySource;
 use crate::ymodel::id::IdKind;
 use crate::ymodel::json::{self, ObjectReader};
 use crate::{
-    DimensionAssocAnchor, DimensionAssociativity, DimensionDefinition, DimensionGeometry,
-    DimensionKind, DimensionPoints, DimensionStyleValues, DimensionTextFormat, EntityId,
-    SemanticGeometry, StyleId,
+    DimensionAssocAnchor, DimensionAssociativity, DimensionBreak, DimensionBreakTarget,
+    DimensionDefinition, DimensionGeometry, DimensionJog, DimensionKind, DimensionPoints,
+    DimensionStyleValues, DimensionTextFormat, EntityId, SemanticGeometry, StyleId,
 };
 
 // ---------------------------------------------------------------------------
@@ -58,7 +58,82 @@ pub(super) fn encode_dimension(dimension: &DimensionGeometry) -> Value {
     if let Some(assoc) = dimension.assoc() {
         entries.push(("assoc", encode_assoc(assoc)));
     }
+    // Minor 127: the optional line decorations are sparse keys too. A dimension
+    // without a jog or breaks keeps the exact pre-127 field set.
+    if let Some(jog) = dimension.jog() {
+        entries.push(("jog", encode_jog(jog)));
+    }
+    if !dimension.breaks().is_empty() {
+        entries.push(("breaks", encode_breaks(dimension.breaks())));
+    }
     object("cad:Dimension", entries)
+}
+
+/// Encode the `DIMJOGLINE` jog as
+/// `{"position": <point>, "height": <f64>}`.
+fn encode_jog(jog: &DimensionJog) -> Value {
+    fields(vec![
+        ("position", json::encode_point3(jog.position())),
+        ("height", json::encode_f64(jog.height())),
+    ])
+}
+
+/// Decode a minor-127 `jog` object. Strict: both keys are required, unknown keys
+/// are refused and the value must be finite with a positive height.
+fn decode_jog(value: &Value) -> Result<DimensionJog, PayloadError> {
+    let mut reader = ObjectReader::new(value, "cad:Dimension.jog")?;
+    let position = reader.point3("position")?;
+    let height = reader.f64("height")?;
+    reader.finish()?;
+    DimensionJog::new(position, height)
+        .map_err(|error| PayloadError::new(format!("cad:Dimension.jog: {error}")))
+}
+
+/// Encode the `DIMBREAK` gaps as an array of
+/// `{"target": "<token>", "start": <point>, "end": <point>}`.
+fn encode_breaks(breaks: &[DimensionBreak]) -> Value {
+    Value::Array(
+        breaks
+            .iter()
+            .map(|gap| {
+                fields(vec![
+                    ("target", Value::String(gap.target().token().to_string())),
+                    ("start", json::encode_point3(gap.start())),
+                    ("end", json::encode_point3(gap.end())),
+                ])
+            })
+            .collect(),
+    )
+}
+
+/// Decode a minor-127 `breaks` array. Strict: every row has the three keys,
+/// unknown keys or target tokens are refused and each gap must have a positive
+/// finite length; the caller then validates kind/overlap through
+/// `validate_line_decorations`.
+fn decode_breaks(value: &Value) -> Result<Vec<DimensionBreak>, PayloadError> {
+    let Value::Array(items) = value else {
+        return Err(PayloadError::new(
+            "cad:Dimension.breaks: expected an array".to_string(),
+        ));
+    };
+    let mut breaks = Vec::with_capacity(items.len());
+    for item in items {
+        let mut reader = ObjectReader::new(item, "cad:Dimension.breaks[]")?;
+        let token = reader.string("target")?;
+        let target = DimensionBreakTarget::from_token(&token).ok_or_else(|| {
+            PayloadError::new(format!(
+                "cad:Dimension.breaks[].target: unknown break target {token:?}"
+            ))
+        })?;
+        let start = reader.point3("start")?;
+        let end = reader.point3("end")?;
+        reader.finish()?;
+        breaks.push(
+            DimensionBreak::new(target, start, end)
+                .map_err(|error| PayloadError::new(format!("cad:Dimension.breaks[]: {error}")))?,
+        );
+    }
+    Ok(breaks)
 }
 
 /// Encode the recorded association as
@@ -102,7 +177,27 @@ pub(super) fn decode_dimension(value: &Value) -> Result<SemanticGeometry, Payloa
         None | Some(Value::Null) => None,
         Some(value) => Some(decode_assoc(&value)?),
     };
+    // Minor 127: absent/null means no jog / no breaks. A present value is strict
+    // and validated against the dimension subtype (linear/aligned only, no
+    // overlapping gaps on one target line).
+    let jog: Option<DimensionJog> = match reader.raw_if_present("jog") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(decode_jog(&value)?),
+    };
+    let breaks: Vec<DimensionBreak> = match reader.raw_if_present("breaks") {
+        None | Some(Value::Null) => Vec::new(),
+        Some(value) => decode_breaks(&value)?,
+    };
     reader.finish()?;
+    crate::dimension::validate_line_decorations(definition.kind, jog.as_ref(), &breaks)
+        .map_err(|error| PayloadError::new(format!("cad:Dimension: {error}")))?;
+    if source == DisplaySource::Picture && (jog.is_some() || !breaks.is_empty()) {
+        return Err(PayloadError::new(
+            "cad:Dimension: a picture-display dimension has no synthesized dimension line to jog or \
+             break"
+                .to_string(),
+        ));
+    }
     let geometry = DimensionGeometry::from_persisted(
         definition,
         style_name,
@@ -113,6 +208,8 @@ pub(super) fn decode_dimension(value: &Value) -> Result<SemanticGeometry, Payloa
         text_h_align,
         source,
         None,
+        jog,
+        breaks,
     );
     let geometry = match assoc {
         Some(assoc) => geometry

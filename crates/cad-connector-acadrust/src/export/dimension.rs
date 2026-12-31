@@ -199,6 +199,46 @@ pub(super) fn emit_dimension(
         "non-associative: no ACAD_DIMASSOC is written".to_string()
     };
 
+    // R60: the `DIMJOGLINE` jog / `DIMBREAK` gap records are `.ymodel`-only.
+    // DXF/DWG have no jog-line / dimension-break record written by this build,
+    // so each decoration is named as dropped on the report; the generated
+    // content block still carries the drawn (jogged / split) display segments,
+    // so the visual geometry survives but a re-import has no decoration record.
+    let jog_line = if let Some(jog) = dimension.jog() {
+        acc.notes.push(super::report::ExportDiagnostic {
+            object,
+            code: "export.dimension.jog_dropped".into(),
+            outcome: super::report::ExportOutcome::Note,
+            message: format!(
+                "DIMJOGLINE jog record (position {}, {}, {}; height {}) dropped: no jog-line \
+                 record is written, so a re-import has no jog; the generated content block still \
+                 contains the drawn jog segments",
+                jog.position().x,
+                jog.position().y,
+                jog.position().z,
+                jog.height()
+            ),
+        });
+        "DIMJOGLINE jog record dropped: no jog-line record is written".to_string()
+    } else {
+        "no jog line record".to_string()
+    };
+    let break_line = if dimension.breaks().is_empty() {
+        "no break records".to_string()
+    } else {
+        let count = dimension.breaks().len();
+        acc.notes.push(super::report::ExportDiagnostic {
+            object,
+            code: "export.dimension.break_dropped".into(),
+            outcome: super::report::ExportOutcome::Note,
+            message: format!(
+                "{count} DIMBREAK gap record(s) dropped: no dimension-break record is written, \
+                 so a re-import has no breaks; the generated content block still contains the \
+                 split display lines"
+            ),
+        });
+        format!("{count} DIMBREAK gap record(s) dropped: no dimension-break record is written")
+    };
     let mut conversion = vec![
         format!(
             "content block '{block_name}' generated (the reference format requires a DIMENSION's \
@@ -218,6 +258,8 @@ pub(super) fn emit_dimension(
             _ => "group 42 measurement written explicitly".to_string(),
         },
         association_line,
+        jog_line,
+        break_line,
         "group 51/52 (horizontal direction / oblique angle) dropped (not modelled)".to_string(),
         "group 71/72 (text attachment / line spacing) written as the fixed writer defaults"
             .to_string(),

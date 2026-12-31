@@ -191,22 +191,58 @@ fn dimregen_without_associations_is_a_named_noop_and_dimdisassociate_needs_a_sel
 }
 
 #[test]
-fn dimjogline_and_dimbreak_name_the_missing_domain_field() {
+fn dimjogline_and_dimbreak_are_real_writes_with_named_refusals() {
     let (mut app, mut session) = dimension_edit_app();
     select(&mut session, &[DIM_A]);
-    let before = revision(&app);
+    let before = stored(&app, DIM_A);
+    let undo_before = undo_depth(&app);
 
-    let error = execute(
+    // DIMJOGLINE ADD projects the typed point onto DIM_A's dimension line
+    // (x 0..10 at y = -5) and records the jog.
+    let out = execute(
         &mut app,
         &mut session,
         CommandId::DimJogLine,
         jog_payload(DimJogLineCommand::Add { x: 1.0, y: 2.0 }),
     )
-    .unwrap_err();
-    let text = format!("{error}");
-    assert!(text.contains("dimjogline.unsupported"), "{text}");
-    assert!(text.contains("no jog field"), "{text}");
+    .unwrap();
+    assert!(
+        out.diagnostics
+            .iter()
+            .any(|d| d.code == "dimjogline.applied"),
+        "{:?}",
+        out.diagnostics
+    );
+    let jogged = stored(&app, DIM_A);
+    assert!(jogged.jog().is_some());
+    assert_eq!(jogged.measurement(), before.measurement());
+    assert_eq!(undo_depth(&app), undo_before + 1);
 
+    // DIMJOGLINE REMOVE clears the record.
+    execute(
+        &mut app,
+        &mut session,
+        CommandId::DimJogLine,
+        jog_payload(DimJogLineCommand::Remove),
+    )
+    .unwrap();
+    assert!(stored(&app, DIM_A).jog().is_none());
+
+    // Neither command ever deletes or trims the dimension entity.
+    match &stored(&app, DIM_A).definition().points {
+        DimensionPoints::Linear {
+            first,
+            second,
+            dimension_line,
+        } => {
+            assert_eq!(*first, point(0.0, 0.0));
+            assert_eq!(*second, point(10.0, 0.0));
+            assert_eq!(*dimension_line, point(5.0, -5.0));
+        }
+        other => panic!("expected Linear points, got {other:?}"),
+    }
+
+    // A bare DIMJOGLINE has no typed option.
     let error = execute(
         &mut app,
         &mut session,
@@ -219,34 +255,17 @@ fn dimjogline_and_dimbreak_name_the_missing_domain_field() {
         "{error}"
     );
 
-    let error = execute(
+    // DIMBREAK with only the dimension selected removes every break; none to
+    // remove is the named no-op.
+    let out = execute(
         &mut app,
         &mut session,
         CommandId::DimBreak,
         CommandPayload::None,
     )
-    .unwrap_err();
-    assert!(
-        format!("{error}").contains("dimbreak.unsupported"),
-        "{error}"
-    );
-
-    assert_eq!(revision(&app), before);
-    assert_eq!(undo_depth(&app), 0);
-    // The dimension is still exactly where it was: DIMBREAK never trims it.
-    let dimension = stored(&app, DIM_A);
-    match &dimension.definition().points {
-        DimensionPoints::Linear {
-            first,
-            second,
-            dimension_line,
-        } => {
-            assert_eq!(*first, point(0.0, 0.0));
-            assert_eq!(*second, point(10.0, 0.0));
-            assert_eq!(*dimension_line, point(5.0, -5.0));
-        }
-        other => panic!("expected Linear points, got {other:?}"),
-    }
+    .unwrap();
+    assert_eq!(out.diagnostics[0].code, "dimbreak.unchanged");
+    assert!(out.changes.is_none());
 }
 
 #[test]

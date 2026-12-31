@@ -56,14 +56,17 @@ impl CommandId {
                 // The 2026-11-07 dimension-edit batch: these write entity rows.
                 // R59: DIMREGEN rebuilds associated dimensions and
                 // DIMDISASSOCIATE clears their records (both one transaction /
-                // one undo step), so they are Work-only as well. DIMSTYLE's
-                // reports and the DIMJOGLINE/DIMBREAK capability refusals never
-                // write, so they stay Viewer-legal.
+                // one undo step), so they are Work-only as well. R60:
+                // DIMJOGLINE and DIMBREAK record line decorations on the
+                // dimension entity (jog / break gaps), so they write too;
+                // DIMSTYLE's read-only reports stay Viewer-legal.
                 | Self::DimTextEdit
                 | Self::DimEdit
                 | Self::DimOverride
                 | Self::DimRegen
                 | Self::DimDisassociate
+                | Self::DimJogLine
+                | Self::DimBreak
                 | Self::QDim
                 // The 2026-11-07 annotation batch: the leader/text/hatch forms
                 // write entity rows, and GROUP/UNGROUP/GROUPEDIT now write the

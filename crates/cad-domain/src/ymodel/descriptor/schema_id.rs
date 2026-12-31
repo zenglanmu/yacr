@@ -114,6 +114,15 @@ pub enum FieldKind {
     /// writer omits the key on a non-associative dimension, so a pre-124 reader
     /// sees the exact pre-124 object.
     DimensionAssoc,
+    /// `Option<DimensionJog>` (absent or the minor-127 `DIMJOGLINE` jog record:
+    /// position on the dimension line + symbol height). The writer omits the key
+    /// when there is no jog, so a pre-127 reader sees the exact earlier object.
+    DimensionJog,
+    /// `Vec<DimensionBreak>` (absent when empty or the minor-127 `DIMBREAK` gap
+    /// list: target line + world-space gap endpoints). The writer omits the key
+    /// when there are no breaks, so a pre-127 reader sees the exact earlier
+    /// object.
+    DimensionBreaks,
     /// `Vec<HatchLoop>` (boundary loops in hatch-plane 2D).
     HatchLoops,
     /// `HatchPlane` (OCS normal + elevation).

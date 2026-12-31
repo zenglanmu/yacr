@@ -520,6 +520,14 @@ pub(crate) const FORMAT_MINOR_FIELD_NESTED_CHILDREN: u32 = 125;
 /// read gate refuses a lower-minor archive carrying either key and the writer
 /// stamps any document carrying one at 126.
 pub(crate) const FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT: u32 = 126;
+/// The `DIMJOGLINE` jog and `DIMBREAK` gap records on a `cad:Dimension` payload
+/// (`jog` / `breaks`, minor 127): each key is written only when the dimension
+/// carries that decoration, so an ordinary dimension keeps its exact earlier
+/// payload and lower minor. A pre-127 reader refuses the unknown keys (or would
+/// drop the jog/gaps from the display), so the read gate refuses a lower-minor
+/// archive carrying either key and the writer stamps any document carrying one
+/// at 127.
+pub(crate) const FORMAT_MINOR_DIMENSION_JOG_BREAK: u32 = 127;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -623,6 +631,8 @@ const _: () = assert!(FORMAT_MINOR_DIMENSION_ASSOC == FORMAT_MINOR_DIMENSION_TEX
 const _: () = assert!(FORMAT_MINOR_FIELD_NESTED_CHILDREN == FORMAT_MINOR_DIMENSION_ASSOC + 1);
 const _: () =
     assert!(FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT == FORMAT_MINOR_FIELD_NESTED_CHILDREN + 1);
+const _: () =
+    assert!(FORMAT_MINOR_DIMENSION_JOG_BREAK == FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -668,7 +678,15 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
-    // DIMTOLJ/DIMFRAC inside the dimension text-format snapshot are the newest
+    // The `DIMJOGLINE` jog / `DIMBREAK` break records on a `cad:Dimension`
+    // payload are the newest tier (127): a pre-127 reader refuses the unknown
+    // `jog`/`breaks` keys (or would drop the jog/gaps), so any document carrying
+    // one is stamped here. A dimension without decorations keeps its lower
+    // minor.
+    if snapshot.has_dimension_line_decorations() {
+        return FORMAT_MINOR_DIMENSION_JOG_BREAK;
+    }
+    // DIMTOLJ/DIMFRAC inside the dimension text-format snapshot are the next
     // tier (126): a pre-126 reader refuses the unknown
     // `tolerance_vertical`/`fraction_format` keys inside `style.text_format`
     // (or would silently drop them and change the text layout), so any

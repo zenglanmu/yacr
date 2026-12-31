@@ -101,6 +101,10 @@ fn field_kind_spelling(kind: FieldKind) -> String {
         // Minor 124: the bounded associative-dimension record on
         // `cad:Dimension`; the nested shape is `cad-domain`'s payload codec.
         FieldKind::DimensionAssoc => "dimension_assoc",
+        // Minor 127: the `DIMJOGLINE` jog / `DIMBREAK` gap records on
+        // `cad:Dimension`; the nested shapes are `cad-domain`'s payload codec.
+        FieldKind::DimensionJog => "dimension_jog",
+        FieldKind::DimensionBreaks => "dimension_breaks",
         FieldKind::HatchLoops => "hatch_loops",
         FieldKind::HatchPlane => "hatch_plane",
         FieldKind::HatchStyle => "hatch_style",

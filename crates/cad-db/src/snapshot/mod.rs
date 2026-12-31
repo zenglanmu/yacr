@@ -69,6 +69,7 @@ mod current_plot_style_tier;
 mod dim_style_tier;
 mod dimension_arc_jog_tier;
 mod dimension_assoc_tier;
+mod dimension_jog_break_tier;
 mod dimension_text_format_tier;
 mod drawing_revisions_tier;
 mod drawing_view_rotations_tier;

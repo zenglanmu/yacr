@@ -76,8 +76,9 @@ pub use view::{
 #[cfg(test)]
 mod dimension_tests;
 pub use dimension::{
-    DimensionAssocAnchor, DimensionAssociativity, DimensionDefinition, DimensionGeometry,
-    DimensionKind, DimensionPoints, DimensionStyleValues, DimensionTextFormat,
+    DimensionAssocAnchor, DimensionAssociativity, DimensionBreak, DimensionBreakTarget,
+    DimensionDefinition, DimensionGeometry, DimensionJog, DimensionKind, DimensionPoints,
+    DimensionStyleValues, DimensionTextFormat, DIMBREAK_GAP_WIDTH,
 };
 pub use dimension_synthesis::{
     angular_lines_synthesis, angular_synthesis, arrowhead, format_measurement, line_between,

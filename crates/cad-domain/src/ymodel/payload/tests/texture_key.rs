@@ -62,6 +62,14 @@ pub(crate) fn assert_keys_match(type_key: &str, value: &Value) {
     if type_key == "cad:Dimension" && !object.contains_key("assoc") {
         expected.remove("assoc");
     }
+    // Minor 127: `cad:Dimension.jog`/`breaks` are omitted when there is no jog
+    // / no break, so an ordinary dimension keeps the pre-127 field set.
+    if type_key == "cad:Dimension" && !object.contains_key("jog") {
+        expected.remove("jog");
+    }
+    if type_key == "cad:Dimension" && !object.contains_key("breaks") {
+        expected.remove("breaks");
+    }
     // Minor 116: `cad:AttributeDefinition.single_line_value` is omitted when
     // None, so an attribute with no separate single-line value keeps its
     // earlier payload.
@@ -266,6 +274,8 @@ pub(crate) fn nested_alternatives_round_trip() {
         TextAlignH::Left,
         DisplaySource::Synthesized,
         None,
+        None,
+        Vec::new(),
     );
     assert_round_trips(&SemanticGeometry::Dimension(Box::new(radial)));
 

@@ -20,8 +20,8 @@
 //! reach them without widening them to `pub`.
 
 use super::{
-    DimensionAssociativity, DimensionDefinition, DimensionGeometry, DimensionStyleValues,
-    DisplaySource,
+    DimensionAssociativity, DimensionBreak, DimensionDefinition, DimensionGeometry, DimensionJog,
+    DimensionStyleValues, DisplaySource,
 };
 use crate::{SemanticGeometry, TextAlignH};
 
@@ -41,6 +41,8 @@ impl DimensionGeometry {
         text_h_align: TextAlignH,
         source: DisplaySource,
         assoc: Option<DimensionAssociativity>,
+        jog: Option<DimensionJog>,
+        breaks: Vec<DimensionBreak>,
     ) -> Self {
         DimensionGeometry {
             definition,
@@ -52,6 +54,8 @@ impl DimensionGeometry {
             text_h_align,
             source,
             assoc,
+            jog,
+            breaks,
         }
     }
 

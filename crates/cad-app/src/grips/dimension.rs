@@ -426,6 +426,12 @@ pub(super) fn apply_dimension(
             "the mutated definition has no synthesizable display (degenerate points)",
         )
     })?;
+    // R60: dragging a definition point keeps the jog / break records when they
+    // still fit the mutated dimension line/extension lines; a record that no
+    // longer fits refuses the grip drag by name rather than being dropped.
+    let rebuilt = rebuilt
+        .with_line_decorations(dimension.jog().cloned(), dimension.breaks().to_vec())
+        .map_err(|error| dimension_inconsistent(&format!("{error}")))?;
     // R58: dragging a dimension's own definition point is a direct dimension
     // edit; keep the bounded association record (the next source edit
     // re-derives the geometry from the source).

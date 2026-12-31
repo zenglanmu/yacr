@@ -173,6 +173,11 @@ pub const CLASSES: &[ClassDescriptor] = &[
             // Minor 124: appended last and omitted when non-associative, so a
             // pre-124 reader sees the exact eight-field object it models.
             field("assoc", FieldKind::DimensionAssoc),
+            // Minor 127: appended after `assoc` and omitted when there is no
+            // jog / no break, so a dimension without decorations keeps its
+            // exact earlier object.
+            field("jog", FieldKind::DimensionJog),
+            field("breaks", FieldKind::DimensionBreaks),
         ],
     },
     ClassDescriptor {

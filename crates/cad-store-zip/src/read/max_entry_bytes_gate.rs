@@ -67,8 +67,16 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // The dimension line decorations (`jog`/`breaks` on a `cad:Dimension`
+    // payload) are the newest tier (127): a pre-127 reader refuses the unknown
+    // keys and would drop the jog symbol / break gaps if kept. Refuse first so
+    // any pre-127 archive carrying either key reports the minor-127 tier.
+    super::dimension_jog_break_gate::reject_dimension_jog_break_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // The tolerance-stack alignment and fraction format inside the dimension
-    // text-format snapshot are the newest tier (126): a pre-126 reader refuses
+    // text-format snapshot are the next tier (126): a pre-126 reader refuses
     // the unknown `tolerance_vertical`/`fraction_format` keys and would lay the
     // text out differently if dropped. Checked before the 123 gate because the
     // keys live inside `style.text_format`.

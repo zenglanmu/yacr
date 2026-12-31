@@ -694,4 +694,16 @@
 /// carrying only the pre-126 fields keeps its exact keys and the minor-123
 /// tier; a pre-126 reader refuses the unknown keys, so the read gate refuses a
 /// lower-minor archive carrying either key as `unsupported_minor`.
-pub const FORMAT_MINOR: u32 = 126;
+///
+/// `127` adds the optional `jog` and `breaks` line-decoration records on a
+/// `cad:Dimension` payload: `jog` is the `DIMJOGLINE` symbol
+/// (`{"position": <point>, "height": <f64>}`, omitted when there is no jog) and
+/// `breaks` is the `DIMBREAK` gap list
+/// (`[{"target": "dimension_line"|"extension_line_1"|"extension_line_2",
+/// "start": <point>, "end": <point>}, ...]`, omitted when empty). The writer
+/// emits each key only when the dimension actually carries that decoration, so
+/// an ordinary dimension (and every earlier archive) keeps its exact pre-127
+/// payload and lower minor; a pre-127 reader would refuse the unknown keys, so
+/// the read gate refuses a lower-minor archive carrying either as
+/// `unsupported_minor`.
+pub const FORMAT_MINOR: u32 = 127;

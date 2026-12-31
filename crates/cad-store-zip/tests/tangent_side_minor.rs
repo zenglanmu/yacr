@@ -131,7 +131,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn tangent_side_rows_are_minor_ninety_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 126);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 127);
     let bytes = write_bytes(&snapshot(Some(vec![
         tangent_side_row(1.0),
         tangent_side_row(-1.0),

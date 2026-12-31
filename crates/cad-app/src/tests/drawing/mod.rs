@@ -433,6 +433,7 @@ mod dimension_chain;
 mod dimension_edit;
 mod dimension_edit_override;
 mod dimension_extra;
+mod dimension_jog_break;
 mod dimension_qdim;
 mod dimension_radial;
 mod dimension_reassoc;

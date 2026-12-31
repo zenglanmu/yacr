@@ -1045,6 +1045,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   偏差/极限/换算为纯文本多行近似（非右对齐堆叠分数、无 DIMTOLJ 垂直对正）；用户文字覆盖时公差/极限/换算不附加。`docs/validation-dim-text-format-r58.md`。
   **Round 59 续**：`DIMTOLJ`/`DIMFRAC` 进入快照（minor **126** 稀疏键 `tolerance_vertical`/`fraction_format`）并消费；`DIMLUNIT 1..=5`/`DIMALTU 1..=7` 实现；
   `DIMZIN`/`DIMALTZ`/`DIMTZIN` 低 2 位英尺英寸模式用于英尺英寸格式；角度公差/极限合成；见 `docs/validation-dim-text-format-r59.md`。
+  **Round 60**：`DIMJOGLINE`/`DIMBREAK` 由具名拒绝改为有界真实写（`cad:Dimension.jog`/`breaks`，`.ymodel` minor **127** 稀疏键）；`DIMJOGLINE` 在尺寸线上加折弯符号，`DIMBREAK` 按交叉对象记录固定宽 1.0 断口并在显示行断开；测量/文字不变、Work-only、静态；见 `docs/validation-dim-jog-break-r60.md`。
 - **SPLINEDIT（typed 选项子集）**：`SPLINEDIT MOVE <index> <x> <y> [z]`（闭合样条重合端拒绝，先 OPEN；无位移具名空操作）、`ADD <index> [x y [z]]`（Boehm 精确节点插入；
   给坐标时显式放置新点）、`DELETE <index>`（闭合拒绝；点数 < degree+1/参数域塌缩拒绝）、`CLOSE`/`OPEN`（clamped 规则；OPEN 裁闭合跨）、`REVERSE`（控制点/权重/knot 反转同曲线）、
   `WEIGHT <index> <w>`（w>0，限于有理样条）；`ELEVATE` 在 **R59** 实现精确升阶（见下），`FIT ...` 仍 `splinedit.unsupported` 具名拒绝；裸命令 `splinedit.argument`；仅模型空间顶层单个 `AcDbSpline`（纸面/块成员按名拒绝）；
@@ -1519,8 +1520,7 @@ feature 集相交、且经过源码核对的变更：
 
 #### 2026-11-07 标注编辑批次（10 条）
 
-> **重要**：`DIMJOGLINE`/`DIMBREAK` 与 `DIMSTYLE SET` 在域/数据库中没有可写字段或 post-import
-> 写 API，因此只有参数校验 + 稳定具名拒绝；其余命令是真实读写路径。
+> **重要**：R60 起 `DIMJOGLINE`/`DIMBREAK` 不再是具名拒绝：域新增 `cad:Dimension.jog`/`breaks` 记录（`.ymodel` minor **127**），两命令执行有界真实写（各一条事务/一步撤销、Work-only）；`DIMSTYLE SET` 是会话当前样式写入；其余命令是真实读写路径。
 
 | 命令 | 状态 | 结果 | 显式未实现 / 有意偏离 |
 |---|---|---|---|
@@ -1532,8 +1532,8 @@ feature 集相交、且经过源码核对的变更：
 | `DIMREGEN` | **完整实现（R59 改为真实写）** | payload-free（Work-only）；对当前文档所有带 `assoc` 的维度按当前源 CIRCLE/ARC 用 `rebound_to_source` 重建定义/显示/测量，一条事务/一步撤销；逐维度 `dim.rebuilt` + 汇总 `dim.regen`（重建/丢失/未变计数）；源缺失/失效仅清 `assoc`、保留旧几何/文字（`dim.association_lost`）；无关联 `dimregen.none`、全部已最新 `dimregen.unchanged`（不改图/不升修订/无历史） | 无交互 Select objects；完整对象关联图/反应器仍属全局范围 | 写实体行（源派生几何或清关联记录），一条事务/一步撤销 |
 | `DIMDISASSOCIATE` | **完整实现（R59 改为真实写）** | payload-free（Work-only）；当前选择为输入；对每个带 `assoc` 的选中维度仅清除关联记录（几何/文字/样式/图层/显示逐字不变），一条事务/一步撤销（`dimdisassociate.applied` + `dimdisassociate.cleared`）；非关联维度跳过并 `dimdisassociate.not_associative`；空选择 `dimdisassociate.selection` 拒绝；无可清 `dimdisassociate.unchanged` 不建事务 | 无交互 Select objects；完整对象关联图/反应器仍属全局范围 | 写实体行（清关联记录），一条事务/一步撤销 |
 | `QDIM` | 部分实现 | v1 仅直线 `LINE`：每条线创建一个 `DimensionKind::Aligned`（端点距离，尺寸线按 `DIMDLI` 偏移），一条事务/一步撤销 | 圆/弧/点/多段线等按名拒绝；无径向/坐标 QDIM、无位置提示/点输入 |
-| `DIMJOGLINE` | 部分实现 | `ADD`/`REMOVE` 语法校验后按 `dimjogline.unsupported` 拒绝 | 域无 jog 字段/存储；不伪造折线 |
-| `DIMBREAK` | 部分实现 | 按 `dimbreak.unsupported` 拒绝 | 无标注线打断记录；绝不删除/裁剪标注本身 |
+| `DIMJOGLINE` | **部分实现（R60 改为有界真实写）** | 恰一个线性/对齐标注；`ADD <x> <y>` 投影到尺寸线（超出 `dimjogline.outside`）记录 `cad:Dimension.jog`（位置 + 高度 = 样式 `DIMASZ`，非正回退 1.0），显示在尺寸线上加抬高折弯符号；`REMOVE` 清除；重复 ADD 覆盖（相同为 `dimjogline.unchanged` 无事务）；一条事务/一步撤销（`dimjogline.applied`）；测量/文字不变；Work-only；`.ymodel` minor 127 | 只支持线性/对齐（其它 `dimjogline.unsupported_kind`）；图片显示 `dimjogline.picture`；不伪造交互提示；DXF/DWG 无 jog 记录（`export.dimension.jog_dropped`，content block 保留绘制折弯段）；静态 |
+| `DIMBREAK` | **部分实现（R60 改为有界真实写）** | payload-free（Work-only）；恰一个线性/对齐标注 + 0/多个同空间交叉 LINE/POLYLINE/ARC/CIRCLE；按 XY 交点记录固定宽 1.0 断口（`cad:Dimension.breaks`，target + 世界端点），显示行在断口处真实断开；一条事务/一步撤销（`dimbreak.applied`）；仅选标注=移除全部断口（`dimbreak.removed`，无则 `dimbreak.unchanged`）；测量/文字不变；`.ymodel` minor 127 | 无交点/不支持对象/跨空间/非线对齐/图片显示按名拒绝零写入（`dimbreak.no_intersection`/`unsupported_object`/`space`/`unsupported_kind`/`picture`）；新断口覆盖同目标重叠旧断口、保留不相交旧断口；静态（交叉对象移动不自动更新）；DXF/DWG 无 break 记录（`export.dimension.break_dropped`）；绝不删除/裁剪标注本身 |
 
 > **证据边界**：以上 10 条只有 Rust 契约测试与前端纯函数/结构测试；**没有** GUI、像素、真实 GPU、
 > 真机或 vendor-AutoCAD 证据。dim-batch 的前端测试在主仓库合并后运行通过；worktree 内因缺
