@@ -70,6 +70,15 @@ export interface InputSearchOptionsDialogProps {
   readonly onClose: () => void;
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 export function InputSearchOptionsDialog({ preferences, onApply, onClose }: InputSearchOptionsDialogProps) {
   const { t } = useI18n();
   const [autoComplete, setAutoComplete] = useState(preferences.autoComplete);
@@ -77,12 +86,13 @@ export function InputSearchOptionsDialog({ preferences, onApply, onClose }: Inpu
   const [delayText, setDelayText] = useState(String(preferences.suggestionDelayMs));
   const [error, setError] = useState<string | null>(null);
   const firstControlRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
 
   // Initial focus on the first live control; restore whatever had focus when
   // the dialog closes (the command line then focuses its input explicitly).
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    firstControlRef.current?.focus?.({ preventScroll: true });
+    (firstControlRef.current ?? dialogRef.current)?.focus?.({ preventScroll: true });
     return () => {
       if (previous && document.contains(previous)) {
         try {
@@ -94,15 +104,42 @@ export function InputSearchOptionsDialog({ preferences, onApply, onClose }: Inpu
     };
   }, []);
 
-  // Escape closes the dialog, never a tool behind it: capture phase stops the
-  // shell's own Escape branch for the same press. An IME owns its Escape.
+  // Escape closes the dialog and Tab stays inside it, never a tool behind it:
+  // capture phase stops the shell's own Escape branch for the same press. An
+  // IME owns its Escape.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return;
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const node = dialogRef.current;
+      if (!node) return;
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        node.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && node.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        event.stopPropagation();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        event.stopPropagation();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
@@ -127,10 +164,13 @@ export function InputSearchOptionsDialog({ preferences, onApply, onClose }: Inpu
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
+        ref={dialogRef}
         className="input-search"
         role="dialog"
         aria-modal="true"
         aria-labelledby="input-search-heading"
+        aria-describedby="input-search-notes"
+        tabIndex={-1}
         data-testid="input-search-options"
       >
         <header className="input-search__head">
@@ -283,7 +323,7 @@ export function InputSearchOptionsDialog({ preferences, onApply, onClose }: Inpu
             </div>
           </div>
         </div>
-        <div className="input-search__notes">
+        <div className="input-search__notes" id="input-search-notes">
           <p className="input-search__note">{t('input_search.local_note')}</p>
           <p className="input-search__pending-note" data-pending="true">{t('input_search.pending_note')}</p>
         </div>

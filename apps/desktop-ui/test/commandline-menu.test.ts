@@ -69,13 +69,14 @@ test('Input Search Options dialog has the official fields and real vs pending wi
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('aria-labelledby="input-search-heading"'));
-  assert.ok(dialog.includes("event.key !== 'Escape'"));
+  assert.ok(dialog.includes("event.key === 'Escape'"));
+  assert.ok(dialog.includes("event.key !== 'Tab'"));
   assert.ok(dialog.includes('onPointerDown'));
   // Focus: the first live control takes focus on open and the previously
   // focused element (the command input, focused before the surface opens) gets
   // it back on close via the recorded activeElement.
   assert.ok(dialog.includes('document.activeElement'));
-  assert.ok(dialog.includes('firstControlRef.current?.focus?.({ preventScroll: true })'));
+  assert.ok(dialog.includes('(firstControlRef.current ?? dialogRef.current)?.focus?.({ preventScroll: true })'));
   assert.ok(dialog.includes('document.contains(previous)'));
   assert.ok(dialog.includes('previous.focus({ preventScroll: true })'));
   // Title and groups/labels from both catalogs.
