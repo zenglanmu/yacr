@@ -63,9 +63,13 @@ test('the WebKit gesture sequence reports incremental pinch scales at the gestur
   element.emit('gestureend', gesture('gestureend', 30, 40, 2.25));
   assert.equal(prevented, 5);
   const pinches = inputs.filter(input => input.kind === 'pinch');
+  // One gesture is one bracketed run: begin on the first committed sample,
+  // update on the next, and one terminal end frame at `gestureend` (which
+  // carries no camera movement: dx/dy 0, scale 1).
   assert.deepEqual(pinches, [
-    { kind: 'pinch', x: 10, y: 20, dx: 0, dy: 0, scale: 1.5 },
-    { kind: 'pinch', x: 30, y: 40, dx: 0, dy: 0, scale: 1.5 },
+    { kind: 'pinch', x: 10, y: 20, dx: 0, dy: 0, scale: 1.5, phase: 'begin' },
+    { kind: 'pinch', x: 30, y: 40, dx: 0, dy: 0, scale: 1.5, phase: 'update' },
+    { kind: 'pinch', x: 30, y: 40, dx: 0, dy: 0, scale: 1, phase: 'end' },
   ]);
   binding.dispose();
 });
@@ -98,14 +102,42 @@ test('a ctrl+wheel during or just after a WebKit gesture is dropped, still cance
   // The 500 ms tail keeps the echo out even when its wheel lands right after
   // `gestureend` (the two signals have no ordering guarantee).
   element.emit('gestureend', gesture('gestureend', 10, 20, 1.5));
+  // The gesture's terminal end frame (scale 1) closes the history segment; it
+  // is not a zoom sample.
+  assert.deepEqual(pinchScales(), [1.5, 1]);
   const after = ctrlWheel();
   element.emit('wheel', after);
   assert.equal(after.prevented, 1);
-  assert.deepEqual(pinchScales(), [1.5]);
+  assert.deepEqual(pinchScales(), [1.5, 1]);
   // A plain wheel inside the guard window is not a pinch echo: unchanged.
   element.emit('wheel', { clientX: 4, clientY: 5, deltaX: 0, deltaY: 3, deltaMode: 0, ctrlKey: false, preventDefault() {} });
   assert.deepEqual(inputs.at(-1), { kind: 'wheel', x: 4, y: 5, dx: 0, dy: 3 });
   binding.dispose();
+});
+
+test('a ctrl+wheel pinch burst is one begin/update run closed by the silence timer', () => {
+  const { env, element } = mockEnvironment();
+  const inputs = [];
+  const binding = bindProbeInput(element, { canStart: () => true, push: input => { inputs.push(input); return true; } }, env);
+  const ctrlWheel = deltaY => {
+    element.emit('wheel', { clientX: 4, clientY: 5, deltaX: 0, deltaY, deltaMode: 0, ctrlKey: true, preventDefault() {} });
+  };
+  ctrlWheel(-100);
+  ctrlWheel(-60);
+  const pinches = inputs.filter(input => input.kind === 'pinch');
+  assert.deepEqual(pinches.map(input => input.phase), ['begin', 'update']);
+  assert.equal(inputs.filter(input => input.kind === 'pinch' && input.phase === 'end').length, 0,
+    'no end while samples keep arriving');
+  env.runTimers();
+  const ends = inputs.filter(input => input.kind === 'pinch' && input.phase === 'end');
+  assert.equal(ends.length, 1, 'the silence timer closes the segment once');
+  assert.deepEqual(ends[0], { kind: 'pinch', x: 4, y: 5, dx: 0, dy: 0, scale: 1, phase: 'end' });
+  // A later burst is a fresh gesture with its own begin.
+  ctrlWheel(-40);
+  assert.equal(inputs.at(-1).kind, 'pinch');
+  assert.equal(inputs.at(-1).phase, 'begin');
+  binding.dispose();
+  assert.equal(inputs.filter(input => input.kind === 'pinch' && input.phase === 'end').length, 2);
 });
 
 test('dispose removes the gesture listeners too', () => {

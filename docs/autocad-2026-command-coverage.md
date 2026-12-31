@@ -89,6 +89,18 @@
 > 导航历史段（`VIEWBACK`/`VIEWFORWARD`），未知 phase 按 `orbit.unknown_phase` 拒绝；pinch 仍无 phase。
 > 证据仅 Linux Rust/前端契约，GUI/GPU/像素/真机与其它载体 NOT VERIFIED。
 
+> **2027-01-01 增补（连续导航手势收口，计数不变）**：`probe_input` 的 `pinch` 接受可选 `phase`
+> `begin/update/end`（省略 = 旧的无相位连续 pinch；未知 token 按 `pinch.unknown_phase` 拒绝）。一次
+> 带相位 pinch 手势（中点平移 + 增量缩放的任意组合）记入**一段** `VIEWBACK`/`VIEWFORWARD` 历史：
+> 首个实际相机变化记录手势前视图，后续样本合并，空/无变化不记；`end` 收口且**不动相机**；
+> `cancel_tool`/blur/`pointercancel`/丢失 pointer capture 结束段并保留已生效视图与已记录历史。前端
+> 双指 pointer pinch、WebKit `gesture*`、`ctrl`+wheel pinch 流都发 `begin/update/end`（`ctrl`+wheel
+> 以 500 ms 静默收口一次）。原生指针 drag pan/orbit 仍由 `pointer_down`/`pointer_up`/`pointer_cancel`
+> 自括边界，指针抬起即收口一段。单次 wheel 刻度（含轮滚突发）维持既有“连续导航不记历史”规则；
+> 离散 `ZOOM<factor>`/`ZOOMIN`/`ZOOMOUT` 仍各记一段。剩余边界：无 `phase` 的 pinch（旧前端、Linux GTK
+> 原生触控板 `NativePinch`）仍不记历史。证据仅 Linux Rust/前端契约，GUI/GPU/像素/真机与其它载体
+> NOT VERIFIED。
+
 ## 状态口径
 
 - **已实现**：可键入的命令路径存在，行为落库/落会话状态；未支持选项显式拒绝。
@@ -1364,13 +1376,13 @@
 | `VBASTMT` | 部分实现 | 具名拒绝（`vbastmt.unsupported: no VBA runtime/IDE`）。 |
 | `VBAUNLOAD` | 部分实现 | 具名拒绝（`vbaunload.unsupported: no VBA runtime`）。 |
 | `VIEW` | 完整实现 | `SAVE/RESTORE/LIST/DELETE <name>`；命名视图持久化到文档 `tables/views.json`（minor 18：相机 + 2D/3D 模式 + 保存的 2D 相机 + 工作平面 + 活动空间），上限 32，第 33 个按 `view.cap_exceeded` 拒绝且不驱逐；`SAVE`/`DELETE` 一条事务/一步撤销；DXF/DWG `VIEW` 表经 acadrust 导入导出，世界高度↔像素比例转换按行报告 |
-| `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；**2026-12-06**：ViewCube 的 `cad_orbit` 带 `phase begin/update/end`，拖拽结束即收口一次历史段；空栈为 `view.back.empty` no-op | 剩余缺口：pinch 无起止边界、按连续导航不记录；原生指针手势仍靠下一条命令收口 |
+| `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；**2026-12-06**：ViewCube 的 `cad_orbit` 带 `phase begin/update/end`，拖拽结束即收口一次历史段；**2027-01-01**：`probe_input` 的 `pinch` 可选 `phase begin/update/end`，一次带相位 pinch 手势（中点平移+增量缩放的任意组合）记入一段，`end`/取消收口且不丢已记录段；原生指针 drag pan/orbit 由 `pointer_down`/`pointer_up`/`pointer_cancel` 自括边界（抬起即收口）；空栈为 `view.back.empty` no-op | 剩余边界：无 `phase` 的 pinch（旧前端、Linux GTK 原生触控板 `NativePinch`）仍为连续导航不记历史；单次 wheel 刻度/轮滚突发不记历史（既有规则）；离散 `ZOOM <factor>` 仍各记一段 |
 | `VIEWBASE` | 部分实现 | 具名拒绝（`viewbase.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWCOMPONENT` | 部分实现 | 具名拒绝（`viewcomponent.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWDETAIL` | 部分实现 | 具名拒绝（`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWDETAILSTYLE` | 部分实现 | 具名拒绝（`viewdetailstyle.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | `VIEWEDIT` | 部分实现 | 具名拒绝（`viewedit.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
-| `VIEWFORWARD` | 部分实现 | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；ViewCube 拖拽由 `cad_orbit` phase 结束信号收口（2026-12-06） | 剩余缺口同 `VIEWBACK`：pinch 连续手势仍不记录；原生指针手势靠下一条命令收口 |
+| `VIEWFORWARD` | 部分实现 | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；ViewCube 拖拽由 `cad_orbit` phase 结束信号收口（2026-12-06）；带相位的 pinch 与指针 drag pan/orbit 由各自 end/抬起信号收口（2027-01-01） | 剩余边界同 `VIEWBACK`：无相位 pinch（旧前端、Linux GTK 原生触控板）不记录；wheel 不记录 |
 | `VIEWGO` | 完整实现 | 与 `VIEW RESTORE` 同一持久化恢复路径；未知名称按 `view.unknown` 拒绝 |
 | `VIEWPLAY` | 部分实现 | 具名拒绝（`viewplay.unsupported: no named-view animation model`）。 |
 | `VIEWPLOTDETAILS` | 部分实现 | 具名拒绝（`viewplotdetails.unsupported`）：无打印详细信息模型。 |
@@ -2358,13 +2370,13 @@
 | 911 | `VBAUNLOAD` | 部分实现 | Unloads a global VBA project. | 具名拒绝（`vbaunload.unsupported: no VBA runtime`）。 |
 | 912 | `-VIEW` | 完整实现 | Saves and restores named model space views, layout views, and preset views from the Command prompt. | `VIEW` 的别名，同一实现与同一持久化表 |
 | 913 | `VIEW` | 完整实现 | Saves and restores named model space views, layout views, and preset views. | `SAVE/RESTORE/LIST/DELETE <name>`；持久化 `tables/views.json`（minor 18：相机+模式+保存的 2D 相机+工作平面+空间），上限 32（第 33 个按 `view.cap_exceeded` 拒绝）；SAVE/DELETE 一条事务/一步撤销；DXF/DWG 表达有损且逐行报告 |
-| 914 | `VIEWBACK` | 部分实现 | Restores sequential views backward after changing the view. | 复用每视口后退栈；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；空栈为 `view.back.empty` no-op；剩余缺口：ViewCube 拖拽无结束信号、pinch 连续手势不记录 |
+| 914 | `VIEWBACK` | 部分实现 | Restores sequential views backward after changing the view. | 复用每视口后退栈；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；ViewCube 的 `cad_orbit` phase `begin/update/end` 收口；`probe_input` 的 pinch 带 `phase begin/update/end` 时一次手势记入一段（空/无变化不记，取消保留已记录段）；空栈为 `view.back.empty` no-op；剩余边界：无相位 pinch（旧前端/Linux GTK 原生触控板）与 wheel 不记历史 |
 | 915 | `VIEWBASE` | 部分实现 | Creates a base view from model space or Autodesk Inventor models. | 具名拒绝（`viewbase.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 916 | `VIEWCOMPONENT` | 部分实现 | Selects components from a model documentation drawing view for editing. | 具名拒绝（`viewcomponent.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 917 | `VIEWDETAIL` | 部分实现 | Creates a detail view of a portion of a model documentation drawing view. | 具名拒绝（`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 918 | `VIEWDETAILSTYLE` | 部分实现 | Creates and modifies detail view styles. | 具名拒绝（`viewdetailstyle.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
 | 919 | `VIEWEDIT` | 部分实现 | Edits an existing model documentation drawing view. | 具名拒绝（`viewedit.unsupported: no 3D model-to-drawing base/detail/section view model`）。 |
-| 920 | `VIEWFORWARD` | 部分实现 | Restores sequential views forward after displaying a previous view with VIEWBACK or Zoom Previous. | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；不再有独立引擎偏离；剩余缺口同 `VIEWBACK` |
+| 920 | `VIEWFORWARD` | 部分实现 | Restores sequential views forward after displaying a previous view with VIEWBACK or Zoom Previous. | 与 `ZOOM PREVIOUS`/`VIEWBACK` 共用同一后退/前进历史（前进栈上限 16）；空栈 no-op；不再有独立引擎偏离；ViewCube `cad_orbit` phase 与带相位 pinch / 指针 drag 的结束信号收口；剩余边界同 `VIEWBACK` |
 | 921 | `VIEWGO` | 完整实现 | Restores a named view. | 与 `VIEW RESTORE` 同一持久化路径；未知名称按 `view.unknown` 拒绝 |
 | 922 | `VIEWPLAY` | 部分实现 | Plays the animation associated to a named view. | 具名拒绝（`viewplay.unsupported: no named-view animation model`）。 |
 | 923 | `VIEWPLOTDETAILS` | 部分实现 | Displays information about completed plot and publish jobs. | 具名拒绝（`viewplotdetails.unsupported`）：无打印详细信息模型。 |
@@ -2646,7 +2658,7 @@
 | OFFSET `ELLIPSE` | **已实现（2026-11-16）** | 等距偏移曲线不是椭圆，需要新偏移曲线类型或显式折线近似 |
 | 布局/视口 post-import 写 API | **L** | `LAYOUT` 写形式、`VPORTS`/`VPCLIP`/`VPSCALE`/`LAYVPI` 目前是稳定具名拒绝；`VPMAX`/`VPMIN` 只是会话标记 |
 | xdata 模型 | **L** | `XDLIST` 只读并报告 `xdlist.not_retained`；域不保留 xdata |
-| 命名视图持久化 | **已实现（2026-11-24，minor 18）** | `VIEW`/`-VIEW`/`VIEWGO`/`NEWVIEW`（含 `WINDOW` 形式）写入 `tables/views.json`（相机/模式/保存的 2D 相机/工作平面/空间），跨保存/打开保留；DXF/DWG 表达有损并逐行报告。`VIEWBACK`/`VIEWFORWARD` 仍 partial（ViewCube 拖拽无结束信号、pinch 不记录） |
+| 命名视图持久化 | **已实现（2026-11-24，minor 18）** | `VIEW`/`-VIEW`/`VIEWGO`/`NEWVIEW`（含 `WINDOW` 形式）写入 `tables/views.json`（相机/模式/保存的 2D 相机/工作平面/空间），跨保存/打开保留；DXF/DWG 表达有损并逐行报告。`VIEWBACK`/`VIEWFORWARD` 仍 partial（ViewCube、带相位 pinch、指针 drag 均已收口；无相位 pinch 与 wheel 不记历史） |
 | 系统剪贴板 | **L** | 现为应用内剪贴板；不跨应用、替换文档即清空 |
 | DWG 精确往返 | **L** | `EXPORT` 选 `.dwg` 的实验性导出有损/不完整（上游 `DwgWriter`），仅合成 self-roundtrip 证据 |
 | `VIEWRES`/`VSCURRENT` 渲染器接线 | **S** | 目前只写会话 token；tessellation/visual-style 效果 NOT IMPLEMENTED / NOT pixel-verified |

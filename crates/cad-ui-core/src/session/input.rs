@@ -9,8 +9,8 @@
 #![allow(unused_imports, unused_macros)]
 use cad_app::input::DRAG_THRESHOLD_LOGICAL_PX;
 use cad_app::interaction::{
-    InteractionRequest, Modifiers, PointInput, PointerButton, PointerId, PointerKind, PointerPhase,
-    SelectionMode,
+    InteractionRequest, Modifiers, PinchPhase, PointInput, PointerButton, PointerId, PointerKind,
+    PointerPhase, SelectionMode,
 };
 
 use super::diagnostics::cad_error_text;
@@ -18,6 +18,7 @@ use super::diagnostics::cad_error_text;
 use super::CadSession;
 use crate::protocol::{
     InputKind, ProbeDevice, ProbeInput, BUTTON_MIDDLE, BUTTON_PRIMARY, BUTTON_SECONDARY,
+    PINCH_UNKNOWN_PHASE,
 };
 
 mod interaction_request;

@@ -1464,8 +1464,8 @@ feature 集相交、且经过源码核对的变更：
 | `-VIEW` | **完整实现** | `VIEW` 的别名（同一 `CommandId`/路径/持久化表） | 无命令行选项提示差异 |
 | `VIEWGO` | **完整实现** | `VIEWGO <name>`；走与 `VIEW RESTORE` 相同的持久化恢复路径，未知名 `view.unknown` | 无自动补全/对话框 |
 | `VIEWSOURCE` | **完整实现** | `VIEWSOURCE <id>`：应用导入源视图（RVT 平面/剖切/绘图）的派生 2D 相机与工作平面；只改视图，不写文档、不建命名视图、不占 32 行命名视图预算；未知 id 按 `view.source.unknown`、无派生相机按 `view.source.no_camera` 拒绝 | 派生相机不是 Revit 原生相机（view range/crop/V-G/注释/图纸内容不应用）；仅带派生相机的源行可用 |
-| `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；ViewCube 的 `cad_orbit` phase `begin/update/end` 在拖拽结束时收口；空栈为 `view.back.empty` no-op | pinch 仍无起止边界、按连续导航不记录；原生指针手势靠下一条命令收口 |
-| `VIEWFORWARD` | 部分实现 | 从同一后退/前进历史的前进栈（上限 16）弹出并回记后退项；空栈为 `view.forward.empty` | 与 `VIEWBACK` 相同：pinch 连续手势不记录；ViewCube 已收口 |
+| `VIEWBACK` | 部分实现 | 从每视口后退栈弹出；pan/orbit 连续手势按一次手势记入（首个命令记录、后续合并；指针抬起/`cancel_tool` 结束）；ViewCube 的 `cad_orbit` phase `begin/update/end` 在拖拽结束时收口；`probe_input` 的 pinch 带 `phase begin/update/end` 时一次手势（中点平移+增量缩放任意组合）记入一段，`end`/取消收口且不丢已记录段；原生指针 drag pan/orbit 由 `pointer_down`/`pointer_up`/`pointer_cancel` 自括边界（抬起即收口）；空栈为 `view.back.empty` no-op | 剩余边界：无 `phase` 的 pinch（旧前端、Linux GTK 原生触控板 `NativePinch`）仍为连续导航不记历史；单次 wheel 刻度/轮滚突发不记历史（既有规则）；离散 `ZOOM <factor>` 仍各记一段 |
+| `VIEWFORWARD` | 部分实现 | 从同一后退/前进历史的前进栈（上限 16）弹出并回记后退项；空栈为 `view.forward.empty`；ViewCube、带相位 pinch、指针 drag 的结束信号均已收口 | 与 `VIEWBACK` 相同：无相位 pinch 与 wheel 不记录 |
 | `VPOINT` | 部分实现 | 向量或 `TOP/BOTTOM/FRONT/BACK/LEFT/RIGHT`；标准词复用标准视图路径，向量进入 3D 透视方向；零/非有限向量按 `vpoint.invalid_vector` 拒绝；不改模型 | 无 `Rotate`/`Set UCS` 等子选项；向量形式的相机距离/目标沿用现有 3D 进入规则 |
 
 > **证据边界**：以上 11 条只有 Rust 契约测试与前端纯函数/结构测试；**没有** GUI、像素、真实 GPU、

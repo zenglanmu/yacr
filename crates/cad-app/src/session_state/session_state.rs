@@ -68,6 +68,13 @@ pub struct SessionState {
     pub view_states: ViewStates,
     /// The open pan/orbit run for `ZOOM PREVIOUS`; session only.
     pub(crate) navigation_step: Option<NavigationStepKind>,
+    /// The explicit continuous gesture bracket (`phase begin`…`phase end`)
+    /// currently open, e.g. one frontend pinch gesture; session only.
+    ///
+    /// While open, the gesture's own pan/zoom/orbit sub-commands merge into one
+    /// `ZOOM PREVIOUS`/`VIEWBACK` step and only the explicit end, a cancel, or an
+    /// unrelated command closes it.
+    pub(crate) navigation_gesture: Option<NavigationStepKind>,
     /// Session-only `TEXTMASK` pairs; group data lives in the document.
     pub textmask_groups: EntityGroups,
     /// Document-wide `REGEN` stamp. REDRAW uses `generation` instead.

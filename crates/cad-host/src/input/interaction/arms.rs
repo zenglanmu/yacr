@@ -2,7 +2,7 @@
 //! Interaction request arms and STRETCH ring closure.
 
 use super::*;
-use cad_app::interaction::PointerPhase;
+use cad_app::interaction::{PinchPhase, PointerPhase};
 
 impl HostCore {
     /// Dispatch one request to its arm, mutating the derived-state scope when
@@ -484,6 +484,7 @@ impl HostCore {
                 // (wheel forward), 1 reverses the direction. The setting is a
                 // persisted registry-style preference mirrored into the session;
                 // read per notch so a write is live on the next scroll.
+                self.controller.borrow_mut().close_navigation_gesture();
                 let scroll = if self.zoom_wheel() {
                     -delta_logical[1]
                 } else {
@@ -497,12 +498,20 @@ impl HostCore {
             // tool (a pinch must not leave a half-captured command armed), then pan
             // by the midpoint delta and zoom by the incremental multiplier about
             // the midpoint. Both reuse the existing navigation helpers
-            // (`pan_by_logical_delta` / `zoom_continuously`), so a pinch never
-            // records a `ZOOM PREVIOUS` step either.
+            // (`pan_by_logical_delta` / `zoom_continuously`).
+            //
+            // `phase` is the optional gesture boundary from the frontend
+            // (`begin`/`update`/`end`; `None` = the legacy stateless pinch):
+            // * bracketed: one `VIEWBACK`/`VIEWFORWARD` step per gesture — the
+            //   first real camera change records the pre-gesture view, later
+            //   samples merge, and `end` closes the step without moving;
+            // * omitted: the old stateless rule (no history step at all), so an
+            //   old frontend/host keeps its exact behaviour.
             InteractionRequest::Pinch {
                 position,
                 delta_logical,
                 scale,
+                phase,
             } => {
                 // `validate()` already refused these, but the check is repeated at
                 // the point of use so no future caller can bypass it and drive the
@@ -515,6 +524,15 @@ impl HostCore {
                 if !delta_logical.iter().all(|value| value.is_finite()) {
                     return Err(CadError::InvalidInput("pinch delta must be finite".into()));
                 }
+                // Terminal frame: close the gesture's history segment and never
+                // touch the camera (delta and scale are ignored, like the
+                // `cad_orbit` End frame). No tool is cancelled here; a separate
+                // `pointer_cancel` already ends the run too, and an end with no
+                // open run is an idempotent no-op.
+                if phase == Some(PinchPhase::End) {
+                    self.controller.borrow_mut().end_navigation_gesture();
+                    return Ok(Dispatch::Handled(InteractionOutcome::PinchObserved));
+                }
                 let point = self.cursor_logical_of(position)?;
                 // Whatever the gesture would otherwise win (box, grip drag, armed
                 // `ZOOM WINDOW`), navigation wins: the pinch is the recorded
@@ -525,7 +543,17 @@ impl HostCore {
                 self.clear_box_gesture();
                 self.reset_grip_gesture();
                 self.disarm_zoom_window();
-                self.controller.borrow_mut().cancel_tool()?;
+                if phase.is_some() {
+                    // Bracketed gesture: cancel the tool but keep the open
+                    // gesture's markers so the next sample merges into the same
+                    // history step.
+                    self.controller
+                        .borrow_mut()
+                        .cancel_tool_keeping_navigation()?;
+                } else {
+                    // Legacy stateless pinch: the old takeover closes any run.
+                    self.controller.borrow_mut().cancel_tool()?;
+                }
                 self.render.set_draw_preview(None);
                 self.render.set_measurement_preview(None);
                 self.clear_hover();
@@ -535,15 +563,27 @@ impl HostCore {
                     *scope = DirtyScope::Full;
                 }
                 self.cursor_logical.set(Some(point));
+                match phase {
+                    Some(PinchPhase::Begin) => {
+                        self.controller.borrow_mut().begin_pinch_gesture();
+                    }
+                    Some(PinchPhase::Update) => {
+                        self.controller.borrow_mut().continue_pinch_gesture();
+                    }
+                    // `End` returned above; `None` is the legacy path and must
+                    // not open any gesture bracket.
+                    Some(PinchPhase::End) | None => {}
+                }
                 let history_before = self.view_zoom_history_len();
                 if delta_logical != [0.0, 0.0] {
                     self.pan_by_logical_delta(delta_logical)?;
                 }
-                // A pinch is continuous multi-touch navigation with no
-                // begin/end signal: it must not fill the view history with one
-                // step per frame. Drop the step the pan half just recorded (the
-                // zoom half drops its own inside `zoom_continuously`).
-                if self.view_zoom_history_len() > history_before {
+                // Legacy stateless pinch: drop the step the pan half just
+                // recorded (the zoom half drops its own inside
+                // `zoom_continuously`), so an unbracketed pinch records no
+                // history. A bracketed gesture keeps it: the bracket is the one
+                // step.
+                if phase.is_none() && self.view_zoom_history_len() > history_before {
                     let mut c = self.controller.borrow_mut();
                     let id = c.viewport_id;
                     if let Some(viewport) = c.application.workspace.viewports.get_mut(&id) {

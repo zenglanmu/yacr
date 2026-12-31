@@ -61,6 +61,7 @@ fn pointer(sequence: u64) -> ProbeInput {
         shift: None,
         control: None,
         device: None,
+        phase: None,
     }
 }
 

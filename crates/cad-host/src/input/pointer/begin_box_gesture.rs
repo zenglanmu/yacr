@@ -382,10 +382,17 @@ impl HostCore {
     /// `ZOOM PREVIOUS` (the declared divergence documented in
     /// `cad_app::zoom_history`); pan and orbit need no such rule because they
     /// never record a step at all.
+    ///
+    /// Inside an explicit gesture bracket (a bracketed pinch's zoom half) the
+    /// zoom is **not** discarded: the gesture owns one step and its first real
+    /// change already recorded the pre-gesture view, so this sample must merge
+    /// into that same step. Only the legacy stateless path (wheel notch, an
+    /// unbracketed pinch) keeps the discard rule.
     pub(crate) fn zoom_continuously(&self, factor: f64, cursor: [f64; 2]) -> CadResult<()> {
+        let bracketed = self.controller.borrow().navigation_gesture_is_open();
         let before = self.view_zoom_history_len();
         self.immediate_command(CommandId::Zoom, CommandPayload::ZoomAt { factor, cursor })?;
-        if self.view_zoom_history_len() > before {
+        if !bracketed && self.view_zoom_history_len() > before {
             let mut c = self.controller.borrow_mut();
             let id = c.viewport_id;
             if let Some(viewport) = c.application.workspace.viewports.get_mut(&id) {

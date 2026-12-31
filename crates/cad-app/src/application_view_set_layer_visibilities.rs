@@ -131,7 +131,7 @@ impl Application {
         // a camera that somehow collapsed into the model in an older session.
         let mut candidate = viewport.camera;
         candidate.orbit_with_mode(yaw, pitch, pole, min_distance)?;
-        if session.begin_navigation_step(NavigationStepKind::Orbit) {
+        if session.begin_navigation_change(NavigationStepKind::Orbit) {
             viewport.push_view_snapshot();
         }
         viewport.camera = candidate;
@@ -334,7 +334,7 @@ impl Application {
         // One continuous pan run is one `ZOOM PREVIOUS` step (pointer moves pass
         // through here one per event). The zero delta above is a no-op and never
         // records a step.
-        if session.begin_navigation_step(NavigationStepKind::Pan) {
+        if session.begin_navigation_change(NavigationStepKind::Pan) {
             viewport.push_view_snapshot();
         }
         // The delta is a screen-plane world offset; shift both eye and target so
@@ -377,7 +377,9 @@ impl Application {
         command: &Command,
     ) -> CadResult<CommandOutcome> {
         match &command.payload {
-            CommandPayload::ZoomAt { factor, cursor } => self.zoom_at(command, *factor, *cursor),
+            CommandPayload::ZoomAt { factor, cursor } => {
+                self.zoom_at(session, command, *factor, *cursor)
+            }
             CommandPayload::ZoomWindow { .. } => self.zoom_window(command),
             CommandPayload::ZoomPrevious => self.zoom_previous(command),
             CommandPayload::ZoomObject => self.zoom_object(session, command),
@@ -388,7 +390,7 @@ impl Application {
                     .ok_or_else(|| CadError::InvalidInput("Zoom factor missing".into()))?;
                 // Centre-of-canvas cursor for the legacy, anchor-free path.
                 let size = self.viewport_mut(command)?.logical_size;
-                self.zoom_at(command, factor, [size[0] * 0.5, size[1] * 0.5])
+                self.zoom_at(session, command, factor, [size[0] * 0.5, size[1] * 0.5])
             }
             _ => Err(CadError::InvalidInput(
                 "Zoom needs a factor, a { factor, cursor } payload, a ZOOM WINDOW rectangle, ZOOM \

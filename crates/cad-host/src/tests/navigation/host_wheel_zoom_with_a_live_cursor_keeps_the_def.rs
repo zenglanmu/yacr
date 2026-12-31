@@ -85,6 +85,7 @@ pub(crate) fn pinch_request(
         },
         delta_logical: delta,
         scale,
+        phase: None,
     }
 }
 pub(crate) fn viewport_numbers(core: &HostCore, cursor: [f64; 2]) -> (Point3, f64, usize) {

@@ -100,6 +100,36 @@ pub enum PointerPhase {
     Cancel,
 }
 
+/// The gesture boundary of a **bracketed** two-finger pinch run.
+///
+/// The wire (`probe_input` kind `pinch`) carries an optional `phase` token:
+/// `begin` opens one navigation-history segment, `update` continues it, and
+/// `end` closes it without moving the camera. A pinch request whose wire
+/// `phase` was omitted keeps the legacy stateless behaviour (`phase: None`) and
+/// records nothing; the token is parsed strictly by the caller, so an unknown
+/// spelling is a named refusal rather than a silent fallback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinchPhase {
+    /// First committed sample of a gesture: open a history segment.
+    Begin,
+    /// A continuation sample: merge into the open segment.
+    Update,
+    /// Terminal frame: close the segment and never move the camera.
+    End,
+}
+
+impl PinchPhase {
+    /// Parse the one wire spelling of a pinch phase token (lowercase).
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "begin" => Some(Self::Begin),
+            "update" => Some(Self::Update),
+            "end" => Some(Self::End),
+            _ => None,
+        }
+    }
+}
+
 /// Identity of one pointer stream, stable across its phases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PointerId(pub u64);
@@ -272,12 +302,22 @@ pub enum InteractionRequest {
     /// multi-touch pan (`x` right, `y` down) — **not** the inverted wheel
     /// `deltaY`. `scale` is the incremental multiplier (`1.0` = no zoom, `> 1.0`
     /// = zoom in) and must be finite and strictly positive; the host refuses
-    /// anything else instead of applying it. There is no terminal pinch request:
-    /// a pinch session ends with [`Self::Pointer`] `Cancel`.
+    /// anything else instead of applying it.
+    ///
+    /// `phase` is the optional gesture boundary. `None` is the legacy stateless
+    /// pinch (one sample, no begin/end frame): it still cancels an active tool and
+    /// moves the camera, but records no navigation-history step. `Some(Begin)` /
+    /// `Some(Update)` bracket a continuous gesture into **one** `VIEWBACK` /
+    /// `VIEWFORWARD` step, and `Some(End)` closes that step without moving the
+    /// camera (its delta and scale are ignored). A pinch session without a
+    /// bracketed `end` still ends with [`Self::Pointer`] `Cancel`, which closes
+    /// any open run and keeps whatever the gesture already recorded.
     Pinch {
         position: PointInput,
         delta_logical: [f64; 2],
         scale: f64,
+        /// The gesture boundary; `None` keeps the legacy stateless pinch.
+        phase: Option<PinchPhase>,
     },
 }
 
@@ -303,6 +343,7 @@ impl InteractionRequest {
                 position,
                 delta_logical,
                 scale,
+                ..
             } => {
                 if !delta_logical.iter().all(|value| value.is_finite()) {
                     return Err(CadError::InvalidInput("pinch delta must be finite".into()));
@@ -377,6 +418,7 @@ mod tests {
             position: point,
             delta_logical: [3.0, -2.0],
             scale: 1.25,
+            phase: None,
         }
         .validate()
         .is_ok());
@@ -393,6 +435,7 @@ mod tests {
                     position: point,
                     delta_logical,
                     scale,
+                    phase: None,
                 }
                 .validate()
                 .is_err(),

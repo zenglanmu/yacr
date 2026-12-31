@@ -3,8 +3,16 @@ use super::*;
 
 // --- navigation contracts ---------------------------------------------------
 
+mod gesture_history_boundaries;
 mod host_wheel_zoom_with_a_live_cursor_keeps_the_def;
 mod navigation_changes_only_camera_and_invalid_pan_s;
+pub(crate) use gesture_history_boundaries::{
+    a_bracketed_pinch_records_one_history_step_and_end_closes_it,
+    a_legacy_pinch_without_phase_and_an_empty_gesture_record_nothing,
+    a_pure_zoom_pinch_records_its_pre_gesture_view_and_cancel_keeps_it,
+    a_wheel_notch_closes_a_dangling_pinch_bracket_and_still_records_nothing,
+    two_middle_drags_are_two_steps_after_pointer_up_closes_the_run,
+};
 pub(crate) use host_wheel_zoom_with_a_live_cursor_keeps_the_def::{
     a_pinch_cancels_an_active_tool_and_a_bad_scale_refuses_before_cancelling,
     a_pinch_pans_by_the_midpoint_delta_and_zooms_about_the_midpoint,

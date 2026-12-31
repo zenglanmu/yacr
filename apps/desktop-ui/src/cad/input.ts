@@ -95,6 +95,42 @@ export function bindProbeInput(
     if (frame === null) frame = env.requestAnimationFrame(() => { frame = null; flush(); });
     if (timer === null) timer = env.setTimeout(flush, MOVE_FLUSH_FALLBACK_MS);
   };
+  // One bracketed pinch run: the first committed sample sends `phase: 'begin'`,
+  // later samples `phase: 'update'`, and exactly one terminal `phase: 'end'`
+  // sample closes the host's navigation-history segment. The three sources
+  // (two-finger pointer pinch, WebKit `gesture*`, the `ctrl`+wheel trackpad
+  // pinch stream) all go through these two helpers, so every begin is balanced
+  // by one end. `lastPinchAt` keeps the last anchor so the end frame carries a
+  // finite position the host can validate.
+  let pinchRunOpen = false;
+  let lastPinchAt: { x: number; y: number } | null = null;
+  let ctrlPinchTimer: number | null = null;
+  const emitPinchSample = (sample: { x: number; y: number; dx: number; dy: number; scale: number }): void => {
+    const phase = pinchRunOpen ? 'update' : 'begin';
+    pinchRunOpen = true;
+    lastPinchAt = { x: sample.x, y: sample.y };
+    lane.push({ kind: 'pinch', ...sample, phase });
+  };
+  const closePinchRun = (): void => {
+    if (ctrlPinchTimer !== null) { env.clearTimeout(ctrlPinchTimer); ctrlPinchTimer = null; }
+    if (!pinchRunOpen) return;
+    pinchRunOpen = false;
+    const at = lastPinchAt ?? { x: 0, y: 0 };
+    lastPinchAt = null;
+    // `dx`/`dy` 0 and `scale` 1: the end frame never moves the camera; the host
+    // only closes the segment (the same rule as `cad_orbit`'s `end` phase).
+    lane.push({ kind: 'pinch', x: at.x, y: at.y, dx: 0, dy: 0, scale: 1, phase: 'end' });
+  };
+  // A `ctrl`+wheel trackpad pinch (WebView2/Chromium) has no DOM end event: a
+  // burst of samples is one gesture, closed after the same `GESTURE_WHEEL_GUARD_MS`
+  // silence the WebKit echo guard already uses.
+  const scheduleCtrlPinchEnd = (): void => {
+    if (ctrlPinchTimer !== null) env.clearTimeout(ctrlPinchTimer);
+    ctrlPinchTimer = env.setTimeout(() => {
+      ctrlPinchTimer = null;
+      closePinchRun();
+    }, GESTURE_WHEEL_GUARD_MS);
+  };
   const release = (id: number): void => {
     if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
   };
@@ -120,6 +156,9 @@ export function bindProbeInput(
     return [{ x: both[0].x, y: both[0].y }, { x: both[1].x, y: both[1].y }];
   };
   const beginPinch = (): void => {
+    // A leftover `ctrl`+wheel pinch run is a different gesture: close it before
+    // the two-finger gesture opens its own segment.
+    closePinchRun();
     pinching = true;
     ignoring = false;
     pinchIds = pairIds();
@@ -153,11 +192,16 @@ export function bindProbeInput(
     pinchIds = null;
     pinchArbiter.reset();
     flush();
+    // Close the history segment before the cancel the host also receives.
+    closePinchRun();
     lane.push({ kind: 'pointer_cancel' });
     ignoring = contacts.size > 0;
   };
   const cancel = (device?: { readonly pointerType?: string }): void => {
     flush();
+    // A blur/suspend/pointercancel ends an open pinch segment (keeping whatever
+    // it already recorded on the host) before the press is cancelled.
+    closePinchRun();
     // A pinch is still a gesture the host owns until it sees its cancel; a
     // post-pinch ignored contact is not, so a later blur must not cancel twice.
     if (pinching || (!ignoring && contacts.size > 0)) {
@@ -186,6 +230,7 @@ export function bindProbeInput(
       if (!lane.canStart()) return;
       resize();
       flush();
+      closePinchRun();
       contacts.set(pointer.pointerId, { ...at, device });
       element.setPointerCapture(pointer.pointerId);
       lane.push({ kind: 'pointer_down', ...at, ...buttonField(pointer), ...modifierFields(pointer), ...deviceField(pointer) });
@@ -217,7 +262,7 @@ export function bindProbeInput(
       // The arbiter owns the decision: it reports at most one channel, and
       // `null` while the gesture is still inside its deadzone.
       const sample = pinchArbiter.sample(points[0], points[1]);
-      if (sample !== null) lane.push({ kind: 'pinch', ...sample });
+      if (sample !== null) emitPinchSample(sample);
       return;
     }
     if (ignoring) return;
@@ -311,7 +356,8 @@ export function bindProbeInput(
       // host applies about the pinch midpoint (`zoom_continuously`). WebView2
       // quantizes the delta to 120-multiples, so the magnitude is coarse but
       // the sign (and therefore the zoom direction) is exact.
-      lane.push({ kind: 'pinch', ...position(wheelEvent), dx: 0, dy: 0, scale: wheelPinchScale(dy) });
+      emitPinchSample({ ...position(wheelEvent), dx: 0, dy: 0, scale: wheelPinchScale(dy) });
+      scheduleCtrlPinchEnd();
       return;
     }
     lane.push({
@@ -327,6 +373,9 @@ export function bindProbeInput(
   const gesturePinch = new GesturePinch();
   const gestureStart = (event: Event): void => {
     event.preventDefault();
+    // A new WebKit gesture is a new segment: any leftover ctrl+wheel pinch run
+    // closes first.
+    closePinchRun();
     gestureActive = true;
     gesturePinch.start((event as unknown as WebKitGestureEvent).scale);
   };
@@ -343,7 +392,7 @@ export function bindProbeInput(
     if (ratio === null || !accepting) return;
     resize();
     flush();
-    lane.push({ kind: 'pinch', ...position(gestureEvent), dx: 0, dy: 0, scale: ratio });
+    emitPinchSample({ ...position(gestureEvent), dx: 0, dy: 0, scale: ratio });
   };
   const gestureEnd = (event: Event): void => {
     event.preventDefault();
@@ -352,6 +401,7 @@ export function bindProbeInput(
     // wheel belonging to this pinch cannot add a second zoom after it ended.
     lastGestureAt = eventNow();
     gesturePinch.end();
+    closePinchRun();
   };
   const blur = (): void => { cancel(); lane.push({ kind: 'blur' }); };
   let lastMetrics = '';

@@ -197,6 +197,7 @@ mod tests {
             shift: None,
             control: None,
             device: None,
+            phase: None,
         }
     }
 

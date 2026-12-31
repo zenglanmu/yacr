@@ -150,6 +150,7 @@ impl InputState {
             shift: None,
             control: None,
             device: None,
+            phase: None,
         })
     }
 }
@@ -176,6 +177,7 @@ pub fn pointer(
         shift: None,
         control: None,
         device: None,
+        phase: None,
     }
 }
 

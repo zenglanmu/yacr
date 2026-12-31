@@ -21,6 +21,14 @@ pub const BUTTON_PRIMARY: i32 = 0;
 pub const BUTTON_MIDDLE: i32 = 1;
 /// See [`BUTTON_PRIMARY`]: secondary/right button.
 pub const BUTTON_SECONDARY: i32 = 2;
+/// The stable refusal of a `pinch` input whose `phase` token is unknown.
+///
+/// Omitting `phase` keeps the legacy stateless pinch, which is **not** an
+/// error. Only a present-but-unrecognized token is refused, before anything is
+/// applied, so a frontend cannot believe a gesture boundary took effect when it
+/// did not.
+pub const PINCH_UNKNOWN_PHASE: &str =
+    "pinch.unknown_phase: pinch phase must be begin, update or end";
 /// The probe status returned by `probe_status`.
 ///
 /// `backend`/`adapter` are `None` until the GPU probe has initialized.
@@ -80,10 +88,16 @@ pub enum InputKind {
     PointerDouble,
     /// Two-finger pinch: midpoint pan plus incremental zoom.
     ///
-    /// **Continuous**, like [`InputKind::Wheel`]: there is no terminal pinch
-    /// event. A pinch session starts when the second touch contact lands and ends
-    /// when the frontend sends `pointer_cancel` (the UI sends one once, when it
-    /// drops to fewer than two contacts).
+    /// **Continuous**, like [`InputKind::Wheel`], but a frontend that knows the
+    /// gesture's boundary brackets it with the optional
+    /// [`ProbeInput::phase`] field: `begin` on the first committed sample,
+    /// `update` on continuations, and a final `end` sample (`dx: 0`, `dy: 0`,
+    /// `scale: 1`) when the contacts lift, cancel or blur — the host closes one
+    /// navigation-history segment and never moves the camera on an `end` frame.
+    /// Omitting `phase` is the legacy stateless pinch, which records no history
+    /// step. A pinch session without a bracketed `end` still ends with
+    /// `pointer_cancel` (the UI sends one once, when it drops to fewer than two
+    /// contacts), and that cancel closes any open segment too.
     ///
     /// Fields (all in logical CSS pixels for `dx`/`dy`):
     /// * `x`,`y` — the midpoint of the two contacts (canvas-local), the zoom
@@ -143,8 +157,9 @@ impl InputKind {
     /// `pointer_cancel`, `blur`). `pointer_leave` is deliberately **not**
     /// terminal: leaving the surface is transient and ends nothing, so the
     /// marker/sequence policy stays open across it. `pinch` is continuous and is
-    /// not terminal either: a pinch session ends with `pointer_cancel`, never
-    /// with a pinch event of its own.
+    /// not terminal either: a bracketed pinch's `phase: "end"` closes its
+    /// navigation-history segment but not the press/sequence policy, and a pinch
+    /// session ends with `pointer_cancel`, never with a pinch event of its own.
     pub fn is_terminal(self) -> bool {
         matches!(self, Self::PointerUp | Self::PointerCancel | Self::Blur)
     }
@@ -256,6 +271,16 @@ pub struct ProbeInput {
     /// the device mid-gesture. Other kinds ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<ProbeDevice>,
+    /// Optional gesture boundary of a [`InputKind::Pinch`] input.
+    ///
+    /// The only accepted tokens are the lowercase `begin`, `update` and `end`;
+    /// any other string is refused with [`PINCH_UNKNOWN_PHASE`], never treated
+    /// as `update`. Omitted (or `null`) means the legacy stateless pinch sample,
+    /// so an old frontend and the native toolkit pinch intake keep their exact
+    /// behaviour (the camera moves and no view-history step is recorded).
+    /// Every other input kind ignores this field.
+    #[serde(default)]
+    pub phase: Option<String>,
 }
 /// The acknowledgement for `probe_input`.
 ///

@@ -61,6 +61,14 @@ impl InputTracker {
                     return reject(self, "invalid_pinch_scale");
                 }
             }
+            // The optional gesture boundary is parsed strictly: an unknown token
+            // is refused by name instead of silently keeping the stateless path
+            // (which would drop the user's history segment without saying so).
+            if let Some(phase) = input.phase.as_deref() {
+                if !matches!(phase, "begin" | "update" | "end") {
+                    return reject(self, crate::protocol::PINCH_UNKNOWN_PHASE);
+                }
+            }
         }
         if let Some(last) = self.last_sequence {
             if input.sequence <= last {

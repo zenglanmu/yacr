@@ -58,6 +58,8 @@ export interface QueueInput {
   dx?: number;
   dy?: number;
   scale?: number;
+  /** Optional pinch gesture boundary: `begin` | `update` | `end`. */
+  phase?: string;
   [field: string]: unknown;
 }
 
@@ -111,7 +113,16 @@ export function createInputLane(send: SendInput, onError: ReportError, capacity 
     push(input: QueueInput): boolean {
       if (disposed) return false;
       const tail = queue.at(-1);
-      if (mergeable.has(input.kind) && tail?.kind === input.kind) {
+      // A terminal (`end`) pinch and a fresh `begin` are gesture boundaries,
+      // never merged away. Consecutive samples of one run merge: a `begin` stays
+      // `begin` (the merged message still opens the run), later `update`s merge
+      // into it, and legacy unphased samples only merge with unphased ones.
+      const pinchMerges = input.kind === 'pinch'
+        && ((tail?.phase === 'begin' && input.phase === 'update')
+          || (tail?.phase === 'update' && input.phase === 'update')
+          || (tail?.phase === undefined && input.phase === undefined));
+      if (mergeable.has(input.kind) && tail?.kind === input.kind
+        && (input.kind !== 'pinch' || pinchMerges)) {
         const next: QueueInput = { ...input, sequence: ++sequence };
         if (input.kind === 'wheel') {
           next.dx = (tail.dx ?? 0) + (input.dx ?? 0);
@@ -123,6 +134,10 @@ export function createInputLane(send: SendInput, onError: ReportError, capacity 
           next.dx = (tail.dx ?? 0) + (input.dx ?? 0);
           next.dy = (tail.dy ?? 0) + (input.dy ?? 0);
           next.scale = (tail.scale ?? 1) * (input.scale ?? 1);
+          // Keep the first member's boundary: a merged begin/update stays a
+          // begin, and an unphased legacy sample carries no `phase` field at all.
+          if (tail.phase === undefined) delete next.phase;
+          else next.phase = tail.phase;
         }
         queue[queue.length - 1] = next;
         return true;

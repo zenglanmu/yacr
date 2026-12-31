@@ -205,6 +205,7 @@ pub(crate) fn pinch_maps_to_a_typed_pinch_with_pointer_pan_signs() {
                 },
             delta_logical,
             scale,
+            phase,
         } => {
             assert_eq!(*logical_position, [100.0, 50.0]);
             assert_eq!(*metrics_revision, 7);
@@ -214,6 +215,10 @@ pub(crate) fn pinch_maps_to_a_typed_pinch_with_pointer_pan_signs() {
                 "the midpoint delta keeps the pointer/pan sign (y down), not the wheel's inverted dy"
             );
             assert_eq!(*scale, 1.5, "the incremental multiplier travels unchanged");
+            assert_eq!(
+                *phase, None,
+                "an omitted wire phase keeps the legacy stateless pinch"
+            );
         }
         other => panic!("expected a Pinch request: {other:?}"),
     }

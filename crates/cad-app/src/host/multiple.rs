@@ -19,6 +19,24 @@ impl HostController {
         Ok(())
     }
 
+    /// Cancel an active tool without closing a bracketed navigation gesture.
+    ///
+    /// Each pinch sample takes the pointer over from any active tool (a pinch
+    /// must not leave a half-captured command armed), but the gesture's own
+    /// history step must stay open between its samples. `cancel_tool` clears the
+    /// session's navigation markers, so this keeps them: the tool state is
+    /// cancelled exactly like `cancel_tool` and the open `begin`…`end` bracket
+    /// (including the already-recorded pre-gesture snapshot) survives.
+    pub fn cancel_tool_keeping_navigation(&mut self) -> CadResult<()> {
+        let navigation_step = self.session.navigation_step;
+        let navigation_gesture = self.session.navigation_gesture;
+        self.session.cancel_tool()?;
+        self.session.navigation_step = navigation_step;
+        self.session.navigation_gesture = navigation_gesture;
+        self.session.clear_multiple();
+        Ok(())
+    }
+
     /// Open the next pass of an armed `MULTIPLE` capture after a successful
     /// confirm, or stop the loop with a named reason.
     ///
