@@ -70,7 +70,7 @@ test('the list-export builders keep the typed path and mirror the host .csv gram
 });
 
 test('both selectors are admitted argument commands with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 433);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 434);
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYVIEW');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'CURTAINGRID');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYRENAME');

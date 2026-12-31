@@ -56,7 +56,7 @@ test('the revision-table export builder keeps the typed path and mirrors the hos
 });
 
 test('the selector is an admitted argument command with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 433);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 434);
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYVIEW');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'CURTAINGRID');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYRENAME');

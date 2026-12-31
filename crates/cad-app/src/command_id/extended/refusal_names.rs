@@ -1,6 +1,7 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (302 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (301 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
-//! (`CAMERA`, `XCLIP`, `XEDGES`, the refedit set) and ADR-0056's seven
+//! (`CAMERA`, `XCLIP`, `XEDGES`, `GEOGRAPHICLOCATION` (bounded stored-record
+//! report/SET/RESET in [`crate::app_geographiclocation`]), the refedit set) and ADR-0056's seven
 //! action-recorder names: `REFEDIT`, `-REFEDIT`, `REFSET` and `REFCLOSE` are now the bounded
 //! in-place block-edit session in [`crate::app_refedit`]; `XCLIP` also graduated
 //! to a real display-only block-reference clip; `XEDGES` to the real
@@ -33,8 +34,8 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (302 names: the numbered batches minus the
-        /// names that graduated to real commands, including
+        /// One named-refusal command (301 names: the numbered batches minus the
+        /// names that graduated to real commands, including `GEOGRAPHICLOCATION`,
         /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `MATBROWSEROPEN` and
         /// `MATEDITOROPEN`).
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,7 +191,6 @@ refusal_names! {
     Gcsymmetric => "GCSYMMETRIC" => "gcsymmetric.unsupported: this build has no geometric-constraint model",
     Gctangent => "GCTANGENT" => "gctangent.unsupported: this build has no geometric-constraint model",
     Gcvertical => "GCVERTICAL" => "gcvertical.unsupported: this build has no geometric-constraint model",
-    Geographiclocation => "GEOGRAPHICLOCATION" => "geographiclocation.unsupported: this build has no geographic/GIS or online-map model",
     Geomap => "GEOMAP" => "geomap.unsupported: this build has no geographic/GIS or online-map model",
     Geomapimage => "GEOMAPIMAGE" => "geomapimage.unsupported: this build has no geographic/GIS or online-map model",
     Geomapimageupdate => "GEOMAPIMAGEUPDATE" => "geomapimageupdate.unsupported: this build has no geographic/GIS or online-map model",

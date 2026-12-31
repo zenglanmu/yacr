@@ -151,3 +151,59 @@ fn malformed_georeference_rows_are_refused() {
     bad.tables.set(TableKind::Georeference, vec![extra]);
     assert!(DrawingDatabase::from_snapshot(&bad).is_err());
 }
+
+#[test]
+fn a_whole_slot_patch_replays_both_ways_and_refuses_a_stale_before_side() {
+    let mut db = empty_db();
+    let before = db.revision();
+    let next = sample();
+    let forward = GeoReferencePatch {
+        before: None,
+        after: Some(next.clone()),
+    };
+    let changes = db
+        .apply_georeference_patches(
+            std::slice::from_ref(&forward),
+            TransactionId(1),
+            "GEOGRAPHICLOCATION SET",
+        )
+        .expect("forward");
+    assert_eq!(db.revision(), Revision(before.0 + 1));
+    assert_eq!(changes.before, before);
+    assert!(changes.changes.is_empty(), "no geometry row moved");
+    assert!(changes.scope.tables.contains(&TableKind::Georeference));
+    assert_eq!(db.georeference(), Some(next.clone()));
+
+    // A second forward replay is stale (the before side is no longer current).
+    let stale = db
+        .apply_georeference_patches(std::slice::from_ref(&forward), TransactionId(2), "stale")
+        .expect_err("stale replay refused");
+    assert!(
+        stale.to_string().contains("georeference.stale_patch"),
+        "{stale}"
+    );
+    assert_eq!(db.georeference(), Some(next.clone()));
+
+    // Undo swaps the sides and clears the slot; redo restores it.
+    let undo = forward.inverse();
+    db.apply_georeference_patches(
+        std::slice::from_ref(&undo),
+        TransactionId(3),
+        "GEOGRAPHICLOCATION SET undo",
+    )
+    .expect("undo");
+    assert_eq!(db.georeference(), None);
+    db.apply_georeference_patches(std::slice::from_ref(&forward), TransactionId(4), "redo")
+        .expect("redo");
+    assert_eq!(db.georeference(), Some(next));
+
+    // A batched or empty patch list is refused before any write.
+    let revision = db.revision();
+    assert!(db
+        .apply_georeference_patches(&[], TransactionId(5), "empty")
+        .is_err());
+    assert!(db
+        .apply_georeference_patches(&[forward.clone(), forward.clone()], TransactionId(5), "two")
+        .is_err());
+    assert_eq!(db.revision(), revision);
+}

@@ -26,6 +26,7 @@ impl DrawingHistoryStep {
         let display_step = !self.display_patches.is_empty();
         let guide_step = !self.guide_patches.is_empty();
         let section_step = !self.section_patches.is_empty();
+        let georeference_step = !self.georeference_patches.is_empty();
         let xref_step = !self.xref_patches.is_empty();
         let bim_definition_step = !self.bim_definition_patches.is_empty();
         if self.record.is_empty()
@@ -39,6 +40,7 @@ impl DrawingHistoryStep {
             && !display_step
             && !guide_step
             && !section_step
+            && !georeference_step
             && !xref_step
             && !bim_definition_step
         {
@@ -62,6 +64,7 @@ impl DrawingHistoryStep {
                 || !self.display_patches.is_empty()
                 || !self.guide_patches.is_empty()
                 || !self.section_patches.is_empty()
+                || !self.georeference_patches.is_empty()
                 || !self.xref_patches.is_empty())
         {
             return Err(CadError::InvalidInput(
@@ -103,6 +106,7 @@ impl DrawingHistoryStep {
                 || display_step
                 || guide_step
                 || section_step
+                || georeference_step
                 || parametric
                 || !self.record.layout_patches.is_empty()
                 || !self.record.style_patches.is_empty()
@@ -149,6 +153,7 @@ impl DrawingHistoryStep {
                 || !self.scene_patches.is_empty()
                 || !self.guide_patches.is_empty()
                 || section_step
+                || georeference_step
                 || xref_step
                 || parametric)
         {
@@ -188,6 +193,7 @@ impl DrawingHistoryStep {
                 || !self.scene_patches.is_empty()
                 || display_step
                 || section_step
+                || georeference_step
                 || xref_step
                 || parametric)
         {
@@ -225,6 +231,7 @@ impl DrawingHistoryStep {
                 || !self.scene_patches.is_empty()
                 || display_step
                 || guide_step
+                || georeference_step
                 || xref_step
                 || parametric)
         {
@@ -252,6 +259,46 @@ impl DrawingHistoryStep {
                 ));
             }
         }
+        if georeference_step
+            && (!self.record.is_empty()
+                || !self.linetype_patches.is_empty()
+                || !self.bim_patches.is_empty()
+                || !self.group_patches.is_empty()
+                || !self.view_patches.is_empty()
+                || !self.material_patches.is_empty()
+                || !self.scene_patches.is_empty()
+                || display_step
+                || guide_step
+                || section_step
+                || xref_step
+                || parametric
+                || bim_definition_step)
+        {
+            return Err(CadError::InvalidInput(
+                "a georeference undo step cannot also carry entity, table, linetype, BIM, \
+                 group, view, material, scene, display, guide, section, xref, BIM definition \
+                 or parameter rows"
+                    .into(),
+            ));
+        }
+        if georeference_step {
+            if self.georeference_patches.len() != 1 {
+                return Err(CadError::InvalidInput(
+                    "a georeference undo step carries exactly one whole-slot patch".into(),
+                ));
+            }
+            if self.record.merge_key.is_some() {
+                return Err(CadError::InvalidInput(
+                    "a drawing undo record with georeference patches cannot be merged".into(),
+                ));
+            }
+            let patch = &self.georeference_patches[0];
+            if patch.before == patch.after {
+                return Err(CadError::InvalidInput(
+                    "a georeference patch needs two different slots".into(),
+                ));
+            }
+        }
         if scene_step
             && (!self.record.is_empty()
                 || !self.linetype_patches.is_empty()
@@ -262,6 +309,7 @@ impl DrawingHistoryStep {
                 || display_step
                 || guide_step
                 || section_step
+                || georeference_step
                 || xref_step
                 || parametric)
         {
@@ -278,6 +326,7 @@ impl DrawingHistoryStep {
                 || !self.group_patches.is_empty()
                 || !self.view_patches.is_empty()
                 || display_step
+                || georeference_step
                 || parametric)
         {
             return Err(CadError::InvalidInput(

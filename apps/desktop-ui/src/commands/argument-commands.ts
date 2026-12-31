@@ -21,6 +21,7 @@ import { DRAWING_SHEET_ARGUMENT_COMMANDS } from './argument-drawing-sheet-gramma
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
 import { WBLOCK_ARGUMENT_COMMANDS } from './argument-wblock-grammar.ts';
 import { SPLINEDIT_ARGUMENT_COMMANDS } from './argument-splinedit-grammar.ts';
+import { GEOGRAPHICLOCATION_ARGUMENT_COMMANDS } from './argument-geographiclocation-grammar.ts';
 import { DIM_ARC_JOG_ARGUMENT_COMMANDS } from './argument-dim-arc-jog-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
 import { BOM_ARGUMENT_COMMANDS, MECHANICAL_DRAWING_ARGUMENT_COMMANDS } from './argument-bom-grammar.ts';
@@ -453,6 +454,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   // `SPLINEDIT <option>` typed NURBS edits (the host remains the semantic
   // authority); inserted after WBLOCK to match the Rust ARGUMENT_SELECTORS.
   ...SPLINEDIT_ARGUMENT_COMMANDS,
+  // `GEOGRAPHICLOCATION [REPORT|RESET|CLEAR|SET ...]`: the stored document
+  // georeference; inserted after SPLINEDIT to match the Rust
+  // ARGUMENT_SELECTORS order.
+  ...GEOGRAPHICLOCATION_ARGUMENT_COMMANDS,
   // `DIMARC` / `DIMJOGGED` typed numeric forms (the host remains the semantic
   // authority); inserted after WBLOCK to match the Rust ARGUMENT_SELECTORS.
   ...DIM_ARC_JOG_ARGUMENT_COMMANDS,

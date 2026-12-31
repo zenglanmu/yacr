@@ -112,6 +112,7 @@ mod app_extrude;
 mod app_fillet_edge;
 mod app_flip;
 mod app_follow_me;
+mod app_geographiclocation;
 mod app_guide;
 mod app_hole;
 mod app_make2d;
@@ -371,19 +372,20 @@ pub use command_payload::{
     DimOverrideCommand, DimStyleCommand, DimTextEditCommand, DimensionBatchPayload,
     DimensionChainCommand, DisplayCommand, DwgPropsCommand, EdgeColorCommand, EntityPropertyWrite,
     ExplodeInput, FieldCreate, FilterExpression, FilterLogic, FilterRequest, FlipAxis,
-    GripStretchCommand, GroupCommand, GroupEditCommand, GuideCommand, HatchDrawOrder,
-    HatchEditOption, HatchOriginCommand, HoleCounterbore, HoleCountersink, HoleInput,
-    ImageAdjustCommand, ImageAttachCommand, ImageClipCommand, JoinMode, JoinOptions,
-    JustifyTextCommand, LayerSettingsWrite, LayerStateCommand, LeaderCommand, LinetypeCommand,
-    LookAroundCommand, MInsertCommand, MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment,
-    MLeaderContentSpec, MLeaderEditAction, MLeaderEditCommand, MLeaderLineOverrideField,
-    MatchPropSettings, MaterialCommand, MeasureGeomOption, Mirror3DInput, MirrorComponentInput,
-    MirrorOptions, MlEditCommand, MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType,
-    OffsetLayer, OffsetMode, OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp,
-    PatternFileText, PeditEditCommand, PeditEditOption, PeditOption, PeditVertexAction,
-    PeditVertexCommand, PlanCircle, PlanLength, PointCloudAttachCommand, PurgeTarget, QDimCommand,
-    QDimMode, QDimSnap, QSelectRequest, RadialDimensionCommand, RefCloseOption, RefSetOption,
-    RenameCommand, RevCloudStyle, RevisionCloudMode, RevisionCloudOptions, Rotate3DInput,
+    GeoReferenceSpec, GeographicLocationCommand, GripStretchCommand, GroupCommand,
+    GroupEditCommand, GuideCommand, HatchDrawOrder, HatchEditOption, HatchOriginCommand,
+    HoleCounterbore, HoleCountersink, HoleInput, ImageAdjustCommand, ImageAttachCommand,
+    ImageClipCommand, JoinMode, JoinOptions, JustifyTextCommand, LayerSettingsWrite,
+    LayerStateCommand, LeaderCommand, LinetypeCommand, LookAroundCommand, MInsertCommand,
+    MLeaderAlignCommand, MLeaderAlignMode, MLeaderAttachment, MLeaderContentSpec,
+    MLeaderEditAction, MLeaderEditCommand, MLeaderLineOverrideField, MatchPropSettings,
+    MaterialCommand, MeasureGeomOption, Mirror3DInput, MirrorComponentInput, MirrorOptions,
+    MlEditCommand, MlEditMode, MocoroCommand, NamedObjectKind, OffsetGapType, OffsetLayer,
+    OffsetMode, OffsetOptions, OrdinateAxis, OrdinateDimensionCommand, ParamOp, PatternFileText,
+    PeditEditCommand, PeditEditOption, PeditOption, PeditVertexAction, PeditVertexCommand,
+    PlanCircle, PlanLength, PointCloudAttachCommand, PurgeTarget, QDimCommand, QDimMode, QDimSnap,
+    QSelectRequest, RadialDimensionCommand, RefCloseOption, RefSetOption, RenameCommand,
+    RevCloudStyle, RevisionCloudMode, RevisionCloudOptions, Rotate3DInput,
     RotatedLinearDimensionCommand, SceneCommand, SectionCommand, SelectSimilarSettings,
     SelectionApply, SelectionOperator, SelectionPredicate, SelectionProperty, SelectionScope,
     SelectionToolPayload, SetByLayerSettings, ShapeCommand, SheetFormat, SketchChamferInput,

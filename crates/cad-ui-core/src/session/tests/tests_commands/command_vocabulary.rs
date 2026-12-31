@@ -419,6 +419,7 @@ command_selector_contract! {
     View => "VIEW",
     Scene => "SCENE",
     SectionPlane => "SECTIONPLANE",
+    GeographicLocation => "GEOGRAPHICLOCATION",
     SoftenEdges => "SOFTENEDGES",
     Construction => "CONSTRUCTION",
     Shadows => "SHADOWS",

@@ -3025,7 +3025,7 @@
   "draw.kind.gcvertical": "GCVERTICAL",
   "draw.kind.gcvertical.hint": "此功能在当前版本中不可用。",
   "draw.kind.geographiclocation": "GEOGRAPHICLOCATION",
-  "draw.kind.geographiclocation.hint": "此功能在当前版本中不可用。",
+  "draw.kind.geographiclocation.hint": "GEOGRAPHICLOCATION 报告、设置或清除已保存的图形地理参考（不做投影或地图查询）。形式：GEOGRAPHICLOCATION [REPORT]、GEOGRAPHICLOCATION SET <CRS 名> [EPSG <代码>] [KIND PROJECTED|GEOGRAPHIC] [UNIT <单位>] [AXES <轴1> <轴2>] [NORTH <度>] [UP <x> <y> <z>] [DESIGN <x> <y> <z>] [REFERENCE <x> <y> <z>] [SCALE <比例>]（含空格的 CRS 名用双引号）、GEOGRAPHICLOCATION RESET|CLEAR。NORTH 为自 +Y 顺时针的角度。",
   "draw.kind.geomap": "GEOMAP",
   "draw.kind.geomap.hint": "此功能在当前版本中不可用。",
   "draw.kind.geomapimage": "GEOMAPIMAGE",

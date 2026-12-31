@@ -96,6 +96,7 @@ impl Application {
             CommandId::Elevation => self.elevation_view(session, command),
             CommandId::Scene => self.scene_command(session, command),
             CommandId::SectionPlane => self.section_command(session, command),
+            CommandId::GeographicLocation => self.geographiclocation_command(session, command),
             CommandId::Shadows | CommandId::Fog => self.display_command(session, command),
             CommandId::Text3d => self.text3d(session, command),
             CommandId::OuterShell => self.outer_shell(session, command),

@@ -1,10 +1,11 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (302 rows:
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (301 rows:
 //! the numbered batches minus the names that graduated to real commands:
 //! the four in-place refedit names, the three Parameter Manager names, `XCLIP`,
 //! `XEDGES`, the seven ADR-0056 action-recorder names, `MATERIALS`,
 //! `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `DATAEXTRACTION`, the graduated
 //! `MATBROWSEROPEN` and `MATEDITOROPEN` report commands, `INTERFERE` (now the
-//! real pairwise interference command) and the earlier wave graduations).
+//! real pairwise interference command), `GEOGRAPHICLOCATION` (now the bounded
+//! stored-record report/SET/RESET command) and the earlier wave graduations).
 //!
 //! Kept in a sibling table (not `COMMAND_TABLE`) so `commands.rs` stays inside
 //! the 1000-line code gate. `normalize_command`, `canonical_command_name`,
@@ -143,7 +144,6 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("GCSYMMETRIC", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Gcsymmetric))),
     ("GCTANGENT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Gctangent))),
     ("GCVERTICAL", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Gcvertical))),
-    ("GEOGRAPHICLOCATION", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Geographiclocation))),
     ("GEOMAP", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Geomap))),
     ("GEOMAPIMAGE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Geomapimage))),
     ("GEOMAPIMAGEUPDATE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Geomapimageupdate))),

@@ -2,6 +2,7 @@
 //! The typed-argument selector table, split out of `commands.rs` so that
 //! file stays under the 1000-line code gate.
 
+use super::super::geographiclocation::GEOGRAPHICLOCATION_SELECTOR;
 use super::*;
 
 /// `MATE COINCIDENT|PARALLEL|PERPENDICULAR|LOCK|LOCKROTATION|CONCENTRIC|TANGENT|SYMMETRIC|DISTANCE <v>|ANGLE <deg>`:
@@ -548,6 +549,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // refusal (no in-command prompt) and `ELEVATE`/`FIT` keep
     // `splinedit.unsupported`.
     "SPLINEDIT",
+    // `GEOGRAPHICLOCATION [REPORT|RESET|CLEAR|SET ...]` (Round 59): the stored
+    // document georeference (`tables/georeference.json`). The bare selector is
+    // the read-only report; `SET`/`RESET` are the bounded whole-slot writes.
+    GEOGRAPHICLOCATION_SELECTOR,
     // `DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>` and the
     // typed `DIMJOGGED` forms: real arc-length / jogged large-radius
     // dimensions (the bare DIMARC is the selection form; a bare DIMJOGGED is

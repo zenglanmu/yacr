@@ -31,6 +31,8 @@ pub enum CommandId {
     Scene,
     /// `SECTIONPLANE [ON|OFF|TOGGLE|CLEAR|LIST|SET ...]`: the document section plane (`tables/sections.json`), clipped by the model-space scene build.
     SectionPlane,
+    /// `GEOGRAPHICLOCATION [REPORT|RESET|CLEAR|SET <crs_name> ...]`: the stored document georeference (`tables/georeference.json`). The bare/REPORT form is read-only and Viewer-legal; SET/RESET are Work-only one-revision, one-undo-step writes of the whole slot (no projection or GIS computation).
+    GeographicLocation,
     /// `SHADOWS [ON|OFF|SUN <azimuth> <elevation>]`: the document sun used for shading (`tables/display.json`). Cast shadows are NOT IMPLEMENTED.
     Shadows,
     /// `FOG [ON|OFF|RANGE <start> <end>|COLOR <r> <g> <b>]`: the document's distance fog (`tables/display.json`).

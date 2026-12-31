@@ -46,6 +46,7 @@ pub mod events;
 mod file_pick;
 mod flip_arguments;
 mod fonts;
+mod geographiclocation;
 mod guide_arguments;
 mod hatch_arguments;
 mod hatchedit;

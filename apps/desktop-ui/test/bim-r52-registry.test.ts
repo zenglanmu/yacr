@@ -84,7 +84,7 @@ test('round-52 ASSEMBLYVIEW stays host-admitted, catalogued, BIM-owned and in th
     'ASSEMBLYVIEW shares the architecture grammar row',
   );
   assert.equal(ARGUMENT_COMMANDS.ASSEMBLYVIEW.requiresArgument, true, 'ASSEMBLYVIEW requires an argument');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 433, 'the argument table now has 433 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 434, 'the argument table now has 433 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYVIEW');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'CURTAINGRID');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLIONH');
