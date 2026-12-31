@@ -17,7 +17,7 @@ use cad_db::{
     ChangeScope, DocumentSnapshot, DocumentStore, ElementSnapshot, MemorySink, MemorySource,
     ModelKind, ModelRecord, ShardSnapshot,
 };
-use cad_domain::ymodel::{DocumentHeader, IdCounters, ModelKey, Shard};
+use cad_domain::ymodel::{DocumentHeader, IdCounters, ModelKey, PersistentIdOf, Shard};
 use cad_domain::{DatabaseId, DocumentIdentity, EntityId, Revision, Unit, UnitContext};
 use cad_store_zip::{ZipDocumentStore, MANIFEST_ENTRY};
 

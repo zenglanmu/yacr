@@ -198,7 +198,7 @@ fn resolve_header_linetype(acad: &acadrust::CadDocument, raw: &str) -> Result<St
     let name = raw.trim();
     if let Some(symbol) = SYMBOLIC_LINETYPES
         .iter()
-        .find(|symbol| name.eq_ignore_ascii_case(*symbol))
+        .find(|symbol| name.eq_ignore_ascii_case(symbol))
     {
         return Ok((*symbol).to_string());
     }

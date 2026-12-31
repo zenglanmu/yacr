@@ -569,12 +569,14 @@ fn visible_char_count(raw: &str) -> usize {
             i += 1;
             continue;
         }
-        if c == '%' && i + 2 < chars.len() && chars[i + 1] == '%' {
-            if matches!(chars[i + 2].to_ascii_lowercase(), 'd' | 'p' | 'c') {
-                out += 1;
-                i += 3;
-                continue;
-            }
+        if c == '%'
+            && i + 2 < chars.len()
+            && chars[i + 1] == '%'
+            && matches!(chars[i + 2].to_ascii_lowercase(), 'd' | 'p' | 'c')
+        {
+            out += 1;
+            i += 3;
+            continue;
         }
         out += 1;
         i += 1;

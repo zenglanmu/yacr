@@ -250,3 +250,16 @@ GEODATA `model_space_geodata`/`GeoData::georeference`（需新表 + minor）、G
   - 另外：WBLOCK/-WBLOCK typed 写块（见 `docs/autocad-2026-command-coverage.md`）、ViewCube 边/角/小菜单与高亮（见验证文档）。
 - **仍未做**：CPSNID 之外的完整 plot 导出/CTB-STB 应用、Fields 其它 evaluator、GDT SHX 读取器消费、动态块动作求值、GEOMAPIMAGE wasm 图片安装路径、
   `DwgWriter::encode_records`/`.ymodel` L0 直通。
+
+## 7. Round 56 进展（2027-01-01，8 条并行 lane）
+
+> 验证记录见 `docs/validation-round56-2027-01-01.md`；合成/契约证据。
+
+- **修正 R54/R55 的结论**：上游 0.7.0 DWG 写器经 `write_common_non_entity_data` 回退写出 SPATIAL_FILTER 的扩展字典链接（R54 的“DWG 不写”判断有误）。
+  connector 去掉 DWG 反转 XCLIP 拒绝并补 SPATIAL_FILTER→ACAD_FILTER 持久 reactor，DWG 反转矩形/多边形 round-trip 通过；**不需要 acadrust 补丁**
+  （评估过 vendor，未保留；`docs/acadrust-patches.md` 仍为无补丁）。
+- §2 T GDT 导入路径：共享 `cad_domain::gdt`（解析/19 码/矢量字形）；connector TOLERANCE 导入与 MULTILEADER TOLERANCE 内容显示接入；未知字符文本保留 + Partial。
+- §2 U Fields：TABLE cell `_text` / ATTDEF / ATTRIB 字段主机（`FieldHostKind`，minor **120**）+ `UPDATEFIELD` 扩展；`refresh_table_formulas`/AcExpr 未做；
+  导出仍只写 TEXT/MTEXT 行。
+- 未消费/后续：GEODATA `GEOGRAPHICLOCATION` 命令面；GEOMAPIMAGE Web 查看器图片解码；动态块动作/编辑；`.ymodel` L0 直通；`DwgWriter::encode_records`。
+- 另：DIMARC/DIMJOGGED（acadrust `DimensionArc`/`DimensionLargeRadial`，minor 121）、header 变量 8 项往返、HATCH 关联重建补齐、图标状态、WBLOCK（R55）已落地。

@@ -389,10 +389,10 @@ fn build_dimension(definition: &DimensionDefinition, base: DimensionBase) -> Cad
                 first_extension_point: v3(*first_extension),
                 second_extension_point: v3(*second_extension),
                 center_point: v3(*center),
-                is_partial: *is_partial,
-                arc_start_parameter: *start_angle,
-                arc_end_parameter: *end_angle,
-                has_leader: *has_leader,
+                is_partial,
+                arc_start_parameter: start_angle,
+                arc_end_parameter: end_angle,
+                has_leader,
                 first_leader_point: v3(*first_leader),
                 second_leader_point: v3(*second_leader),
             })
@@ -412,7 +412,7 @@ fn build_dimension(definition: &DimensionDefinition, base: DimensionBase) -> Cad
                 base,
                 definition_point: v3(*definition),
                 chord_point: v3(*chord),
-                jog_angle: *jog_angle,
+                jog_angle,
                 override_center: v3(*override_center),
                 jog_point: v3(*jog),
             })

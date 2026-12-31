@@ -138,7 +138,7 @@ fn header_linetype_name(database: &DrawingDatabase, token: &str) -> Option<Strin
     let name = token.trim();
     if let Some(symbol) = SYMBOLIC_LINETYPES
         .iter()
-        .find(|symbol| name.eq_ignore_ascii_case(*symbol))
+        .find(|symbol| name.eq_ignore_ascii_case(symbol))
     {
         return Some((*symbol).to_string());
     }

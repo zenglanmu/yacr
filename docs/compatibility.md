@@ -835,7 +835,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 | **表字段副本（TABLECONTENT）** | 写出 TABLE 时把单元格字段复制给伴生的 TABLECONTENT 对象，实体的 `field_handles` 指向副本 | 字段索引跳过 TABLECONTENT 拥有的副本，不再误报 `multiple _text field containers` / `table lists field handles no cell references` |
 | **MTEXT 换行写出** | DXF 写出直接写换行（流层编码），不再改写为 `\P`；读回仍是换行 | 既有“新建多行文本 → MTEXT”契约的断言从 `LINE1\\PLINE2` 改为 `LINE1\nLINE2`（更保真） |
 | **TOLERANCE / GDT** | R2000+ 不再臆造 0.18/0.09，`Tolerance::new()` 两个尺寸为 0；`gdt_symbols`/`gdt_shapes` 值修正 | **已按样式解析（round 54）**：TOLERANCE 的 `text_height`/`dimension_gap` 为 0 时按实体 DIMSTYLE（经 `dim_style_in_effect` 应用 DSTYLE，含 `DIMTXT*DIMSCALE`/`DIMGAP` 与 `DIMTXSTY` 文字样式）解析，frame 与文字高用解析值；仅样式表无该行且实体未存尺寸时回落 `0.18`/`0.09` 并报 `import.tolerance_style_missing` + `Partial`。frame 宽度仍是字符数估计（`Partial`）；`{\Fgdt;…}` 仍具名拒绝（无 GDT 字体渲染） |
-| **反转 XCLIP** | 新增 `CadDocument::inverted_clip` / `set_inverted_clip` / `clear_inverted_clip`（`ACAD_INVERTEDCLIP_ROUNDTRIP`） | **导入与 DXF 导出均已接入（round 54）**：导入存绘制的边界并置 `inside=false`（移除 `import.xclip_mode_unmodelled`）；DXF 导出先写 stored 补集多边形（frame 外框 + 洞 + slit）再调 `set_inverted_clip(spatial_handle, &drawn)` 写 roundtrip 记录，导出→导入后 `BlockClip{inside:false, vertices}` 与输入相等；自交/折叠/零面积/少于 2 点具名拒绝零写入；**二进制 DWG 仍具名拒绝**（上游 DWG 写器不写扩展字典链接，见 `export.xclip_clip_dropped`）。仅合成 DXF 往返，非 AutoCAD/ODA 兼容证据；stored 外框由绘制边界包围盒扩张派生（`BlockClip` 不存 block 外框） |
+| **反转 XCLIP** | 新增 `CadDocument::inverted_clip` / `set_inverted_clip` / `clear_inverted_clip`（`ACAD_INVERTEDCLIP_ROUNDTRIP`） | **导入与 DXF/DWG 导出均已接入（round 54/56）**：导入存绘制的边界并置 `inside=false`（移除 `import.xclip_mode_unmodelled`）；DXF 导出先写 stored 补集多边形（frame 外框 + 洞 + slit）再调 `set_inverted_clip(spatial_handle, &drawn)` 写 roundtrip 记录，导出→导入后 `BlockClip{inside:false, vertices}` 与输入相等；自交/折叠/零面积/少于 2 点具名拒绝零写入；**二进制 DWG 导出（round 56）**：上游 0.7.0 DWG 写器经 `write_common_non_entity_data` 回退写出 SPATIAL_FILTER 的扩展字典链接（R54 的“上游不写”判断有误），connector 不再拒绝并补写 SPATIAL_FILTER→ACAD_FILTER 字典的持久 reactor；DWG 反转矩形/多边形导出→导入等价。**无需上游补丁**。仅合成 DXF 往返，非 AutoCAD/ODA 兼容证据；stored 外框由绘制边界包围盒扩张派生（`BlockClip` 不存 block 外框） |
 | **ATTDEF/ATTRIB 单行值 + 预 R2018 放置** | 新增 `single_line_value`；多行合并保留单行值与 MTEXT 推导放置 | **已接入（round 54）**：域 `AttributeDefinition`/`AttributeValue` 增可选 `single_line_value`；导入读取该字段，导出写回；仅 `Some` 时写 `.ymodel`（minor **116**，低 minor 读门拒绝）；R14–R2016 多行属性保真；R2010/R2013 DXF 导出经上游 down-save 再导入时 `%%C` 等码会合成成实际字符（内容不丢、拼写变），R2018 保留原拼写 |
 | **表格样式行文字角 / 边框线型** | `TableStyle` 行的 `rotation` 与 `TableCellBorder::line_type` 读写 | **已建模并往返（round 54，minor 115）**：域 `TableRowStyle.rotation`（行级默认文字角，单元格自身 rotation 非 0 时优先）与 `TableBorder.linetype`（边框线型名）；导入解析句柄为线型名、导出按名查表写回句柄；仅非默认/`Some` 时写 `.ymodel`，低 minor 读门拒绝；显示几何应用行 rotation，边框线型仍**不画虚线**（无 per-primitive dash 源，仅存数据）；未解析句柄/名称具名 Partial/报告，不伪造。另：表格流向改为 `Table::own_flow_direction()` 优先（R2010+ 上流表不再画反） |
 | **DSTYLE 覆盖** | `DimStyle::with_overrides` 补 `DIMTXSTY`；新增 `CadDocument::dim_style_in_effect` | **已接入**：`dimension/imported_ext.rs::dim_style_values` 对维度与 LEADER 先 `dim_style_in_effect(style, &entity.common.extended_data)` 再映射；DSTYLE 的 DIMASZ/DIMTXT/DIMGAP/箭头块/文字样式句柄现在生效（`tests_acadrust_070` 覆盖 DIMASZ 覆盖） |
@@ -931,6 +931,47 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **界面（ViewCube）**：保留既有 host 相机基座 2D canvas 立方体（六面/本地化标签/罗盘/home/面点击/拖拽 orbit/右键菜单），补齐 12 边/8 角 hover 高亮与可点/键盘按钮
   （每边/角映射到既有 7 个标准视图之一，不新增视角枚举/后端命令）、右上小菜单按钮（共用右键 ContextMenu，focus 归还）、hover/focus-visible 主题令牌样式；
   新增 `viewcube-parts.test.ts` 8 项，更新 `viewcube-audit.test.ts`；无新 i18n 键/无外部资源/无产品名。未做真实宿主截图对照，边/角命中手感未验收。
+
+### Round 56：DIMARC/DIMJOGGED、GDT 导入、字段主机、header 变量、GEOMAPIMAGE 收尾、XCLIP DWG、图标状态、HATCH 关联回归（2027-01-01）
+
+> 8 条并行 lane；验证记录 `docs/validation-round56-2027-01-01.md`。全部为合成/契约证据，非 AutoCAD/ODA/vendor 验收。
+
+- **XCLIP 反转 DWG 导出（无补丁）**：确认上游 0.7.0 DWG 写器经回退写 SPATIAL_FILTER 扩展字典（R54 判断有误）；connector 去掉 DWG 拒绝并加
+  SPATIAL_FILTER→ACAD_FILTER 字典持久 reactor；DWG 反转矩形/多边形 round-trip；DXF/inside=true 不变。评估过 vendor patch，**未保留**（不增加补丁债务）。
+- **DIMARC / DIMJOGGED（minor 121）**：域模型新增 ArcLength（`radius*Δθ`，全圈/参数回退按上游）与 LargeRadial（定义点到 chord 点，按上游
+  `DimensionLargeRadial::measurement()`）；显示几何/文本/样式/缩放/变换；connector 导入导出 `Dimension::Arc`/`Dimension::LargeRadial` 往返（partial arc、
+  large-radial 仍具名 Partial：不重画 partial 标记/参考 zigzag 未复刻）；命令：`DIMARC`（选中单个 ARC 或 `<cx> <cy> <radius> <start_deg> <end_deg>`）、
+  `DIMJOGGED`（选中 CIRCLE/ARC + `<cx> <cy> <jog_x> <jog_y> [<angle_deg>]`，或显式 8 坐标 + 可选角度）、裸 `DIMJOGGED` 仍 `dimjogged.argument`；
+  拒绝码 `dimarc.*`/`dimjogged.*` 写前零写入；一条事务/一步撤销；Work-only。`.ymodel` payload 新增 `arc_length`/`large_radial` 新 kind → 带此 kind 文档
+  minor **121**、低 minor 带新 kind 读门 `unsupported_minor`（`dimension_arc_jog_gate`）。`ARGUMENT_SELECTORS` + DIMARC/DIMJOGGED、前端
+  `ARGUMENT_COMMANDS` 430→432、20 个计数快照/2 个完整 key 列表/`ui-copy-clean-batch5,7` 同步；i18n 仅改既有 `draw.kind.dimarc.hint`/`dimjogged.hint`。
+- **GDT 导入与多重引线**：GDT 解析/19 码符号表/矢量字形迁入共享 `cad_domain::gdt`（cad-app 命令路径改为调用共享实现，行为不变）；connector
+  TOLERANCE 导入含 `{\Fgdt;…}`/`\Fgdt;` 时生成边框+分隔线+文本片段+矢量字形（未知字符保留文本 + `import.tolerance_gdt_symbol` Partial），非 GDT
+  TOLERANCE 旧输出逐字不变；MULTILEADER TOLERANCE 内容显示经共享 GDT 派生（未知字符 Partial；`^J` 行不拆具名 Partial）；多行 GDT TOLERANCE 画成
+  N 个堆叠单行帧 + 具名 Partial。无 minor。
+- **Fields 表格/属性主机（minor 120）**：`FieldRow` 增 `FieldHostKind`（`Entity`、`AttributeDefinition`、`TableCell{row,column}`、`Attribute{index}`）；
+  `tables/fields.json` 行可选 `host` 键（`attdef`/`table_cell`/`attribute`）→ 带此键文档 minor **120**、低 minor 读门；DB 字段表按
+  `(EntityId, FieldHostKind)` 存储；导入 TABLE 单元格 `_text` 字段、INSERT ATTRIB 字段、ATTDEF 字段；`UPDATEFIELD` 范围扩到 TEXT/MTEXT、ATTDEF、
+  TABLE（刷新全部单元格字段行）、INSERT（刷新属性字段行）；不支持 evaluator 保留缓存 `updatefield.unsupported`，缺源 `updatefield.not_evaluated`，
+  模板失配 `updatefield.stale`；`ChangeScope` 标记 `TableKind::Fields`；仍一条事务/一步撤销。未实现 `refresh_table_formulas`/AcExpr 公式重算；
+  导出仍只写 TEXT/MTEXT 行（单元格/属性字段以静态文本导出，不写回 FIELD 对象，无 export 诊断）。
+- **header 变量双向保真**：`$CECOLOR`、`$CELTYPE`、`$CELWEIGHT`（完整 54 值 DXF 表导入、会话可编辑子集）、`$TEXTSTYLE`（非默认导出确保 STYLE 行）、
+  `$TEXTSIZE`、`$INSBASE`、`$LIMMIN`、`$LIMMAX`（复用 `file_settings`/`limits_*`/`insertion_base`，无新持久化字段/无 minor）；已有 `$LTSCALE`/`$INSUNITS`
+  复核。导入诊断/回退（`import.cecolor_unrepresentable`/`celtype_unknown`/`celweight_unsupported`/`textstyle_unknown`/`textsize_invalid`/`insbase_invalid`/
+  `limmin_invalid`/`limmax_invalid`/`file_settings_invalid`/`limits_invalid`）→ Partial；导出为 `export.note.*` 保留字默认；默认文档字节不变。
+  未纳入：`$CLAYER`、`$DIMSTYLE`（会话 token 但无持久化字段）、`$DIMSCALE`/`$DIMTXT`/`$MEASUREMENT`/`$PLIMMIN`/`$PLIMMAX`/`$EXTMIN`/`$EXTMAX`（无 db header 模型）。
+  宿主 `HostController::export_connector`/`export_as` 用 session persisted file settings 克隆临时数据库，避免把会话写入发布到权威库。
+- **GEOMAPIMAGE 收尾**：每资源逻辑名由内容 key 派生 `geomapimage-<32hex>.png`（同导入多图各自嵌入、同内容幂等、snapshot 读回名称一致）；
+  `ClipMode::Outside` 图像裁剪实现（凸环逐边切分、凹环耳切三角逐个相减，UV 正确；覆盖整图无可见区域仍 `image.clip_unsupported` + frame；inside 旧路径
+  不变）；Web 查看器 image 纹理仍 named PARTIAL（无 wasm 图片解码/安装接线）。
+- **HATCH 关联重建补齐**：基线已有 S5 关联重建主体（MOVE/ERASE/EXPLODE/TRIM/STRETCH/GRIPSTRETCH 等经 `append_hatch_updates` 同事务重建），本轮修复
+  **恰好 2 段的 stitch 弧环**（两弧圆盘 HATCHPOINT 创建）MOVE 后因只产 2 点被拒 → 误降级 `association_lost` 的 bug（`loop_from_path` 按创建规则把一弧
+  精确二分出中点）；新增 GRIPSTRETCH/STRETCH/CIRCLE/ARC/闭合带 bulge 多段线/redo/自交与不支持来源解除关联/保存重开测试；诊断 `hatch.rebuilt`/
+  `hatch.association_lost`；无 GUI 反应器/实时联动、`HPGAPTOL` 仍 pending。
+- **界面图标状态**：为显式多色共享图标新增状态规则（`:has([fill^="#"], [stroke^="#"])` 限定彩色 glyph）：禁用（`:disabled`/`aria-disabled`/`.is-disabled`
+  → opacity .45 + grayscale .35）、悬停 brightness/saturate、按下 scale(.94)+brightness、选中/激活/勾选/展开（`aria-pressed/checked/selected/expanded`、
+  `.is-active`/`.is-on`/`.is-selected`、`.ui-icon-button--active` → `--focus` drop-shadow 光环）、选中+禁用组合保留区分；菜单行防叠加；BIM 域既有禁用规则
+  优先保留；`layers.is-busy` 二次变暗补偿；不新造颜色/外部资源/产品名；`color-icon-states.test.ts` 7 项。
 
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 
@@ -1087,8 +1128,8 @@ feature 集相交、且经过源码核对的变更：
 | INPUTSEARCHOPTIONS | **具名拒绝 v1（2026-11-09）**：`inputsearchoptions.unsupported: input-search settings are not modeled`；Viewer-legal | 输入搜索设置未建模（对话框形式） | 拒绝，无写 |
 | -INPUTSEARCHOPTIONS | **具名拒绝 v1（2026-11-09）**：`-inputsearchoptions.unsupported: input-search settings are not modeled`；本构建的**独立选择子**（不是别名）；Viewer-legal | 同上，命令行拼写 | 拒绝，无写 |
 | SIGVALIDATE | **具名拒绝 v1（2026-11-09）**：`sigvalidate.unsupported: this build has no digital-signature model`；Viewer-legal | 无数字签名模型：不读取、不校验签名 | 拒绝，无写 |
-| BASE | 完整实现 | `BASE` 报告已存基点，`BASE <x> <y> [<z>]` 写 `$INSBASE`（一条记录/一次修订）并导出回写；`SETVAR INSBASE` 可读；Work-only | 导入侧尚未读 `$INSBASE`（`base.not_stored` 明说）；无撤销步（`base.no_history`） |
-| LIMITS | 完整实现 | `LIMITS <minx> <miny> <maxx> <maxy>` 一次修订写两角；`SETVAR LIMMIN/LIMMAX` 保留另一角；导出回写两个头变量（半存 `export.note.limits_half_stored`）；Work-only | `LIMITS ON\|OFF`（LIMCHECK）具名拒绝（本构建无点钳制路径）；无撤销步（`limits.no_history`） |
+| BASE | 完整实现 | `BASE` 报告已存基点，`BASE <x> <y> [<z>]` 写 `$INSBASE`（一条记录/一次修订）并导出回写；`SETVAR INSBASE` 可读；Work-only | 导入侧读取 `$INSBASE` 与 `$LIMMIN`/`$LIMMAX`（round 56：`import.insbase_invalid`/`import.limmin_invalid`/`import.limmax_invalid` 回退默认）；无撤销步（`base.no_history`） |
+| LIMITS | 完整实现 | `LIMITS <minx> <miny> <maxx> <maxy>` 一次修订写两角；`SETVAR LIMMIN/LIMMAX` 保留另一角；导出回写两个头变量（半存 `export.note.limits_half_stored`）；Work-only | 导入读取 `$LIMMIN`/`$LIMMAX`（round 56）； `LIMITS ON\|OFF`（LIMCHECK）具名拒绝（本构建无点钳制路径）；无撤销步（`limits.no_history`） |
 | VIEWPLOTDETAILS | **具名拒绝 v1（2026-11-09）**：`viewplotdetails.unsupported: no plot-details model`；Viewer-legal | 无打印详细信息模型：不列出已完成打印/发布任务 | 拒绝，无写 |
 | VPLAYER | **完整实现** | `FREEZE/THAW <layer,...> [<index>]` 写单视口 `layer_overrides`；裸命令报告；一次一个视口 | 无交互多视口循环；全局层表不动 |
 | MVIEW | **完整实现** | 活动图纸空间创建矩形（2 点）或 `POLY` 多边形（≥3 点）视口，一步撤销；多边形视口经表示层真实裁剪；同一次写入链接一个 `AcDbViewport` 帧实体（minor 63；帧几何编辑按 `viewport.not_a_polyline` 拒绝）。**第九十五轮（P1）**：`MVIEW LOCK\|UNLOCK [<index>]` / `MVIEW HIDEPLOT ON\|OFF [<index>]` 写目标视口行的 `locked`/`hide_plot`（无索引 = 会话 `CVPORT` 当前视口，显式 0 基索引优先；一条事务/一步撤销；值不变为 `mview.unchanged` 不升修订；越界 `mview.unknown_viewport`、陈旧标记 `mview.current_viewport_out_of_range`）；`hide_plot` 走打印窄规则；属性行 `viewport_locked`/`viewport_hide_plot` 可写 | 多环“孔洞”视口不建模；无平移的 3 点边界 `*.ambiguous_triangle`；`MVIEW ON\|OFF`/`SHADEPLOT`/`FIT`/`RESTORE`/`LAyer`/`OBJECT` 按名拒绝（`mview.*_not_implemented`，无对应存储字段）；交互拖拽/视口显示 ON·OFF/着色/MAXACTVP 属全局交互或未建模范围 |

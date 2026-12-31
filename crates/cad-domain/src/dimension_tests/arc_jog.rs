@@ -84,7 +84,7 @@ pub(crate) fn arc_length_measures_radius_times_theta_and_renders_the_arc() {
             _ => None,
         })
         .expect("measurement text");
-    assert_eq!(text, "7.85");
+    assert_eq!(text, "7.8540");
 }
 
 #[test]
@@ -166,7 +166,7 @@ pub(crate) fn large_radial_measures_definition_to_chord_and_renders_jog_leader()
             _ => None,
         })
         .expect("measurement text");
-    assert_eq!(text, "R10");
+    assert_eq!(text, "R10.0000");
 
     // The jog angle changes the synthesized jog geometry.
     let mut jogged = large_radial_definition();
@@ -207,7 +207,7 @@ pub(crate) fn arc_and_jogged_kinds_transform_with_rotation_and_uniform_scale() {
         rotated.measurement(),
         5.0 * std::f64::consts::FRAC_PI_2
     ));
-    match rotated.definition().points {
+    match &rotated.definition().points {
         DimensionPoints::ArcLength {
             first_extension, ..
         } => assert!(approx(first_extension.x, 0.0) && approx(first_extension.y, 5.0)),

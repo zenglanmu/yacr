@@ -162,6 +162,20 @@ fn database_with(entity: DbEntity, rows: Vec<FieldRow>) -> cad_db::DrawingDataba
             visible: true,
         })
         .unwrap();
+    builder
+        .insert_style(cad_db::Style {
+            id: StyleId(0),
+            name: "Standard".into(),
+            resource_keys: Vec::new(),
+        })
+        .unwrap();
+    builder
+        .insert_block(cad_db::BlockDefinition {
+            id: BlockId(1),
+            entities: Vec::new(),
+            dynamic_visibility: None,
+        })
+        .unwrap();
     builder.insert_entity(entity).unwrap();
     if !rows.is_empty() {
         builder.set_field_rows(rows);

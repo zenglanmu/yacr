@@ -164,6 +164,10 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             // typed block-to-file form (bare selectors keep their refusal).
             "WBLOCK",
             "-WBLOCK",
+            // `DIMARC` / `DIMJOGGED`: the arc-length and jogged large-radius
+            // dimension typed forms (R56).
+            "DIMARC",
+            "DIMJOGGED",
             // The 2026-11-07 view batch.
             "VIEW",
             "VIEWGO",

@@ -307,7 +307,9 @@ test('the shared components expose the attributes the state selectors match', as
 test('the busy layer grid does not stack the shared icon dimming twice', async () => {
   const layers = await readModule('layers-palette.css');
   assert.ok(layers.includes(
-    '.layers.is-busy .layers__eye .icon:has([fill^="#"], [stroke^="#"]),\n'
-    + '.layers.is-busy .layers__flag .icon:has([fill^="#"], [stroke^="#"]) { opacity: 1; }',
+    '.layers.is-busy .layers__eye .icon:has([fill^="#"]),\n'
+    + '.layers.is-busy .layers__eye .icon:has([stroke^="#"]),\n'
+    + '.layers.is-busy .layers__flag .icon:has([fill^="#"]),\n'
+    + '.layers.is-busy .layers__flag .icon:has([stroke^="#"]) { opacity: 1; }',
   ), 'busy controls keep the shared glyph dimming from stacking a second time');
 });

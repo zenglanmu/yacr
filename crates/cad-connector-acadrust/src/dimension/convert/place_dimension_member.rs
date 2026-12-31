@@ -195,7 +195,6 @@ pub(crate) fn dimension_definition(d: &Dimension) -> Option<DimensionDefinition>
             text_rotation,
             normal,
         },
-        _ => return None,
     };
     Some(definition)
 }

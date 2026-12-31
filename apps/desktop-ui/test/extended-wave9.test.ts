@@ -34,7 +34,7 @@ const REAL_EDITS = [
 // Genuine Viewer-legal reports/refusals; `UNITS` is the real Drawing Units
 // dialog (and typed header write) and keeps its own branch in the test below.
 const READ_ONLY = [
-  'DIM', 'DIMARC', 'CAL', 'DIMEX', 'DIMIM', 'SPACETRANS', 'UPDATEFIELD', 'UNITS',
+  'DIM', 'CAL', 'DIMEX', 'DIMIM', 'SPACETRANS', 'UPDATEFIELD', 'UNITS',
 ];
 
 const BATCH = [...WORK, ...REAL_EDITS, ...READ_ONLY];

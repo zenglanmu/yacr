@@ -366,7 +366,7 @@ pub(crate) fn update_fields(
                 };
                 field_hosts += 1;
                 let host = row.host;
-                let outcome = evaluate_row(&row, text, &metadata, now_julian, &source);
+                let outcome = evaluate_row(row, text, &metadata, now_julian, &source);
                 if let Some((new_text, new_row)) =
                     report_row_outcome(&mut diagnostics, *id, host, outcome)
                 {
@@ -386,7 +386,7 @@ pub(crate) fn update_fields(
                 field_hosts += 1;
                 let host = row.host;
                 let outcome = evaluate_row(
-                    &row,
+                    row,
                     &definition.default_value,
                     &metadata,
                     now_julian,

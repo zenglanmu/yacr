@@ -226,11 +226,11 @@ test('draw.kind labels stay unchanged and cross-lane hints use user language', a
   const en = await readCatalog('en');
   assert.equal(
     zh["draw.kind.dimarc.hint"],
-    "DIMARC 从选中的 ARC 实体创建真实的弧长标注，或使用键入形式 DIMARC <圆心x> <圆心y> <半径> <起始角_度> <终止角_度>。一条事务/一步撤销写入一个标注；无选择、非 ARC 选择或非法/退化参数按名拒绝且零写入。交互式拾取/位置提示暂不可用。",
+    "DIMARC 从选中的圆弧创建弧长标注，或键入 DIMARC <圆心x> <圆心y> <半径> <起始角_度> <终止角_度>。一条事务、一步撤销写入一个标注；需要先选中一条圆弧或给出完整参数。",
   );
   assert.equal(
     en["draw.kind.dimarc.hint"],
-    "DIMARC creates a real arc-length dimension from one selected ARC entity, or from the typed form DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>. It writes one dimension in one transaction / one undo step; no selection, a non-ARC selection or an invalid/degenerate argument is refused by name and nothing is written. The interactive pick/location prompts are not available.",
+    "DIMARC creates an arc-length dimension from one selected arc, or from the typed form DIMARC <cx> <cy> <radius> <start_angle_deg> <end_angle_deg>. One transaction / one undo step writes one dimension; select an arc first or give the full parameters.",
   );
   assert.equal(zh["draw.kind.cal.hint"], "当前版本没有表达式求值器；不写任何数据。");
   assert.equal(en["draw.kind.cal.hint"], "There is no expression evaluator; nothing is written.");
