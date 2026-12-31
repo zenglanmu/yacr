@@ -15,6 +15,40 @@ export interface LayerStatesFileDialogProps {
   readonly onClose: () => void;
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    event.stopPropagation();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const active = document.activeElement;
+  const inside = active !== null && active !== node && node.contains(active);
+  if (event.shiftKey && (!inside || active === first)) {
+    event.preventDefault();
+    event.stopPropagation();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    event.preventDefault();
+    event.stopPropagation();
+    first.focus({ preventScroll: true });
+  }
+}
+
 export function LayerStatesFileDialog({
   mode,
   busy,
@@ -23,13 +57,30 @@ export function LayerStatesFileDialog({
   onClose,
 }: LayerStatesFileDialogProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLElement | null>(null);
   const pathRef = useRef<HTMLInputElement | null>(null);
   const [pathDraft, setPathDraft] = useState('');
   const [replaceExisting, setReplaceExisting] = useState(false);
-  useEffect(() => { pathRef.current?.focus?.(); }, []);
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    pathRef.current?.focus?.();
+    return () => {
+      if (previous === null || !document.contains(previous)) return;
+      try {
+        previous.focus({ preventScroll: true });
+      } catch {
+        // The opener may have unmounted with its owner.
+      }
+    };
+  }, []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Tab') {
+        trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
       if (!busy) onClose();
@@ -54,10 +105,13 @@ export function LayerStatesFileDialog({
       }}
     >
       <section
+        ref={dialogRef}
         className="layer-states__sub"
         role="dialog"
         aria-modal="true"
         aria-labelledby="layer-states-file-title"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
       >
         <header className="layer-states__head">
           <h2 id="layer-states-file-title">
@@ -102,6 +156,7 @@ export function LayerStatesFileDialog({
             </label>
           ) : null}
           {error ? <p className="layer-states__error" role="alert">{error}</p> : null}
+          {busy ? <p className="layer-states__busy" role="status">{t('layers.states.busy')}</p> : null}
           <div className="layer-states__sub-actions">
             <Button
               type="submit"

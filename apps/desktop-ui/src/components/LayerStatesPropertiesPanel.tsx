@@ -15,6 +15,7 @@ export interface LayerStatesPropertiesPanelProps {
   readonly mask: number;
   readonly loading: boolean;
   readonly busy: boolean;
+  readonly noDocument: boolean;
   readonly expanded: boolean;
   readonly onToggle: (index: number) => void;
   readonly onSelectAll: () => void;
@@ -25,6 +26,7 @@ export function LayerStatesPropertiesPanel({
   mask,
   loading,
   busy,
+  noDocument,
   expanded,
   onToggle,
   onSelectAll,
@@ -49,7 +51,7 @@ export function LayerStatesPropertiesPanel({
               <input
                 type="checkbox"
                 checked={layerStateMaskHasBit(mask, index)}
-                disabled={loading || busy}
+                disabled={loading || busy || noDocument}
                 onChange={() => onToggle(index)}
               />
               <span>{t(key)}</span>
@@ -61,7 +63,7 @@ export function LayerStatesPropertiesPanel({
         <Button
           variant="ghost"
           size="xs"
-          disabled={loading || busy}
+          disabled={loading || busy || noDocument}
           onClick={onSelectAll}
         >
           {t('layers.states.select_all')}
@@ -69,7 +71,7 @@ export function LayerStatesPropertiesPanel({
         <Button
           variant="ghost"
           size="xs"
-          disabled={loading || busy}
+          disabled={loading || busy || noDocument}
           onClick={onClearAll}
         >
           {t('layers.states.clear_all')}

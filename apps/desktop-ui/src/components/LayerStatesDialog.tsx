@@ -56,6 +56,40 @@ import { LayerStatesFileDialog } from './LayerStatesFileDialog.tsx';
 import { LayerStatesPropertiesPanel } from './LayerStatesPropertiesPanel.tsx';
 import './layer-states.css';
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function trapTabKey(event: KeyboardEvent, node: HTMLElement | null): void {
+  if (node === null) return;
+  const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+    .filter(element => element.getClientRects().length > 0);
+  const first = focusable[0];
+  if (first === undefined) {
+    event.preventDefault();
+    event.stopPropagation();
+    node.focus();
+    return;
+  }
+  const last = focusable[focusable.length - 1] ?? first;
+  const active = document.activeElement;
+  const inside = active !== null && active !== node && node.contains(active);
+  if (event.shiftKey && (!inside || active === first)) {
+    event.preventDefault();
+    event.stopPropagation();
+    last.focus({ preventScroll: true });
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    event.preventDefault();
+    event.stopPropagation();
+    first.focus({ preventScroll: true });
+  }
+}
+
 export interface LayerStatesDialogProps {
   readonly onClose: () => void;
   /** Called after a successful restore so the layer table is re-read. */
@@ -70,6 +104,8 @@ type NamingRequest =
 export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
+  const noDocument = (shell.documentLabel ?? null) === null;
+  const dialogRef = useRef<HTMLElement | null>(null);
   const statusErrorRef = useRef<string | null>(null);
   const metadataSyncRef = useRef<string | null>(null);
   const [states, setStates] = useState<readonly LayerStateRow[]>([]);
@@ -115,15 +151,23 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
   }, [applyAnswer, t]);
   useEffect(() => {
     let alive = true;
+    if (noDocument) {
+      setLoading(false);
+      setStates([]);
+      setCap(0);
+      setSelected(null);
+      setError(null);
+      setNotice(null);
+      return () => { alive = false; };
+    }
     setLoading(true);
     void (async () => {
-      const ok = await reload();
+      await reload();
       if (!alive) return;
-      if (ok) setLoading(false);
-      else setLoading(false);
+      setLoading(false);
     })();
     return () => { alive = false; };
-  }, [reload]);
+  }, [noDocument, reload]);
   // Selecting a row loads its stored description and restore-mask bits into the
   // metadata editor that New/Update writes.
   useEffect(() => {
@@ -142,13 +186,34 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     if (editName !== null && !states.some(row => row.name === editName)) setEditName(null);
   }, [editName, states]);
   // Escape closes the manager, or cancels the delete confirmation first. The
-  // sub-dialogs and the Edit Layer State dialog own Escape while they are open.
+  // sub-dialogs and the Edit Layer State dialog own Escape/Tab while open, and
+  // an in-flight write refuses every close path. Focus starts on the dialog and
+  // returns to the opener when it unmounts.
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous === null || !document.contains(previous)) return;
+      try {
+        previous.focus({ preventScroll: true });
+      } catch {
+        // The opener may have unmounted with its owner.
+      }
+    };
+  }, []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+      if (event.key === 'Tab') {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (editName !== null || naming !== null || fileForm !== null) return;
+        trapTabKey(event, dialogRef.current);
+        return;
+      }
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
       if (editName !== null || naming !== null || fileForm !== null) return;
       event.preventDefault();
       event.stopPropagation();
+      if (busy) return;
       if (confirmDelete !== null) {
         setConfirmDelete(null);
         return;
@@ -157,9 +222,9 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [confirmDelete, editName, fileForm, naming, onClose]);
+  }, [busy, confirmDelete, editName, fileForm, naming, onClose]);
   async function runRestoreOrDelete(action: 'restore' | 'delete', rawName: string): Promise<void> {
-    if (busy) return;
+    if (busy || loading || noDocument) return;
     const name = rawName.trim();
     const row = action === 'restore' ? findLayerStateRow({ states, cap }, name) : null;
     let line: string | null;
@@ -506,21 +571,29 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
     if (ok) setNaming(null);
   }
   const editRow = editName !== null ? findLayerStateRow({ states, cap }, editName) : null;
-  const canUpdate = selected !== null && !loading && !busy;
-  const canRename = selected !== null && !loading && !busy;
-  const canEdit = selected !== null && !loading && !busy;
-  const canDelete = selected !== null && !busy;
+  const canNew = !loading && !busy && !noDocument;
+  const canUpdate = selected !== null && !loading && !busy && !noDocument;
+  const canRename = selected !== null && !loading && !busy && !noDocument;
+  const canEdit = selected !== null && !loading && !busy && !noDocument;
+  const canDelete = selected !== null && !loading && !busy && !noDocument;
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
   const pendingRestoreOptions = t('layers.states.pending_restore_options');
   return createPortal(
     <div
       className="layer-states__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <section
+        ref={dialogRef}
         className="layer-states"
         role="dialog"
         aria-modal="true"
         aria-labelledby="layer-states-title"
+        aria-hidden={editName !== null || naming !== null || fileForm !== null || undefined}
+        tabIndex={-1}
       >
         <header className="layer-states__head">
           <h2 id="layer-states-title"><Icon name="layers" size={15} />{t('layers.states.manager')}</h2>
@@ -528,7 +601,9 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
             icon="close"
             size="xs"
             label={t('layers.states.close')}
-            onClick={onClose}
+            title={busy ? t('layers.states.busy') : t('layers.states.close')}
+            disabled={busy}
+            onClick={requestClose}
           />
         </header>
         <div className="layer-states__body" aria-busy={loading || busy}>
@@ -550,8 +625,10 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                   </div>
                   {loading ? (
                     <div className="layer-states__skeleton" aria-hidden="true"><span /><span /><span /></div>
+                  ) : noDocument ? (
+                    <p className="layer-states__empty" role="status">{t('concept.tags.no_document')}</p>
                   ) : states.length === 0 ? (
-                    <p className="layer-states__empty">{t('layers.states.empty')}</p>
+                    error === null ? <p className="layer-states__empty">{t('layers.states.empty')}</p> : null
                   ) : (
                     <ul className="layer-states__list" aria-label={t('layers.states.manager')}>
                       {states.map(row => {
@@ -563,7 +640,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                               type="button"
                               className={['layer-states__row', active ? 'is-selected' : ''].filter(Boolean).join(' ')}
                               aria-pressed={active}
-                              disabled={busy}
+                              disabled={busy || noDocument}
                               onClick={() => {
                                 setSelected(row.name);
                                 setConfirmDelete(null);
@@ -572,7 +649,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                               }}
                               onDoubleClick={() => { if (!busy) void runRestoreOrDelete('restore', row.name); }}
                             >
-                              <span className="layer-states__row-name">{row.name}</span>
+                              <span className="layer-states__row-name" title={row.name}>{row.name}</span>
                               <span className="layer-states__row-space">
                                 {spaceKey ? t(spaceKey) : LAYER_STATE_EMPTY_CELL}
                               </span>
@@ -605,7 +682,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                         <Button
                           variant="ghost"
                           size="xs"
-                          disabled={loading || busy}
+                          disabled={!canNew}
                           onClick={() => {
                             setError(null);
                             setNotice(null);
@@ -669,7 +746,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                         <Button
                           variant="ghost"
                           size="xs"
-                          disabled={selected === null || loading || busy}
+                          disabled={selected === null || loading || busy || noDocument}
                           title={t('layers.states.export_hint')}
                           onClick={() => {
                             setFileForm('export');
@@ -683,7 +760,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                         <Button
                           variant="ghost"
                           size="xs"
-                          disabled={loading || busy}
+                          disabled={loading || busy || noDocument}
                           title={t('layers.states.import_hint')}
                           onClick={() => {
                             setFileForm('import');
@@ -728,6 +805,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
               mask={maskDraft}
               loading={loading}
               busy={busy}
+              noDocument={noDocument}
               expanded={propertiesExpanded}
               onToggle={index => {
                 setMaskDraft(mask => toggleLayerStateMaskBit(mask, index));
@@ -751,7 +829,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
             <div className="layer-states__confirm" role="group" aria-label={t('layers.states.delete_confirm', { name: confirmDelete })}>
               <p>{t('layers.states.delete_confirm', { name: confirmDelete })}</p>
               <div className="layer-states__confirm-actions">
-                <Button variant="ghost" size="xs" onClick={() => setConfirmDelete(null)}>
+                <Button variant="ghost" size="xs" disabled={busy} onClick={() => setConfirmDelete(null)}>
                   {t('tool.cancel')}
                 </Button>
                 <Button
@@ -774,12 +852,18 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           <Button
             variant="ghost"
             size="xs"
-            disabled={!selected || busy}
+            disabled={!selected || loading || busy || noDocument}
             onClick={() => { if (selected !== null) void runRestoreOrDelete('restore', selected); }}
           >
             {t('layers.states.restore')}
           </Button>
-          <Button variant="ghost" size="xs" onClick={onClose}>
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={busy}
+            title={busy ? t('layers.states.busy') : t('layers.states.close')}
+            onClick={requestClose}
+          >
             {t('layers.states.close')}
           </Button>
           <Button
