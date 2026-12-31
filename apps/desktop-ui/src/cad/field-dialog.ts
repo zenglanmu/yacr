@@ -387,13 +387,23 @@ export type FieldPlan =
   | { readonly kind: 'command'; readonly command: string }
   | { readonly kind: 'refused'; readonly reasonKey: string };
 
-/** `X`/`Y`/`HEIGHT` text as a finite number, or `null` (empty/junk/overflow). */
+/**
+ * `X`/`Y`/`HEIGHT` text as a finite plain decimal, or `null`.
+ *
+ * The typed text must be a decimal spelling the host grammar reads back (no
+ * hex/binary literals) and the 6-decimal printer must not alter it: an input
+ * like `0.0000001` would otherwise be sent as `0`, silently moving the
+ * insertion point away from what the user typed.
+ */
 function finiteFieldNumber(text: string): number | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) return null;
   const value = Number(trimmed);
   if (!Number.isFinite(value)) return null;
-  return formatFieldNumber(value) === '' ? null : value;
+  const printed = formatFieldNumber(value);
+  if (printed === '' || Number(printed) !== value) return null;
+  return value;
 }
 
 /**
