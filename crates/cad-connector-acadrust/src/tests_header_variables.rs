@@ -299,8 +299,8 @@ fn header_variables_round_trip_through_dwg_import_and_export() {
             .map(|note| &note.code)
             .collect::<Vec<_>>()
     );
-    let reimported = import_bytes(&bytes);
-    assert_non_default_database(&reimported);
+    let reimported = import_report(&bytes);
+    assert_non_default_database(&reimported.database);
     assert_eq!(reimported.units.source, Unit::Millimeter, "$INSUNITS 4");
 }
 

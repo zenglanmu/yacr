@@ -43,7 +43,7 @@ pub(crate) fn header_color_aci(color: &acadrust::Color) -> Option<i16> {
     match color {
         acadrust::Color::ByLayer => Some(256),
         acadrust::Color::ByBlock => Some(0),
-        acadrust::Color::Index(index) if *index <= 255 => Some(i16::from(*index)),
+        acadrust::Color::Index(index) => Some(i16::from(*index)),
         _ => None,
     }
 }
