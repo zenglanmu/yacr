@@ -128,10 +128,6 @@ fn drawing_with_images(images: Vec<RasterImage>) -> CadDocument {
     doc
 }
 
-fn drawing_with(image: RasterImage) -> CadDocument {
-    drawing_with_images(vec![image])
-}
-
 fn import_images_with(images: Vec<RasterImage>) -> ImportedDrawing {
     let bytes = acadrust::DwgWriter::write_to_vec(&drawing_with_images(images))
         .expect("the synthetic GEOMAPIMAGE DWG writes");

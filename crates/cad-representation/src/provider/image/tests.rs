@@ -646,9 +646,12 @@ fn an_outside_concave_clip_excludes_the_notched_ring() {
 #[test]
 fn an_outside_clip_survives_either_winding() {
     let mut clockwise = outside_clip(&[[2.0, 2.0], [2.0, 8.0], [8.0, 8.0], [8.0, 2.0]]);
-    let pieces = pieces(&clockwise);
-    outside_pieces_are_convex_and_uv_faithful(&pieces);
-    let emitted: f64 = pieces.iter().map(|piece| convex_piece_area(piece)).sum();
+    let clockwise_pieces = pieces(&clockwise);
+    outside_pieces_are_convex_and_uv_faithful(&clockwise_pieces);
+    let emitted: f64 = clockwise_pieces
+        .iter()
+        .map(|piece| convex_piece_area(piece))
+        .sum();
     assert!((emitted - 64.0).abs() < 1e-9, "emitted {emitted}");
     clockwise.vertices.reverse();
     let reversed: f64 = pieces(&clockwise)
