@@ -44,9 +44,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 const SEED_LINE: u128 = 45_001;
-const MULLION_LAYER: LayerId = LayerId(7);
+pub(crate) const MULLION_LAYER: LayerId = LayerId(7);
 
-fn seed_line() -> DbEntity {
+pub(crate) fn seed_line() -> DbEntity {
     ent(
         SEED_LINE,
         SemanticGeometry::Line {
@@ -57,7 +57,7 @@ fn seed_line() -> DbEntity {
     )
 }
 
-fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
+pub(crate) fn app_with(entities: Vec<DbEntity>) -> (Application, SessionState) {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     for (id, name) in [(LayerId(0), "0"), (MULLION_LAYER, "MULLIONS")] {
         builder
@@ -95,10 +95,11 @@ fn grid_payload(
         spacing,
         mullion,
         depth,
+        panel: None,
     }))
 }
 
-fn mullion_payload(x: f64, y: f64, z: f64, name: &str) -> CommandPayload {
+pub(crate) fn mullion_payload(x: f64, y: f64, z: f64, name: &str) -> CommandPayload {
     CommandPayload::Architecture(ArchCommand::Mullion(MullionInput {
         x,
         y,
@@ -147,7 +148,7 @@ fn state(app: &Application) -> State {
     }
 }
 
-fn refuse(
+pub(crate) fn refuse(
     app: &mut Application,
     session: &mut SessionState,
     payload: CommandPayload,
@@ -161,7 +162,7 @@ fn refuse(
     error
 }
 
-fn category_ids(db: &DrawingDatabase, category: &str) -> Vec<EntityId> {
+pub(crate) fn category_ids(db: &DrawingDatabase, category: &str) -> Vec<EntityId> {
     db.bim_elements()
         .iter()
         .filter(|(_, element)| element.category.as_deref() == Some(category))
@@ -169,7 +170,7 @@ fn category_ids(db: &DrawingDatabase, category: &str) -> Vec<EntityId> {
         .collect()
 }
 
-fn frame_names(app: &Application, objects: &[ObjectId]) -> Vec<String> {
+pub(crate) fn frame_names(app: &Application, objects: &[ObjectId]) -> Vec<String> {
     objects
         .iter()
         .map(|object| {
@@ -183,7 +184,7 @@ fn frame_names(app: &Application, objects: &[ObjectId]) -> Vec<String> {
         .collect()
 }
 
-fn line_edge(curve: &BrepCurve) -> (Point3, Point3) {
+pub(crate) fn line_edge(curve: &BrepCurve) -> (Point3, Point3) {
     match curve {
         BrepCurve::Line { start, end } => (*start, *end),
         other => panic!("straight edge expected, got {other:?}"),
@@ -210,7 +211,7 @@ fn assert_points_close(actual: &[Point3], expected: &[Point3]) {
     }
 }
 
-fn assert_profile(profile: &[BrepCurve], expected: &[Point3; 4]) {
+pub(crate) fn assert_profile(profile: &[BrepCurve], expected: &[Point3; 4]) {
     assert_eq!(profile.len(), 4, "a mullion section has four edges");
     for (index, curve) in profile.iter().enumerate() {
         let (start, end) = line_edge(curve);
@@ -250,7 +251,7 @@ fn positions_from_calls(calls: &[ExtrudeCall], mullion: f64) -> (Vec<f64>, Vec<f
     (vertical, horizontal)
 }
 
-fn host_command(
+pub(crate) fn host_command(
     document: DocumentId,
     viewport: ViewportId,
     id: CommandId,
@@ -284,7 +285,7 @@ fn shifted_shell(mut shell: cad_domain::BrepShell, id: u32, dx: f64) -> cad_doma
 
 /// A modeler that answers with two disjoint closed unit boxes (shifted along
 /// X), so the answer tessellates cleanly but is not one closed solid.
-struct TwoShellModeler;
+pub(crate) struct TwoShellModeler;
 
 impl SolidModeler for TwoShellModeler {
     fn registration(&self) -> Registration {
