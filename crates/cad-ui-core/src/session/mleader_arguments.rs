@@ -38,9 +38,12 @@ pub(crate) fn invalid_mleader_argument_reason(text: &str) -> String {
         "mleader.argument: unsupported or malformed MLEADER argument in `{}`: the typed form is \
          `MLEADER [STYLE <name>] [DOGLEG <positive length>] [DOGLEGANGLE <degrees>] [ATTACH \
          <1-3> <0-10>] [TEXTANGLE HORIZONTAL|PARALLEL|OPTIMIZED] [PATHTYPE LINE|SPLINE] \
-         [CONTENT MTEXT|BLOCK <name>|TOLERANCE] <arrow_x> <arrow_y> <landing_x> <landing_y> \
-         [text]` (options first, the text may be empty; `CONTENT TOLERANCE` reads it as the frame \
-         string and `CONTENT BLOCK` takes none); nothing was changed",
+         [CONTENT MTEXT|BLOCK <name>|TOLERANCE] ( <arrow_x> <arrow_y> <landing_x> <landing_y> \
+         [text] | PATH <count> <x1> <y1> ... <xcount> <ycount> [text] )` (options first, the text \
+         may be empty; `PATH` supplies a multi-vertex leader: the first point is the arrow, the \
+         last the landing point and the points between are typed bends, with `count` from 2 to \
+         the creation budget; `CONTENT TOLERANCE` reads the trailing text as the frame string and \
+         `CONTENT BLOCK` takes none); nothing was changed",
         text.trim()
     )
 }
@@ -107,6 +110,7 @@ impl CadSession {
                             CommandPayload::MLeader {
                                 arrow: input.arrow,
                                 landing: input.landing,
+                                bends: input.bends,
                                 text: input.text,
                                 style_name: input.style,
                                 dogleg_length: input.dogleg_length,
@@ -127,6 +131,12 @@ impl CadSession {
                         error.code(),
                         text.trim(),
                         error.detail()
+                    )),
+                    Err(MLeaderParseError::PointBudget(count)) => self.refuse_argument(format!(
+                        "mleader.point_budget: the MLEADER PATH option takes between 2 and {} \
+                         leader points (the first is the arrow, the last the landing point and \
+                         the points between are extra bends), got {count}; nothing was changed",
+                        cad_domain::MAX_CREATED_LEADER_VERTICES
                     )),
                     Err(MLeaderParseError::Invalid) => {
                         self.refuse_argument(invalid_mleader_argument_reason(text))

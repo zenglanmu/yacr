@@ -31,6 +31,7 @@ mod typed_tolerance_dispatches_a_real_frame;
 pub(crate) use fresh_session::{
     every_typed_selector_is_an_argument_selector_and_the_bare_forms_are_not, fresh_session,
     mleader_argument_is_the_creation_line_with_an_optional_option_prefix,
+    mleader_argument_path_takes_a_bounded_multi_vertex_point_list,
     mleaderalign_argument_is_a_mode_and_an_optional_positive_spacing,
     mleaderedit_argument_adds_at_a_point_or_removes_a_zero_based_index,
     mleaderedit_argument_sets_and_clears_one_lines_own_overrides,
@@ -41,6 +42,7 @@ pub(crate) use fresh_session::{
 pub(crate) use typed_tolerance_dispatches_a_real_frame::{
     typed_mleader_content_selects_the_tolerance_kind_and_refuses_an_unknown_block,
     typed_mleader_creates_a_leader_and_refuses_an_unstorable_angle,
+    typed_mleader_path_creates_multi_vertex_line_and_spline_leaders,
     typed_mleaderedit_text_replaces_the_annotation_in_one_undo_step,
     typed_selectors_reach_the_command_layer_with_named_refusals,
     typed_tolerance_dispatches_a_real_frame,

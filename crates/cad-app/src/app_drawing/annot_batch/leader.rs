@@ -34,16 +34,19 @@ use cad_domain::{MLeaderContentKind, MLeaderPathType};
 /// The number of vertices a created leader derives.
 ///
 /// [`MultiLeaderGeometry::created`] is the single derivation: vertex 1 is the
-/// captured arrow position and vertex 2 the style-derived dogleg start. The typed
-/// line has exactly two coordinates, so no caller can request more; this constant
-/// and [`plan_leader_options`]'s refusal exist so that the limit is **named**
-/// rather than implied.
+/// captured arrow position and vertex 2 the style-derived dogleg start. This is
+/// the **legacy typed two-coordinate** ceiling and the value `QLEADER MAXPOINTS`
+/// is checked against; `MLEADER ... PATH <count> …` adds bends for a multi-vertex
+/// creation and is bounded separately by
+/// [`cad_domain::MAX_CREATED_LEADER_VERTICES`] (`mleader.point_budget`). This
+/// constant and [`plan_leader_options`]'s refusal exist so the QLEADER/legacy
+/// limit is **named** rather than implied.
 ///
 /// The ceiling is an **input** limit, not a model limit: DXF `LEADER_LINE` carries
 /// a vertex list, the domain [`cad_domain::MLeaderLine`] stores it as a `Vec`, and
-/// the importer/exporter round-trip a multi-vertex line. Only the creation
-/// grammar is two-point — the AutoCAD way to get a second leader line is
-/// `MLEADEREDIT ADD`, which this build implements.
+/// the importer/exporter round-trip a multi-vertex line. The legacy typed form
+/// and `QLEADER MAXPOINTS` stay two-point; `MLEADER ... PATH <count> …` and
+/// `MLEADEREDIT` supply more vertices/lines.
 pub(crate) const MAX_CREATED_LEADER_POINTS: usize = 2;
 
 /// The effective creation options of one leader, after validation.
@@ -185,7 +188,17 @@ pub(crate) fn check_leader_points(requested: usize) -> CadResult<()> {
 }
 
 /// The `mleader.options` report row: the option set the created leader honours.
-pub(crate) fn options_report(options: LeaderOptions, content: MLeaderContentKind) -> Diagnostic {
+///
+/// `vertices` is the created line's actual vertex count. For the legacy
+/// two-coordinate creation it equals [`LeaderOptions::max_points`] and the
+/// message is unchanged; a typed `MLEADER ... PATH` creation reports the real
+/// count and names the typed bends instead of claiming the legacy two-coordinate
+/// input.
+pub(crate) fn options_report(
+    options: LeaderOptions,
+    content: MLeaderContentKind,
+    vertices: usize,
+) -> Diagnostic {
     let path = match options.path {
         MLeaderPathType::StraightLineSegments => "straight-line",
         MLeaderPathType::Spline => "spline",
@@ -202,6 +215,21 @@ pub(crate) fn options_report(options: LeaderOptions, content: MLeaderContentKind
     } else {
         "off (line LEADER_LINE 40 = 0 with the per-line override bit 16)"
     };
+    let points = if vertices <= options.max_points {
+        format!(
+            "{} point(s) (creation derives the captured arrow plus the style dogleg start; the \
+             typed line carries exactly two coordinates, more leader lines come from MLEADEREDIT \
+             ADD and multi-vertex lines only arrive by import)",
+            options.max_points
+        )
+    } else {
+        format!(
+            "{vertices} point(s) (the captured arrow, {} typed bend(s) and the derived dogleg \
+             start; the typed `MLEADER ... PATH` option supplies the extra vertices and they land \
+             verbatim in LEADER_LINE)",
+            vertices - 2
+        )
+    };
     Diagnostic {
         object: None,
         code: "mleader.options".into(),
@@ -209,12 +237,9 @@ pub(crate) fn options_report(options: LeaderOptions, content: MLeaderContentKind
             "MLEADER options: leader type {path} (the resolved MLEADERSTYLE path type, or the \
              typed PATHTYPE override), annotation \
              type {annotation} (entity 172, style kind {}; the entity value wins with override \
-             bit 0x400 when the two differ), {} point(s) (creation derives the captured arrow \
-             plus the style dogleg start; the typed line carries exactly two coordinates, more \
-             leader lines come from MLEADEREDIT ADD and multi-vertex lines only arrive by \
-             import), arrowhead {arrowhead}; QLEADER and LEADER share this one plan",
+             bit 0x400 when the two differ), {points}, arrowhead {arrowhead}; QLEADER and LEADER \
+             share this one plan",
             options.style_content.dxf(),
-            options.max_points
         ),
     }
 }
@@ -301,6 +326,7 @@ impl Application {
             payload: CommandPayload::MLeader {
                 arrow: request.arrow,
                 landing: request.landing,
+                bends: None,
                 text: request.text,
                 // The style is the resolved session/`Standard` row: neither
                 // legacy command has a typed `STYLE` option.

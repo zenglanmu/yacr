@@ -78,6 +78,7 @@ pub(crate) fn request(content: Option<MLeaderContentSpec>, text: &str) -> Comman
     CommandPayload::MLeader {
         arrow: p3(0.0, 0.0, 0.0),
         landing: p3(10.0, 2.0, 0.0),
+        bends: None,
         text: text.to_string(),
         style_name: None,
         dogleg_length: None,

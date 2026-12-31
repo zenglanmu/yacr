@@ -332,3 +332,100 @@ fn a_spline_style_leader_path_round_trips_in_dxf_and_dwg() {
         );
     }
 }
+
+/// A leader built by the multi-vertex **creation** rule (arrow, two typed
+/// bends, landing) round-trips every created vertex and its path type through
+/// both the DXF writer and the experimental upstream DWG writer. This starts
+/// from the real `created_with_vertices` definition, not a hand-built line, so
+/// the creation geometry and the format round trip are one contract.
+#[test]
+fn a_created_multi_vertex_leader_round_trips_its_vertices_and_path_in_dxf_and_dwg() {
+    let vertices = vec![at(0.0, 0.0), at(3.0, 4.0), at(6.0, 4.0), at(10.0, 2.0)];
+    for path in [
+        MLeaderPathType::StraightLineSegments,
+        MLeaderPathType::Spline,
+    ] {
+        for format in [ExportFormat::DxfText, ExportFormat::Dwg] {
+            let created = MultiLeaderGeometry::created_with_vertices(
+                style(),
+                "Standard".to_string(),
+                2,
+                &vertices,
+                MLeaderCreateContent::Text("Multi".to_string()),
+                MLeaderCreateOptions {
+                    path_type: Some(path),
+                    ..MLeaderCreateOptions::default()
+                },
+            )
+            .expect("the multi-vertex creation is valid");
+            let expected = created.lines()[0].points.clone();
+            assert_eq!(
+                expected.len(),
+                4,
+                "{format:?}/{path:?}: arrow + two bends + dogleg start"
+            );
+            if path == MLeaderPathType::Spline {
+                assert!(created.display().iter().any(|child| matches!(
+                    child,
+                    SemanticGeometry::Spline {
+                        degree: 3,
+                        control_points,
+                        ..
+                    } if control_points == &expected
+                )));
+            } else {
+                assert!(created.display().iter().any(|child| matches!(
+                    child,
+                    SemanticGeometry::Polyline { points, .. } if points == &expected
+                )));
+            }
+
+            let bytes = export_in_format(SemanticGeometry::MultiLeader(Box::new(created)), format);
+            let reimported = import_bytes(&bytes);
+            let geometries = imported_geometries(&reimported);
+            assert_eq!(
+                geometries.len(),
+                1,
+                "{format:?}/{path:?}: one MULTILEADER round-trips"
+            );
+            let leader = &geometries[0];
+            let stored = &leader.lines()[0];
+            assert_eq!(
+                stored.points, expected,
+                "{format:?}/{path:?}: every created vertex survives"
+            );
+            assert_eq!(stored.path_type, path, "{format:?}/{path:?}");
+            assert_eq!(
+                stored.override_flags & MLeaderLine::PATH_TYPE,
+                MLeaderLine::PATH_TYPE,
+                "{format:?}/{path:?}: the typed PATHTYPE override survives"
+            );
+            assert_eq!(
+                leader.style().path_type,
+                path,
+                "{format:?}/{path:?}: the resolved style snapshot keeps the created path"
+            );
+            if path == MLeaderPathType::Spline {
+                assert!(
+                    leader.display().iter().any(|child| matches!(
+                        child,
+                        SemanticGeometry::Spline {
+                            degree: 3,
+                            control_points,
+                            ..
+                        } if control_points == &expected
+                    )),
+                    "{format:?}/{path:?}: the reimported display is the cubic spline"
+                );
+            } else {
+                assert!(
+                    leader.display().iter().any(|child| matches!(
+                        child,
+                        SemanticGeometry::Polyline { points, .. } if points == &expected
+                    )),
+                    "{format:?}/{path:?}: the reimported display is the polyline"
+                );
+            }
+        }
+    }
+}

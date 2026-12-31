@@ -53,6 +53,7 @@ fn payload(arrow: Point3, landing: Point3, text: &str) -> CommandPayload {
     CommandPayload::MLeader {
         arrow,
         landing,
+        bends: None,
         text: text.to_string(),
         style_name: None,
         dogleg_length: None,

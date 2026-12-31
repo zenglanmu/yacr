@@ -84,6 +84,7 @@ pub(crate) fn payload(arrow: Point3, landing: Point3, text: &str) -> CommandPayl
     CommandPayload::MLeader {
         arrow,
         landing,
+        bends: None,
         text: text.to_string(),
         style_name: None,
         dogleg_length: None,
@@ -334,6 +335,7 @@ pub(crate) fn create_mleader_refuses_bad_text_points_and_payloads_without_writin
             CommandPayload::MLeader {
                 arrow: p3(0.0, 0.0, 0.0),
                 landing: p3(10.0, 2.0, 0.0),
+                bends: None,
                 text: "a".repeat(MAX_TOOL_TEXT_CHARS + 1),
                 style_name: None,
                 dogleg_length: None,
