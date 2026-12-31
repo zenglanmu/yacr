@@ -61,6 +61,7 @@ fn panel_payload(
         panel: Some(thickness),
         x_positions: Vec::new(),
         z_positions: Vec::new(),
+        material: None,
         name: None,
     }))
 }
@@ -833,6 +834,7 @@ fn curtaingrid_group_name_accepts_64_code_points_and_frame_only_grid() {
             panel: None,
             x_positions: Vec::new(),
             z_positions: Vec::new(),
+            material: None,
             name: None,
         })),
         Some(&long_group),

@@ -1,8 +1,8 @@
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`
 //! `[PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]`
-//! `[NAME <name tokens...>]`: create a full curtain-wall grid of exact mullion
-//! solids on the vertical XZ plane `y`, and optionally one exact glazing panel
-//! solid in every bay.
+//! `[MATERIAL <material tokens...>] [NAME <name tokens...>]`: create a full
+//! curtain-wall grid of exact mullion solids on the vertical XZ plane `y`, and
+//! optionally one exact glazing panel solid in every bay.
 //!
 //! The grid origin is `(x, y, z)`. Vertical mullions are placed along X at
 //! local positions `0, spacing, 2*spacing, ...` plus the exact end `width`
@@ -45,6 +45,26 @@
 //! appends `; group <name>` at the end when a name is present; without `NAME`
 //! the legacy text is byte-for-byte unchanged. The name does not take part in
 //! position/panel validation, geometry, counts or error order.
+//!
+//! # Optional panel material
+//!
+//! `MATERIAL <material tokens...>` sits before the last `NAME` clause: the
+//! parser joins every token up to `NAME` or the end with single spaces and
+//! passes the joined string in `material`. The host validates it only when
+//! `Some`: a material requires `PANEL` (a material without a panel thickness
+//! refuses as `curtaingrid.material` before any modeler call or write), and
+//! the trimmed text must be `1..=64` code points without control characters
+//! (`curtaingrid.material`). Without `MATERIAL` (`material: None`) nothing is
+//! validated and the legacy behavior is unchanged.
+//!
+//! The material only labels the panels; frames never receive it. When present,
+//! every panel `Identity Data` pset appends `Material = <material>` after
+//! `Title` (and after `Group` when `NAME` is also present); frame psets stay
+//! exactly the legacy `Category`/`Name`/`Title` (plus `Group`). The
+//! `curtaingrid.created` diagnostic appends `; material <material>` after the
+//! panel tail and before the `; group <name>` suffix; without `MATERIAL` the
+//! legacy text is byte-for-byte unchanged. The material does not take part in
+//! geometry, counts, names, positions or the legacy field validation order.
 //!
 //! Every grid line creates exactly one model-space `AcDb3dSolid` body (exact
 //! B-Rep via `exact_solid`):
@@ -123,17 +143,20 @@
 //! Wiring note (the registration change owns the shared files): declare
 //! `mod curtaingrid;` in `app_arch.rs`; add `CommandId::CurtainGrid`,
 //! `ArchCommand::CurtainGrid(CurtainGridInput { x, y, z, width, height,
-//! spacing, mullion, depth, panel, x_positions, z_positions, name })`, the
+//! spacing, mullion, depth, panel, x_positions, z_positions, material, name })`, the
 //! crate-root `CurtainGridInput` re-export, the command table/dispatch entry
 //! calling `self.curtain_grid(session, command)` (mapped to
 //! `CommandId::CurtainGrid`),
 //! the `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
 //! [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]
-//! [NAME <name tokens...>]` text parser (missing or unparseable tokens report
-//! `curtaingrid.payload`; `NAME` is last and swallows the remaining tokens),
+//! [MATERIAL <material tokens...>] [NAME <name tokens...>]` text parser
+//! (missing or unparseable tokens report `curtaingrid.payload`; `MATERIAL` is
+//! before `NAME` and swallows tokens up to `NAME` or the end; `NAME` is last
+//! and swallows the remaining tokens),
 //! and
 //! `mod bim_r45_curtain_grid;` / `mod bim_r47_curtain_panel;` /
-//! `mod bim_r48_curtain_grid_positions;` in `tests/drawing/mod.rs`.
+//! `mod bim_r48_curtain_grid_positions;` /
+//! `mod bim_r50_curtain_grid_material;` in `tests/drawing/mod.rs`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -413,8 +436,15 @@ fn grid_single_closed_solid(body: &Body3d, noun: &str) -> CadResult<()> {
 }
 
 /// One native element's `Identity Data` pset: the legacy `Category` / `Name` /
-/// `Title` rows, plus `Group` only when the optional grid name is present.
-fn identity_data_pset(category: &str, name: &str, group: Option<&str>) -> BimPropertySet {
+/// `Title` rows, plus `Group` only when the optional grid name is present and
+/// `Material` only for panels when the optional panel material is present
+/// (frames always pass `None`, so a frame never carries `Material`).
+fn identity_data_pset(
+    category: &str,
+    name: &str,
+    group: Option<&str>,
+    material: Option<&str>,
+) -> BimPropertySet {
     let mut properties = vec![
         text_property("Category", category),
         text_property("Name", name),
@@ -422,6 +452,9 @@ fn identity_data_pset(category: &str, name: &str, group: Option<&str>) -> BimPro
     ];
     if let Some(group) = group {
         properties.push(text_property("Group", group));
+    }
+    if let Some(material) = material {
+        properties.push(text_property("Material", material));
     }
     pset("Identity Data", properties)
 }
@@ -536,6 +569,23 @@ impl Application {
                 ));
             }
         }
+        // The optional panel material is validated only when present, after
+        // every legacy check, so a `None` material keeps the exact legacy
+        // error order. A material without `PANEL`, or an invalid material
+        // text, still refuses before any modeler call/write. `MATERIAL` sits
+        // before `NAME` in the grammar, so it is checked before the group name.
+        let panel_material = match input.material.as_deref() {
+            Some(raw) => {
+                if panel.is_none() {
+                    return Err(invalid_grid(
+                        "material",
+                        "the curtain grid MATERIAL requires a PANEL thickness",
+                    ));
+                }
+                Some(validate_name("curtaingrid.material", raw)?)
+            }
+            None => None,
+        };
         // The optional group name is validated after every legacy check so a
         // `None` name (or a payload without `NAME`) keeps the exact legacy
         // error order; a bad name still refuses before any modeler call/write.
@@ -614,7 +664,7 @@ impl Application {
                         real_property("Volume", frame_volume),
                     ],
                 ),
-                identity_data_pset(CATEGORY, &name, group),
+                identity_data_pset(CATEGORY, &name, group, None),
             ];
             if let Some(level) = vertical_level.clone() {
                 psets.push(level);
@@ -660,7 +710,7 @@ impl Application {
                         real_property("Volume", frame_volume),
                     ],
                 ),
-                identity_data_pset(CATEGORY, &name, group),
+                identity_data_pset(CATEGORY, &name, group, None),
             ];
             if let Some(level) = horizontal_levels[index].clone() {
                 psets.push(level);
@@ -709,7 +759,7 @@ impl Application {
                             real_property("Volume", panel_volume_one),
                         ],
                     ),
-                    identity_data_pset(PANEL_CATEGORY, &name, group),
+                    identity_data_pset(PANEL_CATEGORY, &name, group, panel_material.as_deref()),
                 ];
                 if let Some(level) = panel_levels[index].clone() {
                     psets.push(level);
@@ -745,6 +795,9 @@ impl Application {
             message.push_str(&format!(
                 "; panels {panel_count} with thickness {thickness}, volume {panel_volume}; panel entities [{first_panel}..{last_panel}]"
             ));
+        }
+        if let Some(material) = panel_material.as_deref() {
+            message.push_str(&format!("; material {material}"));
         }
         if let Some(group) = group {
             message.push_str(&format!("; group {group}"));
