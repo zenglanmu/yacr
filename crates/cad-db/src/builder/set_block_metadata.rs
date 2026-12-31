@@ -88,6 +88,53 @@ impl DrawingDatabaseBuilder {
         Ok(())
     }
 
+    /// Attach (or replace) a block's read-only dynamic-block parameter
+    /// descriptors.
+    ///
+    /// The block must already exist. An empty list clears the entry so the
+    /// ordinary-block contract stays `None` ([`DrawingDatabase::block_dynamic_parameters`]).
+    /// Every descriptor must be read-only and carry finite real values: this
+    /// build projects these properties for information only and never offers a
+    /// setter or an action evaluator, so an editable or non-finite descriptor
+    /// is refused rather than stored.
+    pub fn set_block_dynamic_parameters(
+        &mut self,
+        id: BlockId,
+        parameters: Vec<DynamicBlockParameter>,
+    ) -> CadResult<()> {
+        if !self.database.blocks.contains_key(&id) {
+            return Err(CadError::Invariant(format!(
+                "dynamic parameters for unknown block {id:?}"
+            )));
+        }
+        let finite = |value: &DynamicBlockParameterValue| match value {
+            DynamicBlockParameterValue::Real(value) => value.is_finite(),
+            _ => true,
+        };
+        for parameter in &parameters {
+            if !parameter.read_only {
+                return Err(CadError::Invariant(format!(
+                    "dynamic parameter {:?} must be read-only",
+                    parameter.name
+                )));
+            }
+            if !finite(&parameter.value) || !parameter.allowed_values.iter().all(finite) {
+                return Err(CadError::Invariant(format!(
+                    "dynamic parameter {:?} carries a non-finite real value",
+                    parameter.name
+                )));
+            }
+        }
+        if parameters.is_empty() {
+            self.database.block_dynamic_parameters.remove(&id);
+        } else {
+            self.database
+                .block_dynamic_parameters
+                .insert(id, parameters);
+        }
+        Ok(())
+    }
+
     /// Replace the set of entities the source file baked as hidden
     /// (`EntityCommon::invisible`).
     ///

@@ -51,6 +51,35 @@ export interface CadBlockStatus {
   readonly memberCount: number;
   /** The stored insertion base point, or `null` when the block has no metadata. */
   readonly basePoint: WorldPoint | null;
+  /**
+   * Read-only dynamic-block parameters `(cad_status.blocks[].dynamicParameters[])`,
+   * omitted by the host when the block has none. Informational only: this UI
+   * neither edits them nor evaluates dynamic actions.
+   */
+  readonly dynamicParameters?: readonly CadDynamicBlockParameterStatus[];
+}
+
+/** One scalar dynamic-block parameter value on the wire. */
+export interface CadDynamicBlockParameterValue {
+  readonly kind: 'real' | 'text' | 'integer' | 'empty';
+  readonly value?: number | string;
+}
+
+/** One read-only dynamic-block parameter (`cad_status.blocks[].dynamicParameters[]`). */
+export interface CadDynamicBlockParameterStatus {
+  readonly name: string;
+  readonly description: string;
+  /** Source type code: `1` real, `2` long, `3` short, `5` text. */
+  readonly typeCode: number;
+  /** Source unit code: `0` unitless, `1` angle (radians), `2` distance, `3` area. */
+  readonly units: number;
+  readonly value: CadDynamicBlockParameterValue;
+  readonly allowedValues: readonly CadDynamicBlockParameterValue[];
+  readonly readOnly: boolean;
+  readonly show: boolean;
+  readonly visible: boolean;
+  readonly parameterHandle: number | null;
+  readonly sourceUnresolved: boolean;
 }
 
 /** The real `ATTDEF` flag bits of one definition/value row. */

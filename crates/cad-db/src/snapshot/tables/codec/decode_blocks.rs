@@ -10,7 +10,8 @@
         block_rows.sort_by_key(|row| row.registration_index);
         let mut decoded = DecodedBlocks {
             blocks: BTreeMap::new(), metadata: BTreeMap::new(),
-            handles: BTreeMap::new(), name_order: Vec::new() };
+            dynamic_parameters: BTreeMap::new(), handles: BTreeMap::new(),
+            name_order: Vec::new() };
         let mut previous: Option<u32> = None;
         let duplicate = |what: String| SnapshotError::invalid(format!(
             "{}: duplicate {what}", table_entry(TableKind::Blocks)));
@@ -29,6 +30,9 @@
                 decoded.name_order.push((metadata.name.clone(), id));
                 decoded.metadata.insert(id, metadata);
             }
+            if !row.dynamic_parameters.is_empty() {
+                decoded.dynamic_parameters.insert(id, row.dynamic_parameters);
+            }
             if decoded.blocks.insert(id, row.definition).is_some() {
                 return Err(duplicate(format!("block row id {}", id.0)))
             }
@@ -42,6 +46,12 @@
         let entities = reader.array("entities", |v| value_of_id(v, "entities[]"))?;
         let dynamic_visibility = match reader.take("dynamic_visibility")? {
             Value::Null => None, value => Some(decode_dynamic_visibility(&value)?) };
+        // Minor 119: absent on an older row; a present list must decode cleanly.
+        let dynamic_parameters = reader.optional("dynamic_parameters", |value| {
+            let items = value.as_array()
+                .ok_or_else(|| "dynamic_parameters: expected an array".to_string())?;
+            items.iter().map(decode_dynamic_parameter).collect()
+        })?.unwrap_or_default();
         let source_handle = reader.opt_u64("source_handle")?;
         let registration_index = reader.u32("registration_index")?;
         reader.finish()?;
@@ -53,7 +63,7 @@
             _ => return Err("`name` and `base_point` must be both present or both null".into()),
         };
         Ok(BlockRow { definition: BlockDefinition { id, entities, dynamic_visibility },
-                      metadata, source_handle, registration_index })
+                      metadata, dynamic_parameters, source_handle, registration_index })
     }
     pub(crate) fn decode_dynamic_visibility(value: &Value) -> Result<DynamicBlockVisibility, String> {
         let mut reader = Reader::new(value, "dynamic_visibility")?;
@@ -71,6 +81,78 @@
             |value| value_of_id(value, "states[].entities[]"))?;
         reader.finish()?;
         Ok(DynamicBlockState { name, entities })
+    }
+    pub(crate) fn decode_dynamic_parameter(value: &Value) -> Result<DynamicBlockParameter, String> {
+        let mut reader = Reader::new(value, "dynamic_parameters[]")?;
+        let name = reader.string("name")?;
+        let description = reader.string("description")?;
+        let type_code = reader.i16("type_code")?;
+        let units = reader.i16("units")?;
+        let value = decode_dynamic_parameter_value(&reader.take("value")?)?;
+        let allowed_values = reader.array(
+            "allowed_values",
+            decode_dynamic_parameter_value,
+        )?;
+        let show = reader.boolean("show")?;
+        let visible = reader.boolean("visible")?;
+        let read_only = reader.boolean("read_only")?;
+        if !read_only {
+            return Err("read_only: a projected dynamic parameter must be read-only".into());
+        }
+        let parameter_handle = reader.optional("parameter_handle", |value| {
+            value_of_uint::<u64>(value, "parameter_handle")
+        })?;
+        let source_unresolved = reader.boolean("source_unresolved")?;
+        reader.finish()?;
+        let parameter = DynamicBlockParameter {
+            name,
+            description,
+            type_code,
+            units,
+            value,
+            allowed_values,
+            show,
+            visible,
+            read_only,
+            parameter_handle,
+            source_unresolved,
+        };
+        let finite = |value: &DynamicBlockParameterValue| match value {
+            DynamicBlockParameterValue::Real(value) => value.is_finite(),
+            _ => true,
+        };
+        if !finite(&parameter.value) || !parameter.allowed_values.iter().all(finite) {
+            return Err("value: real dynamic parameter values must be finite".into());
+        }
+        Ok(parameter)
+    }
+    pub(crate) fn decode_dynamic_parameter_value(
+        value: &Value,
+    ) -> Result<DynamicBlockParameterValue, String> {
+        let mut reader = Reader::new(value, "dynamic_parameter_value")?;
+        let tag = reader.string("kind")?;
+        let decoded = match tag.as_str() {
+            "real" => {
+                let raw = value_of_f64(&reader.take("value")?, "value")?;
+                if !raw.is_finite() {
+                    return Err("value: expected a finite real".into());
+                }
+                DynamicBlockParameterValue::Real(raw)
+            }
+            "text" => {
+                DynamicBlockParameterValue::Text(value_of_str(&reader.take("value")?, "value")?)
+            }
+            "integer" => {
+                let raw = reader.take("value")?;
+                DynamicBlockParameterValue::Integer(raw.as_i64().ok_or_else(|| {
+                    "value: expected an integer".to_string()
+                })?)
+            }
+            "empty" => DynamicBlockParameterValue::Empty,
+            other => return Err(format!("kind: unknown dynamic parameter value kind {other:?}")),
+        };
+        reader.finish()?;
+        Ok(decoded)
     }
     pub(crate) fn decode_layout_row(row: &Value) -> Result<Layout, String> {
         let mut reader = Reader::new(row, "layout")?;

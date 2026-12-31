@@ -441,6 +441,13 @@ pub(crate) const FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE: u32 = 115;
 /// reader would refuse the unknown key, so the read gate refuses a lower-minor
 /// archive carrying it.
 pub(crate) const FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE: u32 = 116;
+/// Read-only dynamic-block parameter list (`dynamic_parameters` in
+/// `tables/blocks.json`, minor 119): scalar properties projected from the
+/// source's dynamic evaluation graph at import time. The writer emits the key
+/// only for a block with projected parameters, so every ordinary block and
+/// earlier archive keeps its lower minor. A pre-119 reader refuses the unknown
+/// row key instead of dropping the descriptors.
+pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS: u32 = 119;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -524,6 +531,10 @@ const _: () =
 const _: () = assert!(
     FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE == FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE + 1
 );
+// Minor 117/118 are owned by concurrent lanes; this branch lands 119.
+const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS == 119);
+const _: () =
+    assert!(FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS == FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE + 3);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -569,6 +580,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Read-only dynamic-block parameters are the newest tier (119): a pre-119
+    // reader refuses the unknown blocks-row key, so any document carrying the
+    // list is stamped here. An ordinary block keeps its lower minor.
+    if snapshot.has_dynamic_block_parameters() {
+        return FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS;
+    }
     // Attribute single-line values are the newest tier (116): a pre-116 reader
     // refuses the sparse `single_line_value` key, so any document carrying one
     // is stamped here. An ordinary attribute keeps the lower minor.

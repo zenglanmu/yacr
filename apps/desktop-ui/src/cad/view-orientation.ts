@@ -242,13 +242,55 @@ function isReferenceStatus(value: unknown): boolean {
       || reference.pathType === 'none');
 }
 
+/** Whether `value` is one well-formed dynamic-block parameter scalar value. */
+function isDynamicBlockParameterValue(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const scalar = value as Record<string, unknown>;
+  switch (scalar.kind) {
+    case 'real':
+      return typeof scalar.value === 'number' && Number.isFinite(scalar.value);
+    case 'text':
+      return typeof scalar.value === 'string';
+    case 'integer':
+      return typeof scalar.value === 'number' && Number.isSafeInteger(scalar.value);
+    case 'empty':
+      return scalar.value === undefined;
+    default:
+      return false;
+  }
+}
+
+/** Whether `value` is one well-formed `blocks[].dynamicParameters[]` row. */
+function isDynamicBlockParameter(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const parameter = value as Record<string, unknown>;
+  return typeof parameter.name === 'string'
+    && typeof parameter.description === 'string'
+    && typeof parameter.typeCode === 'number' && Number.isInteger(parameter.typeCode)
+    && typeof parameter.units === 'number' && Number.isInteger(parameter.units)
+    && isDynamicBlockParameterValue(parameter.value)
+    && Array.isArray(parameter.allowedValues)
+    && parameter.allowedValues.every(isDynamicBlockParameterValue)
+    && typeof parameter.readOnly === 'boolean'
+    && typeof parameter.show === 'boolean'
+    && typeof parameter.visible === 'boolean'
+    && (parameter.parameterHandle === null
+      || (typeof parameter.parameterHandle === 'number'
+        && Number.isSafeInteger(parameter.parameterHandle)
+        && parameter.parameterHandle >= 0))
+    && typeof parameter.sourceUnresolved === 'boolean';
+}
+
 /** Whether `value` is one well-formed `blocks[]` row. */
 function isBlockStatus(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const block = value as Record<string, unknown>;
   return (block.name === null || typeof block.name === 'string')
     && nonNegativeInteger(block.memberCount)
-    && (block.basePoint === null || isWorldPoint(block.basePoint));
+    && (block.basePoint === null || isWorldPoint(block.basePoint))
+    && (block.dynamicParameters === undefined
+      || (Array.isArray(block.dynamicParameters)
+        && block.dynamicParameters.every(isDynamicBlockParameter)));
 }
 
 /**

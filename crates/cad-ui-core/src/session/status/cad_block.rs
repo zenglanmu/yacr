@@ -1,4 +1,3 @@
-
 /// One block definition (`cad_status.blocks[]`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -9,6 +8,50 @@ pub struct CadBlockStatus {
     pub member_count: u64,
     /// The stored insertion base point, or `None` when the block has no metadata.
     pub base_point: Option<[f64; 3]>,
+    /// Read-only dynamic-block parameters in source order. Omitted when empty
+    /// so an ordinary block keeps the pre-existing wire shape.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dynamic_parameters: Vec<CadDynamicBlockParameterStatus>,
+}
+
+/// One scalar value of a dynamic-block property on the wire.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum CadDynamicBlockParameterValue {
+    /// A finite real value (upstream type code 1).
+    Real { value: f64 },
+    /// A text value (upstream type code 5).
+    Text { value: String },
+    /// A signed integer value (upstream type codes 2 and 3).
+    Integer { value: i64 },
+    /// The source carried no scalar value this build can show.
+    Empty,
+}
+
+/// One read-only dynamic-block property (`cad_status.blocks[].dynamicParameters[]`).
+///
+/// Projected at import time from acadrust 0.7.0's dynamic properties. The
+/// values are informational: there is no action evaluation and no edit path.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CadDynamicBlockParameterStatus {
+    pub name: String,
+    pub description: String,
+    /// Source value type code: `1` real, `2` long, `3` short, `5` text.
+    pub type_code: i16,
+    /// Source unit code: `0` unitless, `1` angle (radians), `2` distance,
+    /// `3` area.
+    pub units: i16,
+    pub value: CadDynamicBlockParameterValue,
+    pub allowed_values: Vec<CadDynamicBlockParameterValue>,
+    pub read_only: bool,
+    pub show: bool,
+    pub visible: bool,
+    /// Source parameter object handle, when the source reported one.
+    pub parameter_handle: Option<u64>,
+    /// `true` when the source entry was only partly resolved (for example a
+    /// declarative lookup with no action); the value is not guessed.
+    pub source_unresolved: bool,
 }
 
 /// One member reference of a session group; ids stay strings so a `u128` entity
@@ -85,11 +128,48 @@ impl CadBlockStatus {
     pub(crate) fn from_definition(
         definition: &cad_db::BlockDefinition,
         metadata: Option<&cad_db::BlockMetadata>,
+        parameters: &[cad_db::DynamicBlockParameter],
     ) -> Self {
         Self {
             name: metadata.map(|row| row.name.clone()),
             member_count: definition.entities.len() as u64,
             base_point: metadata.map(|row| [row.base_point.x, row.base_point.y, row.base_point.z]),
+            dynamic_parameters: parameters
+                .iter()
+                .map(CadDynamicBlockParameterStatus::from_parameter)
+                .collect(),
+        }
+    }
+}
+
+impl CadDynamicBlockParameterStatus {
+    pub(crate) fn from_parameter(parameter: &cad_db::DynamicBlockParameter) -> Self {
+        let value = |value: &cad_db::DynamicBlockParameterValue| match value {
+            cad_db::DynamicBlockParameterValue::Real(value) => {
+                CadDynamicBlockParameterValue::Real { value: *value }
+            }
+            cad_db::DynamicBlockParameterValue::Text(value) => {
+                CadDynamicBlockParameterValue::Text {
+                    value: value.clone(),
+                }
+            }
+            cad_db::DynamicBlockParameterValue::Integer(value) => {
+                CadDynamicBlockParameterValue::Integer { value: *value }
+            }
+            cad_db::DynamicBlockParameterValue::Empty => CadDynamicBlockParameterValue::Empty,
+        };
+        Self {
+            name: parameter.name.clone(),
+            description: parameter.description.clone(),
+            type_code: parameter.type_code,
+            units: parameter.units,
+            value: value(&parameter.value),
+            allowed_values: parameter.allowed_values.iter().map(value).collect(),
+            read_only: parameter.read_only,
+            show: parameter.show,
+            visible: parameter.visible,
+            parameter_handle: parameter.parameter_handle,
+            source_unresolved: parameter.source_unresolved,
         }
     }
 }
@@ -478,4 +558,62 @@ fn pset_real(element: &cad_db::BimElement, set: &str, name: &str) -> Option<f64>
             cad_db::BimValue::Real { value, .. } => Some(value),
             _ => None,
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn definition() -> cad_db::BlockDefinition {
+        cad_db::BlockDefinition {
+            id: cad_domain::BlockId(0),
+            entities: vec![],
+            dynamic_visibility: None,
+        }
+    }
+
+    fn metadata() -> cad_db::BlockMetadata {
+        cad_db::BlockMetadata {
+            name: "DYN".into(),
+            base_point: cad_domain::Point3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        }
+    }
+
+    #[test]
+    fn dynamic_parameters_project_onto_the_block_status() {
+        let parameters = vec![cad_db::DynamicBlockParameter {
+            name: "Radial".into(),
+            description: "radius".into(),
+            type_code: 1,
+            units: 2,
+            value: cad_db::DynamicBlockParameterValue::Real(5.0),
+            allowed_values: vec![cad_db::DynamicBlockParameterValue::Real(5.0)],
+            show: true,
+            visible: true,
+            read_only: true,
+            parameter_handle: Some(9001),
+            source_unresolved: false,
+        }];
+        let status = CadBlockStatus::from_definition(&definition(), Some(&metadata()), &parameters);
+        let value = serde_json::to_value(&status).expect("serialize the block status");
+        assert_eq!(value["dynamicParameters"][0]["name"], "Radial");
+        assert_eq!(value["dynamicParameters"][0]["typeCode"], 1);
+        assert_eq!(value["dynamicParameters"][0]["units"], 2);
+        assert_eq!(value["dynamicParameters"][0]["value"]["kind"], "real");
+        assert_eq!(value["dynamicParameters"][0]["value"]["value"], 5.0);
+        assert_eq!(value["dynamicParameters"][0]["readOnly"], true);
+        assert_eq!(value["dynamicParameters"][0]["parameterHandle"], 9001);
+        assert_eq!(value["dynamicParameters"][0]["sourceUnresolved"], false);
+    }
+
+    #[test]
+    fn an_ordinary_block_omits_the_dynamic_parameter_field() {
+        let status = CadBlockStatus::from_definition(&definition(), Some(&metadata()), &[]);
+        let value = serde_json::to_value(&status).expect("serialize the block status");
+        assert!(value.get("dynamicParameters").is_none());
+    }
 }

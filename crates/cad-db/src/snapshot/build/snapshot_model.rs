@@ -212,6 +212,12 @@ impl DrawingDatabase {
                 format!("tables/blocks.json block {}", block.id.0),
             )?;
         }
+        for (id, parameters) in &tables.block_dynamic_parameters {
+            checked(
+                builder.set_block_dynamic_parameters(*id, parameters.clone()),
+                format!("tables/blocks.json block {}", id.0),
+            )?;
+        }
         // The registration order is *state* (`block_by_name` takes the last
         // registered duplicate), so it is replayed in the persisted order.
         for (name, id) in &tables.block_name_order {

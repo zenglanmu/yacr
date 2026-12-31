@@ -25,10 +25,10 @@ use crate::entity::LinetypePattern;
 use crate::mleader_style::MLeaderStyle;
 use crate::scope::TableKind;
 use crate::tables::{
-    BlockDefinition, BlockMetadata, DynamicBlockState, DynamicBlockVisibility, Layer,
-    LayerAttributes, LayerColor, LayerLineWeight, Layout, LineType, PaperViewport, PlotMargins,
-    PlotPaperUnits, PlotProvenance, PlotRotation, PlotSettingsRecord, PlotType, Scale, Style,
-    StyleAttributes,
+    BlockDefinition, BlockMetadata, DynamicBlockParameter, DynamicBlockParameterValue,
+    DynamicBlockState, DynamicBlockVisibility, Layer, LayerAttributes, LayerColor, LayerLineWeight,
+    Layout, LineType, PaperViewport, PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation,
+    PlotSettingsRecord, PlotType, Scale, Style, StyleAttributes,
 };
 use crate::xref::{ExternalReference, ExternalReferenceStatus, XrefPathType};
 use cad_domain::ymodel::json::{decode_f64, decode_point3, encode_f64, encode_point3};

@@ -632,6 +632,22 @@ impl DocumentSnapshot {
             .flat_map(|shard| &shard.elements)
             .any(|element| payload_has_attribute_single_line_value(&element.payload))
     }
+
+    /// Whether any block row carries the minor-119 read-only dynamic-block
+    /// parameter list (`dynamic_parameters` in `tables/blocks.json`).
+    ///
+    /// The writer omits the key for blocks without projected parameters, so a
+    /// present non-empty array is the evidence of the tier. A pre-119 reader
+    /// would refuse the unknown row key rather than drop the descriptors.
+    pub fn has_dynamic_block_parameters(&self) -> bool {
+        self.tables.get(TableKind::Blocks).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("dynamic_parameters")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|parameters| !parameters.is_empty())
+            })
+        })
+    }
 }
 
 /// Whether a `TableBorder` JSON object carries the minor-115 `linetype` key.

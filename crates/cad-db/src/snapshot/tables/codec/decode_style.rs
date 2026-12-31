@@ -167,6 +167,7 @@
         let styles = decode_styles(tables)?;
         Ok(DecodedTables {
             layers, layer_attributes, blocks: b.blocks, block_metadata: b.metadata,
+            block_dynamic_parameters: b.dynamic_parameters,
             block_name_order: b.name_order, block_source_handles: b.handles,
             layouts: collect_by_field!(tables, Layouts, decode_layout_row, id, "layout"),
             plot_settings: collect_by_field!(tables, PlotSettings, decode_plot_row, layout,
@@ -252,12 +253,14 @@
     pub(crate) struct DecodedBlocks {
         pub(crate) blocks: BTreeMap<BlockId, BlockDefinition>,
         pub(crate) metadata: BTreeMap<BlockId, BlockMetadata>,
+        pub(crate) dynamic_parameters: BTreeMap<BlockId, Vec<DynamicBlockParameter>>,
         pub(crate) handles: BTreeMap<u64, BlockId>,
         pub(crate) name_order: Vec<(String, BlockId)>,
     }
     pub(crate) struct BlockRow {
         pub(crate) definition: BlockDefinition,
         pub(crate) metadata: Option<BlockMetadata>,
+        pub(crate) dynamic_parameters: Vec<DynamicBlockParameter>,
         pub(crate) source_handle: Option<u64>,
         pub(crate) registration_index: u32,
     }

@@ -610,4 +610,15 @@
 /// source had one, so an ordinary attribute keeps its minor-14 payload; a
 /// pre-116 reader would refuse the unknown key, so the read gate refuses a
 /// lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 116;
+///
+/// `117` and `118` are owned by other concurrent lanes and reserved here;
+/// this branch lands the next tier at `119`.
+///
+/// `119` adds the optional read-only dynamic-block parameter list
+/// (`dynamic_parameters` on a `tables/blocks.json` row): scalar properties
+/// projected from the source's dynamic evaluation graph at import time. The
+/// writer emits the key only when the block has projected parameters, so an
+/// ordinary block and every earlier archive keep their lower minor; a pre-119
+/// reader would refuse the unknown row key, so the read gate refuses a
+/// lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 119;

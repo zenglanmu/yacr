@@ -540,6 +540,7 @@ impl DrawingDatabase {
             if change.is_none() {
                 self.blocks.remove(id);
                 self.block_metadata.remove(id);
+                self.block_dynamic_parameters.remove(id);
                 self.block_name_order.retain(|(_, existing)| existing != id);
                 self.bump_block_allocator(*id);
             }

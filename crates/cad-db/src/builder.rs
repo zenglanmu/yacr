@@ -5,8 +5,9 @@ use crate::drawing::DrawingDatabase;
 use crate::entity::{DbEntity, EntityRenderAttributes};
 use crate::mleader_style::MLeaderStyle;
 use crate::tables::{
-    ActiveAnnotationScale, BlockDefinition, BlockMetadata, DynamicBlockVisibility, Layer,
-    LayerAttributes, Layout, LineType, PlotSettingsRecord, Scale, Style, StyleAttributes,
+    ActiveAnnotationScale, BlockDefinition, BlockMetadata, DynamicBlockParameter,
+    DynamicBlockParameterValue, DynamicBlockVisibility, Layer, LayerAttributes, Layout, LineType,
+    PlotSettingsRecord, Scale, Style, StyleAttributes,
 };
 use crate::xref::ExternalReference;
 use cad_domain::ymodel::IdCounters;

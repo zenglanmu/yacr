@@ -305,6 +305,20 @@ impl DrawingDatabase {
         self.blocks.get(&id)?.dynamic_visibility.as_ref()
     }
 
+    /// The read-only dynamic-block parameter descriptors of a block, if any
+    /// were projected at import time.
+    ///
+    /// `None` for an ordinary block and for a dynamic block whose only
+    /// parameter is visibility (that descriptor stays in
+    /// [`Self::block_dynamic_visibility`]). The slice is in source order; it is
+    /// informational and never drives geometry, selection or actions.
+    pub fn block_dynamic_parameters(&self, id: BlockId) -> Option<&[DynamicBlockParameter]> {
+        // The block must still exist: a removed block's side-table entry is
+        // never exposed as if the definition were still addressable.
+        self.blocks.get(&id)?;
+        self.block_dynamic_parameters.get(&id).map(Vec::as_slice)
+    }
+
     /// Whether an entity is effectively hidden for display.
     ///
     /// Two independent reasons:

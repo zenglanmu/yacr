@@ -14,8 +14,8 @@ use crate::dim_style::DimStyle;
 use crate::entity::{DbEntity, EntityRenderAttributes};
 use crate::mleader_style::MLeaderStyle;
 use crate::tables::{
-    ActiveAnnotationScale, BlockDefinition, BlockMetadata, Layer, LayerAttributes, Layout,
-    LineType, PlotSettingsRecord, Scale, Style, StyleAttributes,
+    ActiveAnnotationScale, BlockDefinition, BlockMetadata, DynamicBlockParameter, Layer,
+    LayerAttributes, Layout, LineType, PlotSettingsRecord, Scale, Style, StyleAttributes,
 };
 use crate::xref::ExternalReference;
 

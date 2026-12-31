@@ -37,6 +37,7 @@ impl<'a> ImporterBuilder<'a> {
             block_base_points: HashMap::new(),
             block_member_ids: HashMap::new(),
             block_member_visible: HashMap::new(),
+            dynamic_parameter_blocks: BTreeSet::new(),
             layout_ids: HashMap::new(),
             next_entity: 1,
             next_object: 1,

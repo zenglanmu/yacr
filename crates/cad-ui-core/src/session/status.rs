@@ -49,8 +49,9 @@ pub use self::block_attributes::{
 };
 pub use self::classic::{
     CadBimFamilyParameterStatus, CadBimFamilyStatus, CadBimFamilyTypeStatus, CadBlockStatus,
-    CadGroupMember, CadGroupStatus, CadImageAdjustStatus, CadImageClipStatus, CadImageStatus,
-    CadLevelStatus, CadSourceSurfaceStatus,
+    CadDynamicBlockParameterStatus, CadDynamicBlockParameterValue, CadGroupMember, CadGroupStatus,
+    CadImageAdjustStatus, CadImageClipStatus, CadImageStatus, CadLevelStatus,
+    CadSourceSurfaceStatus,
 };
 pub use self::document_properties::{CadCustomDocumentProperty, CadDocumentProperties};
 pub use self::hatch_edit::{
