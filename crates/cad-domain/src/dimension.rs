@@ -41,6 +41,6 @@ pub use dimension_geometry::DimensionGeometry;
 pub(crate) use dimension_geometry::{mapped_normal, place_text, rotation_delta};
 pub(crate) use dimension_kind::DisplaySource;
 pub use dimension_kind::{
-    DimensionDefinition, DimensionKind, DimensionPoints, DimensionStyleValues,
+    DimensionDefinition, DimensionKind, DimensionPoints, DimensionStyleValues, DimensionTextFormat,
 };
 pub(crate) use transform_child::{child_kind, transform_child};

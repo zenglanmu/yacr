@@ -1,4 +1,3 @@
-
 /// One DIMSTYLE table entry: the B.2(a) display-driving variables plus the
 /// B.2(b) snapshot-only variables (ADR 0017 B.2).
 #[derive(Debug, Clone, PartialEq)]
@@ -386,6 +385,47 @@ impl DimStyle {
             text_style_name,
             text_style,
             text_font,
+            // Text-format subset (`.ymodel` minor 123): tolerances/limits,
+            // alternate units and angular formatting are now consumed by the
+            // synthesis text composition. The sanitisation mirrors the other
+            // resolved fields: positive factors fall back to their pinned
+            // metric defaults, precisions clamp to 0..=8 (DIMADEC -1 stays -1
+            // so "follow DIMDEC" is preserved), and zero-suppression bit fields
+            // are carried verbatim (the decimal bits 4/8 are the implemented
+            // subset).
+            text_format: DimensionTextFormat {
+                text_fraction_scale: positive(self.text_fraction_scale, 1.0),
+                display_alternate_units: self.display_alternate_units,
+                alt_unit_format: self.alt_unit_format,
+                alt_decimals: self.alt_decimals.clamp(0, 8) as usize,
+                alt_multiplier: positive(self.alt_multiplier, 0.0394),
+                alt_round: if self.alt_round.is_finite() && self.alt_round > 0.0 {
+                    self.alt_round
+                } else {
+                    0.0
+                },
+                alt_post: self.alt_post.clone(),
+                alt_zero_suppression: self.alt_zero_suppression,
+                tolerance_generate: self.tolerance_generate,
+                tolerance_limits: self.tolerance_limits,
+                tolerance_decimals: self.tolerance_decimals.clamp(0, 8) as usize,
+                tolerance_upper: if self.tolerance_upper.is_finite() {
+                    self.tolerance_upper
+                } else {
+                    0.0
+                },
+                tolerance_lower: if self.tolerance_lower.is_finite() {
+                    self.tolerance_lower
+                } else {
+                    0.0
+                },
+                tolerance_zero_suppression: self.tolerance_zero_suppression,
+                alt_tolerance_decimals: self.alt_tolerance_decimals.clamp(0, 8) as usize,
+                alt_tolerance_zero_suppression: self.alt_tolerance_zero_suppression,
+                angular_unit_format: self.angular_unit_format,
+                angular_decimals: self.angular_decimals.clamp(-1, 8),
+                angular_zero_suppression: self.angular_zero_suppression,
+            },
         }
     }
 }

@@ -77,7 +77,7 @@ pub use view::{
 mod dimension_tests;
 pub use dimension::{
     DimensionAssocAnchor, DimensionAssociativity, DimensionDefinition, DimensionGeometry,
-    DimensionKind, DimensionPoints, DimensionStyleValues,
+    DimensionKind, DimensionPoints, DimensionStyleValues, DimensionTextFormat,
 };
 pub use dimension_synthesis::{
     angular_lines_synthesis, angular_synthesis, arrowhead, format_measurement, line_between,

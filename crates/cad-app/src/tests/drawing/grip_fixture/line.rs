@@ -125,6 +125,7 @@ pub(crate) fn dimension_definition() -> DimensionDefinition {
 /// The resolved style snapshot the fixture dimension is synthesized with.
 pub(crate) fn dimension_style() -> DimensionStyleValues {
     DimensionStyleValues {
+        text_format: Default::default(),
         arrow_size: 2.5,
         ext_offset: 0.625,
         ext_beyond: 1.25,

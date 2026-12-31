@@ -489,6 +489,12 @@ pub(crate) const FORMAT_MINOR_DIMENSION_ARC_JOG: u32 = 121;
 /// every ordinary element and earlier archive keeps its lower minor. A pre-122
 /// reader refuses the unknown element key instead of dropping the values.
 pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS: u32 = 122;
+/// Per-dimension resolved text-format snapshot (`style.text_format` on a
+/// `cad:Dimension` payload, minor 123): tolerance/limit, alternate-unit and
+/// angular style values consumed by the measurement-text composition. Sparse:
+/// the writer emits the object only when a field is non-default, so ordinary
+/// documents keep their lower minor; a pre-123 reader refuses the unknown key.
+pub(crate) const FORMAT_MINOR_DIMENSION_TEXT_FORMAT: u32 = 123;
 /// Bounded associative-dimension record (`assoc` on a `cad:Dimension` payload,
 /// minor 124; `123` is owned by the parallel dimension-text lane). The record
 /// names the source CIRCLE/ARC entity and the anchor semantics the subtype
@@ -599,9 +605,11 @@ const _: () = assert!(FORMAT_MINOR_DIMENSION_ARC_JOG == FORMAT_MINOR_FIELD_HOSTS
 const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS == 122);
 const _: () =
     assert!(FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS == FORMAT_MINOR_DIMENSION_ARC_JOG + 1);
-const _: () = assert!(FORMAT_MINOR_DIMENSION_ASSOC == 124);
-const _: () =
-    assert!(FORMAT_MINOR_DIMENSION_ASSOC == FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS + 2);
+const _: () = assert!(FORMAT_MINOR_DIMENSION_TEXT_FORMAT == 123);
+const _: () = assert!(
+    FORMAT_MINOR_DIMENSION_TEXT_FORMAT == FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS + 1
+);
+const _: () = assert!(FORMAT_MINOR_DIMENSION_ASSOC == FORMAT_MINOR_DIMENSION_TEXT_FORMAT + 1);
 const _: () = assert!(FORMAT_MINOR_FIELD_NESTED_CHILDREN == FORMAT_MINOR_DIMENSION_ASSOC + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
@@ -661,6 +669,13 @@ pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
     // stamped here. An ordinary dimension keeps its lower minor.
     if snapshot.has_associative_dimension() {
         return FORMAT_MINOR_DIMENSION_ASSOC;
+    }
+    // The per-dimension text-format snapshot (tolerances/limits, alternate
+    // units and angular formatting) is the newest tier (123): a pre-123 reader
+    // refuses the unknown `style.text_format` key, so any document carrying one
+    // is stamped here. An ordinary dimension keeps its lower minor.
+    if snapshot.has_dimension_text_format() {
+        return FORMAT_MINOR_DIMENSION_TEXT_FORMAT;
     }
     // Per-INSERT read-only dynamic-block parameters are the newest tier (122):
     // a pre-122 reader refuses the unknown element key, so any document

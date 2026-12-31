@@ -20,7 +20,8 @@ use crate::ymodel::id::IdKind;
 use crate::ymodel::json::{self, ObjectReader};
 use crate::{
     DimensionAssocAnchor, DimensionAssociativity, DimensionDefinition, DimensionGeometry,
-    DimensionKind, DimensionPoints, DimensionStyleValues, EntityId, SemanticGeometry, StyleId,
+    DimensionKind, DimensionPoints, DimensionStyleValues, DimensionTextFormat, EntityId,
+    SemanticGeometry, StyleId,
 };
 
 // ---------------------------------------------------------------------------
@@ -401,7 +402,7 @@ fn decode_points(value: &Value) -> Result<DimensionPoints, PayloadError> {
 // ---------------------------------------------------------------------------
 
 fn encode_style(style: &DimensionStyleValues) -> Value {
-    fields(vec![
+    let mut entries = vec![
         ("arrow_size", json::encode_f64(style.arrow_size)),
         ("ext_offset", json::encode_f64(style.ext_offset)),
         ("ext_beyond", json::encode_f64(style.ext_beyond)),
@@ -443,7 +444,14 @@ fn encode_style(style: &DimensionStyleValues) -> Value {
                 .as_ref()
                 .map_or(Value::Null, |font| Value::String(font.clone())),
         ),
-    ])
+    ];
+    // `.ymodel` minor 123: the text-format subset is written only when it
+    // differs from the pinned metric-Standard default, so an ordinary document
+    // keeps its lower minor and byte-identical payload.
+    if !style.text_format.is_default() {
+        entries.push(("text_format", encode_text_format(&style.text_format)));
+    }
+    fields(entries)
 }
 
 fn decode_style(value: &Value) -> Result<DimensionStyleValues, PayloadError> {
@@ -472,7 +480,94 @@ fn decode_style(value: &Value) -> Result<DimensionStyleValues, PayloadError> {
         text_style_name: reader.string("text_style_name")?,
         text_style: StyleId(reader.id_seq("text_style", IdKind::Style)?),
         text_font: reader.opt_string("text_font")?,
+        text_format: match reader.raw_if_present("text_format") {
+            Some(value) => decode_text_format(&value)?,
+            None => DimensionTextFormat::default(),
+        },
     };
     reader.finish()?;
     Ok(style)
+}
+
+/// Encode the text-format subset (minor 123). The object is written only when
+/// at least one field is non-default; every field is required when present so
+/// a malformed object is refused instead of defaulted.
+fn encode_text_format(format: &DimensionTextFormat) -> Value {
+    fields(vec![
+        (
+            "text_fraction_scale",
+            json::encode_f64(format.text_fraction_scale),
+        ),
+        (
+            "display_alternate_units",
+            Value::Bool(format.display_alternate_units),
+        ),
+        ("alt_unit_format", Value::from(format.alt_unit_format)),
+        ("alt_decimals", Value::from(format.alt_decimals as u64)),
+        ("alt_multiplier", json::encode_f64(format.alt_multiplier)),
+        ("alt_round", json::encode_f64(format.alt_round)),
+        ("alt_post", Value::String(format.alt_post.clone())),
+        (
+            "alt_zero_suppression",
+            Value::from(format.alt_zero_suppression),
+        ),
+        ("tolerance_generate", Value::Bool(format.tolerance_generate)),
+        ("tolerance_limits", Value::Bool(format.tolerance_limits)),
+        (
+            "tolerance_decimals",
+            Value::from(format.tolerance_decimals as u64),
+        ),
+        ("tolerance_upper", json::encode_f64(format.tolerance_upper)),
+        ("tolerance_lower", json::encode_f64(format.tolerance_lower)),
+        (
+            "tolerance_zero_suppression",
+            Value::from(format.tolerance_zero_suppression),
+        ),
+        (
+            "alt_tolerance_decimals",
+            Value::from(format.alt_tolerance_decimals as u64),
+        ),
+        (
+            "alt_tolerance_zero_suppression",
+            Value::from(format.alt_tolerance_zero_suppression),
+        ),
+        (
+            "angular_unit_format",
+            Value::from(format.angular_unit_format),
+        ),
+        ("angular_decimals", Value::from(format.angular_decimals)),
+        (
+            "angular_zero_suppression",
+            Value::from(format.angular_zero_suppression),
+        ),
+    ])
+}
+
+/// Decode the text-format subset (minor 123); every field is required when the
+/// object is present.
+fn decode_text_format(value: &Value) -> Result<DimensionTextFormat, PayloadError> {
+    let mut reader = ObjectReader::new(value, "style.text_format")?;
+    let format = DimensionTextFormat {
+        text_fraction_scale: reader.f64("text_fraction_scale")?,
+        display_alternate_units: reader.bool("display_alternate_units")?,
+        alt_unit_format: reader.i16("alt_unit_format")?,
+        alt_decimals: reader.usize("alt_decimals")?,
+        alt_multiplier: reader.f64("alt_multiplier")?,
+        alt_round: reader.f64("alt_round")?,
+        alt_post: reader.string("alt_post")?,
+        alt_zero_suppression: reader.i16("alt_zero_suppression")?,
+        tolerance_generate: reader.bool("tolerance_generate")?,
+        tolerance_limits: reader.bool("tolerance_limits")?,
+        tolerance_decimals: reader.usize("tolerance_decimals")?,
+        tolerance_upper: reader.f64("tolerance_upper")?,
+        tolerance_lower: reader.f64("tolerance_lower")?,
+        tolerance_zero_suppression: reader.i16("tolerance_zero_suppression")?,
+        alt_tolerance_decimals: reader.usize("alt_tolerance_decimals")?,
+        alt_tolerance_zero_suppression: reader.i16("alt_tolerance_zero_suppression")?,
+        angular_unit_format: reader.i16("angular_unit_format")?,
+        angular_decimals: reader.i16("angular_decimals")?,
+        angular_zero_suppression: reader.i16("angular_zero_suppression")?,
+    };
+    reader.finish()?;
+    Ok(format)
 }

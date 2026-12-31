@@ -11,6 +11,7 @@ mod assoc;
 mod dimdsep_replaces_the_decimal_separator;
 mod rotation_z;
 mod style;
+mod text_format;
 pub(crate) use arc_jog::{
     arc_and_jogged_kinds_transform_with_rotation_and_uniform_scale,
     arc_length_full_turn_and_parameter_fallback_match_upstream_measurement,

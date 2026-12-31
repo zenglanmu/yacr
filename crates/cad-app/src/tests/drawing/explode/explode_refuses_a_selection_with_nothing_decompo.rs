@@ -265,6 +265,7 @@ pub(crate) fn explode_dimension_produces_its_display_children_and_deletes_the_so
 /// A synthesized dimension's style snapshot for the EXPLODE tests.
 pub(crate) fn dimension_style() -> DimensionStyleValues {
     DimensionStyleValues {
+        text_format: Default::default(),
         arrow_size: 2.5,
         ext_offset: 0.625,
         ext_beyond: 1.25,

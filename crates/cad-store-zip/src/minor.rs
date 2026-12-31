@@ -92,6 +92,7 @@
 //! | per-INSERT read-only dynamic-block parameters (`dynamic_parameters` on a `cad:Element` payload) | `122` | the reference's saved dynamic-block parameter values |
 //! | field rows hosted by an `ATTDEF`, a `TABLE` cell or `INSERT` attribute value (`host` in `tables/fields.json`) | `120` | the ATTDEF/cell/attribute host locations |
 //! | arc-length / jogged large-radius dimension kind (`cad:Dimension` definition `arc_length` / `large_radial`) | `121` | the dimension subtype and its stored fields |
+//! | dimension text-format snapshot (`style.text_format` on a `cad:Dimension` payload) | `123` | tolerance/limit, alternate-unit and angular style values driving the measurement text |
 //! | bounded associative-dimension record (`assoc` on `cad:Dimension`: source entity + anchor) | `124` | the source association of a radial/diameter/arc-length/jogged dimension |
 //! | nested child fields on a `tables/fields.json` field object (`children`) | `125` | an `AcExpr` field's operand fields and their own operands |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
@@ -166,7 +167,11 @@ mod tests {
         );
         assert_eq!(
             FORMAT_MINOR_DIMENSION_ASSOC,
-            FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS + 2
+            FORMAT_MINOR_DIMENSION_TEXT_FORMAT + 1
+        );
+        assert_eq!(
+            FORMAT_MINOR_DIMENSION_TEXT_FORMAT,
+            FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS + 1
         );
         assert_eq!(
             FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS,
@@ -504,9 +509,9 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONFIG_DESCRIPTIONS,
     FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_CONSTRUCTION, FORMAT_MINOR_COORDINATE_DIMENSIONS,
     FORMAT_MINOR_CURRENT_PLOT_STYLE, FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_DIMENSION_ARC_JOG,
-    FORMAT_MINOR_DIMENSION_ASSOC, FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2,
-    FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM,
-    FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
+    FORMAT_MINOR_DIMENSION_ASSOC, FORMAT_MINOR_DIMENSION_TEXT_FORMAT, FORMAT_MINOR_DIM_STYLE_A1,
+    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY,
+    FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
     FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_DRAWING_REVISIONS,
     FORMAT_MINOR_DRAWING_VIEW_ROTATIONS, FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS,
     FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS, FORMAT_MINOR_ENDPOINT_COORDINATES,

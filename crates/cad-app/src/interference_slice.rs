@@ -13,13 +13,8 @@
 // drawing write. Both halves replace the source row in **one** transaction /
 // one undo step; each new `AcDb3dSolid` keeps the source layer, space and
 // display attributes (colour, linetype, lineweight, transparency).
-use cad_db::DbObject;
-use cad_domain::{EntityId, ObjectId, Point3, Revision, SemanticGeometry, SpaceId, Transform3};
-use cad_history::{drawing_patch_deleted, DrawingPatch, DrawingUndoRecord};
-use cad_kernel_adapter::{
-    execute_solid, BooleanOp, PrimitiveSpec, SolidOperation, SolidOutcome, SolidProduct,
-    SolidRequest,
-};
+use cad_history::drawing_patch_deleted;
+use cad_kernel_adapter::PrimitiveSpec;
 
 fn sub(a: Point3, b: Point3) -> Point3 {
     Point3 {

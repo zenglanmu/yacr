@@ -660,6 +660,17 @@
 /// projected parameters, so an ordinary element and every earlier archive keep
 /// their lower minor; a pre-122 reader would refuse the unknown element key,
 /// so the read gate refuses a lower-minor archive carrying it.
+/// `123` adds the optional `style.text_format` object on a `cad:Dimension`
+/// payload: the resolved tolerance/limit (`DIMTOL`/`DIMLIM`/`DIMTP`/`DIMTM`/
+/// `DIMTDEC`/`DIMTZIN`/`DIMTFAC`), alternate-unit (`DIMALT`/`DIMALTF`/
+/// `DIMALTD`/`DIMALTU`/`DIMALTRND`/`DIMALTZ`/`DIMAPOST`/`DIMALTTD`/`DIMALTTZ`)
+/// and angular (`DIMAUNIT`/`DIMADEC`/`DIMAZIN`) style snapshot that drives the
+/// measurement-text composition. The writer emits the object only when at
+/// least one field differs from the pinned metric default, so an ordinary
+/// dimension (and every earlier archive) keeps its lower minor; a pre-123
+/// reader would refuse the unknown `style.text_format` key, so the read gate
+/// refuses a lower-minor archive carrying it as `unsupported_minor`.
+
 /// `124` adds the optional bounded associative-dimension record (`assoc` on a
 /// `cad:Dimension` payload): the source CIRCLE/ARC entity id plus the anchor
 /// semantics the subtype follows (`center_radius`, `center_radius_angles`,

@@ -217,6 +217,8 @@ pub fn draw_preview_overlay(
         // existing cursor/chain; the discovered loops are built at commit, so no
         // candidate polyline is fabricated here.
         | DrawToolKind::Boundary
+        // SLICE captures three plane points; the live preview is the cursor/chain.
+        | DrawToolKind::Slice
         | DrawToolKind::ChamferEdge
         | DrawToolKind::FilletEdge
         | DrawToolKind::PressPull

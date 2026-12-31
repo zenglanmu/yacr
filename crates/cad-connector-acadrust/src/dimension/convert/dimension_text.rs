@@ -148,7 +148,7 @@ impl ImporterBuilder<'_> {
                     // built from lossy members is not reported `Complete`. P5b:
                     // also fold in a declared non-decimal DIMLUNIT degradation.
                     let completeness = member_completeness
-                        .combine(unit_degradation(geometry.style()))
+                        .combine(unit_degradation(geometry.style(), geometry.kind()))
                         .combine(definition_completeness(geometry.kind()));
                     (
                         SemanticGeometry::Dimension(Box::new(geometry)),
@@ -169,7 +169,7 @@ impl ImporterBuilder<'_> {
                 text_override,
             ) {
                 Ok(geometry) => {
-                    let completeness = unit_degradation(geometry.style())
+                    let completeness = unit_degradation(geometry.style(), geometry.kind())
                         .combine(definition_completeness(geometry.kind()));
                     (
                         SemanticGeometry::Dimension(Box::new(geometry)),
@@ -394,12 +394,34 @@ fn definition_completeness(kind: DimensionKind) -> Completeness {
         _ => Completeness::Complete,
     }
 }
-/// The declared degradation of a non-decimal `DIMLUNIT`, folded into the
-/// dimension's completeness so a scientific/architectural/fractional unit is
-/// reported `Partial` rather than silently rendered as decimal (ADR 0017 F.4).
-pub(crate) fn unit_degradation(style: &DimensionStyleValues) -> Completeness {
-    match style.measurement_unit_degradation() {
-        Some(reason) => Completeness::Partial(vec![reason]),
-        None => Completeness::Complete,
+/// The declared degradations of the unit/text format, folded into the
+/// dimension's completeness so a scientific/architectural/fractional primary
+/// unit, a non-decimal `DIMALTU`, a gradian/radian `DIMAUNIT` or an angular
+/// tolerance/limit is reported `Partial` rather than silently rendered in the
+/// fallback format (ADR 0017 F.4).
+pub(crate) fn unit_degradation(style: &DimensionStyleValues, kind: DimensionKind) -> Completeness {
+    let mut reasons = Vec::new();
+    if let Some(reason) = style.measurement_unit_degradation() {
+        reasons.push(reason);
+    }
+    let angular = matches!(kind, DimensionKind::Angular2Ln | DimensionKind::Angular3Pt);
+    if angular {
+        if let Some(reason) = style.angular_unit_degradation() {
+            reasons.push(reason);
+        }
+        if style.text_format.tolerance_generate || style.text_format.tolerance_limits {
+            reasons.push(
+                "DIMTOL/DIMLIM tolerance or limit text is not composed for angular dimensions in \
+                 this build (declared degradation)"
+                    .to_string(),
+            );
+        }
+    } else if let Some(reason) = style.alternate_unit_degradation() {
+        reasons.push(reason);
+    }
+    if reasons.is_empty() {
+        Completeness::Complete
+    } else {
+        Completeness::Partial(reasons)
     }
 }

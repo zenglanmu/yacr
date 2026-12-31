@@ -1,4 +1,3 @@
-
 /// The drawing-table lookups the [`DimStyle`] field grammar needs.
 ///
 /// The caller supplies them from the authoritative database, so a name write
@@ -295,10 +294,20 @@ pub(crate) fn apply_dim_style_field(
             style.alt_zero_suppression = parsed;
         }
         "dimtol" | "tolerance_generate" | "71" => {
-            style.tolerance_generate = boolean(value, field)?;
+            let on = boolean(value, field)?;
+            if on {
+                // Official DIMTOL: setting it on turns DIMLIM off.
+                style.tolerance_limits = false;
+            }
+            style.tolerance_generate = on;
         }
         "dimlim" | "tolerance_limits" | "72" => {
-            style.tolerance_limits = boolean(value, field)?;
+            let on = boolean(value, field)?;
+            if on {
+                // Official DIMLIM: setting it on turns DIMTOL off.
+                style.tolerance_generate = false;
+            }
+            style.tolerance_limits = on;
         }
         "dimtdec" | "tolerance_decimals" | "272" => {
             let parsed = integer(value, field)?;

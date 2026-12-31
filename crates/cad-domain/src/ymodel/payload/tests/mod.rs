@@ -38,6 +38,7 @@ mod a_hand_written_minor_three_mesh_payload_decodes;
 mod attribute_multiline;
 mod attribute_text_generation;
 mod dimension_assoc;
+mod dimension_text_format;
 mod hatch_assoc;
 mod table_cell_format;
 mod texture_key;

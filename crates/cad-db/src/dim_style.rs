@@ -2,10 +2,12 @@
 //!
 //! A [`DimStyle`] is the stored style model: the full B.2(a) display-driving
 //! variable set plus the B.2(b) "snapshot only" set. The entity-level snapshot
-//! ([`cad_domain::DimensionStyleValues`]) carries only B.2(a); the B.2(b) fields
-//! exist here so the DIMSTYLE table can be written and resolved without a
-//! dangling group-3 reference, and they are declared as not driving the display
-//! (ADR 0017 B.2(b), decision B.3).
+//! ([`cad_domain::DimensionStyleValues`]) carries B.2(a) and, since `.ymodel`
+//! minor 123, the tolerance/alternate-unit/angular text-format subset
+//! ([`cad_domain::DimensionTextFormat`]); the remaining B.2(b) fields exist here
+//! so the DIMSTYLE table can be written and resolved without a dangling group-3
+//! reference, and they are declared as not driving the display (ADR 0017
+//! B.2(b), decision B.3).
 //!
 //! ## Pinned defaults (ADR 0017 N7)
 //!
@@ -41,15 +43,16 @@
 //! 345/371/372 initial state), `DIMTFAC` is `1.0`, `DIMFRAC`/`DIMARCSYM` are
 //! `0`, and the three arrow-block names are empty (the built-in arrow).
 //!
-//! They are **stored, not display-driving** in this build: the entity-level
-//! snapshot ([`cad_domain::DimensionStyleValues`]) has no slots for them, the
-//! synthesizer draws its own line geometry and built-in arrows, no tolerance or
-//! arc-length dimension is synthesized, and the measurement formatter still
-//! prints scientific/architectural/fractional formats as decimal. They
-//! round-trip through save/open and the DXF table record so a later renderer can
-//! consume them without a format change.
+//! `DIMTFAC` now drives the tolerance/limit text height in the measurement-text
+//! composition (its resolved value lives in
+//! [`cad_domain::DimensionTextFormat::text_fraction_scale`]). The remaining
+//! extended variables stay **stored, not display-driving** in this build: the
+//! synthesizer still draws its own line geometry and built-in arrows, and
+//! `DIMFRAC`/scientific/architectural/fractional unit formats are still printed
+//! as decimal with a named degradation. They round-trip through save/open and
+//! the DXF table record.
 //!
-//! ## Batch A1 stored-only variables (minor 71)
+//! ## Batch A1 variables (minor 71)
 //!
 //! The 12 Batch A1 controls add these DIMSTYLE table columns:
 //! `DIMFXLON` (290) / `DIMFXL` (49) fixed-length extension lines,
@@ -58,11 +61,12 @@
 //! `DIMTXTDIRECTION` (295) text view direction, `DIMSOXD` (175) suppress
 //! outside arrows, `DIMTMOVE` (279) text movement, `DIMUPT` (288) user-placed
 //! text, and `DIMAUNIT` (275) / `DIMADEC` (179) / `DIMAZIN` (79) angular
-//! formatting. They are **stored-only** in this build: [`DimStyle::resolved`]
-//! does not read them, the entity-level snapshot carries no slot for them, and
-//! the synthesizer draws the same dimension geometry and text whether or not
-//! one of them is non-default. They round-trip through save/open and the DXF
-//! table record so a later renderer can consume them without a format change.
+//! formatting. Since `.ymodel` minor 123, `DIMAUNIT`/`DIMADEC`/`DIMAZIN` are
+//! consumed: [`DimStyle::resolved`] copies them into the entity snapshot's
+//! [`cad_domain::DimensionTextFormat`] and the angular measurement text uses
+//! them. The other Batch A1 fields remain **stored-only**: [`DimStyle::resolved`]
+//! does not read them and the synthesizer draws the same dimension geometry and
+//! text whether or not one of them is non-default.
 //!
 //! Two round-trip boundaries are declared rather than hidden: the fill colour
 //! true-colour override is DWG-only and not stored here (the ACI code is), and
@@ -71,16 +75,19 @@
 //! out-of-range source value to its pinned default with a diagnostic so the
 //! stored row always satisfies the same range the modify grammar enforces.
 //!
-//! ## Batch A2 stored-only variables (minor 73): Alternate Units + Tolerances
+//! ## Batch A2 variables (minor 73): Alternate Units + Tolerances
 //!
 //! The 16 Batch A2 columns cover the Alternate Units and Tolerances tabs:
 //! `DIMALT` (170) / `DIMALTU` (273) / `DIMALTD` (171) / `DIMALTF` (143) /
 //! `DIMALTRND` (148) / `DIMAPOST` (4) / `DIMALTZ` (285), and `DIMTOL` (71) /
 //! `DIMLIM` (72) / `DIMTDEC` (272) / `DIMTP` (47) / `DIMTM` (48) /
 //! `DIMTOLJ` (283) / `DIMTZIN` (284) / `DIMALTTD` (274) / `DIMALTTZ` (286).
-//! They are **stored-only** in this build: [`DimStyle::resolved`] does not read
-//! them, the entity-level snapshot has no slot for them, and the synthesizer
-//! draws the same dimension whether or not one is non-default.
+//! Since `.ymodel` minor 123 they are consumed: [`DimStyle::resolved`] copies
+//! them into the entity snapshot's [`cad_domain::DimensionTextFormat`] and the
+//! measurement-text composition renders symmetric/deviation tolerances, limit
+//! dimensions and the bracketed alternate-unit line from them. `DIMTOLJ`
+//! (vertical alignment of the tolerance stack) stays **stored-only**: the
+//! plain-text stack approximation does not consume it.
 //!
 //! The Tolerances `Method` is **derived** from the stored variables, exactly as
 //! the official dialog describes it: None = `DIMTOL=0, DIMLIM=0` with a
@@ -125,6 +132,6 @@
 //! through `.ymodel` and the DWG table record, while the DXF export reports
 //! `export.dimstyle_subunits_not_written` instead of claiming a DXF round-trip.
 
-use cad_domain::{DimStyleId, DimensionStyleValues, StyleId};
+use cad_domain::{DimStyleId, DimensionStyleValues, DimensionTextFormat, StyleId};
 include!("dim_style_standard.rs");
 include!("standard_metric.rs");

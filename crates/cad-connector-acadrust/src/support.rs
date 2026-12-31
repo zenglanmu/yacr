@@ -122,6 +122,7 @@ mod dimension_support_tests {
 
     fn style() -> DimensionStyleValues {
         DimensionStyleValues {
+            text_format: Default::default(),
             arrow_size: 2.5,
             ext_offset: 0.625,
             ext_beyond: 1.25,

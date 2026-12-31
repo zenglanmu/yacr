@@ -302,6 +302,7 @@ pub(crate) fn display_child() -> Vec<SemanticGeometry> {
 }
 pub(crate) fn dimension_style_sample() -> DimensionStyleValues {
     DimensionStyleValues {
+        text_format: Default::default(),
         arrow_size: 2.5,
         ext_offset: 0.625,
         ext_beyond: 1.25,

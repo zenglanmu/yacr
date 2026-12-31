@@ -1,4 +1,3 @@
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,18 +96,35 @@ mod tests {
         style.suppress_outside_arrows = true;
         style.text_move = 2;
         style.place_text_manually = true;
-        style.angular_unit_format = 3;
-        style.angular_decimals = 4;
-        style.angular_zero_suppression = 3;
         let changed = style.resolved("Standard".into(), StyleId(0), None);
         assert_eq!(
             changed, base,
-            "the Batch A1 fields are stored-only: resolved must not consume them"
+            "the non-angular Batch A1 fields are stored-only: resolved must not consume them"
         );
     }
 
     #[test]
-    fn batch_a2_fields_are_stored_only_and_do_not_change_the_resolved_snapshot() {
+    fn angular_fields_feed_the_resolved_text_format_snapshot() {
+        let base =
+            DimStyle::standard_metric(DimStyleId(0)).resolved("Standard".into(), StyleId(0), None);
+        assert_eq!(
+            base.text_format,
+            cad_domain::DimensionTextFormat::default(),
+            "the pinned Standard snapshot is the default text-format snapshot"
+        );
+        let mut style = DimStyle::standard_metric(DimStyleId(0));
+        style.angular_unit_format = 1;
+        style.angular_decimals = 4;
+        style.angular_zero_suppression = 3;
+        let changed = style.resolved("Standard".into(), StyleId(0), None);
+        assert_eq!(changed.text_format.angular_unit_format, 1);
+        assert_eq!(changed.text_format.angular_decimals, 4);
+        assert_eq!(changed.text_format.angular_zero_suppression, 3);
+        assert_ne!(changed, base);
+    }
+
+    #[test]
+    fn batch_a2_fields_feed_the_resolved_text_format_snapshot() {
         let base =
             DimStyle::standard_metric(DimStyleId(0)).resolved("Standard".into(), StyleId(0), None);
         let mut style = DimStyle::standard_metric(DimStyleId(0));
@@ -129,9 +145,32 @@ mod tests {
         style.alt_tolerance_decimals = 4;
         style.alt_tolerance_zero_suppression = 8;
         let changed = style.resolved("Standard".into(), StyleId(0), None);
+        let text = &changed.text_format;
+        assert!(text.display_alternate_units);
+        assert_eq!(text.alt_unit_format, 3);
+        assert_eq!(text.alt_decimals, 4);
+        assert!(approx(text.alt_multiplier, 25.4));
+        assert!(approx(text.alt_round, 0.25));
+        assert_eq!(text.alt_post, "[]");
+        assert_eq!(text.alt_zero_suppression, 12);
+        assert!(text.tolerance_generate);
+        assert!(text.tolerance_limits);
+        assert_eq!(text.tolerance_decimals, 5);
+        assert!(approx(text.tolerance_upper, 0.2));
+        assert!(approx(text.tolerance_lower, 0.1));
+        assert_eq!(text.tolerance_zero_suppression, 15);
+        assert_eq!(text.alt_tolerance_decimals, 4);
+        assert_eq!(text.alt_tolerance_zero_suppression, 8);
+        assert_ne!(changed, base);
+        // DIMTOLJ/DIMFRAC stay stored-only table fields: changing them does not
+        // enter the snapshot.
+        let mut only_stored = DimStyle::standard_metric(DimStyleId(0));
+        only_stored.tolerance_vertical = 2;
+        only_stored.fraction_format = 4;
         assert_eq!(
-            changed, base,
-            "the Batch A2 fields are stored-only: resolved must not consume them"
+            only_stored.resolved("Standard".into(), StyleId(0), None),
+            base,
+            "DIMTOLJ/DIMFRAC remain stored-only: resolved must not consume them"
         );
     }
 
