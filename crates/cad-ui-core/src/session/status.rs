@@ -63,7 +63,7 @@ pub use self::project_info::CadProjectInfoStatus;
 pub use self::scale_status::{CadActiveScaleStatus, CadScaleStatus};
 pub use self::style_status::{CadDimStyleStatus, CadMLeaderStyleStatus, CadTextStyleStatus};
 pub(in crate::session) use self::tool::cad_tool;
-pub use self::tool_params::{CadHatchPick, CadToolParams};
+pub use self::tool_params::{CadHatchPick, CadToolParameters, CadToolParams};
 pub use self::units::CadUnits;
 pub use self::view_status::{CadViewCameraStatus, CadViewStatus, CadViewWorkPlaneStatus};
 pub use self::weld_profile_status::CadWeldProfileStatus;

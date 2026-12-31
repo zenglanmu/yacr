@@ -1023,6 +1023,16 @@ impl CadSession {
                 include_blocks: extras.find_include(),
             }
         });
+        // The session-scoped **Flag** tool parameters (`cad_status.toolParameters`).
+        // A live session always publishes the real stored values — the documented
+        // defaults before any write — so a command-scoped switch such as
+        // INTERFERE's `interfereCreate` has a host echo even with no active
+        // capture (`tool` is `None`). NEW/CLOSE rebuild the session, so the block
+        // naturally returns to the defaults; only a status assembled without a
+        // session (`unsupported_status`) omits it.
+        status.tool_parameters = Some(CadToolParameters::project(
+            &self.core.controller.borrow().session,
+        ));
         status.constraint_glyphs = self.constraint_glyphs();
         status.constraint_count = self
             .core

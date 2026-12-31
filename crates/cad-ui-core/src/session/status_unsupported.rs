@@ -97,6 +97,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         bim_families: Vec::new(),
         images: Vec::new(),
         tool: None,
+        // No session means no parameter store: the additive block is
+        // absent rather than a fabricated set of off switches.
+        tool_parameters: None,
         hover_preview: false,
         snap_enabled: false,
         // No session runs no snap mode bitcode at all.

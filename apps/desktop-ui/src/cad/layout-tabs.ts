@@ -18,6 +18,7 @@ import type {
   CadSelection,
   CadSelectionCycleCandidate,
   CadTool,
+  CadToolParameters,
   CadNamedUcs,
   CadRuntimeAlias,
   CadSelectionCycling,
@@ -200,6 +201,15 @@ export interface CadStatus {
    */
   readonly selectionKey?: string;
   readonly tool?: CadTool | null;
+  /**
+   * The session-scoped **Flag** tool parameters (`cad_status.toolParameters`):
+   * the host's real stored session values, including INTERFERE's
+   * `interfereCreate` switch. A live session always publishes the retained set;
+   * absent on an older host or a no-session status. Optional so an older
+   * payload still parses; a present block is validated strictly (a flat map of
+   * flag machine keys to booleans, missing keys tolerated).
+   */
+  readonly toolParameters?: CadToolParameters;
   readonly hoverPreview?: boolean;
   readonly snapEnabled?: boolean;
   /**

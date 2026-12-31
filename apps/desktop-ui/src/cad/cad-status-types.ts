@@ -202,6 +202,35 @@ export interface CadSelection {
 export type CadToolParams = Readonly<Record<string, unknown>>;
 
 /**
+ * The session-scoped **Flag** tool parameters (`cad_status.toolParameters`),
+ * projected by the host from its session parameter store.
+ *
+ * A live session publishes every retained flag (the documented default before
+ * any write); a no-session/older-host status omits the whole block. The keys
+ * are the host's machine keys (`cad_app::ToolParameter::key`), and an absent
+ * key is a host with an older flag set — tolerated, never guessed. Numeric
+ * parameters stay on `tool.params` while their capture is active. The one
+ * command-scoped consumer today is INTERFERE's `interfereCreate` switch, which
+ * has no capture to attach to `tool.params`.
+ */
+export interface CadToolParameters {
+  /** ALIGN's scale flag (`AlignScale`, default `false`). */
+  readonly alignScale?: boolean;
+  /** ARRAYPOLAR's rotate-items flag (`ArrayRotateItems`, default `false`). */
+  readonly arrayRotateItems?: boolean;
+  /** HATCH's `HPDOUBLE` flag (`HatchDouble`, default `false`). */
+  readonly hatchDouble?: boolean;
+  /** BREAK's `F` first-point flag (`BreakFirstPoint`, default `false`). */
+  readonly breakFirstPoint?: boolean;
+  /** DIVIDE's block option (`DivideUseBlock`, default `false`). */
+  readonly divideUseBlock?: boolean;
+  /** DIVIDE's block-align option (`DivideAlignBlock`, default `false`). */
+  readonly divideAlignBlock?: boolean;
+  /** INTERFERE's create-solids flag (`InterfereCreate`, default `false`). */
+  readonly interfereCreate?: boolean;
+}
+
+/**
  * The creation-time boundary options of a live HATCH *Pick points* capture
  * (`cad_status.tool.hatchPick`).
  *

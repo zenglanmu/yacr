@@ -167,6 +167,10 @@ pub(crate) fn assemble_status(
         bim_families: Vec::new(),
         images: Vec::new(),
         tool,
+        // The session owns the parameter store: `CadSession::snapshot` overlays
+        // the retained Flag set it really holds; the assembler never invents a
+        // session's values.
+        tool_parameters: None,
         hover_preview,
         snap_enabled,
         // `CadSession::snapshot` overlays the live session token; this is the
