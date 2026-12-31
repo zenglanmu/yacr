@@ -21,6 +21,7 @@ use cad_domain::{
     LayerId, Mesh, Point3, Precision, Revision, SemanticGeometry, SubElementId,
 };
 
+mod panels;
 mod refusals;
 
 const BOX_ID: u128 = 7101;
@@ -228,6 +229,7 @@ fn curtain_payload(spacing: f64, mullion: f64, depth: f64, name: Option<&str>) -
         spacing,
         mullion,
         depth,
+        panel: None,
         name: name.map(str::to_string),
     }))
 }
