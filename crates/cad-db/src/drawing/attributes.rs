@@ -83,6 +83,7 @@ mod tests {
                 backwards: false,
                 upside_down: false,
             },
+            single_line_value: None,
             source_handle: None,
         }))
     }

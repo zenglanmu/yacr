@@ -11,8 +11,8 @@ pub(crate) fn styled_table() -> TableGeometry {
         ..TableBorder::default()
     };
     parts_cell.borders.bottom = TableBorder::HIDDEN;
-    parts_cell.borders.top = parts_cell.borders.left;
-    parts_cell.borders.right = parts_cell.borders.left;
+    parts_cell.borders.top = parts_cell.borders.left.clone();
+    parts_cell.borders.right = parts_cell.borders.left.clone();
     parts_cell.text_height = 3.5;
     parts_cell.style_name = "Standard".into();
     let mut style = TableStyleValues::named("Report");
@@ -212,8 +212,8 @@ pub(crate) fn a_cell_without_an_appearance_writes_the_neutral_values_and_names_t
     // A cell that never set a colour/fill/lineweight writes the neutral
     // `ByBlock`/no-fill/`ByLayer` values (so a re-import invents nothing), and
     // the conversion report names the gaps that remain: the sRGB -> nearest ACI
-    // canonicalisation, the undrawn border width, and the missing per-border
-    // line type. Those are stated, never stored as a field that cannot survive.
+    // canonicalisation, the undrawn border width, and the border line-type name
+    // being written as a handle without a drawn dash. Those are stated.
     let table = single_cell_table(cell("x"));
     let (bytes, report) = export_one(SemanticGeometry::Table(Box::new(table)));
     assert!(
@@ -231,10 +231,11 @@ pub(crate) fn a_cell_without_an_appearance_writes_the_neutral_values_and_names_t
         "the undrawn border lineweight must be named: {report:?}"
     );
     assert!(
-        report.entries.iter().any(|entry| entry
-            .message
-            .contains("per-border line type is not modelled")),
-        "the missing border line type must be named: {report:?}"
+        report
+            .entries
+            .iter()
+            .any(|entry| entry.message.contains("does not draw dashed borders")),
+        "the undrawn border line type must be named: {report:?}"
     );
     let document = DxfReader::from_reader(Cursor::new(bytes))
         .expect("reader")
@@ -256,4 +257,59 @@ pub(crate) fn a_cell_without_an_appearance_writes_the_neutral_values_and_names_t
     assert_eq!(style.content_color, acadrust::types::Color::ByBlock);
     assert_eq!(style.top_border.color, acadrust::types::Color::ByBlock);
     assert_eq!(style.top_border.line_weight, acadrust::LineWeight::ByLayer);
+}
+
+/// A DXF source table whose own flow direction (DXF group 70 / legacy style
+/// override) and/or `TABLESTYLE` object direction is set. The caller controls
+/// each independently to pin the resolution order.
+fn dxf_table_with_flow(own: Option<i16>, style_up: bool) -> Vec<u8> {
+    let mut doc = acadrust::CadDocument::new();
+    let style_handle = if style_up {
+        let handle = doc.allocate_handle();
+        let mut style = acadrust::objects::TableStyle::new("Flow");
+        style.handle = handle;
+        style.flow_direction = acadrust::objects::TableFlowDirection::Up;
+        doc.objects.insert(
+            handle,
+            acadrust::objects::ObjectType::TableStyle(Box::new(style)),
+        );
+        Some(handle)
+    } else {
+        None
+    };
+    let mut table =
+        acadrust::entities::Table::new(acadrust::types::Vector3::new(0.0, 0.0, 0.0), 1, 1);
+    table.set_cell_text(0, 0, "x");
+    table.table_style_handle = style_handle;
+    if let Some(own) = own {
+        table.legacy_style_override = Some(acadrust::entities::LegacyTableStyleOverride {
+            flags: 0x0004,
+            flow_direction: Some(own),
+            ..Default::default()
+        });
+    }
+    doc.add_entity(acadrust::EntityType::Table(Box::new(table)))
+        .expect("table entity");
+    acadrust::DxfWriter::new(&doc)
+        .write_to_vec()
+        .expect("write DXF")
+}
+
+#[test]
+pub(crate) fn the_tables_own_flow_direction_beats_the_table_style_and_defaults_down() {
+    for (own, style_up, expected) in [
+        (Some(1), false, cad_domain::TableDirection::Up),
+        (Some(0), true, cad_domain::TableDirection::Down),
+        (None, true, cad_domain::TableDirection::Up),
+        (None, false, cad_domain::TableDirection::Down),
+    ] {
+        let bytes = dxf_table_with_flow(own, style_up);
+        let imported = import_bytes(&bytes);
+        let table = imported_table(&imported);
+        assert_eq!(
+            table.style().direction,
+            expected,
+            "own={own:?} style_up={style_up}"
+        );
+    }
 }

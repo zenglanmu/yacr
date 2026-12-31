@@ -493,3 +493,39 @@ pub(crate) fn an_inheriting_cell_follows_the_row_format_and_an_explicit_format_s
         distinct.data_row().format
     );
 }
+
+#[test]
+pub(crate) fn a_row_text_angle_is_the_cell_default_and_a_cell_rotation_wins() {
+    let mut parts = grid(3, 1);
+    parts.rows[0].cells[0].text = "title".into();
+    parts.rows[1].cells[0].text = "header".into();
+    parts.rows[2].cells[0].text = "data".into();
+    parts.rows[2].cells[0].rotation = 0.75;
+    let table = TableGeometry::new(parts).expect("valid table");
+    let mut style = table.style().clone();
+    style.data_row_rotation = 0.25;
+    let mut title = style.data_row();
+    title.rotation = 0.5;
+    style.set_row_style(TableRowKind::Title, title);
+    let styled = table
+        .with_style_resolved(style, resolve_none)
+        .expect("valid style");
+    let rotations: Vec<(String, f64)> = styled
+        .display()
+        .iter()
+        .filter_map(|child| match child {
+            SemanticGeometry::Text { text, rotation, .. } => Some((text.clone(), *rotation)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rotations.len(), 3, "{rotations:?}");
+    assert_eq!(rotations[0].0, "title");
+    assert!((rotations[0].1 - 0.5).abs() < 1e-12, "{rotations:?}");
+    assert_eq!(rotations[1].0, "header");
+    assert!((rotations[1].1 - 0.25).abs() < 1e-12, "{rotations:?}");
+    assert_eq!(rotations[2].0, "data");
+    assert!(
+        (rotations[2].1 - 0.75).abs() < 1e-12,
+        "the cell's own rotation wins: {rotations:?}"
+    );
+}

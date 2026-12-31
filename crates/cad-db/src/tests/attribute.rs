@@ -44,6 +44,7 @@ fn definition() -> AttributeDefinition {
         },
         order: 2,
         text: text(),
+        single_line_value: None,
         source_handle: Some("2A".into()),
     }
 }
@@ -56,6 +57,7 @@ fn value() -> AttributeValue {
         text: text(),
         layer: LayerId(0),
         appearance: AttributeAppearance::default(),
+        single_line_value: None,
         source_handle: Some("2B".into()),
     }
 }

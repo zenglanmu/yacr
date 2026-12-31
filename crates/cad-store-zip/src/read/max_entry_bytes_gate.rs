@@ -67,6 +67,22 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // A lower-minor archive carrying an attribute single-line value came from a
+    // writer that did not model the sparse key: keeping it would lose the
+    // DXF group-1 single-line value. Refuse first so any pre-116 archive
+    // carrying the key reports the minor-116 tier.
+    super::table_attribute_fidelity_gate::reject_attribute_single_line_value_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
+    // A lower-minor archive carrying a table row text angle or border line-type
+    // name came from a writer that did not model the fields: keeping it would
+    // ignore the row angle and drop the line type. Refuse first so any pre-115
+    // archive carrying them reports the minor-115 tier.
+    super::table_attribute_fidelity_gate::reject_table_fidelity_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive carrying project information came from a writer
     // that did not model the table: keeping it would reopen without the
     // project name/number/client/address/status/issue date/author. Refuse

@@ -57,6 +57,12 @@ pub(crate) fn assert_keys_match(type_key: &str, value: &Value) {
     if type_key == "cad:Hatch" && !object.contains_key("assoc") {
         expected.remove("assoc");
     }
+    // Minor 116: `cad:AttributeDefinition.single_line_value` is omitted when
+    // None, so an attribute with no separate single-line value keeps its
+    // earlier payload.
+    if type_key == "cad:AttributeDefinition" && !object.contains_key("single_line_value") {
+        expected.remove("single_line_value");
+    }
     assert_eq!(
         actual, expected,
         "{type_key} payload fields disagree with its descriptor"

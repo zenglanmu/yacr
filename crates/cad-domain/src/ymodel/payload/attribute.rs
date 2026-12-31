@@ -8,7 +8,9 @@
 //! means `false` so ordinary attributes keep their minor-14 payload. The
 //! minor-74 `multiple_lines` boolean on the flags object follows the same
 //! absent-means-`false` rule, so a single-line attribute keeps its exact
-//! pre-74 payload.
+//! pre-74 payload. The minor-116 `single_line_value` string is sparse: omitted
+//! when `None`, so an attribute without a separate single-line value keeps its
+//! earlier payload.
 //!
 //! The appearance object mirrors the element `render_attributes` shape for the
 //! subset an attribute owns (transparency/colour/lineweight/linetype + scale), so
@@ -33,27 +35,32 @@ use crate::{
 // ---------------------------------------------------------------------------
 
 pub(super) fn encode_attribute_definition(definition: &AttributeDefinition) -> Value {
-    object(
-        "cad:AttributeDefinition",
-        vec![
-            ("tag", Value::String(definition.tag.clone())),
-            ("prompt", Value::String(definition.prompt.clone())),
-            (
-                "default_value",
-                Value::String(definition.default_value.clone()),
-            ),
-            ("flags", encode_flags(&definition.flags)),
-            ("order", Value::from(definition.order)),
-            ("text", encode_text(&definition.text)),
-            (
-                "source_handle",
-                definition
-                    .source_handle
-                    .as_ref()
-                    .map_or(Value::Null, |handle| Value::String(handle.clone())),
-            ),
-        ],
-    )
+    let mut entries = vec![
+        ("tag", Value::String(definition.tag.clone())),
+        ("prompt", Value::String(definition.prompt.clone())),
+        (
+            "default_value",
+            Value::String(definition.default_value.clone()),
+        ),
+        ("flags", encode_flags(&definition.flags)),
+        ("order", Value::from(definition.order)),
+        ("text", encode_text(&definition.text)),
+    ];
+    // Minor 116: omitted when `None` so an attribute keeps its earlier payload.
+    if let Some(single_line_value) = &definition.single_line_value {
+        entries.push((
+            "single_line_value",
+            Value::String(single_line_value.clone()),
+        ));
+    }
+    entries.push((
+        "source_handle",
+        definition
+            .source_handle
+            .as_ref()
+            .map_or(Value::Null, |handle| Value::String(handle.clone())),
+    ));
+    object("cad:AttributeDefinition", entries)
 }
 
 pub(super) fn decode_attribute_definition(value: &Value) -> Result<SemanticGeometry, PayloadError> {
@@ -64,6 +71,8 @@ pub(super) fn decode_attribute_definition(value: &Value) -> Result<SemanticGeome
     let flags = decode_flags(&reader.take("flags")?)?;
     let order = reader.u32("order")?;
     let text = decode_text(&reader.take("text")?)?;
+    // Minor 116: absent/null single-line value means None.
+    let single_line_value = reader.string_if_present("single_line_value")?;
     let source_handle = reader.opt_string("source_handle")?;
     reader.finish()?;
     Ok(SemanticGeometry::AttributeDefinition(Box::new(
@@ -74,6 +83,7 @@ pub(super) fn decode_attribute_definition(value: &Value) -> Result<SemanticGeome
             flags,
             order,
             text,
+            single_line_value,
             source_handle,
         },
     )))
@@ -110,21 +120,29 @@ pub(super) fn decode_attribute_values(
 }
 
 fn encode_attribute_value(value: &AttributeValue) -> Value {
-    fields(vec![
+    let mut entries = vec![
         ("tag", Value::String(value.tag.clone())),
         ("value", Value::String(value.value.clone())),
         ("flags", encode_flags(&value.flags)),
         ("text", encode_text(&value.text)),
         ("layer", super::id_ref_value(IdKind::Layer, value.layer.0)),
         ("appearance", encode_appearance(&value.appearance)),
-        (
-            "source_handle",
-            value
-                .source_handle
-                .as_ref()
-                .map_or(Value::Null, |handle| Value::String(handle.clone())),
-        ),
-    ])
+    ];
+    // Minor 116: omitted when `None` so a value keeps its earlier payload.
+    if let Some(single_line_value) = &value.single_line_value {
+        entries.push((
+            "single_line_value",
+            Value::String(single_line_value.clone()),
+        ));
+    }
+    entries.push((
+        "source_handle",
+        value
+            .source_handle
+            .as_ref()
+            .map_or(Value::Null, |handle| Value::String(handle.clone())),
+    ));
+    fields(entries)
 }
 
 fn decode_attribute_value(value: &Value) -> Result<AttributeValue, PayloadError> {
@@ -135,6 +153,8 @@ fn decode_attribute_value(value: &Value) -> Result<AttributeValue, PayloadError>
     let text = decode_text(&reader.take("text")?)?;
     let layer = LayerId(reader.id_seq("layer", IdKind::Layer)?);
     let appearance = decode_appearance(&reader.take("appearance")?)?;
+    // Minor 116: absent/null single-line value means None.
+    let single_line_value = reader.string_if_present("single_line_value")?;
     let source_handle = reader.opt_string("source_handle")?;
     reader.finish()?;
     Ok(AttributeValue {
@@ -144,6 +164,7 @@ fn decode_attribute_value(value: &Value) -> Result<AttributeValue, PayloadError>
         text,
         layer,
         appearance,
+        single_line_value,
         source_handle,
     })
 }

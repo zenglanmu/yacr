@@ -198,6 +198,10 @@ pub(super) fn emit_definition(
     // the domain's one `locked_position` flag alongside the group-70 bit; the
     // reader maps either carrier back into that flag.
     dxf.lock_position = definition.flags.locked_position;
+    // Minor 116: the stored DXF group-1 single-line value (kept beside a
+    // multi-line value) is written back; `None` keeps the writer's previous
+    // value-derived group 1.
+    dxf.single_line_value = definition.single_line_value.clone();
     dxf.normal = Vector3::UNIT_Z;
     dxf.common = common;
     reasons.extend(text_losses(&definition.text, multiple_lines));
@@ -311,6 +315,10 @@ pub(super) fn attributes_for(
             None
         };
         attrib.lock_position = value.flags.locked_position;
+        // Minor 116: the stored DXF group-1 single-line value (kept beside a
+        // multi-line value) is written back; `None` keeps the writer's previous
+        // value-derived group 1.
+        attrib.single_line_value = value.single_line_value.clone();
         attrib.normal = Vector3::UNIT_Z;
         attrib.common = common_for_appearance(doc, value, ctx);
         reasons.extend(text_losses(&text, multiple_lines));

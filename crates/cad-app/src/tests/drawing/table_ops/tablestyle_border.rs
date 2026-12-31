@@ -1,4 +1,3 @@
-
 #[test]
 pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() {
     let (mut app, mut session) = table_with_divergent_style_app();
@@ -24,7 +23,7 @@ pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() 
     .expect("BORDER ALL OFF writes");
     assert!(revision(&app).0 > before.0, "the write bumps the revision");
     assert_eq!(undo_depth(&app), undo_before + 1, "one undo step");
-    let hidden = stored_table_of(&app, id).style().borders;
+    let hidden = stored_table_of(&app, id).style().borders.clone();
     for (edge, border) in [
         ("top", hidden.top),
         ("right", hidden.right),
@@ -68,7 +67,7 @@ pub(crate) fn a_tablestyle_border_state_write_keeps_each_edges_own_appearance() 
     )
     .expect("BORDER ALL ON writes");
     assert_eq!(undo_depth(&app), undo_before + 2, "one more undo step");
-    let shown = stored_table_of(&app, id).style().borders;
+    let shown = stored_table_of(&app, id).style().borders.clone();
     for (edge, border) in [
         ("top", shown.top),
         ("right", shown.right),

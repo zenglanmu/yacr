@@ -300,10 +300,10 @@ pub(crate) fn decode_alignment(value: &Value) -> Result<TableCellAlignment, Payl
 }
 pub(crate) fn encode_borders(borders: &TableCellBorders) -> Value {
     fields(vec![
-        ("top", encode_border(borders.top)),
-        ("right", encode_border(borders.right)),
-        ("bottom", encode_border(borders.bottom)),
-        ("left", encode_border(borders.left)),
+        ("top", encode_border(&borders.top)),
+        ("right", encode_border(&borders.right)),
+        ("bottom", encode_border(&borders.bottom)),
+        ("left", encode_border(&borders.left)),
     ])
 }
 pub(crate) fn decode_borders(value: &Value) -> Result<TableCellBorders, PayloadError> {
@@ -317,8 +317,8 @@ pub(crate) fn decode_borders(value: &Value) -> Result<TableCellBorders, PayloadE
     reader.finish()?;
     Ok(borders)
 }
-pub(crate) fn encode_border(border: TableBorder) -> Value {
-    fields(vec![
+pub(crate) fn encode_border(border: &TableBorder) -> Value {
+    let mut out = vec![
         ("visible", Value::Bool(border.visible)),
         ("double_spacing", json::encode_f64(border.double_spacing)),
         ("color", encode_color(border.color)),
@@ -328,15 +328,32 @@ pub(crate) fn encode_border(border: TableBorder) -> Value {
                 .lineweight_hundredths
                 .map_or(Value::Null, Value::from),
         ),
-    ])
+    ];
+    // Minor 115: the resolved line-type name is sparse — omitted when the
+    // source carried no named line type so an ordinary border keeps its exact
+    // pre-115 payload.
+    if let Some(linetype) = &border.linetype {
+        out.push(("linetype", Value::String(linetype.clone())));
+    }
+    fields(out)
 }
 pub(crate) fn decode_border(value: &Value) -> Result<TableBorder, PayloadError> {
     let mut reader = ObjectReader::new(value, "border")?;
+    let linetype = match reader.raw_if_present("linetype") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(name)) => Some(name),
+        Some(_) => {
+            return Err(PayloadError::new(
+                "border.linetype: expected a string or null",
+            ));
+        }
+    };
     let border = TableBorder {
         visible: reader.bool("visible")?,
         double_spacing: reader.f64("double_spacing")?,
         color: reader.opt_u8x3("color")?,
         lineweight_hundredths: reader.opt_u16("lineweight_hundredths")?,
+        linetype,
     };
     reader.finish()?;
     Ok(border)
@@ -402,6 +419,13 @@ pub(crate) fn encode_style(style: &TableStyleValues) -> Value {
             encode_cell_format(&style.data_row_format),
         ));
     }
+    // Minor 115: the data row's text angle is sparse (0 is the default).
+    if style.data_row_rotation != 0.0 {
+        out.push((
+            "data_row_rotation",
+            json::encode_f64(style.data_row_rotation),
+        ));
+    }
     fields(out)
 }
 pub(crate) fn decode_style(value: &Value) -> Result<TableStyleValues, PayloadError> {
@@ -444,6 +468,11 @@ pub(crate) fn decode_style(value: &Value) -> Result<TableStyleValues, PayloadErr
         None | Some(Value::Null) => TableCellFormat::general(),
         Some(value) => decode_cell_format(&value)?,
     };
+    // Minor 115: absent/null data-row rotation is 0.0.
+    let data_row_rotation = match reader.raw_if_present("data_row_rotation") {
+        None | Some(Value::Null) => 0.0,
+        Some(value) => json::decode_f64(&value)?,
+    };
     reader.finish()?;
     Ok(TableStyleValues {
         name,
@@ -457,6 +486,7 @@ pub(crate) fn decode_style(value: &Value) -> Result<TableStyleValues, PayloadErr
         text_color,
         fill_color,
         data_row_format,
+        data_row_rotation,
         title_row,
         header_row,
         title_suppressed,
@@ -479,6 +509,10 @@ pub(crate) fn encode_row_style(row: &TableRowStyle) -> Value {
     // Minor 69: the row's data format is sparse.
     if row.format != TableCellFormat::default() {
         out.push(("format", encode_cell_format(&row.format)));
+    }
+    // Minor 115: the row's text angle is sparse (0 is the default).
+    if row.rotation != 0.0 {
+        out.push(("rotation", json::encode_f64(row.rotation)));
     }
     fields(out)
 }

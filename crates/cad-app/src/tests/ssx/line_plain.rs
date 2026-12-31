@@ -365,6 +365,7 @@ pub(crate) fn attributed_insert(block: BlockId, tag: &str) -> SemanticGeometry {
             text: Default::default(),
             layer: LayerId(0),
             appearance: Default::default(),
+            single_line_value: None,
             source_handle: None,
         }],
     }

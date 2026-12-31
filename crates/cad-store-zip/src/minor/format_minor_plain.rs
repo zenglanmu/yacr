@@ -427,6 +427,20 @@ pub(crate) const FORMAT_MINOR_VIEW_TEMPLATE_FILTERS: u32 = 113;
 /// reader does not model the table and would silently drop the saved project
 /// information, so the read gate refuses a lower-minor archive carrying it.
 pub(crate) const FORMAT_MINOR_PROJECT_INFO: u32 = 114;
+/// Table fidelity fields on a `cad:Table` (minor 115): the row value sets' text
+/// angle (`rotation`/`data_row_rotation`, omitted at 0) and the per-border line
+/// type name (`linetype`, omitted when the source carried no named line type).
+/// A document without either field keeps its lower minor; a pre-115 reader
+/// would ignore the row angle and drop the line type, so the read gate refuses
+/// a lower-minor archive carrying either key.
+pub(crate) const FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE: u32 = 115;
+/// Attribute `single_line_value` (minor 116): the optional DXF group-1
+/// single-line value on a `cad:AttributeDefinition` or a
+/// `cad:Insert.attributes` value. The writer emits the key only when the source
+/// had one, so an ordinary attribute keeps its minor-14 payload; a pre-116
+/// reader would refuse the unknown key, so the read gate refuses a lower-minor
+/// archive carrying it.
+pub(crate) const FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE: u32 = 116;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -505,6 +519,11 @@ const _: () = assert!(FORMAT_MINOR_KEYNOTE_LIBRARY == FORMAT_MINOR_VIEW_FILTER_P
 const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATE_DETAIL == FORMAT_MINOR_KEYNOTE_LIBRARY + 1);
 const _: () = assert!(FORMAT_MINOR_VIEW_TEMPLATE_FILTERS == FORMAT_MINOR_VIEW_TEMPLATE_DETAIL + 1);
 const _: () = assert!(FORMAT_MINOR_PROJECT_INFO == FORMAT_MINOR_VIEW_TEMPLATE_FILTERS + 1);
+const _: () =
+    assert!(FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE == FORMAT_MINOR_PROJECT_INFO + 1);
+const _: () = assert!(
+    FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE == FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE + 1
+);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -550,6 +569,18 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Attribute single-line values are the newest tier (116): a pre-116 reader
+    // refuses the sparse `single_line_value` key, so any document carrying one
+    // is stamped here. An ordinary attribute keeps the lower minor.
+    if snapshot.has_attribute_single_line_value() {
+        return FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE;
+    }
+    // Table row text angles and border line-type names are the next tier (115):
+    // a pre-115 reader would ignore the row angle and drop the line type. A
+    // table without either field keeps its lower minor.
+    if snapshot.has_table_row_rotation() || snapshot.has_table_border_linetype() {
+        return FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE;
+    }
     // Project information is the newest tier (114): a pre-114 reader does not
     // model `tables/project-info.json` and would drop the saved project
     // information. A document without the table keeps its lower minor.

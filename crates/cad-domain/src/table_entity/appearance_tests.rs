@@ -28,10 +28,10 @@ fn a_fresh_cell_and_row_carry_no_appearance_override() {
     assert_eq!(cell.text_color, None);
     assert_eq!(cell.fill_color, None);
     for border in [
-        cell.borders.top,
-        cell.borders.right,
-        cell.borders.bottom,
-        cell.borders.left,
+        &cell.borders.top,
+        &cell.borders.right,
+        &cell.borders.bottom,
+        &cell.borders.left,
     ] {
         assert_eq!(border.color, None);
         assert_eq!(border.lineweight_hundredths, None);

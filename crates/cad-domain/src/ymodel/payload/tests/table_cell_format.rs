@@ -324,3 +324,95 @@ fn an_unknown_direction_is_refused_and_absent_keys_default() {
     assert_eq!(table.style().direction, crate::TableDirection::Down);
     assert_eq!(table.style().data_row_format, TableCellFormat::general());
 }
+
+#[test]
+fn a_default_border_or_row_style_omits_the_minor_115_keys() {
+    let value = encoded(table_with(cell()));
+    let style = &value["style"];
+    assert!(style.get("data_row_rotation").is_none(), "{style}");
+    assert!(style["title_row"].is_null());
+    assert!(style["header_row"].is_null());
+    let border = &style["borders"]["top"];
+    assert!(border.get("linetype").is_none(), "{border}");
+    let cell_border = &value["rows"][0]["cells"][0]["borders"]["left"];
+    assert!(cell_border.get("linetype").is_none(), "{cell_border}");
+    assert_keys_match("cad:Table", &value);
+}
+
+#[test]
+fn a_row_rotation_and_border_linetype_are_sparse_and_round_trip() {
+    let mut style = crate::TableStyleValues::standard();
+    style.borders.top.linetype = Some("DASHED".into());
+    style.data_row_rotation = 0.25;
+    let mut title = style.data_row();
+    title.rotation = 0.5;
+    title.borders.bottom.linetype = Some("CENTER".into());
+    style.set_row_style(crate::TableRowKind::Title, title);
+    let table = table_with_style(style.clone());
+    let value = encoded(table);
+    let style_value = &value["style"];
+    assert_eq!(
+        style_value["data_row_rotation"].as_f64(),
+        Some(0.25),
+        "{style_value}"
+    );
+    assert_eq!(
+        style_value["title_row"]["rotation"].as_f64(),
+        Some(0.5),
+        "{style_value}"
+    );
+    assert_eq!(
+        style_value["borders"]["top"]["linetype"].as_str(),
+        Some("DASHED")
+    );
+    assert_eq!(
+        style_value["title_row"]["borders"]["bottom"]["linetype"].as_str(),
+        Some("CENTER")
+    );
+    assert_keys_match("cad:Table", &value);
+    let SemanticGeometry::Table(table) = decode(&value).expect("decodes") else {
+        panic!("a table");
+    };
+    let decoded_style = table.style();
+    assert_eq!(decoded_style.data_row_rotation, 0.25);
+    assert_eq!(
+        decoded_style.borders.top.linetype.as_deref(),
+        Some("DASHED")
+    );
+    assert_eq!(
+        decoded_style.row_style(crate::TableRowKind::Title).rotation,
+        0.5
+    );
+    assert_eq!(
+        decoded_style
+            .row_style(crate::TableRowKind::Title)
+            .borders
+            .bottom
+            .linetype
+            .as_deref(),
+        Some("CENTER")
+    );
+
+    // A cell's own border line-type name is written and decoded too.
+    let mut styled_cell = cell();
+    styled_cell.borders.left.linetype = Some("HIDDEN".into());
+    let value = encoded(table_with(styled_cell));
+    assert_eq!(
+        value["rows"][0]["cells"][0]["borders"]["left"]["linetype"].as_str(),
+        Some("HIDDEN")
+    );
+    let SemanticGeometry::Table(table) = decode(&value).expect("decodes") else {
+        panic!("a table");
+    };
+    assert_eq!(
+        table
+            .cell(0, 0)
+            .expect("cell")
+            .borders
+            .left
+            .linetype
+            .as_deref(),
+        Some("HIDDEN")
+    );
+    assert_keys_match("cad:Table", &value);
+}

@@ -215,3 +215,79 @@ fn single_line_attributes_stay_single_line() {
     let values = values_of(&db);
     assert!(!values[0].flags.multiple_lines);
 }
+
+#[test]
+fn single_line_values_keep_special_character_codes_and_round_trip() {
+    let mut doc = fixture_document();
+    for entity in doc.entities_mut() {
+        match entity {
+            EntityType::AttributeDefinition(d) => {
+                d.default_value = "Ø70".into();
+                d.single_line_value = Some("%%C70".into());
+                if let Some(mtext) = d.embedded_mtext.as_mut() {
+                    mtext.value = "Ø70".into();
+                }
+            }
+            EntityType::Insert(i) => {
+                for a in &mut i.attributes {
+                    a.value = "Ø70".into();
+                    a.single_line_value = Some("%%C70".into());
+                    if let Some(mtext) = a.embedded_mtext.as_mut() {
+                        mtext.value = "Ø70".into();
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let source = acadrust::DxfWriter::new(&doc)
+        .write_to_vec()
+        .expect("acadrust writes the fixture DXF");
+    let db = import(source);
+    let block = db.block_by_name("TAGGED").expect("block imported");
+    let definition = definition_of(&db, block.id);
+    assert_eq!(definition.single_line_value.as_deref(), Some("%%C70"));
+    let values = values_of(&db);
+    assert_eq!(values[0].single_line_value.as_deref(), Some("%%C70"));
+
+    for dxf_target in [
+        crate::export::DxfTarget::R2010,
+        crate::export::DxfTarget::R2018,
+    ] {
+        let (bytes, _report) = crate::export::export(&crate::export::ExportRequest {
+            database: &db,
+            document_id: DocumentId(1),
+            space: crate::export::ExportSpace::Model,
+            format: crate::export::ExportFormat::DxfText,
+            acis_version: crate::export::AcisVersion::default(),
+            dxf_target,
+            limits: crate::export::ExportLimits::default(),
+            units: None,
+        })
+        .expect("the drawing exports");
+        let again = import(bytes.to_vec());
+        let block_again = again.block_by_name("TAGGED").expect("block survives");
+        let definition_again = definition_of(&again, block_again.id);
+        // R2018 writes the stored group-1 value (with its %%C code) beside the
+        // embedded MTEXT. A pre-R2018 target down-saves the attribute through
+        // acadrust's single-line lines + ACAD_MLATT record, whose merge derives
+        // the single-line value from the MTEXT content; the special code is
+        // therefore canonicalised to the plain `Ø70` there (the content itself
+        // is preserved).
+        let expected = match dxf_target {
+            crate::export::DxfTarget::R2018 => "%%C70",
+            _ => "Ø70",
+        };
+        assert_eq!(
+            definition_again.single_line_value.as_deref(),
+            Some(expected),
+            "{dxf_target:?}"
+        );
+        let values_again = values_of(&again);
+        assert_eq!(
+            values_again[0].single_line_value.as_deref(),
+            Some(expected),
+            "{dxf_target:?}"
+        );
+    }
+}

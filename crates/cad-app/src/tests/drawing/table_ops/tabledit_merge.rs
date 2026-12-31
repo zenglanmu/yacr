@@ -1,4 +1,3 @@
-
 pub(crate) fn undo_depth(app: &Application) -> usize {
     app.history
         .get(&DocumentId(1))
@@ -393,24 +392,28 @@ pub(crate) fn table_with_divergent_style_app() -> (Application, SessionState) {
                 double_spacing: 0.25,
                 color: Some([255, 0, 0]),
                 lineweight_hundredths: Some(25),
+                linetype: None,
             },
             right: cad_domain::TableBorder {
                 visible: true,
                 double_spacing: 0.0,
                 color: Some([0, 255, 0]),
                 lineweight_hundredths: Some(50),
+                linetype: None,
             },
             bottom: cad_domain::TableBorder {
                 visible: true,
                 double_spacing: 0.1,
                 color: Some([0, 0, 255]),
                 lineweight_hundredths: Some(70),
+                linetype: None,
             },
             left: cad_domain::TableBorder {
                 visible: true,
                 double_spacing: 0.0,
                 color: Some([255, 255, 0]),
                 lineweight_hundredths: Some(25),
+                linetype: None,
             },
         },
         ..cad_domain::TableStyleValues::standard()

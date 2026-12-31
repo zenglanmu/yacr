@@ -1,5 +1,6 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
+use std::collections::HashMap;
 
 /// The four edges' double-line spacing from a `GRIDFORMAT` cell style, in
 /// `[top, right, bottom, left]` order, or `None` when no edge carries one.
@@ -59,15 +60,45 @@ pub(crate) fn cell_margins_from_style(
     };
     ((!margins.is_inherit()).then_some(margins), malformed)
 }
-/// The resolved border for one edge view (visibility, spacing, colour and
-/// lineweight).
-pub(crate) fn border_view(border: BorderView) -> TableBorder {
+/// The resolved border for one edge view (visibility, spacing, colour,
+/// lineweight and line-type name). A non-null line-type handle that the
+/// drawing's line-type table does not name is kept as `None` (no fabricated
+/// name); the caller reports that gap.
+pub(crate) fn border_view(border: BorderView, linetypes: &HashMap<u64, String>) -> TableBorder {
     TableBorder {
         visible: !border.invisible,
         double_spacing: border.double_spacing,
         color: border.color,
         lineweight_hundredths: border.lineweight_hundredths,
+        linetype: border
+            .linetype_handle
+            .and_then(|handle| linetypes.get(&handle).cloned()),
     }
+}
+/// Whether this edge's non-null line-type handle has no name in the drawing's
+/// line-type table (so it is stored as `None` and reported, not invented).
+pub(crate) fn border_linetype_unresolved(
+    border: &BorderView,
+    linetypes: &HashMap<u64, String>,
+) -> bool {
+    border
+        .linetype_handle
+        .is_some_and(|handle| !linetypes.contains_key(&handle))
+}
+/// Whether any of one `TABLESTYLE` row record's four outer borders carries a
+/// line-type handle the drawing's line-type table cannot name.
+pub(crate) fn table_row_linetype_unresolved(
+    row: &acadrust::objects::RowCellStyle,
+    linetypes: &HashMap<u64, String>,
+) -> bool {
+    [
+        &row.top_border,
+        &row.right_border,
+        &row.bottom_border,
+        &row.left_border,
+    ]
+    .into_iter()
+    .any(|border| !border.line_type.is_null() && !linetypes.contains_key(&border.line_type.value()))
 }
 /// The cell/row text colour: the first level that carries a **concrete** colour
 /// (an ACI index or a true colour). A symbolic `ByBlock`/`ByLayer`/`None` means
@@ -120,6 +151,7 @@ pub(crate) fn resolve_fill(
 /// row value sets, one per row type.
 pub(crate) fn table_style_snapshot(
     resolved: Option<&acadrust::objects::TableStyle>,
+    linetypes: &HashMap<u64, String>,
 ) -> TableStyleValues {
     let name = resolved
         .map(|style| style.name.clone())
@@ -140,7 +172,7 @@ pub(crate) fn table_style_snapshot(
     snapshot.header_suppressed = style.header_suppressed;
     // The data row keeps its own fields so the long-standing accessors and the
     // "inherit from the data row" default stay one value set.
-    let data_row = row_style_snapshot(&style.data_row_style);
+    let data_row = row_style_snapshot(&style.data_row_style, linetypes);
     snapshot.text_height = data_row.text_height;
     snapshot.text_style_name = data_row.text_style_name;
     snapshot.borders = data_row.borders;
@@ -148,21 +180,25 @@ pub(crate) fn table_style_snapshot(
     snapshot.text_color = data_row.text_color;
     snapshot.fill_color = data_row.fill_color;
     snapshot.data_row_format = data_row.format;
+    snapshot.data_row_rotation = data_row.rotation;
     // The other two rows are stored only when the source distinguishes them;
     // `set_row_style` canonicalises "same as the data row" to `None` so value
     // identity decides the linkage (no flag to disagree with the values).
     snapshot.set_row_style(
         TableRowKind::Title,
-        row_style_snapshot(&style.title_row_style),
+        row_style_snapshot(&style.title_row_style, linetypes),
     );
     snapshot.set_row_style(
         TableRowKind::Header,
-        row_style_snapshot(&style.header_row_style),
+        row_style_snapshot(&style.header_row_style, linetypes),
     );
     snapshot
 }
 /// One `TABLESTYLE` row record as the neutral row value set.
-pub(crate) fn row_style_snapshot(row: &acadrust::objects::RowCellStyle) -> TableRowStyle {
+pub(crate) fn row_style_snapshot(
+    row: &acadrust::objects::RowCellStyle,
+    linetypes: &HashMap<u64, String>,
+) -> TableRowStyle {
     let mut out = TableRowStyle::default();
     if row.text_height.is_finite() && row.text_height > 0.0 {
         out.text_height = row.text_height;
@@ -170,12 +206,17 @@ pub(crate) fn row_style_snapshot(row: &acadrust::objects::RowCellStyle) -> Table
     if !row.text_style_name.is_empty() {
         out.text_style_name = row.text_style_name.clone();
     }
+    out.rotation = if row.rotation.is_finite() {
+        row.rotation
+    } else {
+        0.0
+    };
     out.alignment = TableCellAlignment::from_dxf_code(i32::from(row.alignment as i16));
     out.borders = TableCellBorders {
-        top: border_view(BorderView::from_table_border(&row.top_border)),
-        right: border_view(BorderView::from_table_border(&row.right_border)),
-        bottom: border_view(BorderView::from_table_border(&row.bottom_border)),
-        left: border_view(BorderView::from_table_border(&row.left_border)),
+        top: border_view(BorderView::from_table_border(&row.top_border), linetypes),
+        right: border_view(BorderView::from_table_border(&row.right_border), linetypes),
+        bottom: border_view(BorderView::from_table_border(&row.bottom_border), linetypes),
+        left: border_view(BorderView::from_table_border(&row.left_border), linetypes),
     };
     out.text_color = crate::style::concrete_rgb(row.text_color);
     // A row record always carries a fill colour; only the enable flag says
@@ -288,6 +329,9 @@ pub(crate) struct BorderView {
     /// The edge's lineweight in 1/100 mm, when the source carries a real weight
     /// (a symbolic `ByLayer`/`ByBlock`/`Default` is not a value).
     lineweight_hundredths: Option<u16>,
+    /// The source border's line-type handle, when it names one (the null handle
+    /// is the source's ByBlock default).
+    linetype_handle: Option<u64>,
 }
 impl BorderView {
     /// A visible single border with no double-line spacing and no
@@ -297,6 +341,7 @@ impl BorderView {
         double_spacing: 0.0,
         color: None,
         lineweight_hundredths: None,
+        linetype_handle: None,
     };
 
     fn from_cell_border(border: &acadrust::entities::CellBorder) -> Self {
@@ -305,6 +350,10 @@ impl BorderView {
             double_spacing: border.double_spacing,
             color: crate::style::concrete_rgb(border.color),
             lineweight_hundredths: lineweight_hundredths(border.line_weight),
+            linetype_handle: border
+                .line_type_handle
+                .filter(|handle| !handle.is_null())
+                .map(|handle| handle.value()),
         }
     }
 
@@ -314,6 +363,7 @@ impl BorderView {
             double_spacing: border.double_line_spacing,
             color: crate::style::concrete_rgb(border.color),
             lineweight_hundredths: lineweight_hundredths(border.line_weight),
+            linetype_handle: (!border.line_type.is_null()).then(|| border.line_type.value()),
         }
     }
 }
@@ -365,10 +415,17 @@ impl CellBorderSet {
                 .flatten()
                 .find_map(|level| level.edges()[edge].lineweight_hundredths)
         };
+        let resolved_linetype = |edge: usize| {
+            levels
+                .iter()
+                .flatten()
+                .find_map(|level| level.edges()[edge].linetype_handle)
+        };
         let mut edges = self.edges();
         for (index, edge) in edges.iter_mut().enumerate() {
             edge.color = resolved(index, |view| view.color);
             edge.lineweight_hundredths = resolved_weight(index);
+            edge.linetype_handle = resolved_linetype(index);
         }
         CellBorderSet {
             top: edges[0],
@@ -400,5 +457,56 @@ impl CellBorderSet {
 pub(crate) fn push_edge(children: &mut Vec<SemanticGeometry>, start: Point3, end: Point3) {
     if let Some(line) = line_between(start, end) {
         children.push(line);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acadrust::objects::TableStyle;
+    use acadrust::Handle;
+
+    #[test]
+    fn a_row_snapshot_keeps_its_rotation_and_resolves_the_border_line_type_name() {
+        let mut row = acadrust::objects::RowCellStyle::new();
+        row.rotation = 0.5;
+        row.top_border.line_type = Handle::new(0x2A);
+        row.right_border.line_type = Handle::NULL;
+        let mut linetypes = HashMap::new();
+        linetypes.insert(0x2A, "DASHED".to_string());
+        let snapshot = row_style_snapshot(&row, &linetypes);
+        assert_eq!(snapshot.rotation, 0.5);
+        assert_eq!(snapshot.borders.top.linetype.as_deref(), Some("DASHED"));
+        assert_eq!(snapshot.borders.right.linetype, None);
+        assert!(!table_row_linetype_unresolved(&row, &linetypes));
+        let empty = HashMap::new();
+        assert!(table_row_linetype_unresolved(&row, &empty));
+        assert_eq!(
+            row_style_snapshot(&row, &empty).borders.top.linetype,
+            None,
+            "an unknown handle is not invented into a name"
+        );
+    }
+
+    #[test]
+    fn a_table_style_snapshot_keeps_the_data_row_rotation_and_border_line_type() {
+        let mut style = TableStyle::new("Report");
+        style.data_row_style.rotation = 0.25;
+        style.data_row_style.bottom_border.line_type = Handle::new(0x2B);
+        style.title_row_style.rotation = 0.75;
+        let mut linetypes = HashMap::new();
+        linetypes.insert(0x2B, "CENTER".to_string());
+        let snapshot = table_style_snapshot(Some(&style), &linetypes);
+        assert_eq!(snapshot.data_row_rotation, 0.25);
+        assert_eq!(snapshot.borders.bottom.linetype.as_deref(), Some("CENTER"));
+        assert_eq!(snapshot.row_style(TableRowKind::Title).rotation, 0.75);
+    }
+
+    #[test]
+    fn a_non_finite_row_rotation_is_neutralised() {
+        let mut row = acadrust::objects::RowCellStyle::new();
+        row.rotation = f64::NAN;
+        let snapshot = row_style_snapshot(&row, &HashMap::new());
+        assert_eq!(snapshot.rotation, 0.0);
     }
 }

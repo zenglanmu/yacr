@@ -21,12 +21,15 @@
 //!   spacing above zero *is* the `Double` border type (the DXF record's group
 //!   `91` is derived from it on export), and the display already draws the
 //!   second line. Nothing new is stored here.
-//! * **border line type** — deliberately **not** modelled. The only DXF group is
-//!   an `LTYPE` *handle* (`340`), this build's fragment expansion overwrites a
-//!   fragment's own linetype with the entity-resolved one, and the domain has no
-//!   drawing-level `LTYPE` table to turn a border's name into a dash pattern. A
-//!   stored value could neither draw nor round-trip, so the commands refuse it
-//!   by name (`tabledit.format_unsupported`) instead of accepting it.
+//! * **border line type** — modelled as an optional **name** on
+//!   [`TableBorder::linetype`](crate::TableBorder::linetype): the importer
+//!   resolves the source `LTYPE` handle (`340`) through the drawing's line-type
+//!   table and the exporter writes the matching handle back. The display still
+//!   has no dashed source (this build's fragment expansion overwrites a
+//!   fragment's own linetype with the entity-resolved one), so no dashed border
+//!   is drawn, and the commands do not offer editing the name; they refuse that
+//!   edit by name (`tabledit.format_unsupported`) instead of accepting a value
+//!   they cannot draw.
 //! * **margins** — stored here, drawn as the text inset (see
 //!   [`super::display`]) and written into the `CELLMARGIN` block.
 //!

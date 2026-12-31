@@ -22,7 +22,10 @@
 //!   as the nearest ACI index — the only colour form these groups carry for a
 //!   plain TABLE entity — so a palette colour round-trips exactly and a true
 //!   colour canonicalises to the nearest palette entry, which the conversion
-//!   reason names. A per-border line **type** is not modelled at all;
+//!   reason names. A per-border line **type** **name** is stored and written back
+//!   as the matching document LINETYPE handle when the name resolves; an
+//!   unresolved name keeps the default handle and is reported. The display still
+//!   does not draw dashed borders (no per-primitive dash source);
 //! * a cell's border double-line spacing and border type ride acadrust's
 //!   companion `TABLECONTENT` object (0.6.9 writes one beside every
 //!   `ACAD_TABLE` it exports and derives it from the entity record), so they
@@ -61,7 +64,8 @@ pub(crate) use reason_content_kinds::{
     REASON_STYLE_TEXT_LOSSES,
 };
 pub(crate) use table_style_record::{
-    apply_cell, border_matches, dxf_color, dxf_lineweight, is_document_default_style,
-    row_is_record_default, row_style_matches, table_cell_border, table_style_matches,
-    table_style_record, write_row_style,
+    apply_cell, border_linetype_handle, border_matches, dxf_color, dxf_lineweight,
+    is_document_default_style, resolve_table_border_linetypes, row_is_record_default,
+    row_style_matches, table_cell_border, table_style_matches, table_style_record, write_row_style,
+    BorderLineTypes,
 };

@@ -257,7 +257,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn midpoint_arc_rows_are_minor_ninety_five_and_round_trip() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 114);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 116);
     let bytes = write_bytes(&snapshot(Some(vec![
         midpoint_arc_row(),
         midpoint_line_row(),

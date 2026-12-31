@@ -253,10 +253,10 @@ impl TableGeometry {
         edit.fill.apply(&mut cell.fill_color);
         edit.apply_borders(&mut cell.borders);
         for border in [
-            cell.borders.top,
-            cell.borders.right,
-            cell.borders.bottom,
-            cell.borders.left,
+            &cell.borders.top,
+            &cell.borders.right,
+            &cell.borders.bottom,
+            &cell.borders.left,
         ] {
             super::super::validate_border(border)?;
         }

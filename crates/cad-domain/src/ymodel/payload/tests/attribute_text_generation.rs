@@ -28,6 +28,7 @@ fn definition(backwards: bool, upside_down: bool) -> SemanticGeometry {
             backwards,
             upside_down,
         },
+        single_line_value: None,
         source_handle: None,
     }))
 }
@@ -57,6 +58,7 @@ fn insert(backwards: bool, upside_down: bool) -> SemanticGeometry {
             },
             layer: LayerId(0),
             appearance: Default::default(),
+            single_line_value: None,
             source_handle: None,
         }],
     }

@@ -321,3 +321,82 @@ fn a_minor_above_the_ceiling_is_refused() {
         "{error}"
     );
 }
+
+fn definition_with_single_line(value: &str) -> Value {
+    let mut geometry = definition_geometry(false, false);
+    geometry["single_line_value"] = Value::String(value.to_string());
+    geometry
+}
+
+fn insert_with_single_line(value: &str) -> Value {
+    let mut geometry = insert_geometry(false, false);
+    geometry["attributes"][0]["single_line_value"] = Value::String(value.to_string());
+    geometry
+}
+
+#[test]
+fn an_attribute_single_line_value_is_written_at_minor_116_and_reads_back() {
+    for (geometry, expected) in [
+        (
+            definition_with_single_line("first\\Psecond"),
+            "first\\Psecond",
+        ),
+        (insert_with_single_line("%%C70"), "%%C70"),
+    ] {
+        let bytes = write_bytes(&snapshot(Some(geometry)));
+        assert_eq!(minor_of(&bytes), 116, "the single-line value tier");
+        let loaded = read_bytes(&bytes);
+        assert!(loaded.snapshot.has_attribute_single_line_value());
+        let payload = &loaded.snapshot.shards[0].elements[0].payload["geometry"];
+        let stored = if payload["class"].as_str() == Some("cad:AttributeDefinition") {
+            payload.get("single_line_value")
+        } else {
+            payload["attributes"][0].get("single_line_value")
+        };
+        assert_eq!(
+            stored.and_then(Value::as_str),
+            Some(expected),
+            "{payload:?}"
+        );
+    }
+}
+
+#[test]
+fn an_ordinary_attribute_omits_single_line_value_and_keeps_the_lower_minor() {
+    for geometry in [
+        definition_geometry(false, false),
+        insert_geometry(false, false),
+    ] {
+        let bytes = write_bytes(&snapshot(Some(geometry)));
+        assert_eq!(
+            minor_of(&bytes),
+            14,
+            "no single-line value keeps the block-attribute tier"
+        );
+        let loaded = read_bytes(&bytes);
+        assert!(!loaded.snapshot.has_attribute_single_line_value());
+        let payload = &loaded.snapshot.shards[0].elements[0].payload["geometry"];
+        let stored = if payload["class"].as_str() == Some("cad:AttributeDefinition") {
+            payload.get("single_line_value")
+        } else {
+            payload["attributes"][0].get("single_line_value")
+        };
+        assert!(stored.is_none(), "{payload:?}");
+    }
+}
+
+#[test]
+fn a_minor_115_archive_with_a_single_line_value_is_refused() {
+    for geometry in [
+        definition_with_single_line("first\\Psecond"),
+        insert_with_single_line("%%C70"),
+    ] {
+        let bytes = with_minor(&write_bytes(&snapshot(Some(geometry))), 115);
+        let error = refused_as_lower_minor(&bytes);
+        assert_eq!(
+            error.marker,
+            cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+            "{error}"
+        );
+    }
+}

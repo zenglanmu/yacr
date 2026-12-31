@@ -291,6 +291,7 @@ mod pierce_arc_gate;
 mod pierce_ellipse_segment_gate;
 mod project_info_gate;
 mod rebar_cover_gate;
+mod table_attribute_fidelity_gate;
 mod table_kind_for_entry;
 mod view_filters_gate;
 mod view_templates_gate;
