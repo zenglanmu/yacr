@@ -327,7 +327,9 @@ pub use self::status::{
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;
-pub use self::wblock::{parse_wblock_argument, DASH_WBLOCK_SELECTOR, WBLOCK_SELECTOR};
+pub use self::wblock::{
+    parse_wblock_argument, WBlockArguments, DASH_WBLOCK_SELECTOR, WBLOCK_SELECTOR,
+};
 pub use self::wire::{
     aliases, api_call, api_status, close_popup, command, commands, create_layer, delete_layer,
     fonts, layers, open_popup, orbit, parse_setting_request, rename_layer, restore_layers,

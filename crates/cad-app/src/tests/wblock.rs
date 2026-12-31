@@ -13,7 +13,7 @@
 
 use crate::host::ExportOptions;
 use crate::import::{FormatImporter, ImportLimits, ImportRequest, Importer};
-use crate::WBlockCommand;
+use crate::{WBlockCommand, WBlockMode};
 use cad_db::{BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, Layer, Style};
 use cad_domain::{
     AttributeDefinition, AttributeFlags, AttributeText, BlockId, DatabaseId, EntityId, LayerId,
@@ -231,8 +231,9 @@ fn app_with_fixture() -> (
     (app, session, drawing)
 }
 
-fn wblock_payload(block: &str, path: &str) -> CommandPayload {
+fn wblock_payload(mode: WBlockMode, block: &str, path: &str) -> CommandPayload {
     CommandPayload::WBlock(Box::new(WBlockCommand {
+        mode,
         block: block.into(),
         path: path.into(),
         options: ExportOptions::default(),
@@ -242,7 +243,7 @@ fn wblock_payload(block: &str, path: &str) -> CommandPayload {
 fn wblock_command(block: &str, path: &str) -> Command {
     command(
         CommandId::Extended(ExtendedCommandId::WBlock),
-        wblock_payload(block, path),
+        wblock_payload(WBlockMode::Block, block, path),
     )
 }
 
