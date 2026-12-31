@@ -151,7 +151,7 @@ export function pageSetupBindingCurrentSetup(
   bindings: readonly PageSetupBinding[],
 ): string | null {
   const active = status?.activeSpace;
-  if (!status?.documentLabel || active?.kind !== 'paper') return null;
+  if (!status?.documentLabel || status?.loading === true || active?.kind !== 'paper') return null;
   const layouts = Array.isArray(status.layouts) ? status.layouts : [];
   const layout = layouts.find(row => row.id === active.id);
   if (!layout) return null;

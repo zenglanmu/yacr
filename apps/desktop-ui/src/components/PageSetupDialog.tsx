@@ -16,7 +16,7 @@
 // resolution, validation, one transaction/undo step and the stored PLOTSETTINGS
 // row. The footer is the official Preview... (unavailable) / OK / Cancel / Help
 // row.
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
@@ -117,6 +117,7 @@ export function PageSetupDialog({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const initialRef = useRef<HTMLButtonElement | null>(null);
   const lastSelectedRef = useRef<string | null>(selected);
+  const loading = shell.status?.loading === true;
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
   const named = namedTarget === true && setupName !== null && setupName.trim() !== '';
 
@@ -172,7 +173,15 @@ export function PageSetupDialog({
     setApplied(false);
   }, [selected, named]);
 
-  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, onClose);
+  // The local write owns the dialog until it settles: Escape, the backdrop and
+  // the close/cancel buttons stand down while a submit is in flight so a
+  // dismissed dialog can never hide a refusal or race a second write.
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
+
+  useConfirmDialogFocus({ dialog: dialogRef, initial: initialRef }, requestClose);
 
   function updateField(field: keyof PageSetupDraft, value: string) {
     setDraft(previous => {
@@ -230,6 +239,18 @@ export function PageSetupDialog({
   }
 
   const title = t('page_setup.title_space', { space: setupDisplayName });
+  const okTitle = firstErrorKey !== null
+    ? t(firstErrorKey)
+    : !hasDocument
+      ? t(loading ? 'plot_dialog.loading' : 'page_setup.no_document')
+      : busy
+        ? t('linux.busy')
+        : undefined;
+  const describedBy = [
+    applied ? 'page-setup-applied' : null,
+    firstErrorKey !== null ? 'page-setup-field-error' : null,
+    error !== null ? 'page-setup-error' : null,
+  ].filter(Boolean).join(' ');
   const device = named ? deviceName : paper?.plotDevice ?? null;
   const plotStyle = named ? plotStyleSheet : paper?.plotStyle ?? null;
   const paperView = !named && paper !== null
@@ -262,8 +283,8 @@ export function PageSetupDialog({
 
   return createPortal(
     <div
-      className="plot-dialog__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      className="plot-dialog__backdrop plot-dialog__backdrop--nested"
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <div
         ref={dialogRef}
@@ -271,6 +292,8 @@ export function PageSetupDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="page-setup-heading"
+        aria-describedby={describedBy.length > 0 ? describedBy : undefined}
+        aria-busy={busy || undefined}
         data-testid="page-setup"
         tabIndex={-1}
       >
@@ -279,11 +302,19 @@ export function PageSetupDialog({
             <Icon name="printer" size={15} />
             {title}
           </h2>
-          <IconButton icon="close" size="xs" label={t('page_setup.cancel')} onClick={onClose} />
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('page_setup.cancel')}
+            disabled={busy}
+            onClick={requestClose}
+          />
         </header>
         <div className="plot-dialog__body">
           {!hasDocument ? (
-            <p className="plot-dialog__notice" role="status">{t('page_setup.no_document')}</p>
+            <p className="plot-dialog__notice" role="status">
+              {loading ? t('plot_dialog.loading') : t('page_setup.no_document')}
+            </p>
           ) : layouts.length === 0 ? (
             <p className="plot-dialog__notice" role="status">{t('page_setup.empty')}</p>
           ) : selectedLayout !== null && paper === null && values === null ? (
@@ -371,13 +402,13 @@ export function PageSetupDialog({
 
           <div className="plot-dialog__messages">
             {applied ? (
-              <p className="plot-dialog__applied" role="status">{t('page_setup.applied')}</p>
+              <p id="page-setup-applied" className="plot-dialog__applied" role="status">{t('page_setup.applied')}</p>
             ) : null}
             {firstErrorKey !== null ? (
-              <p className="plot-dialog__error" role="alert">{t(firstErrorKey)}</p>
+              <p id="page-setup-field-error" className="plot-dialog__error" role="alert">{t(firstErrorKey)}</p>
             ) : null}
             {error !== null ? (
-              <p className="plot-dialog__error" role="alert">{error}</p>
+              <p id="page-setup-error" className="plot-dialog__error" role="alert">{error}</p>
             ) : null}
           </div>
         </div>
@@ -390,13 +421,13 @@ export function PageSetupDialog({
             size="xs"
             variant="solid"
             disabled={disabled || (!named && saveAs === null && !changed) || firstErrorKey !== null}
-            title={firstErrorKey !== null ? t(firstErrorKey) : undefined}
+            title={okTitle}
             aria-busy={busy || undefined}
             onClick={() => { void submit(); }}
           >
             {t('page_setup.ok')}
           </Button>
-          <Button ref={initialRef} size="xs" onClick={onClose}>
+          <Button ref={initialRef} size="xs" disabled={busy} onClick={requestClose}>
             {t('page_setup.cancel')}
           </Button>
           <Button size="xs" disabled title={t(PLOT_UNAVAILABLE_KEY)}>

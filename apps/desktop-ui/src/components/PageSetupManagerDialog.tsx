@@ -89,6 +89,15 @@ interface EditingState {
   readonly initialPlotType: string | null;
 }
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 function menuItem(
   id: string,
   key: string,
@@ -129,16 +138,19 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   const [menu, setMenu] = useState<ManagerMenuState | null>(null);
   const [busy, setBusy] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
+  const importRef = useRef<HTMLElement | null>(null);
+  const importPreviousFocusRef = useRef<HTMLElement | null>(null);
+  const menuAnchorRef = useRef<HTMLElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const mountedRef = useRef(true);
   const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
   const model = useMemo(
     () => pageSetupManagerModel(shell.status, selectedId, library, selectedSetup),
-    [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, selectedId, library, selectedSetup],
+    [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, shell.status?.loading, selectedId, library, selectedSetup],
   );
   const currentSetupName = useMemo(
     () => pageSetupBindingCurrentSetup(shell.status, bindings),
-    [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, bindings],
+    [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, shell.status?.loading, bindings],
   );
   const boundItems = useMemo(
     () => pageSetupBindingItems(model.items, currentSetupName, bindings),
@@ -166,7 +178,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     if (selectedId !== null && rows.some(row => row.id === selectedId)) return;
     const fallback = initialPageSetupManagerSelection(shell.status);
     if (selectedId !== fallback) setSelectedId(fallback);
-  }, [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, selectedId]);
+  }, [shell.status?.layouts, shell.status?.activeSpace, shell.status?.documentLabel, shell.status?.loading, selectedId]);
 
   // A named selection that the refreshed library no longer carries falls back
   // to the layout selection instead of keeping a stale highlight.
@@ -236,7 +248,14 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     return true;
   }
 
+  /** The Manager owns the modal until a command/read settles. */
+  function requestClose(): void {
+    if (busy) return;
+    onClose();
+  }
+
   function startPrompt(kind: 'rename' | 'delete', from = '', value = ''): void {
+    if (busy) return;
     setError(null);
     setMenu(null);
     setPrompt({ kind, from, value });
@@ -244,6 +263,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
 
   /** Select one list entry without changing what it points at. */
   function selectItem(item: PageSetupManagerItem): void {
+    if (busy) return;
     setError(null);
     setMenu(null);
     if (item.kind === 'layout' && item.layoutId !== null) {
@@ -268,6 +288,8 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   function openRowMenu(item: PageSetupManagerItem, event: React.MouseEvent<HTMLButtonElement>): void {
     event.preventDefault();
     event.stopPropagation();
+    if (busy) return;
+    menuAnchorRef.current = event.currentTarget;
     selectItem(item);
     const setCurrentPending = setCurrentPendingKey(item);
     const named = item.kind === 'named';
@@ -285,6 +307,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   function runRowMenu(action: ContextMenuItem): void {
+    if (busy) return;
     const open = menu;
     setMenu(null);
     if (open === null) return;
@@ -362,11 +385,19 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   function closeImport(): void {
+    if (busy) return;
     setImportOpen(false);
     setImportConflict(null);
+    const target = importPreviousFocusRef.current;
+    importPreviousFocusRef.current = null;
+    if (target && target.isConnected !== false) target.focus?.({ preventScroll: true });
   }
 
   function beginImport(): void {
+    if (busy) return;
+    importPreviousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
     setImportOpen(true);
     setImportPath('');
     setImportSelected([]);
@@ -380,6 +411,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   const selectedImportNames = selectedImportEntries.map(setup => setup.name);
 
   function confirmImport(): void {
+    if (busy) return;
     if (selectedImportNames.length === 0) {
       setError(t('page_setup_manager.import.no_selection'));
       return;
@@ -412,7 +444,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   async function submitPrompt(): Promise<void> {
-    if (prompt === null) return;
+    if (prompt === null || busy) return;
     const typed = prompt.value.trim();
     if (prompt.kind === 'delete') {
       const removed = await dispatch(pageSetupDeleteCommand(prompt.from));
@@ -438,20 +470,56 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   useEffect(() => {
-    if (editing !== null || newOpen || prompt !== null || menu !== null) return;
+    if (editing !== null || newOpen || menu !== null) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
+      if (busy) return;
       if (importOpen) {
         closeImport();
+        return;
+      }
+      if (prompt !== null) {
+        setPrompt(null);
         return;
       }
       onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editing, importOpen, menu, newOpen, onClose, prompt]);
+  }, [editing, importOpen, menu, newOpen, onClose, prompt, busy]);
+
+  // Focus stays inside the top-most Manager surface: the import dialog when it
+  // is open, otherwise the Manager itself. Nested dialogs own their own trap.
+  useEffect(() => {
+    if (editing !== null || newOpen || menu !== null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.isComposing) return;
+      const node = importOpen ? importRef.current : sectionRef.current;
+      if (!node) return;
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        node.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && node.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [editing, newOpen, menu, importOpen]);
 
   const namedSelection = selectedItem !== null && selectedItem.kind === 'named' ? selectedItem : null;
   const namedSetCurrent = namedSelection === null
@@ -470,13 +538,15 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     : model.buttons.setCurrent.pendingKey;
   const setCurrentAdmitted = setCurrentCommand !== null && shell.canCommand(setCurrentCommand);
   const setCurrentEnabled = setCurrentCommand !== null && setCurrentAdmitted;
-  const setCurrentTitle = setCurrentBlockedKey !== null
-    ? t(setCurrentBlockedKey)
-    : setCurrentCommand !== null && !setCurrentAdmitted
-      ? t('command.unsupported', {
-          command: namedSelection !== null ? 'PAGESETUP' : 'SPACE',
-        })
-      : undefined;
+  const setCurrentTitle = busy
+    ? t('linux.busy')
+    : setCurrentBlockedKey !== null
+      ? t(setCurrentBlockedKey)
+      : setCurrentCommand !== null && !setCurrentAdmitted
+        ? t('command.unsupported', {
+            command: namedSelection !== null ? 'PAGESETUP' : 'SPACE',
+          })
+        : undefined;
   const modifyEnabled = namedSelection !== null || model.buttons.modify.enabled;
   const modifyPendingKey = namedSelection !== null ? null : model.buttons.modify.pendingKey;
   const currentLayoutLabel = model.currentLayout.kind === 'model'
@@ -484,7 +554,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
     : model.currentLayout.name ?? t('page_setup_manager.current_layout_none');
 
   function setCurrent() {
-    if (!setCurrentEnabled || setCurrentCommand === null) return;
+    if (busy || !setCurrentEnabled || setCurrentCommand === null) return;
     setError(null);
     if (namedSelection !== null) {
       void dispatch(setCurrentCommand);
@@ -494,7 +564,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   function modify() {
-    if (!modifyEnabled) return;
+    if (busy || !modifyEnabled) return;
     setError(null);
     if (namedSelection !== null) {
       const entry = namedSelection.entry;
@@ -517,7 +587,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
   }
 
   function openNewPageSetup(): void {
-    if (!model.buttons.create.enabled) return;
+    if (busy || !model.buttons.create.enabled) return;
     setError(null);
     setMenu(null);
     setPrompt(null);
@@ -570,7 +640,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
       {createPortal(
         <div
           className="page-setup__backdrop"
-          onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+          onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
         >
           <section
             ref={sectionRef}
@@ -579,13 +649,20 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
             role="dialog"
             aria-modal="true"
             aria-labelledby="page-setup-manager-heading"
+            aria-busy={busy || undefined}
             data-testid="page-setup-manager"
           >
             <header className="page-setup__head">
               <h2 id="page-setup-manager-heading">
                 <Icon name="printer" size={15} />{t('page_setup_manager.title')}
               </h2>
-              <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+              <IconButton
+                icon="close"
+                size="xs"
+                label={t('dialog.options.close')}
+                disabled={busy}
+                onClick={requestClose}
+              />
             </header>
             <div className="page-setup__body">
               <div className="page-setup-manager__current">
@@ -597,6 +674,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                 </span>
                 <span
                   className="page-setup-manager__current-name"
+                  title={currentLayoutLabel}
                   data-testid="page-setup-manager-current"
                 >
                   {currentLayoutLabel}
@@ -613,6 +691,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                   <span>{t('page_setup_manager.current_page_setup')}</span>
                   <span
                     className="page-setup-manager__value"
+                    title={currentSetupName ?? t('page_setup_manager.none')}
                     data-testid="page-setup-manager-current-setup"
                   >
                     {currentSetupName ?? t('page_setup_manager.none')}
@@ -622,7 +701,11 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                   <div className="page-setup-manager__list-wrap">
                     {boundItems.length === 0 ? (
                       <p className="page-setup__notice" role="status">
-                        {hasDocument ? t('page_setup_manager.empty') : t('page_setup.no_document')}
+                        {hasDocument
+                          ? t('page_setup_manager.empty')
+                          : shell.status?.loading
+                            ? t('plot_dialog.loading')
+                            : t('page_setup.no_document')}
                       </p>
                     ) : (
                       <ul className="page-setup__list page-setup-manager__list" role="list">
@@ -644,7 +727,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                               onClick={() => { selectItem(item); }}
                               onContextMenu={event => { openRowMenu(item, event); }}
                             >
-                              <span className="page-setup__row-name" title={item.name}>{item.label}</span>
+                              <span className="page-setup__row-name" title={item.label}>{item.label}</span>
                             </button>
                           </li>
                         ))}
@@ -659,7 +742,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                   <div className="page-setup-manager__buttons">
                     <Button
                       size="sm"
-                      disabled={!setCurrentEnabled}
+                      disabled={!setCurrentEnabled || busy}
                       title={setCurrentTitle}
                       onClick={setCurrent}
                     >
@@ -667,30 +750,36 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                     </Button>
                     <Button
                       size="sm"
-                      disabled={!model.buttons.create.enabled}
-                      title={model.buttons.create.pendingKey !== null
-                        ? t(model.buttons.create.pendingKey)
-                        : undefined}
+                      disabled={!model.buttons.create.enabled || busy}
+                      title={busy
+                        ? t('linux.busy')
+                        : model.buttons.create.pendingKey !== null
+                          ? t(model.buttons.create.pendingKey)
+                          : undefined}
                       onClick={openNewPageSetup}
                     >
                       {t('page_setup_manager.new')}
                     </Button>
                     <Button
                       size="sm"
-                      disabled={!modifyEnabled}
-                      title={modifyPendingKey !== null
-                        ? t(modifyPendingKey)
-                        : undefined}
+                      disabled={!modifyEnabled || busy}
+                      title={busy
+                        ? t('linux.busy')
+                        : modifyPendingKey !== null
+                          ? t(modifyPendingKey)
+                          : undefined}
                       onClick={modify}
                     >
                       {t('page_setup_manager.modify')}
                     </Button>
                     <Button
                       size="sm"
-                      disabled={!model.buttons.importSetup.enabled}
-                      title={model.buttons.importSetup.pendingKey !== null
-                        ? t(model.buttons.importSetup.pendingKey)
-                        : undefined}
+                      disabled={!model.buttons.importSetup.enabled || busy}
+                      title={busy
+                        ? t('linux.busy')
+                        : model.buttons.importSetup.pendingKey !== null
+                          ? t(model.buttons.importSetup.pendingKey)
+                          : undefined}
                       onClick={beginImport}
                     >
                       {t('page_setup_manager.import')}
@@ -705,6 +794,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
                       event.preventDefault();
                       event.stopPropagation();
+                      if (busy) return;
                       setPrompt(null);
                     }}
                     data-testid="page-setup-manager-prompt"
@@ -721,6 +811,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                           type="text"
                           value={prompt.value}
                           autoFocus
+                          disabled={busy}
                           onChange={event => setPrompt(current => current === null
                             ? current
                             : { ...current, value: event.target.value })}
@@ -731,7 +822,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       <Button type="submit" size="sm" disabled={busy}>
                         {t('page_setup_manager.named.confirm')}
                       </Button>
-                      <Button size="sm" type="button" onClick={() => setPrompt(null)}>
+                      <Button size="sm" type="button" disabled={busy} onClick={() => setPrompt(null)}>
                         {t('page_setup_manager.named.cancel')}
                       </Button>
                     </div>
@@ -774,8 +865,9 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
               <Button
                 size="sm"
                 variant="solid"
-                disabled={!model.buttons.close.enabled}
-                onClick={onClose}
+                disabled={!model.buttons.close.enabled || busy}
+                title={busy ? t('linux.busy') : undefined}
+                onClick={requestClose}
               >
                 {t('page_setup_manager.close')}
               </Button>
@@ -798,7 +890,10 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
           menu={menu.model}
           anchor={{ x: menu.x, y: menu.y }}
           onRun={runRowMenu}
-          onDismiss={() => setMenu(null)}
+          onDismiss={options => {
+            setMenu(null);
+            if (options.restoreFocus) menuAnchorRef.current?.focus?.({ preventScroll: true });
+          }}
         />
       ) : null}
       {importOpen ? createPortal(
@@ -807,10 +902,13 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
           onPointerDown={event => { if (event.target === event.currentTarget) closeImport(); }}
         >
           <section
+            ref={importRef}
+            tabIndex={-1}
             className="page-setup page-setup-import"
             role="dialog"
             aria-modal="true"
             aria-labelledby="page-setup-manager-import-heading"
+            aria-busy={busy || undefined}
             data-testid="page-setup-manager-import"
           >
             <header className="page-setup__head">
@@ -821,6 +919,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                 icon="close"
                 size="xs"
                 label={t('page_setup_manager.named.cancel')}
+                disabled={busy}
                 onClick={closeImport}
               />
             </header>
@@ -846,14 +945,18 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                 >
                   {t('page_setup_manager.import.load')}
                 </Button>
-                <Button size="sm" type="button" onClick={closeImport}>
+                <Button size="sm" type="button" disabled={busy} onClick={closeImport}>
                   {t('page_setup_manager.named.cancel')}
                 </Button>
               </div>
               {importState?.sourcePath ? (
                 <p className="page-setup-manager__current">
                   <span>{t('page_setup_manager.import.location')}</span>
-                  <span className="page-setup-manager__value" data-testid="page-setup-import-location">
+                  <span
+                    className="page-setup-manager__value"
+                    title={importState.sourcePath}
+                    data-testid="page-setup-import-location"
+                  >
                     {importState.sourcePath}
                   </span>
                 </p>
@@ -928,7 +1031,7 @@ export function PageSetupManagerDialog({ onClose }: PageSetupManagerDialogProps)
                       <Button size="sm" type="button" disabled={busy} onClick={() => { void submitImport(true); }}>
                         {t('page_setup_manager.import.redefine')}
                       </Button>
-                      <Button size="sm" type="button" onClick={() => setImportConflict(null)}>
+                      <Button size="sm" type="button" disabled={busy} onClick={() => setImportConflict(null)}>
                         {t('page_setup_manager.named.cancel')}
                       </Button>
                     </div>
