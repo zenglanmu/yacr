@@ -6,16 +6,22 @@
 // `SPACE #<id>` / `MODEL` tokens the strip dispatches.
 //
 // The panel is non-modal: no backdrop, no focus trap. It takes the keyboard on
-// open (its first card), closes on Escape and restores focus; choosing the
+// open (its first control), closes on Escape and restores focus; choosing the
 // current drawing hands the keyboard to the CAD partition instead.
 //
 // `UPDATETHUMBSNOW` bumps the store's revision. The panel re-renders its cards
 // and shows a transient "updated" line; nothing is written to a file.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.tsx';
 import { IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { quickViewDrawings, quickViewLayouts } from '../chrome/quick-view.ts';
+import {
+  quickViewDrawings,
+  quickViewLayoutLabel,
+  quickViewLayouts,
+  quickViewLayoutTitle,
+  quickViewRevisionChanged,
+} from '../chrome/quick-view.ts';
 import { refreshQuickView } from '../chrome/surfaces.ts';
 import type { QuickViewKind } from '../chrome/surfaces.ts';
 import { useSurfacePanelFocus } from './surface-focus.ts';
@@ -53,21 +59,37 @@ export function QuickViewPanel({ kind, revision, onClose }: QuickViewPanelProps)
   const shell = useShell();
   const { panelRef, closeToSurface } = useSurfacePanelFocus(onClose);
   const [updated, setUpdated] = useState(false);
+  const mountedRevision = useRef(revision);
 
-  // A refresh happened while the panel was open: show the transient line. The
-  // first mount does not claim a refresh (revision starts at 0).
+  // The shared hook focuses the first focusable control (the refresh button);
+  // Quick View opens on its first enabled card instead, so choosing the current
+  // drawing (or a layout) is one Enter away. An empty list keeps the hook's
+  // focus. Declared after the hook so this effect runs last, like QuickCalc.
   useEffect(() => {
-    if (revision === 0) return undefined;
+    const firstCard = panelRef.current?.querySelector<HTMLButtonElement>('.quick-view__card:not(:disabled)');
+    firstCard?.focus({ preventScroll: true });
+  }, [kind]);
+
+  // A refresh happened while the panel was open: show the transient line. A
+  // revision that already existed at mount is not a refresh this open panel
+  // saw, so reopening after an earlier refresh never claims "Updated".
+  useEffect(() => {
+    if (!quickViewRevisionChanged(mountedRevision.current, revision)) return undefined;
+    mountedRevision.current = revision;
     setUpdated(true);
     const timer = window.setTimeout(() => setUpdated(false), UPDATED_MS);
     return () => window.clearTimeout(timer);
   }, [revision]);
 
+  const loading = shell.loading;
   const drawings = kind === 'drawings' ? quickViewDrawings(shell.documentLabel, shell.documentVisible) : [];
   const layouts = kind === 'layouts' ? quickViewLayouts(shell.status) : [];
   const title = kind === 'drawings' ? t('quickview.title.drawings') : t('quickview.title.layouts');
   const subtitle = kind === 'drawings' ? t('quickview.subtitle.drawings') : t('quickview.subtitle.layouts');
   const empty = (kind === 'drawings' && drawings.length === 0) || (kind === 'layouts' && layouts.length === 0);
+  const emptyMessage = kind === 'drawings'
+    ? t(loading ? 'field.loading' : 'quickview.empty.drawings')
+    : t('quickview.empty.layouts');
 
   return (
     <aside
@@ -90,59 +112,62 @@ export function QuickViewPanel({ kind, revision, onClose }: QuickViewPanelProps)
           title={t('quickview.refresh')}
           onClick={refreshQuickView}
         />
-        <IconButton icon="close" size="xs" label={t('quickview.close')} onClick={onClose} />
+        <IconButton icon="close" size="xs" label={t('quickview.close')} onClick={() => onClose()} />
       </header>
       <p className="quick-view__subtitle">{subtitle}</p>
 
       {empty ? (
-        <p className="quick-view__empty">
-          {kind === 'drawings' ? t('quickview.empty.drawings') : t('quickview.empty.layouts')}
-        </p>
+        <p className="quick-view__empty" role={loading ? 'status' : undefined}>{emptyMessage}</p>
       ) : (
         <div className="quick-view__grid" role="list">
-          {drawings.map(card => (
-            <button
-              key={card.id}
-              type="button"
-              role="listitem"
-              className="quick-view__card is-active"
-              onClick={closeToSurface}
-            >
-              <span className="quick-view__preview" aria-hidden="true">{DRAWING_PREVIEW}</span>
-              <span className="quick-view__name">{card.label ?? t('quickview.unnamed')}</span>
-              <span className="quick-view__badge">{t('quickview.current')}</span>
-            </button>
-          ))}
+          {drawings.map(card => {
+            const label = card.label ?? t('quickview.unnamed');
+            return (
+              <div key={card.id} role="listitem" className="quick-view__item">
+                <button
+                  type="button"
+                  className="quick-view__card is-active"
+                  title={label}
+                  aria-current={card.active ? 'true' : undefined}
+                  onClick={closeToSurface}
+                >
+                  <span className="quick-view__preview" aria-hidden="true">{DRAWING_PREVIEW}</span>
+                  <span className="quick-view__name">{label}</span>
+                  <span className="quick-view__badge">{t('quickview.current')}</span>
+                </button>
+              </div>
+            );
+          })}
           {layouts.map(card => {
-            const label = card.nameKey !== null
-              ? t(card.nameKey)
-              : (card.name?.trim() ?? '') || t('layout.tab.unnamed');
+            const label = quickViewLayoutLabel(t, card);
+            const cardTitle = quickViewLayoutTitle(t, card);
             const meta = card.active
               ? t('quickview.current')
               : card.viewportCount !== null
                 ? t('quickview.layout.viewports', { count: card.viewportCount })
                 : null;
             return (
-              <button
-                key={card.key}
-                type="button"
-                role="listitem"
-                className={['quick-view__card', card.active ? 'is-active' : '', card.supported ? '' : 'is-unsupported'].filter(Boolean).join(' ')}
-                disabled={!card.supported}
-                title={card.supported ? label : t('quickview.layout.unsupported')}
-                onClick={() => {
-                  if (card.command !== null) shell.runCommand(card.command);
-                  onClose();
-                }}
-              >
-                <span className="quick-view__preview is-layout" aria-hidden="true">{LAYOUT_PREVIEW}</span>
-                <span className="quick-view__name">{label}</span>
-                {card.supported ? (
-                  <span className="quick-view__meta">{meta}</span>
-                ) : (
-                  <span className="quick-view__badge is-muted">{t('quickview.layout.unsupported')}</span>
-                )}
-              </button>
+              <div key={card.key} role="listitem" className="quick-view__item">
+                <button
+                  type="button"
+                  className={['quick-view__card', card.active ? 'is-active' : '', card.supported ? '' : 'is-unsupported'].filter(Boolean).join(' ')}
+                  disabled={!card.supported}
+                  title={cardTitle}
+                  aria-current={card.active ? 'true' : undefined}
+                  onClick={() => {
+                    if (card.command !== null) shell.runCommand(card.command);
+                    onClose();
+                  }}
+                >
+                  <span className="quick-view__preview is-layout" aria-hidden="true">{LAYOUT_PREVIEW}</span>
+                  <span className="quick-view__name">{label}</span>
+                  {card.supported ? (
+                    <span className="quick-view__meta">{meta}</span>
+                  ) : (
+                    <span className="quick-view__badge is-muted">{t('quickview.layout.unsupported')}</span>
+                  )}
+                </button>
+              </div>
             );
           })}
         </div>
