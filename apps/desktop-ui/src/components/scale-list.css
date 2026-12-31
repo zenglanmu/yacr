@@ -53,6 +53,7 @@
 }
 .scale-list__body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 6px;
   min-height: 0;
@@ -103,8 +104,8 @@
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 18px;
-  padding: 1px 6px;
+  min-height: 22px;
+  padding: 2px 6px;
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--line-soft);
@@ -131,6 +132,17 @@
   font-family: var(--font-ui);
   font-size: 11px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.scale-list .ui-button,
+.scale-list__subdialog .ui-button {
+  min-width: 22px;
+  min-height: 22px;
+}
+.scale-list .ui-icon-button,
+.scale-list__subdialog .ui-icon-button {
+  min-width: 22px;
+  min-height: 22px;
 }
 .scale-list__actions {
   display: flex;
@@ -152,7 +164,7 @@
   color: var(--text-dim);
   font-size: 10.5px;
 }
-.scale-list__confirm span { flex: 1 1 100%; min-width: 0; }
+.scale-list__confirm span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
 .scale-list__notice {
   margin: 0;
   padding: 10px 8px;
@@ -224,7 +236,7 @@
   font-size: 12px;
   font-weight: 600;
 }
-.scale-list__sub-form { display: flex; flex-direction: column; min-height: 0; }
+.scale-list__sub-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .scale-list__sub-body {
   display: flex;
   flex-direction: column;

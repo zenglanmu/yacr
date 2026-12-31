@@ -220,7 +220,10 @@ test('the Scale List dialog shows the status line, official actions and Add/Edit
   assert.equal(dialog.includes('scale-list__badge'), false, 'no badge element');
   assert.equal(dialog.includes('scale-list__card'), false, 'no info cards');
   assert.equal(dialog.includes('scale-list__warning'), false, 'typed_unavailable is not body copy');
-  assert.ok(dialog.includes('title={unavailableTitle}'), 'typed_unavailable stays on Edit/Delete as a short title');
+  assert.ok(
+    dialog.includes('title={busy ? busyTitle : !hasDocument ? notReadyTitle : unavailableTitle}'),
+    'typed_unavailable stays on Edit/Delete as a short title beside the busy/no-document reasons',
+  );
   assert.ok(dialog.includes('delete_confirm'), 'Delete confirmation is kept');
   assert.equal(dialog.includes('scale-list__pending-note'), false, 'no pending note in the subdialog');
 
