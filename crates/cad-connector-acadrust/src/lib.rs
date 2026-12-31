@@ -129,6 +129,7 @@ mod tests_dim_style_a1;
 mod tests_dim_style_a2;
 #[cfg(test)]
 mod tests_dim_style_a3;
+mod tests_dim_text_format;
 #[cfg(test)]
 mod tests_display_dimension_multileader;
 #[cfg(test)]

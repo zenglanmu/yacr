@@ -1,8 +1,8 @@
-
 /// Map an acadrust `DimStyle` to the database DIMSTYLE table entry, carrying the
 /// full B.2(a) display-driving set and the B.2(b) snapshot-only set (ADR 0017
-/// B.2) plus the 12 stored-only Batch A1 fields (minor 71). The resolution to a
-/// display snapshot happens in [`cad_db::DimStyle::resolved`].
+/// B.2) plus the Batch A1 fields (minor 71). The resolution to a display
+/// snapshot happens in [`cad_db::DimStyle::resolved`], which since `.ymodel`
+/// minor 123 also carries the angular/tolerance/alternate text-format subset.
 ///
 /// A Batch A1 field whose source value is outside the range the modify grammar
 /// accepts is stored as its pinned default and reported through `diagnostics`,
@@ -12,8 +12,8 @@
 /// `DIMAZIN` `0..=3`. The DWG-only `DIMTFILLCLR` true-colour override is not
 /// stored and is reported when present.
 ///
-/// The 16 stored-only Batch A2 fields (minor 73; Alternate Units + Tolerances)
-/// use the same rule: `DIMALTU` `1..=8`, `DIMALTD`/`DIMTDEC`/`DIMALTTD`
+/// The 16 Batch A2 fields (minor 73; Alternate Units + Tolerances) use the same
+/// rule (they are display-driving since minor 123): `DIMALTU` `1..=8`, `DIMALTD`/`DIMTDEC`/`DIMALTTD`
 /// `0..=8`, `DIMALTZ`/`DIMTZIN`/`DIMALTTZ` `0..=15`, `DIMTOLJ` `0..=2`,
 /// `DIMALTF` strictly positive, `DIMALTRND` non-negative, and `DIMTP`/`DIMTM`
 /// finite. A source with both `DIMTOL` and `DIMLIM` set is reported (they are

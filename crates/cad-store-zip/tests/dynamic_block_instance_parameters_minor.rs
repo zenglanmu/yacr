@@ -134,7 +134,7 @@ fn dynamic_parameter() -> Value {
 
 #[test]
 fn a_document_with_insert_dynamic_parameters_is_minor_one_hundred_twenty_two() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 122);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 123);
     let original = snapshot(Some(vec![dynamic_parameter()]));
     let bytes = write_bytes(&original);
     assert_eq!(manifest(&bytes)["format"]["minor"], 122);

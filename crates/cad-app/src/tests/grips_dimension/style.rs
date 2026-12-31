@@ -6,6 +6,7 @@ use super::*;
 /// DIMSTYLE table: the grip model only ever passes it through.
 pub(crate) fn style() -> DimensionStyleValues {
     DimensionStyleValues {
+        text_format: Default::default(),
         arrow_size: 2.5,
         ext_offset: 0.625,
         ext_beyond: 1.25,

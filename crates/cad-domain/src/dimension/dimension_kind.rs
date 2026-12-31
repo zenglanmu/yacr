@@ -380,17 +380,12 @@ impl DimensionDefinition {
 /// storing one without honouring it is not possible by construction; the B.2(b)
 /// "snapshot only" set lives in `cad-db`'s DIMSTYLE table instead.
 ///
-/// The 12 minor-71 Batch A1 DIMSTYLE fields (`DIMFXLON`/`DIMFXL`,
-/// `DIMJOGANG`, `DIMTFILL`/`DIMTFILLCLR`, `DIMTXTDIRECTION`, `DIMSOXD`,
-/// `DIMTMOVE`, `DIMUPT`, `DIMAUNIT`/`DIMADEC`/`DIMAZIN`) are likewise
-/// **stored-only** in `cad-db`: they are absent from this snapshot and do not
-/// change the synthesized display.
-///
-/// The 16 minor-73 Batch A2 DIMSTYLE fields (Alternate Units: `DIMALT`/
-/// `DIMALTU`/`DIMALTD`/`DIMALTF`/`DIMALTRND`/`DIMAPOST`/`DIMALTZ`;
-/// Tolerances: `DIMTOL`/`DIMLIM`/`DIMTDEC`/`DIMTP`/`DIMTM`/`DIMTOLJ`/
-/// `DIMTZIN`/`DIMALTTD`/`DIMALTTZ`) are likewise **stored-only** in `cad-db`:
-/// absent from this snapshot, with no synthesized display change.
+/// Since `.ymodel` minor **123** the text-format subset of the minor-71
+/// Batch A1 angular fields (`DIMAUNIT`/`DIMADEC`/`DIMAZIN`) and of the minor-73
+/// Batch A2 Alternate Units + Tolerances fields lives in [`Self::text_format`]
+/// and is consumed by the measurement-text composition. `DIMTOLJ` (tolerance
+/// vertical alignment), `DIMFRAC` (stacked-fraction format) and the remaining
+/// stored-only Batch A1/A2/A3 fields stay outside this snapshot.
 ///
 /// `DIMSCALE` (group 40) is not a field: it is already baked into the scaled
 /// sizes (`arrow_size`, `ext_offset`, `ext_beyond`, `text_height`, `text_gap`,
@@ -445,7 +440,9 @@ pub struct DimensionStyleValues {
     /// disables it). Group 42 keeps the unrounded measurement.
     pub rounding: f64,
     /// `DIMPOST`: measurement prefix/suffix template; `<>` is the measurement
-    /// placeholder. Empty (or `<>`) renders the bare measurement.
+    /// placeholder. Empty (or `<>`) renders the bare measurement; a template
+    /// without `<>` is the official suffix form, and `.` resets it. The suffix
+    /// is also applied to tolerance values (the prefix is main-only).
     pub postfix: String,
     /// `DIMZIN`: zero-suppression bit field. Bits 2 (suppress the leading zero)
     /// and 3 (suppress trailing zeros) are consumed; the feet/inch bits
@@ -463,6 +460,106 @@ pub struct DimensionStyleValues {
     pub text_style: StyleId,
     /// The font resource key the measurement `Text` child carries, when known.
     pub text_font: Option<String>,
+    /// The tolerance, alternate-unit and angular text-format subset of the
+    /// resolved DIMSTYLE (`.ymodel` minor 123).
+    ///
+    /// This nested snapshot is what the text composition consumes; see
+    /// [`DimensionTextFormat`] for the individual variables and declared
+    /// boundaries.
+    pub text_format: DimensionTextFormat,
+}
+
+/// The text-format subset of a resolved DIMSTYLE snapshot (`DIMTOL`/`DIMLIM`
+/// tolerances and limits, `DIMALT*` alternate units, and `DIMAUNIT`/`DIMADEC`/
+/// `DIMAZIN` angular formatting).
+///
+/// The defaults are the pinned metric **Standard** values (ADR 0017 N7),
+/// matching `cad_db::DimStyle::standard_metric`. A default value writes no
+/// `text_format` key into the `.ymodel` dimension payload (minor 123), so an
+/// ordinary document keeps its lower minor.
+///
+/// Declared boundaries: `DIMTOLJ` (vertical alignment of the tolerance stack)
+/// and `DIMFRAC`/non-decimal `DIMLUNIT`/`DIMALTU` unit formats are not rendered
+/// here; the formatter keeps decimal primary/alternate text and reports a
+/// named `Partial` degradation where the connector can. `DIMTOLJ` and
+/// `DIMFRAC` remain stored-only table fields.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DimensionTextFormat {
+    /// `DIMTFAC` (146): tolerance/fraction text height as a multiple of `DIMTXT`.
+    pub text_fraction_scale: f64,
+    /// `DIMALT` (170): display alternate units.
+    pub display_alternate_units: bool,
+    /// `DIMALTU` (273): alternate unit format (`2` decimal implemented).
+    pub alt_unit_format: i16,
+    /// `DIMALTD` (171): alternate unit precision (`0..=8`).
+    pub alt_decimals: usize,
+    /// `DIMALTF` (143): alternate units multiplier.
+    pub alt_multiplier: f64,
+    /// `DIMALTRND` (148): alternate distance rounding (`0` disables).
+    pub alt_round: f64,
+    /// `DIMAPOST` (4): alternate prefix/suffix template (`<>` placeholder).
+    pub alt_post: String,
+    /// `DIMALTZ` (285): alternate zero-suppression bit field (`0..=15`).
+    pub alt_zero_suppression: i16,
+    /// `DIMTOL` (71): generate tolerance values.
+    pub tolerance_generate: bool,
+    /// `DIMLIM` (72): generate limit dimensions (mutually exclusive with
+    /// `DIMTOL`; when a stored style has both set, limits take precedence).
+    pub tolerance_limits: bool,
+    /// `DIMTDEC` (272): tolerance/limit decimal places (`0..=8`).
+    pub tolerance_decimals: usize,
+    /// `DIMTP` (47): upper tolerance/limit allowance.
+    pub tolerance_upper: f64,
+    /// `DIMTM` (48): lower tolerance/limit allowance (deviation text shows the
+    /// negated value).
+    pub tolerance_lower: f64,
+    /// `DIMTZIN` (284): tolerance zero-suppression bit field (`0..=15`).
+    pub tolerance_zero_suppression: i16,
+    /// `DIMALTTD` (274): alternate tolerance decimal places (`0..=8`).
+    pub alt_tolerance_decimals: usize,
+    /// `DIMALTTZ` (286): alternate tolerance zero-suppression bit field.
+    pub alt_tolerance_zero_suppression: i16,
+    /// `DIMAUNIT` (275): angular unit format (`0` decimal degrees, `1`
+    /// degrees/minutes/seconds; `2`/`3` degrade to decimal degrees).
+    pub angular_unit_format: i16,
+    /// `DIMADEC` (179): angular precision (`-1` follows `DIMDEC`, `0..=8`).
+    pub angular_decimals: i16,
+    /// `DIMAZIN` (79): angular zero suppression (`0..=3`: 1 leading, 2 trailing).
+    pub angular_zero_suppression: i16,
+}
+
+impl Default for DimensionTextFormat {
+    fn default() -> Self {
+        Self {
+            text_fraction_scale: 1.0,
+            display_alternate_units: false,
+            alt_unit_format: 2,
+            alt_decimals: 3,
+            alt_multiplier: 0.0394,
+            alt_round: 0.0,
+            alt_post: String::new(),
+            alt_zero_suppression: 0,
+            tolerance_generate: false,
+            tolerance_limits: false,
+            tolerance_decimals: 2,
+            tolerance_upper: 0.0,
+            tolerance_lower: 0.0,
+            tolerance_zero_suppression: 8,
+            alt_tolerance_decimals: 3,
+            alt_tolerance_zero_suppression: 0,
+            angular_unit_format: 0,
+            angular_decimals: 0,
+            angular_zero_suppression: 0,
+        }
+    }
+}
+
+impl DimensionTextFormat {
+    /// Whether every field is at its pinned metric-Standard default (the
+    /// sparse `.ymodel` payload writer omits the whole `text_format` key then).
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 impl DimensionStyleValues {
     /// `DIMZIN` bit 3: suppress trailing zeros (`12.5000` -> `12.5`).
@@ -522,6 +619,47 @@ impl DimensionStyleValues {
              (declared degradation)",
             self.linear_unit_format
         ))
+    }
+
+    /// The declared degradation for an angular unit format this build does not
+    /// render: `DIMAUNIT` 2 (gradians) and 3 (radians) fall back to decimal
+    /// degrees. `None` for the implemented decimal degrees and
+    /// degrees/minutes/seconds formats.
+    pub fn angular_unit_degradation(&self) -> Option<String> {
+        match self.text_format.angular_unit_format {
+            0 | 1 => None,
+            2 => Some(
+                "DIMAUNIT 2 (gradians) is not implemented; angular text is rendered as decimal \
+                 degrees (declared degradation)"
+                    .to_string(),
+            ),
+            3 => Some(
+                "DIMAUNIT 3 (radians) is not implemented; angular text is rendered as decimal \
+                 degrees (declared degradation)"
+                    .to_string(),
+            ),
+            other => Some(format!(
+                "DIMAUNIT {other} is not a known angular unit format; angular text is rendered \
+                 as decimal degrees (declared degradation)"
+            )),
+        }
+    }
+
+    /// The declared degradation for a non-decimal `DIMALTU` alternate unit
+    /// format: only `2` (decimal) is rendered; other codes fall back to decimal.
+    /// `None` when alternate units are off (the code changes nothing) or the
+    /// format is decimal.
+    pub fn alternate_unit_degradation(&self) -> Option<String> {
+        if !self.text_format.display_alternate_units {
+            return None;
+        }
+        match self.text_format.alt_unit_format {
+            2 => None,
+            other => Some(format!(
+                "DIMALTU {other} is not implemented; the alternate measurement is rendered as \
+                 decimal (declared degradation)"
+            )),
+        }
     }
 }
 

@@ -18,12 +18,10 @@ mod angular_lines_synthesis;
 mod arc_jog;
 mod sub;
 mod synthesize;
-pub use angular_lines_synthesis::{
-    angular_lines_synthesis, format_measurement, ordinate_synthesis, resolve_measurement_text,
-};
+mod text_format;
+pub use angular_lines_synthesis::{angular_lines_synthesis, ordinate_synthesis};
 pub(crate) use angular_lines_synthesis::{
-    angular_synthesis_rays, apply_postfix, kind_affix, line_intersection, outward_endpoint,
-    wrap_positive,
+    angular_synthesis_rays, line_intersection, outward_endpoint, wrap_positive,
 };
 pub(crate) use arc_jog::{arc_length_synthesis, large_radial_synthesis};
 pub(crate) use sub::{
@@ -34,3 +32,5 @@ pub use sub::{
     radial_synthesis, readable_angle, SynthesizedDimension,
 };
 pub(crate) use synthesize::{compute_measurement, synthesize};
+pub(crate) use text_format::{apply_postfix, kind_affix};
+pub use text_format::{format_measurement, resolve_measurement_text};

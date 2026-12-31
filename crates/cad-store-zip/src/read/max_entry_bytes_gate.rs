@@ -67,7 +67,15 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
-    // Per-INSERT read-only dynamic-block parameters are the newest tier (122):
+    // The per-dimension text-format snapshot (tolerances/limits, alternate
+    // units, angular formatting) is the newest tier (123): a pre-123 reader
+    // refuses the unknown `style.text_format` key, so refuse first so any
+    // lower-minor archive carrying one reports the minor-123 tier.
+    super::dimension_text_format_gate::reject_dimension_text_format_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
+    // Per-INSERT read-only dynamic-block parameters are the next tier (122):
     // a pre-122 reader refuses the unknown element key, so keeping the list
     // would drop the instance values on resave. Refuse first so any pre-122
     // archive carrying the key reports the minor-122 tier.

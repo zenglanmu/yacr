@@ -67,10 +67,27 @@ pub(super) fn emit_dimension(
     acc.suppress_records = true;
     let mut member_result: CadResult<()> = Ok(());
     for member in dimension.display() {
-        let child_entity = DbEntity {
+        let mut child_entity = DbEntity {
             geometry: member.clone(),
             ..entity.clone()
         };
+        // Tolerance height scopes (`\H<n>x;`) are MTEXT control codes. A
+        // single-line tolerance text with a non-default DIMTFAC therefore has
+        // no newline for the TEXT→MTEXT content heuristic to catch; mark the
+        // member's object type as MTEXT so the exporter writes the value
+        // verbatim instead of a TEXT whose group 1 would show the codes
+        // literally. Unformatted dimension text keeps its previous type.
+        let formatted_text = matches!(
+            member,
+            SemanticGeometry::Text { text, .. }
+                if text.contains("\\H")
+                    || text.contains("\\S")
+                    || text.contains("\\P")
+                    || text.contains("\\p")
+        );
+        if formatted_text {
+            child_entity.object.type_key = "AcDbMText".into();
+        }
         let start = acc.entities.len();
         let mut stack = Vec::new();
         if let Err(error) = emit(
@@ -208,10 +225,33 @@ pub(super) fn emit_dimension(
     if let Some(reason) = dimension.style().measurement_unit_degradation() {
         conversion.push(reason);
     }
+    // The angular unit format and the alternate-unit format use the same
+    // declared-degradation channel: gradians/radians fall back to decimal
+    // degrees and non-decimal DIMALTU falls back to decimal.
+    if let Some(reason) = dimension.style().angular_unit_degradation() {
+        conversion.push(reason);
+    }
+    if let Some(reason) = dimension.style().alternate_unit_degradation() {
+        conversion.push(reason);
+    }
+    if matches!(
+        definition.kind,
+        DimensionKind::Angular2Ln | DimensionKind::Angular3Pt
+    ) && (dimension.style().text_format.tolerance_generate
+        || dimension.style().text_format.tolerance_limits)
+    {
+        conversion.push(
+            "DIMTOL/DIMLIM tolerance or limit text is not composed for angular dimensions in \
+             this build; the content block carries the plain angular measurement (declared \
+             degradation)"
+                .to_string(),
+        );
+    }
     // N4(iii): the declared NOT-IMPLEMENTED style variables are written as
     // `DimStyle::new` neutral defaults, not the source values. The Batch A1,
-    // A2 and A3 stored-only fields are now carried from the table row (below),
-    // so they are no longer in this list.
+    // A2 and A3 fields are now carried below (the text-format A1 angular and A2
+    // fields from the entity snapshot since minor 123, the rest from the table
+    // row), so they are no longer in this list.
     conversion.push(
         "declared NOT-IMPLEMENTED style variables (DIMLTYPE/DIMLDRBLK/DIMCONTINUEMODE/...) \
          are written as DimStyle::new neutral defaults, not the source values"
@@ -482,15 +522,16 @@ fn dimstyle_entry(
     // style (the acadrust name groups are R13/R14-only; see `tables.rs`).
     entry.dimlwd = super::tables::lineweight_code(table.dim_line_lineweight());
     entry.dimlwe = super::tables::lineweight_code(table.ext_line_lineweight());
-    entry.dimtfac = table.text_fraction_scale();
+    // DIMTFAC now drives the tolerance/limit text height in the snapshot.
+    entry.dimtfac = style.text_format.text_fraction_scale;
     entry.dimfrac = table.fraction_format();
     entry.dimarcsym = table.arc_length_symbol();
     entry.dimblk1_name = table.arrow_block_1().to_string();
     entry.dimblk2_name = table.arrow_block_2().to_string();
-    // Batch A1 stored-only fields (minor 71): the entity snapshot does not
-    // carry them, so the record takes the table row's stored values (defaults
-    // when the style is absent), keeping the table and entity records in
-    // agreement.
+    // Batch A1 fields (minor 71): the angular text-format fields are part of
+    // the entity snapshot since minor 123 and are written below from it; the
+    // remaining fields are stored-only, so the record takes the table row's
+    // stored values (defaults when the style is absent).
     entry.dimfxl = table.fixed_length_ext_length;
     entry.dimfxlon = table.fixed_length_ext;
     entry.dimjogang = table.radius_jog_angle.to_radians();
@@ -500,26 +541,31 @@ fn dimstyle_entry(
     entry.dimsoxd = table.suppress_outside_arrows;
     entry.dimtmove = table.text_move;
     entry.dimupt = table.place_text_manually;
-    entry.dimaunit = table.angular_unit_format;
-    entry.dimadec = table.angular_decimals;
-    entry.dimazin = table.angular_zero_suppression;
-    // Batch A2 stored-only fields (minor 73).
-    entry.dimalt = table.display_alternate_units;
-    entry.dimaltu = table.alt_unit_format;
-    entry.dimaltd = table.alt_decimals;
-    entry.dimaltf = table.alt_multiplier;
-    entry.dimaltrnd = table.alt_round;
-    entry.dimapost = table.alt_post.clone();
-    entry.dimaltz = table.alt_zero_suppression;
-    entry.dimtol = table.tolerance_generate;
-    entry.dimlim = table.tolerance_limits;
-    entry.dimtdec = table.tolerance_decimals;
-    entry.dimtp = table.tolerance_upper;
-    entry.dimtm = table.tolerance_lower;
+    // Angular text-format fields are display-driving since minor 123: the
+    // record carries the dimension's baked snapshot so a re-import reproduces
+    // the same angular text even after the style row was edited.
+    entry.dimaunit = style.text_format.angular_unit_format;
+    entry.dimadec = style.text_format.angular_decimals;
+    entry.dimazin = style.text_format.angular_zero_suppression;
+    // Batch A2 fields (minor 73): Alternate Units and Tolerances are
+    // display-driving since minor 123, so they come from the entity's baked
+    // snapshot (not the possibly newer table row) to reproduce the drawn text.
+    entry.dimalt = style.text_format.display_alternate_units;
+    entry.dimaltu = style.text_format.alt_unit_format;
+    entry.dimaltd = style.text_format.alt_decimals as i16;
+    entry.dimaltf = style.text_format.alt_multiplier;
+    entry.dimaltrnd = style.text_format.alt_round;
+    entry.dimapost = style.text_format.alt_post.clone();
+    entry.dimaltz = style.text_format.alt_zero_suppression;
+    entry.dimtol = style.text_format.tolerance_generate;
+    entry.dimlim = style.text_format.tolerance_limits;
+    entry.dimtdec = style.text_format.tolerance_decimals as i16;
+    entry.dimtp = style.text_format.tolerance_upper;
+    entry.dimtm = style.text_format.tolerance_lower;
     entry.dimtolj = table.tolerance_vertical;
-    entry.dimtzin = table.tolerance_zero_suppression;
-    entry.dimalttd = table.alt_tolerance_decimals;
-    entry.dimalttz = table.alt_tolerance_zero_suppression;
+    entry.dimtzin = style.text_format.tolerance_zero_suppression;
+    entry.dimalttd = style.text_format.alt_tolerance_decimals as i16;
+    entry.dimalttz = style.text_format.alt_tolerance_zero_suppression;
     // Batch A3 stored-only fields (minor 75): the entity snapshot does not
     // carry them, so the record takes the table row's stored values (defaults
     // when the style is absent), keeping the table and entity records in

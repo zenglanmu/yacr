@@ -267,6 +267,7 @@ fn anonymous_referenced_block_does_not_collide_with_the_host_block() {
 
 fn dimension_style() -> DimensionStyleValues {
     DimensionStyleValues {
+        text_format: Default::default(),
         arrow_size: 2.5,
         ext_offset: 0.625,
         ext_beyond: 1.25,

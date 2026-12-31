@@ -14,6 +14,7 @@ use cad_db::{
 mod dimstyle;
 mod dimstyle_a2;
 mod dimstyle_a3;
+mod dimstyle_text_format;
 
 mod mleaderstyle_set_new_modify_delete_write_one_und;
 mod rename_linetype_refusals_are_named_and_write_not;

@@ -299,6 +299,7 @@ pub(crate) fn stretch_is_one_transaction_one_undo_step_and_undo_restores_exactly
 }
 pub(crate) fn linear_dimension_geometry() -> SemanticGeometry {
     let style = DimensionStyleValues {
+        text_format: Default::default(),
         arrow_size: 2.5,
         ext_offset: 0.625,
         ext_beyond: 1.25,
