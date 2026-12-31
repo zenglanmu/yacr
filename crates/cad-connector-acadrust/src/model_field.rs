@@ -203,7 +203,6 @@ impl<'a> ImporterBuilder<'a> {
             first_has_field: bool,
         }
         let mut cell_handles: Vec<acadrust::Handle> = Vec::new();
-        let mut field_cells = 0usize;
         let mut cell_fields: Vec<CellField> = Vec::new();
         for (row_index, row) in table.rows.iter().enumerate() {
             for (column_index, cell) in row.cells.iter().enumerate() {
@@ -215,7 +214,6 @@ impl<'a> ImporterBuilder<'a> {
                 if handles.is_empty() {
                     continue;
                 }
-                field_cells += 1;
                 cell_handles.extend(handles.iter().copied());
                 let first = cell.contents.first();
                 let text = first
