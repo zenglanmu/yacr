@@ -183,7 +183,9 @@ test('the Details dialog is read-only: real fields, Close-only actions and no fa
   assert.ok(source.includes('aria-modal="true"'));
   assert.ok(source.includes('aria-labelledby="ucs-details-heading"'));
   assert.ok(source.includes('aria-describedby="ucs-details-note"'));
-  assert.ok(source.includes('<h2 id="ucs-details-heading">'));
+  assert.match(source, /<h2\s+id="ucs-details-heading"[^>]*>/,
+    'the labelled heading is the real h2, even when it carries a tooltip title');
+  assert.ok(source.includes("title={t('ucs_manager.details_title')}"));
   assert.ok(source.includes('<p id="ucs-details-note" className="ucs-details__note">'));
   assert.ok(source.includes('tabIndex={-1}'));
   assert.ok(source.includes('data-testid="ucs-details-dialog"'));
@@ -219,11 +221,20 @@ test('the Details dialog is read-only: real fields, Close-only actions and no fa
 test('the UCS manager opens Details only with a live document and closes the snapshot when it goes away', async () => {
   const manager = await readModule(FILES.manager);
 
-  assert.ok(manager.includes('const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;'));
+  assert.ok(manager.includes('const loading = shell.status?.loading === true;'));
+  assert.ok(manager.includes('const hasDocument = Boolean(shell.status?.documentLabel) && !loading;'),
+    'hasDocument still requires a document label and excludes loading');
+  assert.ok(manager.includes('const shellBusy = busy || shell.pending;'));
+  assert.ok(manager.includes('const disabled = shellBusy || !hasDocument;'));
   assert.ok(manager.includes('const [details, setDetails] = useState<UcsDetailsState | null>(null);'));
-  assert.ok(manager.includes('disabled={!hasDocument || selectedRow === null}'),
+  const detailsButtonAt = manager.indexOf('onClick={() => openDetails(selectedRow)}');
+  assert.ok(detailsButtonAt >= 0, 'the Named Details action exists');
+  const detailsButton = manager.slice(manager.lastIndexOf('<Button', detailsButtonAt), detailsButtonAt);
+  assert.ok(detailsButton.includes('disabled={disabled || selectedRow === null}'),
     'the Named Details entry is disabled without a live document or selection');
-  assert.equal((manager.match(/if \(row === null \|\| !hasDocument\) return;/g) ?? []).length, 2,
+  assert.ok(detailsButton.includes('title={disabledTitle}'),
+    'the Named Details entry exposes its disabled reason');
+  assert.equal((manager.match(/if \(row === null \|\| !hasDocument \|\| shellBusy\) return;/g) ?? []).length, 2,
     'both Named and Orthographic openers refuse without a live document');
   assert.ok(manager.includes('setDetails({ plane: row });'));
   assert.ok(manager.includes("setDetails({ plane: ucsOrthoPlane(row), label: t(row.labelKey) });"));
@@ -234,7 +245,8 @@ test('the UCS manager opens Details only with a live document and closes the sna
   assert.ok(manager.includes('}, [hasDocument, details]);'));
 
   // Empty/loading/error states stay distinct in the manager.
-  assert.ok(manager.includes("t('ucs_manager.no_document')"));
+  assert.ok(manager.includes("t(loading ? 'field.loading' : 'ucs_manager.no_document')"),
+    'loading and no-document are distinct sentences on the shared notice');
   assert.ok(manager.includes('role="status"'));
   assert.ok(manager.includes('role="alert"'));
   assert.ok(manager.includes('ucs_manager.error.failed'));
