@@ -208,7 +208,7 @@ test('the dialog is a real builder with named/nested/X/Y/Z/select pending contro
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('aria-labelledby="selection-filter-heading"'));
   assert.ok(dialog.includes('useConfirmDialogFocus('));
-  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}'));
   assert.ok(dialog.includes("import './object-selection-filters.css'"));
   assert.ok(dialog.includes("t('selection_filter.title')"));
   assert.equal(CJK.test(dialog), false, 'no hardcoded CJK');
@@ -295,9 +295,10 @@ test('the dialog is a real builder with named/nested/X/Y/Z/select pending contro
   assert.ok(dialog.includes('role="alert"'));
   assert.ok(dialog.includes("t(SELECTION_FILTER_SUBMIT_FAILED_KEY"));
 
-  // Close paths remain: header ×, Cancel and the backdrop.
-  assert.equal((dialog.match(/onClick=\{onClose\}/g) ?? []).length, 2, 'header close + Cancel');
-  assert.ok(dialog.includes('<Button ref={cancelRef} onClick={onClose}>'));
+  // Close paths remain: header ×, Cancel and the backdrop all share the
+  // busy-guarded close, so an in-flight Apply cannot be dismissed silently.
+  assert.equal((dialog.match(/onClick=\{requestClose\}/g) ?? []).length, 2, 'header close + Cancel');
+  assert.ok(dialog.includes('<Button ref={cancelRef} disabled={busy} title={busyTitle} onClick={requestClose}>'));
 
   // The official layout containers and the live list rows exist.
   assert.ok(dialog.includes('role="listbox"'));
@@ -386,7 +387,10 @@ test('the Object Selection Filters catalog keys exist in both languages with mat
     'selection_filter.comparator.greater_equal', 'selection_filter.comparator.less_equal',
     'selection_filter.comparator.wildcard', 'selection_filter.comparator.select_all',
   ];
-  assert.equal(keys.length, 83);
+  // Cover every selection_filter key in the catalog without pinning a total.
+  for (const key of Object.keys(en).filter(key => key.startsWith('selection_filter.'))) {
+    assert.ok(keys.includes(key), `listed catalog key ${key}`);
+  }
   for (const key of keys) {
     assert.equal(typeof zh[key], 'string', `zh-CN ${key}`);
     assert.equal(typeof en[key], 'string', `en ${key}`);
