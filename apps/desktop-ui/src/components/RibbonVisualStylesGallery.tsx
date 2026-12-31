@@ -17,6 +17,7 @@ import {
   visualStyleRaw,
 } from '../ribbon/visual-styles-gallery.ts';
 import type { VisualStyleCard, VisualStylePreview } from '../ribbon/visual-styles-gallery.ts';
+import { galleryMenuPlacement } from '../ribbon/gallery.ts';
 
 export interface RibbonVisualStylesGalleryProps {
   readonly open: boolean;
@@ -40,7 +41,7 @@ export function RibbonVisualStylesGallery({ open, onToggle, onClose }: RibbonVis
   const shell = useShell();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [place, setPlace] = useState<{ readonly left: number; readonly top: number; readonly width: number; readonly maxHeight: number } | null>(null);
+  const [place, setPlace] = useState<ReturnType<typeof galleryMenuPlacement> | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -50,10 +51,11 @@ export function RibbonVisualStylesGallery({ open, onToggle, onClose }: RibbonVis
     const placeMenu = () => {
       const rect = triggerRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const width = 300;
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-      const top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 180));
-      setPlace({ left, top, width, maxHeight: Math.max(160, window.innerHeight - top - 8) });
+      setPlace(galleryMenuPlacement({
+        anchor: { left: rect.left, bottom: rect.bottom },
+        preferredWidth: 300,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      }));
     };
     placeMenu();
     window.addEventListener('resize', placeMenu);
@@ -67,7 +69,7 @@ export function RibbonVisualStylesGallery({ open, onToggle, onClose }: RibbonVis
         const menu = menuRef.current;
         const current = menu?.querySelector<HTMLButtonElement>('[data-visual-style-current="true"]');
         const first = menu?.querySelector<HTMLButtonElement>('.ribbon-vstyle__card:not(:disabled)');
-        (current ?? first)?.focus?.({ preventScroll: true });
+        ((current && !current.disabled ? current : null) ?? first)?.focus?.({ preventScroll: true });
       })
       : 0;
     return () => { if (frame) cancelAnimationFrame(frame); };
@@ -107,6 +109,11 @@ export function RibbonVisualStylesGallery({ open, onToggle, onClose }: RibbonVis
     buttons[next]?.focus({ preventScroll: true });
   }
 
+  function closeAndFocus() {
+    onClose();
+    triggerRef.current?.focus?.({ preventScroll: true });
+  }
+
   return (
     <div className={['ribbon-vstyle', open ? 'is-open' : ''].filter(Boolean).join(' ')}>
       <button
@@ -116,7 +123,9 @@ export function RibbonVisualStylesGallery({ open, onToggle, onClose }: RibbonVis
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={triggerLabel}
-        title={`${t('view.gallery.visual_styles')} — ${t('view.gallery.visual_styles.hint')}`}
+        title={raw
+          ? `${triggerName} — ${t('view.gallery.visual_styles')} — ${t('view.gallery.visual_styles.hint')}`
+          : `${t('view.gallery.visual_styles')} — ${t('view.gallery.visual_styles.hint')}`}
         onClick={onToggle}
       >
         <StylePreview preview={active?.preview ?? 'wireframe'} />
@@ -131,10 +140,16 @@ export function RibbonVisualStylesGallery({ open, onToggle, onClose }: RibbonVis
           aria-label={t('view.gallery.visual_styles.list')}
           style={{ left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, maxHeight: `${place.maxHeight}px` }}
           onKeyDown={event => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); moveFocus(1); }
             else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); moveFocus(-1); }
             else if (event.key === 'Home') { event.preventDefault(); moveFocus('first'); }
             else if (event.key === 'End') { event.preventDefault(); moveFocus('last'); }
+            else if (event.key === 'Escape' || event.key === 'Tab') {
+              event.preventDefault();
+              event.stopPropagation();
+              closeAndFocus();
+            }
           }}
         >
           {VISUAL_STYLE_CARDS.map(card => {
@@ -159,7 +174,7 @@ export function RibbonVisualStylesGallery({ open, onToggle, onClose }: RibbonVis
                 onClick={() => {
                   if (!isEnabled || card.kind !== 'live') return;
                   shell.runCommand(card.command);
-                  onClose();
+                  closeAndFocus();
                 }}
               >
                 <StylePreview preview={card.preview} />

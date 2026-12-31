@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
-import { dimStyleGalleryView } from '../ribbon/gallery.ts';
+import { dimStyleGalleryView, galleryMenuPlacement } from '../ribbon/gallery.ts';
 import type { DimStyleGalleryRow } from '../ribbon/gallery.ts';
 import { dimStyleSetCommand } from '../properties/dimension-style.ts';
 
@@ -22,19 +22,12 @@ export interface RibbonDimStyleProps {
   readonly onClose: () => void;
 }
 
-interface MenuPlace {
-  readonly left: number;
-  readonly top: number;
-  readonly width: number;
-  readonly maxHeight: number;
-}
-
 export function RibbonDimStyle({ open, onToggle, onClose }: RibbonDimStyleProps) {
   const { t } = useI18n();
   const shell = useShell();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [place, setPlace] = useState<MenuPlace | null>(null);
+  const [place, setPlace] = useState<ReturnType<typeof galleryMenuPlacement> | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -44,10 +37,11 @@ export function RibbonDimStyle({ open, onToggle, onClose }: RibbonDimStyleProps)
     const placeMenu = () => {
       const rect = triggerRef.current?.getBoundingClientRect?.();
       if (!rect) return;
-      const width = 200;
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-      const top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 140));
-      setPlace({ left, top, width, maxHeight: Math.max(120, window.innerHeight - top - 8) });
+      setPlace(galleryMenuPlacement({
+        anchor: { left: rect.left, bottom: rect.bottom },
+        preferredWidth: 200,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      }));
     };
     placeMenu();
     window.addEventListener('resize', placeMenu);
@@ -61,7 +55,7 @@ export function RibbonDimStyle({ open, onToggle, onClose }: RibbonDimStyleProps)
         const menu = menuRef.current;
         const current = menu?.querySelector<HTMLButtonElement>('[data-dim-style-current="true"]');
         const first = menu?.querySelector<HTMLButtonElement>('.ribbon-dstyle__row:not(:disabled)');
-        (current ?? first)?.focus?.({ preventScroll: true });
+        ((current && !current.disabled ? current : null) ?? first)?.focus?.({ preventScroll: true });
       })
       : 0;
     return () => { if (frame) cancelAnimationFrame(frame); };
@@ -105,7 +99,7 @@ export function RibbonDimStyle({ open, onToggle, onClose }: RibbonDimStyleProps)
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('ribbon.current_dim_style.current', { style: view.current })}
-        title={`${t('ribbon.current_dim_style')} — ${t('ribbon.current_dim_style.hint')}`}
+        title={`${view.current} — ${t('ribbon.current_dim_style')} — ${t('ribbon.current_dim_style.hint')}`}
         onClick={onToggle}
       >
         <Icon name="dimlinear" size={14} />
@@ -120,11 +114,16 @@ export function RibbonDimStyle({ open, onToggle, onClose }: RibbonDimStyleProps)
           aria-label={t('ribbon.current_dim_style.list')}
           style={{ left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, maxHeight: `${place.maxHeight}px` }}
           onKeyDown={event => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); moveFocus(1); }
             else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); moveFocus(-1); }
             else if (event.key === 'Home') { event.preventDefault(); moveFocus('first'); }
             else if (event.key === 'End') { event.preventDefault(); moveFocus('last'); }
-            else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeAndFocus(); }
+            else if (event.key === 'Escape' || event.key === 'Tab') {
+              event.preventDefault();
+              event.stopPropagation();
+              closeAndFocus();
+            }
           }}
         >
           {view.rows.map(row => {
@@ -140,7 +139,9 @@ export function RibbonDimStyle({ open, onToggle, onClose }: RibbonDimStyleProps)
                 data-dim-style-current={row.current ? 'true' : undefined}
                 className={['ribbon-gallery__row', 'ribbon-dstyle__row', row.current ? 'is-current' : ''].filter(Boolean).join(' ')}
                 disabled={!enabled}
-                title={enabled ? undefined : t('dim_style.error.invalid_name')}
+                title={enabled
+                  ? row.name
+                  : `${row.name} — ${t('dim_style.error.invalid_name')}`}
                 onClick={() => {
                   if (command === null) return;
                   pick(row);

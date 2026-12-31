@@ -18,6 +18,7 @@ import { sharedLayersStore } from '../layers/shared-store.ts';
 import {
   currentGalleryLayer,
   galleryLayerMarks,
+  galleryMenuPlacement,
   orderGalleryLayers,
 } from '../ribbon/gallery.ts';
 
@@ -64,7 +65,7 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
   const [error, setError] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [place, setPlace] = useState<{ readonly left: number; readonly top: number; readonly width: number; readonly maxHeight: number } | null>(null);
+  const [place, setPlace] = useState<ReturnType<typeof galleryMenuPlacement> | null>(null);
 
   // Refresh on mount, on a document swap and on every open. The first mount can
   // happen before the host mirrors its session (`cad_waiting`), so the document
@@ -87,10 +88,11 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
     const placeMenu = () => {
       const rect = triggerRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const width = 232;
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-      const top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 140));
-      setPlace({ left, top, width, maxHeight: Math.max(120, window.innerHeight - top - 8) });
+      setPlace(galleryMenuPlacement({
+        anchor: { left: rect.left, bottom: rect.bottom },
+        preferredWidth: 232,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      }));
     };
     placeMenu();
     window.addEventListener('resize', placeMenu);
@@ -103,8 +105,10 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
       ? requestAnimationFrame(() => {
         const menu = menuRef.current;
         const current = menu?.querySelector<HTMLButtonElement>('[data-layer-current="true"]');
-        const first = menu?.querySelector<HTMLButtonElement>('.ribbon-gallery__row');
-        (current ?? first)?.focus?.({ preventScroll: true });
+        const first = menu?.querySelector<HTMLButtonElement>(
+          '.ribbon-gallery__row:not(:disabled), .ribbon-gallery__manager',
+        );
+        ((current && !current.disabled ? current : null) ?? first)?.focus?.({ preventScroll: true });
       })
       : 0;
     return () => { if (frame) cancelAnimationFrame(frame); };
@@ -123,7 +127,7 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
     setError(null);
     const ack = await store.setActive(name);
     if (ack.kind === 'ok') {
-      onClose();
+      closeAndFocus();
       return;
     }
     const reason = ack.kind === 'error' ? ack.reason : ack.kind;
@@ -133,13 +137,20 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
   function moveFocus(step: number | 'first' | 'last') {
     const menu = menuRef.current;
     if (!menu) return;
-    const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>('.ribbon-gallery__row'));
+    const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>(
+      '.ribbon-gallery__row:not(:disabled), .ribbon-gallery__manager',
+    ));
     if (buttons.length === 0) return;
     const activeIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const next = step === 'first' ? 0
       : step === 'last' ? buttons.length - 1
         : (activeIndex + step + buttons.length) % buttons.length;
     buttons[next]?.focus({ preventScroll: true });
+  }
+
+  function closeAndFocus() {
+    onClose();
+    triggerRef.current?.focus?.({ preventScroll: true });
   }
 
   return (
@@ -151,7 +162,9 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={triggerLabel}
-        title={`${t('layers.gallery.label')} — ${t('layers.gallery.hint')}`}
+        title={current
+          ? `${current.name} — ${t('layers.gallery.label')} — ${t('layers.gallery.hint')}`
+          : `${t('layers.gallery.label')} — ${t('layers.gallery.hint')}`}
         onClick={onToggle}
       >
         {current ? <LayerSwatch layer={current} /> : <span className="ribbon-gallery__swatch is-empty" aria-hidden="true" />}
@@ -167,10 +180,16 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
           aria-label={t('layers.gallery.list')}
           style={{ left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px`, maxHeight: `${place.maxHeight}px` }}
           onKeyDown={event => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(1); }
             else if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(-1); }
             else if (event.key === 'Home') { event.preventDefault(); moveFocus('first'); }
             else if (event.key === 'End') { event.preventDefault(); moveFocus('last'); }
+            else if (event.key === 'Escape' || event.key === 'Tab') {
+              event.preventDefault();
+              event.stopPropagation();
+              closeAndFocus();
+            }
           }}
         >
           {error ? <p className="ribbon-gallery__error" role="alert">{error}</p> : null}
@@ -197,6 +216,7 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
                   className={['ribbon-gallery__row', isCurrent ? 'is-current' : '', layer.visible ? '' : 'is-hidden'].filter(Boolean).join(' ')}
                   disabled={state.busy}
                   aria-label={layer.name}
+                  title={layer.name}
                   onClick={() => { void choose(layer.name); }}
                 >
                   <LayerSwatch layer={layer} />
@@ -209,10 +229,11 @@ export function RibbonLayerGallery({ open, onToggle, onClose }: RibbonLayerGalle
           )}
           <button
             type="button"
+            role="menuitem"
             className="ribbon-gallery__manager"
             onClick={() => {
               shell.runCommand('LAYER');
-              onClose();
+              closeAndFocus();
             }}
           >
             <Icon name="layers" size={13} />

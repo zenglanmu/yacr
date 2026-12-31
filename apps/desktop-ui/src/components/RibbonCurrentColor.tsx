@@ -11,6 +11,7 @@ import { colorSwatch } from '../color/color-value.ts';
 import { ColorChooser } from './ColorChooser.tsx';
 import type { ColorAnchorRect } from './ColorChooser.tsx';
 import type { CadCurrentProperties } from '../cad/cad-status-types.ts';
+import { colorPickIsCurrent } from '../ribbon/gallery.ts';
 import {
   currentColorCommand,
   currentColorLabel,
@@ -70,7 +71,7 @@ export function RibbonCurrentColor() {
           ref={triggerRef}
           type="button"
           className="ribbon-color__trigger ribbon-props__control"
-          aria-label={t('ribbon.current_color')}
+          aria-label={`${t('ribbon.current_color')} ${label}`}
           title={t('ribbon.current_color.hint')}
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -91,8 +92,10 @@ export function RibbonCurrentColor() {
             value={value}
             symbols={['ByLayer', 'ByBlock']}
             onPick={picked => {
-              const command = currentColorCommand(picked);
-              if (command !== null) void shell.submitCommand(command);
+              if (!colorPickIsCurrent(aci, picked)) {
+                const command = currentColorCommand(picked);
+                if (command !== null) void shell.submitCommand(command);
+              }
               close(true);
             }}
             onClose={({ restoreFocus }) => close(restoreFocus === true)}
