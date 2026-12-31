@@ -29,6 +29,10 @@ import {
   stepToolParameterPending,
 } from '../tools/tool-parameters.ts';
 import type { ToolParameterPending } from '../tools/tool-parameters.ts';
+import {
+  INTERFERE_CREATE_PARAMETER,
+  recordInterfereCreateWrite,
+} from '../tools/interference-create.ts';
 import type { Locale, Translator } from '../i18n.ts';
 import type { ShellValue } from '../context.ts';
 import type { SuspendGate } from '../cad/input.ts';
@@ -324,7 +328,15 @@ export function buildShellValue({
       void setToolParameterFlag(invoke, key, next).then(result => {
         if (result.kind !== 'accepted') {
           setError(t('status.tool_parameter.failed', { error: result.error }));
+          return;
         }
+        // INTERFERE's create switch is a command-scoped session flag: the host
+        // has no interactive capture for INTERFERE, so it never echoes the value
+        // in `cad_status.tool.params`. The bar shows this admitted write instead
+        // (the same queue-admission meaning every other toggle has until its
+        // status echo arrives); a refused or failed write returned above and
+        // leaves the shown value untouched.
+        if (key === INTERFERE_CREATE_PARAMETER) recordInterfereCreateWrite(next);
       });
     },
     runAction: action => {

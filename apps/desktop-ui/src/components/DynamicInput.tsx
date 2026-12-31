@@ -173,7 +173,7 @@ export function DynamicInput() {
   // crosshair would be noise, so the overlay stays absent until the host has a
   // real 2D world point.
   if (cursor.text.trim() === '' || cursor.text.includes('\u2014')) return null;
-  const promptKey = tool === null ? null : toolStepPromptKey(tool);
+  const promptKey = tool === null ? null : toolStepPromptKey(tool, shell.status?.selection);
   const prompt = promptKey ? t(promptKey) : '';
   const visibility = dynamicInputVisibility(shell.status);
   // The padlock is the host's confirmation: only fields its `dynamicInput.locked`

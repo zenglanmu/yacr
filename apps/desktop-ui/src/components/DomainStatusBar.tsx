@@ -38,7 +38,7 @@ function Readout({ kind }: { readonly kind: StatusBarReadout }) {
   const shell = useShell();
   switch (kind) {
     case 'toolStep': {
-      const key = toolStepPromptKey(shell.status?.tool);
+      const key = toolStepPromptKey(shell.status?.tool, shell.status?.selection);
       const text = key === null ? t('status.hint.select') : t(key);
       return (
         <span className="domain-statusbar__hint" title={text}>

@@ -150,6 +150,21 @@ export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Ob
   'draw.datumaxis': ['tool.prompt.datumaxis.axis'],
   'draw.draftcheck': ['tool.prompt.draftcheck.body'],
   'draw.thicken': ['tool.prompt.thicken.sheet'],
+  // SLICE (Round 58) is the three-point cutting-plane capture over the one
+  // selected exact closed solid: after the solid is selected the host captures
+  // exactly three free points (`PointArity::Exact(3)`) and `tool.points` counts
+  // only those picks. The select-one-solid precondition is the command's
+  // selection gate (`SELECTION_REQUIREMENTS.SLICE`) and, for a capture the host
+  // started with nothing selected, the selection-phase sentence
+  // (`tool.prompt.slice.select_solid`) chosen by [`toolStepPromptKey`]. It must
+  // **not** be a fourth positional entry here: `tool.points` stays 0 in both
+  // phases, so a four-entry list would misnumber every point pick as soon as
+  // the solid is already selected.
+  'draw.slice': [
+    'tool.prompt.slice.first_point',
+    'tool.prompt.slice.second_point',
+    'tool.prompt.slice.third_point',
+  ],
   'draw.sweep': ['tool.prompt.sweep.profile'],
   'draw.loft': ['tool.prompt.loft.profiles'],
   // RECTANGROTATED and PIE take three named free points each.

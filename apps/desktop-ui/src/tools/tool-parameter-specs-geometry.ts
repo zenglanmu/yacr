@@ -320,4 +320,18 @@ export const TOOL_PARAMETER_SPECS_GEOMETRY: ToolParameterSpecMap = Object.freeze
     labelKey: 'status.tool_parameter.stretch_window',
     hintKey: 'status.tool_parameter.stretch_window.hint',
   },
+  // INTERFERE's "Create interference solids?" session switch (Round 58): a
+  // boolean flag, default off, read by INTERFERE when it runs and written
+  // through the one `cad_set_tool_parameter {parameter, flag}` channel. The
+  // command is a zero-capture row (it acts on the current selection at once),
+  // so no `cad_status.tool.params` field ever projects it; the owner is
+  // `SESSION_TOOL_PARAMETERS.INTERFERE` rather than a `draw.*` tool key, and
+  // the control is built by `tools/interference-create.ts` from this spec. The
+  // wire key is the host's machine key `interfereCreate`
+  // (`ToolParameter::from_key`), never a UI-invented spelling.
+  interfereCreate: {
+    kind: 'flag', statusKey: 'interfereCreate',
+    labelKey: 'status.tool_parameter.interfere_create',
+    hintKey: 'status.tool_parameter.interfere_create.hint',
+  },
 });
