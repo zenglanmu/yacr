@@ -352,9 +352,16 @@ pub(crate) fn pinch_request(
     if !scale.is_finite() || scale <= 0.0 {
         return Err("pinch scale must be finite and greater than zero".to_string());
     }
+    // The optional gesture boundary is strict: an omitted token keeps the legacy
+    // stateless pinch, and any present-but-unknown token is a named refusal.
+    let phase = match input.phase.as_deref() {
+        None => None,
+        Some(raw) => Some(PinchPhase::parse(raw).ok_or_else(|| PINCH_UNKNOWN_PHASE.to_string())?),
+    };
     Ok(InteractionRequest::Pinch {
         delta_logical: [f64::from(dx), f64::from(dy)],
         scale: f64::from(scale),
+        phase,
         position: canvas_point(input, revision, true)?,
     })
 }
@@ -449,5 +456,6 @@ pub fn native_pinch_input(
         shift: None,
         control: None,
         device: None,
+        phase: None,
     })
 }

@@ -47,6 +47,6 @@ mod unit_period;
 pub(crate) use new::{clamp01, first_non_finite, wrap01};
 pub use unit_period::{
     InputKind, InputTracker, ProbeDevice, ProbeInput, ProbeInputAck, ProbeStatus, BUTTON_MIDDLE,
-    BUTTON_PRIMARY, BUTTON_SECONDARY,
+    BUTTON_PRIMARY, BUTTON_SECONDARY, PINCH_UNKNOWN_PHASE,
 };
 pub(crate) use unit_period::{UNIT_PERIOD, WHEEL_STEP};

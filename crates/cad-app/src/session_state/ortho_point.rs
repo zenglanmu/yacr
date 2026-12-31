@@ -32,6 +32,7 @@ impl SessionState {
             page_setups: PageSetupLibrary::new(),
             view_states: ViewStates::new(),
             navigation_step: None,
+            navigation_gesture: None,
             textmask_groups: EntityGroups::new(),
             regen_generation: 0,
             maximized_viewport: None,
@@ -400,6 +401,10 @@ impl SessionState {
         // A pointer release ends the continuous pan/orbit run; the next one
         // records its own pre-change step even without an intervening command.
         self.navigation_step = None;
+        // A cancel (Esc, blur, pointercancel, lost pointer capture) also ends a
+        // bracketed gesture: the segment it already recorded stays in the view
+        // history, and the next gesture starts a fresh one.
+        self.navigation_gesture = None;
         Ok(())
     }
 

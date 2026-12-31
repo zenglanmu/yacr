@@ -486,3 +486,135 @@ fn the_work_plane_is_restored_with_the_view() {
         "PREVIOUS restores the plan work plane RESETVIEW replaced"
     );
 }
+
+/// A bracketed gesture (`begin`…`end`, the host's pinch samples) owns one
+/// history step whatever sub-command changes the view: pan then zoom then pan
+/// merge, an empty bracket records nothing, cancel keeps what was recorded, and
+/// two consecutive brackets are two steps.
+#[test]
+fn a_bracketed_gesture_merges_pan_and_zoom_into_one_step_and_end_closes_it() {
+    use crate::session_state::NavigationStepKind;
+
+    let (mut app, mut session) = app_with_extent();
+    let start = camera(&app);
+    let base = steps(&app);
+    let pan = |x: f64, y: f64| CommandPayload::Points(vec![Point3 { x, y, z: 0.0 }]);
+
+    session.begin_navigation_gesture(NavigationStepKind::Pinch);
+    // Pan first (inside the bracket): records the pre-gesture view.
+    app.execute(&mut session, command(CommandId::Pan, pan(15.0, -7.0)))
+        .unwrap();
+    let after_pan = camera(&app);
+    assert_ne!(after_pan, start);
+    assert_eq!(
+        steps(&app),
+        base + 1,
+        "the first real change records one step"
+    );
+
+    // Zoom inside the same bracket merges (a discrete zoom would add a step).
+    app.execute(
+        &mut session,
+        command(
+            CommandId::Zoom,
+            CommandPayload::ZoomAt {
+                factor: 1.25,
+                cursor: [400.0, 300.0],
+            },
+        ),
+    )
+    .unwrap();
+    let after_zoom = camera(&app);
+    assert_ne!(after_zoom, after_pan);
+    assert_eq!(
+        steps(&app),
+        base + 1,
+        "the zoom sub-command merged into the gesture step"
+    );
+
+    // More pan merges too.
+    app.execute(&mut session, command(CommandId::Pan, pan(5.0, 0.0)))
+        .unwrap();
+    assert_eq!(steps(&app), base + 1);
+    // End closes the bracket; it never changes the camera or the history.
+    session.end_navigation_gesture();
+    let after_gesture = camera(&app);
+    assert_eq!(steps(&app), base + 1);
+
+    // A second bracket is a fresh segment.
+    session.begin_navigation_gesture(NavigationStepKind::Pinch);
+    app.execute(&mut session, command(CommandId::Pan, pan(9.0, 0.0)))
+        .unwrap();
+    let after_second = camera(&app);
+    assert_eq!(steps(&app), base + 2, "a new begin opens a new segment");
+    session.end_navigation_gesture();
+
+    // VIEWBACK / VIEWFORWARD walk exactly the two gesture boundaries.
+    run(&mut app, &mut session, CommandId::ViewBack);
+    assert_eq!(camera(&app), after_gesture);
+    run(&mut app, &mut session, CommandId::ViewBack);
+    assert_eq!(camera(&app), start);
+    run(&mut app, &mut session, CommandId::ViewForward);
+    assert_eq!(camera(&app), after_gesture);
+    run(&mut app, &mut session, CommandId::ViewForward);
+    assert_eq!(camera(&app), after_second);
+}
+
+/// Empty brackets record nothing; cancel closes an open bracket and keeps the
+/// recorded segment and the effective view; an unrelated discrete command
+/// closes a bracket so the next one starts clean.
+#[test]
+fn an_empty_bracket_records_nothing_and_a_cancel_ends_it_without_losing_history() {
+    use crate::session_state::NavigationStepKind;
+
+    let (mut app, mut session) = app_with_extent();
+    let base = steps(&app);
+    let start = camera(&app);
+    let pan = |x: f64| CommandPayload::Points(vec![Point3 { x, y: 0.0, z: 0.0 }]);
+
+    // Empty bracket: nothing changes, nothing recorded.
+    session.begin_navigation_gesture(NavigationStepKind::Pinch);
+    session.end_navigation_gesture();
+    assert_eq!(steps(&app), base);
+    assert_eq!(camera(&app), start);
+
+    // Changes inside the bracket are recorded once; cancel_tool closes the
+    // bracket and keeps the segment and the effective view.
+    session.begin_navigation_gesture(NavigationStepKind::Pinch);
+    app.execute(&mut session, command(CommandId::Pan, pan(12.0)))
+        .unwrap();
+    let after_pan = camera(&app);
+    assert_eq!(steps(&app), base + 1);
+    session.cancel_tool().unwrap();
+    assert_eq!(steps(&app), base + 1, "cancel keeps the recorded history");
+    assert_eq!(
+        camera(&app),
+        after_pan,
+        "cancel keeps the effective view; it never rolls back"
+    );
+
+    // A post-cancel bracket is a new segment, never a merge.
+    session.begin_navigation_gesture(NavigationStepKind::Pinch);
+    app.execute(&mut session, command(CommandId::Pan, pan(6.0)))
+        .unwrap();
+    assert_eq!(steps(&app), base + 2, "post-cancel change opens a new step");
+    session.end_navigation_gesture();
+
+    // An unrelated discrete command while a bracket is open closes the bracket:
+    // the discrete command records its own step and the next bracket starts clean.
+    session.begin_navigation_gesture(NavigationStepKind::Pinch);
+    app.execute(&mut session, command(CommandId::Pan, pan(3.0)))
+        .unwrap();
+    assert_eq!(steps(&app), base + 3);
+    run(&mut app, &mut session, CommandId::ResetView);
+    assert_eq!(
+        steps(&app),
+        base + 4,
+        "RESETVIEW is a discrete step and closes the open bracket"
+    );
+    session.begin_navigation_gesture(NavigationStepKind::Pinch);
+    app.execute(&mut session, command(CommandId::Pan, pan(2.0)))
+        .unwrap();
+    assert_eq!(steps(&app), base + 5, "the next bracket starts a new step");
+    session.end_navigation_gesture();
+}

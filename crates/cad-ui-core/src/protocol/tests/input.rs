@@ -17,6 +17,7 @@ pub(crate) fn input(sequence: u64, kind: InputKind) -> ProbeInput {
         shift: None,
         control: None,
         device: None,
+        phase: None,
     }
 }
 #[test]

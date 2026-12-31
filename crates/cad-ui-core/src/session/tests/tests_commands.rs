@@ -115,6 +115,7 @@ mod payload_options;
 mod payload_reachability;
 mod pedit;
 mod pickadd;
+mod pinch_gesture_history;
 mod point_style;
 mod pointcloud_arguments;
 mod polar_arguments;

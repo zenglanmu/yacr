@@ -33,10 +33,21 @@
 //! (`cancel_tool`), a switch between pan and orbit, or any other command closes
 //! the run. The ViewCube's typed `cad_orbit` channel also brackets a drag with an
 //! explicit `begin`/`end` phase, so two consecutive ViewCube drags are separate
-//! steps even with no intervening command. Pinch is continuous multi-touch with
-//! no begin/end signal in this build and is deliberately not recorded, and the
-//! native surface pointer gesture likewise still merges until another command
-//! ends it.
+//! steps even with no intervening command. The frontend pinch stream brackets
+//! itself the same way (`probe_input` kind `pinch`, optional `phase`
+//! `begin`/`update`/`end`): one pinch **gesture** records one step whatever mix
+//! of midpoint pan and zoom it carried (a gesture with no camera change records
+//! nothing, and two gestures are two steps because `begin` closes the previous
+//! run). Ending or cancelling a pinch keeps the step it already recorded; it
+//! never rolls the camera back. A pinch **without** `phase` (old frontend) and
+//! the native toolkit trackpad pinch intake are the legacy stateless path: they
+//! move the camera and record nothing, exactly as before.
+//!
+//! A wheel notch (and a wheel burst) is likewise continuous and records nothing
+//! (`discard_last_view_snapshot`); a discrete `ZOOM <factor>` records one step.
+//! A pointer drag (pan or orbit) brackets itself with `pointer_down`/`pointer_up`
+//! and the cancel/blur path closes the run there, so two consecutive drags are
+//! two steps without an intervening command.
 //!
 //! ## Bound
 //! [`ZOOM_HISTORY_CAP`] = **16** snapshots, the same bound and the same

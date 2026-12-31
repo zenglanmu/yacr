@@ -93,9 +93,12 @@ pub const ORBIT_UNKNOWN_PHASE: &str =
 /// * [`End`](Self::End) — terminal frame: close the step and **never rotate**
 ///   (its angles are ignored, so a zero frame is valid).
 ///
-/// Only this typed channel gained the boundary. Pinch and the native surface
-/// pointer gesture still have no begin/end signal, so their runs keep merging until
-/// another command ends them.
+/// This typed channel and the frontend pinch stream ([`crate::protocol::ProbeInput`]
+/// `phase`) both carry the boundary. Pointer drags already bracket themselves
+/// with `pointer_down`/`pointer_up` (and their cancel/blur path) and the host
+/// closes the run there; the native toolkit trackpad pinch intake has no phase
+/// and keeps the legacy stateless (unrecorded) rule, as does a pinch without a
+/// `phase` field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OrbitPhase {

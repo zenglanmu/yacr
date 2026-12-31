@@ -146,6 +146,7 @@ pub(crate) fn probe_pointer_move(sequence: u64) -> ProbeInput {
         shift: None,
         control: None,
         device: None,
+        phase: None,
     }
 }
 /// Log the popup's overlay identity and return `(kind label, xid)`.

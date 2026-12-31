@@ -201,17 +201,31 @@ impl Application {
             return Err(CadError::StaleResult);
         }
         // A continuous pan/orbit run keeps one view-history step until a
-        // different command arrives. Any other command closes the run, so
-        // VIEWBACK/VIEWFORWARD and discrete zoom/standard views start from a
-        // clean boundary.
-        if !matches!(command.id, CommandId::Pan | CommandId::Orbit)
-            && !matches!(
+        // different command arrives. An explicitly bracketed gesture (the host's
+        // `phase begin`…`end`, e.g. pinch) owns its boundary: its own Pan,
+        // Orbit and Zoom sub-commands merge into the open step, and only an
+        // unrelated command (or the explicit end / a cancel) closes it.
+        // Everything else keeps the legacy rule: any command other than
+        // Pan/Orbit closes the run, so VIEWBACK/VIEWFORWARD and discrete
+        // zoom/standard views start from a clean boundary.
+        let continuous = matches!(command.id, CommandId::Pan | CommandId::Orbit)
+            || matches!(
                 command.id,
                 CommandId::Extended(
                     crate::ExtendedCommandId::ThreeDPan | crate::ExtendedCommandId::ThreeDOrbit
                 )
-            )
-        {
+            );
+        if session.navigation_gesture_open() {
+            // Only the continuous `ZoomAt` sample (a pinch's zoom half) belongs
+            // to the gesture; a discrete `ZOOM PREVIOUS`/`ZOOM WINDOW`/... is an
+            // unrelated command and closes the bracket like any other.
+            let gesture_subcommand = continuous
+                || (matches!(command.id, CommandId::Zoom)
+                    && matches!(&command.payload, CommandPayload::ZoomAt { .. }));
+            if !gesture_subcommand {
+                session.end_navigation_gesture();
+            }
+        } else if !continuous {
             session.end_navigation_step();
         }
         // Cheap Arc snapshot of the pre-command drawing: used after a

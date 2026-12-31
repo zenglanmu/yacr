@@ -8,6 +8,9 @@ impl SessionState {
         self.dyn_lock.clear();
         self.bump_tool_generation();
         self.navigation_step = None;
+        // A tool takeover is not part of any bracketed gesture: close the
+        // bracket so a later change cannot merge into a stale segment.
+        self.navigation_gesture = None;
     }
 
     /// Clear only the active draw/measurement cursor, preserving capture and generation.

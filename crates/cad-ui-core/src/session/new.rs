@@ -474,9 +474,10 @@ impl CadSession {
     /// `VIEWBACK`/`VIEWFORWARD` step. An `End` with no open run is an idempotent
     /// no-op (no phantom camera move, no history entry).
     ///
-    /// Only the ViewCube/typed `cad_orbit` channel carries this boundary. Pinch and
-    /// the native surface pointer gesture still have no begin/end signal, so their
-    /// runs keep merging until another command ends them.
+    /// The ViewCube/typed `cad_orbit` channel and the frontend pinch stream
+    /// (`probe_input` kind `pinch` with `phase`) both carry a boundary. A pinch
+    /// without `phase` and the native toolkit trackpad pinch intake keep the
+    /// legacy stateless rule (no history step).
     pub fn apply_orbit(&self, delta: OrbitDelta) -> Result<(), String> {
         if delta.phase == OrbitPhase::End {
             self.end_orbit_gesture();

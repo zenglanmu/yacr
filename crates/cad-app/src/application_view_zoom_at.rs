@@ -4,12 +4,16 @@ use super::*;
 impl Application {
     /// Apply a zoom factor anchored at a logical cursor in both projections.
     ///
-    /// A real zoom is a **discrete** view change, so the pre-zoom view is
-    /// recorded as one `ZOOM PREVIOUS` step ([`crate::zoom_history`]) after the
-    /// factor is validated and before the camera moves; a refused factor records
-    /// nothing.
+    /// Outside an explicit navigation gesture a real zoom is a **discrete** view
+    /// change, so the pre-zoom view is recorded as one `ZOOM PREVIOUS` step
+    /// ([`crate::zoom_history`]) after the factor is validated and before the
+    /// camera moves; a refused factor records nothing. Inside a bracketed
+    /// gesture (`navigation_gesture_open`, e.g. one pinch's pan + zoom stream) the
+    /// first real change records the pre-gesture view and later samples merge
+    /// into that same step.
     pub(crate) fn zoom_at(
         &mut self,
+        session: &mut SessionState,
         command: &Command,
         factor: f64,
         cursor: [f64; 2],
@@ -26,7 +30,18 @@ impl Application {
         let min_distance = self.min_3d_distance_for_command(command);
         let viewport = self.viewport_mut(command)?;
         let size = viewport.logical_size;
-        viewport.push_view_snapshot();
+        // The gesture bracket owns one history step: the first camera-changing
+        // sample records the view the whole gesture started from, and the rest
+        // merge. Outside a gesture every zoom records its own step (the legacy
+        // discrete rule; the host's continuous wheel path discards that step).
+        let record = if session.navigation_gesture_open() {
+            session.begin_navigation_change(NavigationStepKind::Pinch)
+        } else {
+            true
+        };
+        if record {
+            viewport.push_view_snapshot();
+        }
         viewport
             .camera
             .zoom_at_with_min_distance(factor, cursor, size, min_distance)?;

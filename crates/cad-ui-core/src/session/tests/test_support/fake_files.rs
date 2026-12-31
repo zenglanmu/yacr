@@ -347,6 +347,7 @@ pub(crate) fn probe(kind: InputKind) -> ProbeInput {
         shift: None,
         control: None,
         device: None,
+        phase: None,
     }
 }
 pub(crate) fn move_input(x: f32, y: f32) -> ProbeInput {

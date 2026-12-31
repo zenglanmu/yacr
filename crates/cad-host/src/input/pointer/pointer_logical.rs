@@ -88,6 +88,11 @@ impl HostCore {
             self.navigation.last.set(Some(point));
             self.navigation.dragged.set(false);
             self.navigation.navigating.set(false);
+            // A new press starts its own gesture: a bracketed pinch that never
+            // saw its `end` (a dropped terminal frame) is closed here, so the
+            // new drag can never merge into that segment. A legacy pan/orbit
+            // run is left to the existing rule.
+            self.controller.borrow_mut().close_navigation_gesture();
             // Remember the button, device and modifiers for the single-contact
             // gesture: the arbitration (box / orbit / pan) reads them, and the UI
             // reports no button change on a move. The device is recorded here
