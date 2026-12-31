@@ -6,8 +6,61 @@ import type { StandardViewName } from './view3d.ts';
 import type { Vec3, ViewCubeBasis } from './viewcube.ts';
 import { FRONT_DEPTH_EPSILON, SPHERE_DIRECTIONS, boxSize } from './viewcube-sphere.ts';
 import type { SphereDirectionId, SphereDrawState, SpherePoint } from './viewcube-sphere.ts';
-import { COMPASS_DIRECTIONS, COMPASS_LABEL_RATIO, COMPASS_RADIUS_RATIO, COMPASS_VISIBLE_MIN, CUBE_FACE_CORNERS, CUBE_HALF_RATIO, CUBE_LABELS, CUBE_PALETTE_TOKENS, LABEL_ADVANCE_RATIO, LIGHT_DIRECTION, cubeCorners, distance, drawCompass, faceShade, fitLabelFont, insetPolygon, pickCube, pointInPolygon, projectCompass, projectCube, projectPoint, projectVector, readCubePalette, shortestEdge, strokeWidth, traceRoundedPolygon, worldToScreen } from "./half-ratio.ts";
-import type { CompassDirectionId, CompassMarker, CubeDrawState, CubeFace, CubePalette } from "./half-ratio.ts";
+import { COMPASS_DIRECTIONS, COMPASS_LABEL_RATIO, COMPASS_RADIUS_RATIO, COMPASS_VISIBLE_MIN, CUBE_FACE_CORNERS, CUBE_HALF_RATIO, CUBE_LABELS, CUBE_PALETTE_TOKENS, LABEL_ADVANCE_RATIO, LIGHT_DIRECTION, cubeCorners, distance, drawCompass, faceShade, fitLabelFont, insetPolygon, pickCube, pointInPolygon, projectCompass, projectCube, projectCubeCorners, projectCubeEdges, projectPoint, projectVector, readCubePalette, shortestEdge, strokeWidth, traceRoundedPolygon, worldToScreen } from "./half-ratio.ts";
+import type { CompassDirectionId, CompassMarker, CubeDrawState, CubeFace, CubePalette, CubePart } from "./half-ratio.ts";
+
+/**
+ * Paint the highlight of one hovered/focused edge or corner.
+ *
+ * An edge gets an accent line with a soft halo; a corner gets an accent dot.
+ * Only a visible part is painted — the caller's picker never produces a hidden
+ * one, and a stale state must not paint through the cube.
+ */
+function drawPartHighlight(
+  ctx: CanvasRenderingContext2D,
+  part: CubePart,
+  basis: ViewCubeBasis,
+  size: number,
+  palette: CubePalette,
+): void {
+  if (part.kind === 'face') return;
+  if (part.kind === 'edge') {
+    const edge = projectCubeEdges(basis, size)
+      .find(candidate => candidate.part.id === part.id && candidate.visible);
+    if (!edge) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = palette.accent;
+    ctx.globalAlpha = 0.32;
+    ctx.lineWidth = Math.max(5, size * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(edge.start.x, edge.start.y);
+    ctx.lineTo(edge.end.x, edge.end.y);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(2, size * 0.022);
+    ctx.beginPath();
+    ctx.moveTo(edge.start.x, edge.start.y);
+    ctx.lineTo(edge.end.x, edge.end.y);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const corner = projectCubeCorners(basis, size)
+    .find(candidate => candidate.part.id === part.id && candidate.visible);
+  if (!corner) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(corner.point.x, corner.point.y, Math.max(3.5, size * 0.04), 0, Math.PI * 2);
+  ctx.fillStyle = palette.accent;
+  ctx.globalAlpha = 0.9;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = Math.max(1, size * 0.012);
+  ctx.strokeStyle = palette.bevel;
+  ctx.stroke();
+  ctx.restore();
+}
 
 /**
  * Paint the orientation cube with its compass.
@@ -105,6 +158,12 @@ export function drawCube(
     ctx.fillText(label, face.center.x, face.center.y);
     ctx.restore();
   }
+
+  // The hovered/focused edge or corner paints over the faces and their labels,
+  // so the target region is never hidden under a face fill.
+  for (const part of [state.hoverPart, state.focusPart]) {
+    if (part) drawPartHighlight(ctx, part, basis, size, palette);
+  }
 }
-export { COMPASS_LABEL_RATIO, COMPASS_RADIUS_RATIO, COMPASS_VISIBLE_MIN, CUBE_HALF_RATIO, pickCube, projectCompass, projectCube, readCubePalette } from "./half-ratio.ts";
-export type { CompassDirectionId, CompassMarker, CubeDrawState, CubeFace, CubePalette } from "./half-ratio.ts";
+export { COMPASS_LABEL_RATIO, COMPASS_RADIUS_RATIO, COMPASS_VISIBLE_MIN, CUBE_CORNERS, CUBE_EDGES, CUBE_HALF_RATIO, facePart, partStandardView, pickCube, pickCubePart, projectCompass, projectCube, projectCubeCorners, projectCubeEdges, readCubePalette } from "./half-ratio.ts";
+export type { CompassDirectionId, CompassMarker, CubeCorner, CubeDrawState, CubeEdge, CubeFace, CubeFacePart, CubePalette, CubePart, ProjectedCubeCorner, ProjectedCubeEdge } from "./half-ratio.ts";

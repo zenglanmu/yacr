@@ -25,6 +25,8 @@ import {
 export interface ViewCubeContextMenuHandle {
   readonly onContextMenu: (event: React.MouseEvent<HTMLElement>) => void;
   readonly onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
+  /** Open the menu from the small button at the cube's upper-right corner. */
+  readonly onMenuClick: (event: React.MouseEvent<HTMLElement>) => void;
   readonly menu: React.ReactNode;
 }
 
@@ -85,6 +87,12 @@ export function useViewCubeContextMenu(visible = true): ViewCubeContextMenuHandl
     triggerRef.current = control ?? event.currentTarget;
     setAnchor(viewCubeMenuAnchor(event.currentTarget.getBoundingClientRect()));
   };
+  const onMenuClick = (event: React.MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    triggerRef.current = event.currentTarget;
+    setAnchor(viewCubeMenuAnchor(event.currentTarget.getBoundingClientRect()));
+  };
   const menu = anchor === null || typeof document === 'undefined'
     ? null
     : createPortal(
@@ -118,5 +126,5 @@ export function useViewCubeContextMenu(visible = true): ViewCubeContextMenuHandl
       />,
       document.body,
     );
-  return { onContextMenu, onKeyDown, menu };
+  return { onContextMenu, onKeyDown, onMenuClick, menu };
 }

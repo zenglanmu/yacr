@@ -140,6 +140,34 @@
 .viewcube__home:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; opacity: 1; }
 .viewcube__home:disabled { color: var(--text-disabled); cursor: not-allowed; }
 
+/* The small menu button at the box's upper-right corner, in the transparent
+ * corner outside the compass ring (the mirror of Home). It opens the same
+ * context menu the right click and Shift+F10 open; the face, edge and corner
+ * hover highlights are painted on the canvas from the --cube-* / --accent
+ * tokens, so both themes follow the palette above. */
+.viewcube__menu {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: .85;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.viewcube__menu:hover { background: var(--hover); color: var(--text); opacity: 1; }
+.viewcube__menu:active { background: var(--pressed); }
+.viewcube__menu:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; opacity: 1; }
+
 /* The two honest states: no authoritative camera basis, and a canvas that could
  * not get a 2D context (or a theme whose tokens are missing). Both are a static
  * dashed frame with the explicit sentence as title/accessible name — never a

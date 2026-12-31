@@ -10,29 +10,34 @@
 // card at the top-right.
 //
 // The cube itself is a **2D canvas**: six labelled faces, a decorative compass
-// ring and a highlighted face, drawn from the host's own camera basis
-// (`cad_status.view` through the volatile store, so a free orbit re-renders only
-// this leaf and never the shell). Every application domain uses the same
-// reference-style cube — there is no domain-dependent shape branch. A new `Vec3`
-// basis per host frame is the only redraw trigger; there is no animation loop
-// and no invented camera.
+// ring, highlighted faces, edges and corners, drawn from the host's own camera
+// basis (`cad_status.view` through the volatile store, so a free orbit
+// re-renders only this leaf and never the shell). Every application domain uses
+// the same reference-style cube — there is no domain-dependent shape branch. A
+// new `Vec3` basis per host frame is the only redraw trigger; there is no
+// animation loop and no invented camera.
 //
-// Interaction is split in two, like the reference cube:
+// Interaction has three paths, like the reference cube:
 //
 //   * a click on a visible face (a pointer movement under `CLICK_SLOP_PX`) is the
 //     corresponding **standard view**, sent through `runStandardView` with the
 //     same admission rules as the ribbon;
+//   * a click on a visible edge or corner is the supported **standard view
+//     nearest** to that part (`partStandardView`): the isometric view for the
+//     three visible faces, otherwise the adjacent face view. It never invents a
+//     view name outside the seven the host already accepts;
 //   * a primary-button drag is a real **orbit** (`cad_orbit`), coalesced to one
 //     request per animation frame, and only when `orbitAvailable` says the carrier
 //     and the current view allow it. A refused request stops the gesture; the
 //     host's own `cad_status.error` is the eventual verdict either way.
 //
-// The canvas is decoration (`aria-hidden`): the six directions stay real,
-// focusable buttons in an `sr-only` list, so keyboard and screen-reader users get
-// the same labels, titles and disabled reasons as before, and focusing one
-// highlights its face on the canvas. A `null`/degenerate basis, or a canvas that
-// cannot get a 2D context, renders an explicit unavailable state — never a blank
-// box.
+// The canvas is decoration (`aria-hidden`): the six directions, the twelve
+// edges and the eight corners stay real, focusable buttons in an `sr-only` list,
+// so keyboard and screen-reader users get the same labels, titles and disabled
+// reasons, and focusing one highlights its part on the canvas. A
+// `null`/degenerate basis, or a canvas that cannot get a 2D context, renders an
+// explicit unavailable state — never a blank box. The small button at the
+// upper-right corner opens the same context menu the right click does.
 import React, { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
@@ -40,8 +45,8 @@ import { volatileStatusStore } from '../cad/status-cadence.ts';
 import { navigationSettings, viewCubeBasis, viewCubeVisible } from '../cad/viewcube.ts';
 import type { ViewCubeBasis } from '../cad/viewcube.ts';
 import type { CadViewOrientation } from '../cad/cad-status.ts';
-import { drawCube, pickCube, readCubePalette, SPHERE_DIRECTIONS } from '../cad/viewcube-canvas.ts';
-import type { CubePalette, SphereDirectionId, SpherePoint } from '../cad/viewcube-canvas.ts';
+import { CUBE_CORNERS, CUBE_EDGES, drawCube, partStandardView, pickCube, pickCubePart, projectCube, readCubePalette, SPHERE_DIRECTIONS } from '../cad/viewcube-canvas.ts';
+import type { CubeCorner, CubeEdge, CubePalette, SphereDirectionId, SpherePoint } from '../cad/viewcube-canvas.ts';
 import { OrbitDrag, orbitAvailable, orbitDelta, orbitRadiansPerPixel, orbitUnavailableReasonKey, ORBIT_NEEDS_3D_KEY } from '../cad/orbit.ts';
 import { standardViewAvailable, standardViewUnavailableReasonKey } from '../cad/view3d.ts';
 import { THEME_ATTRIBUTE } from '../theme/theme.ts';
@@ -68,6 +73,9 @@ const DIRECTION_LABEL_KEYS: Readonly<Record<SphereDirectionId, string>> = {
 /** The direction definition by painted id (the canvas table is the single source). */
 const DIRECTION_BY_ID: ReadonlyMap<SphereDirectionId, (typeof SPHERE_DIRECTIONS)[number]> =
   new Map(SPHERE_DIRECTIONS.map(direction => [direction.id, direction]));
+
+/** Every clickable edge and corner, in the hidden-button order. */
+const ADJACENT_PARTS: readonly (CubeEdge | CubeCorner)[] = [...CUBE_EDGES, ...CUBE_CORNERS];
 
 /** One in-progress pointer gesture on the canvas. */
 interface PointerGesture {
@@ -99,6 +107,24 @@ function HomeButton() {
       onClick={() => shell.runStandardView('isometric')}
     >
       <Icon name="home" size={15} />
+    </button>
+  );
+}
+
+/** The small menu button at the box's upper-right corner. */
+function MenuButton({ onOpen }: { readonly onOpen: (event: React.MouseEvent<HTMLElement>) => void }) {
+  const { t } = useI18n();
+  const menuLabel = t('viewcube.title');
+  return (
+    <button
+      type="button"
+      className="viewcube__menu"
+      aria-label={menuLabel}
+      aria-haspopup="menu"
+      title={menuLabel}
+      onClick={onOpen}
+    >
+      <Icon name="chevronDown" size={11} />
     </button>
   );
 }
@@ -149,22 +175,23 @@ export function ViewCube() {
       >
         <Fallback message={t('viewcube.orientation_unavailable')} />
         <HomeButton />
+        <MenuButton onOpen={cubeMenu.onMenuClick} />
         {cubeMenu.menu}
       </div>
     );
   }
-  return <CubeStage basis={basis} view={view} menu={cubeMenu} />;
+  return <CubeStage basis={basis} orientation={view} menu={cubeMenu} />;
 }
 
 /**
- * The live cube: canvas, hidden direction buttons and Home.
+ * The live cube: canvas, hidden face/edge/corner buttons, Home and the menu.
  *
  * A separate component so the render/resize/theme hooks always run in the same
  * order: the parent returns early for the unavailable states.
  */
-function CubeStage({ basis, view, menu }: {
+function CubeStage({ basis, orientation, menu }: {
   readonly basis: ViewCubeBasis;
-  readonly view: CadViewOrientation;
+  readonly orientation: CadViewOrientation;
   readonly menu: ViewCubeContextMenuHandle;
 }) {
   const { t, locale } = useI18n();
@@ -177,7 +204,9 @@ function CubeStage({ basis, view, menu }: {
   const [themeRead, setThemeRead] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState<SphereDirectionId | null>(null);
+  const [hoverPart, setHoverPart] = useState<CubeEdge | CubeCorner | null>(null);
   const [focus, setFocus] = useState<SphereDirectionId | null>(null);
+  const [focusPart, setFocusPart] = useState<CubeEdge | CubeCorner | null>(null);
 
   const title = t('viewcube.title');
   // The painted face labels follow the active catalog. The memo rebuilds only
@@ -191,8 +220,8 @@ function CubeStage({ basis, view, menu }: {
     top: t('viewcube.short.top'),
     bottom: t('viewcube.short.bottom'),
   }), [t, locale]);
-  const orbitEnabled = orbitAvailable({ ...shell, view });
-  const orbitReasonKey = orbitUnavailableReasonKey({ ...shell, view });
+  const orbitEnabled = orbitAvailable({ ...shell, view: orientation });
+  const orbitReasonKey = orbitUnavailableReasonKey({ ...shell, view: orientation });
   // The user's 3D drag rate (`cad_status.navigation`), a single multiplier for
   // the mouse and for touch. A host that predates the field keeps the base rate
   // (`?? 100`), and `orbitRadiansPerPixel` refuses a malformed percentage.
@@ -211,6 +240,11 @@ function CubeStage({ basis, view, menu }: {
     .filter(direction => !standardViewAvailable(shell, direction.view))
     .map(direction => direction.id);
   const disabledKey = disabled.join(',');
+  // The faces currently turned toward the viewer; the edge/corner target view
+  // uses this only to break a tie toward a side the user cannot see.
+  const visibleFaces = projectCube(basis, size)
+    .filter(face => face.visible)
+    .map(face => face.id);
 
   // The canvas' CSS size is the drawing's coordinate space: `projectCube` and a
   // pointer position both use CSS px inside this square. Reading it once on
@@ -280,12 +314,14 @@ function CubeStage({ basis, view, menu }: {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawCube(ctx, basis, size, palette, {
       hover,
+      hoverPart,
       focus,
+      focusPart,
       disabled,
       fontFamily,
       labels: faceLabels,
     });
-  }, [basis, size, palette, fontFamily, hover, focus, disabledKey, locale, faceLabels]);
+  }, [basis, size, palette, fontFamily, hover, hoverPart, focus, focusPart, disabledKey, locale, faceLabels]);
 
   // An unmount mid-drag (the layer hides the cube, the view switches to 2D) must
   // stop the coalescer: no queued frame may fire against a gone canvas.
@@ -298,6 +334,13 @@ function CubeStage({ basis, view, menu }: {
   const localPoint = (event: React.PointerEvent<HTMLCanvasElement>): SpherePoint => {
     const rect = event.currentTarget.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  /** Send the existing standard view nearest to a clicked/focused edge or corner. */
+  const runPart = (part: CubeEdge | CubeCorner): void => {
+    const view = partStandardView(part, visibleFaces);
+    if (!standardViewAvailable(shell, view)) return;
+    shell.runStandardView(view);
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLCanvasElement>): void => {
@@ -325,7 +368,16 @@ function CubeStage({ basis, view, menu }: {
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) {
-      const next = pickCube(basis, localPoint(event), size);
+      const point = localPoint(event);
+      // An edge/corner under the pointer owns the highlight; the face picker
+      // only runs in the interior of a face.
+      const part = pickCubePart(basis, point, size);
+      setHoverPart(current => (current?.id === part?.id ? current : part));
+      if (part) {
+        setHover(null);
+        return;
+      }
+      const next = pickCube(basis, point, size);
       setHover(current => (current === next ? current : next));
       return;
     }
@@ -338,6 +390,7 @@ function CubeStage({ basis, view, menu }: {
       if (travelled < CLICK_SLOP_PX) return;
       gesture.dragging = true;
       setHover(null);
+      setHoverPart(null);
     }
     if (!gesture.orbit) return;
     const delta = orbitDelta(from, to, orbitRate);
@@ -362,7 +415,14 @@ function CubeStage({ basis, view, menu }: {
       if (!gesture.orbit) shell.reportError(orbitHint);
       return;
     }
-    const id = pickCube(basis, localPoint(event), size);
+    const point = localPoint(event);
+    // An edge or corner is a real target: it sends the nearest existing view.
+    const part = pickCubePart(basis, point, size);
+    if (part) {
+      runPart(part);
+      return;
+    }
+    const id = pickCube(basis, point, size);
     if (!id) return;
     const direction = DIRECTION_BY_ID.get(id);
     if (!direction) return;
@@ -401,7 +461,10 @@ function CubeStage({ basis, view, menu }: {
             onPointerUp={handlePointerUp}
             onPointerCancel={endGesture}
             onLostPointerCapture={endGesture}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={() => {
+              setHover(null);
+              setHoverPart(null);
+            }}
           />
         </div>
       )}
@@ -428,8 +491,29 @@ function CubeStage({ basis, view, menu }: {
             </button>
           );
         })}
+        {ADJACENT_PARTS.map(part => {
+          const targetView = partStandardView(part, visibleFaces);
+          const partEnabled = standardViewAvailable(shell, targetView);
+          const partLabel = part.faces.map(face => t(DIRECTION_LABEL_KEYS[face])).join(' / ');
+          const partRefusal = t(standardViewUnavailableReasonKey(shell, targetView), { command: partLabel });
+          return (
+            <button
+              key={part.id}
+              type="button"
+              disabled={!partEnabled}
+              aria-label={partLabel}
+              title={partEnabled ? partLabel : `${partLabel} — ${partRefusal}`}
+              onFocus={() => setFocusPart(part)}
+              onBlur={() => setFocusPart(current => (current?.id === part.id ? null : current))}
+              onClick={() => runPart(part)}
+            >
+              {partLabel}
+            </button>
+          );
+        })}
       </div>
       <HomeButton />
+      <MenuButton onOpen={menu.onMenuClick} />
       {menu.menu}
     </div>
   );
