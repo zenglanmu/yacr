@@ -107,13 +107,7 @@ fn curtaingrid_material_marks_panels_only_and_keeps_legacy_fields() {
         &mut app,
         &mut session,
         CommandId::CurtainGrid,
-        grid_payload(
-            Some(0.1),
-            Vec::new(),
-            Vec::new(),
-            Some("Low E Glass"),
-            None,
-        ),
+        grid_payload(Some(0.1), Vec::new(), Vec::new(), Some("Low E Glass"), None),
     )
     .expect("CURTAINGRID with panel material");
     assert_eq!(outcome.objects.len(), 10, "6 frames + 4 panels");
@@ -577,13 +571,7 @@ fn curtaingrid_material_feeds_material_takeoff() {
         &mut app,
         &mut session,
         CommandId::CurtainGrid,
-        grid_payload(
-            Some(0.1),
-            Vec::new(),
-            Vec::new(),
-            Some("Low E Glass"),
-            None,
-        ),
+        grid_payload(Some(0.1), Vec::new(), Vec::new(), Some("Low E Glass"), None),
     )
     .expect("CURTAINGRID with panel material");
     assert_eq!(grid.objects.len(), 10);
