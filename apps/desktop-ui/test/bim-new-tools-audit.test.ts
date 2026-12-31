@@ -3,7 +3,7 @@
 //
 // All three panels are thin collectors over host-owned typed lines. The audit
 // locks the host-aligned validation (ProjectInfo whitespace join, assembly
-// create/delete token join versus quoted rename fields, code-point limits,
+// create/delete token join, verbatim view name and quoted rename fields, code-point limits,
 // C0/C1 control refusal, mullion extents/positive sizes and multi-space
 // collapse), command construction, status projections, stable list keys,
 // accessible names/tooltips/invalid states, honest disabled gates, no
@@ -34,6 +34,7 @@ import {
   assemblyRenameInputError,
   assemblyRowKey,
   assemblyRows,
+  assemblyViewCommand,
   normalizedAssemblyName,
   quoteAssemblyRenameField,
 } from '../src/domains/bim/assembly-tools-model.ts';
@@ -93,12 +94,12 @@ const PANELS = {
     css: 'domains/bim/assembly-tools.css',
     root: '.bim-assembly',
     keyPrefix: 'bim.assembly.',
-    buttons: 5,
-    disabled: 3,
+    buttons: 6,
+    disabled: 4,
     inputs: 2,
     selects: 0,
     alerts: 2,
-    runCommands: 3,
+    runCommands: 4,
     invalidKey: ASSEMBLY_INVALID_KEY,
     allowed: [
       'bim.assembly.title',
@@ -107,6 +108,7 @@ const PANELS = {
       'bim.assembly.create',
       'bim.assembly.invalid',
       'bim.assembly.delete',
+      'bim.assembly.view',
       'bim.assembly.empty',
       'bim.assembly.members',
       'bim.assembly.rename',
@@ -248,7 +250,7 @@ test('project info status maps issueDate and tolerates missing blocks', () => {
   assert.equal(rows.find(row => row.field === 'author').value, 'Dana');
 });
 
-test('assembly create/delete/rename commands match the host token join and quoted grammar', () => {
+test('assembly create/delete/view/rename commands match the host token join and quoted grammar', () => {
   assert.equal(ASSEMBLY_NAME_MAX_CHARS, 64);
   assert.equal(assemblyCommand('  Tower    A  '), 'ASSEMBLY Tower A');
   assert.equal(assemblyCommand('"Tower A"'), 'ASSEMBLY "Tower A"');
@@ -261,6 +263,14 @@ test('assembly create/delete/rename commands match the host token join and quote
   // not be rewritten into another assembly's name.
   assert.equal(assemblyDeleteCommand('Tower  A'), null);
   assert.equal(assemblyDeleteCommand('Tower\tA'), null);
+  // ASSEMBLYVIEW keeps the stored name verbatim (trimmed, unquoted, inner
+  // spacing preserved) and lets the host's rest-join parser match it.
+  assert.equal(assemblyViewCommand('  Tower A  '), 'ASSEMBLYVIEW Tower A');
+  assert.equal(assemblyViewCommand('Tower  A'), 'ASSEMBLYVIEW Tower  A');
+  assert.equal(assemblyViewCommand('A"B'), 'ASSEMBLYVIEW A"B');
+  assert.equal(assemblyViewCommand(''), null);
+  assert.equal(assemblyViewCommand('   '), null);
+  assert.equal(assemblyViewCommand('a'.repeat(ASSEMBLY_NAME_MAX_CHARS + 1)), null);
   assert.equal(assemblyRenameCommand(' Tower  A ', ' New  Name '), 'ASSEMBLYRENAME "Tower  A" "New  Name"');
   assert.equal(assemblyRenameCommand('Old', 'Old'), null);
   assert.equal(assemblyRenameCommand('  Old  ', 'Old'), null);
@@ -272,6 +282,7 @@ test('assembly create/delete/rename commands match the host token join and quote
     assert.ok(CONTROL.test(bad) || bad.trim() === '', JSON.stringify(bad));
     assert.equal(assemblyCommand(bad), null, JSON.stringify(bad));
     assert.equal(assemblyDeleteCommand(bad), null, JSON.stringify(bad));
+    assert.equal(assemblyViewCommand(bad), null, JSON.stringify(bad));
     assert.equal(assemblyRenameCommand('Old', bad), null, JSON.stringify(bad));
     assert.equal(assemblyInputError(bad), ASSEMBLY_INVALID_KEY, JSON.stringify(bad));
   }
@@ -506,6 +517,12 @@ test('assembly component keys rows stably, edits inline and keeps rename quiet u
   assert.match(source, /setRenameDraft\(row\.name\)/);
   assert.match(source, /assemblyDeleteCommand\(row\.name\)/);
   assert.match(source, /disabled=\{deleteCommand === null\}/);
+  assert.match(source, /const viewCommand = assemblyViewCommand\(row\.name\)/);
+  assert.match(source, /className="bim-assembly__view"/);
+  assert.match(source, /title=\{t\('bim\.assembly\.view'\)\}/);
+  assert.match(source, /aria-label=\{t\('bim\.assembly\.view'\)\}/);
+  assert.match(source, /disabled=\{viewCommand === null\}/);
+  assert.match(source, /if \(viewCommand !== null\) shell\.runCommand\(viewCommand\)/);
   assert.match(source, /assemblyRenameCommand\(row\.name, renameDraft\)/);
   assert.match(source, /disabled=\{renameCommand === null\}/);
   assert.match(source, /const renameShowError = renameError !== null && renameDraft\.trim\(\) !== row\.name/);
@@ -706,11 +723,14 @@ test('stylesheets stay scoped, wrap in a narrow tray and keep 22px targets', asy
   assert.equal(item['min-width'], '0');
   assert.equal(item['flex-wrap'], 'wrap');
   assert.ok(px(item['min-height'], '.bim-assembly__item', 'min-height') >= 22);
-  for (const selector of ['.bim-assembly__delete', '.bim-assembly__rename', '.bim-assembly__rename-apply', '.bim-assembly__rename-cancel']) {
+  for (const selector of ['.bim-assembly__delete', '.bim-assembly__view', '.bim-assembly__rename', '.bim-assembly__rename-apply', '.bim-assembly__rename-cancel']) {
     const decl = declarations(assemblyCss, selector);
     assert.ok(px(decl['min-width'], selector, 'min-width') >= 22, `${selector} min-width >= 22px`);
     assert.ok(px(decl['min-height'], selector, 'min-height') >= 22, `${selector} min-height >= 22px`);
   }
+  const viewButton = declarations(assemblyCss, '.bim-assembly__view');
+  assert.equal(viewButton['max-width'], '100%');
+  assert.equal(viewButton['overflow-wrap'], 'anywhere');
   const renameInput = declarations(assemblyCss, '.bim-assembly__rename-input');
   assert.equal(renameInput['min-width'], '0');
   assert.equal(renameInput['max-width'], '100%');

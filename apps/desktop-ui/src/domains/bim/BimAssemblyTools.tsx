@@ -2,11 +2,13 @@
 //
 // The host owns the current selection, the document's assembly list and every
 // refusal. This panel reads the typed name, builds `ASSEMBLY <name...>` and
-// `ASSEMBLYDELETE <name...>` / `ASSEMBLYRENAME <old> <new>` through
-// `./assembly-tools-model.ts`, and dispatches them on the shell's one command
-// funnel. The list is the host's
+// `ASSEMBLYDELETE <name...>` / `ASSEMBLYVIEW <name...>` /
+// `ASSEMBLYRENAME <old> <new>` through `./assembly-tools-model.ts`, and
+// dispatches them on the shell's one command funnel. The list is the host's
 // `shell.status.assemblies` projection: no local copy and no optimistic row
-// removal; the next status push is the real list. It never writes
+// removal; the next status push is the real list. Creating a view only
+// dispatches `ASSEMBLYVIEW`; the host creates the named view and the panel
+// neither reads nor paints a view channel. It never writes
 // `shell.status`, never paints an optimistic selection or assembly, never
 // reads or writes a file and never reports success on its own; the host's
 // command status and error channel own the outcome.
@@ -20,6 +22,7 @@ import {
   assemblyRenameInputError,
   assemblyRowKey,
   assemblyRows,
+  assemblyViewCommand,
 } from './assembly-tools-model.ts';
 import './assembly-tools.css';
 
@@ -86,6 +89,7 @@ export function BimAssemblyToolsBody() {
           {rows.map((row, index) => {
             const rowKey = assemblyRowKey(rows, index);
             const deleteCommand = assemblyDeleteCommand(row.name);
+            const viewCommand = assemblyViewCommand(row.name);
             const editing = renameTarget === rowKey;
             const renameCommand = assemblyRenameCommand(row.name, renameDraft);
             const renameError = assemblyRenameInputError(row.name, renameDraft);
@@ -156,6 +160,18 @@ export function BimAssemblyToolsBody() {
                       }}
                     >
                       {t('bim.assembly.rename')}
+                    </button>
+                    <button
+                      type="button"
+                      className="bim-assembly__view"
+                      title={t('bim.assembly.view')}
+                      aria-label={t('bim.assembly.view')}
+                      disabled={viewCommand === null}
+                      onClick={() => {
+                        if (viewCommand !== null) shell.runCommand(viewCommand);
+                      }}
+                    >
+                      {t('bim.assembly.view')}
                     </button>
                     <button
                       type="button"
