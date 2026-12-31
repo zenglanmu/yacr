@@ -1,0 +1,430 @@
+//! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`:
+//! create a full curtain-wall grid of exact mullion solids on the vertical XZ
+//! plane `y`.
+//!
+//! The grid origin is `(x, y, z)`. Vertical mullions are placed along X at
+//! local positions `0, spacing, 2*spacing, ...` plus the exact end `width`
+//! (the last bay may be shorter; `0` and `width` are always included, and
+//! `spacing > width` therefore yields only the two ends). Horizontal mullions
+//! are placed along Z with the same rule over `height`. A grid position is the
+//! centerline of its mullion: the `mullion` width is the cross-section width
+//! along X for a vertical mullion and along Z for a horizontal mullion; `depth`
+//! is the cross-section depth along Y for both.
+//!
+//! Every grid line creates exactly one model-space `AcDb3dSolid` body (exact
+//! B-Rep via `exact_solid`):
+//!
+//! * vertical mullion at `center_x = x + position` (the `MULLION` shape):
+//!   footprint corners `(center_x ± mullion/2, y ± depth/2, z)` wound
+//!   counter-clockwise about `+Z`, extruded along `+Z` by `height`;
+//! * horizontal mullion at `center_z = z + position` (the `MULLIONH` shape):
+//!   footprint corners `(x, y ± depth/2, center_z ± mullion/2)` wound
+//!   counter-clockwise about `+X`, extruded along `+X` by `width`.
+//!
+//! No Boolean union is performed: frames may overlap at bays and corners.
+//! Every frame carries its own BIM identity with category `mullion`, sharing
+//! the vertical/horizontal mullion count. Names are consecutive from
+//! `auto_name(drawing, "mullion", "Mullion")`: if `n` `mullion` rows already
+//! exist, the frames are `Mullion n+1`, `Mullion n+2`, ... in creation order
+//! (all vertical frames in ascending X, then all horizontal frames in ascending
+//! Z). Each vertical frame carries `Dimensions` (X/Y/Z/Height/Width/Depth/
+//! Volume = mullion*depth*height); each horizontal frame carries `Dimensions`
+//! (X/Y/Z/Length/Height/Depth/Volume = width*mullion*depth); both carry
+//! `Identity Data` (Category/Name/Title) and a `Level` pset when a native
+//! `LEVEL` sits at the frame's elevation (`z` for vertical frames, `center_z`
+//! for horizontal frames; the shared `level_pset_for_z` association).
+//!
+//! The combined number of vertical + horizontal frames must not exceed
+//! `MAX_CURTAIN_FRAMES` (256, the same limit/value as `CURTAINBYFACE`); a
+//! denser grid is refused as `curtaingrid.count` without truncation and
+//! before any modeler call. A carrier without a solid modeler refuses through
+//! `exact_solid` with the stable `unsupported-runtime: solid-modeler` marker;
+//! a running solid boolean refuses as `curtaingrid.kernel_busy`; a modeler
+//! answer that is not one closed exact solid refuses as `curtaingrid.solid`.
+//! Every refusal happens before staging: zero revision change, zero entities/
+//! BIM rows and zero undo step.
+//!
+//! All frames commit in **one** `insert_with_bim` transaction (one revision,
+//! one undo step; undo removes every frame and its BIM identity, redo restores
+//! all of them). `draw_order` is allocated consecutively from the current
+//! model-space maximum `+ 1` in creation order, on the session active layer in
+//! Model space. The outcome reports every new entity id in creation order and
+//! one `curtaingrid.created` diagnostic naming origin, width, height, spacing,
+//! mullion, depth, vertical/horizontal counts, total volume and the entity
+//! list.
+//!
+//! Wiring note (the registration change owns the shared files): declare
+//! `mod curtaingrid;` in `app_arch.rs`; add `CommandId::CurtainGrid`,
+//! `ArchCommand::CurtainGrid(CurtainGridInput { x, y, z, width, height,
+//! spacing, mullion, depth })`, the crate-root `CurtainGridInput` re-export,
+//! the command table/dispatch entry calling `self.curtain_grid(session,
+//! command)` (mapped to `CommandId::CurtainGrid`), the `CURTAINGRID <x> <y>
+//! <z> <width> <height> <spacing> <mullion> <depth>` text parser (missing or
+//! unparseable tokens report `curtaingrid.payload`), and
+//! `mod bim_r45_curtain_grid;` in `tests/drawing/mod.rs`.
+
+#![allow(unused_imports, unused_macros)]
+use super::*;
+
+use super::curtain_by_face::MAX_CURTAIN_FRAMES;
+use cad_db::BimPropertySet;
+use cad_domain::{Body3d, BodyKind, BrepCurve, Point3};
+
+const MARKER: &str = "curtaingrid";
+const COMMAND: &str = "CURTAINGRID";
+const CATEGORY: &str = "mullion";
+const NAME_PREFIX: &str = "Mullion";
+
+fn invalid_grid(suffix: &str, detail: impl std::fmt::Display) -> CadError {
+    invalid(&format!("{MARKER}.{suffix}"), detail)
+}
+
+/// A finite coordinate within the architecture extent bound.
+fn grid_coordinate(axis: &str, value: f64) -> CadResult<f64> {
+    if !value.is_finite() || value.abs() > MAX_ELEMENT_EXTENT {
+        return Err(invalid_grid(
+            axis,
+            format!(
+                "the curtain grid {axis} coordinate must be finite and within ±{MAX_ELEMENT_EXTENT}, got {value}"
+            ),
+        ));
+    }
+    Ok(value)
+}
+
+/// Grid line positions along one span: `0, spacing, ...` plus the exact end
+/// `length` (an exact multiple is not duplicated).
+///
+/// Mirrors `curtain_by_face::axis_grid_positions`, including the per-axis
+/// `MAX_CURTAIN_FRAMES` cap so a tiny spacing can never loop unbounded; the
+/// combined vertical + horizontal limit is checked by the caller. Positions
+/// are local to the grid origin (the caller adds `x` / `z`).
+fn axis_grid_positions(length: f64, spacing: f64) -> CadResult<Vec<f64>> {
+    let tolerance = 1e-9 * length.max(1.0);
+    let mut positions = vec![0.0];
+    let mut index = 1u64;
+    loop {
+        if positions.len() >= MAX_CURTAIN_FRAMES {
+            return Err(invalid_grid(
+                "count",
+                format!(
+                    "the curtain grid exceeds the {MAX_CURTAIN_FRAMES}-frame limit along one axis"
+                ),
+            ));
+        }
+        let position = index as f64 * spacing;
+        if !(position.is_finite() && position < length - tolerance) {
+            break;
+        }
+        positions.push(position);
+        index += 1;
+    }
+    positions.push(length);
+    if positions.len() > MAX_CURTAIN_FRAMES {
+        return Err(invalid_grid(
+            "count",
+            format!("the curtain grid exceeds the {MAX_CURTAIN_FRAMES}-frame limit along one axis"),
+        ));
+    }
+    Ok(positions)
+}
+
+/// The vertical mullion footprint at `z`: width along X, depth along Y,
+/// corners counter-clockwise about `+Z` (`(-,-) -> (+,-) -> (+,+) -> (-,+)`).
+fn vertical_footprint_curves(
+    center_x: f64,
+    y: f64,
+    z: f64,
+    mullion: f64,
+    depth: f64,
+) -> Vec<BrepCurve> {
+    let half_width = mullion * 0.5;
+    let half_depth = depth * 0.5;
+    let corners = [
+        Point3 {
+            x: center_x - half_width,
+            y: y - half_depth,
+            z,
+        },
+        Point3 {
+            x: center_x + half_width,
+            y: y - half_depth,
+            z,
+        },
+        Point3 {
+            x: center_x + half_width,
+            y: y + half_depth,
+            z,
+        },
+        Point3 {
+            x: center_x - half_width,
+            y: y + half_depth,
+            z,
+        },
+    ];
+    (0..corners.len())
+        .map(|index| BrepCurve::Line {
+            start: corners[index],
+            end: corners[(index + 1) % corners.len()],
+        })
+        .collect()
+}
+
+/// The horizontal mullion cross-section in the YZ plane at `x`: depth along Y,
+/// mullion height along Z, corners counter-clockwise about `+X`
+/// (`(-,-) -> (+,-) -> (+,+) -> (-,+)` in `(y, z)`).
+fn horizontal_footprint_curves(
+    x: f64,
+    y: f64,
+    center_z: f64,
+    mullion: f64,
+    depth: f64,
+) -> Vec<BrepCurve> {
+    let half_height = mullion * 0.5;
+    let half_depth = depth * 0.5;
+    let corners = [
+        Point3 {
+            x,
+            y: y - half_depth,
+            z: center_z - half_height,
+        },
+        Point3 {
+            x,
+            y: y + half_depth,
+            z: center_z - half_height,
+        },
+        Point3 {
+            x,
+            y: y + half_depth,
+            z: center_z + half_height,
+        },
+        Point3 {
+            x,
+            y: y - half_depth,
+            z: center_z + half_height,
+        },
+    ];
+    (0..corners.len())
+        .map(|index| BrepCurve::Line {
+            start: corners[index],
+            end: corners[(index + 1) % corners.len()],
+        })
+        .collect()
+}
+
+/// Confirm the modeler answered one exact closed solid shell with faces.
+fn grid_single_closed_solid(body: &Body3d, noun: &str) -> CadResult<()> {
+    let Some(brep) = body.exact_brep() else {
+        return Err(invalid_grid(
+            "solid",
+            format!("the solid modeler returned no exact B-Rep for {noun}"),
+        ));
+    };
+    let shells = brep.shells.len();
+    let faces = brep.face_count();
+    if body.kind == BodyKind::Solid && shells == 1 && faces > 0 {
+        return Ok(());
+    }
+    Err(invalid_grid(
+        "solid",
+        format!(
+            "the solid modeler must return exactly one closed solid body; got {shells} shell(s) with {faces} face(s)"
+        ),
+    ))
+}
+
+impl Application {
+    /// `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`:
+    /// create every vertical and horizontal mullion of the grid in one
+    /// transaction (one revision, one undo step).
+    pub(crate) fn curtain_grid(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+    ) -> CadResult<CommandOutcome> {
+        let input = match &command.payload {
+            CommandPayload::Architecture(ArchCommand::CurtainGrid(input)) => input,
+            _ => {
+                return Err(invalid_grid(
+                    "payload",
+                    format!(
+                        "{COMMAND} takes <x> <y> <z> <width> <height> <spacing> <mullion> <depth>"
+                    ),
+                ))
+            }
+        };
+        let x = grid_coordinate("x", input.x)?;
+        let y = grid_coordinate("y", input.y)?;
+        let z = grid_coordinate("z", input.z)?;
+        let width = validate_length("curtaingrid.size", "the curtain grid width", input.width)?;
+        let height = validate_length("curtaingrid.size", "the curtain grid height", input.height)?;
+        let spacing = validate_length(
+            "curtaingrid.size",
+            "the curtain grid spacing",
+            input.spacing,
+        )?;
+        let mullion = validate_length(
+            "curtaingrid.size",
+            "the curtain grid mullion width",
+            input.mullion,
+        )?;
+        let depth = validate_length(
+            "curtaingrid.size",
+            "the curtain grid mullion depth",
+            input.depth,
+        )?;
+        let x_positions = axis_grid_positions(width, spacing)?;
+        let z_positions = axis_grid_positions(height, spacing)?;
+        let vertical_count = x_positions.len();
+        let horizontal_count = z_positions.len();
+        let count = vertical_count + horizontal_count;
+        if count > MAX_CURTAIN_FRAMES {
+            return Err(invalid_grid(
+                "count",
+                format!(
+                    "the curtain grid would create {vertical_count} vertical + {horizontal_count} horizontal = {count} frames; the limit is {MAX_CURTAIN_FRAMES}"
+                ),
+            ));
+        }
+        // Names are consecutive from the shared mullion count; levels are read
+        // once from the pre-insert drawing (one frame never sees another).
+        let (first_number, vertical_level, horizontal_levels) = {
+            let drawing = self.drawing(command.document)?;
+            let first_name = auto_name(drawing, CATEGORY, NAME_PREFIX);
+            let first_number = first_name
+                .rsplit_once(' ')
+                .and_then(|(_, number)| number.parse::<usize>().ok())
+                .unwrap_or(1);
+            let vertical_level = level_pset_for_z(drawing, z);
+            let horizontal_levels: Vec<Option<BimPropertySet>> = z_positions
+                .iter()
+                .map(|&elevation| level_pset_for_z(drawing, elevation))
+                .collect();
+            (first_number, vertical_level, horizontal_levels)
+        };
+        let name_for = |index: usize| format!("{NAME_PREFIX} {}", first_number + index);
+        let mut entries: Vec<ArchitectureEntry> = Vec::with_capacity(count);
+        let mut volume = 0.0;
+        for (index, &local_x) in x_positions.iter().enumerate() {
+            let center_x = x + local_x;
+            let name = name_for(index);
+            let curves = vertical_footprint_curves(center_x, y, z, mullion, depth);
+            let body = self.exact_solid(
+                session,
+                command,
+                &curves,
+                Point3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 1.0,
+                },
+                height,
+                MARKER,
+            )?;
+            grid_single_closed_solid(&body, "the vertical curtain grid mullion")?;
+            let frame_volume = mullion * depth * height;
+            let mut psets = vec![
+                pset(
+                    "Dimensions",
+                    vec![
+                        real_property("X", center_x),
+                        real_property("Y", y),
+                        real_property("Z", z),
+                        real_property("Height", height),
+                        real_property("Width", mullion),
+                        real_property("Depth", depth),
+                        real_property("Volume", frame_volume),
+                    ],
+                ),
+                pset(
+                    "Identity Data",
+                    vec![
+                        text_property("Category", CATEGORY),
+                        text_property("Name", &name),
+                        text_property("Title", &name),
+                    ],
+                ),
+            ];
+            if let Some(level) = vertical_level.clone() {
+                psets.push(level);
+            }
+            let element = native_element(CATEGORY, &name, psets);
+            entries.push(
+                ArchitectureEntry::typed(
+                    SemanticGeometry::Body3d(Box::new(body)),
+                    crate::app_drawing::solids::SOLID_TYPE_KEY,
+                )
+                .with_element(element),
+            );
+            volume += frame_volume;
+        }
+        for (index, &local_z) in z_positions.iter().enumerate() {
+            let center_z = z + local_z;
+            let name = name_for(vertical_count + index);
+            let curves = horizontal_footprint_curves(x, y, center_z, mullion, depth);
+            let body = self.exact_solid(
+                session,
+                command,
+                &curves,
+                Point3 {
+                    x: 1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                width,
+                MARKER,
+            )?;
+            grid_single_closed_solid(&body, "the horizontal curtain grid mullion")?;
+            let frame_volume = width * mullion * depth;
+            let mut psets = vec![
+                pset(
+                    "Dimensions",
+                    vec![
+                        real_property("X", x),
+                        real_property("Y", y),
+                        real_property("Z", center_z),
+                        real_property("Length", width),
+                        real_property("Height", mullion),
+                        real_property("Depth", depth),
+                        real_property("Volume", frame_volume),
+                    ],
+                ),
+                pset(
+                    "Identity Data",
+                    vec![
+                        text_property("Category", CATEGORY),
+                        text_property("Name", &name),
+                        text_property("Title", &name),
+                    ],
+                ),
+            ];
+            if let Some(level) = horizontal_levels[index].clone() {
+                psets.push(level);
+            }
+            let element = native_element(CATEGORY, &name, psets);
+            entries.push(
+                ArchitectureEntry::typed(
+                    SemanticGeometry::Body3d(Box::new(body)),
+                    crate::app_drawing::solids::SOLID_TYPE_KEY,
+                )
+                .with_element(element),
+            );
+            volume += frame_volume;
+        }
+        let mut outcome = self.insert_with_bim(session, command, entries, MARKER)?;
+        let entity_list = outcome
+            .objects
+            .iter()
+            .map(|object| object.0.to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        outcome.diagnostics = vec![Diagnostic {
+            object: outcome.objects.first().copied(),
+            code: format!("{MARKER}.created"),
+            message: format!(
+                "{COMMAND}: created {vertical_count} vertical + {horizontal_count} horizontal = {count} mullions at ({x}, {y}, {z}) with width {width}, height {height}, spacing {spacing}, mullion {mullion}, depth {depth}, volume {volume}; entities [{entity_list}]"
+            ),
+        }];
+        Ok(outcome)
+    }
+}

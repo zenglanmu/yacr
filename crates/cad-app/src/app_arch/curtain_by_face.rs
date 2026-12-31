@@ -63,7 +63,10 @@ const FACE_SINE_TOLERANCE: f64 = 1e-9;
 /// Largest accepted deviation from `|u x v . outward| = 1` (face plane check).
 const FACE_NORMAL_ALIGNMENT: f64 = 1e-6;
 /// Largest accepted number of vertical plus horizontal mullion frames.
-const MAX_CURTAIN_FRAMES: usize = 256;
+///
+/// Shared with `CURTAINGRID` ([`super::curtaingrid`]) so both curtain-grid
+/// commands enforce the same 256-frame limit.
+pub(crate) const MAX_CURTAIN_FRAMES: usize = 256;
 
 const MARKER: &str = "curtainbyface";
 const COMMAND: &str = "CURTAINBYFACE";
