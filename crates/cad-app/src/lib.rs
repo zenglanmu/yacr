@@ -155,6 +155,12 @@ mod app_extended_scale_list;
 // The Wave 4 extended-command handlers (real selection edits and refusals).
 mod app_extended_edit4;
 mod app_extended_refusals4;
+// Typed WBLOCK/-WBLOCK: read-only block-definition export to a standalone file.
+mod app_wblock;
+pub use app_wblock::{
+    wblock_argument_reason, wblock_block_name_reason, wblock_path_format, WBlockFormat,
+    WBlockOutput,
+};
 // The Wave 5 extended-command handlers (attribute/xref token+reports+refusals).
 mod app_extended_attrs5;
 mod app_extended_refusals5;
@@ -386,8 +392,8 @@ pub use command_payload::{
     TextAlignSpacingCommand, TextBoundaryShape, TextCaseMode, TextFitCommand, TextMaskKind,
     TextMaskOptions, TextOrder, TextScaleCommand, ToleranceCommand, TwoLineCommand,
     Txt2MTextOptions, UnitsCommand, UtilityPayload, VPointInput, ViewCommand, ViewRangeCommand,
-    WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings, XrefAttachSpec, XrefRuntimeAction,
-    XrefRuntimeCommand,
+    WBlockCommand, WalkCommand, WipeoutPayload, XClipCommand, XPlodeSettings, XrefAttachSpec,
+    XrefRuntimeAction, XrefRuntimeCommand,
 };
 pub use command_payload::{PlanCommand, UcsCommand, UcsIconCommand};
 

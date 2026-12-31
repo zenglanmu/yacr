@@ -663,4 +663,10 @@ pub enum CommandPayload {
     LayerSettings(LayerSettingsWrite), // one stored-only Layer Settings drawing value write
     /// `MAKEDRAWING`/`NEWSHEET` optional and `SHEETFORMAT` required paper format; `SHEETFORMAT <fmt> ALL` migrates every layout.
     SheetFormat(crate::SheetFormat), SheetFormatAll(crate::SheetFormat),
+    /// `WBLOCK` / `-WBLOCK <block-name> <path.dxf|path.dwg>`: write one block
+    /// definition to a standalone file. Read-only on the drawing; the command
+    /// computes the export bytes and the session writes them through the host
+    /// named-file channel. The payload-free (bare) form keeps the stable
+    /// `wblock.unsupported` refusal.
+    WBlock(Box<WBlockCommand>),
 }

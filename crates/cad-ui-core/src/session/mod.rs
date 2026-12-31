@@ -85,6 +85,8 @@ mod reference_status;
 mod scene_load;
 mod section_arguments;
 mod walk_arguments;
+// Typed WBLOCK/-WBLOCK block-definition export (session grammar + host write).
+mod wblock;
 // The typed `REFSET ADD|REMOVE` / `REFCLOSE SAVE|DISCARD` option lines.
 mod refedit_arguments;
 pub mod registry;
@@ -323,6 +325,7 @@ pub use self::status::{
 };
 pub use self::text_batch::*;
 pub use self::text_commands::*;
+pub use self::wblock::{parse_wblock_argument, DASH_WBLOCK_SELECTOR, WBLOCK_SELECTOR};
 pub use self::wire::{
     aliases, api_call, api_status, close_popup, command, commands, create_layer, delete_layer,
     fonts, layers, open_popup, orbit, parse_setting_request, rename_layer, restore_layers,

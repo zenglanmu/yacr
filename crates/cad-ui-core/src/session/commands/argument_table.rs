@@ -534,6 +534,13 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // through the same host file channel. The bare selector, `-PUBLISH` and the
     // other batch-publish forms keep their existing named refusals.
     "PUBLISH",
+    // `WBLOCK <block-name> <path.dxf|path.dwg>` / `-WBLOCK …`: the typed form
+    // writes one block definition to a standalone file through the connector
+    // export and the host named-file channel; the bare selectors keep their
+    // published `wblock.unsupported` refusal (the interactive prompts are not
+    // implemented).
+    "WBLOCK",
+    "-WBLOCK",
     VIEW_SELECTOR,
     VIEWGO_SELECTOR,
     VIEWSOURCE_SELECTOR,

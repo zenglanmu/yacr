@@ -19,6 +19,7 @@ import { DASH_XREF_ARGUMENT_COMMANDS } from './argument-dash-xref-grammar.ts';
 import { DESIGN_CENTER_INSERT_ARGUMENT_COMMANDS } from './argument-design-center-grammar.ts';
 import { DRAWING_SHEET_ARGUMENT_COMMANDS } from './argument-drawing-sheet-grammar.ts';
 import { EXPORT_ARGUMENT_SPEC } from './argument-export-grammar.ts';
+import { WBLOCK_ARGUMENT_COMMANDS } from './argument-wblock-grammar.ts';
 import { NEWVIEW_ARGUMENT_SPEC } from './argument-newview-grammar.ts';
 import { BOM_ARGUMENT_COMMANDS, MECHANICAL_DRAWING_ARGUMENT_COMMANDS } from './argument-bom-grammar.ts';
 import {
@@ -443,6 +444,10 @@ export const ARGUMENT_COMMANDS: Readonly<Record<string, ArgumentSpec>> = Object.
   PUBLISH: Object.freeze({
     parse: (argument: string) => argument.trim() !== '',
   }),
+  // `WBLOCK <block-name> <path.dxf|path.dwg>` / `-WBLOCK …`: the typed
+  // block-definition export; the interactive prompts stay a named refusal.
+  // Inserted right after PUBLISH to match the Rust `ARGUMENT_SELECTORS` order.
+  ...WBLOCK_ARGUMENT_COMMANDS,
   /**
    * `BIMTABLE <x> <y>`: write one static paper BIM schedule at a finite paper
    * coordinate. Same two-decimal shape as the other paper-table selectors; the

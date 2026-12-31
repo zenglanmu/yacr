@@ -150,6 +150,7 @@ mod view_arguments;
 mod view_status;
 mod vocabulary_control;
 mod vplayer_overrides_setting;
+mod wblock;
 mod weldcutlist_export;
 mod weldsymbol_leader_arguments;
 mod xclip;

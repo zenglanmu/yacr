@@ -324,6 +324,10 @@ pub struct Application {
     /// for that layer.
     pub(crate) drawing_view_rotations:
         BTreeMap<(DocumentId, cad_domain::LayoutId, cad_domain::LayerId), (f64, (f64, f64))>,
+    /// Bytes of the last successful typed `WBLOCK` export, awaiting the
+    /// session's host named-file write. Transient handoff, never persisted and
+    /// cleared at the start of every WBLOCK command and when taken.
+    pub(crate) wblock_output: Option<crate::WBlockOutput>,
 }
 impl Default for Application {
     fn default() -> Self {

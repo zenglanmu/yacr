@@ -118,7 +118,7 @@ pub(super) const ROWS: &[Row] = &[
     ),
     ("POINT", CommandId::CreatePoint),
     ("SPLINE", CommandId::CreateSpline),
-    // INSERT places a reference to an **existing** named block at one picked insertion point; the bare selector starts the point-then-name capture (the name arrives through the same terminal text channel TEXT uses). `BLOCK` below writes the definition (`WBLOCK` is still not implemented).
+    // INSERT places a reference to an **existing** named block at one picked insertion point; the bare selector starts the point-then-name capture (the name arrives through the same terminal text channel TEXT uses). `BLOCK` below writes the definition; `WBLOCK`/`-WBLOCK` have a typed block-definition export form (`WBLOCK <block-name> <path.dxf|path.dwg>`).
     ("INSERT", CommandId::InsertBlock),
     ("INSERTCOMPONENT", CommandId::InsertComponent),
     ("REPLACECOMPONENT", CommandId::ReplaceComponent),

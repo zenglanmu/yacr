@@ -115,7 +115,7 @@ test('both round-27 commands are host-admitted, catalogued, BIM-owned and in the
     true,
     'ASSEMBLYLIST is a no-argument command',
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 428, 'the argument table now has 428 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 430, 'the argument table now has 430 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-6), 'ASSEMBLYLIST');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'ASSEMBLYDELETE');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'ASSEMBLY');

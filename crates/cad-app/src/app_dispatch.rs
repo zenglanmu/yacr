@@ -147,6 +147,13 @@ impl Application {
             ExtendedCommandId::Clip | ExtendedCommandId::ClipIt => {
                 self.clip_edit(session, command, ext)?
             }
+            // Typed `WBLOCK`/`-WBLOCK <block-name> <path.dxf|path.dwg>`: build a
+            // temporary block-only database and export it through the connector
+            // registry (read-only on the drawing). The bare selector keeps the
+            // Wave 4 `wblock.unsupported` refusal inside the same handler.
+            ExtendedCommandId::WBlock | ExtendedCommandId::DashWBlock => {
+                self.wblock_command(session, command, ext)?
+            }
             // Wave 4 named refusals: a stable `Unsupported` reason per name.
             ExtendedCommandId::BScale
             | ExtendedCommandId::BlockReplace
@@ -154,8 +161,6 @@ impl Application {
             | ExtendedCommandId::DashBReplace
             | ExtendedCommandId::SplineEdit
             | ExtendedCommandId::Region
-            | ExtendedCommandId::WBlock
-            | ExtendedCommandId::DashWBlock
             | ExtendedCommandId::BSave
             | ExtendedCommandId::BSaveAs => self.extended_refusal4(command, ext)?,
             // ADR-0055 M3: the block-attribute command family. Every write is one

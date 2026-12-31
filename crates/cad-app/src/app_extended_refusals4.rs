@@ -1,8 +1,11 @@
 //! Wave 4 **named refusals** for the extended command batch.
 //!
-//! Twelve AutoCAD 2026 names describe features this build has no model or API
-//! for: block scaling/replacement, NURBS editing, block-attribute bursts, Region
-//! geometry and writing a block to a separate drawing file.
+//! Ten of these AutoCAD 2026 names describe features this build has no model or
+//! API for: block scaling/replacement, NURBS editing, block-attribute bursts,
+//! Region geometry and block editor saving. `WBLOCK` / `-WBLOCK` graduated to a
+//! typed block-definition export (`crate::app_wblock`); their **bare** selector
+//! keeps the published `wblock.unsupported` refusal because the interactive
+//! Select objects / Whole drawing / Insertion base prompts are not implemented.
 //!
 //! `MINSERT`, `ADDSELECTED` and `MLEDIT`/`-MLEDIT` graduated to real entity
 //! writes (2026-11-12); the two-LINE multiline edit lives in
@@ -41,7 +44,7 @@ impl Application {
 ///
 /// These strings are contract-tested and published in
 /// `docs/autocad-2026-command-coverage.md`; changing one is a behaviour change.
-fn reason(ext: ExtendedCommandId) -> String {
+pub(crate) fn reason(ext: ExtendedCommandId) -> String {
     let text = match ext {
         ExtendedCommandId::BScale => {
             "bscale.unsupported: BSCALE needs a factor and an insertion reference; use SCALE on \
