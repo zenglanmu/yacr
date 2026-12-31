@@ -28,6 +28,7 @@ import {
   findCommand,
   findOptionsOf,
   findReplaceErrorKey,
+  findReplaceReplacementErrorKey,
   replaceAllCommand,
 } from '../search/find-replace.ts';
 import type { FindReplaceDraft } from '../search/find-replace.ts';
@@ -74,6 +75,23 @@ export const FIND_TEXT_TYPES: readonly FindTextTypeRow[] = Object.freeze([
   { id: 'hyperlink', labelKey: 'find_replace.text_type.hyperlink' },
 ]);
 
+const FOCUSABLE = [
+  'button:not([disabled])',
+  '[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+/** Enter submits; an IME composition Enter confirms its candidate instead. */
+function isSubmitEnter(event: React.KeyboardEvent<HTMLInputElement>): boolean {
+  return event.key === 'Enter'
+    && !event.nativeEvent.isComposing
+    && event.nativeEvent.keyCode !== 229
+    && !event.repeat;
+}
+
 /** A disabled, unmodelled checkbox: disabled input and a short neutral title. */
 function PendingCheckbox({
   id,
@@ -110,30 +128,79 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
   const needleRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const busyRef = useRef(false);
   const [draft, setDraft] = useState<FindReplaceDraft>(DEFAULT_FIND_REPLACE_DRAFT);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(true);
 
+  // Initial focus on the first field; restore whatever had focus when the
+  // dialog closes.
   useEffect(() => {
-    needleRef.current?.focus?.({ preventScroll: true });
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (needleRef.current ?? dialogRef.current)?.focus?.({ preventScroll: true });
+    return () => {
+      if (previous && document.contains(previous)) {
+        try {
+          previous.focus({ preventScroll: true });
+        } catch {
+          // The previous node may have unmounted with its owner.
+        }
+      }
+    };
   }, []);
 
+  // Escape closes the dialog and Tab stays inside it, never a tool behind it:
+  // capture phase stops the shell's own Escape branch for the same press. An
+  // IME owns its Escape.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const node = dialogRef.current;
+      if (!node) return;
+      const focusable = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter(element => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        node.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active !== null && node.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        event.stopPropagation();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        event.stopPropagation();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [onClose]);
 
   const errorKey = findReplaceErrorKey(draft.needle, draft.replacement);
+  const needleErrorKey = findReplaceErrorKey(draft.needle);
+  const replacementErrorKey = findReplaceReplacementErrorKey(draft.replacement);
   const reportLine = findCommand(draft.needle);
   const replaceLine = replaceAllCommand(draft.needle, draft.replacement);
   const liveError = errorKey === null || errorKey === 'find_replace.needle_required' ? null : t(errorKey);
+  const needleInvalid = needleErrorKey === 'find_replace.needle_arrow'
+    || needleErrorKey === 'find_replace.control_char';
+  const replacementInvalid = replacementErrorKey !== null;
 
   // The real host switches, or `null` when cad_status omits the block (no
   // document / older host). Absence disables the controls instead of guessing.
@@ -172,6 +239,8 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
 
   const reportRefusal = useMemo(() => admissionRefusal(reportLine), [reportLine, shell, t]);
   const replaceRefusal = useMemo(() => admissionRefusal(replaceLine), [replaceLine, shell, t]);
+  const findTitle = reportRefusal ?? (needleErrorKey !== null ? t(needleErrorKey) : undefined);
+  const replaceTitle = replaceRefusal ?? (errorKey !== null ? t(errorKey) : undefined);
 
   function update(key: keyof FindReplaceDraft, value: string) {
     setDraft(previous => ({ ...previous, [key]: value }));
@@ -181,7 +250,8 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
   async function submit(kind: 'find' | 'replace') {
     const line = kind === 'find' ? reportLine : replaceLine;
     const refusal = kind === 'find' ? reportRefusal : replaceRefusal;
-    if (line === null || refusal !== null || busy) return;
+    if (line === null || refusal !== null || busy || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setSubmitError(null);
     try {
@@ -192,6 +262,7 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
         reason: error instanceof Error ? error.message : String(error ?? ''),
       }));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -199,8 +270,9 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
   async function toggleMatchCase(next: boolean) {
     // FINDMATCH is a toggle: send it once only when the requested state differs
     // from the host-reported one. No optimistic mirror: cad_status decides.
-    if (matchCaseDisabled || !shell.canCommand('FINDMATCH')) return;
+    if (matchCaseDisabled || busyRef.current || !shell.canCommand('FINDMATCH')) return;
     if (findOptions === null || next === findOptions.matchCase) return;
+    busyRef.current = true;
     setBusy(true);
     setSubmitError(null);
     try {
@@ -210,14 +282,16 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
         reason: error instanceof Error ? error.message : String(error ?? ''),
       }));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
 
   async function toggleSearchBlocks(next: boolean) {
     // FINDINCLUDE is a toggle: same host-echo discipline as Match case.
-    if (includeBlocksDisabled || !shell.canCommand('FINDINCLUDE')) return;
+    if (includeBlocksDisabled || busyRef.current || !shell.canCommand('FINDINCLUDE')) return;
     if (findOptions === null || next === findOptions.includeBlocks) return;
+    busyRef.current = true;
     setBusy(true);
     setSubmitError(null);
     try {
@@ -227,6 +301,7 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
         reason: error instanceof Error ? error.message : String(error ?? ''),
       }));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -236,9 +311,20 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
       className="find-replace__backdrop"
       onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <section className="find-replace" role="dialog" aria-modal="true" aria-labelledby="find-replace-title">
+      <section
+        ref={dialogRef}
+        className="find-replace"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="find-replace-title"
+        aria-busy={busy || undefined}
+        tabIndex={-1}
+      >
         <header className="find-replace__head">
-          <h2 id="find-replace-title"><Icon name="search" size={15} />{t('find_replace.title')}</h2>
+          <h2 id="find-replace-title" title={t('find_replace.title')}>
+            <Icon name="search" size={15} />
+            <span className="find-replace__title">{t('find_replace.title')}</span>
+          </h2>
           <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
         </header>
         <form className="find-replace__form" onSubmit={event => { event.preventDefault(); void submit('replace'); }}>
@@ -259,8 +345,14 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                     autoComplete="off"
                     spellCheck={false}
                     disabled={busy}
-                    aria-invalid={liveError !== null ? true : undefined}
+                    aria-invalid={needleInvalid || undefined}
+                    aria-describedby={liveError ? 'find-replace-error' : undefined}
                     onChange={event => update('needle', event.target.value)}
+                    onKeyDown={event => {
+                      if (!isSubmitEnter(event)) return;
+                      event.preventDefault();
+                      void submit('find');
+                    }}
                   />
                 </div>
                 <div className="find-replace__field">
@@ -276,7 +368,14 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                     autoComplete="off"
                     spellCheck={false}
                     disabled={busy}
+                    aria-invalid={replacementInvalid || undefined}
+                    aria-describedby={liveError ? 'find-replace-error' : undefined}
                     onChange={event => update('replacement', event.target.value)}
+                    onKeyDown={event => {
+                      if (!isSubmitEnter(event)) return;
+                      event.preventDefault();
+                      void submit('replace');
+                    }}
                   />
                 </div>
               </div>
@@ -322,9 +421,9 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
               </label>
               <span className="find-replace__rule" aria-hidden="true" />
             </div>
-            {liveError ? <p className="find-replace__error" role="alert">{liveError}</p> : null}
-            {reportRefusal ? <p className="find-replace__error" role="alert">{reportRefusal}</p> : null}
-            {submitError ? <p className="find-replace__error" role="alert">{submitError}</p> : null}
+            {liveError ? <p id="find-replace-error" className="find-replace__error" role="alert">{liveError}</p> : null}
+            {reportRefusal ? <p id="find-replace-refusal" className="find-replace__error" role="alert">{reportRefusal}</p> : null}
+            {submitError ? <p id="find-replace-submit-error" className="find-replace__error" role="alert">{submitError}</p> : null}
             <div className="find-replace__actions">
               <button
                 type="button"
@@ -350,7 +449,7 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                 size="xs"
                 type="submit"
                 disabled={busy || replaceLine === null || replaceRefusal !== null}
-                title={replaceRefusal ?? undefined}
+                title={replaceTitle}
               >
                 {t('find_replace.replace_action')}
               </Button>
@@ -358,7 +457,8 @@ export function FindReplaceDialog({ onClose }: FindReplaceDialogProps) {
                 size="xs"
                 type="button"
                 disabled={busy || reportLine === null || reportRefusal !== null}
-                title={reportRefusal ?? undefined}
+                title={findTitle}
+                aria-describedby={reportRefusal ? 'find-replace-refusal' : undefined}
                 onClick={() => { void submit('find'); }}
               >
                 {t('find_replace.find_action')}
