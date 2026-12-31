@@ -1,5 +1,7 @@
 //! Plot-settings import: read PLOTSETTINGS objects and each layout's embedded
-//! plot data into the database's plot-settings table.
+//! plot data into the database's plot-settings table, and read the named
+//! page-setup library (`ACAD_PLOTSETTINGS` dictionary) into the database's
+//! `page_setups` model (`page_setup_library.rs`).
 //!
 //! This is deliberately a separate module from `entity.rs`: plot configuration
 //! is document-level metadata, not entity geometry, and the two have no shared
@@ -19,11 +21,17 @@
 //! Whichever source has a non-empty paper size wins; the values are copied
 //! verbatim and their provenance is marked [`PlotProvenance::Imported`].
 //!
-//! Plot features this build reads but does not apply (a referenced CTB/STB plot
-//! style table, a non-default shade-plot request) are never silently ignored:
-//! they are modelled as [`UnsupportedPlotFeature`] and the caller turns each
-//! into an explicit `import.*` diagnostic on the import report, so a drawing
-//! carrying a plot style sheet reports `Unsupported` rather than success.
+//! Plot fields this build reads but does not model (a referenced CTB/STB plot
+//! style table, a non-default shade-plot request, a scale-to-fit/standard scale
+//! selection, a plot offset or centered flag, a non-zero plot window, a named
+//! plot view and the plot flags it does not apply) are never silently ignored:
+//! they are modelled as [`UnsupportedPlotFeature`] with their own stable code
+//! and the caller turns each into an explicit `import.*` diagnostic on the
+//! import report, so a drawing carrying one reports `Partial` rather than
+//! success. The modelled fields (paper name/size/units, margins, rotation,
+//! plot type, custom scale ratio, device name, plot style sheet name and
+//! page-setup name) are stored on the record and round-trip through the DXF/DWG
+//! export's `LAYOUT` plot settings.
 //!
 //! The document-level current plot style selection (`$CEPSNTYPE` / `$CEPSNID`
 //! / `$PSTYLEMODE`) is read separately by [`read_current_plot_style`] and
@@ -42,4 +50,5 @@ use cad_db::{
 use cad_domain::{CadResult, LayoutId};
 use std::collections::HashMap;
 include!("imported_plot.rs");
+include!("page_setup_library.rs");
 include!("rotation_codes.rs");

@@ -1,4 +1,3 @@
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,9 +90,8 @@ mod tests {
             Some("Plot A3")
         );
         let source = PlotSource {
-            plot_style_sheet: String::new(),
-            shade_plot_mode: 0,
             page_setup_name: "Bad\tName".into(),
+            ..PlotSource::default()
         };
         let features = unsupported_plot_features("Layout1", &source);
         assert_eq!(features.len(), 1);
@@ -116,8 +114,7 @@ mod tests {
     fn a_referenced_plot_style_sheet_is_an_explicit_unsupported() {
         let source = PlotSource {
             plot_style_sheet: "monochrome.ctb".into(),
-            shade_plot_mode: 0,
-            page_setup_name: String::new(),
+            ..PlotSource::default()
         };
         let features = unsupported_plot_features("Layout1", &source);
         assert_eq!(features.len(), 1);
@@ -130,8 +127,7 @@ mod tests {
         for style in ["", "   "] {
             let source = PlotSource {
                 plot_style_sheet: style.into(),
-                shade_plot_mode: 0,
-                page_setup_name: String::new(),
+                ..PlotSource::default()
             };
             assert!(
                 unsupported_plot_features("Layout1", &source).is_empty(),
@@ -143,9 +139,8 @@ mod tests {
     #[test]
     fn a_non_default_shade_plot_is_an_explicit_unsupported() {
         let source = PlotSource {
-            plot_style_sheet: String::new(),
             shade_plot_mode: 3, // rendered
-            page_setup_name: String::new(),
+            ..PlotSource::default()
         };
         let features = unsupported_plot_features("Layout1", &source);
         assert_eq!(features.len(), 1);
@@ -217,5 +212,98 @@ mod tests {
             provenance: PlotProvenance::Imported,
         };
         assert!(!has_paper(&record));
+    }
+
+    #[test]
+    fn a_non_custom_scale_type_is_reported_with_its_code() {
+        // Scale-to-fit (0) is not the custom ratio the record stores.
+        let fit = PlotSource {
+            plot_scale_type: 0,
+            ..PlotSource::default()
+        };
+        let features = unsupported_plot_features("Layout1", &fit);
+        assert_eq!(features.len(), 1, "{features:?}");
+        assert_eq!(features[0].code, PLOT_SCALE_UNSUPPORTED_CODE);
+        assert!(features[0].detail.contains("ScaleToFit"));
+        assert!(features[0].detail.contains("75 = 0"));
+        // A standard 1:2 code (17) is reported too; the custom ratio (1) is
+        // the modelled type and stays clean.
+        let standard = PlotSource {
+            plot_scale_type: 17,
+            ..PlotSource::default()
+        };
+        let features = unsupported_plot_features("Layout1", &standard);
+        assert_eq!(features.len(), 1);
+        assert_eq!(features[0].code, PLOT_SCALE_UNSUPPORTED_CODE);
+        assert!(features[0].detail.contains("OneToTwo"));
+        assert!(
+            unsupported_plot_features("Layout1", &PlotSource::default()).is_empty(),
+            "the clean source is the modelled custom scale"
+        );
+    }
+
+    #[test]
+    fn offset_window_view_and_flags_are_reported_separately() {
+        let source = PlotSource {
+            plot_origin_x: 5.0,
+            plot_origin_y: -3.0,
+            plot_window: [10.0, 20.0, 30.0, 40.0],
+            plot_view_name: "PlotViewA".into(),
+            plot_flags: acadrust::objects::PlotFlags {
+                plot_centered: true,
+                plot_hidden: true,
+                ..acadrust::objects::PlotFlags::default()
+            },
+            ..PlotSource::default()
+        };
+        let features = unsupported_plot_features("Layout1", &source);
+        let codes: Vec<&str> = features.iter().map(|feature| feature.code).collect();
+        assert_eq!(
+            codes,
+            vec![
+                PLOT_OFFSET_UNSUPPORTED_CODE,
+                PLOT_WINDOW_UNSUPPORTED_CODE,
+                PLOT_VIEW_UNSUPPORTED_CODE,
+                PLOT_FLAGS_UNSUPPORTED_CODE,
+            ]
+        );
+        assert!(features[0].detail.contains("centered true"));
+        assert!(features[1].detail.contains("[10, 20, 30, 40]"));
+        assert!(features[2].detail.contains("PlotViewA"));
+        assert!(features[3].detail.contains("plot_hidden"));
+        assert!(
+            !features[3].detail.contains("plot_centered"),
+            "centering has its own offset finding"
+        );
+    }
+
+    #[test]
+    fn a_default_layout_source_is_the_clean_shape() {
+        // The source is built from the real acadrust types, not hand-written
+        // defaults: a layout with the modelled values and the custom scale type
+        // must produce no unsupported finding.
+        let mut layout = acadrust::objects::Layout::new("Layout1");
+        layout.paper_size = "ISO_A3_(297.00_x_420.00_MM)".into();
+        layout.paper_width = 297.0;
+        layout.paper_height = 420.0;
+        layout.plot_paper_units = 1;
+        layout.plot_rotation = 1;
+        layout.plot_type = 1;
+        layout.plot_scale_type = acadrust::objects::ScaledType::CustomScale.to_code();
+        layout.plot_scale_numerator = 2.0;
+        layout.plot_scale_denominator = 5.0;
+        layout.plot_printer_name = "DWG To PDF.pc3".into();
+        assert!(
+            unsupported_plot_features("Layout1", &source_from_layout(&layout)).is_empty(),
+            "all modelled fields must import without a plot finding"
+        );
+        // A default `Layout::new` has the writer's scale-to-fit default, so the
+        // same layout without an explicit scale type reports the scale only.
+        let mut bare = acadrust::objects::Layout::new("Layout1");
+        bare.paper_width = 297.0;
+        bare.paper_height = 420.0;
+        let features = unsupported_plot_features("Layout1", &source_from_layout(&bare));
+        assert_eq!(features.len(), 1, "{features:?}");
+        assert_eq!(features[0].code, PLOT_SCALE_UNSUPPORTED_CODE);
     }
 }

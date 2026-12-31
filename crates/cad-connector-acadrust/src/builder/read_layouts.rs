@@ -307,6 +307,19 @@ impl<'a> ImporterBuilder<'a> {
             });
         }
         self.builder.set_plot_style(current.plot_style)?;
+        // The named page-setup library (`ACAD_PLOTSETTINGS` dictionary) is a
+        // drawing-level model (`variables.page_setups`), not a layout record:
+        // read it into the same library `PAGESETUP SAVE/APPLY` uses. Rows that
+        // cannot be stored are named `import.*` findings, never silent.
+        let library = read_page_setup_library(self.acad);
+        for feature in &library.unsupported {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: feature.code.into(),
+                message: feature.detail.clone(),
+            });
+        }
+        self.builder.set_page_setups(library.setups)?;
         for mut imported in read_plot_settings(self.acad, &self.layout_ids)? {
             debug_assert_eq!(imported.layout, imported.record.layout);
             for feature in &imported.unsupported {

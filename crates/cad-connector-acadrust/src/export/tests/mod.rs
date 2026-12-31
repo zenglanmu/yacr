@@ -37,6 +37,7 @@ mod layers;
 mod linetype_scale;
 mod linetype_table;
 mod mtext_spacing;
+mod page_setup;
 mod plot_style;
 mod point_style;
 mod report_limits;

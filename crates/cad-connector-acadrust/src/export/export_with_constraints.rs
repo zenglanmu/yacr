@@ -60,6 +60,7 @@ pub fn export_with_constraints(
     write_point_display_style(&mut doc, request.database);
     write_layer_settings(&mut doc, request.database, &mut report);
     write_plot_style(&mut doc, request.database, &mut report);
+    let page_setups_dropped = write_page_setups(&mut doc, request.database, &mut report);
     write_linetype_scale(&mut doc, request.database, &mut report);
     write_header_variables(&mut doc, request.database, &mut report);
     write_header_points(&mut doc, request.database, &mut report);
@@ -200,6 +201,10 @@ pub fn export_with_constraints(
     // accumulator replaced the counters, so fold them in beside the view counts.
     report.counts.converted += georeference_counts.0;
     report.counts.dropped += georeference_counts.1;
+    // Page setups that had no output LAYOUT to attach to were reported as
+    // dropped entries above; fold their count in beside the other pre-entity
+    // passes so the completeness verdict sees them.
+    report.counts.dropped += page_setups_dropped;
 
     // Add every mapped entity to the document (handles are allocated here, never
     // fabricated by us) and route it to model space. The accumulator already
