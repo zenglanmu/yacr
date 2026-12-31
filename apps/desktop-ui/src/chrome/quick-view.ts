@@ -10,6 +10,7 @@
 // and dispatch the same `SPACE #<id>` / `MODEL` tokens, never a second parser.
 import { layoutTabsView } from '../layout/layout-tabs.ts';
 import type { CadStatus } from '../cad/cad-status.ts';
+import type { Translator } from '../i18n.ts';
 
 /** One drawing card. There is at most one in this build. */
 export interface QuickViewDrawingCard {
@@ -17,7 +18,7 @@ export interface QuickViewDrawingCard {
   readonly id: 'current';
   /** The host-reported label, or `null` when the open drawing is unnamed. */
   readonly label: string | null;
-  /** Whether the label is absent (the panel names it `doctabs.untitled`). */
+  /** Whether the label is absent (the panel names it `quickview.unnamed`). */
   readonly unnamed: boolean;
   readonly active: boolean;
 }
@@ -53,6 +54,13 @@ export interface QuickViewLayoutCard {
   readonly name: string | null;
   readonly active: boolean;
   readonly supported: boolean;
+  /**
+   * The stable host reason code for an unsupported layout, or `null`.
+   *
+   * Kept so the card's disabled tooltip can name the real reason (the strip's
+   * own `layout.tab.unsupported_title` grammar) instead of a generic sentence.
+   */
+  readonly reasonCode: string | null;
   readonly viewportCount: number | null;
   /** The exact switch line, or `null` while this card is already active. */
   readonly command: string | null;
@@ -75,7 +83,41 @@ export function quickViewLayouts(
     name: tab.name,
     active: tab.active,
     supported: tab.supported,
+    reasonCode: tab.reasonCode,
     viewportCount: tab.viewportCount,
     command: tab.command,
   }));
+}
+
+/** The card's visible label: model-space name key, host name, or unnamed. */
+export function quickViewLayoutLabel(t: Translator, card: QuickViewLayoutCard): string {
+  if (card.nameKey !== null) return t(card.nameKey);
+  const name = card.name?.trim() ?? '';
+  return name.length > 0 ? name : t('layout.tab.unnamed');
+}
+
+/**
+ * The card's tooltip. A supported card carries its full name (the visible row
+ * ellipsizes). An unsupported card carries that name plus the host's stable
+ * reason code in the strip's own title grammar; without a reason code it says
+ * only that the layout is unavailable.
+ */
+export function quickViewLayoutTitle(t: Translator, card: QuickViewLayoutCard): string {
+  const label = quickViewLayoutLabel(t, card);
+  if (card.supported) return label;
+  if (card.reasonCode === null) return `${label} — ${t('quickview.layout.unsupported')}`;
+  const marker = t('layout.unsupported_marker');
+  return `${label} — ${t('layout.tab.unsupported_title', { marker, reason: card.reasonCode })}`;
+}
+
+/**
+ * Whether a panel that mounted at `mountedRevision` should announce `revision`
+ * as a fresh refresh.
+ *
+ * A revision that already existed when the panel opened is not a refresh that
+ * happened while it was open; the panel must not show "Updated" on open just
+ * because an earlier session had bumped the counter.
+ */
+export function quickViewRevisionChanged(mountedRevision: number, revision: number): boolean {
+  return revision !== mountedRevision;
 }
