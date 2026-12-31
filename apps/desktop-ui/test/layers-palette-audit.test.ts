@@ -514,8 +514,8 @@ test('the palette CSS is scoped, narrow-safe and keeps touch targets at least 22
   assert.equal(declarations(style, '.palette__body')['min-width'], '0');
   assert.equal(declarations(style, '.palette__body').overflow, 'auto');
   assert.equal(declarations(css, '.layers__filters')['flex'], '0 0 150px');
-  assert.equal(declarations(css, '.layers__columns')['min-width'], '620px');
-  assert.equal(declarations(css, '.layers__list')['min-width'], '620px');
+  assert.equal(declarations(css, '.layers__columns')['min-width'], '636px');
+  assert.equal(declarations(css, '.layers__list')['min-width'], '636px');
   assert.equal(declarations(css, '.layers__search')['min-width'], '110px');
 
   // Touch targets: toolbar, search, filter pane, attribute chips, confirm
@@ -542,7 +542,7 @@ test('the palette CSS is scoped, narrow-safe and keeps touch targets at least 22
     '12px swatch + 5px on each side = 22px hit target');
   assert.match(
     css,
-    /\.layers \.palette__head \.ui-icon-button,\s*\n\.layers__toolbar \.ui-icon-button,\s*\n\.layers__search \.ui-icon-button,\s*\n\.layers__details-head \.ui-icon-button \{\s*\n\s*width: 22px; height: 22px;\s*\n\}/,
+    /\.layers \.palette__head \.ui-icon-button,\s*\n\.layers__toolbar \.ui-icon-button,\s*\n\.layers__search \.ui-icon-button,\s*\n\.layers__details-head \.ui-icon-button,\s*\n\.layers__actions \.ui-icon-button \{\s*\n\s*width: 22px; height: 22px;\s*\n\}/,
   );
   // Existing shared-window rules: the palette never floats itself or disables
   // pointer input for its controls.

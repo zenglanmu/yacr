@@ -31,17 +31,17 @@ const en = await readCatalog('en');
 
 test('the default grid template matches the stylesheet and hiding drops one track', async () => {
   const css = await readModule('layers-palette.css');
-  const defaultTemplate = '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 56px';
+  const defaultTemplate = '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 72px';
   assert.ok(css.includes(`--layers-grid: ${defaultTemplate};`), 'CSS default stays the fixture grid');
   assert.equal(layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY), defaultTemplate);
   assert.equal(layerColumnsCustomized(DEFAULT_LAYER_COLUMN_VISIBILITY), false);
   const noLinetype = toggleLayerColumn(DEFAULT_LAYER_COLUMN_VISIBILITY, 'linetype');
   assert.equal(isLayerColumnVisible(noLinetype, 'linetype'), false);
   assert.equal(isLayerColumnVisible(DEFAULT_LAYER_COLUMN_VISIBILITY, 'linetype'), true, 'inputs are not mutated');
-  assert.equal(layerGridTemplate(noLinetype), '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 66px 72px 56px');
+  assert.equal(layerGridTemplate(noLinetype), '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 66px 72px 72px');
   assert.equal(layerColumnsCustomized(noLinetype), true);
   const hiddenAll = LAYER_COLUMNS.reduce((acc, column) => toggleLayerColumn(acc, column.key), DEFAULT_LAYER_COLUMN_VISIBILITY);
-  assert.equal(layerGridTemplate(hiddenAll), '56px', 'the actions column always remains');
+  assert.equal(layerGridTemplate(hiddenAll), '72px', 'the actions column always remains');
 });
 
 test('the column-label menu models real checked toggles and reset', () => {
@@ -139,7 +139,7 @@ test('column widths clamp to the supported range and keep the default template u
   assert.equal(layerColumnWidthExpression(colorColumn, DEFAULT_LAYER_COLUMN_WIDTHS), '82px');
   assert.equal(
     layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY, DEFAULT_LAYER_COLUMN_WIDTHS),
-    '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 56px',
+    '28px minmax(110px, 1fr) 30px 30px 30px 34px 82px 82px 66px 72px 72px',
   );
   assert.equal(layerColumnsCustomized(DEFAULT_LAYER_COLUMN_VISIBILITY, DEFAULT_LAYER_COLUMN_WIDTHS), false);
 });
@@ -153,20 +153,20 @@ test('resizing one column swaps only that track and resets with the default stat
   assert.equal(layerColumnsCustomized(DEFAULT_LAYER_COLUMN_VISIBILITY, resized), true);
   assert.equal(
     layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY, resized),
-    '28px minmax(110px, 1fr) 30px 30px 30px 34px 120px 82px 66px 72px 56px',
+    '28px minmax(110px, 1fr) 30px 30px 30px 34px 120px 82px 66px 72px 72px',
     'only the resized column becomes a fixed pixel track',
   );
   const clamped = setLayerColumnWidth(setLayerColumnWidth(DEFAULT_LAYER_COLUMN_WIDTHS, 'plot', 2), 'name', 9999);
   assert.equal(
     layerGridTemplate(DEFAULT_LAYER_COLUMN_VISIBILITY, clamped),
-    '28px 480px 30px 30px 30px 24px 82px 82px 66px 72px 56px',
+    '28px 480px 30px 30px 30px 24px 82px 82px 66px 72px 72px',
   );
   // A hidden column drops its track even when a width is stored for it.
   const hiddenWithWidth = toggleLayerColumn(DEFAULT_LAYER_COLUMN_VISIBILITY, 'linetype');
   const mixed = setLayerColumnWidth(DEFAULT_LAYER_COLUMN_WIDTHS, 'color', 150);
   assert.equal(
     layerGridTemplate(hiddenWithWidth, mixed),
-    '28px minmax(110px, 1fr) 30px 30px 30px 34px 150px 66px 72px 56px',
+    '28px minmax(110px, 1fr) 30px 30px 30px 34px 150px 66px 72px 72px',
   );
   // Restoring the defaults drops both visibility and width customizations.
   assert.equal(
