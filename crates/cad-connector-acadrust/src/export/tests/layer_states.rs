@@ -192,7 +192,6 @@ fn named_layer_states_round_trip_through_dwg() {
     );
 
     let acad = DwgReader::from_stream(Cursor::new(bytes.clone()))
-        .expect("reader")
         .read()
         .expect("the DWG export re-reads");
     assert_eq!(state_names(&acad), vec!["Plan A", "Night"]);
@@ -233,7 +232,6 @@ fn a_document_without_layer_states_writes_no_layer_state_objects() {
     assert_eq!(report.counts.dropped, 0);
     assert!(layer_state_diagnostic_codes(&report).is_empty());
     let acad = DwgReader::from_stream(Cursor::new(dwg))
-        .expect("reader")
         .read()
         .expect("the DWG export re-reads");
     assert!(acad.layer_states().is_empty());
