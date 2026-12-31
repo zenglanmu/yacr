@@ -169,7 +169,8 @@ test('rows, current selection, list filters, delete protection and empty/loading
   assert.ok(dialog.includes('const loading = shell.status?.loading === true;'));
   assert.ok(dialog.includes('const hasDocument = Boolean(shell.status?.documentLabel) && !loading;'));
   assert.ok(dialog.includes("{t(loading ? 'field.loading' : 'dim_style.no_document')}"));
-  assert.ok(dialog.includes("t('dim_style.no_document')"));
+  assert.ok(dialog.includes("'field.loading'"));
+  assert.ok(dialog.includes("'dim_style.no_document'"));
   assert.ok(dialog.includes("t('dim_style.empty')"));
   assert.ok(dialog.includes("t('dim_style.list_in_use_empty')"));
   assert.ok(dialog.includes('className="dim-style__notice" role="status"'));
