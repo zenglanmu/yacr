@@ -136,8 +136,11 @@ test('the Object Selection Filters dialog keeps modal, focus-path and validation
 
   // Shared focus helper: focus Cancel on open, trap Tab, Escape closes and
   // focus returns to the opener (the hook owns the keydown + restore logic).
-  assert.ok(dialog.includes('useConfirmDialogFocus({ dialog: dialogRef, initial: cancelRef }, onClose);'));
-  assert.ok(dialog.includes('<Button ref={cancelRef} onClick={onClose}>'));
+  // Every close path shares the busy guard, so an in-flight Apply stays open.
+  assert.ok(dialog.includes('const requestClose = useCallback(() => {'));
+  assert.ok(dialog.includes('if (busy) return;'));
+  assert.ok(dialog.includes('useConfirmDialogFocus({ dialog: dialogRef, initial: cancelRef }, requestClose);'));
+  assert.ok(dialog.includes('<Button ref={cancelRef} disabled={busy} title={busyTitle} onClick={requestClose}>'));
   assert.ok(focus.includes("event.key === 'Escape'"));
   assert.ok(focus.includes("event.key !== 'Tab'"));
   assert.ok(focus.includes('last.focus()'));
@@ -147,8 +150,9 @@ test('the Object Selection Filters dialog keeps modal, focus-path and validation
 
   // Close paths: header ×, Cancel and backdrop pointerdown.
   assert.ok(dialog.includes("label={t('dialog.options.close')}"));
-  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
-  assert.equal((dialog.match(/onClick=\{onClose\}/g) ?? []).length, 2, 'header close + Cancel');
+  assert.ok(dialog.includes("title={busy ? t(BUSY_KEY) : t('dialog.options.close')}"));
+  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}'));
+  assert.equal((dialog.match(/onClick=\{requestClose\}/g) ?? []).length, 2, 'header close + Cancel');
 
   // Validation and submit errors stay announced.
   assert.ok(dialog.includes('selectionFilterTermError({ property, operator, value })'));
@@ -189,8 +193,8 @@ test('the dialog disabled states explain themselves and named filters stay hones
   assert.ok(dialog.includes("button('edit_item').enabled ? undefined : t(SELECTION_FILTER_SELECT_ITEM_HINT_KEY)"));
   assert.ok(dialog.includes("button('delete').enabled ? undefined : t(SELECTION_FILTER_SELECT_ITEM_HINT_KEY)"));
   assert.ok(dialog.includes("button('clear_list').enabled ? undefined : t(SELECTION_FILTER_LIST_EMPTY_KEY)"));
-  assert.ok(dialog.includes("button('apply').enabled && refusal === null && !busy ? undefined : footerHint"),
-    'Apply explains a refusal, missing document or in-flight state');
+  assert.ok(dialog.includes("title={busy ? busyTitle : (button('apply').enabled && refusal === null ? undefined : footerHint)}"),
+    'Apply explains a refusal or missing document and shows the busy title while submitting');
   assert.ok(dialog.includes('disabled={!button(\'apply\').enabled || refusal !== null || busy}'));
 
   // Named filters are not modelled: the controls stay disabled with the

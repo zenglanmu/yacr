@@ -27,14 +27,14 @@
 // Portalled to `document.body` like the other dialogs so a palette's
 // transform/overflow cannot clip the modal; focus starts on Cancel and returns
 // to the opener on close.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.tsx';
 import { Button, IconButton } from './primitives.tsx';
 import { useI18n, useShell } from '../context.ts';
 import { useConfirmDialogFocus } from './confirm-focus.ts';
 import { DOCUMENT_SCOPED_COMMANDS } from '../commands/gating.ts';
-import { NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
+import { BUSY_KEY, NO_DOCUMENT_KEY, unavailableReasonKey } from '../commands/commands.ts';
 import {
   SELECTION_FILTER_AXIS_HINT_KEY,
   SELECTION_FILTER_AXIS_OPERATOR,
@@ -116,11 +116,18 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
     [shell.status?.documentLabel, shell.status?.loading],
   );
 
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    onClose();
+  }, [busy, onClose]);
+
   // Modal mechanics shared with the other dialogs: focus Cancel on open, keep
-  // Tab inside the card, Escape closes and focus returns to the opener.
-  useConfirmDialogFocus({ dialog: dialogRef, initial: cancelRef }, onClose);
+  // Tab inside the card, let Escape request a close (blocked while submitting)
+  // and return focus to the opener on unmount.
+  useConfirmDialogFocus({ dialog: dialogRef, initial: cancelRef }, requestClose);
 
   const pendingTitle = t(SELECTION_FILTER_PENDING_HINT_KEY);
+  const busyTitle = busy ? t(BUSY_KEY) : undefined;
   const wildcard = operator === '*';
   const draftErrorKey = selectionFilterTermError({ property, operator, value });
   const draftTerm = draftErrorKey === null ? selectionFilterTerm({ property, operator, value }) : null;
@@ -268,7 +275,7 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
   return createPortal(
     <div
       className="selection-filter__backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <div
         ref={dialogRef}
@@ -290,7 +297,9 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
             icon="close"
             size="xs"
             label={t('dialog.options.close')}
-            onClick={onClose}
+            title={busy ? t(BUSY_KEY) : t('dialog.options.close')}
+            disabled={busy}
+            onClick={requestClose}
           />
         </header>
         <div className="selection-filter__body">
@@ -653,13 +662,14 @@ export function ObjectSelectionFiltersDialog({ onClose }: ObjectSelectionFilters
             icon="check"
             iconSize={14}
             disabled={!button('apply').enabled || refusal !== null || busy}
-            title={button('apply').enabled && refusal === null && !busy ? undefined : footerHint}
+            title={busy ? busyTitle : (button('apply').enabled && refusal === null ? undefined : footerHint)}
+            aria-busy={busy || undefined}
             aria-describedby="selection-filter-apply-hint"
             onClick={() => { void applyFilter(); }}
           >
             {label('apply')}
           </Button>
-          <Button ref={cancelRef} onClick={onClose}>
+          <Button ref={cancelRef} disabled={busy} title={busyTitle} onClick={requestClose}>
             {label('cancel')}
           </Button>
           <Button
