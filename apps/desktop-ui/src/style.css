@@ -1219,6 +1219,7 @@ button, input, select { font: inherit; color: inherit; }
   align-items: center;
   gap: 2px;
   width: var(--ucs-icon-size);
+  max-width: calc(100% - 24px);
   color: var(--text);
   pointer-events: none;
   user-select: none;
