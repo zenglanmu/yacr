@@ -34,6 +34,10 @@ impl Application {
     /// * every refusal [`MultiLeaderGeometry::created`] raises: non-finite or
     ///   non-`+Z`-coplanar points, a landing point no farther than the dogleg
     ///   length, or an unusable style size;
+    /// * the multi-vertex (`bends`) refusals: `mleader.point_budget` (the
+    ///   created line would fall outside 2..=64 vertices),
+    ///   `mleader.points_not_finite` / `mleader.plane` (any typed bend), and
+    ///   `mleader.leader_degenerate` (two consecutive path vertices coincide);
     /// * a missing active layer (the shared create funnel).
     pub(crate) fn create_mleader(
         &mut self,
@@ -72,6 +76,7 @@ impl Application {
         let CommandPayload::MLeader {
             arrow,
             landing,
+            bends,
             text,
             style_name,
             dogleg_length,
@@ -84,8 +89,8 @@ impl Application {
         else {
             return Err(CadError::InvalidInput(
                 "mleader.payload: CreateMLeader needs a MLeader { arrow, landing, text, \
-                 style_name, dogleg_length, dogleg_angle, attachment, text_angle, path_type, \
-                 content } payload"
+                 bends, style_name, dogleg_length, dogleg_angle, attachment, text_angle, \
+                 path_type, content } payload"
                     .into(),
             ));
         };
@@ -176,12 +181,21 @@ impl Application {
         // `QLEADER`/`LEADER`) and goes through exactly one resolution.
         let create_content =
             self.resolve_mleader_content(effective_content, text, &command.document)?;
-        let geometry = MultiLeaderGeometry::created_with_content(
+        // The captured run: the arrow, the optional typed bends and the landing
+        // point. With no bends this is exactly the legacy `[arrow, landing]`
+        // pair, so `created_with_vertices` derives the same two-vertex line.
+        let mut leader_points: Vec<Point3> =
+            Vec::with_capacity(2 + bends.as_ref().map_or(0, |points| points.len()));
+        leader_points.push(*arrow);
+        if let Some(points) = bends.as_deref() {
+            leader_points.extend_from_slice(points);
+        }
+        leader_points.push(*landing);
+        let geometry = MultiLeaderGeometry::created_with_vertices(
             values,
             resolved_style_name.clone(),
             resolution.left_attachment,
-            *arrow,
-            *landing,
+            &leader_points,
             create_content,
             create_options,
         )?;
@@ -195,6 +209,14 @@ impl Application {
         };
         let geometry = with_created_adjustments(geometry, options.path, content_mask)?;
         let content = geometry.content().kind();
+        // The actual created vertex count (`bends.len() + 2`). The legacy
+        // two-coordinate form has exactly two; the typed `PATH` option adds one
+        // per extra supplied point.
+        let vertex_count = geometry
+            .lines()
+            .first()
+            .map(|line| line.points.len())
+            .unwrap_or(0);
         let options_row = create_options_report(create_options, &geometry);
         let mut outcome = self.commit_new_entity(
             session,
@@ -202,7 +224,9 @@ impl Application {
             SemanticGeometry::MultiLeader(Box::new(geometry)),
             "create mleader",
         )?;
-        outcome.diagnostics.push(options_report(options, content));
+        outcome
+            .diagnostics
+            .push(options_report(options, content, vertex_count));
         if let Some(row) = options_row {
             outcome.diagnostics.push(row);
         }
@@ -257,11 +281,21 @@ impl Application {
                 ),
             });
         }
-        if options.path == MLeaderPathType::Spline {
-            outcome.diagnostics.push(Diagnostic {
-                object: outcome.objects.first().copied(),
-                code: "mleader.spline_two_vertices".into(),
-                message: format!(
+        if options.path == MLeaderPathType::Spline && vertex_count == 2 {
+            // The legacy two-coordinate line keeps its exact diagnostics; a
+            // `PATH` line that supplied exactly two points gets the same code
+            // with the updated note that more points are now a typed option.
+            let message = if bends.is_some() {
+                "MLEADER: the leader path type is spline (the MLEADERSTYLE path type or the \
+                 typed PATHTYPE option) and it is stored as such, but the typed PATH option \
+                 supplied only 2 points (the captured arrow and the landing point), so the \
+                 created line has 2 vertices and the drawn spline is the straight degree-1 run \
+                 between them; a bending spline needs three or more vertices — add points to \
+                 `PATH <count> <x1> <y1> ...` or use MLEADEREDIT PATHTYPE/ADD on an existing \
+                 leader"
+                    .to_string()
+            } else {
+                format!(
                     "MLEADER: the leader path type is spline (the MLEADERSTYLE path type or the \
                      typed PATHTYPE option) and it is stored as such, but a created leader has \
                      only {MAX_CREATED_LEADER_POINTS} vertices (the captured arrow and the style \
@@ -269,6 +303,33 @@ impl Application {
                      them; a bending spline needs three or more vertices, and the typed line has \
                      exactly two coordinates (more leader vertices/line overrides come from \
                      MLEADEREDIT PATHTYPE/ADD, the supported path)"
+                )
+            };
+            outcome.diagnostics.push(Diagnostic {
+                object: outcome.objects.first().copied(),
+                code: "mleader.spline_two_vertices".into(),
+                message,
+            });
+        }
+        if vertex_count > 2 {
+            // The one positive multi-vertex note: the stored vertex count and
+            // the display rule that will use it. The derived definition is the
+            // one `MultiLeaderGeometry::new` builder, so this only reports it.
+            let shape = if options.path == MLeaderPathType::Spline {
+                let degree = 3.min(vertex_count.saturating_sub(1).max(1));
+                format!("a degree-{degree} B-spline through all {vertex_count} control points")
+            } else {
+                format!("a polyline through all {vertex_count} vertices")
+            };
+            outcome.diagnostics.push(Diagnostic {
+                object: outcome.objects.first().copied(),
+                code: "mleader.vertices".into(),
+                message: format!(
+                    "MLEADER: the created leader line has {vertex_count} vertices (the captured \
+                     arrow, {} typed bend(s) and the derived dogleg start), stored verbatim in \
+                     LEADER_LINE, and the {} path ({}) draws {shape}",
+                    vertex_count - 2,
+                    options.path.token()
                 ),
             });
         }

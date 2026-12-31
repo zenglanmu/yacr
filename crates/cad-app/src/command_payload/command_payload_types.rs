@@ -325,11 +325,13 @@ pub enum CommandPayload {
     /// * `attachment` → the annotation text attachment pair (horizontal entity `179` / `CONTEXT_DATA 171`, vertical entity `173` / `CONTEXT_DATA 174`; centred / the style's left attachment when `None`);
     /// * `text_angle` → the annotation text angle **type** (entity `174` / style `175`; the three DXF modes, not a rotation in degrees), with the `0x2000` override bit when it differs from the style's.
     /// * `path_type` → the created leader line's own path type (`LEADER_LINE 170` + override bit `1`): `LINE` or `SPLINE`; `None` follows the resolved style path, and `INVISIBLE` is refused by name because creation derives a visible path.
+    /// * `bends` → extra leader vertices strictly between `arrow` and the derived dogleg start, in leader order. `None` (or an empty list) is the legacy two-vertex creation; each extra vertex lands verbatim in the line's DXF vertex list, so it round-trips. The created line has `bends.len() + 2` vertices: `LINE` draws a polyline through them and `SPLINE` a real B-spline with degree `min(3, n - 1)` (four vertices = cubic). A list that would exceed the creation budget is the named `mleader.point_budget` refusal.
     ///
     /// Every other style value (landing gap, arrowhead size, text height, text style, content kind) is read from the drawing's `MLeaderStyle` table, so none of them is a payload field: a caller cannot smuggle a second, contradictory style source in.
     MLeader {
         arrow: Point3,
         landing: Point3,
+        bends: Option<Vec<Point3>>,
         text: String,
         style_name: Option<String>,
         dogleg_length: Option<f64>,

@@ -116,6 +116,20 @@ pub fn parse_mleaderalign_argument(argument: &str) -> Option<MLeaderAlignCommand
 /// displayable path (the command layer refuses an invisible path by name when
 /// one reaches it from a programmatic payload).
 ///
+/// `PATH <count> <x1> <y1> … <xcount> <ycount> [text…]` is the **multi-vertex**
+/// creation form: `count` is the number of supplied leader points, the first is
+/// the arrow, the last the landing point and every point between them is an
+/// extra leader bend. `count` must be between `2` and
+/// [`MAX_CREATED_LEADER_VERTICES`]; outside that range the line is the named
+/// [`MLeaderParseError::PointBudget`] refusal. The count is mandatory so the
+/// coordinate run is unambiguous even when the annotation text starts with a
+/// number (the legacy four-coordinate form reads **exactly** four numbers and
+/// treats the rest as text, byte for byte unchanged). `PATH` terminates the
+/// option prefix: the tokens after its last coordinate are the annotation text,
+/// exactly like the text tail of the legacy form. The old four-coordinate form
+/// is the two-point case and yields the same creation as `PATH 2 <x1> <y1>
+/// <x2> <y2>`.
+///
 /// `TEXTANGLE <mode>` (alias: `ANGLE`) is the AutoCAD **angle constraint**. It
 /// takes a **mode**, not an angle, because DXF `174`/`175` stores an angle
 /// *type*: `HORIZONTAL` (`1`), `PARALLEL` (`0`) or `OPTIMIZED` (`2`). A number is
@@ -206,6 +220,47 @@ pub fn parse_mleader_argument(argument: &str) -> Result<MLeaderCreateInput, MLea
             let left = parse_attachment_code(left_token).ok_or(MLeaderParseError::Invalid)?;
             attachment = Some(MLeaderAttachment { point, left });
             rest = after_left;
+        } else if word.eq_ignore_ascii_case("PATH") {
+            // `PATH <count> <x1> <y1> … <xcount> <ycount>`: the multi-vertex
+            // creation form. The count is a plain non-negative integer and must
+            // fall inside the creation budget; out of range is the named
+            // `mleader.point_budget` refusal (not a syntax error).
+            if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(MLeaderParseError::Invalid);
+            }
+            let count = value
+                .parse::<usize>()
+                .map_err(|_| MLeaderParseError::Invalid)?;
+            if !(2..=MAX_CREATED_LEADER_VERTICES).contains(&count) {
+                return Err(MLeaderParseError::PointBudget(count));
+            }
+            let mut points = Vec::with_capacity(count);
+            let mut after_points = after_value;
+            for _ in 0..count {
+                let (x_token, after_x) =
+                    split_first_token(after_points).ok_or(MLeaderParseError::Invalid)?;
+                let x = parse_signed_decimal(x_token).ok_or(MLeaderParseError::Invalid)?;
+                let (y_token, after_y) =
+                    split_first_token(after_x).ok_or(MLeaderParseError::Invalid)?;
+                let y = parse_signed_decimal(y_token).ok_or(MLeaderParseError::Invalid)?;
+                points.push(Point3 { x, y, z: 0.0 });
+                after_points = after_y;
+            }
+            let arrow = points[0];
+            let landing = *points.last().expect("count is at least two");
+            return Ok(MLeaderCreateInput {
+                arrow,
+                landing,
+                text: after_points.trim_start().to_string(),
+                style,
+                dogleg_length,
+                dogleg_angle,
+                attachment,
+                text_angle,
+                path_type,
+                content,
+                bends: Some(points[1..points.len() - 1].to_vec()),
+            });
         } else {
             // The first non-option token is the arrow X: the options are a prefix.
             break;
@@ -236,6 +291,7 @@ pub fn parse_mleader_argument(argument: &str) -> Result<MLeaderCreateInput, MLea
         text_angle,
         path_type,
         content,
+        bends: None,
     })
 }
 
@@ -271,6 +327,12 @@ fn parse_attachment_code(token: &str) -> Option<i16> {
 pub struct MLeaderCreateInput {
     pub arrow: Point3,
     pub landing: Point3,
+    /// Extra leader vertices strictly between `arrow` and the landing point
+    /// (`PATH <count> …`): `None` for the legacy four-coordinate form and
+    /// `Some(empty)` when `PATH 2 …` was typed. The created line is
+    /// `[arrow, bends…, dogleg_start]`, so the count includes the first and last
+    /// supplied points.
+    pub bends: Option<Vec<Point3>>,
     /// The annotation text. An empty remainder is **not** a grammar error: it
     /// creates a content-less leader (arrow, leader line and dogleg only).
     pub text: String,
@@ -300,6 +362,10 @@ pub enum MLeaderParseError {
     Invalid,
     /// The `TEXTANGLE`/`ANGLE` option named a value the stored field cannot hold.
     TextAngle(MLeaderTextAngleError),
+    /// `PATH <count>` named a point count outside the creation budget
+    /// `2..=MAX_CREATED_LEADER_VERTICES` (the named `mleader.point_budget`
+    /// refusal; nothing to write).
+    PointBudget(usize),
 }
 
 /// A `TEXTANGLE` token this line cannot store.

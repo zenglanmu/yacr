@@ -34,6 +34,7 @@ pub(crate) fn create_leader(
         CommandPayload::MLeader {
             arrow: p3(0.0, 0.0, 0.0),
             landing: p3(10.0, 2.0, 0.0),
+            bends: None,
             text: text.into(),
             style_name: None,
             dogleg_length: None,

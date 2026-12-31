@@ -8,7 +8,8 @@
 //! `MLeaderStyle` table (decision D), runs the shared creation **option plan**
 //! ([`crate::app_drawing::annot_batch::leader::plan_leader_options`] — the same
 //! one `QLEADER`/`LEADER` use), asks [`MultiLeaderGeometry::created`] for the
-//! definition (one root, one line, two vertices) and inserts one
+//! definition (one root, one line, two vertices in the legacy form; the typed
+//! `PATH <count> …` option adds bends for a multi-vertex line) and inserts one
 //! `AcDbMultiLeader` through the shared create funnel — one transaction, one undo
 //! step, the active layer. A refusal opens no transaction, so the drawing and the
 //! history are untouched.
@@ -32,10 +33,14 @@
 //!   the `TOLERANCE` command uses). All four kinds are stored, drawn and written
 //!   to entity `172` / style `170`; a text-bearing kind is bounded by the shared
 //!   `tool.text_too_long` rule;
-//! * **maximum points** — creation derives exactly
+//! * **maximum points** — the legacy `QLEADER MAXPOINTS` plan is still the
+//!   two-coordinate ceiling
 //!   [`MAX_CREATED_LEADER_POINTS`](crate::app_drawing::annot_batch::leader::MAX_CREATED_LEADER_POINTS)
-//!   vertices, and a higher request is the named `mleader.option_max_points`
-//!   refusal (the payload carries no vertex list);
+//!   (a higher request is the named `mleader.option_max_points` refusal). The
+//!   typed `MLEADER ... PATH <count> <x1> <y1> …` form supplies a multi-vertex
+//!   list (`bends` in the payload, 2..=64 points, named `mleader.point_budget`
+//!   outside it); `LINE` draws the polyline and `SPLINE` a real B-spline with
+//!   degree `min(3, n - 1)` (four vertices = cubic);
 //! * **arrowhead** — the style's arrowhead size draws it; a style that disables the
 //!   arrowhead (size `0`) is refused by name (`mleader.option_arrowhead_off`);
 //! * **dogleg length** — `dogleg_length` overrides the style's landing distance
@@ -76,12 +81,15 @@
 //! record the same writer sets to `3` (see `cad-connector-acadrust`'s multileader
 //! module docs).
 //!
-//! Deliberate subset (see [`crate::CommandId::MLeader`]): the typed line has
-//! exactly two coordinates, so a created leader has two vertices
-//! ([`MAX_CREATED_LEADER_POINTS`]); more leader *lines* come from
-//! `MLEADEREDIT ADD`, which is the AutoCAD path too — the DXF `LEADER_LINE` and
-//! the domain `MLeaderLine` both carry a real vertex list, so the ceiling is an
-//! **input** limit, not a model limit.
+//! Deliberate subset (see [`crate::CommandId::MLeader`]): the legacy typed line
+//! has exactly two coordinates and creates two vertices
+//! ([`MAX_CREATED_LEADER_POINTS`]); the **multi-vertex** form is the typed
+//! `PATH <count> <x1> <y1> … <xcount> <ycount>` option (count 2..=64, the first
+//! point is the arrow, the last the landing point and the points between are
+//! typed bends; `bends` on the payload). A created line's vertices are stored
+//! verbatim in the DXF `LEADER_LINE` vertex list and the domain `MLeaderLine`,
+//! so the 64-point bound is an **input** limit, not a model limit; more leader
+//! *lines* still come from `MLEADEREDIT ADD`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;

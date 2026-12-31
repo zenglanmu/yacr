@@ -60,6 +60,7 @@ pub use brep::{BrepCurve, BrepData, BrepFace, BrepLoop, BrepPlacement, BrepShell
 pub use hatch_entity::*;
 pub use multileader::*;
 pub use multileader_angle::*;
+pub use multileader_create::MAX_CREATED_LEADER_VERTICES;
 pub use pbr::MeshPbr;
 pub use resource::{
     bundled_kind_of_extension, is_valid_bundled_key, BundledKind, UnknownBundledKind,

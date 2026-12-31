@@ -217,6 +217,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
         Ok(MLeaderCreateInput {
             arrow: point(0.0, 0.0),
             landing: point(10.0, 2.0),
+            bends: None,
             text: "Note".into(),
             style: None,
             dogleg_length: None,
@@ -234,6 +235,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
         Ok(MLeaderCreateInput {
             arrow: point(0.0, 0.0),
             landing: point(10.0, 2.0),
+            bends: None,
             text: "two  words ".into(),
             style: None,
             dogleg_length: None,
@@ -269,6 +271,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
         Ok(MLeaderCreateInput {
             arrow: point(0.0, 0.0),
             landing: point(10.0, 2.0),
+            bends: None,
             text: "Note".into(),
             style: None,
             dogleg_length: None,
@@ -405,6 +408,7 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
         Ok(MLeaderCreateInput {
             arrow: point(0.0, 0.0),
             landing: point(10.0, 2.0),
+            bends: None,
             text: String::new(),
             style: None,
             dogleg_length: None,
@@ -435,6 +439,76 @@ pub(crate) fn mleader_argument_is_the_creation_line_with_an_optional_option_pref
         );
     }
 }
+#[test]
+pub(crate) fn mleader_argument_path_takes_a_bounded_multi_vertex_point_list() {
+    // The multi-vertex form: options first, `PATH <count>`, `count` points
+    // (first = arrow, last = landing, the points between them = typed bends) and
+    // the remainder as the annotation text.
+    let parsed = parse_mleader_argument("PATHTYPE SPLINE PATH 4 0 0 3 4 6 4 10 2 Curve text")
+        .expect("the PATH form is admitted");
+    assert_eq!(parsed.arrow, point(0.0, 0.0));
+    assert_eq!(parsed.landing, point(10.0, 2.0));
+    assert_eq!(parsed.bends, Some(vec![point(3.0, 4.0), point(6.0, 4.0)]));
+    assert_eq!(parsed.text, "Curve text");
+    assert_eq!(parsed.path_type, Some(MLeaderPathType::Spline));
+
+    // `PATH 2` is the two-point rule (no bends) and the text may be empty.
+    let two = parse_mleader_argument("PATH 2 0 0 10 2").expect("PATH 2 is admitted");
+    assert_eq!(two.arrow, point(0.0, 0.0));
+    assert_eq!(two.landing, point(10.0, 2.0));
+    assert_eq!(two.bends, Some(Vec::new()));
+    assert_eq!(two.text, "");
+
+    // The legacy four-coordinate form reads exactly four numbers: numeric text
+    // stays text and no bend is invented, so `PATH` does not make the old line
+    // ambiguous.
+    let legacy = parse_mleader_argument("0 0 10 2 20 0 note").expect("legacy numeric text");
+    assert_eq!(legacy.arrow, point(0.0, 0.0));
+    assert_eq!(legacy.landing, point(10.0, 2.0));
+    assert_eq!(legacy.bends, None);
+    assert_eq!(legacy.text, "20 0 note");
+
+    // With `PATH` the count ends the coordinate run, so a numeric text tail is
+    // still only text.
+    let numeric_text =
+        parse_mleader_argument("PATH 3 0 0 5 5 10 2 20 0 note").expect("numeric text tail");
+    assert_eq!(numeric_text.arrow, point(0.0, 0.0));
+    assert_eq!(numeric_text.landing, point(10.0, 2.0));
+    assert_eq!(numeric_text.bends, Some(vec![point(5.0, 5.0)]));
+    assert_eq!(numeric_text.text, "20 0 note");
+
+    // The budget accepts 64 points and refuses 65 (and anything below 2) by
+    // name, before any coordinate is read.
+    let points: String = (0..64).map(|index| format!(" {index} {index}")).collect();
+    let largest = parse_mleader_argument(&format!("PATH 64{points}")).expect("64 points");
+    assert_eq!(largest.bends.expect("bends").len(), 62);
+    assert_eq!(
+        parse_mleader_argument("PATH 65 0 0 10 2"),
+        Err(MLeaderParseError::PointBudget(65))
+    );
+    assert_eq!(
+        parse_mleader_argument("PATH 1 0 0"),
+        Err(MLeaderParseError::PointBudget(1))
+    );
+    assert_eq!(
+        parse_mleader_argument("PATH 0 0 0"),
+        Err(MLeaderParseError::PointBudget(0))
+    );
+    for refused in [
+        "PATH",
+        "PATH x 0 0 10 2",
+        "PATH 2 0 0 10",
+        "PATH 2 0 0 10 x",
+        "PATH 3 0 0 1 1",
+    ] {
+        assert_eq!(
+            parse_mleader_argument(refused),
+            Err(MLeaderParseError::Invalid),
+            "{refused}"
+        );
+    }
+}
+
 #[test]
 pub(crate) fn tolerance_argument_is_a_corner_and_the_text_remainder() {
     assert_eq!(

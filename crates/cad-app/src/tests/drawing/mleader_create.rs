@@ -20,6 +20,7 @@ use cad_domain::MLeaderStyleId;
 mod a_created_multileader_refuses_scale_mirror_and_n;
 mod create_mleader_honours_a_spline_style_as_the_lea;
 mod mleader_app;
+mod multi_vertex_creation;
 pub(crate) use a_created_multileader_refuses_scale_mirror_and_n::{
     a_created_multileader_exports_as_a_real_multileader_and_reimports,
     a_created_multileader_refuses_scale_mirror_and_non_uniform_transforms,

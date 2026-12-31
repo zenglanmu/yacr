@@ -1,10 +1,12 @@
 //! The MULTILEADER **creation** path: the two-vertex definition ADR 0019
 //! decision F.2 derives from a captured arrow position, a landing point and the
-//! annotation text, plus the modelled creation options.
+//! annotation text, plus the modelled creation options. The multi-vertex form
+//! ([`MultiLeaderGeometry::created_with_vertices`]) feeds the same single
+//! derivation with extra typed bends between the arrow and the landing point.
 //!
 //! Split out of `multileader.rs` for the code-size gate. The rule itself is
-//! unchanged: one root, one line, two vertices, and the display derived by the
-//! single [`MultiLeaderGeometry::new`] builder — this module adds **no** second
+//! unchanged: one root, one line and the display derived by the single
+//! [`MultiLeaderGeometry::new`] builder — this module adds **no** second
 //! derivation.
 
 use crate::dimension_synthesis::{is_finite_point, sub};
@@ -15,6 +17,18 @@ use crate::multileader::{
     CREATED_TEXT_ATTACHMENT_POINT,
 };
 use crate::{CadError, CadResult, Point3};
+
+/// The largest number of leader vertices a **typed creation** may supply.
+///
+/// This is an input budget, not a model limit: DXF `LEADER_LINE` and the stored
+/// [`MLeaderLine`] both carry an arbitrary vertex list (import/export round-trip
+/// it, and `MLEADEREDIT PATHTYPE SPLINE` accepts up to
+/// [`MAX_SPLINE_LEADER_POINTS`](crate::MAX_SPLINE_LEADER_POINTS) vertices). The
+/// typed `MLEADER ... PATH <count> ...` creation line is bounded so a single
+/// command cannot build an unbounded display path; a count outside
+/// `2..=MAX_CREATED_LEADER_VERTICES` is the named `mleader.point_budget`
+/// refusal and writes nothing.
+pub const MAX_CREATED_LEADER_VERTICES: usize = 64;
 
 impl MultiLeaderGeometry {
     /// Build a multileader from a **creation** capture: the arrow position, the
@@ -149,15 +163,74 @@ impl MultiLeaderGeometry {
         content: MLeaderCreateContent,
         options: MLeaderCreateOptions,
     ) -> CadResult<Self> {
-        if !is_finite_point(arrow) || !is_finite_point(landing) {
+        Self::created_with_vertices(
+            style,
+            style_name,
+            style_left_attachment,
+            &[arrow, landing],
+            content,
+            options,
+        )
+    }
+
+    /// [`Self::created_with_content`] with an explicit **vertex list** (the
+    /// multi-vertex creation path).
+    ///
+    /// `vertices` is the captured leader run: the first point is the arrow, the
+    /// last is the landing/content connection point and the points between them
+    /// are extra bends. The resulting line is
+    /// `[arrow, bends…, dogleg_start]` where `dogleg_start` is derived from the
+    /// landing point and the dogleg length exactly as the two-point rule does,
+    /// so the last supplied point is still the landing point (never a leader
+    /// vertex) and the derived dogleg is unchanged. Supplying exactly two points
+    /// is byte-for-byte the pre-existing [`Self::created_with_content`] rule
+    /// (`created_with_content` delegates here with `&[arrow, landing]`).
+    ///
+    /// Extra refusals beyond the two-point rule, all named and writing nothing:
+    ///
+    /// * `mleader.point_budget` — the vertex list is shorter than 2 or longer
+    ///   than [`MAX_CREATED_LEADER_VERTICES`];
+    /// * `mleader.points_not_finite` — any supplied vertex is non-finite;
+    /// * `mleader.plane` — the vertices are not all on one `+Z` plane;
+    /// * `mleader.leader_degenerate` — two **consecutive** path vertices
+    ///   (including the derived dogleg start) coincide. Collinear vertices are
+    ///   deliberately allowed for both path types: a straight leader may run
+    ///   through collinear points and a spline through collinear control points
+    ///   is still the exact straight curve, so collinearity is not a defect.
+    pub fn created_with_vertices(
+        style: MLeaderStyleValues,
+        style_name: String,
+        style_left_attachment: i16,
+        vertices: &[Point3],
+        content: MLeaderCreateContent,
+        options: MLeaderCreateOptions,
+    ) -> CadResult<Self> {
+        if vertices.len() < 2 || vertices.len() > MAX_CREATED_LEADER_VERTICES {
+            return Err(CadError::InvalidInput(format!(
+                "mleader.point_budget: a created leader takes between 2 and \
+                 {MAX_CREATED_LEADER_VERTICES} leader points (the arrow, the optional typed bends \
+                 and the landing point), got {}",
+                vertices.len()
+            )));
+        }
+        let arrow = vertices[0];
+        let landing = *vertices
+            .last()
+            .expect("a vertex list of at least two points");
+        let bends = &vertices[1..vertices.len() - 1];
+        if !vertices.iter().all(|point| is_finite_point(*point)) {
             return Err(CadError::InvalidInput(
-                "mleader.points_not_finite: the arrow and landing points must be finite".into(),
+                "mleader.points_not_finite: every leader vertex (arrow, bends and landing) must \
+                 be finite"
+                    .into(),
             ));
         }
-        let z_tolerance = 1e-9 * (1.0 + arrow.z.abs() + landing.z.abs());
-        if (landing.z - arrow.z).abs() > z_tolerance {
+        if vertices
+            .iter()
+            .any(|point| (point.z - arrow.z).abs() > 1e-9 * (1.0 + arrow.z.abs() + point.z.abs()))
+        {
             return Err(CadError::InvalidInput(
-                "mleader.plane: the arrow and landing points must lie in one +Z plane".into(),
+                "mleader.plane: every leader vertex must lie in one +Z plane".into(),
             ));
         }
         // An empty text is a real AutoCAD case: the leader keeps its arrow, line
@@ -336,12 +409,33 @@ impl MultiLeaderGeometry {
                  position than the style dogleg length {dogleg_length}, got {span}"
             )));
         }
-        if length3(sub(arrow, dogleg_start)) <= 1e-12 {
-            return Err(CadError::InvalidInput(
-                "mleader.leader_degenerate: the arrow position and the derived dogleg start \
-                 coincide"
-                    .into(),
-            ));
+        // The path vertices: the arrow, the typed bends and the derived dogleg
+        // start. For the legacy two-point rule this is `[arrow, dogleg_start]`
+        // and the refusal is the pre-existing one; with bends, every consecutive
+        // pair (including the first arrow→bend and the last bend→dogleg-start
+        // pair) must have positive length so no zero-length segment is stored.
+        let mut line_points: Vec<Point3> = Vec::with_capacity(vertices.len());
+        line_points.push(arrow);
+        line_points.extend_from_slice(bends);
+        line_points.push(dogleg_start);
+        if bends.is_empty() {
+            if length3(sub(arrow, dogleg_start)) <= 1e-12 {
+                return Err(CadError::InvalidInput(
+                    "mleader.leader_degenerate: the arrow position and the derived dogleg start \
+                     coincide"
+                        .into(),
+                ));
+            }
+        } else {
+            for (index, pair) in line_points.windows(2).enumerate() {
+                if length3(sub(pair[0], pair[1])) <= 1e-12 {
+                    return Err(CadError::InvalidInput(format!(
+                        "mleader.leader_degenerate: leader vertices {index} and {} coincide \
+                         (consecutive path vertices must differ); nothing was written",
+                        index + 1
+                    )));
+                }
+            }
         }
         // The text angle type: the option's mode when set, the style's otherwise.
         // The entity value only needs the `0x2000` override bit when it actually
@@ -388,7 +482,7 @@ impl MultiLeaderGeometry {
             lines: vec![MLeaderLine {
                 root_index: 0,
                 index: 0,
-                points: vec![arrow, dogleg_start],
+                points: line_points,
                 path_type,
                 // The arrowhead override is the one per-line flag creation sets:
                 // `ARROW OFF` pins size `0` on the line so a reload reads it from

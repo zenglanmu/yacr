@@ -294,6 +294,7 @@ impl HostController {
                 crate::CommandPayload::MLeader {
                     arrow,
                     landing,
+                    bends: None,
                     text,
                     style_name: None,
                     dogleg_length: None,

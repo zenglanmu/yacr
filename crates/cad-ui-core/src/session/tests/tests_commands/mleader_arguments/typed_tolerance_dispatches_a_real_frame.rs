@@ -37,6 +37,83 @@ pub(crate) fn typed_tolerance_dispatches_a_real_frame() {
     assert_eq!(texts.len(), 2, "one TEXT per compartment");
 }
 #[test]
+pub(crate) fn typed_mleader_path_creates_multi_vertex_line_and_spline_leaders() {
+    let session = fresh_session();
+    session
+        .command("MLEADER PATHTYPE LINE PATH 4 0 0 3 4 6 4 10 2 Line note")
+        .expect("the typed PATH LINE leader creates");
+    session
+        .command("MLEADER PATHTYPE SPLINE PATH 4 -20 0 -17 4 -14 4 -10 2 Spline note")
+        .expect("the typed PATH SPLINE leader creates");
+    let controller = session.core.controller.borrow();
+    let drawing = controller.drawing().expect("a drawing is open");
+    let leaders: Vec<_> = drawing
+        .model_space()
+        .into_iter()
+        .filter_map(|entity| match &entity.geometry {
+            SemanticGeometry::MultiLeader(leader) => Some(leader.as_ref()),
+            _ => None,
+        })
+        .collect();
+    let line = leaders
+        .iter()
+        .find(|leader| leader.text().string == "Line note")
+        .expect("the typed multi-vertex LINE leader");
+    assert_eq!(line.lines()[0].points.len(), 4);
+    assert_eq!(
+        line.lines()[0].path_type,
+        MLeaderPathType::StraightLineSegments
+    );
+    assert_eq!(line.lines()[0].points[0], point(0.0, 0.0));
+    assert_eq!(line.lines()[0].points[1], point(3.0, 4.0));
+    assert_eq!(line.lines()[0].points[2], point(6.0, 4.0));
+    assert!(
+        line.lines()[0].points[3].x < 10.0 && line.lines()[0].points[3].x > 0.0,
+        "the last vertex is the derived dogleg start, not the landing point: {:?}",
+        line.lines()[0].points[3]
+    );
+    assert!((line.lines()[0].points[3].y - 2.0).abs() < 1e-9);
+    assert!(line.display().iter().any(|child| matches!(
+        child,
+        SemanticGeometry::Polyline { points, .. } if points.len() == 4
+    )));
+
+    let spline = leaders
+        .iter()
+        .find(|leader| leader.text().string == "Spline note")
+        .expect("the typed multi-vertex SPLINE leader");
+    assert_eq!(spline.lines()[0].points.len(), 4);
+    assert_eq!(spline.lines()[0].path_type, MLeaderPathType::Spline);
+    assert!(
+        spline.display().iter().any(|child| matches!(
+            child,
+            SemanticGeometry::Spline {
+                degree: 3,
+                control_points,
+                ..
+            } if control_points == &spline.lines()[0].points
+        )),
+        "four vertices build a cubic spline through them: {:?}",
+        spline.display()
+    );
+
+    // A count outside the creation budget is the host's named refusal and
+    // writes nothing.
+    let revision = drawing.revision();
+    drop(controller);
+    let error = session
+        .command("MLEADER PATH 65 0 0 10 2")
+        .expect_err("65 leader points exceed the creation budget");
+    assert!(error.contains("mleader.point_budget"), "{error}");
+    let controller = session.core.controller.borrow();
+    assert_eq!(
+        controller.drawing().expect("a drawing is open").revision(),
+        revision,
+        "the budget refusal wrote nothing"
+    );
+}
+
+#[test]
 pub(crate) fn typed_mleader_content_selects_the_tolerance_kind_and_refuses_an_unknown_block() {
     let session = fresh_session();
     session

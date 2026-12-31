@@ -40,7 +40,7 @@ use cad_app::{
     MLeaderEditAction, MLeaderEditCommand, MLeaderLineOverrideField, MlEditCommand, MlEditMode,
     ToleranceCommand,
 };
-use cad_domain::{MLeaderPathType, MLeaderTextAngle, Point3};
+use cad_domain::{MLeaderPathType, MLeaderTextAngle, Point3, MAX_CREATED_LEADER_VERTICES};
 
 use super::arguments::{parse_positive_decimal, parse_signed_decimal};
 include!("mledit_selector.rs");

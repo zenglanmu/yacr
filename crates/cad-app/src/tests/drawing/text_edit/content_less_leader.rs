@@ -83,6 +83,7 @@ pub(crate) fn textedit_on_a_multileader_writes_one_transaction_and_a_consistent_
         CommandPayload::MLeader {
             arrow: p3(0.0, 0.0, 0.0),
             landing: p3(10.0, 2.0, 0.0),
+            bends: None,
             text: "OLD".into(),
             style_name: None,
             dogleg_length: None,

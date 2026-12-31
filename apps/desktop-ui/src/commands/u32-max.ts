@@ -383,7 +383,7 @@ function isMleaderArgument(argument: string): boolean {
     const wordPart = firstToken(rest);
     if (!wordPart) return false;
     const word = wordPart.token.toUpperCase();
-    if (!['TEXTANGLE', 'ANGLE', 'STYLE', 'DOGLEG', 'DOGLEGANGLE', 'CONTENT', 'PATHTYPE', 'ATTACH'].includes(word)) break;
+    if (!['TEXTANGLE', 'ANGLE', 'STYLE', 'DOGLEG', 'DOGLEGANGLE', 'CONTENT', 'PATHTYPE', 'ATTACH', 'PATH'].includes(word)) break;
     const valuePart = firstToken(wordPart.rest);
     if (!valuePart) return false;
     if (word === 'TEXTANGLE' || word === 'ANGLE') {
@@ -424,6 +424,24 @@ function isMleaderArgument(argument: string): boolean {
       const path = valuePart.token.toUpperCase();
       if (path !== 'LINE' && path !== 'SPLINE') return false;
       rest = valuePart.rest;
+    } else if (word === 'PATH') {
+      // `PATH <count> <x1> <y1> … <xcount> <ycount>` mirrors the host's
+      // multi-vertex creation form: a plain non-negative integer count bounded
+      // by the creation budget (2..=64), then exactly `2*count` signed decimals;
+      // the rest is the annotation text (free form). `PATH` ends the option
+      // prefix, exactly like the coordinate run of the legacy form.
+      if (!/^[0-9]+$/.test(valuePart.token)) return false;
+      const count = Number(valuePart.token);
+      if (count < 2 || count > 64) return false;
+      rest = valuePart.rest;
+      for (let index = 0; index < count; index += 1) {
+        const x = firstToken(rest);
+        if (!x || !isSignedDecimal(x.token)) return false;
+        const y = firstToken(x.rest);
+        if (!y || !isSignedDecimal(y.token)) return false;
+        rest = y.rest;
+      }
+      return true;
     } else {
       if (seen.attachment) return false;
       seen.attachment = true;
