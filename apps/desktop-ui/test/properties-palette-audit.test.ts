@@ -641,9 +641,23 @@ test('both components add no CJK/product copy, no new catalog keys, no direct I/
       assert.ok(catalog[key].trim().length > 0, `${locale} ${key} is not empty`);
     }
   }
-  // The palette adds no vendor-specific edit namespace of its own.
-  const dynamicKeys = [...keys].filter(key => key.includes('vendor') || key.includes('autodesk'));
+  // The palette adds no vendor-specific edit namespace of its own. The three
+  // existing read-only vendor row labels owned by `property-labels.ts` are
+  // catalog assets, not new edit keys; every other vendor/autodesk key stays
+  // forbidden, including any `*.vendor.*` / `*.autodesk.*` edit namespace.
+  const EXISTING_VENDOR_ROW_KEYS = new Set([
+    'properties.row.vendor_derived',
+    'properties.row.vendor_primitives',
+    'properties.row.vendor_revision',
+  ]);
+  const vendorKeys = [...keys].filter(key => key.includes('vendor'));
+  assert.deepEqual([...vendorKeys].sort(), [...EXISTING_VENDOR_ROW_KEYS].sort());
+  const dynamicKeys = [...keys].filter(key =>
+    !EXISTING_VENDOR_ROW_KEYS.has(key)
+    && (key.includes('vendor') || key.includes('autodesk')));
   assert.deepEqual(dynamicKeys, []);
+  const editNamespaceKeys = [...keys].filter(key => /(?:^|\.)(?:vendor|autodesk)\./.test(key));
+  assert.deepEqual(editNamespaceKeys, []);
 });
 
 test('pure models tolerate absent inputs and the palette exposes the current-property boundary copy', async () => {
