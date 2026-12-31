@@ -148,8 +148,9 @@ test('the two glyphs exist, are dedicated, and stay apart from the shipped set',
   assert.equal(new Set(used).size, used.length, 'the two new tools must be visually distinguishable');
 
   // Both glyphs are drawn in the family's 24px / 1.6px stroke language: the shared
-  // <Icon> component owns the stroke width, and a glyph that hard-coded its own
-  // width or fill would drift from its neighbours.
+  // <Icon> component owns the default stroke width, while the dimension glyphs
+  // carry their own explicit blue/orange palette like the other colored chrome
+  // icons. They still draw only the dimension strokes.
   // Read the shared wrapper from its own definition: glyph entries in `P` may
   // legitimately carry a per-element width (the BIM color set does), so the
   // first width in the file is not necessarily the wrapper's.
@@ -164,7 +165,9 @@ test('the two glyphs exist, are dedicated, and stay apart from the shipped set',
   ]) {
     const body = map[1].match(new RegExp(`\\n\\s*${glyph}:\\s*(<><[\\s\\S]*?</>),`));
     assert.ok(body, `expected a ${glyph} glyph`);
-    assert.doesNotMatch(body[1], /stroke-width|fill=|stroke="/, `${id} must inherit the shared stroke language`);
+    assert.equal(body[1].includes('currentColor'), false, `${id} must not inherit text color`);
+    assert.match(body[1], /stroke="#[0-9a-fA-F]{6}"/, `${id} sets explicit stroke colors`);
+    assert.ok(new Set(body[1].match(/#[0-9a-fA-F]{6}/g) ?? []).size >= 2, `${id} uses a multi-color palette`);
     // Only strokes: no circled point or boxed target, which would read as a
     // radial/hatch glyph instead of a dimension row.
     assert.doesNotMatch(body[1], /<circle|<rect|<ellipse/, `${id} must draw dimension strokes only`);

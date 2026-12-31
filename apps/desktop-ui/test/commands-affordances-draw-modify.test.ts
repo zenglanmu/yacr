@@ -239,9 +239,10 @@ test('MATCHPROP sits with the selection-acting modify commands and needs a sourc
     assert.ok(neighbour, `expected the ${other} glyph`);
     assert.notEqual(glyph[1], neighbour[1], `${id} must not reuse the ${other} glyph`);
   }
-  // The one filled shape in the set is the paint the brush carries; the bristle
-  // face it fills is what keeps the glyph legible at the ribbon's 16px.
-  assert.match(glyph[1], /fill="currentColor"/, 'the bristle face is filled');
+  // The one filled shape in the brush is the paint it carries; the bristle face
+  // keeps an explicit color so the glyph stays legible at the ribbon's 16px and
+  // never inherits the surrounding text color.
+  assert.match(glyph[1], /fill="#[0-9a-fA-F]{6}"/, 'the bristle face is filled with an explicit color');
 
   // Router admission is the single enable gate, and the vocabulary alone is not
   // enough: MATCHPROP reads the current selection, so the selection requirement
@@ -287,5 +288,4 @@ test('MATCHPROP sits with the selection-acting modify commands and needs a sourc
   // host answers at run time (`draw.error.selection_required`).
   assert.equal(admitCommandText('ERASE', { status: selection(0) }).kind, 'admitted');
 });
-
 

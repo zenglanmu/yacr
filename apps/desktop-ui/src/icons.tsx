@@ -1,354 +1,260 @@
-// Inline line-icon set for the desktop chrome. One component, one name map, so
-// every region renders icons the same way (24px grid, 1.6px currentColor
-// strokes) and a new region only needs a name.
+// Inline color-icon set for the desktop chrome. One component, one name map,
+// so every region renders icons the same way (24px grid, 1.6px strokes, and an
+// explicit light/dark palette per glyph). The color vocabulary follows the tool
+// families: blue for file/view, teal and green for modify/snap, amber and orange
+// for dimensions and highlights, red for destructive actions, purple for
+// annotation and grey for neutral chrome. Every paint is written on the element
+// (or a wrapping group); no glyph falls back to `currentColor`, and nothing
+// loads an external image or raster art.
 import React from 'react';
 import type { ReactNode, SVGProps } from 'react';
 
-// Axonometric cube: the 3D vocabulary the `view` glyph already used, shared with
-// the isometric standard view (the one view that shows volume instead of a face).
-const CUBE = <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" /></>;
-
-// Standard-view family: one motif — the view plane with a sight line entering it
-// from the side the camera looks from. The seven glyphs differ only in direction,
-// so the direction has to carry the whole silhouette at the ribbon's 16px small
-// icon size. Each shaft starts at the canvas edge and stops short of the plane,
-// and ends in the same 70° chevron: at 16px the opening stays wide enough to read
-// as two strokes, where a narrow (50°) head collapses into a filled triangle and
-// a 3–4px axis-aligned tick has no direction at all. `front`/`back` use a 45°
-// shaft into the plane's lower-left / upper-right corner — where the cube's front
-// face sits in the axonometric glyph — and their chevron is rotated with the
-// shaft *and* splayed, so it never lines up with the plane's own edges (the old
-// floating "L" tick did exactly that, which is why `front` read as `left`).
-const VIEW_PLANE = <rect x="7.5" y="7.5" width="9" height="9" rx="1" />;
-
 const P = {
-  app: <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" /><path d="M12 7.6l4 2.3v4.6l-4 2.3-4-2.3V9.9z" /></>,
-  new: <><path d="M6 3h7l5 5v13H6z" /><path d="M13 3v5h5M12 12v6M9 15h6" /></>,
-  open: <><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M3 11h18" /></>,
-  save: <><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v6h7V3" /><path d="M8 21v-7h8v7" /></>,
+  app: <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M12 7.6l4 2.3v4.6l-4 2.3-4-2.3V9.9z" fill="#e8dcc8" stroke="#7a4a24" /></>,
+  new: <><path d="M6 3h7l5 5v13H6z" fill="#eef3f7" stroke="#4a6e91" /><path d="M13 3v5h5" fill="none" stroke="#3f6fa8" /><path d="M12 12v6M9 15h6" fill="none" stroke="#3e8e5a" strokeWidth="1.7" /></>,
+  open: <><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#e8dcc8" stroke="#7a4a24" /><path d="M3 11h18" fill="none" stroke="#3f6fa8" /></>,
+  save: <><path d="M5 3h11l3 3v15H5z" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M8 3v6h7V3" fill="none" stroke="#4a6e91" /><path d="M8 21v-7h8v7" fill="#fff8dd" stroke="#8a6208" /></>,
   // Export writes a copy in another format, so it is a tray with the drawing
   // leaving it — deliberately not a second `save` glyph beside SAVE.
-  export: <><path d="M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14" /><path d="M12 14V3.5" /><path d="M7.5 8 12 3.5 16.5 8" /></>,
-  undo: <><path d="M4 12h11a5 5 0 0 1 0 10h-4" /><path d="M9 7l-5 5 5 5" /></>,
-  redo: <><path d="M20 12H9a5 5 0 0 0 0 10h4" /><path d="M15 7l5 5-5 5" /></>,
-  fit: <><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" /><rect x="8.5" y="8.5" width="7" height="7" /></>,
-  zoomIn: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.4-4.4M11 8.5v5M8.5 11h5" /></>,
-  zoomOut: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.4-4.4M8.5 11h5" /></>,
-  zoomWindow: <><rect x="4" y="4" width="10" height="8" /><circle cx="15" cy="15" r="4.5" /><path d="M20 20l-3-3" /></>,
+  export: <><path d="M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14" fill="#eef3f7" stroke="#4a6e91" /><path d="M12 14V3.5" fill="none" stroke="#d9822b" strokeWidth="1.8" /><path d="M7.5 8 12 3.5 16.5 8" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  undo: <><path d="M4 12h11a5 5 0 0 1 0 10h-4" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M9 7l-5 5 5 5" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  redo: <><path d="M20 12H9a5 5 0 0 0 0 10h4" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M15 7l5 5-5 5" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  fit: <><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="#2f8f9d" strokeWidth="1.7" /><rect x="8.5" y="8.5" width="7" height="7" rx=".6" fill="#e8dcc8" stroke="#d9822b" /></>,
+  zoomIn: <><circle cx="11" cy="11" r="6" fill="#d6ecf8" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20 20l-4.4-4.4" fill="none" stroke="#7a4a24" strokeWidth="2.2" /><path d="M11 8.5v5M8.5 11h5" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  zoomOut: <><circle cx="11" cy="11" r="6" fill="#d6ecf8" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20 20l-4.4-4.4" fill="none" stroke="#7a4a24" strokeWidth="2.2" /><path d="M8.5 11h5" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  zoomWindow: <><rect x="4" y="4" width="10" height="8" rx=".8" fill="#e8dcc8" stroke="#7a4a24" /><circle cx="15" cy="15" r="4.5" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M20 20l-3-3" fill="none" stroke="#7a4a24" strokeWidth="2" /></>,
   // Previous view: the zoom family's lens with a left chevron inside it — the
   // same lens stroke as `zoomIn`/`zoomOut`, so the three read as one set and the
   // mark says "one view back" without borrowing the edit `undo` glyph.
-  zoomPrevious: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.4-4.4M13.3 8.6 10.9 11l2.4 2.4" /></>,
-  pan: <><path d="M12 3v18M3 12h18" /><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></>,
-  orbit: <><circle cx="12" cy="12" r="8" /><ellipse cx="12" cy="12" rx="8" ry="3.4" /><path d="M12 4v16" /></>,
-  view: CUBE,
-  // Standard views (View tab). Each draws the same view plane with the sight
-  // line of the direction it looks from: down (top), up (bottom), right (left
-  // view), left (right view), into the plane from the lower-left (front) and from
-  // the upper-right (back) — the corners the axonometric cube's front face sits
-  // between. The isometric view keeps the cube, because it is the only one that is
-  // not a face-on projection.
-  viewTop: <>{VIEW_PLANE}<path d="M12 1.2v4.6" /><path d="M10.8 3.7 12 5.8 13.2 3.7" /></>,
-  viewBottom: <>{VIEW_PLANE}<path d="M12 22.8v-4.6" /><path d="M10.8 20.3 12 18.2 13.2 20.3" /></>,
-  viewFront: <>{VIEW_PLANE}<path d="M1.4 22.6 6.3 17.7" /><path d="M3.7 18.2 6.3 17.7 5.9 20.3" /></>,
-  viewBack: <>{VIEW_PLANE}<path d="M22.6 1.4 17.7 6.3" /><path d="M20.3 5.8 17.7 6.3 18.1 3.7" /></>,
-  viewLeft: <>{VIEW_PLANE}<path d="M1.2 12h4.6" /><path d="M3.7 10.8 5.8 12 3.7 13.2" /></>,
-  viewRight: <>{VIEW_PLANE}<path d="M22.8 12h-4.6" /><path d="M20.3 10.8 18.2 12 20.3 13.2" /></>,
-  viewIsometric: CUBE,
-  grid: <><rect x="4" y="4" width="16" height="16" /><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16" /></>,
-  axes: <><path d="M6 18V6M6 18h12" /><path d="M6 6l-2.2 2.2M6 6l2.2 2.2M18 18l-2.2-2.2M18 18l-2.2 2.2" /></>,
-  snap: <><path d="M12 3v6M12 15v6M3 12h6M15 12h6" /><rect x="9" y="9" width="6" height="6" /></>,
-  line: <><circle cx="5" cy="19" r="2" /><circle cx="19" cy="5" r="2" /><path d="M6.6 17.4 17.4 6.6" /></>,
-  // Construction captures (XLINE / RAY). Both keep `line`'s diagonal and the same
-  // 1.6px stroke, so the three read as one family, and each changes exactly one
-  // thing so the triplet stays distinguishable at the 16px small-button size
-  // (checked by rasterising the three at 16px):
-  //
-  //   * `xline` — a solid shaft with a perpendicular tick across **each** end:
-  //     the two ticks mark where the captured span stops, which is what the
-  //     command really draws (a bounded segment, never an unbounded construction
-  //     line). A dashed shaft was tried and rejected: at 16px its dashes and the
-  //     two capture dots merged into beads.
-  //   * `ray` — one origin dot and a direction chevron at the far end: one
-  //     origin, one direction, like the `line` glyph with the near dot kept and
-  //     the far dot replaced by the direction mark. The chevron opens wide (+/-35°
-  //     off the shaft) so it survives 16px; nothing in it implies an unbounded
-  //     ray, and the copy states the span is clipped to the model bounds.
-  xline: <><path d="M4.4 19.6 19.6 4.4" /><path d="M2.4 17.6 6.4 21.6M17.6 2.4 21.6 6.4" /></>,
-  ray: <><circle cx="5" cy="19" r="2" /><path d="M6.8 17.2 20.6 3.4" /><path d="M20.6 3.4 15.9 4.3M20.6 3.4 19.7 8.1" /></>,
-  circle: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="1" /></>,
-  arc: <><path d="M4 18A14 14 0 0 1 20 18" /><circle cx="4" cy="18" r="1.4" /><circle cx="20" cy="18" r="1.4" /></>,
-  move: <><path d="M12 3v18M3 12h18" /><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></>,
-  // Push/Pull: a face lifted off its body, with the outward arrow the reference
-  // icon uses. Distinct from `move` (a four-way translation) and `offset` (a
-  // parallel curve), because this tool changes the body's volume.
-  pushPull: <><path d="M4 10 12 6l8 4-8 4z" /><path d="M4 10v7l8 4 8-4v-7" /><path d="M12 6V1.5" /><path d="M9 4l3-2.5L15 4" /></>,
-  copy: <><rect x="8" y="8" width="12" height="12" rx="1" /><path d="M4 16V4h12" /></>,
-  trim: <><circle cx="6" cy="7" r="2.2" /><circle cx="6" cy="17" r="2.2" /><path d="M8 8.4 20 18M8 15.6 20 6" /></>,
-  extend: <><path d="M4 12h9" /><path d="M10.5 9 13.5 12l-3 3" /><path d="M20 5v14" /></>,
-  rotate: <><path d="M20 12a8 8 0 1 1-2.4-5.7" /><path d="M20 4v4h-4" /></>,
-  scale: <><path d="M4 20V9h11" /><path d="M15 4h5v5" /><path d="M4.5 19.5 20 4" /></>,
-  mirror: <><path d="M12 3v18" strokeDasharray="3 3" /><path d="M9 6 4 12l5 6z" /><path d="M15 6l5 6-5 6z" /></>,
-  offset: <><path d="M4 17a13 13 0 0 1 16 0" /><path d="M8 17a9 9 0 0 1 8 0" /></>,
-  chamfer: <><path d="M4 20V10" /><path d="M10 4h10" /><path d="M4 10 10 4" /></>,
-  fillet: <><path d="M4 20V10" /><path d="M10 4h10" /><path d="M4 10a6 6 0 0 1 6-6" /></>,
-  arrayrect: <><rect x="3.5" y="3.5" width="6" height="6" /><rect x="14.5" y="3.5" width="6" height="6" /><rect x="3.5" y="14.5" width="6" height="6" /><rect x="14.5" y="14.5" width="6" height="6" /></>,
-  arraypolar: <><circle cx="12" cy="12" r="2" /><circle cx="12" cy="3.5" r="1.6" /><circle cx="19.4" cy="16" r="1.6" /><circle cx="4.6" cy="16" r="1.6" /><path d="M12 5.1V10M18 15.2l-4.4-1.7M6 15.2l4.4-1.7" /></>,
-  align: <><circle cx="4.5" cy="18" r="1.7" /><circle cx="10.5" cy="18" r="1.7" /><circle cx="13.5" cy="6" r="1.7" /><circle cx="19.5" cy="6" r="1.7" /><path d="M4.5 18 13.5 6M10.5 18 19.5 6" /></>,
-  stretch: <><rect x="3.5" y="8" width="6" height="8" /><rect x="14.5" y="8" width="6" height="8" strokeDasharray="2 2" /><path d="M10 12h4M12.5 10l2 2-2 2" /></>,
-  erase: <><path d="M9 20.5H6.9l-3.3-3.3a1.8 1.8 0 0 1 0-2.5l8.9-8.9a1.8 1.8 0 0 1 2.5 0l3.3 3.3a1.8 1.8 0 0 1 0 2.5L11.5 20.5z" /><path d="M7.2 13.8 12.2 18.8" /><path d="M4 20.5h16" /></>,
-  explode: <><circle cx="12" cy="12" r="2" /><path d="M12 6.5V3M12 21v-3.5M6.5 12H3M21 12h-3.5M8.1 8.1 5.6 5.6M18.4 18.4l-2.5-2.5M15.9 8.1l2.5-2.5M8.1 15.9l-2.5 2.5" /></>,
-  // Match properties: a paint brush, AutoCAD's own metaphor for MATCHPROP — the
-  // command "paints" one object's display properties onto the others. Two
-  // decisions, both checked by rasterising at 16 and 18 px:
-  //
-  //  * ONE closed outline for the whole brush, the way `pencil` draws body + nib
-  //    as a single object. A separate head (a stroked closed shape at the end of
-  //    a stick) collapses into a "loop on a stick" — it read as a lollipop, a key
-  //    and a magnifier at 16 px, not as a brush.
-  //  * The bristle face is the set's **only** filled shape: it is the paint the
-  //    brush carries. Stroked, the wide flat face the brush is recognised by
-  //    disappeared; filled, the glyph keeps a solid wide foot at the ribbon's
-  //    16 px small size.
-  //
-  // The flare (a narrow handle opening to a flat face more than twice its width)
-  // is what keeps it apart from `pencil` (uniform body, pointed nib) and from
-  // `erase` (a rubber block sitting on a baseline), and it carries no dimension
-  // line, tick or arrowhead, so it cannot read as one of the dimension glyphs. It
-  // spans the same 3–21 box as its neighbours so a row of small buttons keeps one
-  // optical size.
-  matchprop: <><path d="M17.2 3.5 20.5 6.8 13.8 13.5 10.1 20.5 3.5 13.9 10.5 10.2z" /><path d="M5.5 11.8 3.5 13.9 10.1 20.5 12.2 18.5z" fill="currentColor" /></>,
-  distance: <><path d="M4 8v8M20 8v8M4 12h16" /><path d="M7 9 4 12l3 3M17 9l3 3-3 3" /></>,
+  zoomPrevious: <><circle cx="11" cy="11" r="6" fill="#d6ecf8" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20 20l-4.4-4.4" fill="none" stroke="#7a4a24" strokeWidth="2.2" /><path d="M13.3 8.6 10.9 11l2.4 2.4" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  pan: <><path d="M12 3v18M3 12h18" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  orbit: <><circle cx="12" cy="12" r="8" fill="#d6ecf8" stroke="#3f6fa8" /><ellipse cx="12" cy="12" rx="8" ry="3.4" fill="none" stroke="#d9822b" /><path d="M12 4v16" fill="none" stroke="#6b5ba6" /></>,
+  // The generic view cube and the isometric standard view share the axonometric
+  // motif; the isometric glyph keeps the three visible faces distinct so the
+  // standard view still reads as volume rather than a face-on plane.
+  view: <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" fill="none" stroke="#7f9ab3" /></>,
+  // Standard-view family: one motif — the view plane with a sight line entering
+  // it from the side the camera looks from. The seven glyphs differ only in
+  // direction, so the direction has to carry the whole silhouette at the
+  // ribbon's 16px small icon size. Blue shafts and orange chevrons keep the
+  // opening readable at 16px; front/back use the 45-degree corners.
+  viewTop: <><rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><path d="M12 1.2v4.6" fill="none" stroke="#3f6fa8" strokeWidth="1.6" /><path d="M10.8 3.7 12 5.8 13.2 3.7" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  viewBottom: <><rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><path d="M12 22.8v-4.6" fill="none" stroke="#3f6fa8" strokeWidth="1.6" /><path d="M10.8 20.3 12 18.2 13.2 20.3" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  viewFront: <><rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><path d="M1.4 22.6 6.3 17.7" fill="none" stroke="#3f6fa8" strokeWidth="1.6" /><path d="M3.7 18.2 6.3 17.7 5.9 20.3" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  viewBack: <><rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><path d="M22.6 1.4 17.7 6.3" fill="none" stroke="#3f6fa8" strokeWidth="1.6" /><path d="M20.3 5.8 17.7 6.3 18.1 3.7" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  viewLeft: <><rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><path d="M1.2 12h4.6" fill="none" stroke="#3f6fa8" strokeWidth="1.6" /><path d="M3.7 10.8 5.8 12 3.7 13.2" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  viewRight: <><rect x="7.5" y="7.5" width="9" height="9" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><path d="M22.8 12h-4.6" fill="none" stroke="#3f6fa8" strokeWidth="1.6" /><path d="M20.3 10.8 18.2 12 20.3 13.2" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  viewIsometric: <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" fill="#e8dcc8" stroke="#7a4a24" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" fill="none" stroke="#3f6fa8" /></>,
+  grid: <><rect x="4" y="4" width="16" height="16" rx="1" fill="#eef3f7" stroke="#3f6fa8" /><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16" fill="none" stroke="#7f9ab3" /></>,
+  axes: <><path d="M6 18V6" fill="none" stroke="#3e7c5a" strokeWidth="1.7" /><path d="M6 18h12" fill="none" stroke="#a2443a" strokeWidth="1.7" /><path d="M6 6l-2.2 2.2M6 6l2.2 2.2" fill="none" stroke="#3e7c5a" strokeWidth="1.6" /><path d="M18 18l-2.2-2.2M18 18l-2.2 2.2" fill="none" stroke="#a2443a" strokeWidth="1.6" /></>,
+  snap: <><path d="M12 3v6M12 15v6M3 12h6M15 12h6" fill="none" stroke="#2f8f9d" strokeWidth="1.7" /><rect x="9" y="9" width="6" height="6" rx=".6" fill="#f2c94c" stroke="#8a6208" /></>,
+  line: <><circle cx="5" cy="19" r="2" fill="#fff8dd" stroke="#8a6208" /><circle cx="19" cy="5" r="2" fill="#fff8dd" stroke="#8a6208" /><path d="M6.6 17.4 17.4 6.6" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /></>,
+  // Construction captures (XLINE / RAY) keep `line`'s diagonal: xline marks
+  // both captured ends with perpendicular ticks, ray keeps one origin dot and
+  // replaces the far dot with a direction chevron.
+  xline: <><path d="M4.4 19.6 19.6 4.4" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M2.4 17.6 6.4 21.6M17.6 2.4 21.6 6.4" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  ray: <><circle cx="5" cy="19" r="2" fill="#f2c94c" stroke="#8a6208" /><path d="M6.8 17.2 20.6 3.4" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20.6 3.4 15.9 4.3M20.6 3.4 19.7 8.1" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  circle: <><circle cx="12" cy="12" r="8" fill="#d6ecf8" stroke="#3f6fa8" strokeWidth="1.8" /><circle cx="12" cy="12" r="1.4" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
+  arc: <><path d="M4 18A14 14 0 0 1 20 18" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><circle cx="4" cy="18" r="1.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="20" cy="18" r="1.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
+  move: <><path d="M12 3v18M3 12h18" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Push/Pull: a face lifted off its body, with an outward arrow. Distinct from
+  // `move` (four-way translation) and `offset` (parallel curve), because this
+  // tool changes the body's volume.
+  pushPull: <><path d="M4 10v7l8 4 8-4v-7" fill="#c9d8e6" stroke="#3f5f7e" /><path d="M4 10 12 6l8 4-8 4z" fill="#e8dcc8" stroke="#7a4a24" /><path d="M12 6V1.5" fill="none" stroke="#d9822b" strokeWidth="1.8" /><path d="M9 4l3-2.5L15 4" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="1" fill="#d6ecf8" stroke="#3e78b2" /><path d="M4 16V4h12" fill="none" stroke="#7a4a24" /></>,
+  trim: <><circle cx="6" cy="7" r="2.2" fill="#f2c08b" stroke="#9a5b2e" /><circle cx="6" cy="17" r="2.2" fill="#f2c08b" stroke="#9a5b2e" /><path d="M8 8.4 20 18M8 15.6 20 6" fill="none" stroke="#4f6e8a" strokeWidth="1.8" /></>,
+  extend: <><path d="M4 12h9" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M10.5 9 13.5 12l-3 3" fill="none" stroke="#d9822b" strokeWidth="1.8" /><path d="M20 5v14" fill="none" stroke="#3e7c5a" strokeWidth="1.8" /></>,
+  rotate: <><path d="M20 12a8 8 0 1 1-2.4-5.7" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20 4v4h-4" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  scale: <><path d="M4 20V9h11" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M15 4h5v5" fill="none" stroke="#2f8f9d" strokeWidth="1.8" /><path d="M4.5 19.5 20 4" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  mirror: <><path d="M12 3v18" fill="none" stroke="#6b5ba6" strokeDasharray="3 3" /><path d="M9 6 4 12l5 6z" fill="#e8dcc8" stroke="#7a4a24" /><path d="M15 6l5 6-5 6z" fill="#cfe6ea" stroke="#2f8f9d" /></>,
+  offset: <><path d="M4 17a13 13 0 0 1 16 0" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M8 17a9 9 0 0 1 8 0" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  chamfer: <><path d="M4 20V10" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M10 4h10" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M4 10 10 4" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  fillet: <><path d="M4 20V10" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M10 4h10" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M4 10a6 6 0 0 1 6-6" fill="none" stroke="#2f8f9d" strokeWidth="1.8" /></>,
+  arrayrect: <><rect x="3.5" y="3.5" width="6" height="6" rx="1" fill="#d6ecf8" stroke="#3e78b2" /><rect x="14.5" y="3.5" width="6" height="6" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><rect x="3.5" y="14.5" width="6" height="6" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><rect x="14.5" y="14.5" width="6" height="6" rx="1" fill="#d6ecf8" stroke="#3e78b2" /></>,
+  arraypolar: <><circle cx="12" cy="12" r="2" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="12" cy="3.5" r="1.6" fill="#d6ecf8" stroke="#3e78b2" strokeWidth="1.2" /><circle cx="19.4" cy="16" r="1.6" fill="#d6ecf8" stroke="#3e78b2" strokeWidth="1.2" /><circle cx="4.6" cy="16" r="1.6" fill="#d6ecf8" stroke="#3e78b2" strokeWidth="1.2" /><path d="M12 5.1V10M18 15.2l-4.4-1.7M6 15.2l4.4-1.7" fill="none" stroke="#7f9ab3" strokeWidth="1.4" /></>,
+  align: <><circle cx="4.5" cy="18" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="10.5" cy="18" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="13.5" cy="6" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="19.5" cy="6" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><path d="M4.5 18 13.5 6" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M10.5 18 19.5 6" fill="none" stroke="#2f8f9d" strokeWidth="1.7" /></>,
+  stretch: <><rect x="3.5" y="8" width="6" height="8" rx=".8" fill="#d6ecf8" stroke="#3e78b2" /><rect x="14.5" y="8" width="6" height="8" rx=".8" fill="#f4efe4" stroke="#7a4a24" strokeDasharray="2 2" /><path d="M10 12h4M12.5 10l2 2-2 2" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  erase: <><path d="M9 20.5H6.9l-3.3-3.3a1.8 1.8 0 0 1 0-2.5l8.9-8.9a1.8 1.8 0 0 1 2.5 0l3.3 3.3a1.8 1.8 0 0 1 0 2.5L11.5 20.5z" fill="#f3c6c0" stroke="#a2443a" /><path d="M7.2 13.8 12.2 18.8" fill="none" stroke="#7d2f27" strokeWidth="1.5" /><path d="M4 20.5h16" fill="none" stroke="#4a6e91" strokeWidth="1.7" /></>,
+  explode: <><circle cx="12" cy="12" r="2" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><path d="M12 6.5V3M12 21v-3.5M6.5 12H3M21 12h-3.5M8.1 8.1 5.6 5.6M18.4 18.4l-2.5-2.5M15.9 8.1l2.5-2.5M8.1 15.9l-2.5 2.5" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Match properties: a paint brush — the command "paints" one object's display
+  // properties onto the others. The closed outline keeps the whole brush as one
+  // object (a separate head read as a lollipop at 16px), and the filled bristle
+  // face is the paint the brush carries, which keeps a solid wide foot at the
+  // ribbon's 16px small size. The flare separates it from `pencil` and `erase`.
+  matchprop: <><path d="M17.2 3.5 20.5 6.8 13.8 13.5 10.1 20.5 3.5 13.9 10.5 10.2z" fill="#d6ecf8" stroke="#3e78b2" /><path d="M5.5 11.8 3.5 13.9 10.1 20.5 12.2 18.5z" fill="#f2c94c" stroke="#a67c1a" strokeWidth="1.2" /></>,
+  distance: <><path d="M4 8v8M20 8v8" fill="none" stroke="#3f6fa8" /><path d="M4 12h16" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M7 9 4 12l3 3M17 9l3 3-3 3" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
   // Linear dimension: two vertical extension lines, a horizontal dimension line
   // between them and outward arrowheads. The aligned variant is the same shape
-  // rotated 45°, so the pair reads as one dimension family in two orientations.
-  dimlinear: <><path d="M5 5v14M19 5v14" /><path d="M5 12h14" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" /></>,
-  dimaligned: <g transform="rotate(-45 12 12)"><path d="M5 5v14M19 5v14" /><path d="M5 12h14" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" /></g>,
+  // rotated 45 degrees, so the pair reads as one dimension family in two
+  // orientations.
+  dimlinear: <><path d="M5 5v14M19 5v14" fill="none" stroke="#3f6fa8" /><path d="M5 12h14" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  dimaligned: <><g transform="rotate(-45 12 12)"><path d="M5 5v14M19 5v14" fill="none" stroke="#3f6fa8" /><path d="M5 12h14" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" fill="none" stroke="#d9822b" strokeWidth="1.6" /></g></>,
   // Radial dimension family: the arc/circle target drawn with the linear pair's
   // dimension vocabulary (a dimension line plus outward arrowheads), so the whole
   // dimension set reads as one. Radius = a leader from the centre to the arc with
   // one arrowhead; diameter = a through-centre dimension line with an arrowhead at
-  // each end. The centre mark is plain geometry, not a dimension, so it carries no
-  // dimension line or arrowheads — just the crossed mark at the circle's centre.
-  dimradius: <><circle cx="12" cy="12" r="7" /><path d="M12 12 17 7" /><path d="M16.4 9.6 17 7 14.4 7.6" /></>,
-  dimdiameter: <><circle cx="12" cy="12" r="7" /><path d="M5 12h14" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" /></>,
-  dimcenter: <><circle cx="12" cy="12" r="7" /><path d="M12 8.5v7M8.5 12h7" /></>,
-  // Angular dimension (two-line form): two diverging rays drawn as the measure-
-  // angle glyph does, but with the dimension family's arrowheads on the arc the
-  // pick selects — that pair of arrowheads is what tells the measuring glyph and
-  // the dimension glyph apart. Both rays run past the arc (the measured lines are
-  // real lines, not stubs) and there is no vertex dot and no third ray: the glyph
-  // draws the two-line form, which shares this arc with the three-point form.
-  dimangular: <><path d="M5 19h15" /><path d="M5 19 13 5.1" /><path d="M17 19A12 12 0 0 0 11 8.6" /><path d="M15.8 17.6 17 19l1.2-1.4" /><path d="M11.6 10.3 11 8.6 12.8 8.3" /></>,
-  // Ordinate dimension: the feature point (the measured object) with a leader
-  // leaving it at 45°, a horizontal landing line and the short end tick that
-  // anchors the ordinate value. The circled feature echoes the point glyph and the
-  // straight landing echoes the linear pair's extension lines, so the family reads
-  // as one vocabulary.
-  dimordinate: <><circle cx="5.2" cy="18.2" r="1.7" /><path d="M6.6 16.9 12.9 10.6 19.5 10.6" /><path d="M19.5 8.2v4.8" /></>,
-  // Baseline dimension: every row shares the base dimension's first extension
-  // line, so the glyph draws **one** tall extension line at the left and two
-  // dimension rows leaving it at different lengths, each with the family's
-  // arrowhead pointing back into that shared line. Two rows is the cue that
-  // survives 16 px and keeps it apart from `dimlinear` (one row, arrowheads at
-  // both ends of a single span).
-  dimbaseline: <><path d="M4 4.5v15" /><path d="M4 9h11M4 16h15" /><path d="M7 6.7 4 9 7 11.3" /><path d="M7 13.7 4 16 7 18.3" /></>,
-  // Continue dimension: one row cut into chained segments by the shared
-  // extension lines, with the joint's extension line running past the two outer
-  // ends — the picture of two dimensions meeting on a common boundary, each with
-  // its outward arrowhead. The collinear row (never stacked like `dimbaseline`)
-  // and the three extension lines keep it apart from `dimlinear`'s single span.
-  dimcontinue: <><path d="M4 7v10M11 4.5v15M20 7v10" /><path d="M4 12h16" /><path d="M7 9.7 4 12l3 2.3" /><path d="M17 9.7 20 12l-3 2.3" /></>,
-  // Rotated linear dimension: the linear pair's extension-line + dimension-line
-  // vocabulary at 30°, plus a small rotation arc under the left extension line —
-  // the arc is what keeps it apart from `dimaligned` (the same motif at 45° with
-  // no angle cue) and says "the angle is a parameter".
-  dimrotated: <><g transform="rotate(30 12 12)"><path d="M5 5v14M19 5v14" /><path d="M5 12h14" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" /></g><path d="M3.4 20.1a7.4 7.4 0 0 1 2-4.2" /></>,
-  // Space dimensions: two stacked dimension rows sharing their extension lines,
-  // with a vertical double-headed arrow between them for the equal gap. The two
-  // rows keep it off `dimlinear` (one row) and the double arrow keeps it off
-  // `dimbaseline` (rows that are not measured against each other).
-  dimspace: <><path d="M4 4.5v15M16 4.5v15" /><path d="M4 7h12M4 17h12" /><path d="M20 8v8" /><path d="M18.4 9.6 20 8l1.6 1.6M18.4 14.4 20 16l1.6-1.6" /></>,
-  polyline: <><path d="M4 18 9 8l5 6 6-10" /><circle cx="4" cy="18" r="1.5" /><circle cx="9" cy="8" r="1.5" /><circle cx="20" cy="4" r="1.5" /></>,
-  rectang: <><rect x="4" y="6" width="16" height="12" /><circle cx="4" cy="6" r="1.5" /><circle cx="20" cy="18" r="1.5" /></>,
-  ellipse: <><ellipse cx="12" cy="12" rx="9" ry="5.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="3" cy="12" r="1.4" /><circle cx="21" cy="12" r="1.4" /></>,
-  polygon: <><path d="M12 3.5 19.5 9l-2.9 8.8H7.4L4.5 9z" /><circle cx="12" cy="12" r="1.2" /><circle cx="12" cy="3.5" r="1.4" /></>,
-  // Hatch: a closed boundary holding three parallel diagonal fill lines, the
-  // conventional picture of a line-pattern fill. The loop is a rounded square so
-  // it never reads as `rectang` (sharp rectangle with corner grips) or `polygon`
-  // (regular pentagon with vertex/centre dots), the diagonals stay clipped to the
-  // loop, and there is no dimension line, tick or arrowhead, so it cannot be
-  // mistaken for a dimension glyph.
-  hatch: <><rect x="4" y="4" width="16" height="16" rx="1.5" /><path d="M4 10 10 4" /><path d="M4 18 18 4" /><path d="M10 20 20 10" /></>,
-  // Single-line text: a capital A standing on a baseline. The baseline is what
-  // says "text on a line" rather than a generic letterform, and it keeps the
-  // glyph apart from `hatch` (a loop with diagonals) and from every dimension
-  // glyph (extension lines with a dimension line, ticks or arrowheads) even at
-  // 16 px, where only the A's two legs and the baseline survive.
-  text: <><path d="M8 14.5 12 4.5l4 10" /><path d="M9.6 11h4.8" /><path d="M4 19.5h16" /></>,
-  // Font manager: a capital A and a lowercase a on one baseline — the picture of
-  // a typeface, not of a piece of text. It stays apart from `text` (one A over a
-  // baseline) and `mtext` (an A over two baselines) because of the second
-  // letterform, so the Font Manager button never reads as "insert text".
-  font: <><path d="M3 18 6.6 7h1.2L11.4 18" /><path d="M4.7 14h4.8" /><circle cx="17.2" cy="14.8" r="2.6" /><path d="M19.8 12.2V18" /><path d="M2 20.5h20" /></>,
-  // Multiline text: the same capital A as `text`, but standing over **two**
-  // baselines, the second one shorter — the picture of a paragraph rather than a
-  // single line. It stays apart from `text` (one baseline) and from `mleader`
-  // (an arrow, a landing and two short strokes to the right of the landing) even
-  // at 16 px, and it carries no rectangle or fill lines, so it cannot read as a
-  // boundary (`rectang`, `hatch`).
-  mtext: <><path d="M8 12.5 12 3.5l4 8.5" /><path d="M9.6 9h4.8" /><path d="M4 16h16M4 20h10" /></>,
-  // Multileader: an arrowhead at the measured feature, a straight leader running
-  // up to its landing and two text lines waiting above that landing — the picture
-  // of a leader annotation. The barbs use the dimension family's two-wing
-  // arrowhead, so the mark reads as an annotation arrow rather than a
-  // `dimordinate` leader (a circled feature with a landing tick), and the two
-  // text strokes above the landing keep it apart from `text` (an A on a baseline).
-  mleader: <><path d="M7.9 18.7 4.4 19.6 5.3 16.1" /><path d="M4.4 19.6 12.6 11.4h7.4" /><path d="M13.8 7.6h5.6M13.8 4.4h3.4" /></>,
-  point: <><circle cx="12" cy="12" r="2.2" /><path d="M12 4v4M12 16v4M4 12h4M16 12h4" /></>,
-  spline: <><path d="M3 16c3-7 6 7 9 0s6-7 9 0" /><circle cx="3" cy="16" r="1.4" /><circle cx="12" cy="16" r="1.4" /><circle cx="21" cy="16" r="1.4" /></>,
-  angle: <><path d="M4 19h16M4 19 16 5" /><path d="M12 19a8 8 0 0 0-2-5.3" /></>,
-  area: <><path d="M5 6h14l-2 12H7z" strokeDasharray="3 2" /></>,
-  layers: <><path d="M12 4 3 9l9 5 9-5z" /><path d="M4 13.5 12 18l8-4.5" /></>,
+  // each end. The centre mark is plain geometry, not a dimension.
+  dimradius: <><circle cx="12" cy="12" r="7" fill="#eef6fb" stroke="#3e78b2" /><path d="M12 12 17 7" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M16.4 9.6 17 7 14.4 7.6z" fill="#d9822b" stroke="#8f4f1a" strokeWidth="1.2" /></>,
+  dimdiameter: <><circle cx="12" cy="12" r="7" fill="#eef6fb" stroke="#3e78b2" /><path d="M5 12h14" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  dimcenter: <><circle cx="12" cy="12" r="7" fill="#eef6fb" stroke="#3e78b2" /><path d="M12 8.5v7M8.5 12h7" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  // Angular dimension (two-line form): two diverging rays, with the dimension
+  // family's arrowheads on the arc the pick selects. Both rays run past the arc
+  // and there is no vertex dot and no third ray.
+  dimangular: <><path d="M5 19h15" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M5 19 13 5.1" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M17 19A12 12 0 0 0 11 8.6" fill="none" stroke="#d9822b" strokeWidth="1.6" /><path d="M15.8 17.6 17 19l1.2-1.4" fill="none" stroke="#d9822b" strokeWidth="1.5" /><path d="M11.6 10.3 11 8.6 12.8 8.3" fill="none" stroke="#d9822b" strokeWidth="1.5" /></>,
+  // Ordinate dimension: the feature point with a leader leaving it at 45 degrees,
+  // a horizontal landing line and the short end tick that anchors the value.
+  dimordinate: <><circle cx="5.2" cy="18.2" r="1.7" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><path d="M6.6 16.9 12.9 10.6 19.5 10.6" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M19.5 8.2v4.8" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Baseline dimension: one tall shared extension line and two dimension rows
+  // at different lengths, each with the family's arrowhead pointing back into
+  // that shared line.
+  dimbaseline: <><path d="M4 4.5v15" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M4 9h11M4 16h15" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M7 6.7 4 9l3 2.3" fill="none" stroke="#d9822b" strokeWidth="1.5" /><path d="M7 13.7 4 16l3 2.3" fill="none" stroke="#d9822b" strokeWidth="1.5" /></>,
+  // Continue dimension: one row cut into chained segments by three shared
+  // extension lines (the joint line runs past the two outer ends), with an
+  // outward arrowhead at each outer end.
+  dimcontinue: <><path d="M4 7v10M11 4.5v15M20 7v10" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M4 12h16" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M7 9.7 4 12l3 2.3" fill="none" stroke="#d9822b" strokeWidth="1.5" /><path d="M17 9.7 20 12l-3 2.3" fill="none" stroke="#d9822b" strokeWidth="1.5" /></>,
+  // Rotated linear dimension: the linear pair's vocabulary at 30 degrees plus a
+  // small rotation arc under the left extension line.
+  dimrotated: <><g transform="rotate(30 12 12)"><path d="M5 5v14M19 5v14" fill="none" stroke="#3f6fa8" /><path d="M5 12h14" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M8.5 9.5 5 12l3.5 2.5M15.5 9.5 19 12l-3.5 2.5" fill="none" stroke="#d9822b" strokeWidth="1.6" /></g><path d="M3.4 20.1a7.4 7.4 0 0 1 2-4.2" fill="none" stroke="#6b5ba6" strokeWidth="1.7" /></>,
+  // Space dimensions: two stacked rows sharing their extension lines, with a
+  // vertical double-headed arrow between them for the equal gap.
+  dimspace: <><path d="M4 4.5v15M16 4.5v15" fill="none" stroke="#3f6fa8" /><path d="M4 7h12M4 17h12" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M20 8v8" fill="none" stroke="#3e7c5a" strokeWidth="1.7" /><path d="M18.4 9.6 20 8l1.6 1.6M18.4 14.4 20 16l1.6-1.6" fill="none" stroke="#3e7c5a" strokeWidth="1.5" /></>,
+  polyline: <><path d="M4 18 9 8l5 6 6-10" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><circle cx="4" cy="18" r="1.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="9" cy="8" r="1.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="20" cy="4" r="1.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
+  rectang: <><rect x="4" y="6" width="16" height="12" rx=".6" fill="#f4efe4" stroke="#3f6fa8" /><circle cx="4" cy="6" r="1.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="20" cy="18" r="1.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
+  ellipse: <><ellipse cx="12" cy="12" rx="9" ry="5.2" fill="#d6ecf8" stroke="#3f6fa8" /><circle cx="12" cy="12" r="1.3" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="3" cy="12" r="1.5" fill="#d9822b" stroke="#8f4f1a" strokeWidth="1.2" /><circle cx="21" cy="12" r="1.5" fill="#d9822b" stroke="#8f4f1a" strokeWidth="1.2" /></>,
+  polygon: <><path d="M12 3.5 19.5 9l-2.9 8.8H7.4L4.5 9z" fill="#e8dcc8" stroke="#3f6fa8" /><circle cx="12" cy="12" r="1.3" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="12" cy="3.5" r="1.5" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
+  // Hatch: a rounded closed boundary holding three parallel diagonal fill
+  // strokes; no dimension line, tick or arrowhead.
+  hatch: <><rect x="4" y="4" width="16" height="16" rx="1.5" fill="#eef3f7" stroke="#4a6e91" /><path d="M4 10 10 4" fill="none" stroke="#d9822b" strokeWidth="1.5" /><path d="M4 18 18 4" fill="none" stroke="#d9822b" strokeWidth="1.5" /><path d="M10 20 20 10" fill="none" stroke="#d9822b" strokeWidth="1.5" /></>,
+  // Single-line text: a capital A standing on a baseline; the baseline says
+  // "text on a line" rather than a generic letterform.
+  text: <><path d="M8 14.5 12 4.5l4 10" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M9.6 11h4.8" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M4 19.5h16" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  // Font manager: a capital A and a lowercase a on one baseline — the picture
+  // of a typeface, not of a piece of text.
+  font: <><path d="M3 18 6.6 7h1.2L11.4 18" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M4.7 14h4.8" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><circle cx="17.2" cy="14.8" r="2.6" fill="#f2c94c" stroke="#8a6208" /><path d="M19.8 12.2V18" fill="none" stroke="#8a6208" /><path d="M2 20.5h20" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Multiline text: the same capital A over two baselines, the second shorter.
+  mtext: <><path d="M8 12.5 12 3.5l4 8.5" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M9.6 9h4.8" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M4 16h16M4 20h10" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  // Multileader: an arrowhead at the measured feature, a straight leader
+  // running up to its landing and two text lines waiting above that landing.
+  mleader: <><path d="M7.9 18.7 4.4 19.6 5.3 16.1z" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><path d="M4.4 19.6 12.6 11.4h7.4" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><g stroke="#6b5ba6" strokeWidth="1.6"><path d="M13.8 7.6h5.6M13.8 4.4h3.4" /></g></>,
+  point: <><circle cx="12" cy="12" r="2.2" fill="#f2c94c" stroke="#8a6208" /><path d="M12 4v4M12 16v4M4 12h4M16 12h4" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /></>,
+  spline: <><path d="M3 16c3-7 6 7 9 0s6-7 9 0" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><circle cx="3" cy="16" r="1.5" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="12" cy="16" r="1.5" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="21" cy="16" r="1.5" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
+  angle: <><path d="M4 19h16" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M4 19 16 5" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M12 19a8 8 0 0 0-2-5.3" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  area: <><path d="M5 6h14l-2 12H7z" fill="#e4f0e2" stroke="#3e7c5a" strokeWidth="1.7" strokeDasharray="3 2" /></>,
+  layers: <><path d="M12 4 3 9l9 5 9-5z" fill="#d6ecf8" stroke="#3e78b2" /><path d="M4 13.5 12 18l8-4.5" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M4 9.5 12 14l8-4.5" fill="none" stroke="#2f8f9d" strokeWidth="1.4" /></>,
   // BIM components: a storeyed building outline with a door, not a stack of
   // sheets (that is `layers`) and not a parameter list (that is `properties`).
-  // It marks the browse panel in the ribbon and the palette header.
-  bim: <><path d="M5 20V6l7-3 7 3v14" /><path d="M5 10h14M5 15h14" /><path d="M10 20v-5h4v5" /></>,
-  // A funnel: the property-filter disclosure. Three tapering rules, no fill.
-  filter: <><path d="M4 6h16M7 12h10M10 18h4" /></>,
-  properties: <><path d="M4 7h8M4 12h13M4 17h6" /><circle cx="17" cy="7" r="1.9" /><circle cx="15" cy="17" r="1.9" /></>,
+  bim: <><path d="M5 20V6l7-3 7 3v14" fill="#eef3f7" stroke="#3f6fa8" /><path d="M5 10h14M5 15h14" fill="none" stroke="#7f9ab3" /><path d="M10 20v-5h4v5" fill="#f2c94c" stroke="#8a6208" /></>,
+  // A funnel: the property-filter disclosure, three tapering rules.
+  filter: <><path d="M4 6h16" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M7 12h10" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M10 18h4" fill="none" stroke="#8a9bab" strokeWidth="1.7" /></>,
+  properties: <><path d="M4 7h8M4 12h13M4 17h6" fill="none" stroke="#3f6fa8" /><circle cx="17" cy="7" r="1.9" fill="#f2c94c" stroke="#8a6208" /><circle cx="15" cy="17" r="1.9" fill="#f2c94c" stroke="#8a6208" /></>,
   // The idle pointer: an outlined arrow, the one glyph a Select state needs.
-  select: <><path d="M6 3.5 18.5 12 12 13.6 9 20z" /><path d="M12 13.6 17 19" /></>,
-  selectAll: <><path d="M4 4h6M14 4h6M4 20h6M14 20h6M4 4v6M4 14v6M20 4v6M20 14v6" /><path d="M9 12.5l2.4 2.4L16 10" /></>,
-  clearSelection: <><circle cx="12" cy="12" r="8" strokeDasharray="3 2" /><path d="M9 9l6 6M15 9l-6 6" /></>,
-  diagnostics: <><path d="M3 12h3.5l2-5.5L12 18l2-7 1.5 1H21" /></>,
-  // Audit: a document checked against the database's validity rules. The page
-  // silhouette keeps it in the file family while the check distinguishes it
-  // from the live `diagnostics` trace and the recovery report.
-  audit: <><path d="M5 3h9l5 5v13H5z" /><path d="M14 3v5h5" /><path d="M8.5 14.5l2 2 4-4" /></>,
-  // Recover: the same document with a restoring arrow. It is the report that
-  // reads what can still be salvaged, never the correction itself.
-  recover: <><path d="M5 3h9l5 5v13H5z" /><path d="M14 3v5h5" /><path d="M9 17a3 3 0 1 1 2.6-4.5" /><path d="M9 12.8v2.4h2.4" /></>,
+  select: <><path d="M6 3.5 18.5 12 12 13.6 9 20z" fill="#e8dcc8" stroke="#3f6fa8" /><path d="M12 13.6 17 19" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /></>,
+  selectAll: <><path d="M4 4h6M14 4h6M4 20h6M14 20h6M4 4v6M4 14v6M20 4v6M20 14v6" fill="none" stroke="#3f6fa8" /><path d="M9 12.5l2.4 2.4L16 10" fill="none" stroke="#3e8e5a" strokeWidth="1.8" /></>,
+  clearSelection: <><circle cx="12" cy="12" r="8" fill="none" stroke="#3f6fa8" strokeDasharray="3 2" /><path d="M9 9l6 6M15 9l-6 6" fill="none" stroke="#a2443a" strokeWidth="1.8" /></>,
+  diagnostics: <><path d="M3 12h3.5" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M6.5 12l2-5.5L12 18l2-7 1.5 1H21" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Audit: a document checked against validity rules; the page silhouette keeps
+  // it in the file family while the check distinguishes it from diagnostics.
+  audit: <><path d="M5 3h9l5 5v13H5z" fill="#eef3f7" stroke="#4a6e91" /><path d="M14 3v5h5" fill="none" stroke="#3f6fa8" /><path d="M8.5 14.5l2 2 4-4" fill="none" stroke="#3e8e5a" strokeWidth="1.8" /></>,
+  // Recover: the same document with a restoring arrow — a report that reads
+  // what can still be salvaged, never the correction itself.
+  recover: <><path d="M5 3h9l5 5v13H5z" fill="#f4efe4" stroke="#7a4a24" /><path d="M14 3v5h5" fill="none" stroke="#3f6fa8" /><path d="M9 17a3 3 0 1 1 2.6-4.5" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M9 12.8v2.4h2.4" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
   // Drawing status: a report sheet with a waveform, distinct from the live
   // diagnostics trace and from the checked audit page.
-  report: <><rect x="5" y="4" width="14" height="16" rx="1" /><path d="M8 3h5v2H8z" /><path d="M8 12h2.5l1.2-3 2 6 1.1-2H16" /></>,
+  report: <><rect x="5" y="4" width="14" height="16" rx="1" fill="#eef3f7" stroke="#4a6e91" /><path d="M8 3h5v2H8z" fill="#d9a441" stroke="#7a5a1e" strokeWidth="1.2" /><path d="M8 12h2.5l1.2-3 2 6 1.1-2H16" fill="none" stroke="#3f6fa8" strokeWidth="1.6" /></>,
   // Plugins: a plug, the conventional "this extends the application" mark.
-  // Options keeps the gear, so the two dialog entries no longer share a glyph.
-  plugins: <><path d="M9 3v5M15 3v5" /><path d="M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0z" /><path d="M12 17v4" /></>,
-  // Action recorder: the conventional record disc, distinct from Options' gear.
-  record: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" fill="currentColor" /></>,
-  // SQL console: a database cylinder. The console reads and writes through the
-  // plugin submit lane, so it is not a properties-list glyph.
-  sql: <><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" /></>,
-  // Application-domain switch: two arrows exchanging positions. It names the
-  // profile switch, not the generic application cube.
-  swap: <><path d="M4 8h13l-3-3M20 16H7l3 3" /></>,
-  // File information: a circled "i", the conventional "details about this
-  // document" mark. It reads at the 15px palette header as well as the rail's
-  // 18px, and it is the glyph every File info entry point shares.
-  info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v6M12 7.6h.01" /></>,
-  // Bulleted list: the read-only LIST report, distinct from the properties
-  // inspector it sits beside.
-  list: <><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" /><circle cx="4.5" cy="6.5" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="17.5" r="1" /></>,
+  plugins: <><path d="M9 3v5M15 3v5" fill="none" stroke="#4a6e91" /><path d="M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0z" fill="#d6ecf8" stroke="#2f6f96" /><path d="M12 17v4" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Action recorder: the conventional record disc, distinct from the gear.
+  record: <><circle cx="12" cy="12" r="8.5" fill="#eef3f7" stroke="#3f6fa8" /><circle cx="12" cy="12" r="3.5" fill="#a2443a" stroke="#7d2f27" strokeWidth="1.2" /></>,
+  // SQL console: a database cylinder, not a properties-list glyph.
+  sql: <><ellipse cx="12" cy="6" rx="7" ry="3" fill="#eef3f7" stroke="#3f6fa8" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" fill="none" stroke="#3f6fa8" /><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  // Application-domain switch: two arrows exchanging positions.
+  swap: <><path d="M4 8h13l-3-3" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20 16H7l3 3" fill="none" stroke="#4c9f70" strokeWidth="1.8" /></>,
+  // File information: a circled "i" for document details.
+  info: <><circle cx="12" cy="12" r="8.5" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M12 11v6M12 7.6h.01" fill="none" stroke="#d9822b" strokeWidth="1.9" /></>,
+  // Bulleted list: the read-only LIST report.
+  list: <><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" fill="none" stroke="#3f6fa8" /><circle cx="4.5" cy="6.5" r="1.2" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="4.5" cy="12" r="1.2" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><circle cx="4.5" cy="17.5" r="1.2" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
   // Draw order: two sheets with the front one marked, plus the raise arrow.
-  draworder: <><rect x="3.5" y="11" width="9" height="7" rx="1" /><rect x="11" y="8" width="9" height="7" rx="1" /><path d="M12 5.5V2M9.5 4.5 12 2l2.5 2.5" /></>,
-  // Selection count: the hash/tally mark, not the properties inspector.
-  count: <><path d="M6 3.5v17M18 3.5v17M3.5 9h17M3.5 15h17" /></>,
-  // Mass properties: the solid cube with a measurement bracket, so MASSPROP
-  // does not read as the properties palette.
-  massprop: <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" /><path d="M2.5 19v-3M2.5 19H5M21.5 5V8M21.5 5H19" /></>,
-  // Group: one outlined object inside a dashed selection box — a named
-  // collection, distinct from the two solid sheets of `copy`.
-  group: <><rect x="3.5" y="6" width="10" height="8" rx="1" /><rect x="10.5" y="10" width="10" height="8" rx="1" strokeDasharray="2 2" /></>,
+  draworder: <><rect x="3.5" y="11" width="9" height="7" rx="1" fill="#e8dcc8" stroke="#7a4a24" /><rect x="11" y="8" width="9" height="7" rx="1" fill="#d6ecf8" stroke="#3e78b2" /><path d="M12 5.5V2M9.5 4.5 12 2l2.5 2.5" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Selection count: the hash/tally mark.
+  count: <><path d="M6 3.5v17M18 3.5v17" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M3.5 9h17M3.5 15h17" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Mass properties: the solid cube with a measurement bracket.
+  massprop: <><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z" fill="#e8dcc8" stroke="#7a4a24" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" fill="none" stroke="#7f9ab3" /><path d="M2.5 19v-3M2.5 19H5M21.5 5V8M21.5 5H19" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  // Group: one outlined object inside a dashed selection box.
+  group: <><rect x="3.5" y="6" width="10" height="8" rx="1" fill="#d6ecf8" stroke="#3e78b2" /><rect x="10.5" y="10" width="10" height="8" rx="1" fill="#f4f1ea" stroke="#d9822b" strokeDasharray="2 2" /></>,
   // Table: a ruled grid, the annotation table's own shape.
-  table: <><rect x="3.5" y="5" width="17" height="14" rx="1" /><path d="M3.5 10h17M9.5 5v14M15 5v14" /></>,
-  // Clipboard cut/paste: scissors and a pasted sheet, so the clipboard family
-  // no longer borrows `close` and `copy`.
-  cut: <><circle cx="6" cy="6" r="2" /><circle cx="6" cy="18" r="2" /><path d="M8 7.5 20 18M8 16.5 20 6" /></>,
-  paste: <><rect x="6" y="5" width="12" height="16" rx="1.5" /><path d="M9.5 5V3.5h5V5" /><path d="M12 9v6M9.5 12.5 12 15l2.5-2.5" /></>,
-  reference: <><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" /><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1" /></>,
-  settings: <><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></>,
-  search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.4-4.4" /></>,
-  close: <><path d="M6 6l12 12M18 6 6 18" /></>,
-  plus: <><path d="M12 5v14M5 12h14" /></>,
-  minus: <><path d="M5 12h14" /></>,
-  chevronDown: <><path d="M6 9.5l6 6 6-6" /></>,
-  chevronUp: <><path d="M6 14.5l6-6 6 6" /></>,
-  chevronRight: <><path d="M9.5 5l7 7-7 7" /></>,
-  chevronLeft: <><path d="M14.5 5l-7 7 7 7" /></>,
-  launcher: <><path d="M6 6h13v13H6z" opacity=".35" /><path d="M14 14h5v5" /><path d="M19 14 9 4" /></>,
-  cleanScreen: <><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" /></>,
-  terminal: <><rect x="3.5" y="5" width="17" height="14" rx="1" /><path d="M7 10l3 2-3 2M12.5 14h4" /></>,
-  palette: <><rect x="4" y="5" width="16" height="14" rx="1" /><path d="M10 5v14" /></>,
-  // Clipboard: the body plus the clip prongs, the conventional cut/copy/paste
-  // mark for the contextual Modify tab.
-  clipboard: <><rect x="6" y="5" width="12" height="16" rx="1.5" /><path d="M9.5 5V3.5h5V5" /><path d="M9 9.5h6M9 13h6M9 16.5h4" /></>,
-  language: <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4a12 12 0 0 1 0 16 12 12 0 0 1 0-16z" /></>,
+  table: <><rect x="3.5" y="5" width="17" height="14" rx="1" fill="#f4f1ea" stroke="#3f5f7e" /><path d="M3.5 10h17M9.5 5v14M15 5v14" fill="none" stroke="#7f9ab3" /></>,
+  // Clipboard cut/paste: scissors and a pasted sheet.
+  cut: <><circle cx="6" cy="6" r="2" fill="#f2c08b" stroke="#9a5b2e" /><circle cx="6" cy="18" r="2" fill="#f2c08b" stroke="#9a5b2e" /><path d="M8 7.5 20 18M8 16.5 20 6" fill="none" stroke="#4f6e8a" strokeWidth="1.8" /></>,
+  paste: <><rect x="6" y="5" width="12" height="16" rx="1.5" fill="#f4f1ea" stroke="#7a4a24" /><path d="M9.5 5V3.5h5V5" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M12 9v6M9.5 12.5 12 15l2.5-2.5" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /></>,
+  reference: <><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1" fill="none" stroke="#4c9f70" strokeWidth="1.7" /></>,
+  settings: <><circle cx="12" cy="12" r="3" fill="#f2c94c" stroke="#8a6208" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /></>,
+  search: <><circle cx="11" cy="11" r="6" fill="#d6ecf8" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20 20l-4.4-4.4" fill="none" stroke="#7a4a24" strokeWidth="2.2" /></>,
+  close: <><path d="M6 6l12 12" fill="none" stroke="#a2443a" strokeWidth="1.9" /><path d="M18 6 6 18" fill="none" stroke="#d9822b" strokeWidth="1.9" /></>,
+  plus: <><path d="M5 12h14" fill="none" stroke="#4c9f70" strokeWidth="1.9" /><path d="M12 5v14" fill="none" stroke="#3e8e5a" strokeWidth="1.9" /></>,
+  minus: <><path d="M5 12h7" fill="none" stroke="#3f6fa8" strokeWidth="1.9" /><path d="M12 12h7" fill="none" stroke="#7f9ab3" strokeWidth="1.9" /></>,
+  chevronDown: <><path d="M6 9.5l6 6" fill="none" stroke="#3f6fa8" strokeWidth="1.9" /><path d="M12 15.5l6-6" fill="none" stroke="#2f8f9d" strokeWidth="1.9" /></>,
+  chevronUp: <><path d="M6 14.5l6-6" fill="none" stroke="#3f6fa8" strokeWidth="1.9" /><path d="M12 8.5l6 6" fill="none" stroke="#2f8f9d" strokeWidth="1.9" /></>,
+  chevronRight: <><path d="M9.5 5l7 7" fill="none" stroke="#3f6fa8" strokeWidth="1.9" /><path d="M16.5 12l-7 7" fill="none" stroke="#2f8f9d" strokeWidth="1.9" /></>,
+  chevronLeft: <><path d="M14.5 5l-7 7" fill="none" stroke="#3f6fa8" strokeWidth="1.9" /><path d="M7.5 12l7 7" fill="none" stroke="#2f8f9d" strokeWidth="1.9" /></>,
+  launcher: <><path d="M6 6h13v13H6z" fill="none" stroke="#8a9bab" opacity=".35" /><path d="M14 14h5v5" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M19 14 9 4" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  cleanScreen: <><path d="M9 4H4v5M15 4h5v5" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M9 20H4v-5M15 20h5v-5" fill="none" stroke="#2f8f9d" strokeWidth="1.8" /></>,
+  terminal: <><rect x="3.5" y="5" width="17" height="14" rx="1" fill="#eef3f7" stroke="#4a6e91" /><path d="M7 10l3 2-3 2" fill="none" stroke="#3f6fa8" strokeWidth="1.7" /><path d="M12.5 14h4" fill="none" stroke="#4c9f70" strokeWidth="1.7" /></>,
+  palette: <><rect x="4" y="5" width="16" height="14" rx="1" fill="#eef3f7" stroke="#4a6e91" /><path d="M10 5v14" fill="none" stroke="#3f6fa8" /></>,
+  // Clipboard: the body plus the clip prongs, the conventional mark for the
+  // contextual Modify tab.
+  clipboard: <><rect x="6" y="5" width="12" height="16" rx="1.5" fill="#f4f1ea" stroke="#7a4a24" /><path d="M9.5 5V3.5h5V5" fill="none" stroke="#d9822b" strokeWidth="1.7" /><path d="M9 9.5h6M9 13h6M9 16.5h4" fill="none" stroke="#3f6fa8" strokeWidth="1.5" /></>,
+  language: <><circle cx="12" cy="12" r="8" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M4 12h16M12 4a12 12 0 0 1 0 16 12 12 0 0 1 0-16z" fill="none" stroke="#2f8f9d" /></>,
   // Theme switch: a sun and a moon on the same 24px grid, one ray/disc stroke
   // weight so the toggle does not jump in optical size when it changes target.
-  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7" /></>,
-  moon: <><path d="M20.4 14.7A8.6 8.6 0 0 1 9.3 3.6a8.6 8.6 0 1 0 11.1 11.1z" /></>,
-  // ViewCube Home: the conventional house outline, distinct from `view` (the
-  // axonometric cube) so the target and the orientation glyph cannot be confused.
-  home: <><path d="M4 11 12 4l8 7" /><path d="M6 10v10h12V10" /><path d="M10 20v-5h4v5" /></>,
-  // Plot / print: a page feeding through a body with the output tray below, the
-  // conventional printer silhouette (Plot and Publish tab of the Options dialog).
-  printer: <><path d="M7 8V4h10v4" /><rect x="4" y="8" width="16" height="8" rx="1" /><path d="M7 16h10v4H7z" /></>,
-  // Current-view capture: a framed picture with a light and a horizon line. It
-  // is deliberately not the printer/plot glyph — a capture writes the CAD layer
-  // pixels, not a paper-space vector page.
-  image: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><path d="M21 16l-5-5-8 8" /></>,
-  more: <><circle cx="6" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18" cy="12" r="1.5" /></>,
-  // The mobile menu toggle: three rules, the conventional "this opens a panel"
-  // mark. Drawn rather than typed so it keeps the 1.6px stroke of every glyph.
-  menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
-  start: <><path d="M4 11 12 4l8 7" /><path d="M6 10v10h12V10" /></>,
-  drawing: <><rect x="4" y="5" width="16" height="14" rx="1" /><path d="M4 16l4-4 3 3 3-4 6 6" /></>,
-  // Pushpin (start page Pinned column): a head over a shaft, the conventional
-  // "keep at the top" mark; its filled state is the row's own `pinned` fact.
-  pin: <><path d="M9 3h6l-1 5 3 3v2H7v-2l3-3z" /><path d="M12 13v8" /></>,
-  // Dock (Task Pane title bar): a window outline with its docked right column,
-  // distinct from the pushpin used by the separate pin control.
-  dock: <><rect x="3.5" y="4.5" width="17" height="15" rx="1.5" /><path d="M14.5 4.5v15" /><path d="M17.2 9.5v5" /></>,
-  alert: <><path d="M12 4 21 20H3z" /><path d="M12 10v5M12 17.6h.01" /></>,
-  spinner: <><path d="M12 4a8 8 0 1 1-8 8" /></>,
-  // Quick View refresh: the conventional circular arrow. It marks the one
-  // in-place preview refresh (`UPDATETHUMBSNOW`) rather than a router command.
-  refresh: <><path d="M20 11a8 8 0 1 0-2.3 6.3" /><path d="M20 4v7h-7" /></>,
-  check: <><path d="M5 13l4.5 4.5L19 7" /></>,
-  dot: <><circle cx="12" cy="12" r="2.5" /></>,
+  sun: <><circle cx="12" cy="12" r="4" fill="#f2c94c" stroke="#b8860b" /><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7" fill="none" stroke="#d9822b" strokeWidth="1.6" /></>,
+  moon: <><path d="M20.4 14.7A8.6 8.6 0 0 1 9.3 3.6a8.6 8.6 0 1 0 11.1 11.1z" fill="#d6e4f0" stroke="#3f6fa8" strokeWidth="1.6" /></>,
+  // ViewCube Home: the conventional house outline, distinct from `view`.
+  home: <><path d="M4 11 12 4l8 7" fill="none" stroke="#c9704f" strokeWidth="1.8" /><path d="M6 10v10h12V10" fill="#e8dcc8" stroke="#3f6fa8" /><path d="M10 20v-5h4v5" fill="#f2c94c" stroke="#8a6208" /></>,
+  // Plot / print: a page feeding through a body with the output tray below.
+  printer: <><path d="M7 8V4h10v4" fill="#fff8dd" stroke="#7a4a24" /><rect x="4" y="8" width="16" height="8" rx="1" fill="#d6ecf8" stroke="#3f6fa8" /><path d="M7 16h10v4H7z" fill="#fff8dd" stroke="#7a4a24" /></>,
+  // Current-view capture: a framed picture with a light and a horizon line.
+  image: <><rect x="3" y="5" width="18" height="14" rx="2" fill="#eef3f7" stroke="#3f6fa8" /><circle cx="8.5" cy="10" r="1.5" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /><path d="M21 16l-5-5-8 8" fill="none" stroke="#4c9f70" strokeWidth="1.7" /></>,
+  more: <><circle cx="6" cy="12" r="1.6" fill="#3f6fa8" stroke="#2f5f8a" strokeWidth="1.2" /><circle cx="12" cy="12" r="1.6" fill="#d9822b" stroke="#8f4f1a" strokeWidth="1.2" /><circle cx="18" cy="12" r="1.6" fill="#3f6fa8" stroke="#2f5f8a" strokeWidth="1.2" /></>,
+  // The mobile menu toggle: three rules; drawn rather than typed so it keeps the
+  // stroke language of every glyph.
+  menu: <><path d="M4 7h16" fill="none" stroke="#3f6fa8" strokeWidth="1.9" /><path d="M4 12h16" fill="none" stroke="#2f8f9d" strokeWidth="1.9" /><path d="M4 17h16" fill="none" stroke="#3f6fa8" strokeWidth="1.9" /></>,
+  start: <><path d="M4 11 12 4l8 7" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M6 10v10h12V10" fill="#e8dcc8" stroke="#7a4a24" /></>,
+  drawing: <><rect x="4" y="5" width="16" height="14" rx="1" fill="#eef3f7" stroke="#3f6fa8" /><path d="M4 16l4-4 3 3 3-4 6 6" fill="none" stroke="#4c9f70" strokeWidth="1.7" /></>,
+  // Pushpin (start page Pinned column): a head over a shaft.
+  pin: <><path d="M9 3h6l-1 5 3 3v2H7v-2l3-3z" fill="#f2c94c" stroke="#8a6208" /><path d="M12 13v8" fill="none" stroke="#4a6e91" strokeWidth="1.8" /></>,
+  // Dock (Task Pane title bar): a window outline with its docked right column.
+  dock: <><rect x="3.5" y="4.5" width="17" height="15" rx="1.5" fill="#eef3f7" stroke="#4a6e91" /><path d="M14.5 4.5v15" fill="none" stroke="#3f6fa8" /><path d="M17.2 9.5v5" fill="none" stroke="#d9822b" strokeWidth="1.7" /></>,
+  alert: <><path d="M12 4 21 20H3z" fill="#f2c94c" stroke="#a2443a" strokeWidth="1.7" /><path d="M12 10v5M12 17.6h.01" fill="none" stroke="#a2443a" strokeWidth="1.9" /></>,
+  spinner: <><path d="M12 4a8 8 0 0 1 8 8" fill="none" stroke="#3f6fa8" strokeWidth="2" /><path d="M20 12a8 8 0 0 1-16 0" fill="none" stroke="#d9822b" strokeWidth="2" /></>,
+  // Quick View refresh: the conventional circular arrow.
+  refresh: <><path d="M20 11a8 8 0 1 0-2.3 6.3" fill="none" stroke="#3f6fa8" strokeWidth="1.8" /><path d="M20 4v7h-7" fill="none" stroke="#d9822b" strokeWidth="1.8" /></>,
+  check: <><path d="M5 13l4.5 4.5" fill="none" stroke="#3e8e5a" strokeWidth="2" /><path d="M9.5 17.5L19 7" fill="none" stroke="#2f6f4a" strokeWidth="2" /></>,
+  dot: <><circle cx="12" cy="12" r="2.5" fill="#3f6fa8" stroke="#2f5f8a" strokeWidth="1.2" /></>,
   // Layer visibility (Layers palette): an eye for "on", and the same eye dimmed
   // behind a slash for "off". Both keep the identical outline, so toggling a row
   // never changes the glyph's size or shifts the name next to it.
-  eye: <><path d="M2.6 12S6 6.2 12 6.2 21.4 12 21.4 12 18 17.8 12 17.8 2.6 12 2.6 12z" /><circle cx="12" cy="12" r="2.6" /></>,
-  eyeOff: <><path d="M2.6 12S6 6.2 12 6.2 21.4 12 21.4 12 18 17.8 12 17.8 2.6 12 2.6 12z" opacity=".5" /><path d="M4.2 4.2 19.8 19.8" /></>,
+  eye: <><path d="M2.6 12S6 6.2 12 6.2 21.4 12 21.4 12 18 17.8 12 17.8 2.6 12 2.6 12z" fill="#fff8dd" stroke="#3f6fa8" /><circle cx="12" cy="12" r="2.6" fill="#f2c94c" stroke="#8a6208" strokeWidth="1.2" /></>,
+  eyeOff: <><path d="M2.6 12S6 6.2 12 6.2 21.4 12 21.4 12 18 17.8 12 17.8 2.6 12 2.6 12z" fill="#eef3f7" stroke="#8a9bab" opacity=".5" /><path d="M4.2 4.2 19.8 19.8" fill="none" stroke="#a2443a" strokeWidth="1.8" /></>,
   // Layer status table (Layers palette): a lightbulb for the On column, a
-  // snowflake/sun for Freeze, a padlock for Lock. Each pair uses the same
-  // outline so toggling a layer never changes the glyph's optical box.
-  lightbulb: <><path d="M9 17.5h6" /><path d="M10 20.5h4" /><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z" /></>,
-  lightbulbOff: <><path d="M9 17.5h6" /><path d="M10 20.5h4" /><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z" opacity=".45" /><path d="M4.2 4.2 19.8 19.8" /></>,
-  snowflake: <><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8" /><path d="M9.5 4.2 12 6.5l2.5-2.3M9.5 19.8 12 17.5l2.5 2.3" /><path d="M4.4 9.8 7.3 11.3 6 14.4M17 9.8l-2.9 1.5L15.3 14.4" /></>,
-  lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></>,
-  unlock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.7-1.4" /></>,
-  // Layer row actions (Layers palette). The pencil is the conventional "edit the
-  // name I am looking at" mark: a sheared body with a nib at the lower left and a
-  // ferrule band across it (the band runs perpendicular to the body, so the
-  // silhouette cannot read as a plain diagonal stroke). The trash can is the
-  // conventional "remove this row" mark: a lid with a handle, two tapering walls
-  // and two slats — three parts, so it never collapses into `close` (an X) or
-  // `erase` (a rubber with a baseline) at the row's 16px.
-  pencil: <><path d="M16.5 3.5a2.4 2.4 0 0 1 3.4 0l.6.6a2.4 2.4 0 0 1 0 3.4L7.6 20.3 3 21l.7-4.6z" /><path d="M14.6 5.4 18.6 9.4" /></>,
-  trash: <><path d="M4 7h16" /><path d="M9.5 4.4h5" /><path d="M6.5 7l.9 12.2a1.8 1.8 0 0 0 1.8 1.7h5.6a1.8 1.8 0 0 0 1.8-1.7L17.5 7" /><path d="M10.2 11v6M13.8 11v6" /></>,
-  // AI agent: one large four-point spark plus two small sparks, the conventional
-  // "assistant/generate" mark without borrowing a third-party product glyph.
-  sparkles: <><path d="M11 3.5 12.7 8.3 17.5 10 12.7 11.7 11 16.5 9.3 11.7 4.5 10 9.3 8.3z" /><path d="M18.5 14.5 19.3 16.7 21.5 17.5 19.3 18.3 18.5 20.5 17.7 18.3 15.5 17.5 17.7 16.7z" /><path d="M5.2 15.2 5.8 16.9 7.5 17.5 5.8 18.1 5.2 19.8 4.6 18.1 2.9 17.5 4.6 16.9z" /></>,
+  // snowflake/sun for Freeze, a padlock for Lock.
+  lightbulb: <><path d="M9 17.5h6" fill="none" stroke="#4a6e91" strokeWidth="1.6" /><path d="M10 20.5h4" fill="none" stroke="#4a6e91" strokeWidth="1.6" /><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z" fill="#f2c94c" stroke="#8a6208" /></>,
+  lightbulbOff: <><path d="M9 17.5h6" fill="none" stroke="#4a6e91" strokeWidth="1.6" /><path d="M10 20.5h4" fill="none" stroke="#4a6e91" strokeWidth="1.6" /><path d="M12 3.5a5.8 5.8 0 0 0-3.4 10.5c.6.5 1 1.2 1 2v.5h4.8V16c0-.8.4-1.5 1-2A5.8 5.8 0 0 0 12 3.5z" fill="#f2c94c" stroke="#8a6208" opacity=".45" /><path d="M4.2 4.2 19.8 19.8" fill="none" stroke="#a2443a" strokeWidth="1.8" /></>,
+  snowflake: <><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8" fill="none" stroke="#3f8fbf" strokeWidth="1.6" /><path d="M9.5 4.2 12 6.5l2.5-2.3M9.5 19.8 12 17.5l2.5 2.3" fill="none" stroke="#2f8f9d" strokeWidth="1.5" /><path d="M4.4 9.8 7.3 11.3 6 14.4M17 9.8l-2.9 1.5L15.3 14.4" fill="none" stroke="#2f8f9d" strokeWidth="1.5" /></>,
+  lock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" fill="#f2c94c" stroke="#8a6208" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="#4a6e91" strokeWidth="1.7" /></>,
+  unlock: <><rect x="5" y="10.5" width="14" height="9.5" rx="1.5" fill="#f2c94c" stroke="#8a6208" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.7-1.4" fill="none" stroke="#4a6e91" strokeWidth="1.7" /></>,
+  // Layer row actions (Layers palette): a sheared pencil with a ferrule band and
+  // a trash can with a lid, handle, two tapering walls and two slats.
+  pencil: <><path d="M16.5 3.5a2.4 2.4 0 0 1 3.4 0l.6.6a2.4 2.4 0 0 1 0 3.4L7.6 20.3 3 21l.7-4.6z" fill="#f2c08b" stroke="#9a5b2e" /><path d="M14.6 5.4 18.6 9.4" fill="none" stroke="#7a4a24" strokeWidth="1.6" /></>,
+  trash: <><path d="M6.5 7l.9 12.2a1.8 1.8 0 0 0 1.8 1.7h5.6a1.8 1.8 0 0 0 1.8-1.7L17.5 7" fill="#f3c6c0" stroke="#a2443a" /><path d="M4 7h16" fill="none" stroke="#a2443a" strokeWidth="1.8" /><path d="M9.5 4.4h5" fill="none" stroke="#a2443a" strokeWidth="1.8" /><path d="M10.2 11v6M13.8 11v6" fill="none" stroke="#7d2f27" strokeWidth="1.6" /></>,
+  // AI agent: one large four-point spark plus two small sparks.
+  sparkles: <><path d="M11 3.5 12.7 8.3 17.5 10 12.7 11.7 11 16.5 9.3 11.7 4.5 10 9.3 8.3z" fill="#f2c94c" stroke="#8a6208" /><path d="M18.5 14.5 19.3 16.7 21.5 17.5 19.3 18.3 18.5 20.5 17.7 18.3 15.5 17.5 17.7 16.7z" fill="#e5a93d" stroke="#8a6208" strokeWidth="1.2" /><path d="M5.2 15.2 5.8 16.9 7.5 17.5 5.8 18.1 5.2 19.8 4.6 18.1 2.9 17.5 4.6 16.9z" fill="#6b5ba6" stroke="#4a3d7a" strokeWidth="1.2" /></>,
 
   // BIM ribbon artwork (original, hand-drawn for this build): the same 24x24
-  // grid and stroke vocabulary as the line set above, but each tool family
-  // carries its own tinted fill, darker outline and one accent. Every color is
-  // written on the element itself, so it overrides the wrapper's inherited
-  // text-color stroke and no-fill default; nothing here loads an external
-  // image or traces another product's artwork.
+  // grid and stroke vocabulary as the shared chrome set above, with each tool
+  // family carrying its own tinted fill, darker outline and one accent. Every
+  // color is written on the element itself, so it overrides the wrapper's
+  // inherited text-color stroke and no-fill default; nothing here loads an
+  // external image or traces another product's artwork.
 
   // Architecture: masonry + openings (beige/blue), circulation (grey-blue),
   // slabs/roof (beige, brown-red), rooms/areas (green, amber) and datum marks.
@@ -625,7 +531,7 @@ const P = {
 /** Every icon the chrome can draw, derived from the name map above. */
 export type IconName = keyof typeof P;
 
-/** One line glyph: the name, its box size and an optional accessible title. */
+/** One chrome glyph: the name, its box size and an optional accessible title. */
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name' | 'title'> {
   /** A name from the icon set; an unknown name renders the `dot` fallback. */
   readonly name: IconName;
