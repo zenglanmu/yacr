@@ -81,10 +81,10 @@ pub(crate) fn validate_parts(parts: &TableParts) -> CadResult<()> {
                 ));
             }
             for border in [
-                cell.borders.top,
-                cell.borders.right,
-                cell.borders.bottom,
-                cell.borders.left,
+                &cell.borders.top,
+                &cell.borders.right,
+                &cell.borders.bottom,
+                &cell.borders.left,
             ] {
                 validate_border(border)?;
             }

@@ -43,6 +43,7 @@ pub(crate) fn definition(tag: &str, default_value: &str) -> SemanticGeometry {
         flags: AttributeFlags::default(),
         order: 0,
         text: attribute_text(),
+        single_line_value: None,
         source_handle: None,
     }))
 }
@@ -54,6 +55,7 @@ pub(crate) fn value(tag: &str, value: &str) -> AttributeValue {
         text: attribute_text(),
         layer: LayerId(0),
         appearance: Default::default(),
+        single_line_value: None,
         source_handle: None,
     }
 }

@@ -46,10 +46,10 @@
 //! alone. Inheritance is therefore value-identity — no extra bit is stored, so
 //! nothing can disagree with the values.
 //!
-//! Text rotation is the one cell field with no style counterpart: a `TABLESTYLE`
-//! row record has no rotation group in this DXF writer, so a per-row rotation
-//! could never round-trip and is not modelled. A cell's rotation is always its
-//! own.
+//! A row's text angle (`TableRowStyle::rotation` / `data_row_rotation`) is the
+//! R2010+ cell style's "Text angle" and is the default for cells on that row. A
+//! cell's own non-zero rotation still wins; the default 0 reproduces the old
+//! per-cell-only behaviour.
 
 use crate::{CadResult, TableBorder, TableCellBorders, TableCellFormat};
 
@@ -94,6 +94,9 @@ pub struct TableStyleValues {
     /// Data-row cell data format (row style groups 90/91/1); the default
     /// `General`/`Unitless`/empty triple.
     pub data_row_format: TableCellFormat,
+    /// Data-row cell text angle in radians (the R2010+ cell style's "Text
+    /// angle"). `0.0` is the default and is omitted from the `.ymodel` payload.
+    pub data_row_rotation: f64,
     /// The title row's value set; `None` means "the data row's values".
     pub title_row: Option<TableRowStyle>,
     /// The header row's value set; `None` means "the data row's values".
@@ -147,6 +150,7 @@ impl TableStyleValues {
             text_color: None,
             fill_color: None,
             data_row_format: TableCellFormat::general(),
+            data_row_rotation: 0.0,
             title_row: None,
             header_row: None,
             title_suppressed: false,
@@ -161,10 +165,11 @@ impl TableStyleValues {
             text_height: self.text_height,
             text_style_name: self.text_style_name.clone(),
             alignment: self.data_row_alignment,
-            borders: self.borders,
+            borders: self.borders.clone(),
             text_color: self.text_color,
             fill_color: self.fill_color,
             format: self.data_row_format.clone(),
+            rotation: self.data_row_rotation,
         }
     }
 
@@ -211,6 +216,7 @@ impl TableStyleValues {
                 self.text_color = row.text_color;
                 self.fill_color = row.fill_color;
                 self.data_row_format = row.format;
+                self.data_row_rotation = row.rotation;
                 // A row that already held exactly the old data-row values was
                 // indistinguishable from "follows the data row"; keep it linked
                 // when the data row has caught up with it.
@@ -264,11 +270,16 @@ impl TableStyleValues {
                         .into(),
                 ));
             }
+            if !row.rotation.is_finite() {
+                return Err(crate::CadError::InvalidInput(
+                    "table.style_rotation: the row text angle must be finite".into(),
+                ));
+            }
             for border in [
-                row.borders.top,
-                row.borders.right,
-                row.borders.bottom,
-                row.borders.left,
+                &row.borders.top,
+                &row.borders.right,
+                &row.borders.bottom,
+                &row.borders.left,
             ] {
                 super::validate_border(border)?;
             }
@@ -303,15 +314,16 @@ impl TableStyleValues {
             text_height: self.text_height * factor,
             text_style_name: self.text_style_name.clone(),
             borders: TableCellBorders {
-                top: scale_border(self.borders.top, factor),
-                right: scale_border(self.borders.right, factor),
-                bottom: scale_border(self.borders.bottom, factor),
-                left: scale_border(self.borders.left, factor),
+                top: scale_border(&self.borders.top, factor),
+                right: scale_border(&self.borders.right, factor),
+                bottom: scale_border(&self.borders.bottom, factor),
+                left: scale_border(&self.borders.left, factor),
             },
             data_row_alignment: self.data_row_alignment,
             text_color: self.text_color,
             fill_color: self.fill_color,
             data_row_format: self.data_row_format.clone(),
+            data_row_rotation: self.data_row_rotation,
             title_row: self.title_row.as_ref().map(|row| scale_row(row, factor)),
             header_row: self.header_row.as_ref().map(|row| scale_row(row, factor)),
             title_suppressed: self.title_suppressed,
@@ -339,23 +351,25 @@ fn scale_row(row: &TableRowStyle, factor: f64) -> TableRowStyle {
         text_style_name: row.text_style_name.clone(),
         alignment: row.alignment,
         borders: TableCellBorders {
-            top: scale_border(row.borders.top, factor),
-            right: scale_border(row.borders.right, factor),
-            bottom: scale_border(row.borders.bottom, factor),
-            left: scale_border(row.borders.left, factor),
+            top: scale_border(&row.borders.top, factor),
+            right: scale_border(&row.borders.right, factor),
+            bottom: scale_border(&row.borders.bottom, factor),
+            left: scale_border(&row.borders.left, factor),
         },
         text_color: row.text_color,
         fill_color: row.fill_color,
         format: row.format.clone(),
+        rotation: row.rotation,
     }
 }
 
 /// Scale a border's geometric part; its colour and lineweight are invariant.
-fn scale_border(border: TableBorder, factor: f64) -> TableBorder {
+fn scale_border(border: &TableBorder, factor: f64) -> TableBorder {
     TableBorder {
         visible: border.visible,
         double_spacing: border.double_spacing * factor,
         color: border.color,
         lineweight_hundredths: border.lineweight_hundredths,
+        linetype: border.linetype.clone(),
     }
 }

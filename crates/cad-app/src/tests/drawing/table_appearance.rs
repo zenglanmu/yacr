@@ -57,10 +57,10 @@ fn tabledit_format_sets_every_appearance_field_in_one_undo_step() {
     assert_eq!(cell.text_color, Some([255, 0, 0]));
     assert_eq!(cell.fill_color, Some([255, 255, 0]));
     for border in [
-        cell.borders.top,
-        cell.borders.right,
-        cell.borders.bottom,
-        cell.borders.left,
+        &cell.borders.top,
+        &cell.borders.right,
+        &cell.borders.bottom,
+        &cell.borders.left,
     ] {
         assert_eq!(border.color, Some([0, 0, 255]));
         assert_eq!(border.lineweight_hundredths, Some(35));

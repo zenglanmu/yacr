@@ -163,10 +163,10 @@ impl TableGeometry {
                         merge_width: cell.merge_width,
                         merge_height: cell.merge_height,
                         borders: TableCellBorders {
-                            top: scale_border(cell.borders.top, s),
-                            right: scale_border(cell.borders.right, s),
-                            bottom: scale_border(cell.borders.bottom, s),
-                            left: scale_border(cell.borders.left, s),
+                            top: scale_border(&cell.borders.top, s),
+                            right: scale_border(&cell.borders.right, s),
+                            bottom: scale_border(&cell.borders.bottom, s),
+                            left: scale_border(&cell.borders.left, s),
                         },
                         // Colours are invariant under a similarity.
                         text_color: cell.text_color,
@@ -343,7 +343,7 @@ impl TableGeometry {
             &self.columns,
             &self.rows,
             &self.margins,
-            self.style.direction,
+            &self.style,
         );
     }
 }
@@ -377,12 +377,13 @@ pub(crate) fn normalize_frame(frame: TableFrame) -> TableFrame {
 /// Scale a border's geometric part by the entity transform. The colour and the
 /// lineweight are **not** geometric: a print width and a colour are invariant
 /// under a scale, exactly like a DXF border override.
-pub(crate) fn scale_border(border: TableBorder, factor: f64) -> TableBorder {
+pub(crate) fn scale_border(border: &TableBorder, factor: f64) -> TableBorder {
     TableBorder {
         visible: border.visible,
         double_spacing: border.double_spacing * factor,
         color: border.color,
         lineweight_hundredths: border.lineweight_hundredths,
+        linetype: border.linetype.clone(),
     }
 }
 pub(crate) fn uniform_scale(transform: &Transform3) -> f64 {
@@ -394,7 +395,7 @@ pub(crate) fn uniform_scale(transform: &Transform3) -> f64 {
 }
 /// The structural rule one border must satisfy: its double-line spacing is a
 /// finite non-negative length and its lineweight fits the DXF group range.
-pub(crate) fn validate_border(border: TableBorder) -> CadResult<()> {
+pub(crate) fn validate_border(border: &TableBorder) -> CadResult<()> {
     if !border.double_spacing.is_finite() || border.double_spacing < 0.0 {
         return Err(CadError::InvalidInput(
             "table.structure: border double-line spacing must be finite and non-negative".into(),

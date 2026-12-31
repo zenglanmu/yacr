@@ -10,6 +10,7 @@ fn attr(tag: &str, value: &str) -> AttributeValue {
         text: AttributeText::default(),
         layer: LayerId(0),
         appearance: AttributeAppearance::default(),
+        single_line_value: None,
         source_handle: None,
     }
 }

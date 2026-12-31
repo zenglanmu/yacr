@@ -9,7 +9,9 @@ pub(crate) const REASON_CONTENT_KINDS: &str =
 pub(crate) const REASON_CELL_APPEARANCE: &str =
     "cell/row colours are stored as sRGB and written as the nearest ACI index (the form these DXF \
      groups carry for a plain TABLE); a palette colour round-trips exactly, a true colour \
-     canonicalises to the nearest palette entry, and a per-border line type is not modelled at all";
+     canonicalises to the nearest palette entry; a per-border line type name is written as the \
+     matching document LINETYPE handle when the name resolves (an unresolved name keeps the \
+     default handle and is reported), and this build does not draw dashed borders";
 /// Named conversion reason: a stored border lineweight is not drawn wider.
 pub(crate) const REASON_CELL_LINEWEIGHT: &str =
     "a stored border lineweight is written back exactly (1/100 mm, groups 275-279) but this build \
@@ -23,7 +25,9 @@ pub(crate) const REASON_CELL_GRID: &str =
      that ignores that object sees the legacy grid (geometry, text, colour, lineweight and \
      visibility are all still exact) but not the spacing/margins. The CELLMARGIN block's two \
      *content* spacings (horizontal/vertical spacing, not the text inset) are written as zero \
-     because this build does not model them, and a per-border line type is not modelled at all";
+     because this build does not model them; a per-border line type name is carried to the \
+     matching LINETYPE handle when it resolves in the exported table, and an unresolved name is \
+     reported rather than given a fabricated handle";
 /// Write a TABLE entity from the domain definition.
 pub(crate) fn emit_table(
     doc: &mut CadDocument,
@@ -76,6 +80,7 @@ pub(crate) fn emit_table(
     out.normal = v3(frame.normal);
     let (common, mut reasons) = common_for(doc, entity, ctx);
     out.common = common;
+    let (linetypes, linetype_notes) = resolve_table_border_linetypes(doc, table);
     out.name = table.name().to_string();
     out.description = table.description().to_string();
 
@@ -95,7 +100,7 @@ pub(crate) fn emit_table(
                 .get_mut(row_index)
                 .and_then(|row| row.cells.get_mut(column_index))
             {
-                apply_cell(target, cell);
+                apply_cell(target, cell, &linetypes);
             }
         }
     }
@@ -134,7 +139,7 @@ pub(crate) fn emit_table(
     // the style name and its values survive the round trip. One record per
     // distinct name (the MLEADERSTYLE rule, ADR 0019 D); a second table with the
     // same name but different values is reported, never silently overwritten.
-    let (style_handle, style_notes) = ensure_table_style(doc, table.style());
+    let (style_handle, style_notes) = ensure_table_style(doc, table.style(), &linetypes);
     out.table_style_handle = Some(style_handle);
     reasons.extend(style_notes);
 
@@ -150,6 +155,7 @@ pub(crate) fn emit_table(
     }
 
     acc.push(EntityType::Table(Box::new(out)), ctx)?;
+    reasons.extend(linetype_notes);
     reasons.push(REASON_CONTENT_KINDS.to_string());
     reasons.push(REASON_CELL_APPEARANCE.to_string());
     reasons.push(REASON_CELL_LINEWEIGHT.to_string());
@@ -268,10 +274,10 @@ pub(crate) fn table_needs_content(table: &TableGeometry) -> bool {
         || table.rows().iter().any(|row| {
             row.cells.iter().any(|cell| {
                 [
-                    cell.borders.top,
-                    cell.borders.right,
-                    cell.borders.bottom,
-                    cell.borders.left,
+                    &cell.borders.top,
+                    &cell.borders.right,
+                    &cell.borders.bottom,
+                    &cell.borders.left,
                 ]
                 .into_iter()
                 .any(|border| border.double_spacing > 0.0)
@@ -300,6 +306,7 @@ pub(crate) struct RowTextStyle {
 pub(crate) fn ensure_table_style(
     doc: &mut CadDocument,
     style: &TableStyleValues,
+    linetypes: &BorderLineTypes,
 ) -> (Handle, Vec<String>) {
     let mut reasons = Vec::new();
     // Every row record names its own text style, so each distinct name must
@@ -331,15 +338,15 @@ pub(crate) fn ensure_table_style(
                 ObjectType::TableStyle(existing) => Some(existing.as_ref()),
                 _ => None,
             });
-            let matches =
-                existing.is_some_and(|existing| table_style_matches(existing, style, &resolved));
+            let matches = existing
+                .is_some_and(|existing| table_style_matches(existing, style, &resolved, linetypes));
             let untouched_default = existing.is_some_and(is_document_default_style);
             if !matches && untouched_default {
                 // The document's own `Standard` record (created by
                 // `CadDocument::new`) has never been written by a table, so this
                 // table's snapshot replaces it in place: the first table that
                 // names a style owns that record.
-                let mut record = table_style_record(style, &resolved);
+                let mut record = table_style_record(style, &resolved, linetypes);
                 record.handle = handle;
                 record.owner_handle = existing
                     .map(|existing| existing.owner_handle)
@@ -358,7 +365,7 @@ pub(crate) fn ensure_table_style(
             (handle, reasons)
         }
         None => {
-            let mut record = table_style_record(style, &resolved);
+            let mut record = table_style_record(style, &resolved, linetypes);
             let handle = doc.allocate_handle();
             record.handle = handle;
             match table_style_dictionary(doc) {

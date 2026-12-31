@@ -1,5 +1,4 @@
 impl TableGeometry {
-
     /// Replace the table's style snapshot and re-resolve every cell that still
     /// inherited from the old one.
     ///
@@ -32,7 +31,7 @@ impl TableGeometry {
             for cell in &mut row.cells {
                 let inherited = old.supplies_row(cell, &old_row);
                 if inherited.borders {
-                    cell.borders = new_row.borders;
+                    cell.borders = new_row.borders.clone();
                 }
                 if inherited.text_height {
                     cell.text_height = new_row.text_height;

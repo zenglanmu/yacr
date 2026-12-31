@@ -63,10 +63,10 @@ fn tabledit_format_sets_the_border_type_and_margins_in_one_undo_step() {
     let table = stored_table_of(&app, id);
     let cell = table.cell(0, 0).cloned().expect("cell");
     for border in [
-        cell.borders.top,
-        cell.borders.right,
-        cell.borders.bottom,
-        cell.borders.left,
+        &cell.borders.top,
+        &cell.borders.right,
+        &cell.borders.bottom,
+        &cell.borders.left,
     ] {
         assert_eq!(border.double_spacing, 0.4, "a spacing above zero is Double");
     }

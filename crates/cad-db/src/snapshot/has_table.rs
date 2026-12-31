@@ -601,4 +601,149 @@ impl DocumentSnapshot {
                 .any(|row| row.as_object().is_some_and(|object| !object.is_empty()))
         })
     }
+
+    /// Whether any `cad:Table` payload carries the minor-115 border line-type
+    /// name (`linetype` on a style, title/header row or cell border).
+    pub fn has_table_border_linetype(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| {
+                payload_has_table_field(&element.payload, table_payload_has_border_linetype)
+            })
+    }
+
+    /// Whether any `cad:Table` payload carries the minor-115 row text angle
+    /// (`data_row_rotation` on the style or `rotation` on a title/header row).
+    pub fn has_table_row_rotation(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| {
+                payload_has_table_field(&element.payload, table_payload_has_row_rotation)
+            })
+    }
+
+    /// Whether any attribute definition or insert value carries the minor-116
+    /// `single_line_value` string.
+    pub fn has_attribute_single_line_value(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| payload_has_attribute_single_line_value(&element.payload))
+    }
+}
+
+/// Whether a `TableBorder` JSON object carries the minor-115 `linetype` key.
+fn table_border_has_linetype(border: &serde_json::Value) -> bool {
+    border
+        .as_object()
+        .is_some_and(|object| object.get("linetype").is_some_and(|value| !value.is_null()))
+}
+/// Whether any of a border set's four edges carries a minor-115 line-type name.
+fn table_borders_have_linetype(borders: &serde_json::Value) -> bool {
+    ["top", "right", "bottom", "left"]
+        .iter()
+        .any(|edge| borders.get(*edge).is_some_and(table_border_has_linetype))
+}
+/// Whether a table row style object carries a non-null minor-115 `rotation`.
+fn table_row_style_has_rotation(row: &serde_json::Value) -> bool {
+    row.as_object()
+        .is_some_and(|object| object.get("rotation").is_some_and(|value| !value.is_null()))
+}
+/// Whether one `cad:Table` payload carries a minor-115 `linetype` name on any
+/// border (style, title/header row or cell border).
+fn table_payload_has_border_linetype(table: &serde_json::Value) -> bool {
+    let style = table.get("style");
+    if style.is_some_and(|style| {
+        style
+            .get("borders")
+            .is_some_and(table_borders_have_linetype)
+            || ["title_row", "header_row"].iter().any(|key| {
+                style
+                    .get(*key)
+                    .and_then(|row| row.get("borders"))
+                    .is_some_and(table_borders_have_linetype)
+            })
+    }) {
+        return true;
+    }
+    table
+        .get("rows")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("cells")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|cells| {
+                        cells.iter().any(|cell| {
+                            cell.get("borders").is_some_and(table_borders_have_linetype)
+                        })
+                    })
+            })
+        })
+}
+/// Whether one `cad:Table` payload carries a non-null minor-115 row text angle
+/// (`data_row_rotation` on the style or `rotation` on a title/header row).
+fn table_payload_has_row_rotation(table: &serde_json::Value) -> bool {
+    table.get("style").is_some_and(|style| {
+        style.as_object().is_some_and(|object| {
+            object
+                .get("data_row_rotation")
+                .is_some_and(|value| !value.is_null())
+        }) || ["title_row", "header_row"]
+            .iter()
+            .any(|key| style.get(*key).is_some_and(table_row_style_has_rotation))
+    })
+}
+/// Walk an element payload tree looking for one condition on a `cad:Table`.
+fn payload_has_table_field(
+    value: &serde_json::Value,
+    check: fn(&serde_json::Value) -> bool,
+) -> bool {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.get("class").and_then(serde_json::Value::as_str) == Some("cad:Table")
+                && check(value)
+            {
+                return true;
+            }
+            map.values()
+                .any(|child| payload_has_table_field(child, check))
+        }
+        serde_json::Value::Array(items) => items
+            .iter()
+            .any(|child| payload_has_table_field(child, check)),
+        _ => false,
+    }
+}
+/// Whether a payload tree carries a minor-116 attribute `single_line_value`: a
+/// `cad:AttributeDefinition` or a `cad:Insert.attributes` value with the key.
+fn payload_has_attribute_single_line_value(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(map) => {
+            if map.get("class").and_then(serde_json::Value::as_str)
+                == Some("cad:AttributeDefinition")
+                && map
+                    .get("single_line_value")
+                    .is_some_and(|value| !value.is_null())
+            {
+                return true;
+            }
+            if let Some(attributes) = map.get("attributes").and_then(serde_json::Value::as_array) {
+                if attributes.iter().any(|value| {
+                    value
+                        .get("single_line_value")
+                        .is_some_and(|value| !value.is_null())
+                }) {
+                    return true;
+                }
+            }
+            map.values().any(payload_has_attribute_single_line_value)
+        }
+        serde_json::Value::Array(items) => {
+            items.iter().any(payload_has_attribute_single_line_value)
+        }
+        _ => false,
+    }
 }

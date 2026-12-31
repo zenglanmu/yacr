@@ -60,8 +60,9 @@ impl TableFrame {
         normalize(cross(self.normal, self.horizontal))
     }
 }
-/// Visibility, colour, lineweight and double-line spacing of one cell edge.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Visibility, colour, lineweight, line type and double-line spacing of one cell
+/// edge.
+#[derive(Debug, Clone, PartialEq)]
 pub struct TableBorder {
     /// Whether the edge is drawn at all (`CellBorder.invisible` inverted).
     pub visible: bool,
@@ -78,6 +79,14 @@ pub struct TableBorder {
     /// every line one pixel wide, so a stored weight reaches the batch but no
     /// wider stroke (`render.lineweight_not_drawn`).
     pub lineweight_hundredths: Option<u16>,
+    /// The edge's line type **name**, resolved from the source DXF/DWG line-type
+    /// handle (a cell `GRIDFORMAT` group 340 or a `TABLESTYLE` grid record's
+    /// handle). `None` means the source carries no named line type (the
+    /// null/ByBlock default), so an ordinary border keeps its earlier shape.
+    /// The display does not draw dashes yet (`per-border line type is not
+    /// drawn`), but the name is stored and written back as the matching
+    /// document line-type handle on export.
+    pub linetype: Option<String>,
 }
 impl Default for TableBorder {
     fn default() -> Self {
@@ -86,6 +95,7 @@ impl Default for TableBorder {
             double_spacing: 0.0,
             color: None,
             lineweight_hundredths: None,
+            linetype: None,
         }
     }
 }
@@ -96,6 +106,7 @@ impl TableBorder {
         double_spacing: 0.0,
         color: None,
         lineweight_hundredths: None,
+        linetype: None,
     };
 
     /// A visible single edge with no colour/lineweight override.
@@ -104,10 +115,11 @@ impl TableBorder {
         double_spacing: 0.0,
         color: None,
         lineweight_hundredths: None,
+        linetype: None,
     };
 }
 /// The four resolved edges of one cell's effective style.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TableCellBorders {
     pub top: TableBorder,
     pub right: TableBorder,

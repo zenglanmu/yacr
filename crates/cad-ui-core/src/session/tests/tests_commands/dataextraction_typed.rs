@@ -61,6 +61,7 @@ fn attribute_value(tag: &str, value: &str) -> AttributeValue {
         text: attribute_text(),
         layer: LayerId(0),
         appearance: Default::default(),
+        single_line_value: None,
         source_handle: None,
     }
 }

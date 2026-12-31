@@ -34,12 +34,13 @@
 //! a reported refusal otherwise ([`TableCellDisplayText`],
 //! [`TableGeometry::cell_format_fallbacks`]); the stored raw text itself is
 //! never rewritten.
-//! What still cannot be carried: a **border linetype** (the only DXF group is an
-//! `LTYPE` handle, this writer emits no per-cell border line type, and the
-//! fragment expansion has no per-primitive dash source — a stored value could
-//! neither draw nor round-trip, so the commands refuse it by name), and the
-//! renderer draws every line one pixel wide, so a stored border lineweight reaches
-//! the batch but no wider stroke (`render.lineweight_not_drawn`). A merged range
+//! What still cannot be drawn: a **border linetype** name (stored from the source
+//! `GRIDFORMAT`/`TABLESTYLE` line-type handle and written back to the matching
+//! document `LINETYPE` handle, but the fragment expansion has no per-primitive
+//! dash source, so no dashed border is drawn; the table commands do not offer
+//! editing it), and the renderer draws every line one pixel wide, so a stored
+//! border lineweight reaches the batch but no wider stroke
+//! (`render.lineweight_not_drawn`). A merged range
 //! is stored as the anchor cell's `merge_width`/`merge_height`; covered cells are
 //! still present in [`TableRowGeometry::cells`] (as the source stores them) and
 //! contribute no display.

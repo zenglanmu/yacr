@@ -118,6 +118,7 @@ pub(crate) fn table_cell_sample() -> TableCellGeometry {
                 double_spacing: 0.1,
                 color: Some([1, 2, 3]),
                 lineweight_hundredths: Some(25),
+                linetype: None,
             },
             right: TableBorder::VISIBLE,
             bottom: TableBorder::HIDDEN,
@@ -143,6 +144,7 @@ pub(crate) fn table_row_style_sample() -> TableRowStyle {
         text_color: Some([7, 8, 9]),
         fill_color: None,
         format: crate::TableCellFormat::general(),
+        rotation: 0.0,
     }
 }
 pub(crate) fn table_style_sample() -> TableStyleValues {
@@ -167,6 +169,7 @@ pub(crate) fn table_style_sample() -> TableStyleValues {
         title_suppressed: false,
         header_suppressed: true,
         data_row_format: crate::TableCellFormat::general(),
+        data_row_rotation: 0.0,
         direction: crate::TableDirection::Down,
     }
 }

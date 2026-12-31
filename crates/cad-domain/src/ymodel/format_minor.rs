@@ -595,4 +595,19 @@
 /// its lower minor. A pre-114 reader does not model the table and would drop
 /// the saved project information, so the read gate refuses a lower-minor
 /// archive carrying it.
-pub const FORMAT_MINOR: u32 = 114;
+///
+/// `115` adds the table fidelity fields: the row value sets' text angle
+/// (`rotation` on a `cad:Table` row style and `data_row_rotation` on the style
+/// snapshot, both omitted at `0`) and the per-border line type name
+/// (`linetype` on a border, omitted when the source carried no named line
+/// type). A pre-115 reader would ignore the row angle and drop the line type,
+/// so the read gate refuses a lower-minor archive carrying either key.
+///
+/// `116` adds the optional attribute `single_line_value` string on a
+/// `cad:AttributeDefinition` (top-level) and on each `cad:Insert.attributes`
+/// value: the DXF group-1 single-line value the source `ATTDEF`/`ATTRIB`
+/// carried beside a multi-line value. The writer emits the key only when the
+/// source had one, so an ordinary attribute keeps its minor-14 payload; a
+/// pre-116 reader would refuse the unknown key, so the read gate refuses a
+/// lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 116;

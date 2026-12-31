@@ -1,4 +1,3 @@
-
 pub(crate) fn ref_of(entity: u128) -> SelectionRef {
     SelectionRef {
         document: DocumentId(1),
@@ -51,6 +50,7 @@ pub(crate) fn definition_geometry(
         flags,
         order,
         text: attribute_text(1.0, 2.0, 2.5),
+        single_line_value: None,
         source_handle: None,
     }))
 }
@@ -62,6 +62,7 @@ pub(crate) fn attribute_value(tag: &str, value: &str, flags: AttributeFlags) -> 
         text: attribute_text(1.0, 2.0, 2.5),
         layer: LayerId(0),
         appearance: Default::default(),
+        single_line_value: None,
         source_handle: None,
     }
 }

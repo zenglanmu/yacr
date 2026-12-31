@@ -203,6 +203,12 @@ pub struct AttributeDefinition {
     pub order: u32,
     /// Text placement in the block's local frame.
     pub text: AttributeText,
+    /// The single-line value the source `ATTDEF` carried in DXF group 1
+    /// (`acadrust::entities::AttributeDefinition::single_line_value`): the
+    /// pre-R2018 merged value (`\P` separated) or the R2018+ single-line value
+    /// beside the embedded MTEXT. `None` means the source had no such separate
+    /// value, and the attribute keeps its pre-minor-116 payload and behaviour.
+    pub single_line_value: Option<String>,
     /// Source handle, for diagnostics and re-export.
     pub source_handle: Option<String>,
 }
@@ -225,6 +231,12 @@ pub struct AttributeValue {
     pub layer: LayerId,
     /// The value's draw appearance.
     pub appearance: AttributeAppearance,
+    /// The single-line value the source `ATTRIB` carried in DXF group 1
+    /// (`acadrust::entities::AttributeEntity::single_line_value`): the
+    /// pre-R2018 merged value (`\P` separated) or the R2018+ single-line value
+    /// beside the embedded MTEXT. `None` means the source had no such separate
+    /// value, and the value keeps its pre-minor-116 payload and behaviour.
+    pub single_line_value: Option<String>,
     /// Source handle, for diagnostics and re-export.
     pub source_handle: Option<String>,
 }
@@ -243,6 +255,7 @@ impl AttributeValue {
             text: definition.text.clone(),
             layer,
             appearance: AttributeAppearance::default(),
+            single_line_value: definition.single_line_value.clone(),
             // A fresh value has no source handle of its own; the definition's
             // handle identifies the ATTDEF, not the ATTRIB.
             source_handle: None,

@@ -1,4 +1,3 @@
-
 fn point3(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
 }
@@ -242,6 +241,7 @@ fn attribute_value() -> AttributeValue {
         text: Default::default(),
         layer: LayerId(0),
         appearance: Default::default(),
+        single_line_value: None,
         source_handle: None,
     }
 }

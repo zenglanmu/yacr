@@ -210,10 +210,10 @@ fn the_per_cell_and_per_row_appearance_round_trips() {
     assert_eq!(styled.text_color, Some(RED));
     assert_eq!(styled.fill_color, Some(YELLOW));
     for border in [
-        styled.borders.top,
-        styled.borders.right,
-        styled.borders.bottom,
-        styled.borders.left,
+        &styled.borders.top,
+        &styled.borders.right,
+        &styled.borders.bottom,
+        &styled.borders.left,
     ] {
         assert_eq!(border.color, Some(BLUE));
         assert_eq!(border.lineweight_hundredths, Some(50));

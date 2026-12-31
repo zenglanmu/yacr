@@ -79,6 +79,72 @@ fn table(up: bool, row_format: bool) -> TableGeometry {
         .expect("valid style")
 }
 
+/// A table whose style carries a row text angle and/or a border line-type name
+/// (the minor-115 fields), independent of the direction/format flags above.
+fn table_with_fidelity(rotation: bool, linetype: bool) -> TableGeometry {
+    let parts = TableParts {
+        frame: TableFrame::default(),
+        columns: vec![TableColumnGeometry {
+            width: 4.0,
+            name: "A".into(),
+        }],
+        rows: vec![TableRowGeometry {
+            height: 3.0,
+            cells: vec![cell("42")],
+        }],
+        style_name: "Standard".into(),
+        name: String::new(),
+        description: String::new(),
+    };
+    let base = TableGeometry::new(parts).expect("fixture table");
+    let mut style = TableStyleValues::standard();
+    if rotation {
+        style.data_row_rotation = 0.25;
+        let mut title = style.data_row();
+        title.rotation = 0.5;
+        style.set_row_style(TableRowKind::Title, title);
+    }
+    if linetype {
+        style.borders.top.linetype = Some("DASHED".into());
+    }
+    base.with_style_resolved(style, |_| (StyleId(0), None))
+        .expect("valid style")
+}
+
+fn snapshot_with(table: TableGeometry) -> DocumentSnapshot {
+    let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
+    builder
+        .insert_layer(Layer {
+            id: LayerId(0),
+            name: "0".into(),
+            visible: true,
+        })
+        .unwrap();
+    builder
+        .insert_entity(DbEntity {
+            object: DbObject {
+                id: ObjectId(1),
+                type_key: "AcDbTable".into(),
+                revision: Revision(0),
+                source_handle: None,
+            },
+            id: EntityId(1),
+            layer: LayerId(0),
+            space: SpaceId::Model,
+            geometry: SemanticGeometry::Table(Box::new(table)),
+            draw_order: 0,
+        })
+        .unwrap();
+    let db: DrawingDatabase = builder.finish().unwrap();
+    db.snapshot(
+        UnitContext::drawing_units(),
+        DocumentIdentity::Temporary(1),
+        Vec::new(),
+        db.revision(),
+    )
+    .unwrap()
+}
+
 fn snapshot(up: bool, row_format: bool) -> DocumentSnapshot {
     let mut builder = DrawingDatabaseBuilder::new(DatabaseId(1));
     builder
@@ -212,4 +278,71 @@ fn a_minor_above_the_ceiling_is_refused() {
         cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
         "{error}"
     );
+}
+
+#[test]
+fn a_table_with_row_text_angle_or_border_linetype_is_written_at_minor_115() {
+    for (rotation, linetype) in [(true, false), (false, true), (true, true)] {
+        let bytes = write_bytes(&snapshot_with(table_with_fidelity(rotation, linetype)));
+        assert_eq!(minor_of(&bytes), 115, "the table fidelity tier");
+        let loaded = read_bytes(&bytes);
+        assert_eq!(
+            loaded.snapshot.has_table_row_rotation(),
+            rotation,
+            "row rotation presence"
+        );
+        assert_eq!(
+            loaded.snapshot.has_table_border_linetype(),
+            linetype,
+            "border linetype presence"
+        );
+        let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
+        let SemanticGeometry::Table(table) = &reopened.entity(EntityId(1)).expect("table").geometry
+        else {
+            panic!("entity 1 is a table");
+        };
+        if rotation {
+            assert_eq!(table.style().data_row_rotation, 0.25);
+            assert_eq!(table.style().row_style(TableRowKind::Title).rotation, 0.5);
+        } else {
+            assert_eq!(table.style().data_row_rotation, 0.0);
+            assert_eq!(table.style().row_style(TableRowKind::Title).rotation, 0.0);
+        }
+        assert_eq!(
+            table.style().borders.top.linetype.as_deref(),
+            linetype.then_some("DASHED")
+        );
+    }
+}
+
+#[test]
+fn an_ordinary_table_omits_the_minor_115_keys() {
+    let bytes = write_bytes(&snapshot_with(table_with_fidelity(false, false)));
+    assert_eq!(
+        minor_of(&bytes),
+        4,
+        "no fidelity field keeps the plain minor"
+    );
+    let loaded = read_bytes(&bytes);
+    assert!(!loaded.snapshot.has_table_row_rotation());
+    assert!(!loaded.snapshot.has_table_border_linetype());
+}
+
+#[test]
+fn a_minor_114_archive_with_a_table_fidelity_field_is_refused() {
+    for (rotation, linetype) in [(true, false), (false, true)] {
+        let bytes = with_minor(
+            &write_bytes(&snapshot_with(table_with_fidelity(rotation, linetype))),
+            114,
+        );
+        let mut source = MemorySource::new(bytes);
+        let error = ZipDocumentStore::new()
+            .read(&mut source)
+            .expect_err("a lower-minor archive carrying the fidelity keys is refused");
+        assert_eq!(
+            error.marker,
+            cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+            "{error}"
+        );
+    }
 }

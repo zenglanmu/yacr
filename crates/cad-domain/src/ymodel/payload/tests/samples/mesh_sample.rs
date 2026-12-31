@@ -203,6 +203,7 @@ pub(crate) fn attribute_definition_sample() -> SemanticGeometry {
             backwards: true,
             upside_down: true,
         },
+        single_line_value: None,
         source_handle: Some("2A".to_string()),
     }))
 }
@@ -242,6 +243,7 @@ pub(crate) fn insert_with_attributes_sample() -> SemanticGeometry {
                 },
                 linetype_scale: 2.0,
             },
+            single_line_value: None,
             source_handle: Some("2B".to_string()),
         }],
     }

@@ -63,7 +63,19 @@ impl<'a> ImporterBuilder<'a> {
                 acadrust::objects::ObjectType::TableStyle(style) => Some(style.as_ref()),
                 _ => None,
             });
-        let snapshot = table_style_snapshot(table_style);
+        let linetypes = &self.linetype_names_by_handle;
+        let mut snapshot = table_style_snapshot(table_style, linetypes);
+        // The table's own flow direction (DXF group 70 of the entity or the
+        // R2010+ base cell style) takes precedence over its TABLESTYLE object's
+        // direction; only a table that states none falls back to the style, and
+        // then to the default Down.
+        if let Some(direction) = t.own_flow_direction() {
+            snapshot.direction = if direction == 1 {
+                TableDirection::Up
+            } else {
+                TableDirection::Down
+            };
+        }
 
         // The per-cell `GRIDFORMAT`/`CELLMARGIN` values live on the companion
         // `TABLECONTENT` object acadrust writes beside the entity (the
@@ -83,6 +95,18 @@ impl<'a> ImporterBuilder<'a> {
         let mut has_field_cells = false;
         let mut unmodelled_cell_format = false;
         let mut unmodelled_cell_state = false;
+        let mut unresolved_border_linetype = false;
+        if table_style.is_some_and(|style| {
+            [
+                TableRowKind::Title,
+                TableRowKind::Header,
+                TableRowKind::Data,
+            ]
+            .into_iter()
+            .any(|kind| table_row_linetype_unresolved(row_style_for(style, kind), linetypes))
+        }) {
+            unresolved_border_linetype = true;
+        }
         let row_count = t.rows.len();
         let mut rows: Vec<TableRowGeometry> = Vec::with_capacity(row_count);
         for (row_index, row) in t.rows.iter().enumerate() {
@@ -116,6 +140,12 @@ impl<'a> ImporterBuilder<'a> {
                     .copied()
                     .unwrap_or_default()
                     .with_resolved_appearance(&level_sets);
+                if [borders.top, borders.right, borders.bottom, borders.left]
+                    .iter()
+                    .any(|border| border_linetype_unresolved(border, linetypes))
+                {
+                    unresolved_border_linetype = true;
+                }
 
                 // The cell's own `GRIDFORMAT` block, when the companion
                 // `TABLECONTENT` object carries one. Its double-line spacing is
@@ -128,10 +158,10 @@ impl<'a> ImporterBuilder<'a> {
                     .and_then(|cell| cell.style.as_ref());
                 let cell_borders = {
                     let mut borders = TableCellBorders {
-                        top: border_view(borders.top),
-                        right: border_view(borders.right),
-                        bottom: border_view(borders.bottom),
-                        left: border_view(borders.left),
+                        top: border_view(borders.top, linetypes),
+                        right: border_view(borders.right, linetypes),
+                        bottom: border_view(borders.bottom, linetypes),
+                        left: border_view(borders.left, linetypes),
                     };
                     if let Some(spacing) = content_style.and_then(grid_spacing) {
                         borders.top.double_spacing = spacing[0];
@@ -445,11 +475,11 @@ impl<'a> ImporterBuilder<'a> {
              to the row's fill on re-import (the DXF cell record has no 'fill explicitly off' value \
              this reader can tell from 'not written'); the CELLMARGIN block's two *content* \
              spacings (horizontal/vertical spacing, not the text inset) are not modelled; a \
-             per-border line **type** is not modelled \
-             (the only DXF group is an LTYPE handle, this writer emits no per-cell border line type \
-             and this build's fragment expansion has no per-primitive dash source), and the \
-             renderer draws every border one pixel wide, so a stored lineweight reaches the batch \
-             but no wider stroke"
+             per-border line **type** *name* is stored from the source LTYPE handle and written \
+             back as the matching document line-type handle, but this build's fragment expansion \
+             has no per-primitive dash source, so no dashed border is drawn; and the renderer \
+             draws every border one pixel wide, so a stored lineweight reaches the batch but no \
+             wider stroke"
                 .to_string(),
         );
         if malformed_margins {
@@ -506,6 +536,13 @@ impl<'a> ImporterBuilder<'a> {
             reasons.push(
                 "a cell state carried flag bits above the stored 8-bit state byte; the low eight \
                  bits are kept and the higher bits are dropped"
+                    .to_string(),
+            );
+        }
+        if unresolved_border_linetype {
+            reasons.push(
+                "a per-border line type handle did not resolve to a name in the drawing's \
+                 line-type table; that edge keeps no line-type name instead of an invented one"
                     .to_string(),
             );
         }

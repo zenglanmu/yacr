@@ -69,6 +69,7 @@ fn an_attribute_value_edit_that_changes_the_fragment_count_full_rebuilds() {
                 flags: AttributeFlags::default(),
                 order: 0,
                 text: attribute_text(0.0),
+                single_line_value: None,
                 source_handle: None,
             })),
             draw_order: 0,
@@ -84,6 +85,7 @@ fn an_attribute_value_edit_that_changes_the_fragment_count_full_rebuilds() {
         text: attribute_text(y),
         layer: LayerId(0),
         appearance: AttributeAppearance::default(),
+        single_line_value: None,
         source_handle: None,
     };
     builder

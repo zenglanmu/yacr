@@ -1,4 +1,3 @@
-
 use crate::session::commands::{
     parse_attribute_csv, write_attribute_csv, AttributeCsvError, AttributeCsvRow, ATTIN_SELECTOR,
     ATTOUT_SELECTOR, ATTRIBUTE_CSV_HEADER,
@@ -102,6 +101,7 @@ fn attribute_value(tag: &str, value: &str) -> AttributeValue {
         text: attribute_text(),
         layer: LayerId(0),
         appearance: Default::default(),
+        single_line_value: None,
         source_handle: None,
     }
 }
@@ -114,6 +114,7 @@ fn definition_geometry(tag: &str, order: u32) -> SemanticGeometry {
         flags: AttributeFlags::default(),
         order,
         text: attribute_text(),
+        single_line_value: None,
         source_handle: None,
     }))
 }

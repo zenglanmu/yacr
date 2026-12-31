@@ -250,6 +250,7 @@ pub const CLASSES: &[ClassDescriptor] = &[
             field("flags", FieldKind::AttributeFlags),
             field("order", FieldKind::U32),
             field("text", FieldKind::AttributeText),
+            field("single_line_value", FieldKind::OptString),
             field("source_handle", FieldKind::OptString),
         ],
     },

@@ -22,9 +22,10 @@
 //!
 //! What a row value set can supply is the same list: text colour, fill and the
 //! four edges' colour/lineweight, **plus** their double-line spacing (the border
-//! type). A row's text **rotation** stays absent — a `TABLESTYLE` row record has
-//! no rotation group in this DXF writer, so a per-row rotation could never come
-//! back. A row's double-line spacing has no group in the row record either, but it
+//! type), the per-border line-type name (stored from the source LTYPE handle)
+//! and the row's text angle (the R2010+ cell style's "Text angle", which is the
+//! default for cells without an own non-zero cell rotation). A row's
+//! double-line spacing has no group in the row record in the DXF writer, but it
 //! does reach the cells that inherit it, and their own `GRIDFORMAT` blocks carry
 //! it, so the drawn result round-trips even though the row record does not
 //! ([`TableBorder::double_spacing`]).
@@ -234,12 +235,12 @@ impl TableRowKind {
 /// One row value set of a table style: the fields a row type supplies to the
 /// cells that did not override them.
 ///
-/// The fields are exactly the ones the `TABLESTYLE` object writes per row
-/// (groups 7/140/170 and the six border records of `AcDbTableStyle`), so the
-/// whole set round-trips. A row's text **rotation** is deliberately absent: a
-/// `TABLESTYLE` row record has no rotation group in this DXF writer, so a
-/// per-row rotation could never come back — the per-cell rotation (group 145)
-/// is the only rotation that round-trips, and it is always a cell's own value.
+/// The fields are the ones the `TABLESTYLE` object / R2010+ cell style writes
+/// per row (groups 7/140/170, the six border records and the cell style's text
+/// angle), so the whole set round-trips. The row's `rotation` is the cell style's
+/// "Text angle" in radians (acadrust `RowCellStyle.rotation`); it is the default
+/// for a cell whose own rotation (group 145) is zero, while a non-zero per-cell
+/// rotation wins.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TableRowStyle {
     /// Text height in drawing units (row group 140).
@@ -280,6 +281,7 @@ impl Default for TableRowStyle {
             text_color: None,
             fill_color: None,
             format: TableCellFormat::general(),
+            rotation: 0.0,
         }
     }
 }

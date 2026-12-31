@@ -37,6 +37,7 @@ fn definition(text: AttributeText) -> SemanticGeometry {
         flags: AttributeFlags::default(),
         order: 0,
         text,
+        single_line_value: None,
         source_handle: None,
     }))
 }
@@ -52,6 +53,7 @@ fn insert(block: BlockId, text: AttributeText) -> SemanticGeometry {
             text,
             layer: LayerId(0),
             appearance: Default::default(),
+            single_line_value: None,
             source_handle: None,
         }],
     }

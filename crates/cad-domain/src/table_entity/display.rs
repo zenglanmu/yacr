@@ -40,7 +40,7 @@
 
 use super::{
     CellMarginTable, TableCellBorders, TableCellMargins, TableDirection, TableFrame,
-    TableRowGeometry,
+    TableRowGeometry, TableStyleValues,
 };
 use crate::dimension_synthesis::{add, length, line_between, normalize, scale};
 use crate::{
@@ -111,8 +111,9 @@ pub(super) fn build(
     columns: &[TableColumnGeometry],
     rows: &[TableRowGeometry],
     margins: &CellMarginTable,
-    direction: TableDirection,
+    style: &TableStyleValues,
 ) -> TableDisplay {
+    let direction = style.direction;
     let mut out = TableDisplay::default();
     if columns.is_empty() || rows.is_empty() {
         return out;
@@ -150,6 +151,16 @@ pub(super) fn build(
     let total_height: f64 = rows.iter().map(|row| row.height.max(0.0)).sum();
     let mut prefix_before = 0.0;
     for (row_index, row) in rows.iter().enumerate() {
+        // The row value set's text angle is the default for cells that carry no
+        // own rotation (0). A non-zero per-cell rotation wins.
+        let row_rotation = style
+            .row_style(style.row_kind(row_index, rows.len()))
+            .rotation;
+        let row_rotation = if row_rotation.is_finite() {
+            row_rotation
+        } else {
+            0.0
+        };
         let height = row.height.max(0.0);
         let row_start = prefix_before;
         prefix_before += height;
@@ -253,8 +264,14 @@ pub(super) fn build(
                         // The stored rotation is relative to the frame, so it is
                         // added to it here. On a tilted source plane the frame
                         // part is 0 (world XY text, reported by the importer) and
-                        // the cell's own part still applies.
-                        rotation: text_rotation + cell.rotation,
+                        // the cell's own part still applies. A cell with no own
+                        // rotation (0) takes its row value set's text angle.
+                        rotation: text_rotation
+                            + if cell.rotation != 0.0 && cell.rotation.is_finite() {
+                                cell.rotation
+                            } else {
+                                row_rotation
+                            },
                         font: cell.font.clone(),
                         h_align,
                         v_align,
@@ -370,7 +387,7 @@ fn push_cell_borders(
     height: f64,
     borders: &TableCellBorders,
 ) {
-    let bottom = borders.bottom;
+    let bottom = &borders.bottom;
     if bottom.visible {
         push_edge(out, corner(x, y), corner(x + width, y), bottom);
         if bottom.double_spacing > 0.0 {
@@ -378,7 +395,7 @@ fn push_cell_borders(
             push_edge(out, corner(x, y + s), corner(x + width, y + s), bottom);
         }
     }
-    let top = borders.top;
+    let top = &borders.top;
     if top.visible {
         push_edge(
             out,
@@ -396,7 +413,7 @@ fn push_cell_borders(
             );
         }
     }
-    let left = borders.left;
+    let left = &borders.left;
     if left.visible {
         push_edge(out, corner(x, y), corner(x, y + height), left);
         if left.double_spacing > 0.0 {
@@ -404,7 +421,7 @@ fn push_cell_borders(
             push_edge(out, corner(x + s, y), corner(x + s, y + height), left);
         }
     }
-    let right = borders.right;
+    let right = &borders.right;
     if right.visible {
         push_edge(
             out,
@@ -425,7 +442,7 @@ fn push_cell_borders(
 }
 
 /// Push one non-degenerate border segment carrying its edge's appearance.
-fn push_edge(out: &mut TableDisplay, start: Point3, end: Point3, border: TableBorder) {
+fn push_edge(out: &mut TableDisplay, start: Point3, end: Point3, border: &TableBorder) {
     if let Some(line) = line_between(start, end) {
         out.push(
             line,

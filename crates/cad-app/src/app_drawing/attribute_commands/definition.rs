@@ -205,6 +205,7 @@ pub(super) fn attdef(
         flags: payload.flags,
         order,
         text: resolved_text(&candidate, session, payload)?,
+        single_line_value: None,
         source_handle: None,
     };
     let id = candidate.allocate_entity_id();
@@ -289,6 +290,7 @@ pub(super) fn attredef(
         flags: payload.flags,
         order,
         text: resolved_text(&candidate, session, payload)?,
+        single_line_value: None,
         source_handle: existing.and_then(|index| current[index].1.source_handle.clone()),
     };
     let mut new_definitions = current.clone();

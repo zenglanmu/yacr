@@ -31,6 +31,7 @@ pub(crate) fn insert_attribute_values_fold_under_the_insert_transform() {
                 text: attribute_text(0.0, 0.0, 2.5),
                 layer: LayerId(0),
                 appearance: AttributeAppearance::default(),
+                single_line_value: None,
                 source_handle: None,
             }],
         },
@@ -71,6 +72,7 @@ pub(crate) fn an_attdef_member_is_bounded_like_text() {
             flags: AttributeFlags::default(),
             order: 0,
             text: attribute_text(0.0, 0.0, 1.0),
+            single_line_value: None,
             source_handle: None,
         })),
     ))

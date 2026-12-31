@@ -264,21 +264,23 @@ pub(crate) fn apply_row_style_command(
             // edge's own double-line spacing; only `SINGLE` clears it, and each
             // edge of `ALL` keeps its own colour, lineweight and spacing rather
             // than copying the top edge.
-            let with_state = |template: cad_domain::TableBorder| cad_domain::TableBorder {
+            let with_state = |template: &cad_domain::TableBorder| cad_domain::TableBorder {
                 visible: *visible,
                 double_spacing: spacing.unwrap_or(template.double_spacing),
-                ..template
+                color: template.color,
+                lineweight_hundredths: template.lineweight_hundredths,
+                linetype: template.linetype.clone(),
             };
             match edge {
-                TableStyleEdge::Top => row.borders.top = with_state(row.borders.top),
-                TableStyleEdge::Right => row.borders.right = with_state(row.borders.right),
-                TableStyleEdge::Bottom => row.borders.bottom = with_state(row.borders.bottom),
-                TableStyleEdge::Left => row.borders.left = with_state(row.borders.left),
+                TableStyleEdge::Top => row.borders.top = with_state(&row.borders.top),
+                TableStyleEdge::Right => row.borders.right = with_state(&row.borders.right),
+                TableStyleEdge::Bottom => row.borders.bottom = with_state(&row.borders.bottom),
+                TableStyleEdge::Left => row.borders.left = with_state(&row.borders.left),
                 TableStyleEdge::All => {
-                    let top = with_state(row.borders.top);
-                    let right = with_state(row.borders.right);
-                    let bottom = with_state(row.borders.bottom);
-                    let left = with_state(row.borders.left);
+                    let top = with_state(&row.borders.top);
+                    let right = with_state(&row.borders.right);
+                    let bottom = with_state(&row.borders.bottom);
+                    let left = with_state(&row.borders.left);
                     row.borders = cad_domain::TableCellBorders {
                         top,
                         right,

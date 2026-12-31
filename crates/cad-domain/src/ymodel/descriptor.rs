@@ -185,6 +185,7 @@ mod tests {
                     flags: crate::AttributeFlags::default(),
                     order: 0,
                     text: crate::AttributeText::default(),
+                    single_line_value: None,
                     source_handle: None,
                 }))
             }

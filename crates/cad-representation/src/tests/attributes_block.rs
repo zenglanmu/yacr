@@ -31,6 +31,7 @@ fn definition(tag: &str, order: u32, definitions: AttributeFlags) -> SemanticGeo
         flags: definitions,
         order,
         text: text(0.0, 0.0),
+        single_line_value: None,
         source_handle: None,
     }))
 }
@@ -43,6 +44,7 @@ fn value(tag: &str, text_value: &str, definitions: AttributeFlags, y: f64) -> At
         text: text(0.5, y),
         layer: LayerId(0),
         appearance: AttributeAppearance::default(),
+        single_line_value: None,
         source_handle: None,
     }
 }

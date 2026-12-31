@@ -1,5 +1,4 @@
 impl Application {
-
     /// `TABLEDIT MERGE …` / `TABLEDIT UNMERGE …`.
     fn table_edit_merge(
         &mut self,
@@ -141,7 +140,7 @@ impl Application {
                     cell.style_name.clone(),
                     cell.style,
                     cell.font.clone(),
-                    cell.borders,
+                    cell.borders.clone(),
                     cell.alignment,
                     cell.rotation,
                     cell.text_color,
@@ -167,7 +166,7 @@ impl Application {
                     cell.style_name.clone(),
                     cell.style,
                     cell.font.clone(),
-                    cell.borders,
+                    cell.borders.clone(),
                     cell.alignment,
                     cell.rotation,
                     cell.text_color,

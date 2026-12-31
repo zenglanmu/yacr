@@ -7,6 +7,11 @@ pub(crate) fn decode_row_style(value: &Value) -> Result<TableRowStyle, PayloadEr
         None | Some(Value::Null) => TableCellFormat::general(),
         Some(value) => decode_cell_format(&value)?,
     };
+    // Minor 115: absent/null row text angle is 0.0.
+    let rotation = match reader.raw_if_present("rotation") {
+        None | Some(Value::Null) => 0.0,
+        Some(value) => json::decode_f64(&value)?,
+    };
     let row = TableRowStyle {
         text_height: reader.f64("text_height")?,
         text_style_name: reader.string("text_style_name")?,
@@ -15,6 +20,7 @@ pub(crate) fn decode_row_style(value: &Value) -> Result<TableRowStyle, PayloadEr
         text_color: reader.opt_u8x3("text_color")?,
         fill_color: reader.opt_u8x3("fill_color")?,
         format,
+        rotation,
     };
     reader.finish()?;
     Ok(row)

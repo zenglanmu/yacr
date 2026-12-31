@@ -1,4 +1,3 @@
-
 use acadrust::entities::attribute_definition::{
     HorizontalAlignment as DxfHAlign, MTextFlag as DxfMTextFlag, VerticalAlignment as DxfVAlign,
 };
@@ -288,6 +287,7 @@ impl<'a> ImporterBuilder<'a> {
             flags: map_attribute_flags(a.flags, a.lock_position, multiline),
             order,
             text,
+            single_line_value: a.single_line_value.clone(),
             source_handle: Some(format!("{:X}", a.common.handle.value())),
         };
         let geometry = SemanticGeometry::AttributeDefinition(Box::new(definition));
@@ -414,6 +414,7 @@ impl<'a> ImporterBuilder<'a> {
             text,
             layer,
             appearance: self.attribute_appearance(&a.common),
+            single_line_value: a.single_line_value.clone(),
             source_handle: Some(format!("{:X}", a.common.handle.value())),
         };
         let mut completeness = attribute_completeness(
