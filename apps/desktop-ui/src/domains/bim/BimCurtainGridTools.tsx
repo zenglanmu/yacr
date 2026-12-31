@@ -2,11 +2,12 @@
 //
 // The host owns every geometry check, the frame result and the document
 // refusal: the panel emits `CURTAINGRID <x> <y> <z> <width> <height> <spacing>
-// <mullion> <depth> [PANEL <thickness>]`. This panel only reads the typed
-// fields, builds the command line through `./curtaingrid-tools-model.ts`, and
-// dispatches it on the shell's one command funnel. It never writes geometry,
-// never reads or writes a file and never reports success on its own; the
-// host's command status and error channel own the outcome.
+// <mullion> <depth> [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2>
+// ...]`. This panel only reads the typed fields, builds the command line
+// through `./curtaingrid-tools-model.ts`, and dispatches it on the shell's one
+// command funnel. It never writes geometry, never reads or writes a file and
+// never reports success on its own; the host's command status and error
+// channel own the outcome.
 import React, { useState } from 'react';
 import { useI18n, useShell } from '../../context.ts';
 import type { CurtainGridFieldKey } from './curtaingrid-tools-model.ts';
@@ -37,6 +38,8 @@ export function BimCurtainGridToolsBody() {
     mullion: '',
     depth: '',
     panel: '',
+    xpos: '',
+    zpos: '',
   });
 
   const input = { ...values };

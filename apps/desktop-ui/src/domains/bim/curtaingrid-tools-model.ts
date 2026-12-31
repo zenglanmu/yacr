@@ -7,13 +7,18 @@
 //
 //   `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`
 //   `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth> PANEL <thickness>`
+//   `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth> PANEL <thickness> XPOS <p1> <p2> ... ZPOS <p1> <p2> ...`
 //
 // The vertical XZ grid sits at fixed `y`, starts at `(x, y, z)`, spans
 // `width` along X and `height` along Z, and carries mullions at `spacing`
 // with rectangular `mullion` by `depth` sections. The optional `PANEL
-// <thickness>` tail fills each grid cell with a panel of that thickness; a
-// blank or omitted panel field keeps the historical eight-token command.
-// There is no name field: the host auto-names the frame.
+// <thickness>` tail fills each grid cell with a panel of that thickness. The
+// optional `XPOS`/`ZPOS` tails replace the host's even division on one axis
+// with explicit local offsets from `x`/`z`; each is a strictly increasing
+// list of at least two finite decimals inside `[0, width]`/`[0, height]`,
+// typed with spaces or commas as separators. A blank or omitted optional
+// field keeps the historical shorter command, and no tail invents hidden
+// endpoint positions. There is no name field: the host auto-names the frame.
 //
 // No DOM, no React, no I/O, no local file access and no command-parser import.
 
@@ -33,10 +38,12 @@ export type CurtainGridFieldKey =
   | 'spacing'
   | 'mullion'
   | 'depth'
-  | 'panel';
+  | 'panel'
+  | 'xpos'
+  | 'zpos';
 
-/** Whether a field is a signed origin coordinate or a positive size. */
-export type CurtainGridFieldKind = 'coordinate' | 'positive-length';
+/** Whether a field is a signed origin coordinate, a positive size or a position list. */
+export type CurtainGridFieldKind = 'coordinate' | 'positive-length' | 'positions';
 
 /** One field shown in the panel, in command order. */
 export interface CurtainGridField {
@@ -48,8 +55,8 @@ export interface CurtainGridField {
 }
 
 /**
- * The eight required fields followed by the optional panel field, in command
- * order, with their shared catalog labels.
+ * The eight required fields followed by the optional panel and custom
+ * grid-position fields, in command order, with their shared catalog labels.
  */
 export const CURTAIN_GRID_FIELDS: readonly CurtainGridField[] = Object.freeze<CurtainGridField[]>([
   { key: 'x', labelKey: 'bim.mullion.x', kind: 'coordinate', optional: false },
@@ -61,6 +68,8 @@ export const CURTAIN_GRID_FIELDS: readonly CurtainGridField[] = Object.freeze<Cu
   { key: 'mullion', labelKey: 'bim.mullion.title', kind: 'positive-length', optional: false },
   { key: 'depth', labelKey: 'bim.mullion.depth', kind: 'positive-length', optional: false },
   { key: 'panel', labelKey: 'bim.curtaingrid.panel', kind: 'positive-length', optional: true },
+  { key: 'xpos', labelKey: 'bim.curtaingrid.xpos', kind: 'positions', optional: true },
+  { key: 'zpos', labelKey: 'bim.curtaingrid.zpos', kind: 'positions', optional: true },
 ]);
 
 /** The curtain-grid group's raw field text. */
@@ -74,6 +83,8 @@ export interface CurtainGridInput {
   readonly mullion: string;
   readonly depth: string;
   readonly panel?: string;
+  readonly xpos?: string;
+  readonly zpos?: string;
 }
 
 const SIGNED_DECIMAL = /^[+-]?[0-9]+(\.[0-9]+)?$/;
@@ -119,6 +130,43 @@ function optionalPanelToken(text: string | undefined): string | null | undefined
   return positiveLengthToken(text) ?? undefined;
 }
 
+const POSITION_SEPARATOR = /[,\s]+/;
+const EMPTY_POSITION_TOKEN = /,\s*,/;
+
+/**
+ * The optional custom-position tokens for one axis: null when the field is
+ * absent or blank (divide the axis evenly, no implicit endpoints), undefined
+ * when the list is malformed, otherwise the trimmed tokens in typed order.
+ *
+ * Tokens are separated by spaces, commas or a mix; an empty token such as
+ * `0,,2` or a leading/trailing comma is refused. Every token must be a finite
+ * signed decimal inside `[0, bound]` and the values must strictly increase,
+ * with at least two tokens.
+ */
+function optionalPositionTokens(
+  text: string | undefined,
+  bound: number,
+): string[] | null | undefined {
+  if (text === undefined) return null;
+  if (typeof text !== 'string') return undefined;
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  if (trimmed.startsWith(',') || trimmed.endsWith(',') || EMPTY_POSITION_TOKEN.test(trimmed)) {
+    return undefined;
+  }
+  const tokens = trimmed.split(POSITION_SEPARATOR);
+  if (tokens.length < 2) return undefined;
+  let previous = -Infinity;
+  for (const token of tokens) {
+    if (!isCurtainGridSignedDecimal(token)) return undefined;
+    const value = Number(token);
+    if (value < 0 || value > bound) return undefined;
+    if (value <= previous) return undefined;
+    previous = value;
+  }
+  return tokens;
+}
+
 /**
  * Whether `text` is one finite signed decimal within the host's `±1_000_000`
  * architecture extent. The raw field is trimmed first.
@@ -137,6 +185,9 @@ export function curtainGridFieldValid(field: CurtainGridField, value: string): b
   if (field.optional === true && typeof value === 'string' && value.trim() === '') {
     return true;
   }
+  if (field.kind === 'positions') {
+    return Array.isArray(optionalPositionTokens(value, CURTAIN_GRID_TOOLS_MAX_EXTENT));
+  }
   return field.kind === 'coordinate'
     ? isCurtainGridCoordinate(value)
     : isCurtainGridPositiveLength(value);
@@ -148,11 +199,14 @@ function anyTyped(values: readonly (string | undefined)[]): boolean {
 
 /**
  * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`, with
- * a trailing ` PANEL <thickness>` when the optional panel field is non-blank;
- * null when any origin coordinate is not a finite signed decimal within
- * `±1_000_000`, any of width/height/spacing/mullion/depth is not in
- * `(0, 1_000_000]`, the optional panel is present but not in `(0, 1_000_000]`,
- * or a required field is missing.
+ * trailing ` PANEL <thickness>`, ` XPOS <p...>` and ` ZPOS <p...>` tails for
+ * the non-blank optional fields in that order; null when any origin coordinate
+ * is not a finite signed decimal within `±1_000_000`, any of
+ * width/height/spacing/mullion/depth is not in `(0, 1_000_000]`, the optional
+ * panel is present but not in `(0, 1_000_000]`, an optional position list is
+ * malformed, has fewer than two tokens, is not strictly increasing, falls
+ * outside `[0, width]`/`[0, height]` or is not a finite signed decimal, or a
+ * required field is missing.
  */
 export function curtainGridCommand(input: CurtainGridInput): string | null {
   if (input === null || typeof input !== 'object') return null;
@@ -172,14 +226,21 @@ export function curtainGridCommand(input: CurtainGridInput): string | null {
   ) {
     return null;
   }
-  const base = `CURTAINGRID ${x} ${y} ${z} ${width} ${height} ${spacing} ${mullion} ${depth}`;
-  return panel === null ? base : `${base} PANEL ${panel}`;
+  const xpos = optionalPositionTokens(input.xpos, Number(width));
+  const zpos = optionalPositionTokens(input.zpos, Number(height));
+  if (xpos === undefined || zpos === undefined) return null;
+  let command = `CURTAINGRID ${x} ${y} ${z} ${width} ${height} ${spacing} ${mullion} ${depth}`;
+  if (panel !== null) command += ` PANEL ${panel}`;
+  if (xpos !== null) command += ` XPOS ${xpos.join(' ')}`;
+  if (zpos !== null) command += ` ZPOS ${zpos.join(' ')}`;
+  return command;
 }
 
 /**
- * The i18n key for an unusable curtain-grid group: null while every field is
+ * The i18n key for an unusable curtain-grid group: null while every field
+ * (the eight required values plus the optional panel, XPOS and ZPOS) is
  * empty (quiet before typing) and null when the built command is valid. An
- * invalid panel value alone is enough to report the shared invalid key.
+ * invalid optional value alone is enough to report the shared invalid key.
  */
 export function curtainGridInputError(input: CurtainGridInput): string | null {
   if (input === null || typeof input !== 'object') return null;

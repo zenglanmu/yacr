@@ -84,11 +84,14 @@ test('curtain grid coordinates and sizes follow the shared decimal and extent co
   }
 });
 
-test('the panel exposes the nine contracted fields in command order', () => {
-  assert.equal(CURTAIN_GRID_FIELDS.length, 9);
+test('the panel exposes the eleven contracted fields in command order', () => {
+  assert.equal(CURTAIN_GRID_FIELDS.length, 11);
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.key),
-    ['x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth', 'panel'],
+    [
+      'x', 'y', 'z', 'width', 'height', 'spacing', 'mullion', 'depth',
+      'panel', 'xpos', 'zpos',
+    ],
   );
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.labelKey),
@@ -102,6 +105,8 @@ test('the panel exposes the nine contracted fields in command order', () => {
       'bim.mullion.title',
       'bim.mullion.depth',
       'bim.curtaingrid.panel',
+      'bim.curtaingrid.xpos',
+      'bim.curtaingrid.zpos',
     ],
   );
   assert.deepEqual(
@@ -116,16 +121,20 @@ test('the panel exposes the nine contracted fields in command order', () => {
       'positive-length',
       'positive-length',
       'positive-length',
+      'positions',
+      'positions',
     ],
   );
   assert.deepEqual(
     CURTAIN_GRID_FIELDS.map(field => field.optional === true),
-    [false, false, false, false, false, false, false, false, true],
-    'only the trailing panel field is optional',
+    [false, false, false, false, false, false, false, false, true, true, true],
+    'only the trailing panel and position fields are optional',
   );
   const x = CURTAIN_GRID_FIELDS[0];
   const width = CURTAIN_GRID_FIELDS[3];
   const panel = CURTAIN_GRID_FIELDS[8];
+  const xpos = CURTAIN_GRID_FIELDS[9];
+  const zpos = CURTAIN_GRID_FIELDS[10];
   assert.equal(curtainGridFieldValid(x, '-12.5'), true);
   assert.equal(curtainGridFieldValid(x, '1000000.0001'), false);
   assert.equal(curtainGridFieldValid(width, '0.0001'), true);
@@ -139,6 +148,27 @@ test('the panel exposes the nine contracted fields in command order', () => {
   assert.equal(curtainGridFieldValid(panel, ' 0.05 '), true);
   for (const bad of ['0', '-0', '-1', 'NaN', 'Infinity', '1e3', 'abc', '1000000.0001']) {
     assert.equal(curtainGridFieldValid(panel, bad), false, `panel=${bad}`);
+  }
+  assert.equal(xpos.key, 'xpos');
+  assert.equal(xpos.labelKey, 'bim.curtaingrid.xpos');
+  assert.equal(xpos.kind, 'positions');
+  assert.equal(xpos.optional, true);
+  assert.equal(zpos.key, 'zpos');
+  assert.equal(zpos.labelKey, 'bim.curtaingrid.zpos');
+  assert.equal(zpos.kind, 'positions');
+  assert.equal(zpos.optional, true);
+  for (const field of [xpos, zpos]) {
+    assert.equal(curtainGridFieldValid(field, ''), true, 'a blank optional position list is valid');
+    assert.equal(curtainGridFieldValid(field, '   '), true, 'a blank optional position list is valid');
+    assert.equal(curtainGridFieldValid(field, ' 0 2.5 '), true);
+    assert.equal(curtainGridFieldValid(field, '0, 2.5'), true, 'commas separate positions');
+    assert.equal(curtainGridFieldValid(field, '+0 1 1000000'), true, 'values up to the extent bound');
+    for (const bad of [
+      '0', '1 1', '2 1', '-1 2', '0,,2', ',0 2', '0 2,', 'NaN 2', 'Infinity 2', '1e3 2',
+      '.5 2', '1. 2', 'abc 2', '1000000.0001 1000000',
+    ]) {
+      assert.equal(curtainGridFieldValid(field, bad), false, `${field.key}=${bad}`);
+    }
   }
 });
 
@@ -253,14 +283,141 @@ test('curtain grid emits CURTAINGRID x y z width height spacing mullion depth wi
   assert.equal(curtainGridCommand({}), null);
 });
 
+test('curtain grid appends optional XPOS and ZPOS position tails in PANEL, XPOS, ZPOS order', () => {
+  const base = 'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1';
+  assert.equal(curtainGridCommand(VALID), base, 'no new field keeps the old command verbatim');
+  assert.equal(curtainGridCommand({ ...VALID, xpos: undefined, zpos: undefined }), base);
+  for (const blank of [undefined, '', '   ', ' \t ']) {
+    assert.equal(curtainGridCommand({ ...VALID, xpos: blank }), base, `blank xpos ${JSON.stringify(blank)}`);
+    assert.equal(curtainGridCommand({ ...VALID, zpos: blank }), base, `blank zpos ${JSON.stringify(blank)}`);
+    assert.equal(
+      curtainGridCommand({ ...VALID, panel: '', xpos: blank, zpos: blank }),
+      base,
+      `all optional fields blank ${JSON.stringify(blank)} keep the old command verbatim`,
+    );
+  }
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0 2.5 5' }), `${base} XPOS 0 2.5 5`);
+  assert.equal(curtainGridCommand({ ...VALID, zpos: '0 4' }), `${base} ZPOS 0 4`);
+  assert.equal(
+    curtainGridCommand({ ...VALID, xpos: '0 2.5 5', zpos: '0 1 4' }),
+    `${base} XPOS 0 2.5 5 ZPOS 0 1 4`,
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.05', xpos: '0 2.5 5', zpos: '0 4' }),
+    `${base} PANEL 0.05 XPOS 0 2.5 5 ZPOS 0 4`,
+    'PANEL precedes XPOS before ZPOS',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.05', zpos: '0 4' }),
+    `${base} PANEL 0.05 ZPOS 0 4`,
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, panel: '0.05', xpos: '0 2.5' }),
+    `${base} PANEL 0.05 XPOS 0 2.5`,
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, xpos: '0 2.5 5', zpos: '' }),
+    `${base} XPOS 0 2.5 5`,
+    'a blank ZPOS omits only its own tail',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, xpos: '', zpos: '0 4' }),
+    `${base} ZPOS 0 4`,
+    'a blank XPOS omits only its own tail',
+  );
+  // Spaces, commas and mixed separators all normalize to single spaces.
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0,2.5,5' }), `${base} XPOS 0 2.5 5`);
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0, 2.5 5' }), `${base} XPOS 0 2.5 5`);
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0 , 2.5   5' }), `${base} XPOS 0 2.5 5`);
+  assert.equal(curtainGridCommand({ ...VALID, zpos: ' 0 ,1, 4 ' }), `${base} ZPOS 0 1 4`);
+  // Explicit plus signs, decimals, zero and the axis endpoint are preserved verbatim.
+  assert.equal(curtainGridCommand({ ...VALID, xpos: ' +0 2.50 +5 ' }), `${base} XPOS +0 2.50 +5`);
+  assert.equal(curtainGridCommand({ ...VALID, zpos: '0.0 4.0' }), `${base} ZPOS 0.0 4.0`);
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0 5' }), `${base} XPOS 0 5`);
+  assert.equal(curtainGridCommand({ ...VALID, zpos: '0 4' }), `${base} ZPOS 0 4`);
+  assert.equal(
+    curtainGridCommand({ ...VALID, xpos: '0 1 2 3 4 5' }),
+    `${base} XPOS 0 1 2 3 4 5`,
+    'a position list may carry more than two tokens',
+  );
+});
+
+test('curtain grid refuses malformed, non-increasing or out-of-axis XPOS and ZPOS lists', () => {
+  const base = 'CURTAINGRID 1 -2 3.5 +5 4 600 0.05 0.1';
+  const badLists = [
+    '0', '+0', '1 1', '2 1', '0 2 2', '0 2 1', '0 +0',
+    '-1 2', '-0.5 1', '0 -1', 'NaN 2', 'Infinity 2', '-Infinity 2', '1e1 2', '1E1 2',
+    '.5 2', '1. 2', 'abc 2', '0 2abc', '0x10 2', '1,5 2', '0,,2', '0, ,2', ',0 2',
+    '0 2,', ',,0 2', '0 ++2', '0 2.5.5', '0 2.5,', '0,2,,3', '0 1 2 3 4 5,',
+  ];
+  for (const bad of badLists) {
+    assert.equal(curtainGridCommand({ ...VALID, xpos: bad }), null, `xpos=${JSON.stringify(bad)}`);
+    assert.equal(curtainGridCommand({ ...VALID, zpos: bad }), null, `zpos=${JSON.stringify(bad)}`);
+  }
+  // X positions are bounded by width (+5); Z positions by height (4).
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0 5' }), `${base} XPOS 0 5`);
+  assert.equal(curtainGridCommand({ ...VALID, zpos: '0 4' }), `${base} ZPOS 0 4`);
+  for (const bad of ['0 5.0001', '5 6', '0 6', '4 6', '-0.0001 1', '0 1000000.0001']) {
+    assert.equal(curtainGridCommand({ ...VALID, xpos: bad }), null, `xpos=${bad}`);
+  }
+  for (const bad of ['0 4.0001', '4 5', '0 5', '5 6', '3 3.5 4.5', '0 1000000.0001']) {
+    assert.equal(curtainGridCommand({ ...VALID, zpos: bad }), null, `zpos=${bad}`);
+  }
+  assert.equal(
+    curtainGridCommand({ ...VALID, xpos: '0 5' }),
+    `${base} XPOS 0 5`,
+    'x width bound is width even when it exceeds height',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, zpos: '0 4' }),
+    `${base} ZPOS 0 4`,
+    'z height bound is height even when it is below width',
+  );
+  assert.equal(curtainGridCommand({ ...VALID, panel: '0.05', xpos: '0' }), null);
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0 2', zpos: '0' }), null);
+  assert.equal(curtainGridCommand({ ...VALID, xpos: '0 2', zpos: '4 3' }), null);
+  // The bound follows the parsed width/height token, not a fixed constant.
+  assert.equal(
+    curtainGridCommand({ ...VALID, width: '10', xpos: '0 10' }),
+    'CURTAINGRID 1 -2 3.5 10 4 600 0.05 0.1 XPOS 0 10',
+  );
+  assert.equal(
+    curtainGridCommand({ ...VALID, height: '8', zpos: '0 8' }),
+    'CURTAINGRID 1 -2 3.5 +5 8 600 0.05 0.1 ZPOS 0 8',
+  );
+});
+
 test('the curtain grid group stays quiet when empty and reports the shared invalid key', () => {
   const empty = {
     x: '', y: '', z: '', width: '', height: '', spacing: '', mullion: '', depth: '', panel: '',
+    xpos: '', zpos: '',
   };
   assert.equal(curtainGridInputError(empty), null);
   assert.equal(curtainGridInputError({}), null);
   assert.equal(curtainGridInputError({ ...empty, x: '   ' }), null);
   assert.equal(curtainGridInputError({ ...empty, panel: '   ' }), null, 'blank panel stays quiet');
+  assert.equal(curtainGridInputError({ ...empty, xpos: '   ' }), null, 'blank xpos stays quiet');
+  assert.equal(curtainGridInputError({ ...empty, zpos: ' \t ' }), null, 'blank zpos stays quiet');
+  assert.equal(
+    curtainGridInputError({ ...empty, panel: '  ', xpos: ' ', zpos: '' }),
+    null,
+    'the whole optional group blank stays quiet',
+  );
+  assert.equal(
+    curtainGridInputError({ ...empty, xpos: '0 2' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+    'xpos without the required fields reports invalid',
+  );
+  assert.equal(
+    curtainGridInputError({ ...empty, zpos: '0 2' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+    'zpos without the required fields reports invalid',
+  );
+  assert.equal(
+    curtainGridInputError({ ...empty, xpos: '0,,2' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+    'an invalid optional xpos alone reports invalid',
+  );
   assert.equal(curtainGridInputError({ ...empty, x: '1' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
   assert.equal(curtainGridInputError({ ...empty, spacing: '600' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
   assert.equal(curtainGridInputError({ ...empty, panel: '0' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
@@ -280,6 +437,10 @@ test('the curtain grid group stays quiet when empty and reports the shared inval
   assert.equal(curtainGridInputError(VALID), null);
   assert.equal(curtainGridInputError({ ...VALID, panel: '' }), null);
   assert.equal(curtainGridInputError({ ...VALID, panel: '   ' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, xpos: '' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, xpos: '   ' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, zpos: '   ' }), null);
+  assert.equal(curtainGridInputError({ ...VALID, xpos: '0 2.5 5', zpos: '0 4' }), null);
   assert.equal(curtainGridInputError({ ...VALID, panel: '0.05' }), null);
   assert.equal(curtainGridInputError({ ...VALID, panel: '0' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
   assert.equal(curtainGridInputError({ ...VALID, panel: 'NaN' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
@@ -291,6 +452,15 @@ test('the curtain grid group stays quiet when empty and reports the shared inval
   );
   assert.equal(
     curtainGridInputError({ ...VALID, x: '1000000.0001' }),
+    CURTAIN_GRID_TOOLS_INVALID_KEY,
+  );
+  assert.equal(curtainGridInputError({ ...VALID, xpos: '0' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...VALID, xpos: '0 6' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...VALID, zpos: '0 5' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...VALID, xpos: '0,,2' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(curtainGridInputError({ ...VALID, zpos: '5 4' }), CURTAIN_GRID_TOOLS_INVALID_KEY);
+  assert.equal(
+    curtainGridInputError({ ...VALID, panel: '0.05', xpos: '0 2.5', zpos: '1' }),
     CURTAIN_GRID_TOOLS_INVALID_KEY,
   );
   assert.equal(
@@ -316,7 +486,7 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.match(source, /t\('bim\.curtaingrid\.invalid'\)/);
   assert.match(source, /t\('bim\.curtaingrid\.hint'\)/);
   assert.match(source, /t\('bim\.curtaingrid\.create'\)/);
-  // The nine fields render through the model's ordered descriptor list.
+  // The eleven fields render through the model's ordered descriptor list.
   assert.match(source, /CURTAIN_GRID_FIELDS\.map\(field => \(/);
   assert.match(source, /key=\{field\.key\}/);
   assert.match(source, /value=\{values\[field\.key\]\}/);
@@ -329,8 +499,10 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.match(source, /inputMode="decimal"/);
   assert.match(source, /type="text"/);
   assert.match(source, /panel: ''/, 'the panel state starts blank');
-  assert.equal(CURTAIN_GRID_FIELDS.length, 9, 'the map renders nine inputs');
-  assert.equal(CURTAIN_GRID_FIELDS.at(-1)?.key, 'panel', 'the optional input follows depth');
+  assert.match(source, /xpos: ''/, 'the XPOS state starts blank');
+  assert.match(source, /zpos: ''/, 'the ZPOS state starts blank');
+  assert.equal(CURTAIN_GRID_FIELDS.length, 11, 'the map renders eleven inputs');
+  assert.equal(CURTAIN_GRID_FIELDS.at(-1)?.key, 'zpos', 'the optional ZPOS input follows XPOS');
   assert.match(source, /bim-curtaingrid__input/, 'the optional input keeps the shared class');
   // One create button gates on the built command and the one dispatch call.
   const buttons = source.match(/<button\b[^>]*>/g) ?? [];
@@ -368,8 +540,14 @@ test('the panel dispatches through useShell and keeps the contracted source shap
   assert.ok(model.includes('CURTAIN_GRID_TOOLS_INVALID_KEY'));
   assert.ok(model.includes("'bim.curtaingrid.spacing'"));
   assert.ok(model.includes("'bim.curtaingrid.panel'"));
+  assert.ok(model.includes("'bim.curtaingrid.xpos'"));
+  assert.ok(model.includes("'bim.curtaingrid.zpos'"));
   assert.ok(model.includes('panel?: string'), 'the panel field is optional in the input type');
+  assert.ok(model.includes('xpos?: string'), 'the XPOS field is optional in the input type');
+  assert.ok(model.includes('zpos?: string'), 'the ZPOS field is optional in the input type');
   assert.ok(model.includes("PANEL ${panel}"), 'the PANEL tail is only built for a non-blank panel');
+  assert.ok(model.includes("XPOS ${xpos.join(' ')}"), 'the XPOS tail joins the tokens with one space');
+  assert.ok(model.includes("ZPOS ${zpos.join(' ')}"), 'the ZPOS tail joins the tokens with one space');
   for (const key of [
     'bim.mullion.x',
     'bim.mullion.y',
@@ -399,6 +577,8 @@ test('the panel dispatches through useShell and keeps the contracted source shap
     'bim.curtaingrid.invalid',
     'bim.curtaingrid.panel',
     'bim.curtaingrid.spacing',
+    'bim.curtaingrid.xpos',
+    'bim.curtaingrid.zpos',
   ]);
 });
 
