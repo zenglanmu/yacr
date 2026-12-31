@@ -50,8 +50,12 @@ test('the path grammar is quote-aware and mirrors the host .csv rule', () => {
   assert.equal(dataExtractionPath('  a.csv  '), 'a.csv');
   assert.equal(dataExtractionPath('"C:\\My Folder\\out.CSV"'), 'C:\\My Folder\\out.CSV');
   assert.equal(dataExtractionPath('/tmp/My Folder/out.csv'), '/tmp/My Folder/out.csv');
+  assert.equal(dataExtractionPath('" out.csv"'), ' out.csv');
   assert.equal(dataExtractionCommand('  C:\\Work\\Plan.CSV  '), 'DATAEXTRACTION C:\\Work\\Plan.CSV');
   assert.equal(dataExtractionCommand('"/tmp/My Folder/out.csv"'), 'DATAEXTRACTION /tmp/My Folder/out.csv');
+  // The host trims the typed argument before parsing; a quoted name whose own
+  // spelling starts with a space keeps its quotes so it reaches the same file.
+  assert.equal(dataExtractionCommand('" out.csv"'), 'DATAEXTRACTION " out.csv"');
   for (const bad of [
     '', '   ', 'a.txt', 'a', '.csv', 'a/.csv', '"a.csv', '"a.csv" extra',
     'a"b.csv', '""', 'a\nb.csv', 'a\u0000.csv', 'a.csv\u0007',
