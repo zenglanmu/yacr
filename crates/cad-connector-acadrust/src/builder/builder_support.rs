@@ -161,6 +161,65 @@ impl<'a> ImporterBuilder<'a> {
         }
     }
 
+    /// Project the read-only dynamic properties of **one imported INSERT
+    /// reference** and attach them to its entity id.
+    ///
+    /// Unlike [`Self::record_dynamic_parameters`] (which projects the
+    /// definition's defaults onto the block), this reads acadrust's
+    /// `dynamic_block_properties(definition, Some(insert))`, which overlays the
+    /// reference's saved evaluation cache (per-reference values, visibility /
+    /// flip / lookup state) scaled by its uniform insertion scale. Nothing is
+    /// evaluated or written back: the list is informational and read-only.
+    ///
+    /// A reference with no dynamic definition (an ordinary block) is left
+    /// untouched. A `Partial` result is recorded with its stable diagnostic
+    /// code; when no property could be read (for example a non-uniformly
+    /// scaled reference) no descriptor is attached rather than guessing.
+    pub(crate) fn record_instance_dynamic_parameters(
+        &mut self,
+        insert: &acadrust::entities::Insert,
+        entity: EntityId,
+    ) {
+        let insert_handle = insert.common.handle;
+        let Some(definition) = self.acad.dynamic_definition_for_insert(insert_handle) else {
+            return;
+        };
+        if !self.acad.is_dynamic_block(definition) {
+            return;
+        }
+        let mapped = crate::dynamic::map_instance_parameters(self.acad, definition, insert_handle);
+        if let Completeness::Partial(reasons) = &mapped.completeness {
+            let detail = match &mapped.error {
+                Some(error) => format!("{} ({error})", reasons.join(", ")),
+                None => reasons.join(", "),
+            };
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: "import.dynamic_block_instance_parameters".into(),
+                message: format!(
+                    "INSERT {:?} dynamic parameters are partial: {}",
+                    entity, detail
+                ),
+            });
+        }
+        // No projected properties: an ordinary graph or an unreadable cache
+        // leaves the reference without an entry (the diagnostic above, when
+        // any, names the reason).
+        if mapped.descriptor.is_empty() {
+            return;
+        }
+        if let Err(error) = self
+            .builder
+            .set_entity_dynamic_parameters(entity, mapped.descriptor)
+        {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: "import.dynamic_block_instance_parameters_failed".into(),
+                message: error.to_string(),
+            });
+        }
+    }
+
     /// Map a resolved parameter onto a block and record it, reporting any
     /// partial mapping as an explicit diagnostic.
     fn attach_dynamic_visibility(

@@ -660,6 +660,27 @@ impl DocumentSnapshot {
             })
         })
     }
+
+    /// Whether any element row carries the minor-122 per-INSERT read-only
+    /// dynamic-block parameter list (`dynamic_parameters` on a `cad:Element`
+    /// payload).
+    ///
+    /// The writer omits the key for references without projected parameters
+    /// (and for every non-INSERT element), so a present non-empty array is the
+    /// evidence of the tier. A pre-122 reader would refuse the unknown element
+    /// key rather than drop the instance values.
+    pub fn has_insert_dynamic_parameters(&self) -> bool {
+        self.shards
+            .iter()
+            .flat_map(|shard| &shard.elements)
+            .any(|element| {
+                element
+                    .payload
+                    .get("dynamic_parameters")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|parameters| !parameters.is_empty())
+            })
+    }
 }
 
 /// Whether a `TableBorder` JSON object carries the minor-115 `linetype` key.

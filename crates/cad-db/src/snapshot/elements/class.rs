@@ -13,6 +13,9 @@ pub(crate) struct DecodedElement {
     pub bim: Option<BimElement>,
     /// `None` for a minor ≤ 7 row and for an element without bindings.
     pub params: Option<ParamBindings>,
+    /// `None` for a minor ≤ 121 row and for an element without projected
+    /// per-INSERT dynamic-block parameters.
+    pub dynamic_parameters: Option<Vec<DynamicBlockParameter>>,
 }
 /// Encode one element row.
 ///
@@ -29,6 +32,7 @@ pub(crate) fn encode(
     invisible: bool,
     bim: Option<&BimElement>,
     params: Option<&ParamBindings>,
+    dynamic_parameters: Option<&[DynamicBlockParameter]>,
 ) -> Result<Value, SnapshotError> {
     let type_key = Value::String(entity.object.type_key.clone());
     let space = encode_space(&entity.space);
@@ -66,6 +70,26 @@ pub(crate) fn encode(
         match &mut row {
             Value::Object(map) => {
                 map.insert("params".to_string(), parameters::encode_bindings(params));
+            }
+            _ => unreachable!("`fields` builds an object"),
+        }
+    }
+    // Minor 122: the per-INSERT read-only dynamic-block parameter list is
+    // written only when the element has one, so an ordinary element keeps the
+    // shape a minor-121 reader accepts and no `"dynamic_parameters": null` is
+    // ever produced. An empty list is no block.
+    if let Some(parameters) = dynamic_parameters.filter(|parameters| !parameters.is_empty()) {
+        match &mut row {
+            Value::Object(map) => {
+                map.insert(
+                    "dynamic_parameters".to_string(),
+                    Value::Array(
+                        parameters
+                            .iter()
+                            .map(crate::snapshot::tables::encode_dynamic_parameter)
+                            .collect(),
+                    ),
+                );
             }
             _ => unreachable!("`fields` builds an object"),
         }
@@ -122,6 +146,27 @@ pub(crate) fn decode(value: &Value) -> Result<DecodedElement, SnapshotError> {
         )?),
     };
 
+    // Minor 122: the per-INSERT read-only dynamic-block parameter list is
+    // optional. An absent key is `None` (a minor ≤ 121 row); a present key
+    // must be an array of projected parameter descriptors — `"dynamic_parameters":
+    // null` is refused rather than treated as "no list".
+    let dynamic_parameters = match reader.opt_take("dynamic_parameters") {
+        None => None,
+        Some(Value::Null) => {
+            return Err(reader.error("dynamic_parameters: expected an array, not null"));
+        }
+        Some(Value::Array(items)) => Some(
+            items
+                .iter()
+                .map(crate::snapshot::tables::decode_dynamic_parameter)
+                .collect::<Result<Vec<_>, String>>()
+                .map_err(|error| reader.error(format!("dynamic_parameters: {error}")))?,
+        ),
+        Some(_) => {
+            return Err(reader.error("dynamic_parameters: expected an array"));
+        }
+    };
+
     reader.finish()?;
 
     Ok(DecodedElement {
@@ -146,6 +191,7 @@ pub(crate) fn decode(value: &Value) -> Result<DecodedElement, SnapshotError> {
         invisible,
         bim,
         params,
+        dynamic_parameters,
     })
 }
 pub(crate) fn encode_id(id: PersistentId) -> Value {

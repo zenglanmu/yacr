@@ -319,6 +319,19 @@ impl DrawingDatabase {
         self.block_dynamic_parameters.get(&id).map(Vec::as_slice)
     }
 
+    /// The read-only dynamic-block parameter values of one `INSERT` reference,
+    /// if any were projected at import time.
+    ///
+    /// `None` for an ordinary block reference and for a dynamic reference whose
+    /// source exposed no scalar property state. The slice is in source order;
+    /// it is informational and never drives geometry, selection or actions.
+    pub fn entity_dynamic_parameters(&self, id: EntityId) -> Option<&[DynamicBlockParameter]> {
+        // The entity must still exist: a deleted reference's side-table entry
+        // is never exposed as if the row were still addressable.
+        self.entities.get(&id)?;
+        self.entity_dynamic_parameters.get(&id).map(Vec::as_slice)
+    }
+
     /// Whether an entity is effectively hidden for display.
     ///
     /// Two independent reasons:

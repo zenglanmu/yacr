@@ -574,3 +574,221 @@ fn dynamic_parameters_refuse_unknown_blocks_and_editable_descriptors() {
         .set_block_dynamic_parameters(BlockId(0), vec![editable])
         .is_err());
 }
+
+#[test]
+fn read_only_dynamic_parameters_stay_beside_the_insert_reference() {
+    use crate::tables::{DynamicBlockParameter, DynamicBlockParameterValue};
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_block(BlockDefinition {
+        id: BlockId(0),
+        entities: vec![],
+        dynamic_visibility: None,
+    })
+    .unwrap();
+    b.insert_entity(raw_entity(
+        1,
+        SpaceId::Model,
+        SemanticGeometry::Insert {
+            block: BlockId(0),
+            transform: Transform3::identity(),
+            attributes: Vec::new(),
+        },
+    ))
+    .unwrap();
+    b.insert_entity(raw_entity(
+        2,
+        SpaceId::Model,
+        SemanticGeometry::Line {
+            start: point(0.0, 0.0),
+            end: point(1.0, 0.0),
+        },
+    ))
+    .unwrap();
+    let parameters = vec![DynamicBlockParameter {
+        name: "Radial".into(),
+        description: "radius".into(),
+        type_code: 1,
+        units: 2,
+        value: DynamicBlockParameterValue::Real(20.0),
+        allowed_values: vec![DynamicBlockParameterValue::Real(5.0)],
+        show: true,
+        visible: true,
+        read_only: true,
+        parameter_handle: Some(9001),
+        source_unresolved: false,
+    }];
+    b.set_entity_dynamic_parameters(EntityId(1), parameters.clone())
+        .unwrap();
+    let db = b.finish().unwrap();
+    assert_eq!(
+        db.entity_dynamic_parameters(EntityId(1)),
+        Some(parameters.as_slice())
+    );
+    assert!(db.entity_dynamic_parameters(EntityId(2)).is_none());
+    // Clearing with an empty list returns the reference to the ordinary state.
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_block(BlockDefinition {
+        id: BlockId(0),
+        entities: vec![],
+        dynamic_visibility: None,
+    })
+    .unwrap();
+    b.insert_entity(raw_entity(
+        1,
+        SpaceId::Model,
+        SemanticGeometry::Insert {
+            block: BlockId(0),
+            transform: Transform3::identity(),
+            attributes: Vec::new(),
+        },
+    ))
+    .unwrap();
+    b.set_entity_dynamic_parameters(EntityId(1), parameters)
+        .unwrap();
+    b.set_entity_dynamic_parameters(EntityId(1), Vec::new())
+        .unwrap();
+    let db = b.finish().unwrap();
+    assert!(db.entity_dynamic_parameters(EntityId(1)).is_none());
+}
+
+#[test]
+fn entity_dynamic_parameters_refuse_unknown_and_non_insert_entities_and_editable_descriptors() {
+    use crate::tables::{DynamicBlockParameter, DynamicBlockParameterValue};
+    let editable = DynamicBlockParameter {
+        name: "Linear".into(),
+        description: String::new(),
+        type_code: 1,
+        units: 2,
+        value: DynamicBlockParameterValue::Real(1.0),
+        allowed_values: vec![],
+        show: true,
+        visible: true,
+        read_only: false,
+        parameter_handle: Some(1),
+        source_unresolved: false,
+    };
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_block(BlockDefinition {
+        id: BlockId(0),
+        entities: vec![],
+        dynamic_visibility: None,
+    })
+    .unwrap();
+    b.insert_entity(raw_entity(
+        1,
+        SpaceId::Model,
+        SemanticGeometry::Insert {
+            block: BlockId(0),
+            transform: Transform3::identity(),
+            attributes: Vec::new(),
+        },
+    ))
+    .unwrap();
+    b.insert_entity(raw_entity(
+        2,
+        SpaceId::Model,
+        SemanticGeometry::Point(point(0.0, 0.0)),
+    ))
+    .unwrap();
+    // Unknown entity.
+    assert!(b
+        .set_entity_dynamic_parameters(EntityId(9), vec![editable.clone()])
+        .is_err());
+    // Existing non-INSERT entity.
+    assert!(b
+        .set_entity_dynamic_parameters(EntityId(2), vec![editable.clone()])
+        .is_err());
+    // Editable descriptor on a real INSERT.
+    assert!(b
+        .set_entity_dynamic_parameters(EntityId(1), vec![editable])
+        .is_err());
+    // Non-finite value on a real INSERT.
+    let non_finite = DynamicBlockParameter {
+        name: "Radial".into(),
+        description: String::new(),
+        type_code: 1,
+        units: 2,
+        value: DynamicBlockParameterValue::Real(f64::NAN),
+        allowed_values: vec![],
+        show: true,
+        visible: true,
+        read_only: true,
+        parameter_handle: None,
+        source_unresolved: false,
+    };
+    assert!(b
+        .set_entity_dynamic_parameters(EntityId(1), vec![non_finite])
+        .is_err());
+}
+
+#[test]
+fn deleting_an_insert_drops_its_dynamic_parameter_list() {
+    use crate::tables::{DynamicBlockParameter, DynamicBlockParameterValue};
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_block(BlockDefinition {
+        id: BlockId(0),
+        entities: vec![],
+        dynamic_visibility: None,
+    })
+    .unwrap();
+    b.insert_entity(raw_entity(
+        1,
+        SpaceId::Model,
+        SemanticGeometry::Insert {
+            block: BlockId(0),
+            transform: Transform3::identity(),
+            attributes: Vec::new(),
+        },
+    ))
+    .unwrap();
+    b.set_entity_dynamic_parameters(
+        EntityId(1),
+        vec![DynamicBlockParameter {
+            name: "Radial".into(),
+            description: String::new(),
+            type_code: 1,
+            units: 2,
+            value: DynamicBlockParameterValue::Real(5.0),
+            allowed_values: vec![],
+            show: true,
+            visible: true,
+            read_only: true,
+            parameter_handle: None,
+            source_unresolved: false,
+        }],
+    )
+    .unwrap();
+    let mut db = b.finish().unwrap();
+    assert!(db.entity_dynamic_parameters(EntityId(1)).is_some());
+    let mut tx = db
+        .begin_drawing_transaction("delete insert", TransactionId(1))
+        .unwrap();
+    tx.delete_entity(EntityId(1)).unwrap();
+    tx.commit().unwrap();
+    assert!(db.entity(EntityId(1)).is_none());
+    assert!(db.entity_dynamic_parameters(EntityId(1)).is_none());
+}

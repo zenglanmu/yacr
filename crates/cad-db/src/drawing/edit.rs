@@ -336,6 +336,9 @@ impl DrawingDatabase {
     pub(super) fn remove_entity(&mut self, id: EntityId) {
         self.entities.remove(&id);
         self.render_attributes.remove(&id);
+        // A deleted reference cannot keep a per-INSERT dynamic parameter list:
+        // the list is keyed by entity id and would otherwise outlive its row.
+        self.entity_dynamic_parameters.remove(&id);
         self.hidden_entities.remove(&id);
         // A deleted element cannot keep a `params` block (the row is gone), and
         // a stale load diagnostic for it would name a non-element. Feature rows

@@ -53,8 +53,10 @@ export interface CadBlockStatus {
   readonly basePoint: WorldPoint | null;
   /**
    * Read-only dynamic-block parameters `(cad_status.blocks[].dynamicParameters[])`,
-   * omitted by the host when the block has none. Informational only: this UI
-   * neither edits them nor evaluates dynamic actions.
+   * omitted by the host when the block has none. These are the definition
+   * values; per-reference values are on
+   * `blockAttributes.selectedInsert.dynamicParameters`. Informational only:
+   * this UI neither edits them nor evaluates dynamic actions.
    */
   readonly dynamicParameters?: readonly CadDynamicBlockParameterStatus[];
 }
@@ -170,6 +172,13 @@ export interface CadSelectedInsertAttributesStatus {
   readonly block: string | null;
   readonly blockId: string;
   readonly attributes: readonly CadInsertAttributeValueStatus[];
+  /**
+   * Read-only dynamic-block parameter values of this reference
+   * (`blockAttributes.selectedInsert.dynamicParameters[]`), omitted by the
+   * host when the reference carries none. Informational only: this UI neither
+   * edits them nor evaluates dynamic actions.
+   */
+  readonly dynamicParameters?: readonly CadDynamicBlockParameterStatus[];
 }
 
 /** The drawing's block-attribute read model (`cad_status.blockAttributes`). */

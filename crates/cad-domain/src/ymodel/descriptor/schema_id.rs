@@ -176,6 +176,16 @@ pub enum FieldKind {
     /// Same absent-means-`None` rule as [`Self::Bim`]: a minor-7 row is the same
     /// object minus this key, and the writer never emits `"params": null`.
     Params,
+    /// The element's optional per-`INSERT` read-only dynamic-block parameter
+    /// list (`dynamic_parameters`, minor 122), or **absent** when the element
+    /// has none. Encoded by `cad-db` (`snapshot/elements`), not by this crate:
+    /// the nested descriptor shape is that module's contract, exactly like
+    /// [`Self::RenderAttributes`].
+    ///
+    /// Same absent-means-`None` rule as [`Self::Params`]: an ordinary element
+    /// row is the same object minus this key, and the writer never emits
+    /// `"dynamic_parameters": null`.
+    DynamicBlockParameters,
     /// `AttributeFlags` (the six `ATTDEF` group-70 behaviour booleans plus the
     /// minor-74 `multiple_lines` flag, ADR-0055).
     AttributeFlags,
@@ -253,5 +263,9 @@ pub const CAD_ELEMENT: ClassDescriptor = ClassDescriptor {
         // omitted when empty. A minor-7 reader refuses the key, so it is never
         // written as `null`.
         field("params", FieldKind::Params),
+        // Minor 122 (ADR-0055-style additive key): the per-INSERT read-only
+        // dynamic-block parameter list, appended last and omitted when empty.
+        // A pre-122 reader refuses the key, so it is never written as `null`.
+        field("dynamic_parameters", FieldKind::DynamicBlockParameters),
     ],
 };

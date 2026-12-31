@@ -607,7 +607,10 @@ pub struct CadStatus {
     /// `ATTDEF` with its real fields and reference counts, and `selectedInsert`
     /// (itself omitted when the selection is not exactly one direct top-level
     /// `INSERT`) carries that reference's stored values with the prompt and
-    /// flags resolved from the matching definition. Nothing is fabricated: an
+    /// flags resolved from the matching definition. When that reference has
+    /// projected read-only dynamic-block parameter values, `selectedInsert`
+    /// also carries them as `dynamicParameters[]` (omitted when empty, so an
+    /// ordinary reference's wire is unchanged). Nothing is fabricated: an
     /// unnamed block reports `name: null`, a stale value reports `prompt: null`,
     /// and the block that carries no attributes is simply absent.
     #[serde(skip_serializing_if = "Option::is_none")]

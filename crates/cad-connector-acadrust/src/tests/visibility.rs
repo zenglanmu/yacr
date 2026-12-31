@@ -7,6 +7,7 @@ use super::*;
 use acadrust::objects::{BlockVisibilityParameter, BlockVisibilityState};
 use std::collections::BTreeMap;
 
+mod dynamic_instance_parameters;
 mod dynamic_parameters;
 mod importer_hides_baked_invisible_members_without_a;
 mod insert_visibility_test_entities;

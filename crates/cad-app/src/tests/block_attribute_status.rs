@@ -208,3 +208,69 @@ fn a_non_insert_selection_and_a_block_without_definitions_project_nothing() {
     assert_eq!(row.block.as_deref(), Some("TITLE"));
     assert!(row.attributes.is_empty());
 }
+
+#[test]
+fn selected_insert_reports_reference_dynamic_parameters() {
+    use cad_db::{
+        BlockDefinition, DbEntity, DbObject, DrawingDatabaseBuilder, DynamicBlockParameter,
+        DynamicBlockParameterValue, Layer,
+    };
+    use cad_domain::{
+        BlockId, DatabaseId, EntityId, LayerId, ObjectId, Revision, SemanticGeometry, SpaceId,
+        Transform3,
+    };
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    b.insert_block(BlockDefinition {
+        id: BlockId(0),
+        entities: vec![],
+        dynamic_visibility: None,
+    })
+    .unwrap();
+    b.insert_entity(DbEntity {
+        object: DbObject {
+            id: ObjectId(1),
+            type_key: "AcDbBlockReference".into(),
+            revision: Revision(0),
+            source_handle: None,
+        },
+        id: EntityId(1),
+        layer: LayerId(0),
+        space: SpaceId::Model,
+        geometry: SemanticGeometry::Insert {
+            block: BlockId(0),
+            transform: Transform3::identity(),
+            attributes: Vec::new(),
+        },
+        draw_order: 0,
+    })
+    .unwrap();
+    let parameters = vec![DynamicBlockParameter {
+        name: "Radial".into(),
+        description: "radius".into(),
+        type_code: 1,
+        units: 2,
+        value: DynamicBlockParameterValue::Real(20.0),
+        allowed_values: vec![DynamicBlockParameterValue::Real(5.0)],
+        show: true,
+        visible: true,
+        read_only: true,
+        parameter_handle: Some(9001),
+        source_unresolved: false,
+    }];
+    b.set_entity_dynamic_parameters(EntityId(1), parameters.clone())
+        .unwrap();
+    let drawing = b.finish().unwrap();
+    let row = selected_insert_attributes(&drawing, DocumentId(1), &[selected(1)])
+        .expect("one INSERT selected");
+    assert_eq!(row.dynamic_parameters, parameters);
+    assert_eq!(
+        row.dynamic_parameters[0].value,
+        DynamicBlockParameterValue::Real(20.0)
+    );
+}

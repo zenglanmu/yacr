@@ -482,6 +482,13 @@ pub(crate) const FORMAT_MINOR_FIELD_HOSTS: u32 = 120;
 /// would refuse the payload as an invalid document, so the read gate refuses a
 /// lower-minor archive carrying it as `unsupported_minor`.
 pub(crate) const FORMAT_MINOR_DIMENSION_ARC_JOG: u32 = 121;
+/// Per-INSERT read-only dynamic-block parameter list (`dynamic_parameters` on
+/// a `cad:Element` payload, minor 122): the reference's saved parameter values
+/// projected from the source's dynamic evaluation cache at import time. The
+/// writer emits the key only for a reference with projected parameters, so
+/// every ordinary element and earlier archive keeps its lower minor. A pre-122
+/// reader refuses the unknown element key instead of dropping the values.
+pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS: u32 = 122;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -574,6 +581,9 @@ const _: () = assert!(FORMAT_MINOR_CURRENT_PLOT_STYLE == FORMAT_MINOR_GEOREFEREN
 const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS == FORMAT_MINOR_CURRENT_PLOT_STYLE + 1);
 const _: () = assert!(FORMAT_MINOR_FIELD_HOSTS == FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS + 1);
 const _: () = assert!(FORMAT_MINOR_DIMENSION_ARC_JOG == FORMAT_MINOR_FIELD_HOSTS + 1);
+const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS == 122);
+const _: () =
+    assert!(FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS == FORMAT_MINOR_DIMENSION_ARC_JOG + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -619,6 +629,13 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Per-INSERT read-only dynamic-block parameters are the newest tier (122):
+    // a pre-122 reader refuses the unknown element key, so any document
+    // carrying the list is stamped here. An ordinary reference keeps its lower
+    // minor.
+    if snapshot.has_insert_dynamic_parameters() {
+        return FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS;
+    }
     // Arc-length / jogged large-radius dimension kinds are the newest tier
     // (121; 120 is owned by the parallel fields lane): a pre-121 reader has no
     // domain variant for the `arc_length` / `large_radial` definition kind and

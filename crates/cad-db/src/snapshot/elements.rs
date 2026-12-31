@@ -53,6 +53,7 @@ use crate::entity::{
     LinetypePattern,
 };
 use crate::snapshot::parameters;
+use crate::tables::DynamicBlockParameter;
 
 /// The optional per-element BIM block (ADR-0042 D2).
 pub(crate) mod bim;

@@ -125,6 +125,9 @@ fn field_kind_spelling(kind: FieldKind) -> String {
         FieldKind::Bim => "bim",
         // ADR-0043 D3: same split — the binding codec is `cad-db`'s.
         FieldKind::Params => "params",
+        // Minor 122: the per-INSERT read-only dynamic-block parameter list;
+        // the nested descriptor codec is `cad-db`'s.
+        FieldKind::DynamicBlockParameters => "dynamic_block_parameters",
         // ADR-0055: the attribute value shapes are owned by `cad-domain`'s
         // payload codec; these are their registry spellings.
         FieldKind::AttributeFlags => "attribute_flags",

@@ -33,6 +33,11 @@ pub(crate) const REASON_MEMBER_UNRESOLVED: &str = "dynamic_block_member_unresolv
 /// object, malformed saved cache).
 pub(crate) const REASON_PARAMETERS_UNREADABLE: &str = "dynamic_block_parameters_unreadable";
 
+/// Stable reason code recorded when a reference cannot expose dynamic
+/// properties because its insertion scale is not uniform (acadrust returns an
+/// empty property list for such a reference, as AutoCAD exposes none).
+pub(crate) const REASON_SCALE_NONUNIFORM: &str = "dynamic_block_instance_scale_nonuniform";
+
 /// Stable reason-code prefix recorded for one parameter whose source could not
 /// be resolved: a declarative lookup with no action (the upstream empty
 /// property), a non-scalar or non-finite value, or a missing parameter handle.
@@ -218,13 +223,62 @@ pub(crate) fn map_parameters(
     definition: acadrust::Handle,
     visibility: Option<acadrust::Handle>,
 ) -> MappedParameters {
+    map_properties(doc, definition, None, visibility)
+}
+
+/// Project one **INSERT reference's** scalar dynamic properties with
+/// acadrust 0.7.0's `dynamic_block_properties(definition, Some(insert))`.
+///
+/// `Some(insert)` overlays that reference's saved evaluation cache (linear,
+/// point, rotation, lookup, visibility/flip state) on the definition values
+/// and scales distance/area values by the reference's uniform insertion scale.
+/// It still performs no action evaluation and writes no geometry: every value
+/// is the saved read-only state. The visibility parameter is included here
+/// (unlike the definition projection, which leaves visibility to its separate
+/// descriptor) because its saved value is the reference's current visibility
+/// state.
+///
+/// A non-uniformly scaled reference exposes no property collection in
+/// acadrust (nor in AutoCAD); it returns no descriptor and a `Partial` reason
+/// with an explanatory error instead of guessing values.
+pub(crate) fn map_instance_parameters(
+    doc: &acadrust::CadDocument,
+    definition: acadrust::Handle,
+    insert: acadrust::Handle,
+) -> MappedParameters {
+    let nonuniform = match doc.get_entity(insert) {
+        Some(acadrust::EntityType::Insert(reference)) => {
+            let scale = reference.x_scale().abs();
+            (reference.y_scale().abs() - scale).abs() > 1e-10 * scale.max(1.0)
+                || (reference.z_scale().abs() - scale).abs() > 1e-10 * scale.max(1.0)
+        }
+        _ => false,
+    };
+    if nonuniform {
+        return MappedParameters {
+            descriptor: Vec::new(),
+            completeness: Completeness::Partial(vec![REASON_SCALE_NONUNIFORM.to_string()]),
+            error: Some("non-uniformly scaled reference exposes no dynamic properties".into()),
+        };
+    }
+    map_properties(doc, definition, Some(insert), None)
+}
+
+/// Shared projection for the definition (`insert: None`) and one reference
+/// (`insert: Some`) property lists.
+fn map_properties(
+    doc: &acadrust::CadDocument,
+    definition: acadrust::Handle,
+    insert: Option<acadrust::Handle>,
+    skip_visibility: Option<acadrust::Handle>,
+) -> MappedParameters {
     let mut reasons: Vec<String> = Vec::new();
     let mut descriptor: Vec<DynamicBlockParameter> = Vec::new();
     let mut error = None;
-    match doc.dynamic_block_properties(definition, None) {
+    match doc.dynamic_block_properties(definition, insert) {
         Ok(properties) => {
             for property in properties {
-                if Some(property.parameter_handle) == visibility {
+                if Some(property.parameter_handle) == skip_visibility {
                     continue;
                 }
                 let handle = (property.parameter_handle.value() != 0)
