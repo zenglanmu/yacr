@@ -231,6 +231,7 @@ mod extras_vscurrent;
 mod field_create;
 mod field_expr_table;
 mod field_nested;
+mod field_nested_export;
 mod field_table_attr;
 mod find_include;
 mod find_match_case;
