@@ -75,6 +75,7 @@ mod format_report;
 mod geometry;
 mod georeference;
 mod hatch;
+mod header_variables;
 mod mleader_style;
 mod plot;
 mod primitives;
@@ -117,6 +118,8 @@ mod tests_export_constraints;
 mod tests_export_constraints_pierce_arc;
 #[cfg(test)]
 mod tests_export_constraints_pierce_ellipse_arc;
+#[cfg(test)]
+mod tests_header_variables;
 #[cfg(test)]
 mod tests_layer_settings;
 

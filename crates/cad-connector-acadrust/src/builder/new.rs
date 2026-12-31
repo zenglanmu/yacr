@@ -167,7 +167,8 @@ impl<'a> ImporterBuilder<'a> {
         self.read_code_page();
         self.read_point_display_style();
         self.read_max_act_viewports();
-        self.read_layer_settings();
+        self.read_file_settings();
+        self.read_header_points();
         self.read_georeference();
         self.report_format_fidelity();
         let object_xdata = self.read_object_xdata();
@@ -298,20 +299,6 @@ impl<'a> ImporterBuilder<'a> {
                     cad_db::DEFAULT_MAX_ACT_VIEWPORTS
                 ),
             });
-        }
-    }
-
-    /// Carry the source drawing's `$VISRETAIN` header flag into the database.
-    ///
-    /// `retain_xref_visibility` defaults to `true` in acadrust (the documented
-    /// VISRETAIN initial value), so only an explicit `false` stores the key; an
-    /// ordinary source keeps the lower minor tier and writes no file-settings
-    /// key. The open-time splice reads the same header field directly to decide
-    /// whether existing host xref-dependent layer rows keep their overrides
-    /// (true) or take the referenced layer's attributes (false).
-    pub(crate) fn read_layer_settings(&mut self) {
-        if !self.acad.header.retain_xref_visibility {
-            self.builder.set_retain_xref_visibility(false);
         }
     }
 

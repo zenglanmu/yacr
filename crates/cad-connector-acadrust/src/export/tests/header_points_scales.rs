@@ -46,9 +46,8 @@ fn the_insertion_base_is_written_and_survives_a_save_open_cycle() {
     );
 
     let reopened = import_bytes(&bytes);
-    // The importer of this build does not read `$INSBASE` into `cad-db` yet, so
-    // the round-trip is checked at the reader boundary: the acadrust reader sees
-    // the value this exporter wrote.
+    // The importer reads `$INSBASE` into `cad-db`, so the value survives the
+    // full export → import round trip, not just the acadrust reader boundary.
     let acad = acadrust::DxfReader::from_reader(Cursor::new(bytes.clone()))
         .expect("reader")
         .read()
@@ -56,11 +55,10 @@ fn the_insertion_base_is_written_and_survives_a_save_open_cycle() {
     assert_eq!(acad.header.model_space_insertion_base.x, 12.5);
     assert_eq!(acad.header.model_space_insertion_base.y, -3.25);
     assert_eq!(acad.header.model_space_insertion_base.z, 2.0);
-    // And the database it re-imports into reports the documented absence.
     assert_eq!(
         reopened.insertion_base(),
-        None,
-        "the import read gap is declared, not fabricated"
+        Some(p(12.5, -3.25, 2.0)),
+        "the database it re-imports into carries the stored base point"
     );
 }
 
@@ -90,7 +88,7 @@ fn both_limit_corners_are_written_and_survive_the_reader() {
         report.notes.iter().map(|n| &n.code).collect::<Vec<_>>()
     );
 
-    let acad = acadrust::DxfReader::from_reader(Cursor::new(bytes))
+    let acad = acadrust::DxfReader::from_reader(Cursor::new(bytes.clone()))
         .expect("reader")
         .read()
         .expect("the export re-reads");
@@ -98,6 +96,12 @@ fn both_limit_corners_are_written_and_survive_the_reader() {
     assert_eq!(acad.header.model_space_limits_min.y, -5.0);
     assert_eq!(acad.header.model_space_limits_max.x, 420.0);
     assert_eq!(acad.header.model_space_limits_max.y, 297.0);
+    let reopened = import_bytes(&bytes);
+    assert_eq!(
+        reopened.model_limits(),
+        Some(([-10.0, -5.0], [420.0, 297.0])),
+        "both limit corners survive export → import"
+    );
 }
 
 #[test]
