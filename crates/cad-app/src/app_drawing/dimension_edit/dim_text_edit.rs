@@ -479,40 +479,6 @@ impl Application {
         Ok(outcome)
     }
 
-    /// `DIMJOGLINE`: unconditional capability refusal.
-    pub(crate) fn dim_jogline(&mut self, command: &Command) -> CadResult<CommandOutcome> {
-        match batch_payload(command, "dimjogline")? {
-            DimensionBatchPayload::JogLine(_) => {}
-            _ => {
-                return Err(invalid(
-                    "dimjogline.payload",
-                    "DIMJOGLINE takes ADD <x> <y> or REMOVE",
-                ))
-            }
-        }
-        Err(unsupported(
-            "dimjogline.unsupported",
-            "cad_domain::DimensionDefinition has no jog field and DimensionGeometry cannot store \
-             a jog, so DIMJOGLINE changes nothing",
-        ))
-    }
-
-    /// `DIMBREAK`: unconditional capability refusal; never touches the entity.
-    pub(crate) fn dim_break(&mut self, command: &Command) -> CadResult<CommandOutcome> {
-        if !matches!(command.payload, CommandPayload::None) {
-            return Err(invalid(
-                "dimbreak.payload",
-                "DIMBREAK takes no payload; the selected dimension and crossing objects are the \
-                 input",
-            ));
-        }
-        Err(unsupported(
-            "dimbreak.unsupported",
-            "cad_domain::DimensionGeometry stores no dimension-line break and this build has no \
-             break record, so DIMBREAK changes nothing (the dimension is never deleted or trimmed)",
-        ))
-    }
-
     /// Commit a batch of dimension entity replacements in one transaction / one
     /// undo step and read every stored value back for the undo patches.
     pub(crate) fn commit_dimension_changes(

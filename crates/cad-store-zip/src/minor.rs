@@ -96,6 +96,7 @@
 //! | bounded associative-dimension record (`assoc` on `cad:Dimension`: source entity + anchor) | `124` | the source association of a radial/diameter/arc-length/jogged dimension |
 //! | nested child fields on a `tables/fields.json` field object (`children`) | `125` | an `AcExpr` field's operand fields and their own operands |
 //! | dimension tolerance-stack alignment / fraction format (`tolerance_vertical`/`fraction_format` in `cad:Dimension.style.text_format`) | `126` | the `DIMTOLJ` vertical alignment and the `DIMFRAC` fraction style driving the measurement text |
+//! | dimension jog / break records (`jog`/`breaks` on `cad:Dimension`) | `127` | the `DIMJOGLINE` jog symbol and the `DIMBREAK` gap intervals on the dimension/extension lines |
 //! | kernel-record sidecar (`kernel_record` in a body) | `57` | the exact pcurves |
 //! | cast shadows (`cast` in `tables/display.json`) | `56` | the cast-shadow request |
 //! | assembly mates (`tables/mates.json`) | `37` | the mate graph |
@@ -157,12 +158,17 @@ mod tests {
     #[test]
     fn the_top_tier_is_the_format_minor() {
         assert_eq!(
-            FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT,
+            FORMAT_MINOR_DIMENSION_JOG_BREAK,
             cad_domain::ymodel::FORMAT_MINOR
         );
         // 123 (dimension text, parallel lane) sits between 122 and 124; the
         // chain 122 -> 124 (assoc dimensions) -> 125 (nested field children)
-        // -> 126 (dimension text-format layout keys).
+        // -> 126 (dimension text-format layout keys) -> 127 (dimension
+        // jog/break decorations).
+        assert_eq!(
+            FORMAT_MINOR_DIMENSION_JOG_BREAK,
+            FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT + 1
+        );
         assert_eq!(
             FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT,
             FORMAT_MINOR_FIELD_NESTED_CHILDREN + 1
@@ -515,15 +521,15 @@ pub(crate) use format_minor_plain::{
     FORMAT_MINOR_COLOR_SCHEME, FORMAT_MINOR_CONCENTRIC_MATE, FORMAT_MINOR_CONFIG_DESCRIPTIONS,
     FORMAT_MINOR_CONSTRAINTS, FORMAT_MINOR_CONSTRUCTION, FORMAT_MINOR_COORDINATE_DIMENSIONS,
     FORMAT_MINOR_CURRENT_PLOT_STYLE, FORMAT_MINOR_DESIGN_OPTIONS, FORMAT_MINOR_DIMENSION_ARC_JOG,
-    FORMAT_MINOR_DIMENSION_ASSOC, FORMAT_MINOR_DIMENSION_TEXT_FORMAT,
-    FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT, FORMAT_MINOR_DIM_STYLE_A1,
-    FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3, FORMAT_MINOR_DISPLAY,
-    FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS, FORMAT_MINOR_DRAWING_BOM_DERIVED,
-    FORMAT_MINOR_DRAWING_BOM_TEMPLATE, FORMAT_MINOR_DRAWING_REVISIONS,
-    FORMAT_MINOR_DRAWING_VIEW_ROTATIONS, FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS,
-    FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS, FORMAT_MINOR_ENDPOINT_COORDINATES,
-    FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC, FORMAT_MINOR_FEATURES,
-    FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
+    FORMAT_MINOR_DIMENSION_ASSOC, FORMAT_MINOR_DIMENSION_JOG_BREAK,
+    FORMAT_MINOR_DIMENSION_TEXT_FORMAT, FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT,
+    FORMAT_MINOR_DIM_STYLE_A1, FORMAT_MINOR_DIM_STYLE_A2, FORMAT_MINOR_DIM_STYLE_A3,
+    FORMAT_MINOR_DISPLAY, FORMAT_MINOR_DRAWING_BOM, FORMAT_MINOR_DRAWING_BOM_COLUMNS,
+    FORMAT_MINOR_DRAWING_BOM_DERIVED, FORMAT_MINOR_DRAWING_BOM_TEMPLATE,
+    FORMAT_MINOR_DRAWING_REVISIONS, FORMAT_MINOR_DRAWING_VIEW_ROTATIONS,
+    FORMAT_MINOR_DYNAMIC_BLOCK_INSTANCE_PARAMETERS, FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS,
+    FORMAT_MINOR_ENDPOINT_COORDINATES, FORMAT_MINOR_EXPRESSIONS, FORMAT_MINOR_EXTRUDE_SYMMETRIC,
+    FORMAT_MINOR_FEATURES, FORMAT_MINOR_FEATURE_HISTORY, FORMAT_MINOR_FEATURE_HISTORY_LOFT_CLOSED,
     FORMAT_MINOR_FEATURE_HISTORY_SHELL_OPENING, FORMAT_MINOR_FEATURE_HISTORY_SWEEP_SETTINGS,
     FORMAT_MINOR_FEATURE_ROLLBACK, FORMAT_MINOR_FEATURE_ROLLBACK_MULTI, FORMAT_MINOR_FIELDS,
     FORMAT_MINOR_FIELD_HOSTS, FORMAT_MINOR_FIELD_NESTED_CHILDREN, FORMAT_MINOR_FIX_CONSTRAINT,

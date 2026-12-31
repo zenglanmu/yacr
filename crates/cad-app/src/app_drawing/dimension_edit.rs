@@ -20,15 +20,19 @@
 //!   sources by clearing only the record; `DIMDISASSOCIATE` (R59 real write)
 //!   clears the record of every selected associated dimension. Both are one
 //!   transaction / one undo step and Work-only.
-//! * `DIMJOGLINE`/`DIMBREAK` are unconditional named refusals: the domain has no
-//!   jog field and no dimension-line break record. They never delete or trim the
-//!   dimension.
+//! * `DIMJOGLINE`/`DIMBREAK` (R60) are bounded real writes: the domain stores
+//!   the optional `jog` / `breaks` line-decoration records (`DimensionGeometry`
+//!   payload minor 127), the synthesis draws the jog symbol / splits the display
+//!   lines at the gaps, and one transaction / one undo step records the result.
+//!   Only a linear or aligned dimension is supported; measurement and text are
+//!   unchanged and the dimensions/crossing objects are never deleted or trimmed.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use cad_db::{DbEntity, DrawingDatabase};
 use cad_domain::{DimensionStyleValues, TextAlignH};
 
+mod dim_jog_break;
 mod dim_text_edit;
 mod min_dimension_edit_extent;
 pub(crate) use dim_text_edit::{report_outcome, unchanged_outcome};

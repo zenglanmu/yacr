@@ -30,6 +30,15 @@ pub struct DimensionGeometry {
     /// Stored with the entity, validated by [`DimensionGeometry::with_associativity`]
     /// and rebuilt by the shared write path when the source changes.
     pub(crate) assoc: Option<DimensionAssociativity>,
+    /// The optional `DIMJOGLINE` jog symbol on the dimension line (`None` = no
+    /// jog). Independent of the measurement and text; rebuilt into the display
+    /// by the shared synthesis and validated by
+    /// [`DimensionGeometry::with_line_decorations`].
+    pub(crate) jog: Option<DimensionJog>,
+    /// The `DIMBREAK` gap records on the dimension/extension lines (empty = no
+    /// breaks). Stored as world-space intervals, validated by
+    /// [`DimensionGeometry::with_line_decorations`].
+    pub(crate) breaks: Vec<DimensionBreak>,
 }
 impl DimensionGeometry {
     /// Build a dimension whose display is our synthesis of `definition` under
@@ -40,6 +49,30 @@ impl DimensionGeometry {
         style: DimensionStyleValues,
         text_override: Option<String>,
     ) -> CadResult<Self> {
+        Self::synthesized_with_decorations(
+            definition,
+            style_name,
+            style,
+            text_override,
+            None,
+            Vec::new(),
+        )
+    }
+
+    /// The shared builder behind [`Self::synthesized`] and the line-decoration
+    /// builders: synthesize the definition, decorate the line children (jog /
+    /// breaks), then append the measurement text. The measurement and the text
+    /// placement are computed before/independently of the decorations, so a jog
+    /// or a break never changes the measured value or the drawn number.
+    fn synthesized_with_decorations(
+        definition: DimensionDefinition,
+        style_name: String,
+        style: DimensionStyleValues,
+        text_override: Option<String>,
+        jog: Option<DimensionJog>,
+        breaks: Vec<DimensionBreak>,
+    ) -> CadResult<Self> {
+        validate_line_decorations(definition.kind, jog.as_ref(), &breaks)?;
         let synthesized = synthesize(&definition, &style)?;
         let (prefix, suffix) = kind_affix(definition.kind);
         let text = place_text(
@@ -52,7 +85,8 @@ impl DimensionGeometry {
             TextAlignH::Center,
         );
         let measurement = synthesized.measurement;
-        let mut display = synthesized.children;
+        let mut display =
+            decorate_children(&definition, synthesized.children, jog.as_ref(), &breaks)?;
         display.push(text);
         Ok(DimensionGeometry {
             definition,
@@ -64,6 +98,8 @@ impl DimensionGeometry {
             text_h_align: TextAlignH::Center,
             source: DisplaySource::Synthesized,
             assoc: None,
+            jog,
+            breaks,
         })
     }
 
@@ -89,6 +125,8 @@ impl DimensionGeometry {
             text_h_align: TextAlignH::Center,
             source: DisplaySource::Picture,
             assoc: None,
+            jog: None,
+            breaks: Vec::new(),
         })
     }
 
@@ -140,6 +178,18 @@ impl DimensionGeometry {
             self.measurement
         };
         let (prefix, suffix) = kind_affix(definition.kind);
+        // Decorations transform with the geometry: the jog position moves and
+        // the height scales; both gap endpoints move. The display children are
+        // already the decorated lines, so no re-synthesis is needed here.
+        let jog = self
+            .jog
+            .as_ref()
+            .map(|jog| jog.transformed(transform, scale_factor));
+        let breaks = self
+            .breaks
+            .iter()
+            .map(|gap| gap.transformed(transform))
+            .collect();
         let mut display = Vec::with_capacity(self.display.len());
         for child in &self.display {
             let mut child = transform_child(child, transform, scale_factor, delta)?;
@@ -166,6 +216,8 @@ impl DimensionGeometry {
             text_h_align: self.text_h_align,
             source: self.source,
             assoc: self.assoc.clone(),
+            jog,
+            breaks,
         })
     }
 
@@ -240,11 +292,13 @@ impl DimensionGeometry {
     /// measurement/style snapshot recomputed.
     pub fn with_style(&self, style_name: String, style: DimensionStyleValues) -> CadResult<Self> {
         let mut rebuilt = match self.source {
-            DisplaySource::Synthesized => Self::synthesized(
+            DisplaySource::Synthesized => Self::synthesized_with_decorations(
                 self.definition.clone(),
                 style_name,
                 style,
                 self.text_override.clone(),
+                self.jog.clone(),
+                self.breaks.clone(),
             )?
             .with_text_h_align(self.text_h_align),
             DisplaySource::Picture => {
@@ -258,11 +312,84 @@ impl DimensionGeometry {
                 // The picture is authoritative for its own text placement; keep
                 // the stored alignment without rewriting the picture's children.
                 rebuilt.text_h_align = self.text_h_align;
+                // A valid picture dimension carries no decoration; keep the
+                // fields verbatim for the defensive path.
+                rebuilt.jog = self.jog.clone();
+                rebuilt.breaks = self.breaks.clone();
                 rebuilt
             }
         };
         // A style stopgap re-synthesizes the display, not the association: an
         // associated dimension stays associated across a DIMSTYLE change.
+        rebuilt.assoc = self.assoc.clone();
+        Ok(rebuilt)
+    }
+
+    /// The stored `DIMJOGLINE` jog symbol, if any.
+    pub fn jog(&self) -> Option<&DimensionJog> {
+        self.jog.as_ref()
+    }
+
+    /// The stored `DIMBREAK` gap records (empty = no breaks).
+    pub fn breaks(&self) -> &[DimensionBreak] {
+        &self.breaks
+    }
+
+    /// Whether the stored display is this build's synthesis (as opposed to an
+    /// imported picture content block). Only a synthesized display can carry a
+    /// jog or break decoration.
+    pub fn is_synthesized_display(&self) -> bool {
+        self.source == DisplaySource::Synthesized
+    }
+
+    /// Return this dimension with another jog record (`None` clears it).
+    ///
+    /// Only a linear or aligned synthesized dimension can carry a jog; the
+    /// display is rebuilt through the shared synthesis, so the measurement and
+    /// the measurement text stay exactly those of the same definition/style.
+    pub fn with_jog(&self, jog: Option<DimensionJog>) -> CadResult<Self> {
+        self.with_line_decorations(jog, self.breaks.clone())
+    }
+
+    /// Return this dimension with another break list (empty clears them).
+    pub fn with_breaks(&self, breaks: Vec<DimensionBreak>) -> CadResult<Self> {
+        self.with_line_decorations(self.jog.clone(), breaks)
+    }
+
+    /// Return this dimension with the given jog and break decorations.
+    ///
+    /// Strict: only a synthesized linear/aligned dimension accepts decorations,
+    /// the records must be finite with positive heights/lengths, and two gaps on
+    /// the same target line may not overlap. The display is rebuilt through the
+    /// shared synthesis from the stored definition/style/text override — the
+    /// measurement and text placement do not depend on the decorations. The
+    /// association record (if any) is kept; a picture-display dimension is
+    /// refused when a decoration is requested.
+    pub fn with_line_decorations(
+        &self,
+        jog: Option<DimensionJog>,
+        breaks: Vec<DimensionBreak>,
+    ) -> CadResult<Self> {
+        if self.source != DisplaySource::Synthesized {
+            if jog.is_some() || !breaks.is_empty() {
+                return Err(CadError::InvalidInput(
+                    "dimension decoration: a picture-display dimension has no synthesized \
+                     dimension line to jog or break"
+                        .to_string(),
+                ));
+            }
+            return Ok(self.clone());
+        }
+        validate_line_decorations(self.definition.kind, jog.as_ref(), &breaks)?;
+        let mut rebuilt = Self::synthesized_with_decorations(
+            self.definition.clone(),
+            self.style_name.clone(),
+            self.style.clone(),
+            self.text_override.clone(),
+            jog,
+            breaks,
+        )?
+        .with_text_h_align(self.text_h_align);
         rebuilt.assoc = self.assoc.clone();
         Ok(rebuilt)
     }

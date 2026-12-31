@@ -33,10 +33,15 @@ mod persist;
 // ---------------------------------------------------------------------------
 
 mod dimension_assoc;
+mod dimension_decorations;
 mod dimension_geometry;
 mod dimension_kind;
 mod transform_child;
 pub use dimension_assoc::{DimensionAssocAnchor, DimensionAssociativity};
+pub(crate) use dimension_decorations::{decorate_children, validate_line_decorations};
+pub use dimension_decorations::{
+    DimensionBreak, DimensionBreakTarget, DimensionJog, DIMBREAK_GAP_WIDTH,
+};
 pub use dimension_geometry::DimensionGeometry;
 pub(crate) use dimension_geometry::{mapped_normal, place_text, rotation_delta};
 pub(crate) use dimension_kind::DisplaySource;

@@ -259,6 +259,18 @@ fn mirror_dimension(
         dimension.style().clone(),
         dimension.text_override().map(str::to_string),
     )?;
+    // R60: the jog / break records are reflected with the dimension geometry so
+    // a mirrored dimension keeps its decorations.
+    let scale_factor = transform.max_scale();
+    let jog = dimension
+        .jog()
+        .map(|jog| jog.transformed(transform, scale_factor));
+    let breaks = dimension
+        .breaks()
+        .iter()
+        .map(|gap| gap.transformed(transform))
+        .collect();
+    let rebuilt = rebuilt.with_line_decorations(jog, breaks)?;
     // `MIRRTEXT=1` also governs the dimension's measurement text: the glyphs of
     // its synthesized `TEXT` child are marked mirrored. The synthesizer keeps
     // the placement/orientation derived from the reflected definition (the

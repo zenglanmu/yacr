@@ -272,18 +272,60 @@
 //! # `DIMJOGLINE`
 //!
 //! Payload is [`crate::DimensionBatchPayload::JogLine`] (`ADD <x> <y>` or
-//! `REMOVE`), parsed so the typed form is modelled, but the command is an
-//! unconditional named refusal: `cad_domain::DimensionDefinition` has **no jog
-//! field** and [`cad_domain::DimensionGeometry`] cannot store a jog. The refusal
-//! is `dimjogline.unsupported` and names that missing field; nothing is read from
-//! the selection, nothing is written, and no history entry is opened. The bare
-//! selector is `dimjogline.needs_option`. Viewer-legal (it can never write).
+//! `REMOVE`), applied to **exactly one** selected linear or aligned dimension
+//! (Work-only; R60 bounded real write). `ADD` projects the typed drawing-plane
+//! point onto the dimension line (a point outside the drawn span is
+//! `dimjogline.outside`) and stores one `cad:Dimension.jog` record
+//! (`DimensionJog`: position + height = the style snapshot's arrow size, with a
+//! declared fallback of `1.0` when that value is not positive); the display
+//! gains a raised rectangular jog symbol while the measurement and text are
+//! unchanged. A repeated `ADD` overwrites the single jog record (an identical
+//! `ADD` is `dimjogline.unchanged` with no transaction); `REMOVE` clears it (no
+//! jog to remove is also `dimjogline.unchanged`). One transaction / one undo
+//! step (`dimjogline.applied`).
+//!
+//! Refusals (nothing written): `dimjogline.payload`, `dimjogline.needs_option`,
+//! `dimjogline.selection` (not exactly one), `dimjogline.duplicate`,
+//! `dimjogline.not_addressable`, `dimjogline.target_missing`,
+//! `dimjogline.not_dimension`, `dimjogline.unsupported_kind` (angular, radial,
+//! ordinate, arc-length or large-radial dimensions have no linear dimension
+//! line), `dimjogline.picture` (an imported picture-display dimension has no
+//! synthesized line), `dimjogline.bad_position` (non-finite), and
+//! `dimjogline.degenerate` (a suppressed/too-short dimension line that cannot
+//! carry the symbol). The record persists as the sparse payload key `jog`
+//! (`.ymodel` minor 127); DXF/DWG export names the dropped record
+//! (`export.dimension.jog_dropped`) while the generated content block keeps the
+//! drawn jog segments. The record is static: moving other objects does not
+//! change it; a MOVE/ROTATE/SCALE of the dimension transforms it with the
+//! geometry, and a text/style/override edit keeps it; a direct STRETCH of the definition points clears it (declared rule).
 //!
 //! # `DIMBREAK`
 //!
-//! Payload-free (the selection is the input). Unconditional named refusal:
-//! `cad_domain::DimensionGeometry` stores **no dimension-line break** — the
-//! display is a synthesized or imported picture and there is no break record.
-//! The refusal is `dimbreak.unsupported`; a supplied payload is
-//! `dimbreak.payload`. The command never deletes, trims or shortens the
-//! dimension entity. Viewer-legal (it can never write).
+//! Payload-free (the selection is the input; Work-only; R60 bounded real
+//! write). The selection is exactly one **linear or aligned** dimension plus
+//! zero or more crossing `LINE`/`POLYLINE`/`ARC`/`CIRCLE` entities in the same
+//! space. The command intersects the drawn dimension line and extension lines
+//! with those crossings (XY projection of the dimension plane) and records a
+//! fixed-width gap ([`cad_domain::DIMBREAK_GAP_WIDTH`] = `1.0` drawing unit,
+//! centred on each crossing and clamped to the drawn segment) as
+//! `cad:Dimension.breaks` (target = `dimension_line` / `extension_line_1` /
+//! `extension_line_2` plus the world-space gap endpoints); the display line
+//! children are literally split at the gaps. One transaction / one undo step
+//! (`dimbreak.applied`). A new gap that overlaps an existing gap on the same
+//! target line replaces it; disjoint existing gaps are kept. With only the
+//! dimension selected every break record is removed (`dimbreak.removed`; none
+//! to remove is `dimbreak.unchanged`, no transaction).
+//!
+//! Refusals (nothing written): `dimbreak.payload`, `dimbreak.selection` (no
+//! dimension, more than one dimension, or a duplicate reference),
+//! `dimbreak.duplicate`, `dimbreak.not_addressable`, `dimbreak.target_missing`,
+//! `dimbreak.unsupported_kind` (only linear/aligned has dimension/extension
+//! lines), `dimbreak.picture`, `dimbreak.unsupported_object` (any crossing that
+//! is not LINE/POLYLINE/ARC/CIRCLE), `dimbreak.space` (a crossing in another
+//! space than the dimension) and `dimbreak.no_intersection`. The command never
+//! deletes, trims or shortens the dimension entity and never modifies a
+//! crossing entity. Records are static (moving a crossing does not recompute
+//! the gaps; re-run DIMBREAK), persist as the sparse payload key `breaks`
+//! (`.ymodel` minor 127), and DXF/DWG export names the drop
+//! (`export.dimension.break_dropped`) while the content block keeps the split
+//! display lines.

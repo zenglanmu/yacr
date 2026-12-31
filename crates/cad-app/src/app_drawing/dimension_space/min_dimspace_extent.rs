@@ -220,6 +220,30 @@ impl Application {
                         dimension.style().clone(),
                         dimension.text_override().map(str::to_string),
                     )?;
+                    // R60: keep the jog / break line decorations across the
+                    // row shift: the jog and a dimension-line gap move with the
+                    // shifted dimension line; extension-line gaps stay on their
+                    // (unchanged infinite) extension lines.
+                    let translation = Transform3::translation(Point3 {
+                        x: target_line.x - target_location.x,
+                        y: target_line.y - target_location.y,
+                        z: target_line.z - target_location.z,
+                    });
+                    let jog = dimension
+                        .jog()
+                        .map(|jog| jog.transformed(&translation, 1.0));
+                    let breaks: Vec<DimensionBreak> = dimension
+                        .breaks()
+                        .iter()
+                        .map(|gap| {
+                            if gap.target() == DimensionBreakTarget::DimensionLine {
+                                gap.transformed(&translation)
+                            } else {
+                                gap.clone()
+                            }
+                        })
+                        .collect();
+                    let next = next.with_line_decorations(jog, breaks)?;
                     let mut after = entity.clone();
                     after.geometry = SemanticGeometry::Dimension(Box::new(next));
                     targets.push(SpaceTarget {

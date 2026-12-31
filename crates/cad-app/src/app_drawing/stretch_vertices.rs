@@ -311,6 +311,10 @@ fn stretched_dimension(
         dimension.text_override().map(str::to_string),
     )
     .ok()?;
+    // R60 declared rule: a direct STRETCH of the definition points clears the
+    // jog / break line decorations (the stretched definition geometry is
+    // authoritative; the records do not follow non-uniform point moves). MOVE /
+    // ROTATE / SCALE / MIRROR / GRIP preserve them instead.
     // R58: a direct STRETCH of the dimension moves its definition points but
     // keeps the association record (the next source edit re-derives it).
     let rebuilt = rebuilt

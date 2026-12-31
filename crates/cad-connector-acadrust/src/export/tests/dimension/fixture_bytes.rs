@@ -485,3 +485,77 @@ pub(crate) fn associative_dimension_export_names_the_dropped_association() {
         "the conversion message does not claim the dimension is non-associative: {text}"
     );
 }
+
+/// R60: the `DIMJOGLINE` jog and `DIMBREAK` gap records are `.ymodel`-only
+/// records. A DXF/DWG export of a decorated dimension names both drops
+/// (`export.dimension.jog_dropped` / `export.dimension.break_dropped`) and says
+/// the generated content block still carries the drawn segments instead of
+/// claiming the dimension is undecorated.
+#[test]
+pub(crate) fn jog_and_break_dimension_export_names_the_dropped_records() {
+    let definition = DimensionDefinition {
+        kind: DimensionKind::Linear { rotation: 0.0 },
+        points: DimensionPoints::Linear {
+            first: p(0.0, 0.0, 0.0),
+            second: p(10.0, 0.0, 0.0),
+            dimension_line: p(5.0, -5.0, 0.0),
+        },
+        text_middle: p(0.0, 0.0, 0.0),
+        text_rotation: 0.0,
+        normal: p(0.0, 0.0, 1.0),
+    };
+    let dimension =
+        DimensionGeometry::synthesized(definition, "Standard".to_string(), style_values(), None)
+            .expect("synthesized")
+            .with_line_decorations(
+                Some(cad_domain::DimensionJog::new(p(5.0, -5.0, 0.0), 2.5).expect("jog")),
+                vec![cad_domain::DimensionBreak::new(
+                    cad_domain::DimensionBreakTarget::DimensionLine,
+                    p(4.5, -5.0, 0.0),
+                    p(5.5, -5.0, 0.0),
+                )
+                .expect("break")],
+            )
+            .expect("decorations apply");
+    let (_bytes, report) = export_one(SemanticGeometry::Dimension(Box::new(dimension)));
+
+    let jog_note = report
+        .notes
+        .iter()
+        .find(|note| note.code == "export.dimension.jog_dropped")
+        .expect("the dropped jog record is named");
+    assert!(
+        jog_note.message.contains("height 2.5"),
+        "the note names the jog height: {}",
+        jog_note.message
+    );
+    assert!(
+        jog_note.message.contains("drawn jog segments"),
+        "the note says the content block keeps the drawn segments: {}",
+        jog_note.message
+    );
+    let break_note = report
+        .notes
+        .iter()
+        .find(|note| note.code == "export.dimension.break_dropped")
+        .expect("the dropped break records are named");
+    assert!(
+        break_note
+            .message
+            .contains("1 DIMBREAK gap record(s) dropped"),
+        "the note names the gap count: {}",
+        break_note.message
+    );
+    let text = report
+        .entries
+        .iter()
+        .filter(|entry| entry.code == "export.converted.dimension")
+        .map(|entry| entry.message.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(
+        text.contains("DIMJOGLINE jog record dropped")
+            && text.contains("1 DIMBREAK gap record(s) dropped"),
+        "the conversion message names both dropped records: {text}"
+    );
+}

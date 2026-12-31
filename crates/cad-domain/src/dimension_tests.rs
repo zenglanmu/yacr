@@ -9,6 +9,7 @@ use crate::*;
 mod arc_jog;
 mod assoc;
 mod dimdsep_replaces_the_decimal_separator;
+mod jog_break;
 mod rotation_z;
 mod style;
 mod text_format;
@@ -34,6 +35,12 @@ pub(crate) use assoc::{
 pub(crate) use dimdsep_replaces_the_decimal_separator::{
     dimdsep_replaces_the_decimal_separator, dimlunit_other_than_decimal_is_a_declared_degradation,
     dimzin_bit_two_suppresses_the_leading_zero,
+};
+pub(crate) use jog_break::{
+    a_break_gap_splits_the_line_and_overlaps_are_refused,
+    a_jog_splits_the_dimension_line_and_keeps_measurement_and_text,
+    decorations_survive_a_style_rebuild_and_scale_with_the_transform,
+    non_linear_and_picture_dimensions_refuse_decorations,
 };
 pub(crate) use rotation_z::{
     angular_synthesis_uses_the_definition_normal, arrow_count,

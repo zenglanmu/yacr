@@ -420,6 +420,8 @@ pub(crate) fn a_non_associative_dimension_is_never_rebuilt_and_the_record_is_val
         TextAlignH::Center,
         DisplaySource::Picture,
         None,
+        None,
+        Vec::new(),
     );
     let error = picture
         .with_associativity(Some(assoc(DimensionAssocAnchor::CenterRadius)))
