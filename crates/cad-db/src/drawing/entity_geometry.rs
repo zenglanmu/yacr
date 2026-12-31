@@ -74,6 +74,14 @@ pub struct DrawingDatabase {
     /// is the only bridge from a vendor primitive back to a `BlockId`.
     /// Hand-built databases leave it empty; no zero handle is ever invented.
     pub(crate) block_source_handles: BTreeMap<u64, BlockId>,
+    /// Read-only dynamic-block parameter descriptors per block, kept beside
+    /// [`Self::blocks`] for the same reason as `block_metadata`: adding the
+    /// optional list never ripples through the many `BlockDefinition` literals.
+    ///
+    /// Absent entries mean "no projected parameters" (ordinary blocks and
+    /// visibility-only dynamic blocks). Values never drive geometry, selection
+    /// or actions; the database exposes no setter for these properties.
+    pub(crate) block_dynamic_parameters: BTreeMap<BlockId, Vec<DynamicBlockParameter>>,
     /// Entities the **source file itself** baked as hidden
     /// (`EntityCommon::invisible`), across top-level model/paper space entities
     /// **and** block members.

@@ -630,4 +630,11 @@
 /// so an ordinary document keeps its lower minor and header; a pre-118 reader
 /// does not model the key and would refuse it, so the read gate refuses a
 /// lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 118;
+/// `119` adds the optional read-only dynamic-block parameter list
+/// (`dynamic_parameters` on a `tables/blocks.json` row): scalar properties
+/// projected from the source's dynamic evaluation graph at import time. The
+/// writer emits the key only when the block has projected parameters, so an
+/// ordinary block and every earlier archive keep their lower minor; a pre-119
+/// reader would refuse the unknown row key, so the read gate refuses a
+/// lower-minor archive carrying it.
+pub const FORMAT_MINOR: u32 = 119;

@@ -67,18 +67,26 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
-    // A lower-minor archive carrying a georeference came from a writer that
-    // did not model `tables/georeference.json`: keeping it would lose the
-    // saved coordinate system. Refuse a pre-117 archive carrying the table.
-    super::georeference_gate::reject_georeference_below_minor(manifest.format.minor, &snapshot)?;
+    // A lower-minor archive carrying a read-only dynamic-block parameter list
+    // came from a writer that did not model the blocks-row key: keeping it
+    // would drop the imported descriptors on resave. Refuse first so any
+    // pre-119 archive carrying the key reports the minor-119 tier.
+    super::dynamic_block_parameters_gate::reject_dynamic_block_parameters_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // A lower-minor archive carrying the current plot style block came from a
     // writer that did not model the header key: keeping it would lose the
-    // stored `$PSTYLEMODE` / `$CEPSNTYPE` selection. Refuse first so any
-    // pre-118 archive carrying the key reports the minor-118 tier.
+    // stored `$PSTYLEMODE` / `$CEPSNTYPE` selection. Refuse a pre-118 archive
+    // carrying the key.
     super::current_plot_style_gate::reject_current_plot_style_below_minor(
         manifest.format.minor,
         &snapshot,
     )?;
+    // A lower-minor archive carrying a georeference came from a writer that
+    // did not model `tables/georeference.json`: keeping it would lose the
+    // saved coordinate system. Refuse a pre-117 archive carrying the table.
+    super::georeference_gate::reject_georeference_below_minor(manifest.format.minor, &snapshot)?;
     // A lower-minor archive carrying an attribute single-line value came from a
     // writer that did not model the sparse key: keeping it would lose the
     // DXF group-1 single-line value. Refuse first so any pre-116 archive

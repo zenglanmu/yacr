@@ -315,6 +315,11 @@ struct ImporterBuilder<'a> {
     /// the evaluated-anonymous-block path resolved per INSERT.
     block_member_ids: HashMap<BlockId, BTreeMap<u64, EntityId>>,
     block_member_visible: HashMap<BlockId, BTreeMap<u64, bool>>,
+    /// Blocks whose read-only dynamic-block parameters were already projected
+    /// and attached (either directly from the block record or through an
+    /// evaluated INSERT representation), so repeated INSERTs do not re-record
+    /// the same descriptor or duplicate its diagnostics.
+    dynamic_parameter_blocks: BTreeSet<BlockId>,
     layout_ids: HashMap<String, LayoutId>,
     next_entity: u128,
     next_object: u128,

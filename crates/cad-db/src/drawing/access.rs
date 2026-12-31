@@ -10,9 +10,9 @@ use crate::dim_style::DimStyle;
 use crate::entity::{DbEntity, EntityRenderAttributes};
 use crate::mleader_style::{MLeaderStyle, MLeaderStyleResolution};
 use crate::tables::{
-    ActiveAnnotationScale, BlockDefinition, BlockMetadata, DynamicBlockVisibility, Layer,
-    LayerAttributes, Layout, LineType, PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation,
-    PlotSettingsRecord, PlotType, Scale, Style, StyleAttributes,
+    ActiveAnnotationScale, BlockDefinition, BlockMetadata, DynamicBlockParameter,
+    DynamicBlockVisibility, Layer, LayerAttributes, Layout, LineType, PlotMargins, PlotPaperUnits,
+    PlotProvenance, PlotRotation, PlotSettingsRecord, PlotType, Scale, Style, StyleAttributes,
 };
 use crate::xref::ExternalReference;
 

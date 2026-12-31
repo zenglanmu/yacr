@@ -280,6 +280,7 @@ mod color_scheme_gate;
 mod current_plot_style_gate;
 mod design_options_gate;
 mod drawing_view_rotations_gate;
+mod dynamic_block_parameters_gate;
 mod feature_history_loft_closed_gate;
 mod feature_history_opening_gate;
 mod feature_history_sweep_settings_gate;

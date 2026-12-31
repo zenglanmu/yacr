@@ -33,6 +33,7 @@ impl<'a> ImporterBuilder<'a> {
             for entity in self.acad.entities_in_block(&block.name) {
                 if let EntityType::Insert(insert) = entity {
                     self.record_insert_dynamic_visibility(insert);
+                    self.record_insert_dynamic_parameters(insert);
                 }
                 let handle_value = entity.common().handle.value();
                 let visible = !entity.common().invisible;
@@ -70,6 +71,10 @@ impl<'a> ImporterBuilder<'a> {
             // A parameter owned directly by this definition (no evaluated
             // representation object) resolves against this block's members.
             self.record_dynamic_visibility(block.handle, id, &member_ids, &member_visible);
+            // Read-only scalar parameters (radial/diameter/angular/linear
+            // constraints, numeric/point/lookup properties) project from the
+            // same definition; visibility stays on its own path above.
+            self.record_dynamic_parameters(block.handle, id, &block.name);
             self.block_member_ids.insert(id, member_ids);
             self.block_member_visible.insert(id, member_visible);
         }
@@ -79,6 +84,7 @@ impl<'a> ImporterBuilder<'a> {
         for entity in self.acad.model_space_entities() {
             if let EntityType::Insert(insert) = entity {
                 self.record_insert_dynamic_visibility(insert);
+                self.record_insert_dynamic_parameters(insert);
             }
             // The top-level `invisible` flag is baked display state too: a hidden
             // model-space entity must not be drawn, bounded or plotted.
@@ -100,6 +106,7 @@ impl<'a> ImporterBuilder<'a> {
             for entity in self.acad.entities_in_block(&name) {
                 if let EntityType::Insert(insert) = entity {
                     self.record_insert_dynamic_visibility(insert);
+                    self.record_insert_dynamic_parameters(insert);
                 }
                 let invisible = entity.common().invisible;
                 if let Some(id) = self.push_entity(entity, SpaceId::Paper(layout), layout) {

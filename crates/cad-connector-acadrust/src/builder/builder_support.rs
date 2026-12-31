@@ -59,6 +59,108 @@ impl<'a> ImporterBuilder<'a> {
         self.attach_mapped(id, mapped);
     }
 
+    /// Project the read-only scalar dynamic parameters of a block definition.
+    ///
+    /// Direct dynamic definitions are resolved from their own block record.
+    /// Evaluated anonymous blocks (`*U...`) are resolved back to the original
+    /// dynamic definition through acadrust's `dynamic_block_definition` (the
+    /// `AcDbBlockRepBTag` record). The visibility parameter is skipped because
+    /// it already has the separate `DynamicBlockVisibility` descriptor; the
+    /// visibility mapping itself is untouched.
+    pub(crate) fn record_dynamic_parameters(
+        &mut self,
+        source_block: acadrust::Handle,
+        id: BlockId,
+        source_name: &str,
+    ) {
+        let definition = if self.acad.is_dynamic_block(source_block) {
+            Some(source_block)
+        } else if source_name.starts_with("*U") {
+            self.acad.dynamic_block_definition(source_block)
+        } else {
+            None
+        };
+        if let Some(definition) = definition {
+            self.attach_dynamic_parameters(definition, id);
+        }
+    }
+
+    /// Resolve read-only dynamic parameters through an evaluated block
+    /// reference, mirroring [`Self::record_insert_dynamic_visibility`].
+    ///
+    /// This covers a saved anonymous representation whose dynamic definition
+    /// is reachable only through the INSERT's `AcDbBlockRepresentationData`
+    /// object. A direct reference to the dynamic definition itself is already
+    /// handled by the block loop.
+    pub(crate) fn record_insert_dynamic_parameters(&mut self, insert: &acadrust::entities::Insert) {
+        let insert_handle = insert.common.handle;
+        let Some(definition) = self.acad.dynamic_definition_for_insert(insert_handle) else {
+            return;
+        };
+        let Some(id) = self.block_ids.get(&insert.block_name).copied() else {
+            return;
+        };
+        // The referenced block row must already exist for the descriptor to
+        // attach. A nested INSERT processed before its target block's turn is
+        // skipped here; the block loop will project the target itself.
+        if !self.block_member_ids.contains_key(&id) {
+            return;
+        }
+        let referenced = self
+            .acad
+            .block_records
+            .iter()
+            .find(|record| record.name == insert.block_name)
+            .map(|record| record.handle);
+        if referenced == Some(definition) && self.acad.is_dynamic_block(definition) {
+            return;
+        }
+        self.attach_dynamic_parameters(definition, id);
+    }
+
+    fn attach_dynamic_parameters(&mut self, definition: acadrust::Handle, id: BlockId) {
+        if self.dynamic_parameter_blocks.contains(&id) {
+            return;
+        }
+        let visibility = self
+            .acad
+            .block_visibility_param_for_def(definition)
+            .map(|param| param.handle);
+        let mapped = crate::dynamic::map_parameters(self.acad, definition, visibility);
+        if let Completeness::Partial(reasons) = &mapped.completeness {
+            let detail = match &mapped.error {
+                Some(error) => format!("{} ({error})", reasons.join(", ")),
+                None => reasons.join(", "),
+            };
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: "import.dynamic_block_parameters".into(),
+                message: format!("block {:?} dynamic parameters are partial: {}", id, detail),
+            });
+        }
+        // No projected properties and no failure: nothing to attach, so an
+        // ordinary block or a visibility-only dynamic block keeps `None`.
+        if mapped.descriptor.is_empty() && mapped.error.is_none() {
+            self.dynamic_parameter_blocks.insert(id);
+            return;
+        }
+        match self
+            .builder
+            .set_block_dynamic_parameters(id, mapped.descriptor)
+        {
+            Ok(()) => {
+                self.dynamic_parameter_blocks.insert(id);
+            }
+            Err(error) => {
+                self.diagnostics.push(Diagnostic {
+                    object: None,
+                    code: "import.dynamic_block_parameters_failed".into(),
+                    message: error.to_string(),
+                });
+            }
+        }
+    }
+
     /// Map a resolved parameter onto a block and record it, reporting any
     /// partial mapping as an explicit diagnostic.
     fn attach_dynamic_visibility(

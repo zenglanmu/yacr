@@ -180,6 +180,9 @@ impl CadSession {
                         CadBlockStatus::from_definition(
                             definition,
                             database.block_metadata(definition.id),
+                            database
+                                .block_dynamic_parameters(definition.id)
+                                .unwrap_or(&[]),
                         )
                     })
                     .collect()

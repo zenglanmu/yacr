@@ -459,10 +459,14 @@ pub(crate) const FORMAT_MINOR_GEOREFERENCE: u32 = 117;
 /// from the default (color-dependent, ByLayer), so an ordinary document keeps
 /// its lower minor; a pre-118 reader refuses the unknown header variable, so
 /// the read gate refuses a lower-minor archive carrying it.
-///
-/// `117` is reserved for the geodata tier landing in a parallel lane: this
-/// branch stamps 118 and leaves the gap to be filled on merge.
 pub(crate) const FORMAT_MINOR_CURRENT_PLOT_STYLE: u32 = 118;
+/// Read-only dynamic-block parameter list (`dynamic_parameters` in
+/// `tables/blocks.json`, minor 119): scalar properties projected from the
+/// source's dynamic evaluation graph at import time. The writer emits the key
+/// only for a block with projected parameters, so every ordinary block and
+/// earlier archive keeps its lower minor. A pre-119 reader refuses the unknown
+/// row key instead of dropping the descriptors.
+pub(crate) const FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS: u32 = 119;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -547,9 +551,11 @@ const _: () = assert!(
     FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE == FORMAT_MINOR_TABLE_ROW_ROTATION_BORDER_LINETYPE + 1
 );
 // The georeference table (117) follows the single-line attribute tier (116),
-// and the current plot style block (118) follows the georeference tier.
+// the current plot style block (118) follows the georeference tier, and the
+// read-only dynamic-block parameter list (119) is the newest tier.
 const _: () = assert!(FORMAT_MINOR_GEOREFERENCE == FORMAT_MINOR_ATTRIBUTE_SINGLE_LINE_VALUE + 1);
 const _: () = assert!(FORMAT_MINOR_CURRENT_PLOT_STYLE == FORMAT_MINOR_GEOREFERENCE + 1);
+const _: () = assert!(FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS == FORMAT_MINOR_CURRENT_PLOT_STYLE + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -595,6 +601,12 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Read-only dynamic-block parameters are the newest tier (119): a pre-119
+    // reader refuses the unknown blocks-row key, so any document carrying the
+    // list is stamped here. An ordinary block keeps its lower minor.
+    if snapshot.has_dynamic_block_parameters() {
+        return FORMAT_MINOR_DYNAMIC_BLOCK_PARAMETERS;
+    }
     // The current plot style header block is the newest tier (118): a pre-118
     // reader refuses the unknown `plot_style` header variable, so any document
     // carrying the key is stamped here. A document at the default

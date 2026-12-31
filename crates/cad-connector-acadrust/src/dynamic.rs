@@ -14,8 +14,10 @@
 
 use std::collections::BTreeMap;
 
-use acadrust::objects::BlockVisibilityParameter;
-use cad_db::{DynamicBlockState, DynamicBlockVisibility};
+use acadrust::objects::{BlockEvalValue, BlockVisibilityParameter};
+use cad_db::{
+    DynamicBlockParameter, DynamicBlockParameterValue, DynamicBlockState, DynamicBlockVisibility,
+};
 use cad_domain::{Completeness, EntityId};
 
 /// Stable reason code recorded when the active visibility state cannot be
@@ -25,6 +27,17 @@ pub(crate) const REASON_ACTIVE_UNKNOWN: &str = "dynamic_block_active_state_unkno
 /// Stable reason code recorded when a governed/visible member handle has no
 /// imported entity (a dangling reference in the parameter).
 pub(crate) const REASON_MEMBER_UNRESOLVED: &str = "dynamic_block_member_unresolved";
+
+/// Stable reason code recorded when the upstream dynamic-property projection
+/// cannot be read for a definition (missing evaluation node, unsupported
+/// object, malformed saved cache).
+pub(crate) const REASON_PARAMETERS_UNREADABLE: &str = "dynamic_block_parameters_unreadable";
+
+/// Stable reason-code prefix recorded for one parameter whose source could not
+/// be resolved: a declarative lookup with no action (the upstream empty
+/// property), a non-scalar or non-finite value, or a missing parameter handle.
+/// The parameter name follows the prefix after `:`.
+pub(crate) const REASON_PARAMETER_UNRESOLVED: &str = "dynamic_block_parameter_unresolved";
 
 /// The result of mapping one visibility parameter.
 pub(crate) struct MappedVisibility {
@@ -175,6 +188,111 @@ fn resolve_active_state(
     }
     match matches.as_slice() {
         [only] => Some(only.name.clone()),
+        _ => None,
+    }
+}
+
+/// The result of projecting a definition's read-only dynamic parameters.
+pub(crate) struct MappedParameters {
+    pub descriptor: Vec<DynamicBlockParameter>,
+    pub completeness: Completeness,
+    /// Upstream error text when the projection itself failed.
+    pub error: Option<String>,
+}
+
+/// Project a dynamic definition's scalar properties with acadrust 0.7.0's
+/// `dynamic_block_properties(definition, None)`.
+///
+/// `None` means "definition defaults": no sample INSERT state is overlaid, no
+/// action is run, and no geometry or visibility is computed. The visibility
+/// parameter (when `visibility` names its handle) is skipped because it already
+/// has [`DynamicBlockVisibility`]; every other property becomes a read-only
+/// [`DynamicBlockParameter`].
+///
+/// A property whose source cannot be resolved is still recorded (with
+/// `source_unresolved`) and named in a `Partial` reason. When the upstream
+/// projection fails as a whole, no descriptor is guessed: the list stays empty
+/// and the result is `Partial` with [`REASON_PARAMETERS_UNREADABLE`].
+pub(crate) fn map_parameters(
+    doc: &acadrust::CadDocument,
+    definition: acadrust::Handle,
+    visibility: Option<acadrust::Handle>,
+) -> MappedParameters {
+    let mut reasons: Vec<String> = Vec::new();
+    let mut descriptor: Vec<DynamicBlockParameter> = Vec::new();
+    let mut error = None;
+    match doc.dynamic_block_properties(definition, None) {
+        Ok(properties) => {
+            for property in properties {
+                if Some(property.parameter_handle) == visibility {
+                    continue;
+                }
+                let handle = (property.parameter_handle.value() != 0)
+                    .then(|| property.parameter_handle.value());
+                let value = scalar_value(&property.value);
+                let mut value_unresolved = value.is_none();
+                let mut allowed_values = Vec::with_capacity(property.allowed_values.len());
+                for allowed in &property.allowed_values {
+                    match scalar_value(allowed) {
+                        Some(value) => allowed_values.push(value),
+                        None => value_unresolved = true,
+                    }
+                }
+                // The upstream lookup with no action is a read-only property
+                // with an empty text value and no allowed choices.
+                let empty_lookup = property.read_only
+                    && property.allowed_values.is_empty()
+                    && matches!(&property.value, BlockEvalValue::Text(text) if text.is_empty());
+                let source_unresolved = handle.is_none() || value_unresolved || empty_lookup;
+                if source_unresolved {
+                    reasons.push(format!("{REASON_PARAMETER_UNRESOLVED}:{}", property.name));
+                }
+                descriptor.push(DynamicBlockParameter {
+                    name: property.name,
+                    description: property.description,
+                    type_code: property.type_code,
+                    units: property.units,
+                    value: value.unwrap_or(DynamicBlockParameterValue::Empty),
+                    allowed_values,
+                    show: property.show,
+                    visible: property.visible,
+                    // Yacr projects these values read-only: no action, no
+                    // evaluation and no edit path exists for them.
+                    read_only: true,
+                    parameter_handle: handle,
+                    source_unresolved,
+                });
+            }
+        }
+        Err(upstream) => {
+            reasons.push(REASON_PARAMETERS_UNREADABLE.to_string());
+            error = Some(upstream.to_string());
+        }
+    }
+    let completeness = if reasons.is_empty() {
+        Completeness::Complete
+    } else {
+        Completeness::Partial(reasons)
+    };
+    MappedParameters {
+        descriptor,
+        completeness,
+        error,
+    }
+}
+
+/// Map one upstream scalar value; non-scalar and non-finite values return
+/// `None` so the caller records `Empty` with `source_unresolved`.
+fn scalar_value(value: &BlockEvalValue) -> Option<DynamicBlockParameterValue> {
+    match value {
+        BlockEvalValue::Real(value) if value.is_finite() => {
+            Some(DynamicBlockParameterValue::Real(*value))
+        }
+        BlockEvalValue::Text(value) => Some(DynamicBlockParameterValue::Text(value.clone())),
+        BlockEvalValue::Short(value) => {
+            Some(DynamicBlockParameterValue::Integer(i64::from(*value)))
+        }
+        BlockEvalValue::Long(value) => Some(DynamicBlockParameterValue::Integer(i64::from(*value))),
         _ => None,
     }
 }

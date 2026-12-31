@@ -124,7 +124,7 @@ fn georeference_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_georeference_is_minor_one_hundred_seventeen() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 118);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 119);
     let rows = georeference_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 117);

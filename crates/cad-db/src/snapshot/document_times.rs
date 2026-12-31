@@ -5,9 +5,10 @@
     };
     use crate::mleader_style::MLeaderStyle;
     use crate::tables::{
-        BlockDefinition, Layer, LayerAttributes, LayerColor, LayerLineWeight, Layout, LineType,
-        PaperViewport, PlotMargins, PlotPaperUnits, PlotProvenance, PlotRotation,
-        PlotSettingsRecord, PlotType, Scale as ScaleRow, Style,
+        BlockDefinition, DynamicBlockParameter, DynamicBlockParameterValue, Layer,
+        LayerAttributes, LayerColor, LayerLineWeight, Layout, LineType, PaperViewport, PlotMargins,
+        PlotPaperUnits, PlotProvenance, PlotRotation, PlotSettingsRecord, PlotType,
+        Scale as ScaleRow, Style,
     };
     use crate::xref::{ExternalReference, ExternalReferenceStatus};
     use crate::LinetypePattern;
@@ -112,6 +113,23 @@
         b.set_block_metadata(BlockId(1), "Door", point(1.5, 2.5, 0.0))
             .unwrap();
         b.set_block_source_handle(BlockId(1), 42);
+        b.set_block_dynamic_parameters(
+            BlockId(1),
+            vec![DynamicBlockParameter {
+                name: "Radial".into(),
+                description: "radius".into(),
+                type_code: 1,
+                units: 2,
+                value: DynamicBlockParameterValue::Real(5.0),
+                allowed_values: vec![DynamicBlockParameterValue::Real(5.0)],
+                show: true,
+                visible: true,
+                read_only: true,
+                parameter_handle: Some(9001),
+                source_unresolved: false,
+            }],
+        )
+        .unwrap();
 
         b.insert_layout(Layout {
             id: LayoutId(0),
@@ -328,6 +346,14 @@
             .is_nan());
         assert!(loaded.hidden_entities.contains(&EntityId(2)));
         assert!(loaded.block_source_handles.contains_key(&42));
+        let parameters = loaded
+            .block_dynamic_parameters(BlockId(1))
+            .expect("the read-only dynamic parameters survive the round trip");
+        assert_eq!(parameters.len(), 1);
+        assert_eq!(parameters[0].name, "Radial");
+        assert_eq!(parameters[0].value, DynamicBlockParameterValue::Real(5.0));
+        assert!(parameters[0].read_only);
+        assert!(loaded.block_dynamic_parameters(BlockId(2)).is_none());
     }
 
     #[test]

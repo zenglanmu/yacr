@@ -1,4 +1,3 @@
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
     pub id: LayerId,
@@ -273,6 +272,62 @@ impl DynamicBlockVisibility {
             None => true,
         }
     }
+}
+/// One scalar value of a dynamic-block property.
+///
+/// Mirrors acadrust's `BlockEvalValue` scalar variants in neutral form. The
+/// source's `None`, `Point` and `Handle` values are not scalar reference
+/// properties and are stored as [`Self::Empty`] with the parameter marked
+/// `source_unresolved`; nothing is guessed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DynamicBlockParameterValue {
+    /// A finite real (upstream type code 1).
+    Real(f64),
+    /// A text value (upstream type code 5).
+    Text(String),
+    /// A signed integer (upstream type codes 2 and 3).
+    Integer(i64),
+    /// The source carried no scalar value this build can show.
+    Empty,
+}
+
+/// One read-only property of a dynamic block definition.
+///
+/// Projected from the source's dynamic evaluation graph when the drawing is
+/// imported (acadrust `dynamic_block_properties`). The descriptor is
+/// **informational only**: Yacr does not evaluate dynamic actions, run the
+/// block's parameter expressions, or provide a setter for these values. The
+/// visibility parameter keeps its own [`DynamicBlockVisibility`] descriptor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DynamicBlockParameter {
+    /// Parameter name as exposed by the definition.
+    pub name: String,
+    /// Description text from the source, empty when absent.
+    pub description: String,
+    /// Source value type code: `1` real, `2` long, `3` short, `5` text.
+    pub type_code: i16,
+    /// Source unit code: `0` unitless, `1` angle (radians), `2` distance,
+    /// `3` area.
+    pub units: i16,
+    /// Definition value or saved display default (never a computed edit).
+    pub value: DynamicBlockParameterValue,
+    /// Allowed choices / value-set entries, in source order.
+    pub allowed_values: Vec<DynamicBlockParameterValue>,
+    /// Whether the source shows the property.
+    pub show: bool,
+    /// Whether the property is currently visible under the active visibility
+    /// state reported by the source.
+    pub visible: bool,
+    /// Always `true` for a projected property: this build exposes no edit path
+    /// for dynamic parameters, independent of the source's own writability.
+    pub read_only: bool,
+    /// Source parameter object handle, or `None` when the source reported none.
+    pub parameter_handle: Option<u64>,
+    /// `true` when the source entry could not be fully resolved (a declarative
+    /// lookup with no action, a non-scalar/non-finite value, or a missing
+    /// parameter handle). The descriptor is still shown read-only; the importer
+    /// also records a named `Partial` diagnostic.
+    pub source_unresolved: bool,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layout {

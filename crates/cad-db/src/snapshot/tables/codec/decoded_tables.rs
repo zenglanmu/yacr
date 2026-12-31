@@ -7,6 +7,7 @@
         pub(crate) layer_attributes: BTreeMap<LayerId, LayerAttributes>,
         pub(crate) blocks: BTreeMap<BlockId, BlockDefinition>,
         pub(crate) block_metadata: BTreeMap<BlockId, BlockMetadata>,
+        pub(crate) block_dynamic_parameters: BTreeMap<BlockId, Vec<DynamicBlockParameter>>,
         pub(crate) block_name_order: Vec<(String, BlockId)>,
         pub(crate) block_source_handles: BTreeMap<u64, BlockId>,
         pub(crate) layouts: BTreeMap<LayoutId, Layout>,
@@ -96,14 +97,29 @@
             // One row carries one handle; the lowest wins if two were recorded.
             let handle = db.block_source_handles.iter()
                 .find(|(_, owner)| *owner == id).map(|(handle, _)| *handle);
-            encoded.push(row! { "id" => pid(id),
+            let mut row = row! { "id" => pid(id),
                 "name" => metadata.map_or(Value::Null, |m| text(&m.name)),
                 "base_point" => metadata.map_or(Value::Null, |m| encode_point3(m.base_point)),
                 "entities" => entity_ids(&block.entities),
                 "dynamic_visibility" => block.dynamic_visibility.as_ref()
                     .map_or(Value::Null, encode_dynamic_visibility),
                 "source_handle" => handle.map_or(Value::Null, Value::from),
-                "registration_index" => Value::from(registration_index) });
+                "registration_index" => Value::from(registration_index) };
+            // Minor 119: omitted for blocks without projected parameters so an
+            // ordinary row keeps its exact pre-119 shape and minor.
+            if let Some(parameters) = db.block_dynamic_parameters.get(id) {
+                if !parameters.is_empty() {
+                    if let Value::Object(map) = &mut row {
+                        map.insert(
+                            "dynamic_parameters".to_string(),
+                            Value::Array(
+                                parameters.iter().map(encode_dynamic_parameter).collect(),
+                            ),
+                        );
+                    }
+                }
+            }
+            encoded.push(row);
         }
         Ok(encoded)
     }
@@ -114,6 +130,34 @@
                 "name" => text(&state.name), "entities" => entity_ids(&state.entities)
             }).collect()),
             "active_state" => visibility.active_state.as_deref().map_or(Value::Null, Value::from),
+        }
+    }
+    pub(crate) fn encode_dynamic_parameter(parameter: &DynamicBlockParameter) -> Value {
+        row! {
+            "name" => text(&parameter.name),
+            "description" => text(&parameter.description),
+            "type_code" => Value::from(parameter.type_code),
+            "units" => Value::from(parameter.units),
+            "value" => encode_dynamic_parameter_value(&parameter.value),
+            "allowed_values" => Value::Array(
+                parameter.allowed_values.iter().map(encode_dynamic_parameter_value).collect()),
+            "show" => flag(&parameter.show),
+            "visible" => flag(&parameter.visible),
+            "read_only" => flag(&parameter.read_only),
+            "parameter_handle" => parameter.parameter_handle
+                .map_or(Value::Null, Value::from),
+            "source_unresolved" => flag(&parameter.source_unresolved),
+        }
+    }
+    pub(crate) fn encode_dynamic_parameter_value(value: &DynamicBlockParameterValue) -> Value {
+        match value {
+            DynamicBlockParameterValue::Real(value) => row! {
+                "kind" => text("real"), "value" => encode_f64(*value) },
+            DynamicBlockParameterValue::Text(value) => row! {
+                "kind" => text("text"), "value" => text(value) },
+            DynamicBlockParameterValue::Integer(value) => row! {
+                "kind" => text("integer"), "value" => Value::from(*value) },
+            DynamicBlockParameterValue::Empty => kind_tag("empty"),
         }
     }
     pub(crate) fn encode_layouts(db: &DrawingDatabase) -> Vec<Value> {

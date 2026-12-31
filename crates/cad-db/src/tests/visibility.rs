@@ -482,3 +482,95 @@ fn deleting_a_baked_hidden_entity_clears_the_flag() {
     assert!(db.entity(EntityId(1)).is_none());
     assert!(!db.entity_hidden(EntityId(1)));
 }
+
+#[test]
+fn read_only_dynamic_parameters_stay_beside_the_block_definition() {
+    use crate::tables::{DynamicBlockParameter, DynamicBlockParameterValue};
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    b.insert_layer(Layer {
+        id: LayerId(0),
+        name: "0".into(),
+        visible: true,
+    })
+    .unwrap();
+    for id in [BlockId(0), BlockId(1)] {
+        b.insert_block(BlockDefinition {
+            id,
+            entities: vec![],
+            dynamic_visibility: None,
+        })
+        .unwrap();
+    }
+    let parameters = vec![
+        DynamicBlockParameter {
+            name: "Radial".into(),
+            description: "radius".into(),
+            type_code: 1,
+            units: 2,
+            value: DynamicBlockParameterValue::Real(5.0),
+            allowed_values: vec![
+                DynamicBlockParameterValue::Real(5.0),
+                DynamicBlockParameterValue::Real(10.0),
+            ],
+            show: true,
+            visible: true,
+            read_only: true,
+            parameter_handle: Some(77),
+            source_unresolved: false,
+        },
+        DynamicBlockParameter {
+            name: "Size".into(),
+            description: String::new(),
+            type_code: 5,
+            units: 0,
+            value: DynamicBlockParameterValue::Text(String::new()),
+            allowed_values: vec![],
+            show: true,
+            visible: true,
+            read_only: true,
+            parameter_handle: Some(78),
+            source_unresolved: true,
+        },
+    ];
+    b.set_block_dynamic_parameters(BlockId(0), parameters.clone())
+        .unwrap();
+    let db = b.finish().unwrap();
+    assert_eq!(
+        db.block_dynamic_parameters(BlockId(0)),
+        Some(parameters.as_slice())
+    );
+    assert!(db.block_dynamic_parameters(BlockId(1)).is_none());
+    // Visibility keeps its own descriptor; the parameter list is independent.
+    assert!(db.block_dynamic_visibility(BlockId(0)).is_none());
+}
+
+#[test]
+fn dynamic_parameters_refuse_unknown_blocks_and_editable_descriptors() {
+    use crate::tables::{DynamicBlockParameter, DynamicBlockParameterValue};
+    let mut b = DrawingDatabaseBuilder::new(DatabaseId(1));
+    let editable = DynamicBlockParameter {
+        name: "Linear".into(),
+        description: String::new(),
+        type_code: 1,
+        units: 2,
+        value: DynamicBlockParameterValue::Real(1.0),
+        allowed_values: vec![],
+        show: true,
+        visible: true,
+        read_only: false,
+        parameter_handle: Some(1),
+        source_unresolved: false,
+    };
+    assert!(b
+        .set_block_dynamic_parameters(BlockId(9), vec![editable.clone()])
+        .is_err());
+    b.insert_block(BlockDefinition {
+        id: BlockId(0),
+        entities: vec![],
+        dynamic_visibility: None,
+    })
+    .unwrap();
+    assert!(b
+        .set_block_dynamic_parameters(BlockId(0), vec![editable])
+        .is_err());
+}
