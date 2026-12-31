@@ -19,10 +19,16 @@
 //! viewport `\AcObjProp ...AnnotationScale` field is therefore reported as
 //! `updatefield.not_evaluated` and keeps its cached text instead of borrowing
 //! the document scale. The `AcExpr` numeric formula subset is added on the same
-//! shared path: arithmetic, `pi`, `abs`/`sqrt`/`round`, nested row-child
-//! operands (`%<\_FldIdx N>%` resolves the row's child slot) and — for a TABLE
+//! shared path: arithmetic, `pi`, `abs`/`sqrt`/`round`, nested operands
+//! (`%<\_FldIdx N>%` resolves the row's flat child slot, or the formula's
+//! modeled nested children when present) and — for a TABLE
 //! cell formula only — A1-style cell references/ranges with `sum`,
-//! `average`/`mean`, `count`, `min`, `max`, `product`. All of it goes through
+//! `average`/`mean`, `count`, `min`, `max`, `product`. An `AcExpr` field with
+//! modeled nested children (its own operand fields, `.ymodel` minor 125)
+//! resolves `%<\_FldIdx N>%` against those children, evaluated recursively
+//! through the same bounded path (8 levels), instead of the row's flat slots;
+//! the nested cached displays are refreshed beside the formula's own display.
+//! All of it goes through
 //! [`cad_connector_acadrust::field_eval`]. A host with an unsupported evaluator
 //! or a malformed/unsupported formula keeps its cached display text and gets a
 //! stable `updatefield.unsupported` diagnostic; a formula whose source is
@@ -58,11 +64,11 @@ use super::*;
 use crate::app_drawing::next_transaction_id;
 use crate::app_reports_ext::diagnostic;
 use cad_connector_acadrust::field_eval::{
-    evaluate_field_code_with_context, julian_from_unix_seconds, AcExprCell, AcExprContext,
-    FieldEvalOutcome, FieldEvalSource,
+    evaluate_field_child_tree, evaluate_field_code_with_context, julian_from_unix_seconds,
+    AcExprCell, AcExprContext, FieldEvalOutcome, FieldEvalSource,
 };
 use cad_db::{DbEntity, DrawingDatabase, TableKind};
-use cad_domain::{AttributeValue, FieldHostKind, FieldRow, SemanticGeometry};
+use cad_domain::{AttributeValue, FieldChild, FieldHostKind, FieldRow, SemanticGeometry};
 use cad_history::{drawing_patch, DrawingUndoRecord};
 use std::collections::BTreeMap;
 
@@ -224,9 +230,10 @@ fn current_julian() -> f64 {
 
 /// Evaluate one child field of `row` by index, memoizing the outcome and
 /// guarding against a cycle between the row's child fields. An `AcExpr` field
-/// receives the row's other children's evaluated display values (the flat
-/// `FieldRow` model's meaning of `%<\_FldIdx N>%`) and, for a `TABLE` host, the
-/// table's cell resolver.
+/// receives its own modeled nested child fields (`FieldSpan::children`,
+/// evaluated recursively by the connector) when it has any, else the row's
+/// other children's evaluated display values (the flat pre-125 `FieldRow`
+/// shape); a `TABLE` host also supplies the table's cell resolver.
 fn evaluate_field_at(
     index: usize,
     row: &FieldRow,
@@ -250,32 +257,50 @@ fn evaluate_field_at(
     }
     let field = &row.fields[index];
     let outcome = if field.evaluator.starts_with("AcExpr") {
-        let mut children: Vec<Option<String>> = Vec::with_capacity(row.fields.len());
-        for other in 0..row.fields.len() {
-            if other == index {
-                children.push(None);
-                continue;
-            }
-            let value = evaluate_field_at(
-                other, row, metadata, now_julian, source, table, outcomes, visiting,
-            );
-            children.push(match value {
-                FieldEvalOutcome::Evaluated(text) => Some(text),
-                _ => None,
-            });
-        }
         let resolver = table
             .map(|scope| |column: usize, row_index: usize| scope.cell_value(column, row_index));
         let cell = resolver
             .as_ref()
             .map(|f| f as &dyn Fn(usize, usize) -> AcExprCell);
-        let context = AcExprContext {
-            children: &children,
-            self_index: Some(index),
-            in_table: table.is_some(),
-            cell,
-        };
-        evaluate_field_code_with_context(&field.code, metadata, now_julian, source, &context)
+        if !field.children.is_empty() {
+            // The formula's own modeled nested child fields (an `AcExpr`
+            // field's operand fields) replace the row's flat slots: the
+            // connector evaluates them recursively, bounded to 8 levels.
+            let context = AcExprContext {
+                children: &[],
+                self_index: None,
+                in_table: table.is_some(),
+                cell,
+                nested: &field.children,
+            };
+            evaluate_field_code_with_context(&field.code, metadata, now_julian, source, &context)
+        } else {
+            // A pre-125 flat row: `%<\_FldIdx N>%` names the row's other
+            // children, and the formula's own slot is unresolved (never
+            // recursive).
+            let mut children: Vec<Option<String>> = Vec::with_capacity(row.fields.len());
+            for other in 0..row.fields.len() {
+                if other == index {
+                    children.push(None);
+                    continue;
+                }
+                let value = evaluate_field_at(
+                    other, row, metadata, now_julian, source, table, outcomes, visiting,
+                );
+                children.push(match value {
+                    FieldEvalOutcome::Evaluated(text) => Some(text),
+                    _ => None,
+                });
+            }
+            let context = AcExprContext {
+                children: &children,
+                self_index: Some(index),
+                in_table: table.is_some(),
+                cell,
+                nested: &[],
+            };
+            evaluate_field_code_with_context(&field.code, metadata, now_julian, source, &context)
+        }
     } else {
         evaluate_field_code_with_context(
             &field.code,
@@ -313,6 +338,11 @@ fn evaluate_row(
     let mut outcomes: Vec<Option<FieldEvalOutcome>> = vec![None; count];
     let mut visiting = vec![false; count];
     let mut values: Vec<String> = Vec::with_capacity(count);
+    let mut nested_children: Vec<Vec<FieldChild>> = row
+        .fields
+        .iter()
+        .map(|field| field.children.clone())
+        .collect();
     for (index, field) in row.fields.iter().enumerate() {
         match evaluate_field_at(
             index,
@@ -324,7 +354,37 @@ fn evaluate_row(
             &mut outcomes,
             &mut visiting,
         ) {
-            FieldEvalOutcome::Evaluated(value) => values.push(value),
+            FieldEvalOutcome::Evaluated(value) => {
+                if !field.children.is_empty() {
+                    // Refresh the cached displays of the formula's nested
+                    // operands (the same bounded evaluation the formula used),
+                    // so the row persisted beside the new text carries current
+                    // child caches. A failed operand keeps its imported cache.
+                    let resolver = table.map(|scope| {
+                        |column: usize, row_index: usize| scope.cell_value(column, row_index)
+                    });
+                    let cell = resolver
+                        .as_ref()
+                        .map(|f| f as &dyn Fn(usize, usize) -> AcExprCell);
+                    nested_children[index] = field
+                        .children
+                        .iter()
+                        .map(|child| {
+                            evaluate_field_child_tree(
+                                child,
+                                metadata,
+                                now_julian,
+                                source,
+                                table.is_some(),
+                                cell,
+                                1,
+                            )
+                            .0
+                        })
+                        .collect();
+                }
+                values.push(value);
+            }
             FieldEvalOutcome::Unsupported(reason) => {
                 return RowEval::Unsupported(field.evaluator.clone(), reason)
             }
@@ -333,7 +393,7 @@ fn evaluate_row(
             }
         }
     }
-    let Some((new_text, new_row)) = row.with_values(&values) else {
+    let Some((new_text, new_row)) = row.with_values_and_children(&values, &nested_children) else {
         return RowEval::Stale(
             "field template cannot be rebuilt from the evaluated values; the cached display text \
              is kept"

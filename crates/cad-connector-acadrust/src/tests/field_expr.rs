@@ -163,6 +163,8 @@ fn nested_child_fields_read_the_first_number_of_their_display_text() {
         self_index: None,
         in_table: false,
         cell: None,
+
+        nested: &[],
     };
     assert_eq!(
         evaluated(eval_with("\\AcExpr (%<\\_FldIdx 0>%*2)", &context)),
@@ -201,6 +203,8 @@ fn a_formula_referencing_its_own_field_slot_is_unresolved() {
         self_index: Some(0),
         in_table: false,
         cell: None,
+
+        nested: &[],
     };
     let reason = unresolved(eval_with("\\AcExpr (%<\\_FldIdx 0>%+1)", &context));
     assert!(reason.contains("references its own field"), "{reason}");
@@ -248,6 +252,8 @@ fn cell_references_and_aggregates_work_only_in_a_table_context() {
         self_index: None,
         in_table: true,
         cell: Some(&resolver as &dyn Fn(usize, usize) -> AcExprCell),
+
+        nested: &[],
     };
     for (code, expected) in [
         ("\\AcExpr (A1+B1)", "10"),
@@ -285,6 +291,8 @@ fn cell_references_and_aggregates_work_only_in_a_table_context() {
         self_index: None,
         in_table: true,
         cell: Some(&unknown as &dyn Fn(usize, usize) -> AcExprCell),
+
+        nested: &[],
     };
     let reason = unresolved(eval_with("\\AcExpr (A1+1)", &unknown_context));
     assert!(reason.contains("circular cell reference"), "{reason}");
@@ -298,6 +306,8 @@ fn a_cell_reference_outside_a_table_is_unresolved() {
         self_index: None,
         in_table: false,
         cell: Some(&resolver as &dyn Fn(usize, usize) -> AcExprCell),
+
+        nested: &[],
     };
     let reason = unresolved(eval_with("\\AcExpr (A1+1)", &context));
     assert!(reason.contains("needs a host table"), "{reason}");

@@ -25,6 +25,34 @@ impl DocumentSnapshot {
             .is_some_and(|rows| rows.iter().any(|row| row.get("host").is_some()))
     }
 
+    /// Whether any `tables/fields.json` row carries a field with nested child
+    /// fields (`children` on a field object, `.ymodel` minor 125): an
+    /// `AcExpr` field's modeled operand fields (and their own operands).
+    ///
+    /// A pre-125 reader refuses the unknown field key, so the writer stamps
+    /// 125 and the read gate refuses a lower-minor archive carrying one. A row
+    /// without nested children omits `children` and keeps its older payload.
+    pub fn has_field_nested_children(&self) -> bool {
+        fn field_has_children(field: &serde_json::Value) -> bool {
+            let Some(object) = field.as_object() else {
+                return false;
+            };
+            match object.get("children") {
+                Some(children) => children
+                    .as_array()
+                    .is_some_and(|entries| !entries.is_empty()),
+                None => false,
+            }
+        }
+        self.tables.get(TableKind::Fields).is_some_and(|rows| {
+            rows.iter().any(|row| {
+                row.get("fields")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|fields| fields.iter().any(field_has_children))
+            })
+        })
+    }
+
     /// Whether both snapshots carry byte-identical textures and resources.
     ///
     /// `PartialEq` deliberately compares only keys and lengths (see above); a

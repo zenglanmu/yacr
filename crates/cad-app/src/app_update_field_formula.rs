@@ -88,8 +88,12 @@ impl<'a, 's> TableFormulas<'a, 's> {
                     return AcExprCell::Unresolved("circular cell reference".into());
                 }
                 let result = {
-                    // The single AcExpr child has no modeled child fields of its
-                    // own, so `%<\_FldIdx N>%` inside it can only name itself.
+                    // A referenced formula cell is evaluated without its own
+                    // row context (upstream `cell_value` passes `ctx: None`), so
+                    // a `%<\_FldIdx N>%` operand inside it — including one naming
+                    // the formula's modeled nested children — is unresolved.
+                    // The cell itself still evaluates its own nested children
+                    // when `UPDATEFIELD` reaches it as a host.
                     let children: [Option<String>; 1] = [None];
                     let resolver = |c: usize, r: usize| self.cell_value(c, r);
                     let context = AcExprContext {
@@ -97,6 +101,7 @@ impl<'a, 's> TableFormulas<'a, 's> {
                         self_index: Some(0),
                         in_table: true,
                         cell: Some(&resolver as &dyn Fn(usize, usize) -> AcExprCell),
+                        nested: &[],
                     };
                     evaluate_ac_expr(
                         &cell_row.fields[0].code,

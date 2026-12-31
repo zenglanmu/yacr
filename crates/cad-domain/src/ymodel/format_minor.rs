@@ -660,4 +660,12 @@
 /// projected parameters, so an ordinary element and every earlier archive keep
 /// their lower minor; a pre-122 reader would refuse the unknown element key,
 /// so the read gate refuses a lower-minor archive carrying it.
-pub const FORMAT_MINOR: u32 = 122;
+/// `125` adds the optional nested child-field list (`children` on a
+/// `tables/fields.json` field object): an `AcExpr` field's operand fields (and
+/// their own operands) with their evaluator/code/format/evaluation option and
+/// cached display. The writer emits `children` only for a field that carries
+/// nested children, so every flat field row and earlier archive keep their
+/// lower minor (72/120); a pre-125 reader refuses the unknown field key, so
+/// the read gate refuses a lower-minor archive carrying it. (`123` and `124`
+/// belong to parallel lanes; this tier is the next free number after them.)
+pub const FORMAT_MINOR: u32 = 125;

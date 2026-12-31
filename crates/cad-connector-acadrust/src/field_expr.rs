@@ -10,12 +10,15 @@
 //!   case-insensitive column letters), cell ranges `A1:C3` as function
 //!   arguments, and the aggregate functions `sum`, `average`/`mean`, `count`,
 //!   `min`, `max`, `product`;
-//! * operands that are nested fields: `%<\_FldIdx N>%` reads the Nth child slot
-//!   of the row and takes the first number written in that child's evaluated
-//!   display text (upstream `number_in_text` semantics, including MTEXT
-//!   formatting and digit grouping); a whole inline field code
-//!   `%<\AcVar …>%` is evaluated through the same shared evaluator and its
-//!   display text numbers likewise.
+//! * operands that are nested fields: `%<\_FldIdx N>%` reads the Nth child of
+//!   the formula. When the modeled row carries the formula's own nested child
+//!   fields (`AcExprContext::nested`, an `AcExpr` field's operand fields), the
+//!   Nth operand is evaluated recursively (bounded to 8 levels) and its
+//!   evaluated display text contributes the first number written in it; a row
+//!   without modeled nested children falls back to the flat `children` slots
+//!   the caller supplies. A whole inline field code `%<\AcVar …>%` is
+//!   evaluated through the same shared evaluator and its display text numbers
+//!   likewise.
 //!
 //! Upstream 0.7.0's AcExpr grammar has **no** string literals, comparison
 //! operators or string concatenation; they are reported as invalid instead of
@@ -25,9 +28,11 @@
 //!
 //! Product boundaries (never a fabricated value or a written `####`):
 //!
-//! * `\_FldIdx N` resolves the flat `FieldRow` slot `N` (the connector models
-//!   the `_text` container's direct children and refuses nested child fields
-//!   during import); a formula referencing its own index is unresolved;
+//! * `\_FldIdx N` resolves the formula's modeled nested child field `N` when
+//!   present (an `AcExpr` field's own operand fields, recursively), else the
+//!   row's flat child slot `N` (the pre-125 shape); a missing operand is
+//!   unresolved and never zero; a flat formula referencing its own index is
+//!   unresolved;
 //! * a result that is not finite, a division by zero, an out-of-32-bit integer
 //!   result, a malformed expression and an unknown or table-only function are
 //!   [`AcExprFailure::Invalid`] (the caller reports `updatefield.unsupported`
@@ -44,6 +49,7 @@
 //!   formatter is used verbatim.
 
 use cad_db::DocumentMetadata;
+use cad_domain::FieldChild;
 
 use super::{FieldEvalOutcome, FieldEvalSource};
 
@@ -76,6 +82,12 @@ pub struct AcExprContext<'a> {
     pub in_table: bool,
     /// Resolves a 0-based `(column, row)` A1 cell reference in the host table.
     pub cell: Option<&'a dyn Fn(usize, usize) -> AcExprCell>,
+    /// The formula's own modeled nested child fields (an `AcExpr` field's
+    /// operand fields). When this list is non-empty, `%<\_FldIdx N>%` resolves
+    /// here — each operand is evaluated recursively through the shared
+    /// evaluator, bounded to 8 levels — instead of the flat `children` slots.
+    /// Empty for a formula whose row has no modeled nested children.
+    pub nested: &'a [FieldChild],
 }
 
 impl<'a> AcExprContext<'a> {
@@ -86,6 +98,7 @@ impl<'a> AcExprContext<'a> {
             self_index: None,
             in_table: false,
             cell: None,
+            nested: &[],
         }
     }
 }
@@ -800,6 +813,36 @@ impl ExprParser<'_, '_> {
                     n.trim()
                 ))
             })?;
+            if !self.ctx.nested.is_empty() {
+                let Some(child) = self.ctx.nested.get(n) else {
+                    return Err(ExprError::Unresolved(format!(
+                        "nested child field index {n} is not present in this AcExpr field's \
+                         modeled child fields"
+                    )));
+                };
+                let (_, outcome) = super::evaluate_field_child_tree(
+                    child,
+                    self.metadata,
+                    self.now_julian,
+                    self.source,
+                    self.ctx.in_table,
+                    self.ctx.cell,
+                    self.depth + 1,
+                );
+                return match outcome {
+                    FieldEvalOutcome::Evaluated(text) => {
+                        number_in_text(&text).map(Num::Real).ok_or_else(|| {
+                            ExprError::Invalid(format!(
+                                "nested child field {n}'s value {text:?} contains no number"
+                            ))
+                        })
+                    }
+                    FieldEvalOutcome::Unsupported(reason)
+                    | FieldEvalOutcome::NotEvaluated(reason) => Err(ExprError::Unresolved(
+                        format!("the nested child field {n} could not be evaluated: {reason}"),
+                    )),
+                };
+            }
             if self.ctx.self_index == Some(n) {
                 return Err(ExprError::Unresolved(format!(
                     "the formula references its own field at %<\\_FldIdx {n}>%"
@@ -836,6 +879,7 @@ impl ExprParser<'_, '_> {
             self_index: None,
             in_table: self.ctx.in_table,
             cell: self.ctx.cell,
+            nested: &[],
         };
         match super::evaluate_field_code_inner(
             inner,
