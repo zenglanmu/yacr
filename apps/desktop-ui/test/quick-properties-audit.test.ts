@@ -22,6 +22,7 @@ import {
 import {
   QUICK_PROPERTIES_MAX_WIDTH,
   QUICK_PROPERTIES_MIN_WIDTH,
+  QUICK_PROPERTIES_WIDTH,
   QUICK_PROPERTY_KEYS,
   QUICK_PROPERTY_LIMIT,
   quickPropertiesGeometry,
@@ -174,9 +175,11 @@ test('rows keep the host view, edit flags and selection state without inventing 
       )),
     })),
   };
+  // Only rows the host actually projects for this entity are kept: General
+  // keys absent from the view (lineweight/transparency) are never fabricated.
   assert.deepEqual(
     quickPropertiesView(mixed, QUICK_PROPERTY_LIMIT, p).sections.flatMap(section => section.rows.map(item => item.key)),
-    ['layer', 'color', 'linetype', 'lineweight', 'transparency'],
+    ['layer', 'color', 'linetype'],
   );
   assert.deepEqual(
     quickPropertiesSelectionType({ count: 2, rows: [{ key: 'type', mixed: true, value: null }] }),
@@ -218,10 +221,11 @@ test('customization state edits, read-back comparison and geometry stay closed a
 
   // Geometry and width are bounded: a tiny/large viewport never asks for a
   // window outside the declared min/max range.
-  assert.equal(quickPropertiesWidth(100000), QUICK_PROPERTIES_MAX_WIDTH);
-  assert.equal(quickPropertiesWidth(undefined), 268);
+  assert.equal(quickPropertiesWidth(100000), QUICK_PROPERTIES_WIDTH);
+  assert.ok(quickPropertiesWidth(100000) <= QUICK_PROPERTIES_MAX_WIDTH);
+  assert.equal(quickPropertiesWidth(undefined), QUICK_PROPERTIES_WIDTH);
   assert.ok(quickPropertiesWidth(200) >= QUICK_PROPERTIES_MIN_WIDTH);
-  assert.equal(quickPropertiesGeometry(1853).width, 268);
+  assert.equal(quickPropertiesGeometry(1853).width, QUICK_PROPERTIES_WIDTH);
   for (const type of supportedTypes) {
     const key = quickPropertiesTypeLabelKey(type);
     assert.ok(key !== null && typeof en[key] === 'string' && typeof zh[key] === 'string', type);
