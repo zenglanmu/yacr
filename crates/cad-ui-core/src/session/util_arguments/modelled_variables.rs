@@ -138,6 +138,23 @@ pub(crate) const MODELLED_VARIABLES: &[&str] = &[
     // ATTDEF/SHAPE entities resolve. The writer validates the name against the
     // open drawing's style table and writes no geometry.
     "TEXTSTYLE",
+    // Round 57: real session aliases and session-owned tokens. `GRIDMODE`,
+    // `SNAPMODE` and `ORTHOMODE` are the AutoCAD reference names for the
+    // existing `GRID`/`SNAP`/`ORTHO` switches (same flag, same setter);
+    // `CLAYER` writes the session active layer through the ordinary
+    // `SetActiveLayer` command; `VIEWRES` reuses the session `VIEWRES`
+    // command; `POLYSIDES`, `FILLETRAD`, `CHAMFERA` and `CHAMFERB` write the
+    // existing session tool parameters POLYGON/FILLET/CHAMFER consume. None of
+    // them writes the drawing.
+    "GRIDMODE",
+    "SNAPMODE",
+    "ORTHOMODE",
+    "CLAYER",
+    "VIEWRES",
+    "POLYSIDES",
+    "FILLETRAD",
+    "CHAMFERA",
+    "CHAMFERB",
 ];
 /// The three shell settings `SETVAR` can **write** but not read.
 ///

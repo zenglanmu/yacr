@@ -29,7 +29,11 @@
 //! | `ELEV` | session (`SessionState::drafting_extras`) | `ELEV` command — **nothing is written to the drawing** |
 //! | `FSMODE` | session (`SessionState::drafting_extras`) | `FSMODE` command — **nothing is written to the drawing** |
 //! | `GRID`, `SNAP`, `ORTHO` | session flags | the `GRID`/`SNAP`/`ORTHO` toggles |
+//! | `GRIDMODE`, `SNAPMODE`, `ORTHOMODE` | the same session flags (AutoCAD reference aliases) | the same `GRID`/`SNAP`/`ORTHO` toggles and set-to-value path |
 //! | `TEXTSIZE` | session tool parameter | the shared `set_tool_parameter` |
+//! | `CLAYER` | session active layer (`SessionState::active_layer`) | the ordinary `SetActiveLayer` path — **nothing is written to the drawing** |
+//! | `VIEWRES` | session `SessionState::view_extras` percentage | the `VIEWRES` command — **nothing is written to the drawing** |
+//! | `POLYSIDES`, `FILLETRAD`, `CHAMFERA`, `CHAMFERB` | session tool parameters POLYGON/FILLET/CHAMFER read | the shared `set_tool_parameter` channel — **nothing is written to the drawing** |
 //! | `WIPEOUTFRAME` | session display token | the `WIPEOUTFRAME` command |
 //! | `AUTOSNAP` | session bitcode | `SETVAR AUTOSNAP <mask>` (also clears `ORTHO` while polar tracking is on) |
 //! | `POLARANG`, `POLARADDANG`, `POLARMODE`, `POLARDIST`, `SNAPTYPE` | session polar tokens | `SETVAR <name> <value>` through the session setters |

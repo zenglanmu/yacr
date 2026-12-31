@@ -137,7 +137,7 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
     // document, so they add no `sysvdlg.value` row. The seven dynamic-input
     // preference tokens always have a value (the documented defaults), so they
     // each add one row.
-    assert_eq!(count_code(&outcome, "sysvdlg.value"), 48);
+    assert_eq!(count_code(&outcome, "sysvdlg.value"), 57);
     assert_eq!(count_code(&outcome, "sysvarmonitor.value"), 0);
     for name in [
         "PDMODE",
@@ -188,6 +188,15 @@ pub(crate) fn sysvar_dialog_lists_every_exposed_variable_and_marks_the_rest_not_
         "LAYEREVALCTL",
         "SHOWLAYERUSAGE",
         "VISRETAINMODE",
+        "GRIDMODE",
+        "SNAPMODE",
+        "ORTHOMODE",
+        "CLAYER",
+        "VIEWRES",
+        "POLYSIDES",
+        "FILLETRAD",
+        "CHAMFERA",
+        "CHAMFERB",
     ] {
         assert!(
             outcome
@@ -440,4 +449,180 @@ pub(crate) fn sysvar_dialog_refuses_a_viewer_apply_and_model_space_cvport() {
     );
     assert!(viewer.is_err(), "Viewer may not apply variables");
     assert_eq!(revision(&app), before);
+}
+
+#[test]
+pub(crate) fn sysvdlg_and_monitor_cover_the_session_aliases_and_tool_parameter_variables() {
+    let (mut app, mut session) = application_with_document();
+    let before = revision(&app);
+    let assignments: Vec<SysVarAssignment> = [
+        ("GRIDMODE", "ON"),
+        ("SNAPMODE", "ON"),
+        ("ORTHOMODE", "ON"),
+        ("CLAYER", "WALLS"),
+        ("VIEWRES", "320"),
+        ("POLYSIDES", "9"),
+        ("FILLETRAD", "1.5"),
+        ("CHAMFERA", "2"),
+        ("CHAMFERB", "3"),
+    ]
+    .into_iter()
+    .map(|(name, value)| SysVarAssignment {
+        name: name.into(),
+        value: value.into(),
+    })
+    .collect();
+    let outcome = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::Extended(ExtendedCommandId::SysVarDialog),
+                CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(assignments)),
+            ),
+        )
+        .expect("SYSVDLG applies all nine session variables");
+    assert!(
+        outcome.changes.is_none(),
+        "the nine new variables are session-only"
+    );
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+    assert!(session.grid_enabled());
+    assert!(session.snap_grid_enabled());
+    assert!(session.ortho_enabled());
+    assert_eq!(session.active_layer, LayerId(3));
+    assert_eq!(session.view_extras.viewres_percent, 320);
+    assert_eq!(
+        session.tool_parameter(ToolParameter::PolygonSides),
+        ToolValue::Number(9.0)
+    );
+    assert_eq!(
+        session.tool_parameter(ToolParameter::FilletRadius),
+        ToolValue::Number(1.5)
+    );
+    assert_eq!(
+        session.tool_parameter(ToolParameter::ChamferDistanceA),
+        ToolValue::Number(2.0)
+    );
+    assert_eq!(
+        session.tool_parameter(ToolParameter::ChamferDistanceB),
+        ToolValue::Number(3.0)
+    );
+
+    // `SYSVDLG <name>` reads the new names through the one reader.
+    let read = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::Extended(ExtendedCommandId::SysVarDialog),
+                CommandPayload::SysVarDialog(SysVarDialogCommand::Read("clayer".into())),
+            ),
+        )
+        .expect("SYSVDLG reads CLAYER");
+    assert!(diagnostic(&read, "sysvdlg.value")
+        .message
+        .contains("CLAYER = WALLS"));
+    let read = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::Extended(ExtendedCommandId::SysVarDialog),
+                CommandPayload::SysVarDialog(SysVarDialogCommand::Read("POLYSIDES".into())),
+            ),
+        )
+        .expect("SYSVDLG reads POLYSIDES");
+    assert!(diagnostic(&read, "sysvdlg.value")
+        .message
+        .contains("POLYSIDES = 9"));
+
+    // SYSVARMONITOR watches the alias and notices a real switch change.
+    let added = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::Extended(ExtendedCommandId::SysVarMonitor),
+                CommandPayload::SysVarMonitor(SysVarMonitorAction::Add("GRIDMODE".into())),
+            ),
+        )
+        .expect("SYSVARMONITOR ADD GRIDMODE");
+    assert!(diagnostic(&added, "sysvarmonitor.added")
+        .message
+        .contains("GRIDMODE = true"));
+    let unchanged = execute(&mut app, &mut session, ExtendedCommandId::SysVarMonitor)
+        .expect("SYSVARMONITOR LIST");
+    assert_eq!(count_code(&unchanged, "sysvarmonitor.value"), 1);
+    app.execute(
+        &mut session,
+        command(CommandId::ToggleGrid, CommandPayload::None),
+    )
+    .expect("the existing GRID switch changes the shared flag");
+    let changed = execute(&mut app, &mut session, ExtendedCommandId::SysVarMonitor)
+        .expect("SYSVARMONITOR LIST after the change");
+    let row = diagnostic(&changed, "sysvarmonitor.changed");
+    assert!(
+        row.message.contains("GRIDMODE changed from true to false"),
+        "{}",
+        row.message
+    );
+    assert_eq!(revision(&app), before);
+    assert!(!app.can_undo(&DocumentId(1)));
+
+    // A bad value in any assignment refuses the whole apply before its first
+    // write (here the earlier GRIDMODE ON must not be published).
+    let refused = app
+        .execute(
+            &mut session,
+            command(
+                CommandId::Extended(ExtendedCommandId::SysVarDialog),
+                CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(vec![SysVarAssignment {
+                    name: "GRIDMODE".into(),
+                    value: "2".into(),
+                }])),
+            ),
+        )
+        .expect_err("GRIDMODE accepts only ON/OFF/1/0");
+    assert!(
+        refused.to_string().contains("sysvdlg.invalid_value"),
+        "{refused}"
+    );
+    assert!(!session.grid_enabled());
+    for (name, value, expected) in [
+        ("VIEWRES", "1001", "sysvdlg.invalid_value"),
+        ("POLYSIDES", "2", "sysvdlg.invalid_value"),
+        ("FILLETRAD", "-1", "sysvdlg.invalid_value"),
+        ("CLAYER", "NOPE", "layer.unknown"),
+    ] {
+        let refused = app
+            .execute(
+                &mut session,
+                command(
+                    CommandId::Extended(ExtendedCommandId::SysVarDialog),
+                    CommandPayload::SysVarDialog(SysVarDialogCommand::Apply(vec![
+                        SysVarAssignment {
+                            name: "GRIDMODE".into(),
+                            value: "ON".into(),
+                        },
+                        SysVarAssignment {
+                            name: name.into(),
+                            value: value.into(),
+                        },
+                    ])),
+                ),
+            )
+            .expect_err("a bad new-variable value refuses the whole apply");
+        assert!(
+            refused.to_string().contains(expected),
+            "{name} {value}: {refused}"
+        );
+        assert!(
+            !session.grid_enabled(),
+            "{name} {value}: the earlier assignment must not be written"
+        );
+    }
+    assert_eq!(revision(&app), before);
+    assert_eq!(
+        session.tool_parameter(ToolParameter::PolygonSides),
+        ToolValue::Number(9.0)
+    );
+    assert_eq!(session.active_layer, LayerId(3));
 }

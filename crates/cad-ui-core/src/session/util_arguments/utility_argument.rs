@@ -203,6 +203,30 @@ impl CadSession {
         }
     }
 
+    /// Run one session-only tool-parameter sysvar write through the shared
+    /// typed parameter channel and accept the new session state.
+    ///
+    /// One funnel for `SETVAR POLYSIDES`/`FILLETRAD`/`CHAMFERA`/`CHAMFERB`, so
+    /// the host validation refusal and the `cad_status.error`/command record
+    /// cannot drift between the variables.
+    fn write_tool_parameter_sysvar(
+        &self,
+        parameter: ToolParameter,
+        value: ToolValue,
+    ) -> Result<(), String> {
+        self.core.record_command(SETVAR_SELECTOR);
+        match self.set_tool_parameter(parameter, value) {
+            Ok(()) => {
+                *self.error.borrow_mut() = None;
+                Ok(())
+            }
+            Err(text) => {
+                *self.error.borrow_mut() = Some(text.clone());
+                Err(text)
+            }
+        }
+    }
+
     /// Run one session-only polar-token write through the host setter and accept
     /// the new session state.
     ///
@@ -325,14 +349,14 @@ impl CadSession {
             // set-to-value semantics, so compare the current session state and
             // dispatch the ordinary toggle only when the requested value differs;
             // an already-matching value is reported, never flipped away.
-            "GRID" | "SNAP" | "ORTHO" => {
+            "GRID" | "GRIDMODE" | "SNAP" | "SNAPMODE" | "ORTHO" | "ORTHOMODE" => {
                 let Some(desired) = parse_sysvar_toggle(value) else {
                     return invalid("ON, OFF, 1 or 0");
                 };
                 let controller = self.core.controller.borrow();
                 let current = match name {
-                    "GRID" => controller.grid_enabled(),
-                    "SNAP" => controller.snap_grid_enabled(),
+                    "GRID" | "GRIDMODE" => controller.grid_enabled(),
+                    "SNAP" | "SNAPMODE" => controller.snap_grid_enabled(),
                     _ => controller.ortho_enabled(),
                 };
                 drop(controller);
@@ -344,8 +368,8 @@ impl CadSession {
                     );
                 }
                 let id = match name {
-                    "GRID" => CommandId::ToggleGrid,
-                    "SNAP" => CommandId::ToggleSnapGrid,
+                    "GRID" | "GRIDMODE" => CommandId::ToggleGrid,
+                    "SNAP" | "SNAPMODE" => CommandId::ToggleSnapGrid,
                     _ => CommandId::ToggleOrtho,
                 };
                 self.dispatch_typed_argument(SETVAR_SELECTOR, id, CommandPayload::None)
@@ -518,6 +542,76 @@ impl CadSession {
                     ));
                 };
                 self.write_polar_token(|controller| controller.set_snap_type(snap_type))
+            }
+            // Round 57: `CLAYER` is the session active layer the create funnel
+            // stamps on new entities. The name resolves against the drawing's
+            // own layer rows (exact first, then a unique case-insensitive
+            // match) and then goes through the ordinary `SetActiveLayer`
+            // handler, so the locked/frozen/off refusal matches every other
+            // active-layer path. Session-only: no drawing write, revision or
+            // undo entry.
+            "CLAYER" => {
+                if self.core.controller.borrow().session.app_mode() == cad_app::AppMode::Viewer {
+                    return self.refuse_argument(
+                        "setvar.viewer_write: CLAYER is an authoring session token; Viewer mode \
+                         may report it but not set it"
+                            .into(),
+                    );
+                }
+                let resolved = match self.resolve_layer(value) {
+                    Ok(layer) => layer,
+                    Err(reason) => return self.refuse_argument(reason),
+                };
+                self.dispatch_typed_argument(
+                    SETVAR_SELECTOR,
+                    CommandId::SetActiveLayer,
+                    CommandPayload::ActiveLayer(resolved),
+                )
+            }
+            // `VIEWRES` is the session circle-tessellation percentage: reuse the
+            // typed `VIEWRES <1..=1000>` command and its stable refusals.
+            "VIEWRES" => match super::super::commands::parse_viewres_argument(value) {
+                Ok(payload) => {
+                    self.dispatch_typed_argument(SETVAR_SELECTOR, CommandId::ViewRes, payload)
+                }
+                Err(reason) => self.refuse_argument(reason),
+            },
+            // `POLYSIDES` is the session tool parameter POLYGON reads at execute
+            // time: one integer in 3..=1024, never rounded or clamped. The host
+            // `set_tool_parameter` path validates again and records the refusal
+            // for `cad_status.error`.
+            "POLYSIDES" => {
+                let Some(sides) = super::super::parse_pdmode_argument(value)
+                    .filter(|sides| (3..=1024).contains(sides))
+                else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: POLYSIDES needs one integer in 3..=1024, got \
+                         '{value}'; nothing was written"
+                    ));
+                };
+                self.write_tool_parameter_sysvar(
+                    ToolParameter::PolygonSides,
+                    ToolValue::Number(f64::from(sides)),
+                )
+            }
+            // `FILLETRAD`/`CHAMFERA`/`CHAMFERB` are the session tool parameters
+            // FILLET/CHAMFER read: finite, non-negative decimals (0 is valid and
+            // means corner-only / zero distance). No drawing write.
+            "FILLETRAD" | "CHAMFERA" | "CHAMFERB" => {
+                let Some(distance) =
+                    super::super::parse_pdsize_argument(value).filter(|distance| *distance >= 0.0)
+                else {
+                    return self.refuse_argument(format!(
+                        "setvar.invalid_value: {name} needs one non-negative finite decimal, \
+                         got '{value}'; nothing was written"
+                    ));
+                };
+                let parameter = match name {
+                    "FILLETRAD" => ToolParameter::FilletRadius,
+                    "CHAMFERA" => ToolParameter::ChamferDistanceA,
+                    _ => ToolParameter::ChamferDistanceB,
+                };
+                self.write_tool_parameter_sysvar(parameter, ToolValue::Number(distance))
             }
             "TEXTSIZE" => {
                 let Some(height) = super::super::parse_snap_unit_argument(value) else {

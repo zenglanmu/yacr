@@ -2,7 +2,7 @@
 /// report order. `SETVAR`, `SYSVDLG` and the `SYSVARMONITOR` watch set read
 /// exactly this list, so a report can never advertise a variable the router does
 /// not model.
-pub const MODELLED_SYSTEM_VARIABLES: [&str; 53] = [
+pub const MODELLED_SYSTEM_VARIABLES: [&str; 62] = [
     "PDMODE",
     "PDSIZE",
     "SNAPUNIT",
@@ -136,6 +136,23 @@ pub const MODELLED_SYSTEM_VARIABLES: [&str; 53] = [
     // property from the referenced drawing when the drawing's `VISRETAIN` is
     // `1`; `0` keeps every host override.
     "VISRETAINMODE",
+    // Round 57: real session aliases and session-owned tokens whose storage and
+    // consumers already existed. `GRIDMODE`/`SNAPMODE`/`ORTHOMODE` are the
+    // AutoCAD reference names for the `GRID`/`SNAP`/`ORTHO` session switches
+    // (one flag, one reader); `CLAYER` is the session active layer the create
+    // funnel stamps on new entities; `VIEWRES` is the session circle
+    // tessellation percentage the display build consumes; `POLYSIDES`,
+    // `FILLETRAD`, `CHAMFERA` and `CHAMFERB` are the existing session tool
+    // parameters POLYGON/FILLET/CHAMFER read. None of them writes the drawing.
+    "GRIDMODE",
+    "SNAPMODE",
+    "ORTHOMODE",
+    "CLAYER",
+    "VIEWRES",
+    "POLYSIDES",
+    "FILLETRAD",
+    "CHAMFERA",
+    "CHAMFERB",
 ];
 
 /// The modelled system variables that are **read-only**: a write through
@@ -180,9 +197,15 @@ pub fn modelled_system_variable(
             ),
         },
         "MAXACTVP" => ModelledValue::Value(drawing.max_act_viewports().to_string(), "integer"),
-        "GRID" => ModelledValue::Value(session.grid_enabled().to_string(), "boolean"),
-        "SNAP" => ModelledValue::Value(session.snap_grid_enabled().to_string(), "boolean"),
-        "ORTHO" => ModelledValue::Value(session.ortho_enabled().to_string(), "boolean"),
+        "GRID" | "GRIDMODE" => {
+            ModelledValue::Value(session.grid_enabled().to_string(), "boolean")
+        }
+        "SNAP" | "SNAPMODE" => {
+            ModelledValue::Value(session.snap_grid_enabled().to_string(), "boolean")
+        }
+        "ORTHO" | "ORTHOMODE" => {
+            ModelledValue::Value(session.ortho_enabled().to_string(), "boolean")
+        }
         "OSMODE" => ModelledValue::Value(session.osnap_mode().to_string(), "integer"),
         "QPMODE" => ModelledValue::Value(session.qp_mode().to_string(), "integer"),
         "QPLOCATION" => ModelledValue::Value(session.qp_location().to_string(), "integer"),
@@ -204,6 +227,49 @@ pub fn modelled_system_variable(
         "POLARMODE" => ModelledValue::Value(session.polar_mode().to_string(), "integer"),
         "POLARDIST" => ModelledValue::Value(session.polar_distance().to_string(), "real"),
         "SNAPTYPE" => ModelledValue::Value(session.snap_type().to_string(), "integer"),
+        // Round 57: the session active layer is reported by its drawing row name;
+        // an active id with no row is `Absent` instead of a fabricated name.
+        "CLAYER" => match drawing.layer(session.active_layer) {
+            Some(layer) => ModelledValue::Value(layer.name.clone(), "string"),
+            None => ModelledValue::Absent(format!(
+                "setvar.not_stored: CLAYER is modelled but the session's active layer id {} is \
+                 not in this drawing's layer table; nothing was fabricated",
+                session.active_layer.0
+            )),
+        },
+        // `VIEWRES` is the session chord-tessellation percentage the display
+        // build consumes; the command layer validates 1..=1000.
+        "VIEWRES" => ModelledValue::Value(
+            session.view_extras.viewres_percent.to_string(),
+            "integer",
+        ),
+        // The four session tool parameters the POLYGON/FILLET/CHAMFER handlers
+        // read at execute time. They are numeric by construction; a non-number
+        // value would be named rather than reported as a fabricated `0`.
+        "POLYSIDES" => tool_parameter_value(
+            session,
+            ToolParameter::PolygonSides,
+            "POLYSIDES",
+            "integer",
+        ),
+        "FILLETRAD" => tool_parameter_value(
+            session,
+            ToolParameter::FilletRadius,
+            "FILLETRAD",
+            "real",
+        ),
+        "CHAMFERA" => tool_parameter_value(
+            session,
+            ToolParameter::ChamferDistanceA,
+            "CHAMFERA",
+            "real",
+        ),
+        "CHAMFERB" => tool_parameter_value(
+            session,
+            ToolParameter::ChamferDistanceB,
+            "CHAMFERB",
+            "real",
+        ),
         // The seven dynamic-input preference tokens: stored as persisted
         // `interaction.*` leaves and mirrored into the session for the command
         // layer. Reported one integer each; nothing is fabricated.
@@ -393,4 +459,21 @@ pub fn modelled_system_variable(
         _ => return None,
     };
     Some(value)
+}
+
+/// Read one numeric session tool parameter as a modelled value, naming a
+/// non-number instead of fabricating a default.
+fn tool_parameter_value(
+    session: &SessionState,
+    parameter: ToolParameter,
+    name: &str,
+    kind: &'static str,
+) -> ModelledValue {
+    match session.tool_parameter(parameter).number() {
+        Some(value) => ModelledValue::Value(value.to_string(), kind),
+        None => ModelledValue::Absent(format!(
+            "setvar.not_stored: {name} is modelled but its session tool parameter is not a \
+             numeric value; nothing was fabricated"
+        )),
+    }
 }

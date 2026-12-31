@@ -39,7 +39,7 @@ export interface SystemVariableMetadata {
 }
 
 /**
- * Reference metadata for the closed 53-variable modelled set, in the host's
+ * Reference metadata for the closed 62-variable modelled set, in the host's
  * `MODELLED_SYSTEM_VARIABLES` report order (`crates/cad-app/src/app_extended_sysvar.rs`).
  * Uncertain manual values are never invented: the two null-capable fields stay
  * null and the UI shows an em dash.
@@ -465,6 +465,75 @@ export const SYSTEM_VARIABLE_METADATA: readonly SystemVariableMetadata[] = [
     savedIn: 'session',
     referenceSavedIn: 'registry',
     descriptionKey: 'system_variables.desc.visretainmode',
+  },
+  // Round 57: the AutoCAD reference spellings of the GRID/SNAP/ORTHO
+  // switches (same session flag, one reader) and the session-owned CLAYER,
+  // VIEWRES and tool-parameter values.
+  {
+    name: 'GRIDMODE',
+    initial: '1',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    aliasOf: 'GRID',
+    descriptionKey: 'system_variables.desc.gridmode',
+  },
+  {
+    name: 'SNAPMODE',
+    initial: '0',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    aliasOf: 'SNAP',
+    descriptionKey: 'system_variables.desc.snapmode',
+  },
+  {
+    name: 'ORTHOMODE',
+    initial: '0',
+    savedIn: 'drawing',
+    referenceSavedIn: 'drawing',
+    aliasOf: 'ORTHO',
+    descriptionKey: 'system_variables.desc.orthomode',
+  },
+  {
+    name: 'CLAYER',
+    initial: '0',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.clayer',
+  },
+  {
+    name: 'VIEWRES',
+    initial: '1000',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.viewres',
+  },
+  {
+    name: 'POLYSIDES',
+    initial: '4',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.polysides',
+  },
+  {
+    name: 'FILLETRAD',
+    initial: '0.0000',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.filletrad',
+  },
+  {
+    name: 'CHAMFERA',
+    initial: '0.0000',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.chamfera',
+  },
+  {
+    name: 'CHAMFERB',
+    initial: '0.0000',
+    savedIn: 'session',
+    referenceSavedIn: 'drawing',
+    descriptionKey: 'system_variables.desc.chamferb',
   },
 ];
 

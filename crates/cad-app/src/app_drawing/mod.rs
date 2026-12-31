@@ -137,7 +137,7 @@ mod inquiry;
 mod insert_block;
 mod join;
 mod layer_commands;
-mod layer_edit;
+pub(crate) mod layer_edit;
 mod make_unique;
 mod style_tables;
 mod xclip_edit;
