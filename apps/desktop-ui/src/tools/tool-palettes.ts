@@ -326,6 +326,42 @@ export function toolAdmission(input: ToolAdmissionInput): ToolAdmission {
   return { enabled: true, reasonKey: null };
 }
 
+// ---------------------------------------------------------------------------
+// The Blocks body's empty state. A drawing that is still loading is not an
+// empty drawing, and a session with no drawing open is not a drawing with no
+// blocks; each case uses an existing catalog sentence rather than inventing a
+// new key. `loading` wins over `documentOpen` because while a load is in flight
+// the block list cannot be called complete either way.
+// ---------------------------------------------------------------------------
+
+/** Which existing catalog sentence the empty Blocks body prints. */
+export type ToolPalettesEmptyState = 'loading' | 'noDocument' | 'empty';
+
+/** The existing catalog key for each empty-state case. */
+export const TOOL_PALETTES_EMPTY_KEYS: Readonly<Record<ToolPalettesEmptyState, string>> = Object.freeze({
+  loading: 'field.loading',
+  noDocument: 'toolpalettes.tool_properties.no_document',
+  empty: 'toolpalettes.empty',
+});
+
+/** Classify a session with no block row to list, using the session facts only. */
+export function toolPalettesEmptyState(input: {
+  readonly documentOpen: boolean;
+  readonly loading: boolean;
+}): ToolPalettesEmptyState {
+  if (input.loading) return 'loading';
+  if (!input.documentOpen) return 'noDocument';
+  return 'empty';
+}
+
+/** The catalog key the empty Blocks body prints: loading, no drawing, or no blocks. */
+export function toolPalettesEmptyStateKey(input: {
+  readonly documentOpen: boolean;
+  readonly loading: boolean;
+}): string {
+  return TOOL_PALETTES_EMPTY_KEYS[toolPalettesEmptyState(input)];
+}
+
 /** The action bar's own selection: the row the palette last pointed at, or none. */
 export function selectedBlockRow(
   rows: readonly BlockRow[],
