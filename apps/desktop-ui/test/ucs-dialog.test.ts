@@ -44,7 +44,9 @@ test('UcsManagerDialog source pins tabs, modal/focus mechanics, pending placehol
   assert.ok(dialog.includes('role="dialog"'));
   assert.ok(dialog.includes('aria-modal="true"'));
   assert.ok(dialog.includes('aria-labelledby="ucs-manager-heading"'));
-  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}'));
+  assert.ok(dialog.includes('onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}'));
+  assert.ok(dialog.includes('const requestClose = useCallback(() => {'));
+  assert.ok(dialog.includes('if (busy) return;'));
   assert.ok(dialog.includes('useState<UcsTabId>(\'named\')'), 'Named UCSs is the default tab');
   assert.ok(dialog.includes('role="tablist"'));
   assert.ok(dialog.includes('role="tab"'));

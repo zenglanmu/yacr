@@ -19,6 +19,7 @@
   width: min(660px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
+  min-width: 0;
   min-height: 0;
   background: var(--chrome-2);
   border: 1px solid var(--line-soft);
@@ -26,6 +27,7 @@
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
 }
+.ucs-manager:focus { outline: none; }
 .ucs-manager__head {
   flex: 0 0 auto;
   display: flex;
@@ -55,6 +57,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
   min-height: 0;
   padding: 9px 12px 8px;
   overflow-y: auto;
@@ -64,12 +67,20 @@
   display: flex;
   flex: 0 0 auto;
   align-items: flex-end;
+  flex-wrap: wrap;
   gap: 2px;
+  min-width: 0;
   border-bottom: 1px solid var(--line);
 }
 .ucs-manager__tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   height: 26px;
   padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: transparent;
   color: var(--text-muted);
   border: 1px solid transparent;
@@ -98,25 +109,31 @@
   font-size: 10.5px;
   line-height: 1.45;
 }
-.ucs-manager__panels { min-height: 0; }
+.ucs-manager__panels { min-width: 0; min-height: 0; }
 .ucs-manager__panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   min-height: 0;
 }
 .ucs-manager__panel[hidden] { display: none; }
 .ucs-manager__current-line {
   margin: 0;
+  min-width: 0;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11.5px;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ucs-manager__layout {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
   min-height: 0;
 }
 .ucs-manager__left,
@@ -206,6 +223,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
+  min-width: 0;
   padding: 5px 7px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius);
@@ -213,11 +231,13 @@
   color: var(--text-dim);
   font-size: 11px;
 }
-.ucs-manager__confirm span { flex: 1 1 100%; min-width: 0; }
+.ucs-manager__confirm span { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
 .ucs-manager__save {
   display: flex;
   align-items: flex-end;
+  flex-wrap: wrap;
   gap: 5px;
+  min-width: 0;
   padding: 6px 7px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -234,6 +254,7 @@
   font-size: 10.5px;
 }
 .ucs-manager__save-field input {
+  width: 100%;
   min-width: 0;
   min-height: 24px;
   padding: 3px 7px;
@@ -268,6 +289,7 @@
 }
 .ucs-manager__plane-name {
   margin: 0;
+  min-width: 0;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11.5px;
@@ -305,6 +327,7 @@
 }
 .ucs-manager__ortho {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   background: var(--chrome);
   border: 1px solid var(--line);
@@ -332,20 +355,29 @@
   align-items: center;
   gap: 4px;
   width: 100%;
+  min-width: 0;
+  min-height: 22px;
   padding: 0;
   background: none;
   border: 0;
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: default;
+  cursor: pointer;
+}
+.ucs-manager__ortho-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ucs-manager__ortho-row.is-current .ucs-manager__ortho-name {
   color: var(--text);
   font-weight: 600;
 }
 .ucs-manager__ortho-name:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
-.ucs-manager__ortho-name:disabled { opacity: .7; }
+.ucs-manager__ortho-name:disabled { cursor: default; opacity: .7; }
 .ucs-manager__ortho-row td {
   padding: 3px 7px;
   border-bottom: 1px solid var(--line-soft);
@@ -366,6 +398,8 @@
   font-size: 10.5px;
 }
 .ucs-manager__field select {
+  width: 100%;
+  min-width: 0;
   min-height: 24px;
   padding: 2px 6px;
   background: var(--field);
@@ -380,6 +414,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
   padding: 8px 10px 9px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -396,12 +431,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  min-height: 22px;
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
   cursor: default;
 }
+.ucs-manager__setting > span { min-width: 0; overflow-wrap: anywhere; }
 .ucs-manager__setting input {
+  flex: 0 0 auto;
   margin: 0;
   accent-color: var(--accent);
 }
@@ -418,6 +457,7 @@
 }
 .ucs-manager__notice {
   margin: 0;
+  min-width: 0;
   padding: 12px 10px;
   color: var(--text-muted);
   font-size: 11px;
@@ -425,6 +465,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--chrome);
+  overflow-wrap: anywhere;
 }
 .ucs-manager__error {
   margin: 0;
@@ -441,13 +482,18 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+  min-width: 0;
   padding: 7px 10px;
   background: var(--chrome-3);
   border-top: 1px solid var(--line);
 }
 .ucs-manager__spacer { flex: 1 1 auto; }
+.ucs-manager .ui-button { min-height: 22px; }
+.ucs-manager .ui-icon-button { min-width: 22px; min-height: 22px; }
+.ucs-manager__head .ui-icon-button { flex: 0 0 auto; }
 .ucs-manager__menu-layer {
   position: fixed;
   inset: 0;
@@ -473,6 +519,7 @@
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
+  min-width: 0;
   min-height: 0;
   background: var(--chrome-2);
   border: 1px solid var(--line-soft);
@@ -480,6 +527,7 @@
   box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
   overflow: hidden;
 }
+.ucs-details:focus { outline: none; }
 .ucs-details__head {
   flex: 0 0 auto;
   display: flex;
@@ -513,6 +561,7 @@
   min-height: 0;
   padding: 10px 12px;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
 }
 .ucs-details__fields {
@@ -542,6 +591,8 @@
 }
 .ucs-details__note {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-muted);
   font-family: var(--font-ui);
   font-size: 10px;
@@ -551,8 +602,10 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
+  min-width: 0;
   padding: 7px 10px;
   background: var(--chrome-3);
   border-top: 1px solid var(--line);
@@ -560,6 +613,7 @@
 .ucs-details__spacer { flex: 1 1 auto; }
 .ucs-details .ui-button { min-height: 22px; }
 .ucs-details .ui-icon-button { min-width: 22px; min-height: 22px; }
+.ucs-details__head .ui-icon-button { flex: 0 0 auto; }
 
 @media (max-width: 620px) {
   .ucs-manager__layout { grid-template-columns: minmax(0, 1fr); }

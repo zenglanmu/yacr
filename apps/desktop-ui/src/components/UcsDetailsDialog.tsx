@@ -116,7 +116,7 @@ export function UcsDetailsDialog({
         data-testid="ucs-details-dialog"
       >
         <header className="ucs-details__head">
-          <h2 id="ucs-details-heading">
+          <h2 id="ucs-details-heading" title={t('ucs_manager.details_title')}>
             <Icon name="axes" size={15} />
             {t('ucs_manager.details_title')}
           </h2>
