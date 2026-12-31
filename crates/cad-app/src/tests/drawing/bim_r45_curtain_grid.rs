@@ -96,6 +96,8 @@ fn grid_payload(
         mullion,
         depth,
         panel: None,
+        x_positions: Vec::new(),
+        z_positions: Vec::new(),
     }))
 }
 

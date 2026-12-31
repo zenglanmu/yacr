@@ -59,11 +59,13 @@ fn panel_payload(
         mullion,
         depth,
         panel: Some(thickness),
+        x_positions: Vec::new(),
+        z_positions: Vec::new(),
     }))
 }
 
 #[allow(clippy::too_many_arguments)]
-fn assert_panel(
+pub(crate) fn assert_panel(
     element: &BimElement,
     name: &str,
     center_x: f64,
