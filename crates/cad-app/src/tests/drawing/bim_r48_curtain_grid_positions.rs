@@ -313,11 +313,27 @@ fn curtaingrid_custom_positions_build_frames_and_panels_at_explicit_lines() {
         "{}",
         diagnostic.message
     );
+    // The panel volume is a float sum (1.0*1.5 + 1.0*2.0 + 2.0*1.5 +
+    // 2.0*2.0) * 0.1, so compare it with a tolerance instead of exact text.
+    let panel_prefix = "; panels 4 with thickness 0.1, volume ";
+    let (volume_text, after_volume) = diagnostic
+        .message
+        .split_once(panel_prefix)
+        .and_then(|(_, rest)| rest.split_once(';'))
+        .unwrap_or_else(|| panic!("expected panel tail in {}", diagnostic.message));
+    let panel_volume: f64 = volume_text
+        .parse()
+        .unwrap_or_else(|_| panic!("panel volume is not a number: {volume_text}"));
     assert!(
-        diagnostic.message.contains(&format!(
-            "; panels 4 with thickness 0.1, volume 1.05; panel entities [{}..{}]",
+        (panel_volume - 1.05).abs() <= 1e-9,
+        "panel volume {panel_volume} != 1.05 +/- 1e-9"
+    );
+    assert_eq!(
+        after_volume,
+        format!(
+            " panel entities [{}..{}]",
             outcome.objects[6].0, outcome.objects[9].0
-        )),
+        ),
         "{}",
         diagnostic.message
     );
@@ -680,7 +696,7 @@ fn curtaingrid_custom_positions_accept_inclusive_extent_bounds() {
     }
     let snapshot = calls.lock().unwrap();
     assert_eq!(snapshot.len(), 5);
-    let (vertical, horizontal) = call_centers(&snapshot[..2], 1_000_000.0);
+    let (vertical, _) = call_centers(&snapshot[..2], 1_000_000.0);
     close(&vertical, &[1_000_000.0, 2_000_000.0]);
     let (_, horizontal_heads) = call_centers(&snapshot[2..], 1_000_000.0);
     close(&horizontal_heads, &[1_000_000.0, 1_500_000.0, 2_000_000.0]);
