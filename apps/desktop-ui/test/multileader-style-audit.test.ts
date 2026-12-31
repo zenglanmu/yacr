@@ -67,6 +67,7 @@ const styleRow = {
   current: true,
   pathType: 'STRAIGHT',
   contentType: 2,
+  textStyleName: 'Standard',
   textAngleType: 'HORIZONTAL',
   blockConnection: 0,
   inUse: false,
@@ -234,6 +235,10 @@ test('name/field validation closes over the host grammar and command builders', 
 
   const baseDraft = mleaderStyleDraft(styleRow);
   assert.deepEqual(mleaderStyleModifyPlan(styleRow, baseDraft), { assignments: [], errorKey: null, changed: false });
+  const missingTextStyle = mleaderStyleModifyPlan(styleRow, { ...baseDraft, textStyleName: '' });
+  assert.deepEqual(missingTextStyle,
+    { assignments: [], errorKey: 'mleader_style.error.text_style', changed: false },
+    'a required empty text style is a plan error, not a silent assignment');
   const height = mleaderStyleModifyPlan(styleRow, { ...baseDraft, textHeight: '0.25' });
   assert.deepEqual(height.assignments, [['TEXT_HEIGHT', '0.25']]);
   assert.equal(height.changed, true);
