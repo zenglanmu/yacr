@@ -386,7 +386,7 @@ test('the preview, expression and generated command follow the real host field c
   }
 });
 
-test('typed drafts are validated as plain decimals and never silently rounded', () => {
+test('typed drafts are validated as plain decimals and never silently rounded', async () => {
   const base = { x: '1', y: '2', height: '' };
   const okDraft = draft => fieldPlan(DATE, 'yyyy-MM-dd', draft);
   assert.deepEqual(okDraft({ x: '+2', y: '.5', height: '5.' }), {
