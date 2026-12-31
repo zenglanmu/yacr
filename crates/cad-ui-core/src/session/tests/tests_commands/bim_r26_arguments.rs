@@ -9,7 +9,7 @@ use cad_app::{ArchCommand, CommandId, CommandPayload, MullionHInput, MullionInpu
 
 use crate::session::commands::{
     ARGUMENT_SELECTORS, ASSEMBLYDELETE_SELECTOR, ASSEMBLYLIST_SELECTOR, ASSEMBLYRENAME_SELECTOR,
-    COMMAND_TABLE, MULLIONH_SELECTOR, MULLION_SELECTOR,
+    COMMAND_TABLE, CURTAINGRID_SELECTOR, MULLIONH_SELECTOR, MULLION_SELECTOR,
 };
 use crate::session::drawing_arguments::{parse_mullion_argument, parse_mullion_h_argument};
 
@@ -101,7 +101,10 @@ fn round31_mullion_is_canonical_work_only_and_admitted_for_arguments() {
 #[test]
 fn round31_selector_is_appended_after_assembly_rename() {
     let len = ARGUMENT_SELECTORS.len();
-    assert_eq!(&ARGUMENT_SELECTORS[len - 2..], &[MULLIONH_SELECTOR][..]);
+    assert_eq!(
+        &ARGUMENT_SELECTORS[len - 2..],
+        &[MULLIONH_SELECTOR, CURTAINGRID_SELECTOR][..]
+    );
     assert_eq!(
         &ARGUMENT_SELECTORS[len - 3..len - 2],
         &[MULLION_SELECTOR][..]
@@ -120,6 +123,20 @@ fn round31_selector_is_appended_after_assembly_rename() {
     );
     assert_eq!(&ARGUMENT_SELECTORS[len - 7..len - 6], &["ASSEMBLY"][..]);
     assert_eq!(&ARGUMENT_SELECTORS[len - 8..len - 7], &["PROJECTINFO"][..]);
+}
+
+#[test]
+fn round45_curtaingrid_selector_is_appended_last() {
+    let len = ARGUMENT_SELECTORS.len();
+    assert_eq!(&ARGUMENT_SELECTORS[len - 1..], &[CURTAINGRID_SELECTOR][..]);
+    assert_eq!(
+        &ARGUMENT_SELECTORS[len - 2..len - 1],
+        &[MULLIONH_SELECTOR][..]
+    );
+    assert_eq!(
+        &ARGUMENT_SELECTORS[len - 3..len - 2],
+        &[MULLION_SELECTOR][..]
+    );
 }
 
 #[test]
