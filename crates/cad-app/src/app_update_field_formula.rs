@@ -75,7 +75,9 @@ impl<'a, 's> TableFormulas<'a, 's> {
 
     /// The value an A1 cell reference in `(column, row)` reads.
     pub(super) fn cell_value(&self, column: usize, row: usize) -> AcExprCell {
-        let key = (column, row);
+        // The host map (and every memo/visiting key) is indexed `(row, column)`;
+        // an A1 cell reference arrives as `(column, row)`.
+        let key = (row, column);
         if let Some(value) = self.memo.borrow().get(&key) {
             return value.clone();
         }
