@@ -177,7 +177,9 @@ test('DomainRibbonBand mounts the same QAT under the CommandManager only for the
     'below renders band → tab strip → QAT row, so the toolbar sits under the CommandManager',
   );
   assert.equal((band.match(/role="tablist"/g) ?? []).length, 1, 'one tablist, not a copy');
-  assert.equal((band.match(/role="tab"/g) ?? []).length, 1, 'one tab button template');
+  // The arrow-key handler queries `[role="tab"]`; that selector is not a
+  // second tab template, so count the JSX attribute occurrences only.
+  assert.equal((band.match(/role="tab"(?!\])/g) ?? []).length, 1, 'one tab button template');
   assert.equal((band.match(/role="tabpanel"/g) ?? []).length, 1, 'one panel container');
   assert.equal(band.includes('QatCustomizeMenu'), false, 'the band reuses the shared QAT, no copy');
   assert.ok(

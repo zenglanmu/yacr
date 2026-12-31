@@ -48,7 +48,9 @@ test('DomainRibbonBand defaults to tabs above and offers an explicit below place
 test('DomainRibbonBand keeps one tab strip and orders it around the band by placement', async () => {
   const source = await bandSource();
   assert.equal((source.match(/role="tablist"/g) ?? []).length, 1, 'one tablist, not a copy per placement');
-  assert.equal((source.match(/role="tab"/g) ?? []).length, 1, 'one tab button template');
+  // The keyboard handler's `querySelectorAll('[role="tab"]')` selector is not
+  // a second tab template: count the JSX attribute occurrences only.
+  assert.equal((source.match(/role="tab"(?!\])/g) ?? []).length, 1, 'one tab button template');
   assert.equal((source.match(/role="tabpanel"/g) ?? []).length, 1, 'one panel container');
   assert.ok(source.includes('const tabStrip = ('), 'the tab strip JSX is a single shared value');
   assert.ok(source.includes('const band = ('), 'the panel band JSX is a single shared value');

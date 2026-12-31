@@ -315,7 +315,8 @@ test('both ribbon strips rove aria-selected/tabIndex and move focus with arrow k
   assert.ok(ribbonKeys.includes('shell.setRibbonTab(tabs[next].id);'));
   assert.ok(ribbonKeys.includes("Array.from(strip.querySelectorAll<HTMLButtonElement>('[role=\"tab\"]'))[next] ?? null"));
   assert.ok(ribbonKeys.includes('nextButton?.focus();'), 'focus moves to the newly selected tab');
-  assert.equal((ribbon.match(/role="tab"/g) ?? []).length, 1, 'one tab template');
+  // The arrow-key handler's `[role="tab"]` selector is not a second template.
+  assert.equal((ribbon.match(/role="tab"(?!\])/g) ?? []).length, 1, 'one tab template');
 
   assert.ok(band.includes('ribbonTabStep'), 'the domain band uses the same tab-key helper');
   assert.ok(band.includes('aria-selected={entry.id === active.id}'));
