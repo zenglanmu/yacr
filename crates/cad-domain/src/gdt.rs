@@ -1,4 +1,4 @@
-//! DXF GDT-font (`gdt.shx`) notation inside `TOLERANCE` cell text.
+//! DXF GDT-font (`gdt.shx`) notation inside feature-control-frame text.
 //!
 //! AutoCAD's feature-control-frame text switches to the `gdt` font and writes
 //! each geometric-tolerance symbol as a lowercase letter (`{\Fgdt;j}`). The
@@ -10,11 +10,17 @@
 //! diameter, `p` projected tolerance zone, `r` concentricity, `s` RFS,
 //! `t` total runout, `u` straightness).
 //!
-//! This build has no `gdt.shx` font, so the command does not rely on font
-//! resolution: each symbol becomes a small, deterministic vector glyph (lines,
-//! arcs and circles) in the cell's character slot. An unknown character inside
-//! the GDT font is refused by name (`tolerance.gdt_symbol`) instead of being
-//! dropped or drawn as a letter.
+//! This build has no `gdt.shx` font, so neither the `TOLERANCE` command nor the
+//! importer relies on font resolution: each symbol becomes a small,
+//! deterministic vector glyph (lines, arcs and circles) in the cell's character
+//! slot. The parser, the symbol table and the glyph generator live here in the
+//! shared domain layer so the typed command, imported `TOLERANCE` entities and
+//! MULTILEADER tolerance content draw the same glyphs in the same slots.
+//!
+//! An unknown character inside the GDT font is recorded in
+//! [`ParsedGdtCell::unknown`] and kept in the cell as a plain text run (it is
+//! never silently dropped). The command refuses it by name
+//! (`tolerance.gdt_symbol`); import folds the named reason into `Partial`.
 //!
 //! The parser follows the DXF MTEXT control rules that matter here: `{...}`
 //! groups, `\F`/`\f` font switches (font names `gdt` / `gdt.shx`,
@@ -24,15 +30,14 @@
 //! switch stays in force until the enclosing group closes (or the compartment
 //! ends, for a bare `\Fgdt;`).
 
-use cad_domain::{
+use crate::{
     CadError, CadResult, Point3, SemanticGeometry, StyleId, TextAlignH, TextAlignV,
     TextLineSpacing, DEFAULT_TEXT_WIDTH_FACTOR, TOLERANCE_CHAR_WIDTH_FACTOR,
 };
-use cad_representation::sanitize_text;
 
 /// One geometric-tolerance symbol defined by AutoCAD's `gdt.shx`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum GdtSymbol {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GdtSymbol {
     /// Angularity (`a`).
     Angularity,
     /// Perpendicularity (`b`).
@@ -75,7 +80,7 @@ pub(super) enum GdtSymbol {
 
 impl GdtSymbol {
     /// The acadrust 0.7.0 `gdt_symbols` letter for this symbol.
-    fn from_code(ch: char) -> Option<Self> {
+    pub fn from_code(ch: char) -> Option<Self> {
         Some(match ch {
             'a' => Self::Angularity,
             'b' => Self::Perpendicularity,
@@ -103,54 +108,95 @@ impl GdtSymbol {
 
 /// One run of a parsed compartment: raw non-GDT markup or a GDT symbol.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum CellToken {
+pub enum GdtToken {
     /// Raw MTEXT/TEXT markup handed to the ordinary text renderer unchanged.
     Text(String),
     /// A mapped GDT symbol drawn as vector geometry.
     Symbol(GdtSymbol),
 }
 
-impl CellToken {
+impl GdtToken {
     /// How many character slots the compartment width estimate gives this run.
     ///
-    /// The text count uses the representation layer's own sanitizer, so
-    /// `\H`, `%%d`, `\P` and friends count as the characters they actually
-    /// draw rather than as their raw markup length.
-    fn display_width(&self) -> usize {
+    /// The text count mirrors the representation layer's sanitizer (`\H`, `%%d`,
+    /// `\P` and friends count as the characters they actually draw) so the
+    /// frame estimate does not drift from the text renderer.
+    pub fn display_width(&self) -> usize {
         match self {
-            Self::Text(raw) => sanitize_text(raw).chars().filter(|ch| *ch != '\n').count(),
+            Self::Text(raw) => visible_char_count(raw),
             Self::Symbol(_) => 1,
         }
     }
 }
 
-/// One compartment after parsing the GDT font notation.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct ParsedCell {
-    /// Parsed runs in reading order.
-    pub(super) tokens: Vec<CellToken>,
-    /// Whether a GDT font switch occurred anywhere in the compartment.
-    pub(super) has_gdt: bool,
-    /// Estimated character slots for the frame width.
-    pub(super) width: usize,
+/// A character reached while the GDT font was active that has no `gdt.shx`
+/// symbol in this build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnknownGdtChar {
+    /// The offending character.
+    pub ch: char,
 }
 
-impl ParsedCell {
-    /// A same-width placeholder the shared frame rule can size.
-    pub(super) fn placeholder(&self) -> String {
-        "X".repeat(self.width.max(1))
+impl UnknownGdtChar {
+    /// The named refusal message (`tolerance.gdt_symbol: …`) naming the
+    /// character and its code point.
+    pub fn message(self) -> String {
+        let shown: String = self.ch.escape_default().collect();
+        format!(
+            "tolerance.gdt_symbol: GDT font character '{shown}' (U+{:04X}) has no gdt.shx symbol \
+             in this build; supported codes are a b c d e f g h i j k l m n p r s t u (no silent \
+             drop or fallback glyph)",
+            self.ch as u32
+        )
+    }
+
+    /// The named invalid-input error the `TOLERANCE` command returns.
+    pub fn error(self) -> CadError {
+        CadError::InvalidInput(self.message())
     }
 }
 
-/// Parse one `|`-separated compartment.
+/// One compartment after parsing the GDT font notation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ParsedGdtCell {
+    /// Parsed runs in reading order.
+    pub tokens: Vec<GdtToken>,
+    /// Whether a GDT font switch occurred anywhere in the compartment.
+    pub has_gdt: bool,
+    /// Estimated character slots for the frame width.
+    pub width: usize,
+    /// Characters reached inside the GDT font that have no symbol, in reading
+    /// order. They stay in `tokens` as text runs (never dropped).
+    pub unknown: Vec<UnknownGdtChar>,
+}
+
+impl ParsedGdtCell {
+    /// A same-width placeholder the shared frame rule can size.
+    pub fn placeholder(&self) -> String {
+        "X".repeat(self.width.max(1))
+    }
+
+    /// The first unknown GDT character, if any.
+    pub fn first_unknown(&self) -> Option<UnknownGdtChar> {
+        self.unknown.first().copied()
+    }
+}
+
+/// Parse one `|`- or `%%v`-separated compartment.
 ///
 /// Only characters reached while the `gdt` font is active are mapped to
 /// symbols. Everything else is preserved as raw MTEXT/TEXT markup (including
 /// the escapes `\\`, `\{`, `\}` and the `%%` special codes). An unmapped
-/// character inside the GDT font returns `tolerance.gdt_symbol` with the
-/// character and its code point; it is never silently dropped.
-pub(super) fn parse_cell(cell: &str) -> CadResult<ParsedCell> {
+/// character inside the GDT font is recorded in [`ParsedGdtCell::unknown`] and
+/// kept as a one-character text run; callers that must refuse it use
+/// [`ParsedGdtCell::first_unknown`].
+pub fn parse_gdt_cell(cell: &str) -> ParsedGdtCell {
     CellParser::new(cell).parse()
+}
+
+/// Parse every cell of a frame in reading order.
+pub fn parse_gdt_cells(cells: &[String]) -> Vec<ParsedGdtCell> {
+    cells.iter().map(|cell| parse_gdt_cell(cell)).collect()
 }
 
 /// A group opened by `{`. `had_gdt` records that a GDT font switch happened
@@ -168,8 +214,9 @@ struct CellParser {
     in_gdt: bool,
     groups: Vec<Group>,
     text: String,
-    tokens: Vec<CellToken>,
+    tokens: Vec<GdtToken>,
     has_gdt: bool,
+    unknown: Vec<UnknownGdtChar>,
 }
 
 impl CellParser {
@@ -182,27 +229,29 @@ impl CellParser {
             text: String::new(),
             tokens: Vec::new(),
             has_gdt: false,
+            unknown: Vec::new(),
         }
     }
 
-    fn parse(mut self) -> CadResult<ParsedCell> {
+    fn parse(mut self) -> ParsedGdtCell {
         while self.pos < self.chars.len() {
             let ch = self.chars[self.pos];
             match ch {
                 '{' => self.open_group(),
                 '}' => self.close_group(),
-                '\\' => self.backslash()?,
+                '\\' => self.backslash(),
                 '%' if self.chars.get(self.pos + 1) == Some(&'%') => self.percent_code(),
-                _ => self.plain_char(ch)?,
+                _ => self.plain_char(ch),
             }
         }
         self.flush_text();
-        let width = self.tokens.iter().map(CellToken::display_width).sum();
-        Ok(ParsedCell {
+        let width = self.tokens.iter().map(GdtToken::display_width).sum();
+        ParsedGdtCell {
             tokens: self.tokens,
             has_gdt: self.has_gdt,
             width,
-        })
+            unknown: self.unknown,
+        }
     }
 
     fn open_group(&mut self) {
@@ -236,41 +285,54 @@ impl CellParser {
         self.pos += 1;
     }
 
-    fn plain_char(&mut self, ch: char) -> CadResult<()> {
+    fn plain_char(&mut self, ch: char) {
         if self.in_gdt {
-            let symbol = GdtSymbol::from_code(ch).ok_or_else(|| gdt_unknown(ch))?;
-            self.tokens.push(CellToken::Symbol(symbol));
+            match GdtSymbol::from_code(ch) {
+                Some(symbol) => self.tokens.push(GdtToken::Symbol(symbol)),
+                None => self.unknown_char(ch, &ch.to_string()),
+            }
         } else {
             self.text.push(ch);
         }
         self.pos += 1;
-        Ok(())
     }
 
-    fn backslash(&mut self) -> CadResult<()> {
+    /// Record an unknown GDT character and keep it as a plain text run so the
+    /// character is never silently dropped.
+    fn unknown_char(&mut self, ch: char, raw: &str) {
+        self.unknown.push(UnknownGdtChar { ch });
+        self.flush_text();
+        self.tokens.push(GdtToken::Text(raw.to_string()));
+    }
+
+    fn backslash(&mut self) {
         if self.pos + 1 >= self.chars.len() {
             if self.in_gdt {
-                return Err(gdt_unknown('\\'));
+                self.unknown_char('\\', "\\\\");
+            } else {
+                self.text.push('\\');
             }
-            self.text.push('\\');
             self.pos += 1;
-            return Ok(());
+            return;
         }
         let next = self.chars[self.pos + 1];
         match next {
             '\\' => {
                 if self.in_gdt {
-                    return Err(gdt_unknown('\\'));
+                    self.unknown_char('\\', "\\\\");
+                } else {
+                    self.text.push_str("\\\\");
                 }
-                self.text.push_str("\\\\");
                 self.pos += 2;
             }
             '{' | '}' => {
                 if self.in_gdt {
-                    return Err(gdt_unknown(next));
+                    let raw = format!("\\{next}");
+                    self.unknown_char(next, &raw);
+                } else {
+                    self.text.push('\\');
+                    self.text.push(next);
                 }
-                self.text.push('\\');
-                self.text.push(next);
                 self.pos += 2;
             }
             'F' | 'f' => self.font_switch(next == 'F'),
@@ -279,14 +341,13 @@ impl CellParser {
                 let code: String = self.chars[self.pos..end].iter().collect();
                 if self.in_gdt {
                     self.flush_text();
-                    self.tokens.push(CellToken::Text(code));
+                    self.tokens.push(GdtToken::Text(code));
                 } else {
                     self.text.push_str(&code);
                 }
                 self.pos = end;
             }
         }
-        Ok(())
     }
 
     fn font_switch(&mut self, capital_f: bool) {
@@ -346,7 +407,7 @@ impl CellParser {
         let code: String = self.chars[self.pos..end].iter().collect();
         if self.in_gdt {
             self.flush_text();
-            self.tokens.push(CellToken::Text(code));
+            self.tokens.push(GdtToken::Text(code));
         } else {
             self.text.push_str(&code);
         }
@@ -356,7 +417,7 @@ impl CellParser {
     fn flush_text(&mut self) {
         if !self.text.is_empty() {
             let text = std::mem::take(&mut self.text);
-            self.tokens.push(CellToken::Text(text));
+            self.tokens.push(GdtToken::Text(text));
         }
     }
 }
@@ -436,16 +497,116 @@ fn percent_code_end(chars: &[char], start: usize) -> usize {
     start + 2
 }
 
-/// The named refusal for a character the GDT font does not define.
-fn gdt_unknown(ch: char) -> CadError {
-    let shown: String = ch.escape_default().collect();
-    CadError::InvalidInput(format!(
-        "tolerance.gdt_symbol: GDT font character '{shown}' (U+{:04X}) has no gdt.shx symbol \
-         in this build; supported codes are a b c d e f g h i j k l m n p r s t u (no silent \
-         drop or fallback glyph)",
-        ch as u32
-    ))
+// ---------------------------------------------------------------------------
+// Width estimate: the character count the representation layer's sanitizer
+// would produce. This is a local replica (the domain may not depend on the
+// representation crate) used only to size the frame's character slots.
+// ---------------------------------------------------------------------------
+
+/// Tabs expand to this many spaces (mirrors the representation sanitizer).
+const TAB_STEP: usize = 4;
+
+fn skip_param_code(chars: &[char], start: usize) -> usize {
+    let mut j = start;
+    while j < chars.len() && chars[j] != ';' {
+        j += 1;
+    }
+    if j < chars.len() {
+        j + 1
+    } else {
+        j
+    }
 }
+
+/// Number of glyph slots `raw` draws once the text sanitizer strips markup.
+fn visible_char_count(raw: &str) -> usize {
+    let chars: Vec<char> = raw.chars().collect();
+    let mut out = 0usize;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '^' && i + 1 < chars.len() && matches!(chars[i + 1], 'I' | 'i') {
+            out += TAB_STEP;
+            i += 2;
+            continue;
+        }
+        if c == '\\' {
+            if i + 1 >= chars.len() {
+                i += 1;
+                continue;
+            }
+            let n = chars[i + 1];
+            match n {
+                // `\P` is a newline; the cell width excludes line breaks.
+                'P' | 'p' => i += 2,
+                '~' => {
+                    out += 1;
+                    i += 2;
+                }
+                '\\' => {
+                    out += 1;
+                    i += 2;
+                }
+                't' => {
+                    out += TAB_STEP;
+                    i += 2;
+                }
+                'S' => {
+                    i = count_stacked_fraction(&chars, i, &mut out);
+                }
+                'L' | 'l' | 'O' | 'o' | 'K' | 'k' => i += 2,
+                'H' | 'W' | 'A' | 'Q' | 'C' | 'f' | 'F' => {
+                    i = skip_param_code(&chars, i + 2);
+                }
+                _ if n.is_ascii_alphabetic() => {
+                    i = skip_param_code(&chars, i + 2);
+                }
+                _ => i += 2,
+            }
+            continue;
+        }
+        if c == '{' || c == '}' {
+            i += 1;
+            continue;
+        }
+        if c == '%' && i + 2 < chars.len() && chars[i + 1] == '%' {
+            if matches!(chars[i + 2].to_ascii_lowercase(), 'd' | 'p' | 'c') {
+                out += 1;
+                i += 3;
+                continue;
+            }
+        }
+        out += 1;
+        i += 1;
+    }
+    out
+}
+
+/// The non-newline glyph count of a `\S<num><sep><den>;` stacked fraction.
+fn count_stacked_fraction(chars: &[char], backslash: usize, out: &mut usize) -> usize {
+    let end = skip_param_code(chars, backslash + 2);
+    let content_end = if end > backslash + 2 && chars.get(end - 1) == Some(&';') {
+        end - 1
+    } else {
+        end
+    };
+    let content: String = chars[backslash + 2..content_end].iter().collect();
+    match content
+        .char_indices()
+        .find(|(_, ch)| matches!(ch, '^' | '/' | '#'))
+    {
+        Some((idx, sep)) => {
+            *out += visible_char_count(&content[..idx]);
+            *out += visible_char_count(&content[idx + sep.len_utf8()..]);
+        }
+        None => *out += visible_char_count(&content),
+    }
+    end
+}
+
+// ---------------------------------------------------------------------------
+// Vector glyphs.
+// ---------------------------------------------------------------------------
 
 /// One primitive of a normalised `[0, 1] x [0, 1]` glyph box.
 #[derive(Clone, Copy)]
@@ -594,8 +755,8 @@ fn glyph_primitives(symbol: GdtSymbol) -> &'static [GlyphPrim] {
 /// Each symbol occupies one character slot (`height * TOLERANCE_CHAR_WIDTH_FACTOR`)
 /// and is drawn inside a square of the same side. Plain text runs keep their
 /// raw markup and are placed after the slots of the runs before them.
-pub(super) fn cell_geometries(
-    cell: &ParsedCell,
+pub fn gdt_cell_geometries(
+    cell: &ParsedGdtCell,
     anchor: Point3,
     height: f64,
     style: StyleId,
@@ -606,9 +767,8 @@ pub(super) fn cell_geometries(
     let mut x = anchor.x;
     for token in &cell.tokens {
         match token {
-            CellToken::Text(raw) => {
-                let drawn = sanitize_text(raw);
-                let slots = drawn.chars().filter(|ch| *ch != '\n').count();
+            GdtToken::Text(raw) => {
+                let slots = visible_char_count(raw);
                 if slots == 0 {
                     continue;
                 }
@@ -632,7 +792,7 @@ pub(super) fn cell_geometries(
                 });
                 x += slots as f64 * advance;
             }
-            CellToken::Symbol(symbol) => {
+            GdtToken::Symbol(symbol) => {
                 glyph_geometries(*symbol, x, anchor.y, height, anchor.z, &mut out);
                 x += advance;
             }
@@ -689,83 +849,76 @@ fn glyph_geometries(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+// ---------------------------------------------------------------------------
+// The full frame rule with GDT cells.
+// ---------------------------------------------------------------------------
 
-    #[test]
-    fn gdt_symbol_table_matches_acadrust_0_7_codes() {
-        for (code, symbol) in [
-            ('a', GdtSymbol::Angularity),
-            ('b', GdtSymbol::Perpendicularity),
-            ('c', GdtSymbol::Flatness),
-            ('d', GdtSymbol::SurfaceProfile),
-            ('e', GdtSymbol::Circularity),
-            ('f', GdtSymbol::Parallelism),
-            ('g', GdtSymbol::Cylindricity),
-            ('h', GdtSymbol::CircularRunout),
-            ('i', GdtSymbol::Symmetry),
-            ('j', GdtSymbol::Position),
-            ('k', GdtSymbol::LineProfile),
-            ('l', GdtSymbol::Lmc),
-            ('m', GdtSymbol::Mmc),
-            ('n', GdtSymbol::Diameter),
-            ('p', GdtSymbol::ProjectedToleranceZone),
-            ('r', GdtSymbol::Concentricity),
-            ('s', GdtSymbol::Rfs),
-            ('t', GdtSymbol::TotalRunout),
-            ('u', GdtSymbol::Straightness),
-        ] {
-            assert_eq!(GdtSymbol::from_code(code), Some(symbol), "code {code}");
+/// Build the feature-control frame of one tolerance from already-parsed cells,
+/// replacing a GDT compartment's placeholder `TEXT` with its parsed text runs
+/// and vector glyphs.
+///
+/// The shared frame rule (`tolerance_frame_geometries`) still sizes every cell:
+/// a GDT compartment is passed to it as a same-width placeholder (`X` per drawn
+/// character slot), so the border, dividers and every non-GDT cell are identical
+/// to the plain path. Unknown GDT characters are not refused here — they stay in
+/// `parsed` as plain text runs so the importer can report them by name.
+pub fn tolerance_frame_geometries_parsed(
+    origin: Point3,
+    cells: &[String],
+    parsed: &[ParsedGdtCell],
+    height: f64,
+    style: StyleId,
+    font: Option<String>,
+) -> CadResult<Vec<SemanticGeometry>> {
+    let estimate_cells: Vec<String> = cells
+        .iter()
+        .enumerate()
+        .map(|(index, cell)| match parsed.get(index) {
+            Some(parsed) if parsed.has_gdt => parsed.placeholder(),
+            _ => cell.clone(),
+        })
+        .collect();
+    let raw =
+        crate::tolerance_frame_geometries(origin, &estimate_cells, height, style, font.clone())?;
+    let text_start = cells.len();
+    let mut geometries = Vec::with_capacity(raw.len());
+    for (index, geometry) in raw.into_iter().enumerate() {
+        let cell = index
+            .checked_sub(text_start)
+            .and_then(|cell_index| parsed.get(cell_index));
+        if let Some(cell) = cell.filter(|cell| cell.has_gdt) {
+            match geometry {
+                SemanticGeometry::Text { position, .. } => {
+                    geometries.extend(gdt_cell_geometries(cell, position, height, style, &font));
+                }
+                other => geometries.push(other),
+            }
+            continue;
         }
-        for code in ['o', 'q', 'v', 'w', 'x', 'y', 'z', 'A', '0', ' '] {
-            assert_eq!(GdtSymbol::from_code(code), None, "code {code}");
-        }
+        geometries.push(geometry);
     }
-
-    #[test]
-    fn parser_maps_grouped_and_bare_font_switches_and_preserves_escapes() {
-        let grouped = parse_cell("{\\Fgdt;j}0.05").expect("grouped symbol");
-        assert_eq!(
-            grouped.tokens,
-            vec![
-                CellToken::Symbol(GdtSymbol::Position),
-                CellToken::Text("0.05".into()),
-            ]
-        );
-        assert_eq!(grouped.width, 5);
-        assert!(grouped.has_gdt);
-
-        let bare = parse_cell("\\Fgdt;ab").expect("bare switch");
-        assert_eq!(
-            bare.tokens,
-            vec![
-                CellToken::Symbol(GdtSymbol::Angularity),
-                CellToken::Symbol(GdtSymbol::Perpendicularity),
-            ]
-        );
-
-        let escaped = parse_cell("{\\\\Fgdt;q}").expect("escaped notation is plain text");
-        assert!(!escaped.has_gdt);
-        assert_eq!(escaped.tokens, vec![CellToken::Text("{\\\\Fgdt;q}".into())]);
-
-        let mixed = parse_cell("{\\Fgdt;j}45%%d").expect("special code after symbol");
-        assert_eq!(
-            mixed.tokens,
-            vec![
-                CellToken::Symbol(GdtSymbol::Position),
-                CellToken::Text("45%%d".into()),
-            ]
-        );
-        assert_eq!(mixed.width, 1 + 3);
-    }
-
-    #[test]
-    fn parser_refuses_an_unknown_gdt_character_by_name() {
-        let error = parse_cell("{\\Fgdt;q}").expect_err("q is not a gdt.shx symbol");
-        let message = error.to_string();
-        assert!(message.contains("tolerance.gdt_symbol"), "{message}");
-        assert!(message.contains("'q'"), "{message}");
-        assert!(message.contains("U+0071"), "{message}");
-    }
+    Ok(geometries)
 }
+
+/// Build the frame from raw cells, refusing any unknown GDT character by name
+/// (`tolerance.gdt_symbol`).
+///
+/// This is the strict entry point for user-typed input (`TOLERANCE` command).
+/// Non-GDT cells reproduce `tolerance_frame_geometries` byte-for-byte.
+pub fn tolerance_frame_geometries_gdt(
+    origin: Point3,
+    cells: &[String],
+    height: f64,
+    style: StyleId,
+    font: Option<String>,
+) -> CadResult<Vec<SemanticGeometry>> {
+    let parsed = parse_gdt_cells(cells);
+    if let Some(unknown) = parsed.iter().find_map(ParsedGdtCell::first_unknown) {
+        return Err(unknown.error());
+    }
+    tolerance_frame_geometries_parsed(origin, cells, &parsed, height, style, font)
+}
+
+#[cfg(test)]
+#[path = "gdt_tests.rs"]
+mod tests;

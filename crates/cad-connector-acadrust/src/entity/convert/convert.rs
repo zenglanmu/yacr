@@ -451,18 +451,30 @@ impl<'a> ImporterBuilder<'a> {
                     .as_ref()
                     .map(|style| style.text_style_name.clone())
                     .unwrap_or_else(|| self.dim_text_style(&t.dimension_style_name));
-                let text = self.attribute_fallback_text(
-                    &style_name,
-                    t.text.clone(),
+                // GDT-font notation (`{\Fgdt;j}`, `\Fgdt;`) draws the shared
+                // vector glyphs and text runs; text without a GDT switch keeps
+                // the pre-existing single-text compound byte-for-byte.
+                let gdt = gdt_tolerance_build(
+                    &t.text,
                     p3(t.insertion_point),
+                    p3(t.direction),
                     text_height,
-                    0.0,
+                    self.style_id(&style_name),
+                    self.style_font(&style_name),
                 );
-                let mut reasons = vec![format!(
-                    "tolerance frame width is estimated from the text length; the frame sizes \
-                     the text at height {text_height} and gap {gap} from its stored R13/R14 \
-                     sizes or its resolved DIMSTYLE/DSTYLE"
-                )];
+                let mut reasons = if gdt.geometry.is_some() {
+                    vec![format!(
+                        "tolerance frame width is estimated from the compartment character \
+                         count; the frame sizes the text at height {text_height} from its stored \
+                         R13/R14 sizes or its resolved DIMSTYLE/DSTYLE"
+                    )]
+                } else {
+                    vec![format!(
+                        "tolerance frame width is estimated from the text length; the frame sizes \
+                         the text at height {text_height} and gap {gap} from its stored R13/R14 \
+                         sizes or its resolved DIMSTYLE/DSTYLE"
+                    )]
+                };
                 if style_missing {
                     let reason = format!(
                         "tolerance dimension style {:?} is missing from the drawing; the frame \
@@ -479,10 +491,30 @@ impl<'a> ImporterBuilder<'a> {
                     }
                     reasons.push(reason);
                 }
-                (
-                    SemanticGeometry::Compound(vec![frame, text]),
-                    Completeness::Partial(reasons),
-                )
+                for issue in &gdt.symbol_issues {
+                    if self.reported_reasons.insert(issue.clone()) {
+                        self.diagnostics.push(Diagnostic {
+                            object: None,
+                            code: "import.tolerance_gdt_symbol".into(),
+                            message: issue.clone(),
+                        });
+                    }
+                }
+                reasons.extend(gdt.reasons);
+                let geometry = match gdt.geometry {
+                    Some(geometry) => geometry,
+                    None => {
+                        let text = self.attribute_fallback_text(
+                            &style_name,
+                            t.text.clone(),
+                            p3(t.insertion_point),
+                            text_height,
+                            0.0,
+                        );
+                        SemanticGeometry::Compound(vec![frame, text])
+                    }
+                };
+                (geometry, Completeness::Partial(reasons))
             }
             EntityType::MultiLeader(ml) => self.multileader_semantics(ml),
             EntityType::Ray(r) => {

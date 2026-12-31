@@ -137,6 +137,8 @@ mod tests_display_multileader;
 #[cfg(test)]
 mod tests_display_table_extended;
 #[cfg(test)]
+mod tests_display_tolerance_gdt;
+#[cfg(test)]
 mod tests_mleader_style_extended;
 #[cfg(test)]
 mod tests_multileader_adversarial;

@@ -190,15 +190,37 @@ impl MLeaderContent {
                         ],
                     );
                 }
-                let frame = tolerance_frame_geometries(
+                let mut reasons: Vec<String> = Vec::new();
+                if tolerance.text.contains("^J") {
+                    reasons.push(
+                        "multileader tolerance content row breaks (^J) are not split; the frame \
+                         is drawn as a single row"
+                            .to_string(),
+                    );
+                }
+                // Shared GDT parsing: a compartment that switches to the `gdt`
+                // font draws its known symbols as vector glyphs (the same glyphs
+                // the TOLERANCE command draws) and keeps unknown characters as
+                // text runs, naming each one instead of dropping it.
+                let parsed = crate::gdt::parse_gdt_cells(&cells);
+                for cell in &parsed {
+                    for unknown in &cell.unknown {
+                        reasons.push(format!(
+                            "multileader tolerance content: {}",
+                            unknown.message()
+                        ));
+                    }
+                }
+                let frame = crate::gdt::tolerance_frame_geometries_parsed(
                     text.location,
                     &cells,
+                    &parsed,
                     tolerance.height,
                     style,
                     font,
                 )
                 .unwrap_or_default();
-                (frame, Vec::new())
+                (frame, reasons)
             }
         }
     }
@@ -366,11 +388,15 @@ pub struct MLeaderToleranceContent {
 impl MLeaderToleranceContent {
     /// The non-empty compartments of the frame string, trimmed.
     ///
-    /// An empty compartment is dropped (the `TOLERANCE` command refuses one, a
-    /// source file need not be that tidy) and a frame with no compartment at all
-    /// draws nothing — the display reports it.
+    /// The typed `TOLERANCE` / `MLEADER CONTENT TOLERANCE` frame separator is
+    /// `|`; a DXF-compiled frame string (imported TOLERANCE or MULTILEADER
+    /// tolerance content) uses the format's `%%v` box separator. Both split the
+    /// frame here. An empty compartment is dropped (the `TOLERANCE` command
+    /// refuses one, a source file need not be that tidy) and a frame with no
+    /// compartment at all draws nothing — the display reports it.
     pub fn cells(&self) -> Vec<String> {
         self.text
+            .replace("%%v", "|")
             .split('|')
             .map(str::trim)
             .filter(|cell| !cell.is_empty())

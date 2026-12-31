@@ -21,6 +21,8 @@ mod dimension;
 mod dimension_synthesis;
 pub mod display;
 pub mod field;
+/// Shared DXF GDT-font (`gdt.shx`) parsing, symbol table and vector glyphs.
+pub mod gdt;
 pub mod georeference;
 pub mod hatch;
 pub mod hatch_entity;
