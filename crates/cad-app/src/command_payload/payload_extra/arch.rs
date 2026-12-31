@@ -1,6 +1,5 @@
 //! Typed payloads of the architecture commands (`WALL`, `LEVEL`, `GRID`, `ROOM`,
-//! plus the hosted `DOOR`/`WINDOW`/`OPENING` and the profile-based
-//! `FLOOR`/`ROOF`).
+//! plus the hosted `DOOR`/`WINDOW`/`OPENING` and profile-based `FLOOR`/`ROOF`).
 use super::assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
 use super::family_type::FamilyTypeInput;
 use super::project_info::ProjectInfoInput;
@@ -557,13 +556,14 @@ pub struct PhasingInput {
     pub name: String,
 }
 
-/// `CURTAINBYFACE <spacing> <mullion> <depth> [name]`: a mullion grid of exact
-/// solids on one selected planar face.
+/// `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>] [name]`: a
+/// mullion grid of exact solids with optional bay panels on one selected face.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CurtainByFaceInput {
     pub spacing: f64,
     pub mullion: f64,
     pub depth: f64,
+    pub panel: Option<f64>,
     pub name: Option<String>,
 }
 

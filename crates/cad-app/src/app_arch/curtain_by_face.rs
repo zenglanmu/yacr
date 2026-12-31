@@ -1,5 +1,6 @@
 //! `CURTAINBYFACE`: build a curtain-wall grid of exact mullion solids on one
-//! selected planar parallelogram face.
+//! selected planar parallelogram face, optionally with one exact panel solid in
+//! every clear bay.
 //!
 //! The current selection must be exactly one **face sub-element** reference
 //! (`brep:face:<shell>/<face>`) of one top-level `Body3d` of this document that
@@ -39,10 +40,27 @@
 //! (one revision, one undo step); only the first frame (the vertical mullion at
 //! `x = 0`) carries the BIM identity (`curtain_system`).
 //!
+//! # Optional panels
+//!
+//! `PANEL <thickness>` (right after `depth`, before the optional `name`) adds
+//! one exact `curtain_panel` solid per clear bay after all frames in the same
+//! transaction. Bays run `i` along `u` outer, `j` along `v` inner; the clear
+//! extent of a bay is the gap between the adjacent mullion centerlines minus
+//! `mullion` (the adjacent mullions' inner faces). A bay whose clear width or
+//! height is not finite or is at most `1e-9` is refused as
+//! `curtainbyface.panel` without writing. Each panel footprint is the clear-bay
+//! parallelogram extruded along `w` by `thickness`; its volume is
+//! `clear_x * clear_y * sine * thickness`. Every panel carries its own
+//! `curtain_panel` BIM identity named `Panel <n>` from the shared auto-name
+//! counter; frames keep the old identity behavior (only the first frame carries
+//! `curtain_system`).
+//!
 //! # Limits
 //!
 //! The combined number of vertical plus horizontal frames must be at most
-//! `256`; a denser grid is refused as `curtainbyface.count` without truncation.
+//! `256`; when `PANEL` is given the combined frames plus panels count must also
+//! be at most `256`. A denser grid is refused as `curtainbyface.count` without
+//! truncation.
 //! A carrier without a solid modeler refuses through `exact_solid` with the
 //! stable `unsupported-runtime: solid-modeler` marker. Every refusal happens
 //! before staging, so the drawing, revision and undo history stay untouched.
@@ -51,8 +69,10 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-use cad_db::{BimProperty, BimValue};
-use cad_domain::{Body3d, BrepCurve, BrepPlacement, BrepSurface, Point3, SemanticGeometry};
+use cad_db::{BimProperty, BimPropertySet, BimValue};
+use cad_domain::{
+    Body3d, BodyKind, BrepCurve, BrepPlacement, BrepSurface, Point3, SemanticGeometry,
+};
 
 /// Vertex-coincidence tolerance for the face boundary loop.
 const FACE_LOOP_TOLERANCE: f64 = 1e-9;
@@ -72,6 +92,10 @@ const MARKER: &str = "curtainbyface";
 const COMMAND: &str = "CURTAINBYFACE";
 const CATEGORY: &str = "curtain_system";
 const NAME_PREFIX: &str = "Curtain";
+const PANEL_CATEGORY: &str = "curtain_panel";
+const PANEL_PREFIX: &str = "Panel";
+/// Smallest accepted clear panel bay extent (drawing units).
+const PANEL_BAY_TOLERANCE: f64 = 1e-9;
 
 fn invalid_curtain(suffix: &str, detail: impl std::fmt::Display) -> CadError {
     invalid(&format!("{MARKER}.{suffix}"), detail)
@@ -428,19 +452,54 @@ fn footprint_curves(face: &CurtainFace, a0: f64, a1: f64, b0: f64, b1: f64) -> V
     face_curves(&points)
 }
 
+/// One clear bay between adjacent mullion inner faces, in face-local coordinates.
+struct PanelBay {
+    x_low: f64,
+    x_high: f64,
+    y_low: f64,
+    y_high: f64,
+    width: f64,
+    height: f64,
+    /// World center of the panel (`origin + u * a + v * b`).
+    center: Point3,
+}
+
+/// Confirm the modeler answered one exact solid shell with faces.
+fn single_closed_solid(body: &Body3d, marker: &str, noun: &str) -> CadResult<()> {
+    let Some(brep) = body.exact_brep() else {
+        return Err(invalid(
+            &format!("{marker}.solid"),
+            format!("the solid modeler returned no exact B-Rep for {noun}"),
+        ));
+    };
+    let shells = brep.shells.len();
+    let faces = brep.face_count();
+    if body.kind == BodyKind::Solid && shells == 1 && faces > 0 {
+        return Ok(());
+    }
+    Err(invalid(
+        &format!("{marker}.solid"),
+        format!(
+            "the solid modeler must return exactly one closed solid body; got {shells} shell(s) with {faces} face(s)"
+        ),
+    ))
+}
+
 impl Application {
-    /// `CURTAINBYFACE <spacing> <mullion> <depth> [name]`: build a curtain-wall
-    /// grid of exact mullion solids on one selected planar parallelogram face.
+    /// `CURTAINBYFACE <spacing> <mullion> <depth> [PANEL <thickness>] [name]`:
+    /// build a curtain-wall grid of exact mullion solids on one selected planar
+    /// parallelogram face, optionally with one exact panel in every clear bay.
     pub(crate) fn build_curtain_by_face(
         &mut self,
         session: &mut SessionState,
         command: &Command,
     ) -> CadResult<CommandOutcome> {
-        let (spacing, mullion, depth, requested_name) = match &command.payload {
+        let (spacing, mullion, depth, panel, requested_name) = match &command.payload {
             CommandPayload::Architecture(ArchCommand::CurtainByFace(input)) => (
                 input.spacing,
                 input.mullion,
                 input.depth,
+                input.panel,
                 input.name.clone(),
             ),
             _ => {
@@ -465,6 +524,14 @@ impl Application {
             "the curtain mullion depth",
             depth,
         )?;
+        let panel = match panel {
+            Some(thickness) => Some(validate_length(
+                &format!("{MARKER}.panel"),
+                "the curtain panel thickness",
+                thickness,
+            )?),
+            None => None,
+        };
         let references = session.selection.refs().to_vec();
         if references.len() != 1 {
             return Err(invalid_curtain(
@@ -533,7 +600,7 @@ impl Application {
         let vertical_count = x_positions.len();
         let horizontal_count = y_positions.len();
         let count = vertical_count + horizontal_count;
-        if count > MAX_CURTAIN_FRAMES {
+        if panel.is_none() && count > MAX_CURTAIN_FRAMES {
             return Err(invalid_curtain(
                 "count",
                 format!(
@@ -542,7 +609,62 @@ impl Application {
             ));
         }
         let half = mullion * 0.5;
-        let mut entries: Vec<ArchitectureEntry> = Vec::with_capacity(count);
+        // Panels are only planned when requested, so the frame-only path keeps
+        // its exact legacy count check, message and geometry. Bays run i (X)
+        // outer, j (Y) inner; the clear extent is the gap between the adjacent
+        // mullion centerlines minus the mullion width.
+        let mut bays: Vec<PanelBay> = Vec::new();
+        if panel.is_some() {
+            bays.reserve((x_positions.len() - 1) * (y_positions.len() - 1));
+            for i in 0..x_positions.len() - 1 {
+                for j in 0..y_positions.len() - 1 {
+                    let x_low = x_positions[i] + half;
+                    let x_high = x_positions[i + 1] - half;
+                    let y_low = y_positions[j] + half;
+                    let y_high = y_positions[j + 1] - half;
+                    let width = x_positions[i + 1] - x_positions[i] - mullion;
+                    let height = y_positions[j + 1] - y_positions[j] - mullion;
+                    if !(width.is_finite() && height.is_finite())
+                        || width <= PANEL_BAY_TOLERANCE
+                        || height <= PANEL_BAY_TOLERANCE
+                    {
+                        return Err(invalid_curtain(
+                            "panel",
+                            format!(
+                                "curtain panel bay ({i}, {j}) has clear width {width} and height {height}; panels require a positive clear bay above {PANEL_BAY_TOLERANCE} between the mullion inner faces"
+                            ),
+                        ));
+                    }
+                    let a = (x_low + x_high) * 0.5;
+                    let b = (y_low + y_high) * 0.5;
+                    let center = Point3 {
+                        x: face.origin.x + face.u.x * a + face.v.x * b,
+                        y: face.origin.y + face.u.y * a + face.v.y * b,
+                        z: face.origin.z + face.u.z * a + face.v.z * b,
+                    };
+                    bays.push(PanelBay {
+                        x_low,
+                        x_high,
+                        y_low,
+                        y_high,
+                        width,
+                        height,
+                        center,
+                    });
+                }
+            }
+            let total = count + bays.len();
+            if total > MAX_CURTAIN_FRAMES {
+                return Err(invalid_curtain(
+                    "count",
+                    format!(
+                        "the curtain grid would create {vertical_count} vertical + {horizontal_count} horizontal = {count} frames + {} panels = {total} elements; the limit is {MAX_CURTAIN_FRAMES}",
+                        bays.len()
+                    ),
+                ));
+            }
+        }
+        let mut entries: Vec<ArchitectureEntry> = Vec::with_capacity(count + bays.len());
         let mut volume = 0.0;
         for &x in &x_positions {
             let curves = footprint_curves(&face, x - half, x + half, 0.0, face.height);
@@ -561,6 +683,70 @@ impl Application {
                 SemanticGeometry::Body3d(Box::new(solid)),
                 crate::app_drawing::solids::SOLID_TYPE_KEY,
             ));
+        }
+        // Panels come after every frame in bay order; names start once from the
+        // shared `curtain_panel` auto-name counter and continue in creation
+        // order; levels are read once from the pre-insert drawing.
+        let (panel_first_number, panel_levels) = if panel.is_some() {
+            let drawing = self.drawing(command.document)?;
+            let first_name = auto_name(drawing, PANEL_CATEGORY, PANEL_PREFIX);
+            let first_number = first_name
+                .rsplit_once(' ')
+                .and_then(|(_, number)| number.parse::<usize>().ok())
+                .unwrap_or(1);
+            let levels: Vec<Option<BimPropertySet>> = bays
+                .iter()
+                .map(|bay| level_pset_for_z(drawing, bay.center.z))
+                .collect();
+            (first_number, levels)
+        } else {
+            (1usize, Vec::<Option<BimPropertySet>>::new())
+        };
+        let mut panel_volume = 0.0;
+        if let Some(thickness) = panel {
+            for (index, bay) in bays.iter().enumerate() {
+                let curves = footprint_curves(&face, bay.x_low, bay.x_high, bay.y_low, bay.y_high);
+                let solid =
+                    self.exact_solid(session, command, &curves, face.w, thickness, MARKER)?;
+                single_closed_solid(&solid, MARKER, "the curtain panel")?;
+                let panel_volume_one = bay.width * bay.height * face.sine * thickness;
+                panel_volume += panel_volume_one;
+                let panel_name = format!("{PANEL_PREFIX} {}", panel_first_number + index);
+                let mut psets = vec![
+                    pset(
+                        "Dimensions",
+                        vec![
+                            real_property("X", bay.center.x),
+                            real_property("Y", bay.center.y),
+                            real_property("Z", bay.center.z),
+                            real_property("Width", bay.width),
+                            real_property("Height", bay.height),
+                            real_property("Thickness", thickness),
+                            real_property("Volume", panel_volume_one),
+                        ],
+                    ),
+                    pset(
+                        "Identity Data",
+                        vec![
+                            text_property("Category", PANEL_CATEGORY),
+                            text_property("Name", &panel_name),
+                            text_property("Title", &panel_name),
+                            text_property("FaceKey", &face_key),
+                        ],
+                    ),
+                ];
+                if let Some(level) = panel_levels[index].clone() {
+                    psets.push(level);
+                }
+                let element = native_element(PANEL_CATEGORY, &panel_name, psets);
+                entries.push(
+                    ArchitectureEntry::typed(
+                        SemanticGeometry::Body3d(Box::new(solid)),
+                        crate::app_drawing::solids::SOLID_TYPE_KEY,
+                    )
+                    .with_element(element),
+                );
+            }
         }
         let drawing = self.drawing(command.document)?;
         let mut psets = vec![
@@ -605,12 +791,24 @@ impl Application {
         // transaction.
         entries[0].element = Some(element);
         let mut outcome = self.insert_with_bim(session, command, entries, MARKER)?;
+        let mut message = format!(
+            "{COMMAND}: created `{name}` from face {face_key} (spacing {spacing}, mullion {mullion}, depth {depth}, {vertical_count} vertical + {horizontal_count} horizontal = {count} frames)"
+        );
+        if let Some(thickness) = panel {
+            let panel_count = bays.len();
+            let first_panel = outcome.objects.get(count).map_or(0, |object| object.0);
+            let last_panel = outcome
+                .objects
+                .get(count + panel_count.saturating_sub(1))
+                .map_or(0, |object| object.0);
+            message.push_str(&format!(
+                "; panels {panel_count} with thickness {thickness}, volume {panel_volume}; panel entities [{first_panel}..{last_panel}]"
+            ));
+        }
         outcome.diagnostics = vec![Diagnostic {
             object: outcome.objects.first().copied(),
             code: format!("{MARKER}.created"),
-            message: format!(
-                "{COMMAND}: created `{name}` from face {face_key} (spacing {spacing}, mullion {mullion}, depth {depth}, {vertical_count} vertical + {horizontal_count} horizontal = {count} frames)"
-            ),
+            message,
         }];
         Ok(outcome)
     }
