@@ -1,14 +1,16 @@
-//! Round-45/47/48 BIM typed line:
+//! Round-45/47/48/49 BIM typed line:
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
-//! [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`.
+//! [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]`.
 //!
 //! Eight finite signed decimals, optionally followed in that fixed order by
 //! the case-insensitive `PANEL` keyword with one finite signed decimal
 //! thickness, then optional `XPOS` and `ZPOS` groups of one or more finite
 //! signed decimal grid-line positions (the same `parse_signed_decimal` shape
-//! `MULLION`/`MULLIONH` use: no exponent, no bare `.`/`5.`); there is no name
-//! token. The host owns the coordinate/positive-size bounds
-//! (`curtaingrid.x/y/z/size`), the positive panel thickness bound
+//! `MULLION`/`MULLIONH` use: no exponent, no bare `.`/`5.`), and finally the
+//! optional `NAME` keyword whose remaining one-or-more tokens join with one
+//! space into the group name (the host owns the `curtaingrid.name`
+//! length/control validation). The host owns the coordinate/positive-size
+//! bounds (`curtaingrid.x/y/z/size`), the positive panel thickness bound
 //! (`curtaingrid.panel`), the position bounds/order/count
 //! (`curtaingrid.positions`), the payload shape (`curtaingrid.payload`) and
 //! the frame cap (`curtaingrid.count`).
@@ -63,6 +65,7 @@ fn curtaingrid_full(
         panel,
         x_positions,
         z_positions,
+        name: None,
     })
 }
 
@@ -141,6 +144,35 @@ fn cg_signed_positions(x_positions: Vec<f64>, z_positions: Vec<f64>) -> ArchComm
         x_positions,
         z_positions,
     )
+}
+
+/// The base `1 2 3 4 5 6 7 8` line with an optional `PANEL`, position groups
+/// and default group name.
+fn cg_named_tail(
+    panel: Option<f64>,
+    x_positions: Vec<f64>,
+    z_positions: Vec<f64>,
+    name: Option<&str>,
+) -> ArchCommand {
+    ArchCommand::CurtainGrid(CurtainGridInput {
+        x: 1.0,
+        y: 2.0,
+        z: 3.0,
+        width: 4.0,
+        height: 5.0,
+        spacing: 6.0,
+        mullion: 7.0,
+        depth: 8.0,
+        panel,
+        x_positions,
+        z_positions,
+        name: name.map(str::to_string),
+    })
+}
+
+/// The base `1 2 3 4 5 6 7 8` line with a group name.
+fn cg_named(name: &str) -> ArchCommand {
+    cg_named_tail(None, Vec::new(), Vec::new(), Some(name))
 }
 
 #[test]
@@ -633,6 +665,145 @@ fn curtaingrid_parser_refuses_malformed_position_suffixes_by_name() {
         "1 2 3 4 5 6 7 8 XPOS\u{0009}1",
         "1 2 3 4 5 6 7 8 ZPOS 1\u{0000}",
         "1 2 3 4 5 6 7 8 PANEL 0.05\u{0000} XPOS 1",
+    ] {
+        let text = format!("CURTAINGRID {argument}");
+        let reason = refusal(parse_curtaingrid_argument(argument, &text), argument);
+        assert!(
+            reason.starts_with("curtaingrid.payload"),
+            "{argument}: {reason}"
+        );
+    }
+}
+
+#[test]
+fn curtaingrid_parser_accepts_optional_name_suffix() {
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 NAME Lobby",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 NAME Lobby"
+            )
+            .expect("simple name")
+        ),
+        cg_named("Lobby")
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 NAME Lobby West",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 NAME Lobby West"
+            )
+            .expect("multi-token name")
+        ),
+        cg_named("Lobby West")
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "  1   2  3   4  5   6  7   8   NAME   Lobby    West  ",
+                "CURTAINGRID   1   2  3   4  5   6  7   8   NAME   Lobby    West  "
+            )
+            .expect("name tokens join with one space")
+        ),
+        cg_named("Lobby West")
+    );
+    for keyword in ["NAME", "name", "Name", "nAmE"] {
+        let argument = format!("1 2 3 4 5 6 7 8 {keyword} Lobby");
+        let text = format!("CURTAINGRID {argument}");
+        assert_eq!(
+            architecture(
+                parse_curtaingrid_argument(&argument, &text)
+                    .unwrap_or_else(|reason| panic!("{keyword}: {reason}"))
+            ),
+            cg_named("Lobby"),
+            "{keyword} is ASCII case-insensitive"
+        );
+    }
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 PANEL 0.05 NAME Lobby",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 NAME Lobby"
+            )
+            .expect("PANEL plus name")
+        ),
+        cg_named_tail(Some(0.05), Vec::new(), Vec::new(), Some("Lobby"))
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 XPOS 1 2 ZPOS 3 NAME Lobby",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 XPOS 1 2 ZPOS 3 NAME Lobby"
+            )
+            .expect("positions plus name")
+        ),
+        cg_named_tail(None, vec![1.0, 2.0], vec![3.0], Some("Lobby"))
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 NAME Lobby West",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 PANEL 0.05 XPOS 1 ZPOS 2 NAME Lobby West"
+            )
+            .expect("all optional tails")
+        ),
+        cg_named_tail(Some(0.05), vec![1.0], vec![2.0], Some("Lobby West"))
+    );
+    // Once NAME is seen every remaining token is name text, even when it
+    // looks like a keyword or a number.
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 NAME PANEL XPOS ZPOS NAME",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 NAME PANEL XPOS ZPOS NAME"
+            )
+            .expect("keyword-looking name tokens")
+        ),
+        cg_named("PANEL XPOS ZPOS NAME")
+    );
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(
+                "1 2 3 4 5 6 7 8 NAME Suite 101 XPOS 2",
+                "CURTAINGRID 1 2 3 4 5 6 7 8 NAME Suite 101 XPOS 2"
+            )
+            .expect("numeric and keyword-looking name tokens")
+        ),
+        cg_named("Suite 101 XPOS 2")
+    );
+    // The host owns the name length (`curtaingrid.name`); the parser passes
+    // long names through unchanged.
+    let long_name = "x".repeat(65);
+    let argument = format!("1 2 3 4 5 6 7 8 NAME {long_name}");
+    let text = format!("CURTAINGRID {argument}");
+    assert_eq!(
+        architecture(
+            parse_curtaingrid_argument(&argument, &text).expect("host owns the name length")
+        ),
+        cg_named(&long_name)
+    );
+}
+
+#[test]
+fn curtaingrid_parser_refuses_malformed_name_suffixes_by_name() {
+    for argument in [
+        // A NAME keyword with no name token.
+        "1 2 3 4 5 6 7 8 NAME",
+        "1 2 3 4 5 6 7 8 NAME   ",
+        "1 2 3 4 5 6 7 8 PANEL 0.05 NAME",
+        "1 2 3 4 5 6 7 8 XPOS 1 NAME",
+        "1 2 3 4 5 6 7 8 ZPOS 1 NAME",
+        // NAME interrupts a position group before its first position.
+        "1 2 3 4 5 6 7 8 XPOS NAME Lobby",
+        "1 2 3 4 5 6 7 8 ZPOS NAME Lobby",
+        // Control characters anywhere in the name.
+        "1 2 3 4 5 6 7 8 NAME Lobby\u{0000}",
+        "1 2 3 4 5 6 7 8 NAME Lobby\u{0007}",
+        "1 2 3 4 5 6 7 8 NAME Lobby\u{009f}",
+        // NAME cannot stand in for a required numeric value.
+        "NAME 2 3 4 5 6 7 8",
+        "1 2 3 4 5 6 NAME 8",
+        "1 2 3 4 5 6 7 NAME",
     ] {
         let text = format!("CURTAINGRID {argument}");
         let reason = refusal(parse_curtaingrid_argument(argument, &text), argument);

@@ -577,19 +577,24 @@ export function isMullionHArgument(argument: string): boolean {
 
 /**
  * `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
- * [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...]`: eight finite signed
- * decimals, optionally followed in that fixed order by the ASCII
+ * [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [NAME <name...>]`: eight
+ * finite signed decimals, optionally followed in that fixed order by the ASCII
  * case-insensitive `PANEL` keyword with one finite positive decimal thickness
  * (an explicit `+` sign is admitted; zero, negative, exponent, bare `.`/`5.`
  * and non-decimal tokens are refused locally), then optional `XPOS` and `ZPOS`
- * groups of one or more finite signed decimal grid-line positions each.
- * `XPOS`/`ZPOS` values keep their signed-decimal shape including zero and
- * negative values; the host (and the panel model) own the range, ordering and
- * count checks. There is no name token (the host auto-names every frame). Raw
- * control characters, unknown/duplicate/out-of-order keywords, a keyword used
- * as a value, a missing or non-numeric value and extra tokens are refused
- * locally; the coordinate/positive-size bounds and the frame cap stay the
- * host's (`curtaingrid.x/y/z/size/panel/count`).
+ * groups of one or more finite signed decimal grid-line positions each, and
+ * finally the optional `NAME` keyword whose remaining tokens (at least one)
+ * join with one space into the group name. `XPOS`/`ZPOS` values keep their
+ * signed-decimal shape including zero and negative values; the host (and the
+ * panel model) own the range, ordering and count checks. Because `NAME` must
+ * be the last keyword, every token after it is name text even when it looks
+ * like `PANEL`, `XPOS`, `ZPOS` or `NAME`; the joined name is refused locally
+ * when it is empty, contains control characters or exceeds 64 code points
+ * (the host owns `curtaingrid.name`, and the panel model validates it too).
+ * Raw control characters, unknown/duplicate/out-of-order keywords, a keyword
+ * used as a value, a missing or non-numeric value and extra tokens are
+ * refused locally; the coordinate/positive-size bounds and the frame cap stay
+ * the host's (`curtaingrid.x/y/z/size/panel/count`).
  */
 export function isCurtainGridArgument(argument: string): boolean {
   if (/[\u0000-\u001f\u007f-\u009f]/.test(argument)) return false;
@@ -603,6 +608,13 @@ export function isCurtainGridArgument(argument: string): boolean {
   let seenZPos = false;
   while (index < parts.length) {
     const word = keyword(parts[index]);
+    if (word === 'NAME') {
+      // NAME is the last keyword: every remaining token is name text, so a
+      // name may contain words that look like PANEL/XPOS/ZPOS/NAME.
+      const name = parts.slice(index + 1).join(' ').trim();
+      if (name.length === 0) return false;
+      return Array.from(name).length <= 64;
+    }
     if (word === 'PANEL') {
       if (seenPanel || seenXPos || seenZPos) return false;
       seenPanel = true;
@@ -624,7 +636,7 @@ export function isCurtainGridArgument(argument: string): boolean {
       let count = 0;
       while (index < parts.length) {
         const head = keyword(parts[index]);
-        if (head === 'PANEL' || head === 'XPOS' || head === 'ZPOS') break;
+        if (head === 'PANEL' || head === 'XPOS' || head === 'ZPOS' || head === 'NAME') break;
         if (!isSignedDecimal(parts[index])) return false;
         count += 1;
         index += 1;
