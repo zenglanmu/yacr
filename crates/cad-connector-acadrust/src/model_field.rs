@@ -357,10 +357,21 @@ impl<'a> ImporterBuilder<'a> {
             self.field_tally
                 .record_modeled("TABLE", table.common.handle, &modeled_tree_handles);
         }
+        // A TABLE written by acadrust carries a companion copy of every cell
+        // field on its TABLECONTENT object (`table.field_handles` lists those
+        // copy handles after a DXF/DWG round-trip), while the cell keeps the
+        // table-owned field that the modeled row was built from. Those copies
+        // are not another field the user authored: exclude them from the static
+        // accounting so a modeled cell is never also counted as unmodeled.
+        // A cell that references the copy itself stays excluded because the
+        // copy is then in `modeled_tree`.
         let unmodeled: Vec<acadrust::Handle> = all_handles
             .iter()
             .copied()
-            .filter(|handle| !modeled_tree.contains(&handle.value()))
+            .filter(|handle| {
+                !modeled_tree.contains(&handle.value())
+                    && !table_content_field_copy(self.acad, *handle)
+            })
             .collect();
 
         let first = if unmodeled.is_empty() {
