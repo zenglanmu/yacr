@@ -362,7 +362,7 @@ test('the menubar, menu surface and tab context menu keep roles, focus and real 
     'aria-expanded',
     'aria-disabled',
     'aria-activedescendant',
-    'aria-checked={view.checked}',
+    'aria-checked={view.checked === undefined ? undefined : view.checked}',
     'aria-keyshortcuts={view.shortcut}',
     'tabIndex={-1}',
     "data-yacr-ribbon-menu=\"collapsed\"",
