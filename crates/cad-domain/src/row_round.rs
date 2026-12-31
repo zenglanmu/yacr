@@ -43,6 +43,10 @@ impl FieldRow {
             mtext,
             fields,
         };
+        // Report a nested tree that is too deep or too wide by its own name;
+        // `with_values` would collapse every structural failure below into a
+        // generic template mismatch.
+        row.validate_nested_structure()?;
         let rendered = row.with_values(&values).ok_or_else(|| {
             "field.row: the template markers do not match the field list".to_string()
         })?;
@@ -58,6 +62,34 @@ impl FieldRow {
         self
     }
 
+    /// Validate the row's field entries (direct children plus nested children):
+    /// the field-entry count against [`MAX_FIELDS_PER_HOST`], the nested nesting
+    /// depth against [`MAX_FIELD_NESTING_DEPTH`], and each nested child's
+    /// non-empty evaluator and code. Host spans are not involved, so this runs
+    /// before a row's spans are derived.
+    pub fn validate_nested_structure(&self) -> Result<(), String> {
+        if self.fields.len() > MAX_FIELDS_PER_HOST {
+            return Err(format!(
+                "field.row: {} child fields exceed the {MAX_FIELDS_PER_HOST} field cap",
+                self.fields.len()
+            ));
+        }
+        let mut nested_total = 0usize;
+        for field in &self.fields {
+            if !field.children.is_empty() {
+                validate_field_children(&field.children, 1, &mut nested_total)?;
+            }
+        }
+        if self.fields.len().saturating_add(nested_total) > MAX_FIELDS_PER_HOST {
+            return Err(format!(
+                "field.row: {} field entries (direct children plus nested children) exceed the \
+                 {MAX_FIELDS_PER_HOST} field cap",
+                self.fields.len().saturating_add(nested_total)
+            ));
+        }
+        Ok(())
+    }
+
     /// Decide whether the row's shape is legal without knowing the host text.
     pub fn validate_structure(&self) -> Result<(), String> {
         if self.entity.0 == 0 {
@@ -69,12 +101,7 @@ impl FieldRow {
         if self.fields.is_empty() {
             return Err("field.row: the row has no child fields".into());
         }
-        if self.fields.len() > MAX_FIELDS_PER_HOST {
-            return Err(format!(
-                "field.row: {} child fields exceed the {MAX_FIELDS_PER_HOST} field cap",
-                self.fields.len()
-            ));
-        }
+        self.validate_nested_structure()?;
         let (_, indices) = split_template(&self.template).ok_or_else(|| {
             "field.row: the template is not literal text plus _FldIdx markers".to_string()
         })?;
@@ -161,7 +188,24 @@ impl FieldRow {
     /// displays and the original field metadata. `None` when the value count
     /// does not match or the template is not a supported marker form.
     pub fn with_values(&self, values: &[String]) -> Option<(String, FieldRow)> {
-        if values.len() != self.fields.len() {
+        let children: Vec<Vec<FieldChild>> = self
+            .fields
+            .iter()
+            .map(|field| field.children.clone())
+            .collect();
+        self.with_values_and_children(values, &children)
+    }
+
+    /// Like [`Self::with_values`], but also replaces each top-level field's
+    /// nested child fields. `children` must align one-for-one with `fields`;
+    /// `UPDATEFIELD` uses this to persist the re-evaluated cached displays of
+    /// an `AcExpr` field's operands.
+    pub fn with_values_and_children(
+        &self,
+        values: &[String],
+        children: &[Vec<FieldChild>],
+    ) -> Option<(String, FieldRow)> {
+        if values.len() != self.fields.len() || children.len() != self.fields.len() {
             return None;
         }
         let (literals, indices) = split_template(&self.template)?;
@@ -194,6 +238,7 @@ impl FieldRow {
                 format: source.format.clone(),
                 evaluation_option: source.evaluation_option,
                 display: value.clone(),
+                children: children.get(position)?.clone(),
             });
         }
         out.push_str(literals.get(indices.len())?);
@@ -279,6 +324,7 @@ impl FieldRow {
                 format: source.format.clone(),
                 evaluation_option: source.evaluation_option,
                 display,
+                children: source.children.clone(),
             })
             .collect();
         let row = FieldRow {
@@ -310,6 +356,9 @@ impl FieldRow {
                     Value::from(field.evaluation_option),
                 );
                 object.insert("display".into(), Value::String(field.display.clone()));
+                if !field.children.is_empty() {
+                    object.insert("children".into(), children_to_json(&field.children));
+                }
                 Value::Object(object)
             })
             .collect();
@@ -452,6 +501,7 @@ impl FieldRow {
                 "format",
                 "evaluation_option",
                 "display",
+                "children",
             ];
             for key in field.keys() {
                 if !field_allowed.contains(&key.as_str()) {
@@ -477,6 +527,9 @@ impl FieldRow {
                 .map_err(|_| format!("field.row: field {position} start does not fit usize"))?;
             let end = usize::try_from(get_u64("end")?)
                 .map_err(|_| format!("field.row: field {position} end does not fit usize"))?;
+            let mut nested_total = 0usize;
+            let children = decode_field_children(field.get("children"), 1, &mut nested_total)
+                .map_err(|error| format!("field.row: field {position}: {error}"))?;
             let evaluation_option = field
                 .get("evaluation_option")
                 .and_then(Value::as_i64)
@@ -492,6 +545,7 @@ impl FieldRow {
                 format: get_string("format")?,
                 evaluation_option,
                 display: get_string("display")?,
+                children,
             });
         }
         let row = FieldRow {
@@ -504,6 +558,140 @@ impl FieldRow {
         row.validate_structure()?;
         Ok(row)
     }
+}
+
+/// Encode nested child fields (`children` array of a field object).
+fn children_to_json(children: &[FieldChild]) -> serde_json::Value {
+    use serde_json::{Map, Value};
+    Value::Array(
+        children
+            .iter()
+            .map(|child| {
+                let mut object = Map::new();
+                object.insert("evaluator".into(), Value::String(child.evaluator.clone()));
+                object.insert("code".into(), Value::String(child.code.clone()));
+                object.insert("format".into(), Value::String(child.format.clone()));
+                object.insert(
+                    "evaluation_option".into(),
+                    Value::from(child.evaluation_option),
+                );
+                object.insert("display".into(), Value::String(child.display.clone()));
+                if !child.children.is_empty() {
+                    object.insert("children".into(), children_to_json(&child.children));
+                }
+                Value::Object(object)
+            })
+            .collect(),
+    )
+}
+
+/// Strictly decode one optional `children` array. `depth` is the 1-based
+/// nesting level of the entries in `value`; `total` counts every decoded
+/// nested entry against the row cap.
+fn decode_field_children(
+    value: Option<&serde_json::Value>,
+    depth: usize,
+    total: &mut usize,
+) -> Result<Vec<FieldChild>, String> {
+    use serde_json::Value;
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    if depth > MAX_FIELD_NESTING_DEPTH {
+        return Err(format!(
+            "nested child fields are deeper than the {MAX_FIELD_NESTING_DEPTH}-level cap"
+        ));
+    }
+    let rows = value
+        .as_array()
+        .ok_or_else(|| "children is not an array".to_string())?;
+    if rows.is_empty() {
+        return Err("children is an empty array; omit the key instead".into());
+    }
+    let mut children = Vec::with_capacity(rows.len());
+    for (position, entry) in rows.iter().enumerate() {
+        *total = total.saturating_add(1);
+        if *total > MAX_FIELDS_PER_HOST {
+            return Err(format!(
+                "nested child fields exceed the {MAX_FIELDS_PER_HOST} field cap"
+            ));
+        }
+        let child = entry
+            .as_object()
+            .ok_or_else(|| format!("nested child {position} is not an object"))?;
+        let allowed = [
+            "evaluator",
+            "code",
+            "format",
+            "evaluation_option",
+            "display",
+            "children",
+        ];
+        for key in child.keys() {
+            if !allowed.contains(&key.as_str()) {
+                return Err(format!("nested child {position} has unknown key '{key}'"));
+            }
+        }
+        let get_string = |key: &str| {
+            child
+                .get(key)
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| format!("nested child {position} has no string {key}"))
+        };
+        let evaluation_option = child
+            .get("evaluation_option")
+            .and_then(Value::as_i64)
+            .and_then(|value| i32::try_from(value).ok())
+            .ok_or_else(|| format!("nested child {position} has no i32 evaluation_option"))?;
+        let grandchildren = decode_field_children(child.get("children"), depth + 1, total)
+            .map_err(|error| format!("nested child {position}: {error}"))?;
+        children.push(FieldChild {
+            evaluator: get_string("evaluator")?,
+            code: get_string("code")?,
+            format: get_string("format")?,
+            evaluation_option,
+            display: get_string("display")?,
+            children: grandchildren,
+        });
+    }
+    Ok(children)
+}
+
+/// Validate one nested child-field list in place (structure only; nested
+/// children have no host-text span). `depth` is the 1-based nesting level of
+/// `children`, and `total` accumulates every nested entry for the row cap.
+fn validate_field_children(
+    children: &[FieldChild],
+    depth: usize,
+    total: &mut usize,
+) -> Result<(), String> {
+    if depth > MAX_FIELD_NESTING_DEPTH {
+        return Err(format!(
+            "field.row: nested child fields are deeper than the {MAX_FIELD_NESTING_DEPTH}-level \
+             cap"
+        ));
+    }
+    for (position, child) in children.iter().enumerate() {
+        *total = total.saturating_add(1);
+        if *total > MAX_FIELDS_PER_HOST {
+            return Err(format!(
+                "field.row: nested child fields exceed the {MAX_FIELDS_PER_HOST} field cap"
+            ));
+        }
+        if child.evaluator.is_empty() {
+            return Err(format!(
+                "field.row: nested child {position} at depth {depth} has an empty evaluator"
+            ));
+        }
+        if child.code.is_empty() {
+            return Err(format!(
+                "field.row: nested child {position} at depth {depth} has an empty code"
+            ));
+        }
+        validate_field_children(&child.children, depth + 1, total)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -523,9 +711,43 @@ mod tests {
                 format: "yyyy-MM-dd".into(),
                 evaluation_option: 32,
                 display: text.into(),
+                children: Vec::new(),
             }],
         )
         .expect("row")
+    }
+
+    fn leaf(evaluator: &str, code: &str, display: &str) -> FieldChild {
+        FieldChild {
+            evaluator: evaluator.into(),
+            code: code.into(),
+            format: String::new(),
+            evaluation_option: 63,
+            display: display.into(),
+            children: Vec::new(),
+        }
+    }
+
+    fn nested_expr_row() -> FieldRow {
+        FieldRow::from_parts(
+            EntityId(9),
+            "%<\\_FldIdx 0>%".into(),
+            false,
+            vec![FieldSpan {
+                start: 0,
+                end: 0,
+                evaluator: "AcExpr".into(),
+                code: "\\AcExpr (%<\\_FldIdx 0>%+%<\\_FldIdx 1>%)".into(),
+                format: String::new(),
+                evaluation_option: 63,
+                display: "5".into(),
+                children: vec![
+                    leaf("AcVar", "\\AcVar Title", "2"),
+                    leaf("AcVar", "\\AcVar Author", "3"),
+                ],
+            }],
+        )
+        .expect("nested row")
     }
 
     #[test]
@@ -553,6 +775,7 @@ mod tests {
                 format: String::new(),
                 evaluation_option: 63,
                 display: "C:\\tmp".into(),
+                children: Vec::new(),
             }],
         )
         .expect("row");
@@ -599,5 +822,110 @@ mod tests {
         json["fields"][0]["start"] = serde_json::json!(11);
         json["fields"][0]["end"] = serde_json::json!(13);
         assert!(FieldRow::from_json(&json).is_err());
+    }
+
+    #[test]
+    fn nested_child_fields_round_trip_and_survive_with_values() {
+        let row = nested_expr_row();
+        let json = row.to_json();
+        assert_eq!(
+            json["fields"][0]["children"].as_array().map(Vec::len),
+            Some(2)
+        );
+        assert_eq!(json["fields"][0]["children"][0]["code"], "\\AcVar Title");
+        assert_eq!(json["fields"][0]["children"][0]["display"], "2");
+        let decoded = FieldRow::from_json(&json).expect("decode nested");
+        assert_eq!(decoded, row);
+        let (text, updated) = row
+            .with_values(&["8".to_string()])
+            .expect("values preserve nested children");
+        assert_eq!(text, "8");
+        assert_eq!(updated.fields[0].children, row.fields[0].children);
+        assert!(updated.validate_against_text("8"));
+    }
+
+    #[test]
+    fn nested_child_fields_with_values_refresh_nested_displays() {
+        let row = nested_expr_row();
+        let mut children = vec![row.fields[0].children.clone()];
+        children[0][0].display = "20".into();
+        children[0][1].display = "30".into();
+        let (text, updated) = row
+            .with_values_and_children(&["50".to_string()], &children)
+            .expect("values with nested children");
+        assert_eq!(text, "50");
+        assert_eq!(updated.fields[0].display, "50");
+        assert_eq!(updated.fields[0].children[0].display, "20");
+        assert_eq!(updated.fields[0].children[1].display, "30");
+        assert!(updated.validate_against_text("50"));
+        // A children list that does not align with the fields is refused.
+        assert!(row
+            .with_values_and_children(&["50".to_string()], &[])
+            .is_none());
+    }
+
+    #[test]
+    fn a_flat_row_omits_the_children_key_and_decodes_older_payloads() {
+        let json = date_row("2026-12-21").to_json();
+        assert!(json["fields"][0].get("children").is_none());
+        assert!(FieldRow::from_json(&json).is_ok());
+        // An explicit empty children array is refused instead of silently
+        // accepted; absent means flat.
+        let mut json = json;
+        json["fields"][0]["children"] = serde_json::json!([]);
+        assert!(FieldRow::from_json(&json).is_err());
+    }
+
+    #[test]
+    fn nested_child_trees_over_the_depth_or_count_cap_are_refused() {
+        // A 17-level nested tree (the direct child's children count as level 1).
+        let mut child = leaf("AcVar", "\\AcVar Title", "1");
+        for _ in 0..16 {
+            child = FieldChild {
+                evaluator: "AcExpr".into(),
+                code: "\\AcExpr 1".into(),
+                format: String::new(),
+                evaluation_option: 63,
+                display: "1".into(),
+                children: vec![child],
+            };
+        }
+        let deep = FieldRow::from_parts(
+            EntityId(10),
+            "%<\\_FldIdx 0>%".into(),
+            false,
+            vec![FieldSpan {
+                start: 0,
+                end: 0,
+                evaluator: "AcExpr".into(),
+                code: "\\AcExpr 1".into(),
+                format: String::new(),
+                evaluation_option: 63,
+                display: "1".into(),
+                children: vec![child],
+            }],
+        );
+        let error = deep.expect_err("too deep");
+        assert!(error.contains("16-level"), "{error}");
+
+        let wide = FieldRow::from_parts(
+            EntityId(11),
+            "%<\\_FldIdx 0>%".into(),
+            false,
+            vec![FieldSpan {
+                start: 0,
+                end: 0,
+                evaluator: "AcExpr".into(),
+                code: "\\AcExpr 1".into(),
+                format: String::new(),
+                evaluation_option: 63,
+                display: "1".into(),
+                children: (0..MAX_FIELDS_PER_HOST)
+                    .map(|_| leaf("AcVar", "\\AcVar Title", "1"))
+                    .collect(),
+            }],
+        );
+        let error = wide.expect_err("too wide");
+        assert!(error.contains("field cap"), "{error}");
     }
 }

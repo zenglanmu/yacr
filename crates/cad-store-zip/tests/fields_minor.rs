@@ -41,9 +41,37 @@ fn date_field_row(text: &str) -> FieldRow {
             format: "yyyy-MM-dd".into(),
             evaluation_option: 32,
             display: text.into(),
+            children: Vec::new(),
         }],
     )
     .expect("the field row is structurally valid")
+}
+
+fn nested_expr_row(text: &str) -> FieldRow {
+    let leaf = |code: &str| cad_domain::FieldChild {
+        evaluator: "AcVar".into(),
+        code: code.into(),
+        format: String::new(),
+        evaluation_option: 63,
+        display: String::new(),
+        children: Vec::new(),
+    };
+    FieldRow::from_parts(
+        EntityId(1),
+        "%<\\_FldIdx 0>%".into(),
+        false,
+        vec![FieldSpan {
+            start: 0,
+            end: 0,
+            evaluator: "AcExpr".into(),
+            code: "\\AcExpr (%<\\_FldIdx 0>%+%<\\_FldIdx 1>%)".into(),
+            format: String::new(),
+            evaluation_option: 63,
+            display: text.into(),
+            children: vec![leaf("\\AcVar Title"), leaf("\\AcVar Author")],
+        }],
+    )
+    .expect("the nested field row is structurally valid")
 }
 
 fn text_entity(text: &str) -> DbEntity {
@@ -156,6 +184,7 @@ fn cell_field_row(text: &str) -> FieldRow {
             format: "yyyy-MM-dd".into(),
             evaluation_option: 32,
             display: text.into(),
+            children: Vec::new(),
         }],
     )
     .expect("the cell field row is structurally valid")
@@ -298,6 +327,7 @@ fn a_text_edit_that_no_longer_matches_the_template_drops_the_field_row() {
             format: "yyyy-MM-dd".into(),
             evaluation_option: 32,
             display: "2026-12-21".into(),
+            children: Vec::new(),
         }],
     )
     .expect("row");
@@ -410,4 +440,64 @@ fn a_cell_host_row_whose_cache_disagrees_with_the_cell_text_is_refused_on_load()
         "{}",
         error.detail
     );
+}
+
+#[test]
+fn nested_child_fields_are_written_at_minor_125_and_read_back() {
+    let bytes = write_bytes(&snapshot("5", Some(nested_expr_row("5"))));
+    assert_eq!(minor_of(&bytes), 125);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_fields());
+    assert!(loaded.snapshot.has_field_nested_children());
+    let rows = loaded
+        .snapshot
+        .tables
+        .get(TableKind::Fields)
+        .expect("the field table");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["fields"][0]["children"][0]["code"], "\\AcVar Title");
+    assert_eq!(
+        rows[0]["fields"][0]["children"][1]["code"],
+        "\\AcVar Author"
+    );
+    let reopened = DrawingDatabase::from_snapshot(&loaded.snapshot).expect("reopen");
+    let row = reopened.field_row(EntityId(1)).expect("the field row");
+    assert_eq!(row.fields[0].evaluator, "AcExpr");
+    assert_eq!(row.fields[0].children.len(), 2);
+    assert_eq!(row.fields[0].children[0].evaluator, "AcVar");
+    assert_eq!(row.fields[0].children[1].code, "\\AcVar Author");
+    assert!(row.validate_against_text("5"));
+}
+
+#[test]
+fn a_flat_row_without_nested_children_keeps_the_lower_minor() {
+    let bytes = write_bytes(&snapshot("2026-12-21", Some(date_field_row("2026-12-21"))));
+    assert_eq!(minor_of(&bytes), 72);
+    let loaded = read_bytes(&bytes);
+    assert!(loaded.snapshot.has_fields());
+    assert!(
+        !loaded.snapshot.has_field_nested_children(),
+        "a flat row must not pay the minor-125 tier"
+    );
+}
+
+#[test]
+fn a_lower_minor_archive_carrying_nested_child_fields_is_refused() {
+    let bytes = write_bytes(&snapshot("5", Some(nested_expr_row("5"))));
+    for minor in [124_u64, 120, 72] {
+        let lowered = with_minor(&bytes, minor);
+        let error = read_error(&lowered);
+        assert_eq!(
+            error.marker,
+            cad_domain::ymodel::markers::UNSUPPORTED_MINOR,
+            "minor {minor}: {}",
+            error.detail
+        );
+        assert!(
+            error.detail.contains("tables/fields.json")
+                && error.detail.contains("nested child fields"),
+            "minor {minor}: {}",
+            error.detail
+        );
+    }
 }

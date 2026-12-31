@@ -1,5 +1,6 @@
 //! `tables/fields.json` codec (dynamic field hosts, minor 72; the table-cell
-//! and insert-attribute host locations are minor 120).
+//! and insert-attribute host locations are minor 120; nested child fields of a
+//! field object — an `AcExpr` field's operand fields — are minor 125).
 //!
 //! The database is the authority. Encoding writes only rows whose host still
 //! exists and whose current host text exists (the `TEXT`/`MTEXT` body, an

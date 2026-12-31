@@ -15,7 +15,10 @@
 //! * `AcExpr` — acadrust 0.7.0's numeric field formula, through the bounded
 //!   subset of the `field_expr` helper: numbers, `pi`, `+ - * / ^` with
 //!   unary signs and parentheses, `abs`/`sqrt`/`round`, nested
-//!   `%<\_FldIdx N>%`/inline field operands, and — in a table-cell formula
+//!   `%<\_FldIdx N>%`/inline field operands (a formula's modeled nested child
+//!   fields — its own operand fields — are evaluated recursively through the
+//!   same path, bounded to 8 levels; a flat row falls back to the supplied
+//!   child slots), and — in a table-cell formula
 //!   only — A1-style cell references/ranges with `sum`, `average`/`mean`,
 //!   `count`, `min`, `max` and `product`. The caller supplies the row's
 //!   evaluated child values and an optional table cell resolver through
@@ -40,6 +43,7 @@
 //! [`fill_field_template`].
 
 use cad_db::DocumentMetadata;
+use cad_domain::FieldChild;
 
 #[path = "field_expr.rs"]
 mod field_expr;
@@ -228,6 +232,103 @@ fn finish_ac_expr(result: Result<AcExprValue, AcExprFailure>, code: &str) -> Fie
              {reason}"
         )),
     }
+}
+
+/// The deepest nested child-field recursion `UPDATEFIELD` evaluates below one
+/// `AcExpr` formula (an operand field, its own operand, …). Import stores up to
+/// `cad_domain::MAX_FIELD_NESTING_DEPTH` levels, but evaluation is bounded
+/// more tightly; a deeper tree is refused by name instead of recursing.
+const MAX_NESTED_FIELD_EVAL_DEPTH: u8 = 8;
+
+/// Evaluate one nested child field tree — an `AcExpr` formula's operand field
+/// and its own nested children — through the same shared evaluator, bounded to
+/// [`MAX_NESTED_FIELD_EVAL_DEPTH`] levels.
+///
+/// The returned child carries refreshed cached displays where an evaluation
+/// succeeded; a failed child keeps its imported cache. An `AcExpr` child is
+/// evaluated with its own nested children's evaluated displays as its
+/// `%<\_FldIdx N>%` slots; any other evaluator runs through the ordinary
+/// supported subset. `in_table` and `cell` are forwarded so a nested operand
+/// of a table-cell formula still reads the host table's cells. The caller
+/// keeps the old cached text for any non-`Evaluated` outcome.
+pub fn evaluate_field_child_tree(
+    child: &FieldChild,
+    metadata: &DocumentMetadata,
+    now_julian: f64,
+    source: &FieldEvalSource<'_>,
+    in_table: bool,
+    cell: Option<&dyn Fn(usize, usize) -> AcExprCell>,
+    level: u8,
+) -> (FieldChild, FieldEvalOutcome) {
+    if level > MAX_NESTED_FIELD_EVAL_DEPTH {
+        return (
+            child.clone(),
+            FieldEvalOutcome::NotEvaluated(format!(
+                "nested child field recursion reached level {level}, beyond the \
+                 {MAX_NESTED_FIELD_EVAL_DEPTH}-level evaluation bound (evaluator '{}')",
+                child.evaluator
+            )),
+        );
+    }
+    let mut updated = child.clone();
+    let mut updated_children = Vec::with_capacity(child.children.len());
+    let mut values: Vec<Option<String>> = Vec::with_capacity(child.children.len());
+    let mut first_failure: Option<String> = None;
+    for grand in &child.children {
+        let (grand_updated, outcome) = evaluate_field_child_tree(
+            grand,
+            metadata,
+            now_julian,
+            source,
+            in_table,
+            cell,
+            level + 1,
+        );
+        match &outcome {
+            FieldEvalOutcome::Evaluated(text) => values.push(Some(text.clone())),
+            FieldEvalOutcome::Unsupported(reason) | FieldEvalOutcome::NotEvaluated(reason) => {
+                if first_failure.is_none() {
+                    first_failure = Some(format!(
+                        "nested child field '{}' could not be evaluated: {reason}",
+                        grand.evaluator
+                    ));
+                }
+                values.push(None);
+            }
+        }
+        updated_children.push(grand_updated);
+    }
+    updated.children = updated_children;
+    let outcome = if child.evaluator == "AcExpr" {
+        let context = AcExprContext {
+            children: &values,
+            self_index: None,
+            in_table,
+            cell,
+            nested: &[],
+        };
+        evaluate_field_code_inner(&child.code, metadata, now_julian, source, &context, level)
+    } else {
+        evaluate_field_code_inner(
+            &child.code,
+            metadata,
+            now_julian,
+            source,
+            &AcExprContext::empty(),
+            level,
+        )
+    };
+    let outcome = match outcome {
+        FieldEvalOutcome::NotEvaluated(reason) => match first_failure {
+            Some(failure) => FieldEvalOutcome::NotEvaluated(format!("{reason}; {failure}")),
+            None => FieldEvalOutcome::NotEvaluated(reason),
+        },
+        other => other,
+    };
+    if let FieldEvalOutcome::Evaluated(text) = &outcome {
+        updated.display = text.clone();
+    }
+    (updated, outcome)
 }
 
 /// The document metadata view of a parsed acadrust document, so an `AcExpr`

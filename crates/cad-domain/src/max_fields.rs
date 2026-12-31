@@ -1,7 +1,16 @@
 /// The most child fields one host row may carry. A hand-authored template is
 /// far smaller; the bound only stops a corrupt archive from allocating without
-/// limit.
+/// limit. The bound counts every field entry in the row, the template's direct
+/// children plus every nested child field below them (an `AcExpr` field's
+/// operand fields, their own operands, …).
 pub const MAX_FIELDS_PER_HOST: usize = 64;
+
+/// The deepest nested child-field tree accepted below one row field. An
+/// `AcExpr` field stores its operand fields as its own children, and an operand
+/// may itself carry children; the bound stops a corrupt archive or a damaged
+/// source FIELD tree from recursing without end. `UPDATEFIELD` evaluates no
+/// deeper than 8 levels (a separate evaluation bound).
+pub const MAX_FIELD_NESTING_DEPTH: usize = 16;
 
 /// Where one field row lives on its host entity.
 ///
@@ -42,6 +51,39 @@ pub struct FieldSpan {
     pub evaluation_option: i32,
     /// The raw cached display value (unescaped, even for MTEXT).
     pub display: String,
+    /// Nested child fields of this field, in the FIELD object's
+    /// `%<\_FldIdx N>%` child order (an `AcExpr` field's operand fields, their
+    /// own operands, …). Empty for a leaf field (`AcVar`, `AcObjProp`, …) and
+    /// for every pre-125 row. The `.ymodel` minor 125 tier (§
+    /// `FieldChild` below).
+    pub children: Vec<FieldChild>,
+}
+
+/// One nested child field (a field below a row's direct child).
+///
+/// The children of an `AcExpr` field are its operand fields: the formula's
+/// `%<\_FldIdx N>%` markers name this list in `N` order. A nested child has no
+/// span in the host text (only the row's direct children appear in the host
+/// text); it records the same definition keys as a [`FieldSpan`] without a
+/// host location, plus its own nested children. Stored as the optional
+/// `children` array of a `tables/fields.json` field object (`.ymodel` minor
+/// 125); a row without nested children omits the key and keeps the older
+/// minor-72/minor-120 payload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldChild {
+    /// The field evaluator id (`AcVar`, `AcExpr`, `AcObjProp`, …).
+    pub evaluator: String,
+    /// The full field code (including any `\f "..."` format suffix and
+    /// `%<\_FldIdx N>%` operands).
+    pub code: String,
+    /// The stored field format (acadrust `Field.format` / value format).
+    pub format: String,
+    /// The stored evaluation option bit set (acadrust `evaluation_option`).
+    pub evaluation_option: i32,
+    /// The raw cached display value.
+    pub display: String,
+    /// This nested child's own nested children, in `%<\_FldIdx N>%` order.
+    pub children: Vec<FieldChild>,
 }
 
 /// One host entity's field template and children.

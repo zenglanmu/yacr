@@ -4,11 +4,17 @@ impl<'a> ImporterBuilder<'a> {
     /// The children are taken in the FIELD object's `child_fields` list order
     /// (`%<\_FldIdx N>%` order), not in handle order, following acadrust 0.7.0;
     /// a container without a list uses its owned children in handle order.
+    /// A direct child may carry nested children (an `AcExpr` field's operand
+    /// fields, their own operands, …): they are modeled recursively into
+    /// `FieldSpan::children` with the same child-list rule, bounded to
+    /// [`cad_domain::MAX_FIELD_NESTING_DEPTH`] levels and
+    /// [`cad_domain::MAX_FIELDS_PER_HOST`] entries counted across the row.
     /// Refuses anything outside the modeled shape: no child fields, a list that
-    /// does not name every owned child, a nested container/child, a child with
-    /// no stored FIELD object, or a template whose markers do not name the
-    /// children in order. The cached display text must reconstruct exactly
-    /// from the template and the children's cached values.
+    /// does not name every owned child, a nested `_text` container, a field
+    /// with no stored FIELD object or cached display, an over-deep/over-count
+    /// nested tree, or a template whose markers do not name the children in
+    /// order. The cached display text must reconstruct exactly from the
+    /// template and the children's cached values.
     fn model_field_row(
         doc: &acadrust::CadDocument,
         container: acadrust::Handle,
@@ -47,12 +53,10 @@ impl<'a> ImporterBuilder<'a> {
             kids.push(child);
         }
         let mut fields = Vec::with_capacity(kids.len());
+        let mut nested_total = kids.len();
         for child in &kids {
             if child.evaluator == "_text" {
                 return Err("nested _text field containers are not modeled".to_string());
-            }
-            if doc.fields.values().any(|field| field.owner == child.handle) {
-                return Err("nested child fields are not modeled".to_string());
             }
             let Some(acadrust::objects::ObjectType::Field(stored)) = doc.objects.get(&child.handle)
             else {
@@ -60,6 +64,7 @@ impl<'a> ImporterBuilder<'a> {
             };
             let display = cached_field_value(doc, child.handle)
                 .ok_or_else(|| "a child field has no cached display value".to_string())?;
+            let children = Self::nested_field_children(doc, child.handle, 1, &mut nested_total)?;
             fields.push(cad_domain::FieldSpan {
                 start: 0,
                 end: 0,
@@ -68,6 +73,7 @@ impl<'a> ImporterBuilder<'a> {
                 format: stored.pre2007_format().to_string(),
                 evaluation_option: stored.evaluation_option,
                 display,
+                children,
             });
         }
         // The entity id is filled in by the caller once the host is pushed; a
@@ -82,6 +88,85 @@ impl<'a> ImporterBuilder<'a> {
             return Err("cached display text does not match the field template".to_string());
         }
         Ok(row)
+    }
+
+    /// Recursively model the nested child fields of one field object (an
+    /// `AcExpr` field's operand fields and their own operands).
+    ///
+    /// `depth` is the 1-based nesting level of the returned children; `total`
+    /// already counts the row's direct children and is advanced for every
+    /// nested entry, so the row's total field-entry cap is enforced while the
+    /// tree is built. The child order follows the FIELD object's `child_fields`
+    /// list (`%<\_FldIdx N>%` order) and the list must name every owned child
+    /// exactly once, the same rule the container's direct children follow. No
+    /// evaluator is run; each child keeps the stored evaluator/code/format/
+    /// evaluation option and cached display.
+    fn nested_field_children(
+        doc: &acadrust::CadDocument,
+        parent: acadrust::Handle,
+        depth: usize,
+        total: &mut usize,
+    ) -> Result<Vec<cad_domain::FieldChild>, String> {
+        if depth > cad_domain::MAX_FIELD_NESTING_DEPTH {
+            return Err(format!(
+                "nested child fields are deeper than the {}-level cap",
+                cad_domain::MAX_FIELD_NESTING_DEPTH
+            ));
+        }
+        let child_handles = field_children(doc, parent);
+        if child_handles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let owned_count = doc
+            .fields
+            .values()
+            .filter(|field| field.owner == parent)
+            .count();
+        let mut listed: Vec<u64> = child_handles.iter().map(|handle| handle.value()).collect();
+        listed.sort_unstable();
+        listed.dedup();
+        if child_handles.len() != owned_count || listed.len() != child_handles.len() {
+            return Err(
+                "a field's child list does not name every owned nested field exactly once"
+                    .to_string(),
+            );
+        }
+        let mut children = Vec::with_capacity(child_handles.len());
+        for handle in &child_handles {
+            *total = total.saturating_add(1);
+            if *total > cad_domain::MAX_FIELDS_PER_HOST {
+                return Err(format!(
+                    "nested child fields exceed the {} field-entry cap (direct and nested \
+                     children counted together)",
+                    cad_domain::MAX_FIELDS_PER_HOST
+                ));
+            }
+            let child = doc.fields.get(handle).ok_or_else(|| {
+                "a nested child field in the FIELD list has no definition".to_string()
+            })?;
+            if child.evaluator == "_text" {
+                return Err(
+                    "nested _text field containers are not modeled (a nested child uses the \
+                     _text container evaluator)"
+                        .to_string(),
+                );
+            }
+            let Some(acadrust::objects::ObjectType::Field(stored)) = doc.objects.get(handle) else {
+                return Err("a nested child field has no stored FIELD object".to_string());
+            };
+            let display = cached_field_value(doc, *handle)
+                .ok_or_else(|| "a nested child field has no cached display value".to_string())?;
+            let grandchildren = Self::nested_field_children(doc, *handle, depth + 1, total)?;
+            children.push(cad_domain::FieldChild {
+                evaluator: child.evaluator.clone(),
+                code: child.code.clone(),
+                format: stored.pre2007_format().to_string(),
+                evaluation_option: stored.evaluation_option,
+                display,
+                children: grandchildren,
+            });
+        }
+        Ok(children)
     }
 
     /// Report (and model) fields attached to a TEXT/MTEXT/ATTRIB/ATTDEF host.

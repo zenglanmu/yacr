@@ -241,6 +241,7 @@ impl Application {
             format: stored_format,
             evaluation_option,
             display: display.clone(),
+            children: Vec::new(),
         };
         let row = FieldRow::from_parts(entity_id, FIELD_TEMPLATE.to_string(), true, vec![span])
             .map_err(CadError::Invariant)?;

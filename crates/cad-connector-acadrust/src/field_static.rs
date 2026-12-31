@@ -66,9 +66,14 @@ fn table_content_field_copy(doc: &acadrust::CadDocument, handle: acadrust::Handl
 }
 
 /// Walk a field's owner chain up to the entity (or object) that hosts it.
+///
+/// A nested child field (an `AcExpr` field's operand, its own operand, …)
+/// adds one owner hop per nesting level, so the walk is bounded by the
+/// modeled nesting cap plus the dictionary/container links (16 + 4 = 20; the
+/// bound is 32 to leave room for the field dictionary and its XDictionary).
 fn host_of(doc: &acadrust::CadDocument, field: acadrust::Handle) -> Option<acadrust::Handle> {
     let mut current = field;
-    for _ in 0..16 {
+    for _ in 0..32 {
         let owner = owner_of(doc, current)?;
         if owner.is_null() {
             return None;

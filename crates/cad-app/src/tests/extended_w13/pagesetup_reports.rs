@@ -228,6 +228,7 @@ fn field_row(text: &str, evaluator: &str, code: &str) -> cad_domain::FieldRow {
             format: String::new(),
             evaluation_option: 63,
             display: text.into(),
+            children: Vec::new(),
         }],
     )
     .expect("the field row is valid")
@@ -389,6 +390,7 @@ pub(crate) fn updatefield_evaluates_annotation_scale_and_inline_child_markers() 
                 format: String::new(),
                 evaluation_option: 63,
                 display: "old scale".into(),
+                children: Vec::new(),
             },
             cad_domain::FieldSpan {
                 start: 0,
@@ -398,6 +400,7 @@ pub(crate) fn updatefield_evaluates_annotation_scale_and_inline_child_markers() 
                 format: String::new(),
                 evaluation_option: 63,
                 display: "old title".into(),
+                children: Vec::new(),
             },
         ],
     )

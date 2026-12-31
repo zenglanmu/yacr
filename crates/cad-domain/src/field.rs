@@ -12,13 +12,19 @@
 //! * `display` — the raw cached display value of that child (for MTEXT the
 //!   host text stores its backslashes escaped, so the span length can differ).
 //!
-//! One `_text` container with direct, non-nested children is modeled. A row is
-//! hosted either by a `TEXT`/`MTEXT` entity's own text, an `ATTDEF`'s default
-//! value, or one `TABLE` cell / one `INSERT` attribute value
+//! One `_text` container with direct children is modeled. A direct child may
+//! itself carry nested children (an `AcExpr` field's operand fields, stored in
+//! `%<\_FldIdx N>%` order); each [`FieldSpan`] carries them as
+//! [`FieldChild`] trees with their evaluator/code/format/evaluation option,
+//! cached display and their own nested children. Nested children add the
+//! optional `children` key to a field object and the `.ymodel` minor 125 tier;
+//! a row without nested children omits the key and keeps its older payload.
+//! A row is hosted either by a `TEXT`/`MTEXT` entity's own text, an `ATTDEF`'s
+//! default value, or one `TABLE` cell / one `INSERT` attribute value
 //! ([`FieldHostKind`]); the ATTDEF/table-cell/insert-attribute hosts add the
-//! optional `host` key and the `.ymodel` minor 120 tier. Nested fields, formulas and object properties
-//! are not representable here and are refused/diagnosed upstream instead of
-//! being flattened into this shape.
+//! optional `host` key and the `.ymodel` minor 120 tier. Fields whose shape
+//! this model cannot represent (for example a nested `_text` container) are
+//! refused/diagnosed upstream instead of being flattened into this shape.
 //!
 //! The row is the persistence contract; it does not evaluate anything. The
 //! evaluator lives in `cad-connector-acadrust` (acadrust owns the field

@@ -516,7 +516,8 @@ pub struct DrawingDatabase {
     /// Dynamic text field hosts (`tables/fields.json`, minor 72), keyed by the
     /// hosting entity and the host location on it (the entity's own
     /// `TEXT`/`MTEXT`/`ATTDEF` text, a `TABLE` cell or an `INSERT` attribute
-    /// value; the last two are minor 120). Empty for a document without fields;
+    /// value; the last two are minor 120; nested child fields of a field
+    /// object are minor 125). Empty for a document without fields;
     /// the writer then emits no table and the document keeps its lower minor.
     pub(crate) fields: BTreeMap<(EntityId, cad_domain::FieldHostKind), cad_domain::FieldRow>,
     /// Cache of [`Self::bounds`] tagged with the [`Revision`] it was computed

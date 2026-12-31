@@ -67,6 +67,15 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Nested child fields of a field row are the newest tier (125): a pre-125
+    // reader refuses the unknown `children` key on a `tables/fields.json`
+    // field object, and dropping it would lose an `AcExpr` formula's operands.
+    // Refuse first so any lower-minor archive carrying one reports the
+    // minor-125 tier.
+    super::field_nested_children_gate::reject_field_nested_children_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // Per-INSERT read-only dynamic-block parameters are the newest tier (122):
     // a pre-122 reader refuses the unknown element key, so keeping the list
     // would drop the instance values on resave. Refuse first so any pre-122
