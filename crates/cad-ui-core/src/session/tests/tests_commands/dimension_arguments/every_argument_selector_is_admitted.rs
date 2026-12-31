@@ -268,6 +268,23 @@ pub(crate) fn dimoverride_grammar_is_variable_plus_verbatim_value() {
     let parsed = parse_dimoverride_argument("DIMPOST <> mm").expect("DIMPOST");
     assert_eq!(parsed.variable, "DIMPOST");
     assert_eq!(parsed.value, "<> mm");
+    // R60: the grammar stays variable + verbatim value, so the text-format
+    // variables (and negative/boolean values) pass the parser and the command
+    // layer owns their domains and refusals.
+    for (argument, variable, value) in [
+        ("DIMLUNIT 4", "DIMLUNIT", "4"),
+        ("DIMZIN 3", "DIMZIN", "3"),
+        ("DIMTOLJ 0", "DIMTOLJ", "0"),
+        ("DIMFRAC 2", "DIMFRAC", "2"),
+        ("DIMADEC -1", "DIMADEC", "-1"),
+        ("DIMTOL ON", "DIMTOL", "ON"),
+        ("DIMAPOST <> mm", "DIMAPOST", "<> mm"),
+        ("dimaunit 1", "dimaunit", "1"),
+    ] {
+        let parsed = parse_dimoverride_argument(argument).expect(argument);
+        assert_eq!(parsed.variable, variable, "{argument}");
+        assert_eq!(parsed.value, value, "{argument}");
+    }
     for bad in ["", "DIMTXT", "DIMTXT   "] {
         assert_eq!(parse_dimoverride_argument(bad), None, "{bad:?}");
     }

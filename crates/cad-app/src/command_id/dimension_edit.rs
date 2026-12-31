@@ -143,33 +143,49 @@
 //!
 //! Payload is [`crate::DimensionBatchPayload::Override`] (`variable`, `value`),
 //! applied to every selected dimension's **entity style snapshot**
-//! ([`cad_domain::DimensionStyleValues`]) — never to the DIMSTYLE table. The
+//! ([`cad_domain::DimensionStyleValues`], including the nested
+//! [`cad_domain::DimensionTextFormat`]) — never to the DIMSTYLE table. The
 //! closed set is exactly the snapshot fields the synthesis consumes:
 //!
 //! `DIMTXT`, `DIMASZ`, `DIMEXO`, `DIMEXE`, `DIMGAP`, `DIMCEN`, `DIMDLI`,
 //! `DIMTAD`, `DIMTVP`, `DIMLFAC`, `DIMDEC`, `DIMRND`, `DIMPOST`, `DIMZIN`,
-//! `DIMSE1`, `DIMSE2`, `DIMSD1`, `DIMSD2`, `DIMDSEP`, `DIMLUNIT`, `DIMTXSTY`.
+//! `DIMSE1`, `DIMSE2`, `DIMSD1`, `DIMSD2`, `DIMDSEP`, `DIMLUNIT`, `DIMTXSTY`,
+//! and the text-format variables the `DimensionTextFormat` snapshot carries:
+//! `DIMTFAC`, `DIMTOL`, `DIMLIM`, `DIMTP`, `DIMTM`, `DIMTDEC`, `DIMTZIN`,
+//! `DIMTOLJ`, `DIMFRAC`, `DIMALT`, `DIMALTF`, `DIMALTD`, `DIMALTRND`,
+//! `DIMALTU`, `DIMALTZ`, `DIMAPOST`, `DIMALTTD`, `DIMALTTZ`, `DIMAUNIT`,
+//! `DIMADEC`, `DIMAZIN`.
 //!
 //! `DIMTXSTY <name>` resolves a **TEXTSTYLE row of this drawing** and stores its
 //! name/identity/font in the snapshot, so the next synthesis rebuilds the
 //! measurement text with that style (an unknown name is `dimoverride.bad_value`,
 //! never a silent fallback to `Standard`).
 //!
-//! Values are validated, never clamped. `DIMZIN` admits only bit fields whose
-//! feet/inch bits (1/2) are clear (`0`, `4`, `8`, `12`): those bits are declared
-//! unimplemented by the formatter. `DIMLUNIT` admits only `2` (decimal); other
-//! formats are a declared degradation, so they are refused instead of stored.
+//! Values are validated, never clamped, in each variable's official domain:
+//! `DIMLUNIT` `1..=5` (scientific, decimal, engineering, architectural,
+//! fractional — the formats the synthesis renders; `6` is a declared
+//! degradation and is refused), `DIMALTU` `1..=7`, `DIMZIN`/`DIMALTZ`/
+//! `DIMTZIN`/`DIMALTTZ` `0..=15` (both the decimal bits 4/8 and the feet/inch
+//! low bits 0..=3 are consumed by the synthesis), `DIMFRAC` `0..=4`, `DIMTOLJ`
+//! `0..=2`, `DIMAUNIT` `0..=3`, `DIMADEC` `-1..=8`, `DIMAZIN` `0..=3`, the
+//! precisions `0..=8`, `DIMTP`/`DIMTM` finite, factors/rounding per the table
+//! grammar. `DIMTOL ON` turns `DIMLIM` off and `DIMLIM ON` turns `DIMTOL` off
+//! (the official mutual exclusion), stored in the snapshot only.
 //! Variables the `DimStyle` table has but the entity snapshot cannot carry
 //! (`DIMCLRD`/`DIMCLRE`/`DIMCLRT` — the dimension display has no per-primitive
 //! colour; `DIMJUST`, `DIMATFIT`, `DIMTIX`, `DIMTOFL`, `DIMTIH`, `DIMTOH` — no
-//! text-fit model; `DIMDLE`, `DIMSCALE` — no snapshot slot) are
-//! `dimoverride.unsupported_variable`; an unrecognised name is
-//! `dimoverride.unknown_variable`; a malformed value is
-//! `dimoverride.bad_value`. All refusals happen before any write.
+//! text-fit/justification model; `DIMDLE`, `DIMSCALE` — no snapshot slot;
+//! `DIMLTYPE`/`DIMLWD`/`DIMLWE`/`DIMLTEX1`/`DIMLTEX2` — no lineweight/linetype
+//! snapshot; arrow blocks, fills, `DIMANNO`, sub-unit fields and the other
+//! stored-only table fields) are `dimoverride.unsupported_variable`; an
+//! unrecognised name is `dimoverride.unknown_variable`; a malformed or
+//! out-of-domain value is `dimoverride.bad_value`. All refusals happen before
+//! any write.
 //!
 //! Every changed dimension is rebuilt with the same definition/text override and
-//! the mutated snapshot, then written in **one transaction / one undo step**. An
-//! all-no-op run reports `dimoverride.unchanged` and opens none.
+//! the mutated snapshot, so the override reaches the synthesized display text;
+//! changes are written in **one transaction / one undo step**. An all-no-op run
+//! reports `dimoverride.unchanged` and opens none.
 //!
 //! **NOT IMPLEMENTED**: a DIMSTYLE **table** override, per-dimension override
 //! records (`ACAD_DIMASSOC` does not exist here) and the variables listed above.
