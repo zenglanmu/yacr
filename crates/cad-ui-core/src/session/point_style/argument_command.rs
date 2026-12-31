@@ -552,6 +552,10 @@ impl CadSession {
             super::super::commands::CURTAINGRID_SELECTOR => {
                 self.curtaingrid_argument(argument, text)
             }
+            // The round-52 BIM typed line.
+            super::super::commands::ASSEMBLYVIEW_SELECTOR => {
+                self.assemblyview_argument(argument, text)
+            }
             super::super::commands::DRAFTCHECK_SELECTOR => self.draftcheck_argument(argument, text),
             super::super::commands::INTERFERENCECHECK_SELECTOR => {
                 self.interferencecheck_argument(argument, text)

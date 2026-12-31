@@ -101,19 +101,19 @@ fn round27_list_is_canonical_viewer_legal_and_admitted_for_arguments() {
 fn round27_selectors_are_appended_after_assembly() {
     let len = ARGUMENT_SELECTORS.len();
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 4..len - 3],
+        &ARGUMENT_SELECTORS[len - 5..len - 4],
         &["ASSEMBLYRENAME"][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 5..len - 4],
+        &ARGUMENT_SELECTORS[len - 6..len - 5],
         &[ASSEMBLYLIST_SELECTOR][..]
     );
     assert_eq!(
-        &ARGUMENT_SELECTORS[len - 6..len - 5],
+        &ARGUMENT_SELECTORS[len - 7..len - 6],
         &[ASSEMBLYDELETE_SELECTOR][..]
     );
-    assert_eq!(&ARGUMENT_SELECTORS[len - 7..len - 6], &["ASSEMBLY"][..]);
-    assert_eq!(&ARGUMENT_SELECTORS[len - 8..len - 7], &["PROJECTINFO"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 8..len - 7], &["ASSEMBLY"][..]);
+    assert_eq!(&ARGUMENT_SELECTORS[len - 9..len - 8], &["PROJECTINFO"][..]);
 }
 
 #[test]

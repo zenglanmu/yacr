@@ -217,17 +217,20 @@ fn round45_curtaingrid_is_canonical_work_only_and_admitted_for_arguments() {
 #[test]
 fn round45_selector_is_appended_after_horizontal_mullion() {
     let len = ARGUMENT_SELECTORS.len();
-    assert_eq!(&ARGUMENT_SELECTORS[len - 1..], &[CURTAINGRID_SELECTOR][..]);
     assert_eq!(
         &ARGUMENT_SELECTORS[len - 2..len - 1],
-        &[MULLIONH_SELECTOR][..]
+        &[CURTAINGRID_SELECTOR][..]
     );
     assert_eq!(
         &ARGUMENT_SELECTORS[len - 3..len - 2],
-        &[MULLION_SELECTOR][..]
+        &[MULLIONH_SELECTOR][..]
     );
     assert_eq!(
         &ARGUMENT_SELECTORS[len - 4..len - 3],
+        &[MULLION_SELECTOR][..]
+    );
+    assert_eq!(
+        &ARGUMENT_SELECTORS[len - 5..len - 4],
         &[ASSEMBLYRENAME_SELECTOR][..]
     );
 }

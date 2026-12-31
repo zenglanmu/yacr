@@ -1202,6 +1202,9 @@ pub enum CommandId {
     /// `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>` (Work-only):
     /// create one exact curtain-wall grid of mullion solids with their BIM identities.
     CurtainGrid,
+    /// `ASSEMBLYVIEW <name...>` (Work-only): create one named view from a
+    /// stored assembly marker and hide the non-member model-space entities.
+    AssemblyView,
     /// `LEGEND <x> <y> [title]` (Work-only): build one static model-space
     /// family/type legend from the loaded type definitions.
     Legend,

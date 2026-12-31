@@ -369,5 +369,9 @@ export const EXTENDED_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.f
   // Appended last so no shipped row moves; the label is the panel's own title
   // and the icon reuses the curtain-wall grid glyph.
   { id: 'CURTAINGRID', labelKey: 'bim.curtaingrid.title', icon: 'bimCurtainByFace', group: 'draw' },
+  // Round-52 BIM: create one named view from a stored assembly marker.
+  // Appended last so no shipped row moves; the label is the assembly panel's
+  // view action and the icon reuses the front-view glyph.
+  { id: 'ASSEMBLYVIEW', labelKey: 'bim.assembly.view', icon: 'bimViewFront', group: 'draw' },
 
 ]);

@@ -891,6 +891,7 @@ mod bim_r45_curtain_grid;
 mod bim_r47_curtain_panel;
 mod bim_r48_curtain_grid_positions;
 mod bim_r50_curtain_grid_material;
+mod bim_r52_assembly_view;
 mod bim_r5_precast_a;
 mod bim_r5_precast_b;
 mod bim_r5_sitesplit;

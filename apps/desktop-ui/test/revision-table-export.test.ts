@@ -56,16 +56,17 @@ test('the revision-table export builder keeps the typed path and mirrors the hos
 });
 
 test('the selector is an admitted argument command with the .csv path grammar', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 427);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'CURTAINGRID');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'ASSEMBLYRENAME');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLION');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'MULLIONH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'PROJECTINFO');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-7), 'ASSEMBLY');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'LEGENDREFRESH');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'FAMILYTYPE');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'SCHEDULEREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 428);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYVIEW');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'CURTAINGRID');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYRENAME');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'MULLION');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLIONH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-9), 'PROJECTINFO');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-8), 'ASSEMBLY');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-11), 'LEGENDREFRESH');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-10), 'FAMILYTYPE');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-12), 'SCHEDULEREFRESH');
   assert.ok(ID in ARGUMENT_COMMANDS, ID);
   assert.equal(ARGUMENT_COMMANDS[ID].parse('out.csv'), true);
   assert.equal(ARGUMENT_COMMANDS[ID].parse('C:\\Work\\Plan.CSV'), true);
@@ -116,8 +117,8 @@ test('the catalog advertises the revision-table export with bilingual labels', a
   );
   assert.equal(zh[LABEL_KEY], '导出修订表');
   assert.equal(en[LABEL_KEY], 'Export Revision Table');
-  assert.equal(Object.keys(zh).length, 11525);
-  assert.equal(Object.keys(en).length, 11525);
+  assert.equal(Object.keys(zh).length, 11526);
+  assert.equal(Object.keys(en).length, 11526);
 });
 
 test('the Drawing Tables panel wires the revision-table export to the one command funnel', async () => {

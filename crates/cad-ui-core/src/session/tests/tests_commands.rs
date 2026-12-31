@@ -37,6 +37,7 @@ mod bim_r27_arguments;
 mod bim_r2_arguments;
 mod bim_r3_arguments;
 mod bim_r50_arguments;
+mod bim_r52_arguments;
 mod bim_r5_arguments;
 mod bim_r6_arguments;
 mod bim_r7_arguments;

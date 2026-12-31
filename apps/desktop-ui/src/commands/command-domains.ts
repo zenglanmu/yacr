@@ -130,6 +130,8 @@ const BIM_COMMANDS = set([
   'MULLIONH',
   // The round-45 BIM curtain grid command.
   'CURTAINGRID',
+  // The round-52 BIM assembly view command.
+  'ASSEMBLYVIEW',
 ]);
 
 /**

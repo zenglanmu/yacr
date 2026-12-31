@@ -11494,6 +11494,7 @@
   "bim.assembly.members": "{count} 个成员",
   "bim.assembly.rename": "重命名装配",
   "bim.assembly.rename_apply": "确定",
+  "bim.assembly.view": "创建视图",
   "bim.mullion.title": "竖梃",
   "bim.mullion.hint": "输入位置与截面尺寸以创建竖直或水平竖梃。",
   "bim.mullion.x": "X",

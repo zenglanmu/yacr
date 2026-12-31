@@ -25,4 +25,7 @@ pub(super) const ROWS: &[Row] = &[
     // [PANEL <thickness>] [XPOS <x>...] [ZPOS <z>...] [MATERIAL <material...>]
     // [NAME <name...>]`: create one exact curtain-wall grid of mullion solids.
     ("CURTAINGRID", CommandId::CurtainGrid),
+    // `ASSEMBLYVIEW <name...>`: create one named view from a stored assembly
+    // grouping marker.
+    ("ASSEMBLYVIEW", CommandId::AssemblyView),
 ];

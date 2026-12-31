@@ -233,6 +233,7 @@ impl Application {
             | CommandId::Mullion
             | CommandId::MullionH
             | CommandId::CurtainGrid
+            | CommandId::AssemblyView
             | CommandId::KeynoteLeader
             | CommandId::SpotElevation
             | CommandId::KeynoteKey

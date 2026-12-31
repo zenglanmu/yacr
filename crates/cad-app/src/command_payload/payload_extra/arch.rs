@@ -1,6 +1,7 @@
 //! Typed payloads of the architecture commands (`WALL`, `LEVEL`, `GRID`, `ROOM`,
 //! plus the hosted `DOOR`/`WINDOW`/`OPENING` and profile-based `FLOOR`/`ROOF`).
 use super::assembly::{AssemblyDeleteInput, AssemblyInput, AssemblyRenameInput};
+use super::assembly_view::AssemblyViewInput;
 use super::family_type::FamilyTypeInput;
 use super::project_info::ProjectInfoInput;
 use super::{curtaingrid::CurtainGridInput, mullion::MullionInput, mullion_h::MullionHInput};
@@ -179,6 +180,8 @@ pub enum ArchCommand {
     MullionH(MullionHInput),
     /// Round-45 BIM: one exact curtain-wall grid of mullion solids.
     CurtainGrid(CurtainGridInput),
+    /// Round-52 BIM: create one named view from a stored assembly marker.
+    AssemblyView(AssemblyViewInput),
 }
 /// `STAIR <x1> <y1> <x2> <y2> <width> <risers> <riser_height> [name]`.
 #[derive(Debug, Clone, PartialEq)]
@@ -313,7 +316,6 @@ pub struct WallFoundationInput {
     pub height: f64,
     pub name: Option<String>,
 }
-
 /// `PILEFOUNDATION <x> <y> <diameter> <depth> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PileFoundationInput {
@@ -330,7 +332,6 @@ pub struct RebarInput {
     pub diameter: f64,
     pub name: Option<String>,
 }
-
 /// `REBARSET <x1> <y1> <x2> <y2> <bar_length> <diameter> <spacing> [name]`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RebarSetInput {
@@ -341,7 +342,6 @@ pub struct RebarSetInput {
     pub spacing: f64,
     pub name: Option<String>,
 }
-
 /// `MECHANICALEQUIPMENT|PLUMBINGFIXTURE|ELECTRICALEQUIPMENT|LIGHTINGFIXTURE
 /// <x> <y> <width> <depth> <height> [name]`.
 #[derive(Debug, Clone, PartialEq)]

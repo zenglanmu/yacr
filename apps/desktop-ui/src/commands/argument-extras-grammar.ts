@@ -509,6 +509,18 @@ export function isAssemblyDeleteArgument(argument: string): boolean {
 }
 
 /**
+ * `ASSEMBLYVIEW <name...>`: the same name grammar as `ASSEMBLY` (at least
+ * one token; the tokens join with one space and trim to a `1..=64`-character
+ * name without control characters; case and inner spaces preserved, quotes are
+ * ordinary characters; keyword-looking words stay name text). The host owns
+ * the semantic refusals (`assemblyview.name`/`assemblyview.payload`, lookup,
+ * duplicate view and member decode).
+ */
+export function isAssemblyViewArgument(argument: string): boolean {
+  return isAssemblyArgument(argument);
+}
+
+/**
  * `ASSEMBLYLIST`: a no-argument command; only an empty (or whitespace-only)
  * tail is admitted. A non-empty tail is refused locally as
  * `assemblylist.payload`.
