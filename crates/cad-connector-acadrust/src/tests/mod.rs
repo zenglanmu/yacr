@@ -23,6 +23,7 @@ mod dimension;
 mod dxf;
 mod field_expr;
 mod field_nested;
+mod field_nested_export;
 mod fields_export;
 mod fields_static;
 mod format_report;
