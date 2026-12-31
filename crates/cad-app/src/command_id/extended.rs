@@ -232,9 +232,11 @@ pub enum ExtendedCommandId {
     /// `ADDSELECTED`: create a new entity of the single selected entity's type
     /// and general properties at the typed point (`app_drawing::addselected`).
     AddSelected,
-    /// `WBLOCK`: no separate drawing-file writer.
+    /// `WBLOCK`: typed `WBLOCK <block-name> <path.dxf|path.dwg>` writes one
+    /// block definition to a standalone file (`app_wblock`); the bare selector
+    /// keeps the published `wblock.unsupported` refusal.
     WBlock,
-    /// `-WBLOCK`: the command-line spelling of the same refusal.
+    /// `-WBLOCK`: the command-line spelling of the same typed write.
     DashWBlock,
     /// `BSAVE`: no block editor.
     BSave,

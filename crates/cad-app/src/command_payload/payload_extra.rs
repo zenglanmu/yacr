@@ -57,6 +57,7 @@ mod text3d_payload;
 mod ucs;
 mod view_payload;
 mod walk_payload;
+mod wblock;
 mod xclip;
 mod xref_runtime;
 
@@ -96,6 +97,7 @@ pub use text3d_payload::*;
 pub use ucs::{PlanCommand, UcsCommand, UcsIconCommand};
 pub use view_payload::*;
 pub use walk_payload::*;
+pub use wblock::*;
 pub use xclip::*;
 pub use xref_runtime::*;
 

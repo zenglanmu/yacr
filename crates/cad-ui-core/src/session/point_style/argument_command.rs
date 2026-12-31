@@ -221,6 +221,10 @@ impl CadSession {
             // picker's suggested extension) for one interaction; the chosen
             // target's extension is still the authority.
             super::super::commands::EXPORT_SELECTOR => self.export_argument(argument, text),
+            // `WBLOCK <block-name> <path.dxf|path.dwg>` / `-WBLOCK …`: write one
+            // block definition to a standalone file through the connector
+            // export and the host named-file channel (the drawing is untouched).
+            "WBLOCK" | "-WBLOCK" => self.wblock_argument(selector, argument, text),
             // The 2026-11-07 view batch: named views and the camera direction.
             // `-VIEW` normalises to `VIEW` before this dispatch, so it lands on
             // the same arm.

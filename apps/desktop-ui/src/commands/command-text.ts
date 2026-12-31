@@ -218,6 +218,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   DATAEXTRACTION: isDataExtractionPathArgument,
   EXPORTPDF: () => true,
   PUBLISH: () => true,
+  // `WBLOCK`/`-WBLOCK` carry a block name and a destination path: both keep the
+  // typed spelling (the selector stays upper-cased).
+  WBLOCK: () => true,
+  '-WBLOCK': () => true,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,
   LINETYPE: linetypeCreateCarriesDescription,
