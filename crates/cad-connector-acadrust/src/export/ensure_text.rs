@@ -1,4 +1,3 @@
-
 /// Ensure a text style named `name` exists, returning the name to reference and
 /// any conversion reasons.
 ///
@@ -49,7 +48,7 @@ pub(crate) fn ensure_text_style(
     (name.to_string(), Vec::new())
 }
 
-fn linetype_entry(linetype: &DbLineType) -> DxfLineType {
+pub(super) fn linetype_entry(linetype: &DbLineType) -> DxfLineType {
     let mut entry = DxfLineType::new(linetype.name.clone());
     entry.elements = linetype
         .pattern

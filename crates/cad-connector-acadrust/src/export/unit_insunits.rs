@@ -1,4 +1,3 @@
-
 /// DXF `$INSUNITS` code for a source unit, when representable.
 ///
 /// `None` for a unit this build cannot represent (or `DrawingUnits`), so the
@@ -24,11 +23,30 @@ pub(crate) fn write_tables(
     doc: &mut CadDocument,
     database: &DrawingDatabase,
     report: &mut ExportReport,
+    xrefs: &XrefDefinitions,
 ) {
+    // Xref dependency linetypes first: `add_xref_layer` rewrites a layer's
+    // template linetype to `<xref>|<name>` only when that dependent row already
+    // exists in the document.
+    let claimed_linetypes =
+        super::xref_export::write_dependent_linetypes(doc, database, xrefs, report);
+
     // Layers. The document already defines layer "0"; add_or_replace keeps a
     // database layer named "0" from erroring as a duplicate.
     for layer in database.layers() {
         let attributes = database.layer_attributes(layer.id);
+        // An xref-dependent layer owned by a written xref becomes a real
+        // dependent row bound to the xref's BLOCK_RECORD handle.
+        if super::xref_export::write_dependent_layer(
+            doc,
+            database,
+            xrefs,
+            layer,
+            &attributes,
+            report,
+        ) {
+            continue;
+        }
         let mut entry = DxfLayer::new(layer.name.clone());
         write_layer_attributes(&mut entry, &layer.name, &attributes, database, report);
         doc.layers.add_or_replace(entry);
@@ -36,6 +54,9 @@ pub(crate) fn write_tables(
 
     // Linetypes, so an explicit entity linetype name is never dangling.
     for linetype in database.linetypes() {
+        if claimed_linetypes.contains(&linetype.name.trim().to_ascii_lowercase()) {
+            continue;
+        }
         let mut entry = linetype_entry(linetype);
         // Give the entry its handle now, so a DIMSTYLE row can write the
         // DIMLTEX1/DIMLTEX2 handle (groups 346/347) that points at this LTYPE
@@ -383,6 +404,21 @@ fn write_layer_attributes(
     database: &DrawingDatabase,
     report: &mut ExportReport,
 ) {
+    let line_type = exportable_linetype(&attributes.linetype, database, layer_name, report);
+    write_layer_attributes_with(entry, layer_name, attributes, &line_type, report);
+}
+
+/// Copy the non-linetype layer fields with a caller-resolved linetype name.
+///
+/// The xref dependency pass resolves `<xref>|<name>` rows itself, so it must
+/// not run the generic substitution below a second time.
+pub(super) fn write_layer_attributes_with(
+    entry: &mut DxfLayer,
+    layer_name: &str,
+    attributes: &LayerAttributes,
+    line_type: &str,
+    report: &mut ExportReport,
+) {
     entry.flags.off = attributes.off;
     entry.flags.frozen = attributes.frozen;
     entry.flags.frozen_in_new_viewport = attributes.frozen_in_new_viewport;
@@ -401,7 +437,7 @@ fn write_layer_attributes(
         }
     };
 
-    entry.line_type = exportable_linetype(&attributes.linetype, database, layer_name, report);
+    entry.line_type = line_type.to_string();
 
     entry.line_weight = match attributes.lineweight {
         LayerLineWeight::Hundredths(value) => DxfLineWeight::Value(value as i16),

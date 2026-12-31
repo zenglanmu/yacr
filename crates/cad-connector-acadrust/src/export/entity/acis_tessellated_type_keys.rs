@@ -131,34 +131,44 @@ pub(crate) fn emit_inner(
                 return Ok(());
             }
             // An xref-owned block's members are the resolved external drawing,
-            // not host geometry. v1 DXF export cannot write an xref attachment
-            // record or its path, so expanding them would silently flatten the
-            // attachment into ordinary model-space entities with no way back.
-            // Refuse the whole INSERT (never emit its members, never write a
-            // fake empty block) and mark the block as handled so it is not also
-            // reported as an unrelated unreferenced definition.
+            // not host geometry. When the xref definition was written (`xref_
+            // export` registered it in `written_blocks`), this INSERT is written
+            // as one record naming the xref BLOCK_RECORD and the content stays
+            // out of the file. A block without a written definition (a nested
+            // attachment, or a definition refused with a named boundary such as
+            // a missing path) is never flattened into ordinary geometry: the
+            // reference is reported and the members are left unwritten.
             if let Some(reference) = ctx.database.external_reference_for_block(*block) {
-                acc.expanded_blocks.insert(*block);
-                acc.record_dropped_code(
-                    object,
-                    "export.xref_content_dropped",
-                    vec![format!(
-                        "external reference '{}' (raw path '{}', status '{}') is not written: \
-                         the v1 DXF exporter emits no xref attachment record or path, so its \
-                         content cannot be round-tripped and is not flattened into ordinary \
-                         geometry",
-                        reference.name,
-                        reference.raw_path,
-                        reference.status.as_str()
-                    )],
-                );
-                acc.record_clip_dropped(
-                    entity,
-                    ctx,
-                    "the reference is not written (an external reference attachment has no \
-                     output record)",
-                );
-                return Ok(());
+                if !acc.written_blocks.contains_key(block) {
+                    let reason = acc.refused_blocks.get(block).cloned().unwrap_or_else(|| {
+                        format!(
+                            "external reference '{}' (raw path '{}', status '{}') has no written \
+                             host xref BLOCK_RECORD",
+                            reference.name,
+                            reference.raw_path,
+                            reference.status.as_str()
+                        )
+                    });
+                    acc.record_dropped_code(
+                        object,
+                        "export.xref_insert_not_written",
+                        vec![format!(
+                            "the INSERT of external reference '{}' (raw path '{}', status '{}') \
+                             is not written: {reason}; its content is not flattened into ordinary \
+                             geometry",
+                            reference.name,
+                            reference.raw_path,
+                            reference.status.as_str()
+                        )],
+                    );
+                    acc.record_clip_dropped(
+                        entity,
+                        ctx,
+                        "the reference is not written (its external reference definition has no \
+                         host xref record)",
+                    );
+                    return Ok(());
+                }
             }
             // Real `INSERT` + `BLOCK_RECORD` when the reference can be one record.
             let placement = transform.matrix_mul(insert_transform);
@@ -168,6 +178,31 @@ pub(crate) fn emit_inner(
                 super::super::insert::InsertEmission::Written => return Ok(()),
                 super::super::insert::InsertEmission::Explode(reason) => reason,
             };
+            // An xref placement that cannot be one INSERT (mirrored, tilted,
+            // sheared, ...) must never fall through to the explode fallback:
+            // expanding an xref would flatten the attachment into ordinary
+            // geometry. Report the placement loss and leave the members out.
+            if let Some(reference) = ctx.database.external_reference_for_block(*block) {
+                // The source does reference the xref: this is not the
+                // "definition without any placement" boundary.
+                acc.xref_inserted_blocks.insert(*block);
+                acc.record_dropped_code(
+                    object,
+                    "export.xref_insert_not_representable",
+                    vec![format!(
+                        "the INSERT of external reference '{}' is not written: {reason}; the \
+                         xref content is not expanded (an attachment record must not be \
+                         flattened into host geometry)",
+                        reference.name
+                    )],
+                );
+                acc.record_clip_dropped(
+                    entity,
+                    ctx,
+                    "the reference is not written (its placement has no INSERT record)",
+                );
+                return Ok(());
+            }
             // Declared fallback: this reference genuinely cannot be one `INSERT`,
             // so its members are expanded in place and the reason is recorded.
             // Its concrete ATTRIB values have no place to attach once the

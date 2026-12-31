@@ -60,7 +60,13 @@ pub fn export_with_constraints(
     write_linetype_scale(&mut doc, request.database, &mut report);
     write_header_points(&mut doc, request.database, &mut report);
     write_scale_list(&mut doc, request.database, &mut report);
-    tables::write_tables(&mut doc, request.database, &mut report);
+    // Xref attachments are written as real xref BLOCK_RECORDs first, so the
+    // table pass can create `<xref>|<name>` dependent rows through
+    // `add_xref_linetype`/`add_xref_layer` and a placement INSERT finds the
+    // definition already registered. Xref content is never expanded.
+    let mut acc = ExportAccumulator::new();
+    let xrefs = xref_export::write_xref_definitions(&mut doc, request.database, &mut acc);
+    tables::write_tables(&mut doc, request.database, &mut report, &xrefs);
     // Every stored MLEADERSTYLE row is written before entities, so a style no
     // MULTILEADER references still survives SAVE → OPEN. The entity pass then
     // updates only the creation-read values of the record it names.
@@ -104,8 +110,6 @@ pub fn export_with_constraints(
         acis_version: request.acis_version,
         dxf_target: request.dxf_target,
     };
-    let mut acc = ExportAccumulator::new();
-
     // Model-space entities, emitted in draw order.
     let mut model: Vec<&DbEntity> = request
         .database
@@ -143,31 +147,15 @@ pub fn export_with_constraints(
     // Block definitions not reached by any written block reference are reported,
     // so a block's content is never silently missing from the output. Definitions
     // that were written as `BLOCK_RECORD`s, or that were reached and exploded,
-    // are handled. Xref-owned definitions are a separate case: their members are
-    // an external drawing, and an INSERT of one is already refused with
-    // `export.xref_content_dropped` (and marked expanded). A definition with no
-    // INSERT still must not be called a generic unreferenced block, because the
-    // reason it is not written is that v1 cannot emit an xref record/path at all.
+    // are handled. Xref blocks (written or refused, see `xref_export`) and the
+    // block definitions owned by an xref (`<xref>$0$...`) are not generic
+    // unreferenced host blocks: they are the attachment record or its content.
     for block in request.database.blocks() {
         if acc.written_blocks.contains_key(&block.id)
             || acc.expanded_blocks.contains(&block.id)
             || acc.refused_blocks.contains_key(&block.id)
+            || xrefs.is_xref_related(block.id)
         {
-            continue;
-        }
-        if let Some(reference) = request.database.external_reference_for_block(block.id) {
-            acc.record_dropped_code(
-                None,
-                "export.xref_definition_not_written",
-                vec![format!(
-                    "external reference '{}' (raw path '{}', status '{}') block {:?} is not \
-                     written: the v1 DXF exporter emits no xref attachment record or path",
-                    reference.name,
-                    reference.raw_path,
-                    reference.status.as_str(),
-                    block.id
-                )],
-            );
             continue;
         }
         acc.record(
@@ -178,6 +166,22 @@ pub fn export_with_constraints(
                 block.id
             )]),
         );
+    }
+
+    // A written xref definition without a placement INSERT is an attachment
+    // with no reference in the drawing; say so instead of reporting success.
+    for xref in xrefs.written() {
+        if !acc.xref_inserted_blocks.contains(&xref.block) {
+            acc.record_dropped_code(
+                None,
+                "export.xref_insert_missing",
+                vec![format!(
+                    "external reference '{}' block {:?} is written as an xref BLOCK_RECORD, but \
+                     no written INSERT references it; the attachment definition has no placement",
+                    xref.name, xref.block
+                )],
+            );
+        }
     }
 
     report.entries.extend(acc.entries);
