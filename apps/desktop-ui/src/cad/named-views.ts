@@ -151,6 +151,7 @@ export function namedViewActionDisabledReason(
     readonly selection: NamedViewSelection;
     readonly hasDocument: boolean;
     readonly busy: boolean;
+    readonly loading?: boolean;
   },
 ): string | null {
   if (action === 'updateLayers') return 'named_views.pending.update_layers';
@@ -158,7 +159,9 @@ export function namedViewActionDisabledReason(
   if (action === 'apply') return 'named_views.pending.apply';
   if (action === 'help') return 'named_views.pending.help';
   if (input.busy) return 'named_views.pending.busy';
-  if (!input.hasDocument) return 'named_views.no_document';
+  if (!input.hasDocument) {
+    return input.loading === true ? 'field.loading' : 'named_views.no_document';
+  }
   if (action === 'newView') return null;
   if (input.selection.kind !== 'view') {
     return action === 'setCurrent'

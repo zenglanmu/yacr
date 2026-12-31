@@ -51,6 +51,7 @@ import type {
   NewViewTabId,
 } from '../cad/named-views.ts';
 import { useNamedViewActionController } from '../cad/use-named-view-actions.ts';
+import type { NamedViewActionController } from '../cad/use-named-view-actions.ts';
 import './named-views.css';
 
 export interface NamedViewsDialogProps {
@@ -126,7 +127,8 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
   const shell = useShell();
   const views = viewsOf(shell.status);
   const activeSpace = activeSpaceOf(shell.status);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const loading = shell.status?.loading === true;
+  const hasDocument = Boolean(shell.status?.documentLabel) && !loading;
   const controller = useNamedViewActionController();
   const [selection, setSelection] = useState<NamedViewSelection>({ kind: 'current' });
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -139,7 +141,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
   const tree = namedViewTree(views);
   const selectedView = namedViewSelected(views, selection);
   const actions = namedViewActions({ selection, hasDocument, busy });
-  const actionInput = { selection, hasDocument, busy };
+  const actionInput = { selection, hasDocument, busy, loading };
   const failure = outcome !== null && outcome.phase === 'failed' ? outcome.failure : null;
   const errorText = failureText(failure, t);
   const notice = outcome !== null && outcome.phase === 'succeeded'
@@ -187,6 +189,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
         if (event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
+        if (busy) return;
         onClose();
         return;
       }
@@ -194,7 +197,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [newOpen, onClose]);
+  }, [newOpen, onClose, busy]);
 
   function actionReason(action: NamedViewActionId): string | undefined {
     const key = namedViewActionDisabledReason(action, actionInput);
@@ -228,11 +231,16 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
     setConfirmDelete(selection.name);
   }
 
+  function requestClose(): void {
+    if (busy) return;
+    onClose();
+  }
+
   return createPortal(
     <>
       <div
         className="named-views__backdrop"
-        onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+        onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
       >
         <div
           ref={dialogRef}
@@ -240,12 +248,21 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="named-views-title"
+          aria-busy={busy || undefined}
+          aria-hidden={newOpen || undefined}
           tabIndex={-1}
           data-testid="named-views"
         >
           <header className="named-views__head">
             <h2 id="named-views-title"><Icon name="view" size={15} />{t('named_views.title')}</h2>
-            <IconButton icon="close" size="xs" label={t('dialog.options.close')} onClick={onClose} />
+            <IconButton
+              icon="close"
+              size="xs"
+              label={t('dialog.options.close')}
+              title={busy ? t('named_views.pending.busy') : t('dialog.options.close')}
+              disabled={busy}
+              onClick={requestClose}
+            />
           </header>
           <div className="named-views__form">
             <div className="named-views__body">
@@ -257,7 +274,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
               </p>
               {!hasDocument ? (
                 <p className="named-views__pending-note" data-pending="true">
-                  {t('named_views.no_document')}
+                  {t(loading ? 'field.loading' : 'named_views.no_document')}
                 </p>
               ) : null}
               <div className="named-views__top">
@@ -368,7 +385,10 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                     iconSize={13}
                     disabled={!actions.newView}
                     title={actionReason('newView')}
-                    onClick={() => setNewOpen(true)}
+                    onClick={() => {
+                      controller.clearOutcome();
+                      setNewOpen(true);
+                    }}
                   >
                     {t('named_views.new')}
                   </Button>
@@ -417,11 +437,17 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
                     icon="trash"
                     iconSize={13}
                     disabled={busy}
+                    title={busy ? t('named_views.pending.busy') : undefined}
                     onClick={deleteSelected}
                   >
                     {t('named_views.delete')}
                   </Button>
-                  <Button size="xs" disabled={busy} onClick={() => setConfirmDelete(null)}>
+                  <Button
+                    size="xs"
+                    disabled={busy}
+                    title={busy ? t('named_views.pending.busy') : undefined}
+                    onClick={() => setConfirmDelete(null)}
+                  >
                     {t('dialog.options.cancel')}
                   </Button>
                 </div>
@@ -435,8 +461,21 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
             </div>
             <footer className="named-views__footer">
               <span className="named-views__spacer" />
-              <Button variant="solid" onClick={onClose}>{t('dialog.options.ok')}</Button>
-              <Button onClick={onClose}>{t('dialog.options.cancel')}</Button>
+              <Button
+                variant="solid"
+                disabled={busy}
+                title={busy ? t('named_views.pending.busy') : undefined}
+                onClick={requestClose}
+              >
+                {t('dialog.options.ok')}
+              </Button>
+              <Button
+                disabled={busy}
+                title={busy ? t('named_views.pending.busy') : undefined}
+                onClick={requestClose}
+              >
+                {t('dialog.options.cancel')}
+              </Button>
               <Button
                 disabled
                 data-pending="true"
@@ -463,7 +502,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
           </div>
         </div>
       </div>
-      {newOpen ? <NewViewDialog onClose={() => setNewOpen(false)} /> : null}
+      {newOpen ? <NewViewDialog controller={controller} onClose={() => setNewOpen(false)} /> : null}
     </>,
     document.body,
   );
@@ -471,6 +510,7 @@ export function NamedViewsDialog({ onClose }: NamedViewsDialogProps) {
 
 export interface NewViewDialogProps {
   readonly onClose: () => void;
+  readonly controller: NamedViewActionController;
 }
 
 /**
@@ -482,15 +522,15 @@ export interface NewViewDialogProps {
  * manager list refreshes from `cad_status.views[]`. Cancel closes the shell;
  * Help is disabled with a pending reason.
  */
-export function NewViewDialog({ onClose }: NewViewDialogProps) {
+export function NewViewDialog({ onClose, controller }: NewViewDialogProps) {
   const { t } = useI18n();
   const shell = useShell();
-  const controller = useNamedViewActionController();
   const [name, setName] = useState('');
   const [tab, setTab] = useState<NewViewTabId>('view');
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
-  const hasDocument = Boolean(shell.status?.documentLabel) && !shell.status?.loading;
+  const loading = shell.status?.loading === true;
+  const hasDocument = Boolean(shell.status?.documentLabel) && !loading;
   const busy = controller.busy;
   const nameErrorKey = namedViewNameErrorKey(name);
   const outcome = controller.outcome;
@@ -511,6 +551,7 @@ export function NewViewDialog({ onClose }: NewViewDialogProps) {
         if (event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
+        if (busy) return;
         onClose();
         return;
       }
@@ -518,7 +559,7 @@ export function NewViewDialog({ onClose }: NewViewDialogProps) {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [busy, onClose]);
 
   useEffect(() => {
     if (outcome !== null && outcome.phase === 'succeeded' && outcome.action === 'save') {
@@ -540,13 +581,23 @@ export function NewViewDialog({ onClose }: NewViewDialogProps) {
     controller.submit('save', name);
   }
 
+  function requestClose(): void {
+    if (busy) return;
+    onClose();
+  }
+
   const failure = outcome !== null && outcome.phase === 'failed' ? outcome.failure : null;
   const errorText = failureText(failure, t);
+  const okDisabledReason = !hasDocument
+    ? t(loading ? 'field.loading' : 'named_views.no_document')
+    : busy
+      ? t('named_views.pending.busy')
+      : nameErrorKey === null ? undefined : t(nameErrorKey);
 
   return createPortal(
     <div
       className="named-views__new-backdrop"
-      onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}
+      onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}
     >
       <div
         ref={dialogRef}
@@ -554,17 +605,30 @@ export function NewViewDialog({ onClose }: NewViewDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-view-title"
+        aria-busy={busy || undefined}
         tabIndex={-1}
         data-testid="new-view-dialog"
       >
         <header className="named-views__head">
           <h2 id="new-view-title"><Icon name="view" size={15} />{t('new_view.title')}</h2>
-          <IconButton icon="close" size="xs" label={t('dialog.options.cancel')} onClick={onClose} />
+          <IconButton
+            icon="close"
+            size="xs"
+            label={t('dialog.options.cancel')}
+            title={busy ? t('named_views.pending.busy') : t('dialog.options.cancel')}
+            disabled={busy}
+            onClick={requestClose}
+          />
         </header>
         <div className="named-views__new-body">
           <p id="new-view-pending" className="named-views__pending-note" data-pending="true">
             {t('new_view.pending')}
           </p>
+          {!hasDocument ? (
+            <p className="named-views__pending-note" data-pending="true">
+              {t(loading ? 'field.loading' : 'named_views.no_document')}
+            </p>
+          ) : null}
           <label className="named-views__new-field" htmlFor="new-view-name">
             <span>{t('new_view.name_label')}</span>
             <input
@@ -576,15 +640,20 @@ export function NewViewDialog({ onClose }: NewViewDialogProps) {
               spellCheck={false}
               disabled={busy}
               aria-invalid={(name.length > 0 && nameErrorKey !== null) || undefined}
+              aria-describedby={
+                name.length > 0 && nameErrorKey !== null
+                  ? 'new-view-name-note new-view-name-error'
+                  : 'new-view-name-note'
+              }
               onChange={event => {
                 setName(event.target.value);
                 controller.clearOutcome();
               }}
             />
           </label>
-          <p className="named-views__field-note">{t('new_view.name_note')}</p>
+          <p id="new-view-name-note" className="named-views__field-note">{t('new_view.name_note')}</p>
           {name.length > 0 && nameErrorKey !== null ? (
-            <p className="named-views__error" role="alert">{t(nameErrorKey)}</p>
+            <p id="new-view-name-error" className="named-views__error" role="alert">{t(nameErrorKey)}</p>
           ) : null}
           {errorText !== null ? (
             <p className="named-views__error" role="alert">{errorText}</p>
@@ -794,16 +863,18 @@ export function NewViewDialog({ onClose }: NewViewDialogProps) {
           <Button
             variant="solid"
             disabled={busy || !hasDocument || nameErrorKey !== null}
-            title={!hasDocument
-              ? t('named_views.no_document')
-              : busy
-                ? t('named_views.pending.busy')
-                : nameErrorKey === null ? undefined : t(nameErrorKey)}
+            title={okDisabledReason}
             onClick={submitNew}
           >
             {t('dialog.options.ok')}
           </Button>
-          <Button onClick={onClose}>{t('dialog.options.cancel')}</Button>
+          <Button
+            disabled={busy}
+            title={busy ? t('named_views.pending.busy') : undefined}
+            onClick={requestClose}
+          >
+            {t('dialog.options.cancel')}
+          </Button>
           <Button
             disabled
             data-pending="true"
