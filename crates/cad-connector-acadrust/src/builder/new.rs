@@ -119,6 +119,7 @@ impl<'a> ImporterBuilder<'a> {
         self.read_mleader_styles()?;
         self.read_layouts()?;
         self.read_plot_settings()?;
+        self.read_layer_states()?;
         self.read_annotation_scales()?;
         self.read_views()?;
         self.read_blocks()?;
@@ -366,6 +367,26 @@ impl<'a> ImporterBuilder<'a> {
         // Splices allocate after every source layer; the source ids are exactly
         // the table positions, so the count is the first free id.
         self.next_layer = self.acad.layers.iter().count() as u128;
+        Ok(())
+    }
+
+    /// Read the drawing's named layer states (`ACAD_LAYERSTATES` dictionary)
+    /// into the database's bounded `DocumentLayerStates` block.
+    ///
+    /// A state whose row/property this build cannot express is skipped with a
+    /// named `import.layer_state_*` diagnostic (never repaired, truncated or
+    /// approximated); the findings are carried on the import report, so a
+    /// skipped state makes the import `Partial`.
+    pub(crate) fn read_layer_states(&mut self) -> CadResult<()> {
+        let imported = read_layer_states(self.acad, &self.layer_ids);
+        for finding in &imported.unsupported {
+            self.diagnostics.push(Diagnostic {
+                object: None,
+                code: finding.code.into(),
+                message: finding.detail.clone(),
+            });
+        }
+        self.builder.set_layer_states(imported.states)?;
         Ok(())
     }
 

@@ -256,6 +256,22 @@ impl DrawingDatabase {
     pub fn layer_states(&self) -> &DocumentLayerStates {
         &self.layer_states
     }
+
+    /// A copy of this database carrying `states` as its named layer-state seed.
+    ///
+    /// The live session owns the named layer-state store while a document is
+    /// open; the drawing itself keeps only the archive/import seed. DXF/DWG
+    /// export hands the exporter a copy carrying the session's live store so a
+    /// state saved or imported in this session reaches the output's
+    /// `ACAD_LAYERSTATES` dictionary (an empty store is the default and writes
+    /// nothing). Every state is validated before the copy is made; nothing is
+    /// repaired or clamped.
+    pub fn with_layer_states(&self, states: DocumentLayerStates) -> CadResult<Self> {
+        states.validate()?;
+        let mut copy = self.clone();
+        copy.layer_states = states;
+        Ok(copy)
+    }
 }
 
 impl DrawingDatabaseBuilder {
