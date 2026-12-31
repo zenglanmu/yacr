@@ -185,6 +185,9 @@ pub const fn table_entry(kind: TableKind) -> &'static str {
         TableKind::Fields => "tables/fields.json",
         TableKind::DrawingRevisions => "tables/drawing-revisions.json",
         TableKind::DrawingViewRotations => "tables/drawing-view-rotations.json",
+        // Model-document source-view records (minor 127). Written only when at
+        // least one active VIEWBASE/VIEWPROJ record exists.
+        TableKind::DrawingViewRecords => "tables/drawing-view-records.json",
         // Document-level rebar cover settings (minor 102).
         TableKind::RebarCover => "tables/rebar-cover.json",
         // Document-level project phase settings (minor 103).

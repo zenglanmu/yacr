@@ -464,6 +464,13 @@ pub enum CommandPayload {
     /// untransformed fit); `HIDDEN` adds visible + hidden-line layers for the
     /// five orthographic directions only.
     DrawingView(crate::DrawingViewInput),
+    /// `VIEWBASE <direction> [SCALE <factor>] [HIDDEN]`: one recorded base view
+    /// of the selected exact model sources (`VIEW_BASE_<n>` copy layer + paper
+    /// viewport + label; `.ymodel` `tables/drawing-view-records.json`).
+    ViewBase(crate::ViewBaseInput),
+    /// `VIEWPROJ <direction> [SCALE <factor>] [HIDDEN]`: one recorded projected
+    /// view re-derived from the parent view's recorded source entities.
+    ViewProjection(crate::ViewProjInput),
     Make2D(crate::Make2DInput),
     /// `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>] [VIEWSCALE <factor>]`
     /// `[PATTERN ANSI31|ANSI32|ANSI37]`: one flat section view with an optional

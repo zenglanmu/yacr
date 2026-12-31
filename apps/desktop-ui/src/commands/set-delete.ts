@@ -357,6 +357,65 @@ export function isDrawViewArgument(argument: string): boolean {
   return true;
 }
 
+const SOURCE_VIEW_DIRECTIONS: readonly string[] = [
+  'FRONT',
+  'BACK',
+  'LEFT',
+  'RIGHT',
+  'TOP',
+  'BOTTOM',
+  'ISO',
+  'DIMETRIC',
+  'TRIMETRIC',
+];
+
+function isSourceViewArgument(argument: string, directions: readonly string[]): boolean {
+  const parts = tokens(argument);
+  if (parts.length === 0) return false;
+  if (!directions.includes(parts[0].toUpperCase())) return false;
+  let seenScale = false;
+  let seenHidden = false;
+  for (let index = 1; index < parts.length; ) {
+    const keyword = parts[index].toUpperCase();
+    if (keyword === 'HIDDEN') {
+      if (seenHidden) return false;
+      seenHidden = true;
+      index += 1;
+      continue;
+    }
+    if (index + 1 >= parts.length) return false;
+    const valueText = parts[index + 1];
+    if (keyword !== 'SCALE' || seenScale || !isFiniteDecimal(valueText)) return false;
+    seenScale = true;
+    const scale = Number(valueText);
+    if (!(scale > 0 && scale <= 1000)) return false;
+    index += 2;
+  }
+  return true;
+}
+
+/**
+ * `VIEWBASE <DIRECTION> [SCALE <factor>] [HIDDEN]`: one of the nine source-view
+ * directions (`FRONT|BACK|LEFT|RIGHT|TOP|BOTTOM|ISO|DIMETRIC|TRIMETRIC`),
+ * optional finite `SCALE` in `(0, 1000]` and an optional standalone `HIDDEN`
+ * token, each at most once in any order. The host owns the selection, layout,
+ * exact-body and budget refusals. Mirrors
+ * `drawtitle_argument_drawdim.rs::parse_source_view_argument`.
+ */
+export function isViewBaseArgument(argument: string): boolean {
+  return isSourceViewArgument(argument, SOURCE_VIEW_DIRECTIONS);
+}
+
+/**
+ * `VIEWPROJ <DIRECTION> [SCALE <factor>] [HIDDEN]`: the same direction/scale/
+ * hidden grammar as `VIEWBASE`; the host owns the parent-view, source and
+ * budget refusals. Mirrors
+ * `drawtitle_argument_drawdim.rs::parse_source_view_argument`.
+ */
+export function isViewProjArgument(argument: string): boolean {
+  return isSourceViewArgument(argument, SOURCE_VIEW_DIRECTIONS);
+}
+
 /**
  * `SECTIONVIEW x1 y1 x2 y2 [ANGLE <deg>] [SCALE <factor>]
  * [VIEWSCALE <factor>] [PATTERN ANSI31|ANSI32|ANSI37]`: four finite model

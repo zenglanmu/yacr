@@ -67,8 +67,16 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed, StoreError> {
         resource_names,
         resource_sources,
     };
+    // Persisted model-document source-view records are the newest tier (128):
+    // a pre-127 reader does not model `tables/drawing-view-records.json` and
+    // would silently drop the `VIEWBASE`/`VIEWPROJ` records. Refuse instead
+    // (ADR-0037 D11/D13).
+    super::drawing_view_records_gate::reject_view_records_below_minor(
+        manifest.format.minor,
+        &snapshot,
+    )?;
     // The dimension line decorations (`jog`/`breaks` on a `cad:Dimension`
-    // payload) are the newest tier (127): a pre-127 reader refuses the unknown
+    // payload) are the next tier (127): a pre-127 reader refuses the unknown
     // keys and would drop the jog symbol / break gaps if kept. Refuse first so
     // any pre-127 archive carrying either key reports the minor-127 tier.
     super::dimension_jog_break_gate::reject_dimension_jog_break_below_minor(

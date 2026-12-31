@@ -324,6 +324,21 @@ pub struct Application {
     /// for that layer.
     pub(crate) drawing_view_rotations:
         BTreeMap<(DocumentId, cad_domain::LayoutId, cad_domain::LayerId), (f64, (f64, f64))>,
+    /// In-session model-document source-view records (`VIEWBASE`/`VIEWPROJ`)
+    /// keyed by `(document, layout, visible copy layer)`: the recorded
+    /// direction, scale, hidden flag, source entity ids, parent view layer and
+    /// the own hidden copy layer. `VIEWPROJ` reads the parent's recorded
+    /// sources and `VIEWUPDATE` rebuilds every record from the sources' current
+    /// geometry. The records are saved in `tables/drawing-view-records.json`
+    /// (`.ymodel` minor 127) for the current document and restored on archive
+    /// install; they are cleared when the document is replaced or closed. A
+    /// record whose copy layer no longer exists is stale session state: ignored
+    /// by the commands and filtered out of saves until a redo restores the
+    /// layer.
+    pub(crate) drawing_view_records: BTreeMap<
+        (DocumentId, cad_domain::LayoutId, cad_domain::LayerId),
+        crate::app_drawing_viewbase::SourceViewRecord,
+    >,
     /// Bytes of the last successful typed `WBLOCK` export, awaiting the
     /// session's host named-file write. Transient handoff, never persisted and
     /// cleared at the start of every WBLOCK command and when taken.

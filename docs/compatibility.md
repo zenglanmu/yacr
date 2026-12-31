@@ -3105,19 +3105,19 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `SUNPROPERTIESCLOSE` | **部分实现（具名拒绝）**：`sunpropertiesclose.unsupported: no sun/sky lighting model` | 不写库/不升修订/不入历史 |
 | `-SHADEMODE` | **部分实现（具名拒绝）**：`-shademode.unsupported: no 3D shaded display mode; VSCURRENT owns the 2D display token` | 不写库/不升修订/不入历史 |
 | `SHADEMODE` | **部分实现（具名拒绝）**：`shademode.unsupported: no 3D shaded display mode; VSCURRENT owns the 2D display token` | 不写库/不升修订/不入历史 |
-| `VIEWBASE` | **部分实现（具名拒绝）**：`viewbase.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
+| `VIEWBASE` | **部分实现（有界记录基础视图）**：`VIEWBASE <FRONT\|BACK\|LEFT\|RIGHT\|TOP\|BOTTOM\|ISO\|DIMETRIC\|TRIMETRIC> [SCALE <factor>] [HIDDEN]`，从选中精确实体/曲线在活动图纸写 `VIEW_BASE_<n>`（`HIDDEN` 另有 `DASHED` 隐藏层）派生行 + paper viewport + 标签；一条事务/一步撤销；记录存 `tables/drawing-view-records.json`（minor 127）；源须精确 B-rep/可投影曲线，最多 64 源/5000 行/4 视图/5 视口，非 source-view 布局/预算按名拒绝零写入；静态（`VIEWUPDATE` 才重建）；`VIEWDETAIL`/`VIEWSECTION` 仍具名拒绝 | 有界写库/升修订/入历史（成功时） |
 | `VIEWCOMPONENT` | **部分实现（具名拒绝）**：`viewcomponent.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWDETAIL` | **部分实现（具名拒绝）**：`viewdetail.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWDETAILSTYLE` | **部分实现（具名拒绝）**：`viewdetailstyle.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWEDIT` | **部分实现（具名拒绝）**：`viewedit.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
-| `VIEWPROJ` | **部分实现（具名拒绝）**：`viewproj.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
+| `VIEWPROJ` | **部分实现（有界记录投影视图）**：`VIEWPROJ <DIRECTION> [SCALE <factor>] [HIDDEN]`，从选中视图层（或唯一记录视图）的**记录源实体**按新方向重投影为 `VIEW_PROJ_<n>` + viewport + 标签，记录父视图层；`viewproj.parent`/`viewproj.source`/布局上限/预算按名拒绝零写入；一条事务/一步撤销 | 有界写库/升修订/入历史（成功时） |
 | `VIEWSECTION` | **部分实现（具名拒绝）**：`viewsection.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWSECTIONSTYLE` | **部分实现（具名拒绝）**：`viewsectionstyle.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWSETPROJ` | **部分实现（具名拒绝）**：`viewsetproj.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWSKETCHCLOSE` | **部分实现（具名拒绝）**：`viewsketchclose.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWSTD` | **部分实现（具名拒绝）**：`viewstd.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
 | `VIEWSYMBOLSKETCH` | **部分实现（具名拒绝）**：`viewsymbolsketch.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
-| `VIEWUPDATE` | **部分实现（具名拒绝）**：`viewupdate.unsupported: no 3D model-to-drawing base/detail/section view model` | 不写库/不升修订/不入历史 |
+| `VIEWUPDATE` | **部分实现（有界重建）**：payload-free，按记录源实体当前精确几何/HLR 重建每条记录视图的派生行（替换复制层既有派生实体，保留层/视口/标签/布局与视图层 id）；一条事务/一步撤销；源缺失/非精确/图层缺失按名诊断跳过，预算超限按名拒绝零写入不截断，无记录 `viewupdate.no_views` 空操作；不自动触发 | 有界写库/升修订/入历史（成功重建时）；跳过/空操作不写 |
 | `SHARE` | **部分实现（具名拒绝）**：`share.unsupported: no Autodesk cloud sharing/view model` | 不写库/不升修订/不入历史 |
 | `SHAREDVIEWS` | **部分实现（具名拒绝）**：`sharedviews.unsupported: no Autodesk cloud sharing/view model` | 不写库/不升修订/不入历史 |
 | `SHAREDVIEWSCLOSE` | **部分实现（具名拒绝）**：`sharedviewsclose.unsupported: no Autodesk cloud sharing/view model` | 不写库/不升修订/不入历史 |

@@ -1,11 +1,13 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (301 rows:
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (298 rows:
 //! the numbered batches minus the names that graduated to real commands:
 //! the four in-place refedit names, the three Parameter Manager names, `XCLIP`,
 //! `XEDGES`, the seven ADR-0056 action-recorder names, `MATERIALS`,
 //! `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `DATAEXTRACTION`, the graduated
 //! `MATBROWSEROPEN` and `MATEDITOROPEN` report commands, `INTERFERE` (now the
 //! real pairwise interference command), `GEOGRAPHICLOCATION` (now the bounded
-//! stored-record report/SET/RESET command) and the earlier wave graduations).
+//! stored-record report/SET/RESET command), `VIEWBASE`/`VIEWPROJ`/`VIEWUPDATE`
+//! (now the bounded model-document source views) and the earlier wave
+//! graduations).
 //!
 //! Kept in a sibling table (not `COMMAND_TABLE`) so `commands.rs` stays inside
 //! the 1000-line code gate. `normalize_command`, `canonical_command_name`,
@@ -253,19 +255,16 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("SUNPROPERTIESCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Sunpropertiesclose))),
     ("-SHADEMODE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::DashShademode))),
     ("SHADEMODE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Shademode))),
-    ("VIEWBASE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewbase))),
     ("VIEWCOMPONENT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewcomponent))),
     ("VIEWDETAIL", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewdetail))),
     ("VIEWDETAILSTYLE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewdetailstyle))),
     ("VIEWEDIT", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewedit))),
-    ("VIEWPROJ", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewproj))),
     ("VIEWSECTION", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsection))),
     ("VIEWSECTIONSTYLE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsectionstyle))),
     ("VIEWSETPROJ", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsetproj))),
     ("VIEWSKETCHCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsketchclose))),
     ("VIEWSTD", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewstd))),
     ("VIEWSYMBOLSKETCH", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewsymbolsketch))),
-    ("VIEWUPDATE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Viewupdate))),
     ("SHARE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Share))),
     ("SHAREDVIEWS", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Sharedviews))),
     ("SHAREDVIEWSCLOSE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Sharedviewsclose))),

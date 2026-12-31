@@ -153,6 +153,7 @@ mod ucs_arguments;
 mod utility_arguments;
 mod view_arguments;
 mod view_status;
+mod viewbase_arguments;
 mod vocabulary_control;
 mod vplayer_overrides_setting;
 mod wblock;

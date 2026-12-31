@@ -258,6 +258,9 @@ impl Application {
             | CommandId::FeatureDelete
             | CommandId::FeatureReorder
             | CommandId::DrawView
+            | CommandId::ViewBase
+            | CommandId::ViewProjection
+            | CommandId::ViewUpdate
             | CommandId::SectionView
             | CommandId::DetailView
             | CommandId::DrawNote

@@ -232,6 +232,13 @@ pub enum TableKind {
     /// Host/session metadata written only when the document has at least one
     /// record; contributes the minor-99 tier.
     DrawingViewRotations,
+    /// Persisted model-document source-view records
+    /// (`tables/drawing-view-records.json`): one row per `VIEWBASE`/`VIEWPROJ`
+    /// view with its layout, visible/hidden copy layers, projection direction,
+    /// scale, hidden flag, source entity ids and parent view layer. Host/session
+    /// metadata written only when the document has at least one active record;
+    /// contributes the minor-127 tier.
+    DrawingViewRecords,
     /// Document-level rebar cover settings (`tables/rebar-cover.json`): one
     /// singleton row `{ distance, name }` holding the default concrete cover
     /// thickness and name. Document content like [`TableKind::Sections`];

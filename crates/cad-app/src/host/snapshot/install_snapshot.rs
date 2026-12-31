@@ -45,6 +45,12 @@ impl HostController {
                 }
                 None => Vec::new(),
             };
+        let loaded_view_records = match snapshot.tables.get(cad_db::TableKind::DrawingViewRecords) {
+            Some(rows) => crate::app_drawing_viewbase::rows_from_json(rows).map_err(|error| {
+                CadError::Unsupported(format!("viewbase.view_record_row: {error}"))
+            })?,
+            None => Vec::new(),
+        };
         // The constrained geometry is ordinary element rows; decode the relation
         // table and validate/re-solve it against the loaded drawing before the
         // session is rebuilt. A conflicting or orphaned graph refuses the open
@@ -380,6 +386,11 @@ impl HostController {
             self.application
                 .drawing_view_rotations
                 .insert((self.document_id, layout, layer), rotation);
+        }
+        for (layout, layer, record) in loaded_view_records {
+            self.application
+                .drawing_view_records
+                .insert((self.document_id, layout, layer), record);
         }
         self.session.constraint_relations = loaded_relations;
         self.session.assembly_mates = loaded_mates;

@@ -528,6 +528,15 @@ pub(crate) const FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT: u32 = 126;
 /// archive carrying either key and the writer stamps any document carrying one
 /// at 127.
 pub(crate) const FORMAT_MINOR_DIMENSION_JOG_BREAK: u32 = 127;
+/// Persisted model-document source-view records
+/// (`tables/drawing-view-records.json`, minor 128): one row per recorded
+/// `VIEWBASE`/`VIEWPROJ` view with its layout, visible/hidden copy layers,
+/// projection direction, scale, hidden flag, source entity ids and parent view
+/// layer. The writer emits the table only for a non-empty active record set, so
+/// a document without source views keeps its lower minor. A pre-128 reader does
+/// not model the table and would silently drop the records, so the read gate
+/// refuses a lower-minor archive carrying the table.
+pub(crate) const FORMAT_MINOR_DRAWING_VIEW_RECORDS: u32 = 128;
 /// Per-target feature rollback markers (minor 52).
 pub(crate) const FORMAT_MINOR_FEATURE_ROLLBACK_MULTI: u32 = 52;
 const _: () = assert!(FORMAT_MINOR_MATERIAL_TEXTURES + 1 == FORMAT_MINOR_CAST_SHADOWS);
@@ -633,6 +642,7 @@ const _: () =
     assert!(FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT == FORMAT_MINOR_FIELD_NESTED_CHILDREN + 1);
 const _: () =
     assert!(FORMAT_MINOR_DIMENSION_JOG_BREAK == FORMAT_MINOR_DIMENSION_TEXT_FORMAT_LAYOUT + 1);
+const _: () = assert!(FORMAT_MINOR_DRAWING_VIEW_RECORDS == FORMAT_MINOR_DIMENSION_JOG_BREAK + 1);
 const _: () = assert!(FORMAT_MINOR_BOM_TEMPLATES + 1 == FORMAT_MINOR_MATERIAL_TEXTURES);
 const _: () = assert!(FORMAT_MINOR_DRAWING_BOM + 1 == FORMAT_MINOR_DRAWING_BOM_TEMPLATE);
 const _: () = assert!(FORMAT_MINOR_FEATURE_HISTORY + 1 == FORMAT_MINOR_DRAWING_BOM);
@@ -678,16 +688,23 @@ const _: () = assert!(FORMAT_MINOR_PLAIN + 1 == FORMAT_MINOR_RESOURCES);
 /// tier here is about archive entries and the header flag, both of which the
 /// store already models.
 pub(crate) fn document_minor(snapshot: &DocumentSnapshot) -> u32 {
+    // Persisted model-document source-view records are the newest tier (128):
+    // a pre-127 reader does not model `tables/drawing-view-records.json` and
+    // would drop the recorded views, so any document carrying the table is
+    // stamped here. A document without source views omits the table and keeps
+    // its lower minor.
+    if snapshot.has_drawing_view_records() {
+        return FORMAT_MINOR_DRAWING_VIEW_RECORDS;
+    }
     // The `DIMJOGLINE` jog / `DIMBREAK` break records on a `cad:Dimension`
-    // payload are the newest tier (127): a pre-127 reader refuses the unknown
+    // payload are the next tier (127): a pre-127 reader refuses the unknown
     // `jog`/`breaks` keys (or would drop the jog/gaps), so any document carrying
     // one is stamped here. A dimension without decorations keeps its lower
     // minor.
     if snapshot.has_dimension_line_decorations() {
         return FORMAT_MINOR_DIMENSION_JOG_BREAK;
     }
-    // DIMTOLJ/DIMFRAC inside the dimension text-format snapshot are the next
-    // tier (126): a pre-126 reader refuses the unknown
+    // DIMTOLJ/DIMFRAC inside the dimension text-format snapshot are the next tier (126):
     // `tolerance_vertical`/`fraction_format` keys inside `style.text_format`
     // (or would silently drop them and change the text layout), so any
     // document carrying either key is stamped here. A text-format object with

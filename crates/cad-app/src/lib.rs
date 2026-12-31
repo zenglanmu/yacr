@@ -474,6 +474,7 @@ mod app_drawing_view_more;
 mod app_drawing_view_owner;
 mod app_drawing_view_rotation;
 mod app_drawing_view_rotations;
+mod app_drawing_viewbase;
 mod app_feature_delete;
 mod app_feature_reorder;
 mod app_feature_rollback;

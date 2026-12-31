@@ -1032,4 +1032,10 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // Round-52 BIM: create one named view from a stored assembly grouping
     // marker (appended last so no shipped row moves).
     ASSEMBLYVIEW_SELECTOR,
+    // Round-60 model-document source views: `VIEWBASE <direction> [SCALE
+    // <factor>] [HIDDEN]` and `VIEWPROJ <direction> [SCALE <factor>]
+    // [HIDDEN]` (appended last so no shipped row moves). `VIEWUPDATE` is
+    // payload-free and is not an argument selector.
+    "VIEWBASE",
+    "VIEWPROJ",
 ];

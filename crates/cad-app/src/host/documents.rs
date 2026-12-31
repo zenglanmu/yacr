@@ -120,6 +120,9 @@ impl HostController {
         // DRAWVIEW ROTATE records are session state for the replaced drawing;
         // they must never carry over to a reopened/replaced document.
         self.application.drawing_view_rotations.clear();
+        // VIEWBASE/VIEWPROJ records are session state for the replaced drawing
+        // too; they must never carry over to a reopened/replaced document.
+        self.application.drawing_view_records.clear();
         self.application.query = cad_query::QueryService::new();
         // The accumulated dirty set described edits to the **replaced** content;
         // it must never narrow the next save of a different document (Open/New/
