@@ -36,7 +36,7 @@ const ROWS: readonly RegistryRow[] = [
   { command: 'MITER', ribbonId: 'bim.miter', labelKey: 'bim.item.miter' },
 ];
 
-const LIVE_COMMANDS = new Set(['CURTAINBYFACE', 'SHORTEN', 'MITER']);
+const LIVE_COMMANDS = new Set(['SHORTEN', 'MITER']);
 
 function allItems() {
   return BIM_RIBBON_TABS.flatMap(tab => tab.panels.flatMap(panel => [...panel.items]));
@@ -85,6 +85,26 @@ test('the phasing row opens the live phasing panel and the tray carries it', () 
   resetDomainStore();
 });
 
+test('the curtain-by-face row opens the live curtain-by-face panel and the tray carries it', () => {
+  const row = allItems().find(entry => entry.id === 'bim.curtain_by_face');
+  assert.ok(row, 'bim.curtain_by_face ribbon row');
+  assert.equal(row.labelKey, 'bim.item.curtain_by_face');
+  assert.equal(row.icon, 'bimCurtainByFace');
+  assert.equal(row.action, SHELL_ACTIONS.curtainByFace);
+  assert.equal(row.command, undefined, 'the row opens a panel, not the bare command');
+  assert.equal(row.pendingKey, undefined, 'the row is live');
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.curtainbyface');
+  assert.ok(panel, 'bim.curtainbyface tray panel');
+  assert.equal(panel.kind, 'bimCurtainByFace');
+  assert.equal(panel.titleKey, 'bim.curtainbyface.title');
+  assert.equal(panel.pendingKey, undefined);
+  resetDomainStore();
+  PANEL_ACTIONS.curtainByFace();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.curtainbyface');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});
+
 test('round-7 rows are absent from the pending-tool fixture and translated', async () => {
   const fixture = JSON.parse(
     await readFile(new URL('./fixtures/revit-2024-bim.json', import.meta.url), 'utf8'),
@@ -93,6 +113,7 @@ test('round-7 rows are absent from the pending-tool fixture and translated', asy
     assert.equal(fixture.pendingTools.includes(row.ribbonId), false, `${row.ribbonId} not pending`);
   }
   assert.ok(fixture.tray.includes('bim.phasing'), 'bim.phasing in tray fixture');
+  assert.ok(fixture.tray.includes('bim.curtainbyface'), 'bim.curtainbyface in tray fixture');
   for (const locale of ['zh-CN', 'en']) {
     const catalog = await readCatalog(locale);
     for (const row of ROWS) assert.ok(catalog[row.labelKey], `${locale} ${row.labelKey}`);

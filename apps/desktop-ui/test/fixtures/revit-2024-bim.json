@@ -122,6 +122,7 @@
     "bim.assembly",
     "bim.mullion",
     "bim.curtaingrid",
+    "bim.curtainbyface",
     "bim.phasing",
     "bim.project_info",
     "bim.worksets",

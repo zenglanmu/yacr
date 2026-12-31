@@ -394,7 +394,6 @@ test('the architecture and view rows dispatch the real selector commands', async
     ['bim.coordination_review', 'COORDINATIONREVIEW'],
     ['bim.wall_by_face', 'WALLBYFACE'],
     ['bim.roof_by_face', 'ROOFBYFACE'],
-    ['bim.curtain_by_face', 'CURTAINBYFACE'],
     ['bim.work_plane_set', 'WORKPLANESET'],
     ['bim.work_plane_show', 'WORKPLANESHOW'],
   ];
@@ -444,6 +443,27 @@ test('the BIM phasing row opens the live phasing settings panel', async () => {
   resetDomainStore();
   PANEL_ACTIONS.phasing();
   assert.equal(domainStoreSnapshot().focusedPanel, 'bim.phasing');
+  assert.equal(domainStoreSnapshot().trayHidden, false);
+  resetDomainStore();
+});
+
+test('the Massing curtain-by-face row opens the live curtain-by-face panel', () => {
+  const items = allItems(BIM_RIBBON_TABS);
+  const row = items.find(entry => entry.id === 'bim.curtain_by_face');
+  assert.ok(row, 'bim.curtain_by_face ribbon row');
+  assert.equal(row.labelKey, 'bim.item.curtain_by_face');
+  assert.equal(row.icon, 'bimCurtainByFace');
+  assert.equal(row.action, SHELL_ACTIONS.curtainByFace);
+  assert.equal(row.command, undefined, 'the row opens a panel, not the bare command');
+  assert.equal(row.pendingKey, undefined, 'the row is live');
+  const panel = BIM_TRAY.find(entry => entry.id === 'bim.curtainbyface');
+  assert.ok(panel, 'bim.curtainbyface tray panel');
+  assert.equal(panel.kind, 'bimCurtainByFace');
+  assert.equal(panel.titleKey, 'bim.curtainbyface.title');
+  assert.equal(panel.pendingKey, undefined);
+  resetDomainStore();
+  PANEL_ACTIONS.curtainByFace();
+  assert.equal(domainStoreSnapshot().focusedPanel, 'bim.curtainbyface');
   assert.equal(domainStoreSnapshot().trayHidden, false);
   resetDomainStore();
 });

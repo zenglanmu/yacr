@@ -217,6 +217,12 @@ export const SHELL_ACTIONS = Object.freeze({
   mullion: 'mullion',
   /** Opens the BIM tray's curtain-grid panel (`CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`). */
   curtainGrid: 'curtainGrid',
+  /**
+   * Opens the BIM tray's curtain-by-face panel. Chrome-local: the panel owns
+   * spacing, mullion width, depth, optional panel thickness and name and sends
+   * `CURTAINBYFACE …`, so the ribbon row must not fire a value-less command.
+   */
+  curtainByFace: 'curtainByFace',
   /** Opens the BIM tray's datum-and-scope panel (base point, survey point, scope/section boxes, crop). */
   datumTools: 'datumTools',
   /** Opens the BIM tray's placement-tables panel (`SCHEDULE`/`LEGEND` lines). */

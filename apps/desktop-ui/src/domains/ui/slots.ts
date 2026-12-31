@@ -144,6 +144,7 @@ export type TrayPanelKind =
   | 'bimOpeningTools'
   | 'bimMullion'
   | 'bimCurtainGrid'
+  | 'bimCurtainByFace'
   | 'bimPlacementTables'
   | 'bimAssembly'
   | 'mechanicalTree'
