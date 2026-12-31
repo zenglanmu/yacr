@@ -1,7 +1,7 @@
 //! `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>`
-//! `[PANEL <thickness>]`: create a full curtain-wall grid of exact mullion
-//! solids on the vertical XZ plane `y`, and optionally one exact glazing panel
-//! solid in every bay.
+//! `[PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]`: create a
+//! full curtain-wall grid of exact mullion solids on the vertical XZ plane
+//! `y`, and optionally one exact glazing panel solid in every bay.
 //!
 //! The grid origin is `(x, y, z)`. Vertical mullions are placed along X at
 //! local positions `0, spacing, 2*spacing, ...` plus the exact end `width`
@@ -11,6 +11,20 @@
 //! centerline of its mullion: the `mullion` width is the cross-section width
 //! along X for a vertical mullion and along Z for a horizontal mullion; `depth`
 //! is the cross-section depth along Y for both.
+//!
+//! # Explicit grid line positions
+//!
+//! `XPOS <p1> <p2> ...` replaces the uniform rule on the X axis with the
+//! explicit local offsets (relative to the `x` origin) and `ZPOS` does the
+//! same on the Z axis over `height`. An axis without `XPOS` / `ZPOS` keeps the
+//! uniform `spacing` rule above. Explicit positions are used verbatim: there
+//! is **no** automatic `0` or `width` / `height` end position. The list must
+//! contain at least two positions, each finite and within `0..=width` (or
+//! `0..=height`), and strictly increasing (`p[i] > p[i-1]`, no tolerance;
+//! duplicate or decreasing positions are refused). Any violation refuses the
+//! whole command as `curtaingrid.positions` before any modeler call or write.
+//! Absolute grid lines are `x + p` / `z + p`, and the same frames, clear bays,
+//! names, psets and diagnostics as the uniform path are derived from them.
 //!
 //! Every grid line creates exactly one model-space `AcDb3dSolid` body (exact
 //! B-Rep via `exact_solid`):
@@ -89,12 +103,14 @@
 //! Wiring note (the registration change owns the shared files): declare
 //! `mod curtaingrid;` in `app_arch.rs`; add `CommandId::CurtainGrid`,
 //! `ArchCommand::CurtainGrid(CurtainGridInput { x, y, z, width, height,
-//! spacing, mullion, depth, panel })`, the crate-root `CurtainGridInput` re-export,
-//! the command table/dispatch entry calling `self.curtain_grid(session,
-//! command)` (mapped to `CommandId::CurtainGrid`), the `CURTAINGRID <x> <y>
-//! <z> <width> <height> <spacing> <mullion> <depth> [PANEL <thickness>]` text parser (missing or
-//! unparseable tokens report `curtaingrid.payload`), and
-//! `mod bim_r45_curtain_grid;` in `tests/drawing/mod.rs`.
+//! spacing, mullion, depth, panel, x_positions, z_positions })`, the crate-root
+//! `CurtainGridInput` re-export, the command table/dispatch entry calling
+//! `self.curtain_grid(session, command)` (mapped to `CommandId::CurtainGrid`),
+//! the `CURTAINGRID <x> <y> <z> <width> <height> <spacing> <mullion> <depth>
+//! [PANEL <thickness>] [XPOS <p1> <p2> ...] [ZPOS <p1> <p2> ...]` text parser
+//! (missing or unparseable tokens report `curtaingrid.payload`), and
+//! `mod bim_r45_curtain_grid;` / `mod bim_r47_curtain_panel;` /
+//! `mod bim_r48_curtain_grid_positions;` in `tests/drawing/mod.rs`.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -176,6 +192,55 @@ fn axis_grid_positions(length: f64, spacing: f64) -> CadResult<Vec<f64>> {
         ));
     }
     Ok(positions)
+}
+
+/// Grid line positions along one span, including explicit `XPOS` / `ZPOS`
+/// local offsets.
+///
+/// An empty explicit list keeps the legacy uniform [`axis_grid_positions`]
+/// rule (both ends included). A non-empty list is used verbatim: at least two
+/// finite positions, each within `0..=length` (inclusive) and strictly
+/// increasing with no tolerance; `0` and `length` are not added automatically.
+/// Any violation refuses as `curtaingrid.positions`.
+fn axis_positions(axis: &str, length: f64, spacing: f64, positions: &[f64]) -> CadResult<Vec<f64>> {
+    if positions.is_empty() {
+        return axis_grid_positions(length, spacing);
+    }
+    if positions.len() < 2 {
+        return Err(invalid_grid(
+            "positions",
+            format!(
+                "the curtain grid {axis} needs at least two positions, got {}",
+                positions.len()
+            ),
+        ));
+    }
+    for (index, &position) in positions.iter().enumerate() {
+        if !position.is_finite() {
+            return Err(invalid_grid(
+                "positions",
+                format!("the curtain grid {axis} position {index} must be finite, got {position}"),
+            ));
+        }
+        if !(0.0..=length).contains(&position) {
+            return Err(invalid_grid(
+                "positions",
+                format!(
+                    "the curtain grid {axis} position {index} must be within 0..={length}, got {position}"
+                ),
+            ));
+        }
+        if index > 0 && !(position > positions[index - 1]) {
+            return Err(invalid_grid(
+                "positions",
+                format!(
+                    "the curtain grid {axis} positions must be strictly increasing; position {index} ({position}) is not greater than {}",
+                    positions[index - 1]
+                ),
+            ));
+        }
+    }
+    Ok(positions.to_vec())
 }
 
 /// The vertical mullion footprint at `z`: width along X, depth along Y,
@@ -372,8 +437,8 @@ impl Application {
             )?),
             None => None,
         };
-        let x_positions = axis_grid_positions(width, spacing)?;
-        let z_positions = axis_grid_positions(height, spacing)?;
+        let x_positions = axis_positions("XPOS", width, spacing, &input.x_positions)?;
+        let z_positions = axis_positions("ZPOS", height, spacing, &input.z_positions)?;
         let vertical_count = x_positions.len();
         let horizontal_count = z_positions.len();
         let count = vertical_count + horizontal_count;
