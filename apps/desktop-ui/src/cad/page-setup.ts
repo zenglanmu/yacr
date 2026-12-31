@@ -378,7 +378,7 @@ function activePaperLayoutId(status: Partial<CadStatus> | null | undefined): num
 export function pageSetupManagerCurrentLayout(
   status: Partial<CadStatus> | null | undefined,
 ): PageSetupManagerModel['currentLayout'] {
-  if (!status?.documentLabel) return { kind: 'none', name: null };
+  if (!status?.documentLabel || status?.loading === true) return { kind: 'none', name: null };
   const active = status.activeSpace;
   if (active?.kind === 'model') return { kind: 'model', name: null };
   if (active?.kind === 'paper') {
@@ -397,6 +397,7 @@ export function pageSetupManagerCurrentLayout(
 export function pageSetupManagerRows(
   status: Partial<CadStatus> | null | undefined,
 ): readonly PageSetupManagerRow[] {
+  if (!status?.documentLabel || status?.loading === true) return [];
   const activeId = activePaperLayoutId(status);
   return pageSetupLayouts(status).map(layout => ({
     id: layout.id,
@@ -511,7 +512,7 @@ export function pageSetupManagerItems(
     entry: null,
   }));
   // Named library entries live in a drawing; no drawing lists none.
-  const namedLibrary = status?.documentLabel ? library : null;
+  const namedLibrary = status?.documentLabel && status?.loading !== true ? library : null;
   const named: PageSetupManagerItem[] = pageSetupLibraryRows(namedLibrary).map(row => ({
     key: `named:${row.name}`,
     kind: 'named',
@@ -549,7 +550,7 @@ export function pageSetupManagerModel(
     ? selectedId
     : fallbackId;
   const selected = rows.find(row => row.id === chosenId) ?? null;
-  const hasDocument = Boolean(status?.documentLabel);
+  const hasDocument = Boolean(status?.documentLabel) && status?.loading !== true;
   const managerLibrary = hasDocument ? library : null;
   const namedRows = pageSetupLibraryRows(managerLibrary);
   const namedSelected = pageSetupLibraryEntry(managerLibrary, selectedSetupName);

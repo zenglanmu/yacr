@@ -57,9 +57,9 @@ test('Page Setup Manager dialog contract: official layout, real actions and shor
   assert.ok(manager.includes('previousFocusRef'));
   assert.ok(manager.includes('sectionRef.current?.focus?.({ preventScroll: true })'));
   assert.ok(manager.includes('data-pending="true"'));
-  assert.ok(manager.includes('disabled={!setCurrentEnabled}'));
-  assert.ok(manager.includes('disabled={!modifyEnabled}'));
-  assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));
+  assert.ok(manager.includes('disabled={!setCurrentEnabled || busy}'));
+  assert.ok(manager.includes('disabled={!modifyEnabled || busy}'));
+  assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled || busy}'));
   assert.ok(manager.includes('disabled={!model.buttons.help.enabled}'));
   assert.ok(manager.includes('onContextMenu={event => { openRowMenu(item, event); }}'));
   assert.ok(manager.includes('<ContextMenu'));
@@ -311,9 +311,9 @@ test('Page Setup Manager keeps the real New/Import entries and the official layo
   // `New...` opens the New Page Setup dialog and `Import...` opens the
   // source/name form (`page-setup-import.test.ts`); both stay gated by the host
   // model. The inline New name form is gone.
-  assert.ok(manager.includes('disabled={!model.buttons.create.enabled}'));
+  assert.ok(manager.includes('disabled={!model.buttons.create.enabled || busy}'));
   assert.ok(manager.includes('onClick={openNewPageSetup}'));
-  assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled}'));
+  assert.ok(manager.includes('disabled={!model.buttons.importSetup.enabled || busy}'));
   assert.ok(manager.includes("import { NewPageSetupDialog } from './NewPageSetupDialog.tsx'"));
   assert.ok(manager.includes('newPageSetupInitialDraft(shell.status, library, base, targetLayout)'));
   assert.equal(manager.includes('pageSetupSaveCommand'), false, 'the save belongs to the Page Setup dialog');
@@ -329,6 +329,6 @@ test('Page Setup Manager keeps the real New/Import entries and the official layo
   assert.ok(manager.includes('t(detail.valueKey)'));
   assert.ok(manager.includes('detail.value'));
   assert.ok(manager.includes("if (event.key !== 'Escape' || event.isComposing) return;"));
-  assert.ok(manager.includes("onPointerDown={event => { if (event.target === event.currentTarget) onClose(); }}"));
+  assert.ok(manager.includes("onPointerDown={event => { if (event.target === event.currentTarget) requestClose(); }}"));
   assert.equal(/[\u3400-\u9fff\uf900-\ufaff]/.test(manager), false, 'no hardcoded CJK');
 });

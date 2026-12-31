@@ -104,6 +104,8 @@ export function NewPageSetupDialog({
               autoComplete="off"
               spellCheck={false}
               aria-label={t(model.nameLabelKey)}
+              aria-invalid={error !== null || undefined}
+              aria-describedby={error !== null ? 'new-page-setup-error' : undefined}
               data-testid="new-page-setup-name"
               onChange={event => { setName(event.target.value); setError(null); }}
             />
@@ -119,6 +121,7 @@ export function NewPageSetupDialog({
               {model.options.map(option => {
                 const selected = baseId === option.id;
                 const disabled = option.pendingKey !== null;
+                const label = option.labelKey !== null ? t(option.labelKey) : option.label ?? '';
                 return (
                   <button
                     key={option.id}
@@ -131,12 +134,12 @@ export function NewPageSetupDialog({
                       selected ? 'is-selected' : '',
                     ].filter(Boolean).join(' ')}
                     disabled={disabled}
-                    title={option.pendingKey !== null ? t(option.pendingKey) : undefined}
+                    title={option.pendingKey !== null ? t(option.pendingKey) : label}
                     data-option={option.id}
                     onClick={() => { if (!disabled) setBaseId(option.id); }}
                   >
                     <span className="page-setup__row-name">
-                      {option.labelKey !== null ? t(option.labelKey) : option.label ?? ''}
+                      {label}
                     </span>
                   </button>
                 );
@@ -144,7 +147,14 @@ export function NewPageSetupDialog({
             </div>
           </div>
           {error !== null ? (
-            <p className="page-setup__error" role="alert" data-testid="new-page-setup-error">{error}</p>
+            <p
+              id="new-page-setup-error"
+              className="page-setup__error"
+              role="alert"
+              data-testid="new-page-setup-error"
+            >
+              {error}
+            </p>
           ) : null}
         </form>
         <footer className="page-setup__footer page-setup-new__footer">
