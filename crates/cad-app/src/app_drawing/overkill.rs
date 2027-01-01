@@ -62,8 +62,7 @@ use compare::{
 };
 
 mod counts;
-#[allow(clippy::module_inception)]
-mod overkill;
+mod overkill_command;
 mod overkill_settings;
 pub(crate) use counts::{overkill_settings, Counts};
 pub use overkill_settings::OverkillSettings;

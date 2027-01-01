@@ -6,8 +6,7 @@
 #![allow(unused_imports, unused_macros)]
 use super::*;
 
-#[allow(clippy::module_inception)]
-mod convert;
+mod entity_conversion;
 mod mtext_unmodelled;
 mod named_partial;
 pub(crate) use mtext_unmodelled::{

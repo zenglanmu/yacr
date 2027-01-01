@@ -97,8 +97,7 @@ use cad_domain::{BlockClip, SpaceId};
 use cad_representation::layout::WorldRectBoundary;
 use cad_representation::{block_clip_boundary, BlockClipRejection};
 
-#[allow(clippy::module_inception)]
-mod xclip_edit;
+mod xclip_command;
 mod xclip_refusal;
 pub(crate) use xclip_refusal::{
     current_depth, depth_note, xclip_boundary_refusal, xclip_no_boundary, xclip_plan_transform,

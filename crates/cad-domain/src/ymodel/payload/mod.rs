@@ -55,9 +55,8 @@ mod table;
 #[cfg(test)]
 mod tests;
 
-#[allow(clippy::module_inception)]
-mod payload;
+mod payload_codec;
 mod payload_error;
-pub(crate) use payload::{as_array, decode_hex, decode_id_value, decode_u8x3, encode_hex};
+pub(crate) use payload_codec::{as_array, decode_hex, decode_id_value, decode_u8x3, encode_hex};
 pub use payload_error::{decode, encode, PayloadError};
 pub(crate) use payload_error::{fields, id_ref_value, object};

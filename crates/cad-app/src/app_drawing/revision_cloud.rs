@@ -73,8 +73,7 @@ use cad_geometry::{is_xy_parallel, signed_area, tessellate_geometry, Tessellatio
 
 mod project_on_segment;
 mod revcloud_bulge;
-#[allow(clippy::module_inception)]
-mod revision_cloud;
+mod revcloud_command;
 pub(crate) use project_on_segment::{
     commit_updated_cloud, erase_nearest_segment, insert_add_points, project_on_segment,
 };

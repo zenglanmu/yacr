@@ -80,8 +80,7 @@ use cad_domain::{
 };
 
 mod color_edit;
-#[allow(clippy::module_inception)]
-mod table_ops;
+mod table_edit_impl;
 mod table_style;
 pub(crate) use color_edit::{
     color_edit, lineweight_edit, margin_edit, resolve_color_choice, resolve_lineweight_choice,

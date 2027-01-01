@@ -80,9 +80,8 @@ mod tests {
         );
     }
 }
-#[allow(clippy::module_inception)]
-#[path = "build/build.rs"]
-mod build;
+#[path = "build/encode_snapshot.rs"]
+mod encode_snapshot;
 #[path = "build/snapshot_model.rs"]
 mod snapshot_model;
 #[cfg(test)]

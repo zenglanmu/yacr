@@ -62,7 +62,7 @@
 
 ## CI 收尾修复（GitHub Actions run 53098925773，命中的是 `core-quality`）
 
-- 逐文件拆分（192db8438）和后续测试改动遗留的 clippy `-D warnings` 失败全部修掉：14 处同名嵌套模块声明加 `#[allow(clippy::module_inception)]`（先例：`cad-domain/src/ymodel/payload/mod.rs`），测试里的 `&[x.clone()]`→`std::slice::from_ref`、`vec![…单元素]`→数组、`.err().expect()`→`.expect_err()`、无用变量/多余借用/闭包/`format!`/直 bool 断言/单元素循环等；不改测试语义。
+- 逐文件拆分（192db8438）和后续测试改动遗留的 clippy `-D warnings` 失败全部修掉：**不改用 allow 压制，而是把同名嵌套子模块改成描述性名称**（`neutral_tessellator`/`encode_snapshot`/`entity_conversion`/`session_core`/`table_edit_impl`/`overkill_command`/`xclip_command`/`match_prop_command`/`param_command_impl`/`revcloud_command`/`image_command`/`clip_command`；既有的 `payload` → `payload_codec` 同例一并改名，全仓不再有 `clippy::module_inception` 允许），外层再导出路径保持不变；测试里的 `&[x.clone()]`→`std::slice::from_ref`、`vec![…单元素]`→数组、`.err().expect()`→`.expect_err()`、无用变量/多余借用/闭包/`format!`/直 bool 断言/单元素循环等；不改测试语义。
 - `scripts/test-capture-full.py` 静态契约跟随拆分后的真实位置（`session/host_read_bim.rs`、`gtk_bridge/capture.rs` + 其 `include!("paint_wait.rs")`），拆分前路径不再被检查。
-- 本地实际执行：`cargo fmt --all -- --check` 通过；`cargo clippy --workspace --exclude app-android --exclude app-web --all-targets --locked -- -D warnings` 通过；`cargo check --workspace --all-targets --locked` 通过；core-quality 其余静态门禁（architecture/caps/fixture/file-size/file-naming/command-docs/conformance/capture-full/workflows+packaging）与 `node --test scripts/test-web-pixels.mjs` 全部通过。
+- 本地实际执行（重命名后）：`cargo fmt --all -- --check` 通过；`cargo clippy --workspace --exclude app-android --exclude app-web --all-targets --locked -- -D warnings` 通过；`cargo check --workspace --all-targets --locked` 通过；core-quality 其余静态门禁（architecture/caps/fixture/file-size/file-naming/command-docs/conformance/capture-full/workflows+packaging）与 `node --test scripts/test-web-pixels.mjs` 全部通过。
 - NOT RUN：wasm、Android/iOS、Windows/macOS 目标；全量 `cargo test --workspace`（本轮未改运行语义）。Windows/Linux 发行包由 CI 的 `windows-release`/`linux-release`（`workflow_dispatch`）构建后下载。

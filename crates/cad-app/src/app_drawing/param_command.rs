@@ -25,8 +25,7 @@ use cad_db::{DrawingDatabase, ParamBindingPatch, ParamPatch, ParametricOutcome};
 use cad_domain::param::{self, ParamBindings, ParamRow, ParamSeq};
 use cad_history::DrawingUndoRecord;
 
-#[allow(clippy::module_inception)]
-mod param_command;
+mod param_command_impl;
 mod push_binding_patch;
 pub(crate) use push_binding_patch::{
     push_binding_patch, refuse_if_referenced, to_cad, unchanged_outcome,
