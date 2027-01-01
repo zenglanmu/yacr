@@ -775,6 +775,12 @@ impl CadSession {
                 self.bedit_argument(selector, argument, text)
             }
             super::super::commands::BCLOSE_SELECTOR => self.bclose_argument(argument, text),
+            // `BSAVEAS <new-name>` (Round 63): save the block-edit working set
+            // as a new named block definition. The name keeps its typed case;
+            // the application owns name validation, duplicates and every
+            // `bsaveas.*` refusal (`BSAVE` itself takes no argument and reaches
+            // the payload-free command table directly).
+            super::super::commands::BSAVEAS_SELECTOR => self.bsaveas_argument(argument, text),
             // `-XREF DETACH|UNLOAD|RELOAD|PATH|ATTACH ...`: detach, unload,
             // reload, change the path of or attach external references; the
             // application owns every semantic refusal.

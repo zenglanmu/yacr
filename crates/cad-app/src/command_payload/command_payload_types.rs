@@ -646,6 +646,8 @@ pub enum CommandPayload {
     BEdit(String),
     /// `BCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_block_edit`.
     BClose(BCloseOption),
+    /// `BSAVEAS <new-name>`: save the current block-edit working set as a new named block definition and switch the session (Work-only; bare refused by name). Contract: [`crate::app_block_edit`].
+    BSaveAs(String),
     XrefDetach(Vec<String>),
     XrefUnload(Vec<String>),
     XrefBind(Vec<String>),

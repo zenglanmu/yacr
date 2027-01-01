@@ -229,6 +229,10 @@ fn every_extended_variant_has_one_table_row_and_normalizes() {
                 | ExtendedCommandId::ThreeDAlign
                 // SPLINEDIT edits one spline's control points/open/close/reverse.
                 | ExtendedCommandId::SplineEdit
+                // BSAVE/BSAVEAS write the block-edit working set back into the
+                // block definition (BSAVE) or a new named definition (BSAVEAS).
+                | ExtendedCommandId::BSave
+                | ExtendedCommandId::BSaveAs
                 // FIELD creates a field-bearing MTEXT and its fields row.
                 | ExtendedCommandId::Field
         );

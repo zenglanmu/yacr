@@ -728,8 +728,8 @@
 | `BREP` | 部分实现 | 具名拒绝（`brep.unsupported: this build has no 3D solid history/brep model`）。 |
 | `BREPLACE` | 部分实现 | 具名拒绝（`breplace.unsupported`）：需要两个块定义；无块替换编辑器。 |
 | `BROWSER` | 部分实现 | 具名拒绝（`browser.unsupported: the host owns this browser/store/chrome action`）。 |
-| `BSAVE` | 部分实现 | 具名拒绝（`bsave.unsupported`）：保存块定义但保持编辑需要第二条块行写入路径；本构建用 `BCLOSE SAVE`（写回并关闭）或 `BCLOSE DISCARD`。 |
-| `BSAVEAS` | 部分实现 | 具名拒绝（`bsaveas.unsupported`）：块另存为新定义需要第二条写入路径；本构建用 `BCLOSE SAVE` 写回当前定义。 |
+| `BSAVE` | 部分实现 | 块编辑保存（Work-only，无参数；仍为 `ExtendedCommandId`）：把当前 `BEDIT` 工作集按 `BCLOSE SAVE` 规则写回被编辑块定义（成员几何/图层/槽位置换 draw_order/变更渲染属性、删副本成员并从动态可见性描述符剪除、并入新实体、替换块行、`BlockPatch` 进历史、同一 `ChangeSet` 使 INSERT 重建）并**保持会话打开**——同一事务重建工作副本（新实体 id，按保存后成员顺序）并更新会话基线（定义/元数据快照、副本→成员映射、水位、选择）；一条事务/一步撤销。无改动 `bsave.unchanged` 空操作（无事务）；无会话 `bsave.no_session`；非法 payload `bsave.invalid_option`；定义被其它命令重定义 `bsave.block_changed`；自引用 `bsave.self_reference`；`clone_failed`/`order_exhausted`/`block_missing`。撤销/重做恢复保存前状态并由 reconcile 丢弃派生会话。边界：无对话框；撤销后会话不复活 |
+| `BSAVEAS` | 部分实现 | `BSAVEAS <新块名>`（Work-only typed 参数，`ARGUMENT_SELECTORS`/`ARGUMENT_COMMANDS` 行；块名 trim/非空/单行/≤1024/非法字符 `bsaveas.invalid_name`；与现有块名精确或 ASCII 不区分大小写重名 `bsaveas.name_exists`；裸 `bsaveas.needs_name`；错 payload `bsaveas.invalid_option`）：把当前 `BEDIT` 工作集另存为**新块定义**——新 block id、新成员实体 id（存活工作副本的几何/图层/渲染属性按计划 draw_order，并入实体移入新块）、保留原块 base point、名字=new-name；**原块定义与成员不变**；会话切换到新块并重建工作副本；一条事务/一步撤销；诊断 `bsaveas.applied`（新块名/id）。无会话 `bsaveas.no_session`；定义重定义 `bsaveas.block_changed`；`clone_failed`/`order_exhausted`/`block_missing`。边界：runtime 新建块不能带动态可见性描述符（新块为普通块；原块描述符/只读动态参数留在原块）；无对话框；撤销移除新块并丢弃会话 |
 | `BSCALE` | 部分实现 | 具名拒绝（`bscale.unsupported`）：需要比例因子与插入参照；请对选中块参照用 SCALE。 |
 | `BSEARCH` | 部分实现 | 具名拒绝（`bsearch.unsupported: this build has no convert-to-block search model`）。 |
 | `BTABLE` | 部分实现 | 具名拒绝（`btable.unsupported`）：本构建无动态块查找表。 |
@@ -1644,8 +1644,8 @@
 | 137 | `-BREPLACE` | 部分实现 | At the Command prompt, replaces specified block references with a different block. | 具名拒绝（`-breplace.unsupported`）：BREPLACE 的命令行拼写。 |
 | 138 | `BREPLACE` | 部分实现 | Replaces specified block references with a different block. | 具名拒绝（`breplace.unsupported`）：需要两个块定义；无块替换编辑器。 |
 | 139 | `BROWSER` | 部分实现 | Launches the default web browser defined in your system's registry. | 具名拒绝（`browser.unsupported: the host owns this browser/store/chrome action`）。 |
-| 140 | `BSAVE` | 部分实现 | Saves the current block definition. | 具名拒绝（`bsave.unsupported`）：保存但不关闭需要第二条写入路径；用 `BCLOSE SAVE`（写回并关闭）。 |
-| 141 | `BSAVEAS` | 部分实现 | Saves a copy of the current block definition under a new name. | 具名拒绝（`bsaveas.unsupported`）：另存为新定义需要第二条写入路径；用 `BCLOSE SAVE`。 |
+| 140 | `BSAVE` | 部分实现 | Saves the current block definition. | 块编辑保存（Work-only）：写回当前工作集到被编辑块定义并重建工作副本，会话保持打开；一条事务/一步撤销；无改动 `bsave.unchanged` 空操作；无会话 `bsave.no_session`；定义重定义 `bsave.block_changed`；撤销/重做丢弃派生会话。边界：无对话框。 |
+| 141 | `BSAVEAS` | 部分实现 | Saves a copy of the current block definition under a new name. | `BSAVEAS <新块名>`（Work-only typed）：以当前工作集创建新块定义（新 id/新成员 id/名字+base point），原块不变，会话切换到新块；一条事务/一步撤销；`bsaveas.name_exists`/`invalid_name`/`no_session`/`block_changed`；新块为普通块（无动态可见性描述符）。边界：无对话框。 |
 | 142 | `BSCALE` | 部分实现 | Scales a block reference relative to its insertion point. | 具名拒绝（`bscale.unsupported`）：需要比例因子与插入参照；请对选中块参照用 SCALE。 |
 | 143 | `BSEARCH` | 部分实现 | Displays the Convert dialog box, which provides options to convert selected entities and identical instances into blocks. | 具名拒绝（`bsearch.unsupported: this build has no convert-to-block search model`）。 |
 | 144 | `BTABLE` | 部分实现 | Stores variations of a block in the Block Properties Table. | 具名拒绝（`btable.unsupported`）：本构建无动态块查找表。 |

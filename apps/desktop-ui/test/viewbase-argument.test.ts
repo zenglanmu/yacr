@@ -33,7 +33,7 @@ const DIRECTIONS = [
 ];
 
 test('the argument table has the two new source-view rows and no VIEWUPDATE row', () => {
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 444);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 445);
   assert.ok(ARGUMENT_COMMANDS.VIEWBASE, 'VIEWBASE grammar row');
   assert.ok(ARGUMENT_COMMANDS.VIEWPROJ, 'VIEWPROJ grammar row');
   assert.equal(ARGUMENT_COMMANDS.VIEWUPDATE, undefined, 'VIEWUPDATE is payload-free');

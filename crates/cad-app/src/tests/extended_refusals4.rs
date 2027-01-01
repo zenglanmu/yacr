@@ -1,5 +1,12 @@
 //! Wave 4 named-refusal contracts: `BSCALE`, `BLOCKREPLACE`, `BREPLACE`,
-//! `-BREPLACE`, `REGION`, `WBLOCK`, `-WBLOCK`, `BSAVE`, `BSAVEAS`.
+//! `-BREPLACE`, `REGION`.
+//!
+//! `BSAVE`/`BSAVEAS` graduated in Round 63 to real block-editor saves
+//! (`crate::app_block_edit`): their contracts live in `tests::block_edit`
+//! (`bsave_*` / `bsaveas_*`). `BSAVE` writes the working set back into the
+//! block definition and keeps the editor open (one transaction / one undo
+//! step, session baseline rebuilt); `BSAVEAS <new-name>` writes it as a new
+//! named block definition and switches the session. Both are Work-only.
 //!
 //! `SPLINEDIT` graduated on 2027-01-01 to bounded real NURBS edits
 //! (`app_splinedit`): its contracts live in `tests::splinedit`; the bare
@@ -33,7 +40,7 @@
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 9] = [
+const REFUSALS: [(ExtendedCommandId, &str); 7] = [
     (
         ExtendedCommandId::BScale,
         "bscale.unsupported: BSCALE needs a factor and an insertion reference; use SCALE on the \
@@ -67,14 +74,6 @@ const REFUSALS: [(ExtendedCommandId, &str); 9] = [
         ExtendedCommandId::DashWBlock,
         "-wblock.unsupported: writing a block definition to a separate drawing file is not \
          implemented",
-    ),
-    (
-        ExtendedCommandId::BSave,
-        "bsave.unsupported: this build has no block editor",
-    ),
-    (
-        ExtendedCommandId::BSaveAs,
-        "bsaveas.unsupported: this build has no block editor",
     ),
 ];
 

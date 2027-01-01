@@ -29,6 +29,11 @@ impl ExtendedCommandId {
                 // SPLINEDIT rewrites one selected SPLINE row (control frame,
                 // weights, closed flag) in one transaction / one undo step.
                 | Self::SplineEdit
+                // BSAVE/BSAVEAS write the block-edit working set back into the
+                // block definition (BSAVE) or into a new named definition
+                // (BSAVEAS), one transaction / one undo step each (Round 63).
+                | Self::BSave
+                | Self::BSaveAs
                 // Wave 9's MULTILEADER edits and the TOLERANCE frame write rows;
                 // `MLEDIT`/`-MLEDIT` edit the two-LINE subset of a multiline.
                 | Self::MLeaderAlign

@@ -159,14 +159,22 @@ impl Application {
             // transaction / one undo step per real edit. The bare selector
             // keeps the named `splinedit.argument` refusal.
             ExtendedCommandId::SplineEdit => self.spline_edit_command(session, command, ext)?,
+            // `BSAVE` / `BSAVEAS` (Round 63): real block-editor saves over the
+            // active `BEDIT` session. `BSAVE` writes the working set back into
+            // the definition and keeps the editor open (one transaction / one
+            // undo step, session baseline rebuilt); `BSAVEAS <new-name>` writes
+            // it as a new named block definition and switches the session. Both
+            // are Work-only block-table writes; refusals name `bsave.*` /
+            // `bsaveas.*` and write nothing.
+            ExtendedCommandId::BSave | ExtendedCommandId::BSaveAs => {
+                self.block_save_command(session, command, ext)?
+            }
             // Wave 4 named refusals: a stable `Unsupported` reason per name.
             ExtendedCommandId::BScale
             | ExtendedCommandId::BlockReplace
             | ExtendedCommandId::BReplace
             | ExtendedCommandId::DashBReplace
-            | ExtendedCommandId::Region
-            | ExtendedCommandId::BSave
-            | ExtendedCommandId::BSaveAs => self.extended_refusal4(command, ext)?,
+            | ExtendedCommandId::Region => self.extended_refusal4(command, ext)?,
             // ADR-0055 M3: the block-attribute command family. Every write is one
             // transaction / one undo step; `ATTDISP` stays with the Wave 5
             // session-token handler because it is a display setting. The typed
