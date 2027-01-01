@@ -196,6 +196,17 @@
   border-left-color: var(--ok);
   color: var(--text-dim);
 }
+.layer-states__limit {
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 2px solid var(--accent);
+  background: var(--field);
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 
 /* Main two-column area: list side (list + buttons + Xref + Restore options)
  * and the collapsible `Layer properties to restore` column. */
@@ -323,6 +334,18 @@
   opacity: .82;
 }
 .layer-states__row-space { font-variant-numeric: tabular-nums; }
+.layer-states__row-meta {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  opacity: .72;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
 
 .layer-states__empty {
   margin: 0;

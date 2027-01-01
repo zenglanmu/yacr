@@ -146,6 +146,25 @@ fn layerstate_export_writes_a_decodable_las_and_import_round_trips_through_read_
     };
     assert!(text.starts_with("layerstate.imported: "), "{text}");
     assert!(text.contains("\"name\":\"Plan A\""), "{text}");
+
+    // The status projection follows the imported baseline: the live session's
+    // `cad_status.layerStates` block carries the imported state with the store's
+    // cap and the imported layer count/mask, in save order.
+    drop(controller);
+    let read = session.layer_states();
+    let block = session
+        .snapshot(None, None, 0)
+        .layer_states
+        .expect("a live session publishes the layer-states block");
+    assert_eq!(block.capacity, 32);
+    assert_eq!(block.states.len(), 1);
+    assert_eq!(block.states[0].name, "Plan A");
+    assert_eq!(block.states[0].layer_count, read.states[0].layer_count);
+    assert_eq!(block.states[0].description, read.states[0].description);
+    assert_eq!(
+        block.states[0].restore_mask,
+        Some(read.states[0].restore_mask)
+    );
 }
 
 #[test]

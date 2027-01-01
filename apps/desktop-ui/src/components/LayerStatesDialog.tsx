@@ -48,6 +48,7 @@ import type {
 import {
   LAYER_STATE_EMPTY_CELL,
   LAYER_STATE_LIST_COLUMN_KEYS,
+  layerStateRowSummaryOf,
   layerStateSpaceLabelKey,
 } from '../layers/layer-states-view.ts';
 import { LayerStateEditDialog } from './LayerStateEditDialog.tsx';
@@ -105,6 +106,11 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
   const { t } = useI18n();
   const shell = useShell();
   const noDocument = (shell.documentLabel ?? null) === null;
+  // The additive status block is the live store summary; each row uses it for
+  // the layer-count/mask line, falling back to the typed list read when the
+  // block is absent or the row is newer than the last snapshot.
+  const projectedLayerStates = shell.status?.layerStates?.states;
+  const statusCapacity = shell.status?.layerStates?.capacity;
   const dialogRef = useRef<HTMLElement | null>(null);
   const statusErrorRef = useRef<string | null>(null);
   const metadataSyncRef = useRef<string | null>(null);
@@ -613,6 +619,11 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
           </div>
           {error ? <p className="layer-states__error" role="alert">{error}</p> : null}
           {notice ? <p className="layer-states__notice" role="status">{notice}</p> : null}
+          {!loading && !noDocument && (statusCapacity ?? cap) > 0 && states.length >= (statusCapacity ?? cap) ? (
+            <p className="layer-states__limit" role="status">
+              {t('layers.states.limit_reached', { cap: statusCapacity ?? cap })}
+            </p>
+          ) : null}
           <div className={['layer-states__main', propertiesExpanded ? '' : 'is-collapsed'].filter(Boolean).join(' ')}>
             <div className="layer-states__list-area">
               <div className="layer-states__list-row">
@@ -634,6 +645,7 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                       {states.map(row => {
                         const active = selected === row.name;
                         const spaceKey = layerStateSpaceLabelKey(row.spaceRaw);
+                        const summary = layerStateRowSummaryOf(row, projectedLayerStates);
                         return (
                           <li key={row.name}>
                             <button
@@ -661,6 +673,15 @@ export function LayerStatesDialog({ onClose, onChanged }: LayerStatesDialogProps
                               </span>
                               <span className="layer-states__row-description" title={row.description ?? ''}>
                                 {row.description || LAYER_STATE_EMPTY_CELL}
+                              </span>
+                              <span className="layer-states__row-meta">
+                                {summary.layerCount === null
+                                  ? LAYER_STATE_EMPTY_CELL
+                                  : t('layers.states.row_layer_count', { count: summary.layerCount })}
+                                {' · '}
+                                {summary.restoreMask === null
+                                  ? LAYER_STATE_EMPTY_CELL
+                                  : t('layers.states.row_restore_mask', { mask: summary.restoreMask })}
                               </span>
                             </button>
                           </li>

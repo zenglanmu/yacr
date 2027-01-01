@@ -7,6 +7,7 @@ import { parseDynamicInputBlock } from './cad-status-parse-dyn-input.ts';
 import { parseDynSettingFields } from './cad-status-parse-dyn-settings.ts';
 import { parseGripSizeBlock } from './cad-status-parse-grip.ts';
 import { parseGripSessionBlock } from './grip-session.ts';
+import { parseLayerStatesBlock } from './cad-status-parse-layer-states.ts';
 import { parseTableCellBlock } from './cad-status-parse-table.ts';
 import { isInsertAttributeProperties, isInsertAttributeText } from './cad-status-parse-attributes.ts';
 import { isValidStyleUsage } from './cad-status-parse-styles.ts';
@@ -302,6 +303,11 @@ export function parseCadStatus(value: unknown): CadStatus {
       throw Error('CAD_STATUS_INVALID');
     }
   }
+  // The additive `layerStates` block publishes the session's named-layer-state
+  // store summary. Absent keeps "not published" (older host / no session); a
+  // present block is validated strictly by its own module so the manager's
+  // layer counts and restore masks never come from a coerced value.
+  parseLayerStatesBlock(status);
   // The additive `uiConfig` block is strict when present; older hosts omit it.
   parseUiConfigBlock(status);
   // The additive table blocks (`tableStyle`, `tableCell`) are validated by their

@@ -215,8 +215,8 @@ test('the five round-36 keys and the updated hint exist in both catalogs with th
   assert.equal(Object.keys(NEW_KEYS).length, 5, 'the round adds exactly five new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11550, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11550, 'en key count');
+  assert.equal(Object.keys(zh).length, 11553, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11553, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh['bim.mullion.hint'], HINT.zh, 'zh-CN updated hint');
   assert.equal(en['bim.mullion.hint'], HINT.en, 'en updated hint');

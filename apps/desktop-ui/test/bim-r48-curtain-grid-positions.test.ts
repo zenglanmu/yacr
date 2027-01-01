@@ -9,7 +9,7 @@
 // shape locally (range/order/count checks belong to the panel model and host);
 // the PANEL thickness stays one finite positive decimal refused locally when
 // zero or negative. The catalogs add the `bim.curtaingrid.xpos`/`zpos`/`material`/`name`
-// keys with the extended hint (11550 keys in both catalogs). The UI panel helper's
+// keys with the extended hint (11553 keys in both catalogs). The UI panel helper's
 // `curtainGridCommand` output is covered by the UI agent's panel tests; this
 // file covers the grammar, BIM-domain admission, wire text and catalog
 // contracts.
@@ -205,11 +205,11 @@ test('round-48 XPOS/ZPOS lines are admitted in BIM only and keep the typed keywo
   }
 });
 
-test('the round-48 xpos/zpos keys and extended hint carry exact bilingual copy with 11550 keys', async () => {
+test('the round-48 xpos/zpos keys and extended hint carry exact bilingual copy with 11553 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11550, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11550, 'en key count');
+  assert.equal(Object.keys(zh).length, 11553, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11553, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.deepEqual(
     Object.keys(zh).filter(key => key.startsWith('bim.curtaingrid.')).sort(),

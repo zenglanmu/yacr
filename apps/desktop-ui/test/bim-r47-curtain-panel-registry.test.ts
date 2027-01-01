@@ -7,7 +7,7 @@
 // emits the optional suffix verbatim, the wire text keeps the typed
 // keyword/material/name case, and the catalogs carry the
 // `bim.curtaingrid.panel`/`xpos`/`zpos`/`material`/`name` keys plus the
-// extended hint (the round-50 MATERIAL key brings both catalogs to 11550
+// extended hint (the round-50 MATERIAL key brings both catalogs to 11553
 // keys).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -170,7 +170,7 @@ test('curtainGridCommand emits the legacy eight-token line without a panel and a
   );
 });
 
-test('the round-47 panel key and the extended hint carry exact bilingual copy with count 11550', async () => {
+test('the round-47 panel key and the extended hint carry exact bilingual copy with count 11553', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
   assert.equal(zh['bim.curtaingrid.panel'], '嵌板厚度');
@@ -185,7 +185,7 @@ test('the round-47 panel key and the extended hint carry exact bilingual copy wi
   );
   assert.equal(zh['bim.curtaingrid.material'], '嵌板材料（可选）');
   assert.equal(en['bim.curtaingrid.material'], 'Panel Material (optional)');
-  assert.equal(Object.keys(zh).length, 11550, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11550, 'en key count');
+  assert.equal(Object.keys(zh).length, 11553, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11553, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
 });

@@ -12,6 +12,7 @@ import type {
   CadCommandLogEntry,
   CadCurrentProperties,
   CadFindOptions,
+  CadLayerStateStatus,
   CadPendingPrompt,
   CadPopup,
   CadSelection,
@@ -477,6 +478,28 @@ export function clipboardHasContentOf(
   const block = status?.clipboard;
   if (!block) return undefined;
   return block.length > 0;
+}
+
+/**
+ * The session's saved named layer states from the additive
+ * `cad_status.layerStates` block; an omission is an empty list. Consumers that
+ * must distinguish "not published" from a real empty store should read
+ * `status.layerStates` directly.
+ */
+export function layerStatesOf(
+  status: Partial<CadStatus> | null | undefined,
+): readonly CadLayerStateStatus[] {
+  return status?.layerStates?.states ?? [];
+}
+
+/**
+ * The published layer-state store capacity, or `undefined` when the carrier did
+ * not publish the block (older host / no session). Never a guessed 32.
+ */
+export function layerStateCapacityOf(
+  status: Partial<CadStatus> | null | undefined,
+): number | undefined {
+  return status?.layerStates?.capacity;
 }
 
 /** The session-scoped named UCS rows; an omission is an empty list. */

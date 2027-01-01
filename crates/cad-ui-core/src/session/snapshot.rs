@@ -8,9 +8,10 @@
 use super::*;
 use crate::session::status::{
     CadAssemblyStatus, CadBimFamilyStatus, CadClipboard, CadDynamicInput, CadGripSession,
-    CadGripSize, CadGripSuppression, CadHatchEdit, CadLevelStatus, CadPolarSettings,
-    CadPolarTracking, CadQuickPropertiesConfig, CadSelectionCycleCandidate, CadSelectionCycling,
-    CadSourceSurfaceStatus, CadUiConfig, CadWeldProfileStatus,
+    CadGripSize, CadGripSuppression, CadHatchEdit, CadLayerStateStatus, CadLayerStates,
+    CadLevelStatus, CadPolarSettings, CadPolarTracking, CadQuickPropertiesConfig,
+    CadSelectionCycleCandidate, CadSelectionCycling, CadSourceSurfaceStatus, CadUiConfig,
+    CadWeldProfileStatus,
 };
 use cad_domain::SpaceId;
 
@@ -506,6 +507,27 @@ impl CadSession {
         // session so the count returns to zero (a paste never crosses drawings).
         status.clipboard = Some(CadClipboard {
             length: self.core.controller.borrow().session.clipboard_len() as u64,
+        });
+        // The bounded named-layer-state store is live session state: every
+        // snapshot publishes its summary in save order (an empty store is a
+        // real `states: []` with the store's cap, never an omitted block), and
+        // replacing the document rebuilds the session so the block starts from
+        // the new drawing's own header seed (NEW is empty).
+        status.layer_states = Some({
+            let controller = self.core.controller.borrow();
+            let store = &controller.session.layer_states;
+            CadLayerStates {
+                states: store
+                    .snapshots()
+                    .map(|snapshot| CadLayerStateStatus {
+                        name: snapshot.name.clone(),
+                        description: snapshot.description.clone(),
+                        layer_count: snapshot.attributes.len() as u32,
+                        restore_mask: Some(snapshot.restore_mask),
+                    })
+                    .collect(),
+                capacity: store.cap() as u32,
+            }
         });
         // The session OSMODE bitcode (AutoCAD 2024 initial value 4133) is live
         // session state; the snap candidate paths filter by its modelled bits.

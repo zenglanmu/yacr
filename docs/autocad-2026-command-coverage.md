@@ -114,6 +114,16 @@
 > `-attext.unsupported` 具名拒绝。三者仍为**部分实现**（有界），计数不变（289 完整 + 691 部分 /
 > 980 已实现）。证据仅 Linux Rust/前端契约；GUI/GPU/像素/真机与其它载体 NOT VERIFIED。
 
+> **2027-01-01 增补（图层状态管理器状态投影与摘要，计数不变）**：`cad_status` 新增 additive 可选块
+> `layerStates: { states: [{ name, description, layerCount, restoreMask? }], capacity: 32 }`，由
+> `CadSession::snapshot` 从会话 store（`SessionState::layer_states`）按保存顺序投影：live 会话恒输出
+> （空 store 为真实 `states: []` + `capacity: 32`），无会话（probe/unsupported）省略块；store 不记录
+> 当前状态名，故块不带 `current`，管理器保留中性占位。图层特性管理器工具栏的 Layer States Manager
+> 对话框在既有名称/空间/描述列下新增每行「层数 + 恢复掩码」摘要（来自 `cad_status.layerStates`，块
+> 缺省时回退 `cad_layer_states` 行），并在 32 上限时显示上限提示；既有 New/Update/Edit/Rename/Delete/
+> Import/Export/Restore 与两步确认删除继续经共享 `LAYERSTATE`/`LAYERSTATESAVE` 命令漏斗，无新宿主
+> wire 命令。证据仅 Linux 静态/契约（本轮未运行 cargo/npm），GUI/GPU/像素/真机 NOT VERIFIED。
+
 ## 状态口径
 
 - **已实现**：可键入的命令路径存在，行为落库/落会话状态；未支持选项显式拒绝。
@@ -996,7 +1006,7 @@
 | `LAYERP` | 完整实现 | 有界 **16** 步快照环（仅真实改动前压栈）：会话覆盖 + 层表属性（`off`/`frozen`/`locked`/colour/linetype/lineweight/transparency/plottable）的改动前状态；属性经 `LayerPatch` 一条事务/一步撤销恢复，纯覆盖步不写库、不升 revision；重命名/删除/新增层不恢复（与官方一致）；不持久化（会话级，与 AutoCAD 一致） |
 | `LAYERPALETTE` | 部分实现 | 具名拒绝（`layerpalette.unsupported`）：无独立图层调色板，请用 `LAYER`。 |
 | `LAYERPMODE` | 完整实现 | `ON\|OFF`；文档头设置（AutoCAD 亦存入图纸），`OFF` 时任何图层设置变更（覆盖或层表属性）都不推 `LAYERP` 快照；默认 ON、只有 OFF 写入 `document.json` → `variables.layer_pmode`（旧档逐字节不变）；一条 header-only revision、无撤销；裸命令报告当前值 |
-| `LAYERSTATE` | 部分实现 | `LAYERSTATE SAVE\|RESTORE\|LIST\|DELETE <name>`；最多 32 个命名状态；RESTORE 的多行图层属性写入经 `LayerPatch` 一条事务/一步撤销；**快照表随 `.ymodel` 写入 `document.json` → `variables.layer_states`（opt-in，旧档解出空表，打开恢复）**；仍无 DWG 命名层状态表（`.las` 导入/导出仅调研 35，未实现） |
+| `LAYERSTATE` | 部分实现 | `LAYERSTATE SAVE\|RESTORE\|LIST\|DELETE <name>`；最多 32 个命名状态；RESTORE 的多行图层属性写入经 `LayerPatch` 一条事务/一步撤销；**快照表随 `.ymodel` 写入 `document.json` → `variables.layer_states`（opt-in，旧档解出空表，打开恢复）**；仍无 DWG 命名层状态表；`.las` 导入/导出已按 R60 接线（见 compatibility LAYERSTATE 行）；**2027-01-01**：新增 `cad_status.layerStates` 投影与管理器每行层数/恢复掩码摘要、上限提示（见上增补；不改变命令状态） |
 | `LAYERSTATESAVE` | 部分实现 | `LAYERSTATESAVE <name>` / `?` 经同一 `LayerStateSave` 路由落到**同一**层状态存储（与 `LAYERSTATE SAVE`/`LIST` 相同的 32 上限、同名替换与空名语法拒绝；无库写/修订/历史）；裸命令仍报告缺少 New Layer State 对话框（`layerstatesave.needs_name`），`RESTORE`/`DELETE` 载荷按 `layerstatesave.option` 拒绝。仍缺：对话框本身与 DWG 命名层状态表（表已随本行所述 `.ymodel` 头部持久化，不是 DWG 表）。 |
 | `LAYFRZ` | 完整实现 | 跨模型空间/图纸空间/块成员选择；bare 冻结绘图级 `frozen`，`LAYFRZ VP [idx,…]`（或 `VIEWPORTS`）写每视口 `layer_overrides`（Vpfreeze）；当前层在目标视口包含 `CVPORT` 时拒绝；一条事务/一步撤销；交互对话框属 ADR 全局范围。 |
 | `LAYISO` | 已实现 | — |
@@ -1940,7 +1950,7 @@
 | 468 | `LAYERP` | 完整实现 | Undoes the last change or set of changes made to layer settings. | 有界 16 步快照环（仅真实改动前压栈）：会话覆盖 + 层表属性（off/frozen/locked/colour/linetype/lineweight/transparency/plottable）；属性经 `LayerPatch` 一条事务/一步撤销恢复，纯覆盖步不写库；重命名/删除/新增层不恢复（与官方一致）；不持久化（会话级，与 AutoCAD 一致） |
 | 469 | `LAYERPALETTE` | 部分实现 | Opens the modeless Layer Properties Manager. | 具名拒绝（`layerpalette.unsupported`）：无独立图层调色板，请用 `LAYER`。 |
 | 470 | `LAYERPMODE` | 完整实现 | Turns on and off the tracking of changes made to layer settings for use by the LAYERP command. | `ON\|OFF`；文档头设置（AutoCAD 亦存入图纸），关闭后 `LAYERP` 不记录快照但变更仍应用；默认 ON、只有 OFF 写入 `document.json` → `variables.layer_pmode`（旧档逐字节不变）；一条 header-only revision、无撤销；裸命令报告当前值 |
-| 471 | `LAYERSTATE` | 部分实现 | Saves, restores, and manages sets of layer settings that are called layer states. | `LAYERSTATE SAVE\|RESTORE\|LIST\|DELETE <name>`；最多 32 个命名快照（层属性+当前层+覆盖）；RESTORE 的多行图层属性写入经 `LayerPatch` 一条事务/一步撤销；命名表随 `.ymodel` 的 `variables.layer_states` 持久化；仍无 DWG 命名层状态表（`.las` 导入/导出仅调研 35，未实现） |
+| 471 | `LAYERSTATE` | 部分实现 | Saves, restores, and manages sets of layer settings that are called layer states. | `LAYERSTATE SAVE\|RESTORE\|LIST\|DELETE <name>`；最多 32 个命名快照（层属性+当前层+覆盖）；RESTORE 的多行图层属性写入经 `LayerPatch` 一条事务/一步撤销；命名表随 `.ymodel` 的 `variables.layer_states` 持久化；仍无 DWG 命名层状态表；`.las` 导入/导出已按 R60 接线（见 compatibility LAYERSTATE 行）；**2027-01-01**：新增 `cad_status.layerStates` 投影与管理器每行层数/恢复掩码摘要、上限提示（见上增补；不改变命令状态） |
 | 472 | `LAYERSTATESAVE` | 部分实现 | Displays the New Layer State to Save dialog box, where you can provide a name and a description for a new layer state. | `LAYERSTATESAVE <name>` / `?` 经同一 `LayerStateSave` 路由落到同一层状态存储（与 `LAYERSTATE SAVE`/`LIST` 相同的 32 上限、同名替换与空名语法拒绝；无库写/修订/历史）；裸命令仍报告缺少对话框（`layerstatesave.needs_name`），`RESTORE`/`DELETE` 载荷按 `layerstatesave.option` 拒绝。仍缺：对话框与 DWG 命名层状态表（表已随 `.ymodel` 头部持久化）；`.las` 导入/导出仅调研 35，未实现。 |
 | 473 | `LAYFRZ` | 完整实现 | Freezes the layer of selected objects. | 完整实现：跨模型空间/图纸空间/块成员选择；bare 冻结绘图级 `frozen`，`LAYFRZ VP [idx,…]`（或 `VIEWPORTS`）写每视口 `layer_overrides`（Vpfreeze）；当前层在目标视口包含 `CVPORT` 时拒绝；一条事务/一步撤销；交互对话框属 ADR 全局范围。 |
 | 474 | `LAYISO` | 已实现 | Hides or locks all layers except those of the selected objects. | — |
