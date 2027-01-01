@@ -1,11 +1,12 @@
 //! Classic attribute-extraction file formats for `ATTEXT` / `-EATTEXT` /
-//! `EATTEXT` (ADR-0055 M3 follow-up).
+//! `EATTEXT` (ADR-0055 M3 follow-up, extended with the DXF extract format and
+//! the `BL:` block-property template fields in Round 62).
 //!
 //! The session owns the typed line, the host file channel
 //! (`read_named_file` for a template, `write_named_file` for the extraction
 //! file) and the selection; this module is the pure half: the command grammar,
-//! the template grammar and the CDF/SDF writers. Nothing here touches the
-//! filesystem or the drawing.
+//! the template grammar, the CDF/SDF writers and the DXF extraction writer.
+//! Nothing here touches the filesystem or the drawing.
 //!
 //! # Command grammar
 //!
@@ -16,11 +17,11 @@
 //! * the output path is the first token (double-quote it when it contains
 //!   whitespace); options follow in either order, each at most once;
 //! * the format token is case-insensitive and defaults to `CDF`;
-//! * `TEMPLATE <path>` names the CDF/SDF template file (`TEMPLATE` is
-//!   case-insensitive, the path keeps its spelling);
-//! * `DXF` is recognised and refused by name (`attext.dxf_unsupported`): this
-//!   build writes no DXF extraction file;
-//! * `SDF` without `TEMPLATE` is refused by name (`attext.template_required`).
+//! * `TEMPLATE <path>` names the template file (`TEMPLATE` is case-insensitive,
+//!   the path keeps its spelling);
+//! * `SDF` without `TEMPLATE` is refused by name (`attext.template_required`);
+//! * `DXF` is a real output format (no template, or a template as the bounded
+//!   extension described below).
 //!
 //! `-EATTEXT` and `EATTEXT` share the exact same grammar and `attext.*`
 //! refusal codes. `-ATTEXT` keeps its separate named refusal.
@@ -47,6 +48,41 @@
 //! formatted value wider than its field is refused by name (`attext.width`),
 //! never truncated.
 //!
+//! **DXF (bounded ASCII DXF extraction subset).** The official `ATTEXT` DXF
+//! option "produces a subset of the AutoCAD Drawing Interchange File format
+//! containing only block reference, attribute, and end-of-sequence objects"
+//! (Autodesk command reference); its classic `.dxx` file is a bare entity
+//! stream (`INSERT` / `ATTRIB` / `SEQEND` records ending in `EOF`). This build
+//! writes those same record types inside a valid ASCII DXF file: an `AC1015`
+//! `HEADER` section and an `ENTITIES` section holding, per selected `INSERT`,
+//! one `INSERT` record (group 5 handle, layer, `66 = 1`, block name, insertion
+//! point, scale factors, rotation), the `ATTRIB` records (`1` value, `2` tag,
+//! `70 = 0`) and a `SEQEND`, then `ENDSEC` and `EOF`. CRLF line endings and a
+//! three-character right-aligned group code, exactly like the DXF text
+//! format.
+//!
+//! * No template: every stored attribute of the `INSERT` is emitted in stored
+//!   order. A selection whose `INSERT`s store no attribute value at all is
+//!   `attext.empty` (session rule, same as template-free CDF).
+//! * With `TEMPLATE`: the attribute-tag fields select and order the `ATTRIB`
+//!   records (template order); a tag absent from the `INSERT` is filled with
+//!   the CDF/SDF fill rule (empty text for `C`, the template-formatted zero for
+//!   `N`). `BL:` fields add no `ATTRIB`: the `INSERT` record already carries
+//!   the block name, handle, layer and placement. Official AutoCAD needs no
+//!   template for DXF; accepting one here is a bounded extension.
+//! * Group 5 and `BL:HANDLE` are the INSERT's stored DXF source handle when
+//!   the drawing carries one, otherwise the decimal stable entity id — a
+//!   documented bounded mapping, not an AutoCAD handle registry. `ATTRIB` and
+//!   `SEQEND` omit group 5 (their handles are not carried by the extraction
+//!   model); attribute flags are always `70 = 0`; `ATTRIB` has no layer group
+//!   (a reader defaults it to `0`).
+//! * A DXF group value is one line, so any emitted text (block name, handle,
+//!   layer, tag, value) containing CR, LF or NUL is `attext.value`. Unlike CDF
+//!   there is no quote delimiter, so a single quote is ordinary text.
+//! * No AutoCAD `.dxx` byte-compatibility claim: the `SECTION`/`ENTITIES`
+//!   wrapper is added so a DXF reader can read the records back, and only the
+//!   record types above are emitted (no block definitions, tables or objects).
+//!
 //! **Missing attributes.** A template field whose tag is not stored on an
 //! `INSERT` is filled as the official template contract says: spaces for a
 //! character field (`''` in CDF, width spaces in SDF) and zeros for a numeric
@@ -55,7 +91,7 @@
 //! **Constant attributes** are not special-cased, exactly like `ATTOUT`: only
 //! the attribute values stored on the `INSERT` are extracted.
 //!
-//! # Template grammar (official ATTEXT CDF/SDF form)
+//! # Template grammar (official ATTEXT CDF/SDF form + bounded `BL:` fields)
 //!
 //! Each non-empty line is `field_name <space> Twwwppp`:
 //!
@@ -65,14 +101,34 @@
 //!   field with `ppp > 0` needs `width >= ppp + 2` (the digit(s), the decimal
 //!   point and the decimals — `N006002` holds `249.95`);
 //! * the same field name may appear only once (ASCII case-insensitive);
-//! * at least one field line is required; blank lines are skipped.
+//! * at least one field line is required; blank lines are skipped;
+//! * at least one attribute-tag field is required (official rule): a template
+//!   of `BL:` fields alone is refused.
 //!
-//! Only attribute-tag fields are supported. `BL:` block-property fields and
-//! the `C:QUOTE` / `C:DELIM` delimiter-directive lines are outside this build's
-//! template grammar and are refused by name (`attext.template`). The first
-//! stored attribute of a repeated tag wins. A template starting with a UTF-8
-//! byte-order mark is refused too: the BOM would otherwise become part of the
-//! first field tag and silently never match.
+//! **Attribute tags.** Any other line names a stored attribute tag; the first
+//! stored value of a repeated tag wins. Tags are matched ASCII
+//! case-insensitively.
+//!
+//! **`BL:` block-property fields (bounded to the 15 official names).** The
+//! official template field list is supported for a top-level `INSERT`:
+//! `BL:NAME` (C, block name), `BL:LEVEL` (N, nesting level, always `1` for the
+//! top-level INSERTs extracted here), `BL:X`/`BL:Y`/`BL:Z` (N, insertion point
+//! from the placement transform), `BL:NUMBER` (N, block counter, always `1` —
+//! this build extracts plain INSERTs, not MINSERT arrays), `BL:HANDLE` (C,
+//! source handle or decimal entity id), `BL:LAYER` (C, INSERT layer name),
+//! `BL:ORIENT` (N, rotation in degrees, the angle of the transformed local X
+//! axis), `BL:XSCALE`/`BL:YSCALE`/`BL:ZSCALE` (N, lengths of the transformed
+//! local axes), and `BL:XEXTRUDE`/`BL:YEXTRUDE`/`BL:ZEXTRUDE` (N, the unit
+//! image of the transformed local Z axis; zeros if degenerate). The kind must
+//! match the official field kind (`NAME`/`HANDLE`/`LAYER` are character fields,
+//! the rest numeric), and `BL:` fields mix with attribute tags in template
+//! order.
+//!
+//! `C:QUOTE` / `C:DELIM` delimiter-directive lines and any other prefixed
+//! field are outside this build's template grammar and are refused by name
+//! (`attext.template`). A template starting with a UTF-8 byte-order mark is
+//! refused too: the BOM would otherwise become part of the first field tag
+//! and silently never match.
 //!
 //! # Stable refusal codes
 //!
@@ -81,14 +137,15 @@
 //!   template path);
 //! * `attext.path` — the output path is empty or contains a control character;
 //! * `attext.template` — the template path is empty/has a control character,
-//!   is not UTF-8, or the template text is outside the template grammar;
+//!   is not UTF-8, or the template text is outside the template grammar
+//!   (including an unknown or wrong-kind `BL:` field, a `C:` directive and a
+//!   template with no attribute-tag field);
 //! * `attext.template_required` — `SDF` without `TEMPLATE`;
-//! * `attext.dxf_unsupported` — `DXF` was requested;
 //! * `attext.template_read_failed: <path>: <reason>` — the host could not read
 //!   the template;
 //! * `attext.value` — a character value contains CR/LF/NUL, a CDF character
 //!   value contains the single-quote delimiter, or an `N` field value is not a
-//!   finite number;
+//!   finite number (a non-finite block property is the same code);
 //! * `attext.width` — an SDF field value does not fit its template width;
 //! * `unsupported-runtime: attext` — the host has no filesystem (template read
 //!   or file write);
@@ -99,6 +156,7 @@
 
 use super::super::arguments::split_quoted_tokens;
 use super::attribute_csv::{write_attribute_csv, AttributeCsvRow};
+use cad_domain::Transform3;
 
 /// The three extraction formats accepted at the command line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,7 +165,8 @@ pub enum AttributeExtractFormat {
     Cdf,
     /// Space-delimited fixed-width records (requires a template).
     Sdf,
-    /// Drawing-interchange extraction (recognised, refused by name).
+    /// Bounded ASCII DXF extraction subset (no template, or a template that
+    /// selects and orders the `ATTRIB` records).
     Dxf,
 }
 
@@ -127,7 +186,7 @@ impl AttributeExtractFormat {
 pub struct AttributeExtractRequest {
     /// The output file path, exactly as typed (quotes removed).
     pub path: String,
-    /// The requested extraction format (never `Dxf`: that is refused).
+    /// The requested extraction format.
     pub format: AttributeExtractFormat,
     /// The template file path when `TEMPLATE <path>` was present.
     pub template: Option<String>,
@@ -141,9 +200,12 @@ pub enum AttributeExtractFieldKind {
 }
 
 /// One template line `field_name Cwww000|Nwwwddd`.
+///
+/// `tag` is an attribute tag, or one of the bounded `BL:` block-property
+/// fields in canonical upper-case spelling (`BL:NAME`, `BL:X`, ...).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttributeExtractField {
-    /// The attribute tag this field reads (stored spelling).
+    /// The attribute tag (stored spelling) or canonical `BL:` block field.
     pub tag: String,
     /// Character or numeric.
     pub kind: AttributeExtractFieldKind,
@@ -153,23 +215,108 @@ pub struct AttributeExtractField {
     pub decimals: usize,
 }
 
-/// A parsed CDF/SDF extraction template: at least one attribute-tag field.
+/// A parsed extraction template: at least one attribute-tag field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttributeExtractTemplate {
     /// Fields in template order; the output columns follow this order.
     pub fields: Vec<AttributeExtractField>,
 }
 
-/// One selected top-level `INSERT` and its stored attribute values in stored
-/// order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One selected top-level `INSERT`: its stored attribute values in stored
+/// order plus the bounded block-reference properties the `BL:` template fields
+/// and the DXF `INSERT` record read.
+#[derive(Debug, Clone, PartialEq)]
 pub struct AttributeExtractInsert {
     /// The referenced block's registered name.
     pub block: String,
     /// The decimal stable in-drawing entity id (`ATTOUT`'s `entity`).
     pub entity: u128,
+    /// The effective block handle token: the stored DXF source handle when the
+    /// drawing carries one, otherwise the decimal stable entity id. It is the
+    /// DXF group 5 value and the `BL:HANDLE` value (a bounded mapping, not an
+    /// AutoCAD handle registry).
+    pub handle: String,
+    /// The INSERT layer name (`"0"` when the layer id has no table row).
+    pub layer: String,
+    /// Block nesting level: `1` for the top-level INSERTs this command
+    /// extracts.
+    pub level: u32,
+    /// Insertion point (the placement transform's translation).
+    pub insertion: [f64; 3],
+    /// Rotation angle in degrees (the angle of the transformed local X axis;
+    /// `0.0` when that axis is degenerate).
+    pub rotation: f64,
+    /// X/Y/Z scale factors (lengths of the transformed local axes).
+    pub scale: [f64; 3],
+    /// Extrusion direction (the unit image of the transformed local Z axis;
+    /// all zeros when that axis is degenerate).
+    pub extrusion: [f64; 3],
     /// Stored `(tag, value)` pairs in stored order.
     pub attributes: Vec<(String, String)>,
+}
+
+/// The bounded block-reference properties of one selected `INSERT`, derived
+/// from its placement transform.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AttributeExtractBlockProperties {
+    /// Insertion point (the transform's translation).
+    pub insertion: [f64; 3],
+    /// Rotation angle in degrees (the angle of the transformed local X axis;
+    /// `0.0` when that axis is degenerate).
+    pub rotation: f64,
+    /// X/Y/Z scale factors (lengths of the transformed local axes).
+    pub scale: [f64; 3],
+    /// Extrusion direction (the unit image of the local Z axis; all zeros
+    /// when that axis is degenerate).
+    pub extrusion: [f64; 3],
+}
+
+/// Derive the bounded block properties from an `INSERT` placement transform.
+///
+/// The transform maps block-local points to world points (`apply_point`). The
+/// insertion point is its translation column, the scale factors are the
+/// lengths of the images of the three local axes, the rotation is the angle of
+/// the image of the local X axis in degrees, and the extrusion direction is the
+/// unit image of the local Z axis (all zeros when that axis is degenerate).
+/// Non-finite components are carried through; the writers refuse them by name
+/// (`attext.value`).
+pub fn attribute_extract_block_properties(
+    transform: &Transform3,
+) -> AttributeExtractBlockProperties {
+    let m = &transform.matrix;
+    let x_axis = [m[0][0], m[1][0], m[2][0]];
+    let y_axis = [m[0][1], m[1][1], m[2][1]];
+    let z_axis = [m[0][2], m[1][2], m[2][2]];
+    let scale = [
+        axis_length(x_axis),
+        axis_length(y_axis),
+        axis_length(z_axis),
+    ];
+    let rotation = if scale[0] > 0.0 {
+        x_axis[1].atan2(x_axis[0]).to_degrees()
+    } else {
+        0.0
+    };
+    let extrusion = if scale[2] > 0.0 {
+        [
+            z_axis[0] / scale[2],
+            z_axis[1] / scale[2],
+            z_axis[2] / scale[2],
+        ]
+    } else {
+        [0.0, 0.0, 0.0]
+    };
+    AttributeExtractBlockProperties {
+        insertion: [m[0][3], m[1][3], m[2][3]],
+        rotation,
+        scale,
+        extrusion,
+    }
+}
+
+/// Euclidean length of one three-component axis image.
+fn axis_length(axis: [f64; 3]) -> f64 {
+    (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt()
 }
 
 /// The maximum number of template field lines accepted in one file.
@@ -177,6 +324,9 @@ pub const ATTRIBUTE_EXTRACT_MAX_FIELDS: usize = 256;
 
 const EXTRACT_USAGE: &str = "ATTEXT needs `ATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`";
 const TEMPLATE_USAGE: &str = "a template line is `field_name Cwww000|Nwwwddd`";
+const BLOCK_FIELD_USAGE: &str = "supported block fields are BL:NAME, BL:LEVEL, BL:X, BL:Y, \
+    BL:Z, BL:NUMBER, BL:HANDLE, BL:LAYER, BL:ORIENT, BL:XSCALE, BL:YSCALE, BL:ZSCALE, \
+    BL:XEXTRUDE, BL:YEXTRUDE, BL:ZEXTRUDE";
 
 /// Parse one typed extraction argument (the tail after the selector).
 ///
@@ -244,12 +394,6 @@ pub fn parse_attribute_extraction_argument(
         }
     }
     let format = format.unwrap_or(AttributeExtractFormat::Cdf);
-    if format == AttributeExtractFormat::Dxf {
-        return Err(format!(
-            "attext.dxf_unsupported: DXF extraction is not implemented in this build; \
-             `{trimmed}` wrote nothing (use CDF or SDF)"
-        ));
-    }
     if format == AttributeExtractFormat::Sdf && template.is_none() {
         return Err(format!(
             "attext.template_required: SDF extraction needs a template file \
@@ -286,7 +430,7 @@ fn validate_template_path(path: &str, trimmed: &str) -> Result<String, String> {
     Ok(path.to_string())
 }
 
-/// Parse and validate a whole CDF/SDF template file.
+/// Parse and validate a whole extraction template file.
 ///
 /// `path` is used only in the refusal text so a bad line names its file.
 pub fn parse_attribute_extract_template(
@@ -322,13 +466,6 @@ pub fn parse_attribute_extract_template(
                  (`field_name Cwww000|Nwwwddd`), found extra text"
             ));
         }
-        if tag.contains(':') {
-            return Err(format!(
-                "attext.template: {path}: line {line_number}: `{tag}` uses a prefixed field or \
-                 delimiter directive (`BL:`, `C:`) which is not implemented; only attribute tags \
-                 are supported"
-            ));
-        }
         if tag.chars().any(char::is_control) || tag.chars().count() > 255 {
             return Err(format!(
                 "attext.template: {path}: line {line_number}: the field name must be at most \
@@ -336,17 +473,44 @@ pub fn parse_attribute_extract_template(
             ));
         }
         let (kind, width, decimals) = decode_extract_format(format, path, line_number)?;
+        let mut canonical = tag.to_string();
+        if is_block_extract_field(tag) {
+            let name = tag.get(3..).unwrap_or("");
+            let Some((canonical_name, expected_kind)) = block_extract_field(name) else {
+                return Err(format!(
+                    "attext.template: {path}: line {line_number}: unknown block field `{tag}`; \
+                     {BLOCK_FIELD_USAGE}"
+                ));
+            };
+            if kind != expected_kind {
+                let expected = match expected_kind {
+                    AttributeExtractFieldKind::Character => "C",
+                    AttributeExtractFieldKind::Numeric => "N",
+                };
+                return Err(format!(
+                    "attext.template: {path}: line {line_number}: block field \
+                     `{canonical_name}` uses the official `{expected}` format; found `{format}`"
+                ));
+            }
+            canonical = canonical_name.to_string();
+        } else if tag.contains(':') {
+            return Err(format!(
+                "attext.template: {path}: line {line_number}: `{tag}` uses a prefixed field or a \
+                 delimiter directive (`C:QUOTE`/`C:DELIM`); this build supports attribute tags and \
+                 the bounded block fields only ({BLOCK_FIELD_USAGE})"
+            ));
+        }
         if fields
             .iter()
-            .any(|field| field.tag.eq_ignore_ascii_case(tag))
+            .any(|field| field.tag.eq_ignore_ascii_case(&canonical))
         {
             return Err(format!(
-                "attext.template: {path}: line {line_number}: field `{tag}` appears more than \
-                 once"
+                "attext.template: {path}: line {line_number}: field `{canonical}` appears more \
+                 than once"
             ));
         }
         fields.push(AttributeExtractField {
-            tag: tag.to_string(),
+            tag: canonical,
             kind,
             width,
             decimals,
@@ -360,11 +524,55 @@ pub fn parse_attribute_extract_template(
     }
     if fields.is_empty() {
         return Err(format!(
-            "attext.template: {path} defines no fields; a CDF/SDF template needs at least one \
+            "attext.template: {path} defines no fields; a template needs at least one \
              attribute-tag field line"
         ));
     }
+    if !fields
+        .iter()
+        .any(|field| !is_block_extract_field(&field.tag))
+    {
+        return Err(format!(
+            "attext.template: {path} has no attribute-tag field; a template needs at least one \
+             attribute tag field (`BL:` block fields alone are not enough)"
+        ));
+    }
     Ok(AttributeExtractTemplate { fields })
+}
+
+/// Whether `tag` names a `BL:` block-property field (ASCII case-insensitive
+/// prefix check).
+pub(super) fn is_block_extract_field(tag: &str) -> bool {
+    tag.get(..3)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("BL:"))
+}
+
+/// The bounded `BL:` field table: canonical name and official field kind.
+///
+/// A name outside the 15 official block fields is refused by the parser
+/// (`attext.template`); the writer refuses one built outside the parser.
+fn block_extract_field(name: &str) -> Option<(&'static str, AttributeExtractFieldKind)> {
+    use AttributeExtractFieldKind::{Character, Numeric};
+    let upper = name.to_ascii_uppercase();
+    let (canonical, kind) = match upper.as_str() {
+        "NAME" => ("BL:NAME", Character),
+        "LEVEL" => ("BL:LEVEL", Numeric),
+        "X" => ("BL:X", Numeric),
+        "Y" => ("BL:Y", Numeric),
+        "Z" => ("BL:Z", Numeric),
+        "NUMBER" => ("BL:NUMBER", Numeric),
+        "HANDLE" => ("BL:HANDLE", Character),
+        "LAYER" => ("BL:LAYER", Character),
+        "ORIENT" => ("BL:ORIENT", Numeric),
+        "XSCALE" => ("BL:XSCALE", Numeric),
+        "YSCALE" => ("BL:YSCALE", Numeric),
+        "ZSCALE" => ("BL:ZSCALE", Numeric),
+        "XEXTRUDE" => ("BL:XEXTRUDE", Numeric),
+        "YEXTRUDE" => ("BL:YEXTRUDE", Numeric),
+        "ZEXTRUDE" => ("BL:ZEXTRUDE", Numeric),
+        _ => return None,
+    };
+    Some((canonical, kind))
 }
 
 /// Decode the `Twwwppp` code of one template line.
@@ -433,35 +641,68 @@ pub fn write_attribute_cdf_default(inserts: &[AttributeExtractInsert]) -> String
     write_attribute_csv(&rows)
 }
 
-/// Format the selected `INSERT`s with a parsed template as CDF or SDF.
+/// Format the selected `INSERT`s with a parsed template as CDF, SDF or DXF.
 ///
-/// Returns the complete file text or the first `attext.value` / `attext.width`
-/// refusal; no partial text is ever written by the caller on `Err`.
+/// CDF/SDF emit one record per `INSERT` with every template field in template
+/// order (`BL:` block fields and attribute tags mixed). DXF emits the bounded
+/// ASCII DXF extraction subset: one `INSERT` record per selected `INSERT`, one
+/// `ATTRIB` per attribute-tag template field in template order (missing tags
+/// filled per the CDF/SDF fill rule) and a `SEQEND`.
+///
+/// Returns the complete file text or the first `attext.value` /
+/// `attext.width` / `attext.template` refusal; no partial text is ever written
+/// by the caller on `Err`.
 pub fn write_attribute_extraction(
     format: AttributeExtractFormat,
     template: &AttributeExtractTemplate,
     inserts: &[AttributeExtractInsert],
 ) -> Result<String, String> {
     if format == AttributeExtractFormat::Dxf {
-        return Err(
-            "attext.dxf_unsupported: DXF extraction is not implemented in this build".to_string(),
-        );
+        return super::attribute_extract_dxf::write_dxf_extraction(Some(template), inserts);
     }
+    write_delimited_extraction(format, template, inserts)
+}
+
+/// The template-free DXF extraction: every stored attribute of every selected
+/// `INSERT` in stored order, in the bounded ASCII DXF extraction subset.
+///
+/// Refuses by name (`attext.value`) a non-finite block property and any emitted
+/// text containing CR, LF or NUL; a single quote is ordinary DXF text.
+pub fn write_attribute_dxf_default(inserts: &[AttributeExtractInsert]) -> Result<String, String> {
+    super::attribute_extract_dxf::write_dxf_extraction(None, inserts)
+}
+
+/// What one template field resolves to for one `INSERT`.
+pub(super) enum ExtractFieldValue {
+    /// A character value; `None` is a missing attribute tag (the fill rule
+    /// applies: spaces in CDF/SDF, empty text in DXF). A `BL:` character field
+    /// is always `Some`.
+    Text(Option<String>),
+    /// A numeric block property (`BL:` numeric fields are always defined).
+    Number(f64),
+}
+
+/// Render every template field of every `INSERT` as CDF or SDF text.
+fn write_delimited_extraction(
+    format: AttributeExtractFormat,
+    template: &AttributeExtractTemplate,
+    inserts: &[AttributeExtractInsert],
+) -> Result<String, String> {
     let cdf = format == AttributeExtractFormat::Cdf;
     let mut out = String::new();
     for insert in inserts {
-        let mut fields: Vec<String> = Vec::with_capacity(template.fields.len());
+        let mut rendered_fields: Vec<String> = Vec::with_capacity(template.fields.len());
         for field in &template.fields {
-            let value = attribute_value_for(insert, &field.tag);
-            let rendered = match field.kind {
-                AttributeExtractFieldKind::Character => {
-                    let raw = value.unwrap_or("");
+            let value = extract_field_value(insert, field)?;
+            let rendered = match (field.kind, value) {
+                (AttributeExtractFieldKind::Character, ExtractFieldValue::Text(raw)) => {
+                    let raw = raw.as_deref().unwrap_or("");
                     if raw
                         .chars()
                         .any(|character| matches!(character, '\r' | '\n' | '\0'))
                     {
                         return Err(format!(
-                            "attext.value: {} (entity {}): value of tag `{}` contains a line \
+                            "attext.value: {} (entity {}): value of `{}` contains a line \
                              break or NUL, which an extraction record cannot represent",
                             insert.block, insert.entity, field.tag
                         ));
@@ -469,7 +710,7 @@ pub fn write_attribute_extraction(
                     if cdf {
                         if raw.contains('\'') {
                             return Err(format!(
-                                "attext.value: {} (entity {}): value of tag `{}` contains a \
+                                "attext.value: {} (entity {}): value of `{}` contains a \
                                  single quote, which delimits CDF character fields; use SDF or \
                                  remove the quote",
                                 insert.block, insert.entity, field.tag
@@ -480,40 +721,129 @@ pub fn write_attribute_extraction(
                         pad_extract_field(raw, field, insert, false)?
                     }
                 }
-                AttributeExtractFieldKind::Numeric => {
-                    let number = match value {
-                        Some(raw) => match raw.trim().parse::<f64>() {
+                (AttributeExtractFieldKind::Numeric, ExtractFieldValue::Text(raw)) => {
+                    let number = match raw {
+                        Some(text) => match text.trim().parse::<f64>() {
                             Ok(number) if number.is_finite() => number,
                             _ => {
                                 return Err(format!(
-                                    "attext.value: {} (entity {}): tag `{}` value `{raw}` is not \
-                                     a finite number for the numeric template field",
+                                    "attext.value: {} (entity {}): tag `{}` value `{text}` is \
+                                     not a finite number for the numeric template field",
                                     insert.block, insert.entity, field.tag
                                 ))
                             }
                         },
                         None => 0.0,
                     };
-                    let formatted = format!("{:.*}", field.decimals, number);
-                    if cdf {
-                        formatted
-                    } else {
-                        pad_extract_field(&formatted, field, insert, true)?
-                    }
+                    render_numeric_field(format, number, field, insert)?
+                }
+                (AttributeExtractFieldKind::Numeric, ExtractFieldValue::Number(number)) => {
+                    render_numeric_field(format, number, field, insert)?
+                }
+                (AttributeExtractFieldKind::Character, ExtractFieldValue::Number(_)) => {
+                    return Err(format!(
+                        "attext.template: field `{}` is a numeric block property but the \
+                         template field is C",
+                        field.tag
+                    ))
                 }
             };
-            fields.push(rendered);
+            rendered_fields.push(rendered);
         }
         if cdf {
-            out.push_str(&fields.join(", "));
+            out.push_str(&rendered_fields.join(", "));
         } else {
-            for field in fields {
+            for field in rendered_fields {
                 out.push_str(&field);
             }
         }
         out.push_str("\r\n");
     }
     Ok(out)
+}
+
+/// Render one numeric value with the template's decimals, padded for SDF.
+fn render_numeric_field(
+    format: AttributeExtractFormat,
+    number: f64,
+    field: &AttributeExtractField,
+    insert: &AttributeExtractInsert,
+) -> Result<String, String> {
+    let formatted = format!("{:.*}", field.decimals, number);
+    if format == AttributeExtractFormat::Cdf {
+        Ok(formatted)
+    } else {
+        pad_extract_field(&formatted, field, insert, true)
+    }
+}
+
+/// Resolve one template field for one `INSERT`: a `BL:` block property or the
+/// first stored value of an attribute tag (ASCII case-insensitive).
+pub(super) fn extract_field_value(
+    insert: &AttributeExtractInsert,
+    field: &AttributeExtractField,
+) -> Result<ExtractFieldValue, String> {
+    if is_block_extract_field(&field.tag) {
+        return extract_block_field_value(insert, &field.tag, field.kind);
+    }
+    Ok(ExtractFieldValue::Text(
+        attribute_value_for(insert, &field.tag).map(str::to_string),
+    ))
+}
+
+/// Resolve one bounded `BL:` block-property field.
+fn extract_block_field_value(
+    insert: &AttributeExtractInsert,
+    tag: &str,
+    kind: AttributeExtractFieldKind,
+) -> Result<ExtractFieldValue, String> {
+    let Some((canonical, expected_kind)) = block_extract_field(tag.get(3..).unwrap_or("")) else {
+        return Err(format!(
+            "attext.template: block field `{tag}` is not supported; {BLOCK_FIELD_USAGE}"
+        ));
+    };
+    if kind != expected_kind {
+        let expected = match expected_kind {
+            AttributeExtractFieldKind::Character => "C",
+            AttributeExtractFieldKind::Numeric => "N",
+        };
+        return Err(format!(
+            "attext.template: block field `{canonical}` uses the official `{expected}` format"
+        ));
+    }
+    let text = |value: &str| -> Result<ExtractFieldValue, String> {
+        Ok(ExtractFieldValue::Text(Some(value.to_string())))
+    };
+    let number = |value: f64| -> Result<ExtractFieldValue, String> {
+        if value.is_finite() {
+            Ok(ExtractFieldValue::Number(value))
+        } else {
+            Err(format!(
+                "attext.value: {} (entity {}): block field `{canonical}` is not a finite number",
+                insert.block, insert.entity
+            ))
+        }
+    };
+    match canonical {
+        "BL:NAME" => text(&insert.block),
+        "BL:HANDLE" => text(&insert.handle),
+        "BL:LAYER" => text(&insert.layer),
+        "BL:NUMBER" => number(1.0),
+        "BL:LEVEL" => number(f64::from(insert.level)),
+        "BL:X" => number(insert.insertion[0]),
+        "BL:Y" => number(insert.insertion[1]),
+        "BL:Z" => number(insert.insertion[2]),
+        "BL:ORIENT" => number(insert.rotation),
+        "BL:XSCALE" => number(insert.scale[0]),
+        "BL:YSCALE" => number(insert.scale[1]),
+        "BL:ZSCALE" => number(insert.scale[2]),
+        "BL:XEXTRUDE" => number(insert.extrusion[0]),
+        "BL:YEXTRUDE" => number(insert.extrusion[1]),
+        "BL:ZEXTRUDE" => number(insert.extrusion[2]),
+        _ => Err(format!(
+            "attext.template: block field `{tag}` is not supported; {BLOCK_FIELD_USAGE}"
+        )),
+    }
 }
 
 /// The first stored value of `tag` on `insert` (ASCII case-insensitive tag).

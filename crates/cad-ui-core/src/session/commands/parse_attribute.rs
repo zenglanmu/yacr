@@ -3,8 +3,9 @@ pub use attribute_csv::{
     write_attribute_csv, AttributeCsvError, AttributeCsvRow, ATTRIBUTE_CSV_HEADER,
 };
 pub use attribute_extract::{
-    parse_attribute_extract_template, parse_attribute_extraction_argument,
-    write_attribute_cdf_default, write_attribute_extraction, AttributeExtractField,
+    attribute_extract_block_properties, parse_attribute_extract_template,
+    parse_attribute_extraction_argument, write_attribute_cdf_default, write_attribute_dxf_default,
+    write_attribute_extraction, AttributeExtractBlockProperties, AttributeExtractField,
     AttributeExtractFieldKind, AttributeExtractFormat, AttributeExtractInsert,
     AttributeExtractRequest, AttributeExtractTemplate, ATTRIBUTE_EXTRACT_MAX_FIELDS,
 };

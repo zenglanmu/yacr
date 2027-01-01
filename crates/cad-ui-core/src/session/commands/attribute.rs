@@ -47,6 +47,7 @@ include!("attdef_selector.rs");
 
 mod attribute_csv;
 mod attribute_extract;
+mod attribute_extract_dxf;
 include!("parse_attribute.rs");
 include!("parse_attribute_display.rs");
 

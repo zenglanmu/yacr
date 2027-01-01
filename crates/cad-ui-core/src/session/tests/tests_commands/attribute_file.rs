@@ -27,3 +27,4 @@ use cad_platform::NamedFileError;
 include!("attin_csv.rs");
 include!("attin_refuses.rs");
 include!("attext_extract.rs");
+include!("attext_dxf_extract.rs");

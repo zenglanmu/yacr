@@ -2,6 +2,13 @@
 
 Lane `attext`, branch `r61/attext` (based on `fa0df1913`). Date 2027-01-01.
 
+> **R62 follow-up (`docs/validation-attext-dxf-r62.md`)** supersedes the R61
+> DXF / `BL:` boundaries below: `DXF` is now a real bounded ASCII DXF extraction
+> format (no template or with a template; the old `attext.dxf_unsupported`
+> refusal is removed), the template accepts the 15 official `BL:` block fields
+> alongside attribute tags, and `C:QUOTE`/`C:DELIM` stay refused. `-ATTEXT` is
+> still `-attext.unsupported`. The rest of this file records the R61 state.
+
 ## Delivered capability (bounded)
 
 | command | syntax | behaviour |
