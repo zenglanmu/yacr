@@ -149,15 +149,23 @@ fn required_points_and_selection_are_explicit_per_kind() {
     assert_eq!(DrawToolKind::Stretch.arity(), PointArity::Exact(4));
     assert!(!DrawToolKind::Stretch.requires_selection());
     assert!(!DrawToolKind::Stretch.needs_picked_entities());
-    // CHAMFEREDGE: one entity pick, one captured point, and the selection is the
-    // body it cuts.
-    assert_eq!(DrawToolKind::ChamferEdge.arity(), PointArity::Exact(1));
+    // CHAMFEREDGE: one or more entity picks (minimum one), and the selection is
+    // the body it cuts. The arity is open-ended because every further pick adds
+    // another edge seed to the same run.
+    assert_eq!(DrawToolKind::ChamferEdge.arity(), PointArity::AtLeast(1));
     assert_eq!(DrawToolKind::ChamferEdge.picked_step_count(), 1);
+    assert!(DrawToolKind::ChamferEdge.repeats_entity_picks());
     assert!(DrawToolKind::ChamferEdge.requires_selection());
     assert!(DrawToolKind::ChamferEdge.needs_picked_entities());
     assert!(!DrawToolKind::ChamferEdge.requires_text());
+    assert_eq!(DrawToolKind::FilletEdge.arity(), PointArity::AtLeast(1));
+    assert_eq!(DrawToolKind::FilletEdge.picked_step_count(), 1);
+    assert!(DrawToolKind::FilletEdge.repeats_entity_picks());
+    assert!(DrawToolKind::FilletEdge.requires_selection());
+    assert!(DrawToolKind::FilletEdge.needs_picked_entities());
     assert_eq!(DrawToolKind::PressPull.arity(), PointArity::Exact(1));
     assert_eq!(DrawToolKind::PressPull.picked_step_count(), 1);
+    assert!(!DrawToolKind::PressPull.repeats_entity_picks());
     assert!(DrawToolKind::PressPull.requires_selection());
     assert!(DrawToolKind::PressPull.needs_picked_entities());
     assert!(!DrawToolKind::PressPull.requires_text());
@@ -187,5 +195,6 @@ mod picks;
 mod point_spline;
 mod shape_intents;
 mod slice_plane;
+mod solid_edge;
 mod text;
 mod transform;

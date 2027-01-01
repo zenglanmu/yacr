@@ -1,13 +1,14 @@
-//! Host contracts for `FILLETEDGE`'s one-pick capture.
+//! Host contracts for `FILLETEDGE`'s edge-pick capture (single- and multi-edge).
 //!
-//! `FILLETEDGE` is a one-pick **solid edge** edit: the captured seed is the
+//! `FILLETEDGE` is a **solid edge** edit: each captured seed is the
 //! `PickHit.point` the ordinary pick funnel resolved, the target body is the
 //! current selection, and Enter turns the capture into the host-built
-//! `CommandPayload::SolidEdgeSeed { body, seed }` (the radius is the session
-//! typed channel). These tests drive the real `HostCore` request path (no UI, no
-//! GPU) and pin that shape, including a perspective view where the historical
-//! `world_point` route (`Viewport::screen_to_work_plane`) would hard-stamp a
-//! fabricated `z`.
+//! `CommandPayload::SolidEdgeSeed { body, seed }` (one pick) or
+//! `CommandPayload::SolidEdgeSeeds { body, seeds }` (two or more picks in
+//! capture order); the radius is the session typed channel. These tests drive
+//! the real `HostCore` request path (no UI, no GPU) and pin that shape, including
+//! a perspective view where the historical `world_point` route
+//! (`Viewport::screen_to_work_plane`) would hard-stamp a fabricated `z`.
 //!
 //! Synthetic capture/wire contracts over `HostCore`; **no kernel runs here** and
 //! this is not visual/GPU evidence. The kernel round is exercised by
@@ -30,6 +31,7 @@ use cad_kernel_adapter::{
 };
 
 mod fixtures;
+mod multi_pick;
 mod one_pick;
 mod tool_start;
 

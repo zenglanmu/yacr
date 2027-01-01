@@ -150,10 +150,13 @@ impl HostCore {
                 InteractionOutcome::Confirmed
             }
             InteractionRequest::CapturePoint(point) => {
-                // CHAMFEREDGE's one step is a **pixel** pick: the seed is the
-                // hit point the pick funnel resolved, never a work-plane
-                // projection (which would hard-stamp a fabricated `z` in a 3D
-                // view). This branch precedes `world_point` on purpose.
+                // CHAMFEREDGE/FILLETEDGE/PRESSPULL capture **pixel** picks: each
+                // seed is the hit point the pick funnel resolved, never a
+                // work-plane projection (which would hard-stamp a fabricated `z`
+                // in a 3D view). CHAMFEREDGE/FILLETEDGE accept repeated picks
+                // (Round 61 multi-edge) until Enter; PRESSPULL's one pick makes
+                // the next click a ready refusal. This branch precedes
+                // `world_point` on purpose.
                 if matches!(
                     self.controller.borrow().session.draw_kind(),
                     Some(
@@ -162,11 +165,13 @@ impl HostCore {
                             | cad_app::DrawToolKind::PressPull
                     )
                 ) {
-                    // A second click would run a whole pixel pick and target
-                    // resolve only to be refused by the capture ("that step
-                    // takes no entity pick"). Name the real state instead — the
-                    // exact sentence `DrawTool::push_point_checked` uses for a
-                    // completed fixed-arity pick capture.
+                    // The one-pick PRESSPULL capture is complete after its pick;
+                    // name the real state instead of letting the click run a
+                    // whole pixel pick only to be refused ("that step takes no
+                    // entity pick"). The exact sentence
+                    // `DrawTool::push_point_checked` uses for a completed
+                    // fixed-arity pick capture. The multi-edge pair stays an
+                    // entity-pick capture and is never refused here.
                     if !self.controller.borrow().session.draw_accepts_entity_pick() {
                         let kind = self
                             .controller

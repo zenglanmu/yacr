@@ -337,18 +337,20 @@ impl DrawTool {
                 pick_first: a,
                 pick_second: b,
             },
-            // CHAMFEREDGE: the selected body (resolved at pick time) and the
-            // pixel pick's hit point, which the kernel uses as its nearest-edge
-            // seed. The distances are the session typed channel.
+            // CHAMFEREDGE: the selected body (resolved at pick time) and every
+            // pixel pick hit point in capture order, one kernel nearest-edge
+            // seed per click. A single click is the one-seed list (the old
+            // one-edge run). The distances are the session typed channel.
             DrawToolKind::ChamferEdge => DrawIntent::ChamferEdge {
                 body: self.picks[0].clone(),
-                seed: a,
+                seeds: self.points.clone(),
             },
-            // FILLETEDGE: the same body+seed shape; the kernel resolves the edge
-            // from the seed and the radius is the session typed channel.
+            // FILLETEDGE: the same body+seeds shape; the kernel resolves each
+            // edge from its seed, in order, and the radius is the session typed
+            // channel.
             DrawToolKind::FilletEdge => DrawIntent::FilletEdge {
                 body: self.picks[0].clone(),
-                seed: a,
+                seeds: self.points.clone(),
             },
             // PRESSPULL: the same body+seed shape; the kernel resolves the face
             // from the seed and the signed distance is the session typed channel.

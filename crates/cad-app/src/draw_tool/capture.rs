@@ -40,6 +40,19 @@ impl DrawTool {
     /// both, and every capture/readiness/intent check reads it, so the two models
     /// can never disagree.
     pub(super) fn capture_plan(&self) -> CapturePlan {
+        // CHAMFEREDGE/FILLETEDGE (Round 61): every step of the capture is an
+        // entity pick on the selected solid — the first click names one edge
+        // seed, every further click adds another seed — until Enter. The plan
+        // stays `Pick` and open-ended past its one-pick minimum, which is what
+        // lets the ordinary pick funnel store each `(point, body ref)` pair.
+        if self.kind.repeats_entity_picks() {
+            return CapturePlan {
+                step: CaptureStep::Pick,
+                points: 1,
+                picks: 1,
+                open_ended: true,
+            };
+        }
         if self.kind.has_mixed_first_step() && self.point_target.is_none() {
             return self.mixed_capture_plan();
         }
@@ -369,11 +382,25 @@ impl DrawTool {
             return Err(CadError::InvalidInput("draw point must be finite".into()));
         }
         if plan.open_ended {
-            if self.points.len() >= MAX_OPEN_CAPTURE_POINTS {
+            // A solid edge run accepts at most
+            // [`crate::app_chamfer_edge::MAX_SOLID_EDGE_PICKS`] edges; every other
+            // open-ended capture keeps the shared point cap. The count is the
+            // capture's own, checked before the next pick is stored.
+            let cap = if self.kind.repeats_entity_picks() {
+                crate::app_chamfer_edge::MAX_SOLID_EDGE_PICKS
+            } else {
+                MAX_OPEN_CAPTURE_POINTS
+            };
+            if self.points.len() >= cap {
+                let unit = if self.kind.repeats_entity_picks() {
+                    "edge picks"
+                } else {
+                    "points"
+                };
                 return Err(CadError::InvalidInput(format!(
-                    "draw kind '{}' has reached its maximum of {} points",
+                    "draw kind '{}' has reached its maximum of {} {unit}",
                     self.kind.key(),
-                    MAX_OPEN_CAPTURE_POINTS
+                    cap
                 )));
             }
         } else if self.points.len() >= plan.points {

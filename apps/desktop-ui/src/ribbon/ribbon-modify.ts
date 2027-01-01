@@ -261,9 +261,10 @@ export const DRAW_MODIFY_ITEMS: readonly RibbonCommandItem[] = Object.freeze([
 
 /**
  * The 3D solid edits AutoCAD keeps apart from the 2D Modify panel. This build
- * has one: CHAMFEREDGE (ADR-0036 P2.0) cuts one edge of the **selected** exact
- * solid, with one pick supplying the kernel's nearest-edge seed. Small button,
- * no variant popover (one edge per run, no options sub-prompt), and no
+ * has one: CHAMFEREDGE (ADR-0036 P2.0, Round 61 multi-edge) cuts one or more
+ * edges of the **selected** exact solid, with each pick supplying the kernel's
+ * nearest-edge seed (up to 32 per run, Enter applies them in order as one
+ * transaction). Small button, no variant popover (no options sub-prompt), and no
  * preview/edge highlight — the hint says so. Enablement is the shared admission
  * plus the one-object selection requirement, so it is not document-scoped.
  */

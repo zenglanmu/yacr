@@ -1,30 +1,37 @@
-//! ADR-0036 P2.0: `CHAMFEREDGE` — one exact edge chamfer on the selected body.
+//! ADR-0036 P2.0: `CHAMFEREDGE` — one or more exact edge chamfers (Round 61
+//! multi-edge) on the selected body, committed as one transaction.
 //!
 //! The modeler capability already existed as a named refusal, so the command was
 //! unreachable. This module makes it reachable through the host's ordinary
-//! one-pick capture **without** inventing an edge identity and without a second
+//! edge-pick capture **without** inventing an edge identity and without a second
 //! tolerance:
 //!
 //! * the target is the **current selection**: exactly one directly addressable
 //!   exact `AcDb3dSolid` body in model space. A face sub-element ref (what a body
 //!   click produces through `Mesh::face_sources`) collapses to its owning body,
 //!   exactly like MASSPROP's routing; a block-instance path is refused;
-//! * the pick is a **seed point** — the `PickHit.point` the host resolved through
-//!   the one pick funnel — and travels to the modeler as
-//!   `SolidEdgeSelector::NearestToPoint`. The kernel owns edge selection (its own
-//!   `max(1e-9, 1e-3 · bbox diagonal)` rule), so `cad-app` adds no tolerance;
+//! * each pick is a **seed point** — the `PickHit.point` the host resolved
+//!   through the one pick funnel — and travels to the modeler as
+//!   `SolidEdgeSelector::NearestToPoint`. The seeds are applied **in pick order**
+//!   to the evolving body: every kernel answer becomes the next call's input.
+//!   The kernel owns edge selection (its own `max(1e-9, 1e-3 · bbox diagonal)`
+//!   rule), so `cad-app` adds no tolerance;
 //! * the two set-back distances are the session typed channel
 //!   ([`ToolParameter::ChamferDistanceA`] / `B`), read **at execute time**: the
 //!   tool start deliberately does not validate them, because the distance
 //!   controls are the only thing that can fix an out-of-range value;
 //! * a body whose lift needs non-planar surfaces is **not** pre-judged here: the
 //!   kernel answers `solid.lift_requires_planar` and that reason passes through
-//!   unchanged.
+//!   unchanged. Any refusal on any seed returns before the document is touched,
+//!   so the whole command writes nothing (all-or-nothing).
 //!
 //! The result replaces the selected row **in place**: same entity id, same
 //! `AcDb3dSolid` type key, exactly one revision bump, exactly one undo entry, and
-//! every refusal happens before the transaction (no revision, no history). This
-//! is the same in-place edit shape documented in
+//! every refusal happens before the transaction (no revision, no history). One
+//! run accepts at most 32 edges (`chamferedge.edge_budget`), a repeated seed is
+//! `chamferedge.duplicate_seed`, and one seed keeps the historical single-edge
+//! payload/diagnostic/undo-label verbatim. This is the same in-place edit shape
+//! documented in
 //! [`crate::app_drawing::modify_extra`].
 //!
 //! # Evidence boundary
@@ -48,6 +55,20 @@ use cad_kernel_adapter::{
     execute_solid, SolidEdgeSelector, SolidOperation, SolidOutcome, SolidProduct, SolidRequest,
     MAX_CHAMFER_DISTANCE,
 };
+
+/// Maximum number of edge picks one `CHAMFEREDGE` / `FILLETEDGE` run accepts
+/// (Round 61 multi-edge capture).
+///
+/// The capture stops at this count (`draw kind '<key>' has reached its maximum
+/// of 32 edge picks`) and the command refuses a longer seed list by name
+/// (`chamferedge.edge_budget` / `filletedge.edge_budget`) before any kernel
+/// work. 32 edges is one transaction's worth of sequential blends; the bound is
+/// a command-level budget, not a kernel capability limit.
+pub(crate) const MAX_SOLID_EDGE_PICKS: usize = 32;
+
+/// Two seeds closer than this are the same click and are refused by name
+/// (`*.duplicate_seed`) rather than letting the kernel pick an edge twice.
+pub(crate) const DUPLICATE_EDGE_SEED_TOLERANCE: f64 = 1e-12;
 
 mod chamfer_solid_edge;
 mod solid_edit_target;

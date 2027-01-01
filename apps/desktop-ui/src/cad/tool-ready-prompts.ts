@@ -39,11 +39,12 @@ export const TOOL_READY_PROMPTS: Readonly<Record<string, string>> = Object.freez
   // no ready sentence may claim an unbounded construction line or ray exists.
   'draw.xline': 'tool.prompt.xline.ready',
   'draw.ray': 'tool.prompt.ray.ready',
-  // CHAMFEREDGE is complete once its one pick lands: the shared dimension copy
-  // ("Dimension defined") would be false, so it names the cut that Enter
-  // performs.
+  // CHAMFEREDGE accepts another edge pick after the first, so its ready copy
+  // must say both "pick another edge" and "press Enter to chamfer all picked
+  // edges" — the shared dimension copy ("Dimension defined") would be false.
   'draw.chamferedge': 'tool.prompt.chamferedge.ready',
-  // FILLETEDGE completes on its one edge pick; Enter rounds by the radius.
+  // FILLETEDGE's ready copy says the same for rounds: keep picking edges or
+  // Enter to round the whole ordered set at the one session radius.
   'draw.filletedge': 'tool.prompt.filletedge.ready',
   // PRESSPULL is complete once its one face pick lands: Enter moves the face by
   // the typed distance, so the ready copy names that move.

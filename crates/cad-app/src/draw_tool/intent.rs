@@ -614,25 +614,33 @@ pub enum DrawIntent {
     /// [`super::MAX_TOOL_TEXT_CHARS`] characters) and re-validated by the
     /// command.
     TextEdit { target: SelectionRef, text: String },
-    /// `CHAMFEREDGE`: cut one edge of the selected exact solid body at `seed`.
+    /// `CHAMFEREDGE`: cut one or more edges of the selected exact solid body,
+    /// in `seeds` order.
     ///
     /// `body` is the **collapsed** body ref (a face sub-element of the selected
     /// body resolves to the body; an instance path is already refused by the
-    /// host). `seed` is the pixel pick's hit point — the model-space point the
-    /// kernel resolves its nearest edge from — never a work-plane projection.
-    /// The two set-back distances are the session typed channel
-    /// ([`super::ToolParameter::ChamferDistanceA`] / `B`), read at execute time,
-    /// so the intent carries no distance.
-    ChamferEdge { body: SelectionRef, seed: Point3 },
-    /// `FILLETEDGE`: round one edge of the selected exact solid body by the
-    /// session typed radius.
+    /// host). `seeds` are the pixel pick hit points, **in pick order** — the
+    /// model-space seeds the kernel resolves each nearest edge from, one per
+    /// click, never a work-plane projection. A single-click capture is the
+    /// one-element list (the old one-edge run). The two set-back distances are
+    /// the session typed channel ([`super::ToolParameter::ChamferDistanceA`] /
+    /// `B`), read at execute time, so the intent carries no distance.
+    ChamferEdge {
+        body: SelectionRef,
+        seeds: Vec<Point3>,
+    },
+    /// `FILLETEDGE`: round one or more edges of the selected exact solid body by
+    /// the session typed radius.
     ///
     /// Same shape as [`DrawIntent::ChamferEdge`]: `body` is the collapsed body
-    /// ref, `seed` is the pixel pick's hit point (the kernel's nearest-edge seed,
-    /// never a work-plane projection), and the radius is
+    /// ref, `seeds` are the pixel pick hit points in pick order (the kernel's
+    /// nearest-edge seeds, never a work-plane projection), and the radius is
     /// [`super::ToolParameter::FilletRadius`], read at execute time, so the intent
     /// carries no radius.
-    FilletEdge { body: SelectionRef, seed: Point3 },
+    FilletEdge {
+        body: SelectionRef,
+        seeds: Vec<Point3>,
+    },
     /// `PRESSPULL`: move one face of the selected exact solid body by the signed
     /// session distance.
     ///

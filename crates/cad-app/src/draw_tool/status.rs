@@ -19,23 +19,30 @@ impl DrawPreview {
     /// The open-ended branch adds **locale-neutral ASCII** text instead of more
     /// hardcoded copy, so this change does not widen that deviation.
     pub fn status_line(&self) -> String {
-        // CHAMFEREDGE (ADR-0036): one pick, no text, and no edge highlight or
-        // preview geometry exists — the copy must not imply either. The seed is
-        // the pixel pick hit point and the body is the current selection.
+        // CHAMFEREDGE (ADR-0036, Round 61 multi-edge): one or more edge picks,
+        // no text, and no edge highlight or preview geometry exists — the copy
+        // must not imply either. Each seed is the pixel pick hit point and the
+        // body is the current selection.
         if self.kind == DrawToolKind::ChamferEdge {
             return if self.picks.is_empty() {
                 "chamferedge: pick an edge on the selected body".to_string()
             } else {
-                "chamferedge: edge picked, press Enter to chamfer".to_string()
+                format!(
+                    "chamferedge: {} edge(s) picked; pick more edges or press Enter to chamfer",
+                    self.picks.len()
+                )
             };
         }
-        // FILLETEDGE: the same one-pick shape over the selected body; the radius
-        // is the session typed channel, so the copy names no value.
+        // FILLETEDGE: the same multi-edge shape over the selected body; the
+        // radius is the session typed channel, so the copy names no value.
         if self.kind == DrawToolKind::FilletEdge {
             return if self.picks.is_empty() {
                 "filletedge: pick an edge on the selected body".to_string()
             } else {
-                "filletedge: edge picked, press Enter to round".to_string()
+                format!(
+                    "filletedge: {} edge(s) picked; pick more edges or press Enter to round",
+                    self.picks.len()
+                )
             };
         }
         // PRESSPULL: same one-pick shape over the selected body; the signed

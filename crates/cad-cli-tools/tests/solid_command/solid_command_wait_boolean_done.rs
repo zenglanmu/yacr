@@ -419,6 +419,61 @@ pub(crate) fn fillet_edge(
         ),
     )
 }
+/// Run CHAMFEREDGE with the host-built **multi-edge** payload (Round 61): one
+/// selected body and the ordered seed list. The real kernel resolves each seed
+/// on the evolving body; the command commits one transaction.
+pub(crate) fn chamfer_edge_seeds(
+    controller: &mut HostController,
+    body: EntityId,
+    seeds: Vec<Point3>,
+) -> cad_domain::CadResult<cad_app::CommandOutcome> {
+    let document = controller.document_id;
+    let viewport = controller.viewport_id;
+    controller.application.execute(
+        &mut controller.session,
+        command(
+            document,
+            viewport,
+            CommandId::Extended(ExtendedCommandId::ChamferEdge),
+            CommandPayload::SolidEdgeSeeds {
+                body: SelectionRef {
+                    document,
+                    entity: body,
+                    instance: InstancePath::default(),
+                    sub_element: None,
+                },
+                seeds,
+            },
+        ),
+    )
+}
+/// Run FILLETEDGE with the host-built **multi-edge** payload (Round 61),
+/// mirroring [`chamfer_edge_seeds`].
+pub(crate) fn fillet_edge_seeds(
+    controller: &mut HostController,
+    body: EntityId,
+    seeds: Vec<Point3>,
+) -> cad_domain::CadResult<cad_app::CommandOutcome> {
+    let document = controller.document_id;
+    let viewport = controller.viewport_id;
+    controller.application.execute(
+        &mut controller.session,
+        command(
+            document,
+            viewport,
+            CommandId::Extended(ExtendedCommandId::FilletEdge),
+            CommandPayload::SolidEdgeSeeds {
+                body: SelectionRef {
+                    document,
+                    entity: body,
+                    instance: InstancePath::default(),
+                    sub_element: None,
+                },
+                seeds,
+            },
+        ),
+    )
+}
 /// The volume `MASSPROP` printed for the first body row (six decimals, the
 /// report's own precision).
 pub(crate) fn massprop_volume(controller: &mut HostController) -> f64 {

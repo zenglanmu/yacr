@@ -646,6 +646,15 @@ pub enum CommandPayload {
         body: SelectionRef,
         seed: Point3,
     },
+    /// Multi-edge `CHAMFEREDGE`/`FILLETEDGE`: the selected exact body and **one
+    /// or more** edge seeds in pick order. The command applies the seeds one at
+    /// a time to the evolving body and commits the final body as one
+    /// transaction; two or more seeds after the first use this shape, while a
+    /// one-click capture keeps [`CommandPayload::SolidEdgeSeed`] verbatim.
+    SolidEdgeSeeds {
+        body: SelectionRef,
+        seeds: Vec<Point3>,
+    },
     /// `PRESSPULL`: selected exact body + the pixel pick's face hit point; press/pull one face (`copy` is Ctrl face-copy, exact planar faces only).
     PressPullFace { body: SelectionRef, seed: Point3, copy: bool },
     /// `EXTRUDE`: the selected closed profile rows (the distance is the channel).

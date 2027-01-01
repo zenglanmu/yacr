@@ -241,16 +241,20 @@ impl DrawToolKind {
             // discovered from.
             | Self::HatchPoint
             | Self::Boundary
-            // CHAMFEREDGE/PRESSPULL capture the one pixel pick hit point (the
-            // kernel's edge/face selector seed).
-            | Self::ChamferEdge
-            | Self::FilletEdge
-            | Self::PressPull
             // INSERT captures its one insertion point; the block name is the
             // terminal typed text, not a point. BLOCK captures its one base
             // point; the block name is the terminal typed text.
             | Self::InsertBlock
             | Self::BlockDefine => PointArity::Exact(1),
+            // CHAMFEREDGE/FILLETEDGE accept **one or more** edge picks in one
+            // capture: the first pick names the edge seed on the selected exact
+            // solid, every further pick adds another seed (in pick order) and
+            // Enter applies the whole set. The minimum is one, so a single-pick
+            // capture still commits exactly the same single-edge command.
+            Self::ChamferEdge | Self::FilletEdge => PointArity::AtLeast(1),
+            // PRESSPULL keeps its one pixel pick hit point (the kernel's face
+            // selector seed).
+            Self::PressPull => PointArity::Exact(1),
             // EXTRUDE is the zero-point pre-selection shape: the selected closed
             // profile is the input and the distance is the typed channel.
             // FOLLOWME is the same shape with no parameter at all: the selected
@@ -406,8 +410,11 @@ impl DrawToolKind {
     ///
     /// The capture state machine reads this to route each step: a click is an
     /// entity pick while `points.len() < picked_step_count()`, and a free point
-    /// after it. It replaces the old "all steps are picks" boolean, which could not
-    /// express a mixed capture. A kind with a [`Self::has_mixed_first_step`] step
+    /// after it — except for [`Self::repeats_entity_picks`] kinds
+    /// (`CHAMFEREDGE`/`FILLETEDGE`), where **every** step is an entity pick and
+    /// this count is the one-pick minimum. It replaces the old "all steps are
+    /// picks" boolean, which could not express a mixed capture. A kind with a
+    /// [`Self::has_mixed_first_step`] step
     /// is routed by its **live plan** instead (the first capture chooses the
     /// form), so for DIMANGULAR this count is the two-line reading, not a rule
     /// that the first step must be a pick.
@@ -427,8 +434,10 @@ impl DrawToolKind {
             Self::Break | Self::BreakAtPoint => 1,
             // TEXTEDIT picks the text entity it will edit as its only step.
             Self::TextEdit => 1,
-            // CHAMFEREDGE/PRESSPULL pick the solid edge/face they edit as their
-            // only step (the pick resolves a seed point, not an identity).
+            // CHAMFEREDGE/FILLETEDGE pick edge seeds on the selected solid; the
+            // first pick is the minimum and every further pick repeats as an
+            // entity pick ([`Self::repeats_entity_picks`]). PRESSPULL keeps its
+            // one face step (the pick resolves a seed point, not an identity).
             Self::ChamferEdge | Self::FilletEdge | Self::PressPull => 1,
             // DIMANGULAR's first step is the **mixed** line-pick-or-vertex step
             // ([`Self::has_mixed_first_step`]) and its second is the second line;
@@ -440,6 +449,21 @@ impl DrawToolKind {
             Self::CircleTtr => 2,
             _ => 0,
         }
+    }
+
+    /// Whether **every** capture step is an entity pick that repeats after the
+    /// first one (`CHAMFEREDGE` / `FILLETEDGE` multi-edge runs, Round 61).
+    ///
+    /// These kinds' minimum is one pick ([`Self::picked_step_count`] is `1`) and
+    /// their arity is open-ended ([`Self::arity`] is `AtLeast(1)`), but unlike
+    /// every other open-ended kind a later step is **not** a free point: the user
+    /// keeps clicking edges on the selected body and each click stores both the
+    /// pixel hit point (the kernel edge seed) and the resolved body ref. Enter
+    /// finishes the capture and the whole ordered seed list is applied as one
+    /// transaction. The capture plan reads this predicate instead of deriving the
+    /// step from the point count.
+    pub fn repeats_entity_picks(self) -> bool {
+        matches!(self, Self::ChamferEdge | Self::FilletEdge)
     }
 
     /// Whether the kind's capture starts with a **mixed** step: a line pick *or*

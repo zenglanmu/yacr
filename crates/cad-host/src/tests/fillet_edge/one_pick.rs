@@ -2,8 +2,8 @@
 use super::*;
 
 /// The one pick captures `PickHit.point` — not a work-plane projection — and the
-/// session hands Enter the `FilletEdge { body, seed }` intent that the host maps
-/// to `CommandPayload::SolidEdgeSeed { body, seed }`.
+/// session hands Enter the `FilletEdge { body, seeds }` intent (a one-element
+/// seed list) that the host maps to `CommandPayload::SolidEdgeSeed { body, seed }`.
 #[test]
 pub(crate) fn fillet_edge_records_the_pixel_hit_point_as_the_body_and_seed_payload() {
     let core = core();
@@ -77,10 +77,13 @@ pub(crate) fn fillet_edge_records_the_pixel_hit_point_as_the_body_and_seed_paylo
         .draw_intent()
         .expect("the completed capture produces its intent");
     match intent {
-        DrawIntent::FilletEdge {
-            body,
-            seed: captured,
-        } => {
+        DrawIntent::FilletEdge { body, seeds } => {
+            assert_eq!(
+                seeds.len(),
+                1,
+                "a one-click capture carries exactly one seed"
+            );
+            let captured = seeds[0];
             assert_eq!(body.document, document);
             assert_eq!(body.entity, EntityId(BODY_A));
             assert!(
