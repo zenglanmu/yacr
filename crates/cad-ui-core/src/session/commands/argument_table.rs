@@ -549,6 +549,11 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     BEDIT_SELECTOR,
     DASH_BEDIT_SELECTOR,
     BCLOSE_SELECTOR,
+    // `BSAVEAS <new-name>` (Round 63): save the block-edit working set as a new
+    // named block definition; the bare selector keeps its `bsaveas.needs_name`
+    // refusal. Inserted right after `BCLOSE` (middle of the table) so no tail
+    // row's relative offset from the end moves.
+    BSAVEAS_SELECTOR,
     // `SPLINEDIT <option>` (Round 58; `ELEVATE` in Round 59): bounded typed
     // NURBS edits of the single selected model-space SPLINE
     // (`MOVE`/`ADD`/`DELETE`/`CLOSE`/`OPEN`/`REVERSE`/`WEIGHT`/

@@ -1456,6 +1456,8 @@ feature 集相交、且经过源码核对的变更：
 | BEDIT | **部分实现（有界块定义编辑会话，Round 62，2027-01-01）**：`BEDIT <块名>`；Work-only；见后文「BEDIT / BCLOSE」小节 | 无独立编辑空间/参照淡显；块定义被其它命令重定义时 `SAVE` 按名拒绝；无对话框 | 一条事务/一步撤销进入；拒绝零写入 |
 | -BEDIT | **部分实现（有界块定义编辑会话，Round 62）**：`-BEDIT <块名>` 与 `BEDIT` 同一实现/会话；Work-only；见后文「BEDIT / BCLOSE」小节 | 同 `BEDIT` | 同 `BEDIT` |
 | BCLOSE | **部分实现（有界块定义编辑会话，Round 62）**：`BCLOSE SAVE|DISCARD`；Work-only；见后文「BEDIT / BCLOSE」小节 | 无独立编辑空间；`SAVE` 前实例仍画旧定义 | `SAVE` 一条事务/一步撤销；`DISCARD` 删除工作副本；拒绝零写入 |
+| BSAVE | **部分实现（块编辑保存，Round 63）**：`BSAVE`（无参数、Work-only）；见后文「BSAVE / BSAVEAS」小节 | 无对话框；撤销/重做恢复保存前状态并丢弃派生会话 | 写回与重建工作副本一条事务/一步撤销；无改动 `bsave.unchanged` 无事务；拒绝零写入 |
+| BSAVEAS | **部分实现（块编辑另存新块，Round 63）**：`BSAVEAS <新块名>`（Work-only typed）；见后文「BSAVE / BSAVEAS」小节 | 新块不带动态可见性描述符；无对话框；撤销移除新块并丢弃会话 | 一条事务/一步撤销；`bsaveas.name_exists`/`invalid_name`/`no_session` 拒绝零写入 |
 | BCYCLEORDER | **具名拒绝 v1（2026-11-09）**：`bcycleorder.unsupported: this build has no dynamic-block grip model`；Viewer-legal | 无动态块夹点模型：不能改变夹点循环顺序 | 拒绝，无写 |
 | BGRIPSET | **具名拒绝 v1（2026-11-09）**：`bgripset.unsupported: this build has no dynamic-block parameter model`；Viewer-legal | 无动态块参数模型：不能创建/删除/重置参数夹点 | 拒绝，无写 |
 | BESETTINGS | **具名拒绝 v1（2026-11-09）**：`besettings.unsupported: this build has no block editor`；Viewer-legal | 无块编辑器设置对话框 | 拒绝，无写 |
@@ -2425,8 +2427,8 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | `ADDSELECTED` | **完整实现**（后续 Wave 26 落地） | 点锚定型 LINE/CIRCLE/ARC/POLYLINE/INSERT/POINT/TEXT/MTEXT 新建，保留五项属性；一条事务/一步撤销 | 其它种类按名拒绝；仅模型空间 |
 | `WBLOCK` | **部分实现（具名拒绝）**：`wblock.unsupported: writing a block definition to a separate drawing file is not implemented` | 同上 |
 | `-WBLOCK` | **部分实现（具名拒绝）**：`-wblock.unsupported: writing a block definition to a separate drawing file is not implemented` | 同上 |
-| `BSAVE` | **部分实现（具名拒绝）**：`bsave.unsupported: this build has no block editor` | 保存块定义但保持编辑需要第二条块行写入路径；用 `BCLOSE SAVE`（写回并关闭）或 `DISCARD` |
-| `BSAVEAS` | **部分实现（具名拒绝）**：`bsaveas.unsupported: this build has no block editor` | 块另存为新定义需要第二条写入路径；用 `BCLOSE SAVE` |
+| `BSAVE` | **部分实现（块编辑保存，Round 63，2027-01-01）**：`BSAVE`（无参数、Work-only、仍为 `ExtendedCommandId`）把当前 `BEDIT` 工作集写回被编辑块定义并保持块编辑器打开；一条事务/一步撤销（写回与重建工作副本同一批），`BlockPatch` 进历史，同一 `ChangeSet` 重建所有 INSERT；无改动 `bsave.unchanged` 空操作（无事务）；无会话 `bsave.no_session`；定义被重定义 `bsave.block_changed`；自引用 `bsave.self_reference`；详见后文「BSAVE / BSAVEAS」小节 | 无对话框；撤销/重做恢复保存前块定义与工作副本并由 reconcile 丢弃派生会话（同 BEDIT 先例），redo 不复活会话；无独立编辑空间；会话期间 `SAVE` 仍 `bedit.save_blocked` |
+| `BSAVEAS` | **部分实现（块编辑另存新块，Round 63，2027-01-01）**：`BSAVEAS <新块名>`（Work-only typed 参数；`ARGUMENT_SELECTORS`/`ARGUMENT_COMMANDS`）以当前工作集创建**新块定义**（新 block/成员 id、保留 base point、新名字；原块定义与成员不变）并将会话切换到新块；一条事务/一步撤销；`bsaveas.invalid_name`/`name_exists`/`needs_name`/`no_session`/`block_changed`/`clone_failed`/`order_exhausted`；详见后文「BSAVE / BSAVEAS」小节 | runtime 新建块不能带动态可见性描述符（`block.dynamic_visibility_unsupported`），新块为普通块；原块描述符与只读动态参数留在原块，不复制到新块；无对话框；撤销移除新块并丢弃派生会话 |
 | `CHSPACE` | 完整实现 | 模型↔图纸按**活动视口已解析变换**（`to_paper`/`to_model`，与显示同一解析）改写几何并重指 space，一条事务/一步撤销 | 无可用视口（`chspace.no_viewport`/`unsupported_viewport`）、视口实体、跨空间混合选择、块内成员、标注（本构建无关联模型，`chspace.dimension_not_associative`）、无法精确变换的种类（`MULTILEADER`/`SHAPE`/`OPAQUE`/`COMPOUND`）逐条具名拒绝且不写 |
 
 ### 2026-11-09 Wave 5 扩展命令（属性 + 外部参照）
@@ -3340,6 +3342,13 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 | --- | --- | --- | --- |
 | `BEDIT`/`-BEDIT` | **部分实现（有界）** | `BEDIT <块名>`（`-BEDIT` 同一实现；裸命令 `bedit.needs_block`）。按名解析：精确匹配优先，其次 ASCII 大小写不敏感且唯一（未知 `bedit.unknown_block`，同名歧义 `bedit.ambiguous_block`，多行/超长 `bedit.invalid_name`）。打开一个块定义的有界编辑会话：把该定义的**全部**成员实体按原块坐标克隆进模型空间（一条事务/一步撤销；保留图层与渲染属性），选择变为副本。会话状态记录块 id/名、定义及元数据快照、副本→成员映射、打开前实体 id 集；之后普通命令编辑/移动/删除副本（删副本=SAVE 时删成员），会话期间新建的模型空间实体（id 不低于 BEDIT 时记录的实体分配水位，因此 UNDO/REDO 恢复的旧行不会被并入）在 SAVE 时并入块。动态块保留可见性描述符与只读动态参数；嵌套 INSERT 成员按引用原样复制（不打开嵌套）。拒绝：自引用块 `bedit.self_reference`、xref 块 `bedit.xref_block_unsupported`、已有块编辑会话 `bedit.already_editing`、REFEDIT 激活 `bedit.refedit_active`（反向 `refedit.block_edit_active`）。Work-only。 | 无块编辑器对话框/独立编辑空间/参照淡显或锁定/隔离：宿主对象与块实例保持可见可选，实例在 `SAVE` 前仍画旧定义，副本覆盖在定义坐标；空块可直接打开（不建事务）。 |
 | `BCLOSE` | **部分实现（有界）** | `BCLOSE SAVE|DISCARD`（裸命令 `bclose.needs_option`，无会话 `bclose.no_session`）。`SAVE` 一条事务/一步撤销写回：成员几何（同块坐标）、图层、按槽位置换的绘图次序、变更的渲染属性；删除副本的成员移出并从动态可见性描述符剪除，新画实体并入（块相对次序追加在存活成员之后）；删除全部工作副本；块行以 before/after `BlockPatch` 进历史；`INSERT` 实例经同一 `ChangeSet` 的成员行更新失效重建。`DISCARD` 删除工作副本、定义不变、新画实体留在模型空间（无副本时无事务）。块定义在会话期间被其它命令重定义时 `SAVE` 按 `bclose.block_changed` 拒绝且保留会话；工作副本不在模型空间/成员行缺失 `bclose.clone_failed`；新实体自引用 `bclose.self_reference`。活动会话期间 `SAVE` 被 `bedit.save_blocked` 拒绝。Work-only。 | 撤销 `BEDIT` 会清掉会话（会话本身不可撤销）；撤销 `BCLOSE SAVE` 恢复保存前块定义与模型空间工作副本但不复活会话；块定义/成员格式不变（不新增 `.ymodel` minor）。 |
+
+### 2027-01-01 BSAVE / BSAVEAS（块编辑保存与另存新块，Round 63）
+
+| 命令 | 状态 | 当前行为 | 剩余边界 |
+| --- | --- | --- | --- |
+| `BSAVE` | **部分实现（有界）** | `BSAVE`（无参数、Work-only、仍为 `ExtendedCommandId`；无参数之外的 payload 按 `bsave.invalid_option` 拒绝，无会话 `bsave.no_session`）。把当前 `BEDIT` 工作集按 `BCLOSE SAVE` 同规则写回被编辑块定义：成员取工作副本的几何（块坐标）/图层/按槽位置换的 draw_order/变更的渲染属性，删除副本的成员移出并从动态可见性描述符剪除，会话期间新建的模型空间实体并入（追加在存活成员之后），替换块行（保留 metadata/name/base 与只读动态参数，裁剪 dynamic_visibility），`BlockPatch`（before/after）进历史；**同一事务**删除旧工作副本、按保存后的成员顺序为每个成员重建新工作副本（新实体 id）、并重建会话基线（定义/元数据快照、副本→成员映射、`next_entity_id` 水位、`preexisting`、选中重建副本）；一条事务/一步撤销；`ChangeSet` 含成员/并入实体/旧副本/新副本行，驱动现有失效链重建所有 INSERT；成功诊断 `bsave.applied`。无改动（成员行、渲染属性、块行全部相同）→ `bsave.unchanged` 空操作：不建事务/不升修订/不入历史/不动会话/不重建副本。块定义被其它命令重定义 `bsave.block_changed`（零写入、保留会话）；工作副本/成员不在预期空间 `bsave.clone_failed`；并入实体自引用 `bsave.self_reference`；draw_order `bsave.order_exhausted`；块缺失 `bsave.block_missing`。 | 无对话框/独立编辑空间/参照淡显；撤销/重做 `BSAVE` 恢复保存前块定义与模型空间工作副本，但重建副本消失后由 `reconcile_block_edit` 丢弃派生会话（同撤销 `BEDIT` 先例）；redo 恢复已保存定义但不复活会话；块定义/成员格式不变（不新增 `.ymodel` minor）。 |
+| `BSAVEAS` | **部分实现（有界）** | `BSAVEAS <新块名>`（typed 参数，`ARGUMENT_SELECTORS` 在 `BCLOSE` 与 `SPLINEDIT` 之间；Work-only；块名 trim/非空/单行/≤1024 字符/不含 `BLOCK` 非法标点，否则 `bsaveas.invalid_name`；与现有块名精确或 ASCII 大小写不敏感重名 `bsaveas.name_exists`；裸 `bsaveas.needs_name`；无会话 `bsaveas.no_session`；非名字 payload `bsaveas.invalid_option`）。把当前工作集另存为**新块定义**：新 block id（`allocate_block_id`）、新成员实体 id（存活工作副本的几何/图层/渲染属性按计划 draw_order 重新落行；会话期间新建的模型空间实体移入新块并保留自身 id）、名字=new-name、base point=原块 base point（无名块回退原点）；块行以 before=None/after=Some 的 `BlockPatch` 进历史；**原块定义与成员行完全不变**；同一事务删除旧工作副本并为新块成员重建工作副本，会话切换到新块（block/block_name/definition/metadata/clone_of/水位/成员/选择）；一条事务/一步撤销；成功诊断 `bsaveas.applied`（新块名 + 新块 id）。 | runtime 新建块不能带动态可见性描述符（`cad-db` `block.dynamic_visibility_unsupported`），新块 `dynamic_visibility=None`；原块的描述符与只读动态参数（side table）留在原块，不复制到新块；无对话框；撤销移除新块并恢复旧工作副本，派生会话由 reconcile 丢弃（同 BSAVE）；redo 恢复新块但不复活会话；块定义格式不变。 |
 
 ### 2026-11-12 TEXTALIGN 15 模式 + DISTRIBUTE
 

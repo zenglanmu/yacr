@@ -133,7 +133,7 @@ test('round-36 horizontal mullion is host-admitted, catalogued, BIM-owned and in
     true,
     'MULLIONH requires an argument',
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 444, 'the argument table now has 433 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 445, 'the argument table now has 433 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLIONH');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'MULLION');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYRENAME');

@@ -75,9 +75,32 @@
 //!   session itself is not undoable state, so undoing a `BCLOSE SAVE` restores
 //!   the pre-save block row and the working copies in model space but never
 //!   restores the active session.
-//! * `BSAVE`/`BSAVEAS` keep their stable named refusals (`bsave.unsupported` /
-//!   `bsaveas.unsupported`): saving a block without closing needs a second write
-//!   path this build does not have.
+//! * `BSAVE`/`BSAVEAS` are extended selectors of this module (see below). A
+//!   `BSAVEAS` new definition is a plain block: `cad-db` refuses a
+//!   runtime-created block that carries a dynamic-visibility descriptor, so the
+//!   original block's descriptor (and its read-only dynamic parameter side
+//!   table) stays with the original block only. Both commands keep the source
+//!   block unchanged until a successful save.
+//!
+//! `BSAVE` (no payload) writes the working set back into the edited block
+//! definition without closing: one transaction / one undo step (the same
+//! write-back as `BCLOSE SAVE`, including the dynamic-visibility pruning and
+//! the `BlockPatch`) that **also** rebuilds the working copies from the saved
+//! definition and updates the session baseline (definition/metadata snapshot,
+//! copy → member map, watermark, selected copies). With nothing to write it is
+//! the named no-op `bsave.unchanged` (no transaction, no history).
+//!
+//! `BSAVEAS <new-name>` (typed argument form) saves the working set as a
+//! **new** block definition (fresh block id and member rows; the original
+//! definition is untouched) and switches the session to the new block, again
+//! as one transaction / one undo step. A runtime-created block cannot carry a
+//! dynamic-visibility descriptor, so the new definition is a plain block; its
+//! metadata keeps the original base point under the new name.
+//!
+//! Undo/redo of `BSAVE`/`BSAVEAS` restores the pre-save drawing state; the
+//! rebuilt working copies vanish, so the derived session is dropped by
+//! [`Application::reconcile_block_edit`] (the `BEDIT` undo precedent). Redo
+//! restores the saved definition without a session.
 //!
 //! # Refusals (all before any write; no revision, no history)
 //!
@@ -103,6 +126,22 @@
 //! | `bclose.self_reference` | an adopted entity is a reference to the edited block |
 //! | `bclose.order_exhausted` | the planned block draw order would overflow `i64` |
 //! | `bedit.save_blocked` | `SAVE` requested while a block edit is active |
+//! | `bsave.no_session` | `BSAVE` without an active block edit (or for another document) |
+//! | `bsave.invalid_option` | `BSAVE` received a payload |
+//! | `bsave.block_missing` | the edited block no longer exists |
+//! | `bsave.block_changed` | the definition changed while the editor was open |
+//! | `bsave.clone_failed` | a working copy or member is not in the expected space |
+//! | `bsave.self_reference` | an adopted entity is a reference to the edited block |
+//! | `bsave.order_exhausted` | the planned block draw order would overflow `i64` |
+//! | `bsaveas.needs_name` | bare `BSAVEAS` |
+//! | `bsaveas.invalid_option` | a payload other than `BSaveAs(name)` |
+//! | `bsaveas.no_session` | `BSAVEAS` without an active block edit (or for another document) |
+//! | `bsaveas.invalid_name` | empty, multi-line, over-long or illegal new name |
+//! | `bsaveas.name_exists` | a block of that name already exists (case-insensitive) |
+//! | `bsaveas.block_missing` | the edited block no longer exists |
+//! | `bsaveas.block_changed` | the definition changed while the editor was open |
+//! | `bsaveas.clone_failed` | a working copy or member is not in the expected space |
+//! | `bsaveas.order_exhausted` | the planned block draw order would overflow `i64` |
 //!
 //! `BCLOSE SAVE|DISCARD` is a typed argument form of the selector; an option
 //! outside that grammar is refused by the session argument layer
@@ -113,6 +152,7 @@ use super::*;
 
 mod begin;
 mod close;
+mod save;
 
 /// A `bedit.*` / `bclose.*` refusal: `InvalidInput` carrying its stable code.
 pub(crate) fn invalid(prefix: &str, code: &str, detail: impl std::fmt::Display) -> CadError {
@@ -131,6 +171,24 @@ impl Application {
             CommandId::BlockEditorClose => self.bclose(session, command),
             other => Err(CadError::Invariant(format!(
                 "{other:?} is not a block-editor command"
+            ))),
+        }
+    }
+
+    /// Route `BSAVE` / `BSAVEAS`, which stay `ExtendedCommandId` variants (the
+    /// typed `BSAVEAS <new-name>` argument is parsed by `cad-ui-core` into
+    /// [`CommandPayload::BSaveAs`]).
+    pub(crate) fn block_save_command(
+        &mut self,
+        session: &mut SessionState,
+        command: &Command,
+        ext: ExtendedCommandId,
+    ) -> CadResult<CommandOutcome> {
+        match ext {
+            ExtendedCommandId::BSave => self.bsave(session, command),
+            ExtendedCommandId::BSaveAs => self.bsaveas(session, command),
+            other => Err(CadError::Invariant(format!(
+                "{other:?} is not a block-save command"
             ))),
         }
     }

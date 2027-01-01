@@ -1,9 +1,10 @@
 // The 2026-11-09 Wave 4 batch of command-line names.
 //
 // Twenty-eight names are wired into the chrome so the command line can complete
-// them: thirteen **real selection-based 2D edits** (CENTERMARK through CHPROP,
-// plus BURST now that block attributes are modeled) and fifteen **named
-// refusals** (BSCALE through CHSPACE). The Rust lane
+// them: real selection-based 2D edits (CENTERMARK through CHPROP, plus BURST
+// now that block attributes are modeled), the real `BSAVE`/`BSAVEAS`
+// block-editor saves (Round 63) and the **named refusals** (BSCALE through
+// CHSPACE). The Rust lane
 // is the behaviour authority (the twelve edits are Work-only there); this suite
 // pins only the user-facing surface: one catalog row each, real label and hint
 // keys in both catalogs, membership in the host vocabulary mirror, and the
@@ -27,12 +28,15 @@ const REAL_EDITS = [
   'CDORDER', 'FLATTEN', 'XPLODE', 'BTRIM', 'BEXTEND', 'CHANGE', 'CHPROP',
   // ADR-0055 M3: BURST is now a real write (EXPLODE + value-to-TEXT).
   'BURST',
+  // Round 63: BSAVE writes the block-edit working set back into the definition
+  // (editor stays open); BSAVEAS saves it as a new named block definition.
+  'BSAVE', 'BSAVEAS',
 ];
 
 const REFUSALS = [
   'BSCALE', 'MINSERT', 'BLOCKREPLACE', 'BREPLACE', '-BREPLACE', 'SPLINEDIT',
   'MLEDIT', '-MLEDIT', 'REGION', 'ADDSELECTED',
-  'WBLOCK', '-WBLOCK', 'BSAVE', 'BSAVEAS', 'CHSPACE',
+  'WBLOCK', '-WBLOCK', 'CHSPACE',
 ];
 
 const BATCH = [...REAL_EDITS, ...REFUSALS];

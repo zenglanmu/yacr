@@ -174,6 +174,17 @@ pub const DASH_BEDIT_SELECTOR: &str = "-BEDIT";
 /// [`cad_app::app_block_edit`].
 pub const BCLOSE_SELECTOR: &str = "BCLOSE";
 
+/// The `BSAVEAS <new-name>` selector: save the block-edit working set as a new
+/// named block definition (Round 63).
+///
+/// The typed argument is one trimmed, single-line new block name whose spelling
+/// is preserved (the chrome carries the name's case to the host); the
+/// application re-validates it and owns the duplicate-name refusal
+/// (`bsaveas.name_exists`). A bare `BSAVEAS` is `bsaveas.needs_name`; a tail
+/// outside the name grammar is the stable `bsaveas.invalid_name` refusal before
+/// any dispatch. Contract: [`cad_app::app_block_edit`].
+pub const BSAVEAS_SELECTOR: &str = "BSAVEAS";
+
 /// The `NAVBAR` selector: the shell navigation-bar visibility switch.
 ///
 /// A **settings write**, not a CAD command: no `CommandId` exists for it and

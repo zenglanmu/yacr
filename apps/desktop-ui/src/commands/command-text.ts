@@ -234,6 +234,10 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   // by the host, so it needs no case-preserving tail.
   BEDIT: () => true,
   '-BEDIT': () => true,
+  // `BSAVEAS <new-name>` creates a new block definition whose registered name
+  // is the typed spelling (the host trims it), so the tail keeps its case; the
+  // selector stays upper-cased.
+  BSAVEAS: () => true,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,
   // Classic attribute extraction: the output path, the `TEMPLATE <path>` tail

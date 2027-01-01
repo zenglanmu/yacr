@@ -1,12 +1,13 @@
-//! `BEDIT` / `-BEDIT` / `BCLOSE` contracts: the bounded block-definition
-//! editor.
+//! `BEDIT` / `-BEDIT` / `BCLOSE` / `BSAVE` / `BSAVEAS` contracts: the bounded
+//! block-definition editor.
 //!
 //! Every test asserts the **actual database effect** (the model-space working
-//! copies, the block row/member rows rewritten by `BCLOSE SAVE`, the untouched
-//! definition after `DISCARD`), exactly one transaction / one undo step per
-//! write, and that every named refusal writes nothing. The block table stays
-//! the single authority throughout; the definition is addressed by name from
-//! its stored metadata.
+//! copies, the block row/member rows rewritten by `BCLOSE SAVE` / `BSAVE`, the
+//! newly created block definition of `BSAVEAS`, the untouched definition after
+//! `DISCARD`), exactly one transaction / one undo step per write, and that
+//! every named refusal writes nothing. The block table stays the single
+//! authority throughout; the definition is addressed by name from its stored
+//! metadata.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
@@ -16,9 +17,22 @@ use cad_db::{
     ExternalReference, ExternalReferenceStatus, Layer,
 };
 
+mod bsave;
 mod save;
 mod session;
 
+pub(crate) use bsave::{
+    bsave_and_bsaveas_are_work_only_and_refuse_a_changed_definition,
+    bsave_and_bsaveas_refuse_bad_payloads_names_and_no_session_without_writing,
+    bsave_preserves_dynamic_visibility_and_read_only_dynamic_parameters,
+    bsave_refuses_an_adopted_self_reference_while_bsaveas_allows_a_reference_to_the_original,
+    bsave_undo_restores_the_pre_save_state_and_drops_the_session,
+    bsave_without_changes_is_a_named_noop,
+    bsave_writes_back_rebuilds_the_session_and_bclose_save_still_works,
+    bsaveas_creates_a_new_block_and_switches_the_session,
+    bsaveas_from_a_dynamic_block_creates_a_plain_new_block,
+    bsaveas_undo_removes_the_new_block_and_drops_the_session,
+};
 pub(crate) use save::{
     bclose_discard_deletes_the_copies_and_keeps_the_definition,
     bclose_save_keeps_a_nested_insert_member_as_a_reference,
@@ -510,6 +524,31 @@ pub(crate) fn close_discard(
         session,
         CommandId::BlockEditorClose,
         CommandPayload::BClose(BCloseOption::Discard),
+    )
+}
+/// `BSAVE` (no payload).
+pub(crate) fn save_block(
+    app: &mut Application,
+    session: &mut SessionState,
+) -> CadResult<CommandOutcome> {
+    execute(
+        app,
+        session,
+        CommandId::Extended(ExtendedCommandId::BSave),
+        CommandPayload::None,
+    )
+}
+/// `BSAVEAS <new-name>`.
+pub(crate) fn save_block_as(
+    app: &mut Application,
+    session: &mut SessionState,
+    name: &str,
+) -> CadResult<CommandOutcome> {
+    execute(
+        app,
+        session,
+        CommandId::Extended(ExtendedCommandId::BSaveAs),
+        CommandPayload::BSaveAs(name.to_string()),
     )
 }
 /// `MOVE` an explicit selection by delta.

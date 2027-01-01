@@ -1,15 +1,20 @@
 //! Wave 4 **named refusals** for the extended command batch.
 //!
-//! Nine of these AutoCAD 2026 names describe features this build has no model or
-//! API for: block scaling/replacement, block-attribute bursts, Region geometry
-//! and block editor saving. `SPLINEDIT` graduated to real bounded NURBS edits
-//! (`crate::app_splinedit`); its bare selector refuses with `splinedit.argument`,
+//! Five of these AutoCAD 2026 names describe features this build has no model or
+//! API for: block scaling/replacement and Region geometry. `SPLINEDIT`
+//! graduated to real bounded NURBS edits (`crate::app_splinedit`); its bare
+//! selector refuses with `splinedit.argument`,
 //! `ELEVATE` elevates the degree exactly and the unimplemented `FIT` option
 //! keeps `splinedit.unsupported`.
 //! `WBLOCK` / `-WBLOCK` graduated to a
 //! typed block-definition export (`crate::app_wblock`); their **bare** selector
 //! keeps the published `wblock.unsupported` refusal because the interactive
 //! Select objects / Whole drawing / Insertion base prompts are not implemented.
+//! `BSAVE` / `BSAVEAS` graduated in Round 63 to real block-editor saves
+//! (`crate::app_block_edit`): `BSAVE` writes the working set back into the
+//! definition and keeps the session open; `BSAVEAS <new-name>` writes it as a
+//! new named definition and switches the session. Both are Work-only and name
+//! their `bsave.*` / `bsaveas.*` refusals.
 //!
 //! `MINSERT`, `ADDSELECTED` and `MLEDIT`/`-MLEDIT` graduated to real entity
 //! writes (2026-11-12); the two-LINE multiline edit lives in
@@ -75,8 +80,6 @@ pub(crate) fn reason(ext: ExtendedCommandId) -> String {
             "-wblock.unsupported: writing a block definition to a separate drawing file is not \
              implemented"
         }
-        ExtendedCommandId::BSave => "bsave.unsupported: this build has no block editor",
-        ExtendedCommandId::BSaveAs => "bsaveas.unsupported: this build has no block editor",
         other => {
             return format!(
                 "{}: this command is not a Wave 4 refusal",

@@ -193,8 +193,8 @@ pub use self::api_prompt::{
 pub use self::api_sql::API_CALL_SQL;
 pub use self::api_submit::{api_submit_or_wait, push_api_result};
 pub use self::block_edit_arguments::{
-    invalid_bclose_option_reason, invalid_bedit_name_reason, parse_bclose_option,
-    parse_bedit_name_argument,
+    invalid_bclose_option_reason, invalid_bedit_name_reason, invalid_bsaveas_name_reason,
+    parse_bclose_option, parse_bedit_name_argument, parse_bsaveas_name_argument,
 };
 pub use self::bytes::BytesDocument;
 pub use self::command_log::{

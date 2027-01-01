@@ -170,6 +170,9 @@ pub(crate) fn the_snapunit_grammar_is_the_documented_one_and_reuses_the_argument
             "BEDIT",
             "-BEDIT",
             "BCLOSE",
+            // `BSAVEAS <new-name>`: save the block-edit working set as a new
+            // named block definition (R63).
+            "BSAVEAS",
             // `SPLINEDIT <option>`: bounded typed NURBS edits of one selected
             // SPLINE — MOVE/ADD/DELETE/CLOSE/OPEN/REVERSE/WEIGHT (R58).
             "SPLINEDIT",
