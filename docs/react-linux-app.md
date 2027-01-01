@@ -350,7 +350,7 @@ bash scripts/collect-evidence.sh --backend wayland --stacking-regression \
 ## 外壳结构（P4 设计）
 
 自上而下：标题/QAT → 功能区（选项卡→面板）→ 图纸标签 → 工作区（原生 CAD 分区 + 浮动面板层 |
-右侧导航栏）→ 模型/布局标签 → 命令行（含补全与 F2 历史）→ 状态栏。所有用户可见文案来自
+右侧导航栏）→ 模型/布局标签 → 命令行（含补全；F2 另行打开只读命令历史文本窗口）→ 状态栏。所有用户可见文案来自
 `crates/cad-ui-core/i18n/{zh-CN,en}.json`，组件内不写死文案。
 
 无文档时，开始页（`StartPanel`）是覆盖整个工作区的**全幅不透明页面**（详见

@@ -62,6 +62,7 @@ import {
 } from '../chrome/surfaces.ts';
 import { QuickViewPanel } from './QuickViewPanel.tsx';
 import { TextScreen } from './TextScreen.tsx';
+import { CommandHistoryWindow } from './CommandHistoryWindow.tsx';
 import { TraySettingsSurface } from './TraySettings.tsx';
 import { ClassicXrefPanel } from './ClassicXrefPanel.tsx';
 import { ClassicInsertPanel } from './ClassicInsertPanel.tsx';
@@ -241,6 +242,10 @@ export function ChromeSurfaces() {
       {/* The text screen is opened by the **host** session flag, not by this
           store: one window, both spellings, and the close path is `GRAPHSCR`. */}
       <TextScreen />
+      {/* F2's read-only command history window is chrome-local (`shell.
+          commandHistoryOpen`), independent of TEXTSCR and of the command line's
+          expanded panel; ChromeSurfaces stays the one mount point. */}
+      {shell.commandHistoryOpen ? <CommandHistoryWindow /> : null}
     </>
   );
 }

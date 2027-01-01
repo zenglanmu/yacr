@@ -85,6 +85,8 @@ export interface ShellShortcutsContext {
   readonly setPropertiesOpen: Dispatch<SetStateAction<boolean>>;
   readonly setCommandLineOpen: Dispatch<SetStateAction<boolean>>;
   readonly setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  /** The F2 read-only command history text window. */
+  readonly setCommandHistoryOpen: Dispatch<SetStateAction<boolean>>;
   readonly setFileInfoOpen: Dispatch<SetStateAction<boolean>>;
   readonly setDiagnosticsOpen: Dispatch<SetStateAction<boolean>>;
   readonly setReferencesOpen: Dispatch<SetStateAction<boolean>>;
@@ -112,6 +114,7 @@ export function useShellShortcuts({
   setPropertiesOpen,
   setCommandLineOpen,
   setHistoryOpen,
+  setCommandHistoryOpen,
   setFileInfoOpen,
   setDiagnosticsOpen,
   setReferencesOpen,
@@ -132,7 +135,7 @@ export function useShellShortcuts({
     // zoom reset is separately suppressed in every layout (`defaults.ts`), so
     // the compact layout's Ctrl+0 is deliberately inert rather than half-handled.
     const runShortcut = createShortcutRunner(layout, textStep, {
-      setCleanScreen, setPropertiesOpen, setCommandLineOpen, setHistoryOpen,
+      setCleanScreen, setPropertiesOpen, setCommandLineOpen, setCommandHistoryOpen,
     });
     const onKeyDown = (event: KeyboardEvent) => {
       // A popup owns its own Escape, and the global error dialog is portalled
@@ -232,6 +235,11 @@ export function useShellShortcuts({
         }
         return;
       }
+      // F2 opens/closes the read-only command history text window. It stays
+      // here, after the accelerator/tool branches and the `defaultPrevented`
+      // guard, so a focused outliner row or scene tab whose own F2 handler
+      // stops propagation keeps its rename key; the command line's input keeps
+      // its native keys and is not intercepted while the window is closed.
       if (event.key === 'F2') { if (runShortcut('history')) event.preventDefault(); return; }
       // The drafting function keys (F3 object snap, F7 grid, F8 ortho) flip
       // session switches through the same command funnel every other affordance
@@ -263,6 +271,7 @@ export function useShellShortcuts({
       }
       if (event.key === 'Escape') {
         setHistoryOpen(false);
+        setCommandHistoryOpen(false);
         if (isTyping(event.target)) event.target.blur();
         else {
           setFileInfoOpen(false); setDiagnosticsOpen(false);

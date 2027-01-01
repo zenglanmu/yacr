@@ -4168,6 +4168,10 @@ button[aria-selected="true"][aria-disabled="true"] .icon:has([fill^="#"], [strok
 }
 .text-screen__hint { margin-right: auto; color: var(--text-dim); font-size: 11px; }
 
+/* The F2 command history window reuses the text-screen frame above; its body is
+   plain selectable text (never an editor), so the reader can copy lines out. */
+.command-history-window .text-screen__body { cursor: text; user-select: text; }
+
 /* QuickCalc: a non-modal float (see `components/QuickCalcDialog.tsx`).
    It paints above the palette layer (z 10) and the other floating chrome
    (`.quick-view` / `.workspace-panel` are 50) and below the modal

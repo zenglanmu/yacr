@@ -1126,6 +1126,29 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   `getvar` 映射 date/cdate、metadata title/author/subject/keywords/comments/customdp.*、cannoscale、header 日期（解析文档路径）；无源变量 `NotEvaluated`（`ctab`/`loginname` 等）；显式上限 255 字符/1024 输出/嵌套 16/每宏 9 参/精度 16/宏调用 4096 越界 `Unsupported`；`UPDATEFIELD` 在 TEXT/MTEXT/ATTDEF/ATTRIB/TABLE cell 刷新（共享路径），嵌套 FieldChild 可求值，缓存保留；导出/往返常规 FIELD；无 minor/命令/i18n。
 - **工具参数状态投影**：`cad_status.toolParameters`（live 会话恒输出的 Flag 集合：`alignScale/arrayRotateItems/hatchDouble/breakFirstPoint/divideUseBlock/divideAlignBlock/interfereCreate`；无会话省略）；前端严格解析（缺省容忍/非 boolean 拒绝）、`interfereCreateEnabled(status)` 以投影为权威、未发布回退本地已接受写；SET 后下次快照反映；NEW/CLOSE 回默认 false；无新 i18n 键/minor。
 
+
+### Round 61：F2 命令历史文本窗口（2027-01-01）
+
+> 前端 lane `command-history-window`；验证记录 `docs/validation-command-history-window-r61.md`。合成/契约级；真实宿主窗口/像素/焦点/滚动 **NOT VERIFIED**。
+
+- **F2 只读命令历史文本窗口**：`layout/layout-surfaces.ts` 的 `history`（F2）动作改为
+  `toggle-command-history-window`，`CommandHistoryWindow.tsx` 由 `shell.commandHistoryOpen`
+  开合（挂在 `ChromeSurfaces.tsx`，桌面/移动布局通用；不新增宿主 wire/命令、不新增第二份 React 树）。
+  正文复用 `commandWindowRows(shell.historyEntries, shell.status?.commandLog, t, units)` +
+  `commandWindowText`：`historyEntries` 的命令与拒绝句按时间顺序（旧→新）、拒绝句原文、宿主回声按既有
+  规则附着；无第二套历史模型。题头“命令历史”（`command.history`）、只读可选择的 `<pre tabIndex={0}>`
+  自动滚到底、空态 `command.history_empty`、`PageUp`/`PageDown`/`Home`/`End` 滚动、×/Esc 关闭并归还
+  焦点（回退命令行输入/CAD 表面）、`role="dialog"`/`aria-modal`/Tab 焦点限制。
+- **快捷键边界**：F2 不再切换命令行 `historyOpen` 面板（该面板仍由命令行历史按钮开合）；
+  `Ctrl+9` 仍只切换停靠命令行显示（移动端不拦截）；outliner 行/场景页签的局部 F2 先
+  `stopPropagation`，shell 的 F2 分支保持既有位置与 target 规则。移动端 F2 由命令栏历史 sheet
+  改为同一全局文本窗口，sheet 仍由命令栏按钮开合。`TEXTSCR`/`GRAPHSCR` 宿主文本屏幕路径未改。
+- **i18n**：新增 `command.history_window.close`/`command.history_window.hint`（en/zh-CN 各 2 键），
+  键数 11545→11547；44 个 UI 计数断言同步。标题/空态复用既有键。
+- **验证**：静态门禁 `check-i18n.py`（11547）、`check-file-size.py`、`check-file-naming.py` 通过；
+  新增 `test/command-history-window.test.ts` 7 项并更新 `shell-shortcuts`/`mobile-actions`/计数断言；
+  `npm test`/`npm run build`/真实宿主证据 **NOT RUN**（本 lane 禁止 npm；无 Rust 改动，cargo NOT RUN）。
+
 ### 0.6.8 → 0.6.9 增量（源码核对，2026-12-09）
 
 升级由 `Cargo.toml`/`Cargo.lock` 完成（`acadrust 0.6.9`，features 仍为 `serde` + `import`；无

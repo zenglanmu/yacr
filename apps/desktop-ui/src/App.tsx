@@ -159,6 +159,8 @@ function Shell() {
   const [fontsOpen, setFontsOpen] = useState(false);
   const [commandLineOpen, setCommandLineOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
+  // The F2 read-only command history text window (chrome-local; no host wire).
+  const [commandHistoryOpen, setCommandHistoryOpen] = useState(false);
   const [surfaceNode, setSurfaceNode] = useState<HTMLDivElement | null>(null);
   // The CAD shortcut menu: `{ point, rect, menu }` while it is open, `null`
   // otherwise. `point` is the press in viewport CSS px (the hook reports it
@@ -528,6 +530,7 @@ function Shell() {
     setPropertiesOpen,
     setCommandLineOpen,
     setHistoryOpen,
+    setCommandHistoryOpen,
     setFileInfoOpen,
     setDiagnosticsOpen,
     setReferencesOpen,
@@ -571,6 +574,8 @@ function Shell() {
     applySelectedText,
     historyOpen,
     setHistoryOpen,
+    commandHistoryOpen,
+    setCommandHistoryOpen,
     ribbonTab,
     setRibbonTab,
     ribbonCollapsed,

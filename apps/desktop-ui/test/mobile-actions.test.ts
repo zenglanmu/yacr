@@ -23,9 +23,9 @@ test('the desktop layout keeps all four chrome shortcuts', () => {
   assert.equal(shortcutAction('desktop', 'cleanScreen'), 'toggle-clean-screen');
   assert.equal(shortcutAction('desktop', 'properties'), 'toggle-properties');
   assert.equal(shortcutAction('desktop', 'commandLine'), 'toggle-command-line');
-  assert.equal(shortcutAction('desktop', 'history'), 'toggle-history');
-  // The desktop band renders the history panel in a text step too.
-  assert.equal(shortcutAction('desktop', 'history', { textStep: true }), 'toggle-history');
+  assert.equal(shortcutAction('desktop', 'history'), 'toggle-command-history-window');
+  // The F2 text window is global, so a tool text step keeps the shortcut.
+  assert.equal(shortcutAction('desktop', 'history', { textStep: true }), 'toggle-command-history-window');
 });
 
 test('the compact layout claims exactly the shortcuts whose surface it renders', () => {
@@ -39,10 +39,12 @@ test('the compact layout claims exactly the shortcuts whose surface it renders',
   // layout).
   assert.equal(shortcutAction('mobile', 'cleanScreen'), 'none');
   assert.equal(shortcutAction('mobile', 'commandLine'), 'none');
-  // F2 opens the command bar's history sheet...
-  assert.equal(shortcutAction('mobile', 'history'), 'toggle-history');
-  // ...except while the bar is a tool's text prompt, where that sheet is hidden.
-  assert.equal(shortcutAction('mobile', 'history', { textStep: true }), 'none');
+  // F2 opens the read-only command history text window on this layout too; the
+  // command bar's own history sheet keeps its visible toggle button.
+  assert.equal(shortcutAction('mobile', 'history'), 'toggle-command-history-window');
+  // The window is a global overlay, not the hidden mobile sheet, so a tool text
+  // step does not drop the key.
+  assert.equal(shortcutAction('mobile', 'history', { textStep: true }), 'toggle-command-history-window');
 });
 
 test('only the desktop layout renders the desktop palette layer', () => {

@@ -30,8 +30,12 @@ export type ShortcutAction =
   | 'toggle-properties'
   /** Toggle the docked command line. */
   | 'toggle-command-line'
-  /** Toggle the history list (`mobile` renders it as the command bar's sheet). */
-  | 'toggle-history'
+  /**
+   * Toggle the read-only command history text window (F2). It floats over both
+   * layouts and is independent of the docked command line and of the command
+   * bar's own history sheet.
+   */
+  | 'toggle-command-history-window'
   /** Not this layout's key: the shell takes no action for it. */
   | 'none';
 
@@ -70,19 +74,18 @@ export function dockedPaletteOpenable(layout: LayoutMode): boolean {
  * window on the desktop band, as a bottom sheet on the compact one), so the chord
  * toggles the one `propertiesOpen` flag everywhere.
  *
- * `textStep` is read for the mobile history sheet only: while the command bar is
- * a tool's text prompt it hides its history (its own toggle is gone too), so
- * flipping the flag there would paint nothing either. On the desktop band the
- * history panel is rendered in both modes, so the key keeps working.
+ * `history` (F2) is layout-independent: the read-only command history text
+ * window is a global overlay mounted by the chrome on both layouts, so the key
+ * opens it in a tool text step too instead of flipping a hidden mobile sheet.
+ * The command line's expanded history panel and the mobile history sheet keep
+ * their own visible toggle buttons and are no longer driven by F2.
  */
 export function shortcutAction(
   layout: LayoutMode,
   shortcut: LayoutShortcut,
-  { textStep = false }: { readonly textStep?: boolean } = {},
+  _options: { readonly textStep?: boolean } = {},
 ): ShortcutAction {
-  if (shortcut === 'history') {
-    return layout === 'mobile' && textStep ? 'none' : 'toggle-history';
-  }
+  if (shortcut === 'history') return 'toggle-command-history-window';
   if (shortcut === 'properties') return 'toggle-properties';
   // The compact layout has no clean screen (the two bars are the whole chrome)
   // and no command-line toggle (its command bar is always visible). Neither key

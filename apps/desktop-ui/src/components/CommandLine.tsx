@@ -540,7 +540,7 @@ export function CommandLine() {
             size="sm"
             label={t('command.toggle_history')}
             pressed={shell.historyOpen}
-            title={`${t('command.toggle_history')} (F2)`}
+            title={t('command.toggle_history')}
             onMouseDown={event => event.preventDefault()}
             onClick={() => shell.setHistoryOpen(!shell.historyOpen)}
           />
