@@ -130,6 +130,10 @@ impl Application {
             ExtendedCommandId::Slice => self.slice_selected_solid(session, command)?,
             // Wave 14: MIRROR3D/ROTATE3D are real world-axis transforms; the
             // remaining names are stable named refusals.
+            // `3DALIGN` (Wave 11 graduated): three source/destination point
+            // pairs define a rigid proper 3D transform applied in place (one
+            // transaction / one undo step).
+            ExtendedCommandId::ThreeDAlign => self.align3d_entities(session, command)?,
             ExtendedCommandId::Mirror3D => self.mirror3d_selection(session, command)?,
             ExtendedCommandId::Rotate3D => self.rotate3d_selection(session, command)?,
             ExtendedCommandId::PolySolid

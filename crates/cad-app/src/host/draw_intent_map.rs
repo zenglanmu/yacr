@@ -217,6 +217,7 @@ fn intent_group(intent: &DrawIntent) -> IntentGroup {
         | FilletEdge { .. }
         | PressPull { .. }
         | Align(..)
+        | Align3D { .. }
         | Stretch { .. }
         | StretchPolygon { .. } => IntentGroup::Edit,
         _ => IntentGroup::Annotate,

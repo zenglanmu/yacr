@@ -64,6 +64,26 @@ fn align_selector_routes_to_the_align_draw_capture() {
 }
 
 #[test]
+fn three_d_align_selector_routes_to_the_align3d_draw_capture() {
+    // 3DALIGN graduated out of the Wave 11 named refusals: the router starts the
+    // six-point (three source/destination pair) 3D alignment capture through the
+    // extended `ThreeDAlign` command. The fresh session has no selection, so the
+    // capture is started but not ready.
+    let session = fresh_session();
+    session.command("3DALIGN").expect("3DALIGN is admitted");
+    let tool = session
+        .snapshot(None, None, 0)
+        .tool
+        .expect("3DALIGN is active");
+    assert_eq!(tool.key, "draw.align3d");
+    assert_eq!(tool.points, 0);
+    assert!(
+        !tool.ready,
+        "3DALIGN needs a non-empty selection before it can confirm"
+    );
+}
+
+#[test]
 fn cad_tool_params_project_align_scale_only_for_align() {
     // ADR 0016 decision F (frozen frontend wire shape): `alignScale` projects
     // **only** while an ALIGN capture is active and defaults to false; the legacy

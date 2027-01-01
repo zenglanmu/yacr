@@ -228,6 +228,11 @@ pub(crate) fn interaction_request_for(
         // its input, exactly like HATCHPOINT).
         CommandId::Boundary => Some(InteractionRequest::BeginDraw(DrawToolKind::Boundary)),
         CommandId::AlignEntities => Some(InteractionRequest::BeginDraw(DrawToolKind::Align)),
+        // 3DALIGN is the six-pick (three point pairs) 3D rigid alignment
+        // capture; the command is the extended `ThreeDAlign` write.
+        CommandId::Extended(cad_app::ExtendedCommandId::ThreeDAlign) => {
+            Some(InteractionRequest::BeginDraw(DrawToolKind::Align3D))
+        }
         CommandId::StretchEntities => Some(InteractionRequest::BeginDraw(DrawToolKind::Stretch)),
         CommandId::Measure => Some(InteractionRequest::BeginMeasurement(
             MeasurementToolKind::Distance,

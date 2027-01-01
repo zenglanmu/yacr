@@ -8,8 +8,13 @@
 use super::*;
 use crate::{AlignPairSet, CommandPayload, DrawIntent, ToolParameter, ToolValue};
 
+mod align3d;
 mod align_three_pair_capture_takes_six_picks_and_bui;
 mod entity;
+pub(crate) use align3d::{
+    align3d_capture_takes_six_picks_and_builds_the_grouped_points_payload,
+    align3d_is_work_only_and_refused_in_viewer,
+};
 pub(crate) use align_three_pair_capture_takes_six_picks_and_bui::{
     align_pair_count_changes_replan_the_live_capture_only_when_they_fit,
     align_three_pair_capture_takes_six_picks_and_builds_the_grouped_payload,

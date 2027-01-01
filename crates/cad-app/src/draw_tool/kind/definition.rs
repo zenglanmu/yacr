@@ -341,9 +341,27 @@ pub enum DrawToolKind {
     /// pair. The command layer builds and applies the composed transform **in
     /// place** (no copies) in one transaction / one undo step.
     ///
-    /// Deliberate subset (NOT IMPLEMENTED for now): 3D alignment and
-    /// **non-uniform** scaling.
+    /// Deliberate subset (NOT IMPLEMENTED in ALIGN itself): 3D alignment (use
+    /// the separate [`DrawToolKind::Align3D`] capture) and **non-uniform**
+    /// scaling.
     Align,
+    /// 3DALIGN: three source points then three destination points define a
+    /// **3D** rigid alignment (rotation + translation, no scaling, no
+    /// reflection) of the selection.
+    ///
+    /// The interactive capture interleaves source/destination per pair exactly
+    /// like ALIGN (`Exact(6)`: source1, dest1, source2, dest2, source3, dest3);
+    /// the host regroups the picks into the three-source-then-three-destination
+    /// `Points` payload. Unlike ALIGN's planar (+Z) three-pair subset, the
+    /// source and destination triangles may be non-coplanar: the command builds
+    /// a right-handed frame from each triple and applies `R = V·Uᵀ` + translation.
+    /// Degenerate/collinear triples and non-congruent (differently sized) pairs
+    /// refuse by name; a mirror-order 3D triangle pair is a proper 180° rotation
+    /// about the shared edge in full 3D and is accepted (never reflected).
+    ///
+    /// Deliberate subset (NOT IMPLEMENTED for now): the one-pair and two-pair
+    /// 3DALIGN forms, scaling and reflection copies.
+    Align3D,
     /// STRETCH: a **crossing window**, then a base point and a displacement point
     /// (`Exact(4)` in the rectangle mode, no entity picks; ADR 0016 decision E).
     ///

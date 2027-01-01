@@ -242,6 +242,9 @@ pub fn draw_preview_overlay(
         // displacement point). Both use the existing cursor/chain preview (no new
         // overlay channel).
         | DrawToolKind::Align
+        // 3DALIGN's six free points use the same cursor/chain preview: the
+        // 3D frame construction and every refusal belong to the command layer.
+        | DrawToolKind::Align3D
         | DrawToolKind::Stretch
         // DIMLINEAR/DIMALIGNED capture three free points (two origins plus the
         // dimension-line location); the live preview is the existing cursor/chain

@@ -1,10 +1,11 @@
 // The 2026-11-09 Wave 11 batch: twenty-five 3D/mesh/surface names.
 //
 // 3D is deliberately lower priority. Every name is advertised so the command
-// line can complete it and admitted only with an open drawing. Twenty-three are
+// line can complete it and admitted only with an open drawing. Twenty-two are
 // answered by a stable named refusal in Rust; `3DORBIT`/`3DPAN` are real aliases
-// of the ORBIT/PAN camera handlers (same typed payloads, same refusals). This
-// suite pins the chrome surface only.
+// of the ORBIT/PAN camera handlers (same typed payloads, same refusals), and
+// `3DALIGN` graduated (Round 62) to a real bounded 3D point-frame alignment.
+// This suite pins the chrome surface only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
@@ -62,6 +63,15 @@ test('every Wave 11 command is catalogued once with real keys', async () => {
       // instead of claiming a missing feature.
       assert.match(hint, /ORBIT|PAN/, `${id} must name its alias target`);
       assert.doesNotMatch(hint, /Named refusal/i, `${id} is a real alias`);
+    } else if (id === '3DALIGN') {
+      // 3DALIGN is a real bounded 3D alignment command now: the hint must
+      // describe what it does instead of claiming the feature is unavailable.
+      assert.match(hint, /3D|rotation|three/i, `${id} must describe the real 3D alignment`);
+      assert.doesNotMatch(
+        hint,
+        /not supported|unavailable|not available|Named refusal/i,
+        `${id} is a real command`,
+      );
     } else {
       assert.match(
         hint,

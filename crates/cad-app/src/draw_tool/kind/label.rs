@@ -162,6 +162,8 @@ impl DrawToolKind {
             Self::RectangRotated => "RECTANGROTATED",
             Self::Pie => "PIE",
             Self::Slice => "SLICE",
+            // 3DALIGN uses the same locale-neutral ASCII fallback rule.
+            Self::Align3D => "3DALIGN",
         }
     }
 
@@ -228,6 +230,9 @@ impl DrawToolKind {
             // two opposite corners of the crossing window, then the base point and
             // the displacement point (ADR 0016 decision E).
             Self::Align | Self::Stretch => PointArity::Exact(4),
+            // 3DALIGN: three source/destination point pairs, interleaved in
+            // AutoCAD's source-then-destination order exactly like ALIGN.
+            Self::Align3D => PointArity::Exact(6),
             // One side/distance point, one point placement, the ARRAYPOLAR
             // centre, the single arc/circle pick of DIMCENTER, or TEXT's single
             // insertion point (its text is a typed string, not a point).
@@ -362,6 +367,7 @@ impl DrawToolKind {
                 | Self::ArrayRect
                 | Self::ArrayPolar
                 | Self::Align
+                | Self::Align3D
                 | Self::Hatch
                 // DIVIDE/LENGTHEN act on the pre-selected curve, so an empty
                 // selection must never be confirmable (the command requires

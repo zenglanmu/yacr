@@ -148,6 +148,9 @@ impl ExtendedCommandId {
                 // writes too.
                 | Self::Mirror3D
                 | Self::Rotate3D
+                // 3DALIGN rewrites the selected geometry in place (rotation +
+                // translation), so it is a drawing write (Work-only).
+                | Self::ThreeDAlign
                 | Self::ChamferEdge
                 | Self::FilletEdge
                 | Self::Shell

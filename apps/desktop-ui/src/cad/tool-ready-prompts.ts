@@ -156,6 +156,9 @@ export const TOOL_READY_PROMPTS: Readonly<Record<string, string>> = Object.freez
   // be false (nothing is dimensioned), so the shape branch in
   // [`toolStepPromptKey`] names the captured state instead.
   'draw.align': 'tool.prompt.align.ready',
+  // 3DALIGN's complement is always three pairs (six picks); the ready copy is
+  // the same honest "pairs captured, Enter to align" sentence.
+  'draw.align3d': 'tool.prompt.align.ready',
   // LENGTHEN's `DY` shape is complete after two picks, but the static modes are
   // pre-selection tools. Only the dynamic shape reaches a count-derived ready
   // state; the pre-selection table keeps its own ready copy.

@@ -581,9 +581,12 @@ pub enum ExtendedCommandId {
     /// `TRANSPARENCY`: image transparency is NOT IMPLEMENTED (no image-transparency model).
     Transparency,
 
-    // Wave 11: 3D/mesh/surface commands. 3D is lower priority; every name is a
-    // stable named refusal (Viewer-legal).
-    /// `3DALIGN`: 3D align: 3D alignment is not modeled; the 2D ALIGN path is the supported one.
+    // Wave 11: 3D/mesh/surface commands. 3D is lower priority; the names that
+    // are not real aliases or bounded writes are stable named refusals
+    // (Viewer-legal).
+    /// `3DALIGN`: three source/destination point pairs define a rigid proper 3D
+    /// alignment (rotation + translation, no scaling/reflection) applied in
+    /// place in one transaction (Work-only).
     ThreeDAlign,
     /// `3DARRAY`: 3D array: 3D arrays are not modeled; use the 2D ARRAY/ARRAYRECT/ARRAYPOLAR paths.
     ThreeDArray,

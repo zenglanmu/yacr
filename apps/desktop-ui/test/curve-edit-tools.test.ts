@@ -371,6 +371,34 @@ test('the parameter-selected shapes name their own picks instead of a fixed list
     'tool.prompt.align.ready',
   );
 
+  // 3DALIGN always captures all three pairs (six picks); its prompt table has
+  // no pair-count parameter, and the copy reuses ALIGN's six named prompts.
+  assert.deepEqual(TOOL_STEP_PROMPTS['draw.align3d'], [
+    'tool.prompt.align.source_1',
+    'tool.prompt.align.dest_1',
+    'tool.prompt.align.source_2',
+    'tool.prompt.align.dest_2',
+    'tool.prompt.align.source_3',
+    'tool.prompt.align.dest_3',
+  ]);
+  assert.equal(
+    toolStepPromptKey(withParams('draw.align3d', 0, false, {})),
+    'tool.prompt.align.source_1',
+  );
+  assert.equal(
+    toolStepPromptKey(withParams('draw.align3d', 1, false, {})),
+    'tool.prompt.align.dest_1',
+  );
+  assert.equal(
+    toolStepPromptKey(withParams('draw.align3d', 5, false, {})),
+    'tool.prompt.align.dest_3',
+  );
+  assert.equal(
+    toolStepPromptKey(withParams('draw.align3d', 6, true, {})),
+    'tool.prompt.align.ready',
+  );
+  assert.equal(TOOL_READY_PROMPTS['draw.align3d'], 'tool.prompt.align.ready');
+
   // BREAK's `F` form: the first click only selects the object.
   assert.equal(
     toolStepPromptKey(withParams('draw.break', 0, false, { breakFirstPoint: true })),

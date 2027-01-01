@@ -246,15 +246,25 @@ pub(crate) fn hatchpick_round_trips_its_machine_key() {
         DrawToolKind::from_index(DrawToolKind::HatchPick.index() as i32),
         Some(DrawToolKind::HatchPick)
     );
-    // Later tools (SLICE) append after HATCHPICK; every earlier index stays put.
+    // Later tools (SLICE, then 3DALIGN) append after HATCHPICK; every earlier
+    // index stays put.
     assert_eq!(
         DrawToolKind::Slice,
+        DrawToolKind::ALL[DrawToolKind::ALL.len() - 2],
+        "SLICE stays one slot before the later 3DALIGN so every index stays stable"
+    );
+    assert_eq!(
+        DrawToolKind::Align3D,
         DrawToolKind::ALL[DrawToolKind::ALL.len() - 1],
-        "SLICE is appended last so every pre-existing index stays stable"
+        "3DALIGN is appended last so every pre-existing index stays stable"
     );
     assert!(
         DrawToolKind::HatchPick.index() < DrawToolKind::Slice.index(),
         "HATCHPICK keeps its index ahead of the later SLICE tool"
+    );
+    assert!(
+        DrawToolKind::Slice.index() < DrawToolKind::Align3D.index(),
+        "3DALIGN follows SLICE in the appended tail"
     );
 }
 

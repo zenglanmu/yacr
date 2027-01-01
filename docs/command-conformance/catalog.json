@@ -62,7 +62,7 @@
       "status": "partial",
       "projectStatus": "部分实现",
       "officialDescription": "Aligns objects with other objects in 2D and 3D.",
-      "projectNote": "具名拒绝（`3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path`）。",
+      "projectNote": "三对点全 3D **刚性**对齐（旋转+平移，不缩放、不反射）：6 点交互捕获（与 ALIGN 同序）→ `Points`（三源点+三目标点）构造右手正交标架，`R = V·Uᵀ` + 平移原地变换，一步事务/撤销；`3dalign.*` 具名拒绝零写入，恒等 `3dalign.unchanged`，Work-only；1/2 对点、缩放、反射未实现（用 2D ALIGN）。",
       "profile": "deep",
       "expected": "admitted",
       "chromeLocal": false,

@@ -292,6 +292,7 @@ fn line_and_opaque_app() -> Application {
 }
 
 mod align;
+mod align3d;
 mod annot_batch;
 mod arc_2point;
 mod arc_extend;

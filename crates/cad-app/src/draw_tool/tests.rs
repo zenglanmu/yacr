@@ -44,6 +44,8 @@ fn required_points_and_selection_are_explicit_per_kind() {
             | DrawToolKind::Pie
             | DrawToolKind::Slice => 3,
             DrawToolKind::Spline | DrawToolKind::Align | DrawToolKind::Stretch => 4,
+            // 3DALIGN: three source/destination point pairs (six picks).
+            DrawToolKind::Align3D => 6,
             DrawToolKind::Offset
             | DrawToolKind::Point
             | DrawToolKind::ArrayPolar

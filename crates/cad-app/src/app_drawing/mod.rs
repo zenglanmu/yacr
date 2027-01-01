@@ -30,6 +30,7 @@ use cad_db::{transform_geometry, DbEntity};
 use cad_history::{drawing_patch, drawing_patch_deleted, DrawingPatch, DrawingUndoRecord};
 
 mod align;
+mod align3d;
 pub(crate) mod annot_batch;
 mod arc_length;
 mod array;

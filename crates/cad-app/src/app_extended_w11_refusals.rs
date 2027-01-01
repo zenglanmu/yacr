@@ -1,6 +1,6 @@
 //! Wave 11 **named refusals** for the 3D/mesh/surface surface.
 //!
-//! 3D is deliberately lower priority than 2D in this build. These twenty-three
+//! 3D is deliberately lower priority than 2D in this build. These twenty-two
 //! AutoCAD 2026 names describe a 3D gizmo, mesh, 3DFACE, clipping or print/export
 //! model that this build does not have. Each is admitted by the vocabulary and
 //! refused with `CadError::Unsupported` carrying a **stable** reason; nothing is
@@ -10,6 +10,9 @@
 //! `3DORBIT` and `3DPAN` are deliberately **not** here: they are real aliases of
 //! the `ORBIT`/`PAN` camera handlers (same typed payloads, same refusals), not
 //! missing features, so they dispatch before this module is reached.
+//! `3DALIGN` is also **not** here: it graduated to a real bounded, Work-only
+//! 3D point-frame alignment (`Application::align3d_entities`), so it writes in
+//! Work mode and refuses in Viewer mode instead of answering a named refusal.
 //!
 //! A caller payload is refused first with `require_none_payload`, so a malformed
 //! request never reaches the feature-specific reason.
@@ -31,9 +34,6 @@ impl Application {
 
 fn reason(ext: ExtendedCommandId) -> String {
     let text = match ext {
-        ExtendedCommandId::ThreeDAlign => {
-            "3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path"
-        }
         ExtendedCommandId::ThreeDArray => {
             "3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR"
         }

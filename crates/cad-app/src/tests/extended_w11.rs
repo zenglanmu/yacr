@@ -1,18 +1,17 @@
 //! Wave 11 contracts: the 3D/mesh/surface surface.
 //!
-//! 3D is deliberately lower priority. Twenty-three names are admitted by the
+//! 3D is deliberately lower priority. Twenty-two names are admitted by the
 //! vocabulary and refused with `CadError::Unsupported` carrying a stable reason;
 //! nothing is written, no revision is bumped and no history entry appears. All
 //! are Viewer-legal. `3DORBIT`/`3DPAN` are **not** refusals: they are real
 //! aliases of the `ORBIT`/`PAN` camera handlers, pinned by the alias test below.
+//! `3DALIGN` is **not** a refusal either: it graduated to a real bounded,
+//! Work-only 3D point-frame alignment (pinned in `tests::drawing::align3d` and
+//! the align3d host capture tests).
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 23] = [
-    (
-        ExtendedCommandId::ThreeDAlign,
-        "3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path",
-    ),
+const REFUSALS: [(ExtendedCommandId, &str); 22] = [
     (
         ExtendedCommandId::ThreeDArray,
         "3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR",

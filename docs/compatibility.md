@@ -2547,11 +2547,11 @@ Gauss-Legendre 求面积/一阶/二阶矩，等面积轴与极值在曲线上求
 
 ### 2026-11-09 Wave 11 扩展命令（3D/网格/曲面拒绝）
 
-> 3D 优先级低于 2D。以下名字只提供诚实命令路径（具名拒绝），不是可用 3D 功能；证据仅 Linux 编译 + 契约测试。
+> 3D 优先级低于 2D。以下名字只提供诚实命令路径（具名拒绝），不是可用 3D 功能；`3DALIGN` 已于 Round 62 晋升为有界 3D 刚体点对齐（见行内说明），其余仍为具名拒绝。证据仅 Linux 编译 + 契约测试。
 
 | 命令 | 结果 | 明示未实现 / 证据边界 |
 | --- | --- | --- |
-| `3DALIGN` | **部分实现（具名拒绝）**：`3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path` | 不写库/不升修订/不入历史 |
+| `3DALIGN` | **部分实现（真实有界 3D 刚体对齐）**：三对点（6 点捕获 `draw.align3d`，载荷为三源点+三目标点）构造源/目标右手标架，`R = V·Uᵀ` + 平移原地变换选中实体（LINE/CIRCLE/ARC/INSERT/Body3d 等走共享 `transform_selection`），不缩放、不反射；`3dalign.*` 具名拒绝零写入，恒等 `3dalign.unchanged`，一步事务/一步撤销；Work-only（Viewer 拒绝） | 1/2 对点形式、缩放、反射未实现；非全等/重合/共线/非有限按名拒绝；三对点交互点击仍来自当前绘图平面（非共面点经载荷/API 传入）；证据仅 Linux 契约测试，GUI/真机 NOT VERIFIED |
 | `3DARRAY` | **部分实现（具名拒绝）**：`3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR` | 不写库/不升修订/不入历史 |
 | `3DCLIP` | **部分实现（具名拒绝）**：`3dclip.unsupported: no 3D clipping-plane model` | 不写库/不升修订/不入历史 |
 | `3DCORBIT` | **部分实现（具名拒绝）**：`3dcorbit.unsupported: no continuous 3D orbit controller` | 不写库/不升修订/不入历史 |
