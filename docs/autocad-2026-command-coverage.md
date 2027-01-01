@@ -114,6 +114,22 @@
 > `-attext.unsupported` 具名拒绝。三者仍为**部分实现**（有界），计数不变（289 完整 + 691 部分 /
 > 980 已实现）。证据仅 Linux Rust/前端契约；GUI/GPU/像素/真机与其它载体 NOT VERIFIED。
 
+> **2027-01-01 增补（R62 `PUBLISH` PDF/DSD 有界批量发布，计数不变）**：`PUBLISH` 从整命令具名拒绝
+> 改为真实有界的 PDF 子集（仍为**部分实现**，计数不变）：`PUBLISH PDF <path.pdf> [layout...]` 按
+> 给定顺序（省略布局时按布局表顺序发布全部非空纸面布局并跳过空布局；Model 行永不成为页面）经
+> `export_pdf_layouts`/`export_pdf_layouts_selected` + `plan_plot_for_record` 生成一个多页 PDF，每页
+> 按该布局 PLOTSETTINGS 的纸尺寸/边距/旋转/比例，经宿主 `write_named_file` 原子写盘（无文件系统
+> `unsupported-runtime: publish`）；`PUBLISH DSD <path.dsd> PDF <path.pdf>` 仅发布 DSD 中确认属于
+> 当前打开 `.dwg`、Setup 为空、非 model/非空且不重复的布局（按 DSD 顺序；`[Target]`/发布选项不应用、
+> 无 `.csv` 日志；外部 DWG 按 `publish.dsd.foreign_dwg` 拒绝）。只读不改图（无事务/无修订/无 undo，
+> Viewer-legal）；每批**同步上限 64 页**（`cad_host::save::MAX_PDF_LAYOUT_PAGES`，超出写前按
+> `publish.page_budget` 拒绝，无 worker/进度/取消，不伪装进度）；未知/重复/空/Model 布局、无文档、
+> 写失败均为命名拒绝且零写入。chrome 裸 `PUBLISH` 打开 Publish Sheets 对话框（提交
+> `PUBLISH PDF ...`），宿主裸 `PUBLISH` 成为只读报告 `publish.needs_payload`（不再是
+> `publish.unsupported`）；`-PUBLISH`/`AUTOPUBLISH` 及 DWF/DWFx/BP3/多文档/后台/日志/绘图仪形式
+> 保持具名拒绝。证据仅 Linux Rust 契约与既有前端契约；本轮完整 cargo/npm 测试 **NOT RUN**（见
+> `docs/validation-publish-r62.md`），GUI/GPU/像素/真机与其它载体 NOT VERIFIED。
+
 ## 状态口径
 
 - **已实现**：可键入的命令路径存在，行为落库/落会话状态；未支持选项显式拒绝。
@@ -1182,7 +1198,7 @@
 | `PSPACE` | 完整实现 | 复用同一 `switch_space_command` 路径，不写库/不升修订/不入历史、不动 `CVPORT` 标记；无图纸布局 `pspace.no_layout`；**已在图纸空间时是 `pspace.noop`**（保留活动布局与相机，位级不变） |
 | `PSTSCALE` | 完整实现 | 同一因子作用于 `TEXT`/`MTEXT`（高度 + MTEXT wrap 宽度）与 **`MULTILEADER`/`TABLE` 文本**（含样式快照高度）；块参照按 `pstscale.not_text` 拒绝；退化存储长度 `*.degenerate`、非法结果 `*.invalid_result`；一条事务/一步撤销 |
 | `PTYPE` | 已实现 | `PTYPE <code> [size]` 委托既有 `PDMODE`/`PDSIZE` 头部写入（两次 header 写、无 header undo 补丁）；bare 为只读报告 |
-| `PUBLISH` | 部分实现 | 具名拒绝（`publish.unsupported`）：本构建无批量发布模型。 |
+| `PUBLISH` | 部分实现 | **PDF/DSD 子集（R62）**：`PUBLISH PDF <path.pdf> [layout...]`（指定顺序或全部非空纸面布局；Model 行排除、空布局跳过）与 `PUBLISH DSD <path.dsd> PDF <path.pdf>`（仅当前 `.dwg` 匹配、Setup 为空、按 DSD 顺序）经 `export_pdf_layouts`/`export_pdf_layouts_selected` + `plan_plot_for_record` 生成一个多页 PDF，经宿主 `write_named_file` 写盘；每页按该布局 PLOTSETTINGS 的纸/边距/旋转/比例；只读不改图（Viewer-legal）；≤64 页同步上限（`publish.page_budget`）；无文件系统 `unsupported-runtime: publish`；裸 `PUBLISH` 宿主只读报告 `publish.needs_payload`、chrome 打开 Publish Sheets。仍缺 DWF/DWFx/BP3/多文档/图纸集/后台/日志/绘图仪与进度/取消。 |
 | `PURGE` | 完整实现 | 清理未使用的**图层**（复用 `DELETELAYER` 引用拒绝）、**块/文字样式/线型**（新增 `delete_block`/`delete_style`/`delete_linetype` 与 `ensure_*` 在用判定，块成员同批删除；`block.in_use`/`style.in_use`/`linetype.in_use`/`style.standard_undeletable`/`linetype.continuous_undeletable` 逐对象具名拒绝）；块/样式/线型为一条批/一条事务/一步撤销 | 图层删除仍**有意不记历史**（`DELETELAYER` 既有行为）；仅导入才存在的未命名块行不作为候选（声明） |
 | `PURGEAECDATA` | 部分实现 | 只读能力报告：本构建不导入/建模 AEC 对象，无 AEC 数据可清理（`purgeaecdata.no_aec_model`）；不写库。 |
 | `PUSHTODOCSCLOSE` | 部分实现 | 具名拒绝（`pushtodocsclose.unsupported: no Autodesk Docs connector model`）。 |
@@ -2151,7 +2167,7 @@
 | 679 | `PSTSCALE` | 完整实现 | Specifies or updates the scale of text objects relative to paper space. | 同一因子作用于 `TEXT`/`MTEXT`（高度 + MTEXT wrap 宽度）与 **`MULTILEADER`/`TABLE` 文本**（含样式快照高度）；块参照按 `pstscale.not_text` 拒绝；退化存储长度 `*.degenerate`、非法结果 `*.invalid_result`；一条事务/一步撤销 |
 | 680 | `PTYPE` | 已实现 | Specifies the display style and size of point objects. | `PTYPE <code> [size]` 委托既有 `PDMODE`/`PDSIZE` 头部写入（两次 header 写、无 header undo 补丁）；bare 为只读报告 |
 | 681 | `-PUBLISH` | 部分实现 | Publishes drawings to DWF, DWFx, and PDF files, or to printers or plotters using the command line. | 具名拒绝（`-publish.unsupported`）：本构建无批量发布模型；命令行拼写。 |
-| 682 | `PUBLISH` | 部分实现 | Publishes drawings to DWF, DWFx, and PDF files, or to printers or plotters. | 具名拒绝（`publish.unsupported`）：本构建无批量发布模型。 |
+| 682 | `PUBLISH` | 部分实现 | Publishes drawings to DWF, DWFx, and PDF files, or to printers or plotters. | **PDF/DSD 子集（R62）**：`PUBLISH PDF <path.pdf> [layout...]` 与 `PUBLISH DSD <path.dsd> PDF <path.pdf>` 生成一个多页 PDF（每页按布局 PLOTSETTINGS；Model 排除、空布局跳过；DSD 仅当前 `.dwg` 且 Setup 为空），经宿主 named-file 写盘，只读/Viewer-legal，≤64 页同步上限（`publish.page_budget`）；裸 `PUBLISH` 宿主为只读报告 `publish.needs_payload`。仍缺 DWF/DWFx/BP3/多文档/图纸集/后台/日志/绘图仪与进度/取消。 |
 | 683 | `-PURGE` | 完整实现 | Removes unused named objects, such as block definitions and layers, from the current drawing using the command line. | `PURGE` 的命令行拼写：别名规范化到同一 `CommandId::Purge` 与同一处理器（裸命令/`Layer`/`Block`/`Style`/`Linetype`），无别名独有缺口 |
 | 684 | `PURGE` | 完整实现 | Removes unused items, such as block definitions and layers, from the drawing. | 图层 + 块 + 文字样式 + 线型；各表在用引用按名拒绝；块/样式/线型一条事务/一步撤销 | 图层删除不记历史（刻意保留的既有行为） |
 | 685 | `PURGEAECDATA` | 部分实现 | Removes the invisible AEC data (AutoCAD Architecture and AutoCAD Civil 3D custom objects) in the drawing at the Command prompt. | 只读能力报告：本构建不导入/建模 AEC 对象，无 AEC 数据可清理（`purgeaecdata.no_aec_model`）；不写库。 |
@@ -2595,7 +2611,7 @@
 | `WBLOCK` | **部分实现（typed 三种形态；裸形式仍拒）** | `WBLOCK`/`-WBLOCK` typed：`<block-name> <path>` 写独立块文件（闭合块定义+嵌套块+成员实体/渲染属性/ATTDEF+用到的图层/样式/线型/标注/引线/比例行+块基点 INSERT）；`* <path>` 把当前整图经 connector 导出管线（`ExportRequest`/`ConnectorRegistry`、宿主 `ExportOptions`、`ExportSpace::Model`）写成独立 DXF/DWG；`SELECT <path>` 把当前选择集（模型空间顶层整实体）连同渲染属性/ATTDEF、依赖图层/样式表与选中 INSERT 可达块定义（含嵌套）写成独立 DXF/DWG。三者均不修改文档/不升修订/不入历史；未知块/嵌套块/非法块名/空选择/纸面/块成员/子元素/跨文档/坏路径/扩展名按名 `wblock.*` 零写入；无文件系统 `unsupported-runtime: wblock`；DWG 为实验性有损 writer；均经宿主 named-file 写通道。裸 `WBLOCK`/`-WBLOCK` 保留原 `wblock.unsupported`/`-wblock.unsupported`；交互式 Insertion base 与对话框未实现 |
 | `XREF` | **部分实现（只读报告）；只读导入期合并 v1** | `XREF`/`-XREF`/`EXTERNALREFERENCES` 只读报告 `drawing.external_references()` 中的导入期溯源行（`xref.entry`/`xref.summary` 等），`EXTERNALREFERENCESCLOSE` 是具名 no-op（无选项板）。**仍无**附着/卸载/重载（RELOAD）/绑定（BIND）/编辑/xref 编写，也无 External References 选项板。打开图纸时按路径策略读取并合并被参照图纸的模型空间到宿主 xref 块，图层 `xref\|layer`、块 `xref$0$name` 命名空间，状态见 `docs/xref.md`。浏览器无文件系统 ⇒ 显式 `browser-unavailable` 提示，**不 fetch/不猜**；另存为原生 xref 导出（`docs/xref.md`）：写 xref `BLOCK_RECORD`（路径/未加载/overlay 标志）、`<xref>|name` 依赖线型与图层、放置 INSERT 不展开参照内容；无法表达的放置/缺路径/块名冲突按名报告（`export.xref_path_missing`/`export.xref_block_unavailable`/`export.xref_block_name_conflict`/`export.xref_insert_not_written`/`export.xref_insert_not_representable`/`export.xref_insert_missing`），不再整段丢弃（旧 `export.xref_content_dropped`/`export.xref_definition_not_written` 已移除） |
 | `IMPORT` | **未实现** | 打开 DWG/DXF 是**打开管线**，不是 `IMPORT` 命令（无 `IMPORT` 选择子） |
-| `PUBLISH` | **未实现** | 无多布局批量出图 |
+| `PUBLISH` | **部分实现（R62 PDF/DSD 子集）** | `PUBLISH PDF`/`PUBLISH DSD` 当前文档子集已落地（≤64 页同步、每页 PLOTSETTINGS、只读、Viewer-legal）；缺 DWF/DWFx/BP3/多文档/图纸集/后台/日志/绘图仪与进度/取消 |
 
 #### 4.5 图层 / 显示 / 开关
 
@@ -2663,7 +2679,7 @@
 | `WBLOCK` | **已部分关闭（R55）** | typed `WBLOCK`/`-WBLOCK <block> <path.dxf|dwg>` 写独立块文件（见上）；仍缺交互式 Select objects/Whole drawing/Insertion base 与对话框 |
 | `XREF` 命令面 | **L** | 只读导入期合并 v1 + Wave 5 的 `XREF`/`-XREF`/`EXTERNALREFERENCES` 溯源报告已落地；仍缺附着/卸载/重载/绑定、xref 记录与路径往返、`XCLIP`/完整 `VISRETAIN` 与选项板 |
 | `IMPORT` | **L** | 依赖 acadrust 格式能力与迁移策略；打开 DWG/DXF 走 `OPEN`，不是 `IMPORT` |
-| `PUBLISH` | **L** | 多布局/多图幅批量出图 + 设备/图幅/打印样式；`PLOT` 只到矢量单页 |
+| `PUBLISH` | **已部分关闭（R62）** | `PUBLISH PDF`/`PUBLISH DSD` 当前文档 PDF/DSD 子集已落地（≤64 页同步、每页 PLOTSETTINGS、只读、Viewer-legal）；仍缺 DWF/DWFx/BP3/多文档/图纸集/后台/日志/绘图仪设备、DSD 外部 DWG 与 `[Target]`/选项应用、进度/取消 |
 | `DIMSTYLE` 样式表写入与追溯语义 | **已关闭（2026-11-16）** | `apply_dim_style_change` 提供 post-import 单行写；`SET`/`NEW`/`RENAME`/`DELETE`/`MODIFY` 真写，被引用的行不可改名，`Standard` 不可删；ADR-0017 的「不追溯」写进每条诊断并有快照不变测试 |
 | 标注 jog / break / 弧长 / 折弯 / 关联 | **M–L** | `DIMJOGLINE`/`DIMBREAK` 自 R60 为有界真实写（`cad:Dimension.jog`/`breaks`，minor 127，静态：交叉对象移动不自动更新；DXF/DWG 导出具名丢弃记录）；`DIMARC`/`DIMJOGGED` 已由域字段 + 创建/往返关闭（R56）；`DIMREGEN`/`DIMDISASSOCIATE` 自 R59 为真实写；`DIMASSOC` 为有界实现（0/1 创建不关联、2 允许自动关联、显式 `DIMREASSOCIATE` 任意取值可关联）；完整对象关联图/反应器仍属全局范围 |
 | HATCH 自定义 `76=2` / `.pat` 加载 | **M** | 需要 `.pat` 解析器 + 名称解析 + 缺失图案的显式拒绝；当前只有三项内置图案 |

@@ -34,10 +34,25 @@
 //! The renderer is pure CPU (no GPU device, window or surface). A drawing with
 //! no non-empty paper layout returns an empty selection with the skipped list;
 //! the session turns that into `exportpdf.no_layout` before any write.
+//!
+//! ## Bound
+//!
+//! One call renders at most [`MAX_PDF_LAYOUT_PAGES`] pages. The whole batch is
+//! synchronous on the calling thread (the same CPU path `EXPORTPDF` and `PLOT`
+//! use; there is no progress channel or background worker), so a larger
+//! selection is refused by name (`publish.page_budget`) before any page is
+//! planned or rendered, never truncated.
 
 #![allow(unused_imports, unused_macros)]
 use super::*;
 use cad_domain::LayoutId;
+
+/// The most paper layouts one multi-page PDF export renders at once.
+///
+/// This is an engineering bound, not an AutoCAD limit: a publish/export batch
+/// is synchronous and bounded, so more than this many pages is refused before
+/// rendering (`publish.page_budget`) instead of growing work without limit.
+pub const MAX_PDF_LAYOUT_PAGES: usize = 64;
 
 /// What `HostCore::export_pdf_layouts` produced: one multi-page PDF and its
 /// report data.
@@ -144,6 +159,14 @@ impl HostCore {
                     selected.push((id, layout.name.clone()));
                 }
             }
+        }
+        if selected.len() > MAX_PDF_LAYOUT_PAGES {
+            return Err(CadError::InvalidInput(format!(
+                "publish.page_budget: at most {} paper layouts can be rendered to one PDF at \
+                 once; this selection has {}; nothing was written",
+                MAX_PDF_LAYOUT_PAGES,
+                selected.len()
+            )));
         }
         if selected.is_empty() {
             return Ok(PdfLayoutsExport {

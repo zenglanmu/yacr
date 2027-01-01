@@ -217,14 +217,17 @@ impl Application {
             | ExtendedCommandId::XOpen => self.extended_refusal5(command, ext)?,
             // Wave 6 session tokens + file/plot/export reports: DWGLOG/LOGFILEON/
             // LOGFILEOFF flip one session flag (no log file is written); the
-            // three reports read the document and name the absent export models.
-            // All are Viewer-legal.
+            // reports read the document and name the absent export models, and
+            // bare PUBLISH points at the typed PDF/DSD session forms (its typed
+            // forms are handled by `cad-ui-core`'s argument command and the
+            // host's named-file channel). All are Viewer-legal.
             ExtendedCommandId::DwgLog
             | ExtendedCommandId::LogFileOn
             | ExtendedCommandId::LogFileOff
             | ExtendedCommandId::DwgProps
             | ExtendedCommandId::DwfFormat
-            | ExtendedCommandId::ExportPdf => self.extended_file6(session, command, ext)?,
+            | ExtendedCommandId::ExportPdf
+            | ExtendedCommandId::Publish => self.extended_file6(session, command, ext)?,
             // Wave 6 named refusals: a stable `Unsupported` reason per name.
             ExtendedCommandId::SaveAll
             | ExtendedCommandId::QNew
@@ -247,7 +250,6 @@ impl Application {
             | ExtendedCommandId::DashETransmit
             | ExtendedCommandId::Archive
             | ExtendedCommandId::DashArchive
-            | ExtendedCommandId::Publish
             | ExtendedCommandId::DashPublish
             | ExtendedCommandId::AutoPublish => self.extended_refusal6(command, ext)?,
             // Wave 7 read-only dynamic-block visibility reports: BVSTATE and

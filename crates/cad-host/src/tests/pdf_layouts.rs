@@ -93,6 +93,44 @@ fn plot_record(
     }
 }
 
+/// The same record with an explicit plot scale (`numerator:denominator`).
+fn plot_record_with_scale(
+    layout: u128,
+    paper: &str,
+    width: f64,
+    height: f64,
+    rotation: cad_db::PlotRotation,
+    numerator: f64,
+    denominator: f64,
+) -> cad_db::PlotSettingsRecord {
+    let mut record = plot_record(layout, paper, width, height, rotation);
+    record.scale_numerator = numerator;
+    record.scale_denominator = denominator;
+    record
+}
+
+/// The `/MediaBox` a stored record plans to at 96 DPI, formatted the way the
+/// PDF writer formats it (planned pixels × 72/96).
+fn expected_media_box(core: &HostCore, layout: u128) -> String {
+    let database = core
+        .controller
+        .borrow()
+        .drawing()
+        .expect("fixture drawing")
+        .clone();
+    let record = database.plot_settings_for(cad_domain::LayoutId(layout));
+    let page = cad_representation::plan_plot_for_record(
+        &record,
+        cad_representation::PlotTarget::Dpi(96.0),
+    )
+    .unwrap();
+    format!(
+        "/MediaBox [0 0 {} {}]",
+        page.width as f64 * 0.75,
+        page.height as f64 * 0.75
+    )
+}
+
 fn install_drawing(core: &HostCore, drawing: cad_db::DrawingDatabase) {
     let drawing = std::sync::Arc::new(drawing);
     let mut controller = core.controller.borrow_mut();
@@ -410,6 +448,171 @@ pub(crate) fn export_pdf_layouts_selected_follows_the_given_order_and_subset() {
         .expect("fixture drawing")
         .revision();
     assert_eq!(after, before, "selected export is a pure read");
+}
+
+#[test]
+pub(crate) fn export_pdf_layouts_uses_each_layouts_paper_size_and_scale() {
+    let files = Rc::new(SyncSaveFiles::default());
+    let core = core_with_caps(files, capabilities(false));
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    for (id, name) in [(0u128, "0"), (1, "WALLS")] {
+        builder
+            .insert_layer(cad_db::Layer {
+                id: cad_domain::LayerId(id),
+                name: name.into(),
+                visible: true,
+            })
+            .unwrap();
+    }
+    for (id, name) in [(1u128, "A4Portrait"), (2, "A3Landscape"), (3, "Scaled")] {
+        builder
+            .insert_layout(cad_db::Layout {
+                id: cad_domain::LayoutId(id),
+                name: name.into(),
+                viewports: Vec::new(),
+            })
+            .unwrap();
+    }
+    builder
+        .set_plot_settings(plot_record(
+            1,
+            "ISO A4",
+            210.0,
+            297.0,
+            cad_db::PlotRotation::None,
+        ))
+        .unwrap();
+    builder
+        .set_plot_settings(plot_record(
+            2,
+            "ISO A3",
+            420.0,
+            297.0,
+            cad_db::PlotRotation::None,
+        ))
+        .unwrap();
+    builder
+        .set_plot_settings(plot_record_with_scale(
+            3,
+            "ISO A4",
+            210.0,
+            297.0,
+            cad_db::PlotRotation::None,
+            2.0,
+            1.0,
+        ))
+        .unwrap();
+    builder.insert_entity(paper_line(101, 1, 1, 40.0)).unwrap();
+    builder.insert_entity(paper_line(102, 2, 1, 40.0)).unwrap();
+    builder.insert_entity(paper_line(103, 3, 1, 40.0)).unwrap();
+    install_drawing(&core, builder.finish().unwrap());
+
+    let export = core.export_pdf_layouts().unwrap();
+    assert_eq!(
+        export.page_names,
+        vec!["A4Portrait", "A3Landscape", "Scaled"],
+        "one page per selected layout, in layout order"
+    );
+    assert!(export.skipped_empty.is_empty());
+    let text = String::from_utf8_lossy(&export.bytes).into_owned();
+    assert!(text.starts_with("%PDF-1.4\n"), "{text}");
+    assert!(
+        text.contains("/Type /Pages /Kids [3 0 R 5 0 R 7 0 R] /Count 3"),
+        "{text}"
+    );
+    let a4_box = expected_media_box(&core, 1);
+    let a3_box = expected_media_box(&core, 2);
+    let scaled_box = expected_media_box(&core, 3);
+    assert_ne!(a4_box, a3_box, "the paper size changes the page box");
+    assert_ne!(a4_box, scaled_box, "the plot scale changes the page box");
+    for (label, box_text) in [("A4", &a4_box), ("A3", &a3_box), ("scaled", &scaled_box)] {
+        assert!(
+            text.contains(box_text.as_str()),
+            "{label} {box_text}: {text}"
+        );
+    }
+    let a4 = expected_page_content(&core, 1);
+    let a3 = expected_page_content(&core, 2);
+    let scaled = expected_page_content(&core, 3);
+    assert_ne!(a4, scaled, "the plot scale changes the page geometry");
+    let a4_at = text.find(&a4).expect("A4 content stream");
+    let a3_at = text.find(&a3).expect("A3 content stream");
+    let scaled_at = text.find(&scaled).expect("scaled content stream");
+    assert!(
+        a4_at < a3_at && a3_at < scaled_at,
+        "pages keep layout order"
+    );
+}
+
+#[test]
+pub(crate) fn export_pdf_layouts_refuses_more_than_the_page_budget_before_rendering() {
+    let files = Rc::new(SyncSaveFiles::default());
+    let core = core_with_caps(files, capabilities(false));
+    let limit = crate::save::MAX_PDF_LAYOUT_PAGES;
+    let count = limit + 1;
+    let mut builder = cad_db::DrawingDatabaseBuilder::new(cad_domain::DatabaseId(1));
+    for (id, name) in [(0u128, "0"), (1, "WALLS")] {
+        builder
+            .insert_layer(cad_db::Layer {
+                id: cad_domain::LayerId(id),
+                name: name.into(),
+                visible: true,
+            })
+            .unwrap();
+    }
+    for index in 0..count {
+        let id = (index + 1) as u128;
+        builder
+            .insert_layout(cad_db::Layout {
+                id: cad_domain::LayoutId(id),
+                name: format!("Layout{id}"),
+                viewports: Vec::new(),
+            })
+            .unwrap();
+        builder
+            .set_plot_settings(plot_record(
+                id,
+                "ISO A4",
+                210.0,
+                297.0,
+                cad_db::PlotRotation::None,
+            ))
+            .unwrap();
+        builder
+            .insert_entity(paper_line(1000 + id, id, 1, 40.0))
+            .unwrap();
+    }
+    install_drawing(&core, builder.finish().unwrap());
+
+    let error = match core.export_pdf_layouts() {
+        Ok(_) => panic!("more than the page budget must be refused"),
+        Err(error) => format!("{error:?}"),
+    };
+    assert!(error.contains("publish.page_budget"), "{error}");
+    assert!(error.contains(&limit.to_string()), "{error}");
+
+    let all_ids: Vec<cad_domain::LayoutId> =
+        (1..=count as u128).map(cad_domain::LayoutId).collect();
+    let error = match core.export_pdf_layouts_selected(&all_ids) {
+        Ok(_) => panic!("an over-budget selection must be refused"),
+        Err(error) => format!("{error:?}"),
+    };
+    assert!(error.contains("publish.page_budget"), "{error}");
+
+    let within: Vec<cad_domain::LayoutId> = (1..=limit as u128).map(cad_domain::LayoutId).collect();
+    let export = core
+        .export_pdf_layouts_selected(&within)
+        .expect("the at-budget selection publishes");
+    assert_eq!(export.page_names.len(), limit);
+    assert_eq!(
+        export.page_names.first().map(String::as_str),
+        Some("Layout1")
+    );
+    let last_name = format!("Layout{limit}");
+    assert_eq!(
+        export.page_names.last().map(String::as_str),
+        Some(last_name.as_str())
+    );
 }
 
 #[test]

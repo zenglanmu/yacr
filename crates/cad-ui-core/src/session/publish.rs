@@ -47,6 +47,12 @@
 //! * `publish.no_layout` - the drawing has no non-empty paper layout (and no
 //!   layout argument was given);
 //! * `publish.no_document` - no drawing is open;
+//! * `publish.page_budget` - more than
+//!   [`cad_host::save::MAX_PDF_LAYOUT_PAGES`] (64) pages were selected or would
+//!   be published; the refusal happens before the host plans or renders any
+//!   page and before the write. The batch is bounded **synchronous** work on
+//!   the session thread (like `EXPORTPDF`/`PLOT`; there is no worker, progress
+//!   channel or cancellation) and is never silently truncated;
 //! * `publish.render_failed: <reason>` - planning/collecting/rendering failed;
 //! * `unsupported-runtime: publish` - this host has no filesystem for a
 //!   user-named file;
@@ -99,9 +105,12 @@
 //! come from the same [`cad_host::HostCore::export_pdf_layouts_selected`] and
 //! `write_named_file` channel as `PUBLISH PDF`.
 //!
-//! The command-line `-PUBLISH` spelling, bare `PUBLISH`, `AUTOPUBLISH` and the
-//! other Wave 6 refusals keep their existing names in
-//! `cad-app`/`cad-ui-core` and are not weakened by this subset.
+//! The command-line `-PUBLISH` spelling, `AUTOPUBLISH` and the other Wave 6
+//! refusals keep their existing names in `cad-app`/`cad-ui-core` and are not
+//! weakened by this subset. Bare `PUBLISH` in the host dispatch is a read-only
+//! report (`publish.needs_payload`, no file write); the chrome's bare command
+//! opens the Publish Sheets dialog, which submits the typed
+//! `PUBLISH PDF <path.pdf> [layout...]` line through the same command funnel.
 
 use std::path::Path;
 

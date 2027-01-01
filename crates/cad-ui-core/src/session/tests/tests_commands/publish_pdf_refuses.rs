@@ -1,3 +1,29 @@
+/// A session with no open drawing (`StartDocument::Empty`).
+fn session_without_document(resources: Rc<dyn HostResources>) -> CadSession {
+    let mut host_options = options();
+    host_options.document_at_start = StartDocument::Empty;
+    let mut host_platform = platform(Rc::new(FakeFiles {
+        events: RefCell::new(Vec::new()),
+    }));
+    host_platform.resources = resources;
+    CadSession::new(host_options, host_platform, RenderSessionHandle::default())
+        .expect("empty session builds")
+}
+
+#[test]
+fn publish_pdf_refuses_without_an_open_document_and_writes_nothing() {
+    let dir = temp_dir("nodoc");
+    let path = dir.join("never.pdf");
+    let session = session_without_document(Rc::new(NativeFiles));
+    for line in [
+        format!("PUBLISH PDF {}", path.display()),
+        format!("PUBLISH PDF {} Layout1", path.display()),
+    ] {
+        let error = session.command(&line).expect_err("no document refuses");
+        assert!(error.contains("publish.no_document"), "{line}: {error}");
+        assert!(!path.exists(), "a refused publish creates no file");
+    }
+}
 
 #[test]
 fn publish_pdf_refuses_a_drawing_with_no_non_empty_paper_layout_and_writes_nothing() {
@@ -103,8 +129,11 @@ fn publish_other_forms_keep_their_named_refusals_and_write_nothing() {
     install_multi_sheet_drawing(&session);
     let before_revision = drawing_revision(&session);
 
-    let bare = session.command("PUBLISH").unwrap_err();
-    assert_eq!(bare, "publish.unsupported: no batch publish model");
+    // Bare PUBLISH is a read-only host report naming the typed forms; it is
+    // no longer a "no batch publish model" refusal and writes nothing.
+    session
+        .command("PUBLISH")
+        .expect("bare PUBLISH is a read-only host report");
     let dash = session.command("-PUBLISH").unwrap_err();
     assert_eq!(dash, "-publish.unsupported: no batch publish model");
     let auto = session.command("AUTOPUBLISH").unwrap_err();
@@ -149,4 +178,58 @@ fn publish_other_forms_keep_their_named_refusals_and_write_nothing() {
         .collect();
     assert_eq!(before, after, "no other publish form created a file");
     assert_eq!(drawing_revision(&session), before_revision);
+}
+
+#[test]
+fn publish_pdf_refuses_a_batch_over_the_page_budget_before_rendering_or_writing() {
+    let dir = temp_dir("budget");
+    let path = dir.join("never.pdf");
+    let session = session_with_resources(Rc::new(NativeFiles));
+    let limit = cad_host::save::MAX_PDF_LAYOUT_PAGES;
+    let count = limit + 1;
+    install_many_layout_drawing(&session, count);
+    let before = drawing_revision(&session);
+    let undo_before = can_undo(&session);
+
+    // Every non-empty paper layout form is refused before any page is rendered.
+    let error = session
+        .command(&format!("PUBLISH PDF {}", path.display()))
+        .expect_err("more layouts than the page budget refuses");
+    assert!(error.starts_with("publish.page_budget"), "{error}");
+    assert!(error.contains(&limit.to_string()), "{error}");
+    assert!(!path.exists(), "a refused publish creates no file");
+
+    // An explicit layout selection above the budget is refused the same way.
+    let names: Vec<String> = (1..=count).map(|id| format!("L{id}")).collect();
+    let error = session
+        .publish_argument(
+            &format!("PDF {} {}", path.display(), names.join(" ")),
+            "PUBLISH PDF",
+        )
+        .expect_err("an over-budget selection refuses");
+    assert!(error.starts_with("publish.page_budget"), "{error}");
+    assert!(!path.exists(), "a refused publish creates no file");
+    assert_eq!(drawing_revision(&session), before);
+    assert_eq!(can_undo(&session), undo_before);
+
+    // Exactly the budget is accepted (64 pages): it is a boundary, not an
+    // off-by-one refusal.
+    let within: Vec<String> = (1..=limit).map(|id| format!("L{id}")).collect();
+    session
+        .publish_argument(
+            &format!("PDF {} {}", path.display(), within.join(" ")),
+            "PUBLISH PDF",
+        )
+        .expect("exactly the page budget publishes");
+    let bytes = std::fs::read(&path).expect("the at-budget PDF exists");
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    assert!(text.starts_with("%PDF-1.4\n"), "{text}");
+    assert!(text.contains("/Type /Pages /Kids"), "{text}");
+    assert_eq!(
+        text.matches("/Type /Page /Parent 2 0 R").count(),
+        limit,
+        "one page per selected layout"
+    );
+    assert_eq!(drawing_revision(&session), before);
+    assert_eq!(can_undo(&session), undo_before);
 }

@@ -27,7 +27,7 @@ mod pdf_layouts;
 mod plot_outcome;
 mod poll_pending_save;
 pub(crate) use capture_outcome::CaptureOutcome;
-pub use pdf_layouts::PdfLayoutsExport;
+pub use pdf_layouts::{PdfLayoutsExport, MAX_PDF_LAYOUT_PAGES};
 pub(crate) use plot_outcome::{
     unix_seconds_now, PlotOutcome, SaveFailure, SaveOutcome, YmodelSaveOutcome,
 };
