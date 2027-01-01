@@ -70,6 +70,8 @@ export interface ShellValueInput {
   readonly applySelectedText: ShellValue['applySelectedText'];
   readonly historyOpen: ShellValue['historyOpen'];
   readonly setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  readonly commandHistoryOpen: ShellValue['commandHistoryOpen'];
+  readonly setCommandHistoryOpen: Dispatch<SetStateAction<boolean>>;
   readonly ribbonTab: ShellValue['ribbonTab'];
   readonly setRibbonTab: Dispatch<SetStateAction<string>>;
   readonly ribbonCollapsed: ShellValue['ribbonCollapsed'];
@@ -139,6 +141,8 @@ export function buildShellValue({
   applySelectedText,
   historyOpen,
   setHistoryOpen,
+  commandHistoryOpen,
+  setCommandHistoryOpen,
   ribbonTab,
   setRibbonTab,
   ribbonCollapsed,
@@ -257,6 +261,8 @@ export function buildShellValue({
     openOptionsPopup: () => openOptionsDialog(requestOpenPopup),
     historyOpen,
     setHistoryOpen,
+    commandHistoryOpen,
+    setCommandHistoryOpen,
     clearHistory: commandHistory.clear,
     ribbonTab,
     setRibbonTab,

@@ -336,8 +336,8 @@ canonical 选择子（`work-only` 表示仅在工作模式可用，Viewer 模式
 | `Shift+Space` | 选择循环：在 `SELECTIONCYCLING` 开启且光标处有 ≥2 个重叠候选时选下一个候选；与状态栏 `SC i/n` 徽标按钮、`SelectionCycleList` 候选行点击共用同一 `cycle_selection` 会话输入（宿主在实时光标处解析真实候选）；文本输入/工具/夹点期间不接管；`SELECTIONCYCLING=2` 时以浮动候选对话框呈现（非 Windows 模态；`Enter` 前进、`Esc` 本地关闭、不接管焦点）；候选行与 `selectionCycling.candidateRows` 契约见 `docs/compatibility.md` 第九十三/九十四轮小节 | `use-shell-shortcuts.ts` 分支（`cycleSelection`） |
 | `Ctrl+0` | 切换 clean screen（隐藏 chrome） | `App.tsx` 直接分支 |
 | `Ctrl+1` | 切换属性面板 | `App.tsx` 直接分支 |
-| `Ctrl+9` | 切换命令行展开 | `App.tsx` 直接分支 |
-| `F2` | 切换命令**历史**面板 | `App.tsx` 直接分支 |
+| `Ctrl+9` | 切换停靠命令行的**显示**（桌面布局；移动端没有停靠命令行，不拦截） | `use-shell-shortcuts.ts` → `shortcutAction('commandLine')` |
+| `F2` | 打开/关闭**命令历史文本窗口**（只读浮层：`shell.historyEntries` 的命令与拒绝句 + 宿主回声，`Command: ` 前缀，拒绝句原文；`Esc`/× 关闭并归还焦点，`PageUp`/`PageDown`/`Home`/`End` 滚动；桌面与移动布局均可用）。它**不再**切换命令行历史面板；该面板由命令行自己的历史按钮开合 | `use-shell-shortcuts.ts` → `shortcutAction('history')` → `setCommandHistoryOpen` |
 | `F3` | 切换对象捕捉 `OSNAP` | `DRAFTING_ACCELERATORS` |
 | `F7` | 切换显示栅格 `GRID`（默认关） | `DRAFTING_ACCELERATORS` |
 | `F8` | 切换正交 `ORTHO` | `DRAFTING_ACCELERATORS` |

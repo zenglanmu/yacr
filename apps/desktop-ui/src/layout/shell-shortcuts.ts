@@ -25,7 +25,8 @@ export interface ShortcutTargets {
   readonly setCleanScreen: BooleanDispatch;
   readonly setPropertiesOpen: BooleanDispatch;
   readonly setCommandLineOpen: BooleanDispatch;
-  readonly setHistoryOpen: BooleanDispatch;
+  /** The F2 read-only command history text window (not the command line panel). */
+  readonly setCommandHistoryOpen: BooleanDispatch;
 }
 
 /**
@@ -46,7 +47,7 @@ export function createShortcutRunner(
     if (action === 'toggle-clean-screen') targets.setCleanScreen(value => !value);
     else if (action === 'toggle-properties') targets.setPropertiesOpen(value => !value);
     else if (action === 'toggle-command-line') targets.setCommandLineOpen(value => !value);
-    else targets.setHistoryOpen(value => !value);
+    else targets.setCommandHistoryOpen(value => !value);
     return true;
   };
 }

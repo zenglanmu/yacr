@@ -1040,6 +1040,8 @@
   "command.no_matches": "没有匹配的命令",
   "command.history_empty": "暂无命令记录",
   "command.toggle_history": "显示或隐藏命令历史",
+  "command.history_window.close": "关闭命令历史",
+  "command.history_window.hint": "按 F2 或 Esc 关闭。文本可选择并复制。",
   "command.badge.unwired": "暂不可用",
   "command.log.label": "命令窗口输出",
   "tray.title": "托盘设置（TRAYSETTINGS）",

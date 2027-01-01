@@ -147,6 +147,13 @@ export interface ShellValue {
   readonly openOptionsPopup: () => void;
   readonly historyOpen: boolean;
   readonly setHistoryOpen: Dispatch<SetStateAction<boolean>>;
+  /**
+   * The F2 read-only command history text window. Independent of `historyOpen`
+   * (the command line's expanded history panel and the mobile sheet): F2 opens
+   * the text window, while the panel keeps its own toggle button.
+   */
+  readonly commandHistoryOpen: boolean;
+  readonly setCommandHistoryOpen: Dispatch<SetStateAction<boolean>>;
   readonly clearHistory: () => void;
   /** The selected ribbon tab id. */
   readonly ribbonTab: string;

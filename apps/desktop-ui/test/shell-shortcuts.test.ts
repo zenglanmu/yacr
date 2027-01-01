@@ -20,7 +20,7 @@ function harness() {
     setCleanScreen: update => { calls.push(`clean:${update(false)}`); },
     setPropertiesOpen: update => { calls.push(`properties:${update(false)}`); },
     setCommandLineOpen: update => { calls.push(`commandLine:${update(false)}`); },
-    setHistoryOpen: update => { calls.push(`history:${update(false)}`); },
+    setCommandHistoryOpen: update => { calls.push(`commandHistory:${update(false)}`); },
   };
   return { calls, targets };
 }
@@ -32,10 +32,10 @@ test('the desktop layout drives the four chrome surfaces', () => {
   assert.equal(run('properties'), true);
   assert.equal(run('commandLine'), true);
   assert.equal(run('history'), true);
-  assert.deepEqual(calls, ['clean:true', 'properties:true', 'commandLine:true', 'history:true']);
+  assert.deepEqual(calls, ['clean:true', 'properties:true', 'commandLine:true', 'commandHistory:true']);
 });
 
-test('the compact layout toggles the properties sheet and claims nothing else', () => {
+test('the compact layout toggles the properties sheet and the global history window', () => {
   const { calls, targets } = harness();
   const run = createShortcutRunner('mobile', false, targets);
   // The inspector exists on this layout too — as its bottom sheet — so the chord
@@ -43,17 +43,17 @@ test('the compact layout toggles the properties sheet and claims nothing else', 
   assert.equal(run('properties'), true, 'the sheet is a real surface');
   assert.equal(run('cleanScreen'), false, 'no clean screen exists: leave the event alone');
   assert.equal(run('commandLine'), false, 'the command bar is unconditional');
-  assert.equal(run('history'), true, 'the command bar renders the history sheet');
-  assert.deepEqual(calls, ['properties:true', 'history:true']);
+  assert.equal(run('history'), true, 'F2 opens the global read-only command history window');
+  assert.deepEqual(calls, ['properties:true', 'commandHistory:true']);
 });
 
-test('a tool text step drops the compact history sheet instead of toggling nothing', () => {
+test('F2 opens the global history text window in a tool text step on both layouts', () => {
   const { calls, targets } = harness();
   const run = createShortcutRunner('mobile', true, targets);
-  assert.equal(run('history'), false);
-  assert.deepEqual(calls, []);
-  // The desktop band keeps the panel in both modes.
+  assert.equal(run('history'), true, 'the history window is not the hidden mobile sheet');
+  assert.deepEqual(calls, ['commandHistory:true']);
+  // The desktop band toggles the same one window in both modes.
   const desktop = harness();
   assert.equal(createShortcutRunner('desktop', true, desktop.targets)('history'), true);
-  assert.deepEqual(desktop.calls, ['history:true']);
+  assert.deepEqual(desktop.calls, ['commandHistory:true']);
 });
