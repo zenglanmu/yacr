@@ -20,6 +20,40 @@ export interface CadClipboard {
   readonly length: number;
 }
 
+/**
+ * One saved named layer state in the additive `cad_status.layerStates` block.
+ *
+ * It is the session store's summary, in save order: the stored name,
+ * description, how many layer rows the snapshot captured, and the stored
+ * restore mask. `restoreMask` is optional on the wire for an older host; a
+ * live session publishes it. The block carries no current-state name because
+ * the store does not track one.
+ */
+export interface CadLayerStateStatus {
+  /** Stored name, trimmed (the store never retains an empty name). */
+  readonly name: string;
+  /** Stored description; empty is the documented default. */
+  readonly description?: string;
+  /** How many layer attribute rows the snapshot captured. */
+  readonly layerCount: number;
+  /** Stored `91` restore-property mask; absent on an older host. */
+  readonly restoreMask?: number;
+}
+
+/**
+ * The session's saved named layer states (`cad_status.layerStates`).
+ *
+ * Additive optional block: a live session always publishes it (an empty store
+ * is a real `states: []` with the store's capacity); a carrier with no session
+ * omits it, which reads as "not published".
+ */
+export interface CadLayerStates {
+  /** Snapshots in save order (oldest first). */
+  readonly states: readonly CadLayerStateStatus[];
+  /** The maximum number of snapshots the store retains. */
+  readonly capacity: number;
+}
+
 /** The camera block of the status (`{center, scale}`). */
 export interface CadCamera {
   /** World point at the centre of the viewport. */

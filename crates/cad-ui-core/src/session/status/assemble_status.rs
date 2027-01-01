@@ -246,6 +246,10 @@ pub(crate) fn assemble_status(
         // projects its real size, so an assembled status without a session says
         // "not published" instead of inventing an empty clipboard.
         clipboard: None,
+        // The session owns the named-layer-state store: `CadSession::snapshot`
+        // projects its real summary, so an assembled status without a session
+        // says "not published" instead of inventing an empty store.
+        layer_states: None,
         // The session owns no sampler: the host projects its live metrics onto
         // this field on the snapshot it returns (never inferred here).
         performance: None,

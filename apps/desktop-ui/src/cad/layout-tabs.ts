@@ -10,6 +10,7 @@ import { parseCadUnits } from './units-format.ts';
 import type {
   CadCamera,
   CadClipboard,
+  CadLayerStates,
   CadCommandLogEntry,
   CadCurrentProperties,
   CadFindOptions,
@@ -372,6 +373,19 @@ export interface CadStatus {
    * refusal).
    */
   readonly clipboard?: CadClipboard;
+  /**
+   * The session's saved named layer states (`cad_status.layerStates`), or
+   * absent on a carrier with no session / an older host.
+   *
+   * Additive optional block: a live session always publishes the store summary
+   * in save order (an empty store is a real `states: []` with `capacity: 32`),
+   * so the Layer States Manager can show each state's layer count and restore
+   * mask from the live snapshot. Absent means "not published": the manager
+   * keeps its own typed `cad_layer_states` read and never invents a store. A
+   * present block is validated strictly (a malformed states array or field
+   * type is a parse refusal).
+   */
+  readonly layerStates?: CadLayerStates;
   /**
    * The effective grip square size (`GRIPSIZE`, `view.grip.size`), or absent on
    * a host that predates the block.

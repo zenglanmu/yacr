@@ -180,6 +180,9 @@ pub fn unsupported_status(error: Option<String>) -> CadStatus {
         // No session means no in-process clipboard: the additive block is
         // absent, never a fabricated empty clipboard.
         clipboard: None,
+        // No session means no named-layer-state store: the additive block is
+        // absent, never a fabricated empty store.
+        layer_states: None,
         // No host sampler produced metrics for a probe/unsupported snapshot:
         // explicit `None`, never an invented zero.
         performance: None,

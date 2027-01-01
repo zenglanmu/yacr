@@ -147,6 +147,7 @@ mod cad_camera;
 mod cad_clipboard;
 mod cad_grip_session;
 mod cad_grip_size;
+mod cad_layer_states;
 mod cad_status;
 mod document_capabilities;
 mod dyn_input;
@@ -158,6 +159,7 @@ pub use cad_camera::{
 pub use cad_clipboard::CadClipboard;
 pub use cad_grip_session::CadGripSession;
 pub use cad_grip_size::CadGripSize;
+pub use cad_layer_states::{CadLayerStateStatus, CadLayerStates};
 pub use cad_status::{
     CadCurrentProperties, CadFindOptions, CadGripSuppression, CadNamedUcsStatus, CadPolarSettings,
     CadPolarTracking, CadRuntimeAliasStatus, CadSelectionCycleCandidate, CadSelectionCycling,

@@ -958,6 +958,20 @@ pub struct CadStatus {
     /// clipboard, and replacing the document clears it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clipboard: Option<CadClipboard>,
+    /// The session's saved named layer states (`cad_status.layerStates`), or
+    /// **absent** on a carrier with no session (probe/unsupported status).
+    ///
+    /// Additive optional block: older hosts omit it, which the chrome reads as
+    /// "not published" and leaves the manager to its typed `cad_layer_states`
+    /// read. A live session always publishes the summary in save order —
+    /// an empty store is a real `states: []` with the store's `capacity` (32),
+    /// never an omitted block — and replacing the document rebuilds the
+    /// session so the block starts from the new drawing's own header seed.
+    /// Names, descriptions, layer counts and restore masks are the store's
+    /// values; the block carries no current-state name because the store does
+    /// not track one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layer_states: Option<CadLayerStates>,
     /// The host's performance metrics (see [`CadPerformance`]), or `null`.
     ///
     /// Additive optional block: every other key is unchanged. `None` means the

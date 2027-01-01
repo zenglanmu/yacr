@@ -6,6 +6,7 @@
 
 use super::super::*;
 use super::test_support::*;
+use crate::session::status::{CadLayerStateStatus, CadLayerStates};
 
 fn fresh_session() -> CadSession {
     session(Rc::new(FakeFiles {
@@ -153,5 +154,220 @@ fn the_adapter_refuses_a_different_kind_answer() {
     assert!(
         error.starts_with(crate::host_read::HOST_READ_UNKNOWN_KIND),
         "{error}"
+    );
+}
+
+/// The additive `cad_status.layerStates` block: a live session always
+/// publishes the bounded store's summary (empty is a real `states: []` with the
+/// fixture cap 32), and a status assembled without a session omits the block
+/// instead of inventing an empty store.
+#[test]
+fn a_live_session_publishes_the_layer_states_block_and_no_session_omits_it() {
+    let session = fresh_session();
+    let status = session.snapshot(None, None, 0);
+    assert_eq!(
+        status.layer_states,
+        Some(CadLayerStates {
+            states: Vec::new(),
+            capacity: 32,
+        }),
+        "a fresh session publishes an empty store with the real cap"
+    );
+    let wire = serde_json::to_value(&status).expect("the status serializes");
+    assert_eq!(
+        wire["layerStates"],
+        serde_json::json!({ "states": [], "capacity": 32 }),
+        "{wire}"
+    );
+
+    let idle = unsupported_status(None);
+    assert!(idle.layer_states.is_none());
+    let names = super::tests_text::wire_field_names(&idle);
+    assert!(
+        !names.iter().any(|name| name == "layerStates"),
+        "an absent layer-states block must not serialize: {names:?}"
+    );
+}
+
+/// Saving, renaming, restoring and deleting through the real command path is
+/// reflected in the next snapshot in save order; the block carries the store's
+/// layer count and restore mask, and a restore leaves the store itself alone.
+#[test]
+fn the_layer_states_projection_follows_save_rename_restore_and_delete() {
+    let session = fresh_session();
+    session
+        .command("LAYERSTATESAVE Plan A")
+        .expect("save the first state");
+    session
+        .command("LAYERSTATE SAVE \"Plan B\" DESCRIPTION \"second\" MASK 5")
+        .expect("save the second state with metadata");
+
+    let read = session.layer_states();
+    let block = session
+        .snapshot(None, None, 0)
+        .layer_states
+        .expect("a live session publishes the block");
+    assert_eq!(block.capacity, 32);
+    assert_eq!(
+        block
+            .states
+            .iter()
+            .map(|state| state.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Plan A", "Plan B"],
+        "save order is oldest first"
+    );
+    assert_eq!(block.states[0].description, "");
+    assert_eq!(block.states[0].layer_count, read.states[0].layer_count);
+    assert_eq!(
+        block.states[0].restore_mask,
+        Some(cad_db::LAYER_STATE_RESTORE_MASK_ALL)
+    );
+    assert_eq!(block.states[1].description, "second");
+    assert_eq!(block.states[1].layer_count, read.states[1].layer_count);
+    assert_eq!(block.states[1].restore_mask, Some(5));
+
+    session
+        .command("LAYERSTATE RENAME \"Plan A\" \"Plan A2\"")
+        .expect("rename in place");
+    let renamed = session
+        .snapshot(None, None, 0)
+        .layer_states
+        .expect("the block stays published");
+    assert_eq!(
+        renamed
+            .states
+            .iter()
+            .map(|state| state.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Plan A2", "Plan B"],
+        "a rename keeps the state's position"
+    );
+    assert_eq!(renamed.states[0].description, "");
+    assert_eq!(
+        renamed.states[0].restore_mask,
+        Some(cad_db::LAYER_STATE_RESTORE_MASK_ALL)
+    );
+    assert_eq!(renamed.states[0].layer_count, read.states[0].layer_count);
+
+    session
+        .command("LAYERSTATE RESTORE \"Plan B\"")
+        .expect("restore the second state");
+    let restored = session
+        .snapshot(None, None, 0)
+        .layer_states
+        .expect("the block stays published");
+    assert_eq!(
+        restored, renamed,
+        "restore writes the layer table, never the stored states"
+    );
+
+    session
+        .command("LAYERSTATE DELETE Plan A2")
+        .expect("delete the first state");
+    let deleted = session
+        .snapshot(None, None, 0)
+        .layer_states
+        .expect("the block stays published");
+    assert_eq!(deleted.capacity, 32);
+    assert_eq!(deleted.states.len(), 1);
+    assert_eq!(deleted.states[0].name, "Plan B");
+    assert_eq!(deleted.states[0].restore_mask, Some(5));
+}
+
+/// The bounded store's cap is the projection's capacity: saving past 32 keeps
+/// the newest 32 in order and the block's `capacity` stays the real fixture cap.
+#[test]
+fn the_layer_states_projection_follows_the_store_cap() {
+    let session = fresh_session();
+    for index in 0..33 {
+        session
+            .command(&format!("LAYERSTATESAVE STATE {index}"))
+            .expect("save within the store cap");
+    }
+    let block = session
+        .snapshot(None, None, 0)
+        .layer_states
+        .expect("a live session publishes the block");
+    assert_eq!(block.capacity, 32);
+    assert_eq!(block.states.len(), 32);
+    assert_eq!(block.states[0].name, "STATE 1");
+    assert_eq!(block.states[31].name, "STATE 32");
+    assert!(
+        block.states.iter().all(|state| state.name != "STATE 0"),
+        "the oldest state is dropped when the store is full"
+    );
+}
+
+/// NEW rebuilds the session: the projection is a real empty store again, never
+/// the previous drawing's states.
+#[test]
+fn a_new_document_clears_the_projected_layer_states() {
+    let session = fresh_session();
+    session
+        .command("LAYERSTATESAVE Plan A")
+        .expect("save a state");
+    assert_eq!(
+        session
+            .snapshot(None, None, 0)
+            .layer_states
+            .map(|block| block.states.len()),
+        Some(1)
+    );
+    session.command("NEW").expect("NEW is admitted");
+    let after = session
+        .snapshot(None, None, 0)
+        .layer_states
+        .expect("the replacement session still publishes the block");
+    assert_eq!(
+        after,
+        CadLayerStates {
+            states: Vec::new(),
+            capacity: 32,
+        },
+        "NEW starts from a fresh empty store"
+    );
+}
+
+/// The block's wire keys are camelCase and the optional restore mask is a real
+/// stored value, not an invented default.
+#[test]
+fn the_layer_states_status_block_serializes_its_camel_case_shape() {
+    let block = CadLayerStates {
+        states: vec![
+            CadLayerStateStatus {
+                name: "Plan A".into(),
+                description: "notes".into(),
+                layer_count: 5,
+                restore_mask: Some(363),
+            },
+            CadLayerStateStatus {
+                name: "Legacy".into(),
+                description: String::new(),
+                layer_count: 0,
+                restore_mask: None,
+            },
+        ],
+        capacity: 32,
+    };
+    let wire = serde_json::to_value(&block).expect("the block serializes");
+    assert_eq!(
+        wire,
+        serde_json::json!({
+            "states": [
+                {
+                    "name": "Plan A",
+                    "description": "notes",
+                    "layerCount": 5,
+                    "restoreMask": 363
+                },
+                {
+                    "name": "Legacy",
+                    "description": "",
+                    "layerCount": 0
+                }
+            ],
+            "capacity": 32
+        })
     );
 }
