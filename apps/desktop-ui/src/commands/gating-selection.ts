@@ -184,6 +184,12 @@ export const SELECTION_REQUIREMENTS: Readonly<Record<string, SelectionRequiremen
   DRAFTCHECK: Object.freeze({ count: 1, reasonKey: 'mechanical.item.draft_check.hint' }),
   // THICKEN converts exactly one selected sheet body into a solid.
   THICKEN: Object.freeze({ count: 1, reasonKey: 'draw.kind.thicken.hint' }),
+  // CONVTOMESH (Round 62) converts the current selection of whole
+  // model-space 3D bodies into mesh rows; at least one object is needed.
+  // The table states a minimum (multi-selection is allowed; the host
+  // converts every convertible body in one transaction and refuses a
+  // non-body, block member, sub-element or paper-space row by name).
+  CONVTOMESH: Object.freeze({ count: 1, reasonKey: 'draw.kind.convtomesh.hint' }),
   // SWEEP needs one closed profile and one open straight path.
   SWEEP: Object.freeze({ count: 2, reasonKey: 'draw.kind.sweep.hint' }),
   // LOFT needs two closed planar profiles on parallel planes. This row is the

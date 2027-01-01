@@ -97,6 +97,9 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.freeze([
   { id: 'SUBTRACT', labelKey: 'draw.kind.subtract', icon: 'dot', group: 'modify' },
   { id: 'SLICE', labelKey: 'draw.kind.slice', icon: 'dot', group: 'modify' },
   { id: 'THICKEN', labelKey: 'draw.kind.thicken', icon: 'dot', group: 'modify' },
+  // CONVTOMESH (Round 62): selected whole model-space 3D bodies become
+  // AcDbSubDMesh rows (source rows replaced; one transaction / one undo).
+  { id: 'CONVTOMESH', labelKey: 'draw.kind.convtomesh', icon: 'dot', group: 'modify' },
   { id: 'PRESSPULL', labelKey: 'draw.kind.presspull', icon: 'pushPull', group: 'modify' },
   { id: 'IMPRINT', labelKey: 'draw.kind.imprint', icon: 'dot', group: 'modify' },
   { id: 'OFFSETEDGE', labelKey: 'draw.kind.offsetedge', icon: 'offset', group: 'modify' },

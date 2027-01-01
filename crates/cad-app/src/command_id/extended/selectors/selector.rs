@@ -441,6 +441,7 @@ impl ExtendedCommandId {
             Self::ExplodeAssembly => "EXPLODEASSEMBLY",
             Self::Refusal(name) => name.selector(),
             Self::Interfere => "INTERFERE",
+            Self::ConvertToMesh => "CONVTOMESH",
         }
     }
 }

@@ -1040,6 +1040,11 @@ pub enum ExtendedCommandId {
     /// overlapping pair (`ToolParameter::InterfereCreate`). Contract:
     /// `crate::app_interference::interfere`.
     Interfere,
+    /// `CONVTOMESH` (Work-only): convert the selected whole model-space 3D
+    /// bodies into `AcDbSubDMesh` rows, replacing the source body rows in one
+    /// transaction / one undo step. The mesh is never written back as an exact
+    /// B-Rep. Contract: `crate::app_convtomesh`.
+    ConvertToMesh,
 }
 
 impl ExtendedCommandId {}

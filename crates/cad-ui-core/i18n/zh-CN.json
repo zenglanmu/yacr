@@ -2855,7 +2855,7 @@
   "draw.kind.convertoldmaterials": "CONVERTOLDMATERIALS",
   "draw.kind.convertoldmaterials.hint": "当前版本不支持旧版材质库转换。",
   "draw.kind.convtomesh": "CONVTOMESH",
-  "draw.kind.convtomesh.hint": "此功能在当前版本中不可用。",
+  "draw.kind.convtomesh.hint": "把当前选择的模型空间整 3D 实体转换为 AcDbSubDMesh 网格行：优先使用实体存储的显示三角网格（显示缓存为空时从精确 B-Rep 三角化），替换源实体行并保留图层/空间/显示属性/绘制顺序，一步撤销。已是网格的对象跳过；线体、纸面实体、块成员和子元素拒绝；超过 200000 三角 / 600000 顶点的结果拒绝且不截断。结果为网格，不写回精确 B-Rep。",
   "draw.kind.convtonurbs": "CONVTONURBS",
   "draw.kind.convtonurbs.hint": "此功能在当前版本中不可用。",
   "draw.kind.convtosolid": "CONVTOSOLID",

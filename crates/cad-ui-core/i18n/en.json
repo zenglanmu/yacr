@@ -2855,7 +2855,7 @@
   "draw.kind.convertoldmaterials": "CONVERTOLDMATERIALS",
   "draw.kind.convertoldmaterials.hint": "Legacy material-library conversion is not supported in this version",
   "draw.kind.convtomesh": "CONVTOMESH",
-  "draw.kind.convtomesh.hint": "This feature is not available in this version.",
+  "draw.kind.convtomesh.hint": "Converts the current selection of whole model-space 3D bodies into AcDbSubDMesh rows: each body's stored display triangles are used (an empty display cache is tessellated from the exact B-rep), the source row is replaced, and layer/space/display attributes/draw order are kept in one undo step. Existing mesh objects are skipped; wire bodies, paper-space rows, block members and sub-elements are declined; a result over 200000 triangles / 600000 vertices is declined without truncation. The result is a mesh, never an exact B-Rep.",
   "draw.kind.convtonurbs": "CONVTONURBS",
   "draw.kind.convtonurbs.hint": "This feature is not available in this version.",
   "draw.kind.convtosolid": "CONVTOSOLID",

@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (296 rows:
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal vocabulary rows (295 rows:
 //! the numbered batches minus the names that graduated to real commands:
 //! the four in-place refedit names, the three Parameter Manager names, `XCLIP`,
 //! `XEDGES`, the seven ADR-0056 action-recorder names, `MATERIALS`,
@@ -7,8 +7,8 @@
 //! real pairwise interference command), `GEOGRAPHICLOCATION` (now the bounded
 //! stored-record report/SET/RESET command), `VIEWBASE`/`VIEWPROJ`/`VIEWUPDATE`
 //! (now the bounded model-document source views), `VIEWDETAIL`/`VIEWSECTION`
-//! (now the recorded model-document detail/section views) and the earlier wave
-//! graduations).
+//! (now the recorded model-document detail/section views), `CONVTOMESH` (now
+//! the bounded body-to-mesh conversion) and the earlier wave graduations).
 //!
 //! Kept in a sibling table (not `COMMAND_TABLE`) so `commands.rs` stays inside
 //! the 1000-line code gate. `normalize_command`, `canonical_command_name`,
@@ -62,7 +62,6 @@ pub const REFUSAL_TABLE: &[(&str, CommandId)] = &[
     ("COMPILE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Compile))),
     ("CONVERTOLDLIGHTS", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Convertoldlights))),
     ("CONVERTOLDMATERIALS", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Convertoldmaterials))),
-    ("CONVTOMESH", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Convtomesh))),
     ("CONVTONURBS", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Convtonurbs))),
     ("CONVTOSOLID", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Convtosolid))),
     ("CONVTOSURFACE", CommandId::Extended(ExtendedCommandId::Refusal(RefusalId::Convtosurface))),

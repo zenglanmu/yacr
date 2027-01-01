@@ -28,6 +28,9 @@ use cad_kernel_solidcore::{SolidCoreModeler, SolidCoreTessellator};
 
 #[path = "solid_command/solid_command_chamfer_edge_cuts_one_real_box_edge_in_place.rs"]
 mod solid_command_chamfer_edge_cuts_one_real_box_edge_in_place;
+#[path = "solid_command/solid_command_convtomesh.rs"]
+mod solid_command_convtomesh;
+pub(crate) use solid_command_convtomesh::convtomesh_converts_a_real_solidcore_box_into_a_mesh_row_and_undoes;
 #[path = "solid_command/solid_command_chamfer_edge_cuts_two_real_box_edges_in_one_transaction.rs"]
 mod solid_command_chamfer_edge_cuts_two_real_box_edges_in_one_transaction;
 #[path = "solid_command/solid_command_fillet_edge_rounds_one_real_box_edge_in_place.rs"]

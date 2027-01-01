@@ -2474,7 +2474,7 @@
       "status": "partial",
       "projectStatus": "部分实现",
       "officialDescription": "Converts 3D objects such as polygon meshes, surfaces, and solids to mesh objects.",
-      "projectNote": "具名拒绝（`convtomesh.unsupported: 3D solids, surfaces and meshes are not modeled`）。",
+      "projectNote": "有界转换（Round 62）：选中模型空间整 3D 实体 → 新 `AcDbSubDMesh` 行（显示三角网格优先，空显示缓存由共享 tessellator 从精确 B-Rep 三角化）；删除源实体并保留 layer/space/显示属性/draw_order，一条事务/一步撤销；纯网格 `convtomesh.already_mesh` 空操作；无网格/不完整三角化 `convtomesh.no_tessellation`、线体 `convtomesh.wire_body`、超 200000 三角/600000 顶点 `convtomesh.budget`（零写入不截断）、非实体/块成员/子元素/纸面/foreign 按名拒绝零写入；结果永不写回精确 B-Rep；`CONVTONURBS`/`CONVTOSOLID` 仍具名拒绝。",
       "profile": "router",
       "expected": "admitted",
       "chromeLocal": false,

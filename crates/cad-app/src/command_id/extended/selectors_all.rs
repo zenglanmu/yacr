@@ -445,5 +445,6 @@ impl ExtendedCommandId {
         Self::AdcInsert,
         Self::ExplodeAssembly,
         Self::Interfere,
+        Self::ConvertToMesh,
     ];
 }
