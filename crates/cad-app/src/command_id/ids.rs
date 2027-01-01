@@ -1129,6 +1129,12 @@ pub enum CommandId {
     RefSet,
     /// `REFCLOSE SAVE|DISCARD` (Work-only): save or discard the in-place edit. Contract: [`crate::app_refedit`].
     RefClose,
+    /// `BEDIT <block-name>` (Work-only): begin the bounded block-definition edit session (bare refused `bedit.needs_block`). Contract: [`crate::app_block_edit`].
+    BlockEdit,
+    /// `-BEDIT <block-name>`: the command-line spelling of the same block-definition begin.
+    DashBlockEdit,
+    /// `BCLOSE SAVE|DISCARD` (Work-only): save or discard the block-definition edit. Contract: [`crate::app_block_edit`].
+    BlockEditorClose,
     /// `PHASING <name>` (Work-only): set or add the document's active project
     /// phase, stored in `tables/phases.json`.
     Phasing,

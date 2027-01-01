@@ -93,6 +93,9 @@ mod walk_arguments;
 mod wblock;
 // The typed `REFSET ADD|REMOVE` / `REFCLOSE SAVE|DISCARD` option lines.
 mod refedit_arguments;
+// The typed `BEDIT <block-name>` / `-BEDIT <block-name>` / `BCLOSE SAVE|DISCARD`
+// lines of the bounded block-definition editor.
+mod block_edit_arguments;
 pub mod registry;
 mod scale_arguments;
 mod select_entities;
@@ -189,6 +192,10 @@ pub use self::api_prompt::{
 };
 pub use self::api_sql::API_CALL_SQL;
 pub use self::api_submit::{api_submit_or_wait, push_api_result};
+pub use self::block_edit_arguments::{
+    invalid_bclose_option_reason, invalid_bedit_name_reason, parse_bclose_option,
+    parse_bedit_name_argument,
+};
 pub use self::bytes::BytesDocument;
 pub use self::command_log::{
     CadCommandLogEntry, CadCommandLogKind, CadCommandLogPoint, CadMeasurementEcho,

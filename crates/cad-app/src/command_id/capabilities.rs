@@ -480,6 +480,12 @@ impl CommandId {
                 | Self::DashRefEdit
                 | Self::RefSet
                 | Self::RefClose
+                // The bounded block-definition editor: BEDIT copies the block
+                // members into model space, BCLOSE SAVE writes the definition
+                // back, so all three selectors are Work-only drawing writes.
+                | Self::BlockEdit
+                | Self::DashBlockEdit
+                | Self::BlockEditorClose
         )
     }
 }

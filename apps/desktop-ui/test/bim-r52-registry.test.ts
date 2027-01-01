@@ -84,7 +84,7 @@ test('round-52 ASSEMBLYVIEW stays host-admitted, catalogued, BIM-owned and in th
     'ASSEMBLYVIEW shares the architecture grammar row',
   );
   assert.equal(ARGUMENT_COMMANDS.ASSEMBLYVIEW.requiresArgument, true, 'ASSEMBLYVIEW requires an argument');
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 441, 'the argument table now has 433 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 444, 'the argument table now has 433 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYVIEW');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'CURTAINGRID');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLIONH');
@@ -188,11 +188,11 @@ test('round-52 ASSEMBLYVIEW is suggested by the ASSEMBLY prefixes and marked sup
   }
 });
 
-test('the round-52 assembly view key carries exact bilingual copy with 11553 keys', async () => {
+test('the round-52 assembly view key carries exact bilingual copy with 11554 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11553, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11553, 'en key count');
+  assert.equal(Object.keys(zh).length, 11554, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11554, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh['bim.assembly.view'], '创建视图', 'zh-CN bim.assembly.view');
   assert.equal(en['bim.assembly.view'], 'Create View', 'en bim.assembly.view');

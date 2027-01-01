@@ -54,6 +54,8 @@ pub struct SessionState {
     pub active_view_filters: Vec<String>,
     /// Bounded session-only in-place block edit (`REFEDIT`); contract: [`crate::app_refedit`].
     pub refedit: RefEditSession,
+    /// Bounded session-only block-definition edit (`BEDIT`); contract: [`crate::app_block_edit`].
+    pub block_edit: BlockEditSession,
     /// The `SSX` Express-Tool selection filter being edited; session-only and applied by replacing [`Self::selection`].
     pub ssx_filter: crate::ssx::SsxFilter,
     /// Bounded `LAYERP` layer-state history; session only.

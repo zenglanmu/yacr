@@ -183,6 +183,9 @@ impl Application {
                 // Undoing a REFEDIT removes its extracted clones; the derived
                 // session must not outlive them.
                 self.reconcile_refedit(session);
+                // Undoing a BEDIT removes its working copies; the derived
+                // block-edit session must not outlive them.
+                self.reconcile_block_edit(session);
                 Ok(outcome)
             }
             CommandId::Redo => {
@@ -195,6 +198,7 @@ impl Application {
                     crate::reconcile_suppression(&mut session.feature_history, drawing);
                 }
                 self.reconcile_refedit(session);
+                self.reconcile_block_edit(session);
                 Ok(outcome)
             }
             _ => return Ok(None),

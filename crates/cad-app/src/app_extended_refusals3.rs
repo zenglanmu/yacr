@@ -1,9 +1,10 @@
 //! Wave 3 **named refusals** for the extended command batch.
 //!
-//! Twenty-two AutoCAD 2026 names describe features this build has no model or
+//! Nineteen AutoCAD 2026 names describe features this build has no model or
 //! API for: jogged dimensions, inspection data, annotative objects, QLEADER
-//! annotation attachments, associative-array editing, the block editor,
-//! dynamic-block grips/parameters and geometric constraints.
+//! annotation attachments, associative-array editing, dynamic-block
+//! grips/parameters and geometric constraints. `BEDIT`/`-BEDIT`/`BCLOSE` graduated
+//! to the bounded block-definition editor in [`crate::app_block_edit`].
 //!
 //! Each name is admitted by the vocabulary and then refused with
 //! `CadError::Unsupported` carrying a **stable** reason string (the same shape
@@ -74,9 +75,6 @@ fn reason(ext: ExtendedCommandId) -> String {
         ExtendedCommandId::ArrayEdit => {
             "arrayedit.unsupported: this build has no associative-array edit state"
         }
-        ExtendedCommandId::BlockEditor => "bedit.unsupported: this build has no block editor",
-        ExtendedCommandId::DashBlockEditor => "-bedit.unsupported: this build has no block editor",
-        ExtendedCommandId::BlockEditorClose => "bclose.unsupported: this build has no block editor",
         ExtendedCommandId::BCycleOrder => {
             "bcycleorder.unsupported: this build has no dynamic-block grip model"
         }

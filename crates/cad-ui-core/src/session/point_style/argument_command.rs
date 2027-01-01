@@ -765,6 +765,16 @@ impl CadSession {
             // the application's ADD default; a bare `REFCLOSE` needs an option.
             super::super::commands::REFSET_SELECTOR => self.refset_argument(argument, text),
             super::super::commands::REFCLOSE_SELECTOR => self.refclose_argument(argument, text),
+            // The bounded block-definition editor (Round 62): `BEDIT <block-name>`
+            // and `-BEDIT <block-name>` open one named definition, and
+            // `BCLOSE SAVE|DISCARD` closes the session. The block name keeps its
+            // typed case; the application owns name resolution and every
+            // `bedit.*`/`bclose.*` refusal.
+            super::super::commands::BEDIT_SELECTOR
+            | super::super::commands::DASH_BEDIT_SELECTOR => {
+                self.bedit_argument(selector, argument, text)
+            }
+            super::super::commands::BCLOSE_SELECTOR => self.bclose_argument(argument, text),
             // `-XREF DETACH|UNLOAD|RELOAD|PATH|ATTACH ...`: detach, unload,
             // reload, change the path of or attach external references; the
             // application owns every semantic refusal.

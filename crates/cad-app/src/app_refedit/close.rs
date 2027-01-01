@@ -17,9 +17,9 @@ use super::*;
 ///
 /// Checked while planning, so it fires before the batch is built: nothing is
 /// written, no revision, no history.
-fn order_exhausted() -> CadError {
+fn order_exhausted(prefix: &str) -> CadError {
     invalid(
-        "refedit",
+        prefix,
         "order_exhausted",
         "the block draw order would overflow i64, so nothing was written",
     )
@@ -35,7 +35,8 @@ fn order_exhausted() -> CadError {
 /// relative order — a permutation inside those slots — so an untouched member
 /// never moves and no unrelated row is rewritten. Host objects added to the
 /// working set are appended above the survivors in their own model-space order.
-fn planned_member_draw_orders(
+pub(crate) fn planned_member_draw_orders(
+    prefix: &str,
     candidate: &DrawingDatabase,
     block: BlockId,
     written: &BTreeMap<EntityId, EntityId>,
@@ -105,12 +106,14 @@ fn planned_member_draw_orders(
         .collect::<CadResult<_>>()?;
     added_rows.sort_unstable();
     let mut next = match slot_orders.last() {
-        Some(order) => order.checked_add(1).ok_or_else(order_exhausted)?,
+        Some(order) => order
+            .checked_add(1)
+            .ok_or_else(|| order_exhausted(prefix))?,
         None => 0,
     };
     for (_, _, id) in added_rows {
         planned.insert(id, next);
-        next = next.checked_add(1).ok_or_else(order_exhausted)?;
+        next = next.checked_add(1).ok_or_else(|| order_exhausted(prefix))?;
     }
     Ok(planned)
 }
@@ -221,8 +224,14 @@ impl Application {
             .copied()
             .filter(|id| !active.clone_of.contains_key(id) && candidate.entity(*id).is_some())
             .collect();
-        let draw_orders =
-            planned_member_draw_orders(&candidate, active.block, &written, &removed, &added)?;
+        let draw_orders = planned_member_draw_orders(
+            "refedit",
+            &candidate,
+            active.block,
+            &written,
+            &removed,
+            &added,
+        )?;
 
         let mut changes: Vec<(EntityId, Option<DbEntity>)> = Vec::new();
         // A member's render attributes (color/linetype/lineweight/transparency)

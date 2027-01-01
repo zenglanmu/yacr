@@ -153,6 +153,27 @@ pub const REFSET_SELECTOR: &str = "REFSET";
 /// [`cad_app::app_refedit`].
 pub const REFCLOSE_SELECTOR: &str = "REFCLOSE";
 
+/// The `BEDIT <block-name>` selector: open one block definition in the bounded
+/// block-definition editor (`-BEDIT` is its command-line spelling).
+///
+/// The typed argument is one trimmed, single-line block name whose spelling is
+/// preserved (block names are case-sensitive for the exact match and fall back
+/// to a case-insensitive unique match); a bare `BEDIT` is the application's
+/// `bedit.needs_block` refusal. Contract: [`cad_app::app_block_edit`].
+pub const BEDIT_SELECTOR: &str = "BEDIT";
+
+/// The `-BEDIT <block-name>` selector: the command-line spelling of the same
+/// block-definition edit begin.
+pub const DASH_BEDIT_SELECTOR: &str = "-BEDIT";
+
+/// The `BCLOSE <option>` selector: close the block-definition edit.
+///
+/// The grammar is `SAVE` / `DISCARD`, case-insensitive; a bare `BCLOSE` is the
+/// application's `bclose.needs_option` refusal and an unknown option is the
+/// stable `bclose.invalid_option` refusal before any dispatch. Contract:
+/// [`cad_app::app_block_edit`].
+pub const BCLOSE_SELECTOR: &str = "BCLOSE";
+
 /// The `NAVBAR` selector: the shell navigation-bar visibility switch.
 ///
 /// A **settings write**, not a CAD command: no `CommandId` exists for it and

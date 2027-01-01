@@ -26,6 +26,7 @@ impl SessionState {
             hidden_entities: SelectionSet::new(),
             active_view_filters: Vec::new(),
             refedit: RefEditSession::default(),
+            block_edit: BlockEditSession::default(),
             ssx_filter: crate::ssx::SsxFilter::default(),
             layer_history: LayerOverrideHistory::new(),
             layer_states: LayerStates::new(),

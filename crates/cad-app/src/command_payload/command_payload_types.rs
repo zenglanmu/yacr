@@ -7,6 +7,7 @@
 
 use super::attribute::*;
 use super::basic::*;
+use super::block_edit_options::BCloseOption;
 use super::clip::ClipCommand;
 use super::document_admin::*;
 use super::layer_settings_write::*;
@@ -641,6 +642,10 @@ pub enum CommandPayload {
     ScaleList(crate::app_extended_scale_list::ScaleListCommand),
     /// `REFCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_refedit`.
     RefClose(RefCloseOption),
+    /// `BEDIT <block-name>` / `-BEDIT <block-name>`: begin the bounded block-definition edit session (Work-only; bare refused by name). Contract: [`crate::app_block_edit`].
+    BEdit(String),
+    /// `BCLOSE SAVE|DISCARD` (Work-only; bare refused). See `app_block_edit`.
+    BClose(BCloseOption),
     XrefDetach(Vec<String>),
     XrefUnload(Vec<String>),
     XrefBind(Vec<String>),

@@ -155,12 +155,6 @@ pub enum ExtendedCommandId {
     ArrayClose,
     /// `ARRAYEDIT`: no associative-array edit state.
     ArrayEdit,
-    /// `BEDIT`: no block editor.
-    BlockEditor,
-    /// `-BEDIT`: the command-line spelling of the same refusal.
-    DashBlockEditor,
-    /// `BCLOSE`: no block editor.
-    BlockEditorClose,
     /// `BCYCLEORDER`: no dynamic-block grip model.
     BCycleOrder,
     /// `BGRIPSET`: no dynamic-block parameter model.

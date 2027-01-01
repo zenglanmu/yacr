@@ -543,6 +543,12 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // interactive prompts are not implemented).
     "WBLOCK",
     "-WBLOCK",
+    // `BEDIT <block-name>` / `-BEDIT <block-name>` and `BCLOSE SAVE|DISCARD`
+    // (Round 62): the bounded block-definition editor. Inserted after WBLOCK so
+    // no tail row's relative offset from the end moves.
+    BEDIT_SELECTOR,
+    DASH_BEDIT_SELECTOR,
+    BCLOSE_SELECTOR,
     // `SPLINEDIT <option>` (Round 58; `ELEVATE` in Round 59): bounded typed
     // NURBS edits of the single selected model-space SPLINE
     // (`MOVE`/`ADD`/`DELETE`/`CLOSE`/`OPEN`/`REVERSE`/`WEIGHT`/

@@ -149,6 +149,14 @@ impl Application {
             | CommandId::DashRefEdit
             | CommandId::RefSet
             | CommandId::RefClose => self.refedit_command(session, command),
+            // The bounded block-definition editor: BEDIT/-BEDIT open one named
+            // block definition and copy its members into model space, BCLOSE
+            // saves or discards the session. All three are Work-only (see
+            // [`CommandId::requires_work_mode`]) and their pre-write refusals
+            // name their `bedit.*`/`bclose.*` code.
+            CommandId::BlockEdit | CommandId::DashBlockEdit | CommandId::BlockEditorClose => {
+                self.block_edit_command(session, command)
+            }
             CommandId::OpenDrawing
             | CommandId::NewDrawing
             | CommandId::CloseDrawing
@@ -170,6 +178,13 @@ impl Application {
                     return Err(CadError::InvalidInput(
                         "refedit.save_blocked: SAVE is refused while an in-place block edit is \
                          active; finish it with REFCLOSE SAVE|DISCARD first"
+                            .into(),
+                    ));
+                }
+                if session.block_edit.is_active() {
+                    return Err(CadError::InvalidInput(
+                        "bedit.save_blocked: SAVE is refused while a block-definition edit is \
+                         active; finish it with BCLOSE SAVE|DISCARD first"
                             .into(),
                     ));
                 }

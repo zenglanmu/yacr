@@ -1,8 +1,9 @@
 //! Wave 3 named-refusal contracts: `DIMINSPECT`, `-DIMINSPECT`,
 //! `ANNORESET`, `ANNOUPDATE`, `OBJECTSCALE`, `-OBJECTSCALE`, `QLATTACH`,
-//! `QLATTACHSET`, `QLDETACHSET`, `ARRAYCLOSE`, `ARRAYEDIT`, `BEDIT`, `-BEDIT`,
-//! `BCLOSE`, `BCYCLEORDER`, `BGRIPSET`, `BESETTINGS`, `BTESTBLOCK`,
-//! `LAYERPALETTE`, `CONSTRAINTBAR`, `CONSTRAINTSETTINGS`.
+//! `QLATTACHSET`, `QLDETACHSET`, `ARRAYCLOSE`, `ARRAYEDIT`, `BCYCLEORDER`,
+//! `BGRIPSET`, `BESETTINGS`, `BTESTBLOCK`, `LAYERPALETTE`, `CONSTRAINTBAR`,
+//! `CONSTRAINTSETTINGS`. (`BEDIT`/`-BEDIT`/`BCLOSE` graduated to the bounded
+//! block-definition editor, `crate::app_block_edit`.)
 //!
 //! Each name is admitted by the vocabulary and refused with
 //! `CadError::Unsupported` carrying a **stable** reason. A refusal is a
@@ -12,7 +13,7 @@
 
 use super::*;
 
-const REFUSALS: [(ExtendedCommandId, &str); 21] = [
+const REFUSALS: [(ExtendedCommandId, &str); 18] = [
     (
         ExtendedCommandId::DimInspect,
         "diminspect.unsupported: the dimension domain stores no inspection data",
@@ -60,18 +61,6 @@ const REFUSALS: [(ExtendedCommandId, &str); 21] = [
     (
         ExtendedCommandId::ArrayEdit,
         "arrayedit.unsupported: this build has no associative-array edit state",
-    ),
-    (
-        ExtendedCommandId::BlockEditor,
-        "bedit.unsupported: this build has no block editor",
-    ),
-    (
-        ExtendedCommandId::DashBlockEditor,
-        "-bedit.unsupported: this build has no block editor",
-    ),
-    (
-        ExtendedCommandId::BlockEditorClose,
-        "bclose.unsupported: this build has no block editor",
     ),
     (
         ExtendedCommandId::BCycleOrder,
@@ -150,13 +139,16 @@ fn a_refusal_payload_is_rejected_before_the_feature_reason() {
     let refused = app.execute(
         &mut session,
         command(
-            CommandId::Extended(ExtendedCommandId::BlockEditor),
+            CommandId::Extended(ExtendedCommandId::BCycleOrder),
             CommandPayload::Points(vec![point(1.0, 2.0)]),
         ),
     );
     match refused {
         Err(CadError::InvalidInput(message)) => {
-            assert!(message.contains("BEDIT needs no payload"), "{message}");
+            assert!(
+                message.contains("BCYCLEORDER needs no payload"),
+                "{message}"
+            );
         }
         other => panic!("expected InvalidInput for a payload, got {other:?}"),
     }

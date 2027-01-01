@@ -115,9 +115,6 @@ impl Application {
             | ExtendedCommandId::QlDetachSet
             | ExtendedCommandId::ArrayClose
             | ExtendedCommandId::ArrayEdit
-            | ExtendedCommandId::BlockEditor
-            | ExtendedCommandId::DashBlockEditor
-            | ExtendedCommandId::BlockEditorClose
             | ExtendedCommandId::BCycleOrder
             | ExtendedCommandId::BGripSet
             | ExtendedCommandId::BEditorSettings

@@ -133,7 +133,7 @@ test('round-36 horizontal mullion is host-admitted, catalogued, BIM-owned and in
     true,
     'MULLIONH requires an argument',
   );
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 441, 'the argument table now has 433 entries');
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 444, 'the argument table now has 433 entries');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-3), 'MULLIONH');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-4), 'MULLION');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYRENAME');
@@ -215,8 +215,8 @@ test('the five round-36 keys and the updated hint exist in both catalogs with th
   assert.equal(Object.keys(NEW_KEYS).length, 5, 'the round adds exactly five new keys');
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11553, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11553, 'en key count');
+  assert.equal(Object.keys(zh).length, 11554, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11554, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(zh['bim.mullion.hint'], HINT.zh, 'zh-CN updated hint');
   assert.equal(en['bim.mullion.hint'], HINT.en, 'en updated hint');

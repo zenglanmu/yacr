@@ -20,6 +20,8 @@ mod style_tables;
 pub use style_tables::*;
 mod refedit_options;
 pub use refedit_options::{RefCloseOption, RefSetOption};
+mod block_edit_options;
+pub use block_edit_options::BCloseOption;
 mod xplode;
 pub use xplode::XPlodeSettings;
 mod layer_settings_write;

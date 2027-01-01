@@ -70,6 +70,16 @@ impl Application {
                 "an in-place block edit is already active; finish it with REFCLOSE SAVE|DISCARD",
             ));
         }
+        // A block-definition edit (`BEDIT`) owns the model-space working copies
+        // and the block table row; two edit sessions at once would let one save
+        // overwrite the other's definition. Refuse before any write.
+        if session.block_edit.is_active() {
+            return Err(invalid(
+                "refedit",
+                "block_edit_active",
+                "a block-definition edit is active; finish it with BCLOSE SAVE|DISCARD first",
+            ));
+        }
         let document_id = command.document;
         let mut candidate = self
             .workspace
