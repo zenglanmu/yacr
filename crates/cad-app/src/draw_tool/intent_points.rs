@@ -436,6 +436,15 @@ impl DrawTool {
                     )))
                 }
             },
+            // 3DALIGN: three source/destination point pairs captured in
+            // AutoCAD's interleaved order (source1, dest1, source2, dest2,
+            // source3, dest3). The command layer accepts the grouped
+            // three-sources-then-three-destinations `Points` payload and owns
+            // every 3D frame/degeneracy/congruence refusal.
+            DrawToolKind::Align3D => DrawIntent::Align3D {
+                sources: [self.points[0], self.points[2], self.points[4]],
+                dests: [self.points[1], self.points[3], self.points[5]],
+            },
             // STRETCH: the two window corners, the base point and the displacement
             // point, exactly as captured (the enclosure classification and the
             // effective translation live in the command layer, so the intent stays

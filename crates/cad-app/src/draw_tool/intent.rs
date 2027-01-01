@@ -365,6 +365,20 @@ pub enum DrawIntent {
     /// are the rigid planar transform. The composed transform is applied **in place**
     /// — no copies.
     Align(AlignPairSet),
+    /// 3DALIGN the current selection between three **3D** source points and
+    /// three corresponding destination points.
+    ///
+    /// The interactive capture interleaves source/destination per pair
+    /// (source1, dest1, source2, dest2, source3, dest3) like ALIGN; the host
+    /// regroups them into the grouped `Points` payload (sources then
+    /// destinations). The command builds a right-handed frame for each triple
+    /// and applies the rigid proper transform (rotation + translation, no
+    /// scaling, no reflection) **in place**; every degeneracy/congruence
+    /// refusal lives in the command layer.
+    Align3D {
+        sources: [Point3; 3],
+        dests: [Point3; 3],
+    },
     /// STRETCH the entities inside a crossing window (ADR 0016 decision E).
     ///
     /// The four points are the four clicks in AutoCAD's order: the two opposite

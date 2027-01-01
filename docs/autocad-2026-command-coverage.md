@@ -568,7 +568,7 @@
 | `-WBLOCK` | 部分实现 | typed `-WBLOCK` 三种形态：`<block-name> <path.dxf|dwg>` 写独立块文件（闭合块定义+嵌套块+成员/依赖样式表行+块基点 INSERT）；`* <path>` 把当前整图经 connector 导出管线（`ExportRequest`/`ConnectorRegistry`、宿主 `ExportOptions`、`ExportSpace::Model`，等同整图另存）写成独立 DXF/DWG；`SELECT <path>` 把当前选择集（模型空间顶层整实体）连同渲染属性/ATTDEF、依赖图层/样式表与选中 INSERT 可达块定义（含嵌套）写成独立 DXF/DWG。三者均经宿主 named-file 写通道；不修改文档/不升修订/不入历史；空选择/纸面/块成员/子元素/跨文档/坏路径/扩展名按名 `wblock.*` 零写入；无文件系统 `unsupported-runtime: wblock`；DWG 为实验性有损 writer。裸 `-WBLOCK` 仍为 `-wblock.unsupported`；交互式 Insertion base/对话框未实现。 |
 | `-XBIND` | 部分实现 | 具名拒绝（`-xbind.unsupported`）：本构建无外部参照绑定/插入模型；命令行拼写。 |
 | `-XREF` | 部分实现 | 只读：外部参照导入溯源报告（`-xref.entry`/`-xref.summary`）；附着/卸载/重载/绑定未实现。 |
-| `3DALIGN` | 部分实现 | 具名拒绝（`3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path`）。 |
+| `3DALIGN` | 部分实现 | 三对点全 3D **刚性**对齐（旋转+平移，不缩放、不反射）：6 点交互捕获（源1/目标1/源2/目标2/源3/目标3，与 ALIGN 同序）→ 主机提交“三源点+三目标点”的 `Points`；源/目标三角形各构造右手正交标架，`R = V·Uᵀ`（det=+1）、`t = q1 − R·p1`，经共享变换漏斗原地修改，一步事务/一步撤销，图层/属性保持；空选择/非有限/重合/共线/非全等/不可变换几何按名 `3dalign.*` 拒绝零写入，恒等 `3dalign.unchanged`，Work-only；1/2 对点形式、缩放与反射未实现（用 2D ALIGN）。 |
 | `3DARRAY` | 部分实现 | 具名拒绝（`3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR`）。 |
 | `3DCLIP` | 部分实现 | 具名拒绝（`3dclip.unsupported: no 3D clipping-plane model`）。 |
 | `3DCORBIT` | 部分实现 | 具名拒绝（`3dcorbit.unsupported: no continuous 3D orbit controller`）。 |
@@ -1470,7 +1470,7 @@
 | `REDEFINE` | 已实现 | `REDEFINE <name>` 重新启用被 `UNDEFINE` 禁用的内建命令；未知/从未定义按名拒绝；essential 命令双向拒绝；会话状态不写图 |
 | `UNDEFINE` | 已实现 | `UNDEFINE <name>` 会话内禁用内建命令；被禁用名按 `command.undefined: <NAME>` 拒绝且不派发；静态/运行时别名指向禁用目标时同样禁用；不写图 |
 
-| 1 | `3DALIGN` | 部分实现 | Aligns objects with other objects in 2D and 3D. | 具名拒绝（`3dalign.unsupported: 3D alignment is not modeled; use the 2D ALIGN path`）。 |
+| 1 | `3DALIGN` | 部分实现 | Aligns objects with other objects in 2D and 3D. | 三对点全 3D **刚性**对齐（旋转+平移，不缩放、不反射）：6 点交互捕获（与 ALIGN 同序）→ `Points`（三源点+三目标点）构造右手正交标架，`R = V·Uᵀ` + 平移原地变换，一步事务/撤销；`3dalign.*` 具名拒绝零写入，恒等 `3dalign.unchanged`，Work-only；1/2 对点、缩放、反射未实现（用 2D ALIGN）。 |
 | 2 | `3DARRAY` | 部分实现 | Creates nonassociative, 3D rectangular or polar arrays. | 具名拒绝（`3darray.unsupported: 3D arrays are not modeled; use ARRAY/ARRAYRECT/ARRAYPOLAR`）。 |
 | 3 | `3DCLIP` | 部分实现 | Opens the Adjust Clipping Planes window, where you can specify what portions of a 3D model to display. | 具名拒绝（`3dclip.unsupported: no 3D clipping-plane model`）。 |
 | 4 | `3DCORBIT` | 部分实现 | Rotates the view in 3D space with continuous motion. | 具名拒绝（`3dcorbit.unsupported: no continuous 3D orbit controller`）。 |

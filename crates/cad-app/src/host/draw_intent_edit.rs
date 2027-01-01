@@ -312,6 +312,17 @@ impl HostController {
                     ]),
                 ),
             },
+            // 3DALIGN: the six captured points in AutoCAD's interleaved order
+            // regroup into the three-sources-then-three-destinations `Points`
+            // payload the 3DALIGN command reads. The selection refs travel in
+            // the session (the same `Points` shape the 2D ALIGN six-point form
+            // uses), so the payload is the pure point description.
+            DrawIntent::Align3D { sources, dests } => (
+                crate::CommandId::Extended(crate::ExtendedCommandId::ThreeDAlign),
+                crate::CommandPayload::Points(vec![
+                    sources[0], sources[1], sources[2], dests[0], dests[1], dests[2],
+                ]),
+            ),
             // STRETCH: the two captured window corners are mapped back to canvas
             // logical coordinates (the `BoxSelect` convention the payload uses),
             // and the base/displacement points travel as world coordinates. The

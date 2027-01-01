@@ -357,8 +357,7 @@ impl Application {
             // 3DORBIT/3DPAN are no longer refusals: they are real selectors that
             // dispatch to the existing ORBIT/PAN camera handlers below (one
             // navigation engine, not a second one).
-            ExtendedCommandId::ThreeDAlign
-            | ExtendedCommandId::ThreeDArray
+            ExtendedCommandId::ThreeDArray
             | ExtendedCommandId::ThreeDClip
             | ExtendedCommandId::ThreeDCorbit
             | ExtendedCommandId::ThreeDDistance

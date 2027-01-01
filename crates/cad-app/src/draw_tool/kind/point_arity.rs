@@ -71,7 +71,7 @@ impl DrawToolKind {
     /// Every kind, in the order the UI selector presents them. This is the one
     /// authoritative ordering; the UI shell mirrors it instead of keeping a
     /// second hand-written list that can drift.
-    pub const ALL: [DrawToolKind; 81] = [
+    pub const ALL: [DrawToolKind; 82] = [
         DrawToolKind::Line,
         DrawToolKind::Circle,
         DrawToolKind::Arc,
@@ -217,6 +217,9 @@ impl DrawToolKind {
         // SLICE's three-point cutting-plane capture is appended last so every
         // pre-existing index stays stable (the shell mirrors `ALL` by index).
         DrawToolKind::Slice,
+        // 3DALIGN's six-point (three source/destination pair) 3D alignment
+        // capture is appended last for the same index-stability reason.
+        DrawToolKind::Align3D,
     ];
 
     /// Stable, locale-independent machine key (never translated).
@@ -303,6 +306,7 @@ impl DrawToolKind {
             Self::RectangRotated => "rectangrotated",
             Self::Pie => "pie",
             Self::Slice => "slice",
+            Self::Align3D => "align3d",
         }
     }
 
@@ -391,6 +395,7 @@ impl DrawToolKind {
             "rectangrotated" => Some(Self::RectangRotated),
             "pie" => Some(Self::Pie),
             "slice" => Some(Self::Slice),
+            "align3d" => Some(Self::Align3D),
             _ => None,
         }
     }

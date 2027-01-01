@@ -29,7 +29,8 @@
 //! the draw tool builds `Points` for one/three pairs and the dedicated `Align`
 //! payload for two.
 //!
-//! NOT IMPLEMENTED: 3D alignment and non-uniform scaling.
+//! NOT IMPLEMENTED in ALIGN: 3D alignment (see the separate `3DALIGN` command
+//! in `app_drawing/align3d.rs`) and non-uniform scaling.
 
 use super::*;
 

@@ -82,6 +82,17 @@ const ID_POINT_PROMPT_KEY = 'tool.prompt.point';
  * resolved from [`TOOL_READY_PROMPTS`] below.
  */
 export const TOOL_STEP_PROMPTS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  // 3DALIGN (Round 62) always captures three source/destination point pairs in
+  // AutoCAD's interleaved order (six picks, no parameter). The copy reuses
+  // ALIGN's six named prompts, so the pick names stay identical in both tools.
+  'draw.align3d': [
+    'tool.prompt.align.source_1',
+    'tool.prompt.align.dest_1',
+    'tool.prompt.align.source_2',
+    'tool.prompt.align.dest_2',
+    'tool.prompt.align.source_3',
+    'tool.prompt.align.dest_3',
+  ],
   // LINE, CIRCLE, ARC, PLINE and RECTANG name their picks in order. LINE and
   // PLINE are open-ended and their repeat/ready prompts live in
   // `OPEN_ENDED_PROMPTS`; the other three are exact captures.

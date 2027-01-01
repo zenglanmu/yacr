@@ -75,6 +75,8 @@ impl DrawToolKind {
             Self::ArrayRect => CommandId::ArrayRectangular,
             Self::ArrayPolar => CommandId::ArrayPolar,
             Self::Align => CommandId::AlignEntities,
+            // 3DALIGN is the 3D rigid point-frame alignment command.
+            Self::Align3D => CommandId::Extended(ExtendedCommandId::ThreeDAlign),
             Self::Stretch => CommandId::StretchEntities,
             Self::DimLinear => CommandId::DimLinear,
             Self::DimAligned => CommandId::DimAligned,
