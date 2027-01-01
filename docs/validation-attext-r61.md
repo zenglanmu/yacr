@@ -6,8 +6,15 @@ Lane `attext`, branch `r61/attext` (based on `fa0df1913`). Date 2027-01-01.
 > DXF / `BL:` boundaries below: `DXF` is now a real bounded ASCII DXF extraction
 > format (no template or with a template; the old `attext.dxf_unsupported`
 > refusal is removed), the template accepts the 15 official `BL:` block fields
-> alongside attribute tags, and `C:QUOTE`/`C:DELIM` stay refused. `-ATTEXT` is
-> still `-attext.unsupported`. The rest of this file records the R61 state.
+> alongside attribute tags, and `C:QUOTE`/`C:DELIM` stayed refused (superseded
+> by the R63 note below). `-ATTEXT` is still `-attext.unsupported`. The rest of
+> this file records the R61 state.
+>
+> **R63 follow-up (`docs/validation-attext-template-r63.md`)** supersedes the
+> `C:QUOTE` / `C:DELIM` boundary as well: the CDF template directives are now
+> accepted (custom character-field quote character and field delimiter for
+> CDF; SDF and DXF validate and ignore them). `-ATTEXT` is still refused and
+> the remaining R61 boundaries are unchanged.
 
 ## Delivered capability (bounded)
 
@@ -119,10 +126,14 @@ Each non-empty line is `field_name <space> Twwwppp`; blank lines are skipped.
   `N006002` holds `249.95`);
 * the same field name may appear only once (ASCII case-insensitive);
 * at least one field line is required; at most `ATTRIBUTE_EXTRACT_MAX_FIELDS` (256);
-* only attribute-tag fields are supported. `BL:` block-property fields and the
-  `C:QUOTE` / `C:DELIM` delimiter-directive lines are refused by name
-  (`attext.template`), as are extra tokens, a missing/invalid type char and a
-  field name longer than 255 characters.
+* R61 supported only attribute-tag fields: `BL:` block-property fields and the
+  `C:QUOTE` / `C:DELIM` delimiter-directive lines were refused by name
+  (`attext.template`), as were extra tokens, a missing/invalid type char and a
+  field name longer than 255 characters. **R62/R63:** the 15 official `BL:`
+  fields and the `C:QUOTE`/`C:DELIM` directives are accepted (see
+  `docs/validation-attext-dxf-r62.md` and
+  `docs/validation-attext-template-r63.md`); extra tokens, a missing/invalid
+  type char and a field name longer than 255 characters remain refused.
 
 The template is read through the host `read_named_file` channel as UTF-8; a
 non-UTF-8 template or one starting with a UTF-8 byte-order mark is
@@ -297,8 +308,11 @@ forms, case-preserving paths, bare selectors, malformed lines, predicate mirror)
 
 * DXF extraction: `attext.dxf_unsupported` (no DXF extract file is produced).
 * `-ATTEXT`: keeps `-attext.unsupported`; use `ATTEXT`/`-EATTEXT`/`EATTEXT`.
-* Template: attribute-tag fields only; `BL:` block-property fields, `C:QUOTE`/
-  `C:DELIM` directives and comment lines are refused (`attext.template`).
+* Template: R61 accepted attribute-tag fields only; `BL:` block-property
+  fields, `C:QUOTE`/`C:DELIM` directives and comment lines were refused
+  (`attext.template`). **R62/R63:** `BL:` fields and the two CDF directives are
+  supported (see `docs/validation-attext-template-r63.md`); comment lines
+  remain refused.
 * No template `CDF`: bounded ATTOUT-compatible extension, not the official
   template-driven CDF (official CDF/SDF both require a template).
 * No extraction dialog/wizard, no interactive prompts: typed line + current

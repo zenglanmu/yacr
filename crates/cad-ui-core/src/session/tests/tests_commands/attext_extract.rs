@@ -3,7 +3,7 @@ use crate::session::commands::{
     parse_attribute_extraction_argument, typed_command_argument, write_attribute_cdf_default,
     write_attribute_dxf_default, write_attribute_extraction, AttributeExtractField,
     AttributeExtractFieldKind, AttributeExtractFormat, AttributeExtractInsert, ATTEXT_SELECTOR,
-    DASH_EATTEXT_SELECTOR, EATTEXT_SELECTOR,
+    ATTRIBUTE_EXTRACT_MAX_FIELDS, DASH_EATTEXT_SELECTOR, EATTEXT_SELECTOR,
 };
 
 fn attext_can_undo(session: &CadSession) -> bool {
@@ -120,6 +120,9 @@ fn attext_template_parser_reads_the_official_field_format_and_validates_it() {
             },
         ]
     );
+    // Without directives the template keeps the official CDF defaults.
+    assert_eq!(template.quote, '\'');
+    assert_eq!(template.delim, None);
 
     // The bounded BL: block-property fields: the 15 official names with their
     // official kinds; the stored tag is canonical upper-case, and BL: fields
@@ -144,6 +147,51 @@ fn attext_template_parser_reads_the_official_field_format_and_validates_it() {
     assert_eq!(mixed.fields[9].tag, "BL:ORIENT");
     assert_eq!(mixed.fields[15].tag, "BL:ZEXTRUDE");
 
+    // R63: the CDF delimiter directives are global template records. They may
+    // appear before, between or after field lines, do not occupy a field slot
+    // and override the quote character / field delimiter.
+    let quoted =
+        parse_attribute_extract_template("C:QUOTE \"\nROOM C005000\nFLOOR N003001\n", "tpl.txt")
+            .expect("C:QUOTE directive");
+    assert_eq!(quoted.quote, '"');
+    assert_eq!(quoted.delim, None);
+    assert_eq!(quoted.fields.len(), 2);
+    let delimited = parse_attribute_extract_template(
+        "ROOM C005000\nC:DELIM ;\nFLOOR N003001\nc:quote |\nBL:NAME C010000\n",
+        "tpl.txt",
+    )
+    .expect("directives between and after field lines");
+    assert_eq!(delimited.quote, '|');
+    assert_eq!(delimited.delim, Some(';'));
+    assert_eq!(
+        delimited
+            .fields
+            .iter()
+            .map(|field| field.tag.as_str())
+            .collect::<Vec<_>>(),
+        vec!["ROOM", "FLOOR", "BL:NAME"]
+    );
+    // A multi-byte Unicode scalar is one character and is written verbatim.
+    let unicode =
+        parse_attribute_extract_template("C:QUOTE «\nC:DELIM ；\nROOM C005000\n", "tpl.txt")
+            .expect("Unicode directive characters");
+    assert_eq!(unicode.quote, '«');
+    assert_eq!(unicode.delim, Some('；'));
+    // Directives are not field lines: 256 fields plus both directives still fit.
+    let mut many = String::from("C:QUOTE \"\nC:DELIM ;\n");
+    for index in 0..ATTRIBUTE_EXTRACT_MAX_FIELDS {
+        many.push_str(&format!("TAG{index:03} C005000\n"));
+    }
+    let full = parse_attribute_extract_template(&many, "tpl.txt")
+        .expect("256 fields plus the directive lines");
+    assert_eq!(full.fields.len(), ATTRIBUTE_EXTRACT_MAX_FIELDS);
+    assert_eq!(full.quote, '"');
+    assert_eq!(full.delim, Some(';'));
+    many.push_str("OVER C005000\n");
+    let error = parse_attribute_extract_template(&many, "tpl.txt").expect_err("257 fields");
+    assert!(error.contains("attext.template: tpl.txt"), "{error}");
+    assert!(error.contains("more than 256"), "{error}");
+
     for text in [
         "",
         "   \n\n",
@@ -163,7 +211,23 @@ fn attext_template_parser_reads_the_official_field_format_and_validates_it() {
         "BL:NAME C040000\nROOM C005000\nbl:name C040000",
         "C:QUOTE \"",
         "C:DELIM ;",
-        "C:QUOTE \"\nROOM C005000",
+        "C:QUOTE \"\nC:DELIM ;",
+        "BL:NAME C040000\nC:DELIM ;",
+        "C:QUOTE\nROOM C005000",
+        "C:DELIM\nROOM C005000",
+        "C:DELIM\t\nROOM C005000",
+        "C:DELIM ;;\nROOM C005000",
+        "C:QUOTE \"\"\nROOM C005000",
+        "C:DELIM ; EXTRA\nROOM C005000",
+        "C:FOO ;\nROOM C005000",
+        "C:\nROOM C005000",
+        "C:QUOTE \"\nC:QUOTE '\nROOM C005000",
+        "C:DELIM ;\nC:DELIM |\nROOM C005000",
+        "C:DELIM '\nROOM C005000",
+        "C:QUOTE ;\nC:DELIM ;\nROOM C005000",
+        "C:DELIM \u{1}\nROOM C005000",
+        "C:DELIM #\nC:DELIM #\nROOM C005000",
+        "FOO:BAR C005000\nROOM C005000",
         "ROOM C00500",
         "\u{feff}ROOM C005000",
     ] {
@@ -267,6 +331,164 @@ fn attext_writers_pin_cdf_and_sdf_bytes_and_refusals() {
 }
 
 // ---------------------------------------------------------------------------
+// R63: `C:QUOTE` / `C:DELIM` template directives (CDF bytes; SDF/DXF inert).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn attext_cdf_template_directives_override_quote_and_delimiter() {
+    let insert = attext_insert("TITLE", 1, &[("ROOM", "A,1"), ("FLOOR", "2.5")]);
+    // Default (no directive): comma + one space, single quotes — byte-identical
+    // to the Round 61 output.
+    let plain =
+        parse_attribute_extract_template("ROOM C005000\nFLOOR N004001\n", "t").expect("plain");
+    assert_eq!(
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &plain, &[insert.clone()]).unwrap(),
+        "'A,1', 2.5\r\n"
+    );
+    // C:DELIM ; -> fields separated by `;` with no extra space; quote stays `'`.
+    let semicolon =
+        parse_attribute_extract_template("C:DELIM ;\nROOM C005000\nFLOOR N004001\n", "t")
+            .expect("C:DELIM template");
+    assert_eq!(semicolon.quote, '\'');
+    assert_eq!(semicolon.delim, Some(';'));
+    assert_eq!(
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &semicolon, &[insert.clone()])
+            .unwrap(),
+        "'A,1';2.5\r\n"
+    );
+    // An explicit `C:DELIM ,` is a single comma without the default space.
+    let comma = parse_attribute_extract_template("C:DELIM ,\nROOM C005000\nFLOOR N004001\n", "t")
+        .expect("explicit comma delimiter");
+    assert_eq!(
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &comma, &[insert.clone()]).unwrap(),
+        "'A,1',2.5\r\n"
+    );
+    // C:QUOTE " -> character fields wrapped in double quotes; the single quote
+    // is ordinary text again.
+    let double = parse_attribute_extract_template("ROOM C005000\nC:QUOTE \"\nFLOOR N005003\n", "t")
+        .expect("C:QUOTE template");
+    assert_eq!(double.quote, '"');
+    let with_apostrophe = attext_insert("TITLE", 1, &[("ROOM", "O'Brien"), ("FLOOR", "2.5")]);
+    assert_eq!(
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &double, &[with_apostrophe])
+            .unwrap(),
+        "\"O'Brien\", 2.500\r\n"
+    );
+    // Both directives: `"` quote and `|` delimiter.
+    let both = parse_attribute_extract_template(
+        "C:QUOTE \"\nC:DELIM |\nROOM C005000\nFLOOR N004001\n",
+        "t",
+    )
+    .expect("both directives");
+    assert_eq!(both.quote, '"');
+    assert_eq!(both.delim, Some('|'));
+    let with_pipe = attext_insert("TITLE", 1, &[("ROOM", "A|1"), ("FLOOR", "2.5")]);
+    assert_eq!(
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &both, &[with_pipe]).unwrap(),
+        "\"A|1\"|2.5\r\n"
+    );
+    // A character value containing the effective quote character is refused by
+    // name (no escaping), even when the default quote was replaced.
+    let with_double_quote = attext_insert("TITLE", 1, &[("ROOM", "say \"hi\"")]);
+    let error =
+        write_attribute_extraction(AttributeExtractFormat::Cdf, &both, &[with_double_quote])
+            .expect_err("custom quote in character value");
+    assert!(error.contains("attext.value"), "{error}");
+    assert!(error.contains("character-field quote character"), "{error}");
+    // A custom delimiter inside a quoted character field is ordinary text.
+    let pipe_only =
+        parse_attribute_extract_template("C:DELIM |\nROOM C005000\n", "t").expect("C:DELIM only");
+    assert_eq!(
+        write_attribute_extraction(
+            AttributeExtractFormat::Cdf,
+            &pipe_only,
+            &[attext_insert("TITLE", 1, &[("ROOM", "A|1")])]
+        )
+        .unwrap(),
+        "'A|1'\r\n"
+    );
+    // A numeric field whose formatted text contains the field delimiter is
+    // refused (the delimiter must not be a character in a numeric field).
+    let dot = parse_attribute_extract_template("C:DELIM .\nROOM C005000\nFLOOR N004001\n", "t")
+        .expect("dot delimiter template");
+    let error = write_attribute_extraction(AttributeExtractFormat::Cdf, &dot, &[insert.clone()])
+        .expect_err("delimiter in numeric field");
+    assert!(error.contains("attext.value"), "{error}");
+    assert!(error.contains("numeric field"), "{error}");
+    // ... while the same delimiter is fine in a quoted character field.
+    let dot_room =
+        parse_attribute_extract_template("C:DELIM .\nROOM C005000\n", "t").expect("C-only");
+    assert_eq!(
+        write_attribute_extraction(
+            AttributeExtractFormat::Cdf,
+            &dot_room,
+            &[attext_insert("TITLE", 1, &[("ROOM", "A.1")])]
+        )
+        .unwrap(),
+        "'A.1'\r\n"
+    );
+    // Missing-tag fill uses the effective quote: `''` becomes `""`.
+    let missing = parse_attribute_extract_template("C:QUOTE \"\nNOTE C003000\n", "t")
+        .expect("quote fill template");
+    assert_eq!(
+        write_attribute_extraction(
+            AttributeExtractFormat::Cdf,
+            &missing,
+            &[attext_insert("TITLE", 1, &[])]
+        )
+        .unwrap(),
+        "\"\"\r\n"
+    );
+}
+
+#[test]
+fn attext_sdf_and_dxf_templates_ignore_cdf_delimiter_directives() {
+    let plain =
+        parse_attribute_extract_template("ROOM C006000\nFLOOR N004001\nNOTE C009000\n", "t")
+            .expect("plain");
+    let directed = parse_attribute_extract_template(
+        "C:QUOTE \"\nC:DELIM ;\nROOM C006000\nFLOOR N004001\nNOTE C009000\n",
+        "t",
+    )
+    .expect("directives");
+    let insert = attext_insert(
+        "TITLE",
+        1,
+        &[("ROOM", "A;1"), ("FLOOR", "2.5"), ("NOTE", "say \"hi\"")],
+    );
+    // SDF has fixed-width fields: the directives change nothing.
+    let sdf_plain =
+        write_attribute_extraction(AttributeExtractFormat::Sdf, &plain, &[insert.clone()]).unwrap();
+    let sdf_directed =
+        write_attribute_extraction(AttributeExtractFormat::Sdf, &directed, &[insert.clone()])
+            .unwrap();
+    assert_eq!(sdf_directed, sdf_plain);
+    assert_eq!(
+        sdf_directed,
+        format!("{:<6}{:>4}{:<9}\r\n", "A;1", "2.5", "say \"hi\"")
+    );
+    // DXF writes group pairs: no quote character, no field delimiter.
+    let dxf_plain =
+        write_attribute_extraction(AttributeExtractFormat::Dxf, &plain, &[insert.clone()]).unwrap();
+    let dxf_directed =
+        write_attribute_extraction(AttributeExtractFormat::Dxf, &directed, &[insert]).unwrap();
+    assert_eq!(dxf_directed, dxf_plain);
+    assert!(dxf_directed.contains("\r\n  1\r\nA;1\r\n"));
+    assert!(dxf_directed.contains("\r\n  1\r\nsay \"hi\"\r\n"));
+    // The CDF-only numeric delimiter rule does not apply to SDF or DXF.
+    let dot = parse_attribute_extract_template("C:DELIM .\nROOM C005000\nFLOOR N004001\n", "t")
+        .expect("dot delimiter");
+    let value = attext_insert("TITLE", 1, &[("ROOM", "A.1"), ("FLOOR", "2.5")]);
+    let error = write_attribute_extraction(AttributeExtractFormat::Cdf, &dot, &[value.clone()])
+        .expect_err("CDF refuses the delimiter in the numeric field");
+    assert!(error.contains("attext.value"), "{error}");
+    assert!(
+        write_attribute_extraction(AttributeExtractFormat::Sdf, &dot, &[value.clone()]).is_ok()
+    );
+    assert!(write_attribute_extraction(AttributeExtractFormat::Dxf, &dot, &[value]).is_ok());
+}
+
+// ---------------------------------------------------------------------------
 // Session contracts: selection, host channel, read-only, Viewer-legal.
 // ---------------------------------------------------------------------------
 
@@ -363,6 +585,78 @@ fn attext_cdf_keeps_commas_and_double_quotes_inside_single_quoted_character_fiel
         ))
         .expect("CDF extraction");
     assert_eq!(std::fs::read_to_string(&out).unwrap(), "'A,1', 2.5\r\n");
+}
+
+#[test]
+fn attext_cdf_template_directives_set_the_delimiter_and_quote_characters() {
+    let dir = temp_dir("attext-cdf-directives");
+    let out = dir.join("out.cdf");
+    // Directives between and after field lines apply to the whole template.
+    let template = attext_template(
+        &dir,
+        "directives.txt",
+        "C:DELIM ;\nROOM C005000\nFLOOR N004001\nC:QUOTE \"\nBL:NAME C010000\n",
+    );
+    let (session, ids) = session_with_inserts(
+        Rc::new(NativeFiles),
+        &[vec![("ROOM", "A;1"), ("FLOOR", "2.5")]],
+    );
+    select(&session, &ids);
+    let before = revision(&session);
+    session
+        .command(&format!(
+            "ATTEXT {} CDF TEMPLATE {}",
+            out.display(),
+            template.display()
+        ))
+        .expect("CDF extraction with template directives");
+    assert_eq!(revision(&session), before);
+    assert_eq!(
+        std::fs::read_to_string(&out).unwrap(),
+        "\"A;1\";2.5;\"TITLE\"\r\n"
+    );
+    // SDF validates the same template and ignores the CDF quote/delimiter.
+    let sdf = dir.join("out.sdf");
+    session
+        .command(&format!(
+            "ATTEXT {} SDF TEMPLATE {}",
+            sdf.display(),
+            template.display()
+        ))
+        .expect("SDF extraction ignores the CDF directives");
+    assert_eq!(
+        std::fs::read_to_string(&sdf).unwrap(),
+        format!("{:<5}{:>4}{:<10}\r\n", "A;1", "2.5", "TITLE")
+    );
+    // A character value containing the custom quote is refused before the write.
+    let refuse = dir.join("refuse.cdf");
+    let quote_template = attext_template(&dir, "quote.txt", "C:QUOTE \"\nROOM C010000\n");
+    let (quoted, quoted_ids) =
+        session_with_inserts(Rc::new(NativeFiles), &[vec![("ROOM", "say \"hi\"")]]);
+    select(&quoted, &quoted_ids);
+    let quoted_before = revision(&quoted);
+    let error = quoted
+        .command(&format!(
+            "ATTEXT {} CDF TEMPLATE {}",
+            refuse.display(),
+            quote_template.display()
+        ))
+        .expect_err("custom quote in the value");
+    assert!(error.contains("attext.value"), "{error}");
+    assert!(!refuse.exists());
+    // A malformed directive template is refused with attext.template and writes
+    // nothing.
+    let bad = attext_template(&dir, "bad-directive.txt", "C:DELIM ;;\nROOM C005000\n");
+    let error = quoted
+        .command(&format!(
+            "ATTEXT {} CDF TEMPLATE {}",
+            refuse.display(),
+            bad.display()
+        ))
+        .expect_err("multi-character delimiter");
+    assert!(error.contains("attext.template"), "{error}");
+    assert!(!refuse.exists());
+    assert_eq!(revision(&quoted), quoted_before, "read-only");
 }
 
 #[test]
@@ -585,7 +879,23 @@ fn attext_browser_runtime_and_bad_templates_refuse_with_zero_write() {
         ("block-only", "BL:NAME C040000\n"),
         ("block-unknown", "BL:BOGUS C010000\nROOM C005000\n"),
         ("block-kind", "BL:NAME N010000\nROOM C005000\n"),
-        ("delimiter", "C:QUOTE \"\n"),
+        ("directive-only", "C:QUOTE \"\n"),
+        ("directive-only-delim", "C:DELIM ;\n"),
+        ("directive-unknown", "C:FOO ;\nROOM C005000\n"),
+        ("directive-bare", "C:\nROOM C005000\n"),
+        ("directive-empty", "C:DELIM\nROOM C005000\n"),
+        ("directive-blank-argument", "C:DELIM\t\nROOM C005000\n"),
+        ("directive-multi", "C:DELIM ;;\nROOM C005000\n"),
+        ("directive-extra", "C:DELIM ; extra\nROOM C005000\n"),
+        (
+            "directive-duplicate",
+            "C:QUOTE \"\nC:QUOTE |\nROOM C005000\n",
+        ),
+        ("directive-same", "C:QUOTE ;\nC:DELIM ;\nROOM C005000\n"),
+        ("directive-default-quote", "C:DELIM '\nROOM C005000\n"),
+        ("directive-control", "C:DELIM \u{1}\nROOM C005000\n"),
+        ("block-only-directive", "BL:NAME C040000\nC:DELIM ;\n"),
+        ("prefixed-field", "FOO:BAR C005000\nROOM C005000\n"),
     ] {
         let bad = attext_template(&dir, &format!("bad-{label}.txt"), content);
         let error = session

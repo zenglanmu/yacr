@@ -29,7 +29,10 @@
 //!   and always writes attribute flags `70 = 0`.
 //! * Every emitted text (block name, handle, layer, tag, value) must be one
 //!   line: CR, LF or NUL is refused as `attext.value`. A single quote is
-//!   ordinary text (DXF has no character-field quote delimiter).
+//!   ordinary text (DXF has no character-field quote delimiter). The CDF
+//!   template directives `C:QUOTE`/`C:DELIM` are validated by the template
+//!   parser and ignored here: DXF writes group pairs with no quote character
+//!   or field delimiter.
 //! * A non-finite block property (insertion point, scale, rotation) is
 //!   `attext.value`.
 //! * CRLF line endings and a three-character right-aligned group code, exactly

@@ -1,6 +1,7 @@
 //! Classic attribute-extraction file formats for `ATTEXT` / `-EATTEXT` /
 //! `EATTEXT` (ADR-0055 M3 follow-up, extended with the DXF extract format and
-//! the `BL:` block-property template fields in Round 62).
+//! the `BL:` block-property template fields in Round 62, and the `C:QUOTE` /
+//! `C:DELIM` CDF delimiter directives in Round 63).
 //!
 //! The session owns the typed line, the host file channel
 //! (`read_named_file` for a template, `write_named_file` for the extraction
@@ -36,10 +37,13 @@
 //! this build.
 //!
 //! **Template CDF.** One record per selected `INSERT`, fields in template
-//! order, `, ` (comma + one space) between fields, CRLF after each record.
-//! Character (`C`) fields are enclosed in single quotes (`'A1'`), numeric (`N`)
-//! fields are unquoted and formatted with the template's decimal count
-//! (`1.0`, `0.00`). Field width is not used for CDF padding or truncation.
+//! order, CRLF after each record. By default `, ` (comma + one space) separates
+//! fields and character (`C`) fields are enclosed in single quotes (`'A1'`);
+//! a `C:DELIM <char>` directive replaces the separator with exactly that one
+//! character (no extra space) and a `C:QUOTE <char>` directive replaces the
+//! character-field quote character. Numeric (`N`) fields are never quoted and
+//! are formatted with the template's decimal count (`1.0`, `0.00`). Field
+//! width is not used for CDF padding or truncation.
 //!
 //! **Template SDF.** One record per selected `INSERT`, fields in template
 //! order, each padded to exactly its template width with no separator or
@@ -124,11 +128,29 @@
 //! the rest numeric), and `BL:` fields mix with attribute tags in template
 //! order.
 //!
-//! `C:QUOTE` / `C:DELIM` delimiter-directive lines and any other prefixed
-//! field are outside this build's template grammar and are refused by name
-//! (`attext.template`). A template starting with a UTF-8 byte-order mark is
-//! refused too: the BOM would otherwise become part of the first field tag
-//! and silently never match.
+//! **`C:QUOTE <char>` / `C:DELIM <char>` directives (CDF output only).** The
+//! official template records that override the CDF defaults: `C:QUOTE` sets the
+//! character-field quote character (default `'`) and `C:DELIM` sets the field
+//! delimiter (default comma + one space, `, `). The directive name is ASCII
+//! case-insensitive; it may appear before, between or after field lines (the
+//! effect is global, not positional), takes exactly one non-blank, non-control
+//! character (any single Unicode scalar, written verbatim), may appear at most
+//! once and does not count as a field. The effective quote and delimiter
+//! characters must differ (`C:DELIM '` with the default quote is refused). An
+//! unknown `C:` directive, a missing/blank/control/multi-character argument, a
+//! repeated directive, extra text after the character and any other prefixed
+//! field are `attext.template`; see `attribute_extract_directive`.
+//!
+//! For CDF output a character value containing the effective quote character is
+//! refused (`attext.value`, no escaping) and a numeric field whose formatted
+//! text contains the effective delimiter is refused (`attext.value`, the
+//! official rule that the field delimiter must not be a character that can
+//! appear in a numeric field); a delimiter inside a quoted character value is
+//! ordinary text. SDF has fixed-width fields with no separators and DXF writes
+//! group pairs, so both formats validate and ignore the directives.
+//!
+//! A template starting with a UTF-8 byte-order mark is refused: the BOM would
+//! otherwise become part of the first field tag and silently never match.
 //!
 //! # Stable refusal codes
 //!
@@ -138,14 +160,19 @@
 //! * `attext.path` — the output path is empty or contains a control character;
 //! * `attext.template` — the template path is empty/has a control character,
 //!   is not UTF-8, or the template text is outside the template grammar
-//!   (including an unknown or wrong-kind `BL:` field, a `C:` directive and a
-//!   template with no attribute-tag field);
+//!   (including an unknown or wrong-kind `BL:` field, an unknown `C:` directive,
+//!   a malformed/repeated `C:QUOTE`/`C:DELIM` directive, a field delimiter
+//!   equal to the quote character, and a template with no attribute-tag
+//!   field);
 //! * `attext.template_required` — `SDF` without `TEMPLATE`;
 //! * `attext.template_read_failed: <path>: <reason>` — the host could not read
 //!   the template;
 //! * `attext.value` — a character value contains CR/LF/NUL, a CDF character
-//!   value contains the single-quote delimiter, or an `N` field value is not a
-//!   finite number (a non-finite block property is the same code);
+//!   value contains the effective character-field quote character (`'` unless
+//!   `C:QUOTE` overrides it), a CDF numeric field's text contains the effective
+//!   field delimiter (`C:DELIM`; the default comma cannot occur in a formatted
+//!   number), or an `N` field value is not a finite number (a non-finite block
+//!   property is the same code);
 //! * `attext.width` — an SDF field value does not fit its template width;
 //! * `unsupported-runtime: attext` — the host has no filesystem (template read
 //!   or file write);
@@ -156,6 +183,10 @@
 
 use super::super::arguments::split_quoted_tokens;
 use super::attribute_csv::{write_attribute_csv, AttributeCsvRow};
+use super::attribute_extract_directive::{
+    is_cdf_directive_prefix, parse_cdf_directive, DEFAULT_CDF_FIELD_DELIMITER,
+    DEFAULT_CDF_FIELD_SEPARATOR, DEFAULT_CDF_QUOTE, DIRECTIVE_USAGE,
+};
 use cad_domain::Transform3;
 
 /// The three extraction formats accepted at the command line.
@@ -220,6 +251,13 @@ pub struct AttributeExtractField {
 pub struct AttributeExtractTemplate {
     /// Fields in template order; the output columns follow this order.
     pub fields: Vec<AttributeExtractField>,
+    /// The CDF character-field quote character: the official default single
+    /// quote unless a `C:QUOTE <char>` template directive overrides it.
+    pub quote: char,
+    /// The CDF field delimiter override (`C:DELIM <char>`). `None` keeps the
+    /// default separator, a comma followed by one space (`, `); when set,
+    /// exactly that one character (no extra space) separates CDF fields.
+    pub delim: Option<char>,
 }
 
 /// One selected top-level `INSERT`: its stored attribute values in stored
@@ -319,7 +357,8 @@ fn axis_length(axis: [f64; 3]) -> f64 {
     (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt()
 }
 
-/// The maximum number of template field lines accepted in one file.
+/// The maximum number of template field lines accepted in one file. Directive
+/// lines (`C:QUOTE`/`C:DELIM`) do not count toward this limit.
 pub const ATTRIBUTE_EXTRACT_MAX_FIELDS: usize = 256;
 
 const EXTRACT_USAGE: &str = "ATTEXT needs `ATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`";
@@ -444,6 +483,8 @@ pub fn parse_attribute_extract_template(
         ));
     }
     let mut fields: Vec<AttributeExtractField> = Vec::new();
+    let mut quote: Option<char> = None;
+    let mut delim: Option<char> = None;
     for (index, raw) in text.lines().enumerate() {
         let line_number = index + 1;
         let line = raw.trim();
@@ -454,6 +495,10 @@ pub fn parse_attribute_extract_template(
         let Some(tag) = parts.next() else {
             continue;
         };
+        if is_cdf_directive_prefix(tag) {
+            parse_cdf_directive(&mut parts, tag, path, line_number, &mut quote, &mut delim)?;
+            continue;
+        }
         let Some(format) = parts.next() else {
             return Err(format!(
                 "attext.template: {path}: line {line_number}: expected \
@@ -495,9 +540,9 @@ pub fn parse_attribute_extract_template(
             canonical = canonical_name.to_string();
         } else if tag.contains(':') {
             return Err(format!(
-                "attext.template: {path}: line {line_number}: `{tag}` uses a prefixed field or a \
-                 delimiter directive (`C:QUOTE`/`C:DELIM`); this build supports attribute tags and \
-                 the bounded block fields only ({BLOCK_FIELD_USAGE})"
+                "attext.template: {path}: line {line_number}: `{tag}` is a prefixed field; this \
+                 build supports attribute tags, the bounded block fields ({BLOCK_FIELD_USAGE}) \
+                 and the CDF directives ({DIRECTIVE_USAGE})"
             ));
         }
         if fields
@@ -537,7 +582,19 @@ pub fn parse_attribute_extract_template(
              attribute tag field (`BL:` block fields alone are not enough)"
         ));
     }
-    Ok(AttributeExtractTemplate { fields })
+    let quote = quote.unwrap_or(DEFAULT_CDF_QUOTE);
+    if delim == Some(quote) {
+        return Err(format!(
+            "attext.template: {path}: the CDF field delimiter `{quote}` (`C:DELIM`) must differ \
+             from the character-field quote character `{quote}` (`C:QUOTE`, default \
+             `{DEFAULT_CDF_QUOTE}`)"
+        ));
+    }
+    Ok(AttributeExtractTemplate {
+        fields,
+        quote,
+        delim,
+    })
 }
 
 /// Whether `tag` names a `BL:` block-property field (ASCII case-insensitive
@@ -689,6 +746,11 @@ fn write_delimited_extraction(
     inserts: &[AttributeExtractInsert],
 ) -> Result<String, String> {
     let cdf = format == AttributeExtractFormat::Cdf;
+    let quote = template.quote;
+    let separator = match template.delim {
+        Some(delimiter) => delimiter.to_string(),
+        None => DEFAULT_CDF_FIELD_SEPARATOR.to_string(),
+    };
     let mut out = String::new();
     for insert in inserts {
         let mut rendered_fields: Vec<String> = Vec::with_capacity(template.fields.len());
@@ -708,15 +770,15 @@ fn write_delimited_extraction(
                         ));
                     }
                     if cdf {
-                        if raw.contains('\'') {
+                        if raw.contains(quote) {
                             return Err(format!(
-                                "attext.value: {} (entity {}): value of `{}` contains a \
-                                 single quote, which delimits CDF character fields; use SDF or \
-                                 remove the quote",
+                                "attext.value: {} (entity {}): value of `{}` contains the CDF \
+                                 character-field quote character `{quote}`, which delimits CDF \
+                                 character fields; use SDF or remove the quote",
                                 insert.block, insert.entity, field.tag
                             ));
                         }
-                        format!("'{raw}'")
+                        format!("{quote}{raw}{quote}")
                     } else {
                         pad_extract_field(raw, field, insert, false)?
                     }
@@ -735,10 +797,10 @@ fn write_delimited_extraction(
                         },
                         None => 0.0,
                     };
-                    render_numeric_field(format, number, field, insert)?
+                    render_numeric_field(format, template, number, field, insert)?
                 }
                 (AttributeExtractFieldKind::Numeric, ExtractFieldValue::Number(number)) => {
-                    render_numeric_field(format, number, field, insert)?
+                    render_numeric_field(format, template, number, field, insert)?
                 }
                 (AttributeExtractFieldKind::Character, ExtractFieldValue::Number(_)) => {
                     return Err(format!(
@@ -751,7 +813,7 @@ fn write_delimited_extraction(
             rendered_fields.push(rendered);
         }
         if cdf {
-            out.push_str(&rendered_fields.join(", "));
+            out.push_str(&rendered_fields.join(separator.as_str()));
         } else {
             for field in rendered_fields {
                 out.push_str(&field);
@@ -763,18 +825,33 @@ fn write_delimited_extraction(
 }
 
 /// Render one numeric value with the template's decimals, padded for SDF.
+///
+/// A CDF numeric field is never quoted, so a formatted number containing the
+/// effective field delimiter (`C:DELIM`; the default comma never occurs in a
+/// formatted number) is refused by name (`attext.value`): the official
+/// contract requires the field delimiter not to be a character that can appear
+/// in a numeric field.
 fn render_numeric_field(
     format: AttributeExtractFormat,
+    template: &AttributeExtractTemplate,
     number: f64,
     field: &AttributeExtractField,
     insert: &AttributeExtractInsert,
 ) -> Result<String, String> {
     let formatted = format!("{:.*}", field.decimals, number);
-    if format == AttributeExtractFormat::Cdf {
-        Ok(formatted)
-    } else {
-        pad_extract_field(&formatted, field, insert, true)
+    if format != AttributeExtractFormat::Cdf {
+        return pad_extract_field(&formatted, field, insert, true);
     }
+    let delimiter = template.delim.unwrap_or(DEFAULT_CDF_FIELD_DELIMITER);
+    if formatted.contains(delimiter) {
+        return Err(format!(
+            "attext.value: {} (entity {}): numeric field `{}` renders `{formatted}`, which \
+             contains the CDF field delimiter `{delimiter}`; the field delimiter must not be a \
+             character that can appear in a numeric field",
+            insert.block, insert.entity, field.tag
+        ));
+    }
+    Ok(formatted)
 }
 
 /// Resolve one template field for one `INSERT`: a `BL:` block property or the

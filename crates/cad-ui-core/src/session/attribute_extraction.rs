@@ -27,8 +27,11 @@
 //!   never success).
 //! * **CDF/SDF with `TEMPLATE`**: one record per selected `INSERT`, columns in
 //!   template order; missing tags are spaces / zeros per the template field
-//!   kind. See [`super::commands::attribute_extract`] for the exact bytes and
-//!   the template grammar.
+//!   kind. The `C:QUOTE <char>` / `C:DELIM <char>` template directives override
+//!   the CDF character-field quote character and field delimiter (defaults
+//!   `'` and `, `); SDF and DXF validate the directives and ignore them. See
+//!   [`super::commands::attribute_extract`] for the exact bytes and the
+//!   template grammar.
 //! * **DXF** (no template or with `TEMPLATE`): the bounded ASCII DXF
 //!   extraction subset — one `INSERT` record per selected `INSERT` with its
 //!   handle, layer, block name, insertion point, scale factors and rotation,

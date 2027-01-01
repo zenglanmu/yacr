@@ -6,6 +6,12 @@ behaviour below is specified by contract tests that were NOT RUN** (this lane is
 forbidden from running cargo/npm); do not read this document as a passing test
 record.
 
+> **R63 follow-up (`docs/validation-attext-template-r63.md`)** supersedes the
+> `C:QUOTE` / `C:DELIM` boundary below: the two CDF template directives are now
+> accepted (custom character-field quote character and field delimiter for CDF;
+> SDF and DXF validate and ignore them). Everything else in this file records
+> the R62 state.
+
 ## Delivered capability (bounded)
 
 | item | before (R61) | R62 |
@@ -13,7 +19,7 @@ record.
 | `ATTEXT`/`-EATTEXT`/`EATTEXT <path> DXF` | refused `attext.dxf_unsupported` | writes a **bounded ASCII DXF extraction subset** through the host `write_named_file` channel; success diagnostics report the format as `DXF` and the count as `block record(s)` |
 | `... DXF TEMPLATE <path>` | refused `attext.dxf_unsupported` | template is read/validated through the host `read_named_file` lane; its attribute-tag fields select and order the `ATTRIB` records (bounded extension: official AutoCAD needs no template for DXF) |
 | template `BL:` fields | refused `attext.template` | the 15 official `BL:` block fields are accepted (kinds validated) and mix with attribute tags in template order; a template with only `BL:` fields is refused (official rule: at least one attribute-tag field) |
-| `C:QUOTE` / `C:DELIM` | refused | still refused by name (`attext.template`); not implemented |
+| `C:QUOTE` / `C:DELIM` | refused | still refused by name (`attext.template`) in R62; **R63 implements them** (`docs/validation-attext-template-r63.md`) |
 | `-ATTEXT` | `-attext.unsupported` | unchanged: **still refused** (no new ARGUMENT selector, no command-table count change) |
 
 Read-only / Viewer-legal unchanged: no transaction, no revision bump, no undo
@@ -187,14 +193,17 @@ Refusals (`attext.template`, zero write): unknown `BL:` name; kind not matching
 the official kind (`BL:NAME`/`BL:HANDLE`/`BL:LAYER` must be `C`,
 `BL:LEVEL`/`BL:X`/`Y`/`Z`/`NUMBER`/`ORIENT`/`XSCALE`/`YSCALE`/`ZSCALE`/
 `XEXTRUDE`/`YEXTRUDE`/`ZEXTRUDE` must be `N`); a template with no attribute-tag
-field (e.g. `BL:` fields only); `C:QUOTE`/`C:DELIM` directives and any other
-prefixed field.
+field (e.g. `BL:` fields only); unknown or malformed prefixed fields. In R62
+the `C:QUOTE`/`C:DELIM` directives were refused too; **R63 accepts them**
+(CDF-only quote/delimiter overrides; SDF/DXF validate and ignore them, see
+`docs/validation-attext-template-r63.md`).
 
 ## Stable refusal codes (delta from R61)
 
 * **Removed**: `attext.dxf_unsupported` (DXF is now a real format).
-* `attext.template`: extended with unknown/wrong-kind `BL:` fields, a template
-  with no attribute-tag field, and `C:QUOTE`/`C:DELIM`/other prefixed fields.
+* `attext.template`: extended with unknown/wrong-kind `BL:` fields and a
+  template with no attribute-tag field (R62); R63 adds the malformed/unknown
+  `C:` directive refusals while accepting valid `C:QUOTE`/`C:DELIM` directives.
 * `attext.value`: extended to DXF CR/LF/NUL in any emitted text and non-finite
   block properties. (A CDF single-quote value is still `attext.value`; a DXF
   single quote is allowed. `N` field non-numeric value is still `attext.value`.)
@@ -310,7 +319,9 @@ the same writer path with `BL:`-free templates).
 * MINSERT arrays, per-attribute layers/handles, block transform shear
   decomposition beyond X-axis angle + axis lengths, and `BL:LEVEL != 1` are not
   modeled; `BL:LEVEL`/`BL:NUMBER` are constants.
-* `C:QUOTE` / `C:DELIM` directives remain refused (`attext.template`).
+* `C:QUOTE` / `C:DELIM` directives (R62 boundary, **superseded in R63**): now
+  accepted for CDF output and ignored by SDF/DXF; see
+  `docs/validation-attext-template-r63.md`.
 * `-ATTEXT` remains `-attext.unsupported`; use `ATTEXT`/`-EATTEXT`/`EATTEXT`.
 * No template dialog/wizard, no interactive prompts, no "all INSERTs in the
   drawing" extraction; selection is the current selection of top-level INSERTs.
