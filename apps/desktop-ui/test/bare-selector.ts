@@ -443,7 +443,7 @@ test('every real field names the option it writes and every disabled row carries
     'clickToSetOrigin', 'defaultBoundaryExtents', 'storeDefaultOrigin', 'oneColor',
     'twoColor', 'gradientColors', 'gradientShade', 'gradientPatterns',
     'gradientCentered', 'gradientAngle', 'drawOrderBoundary', 'boundaryRetention',
-    'gapTolerance', 'boundarySet',
+    'boundarySet',
   ]);
   assert.equal(HATCH_EDIT_UNAVAILABLE_KEY, 'hatch_edit.unavailable');
   assert.equal(hatchEditPendingReasonKey('swatch'), 'hatch_edit.unavailable');

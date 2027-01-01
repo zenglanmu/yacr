@@ -12,6 +12,11 @@
 // Nothing here mirrors a value or calls IPC directly — every step/toggle goes
 // through the shell's one parameter channel, and the rows read the
 // host's real `cad_status.tool.params` projection.
+//
+// The HATCH family also shows the session's `HPGAPTOL` gap tolerance here: it
+// is not a tool parameter (no `cad_status.tool.params` row exists for it), so
+// it reads the modelled `cad_status.systemVariables[]` HPGAPTOL row and writes
+// `SETVAR HPGAPTOL <value>` through the shared field's one command funnel.
 import React from 'react';
 import { Icon } from '../icons.tsx';
 import { useI18n, useShell } from '../context.ts';
@@ -26,6 +31,7 @@ import {
   ParameterStepper,
   ParameterSwatch,
 } from './ParameterControls.tsx';
+import { HatchGapToleranceField } from './HatchGapToleranceField.tsx';
 
 export interface ToolOptionsPanelProps {
   /** `floating` is the compact bottom sheet (the desktop palette window wraps it). */
@@ -70,7 +76,7 @@ export function ToolOptionsPanel({ variant = 'window' }: ToolOptionsPanelProps) 
       </header>
       <div className="palette__body tool-options__body">
         <p className="tool-options__hint">{t(hintKey)}</p>
-        {views.length === 0 ? (
+        {views.length === 0 && !hatch ? (
           <p className="palette__empty">{t('tool.options.unavailable')}</p>
         ) : (
           <div className="tool-options__rows">
@@ -82,6 +88,11 @@ export function ToolOptionsPanel({ variant = 'window' }: ToolOptionsPanelProps) 
                 {control(view)}
               </div>
             ))}
+            {hatch ? (
+              <div className="tool-options__row tool-options__row--hatch-gap">
+                <HatchGapToleranceField showLabel />
+              </div>
+            ) : null}
           </div>
         )}
       </div>

@@ -49,6 +49,7 @@ import {
   HatchPatternPaletteHost,
   openHatchPatternPalette,
 } from './HatchPatternPaletteDialog.tsx';
+import { HatchGapToleranceHost } from './HatchGapToleranceDialog.tsx';
 import { contextualBlockTab } from '../ribbon/contextual-block.ts';
 import { contextualDimensionTab } from '../ribbon/contextual-dimension.ts';
 import { contextualTableTab } from '../ribbon/contextual-table.ts';
@@ -261,6 +262,7 @@ export function Ribbon() {
         </div>
       )}
       <HatchPatternPaletteHost />
+      <HatchGapToleranceHost />
       {ribbonTabMenu.menu}
     </div>
   );

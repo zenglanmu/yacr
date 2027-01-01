@@ -23,6 +23,7 @@
 import type { CadSelection } from '../cad/cad-status-types.ts';
 import type { RibbonItem, RibbonPanel, RibbonPendingItem, RibbonTab } from './ribbon-model.ts';
 import { HATCHEDIT_ITEM } from './variants.ts';
+import { HATCH_GAP_TOLERANCE_ACTION } from './creation-tab.ts';
 
 /** Stable id of the hatch contextual tab; never part of `RIBBON_TABS`. */
 export const CONTEXTUAL_HATCH_TAB_ID = 'contextual-hatch';
@@ -224,8 +225,13 @@ export const CONTEXTUAL_HATCH_TAB: RibbonTab = Object.freeze({
       }),
       pendingItem('HATCHEDITANNOTATIVE', 'ribbon.hatch.create.annotative', 'text',
         'ribbon.hatch.pending.annotative'),
-      pendingItem('HATCHEDITGAP', 'ribbon.hatch.create.gap_tolerance', 'offset',
-        'ribbon.hatch.pending.gap_tolerance'),
+      Object.freeze({
+        id: 'HATCHEDITGAP',
+        labelKey: 'ribbon.hatch.create.gap_tolerance',
+        icon: 'offset',
+        action: HATCH_GAP_TOLERANCE_ACTION,
+        hintKey: 'hatch_gap.hint',
+      }),
       pendingItem('HATCHEDITMATCHPROP', 'ribbon.hatch.create.match_properties', 'matchprop',
         'ribbon.hatch.pending.match_properties'),
       pendingItem('HATCHEDITDRAWORDERBOUNDARY', 'ribbon.hatch.edit.draw_order_boundary', 'draworder',

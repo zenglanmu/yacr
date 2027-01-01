@@ -16,6 +16,7 @@ import {
   contextualHatchTab,
   hatchSelectionType,
 } from '../src/ribbon/contextual-hatch.ts';
+import { HATCH_GAP_TOLERANCE_ACTION } from '../src/ribbon/contextual-hatch-create.ts';
 import { RIBBON_TABS } from '../src/ribbon/tabs.ts';
 import { COMMAND_CATALOG } from '../src/commands/catalog.ts';
 import { ARGUMENT_COMMANDS, DOCUMENT_SCOPED_COMMANDS, SELECTION_REQUIREMENTS } from '../src/commands/gating.ts';
@@ -145,6 +146,12 @@ test('every editor row is either live with one token or a labelled pending row',
     if (item.id === 'HATCHEDITASSOCIATE') assert.equal(item.command, 'HATCHEDIT ASSOCIATE');
     if (item.id === 'HATCHEDITDISASSOCIATE') assert.equal(item.command, 'HATCHEDIT DISASSOCIATE');
   }
+  // Gap tolerance is wired now: the row opens the chrome-local HPGAPTOL dialog
+  // on the shared action token (the field writes SETVAR on the one funnel).
+  const gap = live.find(item => item.id === 'HATCHEDITGAP');
+  assert.equal(gap?.action, HATCH_GAP_TOLERANCE_ACTION);
+  assert.equal(gap?.command, undefined, 'the gap dialog has no router command');
+  assert.equal(gap?.pendingKey, undefined, 'a live row states no refusal');
 });
 
 test('every live editor command is admitted by the router and its local grammar', () => {

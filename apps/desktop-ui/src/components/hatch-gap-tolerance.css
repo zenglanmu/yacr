@@ -1,0 +1,156 @@
+/* The HPGAPTOL gap-tolerance field and the chrome-local Gap Tolerance dialog.
+   The field is used in the Hatch Options panel, the Hatch Creation tab's dialog
+   and the Hatch Edit dialog's More Options group, so every rule is scoped to
+   its own class and reads the shared chrome tokens (both themes). */
+.hatch-gap {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  min-width: 0;
+}
+.hatch-gap__label {
+  flex: 0 0 auto;
+  max-width: 96px;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hatch-gap__input {
+  flex: 0 1 76px;
+  min-width: 48px;
+  min-height: 22px;
+  padding: 2px 6px;
+  color: var(--text);
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+.hatch-gap__input:disabled {
+  color: var(--text-muted);
+  background: var(--chrome-3);
+  cursor: default;
+}
+.hatch-gap__input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.hatch-gap__apply {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--text);
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.hatch-gap__apply:hover:not(:disabled) {
+  background: var(--hover);
+}
+.hatch-gap__apply:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+.hatch-gap__apply:focus-visible,
+.hatch-gap__input:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.hatch-gap__hint {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.hatch-gap__error {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--danger);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.hatch-gap-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(var(--shadow-rgb), .42);
+}
+.hatch-gap-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  min-height: 0;
+  background: var(--chrome-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  box-shadow: 0 18px 46px -12px rgba(var(--shadow-rgb), .58);
+  overflow: hidden;
+}
+.hatch-gap-dialog__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  background: var(--chrome-3);
+  border-bottom: 1px solid var(--line);
+}
+.hatch-gap-dialog__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hatch-gap-dialog__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hatch-gap-dialog__footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--chrome-3);
+  border-top: 1px solid var(--line);
+}
+.hatch-gap-dialog__spacer {
+  flex: 1 1 auto;
+}

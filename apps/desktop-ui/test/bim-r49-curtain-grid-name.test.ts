@@ -11,7 +11,7 @@
 // The name is refused locally when empty, containing control characters or
 // longer than 64 code points; the host owns `curtaingrid.name` and the panel
 // model validates it too. The catalogs add `bim.curtaingrid.name` and the
-// extended hint (round 50 adds `bim.curtaingrid.material`, 11554 keys in both
+// extended hint (round 50 adds `bim.curtaingrid.material`, 11559 keys in both
 // catalogs). This file covers the grammar,
 // BIM-domain admission, wire text and catalog contracts; the panel helper's
 // `curtainGridCommand` output is covered by the UI agent's panel tests.
@@ -186,11 +186,11 @@ test('round-49 NAME tail keeps the typed keyword and name case on the wire', () 
   );
 });
 
-test('the round-49 name key and extended hint carry exact bilingual copy with 11554 keys', async () => {
+test('the round-49 name key and extended hint carry exact bilingual copy with 11559 keys', async () => {
   const zh = await readCatalog('zh-CN');
   const en = await readCatalog('en');
-  assert.equal(Object.keys(zh).length, 11554, 'zh-CN key count');
-  assert.equal(Object.keys(en).length, 11554, 'en key count');
+  assert.equal(Object.keys(zh).length, 11559, 'zh-CN key count');
+  assert.equal(Object.keys(en).length, 11559, 'en key count');
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'catalogs stay in step');
   assert.equal(
     Object.keys(zh).filter(key => key.startsWith('bim.curtaingrid.')).length,
