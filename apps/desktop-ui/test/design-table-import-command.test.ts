@@ -33,7 +33,7 @@ const loaded = {
 
 test('DESIGNTABLEIMPORT is an admitted argument command with the .csv path grammar', () => {
   assert.ok('DESIGNTABLEIMPORT' in ARGUMENT_COMMANDS);
-  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 436);
+  assert.equal(Object.keys(ARGUMENT_COMMANDS).length, 439);
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-1), 'ASSEMBLYVIEW');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-2), 'CURTAINGRID');
   assert.equal(Object.keys(ARGUMENT_COMMANDS).at(-5), 'ASSEMBLYRENAME');

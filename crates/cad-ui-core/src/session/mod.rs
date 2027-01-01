@@ -22,6 +22,7 @@ mod api_submit;
 mod application_domain;
 mod assembly_arguments;
 mod attribute_arguments;
+mod attribute_extraction;
 mod attribute_file;
 mod bim;
 mod block_arguments;

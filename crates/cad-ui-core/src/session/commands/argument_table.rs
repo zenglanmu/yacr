@@ -716,6 +716,14 @@ pub const ARGUMENT_SELECTORS: &[&str] = &[
     // owns the file; a bare selector keeps the Wave-5 named refusal.
     ATTOUT_SELECTOR,
     ATTIN_SELECTOR,
+    // `ATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]` and its `-EATTEXT` /
+    // `EATTEXT` spellings: classic attribute extraction to a user-named file
+    // (read-only; the host reads the template and writes the output). A bare
+    // selector keeps its stable `attext.needs_path` / `eatttext.needs_path`
+    // fallback.
+    ATTEXT_SELECTOR,
+    DASH_EATTEXT_SELECTOR,
+    EATTEXT_SELECTOR,
     // `DIMSPACE` is a dimension argument form of its own (not the editing batch).
     DIMSPACE_SELECTOR,
     // The named style tables: the bare selector is the read-only report, and a

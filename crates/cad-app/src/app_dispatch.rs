@@ -175,7 +175,11 @@ impl Application {
             // session-token handler because it is a display setting. The typed
             // `ATTIN <path.csv>` lane (an `AttributeCommand::Import` payload)
             // imports one file atomically; a bare `ATTIN` keeps the Wave-5
-            // `attin.unsupported` fallback.
+            // `attin.unsupported` fallback. `ATTOUT` and the `ATTEXT` /
+            // `-EATTEXT` / `EATTEXT` extraction lanes are session-owned typed
+            // paths (no drawing write); their bare direct-caller forms answer the
+            // stable `attout.unsupported` / `attext.needs_path` /
+            // `eatttext.needs_path` / `-eatttext.needs_path` fallbacks below.
             ExtendedCommandId::AttDef
             | ExtendedCommandId::DashAttDef
             | ExtendedCommandId::AttEdit

@@ -284,17 +284,22 @@ pub enum ExtendedCommandId {
     AttIpEdit,
     /// `ATTIN`: typed file import; a bare direct-caller form keeps the Wave-5 refusal.
     AttIn,
-    /// `ATTOUT`: file export lane (not implemented in this slice).
+    /// `ATTOUT`: file export lane (typed `ATTOUT <path.csv>`; bare fallback
+    /// keeps `attout.unsupported`).
     AttOut,
-    /// `ATTEXT`: file extraction lane (not implemented in this slice).
+    /// `ATTEXT`: typed classic extraction (`ATTEXT <path> [CDF|SDF|DXF]
+    /// [TEMPLATE <path>]`); bare fallback keeps `attext.needs_path`.
     AttExt,
-    /// `-ATTEXT`: the command-line spelling of the same extraction refusal.
+    /// `-ATTEXT`: the command-line extraction spelling kept as a named refusal
+    /// (`-attext.unsupported`).
     DashAttExt,
     /// `EATTEDIT`: enhanced value edit (multiple tags, optional text placement).
     EAttEdit,
-    /// `EATTEXT`: file extraction lane (not implemented in this slice).
+    /// `EATTEXT`: typed extraction spelling (`EATTEXT <path> [CDF|SDF|DXF]
+    /// [TEMPLATE <path>]`); bare fallback keeps `eatttext.needs_path`.
     EAttExt,
-    /// `-EATTEXT`: the command-line spelling of the same extraction refusal.
+    /// `-EATTEXT`: typed command-line extraction spelling; bare fallback keeps
+    /// `-eatttext.needs_path`.
     DashEAttExt,
     /// `ATTREDEF`: define/redefine one attribute and propagate it to references.
     AttRedef,

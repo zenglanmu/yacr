@@ -289,6 +289,54 @@ export function isAttributeFilePathArgument(text: string): boolean {
   return path.length > 0 && !path.includes('\0') && /\.csv$/i.test(path);
 }
 
+const ATTRIBUTE_EXTRACTION_FORMATS = new Set(['CDF', 'SDF', 'DXF']);
+
+/** A path token: non-empty and free of C0/C1 control characters. */
+function isCleanExtractPath(token: string | undefined): token is string {
+  return token !== undefined && token.length > 0 && !/[\u0000-\u001f\u007f-\u009f]/.test(token);
+}
+
+/**
+ * `ATTEXT` / `-EATTEXT` / `EATTEXT <path> [CDF|SDF|DXF] [TEMPLATE <path>]`.
+ *
+ * The output path is the first double-quote-aware token; options follow in
+ * either order, each at most once: a case-insensitive format token
+ * (`CDF`/`SDF`/`DXF`, default `CDF`) and `TEMPLATE <path>` (the keyword is
+ * case-insensitive, the path keeps its spelling). This mirrors the host's
+ * `parse_attribute_extraction_argument` only as a local admission aid: the
+ * host still owns the semantic refusals (`attext.dxf_unsupported`,
+ * `attext.template_required`, `attext.path`, the template grammar, the
+ * selection and every file failure), so a `DXF` or template-less `SDF` line
+ * is forwarded and answered there by name rather than hidden here.
+ */
+export function isAttributeExtractionArgument(text: string): boolean {
+  const tokens = splitQuotedTokens(text);
+  if (!tokens || tokens.length === 0) return false;
+  if (!isCleanExtractPath(tokens[0])) return false;
+  let formatSeen = false;
+  let templateSeen = false;
+  let index = 1;
+  while (index < tokens.length) {
+    const option = tokens[index].toUpperCase();
+    if (ATTRIBUTE_EXTRACTION_FORMATS.has(option)) {
+      if (formatSeen) return false;
+      formatSeen = true;
+      index += 1;
+      continue;
+    }
+    if (option === 'TEMPLATE') {
+      if (templateSeen) return false;
+      templateSeen = true;
+      index += 1;
+      if (!isCleanExtractPath(tokens[index])) return false;
+      index += 1;
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
 /** The typed-argument spec rows `argument-commands.ts` spreads into its table. */
 export const ATTRIBUTE_ARGUMENT_COMMANDS = Object.freeze({
   ATTDEF: Object.freeze({ parse: isAttributeDefinitionArgument }),
@@ -310,4 +358,10 @@ export const ATTRIBUTE_ARGUMENT_COMMANDS = Object.freeze({
   // admission answer the shared `command.unsupported` before IPC.
   ATTOUT: Object.freeze({ parse: isAttributeFilePathArgument, requiresArgument: true }),
   ATTIN: Object.freeze({ parse: isAttributeFilePathArgument, requiresArgument: true }),
+  // Classic attribute extraction (`ATTEXT` / `-EATTEXT` / `EATTEXT`): typed
+  // only, same bare-form rule as `ATTOUT`/`ATTIN`; `-ATTEXT` keeps its host
+  // refusal and is deliberately absent here.
+  ATTEXT: Object.freeze({ parse: isAttributeExtractionArgument, requiresArgument: true }),
+  '-EATTEXT': Object.freeze({ parse: isAttributeExtractionArgument, requiresArgument: true }),
+  EATTEXT: Object.freeze({ parse: isAttributeExtractionArgument, requiresArgument: true }),
 });

@@ -2,7 +2,9 @@
 // host share, plus the case-preserving tail table.
 import { hatchEditArgumentCarriesPath } from './argument-hatchedit.ts';
 import { linetypeCreateCarriesDescription } from './argument-extras-grammar.ts';
-import { isAttributeFilePathArgument } from './argument-attribute-grammar.ts';
+import {
+  isAttributeExtractionArgument, isAttributeFilePathArgument,
+} from './argument-attribute-grammar.ts';
 import { isDataExtractionPathArgument } from '../data-extraction/data-extraction.ts';
 
 /** A typed command line split into its base name and its argument. */
@@ -228,6 +230,12 @@ const CASE_PRESERVING_ARGUMENTS: Readonly<Record<string, (argument: string) => b
   '-WBLOCK': () => true,
   ATTOUT: isAttributeFilePathArgument,
   ATTIN: isAttributeFilePathArgument,
+  // Classic attribute extraction: the output path, the `TEMPLATE <path>` tail
+  // and the template path keep their typed spelling (the option keywords are
+  // matched case-insensitively by the host parser).
+  ATTEXT: isAttributeExtractionArgument,
+  '-EATTEXT': isAttributeExtractionArgument,
+  EATTEXT: isAttributeExtractionArgument,
   LINETYPE: linetypeCreateCarriesDescription,
   '-LINETYPE': linetypeCreateCarriesDescription,
   '-PARAMETERS': () => true,
