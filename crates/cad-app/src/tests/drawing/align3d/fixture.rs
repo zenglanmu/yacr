@@ -222,7 +222,7 @@ fn application_over(drawing: cad_db::DrawingDatabase) -> Application {
 pub(crate) fn select_ids(session: &mut SessionState, ids: &[u128]) {
     session
         .selection
-        .replace(ids.iter().map(|id| ref_of(*id)).collect());
+        .replace(ids.iter().map(|id| ref_of(*id)));
 }
 
 pub(crate) fn stored(app: &Application, id: u128) -> DbEntity {

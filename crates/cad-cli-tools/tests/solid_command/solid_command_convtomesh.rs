@@ -10,7 +10,7 @@
 use super::*;
 
 #[test]
-fn convtomesh_converts_a_real_solidcore_box_into_a_mesh_row_and_undoes() {
+pub(crate) fn convtomesh_converts_a_real_solidcore_box_into_a_mesh_row_and_undoes() {
     let mut controller = modeler_controller();
     let document = controller.document_id;
     let viewport = controller.viewport_id;
