@@ -379,6 +379,14 @@ impl DrawTool {
                         second: self.points[1],
                         third: self.points[2],
                     }
+                } else if self.slice_plane.takes_pick() {
+                    // `Object`/`Surface`: the picked planar object/face ref is
+                    // the whole plane input; the captured click point is not
+                    // read by the host (it resolves the plane from geometry).
+                    DrawIntent::SlicePick {
+                        plane: self.slice_plane,
+                        pick: self.picks[0].clone(),
+                    }
                 } else {
                     DrawIntent::SlicePlane {
                         plane: self.slice_plane,

@@ -248,11 +248,11 @@ export interface CadHatchPickSummary {
 
 /**
  * The live SLICE cutting-plane option a host projects (`tool.slicePlane`):
- * `xy`, `yz`, `zx`, `zaxis` or `view`. Absent while the default `3points`
- * capture (or any other tool) is active, so an absent field never claims an
- * option was chosen.
+ * `xy`, `yz`, `zx`, `zaxis`, `view`, `object` or `surface`. Absent while the
+ * default `3points` capture (or any other tool) is active, so an absent field
+ * never claims an option was chosen.
  */
-export type CadSlicePlane = 'xy' | 'yz' | 'zx' | 'zaxis' | 'view';
+export type CadSlicePlane = 'xy' | 'yz' | 'zx' | 'zaxis' | 'view' | 'object' | 'surface';
 
 /** The active interactive tool, projected from the host's real capture state. */
 export interface CadTool {

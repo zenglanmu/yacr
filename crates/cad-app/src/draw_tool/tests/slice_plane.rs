@@ -128,17 +128,14 @@ fn slice_plane_options_set_the_capture_arity_and_intent() {
 
 #[test]
 fn slice_plane_option_refusals_are_named_and_leave_the_capture_untouched() {
-    // Object and Surface are recognised but unsupported: named refusal, no
-    // arity or mode change.
+    // Object/Surface are accepted: the capture switches to one entity pick.
     for plane in [SlicePlane::Object, SlicePlane::Surface] {
         let mut tool = DrawTool::new(DrawToolKind::Slice, 1);
-        let error = tool.set_slice_plane(plane).unwrap_err();
-        assert!(
-            error.to_string().contains("slice.option_unsupported"),
-            "{plane:?}: {error}"
-        );
-        assert_eq!(tool.slice_plane(), SlicePlane::ThreePoints, "{plane:?}");
-        assert_eq!(tool.remaining(), Some(3), "{plane:?}");
+        tool.set_slice_plane(plane).unwrap();
+        assert_eq!(tool.slice_plane(), plane, "{plane:?}");
+        assert_eq!(tool.remaining(), Some(1), "{plane:?}");
+        assert!(tool.accepts_entity_pick(), "{plane:?}");
+        assert!(tool.requires_entity_pick(), "{plane:?}");
     }
 
     // A point already captured: the option must be chosen before it.
@@ -280,11 +277,16 @@ fn slice_plane_points_refuse_degenerate_planes_and_unsupported_options() {
         "{error}"
     );
 
-    // Object/Surface are refused at the construction boundary as well.
+    // The picked-plane options take no points: the point canonicaliser refuses
+    // them by `slice.plane`; they go through `slice_plane_pick_points` instead.
     for plane in [SlicePlane::Object, SlicePlane::Surface] {
         let error = slice_plane_points(plane, &[], None).unwrap_err();
         assert!(
-            error.to_string().contains("slice.option_unsupported"),
+            error.to_string().contains("slice.plane: the "),
+            "{plane:?}: {error}"
+        );
+        assert!(
+            error.to_string().contains("picked planar object"),
             "{plane:?}: {error}"
         );
     }
@@ -311,7 +313,127 @@ fn slice_plane_keys_round_trip_and_spell_the_official_option_names() {
     assert_eq!(SlicePlane::Xy.point_count(), 1);
     assert!(!SlicePlane::Xy.is_default());
     assert!(SlicePlane::ThreePoints.is_default());
-    assert!(!SlicePlane::Object.is_supported_capture());
-    assert!(!SlicePlane::Surface.is_supported_capture());
-    assert!(SlicePlane::View.is_supported_capture());
+    assert!(SlicePlane::Object.takes_pick());
+    assert!(SlicePlane::Surface.takes_pick());
+    assert!(!SlicePlane::View.takes_pick());
+    assert!(!SlicePlane::ThreePoints.takes_pick());
+    assert_eq!(SlicePlane::Object.point_count(), 0);
+    assert_eq!(SlicePlane::Surface.point_count(), 0);
+}
+
+#[test]
+fn slice_pick_options_take_one_entity_pick_and_produce_the_pick_intent() {
+    for plane in [SlicePlane::Object, SlicePlane::Surface] {
+        let mut tool = DrawTool::new(DrawToolKind::Slice, 1);
+        tool.set_slice_plane(plane).unwrap();
+        assert_eq!(tool.remaining(), Some(1), "{plane:?}");
+        assert!(!tool.is_ready(), "{plane:?}");
+        assert!(tool.accepts_entity_pick(), "{plane:?}");
+        assert!(tool.requires_entity_pick(), "{plane:?}");
+        // A free point cannot stand in for the picked object/face.
+        let error = tool.push_point(pt(0.0, 0.0, 1.0)).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("captures entity picks, not free points"),
+            "{plane:?}: {error}"
+        );
+        assert!(!tool.is_ready(), "{plane:?}");
+        // Without the pick the capture is not confirmable by name.
+        let error = tool.intent().unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("needs 1 resolved entity pick(s)"),
+            "{plane:?}: {error}"
+        );
+        // One pick defines the plane input; its click point counts as the one
+        // capture step and the intent carries the resolved reference.
+        let reference = pick(7);
+        tool.push_pick(pt(0.0, 0.0, 1.0), reference.clone())
+            .unwrap_or_else(|error| panic!("{plane:?}: {error}"));
+        assert!(tool.is_ready(), "{plane:?}");
+        assert_eq!(tool.remaining(), Some(0), "{plane:?}");
+        assert_eq!(tool.picks(), std::slice::from_ref(&reference), "{plane:?}");
+        assert_eq!(
+            tool.intent().unwrap(),
+            DrawIntent::SlicePick {
+                plane,
+                pick: reference
+            },
+            "{plane:?}"
+        );
+        // A further click is refused rather than reinterpreting the capture.
+        let error = tool.push_point(pt(1.0, 1.0, 1.0)).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("is ready; press Enter to confirm"),
+            "{plane:?}: {error}"
+        );
+        // The option cannot be changed after the pick.
+        let error = tool.set_slice_plane(SlicePlane::ThreePoints).unwrap_err();
+        assert!(
+            error.to_string().contains("slice.option"),
+            "{plane:?}: {error}"
+        );
+        assert_eq!(tool.slice_plane(), plane, "{plane:?}");
+    }
+}
+
+#[test]
+fn slice_pick_points_canonicalise_the_resolved_plane_into_three_points() {
+    let origin = pt(2.0, 3.0, 1.0);
+    // +Z, -Z, +X and an oblique normal all produce a plane through `origin`
+    // whose point normal is the resolved unit normal (direction preserved).
+    for (plane, normal) in [
+        (SlicePlane::Surface, pt(0.0, 0.0, 1.0)),
+        (SlicePlane::Surface, pt(0.0, 0.0, -1.0)),
+        (SlicePlane::Object, pt(1.0, 0.0, 0.0)),
+        (SlicePlane::Object, pt(1.0, 1.0, 1.0)),
+    ] {
+        let points = slice_plane_pick_points(plane, origin, normal).unwrap();
+        assert!(close(points[0], origin), "{plane:?} {normal:?}");
+        let length = normal.x.hypot(normal.y).hypot(normal.z);
+        let unit = pt(normal.x / length, normal.y / length, normal.z / length);
+        assert!(close(plane_normal(points), unit), "{plane:?} {normal:?}");
+        // Both in-plane points stay at unit distance from the origin.
+        for point in [points[1], points[2]] {
+            let delta = pt(point.x - origin.x, point.y - origin.y, point.z - origin.z);
+            let distance = delta.x.hypot(delta.y).hypot(delta.z);
+            assert!((distance - 1.0).abs() < 1e-9, "{plane:?}: {distance}");
+        }
+    }
+
+    // +Z is exactly the XY option's canonical plane through the same origin.
+    let xy = slice_plane_points(SlicePlane::Xy, &[origin], None).unwrap();
+    let surface = slice_plane_pick_points(SlicePlane::Surface, origin, pt(0.0, 0.0, 1.0)).unwrap();
+    assert_eq!(surface, xy, "+Z pick equals the XY canonical points");
+    let object = slice_plane_pick_points(SlicePlane::Object, origin, pt(0.0, 0.0, 1.0)).unwrap();
+    assert_eq!(object, xy, "+Z object pick equals the XY canonical points");
+
+    // Point-defined options are refused by this picked-plane canon.
+    for plane in [SlicePlane::ThreePoints, SlicePlane::Xy, SlicePlane::ZAxis] {
+        let error = slice_plane_pick_points(plane, origin, pt(0.0, 0.0, 1.0)).unwrap_err();
+        assert!(
+            error.to_string().contains("slice.plane"),
+            "{plane:?}: {error}"
+        );
+    }
+    // Degenerate origin/normal are named.
+    let error = slice_plane_pick_points(
+        SlicePlane::Surface,
+        pt(f64::NAN, 0.0, 0.0),
+        pt(0.0, 0.0, 1.0),
+    )
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("slice.plane_degenerate"),
+        "{error}"
+    );
+    let error = slice_plane_pick_points(SlicePlane::Object, origin, pt(0.0, 0.0, 0.0)).unwrap_err();
+    assert!(
+        error.to_string().contains("slice.plane_degenerate"),
+        "{error}"
+    );
 }

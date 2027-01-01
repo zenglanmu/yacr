@@ -70,6 +70,7 @@ mod select_all;
 mod select_box;
 mod select_filter;
 mod select_similar;
+mod slice_plane_pick;
 // `MULTIPLE` session repeat state (split out of `session_state`).
 mod session_multiple;
 // SSX: the Express-Tool selection-filter builder (criteria + apply).
@@ -286,14 +287,14 @@ pub use connector::{
 #[cfg(feature = "formats-mesh")]
 pub use connector::{DESCRIPTOR_OBJ, DESCRIPTOR_OFF, DESCRIPTOR_PLY, DESCRIPTOR_STL};
 pub use draw_tool::{
-    circle_radius, slice_plane_points, AlignPairSet, DrawIntent, DrawPreview, DrawTool,
-    DrawToolKind, PointArity, SlicePlane, StretchWindowMode, StretchWindowStep, ToolParameter,
-    ToolParameterStore, ToolValue, ToolValueKind, DEFAULT_POLYGON_SIDES,
-    HATCH_GRADIENT_DEFAULT_ACI_A, HATCH_GRADIENT_DEFAULT_ACI_B, HATCH_GRADIENT_LINEAR,
-    HATCH_GRADIENT_SPHERICAL, HATCH_PATTERN_TYPE_GRADIENT, HATCH_PATTERN_TYPE_PREDEFINED,
-    HATCH_PATTERN_TYPE_SOLID, HATCH_PATTERN_TYPE_USER_DEFINED, HATCH_STYLE_IGNORE,
-    HATCH_STYLE_NORMAL, HATCH_STYLE_OUTER, MAX_TOOL_TEXT_CHARS, STRETCH_MIN_WINDOW_VERTICES,
-    STRETCH_WINDOW_LASSO, STRETCH_WINDOW_POLYGON, STRETCH_WINDOW_RECT,
+    circle_radius, slice_plane_pick_points, slice_plane_points, AlignPairSet, DrawIntent,
+    DrawPreview, DrawTool, DrawToolKind, PointArity, SlicePlane, StretchWindowMode,
+    StretchWindowStep, ToolParameter, ToolParameterStore, ToolValue, ToolValueKind,
+    DEFAULT_POLYGON_SIDES, HATCH_GRADIENT_DEFAULT_ACI_A, HATCH_GRADIENT_DEFAULT_ACI_B,
+    HATCH_GRADIENT_LINEAR, HATCH_GRADIENT_SPHERICAL, HATCH_PATTERN_TYPE_GRADIENT,
+    HATCH_PATTERN_TYPE_PREDEFINED, HATCH_PATTERN_TYPE_SOLID, HATCH_PATTERN_TYPE_USER_DEFINED,
+    HATCH_STYLE_IGNORE, HATCH_STYLE_NORMAL, HATCH_STYLE_OUTER, MAX_TOOL_TEXT_CHARS,
+    STRETCH_MIN_WINDOW_VERTICES, STRETCH_WINDOW_LASSO, STRETCH_WINDOW_POLYGON, STRETCH_WINDOW_RECT,
 };
 pub use groups::{EntityGroup, EntityGroups, ENTITY_GROUP_CAP};
 pub use input::{
@@ -332,6 +333,7 @@ pub use selection::{
     entity_property_rows, enum_options, property_row_editable, PropertyGroup, PropertyKind,
     PropertyRow, SelectionProperties, SelectionSet, MAX_ENUM_OPTIONS,
 };
+pub use slice_plane_pick::slice_plane_pick_frame;
 pub use snap::{snap_point, snap_spacing_is_valid, snap_to_grid, DEFAULT_SNAP_SPACING};
 pub use space::*;
 pub use tasks::{

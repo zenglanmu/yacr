@@ -97,6 +97,23 @@ const SLICE_ZAXIS_STEP_PROMPTS: readonly string[] = Object.freeze([
   'tool.prompt.slice.second_point',
 ]);
 
+/**
+ * SLICE's `Object` prompt: one picked planar 2D object (a CIRCLE, ARC, ELLIPSE
+ * or planar POLYLINE) defines the cutting plane. The pick stores its click
+ * point, so the capture is ready after the one pick.
+ */
+const SLICE_OBJECT_STEP_PROMPTS: readonly string[] = Object.freeze([
+  'tool.prompt.slice.pick_object',
+]);
+
+/**
+ * SLICE's `Surface` prompt: one picked planar B-rep face of an exact body
+ * defines the cutting plane.
+ */
+const SLICE_SURFACE_STEP_PROMPTS: readonly string[] = Object.freeze([
+  'tool.prompt.slice.pick_surface',
+]);
+
 /** A numeric tool parameter if the host projects one, otherwise `null`. */
 function parameterNumber(tool: CadTool, key: string): number | null {
   const value = tool.params?.[key];
@@ -155,8 +172,8 @@ function captureShapeSteps(tool: CadTool): readonly string[] | null {
   }
   // SLICE plane options: the host projects the chosen option (`slicePlane`);
   // the default `3points` has no field and keeps the fixed three-point list in
-  // TOOL_STEP_PROMPTS. `Object`/`Surface` never reach a capture (the host
-  // refuses them), so they name no step.
+  // TOOL_STEP_PROMPTS. `Object`/`Surface` take one picked planar object/face
+  // instead of a point, so after that one capture the ready copy applies.
   if (tool.key === 'draw.slice') {
     if (
       tool.slicePlane === 'xy'
@@ -168,6 +185,12 @@ function captureShapeSteps(tool: CadTool): readonly string[] | null {
     }
     if (tool.slicePlane === 'zaxis') {
       return SLICE_ZAXIS_STEP_PROMPTS;
+    }
+    if (tool.slicePlane === 'object') {
+      return SLICE_OBJECT_STEP_PROMPTS;
+    }
+    if (tool.slicePlane === 'surface') {
+      return SLICE_SURFACE_STEP_PROMPTS;
     }
   }
   return null;

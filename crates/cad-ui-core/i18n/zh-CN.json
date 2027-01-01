@@ -2573,7 +2573,7 @@
   "draw.kind.subtract": "差集",
   "draw.kind.subtract.hint": "需选中至少两个实体：SUBTRACT 在后台任务中从第一个实体中减去其余实体；曲面体在 P2 前显式拒绝，任务完成后图纸才改变",
   "draw.kind.slice": "剖切",
-  "draw.kind.slice.hint": "选中一个精确闭合实体后定义切割平面：默认拾取三个平面点，也可在第一个点之前输入 XY、YZ、ZX、Zaxis 或 View 选项（XY/YZ/ZX/View 拾取平面上的一个点，Zaxis 依次拾取基点和法向轴上一点，View 使用当前视图平面）；两块精确半体替换源实体（一步撤销）；平面未能把实体切成两个正体积半体时会给出提示，图形保持不变。",
+  "draw.kind.slice.hint": "选中一个精确闭合实体后定义切割平面：默认拾取三个平面点，也可在第一个点之前输入 XY、YZ、ZX、Zaxis、View、Object 或 Surface 选项（XY/YZ/ZX/View 拾取平面上的一个点，Zaxis 依次拾取基点和法向轴上一点，View 使用当前视图平面，Object 拾取一个平面二维对象——圆、圆弧、椭圆或平面多段线，Surface 拾取精确实体的一个平面面）；两块精确半体替换源实体（一步撤销）；平面未能把实体切成两个正体积半体时会给出提示，图形保持不变。",
   "draw.kind.thicken": "加厚",
   "draw.kind.thicken.hint": "把选中的一个平面片体沿外法向按 `thickenDistance` 偏移成闭合实体；仅支持单壳、单平面、单外环且全为直线段的片体，源片体被新实体替换。",
   "draw.kind.presspull": "推/拉",
@@ -11542,6 +11542,8 @@
   "tool.prompt.slice.second_point": "拾取切割平面的第二个点",
   "tool.prompt.slice.third_point": "拾取切割平面的第三个点",
   "tool.prompt.slice.ready": "切割平面已定义，按 Enter 把实体剖切成两块",
+  "tool.prompt.slice.pick_object": "拾取定义切割平面的平面二维对象（圆、圆弧、椭圆或平面多段线）",
+  "tool.prompt.slice.pick_surface": "拾取精确实体的一个平面面作为切割平面",
   "status.tool_parameter.interfere_create": "创建干涉实体",
   "status.tool_parameter.interfere_create.hint": "开启时，INTERFERE 为每个重叠对创建一个精确交集实体（每次最多四个精确对）；关闭时只报告干涉。默认为关。"
 }

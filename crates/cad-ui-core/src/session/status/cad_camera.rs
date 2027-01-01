@@ -248,8 +248,8 @@ pub struct CadTool {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hatch_pick: Option<CadHatchPick>,
     /// The live `SLICE` cutting-plane option (`"xy"`, `"yz"`, `"zx"`,
-    /// `"zaxis"` or `"view"`), or absent for the default `3points` and every
-    /// other tool. Omitted from the wire when no non-default plane option is
+    /// `"zaxis"`, `"view"`, `"object"` or `"surface"`), or absent for the
+    /// default `3points` and every other tool. Omitted from the wire when no non-default plane option is
     /// active, so a default SLICE capture keeps its Round 58 status shape.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slice_plane: Option<String>,

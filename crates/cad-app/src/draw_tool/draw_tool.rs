@@ -70,7 +70,8 @@ pub struct DrawTool {
     /// The active `SLICE` cutting-plane option (`3points` by default for every
     /// kind). Chosen through [`Self::set_slice_plane`] before the first plane
     /// point; it fixes the capture arity (`3points` 3, `Zaxis` 2, the
-    /// axis-aligned and `View` planes 1) and the intent the capture produces.
+    /// axis-aligned and `View` planes 1, `Object`/`Surface` one entity pick)
+    /// and the intent the capture produces.
     slice_plane: SlicePlane,
 }
 
@@ -126,11 +127,12 @@ impl DrawTool {
     }
 
     /// Choose one `SLICE` cutting-plane option on a capture that has not taken
-    /// a plane point yet.
+    /// a plane point or entity pick yet.
     ///
     /// Capture-state only: no document write, no transaction. The named
-    /// refusals are `slice.option` (not a SLICE capture, or a point already
-    /// captured) and `slice.option_unsupported` (`Object`/`Surface`).
+    /// refusals are `slice.option` (not a SLICE capture, or a point/pick
+    /// already captured); every official option is accepted, including
+    /// `Object`/`Surface`, which switch the pending step to one entity pick.
     pub fn set_slice_plane(&mut self, plane: SlicePlane) -> CadResult<()> {
         if self.kind != DrawToolKind::Slice {
             return Err(CadError::InvalidInput(format!(
@@ -138,17 +140,10 @@ impl DrawTool {
                 self.kind.key()
             )));
         }
-        if !plane.is_supported_capture() {
-            return Err(CadError::Unsupported(format!(
-                "slice.option_unsupported: the SLICE {} option is not implemented; the cutting \
-                 plane can be defined by 3points, xy, yz, zx, zaxis or view",
-                plane.key()
-            )));
-        }
-        if !self.points.is_empty() {
+        if !self.points.is_empty() || !self.picks.is_empty() {
             return Err(CadError::InvalidInput(
-                "slice.option: choose the cutting-plane option before the first plane point; \
-                 press Esc and restart SLICE to change it"
+                "slice.option: choose the cutting-plane option before the first plane point or \
+                 pick; press Esc and restart SLICE to change it"
                     .into(),
             ));
         }
@@ -446,10 +441,15 @@ impl DrawTool {
             ready: self.is_ready(),
             // The live parameter-selected plan, or `None` for the static arity.
             // A non-default SLICE plane option is a capture-owned arity too
-            // (`XY`/`YZ`/`ZX`/`View` 1, `Zaxis` 2); the default `3points`
-            // keeps `None` so its preview shape is unchanged.
+            // (`XY`/`YZ`/`ZX`/`View` 1, `Zaxis` 2, `Object`/`Surface` one
+            // entity pick); the default `3points` keeps `None` so its preview
+            // shape is unchanged.
             point_target: if self.kind == DrawToolKind::Slice && !self.slice_plane.is_default() {
-                Some(self.slice_plane.point_count())
+                Some(if self.slice_plane.takes_pick() {
+                    1
+                } else {
+                    self.slice_plane.point_count()
+                })
             } else {
                 self.point_target
             },

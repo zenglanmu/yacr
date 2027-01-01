@@ -391,6 +391,28 @@ impl HostController {
                     crate::CommandPayload::Points(plane_points.to_vec()),
                 )
             }
+            // SLICE Object/Surface: re-resolve the picked reference against the
+            // current document into `(origin, normal)` and canonicalise it into
+            // the same three plane points the command already consumes. The
+            // picked entity may have been erased or replaced between the pick
+            // and the confirm, so the refusal happens here against the live
+            // document, never trusting capture-time state.
+            DrawIntent::SlicePick { plane, pick } => {
+                let drawing = self.drawing().ok_or_else(|| {
+                    CadError::InvalidInput(
+                        "slice.pick_no_document: no document is open to resolve the picked \
+                         cutting-plane object"
+                            .into(),
+                    )
+                })?;
+                let (origin, normal) =
+                    crate::slice_plane_pick_frame(&drawing, self.document_id, plane, &pick)?;
+                let plane_points = crate::slice_plane_pick_points(plane, origin, normal)?;
+                (
+                    crate::CommandId::Extended(crate::ExtendedCommandId::Slice),
+                    crate::CommandPayload::Points(plane_points.to_vec()),
+                )
+            }
             // ARRAYRECT/ARRAYPOLAR: the selection snapshot travels as the refs;
             // the row/column/item parameters and the fill angle are the session
             // typed channel the command layer reads, so they never ride the

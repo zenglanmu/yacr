@@ -84,7 +84,7 @@ fn interfere(app: &mut Application, session: &mut SessionState) -> CadResult<Com
     )
 }
 
-fn slice(
+pub(super) fn slice(
     app: &mut Application,
     session: &mut SessionState,
     points: Vec<Point3>,
@@ -97,7 +97,7 @@ fn slice(
     )
 }
 
-fn solid_count(app: &Application) -> usize {
+pub(super) fn solid_count(app: &Application) -> usize {
     // The shared `exact_body` fixture uses the generic `AcDbEntity` type key,
     // while the commands write `AcDb3dSolid`; count the solid Body3d semantics
     // so both the sources and the created bodies are seen.
@@ -110,7 +110,7 @@ fn solid_count(app: &Application) -> usize {
         .count()
 }
 
-fn stored_entity(app: &Application, id: ObjectId) -> Option<DbEntity> {
+pub(super) fn stored_entity(app: &Application, id: ObjectId) -> Option<DbEntity> {
     app.workspace.documents[&DocumentId(1)]
         .drawing
         .entities()
@@ -121,7 +121,7 @@ fn stored_entity(app: &Application, id: ObjectId) -> Option<DbEntity> {
 // ---- the SLICE fake modeler ------------------------------------------------
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum SliceAnswer {
+pub(super) enum SliceAnswer {
     Split,
     Empty,
 }
@@ -207,7 +207,7 @@ impl SolidModeler for SliceModeler {
     }
 }
 
-fn with_slice_modeler(app: &mut Application, answer: SliceAnswer) {
+pub(super) fn with_slice_modeler(app: &mut Application, answer: SliceAnswer) {
     app.set_solid_modeler(Some(Arc::new(SliceModeler { answer })));
 }
 

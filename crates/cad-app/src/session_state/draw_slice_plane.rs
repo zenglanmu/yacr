@@ -1,8 +1,9 @@
 //! The `SLICE` cutting-plane option on the active capture (`draw.slice`).
 //!
 //! This is capture state, never document state: choosing `XY`/`YZ`/`ZX`/`Zaxis`/
-//! `View` changes how many plane points the capture takes and how the confirmed
-//! intent describes its plane. No transaction, no revision, no history.
+//! `View` changes how many plane points the capture takes, and `Object`/
+//! `Surface` switch the pending step to one entity pick; the confirmed intent
+//! describes its plane accordingly. No transaction, no revision, no history.
 //!
 //! The option lives on the capture (not in the session `ToolParameter` store),
 //! so it is dropped with the capture on cancel/confirm and never persists to
@@ -16,10 +17,12 @@ use crate::draw_tool::SlicePlane;
 impl SessionState {
     /// Choose one `SLICE` cutting-plane option on the live capture.
     ///
-    /// Refusals are named and leave the capture untouched:
-    /// `slice.option` (no SLICE capture is active, or a plane point was already
-    /// captured) and `slice.option_unsupported` (`Object`/`Surface`, which this
-    /// build recognises but does not implement).
+    /// Refusals are named and leave the capture untouched: `slice.option` (no
+    /// SLICE capture is active, or a plane point/entity pick was already
+    /// captured). Every official option — `3points`, `XY`, `YZ`, `ZX`, `Zaxis`,
+    /// `View`, `Object`, `Surface` — is accepted here; the picked-plane
+    /// geometry is validated by the host at pick and confirm time
+    /// (`slice.object_*` / `slice.surface_*`).
     pub fn apply_slice_plane_option(&mut self, plane: SlicePlane) -> CadResult<()> {
         let kind = self.draw_kind();
         if kind != Some(DrawToolKind::Slice) {
@@ -49,13 +52,15 @@ impl SessionState {
     /// The live capture's non-default `SLICE` cutting-plane option, or `None`
     /// (no SLICE capture, the default `3points`, or any other tool).
     ///
-    /// Only the supported plane options can be stored, so this is either the
-    /// default or one of `xy`/`yz`/`zx`/`zaxis`/`view`.
+    /// This is the default or one of `xy`/`yz`/`zx`/`zaxis`/`view`/`object`/
+    /// `surface`; `object`/`surface` stay projected before and after their one
+    /// entity pick, so the chrome can name the picked-plane step and the ready
+    /// copy.
     pub fn draw_slice_plane(&self) -> Option<SlicePlane> {
         match &self.tool {
             ToolState::Drawing(capture) if capture.tool.kind() == DrawToolKind::Slice => {
                 let plane = capture.tool.slice_plane();
-                (!plane.is_default() && plane.is_supported_capture()).then_some(plane)
+                (!plane.is_default()).then_some(plane)
             }
             _ => None,
         }

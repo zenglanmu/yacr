@@ -74,8 +74,8 @@ impl CadSession {
     }
 
     /// Choose one `SLICE` cutting-plane option on the active capture
-    /// (`3points`/`xy`/`yz`/`zx`/`zaxis`/`view`; `object`/`surface` refuse by
-    /// name). Capture state only: no document write, no transaction.
+    /// (`3points`/`xy`/`yz`/`zx`/`zaxis`/`view`/`object`/`surface`). Capture
+    /// state only: no document write, no transaction.
     pub fn apply_slice_plane_option(&self, plane: cad_app::SlicePlane) -> Result<(), String> {
         let mut controller = self.core.controller.borrow_mut();
         controller

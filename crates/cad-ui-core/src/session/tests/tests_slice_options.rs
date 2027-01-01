@@ -3,8 +3,9 @@
 //! The option is capture state on the live `draw.slice` tool: it changes the
 //! live arity (one point for `XY`/`YZ`/`ZX`/`View`, two for `Zaxis`), is
 //! projected as the additive `cad_status.tool.slicePlane` field only for a
-//! non-default option, and every refusal is named (`slice.option`,
-//! `slice.option_unsupported`). The default `3points` capture is unchanged.
+//! non-default option, and every refusal is named (`slice.option`).
+//! `Object`/`Surface` switch the capture to one entity pick and project their
+//! keys too; the default `3points` capture is unchanged.
 
 use super::super::*;
 use super::test_support::*;
@@ -147,16 +148,30 @@ fn slice_plane_option_refusals_are_named_and_leave_the_tool_untouched() {
     assert_eq!(tool.slice_plane, None);
     assert_eq!(tool.points, 1);
 
-    // Object/Surface are recognised but unsupported: no mode/arity change.
-    for plane in [cad_app::SlicePlane::Object, cad_app::SlicePlane::Surface] {
+    // Object/Surface are accepted: the option is projected, the capture waits
+    // for one entity pick, and a typed free point cannot stand in for it.
+    for (plane, key) in [
+        (cad_app::SlicePlane::Object, "object"),
+        (cad_app::SlicePlane::Surface, "surface"),
+    ] {
         let session = fresh_session();
         session.command("SLICE").expect("SLICE");
-        let error = session
+        session
             .apply_slice_plane_option(plane)
-            .expect_err("unsupported option");
-        assert!(error.contains("slice.option_unsupported"), "{error}");
+            .unwrap_or_else(|error| panic!("{key}: {error}"));
         let tool = session.snapshot(None, None, 0).tool.expect("tool");
-        assert_eq!(tool.slice_plane, None);
-        assert_eq!(tool.points, 0);
+        assert_eq!(tool.slice_plane.as_deref(), Some(key), "{key}");
+        assert_eq!(tool.points, 0, "{key}");
+        assert!(!tool.ready, "{key}");
+        let error = session
+            .capture_tool_point(0.0, 0.0, 5.0, false)
+            .expect_err("a picked plane takes an entity pick, not a typed point");
+        assert!(
+            error.contains("captures entity picks, not free points"),
+            "{key}: {error}"
+        );
+        let tool = session.snapshot(None, None, 0).tool.expect("tool");
+        assert_eq!(tool.slice_plane.as_deref(), Some(key), "{key}");
+        assert_eq!(tool.points, 0, "{key}");
     }
 }

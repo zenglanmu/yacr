@@ -30,8 +30,8 @@ import { DYN_DECIMAL_SOURCE as DECIMAL } from '../cad/dyn-field.ts';
 /**
  * Every keyword the active tool prompt accepts on the option lane: LINE's
  * Close/Undo, HATCH pick-points Undo, and SLICE's cutting-plane options
- * (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`, plus the recognised but
- * unsupported `Object`/`Surface`, which the host refuses by name).
+ * (`3points`/`XY`/`YZ`/`ZX`/`Zaxis`/`View`/`Object`/`Surface`). Whether the
+ * live capture accepts a keyword at this step is the host's answer.
  */
 export type ToolInputOption =
   | 'close'
@@ -147,8 +147,8 @@ export function toolInputFor(
   }
   // SLICE's cutting-plane prompt accepts the official plane options as typed
   // keywords. The host owns whether the option is valid at this step: a choice
-  // after the first plane point, a non-SLICE capture and `Object`/`Surface`
-  // all come back as named refusals instead of being reinterpreted here.
+  // after the first plane point/pick or a non-SLICE capture comes back as the
+  // named `slice.option` refusal instead of being reinterpreted here.
   if (tool.key === 'draw.slice') {
     // A bare `3` is the official `3points` alias only before the first plane
     // point; after a point it must stay ordinary numeric input (direct

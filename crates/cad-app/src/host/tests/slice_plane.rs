@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::{CommandId, CommandPayload, DrawIntent, ExtendedCommandId, SlicePlane};
+use cad_domain::{DocumentId, EntityId, InstancePath, Revision, SelectionRef, SubElementId};
 
 fn pt(x: f64, y: f64, z: f64) -> Point3 {
     Point3 { x, y, z }
@@ -193,4 +194,134 @@ fn slice_option_degenerate_planes_refuse_before_a_command_exists() {
         error.to_string().contains("slice.view_unavailable"),
         "{error}"
     );
+}
+
+fn pick(entity: u128) -> SelectionRef {
+    SelectionRef {
+        document: DocumentId(1),
+        entity: EntityId(entity),
+        instance: InstancePath::default(),
+        sub_element: None,
+    }
+}
+
+fn face_pick(entity: u128, key: &str) -> SelectionRef {
+    let mut reference = pick(entity);
+    reference.sub_element = Some(SubElementId {
+        source_key: key.into(),
+        topology_revision: Revision(0),
+    });
+    reference
+}
+
+#[test]
+fn slice_pick_object_intents_resolve_the_demo_circle_and_polyline_planes() {
+    // The demo document's entity 5 is a CIRCLE at (2000, 1500, 0) with a +Z
+    // normal; entity 6 is an open POLYLINE whose vertices all lie in z = 0.
+    // Both resolve to the z = 0 plane through the object's own origin and
+    // canonicalise into the existing three-point SLICE payload.
+    let controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    for (entity, origin) in [
+        (5u128, pt(2000.0, 1500.0, 0.0)),
+        (6u128, pt(500.0, 500.0, 0.0)),
+    ] {
+        let command = controller
+            .command_for_draw_intent(
+                DrawIntent::SlicePick {
+                    plane: SlicePlane::Object,
+                    pick: pick(entity),
+                },
+                &[],
+            )
+            .unwrap_or_else(|error| panic!("entity {entity}: {error}"));
+        let points = payload_points(command);
+        assert!(close(points[0], origin), "entity {entity}: {points:?}");
+        assert!(
+            close(normal(&points), pt(0.0, 0.0, 1.0)),
+            "entity {entity}: the circle/polyline plane normal is +Z"
+        );
+    }
+}
+
+#[test]
+fn slice_pick_intents_refuse_bad_picks_by_name_before_a_command_exists() {
+    let controller = HostController::with_demo_document([800.0, 600.0]).unwrap();
+    let foreign = SelectionRef {
+        document: DocumentId(2),
+        ..pick(5)
+    };
+    let block = SelectionRef {
+        instance: InstancePath(vec![EntityId(1)]),
+        ..pick(5)
+    };
+    let cases: [(DrawIntent, &str); 8] = [
+        (
+            // Entity 1 is a LINE: one straight line defines no plane.
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Object,
+                pick: pick(1),
+            },
+            "slice.object_no_plane",
+        ),
+        (
+            // An Object pick must be the whole object, not a face sub-element.
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Object,
+                pick: face_pick(5, "brep:face:0/1"),
+            },
+            "slice.object_selection",
+        ),
+        (
+            // Surface requires a face sub-element; a whole circle is not one.
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Surface,
+                pick: pick(5),
+            },
+            "slice.surface_no_face",
+        ),
+        (
+            // A brep:face key on a non-body entity is not a B-rep face.
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Surface,
+                pick: face_pick(5, "brep:face:0/1"),
+            },
+            "slice.surface_not_face",
+        ),
+        (
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Object,
+                pick: pick(999),
+            },
+            "slice.pick_missing",
+        ),
+        (
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Object,
+                pick: foreign,
+            },
+            "slice.pick_foreign_document",
+        ),
+        (
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Object,
+                pick: block,
+            },
+            "slice.pick_not_addressable",
+        ),
+        (
+            // The picked-plane resolver only accepts Object/Surface.
+            DrawIntent::SlicePick {
+                plane: SlicePlane::Xy,
+                pick: pick(5),
+            },
+            "slice.plane",
+        ),
+    ];
+    for (intent, code) in cases {
+        let error = match controller.command_for_draw_intent(intent, &[]) {
+            Ok(_) => panic!("{code}: a bad pick must not produce a command"),
+            Err(error) => error,
+        };
+        assert!(error.to_string().contains(code), "{code}: {error}");
+    }
 }

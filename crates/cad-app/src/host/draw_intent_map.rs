@@ -188,6 +188,7 @@ fn intent_group(intent: &DrawIntent) -> IntentGroup {
         | Pie { .. }
         | Slice { .. }
         | SlicePlane { .. }
+        | SlicePick { .. }
         | ArrayRect
         | ArrayPolar { .. }
         | Hatch

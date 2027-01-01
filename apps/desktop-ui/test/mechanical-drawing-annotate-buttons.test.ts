@@ -345,6 +345,6 @@ test('the Help Center first occurrences move to the Drawing tab action rows', as
   }
   assert.equal(typeof en['drawing.item.weld_symbol.hint'], 'string', 'the weld hint key already exists');
   assert.equal(typeof zh['drawing.item.weld_symbol.hint'], 'string', 'the weld hint key already exists');
-  assert.equal(Object.keys(en).length, 11545, 'the catalog key count is unchanged');
-  assert.equal(Object.keys(zh).length, 11545, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(en).length, 11547, 'the catalog key count is unchanged');
+  assert.equal(Object.keys(zh).length, 11547, 'the catalog key count is unchanged');
 });

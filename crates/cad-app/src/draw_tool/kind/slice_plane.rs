@@ -14,20 +14,24 @@
 //! * `View` — one captured point on a plane parallel to the current viewport's
 //!   view plane (the normal is the camera's forward direction, resolved by the
 //!   host when the intent becomes a command).
+//! * `Object` — one picked whole planar 2D object (a CIRCLE, ARC, ELLIPSE or
+//!   planar POLYLINE); the host resolves its supporting plane from the picked
+//!   geometry (`slice.object_*` refusals).
+//! * `Surface` — one picked planar B-rep face sub-element
+//!   (`brep:face:<shell>/<face>`) of an exact body; the host resolves the face
+//!   plane (`slice.surface_*` refusals).
 //!
-//! `Object` and `Surface` are recognised official options that this build does
-//! **not** implement; they are modelled explicitly and refused by name
-//! (`slice.option_unsupported`) before any capture state changes.
-//!
-//! Every supported option is canonicalised into the same three plane points the
-//! Round 58 command already consumes, so the half-space box + exact `Intersect`
+//! `Object`/`Surface` take one entity pick instead of free points. Every
+//! supported option is canonicalised into the same three plane points the
+//! Round 58 command already consumes (the picked-plane options through
+//! [`slice_plane_pick_points`]), so the half-space box + exact `Intersect`
 //! split, the `slice.*` refusals, attributes, transaction and undo/redo are the
 //! existing implementation, never a second path.
 
 use cad_domain::{CadError, CadResult, Point3};
 
 /// One `SLICE` cutting-plane selection: the official option keywords, including
-/// the two recognised-but-unsupported non-plane options.
+/// the two options defined by a picked planar object/face instead of points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlicePlane {
     /// The default three free points.
@@ -42,9 +46,9 @@ pub enum SlicePlane {
     ZAxis,
     /// A plane parallel to the current view plane through one point.
     View,
-    /// Recognised official option; not implemented (`slice.option_unsupported`).
+    /// One picked planar 2D object defines the cutting plane.
     Object,
-    /// Recognised official option; not implemented (`slice.option_unsupported`).
+    /// One picked planar B-rep face defines the cutting plane.
     Surface,
 }
 
@@ -93,7 +97,8 @@ impl SlicePlane {
 
     /// How many free points the capture takes for this option.
     ///
-    /// `Object`/`Surface` take no points: they are refused when selected.
+    /// `Object`/`Surface` take no free points: they take one entity pick
+    /// ([`Self::takes_pick`]) instead.
     pub fn point_count(self) -> usize {
         match self {
             SlicePlane::ThreePoints => 3,
@@ -103,14 +108,15 @@ impl SlicePlane {
         }
     }
 
+    /// Whether the option is defined by one picked entity (a planar object or
+    /// a planar face) instead of free plane points.
+    pub fn takes_pick(self) -> bool {
+        matches!(self, SlicePlane::Object | SlicePlane::Surface)
+    }
+
     /// Whether this is the historical default (`3points`).
     pub fn is_default(self) -> bool {
         self == SlicePlane::ThreePoints
-    }
-
-    /// Whether this build implements the option's capture and construction.
-    pub fn is_supported_capture(self) -> bool {
-        !matches!(self, SlicePlane::Object | SlicePlane::Surface)
     }
 }
 
@@ -186,8 +192,8 @@ fn plane_basis(normal: Point3) -> CadResult<(Point3, Point3)> {
     Ok((u, cross(normal, u)))
 }
 
-/// Canonicalise one supported `SLICE` plane option into the three plane points
-/// the Round 58 command consumes.
+/// Canonicalise one point-defined `SLICE` plane option into the three plane
+/// points the Round 58 command consumes.
 ///
 /// `points` are the captured points in capture order (`plane.point_count()`
 /// of them); `view_forward` is the current viewport camera's forward direction
@@ -201,18 +207,20 @@ fn plane_basis(normal: Point3) -> CadResult<(Point3, Point3)> {
 /// * `View` → `normalize(view_forward)`.
 ///
 /// `ThreePoints` returns the captured points unchanged after the same
-/// non-collinearity check the command applies. Every refusal is named
-/// (`slice.plane`, `slice.plane_degenerate`, `slice.view_unavailable`,
-/// `slice.option_unsupported`).
+/// non-collinearity check the command applies. The picked-plane options
+/// (`Object`/`Surface`) take no points and are refused here by `slice.plane`;
+/// they go through [`slice_plane_pick_points`] with the plane resolved from
+/// the picked geometry. Every refusal is named (`slice.plane`,
+/// `slice.plane_degenerate`, `slice.view_unavailable`).
 pub fn slice_plane_points(
     plane: SlicePlane,
     points: &[Point3],
     view_forward: Option<Point3>,
 ) -> CadResult<[Point3; 3]> {
-    if !plane.is_supported_capture() {
-        return Err(CadError::Unsupported(format!(
-            "slice.option_unsupported: the SLICE {} option is not implemented; the cutting plane \
-             can be defined by 3points, xy, yz, zx, zaxis or view",
+    if plane.takes_pick() {
+        return Err(CadError::InvalidInput(format!(
+            "slice.plane: the {} cutting plane is defined by a picked planar object, not by free \
+             points; pick the object (and use slice_plane_pick_points with its resolved plane)",
             plane.key()
         )));
     }
@@ -282,9 +290,46 @@ pub fn slice_plane_points(
         }
         // `ThreePoints` returned above; `Object`/`Surface` were refused above.
         SlicePlane::ThreePoints | SlicePlane::Object | SlicePlane::Surface => {
-            unreachable!("only the supported plane constructions reach the normal selection")
+            unreachable!("only the point-defined plane constructions reach the normal selection")
         }
     };
     let (u, w) = plane_basis(normal)?;
     Ok([first, add(first, u), add(first, w)])
+}
+
+/// Canonicalise a plane resolved from a picked `Object`/`Surface` into the same
+/// three plane points the Round 58 command consumes.
+///
+/// `origin` is a point on the plane and `normal` its direction as resolved by
+/// [`crate::slice_plane_pick_frame`]. The first returned point is the origin;
+/// the second and third are `origin + u` and `origin + w` for an orthonormal
+/// in-plane basis, so `cross(points[1] − points[0], points[2] − points[0])`
+/// has the resolved normal's direction. Refusals: `slice.plane` when the option
+/// is not `Object`/`Surface`; `slice.plane_degenerate` for a non-finite origin
+/// or an unusable normal.
+pub fn slice_plane_pick_points(
+    plane: SlicePlane,
+    origin: Point3,
+    normal: Point3,
+) -> CadResult<[Point3; 3]> {
+    if !plane.takes_pick() {
+        return Err(CadError::InvalidInput(format!(
+            "slice.plane: the {} cutting plane is defined by captured points, not by a picked \
+             object",
+            plane.key()
+        )));
+    }
+    if !finite(origin) || !finite(normal) {
+        return Err(CadError::InvalidInput(
+            "slice.plane_degenerate: the picked cutting-plane origin and normal must be finite"
+                .into(),
+        ));
+    }
+    let normal = normalized(normal).ok_or_else(|| {
+        CadError::InvalidInput(
+            "slice.plane_degenerate: the picked object has no usable plane normal".into(),
+        )
+    })?;
+    let (u, w) = plane_basis(normal)?;
+    Ok([origin, add(origin, u), add(origin, w)])
 }

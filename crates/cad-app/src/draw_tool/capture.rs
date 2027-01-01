@@ -43,6 +43,22 @@ impl DrawTool {
         if self.kind.has_mixed_first_step() && self.point_target.is_none() {
             return self.mixed_capture_plan();
         }
+        // A SLICE `Object`/`Surface` capture takes one entity pick instead of
+        // free plane points. The pick stores its click point in `points` too,
+        // so the plan is complete when that point (and the resolved ref) exists;
+        // before the pick the pending step is Pick.
+        if self.kind == DrawToolKind::Slice && self.slice_plane.takes_pick() {
+            return CapturePlan {
+                step: if self.points.is_empty() {
+                    CaptureStep::Pick
+                } else {
+                    CaptureStep::Point
+                },
+                points: 1,
+                picks: 1,
+                open_ended: false,
+            };
+        }
         let arity = self.capture_arity();
         CapturePlan {
             step: if self.points.len() < self.kind.picked_step_count() {
@@ -260,7 +276,9 @@ impl DrawTool {
             return self.push_window_vertex(point);
         }
         let plan = self.capture_plan();
-        let captures_picks = self.kind.picked_step_count() > 0 || self.kind.has_mixed_first_step();
+        let captures_picks = self.kind.picked_step_count() > 0
+            || self.kind.has_mixed_first_step()
+            || (self.kind == DrawToolKind::Slice && self.slice_plane.takes_pick());
         // Only a kind that captures entity picks reports the "ready" reason: for a
         // free-point-only kind the honest refusal for a click past its complement
         // is the exact-arity one from [`Self::push_point_checked`] ("already has
