@@ -149,7 +149,7 @@ fn with_minor(bytes: &[u8], minor: u64) -> Vec<u8> {
 
 #[test]
 fn a_dimension_with_jog_or_breaks_is_minor_one_hundred_twenty_seven() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 128);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 130);
     for decoration in ["jog", "breaks"] {
         let bytes = write_bytes(&dimension_snapshot(decoration));
         assert_eq!(

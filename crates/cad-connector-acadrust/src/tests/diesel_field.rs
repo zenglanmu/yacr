@@ -385,6 +385,7 @@ fn child(evaluator: &str, code: &str, display: &str) -> FieldChild {
         evaluation_option: 63,
         display: display.into(),
         children: Vec::new(),
+        object_refs: Vec::new(),
     }
 }
 
@@ -397,6 +398,8 @@ fn nested_diesel_child_fields_evaluate_through_the_shared_path() {
         in_table: false,
         cell: None,
         nested: &nested,
+        object_refs: &[],
+        tables: None,
     };
     let outcome = evaluate_field_code_with_context(
         "\\AcExpr (%<\\_FldIdx 0>%+1)",
@@ -412,6 +415,7 @@ fn nested_diesel_child_fields_evaluate_through_the_shared_path() {
         JD,
         &FieldEvalSource::default(),
         false,
+        None,
         None,
         1,
     );

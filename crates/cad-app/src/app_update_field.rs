@@ -57,10 +57,16 @@
 //! formula cell contributes its full-precision result, a plain numeric cell its
 //! parsed number (see the `formula` helper). A circular or unresolvable reference keeps
 //! every affected cell's cached text and is reported
-//! `updatefield.not_evaluated`; cross-table `table(%<\_ObjIdx n>%)` references
-//! are outside the modeled subset because a `FieldRow` carries no object
-//! handles. The table has no separate refresh entry point: the recomputation
-//! happens in this same single transaction.
+//! `updatefield.not_evaluated`. Cross-table `table(%<\_ObjIdx n>%)` references
+//! are supported through the field's resolved `object_refs` (target TABLE
+//! entities) and the drawing-wide table engine below: the target table's plain
+//! numeric cells and its formula cells are read recursively through the same
+//! bounded evaluator (with a per-`(table, row, column)` cycle guard), in a
+//! TEXT/MTEXT/ATTDEF/ATTRIB/TABLE-cell row or a nested operand field; a
+//! missing/non-TABLE/out-of-grid target or an absent object reference is
+//! `updatefield.not_evaluated` and keeps the cache. The table has no separate
+//! refresh entry point: the recomputation happens in this same single
+//! transaction.
 //!
 //! Undo restores the entity rows through the ordinary drawing patches. The
 //! field rows stay as the host metadata (template + field definitions); a stale
@@ -73,7 +79,7 @@ use crate::app_drawing::next_transaction_id;
 use crate::app_reports_ext::diagnostic;
 use cad_connector_acadrust::field_eval::{
     evaluate_field_child_tree, evaluate_field_code_with_context, julian_from_unix_seconds,
-    AcExprCell, AcExprContext, FieldEvalOutcome, FieldEvalSource,
+    AcExprCell, AcExprContext, AcExprTableSource, FieldEvalOutcome, FieldEvalSource,
 };
 use cad_db::{DbEntity, DrawingDatabase, TableKind};
 use cad_domain::{AttributeValue, FieldChild, FieldHostKind, FieldRow, SemanticGeometry};
@@ -248,7 +254,8 @@ fn evaluate_field_at(
     metadata: &cad_db::DocumentMetadata,
     now_julian: f64,
     source: &FieldEvalSource<'_>,
-    table: Option<&formula::TableFormulas<'_, '_>>,
+    engine: &formula::TableFormulas<'_, '_>,
+    host_table: Option<EntityId>,
     outcomes: &mut [Option<FieldEvalOutcome>],
     visiting: &mut [bool],
 ) -> FieldEvalOutcome {
@@ -265,8 +272,9 @@ fn evaluate_field_at(
     }
     let field = &row.fields[index];
     let outcome = if field.evaluator.starts_with("AcExpr") {
-        let resolver = table
-            .map(|scope| |column: usize, row_index: usize| scope.cell_value(column, row_index));
+        let resolver = host_table.map(|table| {
+            move |column: usize, row_index: usize| engine.cell_value(table, column, row_index)
+        });
         let cell = resolver
             .as_ref()
             .map(|f| f as &dyn Fn(usize, usize) -> AcExprCell);
@@ -277,9 +285,11 @@ fn evaluate_field_at(
             let context = AcExprContext {
                 children: &[],
                 self_index: None,
-                in_table: table.is_some(),
+                in_table: host_table.is_some(),
                 cell,
                 nested: &field.children,
+                object_refs: &field.object_refs,
+                tables: Some(engine as &dyn AcExprTableSource),
             };
             evaluate_field_code_with_context(&field.code, metadata, now_julian, source, &context)
         } else {
@@ -293,7 +303,8 @@ fn evaluate_field_at(
                     continue;
                 }
                 let value = evaluate_field_at(
-                    other, row, metadata, now_julian, source, table, outcomes, visiting,
+                    other, row, metadata, now_julian, source, engine, host_table, outcomes,
+                    visiting,
                 );
                 children.push(match value {
                     FieldEvalOutcome::Evaluated(text) => Some(text),
@@ -303,9 +314,11 @@ fn evaluate_field_at(
             let context = AcExprContext {
                 children: &children,
                 self_index: Some(index),
-                in_table: table.is_some(),
+                in_table: host_table.is_some(),
                 cell,
                 nested: &[],
+                object_refs: &field.object_refs,
+                tables: Some(engine as &dyn AcExprTableSource),
             };
             evaluate_field_code_with_context(&field.code, metadata, now_julian, source, &context)
         }
@@ -333,7 +346,8 @@ fn evaluate_row(
     metadata: &cad_db::DocumentMetadata,
     now_julian: f64,
     source: &FieldEvalSource<'_>,
-    table: Option<&formula::TableFormulas<'_, '_>>,
+    engine: &formula::TableFormulas<'_, '_>,
+    host_table: Option<EntityId>,
 ) -> RowEval {
     let Some(row) = row.reconcile_with_text(current_text) else {
         return RowEval::Stale(
@@ -358,7 +372,8 @@ fn evaluate_row(
             metadata,
             now_julian,
             source,
-            table,
+            engine,
+            host_table,
             &mut outcomes,
             &mut visiting,
         ) {
@@ -368,8 +383,10 @@ fn evaluate_row(
                     // operands (the same bounded evaluation the formula used),
                     // so the row persisted beside the new text carries current
                     // child caches. A failed operand keeps its imported cache.
-                    let resolver = table.map(|scope| {
-                        |column: usize, row_index: usize| scope.cell_value(column, row_index)
+                    let resolver = host_table.map(|table| {
+                        move |column: usize, row_index: usize| {
+                            engine.cell_value(table, column, row_index)
+                        }
                     });
                     let cell = resolver
                         .as_ref()
@@ -383,8 +400,9 @@ fn evaluate_row(
                                 metadata,
                                 now_julian,
                                 source,
-                                table.is_some(),
+                                host_table.is_some(),
                                 cell,
+                                Some(engine as &dyn AcExprTableSource),
                                 1,
                             )
                             .0
@@ -525,6 +543,10 @@ pub(crate) fn update_fields(
         document_annotation_scale: annotation_scale.as_deref(),
     };
     let now_julian = current_julian();
+    // One drawing-wide table engine per run: it resolves a host table's own
+    // formula cells and any cross-table `table(%<\_ObjIdx n>%)` operand, with
+    // one memo and one (table, row, column) visiting set shared by all hosts.
+    let engine = formula::TableFormulas::new(drawing.as_ref(), &metadata, now_julian, &source);
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
     let mut field_hosts = 0usize;
     let mut plans: Vec<UpdatePlan> = Vec::new();
@@ -539,7 +561,8 @@ pub(crate) fn update_fields(
                 };
                 field_hosts += 1;
                 let host = row.host;
-                let outcome = evaluate_row(row, text, &metadata, now_julian, &source, None);
+                let outcome =
+                    evaluate_row(row, text, &metadata, now_julian, &source, &engine, None);
                 if let Some((new_text, new_row)) =
                     report_row_outcome(&mut diagnostics, *id, host, outcome)
                 {
@@ -564,6 +587,7 @@ pub(crate) fn update_fields(
                     &metadata,
                     now_julian,
                     &source,
+                    &engine,
                     None,
                 );
                 if let Some((new_text, new_row)) =
@@ -587,8 +611,6 @@ pub(crate) fn update_fields(
                 for (position, row) in rows {
                     cell_rows.insert(position, row);
                 }
-                let formulas =
-                    formula::TableFormulas::new(table, &cell_rows, &metadata, now_julian, &source);
                 let mut changes: Vec<(usize, usize, String)> = Vec::new();
                 let mut new_rows: Vec<FieldRow> = Vec::new();
                 for (&(row_index, column_index), row) in &cell_rows {
@@ -602,7 +624,8 @@ pub(crate) fn update_fields(
                         &metadata,
                         now_julian,
                         &source,
-                        Some(&formulas),
+                        &engine,
+                        Some(*id),
                     );
                     if let Some((new_text, new_row)) =
                         report_row_outcome(&mut diagnostics, *id, host, outcome)
@@ -636,8 +659,15 @@ pub(crate) fn update_fields(
                         continue;
                     };
                     let host = row.host;
-                    let outcome =
-                        evaluate_row(&row, &attribute.value, &metadata, now_julian, &source, None);
+                    let outcome = evaluate_row(
+                        &row,
+                        &attribute.value,
+                        &metadata,
+                        now_julian,
+                        &source,
+                        &engine,
+                        None,
+                    );
                     if let Some((new_text, new_row)) =
                         report_row_outcome(&mut diagnostics, *id, host, outcome)
                     {

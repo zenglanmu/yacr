@@ -293,6 +293,7 @@ mod feature_history_loft_closed_gate;
 mod feature_history_opening_gate;
 mod feature_history_sweep_settings_gate;
 mod field_nested_children_gate;
+mod field_object_refs_gate;
 mod georeference_gate;
 mod global_parameters_gate;
 mod keynote_library_gate;

@@ -100,6 +100,7 @@ fn leaf(
         evaluation_option,
         display: display.into(),
         children: Vec::new(),
+        object_refs: Vec::new(),
     }
 }
 
@@ -129,8 +130,10 @@ fn nested_fields(display: &str) -> Vec<FieldSpan> {
                     leaf("AcVar", "\\AcVar Author", "fmt-author", 32, "6"),
                     leaf("AcVar", "\\AcVar Subject", "fmt-subject", 62, ""),
                 ],
+                object_refs: Vec::new(),
             },
         ],
+        object_refs: Vec::new(),
     }]
 }
 
@@ -895,6 +898,7 @@ fn unexpressible_nested_shapes_keep_static_text_and_name_their_diagnostic() {
             evaluation_option: 63,
             display: "1".into(),
             children: vec![deep],
+            object_refs: Vec::new(),
         };
     }
     let mut row = valid_nested_row(host);

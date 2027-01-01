@@ -131,6 +131,8 @@ impl FieldRow {
             if field.code.is_empty() {
                 return Err(format!("field.row: field {position} has an empty code"));
             }
+            validate_object_refs(&field.object_refs)
+                .map_err(|error| format!("field.row: field {position}: {error}"))?;
             if field.start > field.end {
                 return Err(format!(
                     "field.row: field {position} has start {} after end {}",
@@ -239,6 +241,7 @@ impl FieldRow {
                 evaluation_option: source.evaluation_option,
                 display: value.clone(),
                 children: children.get(position)?.clone(),
+                object_refs: source.object_refs.clone(),
             });
         }
         out.push_str(literals.get(indices.len())?);
@@ -325,6 +328,7 @@ impl FieldRow {
                 evaluation_option: source.evaluation_option,
                 display,
                 children: source.children.clone(),
+                object_refs: source.object_refs.clone(),
             })
             .collect();
         let row = FieldRow {
@@ -358,6 +362,12 @@ impl FieldRow {
                 object.insert("display".into(), Value::String(field.display.clone()));
                 if !field.children.is_empty() {
                     object.insert("children".into(), children_to_json(&field.children));
+                }
+                if !field.object_refs.is_empty() {
+                    object.insert(
+                        "object_refs".into(),
+                        object_refs_to_json(&field.object_refs),
+                    );
                 }
                 Value::Object(object)
             })
@@ -502,6 +512,7 @@ impl FieldRow {
                 "evaluation_option",
                 "display",
                 "children",
+                "object_refs",
             ];
             for key in field.keys() {
                 if !field_allowed.contains(&key.as_str()) {
@@ -530,6 +541,8 @@ impl FieldRow {
             let mut nested_total = 0usize;
             let children = decode_field_children(field.get("children"), 1, &mut nested_total)
                 .map_err(|error| format!("field.row: field {position}: {error}"))?;
+            let object_refs = decode_object_refs(field.get("object_refs"))
+                .map_err(|error| format!("field.row: field {position}: {error}"))?;
             let evaluation_option = field
                 .get("evaluation_option")
                 .and_then(Value::as_i64)
@@ -546,6 +559,7 @@ impl FieldRow {
                 evaluation_option,
                 display: get_string("display")?,
                 children,
+                object_refs,
             });
         }
         let row = FieldRow {
@@ -578,6 +592,12 @@ fn children_to_json(children: &[FieldChild]) -> serde_json::Value {
                 object.insert("display".into(), Value::String(child.display.clone()));
                 if !child.children.is_empty() {
                     object.insert("children".into(), children_to_json(&child.children));
+                }
+                if !child.object_refs.is_empty() {
+                    object.insert(
+                        "object_refs".into(),
+                        object_refs_to_json(&child.object_refs),
+                    );
                 }
                 Value::Object(object)
             })
@@ -626,6 +646,7 @@ fn decode_field_children(
             "evaluation_option",
             "display",
             "children",
+            "object_refs",
         ];
         for key in child.keys() {
             if !allowed.contains(&key.as_str()) {
@@ -646,6 +667,8 @@ fn decode_field_children(
             .ok_or_else(|| format!("nested child {position} has no i32 evaluation_option"))?;
         let grandchildren = decode_field_children(child.get("children"), depth + 1, total)
             .map_err(|error| format!("nested child {position}: {error}"))?;
+        let object_refs = decode_object_refs(child.get("object_refs"))
+            .map_err(|error| format!("nested child {position}: {error}"))?;
         children.push(FieldChild {
             evaluator: get_string("evaluator")?,
             code: get_string("code")?,
@@ -653,6 +676,7 @@ fn decode_field_children(
             evaluation_option,
             display: get_string("display")?,
             children: grandchildren,
+            object_refs,
         });
     }
     Ok(children)
@@ -689,6 +713,9 @@ fn validate_field_children(
                 "field.row: nested child {position} at depth {depth} has an empty code"
             ));
         }
+        validate_object_refs(&child.object_refs).map_err(|error| {
+            format!("field.row: nested child {position} at depth {depth}: {error}")
+        })?;
         validate_field_children(&child.children, depth + 1, total)?;
     }
     Ok(())
@@ -712,6 +739,7 @@ mod tests {
                 evaluation_option: 32,
                 display: text.into(),
                 children: Vec::new(),
+                object_refs: Vec::new(),
             }],
         )
         .expect("row")
@@ -725,6 +753,7 @@ mod tests {
             evaluation_option: 63,
             display: display.into(),
             children: Vec::new(),
+            object_refs: Vec::new(),
         }
     }
 
@@ -745,6 +774,7 @@ mod tests {
                     leaf("AcVar", "\\AcVar Title", "2"),
                     leaf("AcVar", "\\AcVar Author", "3"),
                 ],
+                object_refs: Vec::new(),
             }],
         )
         .expect("nested row")
@@ -776,6 +806,7 @@ mod tests {
                 evaluation_option: 63,
                 display: "C:\\tmp".into(),
                 children: Vec::new(),
+                object_refs: Vec::new(),
             }],
         )
         .expect("row");
@@ -888,6 +919,7 @@ mod tests {
                 evaluation_option: 63,
                 display: "1".into(),
                 children: vec![child],
+                object_refs: Vec::new(),
             };
         }
         let deep = FieldRow::from_parts(
@@ -903,6 +935,7 @@ mod tests {
                 evaluation_option: 63,
                 display: "1".into(),
                 children: vec![child],
+                object_refs: Vec::new(),
             }],
         );
         let error = deep.expect_err("too deep");
@@ -923,6 +956,7 @@ mod tests {
                 children: (0..MAX_FIELDS_PER_HOST)
                     .map(|_| leaf("AcVar", "\\AcVar Title", "1"))
                     .collect(),
+                object_refs: Vec::new(),
             }],
         );
         let error = wide.expect_err("too wide");

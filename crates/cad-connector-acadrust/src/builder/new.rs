@@ -75,6 +75,8 @@ impl<'a> ImporterBuilder<'a> {
             field_tally: crate::fields_static::FieldStaticTally::default(),
             pending_field_rows: HashMap::new(),
             pending_cell_field_rows: HashMap::new(),
+            deferred_field_rows: Vec::new(),
+            field_object_ref_issues: Vec::new(),
         }
     }
 
@@ -130,6 +132,11 @@ impl<'a> ImporterBuilder<'a> {
             Some(self.entity_total_expected()),
         ));
         self.read_entities()?;
+        // Cross-table AcExpr object references resolve once every source
+        // handle has an imported entity id (blocks are read before model/paper
+        // entities, so the walk above completes `entity_by_handle` and
+        // `block_member_ids`).
+        self.flush_field_rows();
         // Layouts are read before entities; resolve each content viewport's
         // `AcDbViewport` frame link now that every source handle has an id.
         self.link_layout_viewport_frames()?;
@@ -182,6 +189,7 @@ impl<'a> ImporterBuilder<'a> {
             v.sort_by(|a, b| a.type_key.cmp(&b.type_key));
             v
         };
+        self.report_field_object_ref_issues();
         self.report_field_static();
         let mut diagnostics = std::mem::take(&mut self.diagnostics);
         let constraint_rows =

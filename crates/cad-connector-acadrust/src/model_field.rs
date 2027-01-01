@@ -1,3 +1,11 @@
+/// The result of modeling one host's field row: the row plus the
+/// `%<\_ObjIdx N>%` references whose target entity ids are resolved after every
+/// source entity has an imported id.
+pub(crate) struct ModeledFieldRow {
+    pub(crate) row: cad_domain::FieldRow,
+    pub(crate) pending: crate::field_eval::PendingFieldObjectRefs,
+}
+
 impl<'a> ImporterBuilder<'a> {
     /// Build one field row from a host's single `_text` container.
     ///
@@ -20,7 +28,7 @@ impl<'a> ImporterBuilder<'a> {
         container: acadrust::Handle,
         mtext: bool,
         cached_text: &str,
-    ) -> Result<cad_domain::FieldRow, String> {
+    ) -> Result<ModeledFieldRow, String> {
         let definition = doc
             .fields
             .get(&container)
@@ -54,7 +62,8 @@ impl<'a> ImporterBuilder<'a> {
         }
         let mut fields = Vec::with_capacity(kids.len());
         let mut nested_total = kids.len();
-        for child in &kids {
+        let mut pending = crate::field_eval::PendingFieldObjectRefs::default();
+        for (position, child) in kids.iter().enumerate() {
             if child.evaluator == "_text" {
                 return Err("nested _text field containers are not modeled".to_string());
             }
@@ -64,7 +73,16 @@ impl<'a> ImporterBuilder<'a> {
             };
             let display = cached_field_value(doc, child.handle)
                 .ok_or_else(|| "a child field has no cached display value".to_string())?;
-            let children = Self::nested_field_children(doc, child.handle, 1, &mut nested_total)?;
+            let mut path = vec![position];
+            Self::collect_object_refs(doc, child, &path, &mut pending);
+            let children = Self::nested_field_children(
+                doc,
+                child.handle,
+                1,
+                &mut nested_total,
+                &mut path,
+                &mut pending,
+            )?;
             fields.push(cad_domain::FieldSpan {
                 start: 0,
                 end: 0,
@@ -74,6 +92,7 @@ impl<'a> ImporterBuilder<'a> {
                 evaluation_option: stored.evaluation_option,
                 display,
                 children,
+                object_refs: Vec::new(),
             });
         }
         // The entity id is filled in by the caller once the host is pushed; a
@@ -87,7 +106,56 @@ impl<'a> ImporterBuilder<'a> {
         if !row.validate_against_text(cached_text) {
             return Err("cached display text does not match the field template".to_string());
         }
-        Ok(row)
+        Ok(ModeledFieldRow { row, pending })
+    }
+
+    /// Record the `%<\_ObjIdx N>%` references of one `AcExpr` field whose
+    /// `table(...)` operand names a `TABLE` of the source document. The handle
+    /// is resolved to its imported entity id once every entity has an id;
+    /// anything else (a missing referenced-object entry, a non-`TABLE` target,
+    /// a handle with no source entity) is an issue, never a guessed table.
+    fn collect_object_refs(
+        doc: &acadrust::CadDocument,
+        definition: &acadrust::document::FieldDef,
+        path: &[usize],
+        pending: &mut crate::field_eval::PendingFieldObjectRefs,
+    ) {
+        if definition.evaluator != "AcExpr" {
+            return;
+        }
+        for index in crate::field_eval::table_object_indices(&definition.code) {
+            if index >= cad_domain::MAX_FIELD_OBJECT_REFS {
+                pending.issues.push(format!(
+                    "an AcExpr table reference names %<\\_ObjIdx {index}>%, outside the \
+                     {}-entry object-reference cap",
+                    cad_domain::MAX_FIELD_OBJECT_REFS
+                ));
+                continue;
+            }
+            let Some(handle) = definition.objects.get(index) else {
+                pending.issues.push(format!(
+                    "an AcExpr table reference names %<\\_ObjIdx {index}>% but the FIELD's \
+                     referenced-object list has only {} entry(ies)",
+                    definition.objects.len()
+                ));
+                continue;
+            };
+            match doc.get_entity(*handle) {
+                Some(acadrust::EntityType::Table(_)) => {
+                    pending.entries.push((path.to_vec(), index, handle.value()));
+                }
+                Some(_) => pending.issues.push(format!(
+                    "the object 0x{:X} named by %<\\_ObjIdx {index}>% in an AcExpr table \
+                     reference is not a TABLE",
+                    handle.value()
+                )),
+                None => pending.issues.push(format!(
+                    "the object 0x{:X} named by %<\\_ObjIdx {index}>% in an AcExpr table \
+                     reference does not resolve to a source entity",
+                    handle.value()
+                )),
+            }
+        }
     }
 
     /// Recursively model the nested child fields of one field object (an
@@ -106,6 +174,8 @@ impl<'a> ImporterBuilder<'a> {
         parent: acadrust::Handle,
         depth: usize,
         total: &mut usize,
+        path: &mut Vec<usize>,
+        pending: &mut crate::field_eval::PendingFieldObjectRefs,
     ) -> Result<Vec<cad_domain::FieldChild>, String> {
         if depth > cad_domain::MAX_FIELD_NESTING_DEPTH {
             return Err(format!(
@@ -132,7 +202,7 @@ impl<'a> ImporterBuilder<'a> {
             );
         }
         let mut children = Vec::with_capacity(child_handles.len());
-        for handle in &child_handles {
+        for (position, handle) in child_handles.iter().enumerate() {
             *total = total.saturating_add(1);
             if *total > cad_domain::MAX_FIELDS_PER_HOST {
                 return Err(format!(
@@ -156,7 +226,11 @@ impl<'a> ImporterBuilder<'a> {
             };
             let display = cached_field_value(doc, *handle)
                 .ok_or_else(|| "a nested child field has no cached display value".to_string())?;
-            let grandchildren = Self::nested_field_children(doc, *handle, depth + 1, total)?;
+            path.push(position);
+            Self::collect_object_refs(doc, child, path, pending);
+            let grandchildren =
+                Self::nested_field_children(doc, *handle, depth + 1, total, path, pending)?;
+            path.pop();
             children.push(cad_domain::FieldChild {
                 evaluator: child.evaluator.clone(),
                 code: child.code.clone(),
@@ -164,6 +238,7 @@ impl<'a> ImporterBuilder<'a> {
                 evaluation_option: stored.evaluation_option,
                 display,
                 children: grandchildren,
+                object_refs: Vec::new(),
             });
         }
         Ok(children)
@@ -223,13 +298,15 @@ impl<'a> ImporterBuilder<'a> {
                 kind == "MTEXT",
                 cached_text,
             ) {
-                Ok(row) => {
+                Ok(modeled) => {
+                    let ModeledFieldRow { row, pending } = modeled;
                     let row = if kind == "ATTDEF" {
                         row.with_host(cad_domain::FieldHostKind::AttributeDefinition)
                     } else {
                         row
                     };
-                    self.pending_field_rows.insert(handle.value(), row);
+                    self.pending_field_rows
+                        .insert(handle.value(), (row, pending));
                     self.field_tally
                         .record_modeled(kind, handle, &entry.handles);
                     modeled = true;
@@ -412,7 +489,8 @@ impl<'a> ImporterBuilder<'a> {
                 continue;
             }
             match Self::model_field_row(self.acad, cell.handle, false, &cell.text) {
-                Ok(row) => {
+                Ok(modeled) => {
+                    let ModeledFieldRow { row, pending } = modeled;
                     let row = row.with_host(cad_domain::FieldHostKind::TableCell {
                         row: cell.row,
                         column: cell.column,
@@ -420,7 +498,7 @@ impl<'a> ImporterBuilder<'a> {
                     self.pending_cell_field_rows
                         .entry(table.common.handle.value())
                         .or_default()
-                        .push(row);
+                        .push((row, pending));
                     let mut stack = vec![cell.handle];
                     while let Some(handle) = stack.pop() {
                         if modeled_tree.insert(handle.value()) {
@@ -504,5 +582,93 @@ impl<'a> ImporterBuilder<'a> {
         }
         let tally = std::mem::take(&mut self.field_tally);
         tally.emit(&mut self.diagnostics);
+    }
+
+    /// Install one modeled field row: a row with no pending object reference
+    /// goes straight into the database; one with a reference waits for
+    /// [`Self::flush_field_rows`], because a target entity id is only known
+    /// once every source entity has been pushed. Drafting issues are collected
+    /// for the one `import.field_object_ref_unsupported` report.
+    pub(crate) fn install_field_row(
+        &mut self,
+        row: cad_domain::FieldRow,
+        pending: crate::field_eval::PendingFieldObjectRefs,
+    ) {
+        self.field_object_ref_issues
+            .extend(pending.issues.iter().cloned());
+        if pending.entries.is_empty() {
+            self.builder.push_field_row(row);
+        } else {
+            self.deferred_field_rows.push((row, pending));
+        }
+    }
+
+    /// Resolve every deferred field row's `%<\_ObjIdx N>%` references now that
+    /// every source entity has an imported id. A table that is a block member
+    /// is not addressable; a handle that was not imported is named; either way
+    /// the marker stays without an object reference, so evaluation reports
+    /// `NotEvaluated` instead of addressing a guessed table.
+    pub(crate) fn flush_field_rows(&mut self) {
+        let block_members: BTreeSet<cad_domain::EntityId> = self
+            .block_member_ids
+            .values()
+            .flat_map(|members| members.values().copied())
+            .collect();
+        let deferred = std::mem::take(&mut self.deferred_field_rows);
+        for (mut row, pending) in deferred {
+            let mut resolved: Vec<(Vec<usize>, usize, cad_domain::EntityId)> = Vec::new();
+            for (path, index, handle) in &pending.entries {
+                match self.entity_by_handle.get(handle).copied() {
+                    Some(target) if block_members.contains(&target) => {
+                        self.field_object_ref_issues.push(format!(
+                            "the TABLE 0x{handle:X} named by %<\\_ObjIdx {index}>% is a block \
+                             member; only a model/paper-space TABLE is addressable"
+                        ));
+                    }
+                    Some(target) => resolved.push((path.clone(), *index, target)),
+                    None => {
+                        self.field_object_ref_issues.push(format!(
+                            "the TABLE 0x{handle:X} named by %<\\_ObjIdx {index}>% was not \
+                             imported as an entity"
+                        ));
+                    }
+                }
+            }
+            crate::field_eval::apply_object_refs(&mut row, &resolved);
+            if row.validate_structure().is_ok() {
+                self.builder.push_field_row(row);
+            }
+        }
+    }
+
+    /// Emit the one aggregated `import.field_object_ref_unsupported` diagnostic
+    /// for object references the import could not resolve to an imported
+    /// model/paper-space `TABLE`.
+    pub(crate) fn report_field_object_ref_issues(&mut self) {
+        if self.field_object_ref_issues.is_empty() {
+            return;
+        }
+        let issues = std::mem::take(&mut self.field_object_ref_issues);
+        let mut unique: Vec<String> = Vec::new();
+        for issue in &issues {
+            if !unique.contains(issue) {
+                unique.push(issue.clone());
+            }
+        }
+        let total = issues.len();
+        let mut samples: Vec<String> = unique.iter().take(6).cloned().collect();
+        if unique.len() > 6 {
+            samples.push(format!("… (+{} more)", unique.len() - 6));
+        }
+        self.diagnostics.push(Diagnostic {
+            object: None,
+            code: "import.field_object_ref_unsupported".into(),
+            message: format!(
+                "{total} field object reference issue(s) in AcExpr table(...) operands; the \
+                 referenced object is left without an imported TABLE reference and UPDATEFIELD \
+                 reports it as not evaluated (cached text kept): {}",
+                samples.join("; ")
+            ),
+        });
     }
 }

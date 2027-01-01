@@ -101,7 +101,7 @@ fn color_scheme_rows() -> Vec<Value> {
 
 #[test]
 fn a_document_with_a_color_scheme_is_minor_one_hundred_four() {
-    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 128);
+    assert_eq!(cad_domain::ymodel::FORMAT_MINOR, 130);
     let rows = color_scheme_rows();
     let bytes = write_bytes(&snapshot(rows.clone()));
     assert_eq!(manifest(&bytes)["format"]["minor"], 104);

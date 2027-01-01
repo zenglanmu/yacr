@@ -22,9 +22,11 @@
 //!
 //! Upstream 0.7.0's AcExpr grammar has **no** string literals, comparison
 //! operators or string concatenation; they are reported as invalid instead of
-//! being invented here. `table(%<\_ObjIdx n>%).evaluate(...)` object
-//! references, `AcObjProp` values and `AcExpr` versioned evaluators are also
-//! outside this bounded subset.
+//! being invented here. `table(%<\_ObjIdx n>%).evaluate(...)` / `.A1` object
+//! references ARE supported in a bounded form: `n` resolves through the
+//! formula field's imported object references ([`cad_domain::FieldObjectRef`])
+//! and the target `TABLE`'s cells are read through the caller's
+//! `AcExprTableSource`; a raw `%<\_ObjId N>%` handle stays outside this subset.
 //!
 //! Product boundaries (never a fabricated value or a written `####`):
 //!
@@ -49,8 +51,9 @@
 //!   formatter is used verbatim.
 
 use cad_db::DocumentMetadata;
-use cad_domain::FieldChild;
+use cad_domain::{FieldChild, FieldObjectRef};
 
+use super::field_table_ref::AcExprTableSource;
 use super::{FieldEvalOutcome, FieldEvalSource};
 
 /// How one referenced table cell contributes to an `AcExpr` formula.
@@ -88,6 +91,13 @@ pub struct AcExprContext<'a> {
     /// evaluator, bounded to 8 levels — instead of the flat `children` slots.
     /// Empty for a formula whose row has no modeled nested children.
     pub nested: &'a [FieldChild],
+    /// The formula field's resolved `%<\_ObjIdx N>%` object references (target
+    /// `TABLE` entities for a cross-table reference); a marker without one is
+    /// unresolved, never guessed.
+    pub object_refs: &'a [FieldObjectRef],
+    /// Resolves `table(%<\_ObjIdx n>%)` operands to the target TABLE's cells;
+    /// `None` outside the database path, where `table(...)` is unresolved.
+    pub tables: Option<&'a dyn AcExprTableSource>,
 }
 
 impl<'a> AcExprContext<'a> {
@@ -99,6 +109,8 @@ impl<'a> AcExprContext<'a> {
             in_table: false,
             cell: None,
             nested: &[],
+            object_refs: &[],
+            tables: None,
         }
     }
 }
@@ -170,6 +182,7 @@ pub(super) fn evaluate_ac_expr_at(
         depth,
         used_cells: false,
         host_cells: context.in_table,
+        table_scope: None,
     };
     let value = parser.parse_all().map_err(AcExprFailure::from)?;
     let number = value.real();
@@ -326,7 +339,7 @@ impl Num {
     }
 }
 
-enum ExprError {
+pub(super) enum ExprError {
     Invalid(String),
     Unresolved(String),
 }
@@ -340,7 +353,7 @@ impl From<ExprError> for AcExprFailure {
     }
 }
 
-type ExprResult = Result<Num, ExprError>;
+pub(super) type ExprResult = Result<Num, ExprError>;
 
 enum CellNum {
     Num(Num),
@@ -519,16 +532,19 @@ fn mtext_plain(s: &str) -> String {
     out
 }
 
-struct ExprParser<'a, 's> {
+pub(super) struct ExprParser<'a, 's> {
     metadata: &'a DocumentMetadata,
     now_julian: f64,
     source: &'a FieldEvalSource<'s>,
-    ctx: &'a AcExprContext<'a>,
-    s: &'a [u8],
-    i: usize,
+    pub(super) ctx: &'a AcExprContext<'a>,
+    pub(super) s: &'a [u8],
+    pub(super) i: usize,
     depth: u8,
-    used_cells: bool,
-    host_cells: bool,
+    pub(super) used_cells: bool,
+    pub(super) host_cells: bool,
+    /// `Some(n)` inside `table(%<\_ObjIdx n>%).…`: A1 cell references read the
+    /// table named by object-reference `n` instead of the host table.
+    pub(super) table_scope: Option<usize>,
 }
 
 impl ExprParser<'_, '_> {
@@ -549,13 +565,13 @@ impl ExprParser<'_, '_> {
         self.s.get(self.i).copied()
     }
 
-    fn skip_ws(&mut self) {
+    pub(super) fn skip_ws(&mut self) {
         while self.peek() == Some(b' ') {
             self.i += 1;
         }
     }
 
-    fn eat(&mut self, c: u8) -> bool {
+    pub(super) fn eat(&mut self, c: u8) -> bool {
         self.skip_ws();
         let hit = self.peek() == Some(c);
         if hit {
@@ -564,7 +580,7 @@ impl ExprParser<'_, '_> {
         hit
     }
 
-    fn parse_expr(&mut self) -> ExprResult {
+    pub(super) fn parse_expr(&mut self) -> ExprResult {
         let mut v = self.parse_term()?;
         loop {
             if self.eat(b'+') {
@@ -684,7 +700,7 @@ impl ExprParser<'_, '_> {
         }
     }
 
-    fn parse_name(&mut self) -> ExprResult {
+    pub(super) fn parse_name(&mut self) -> ExprResult {
         let start = self.i;
         while matches!(self.peek(), Some(b) if b.is_ascii_alphabetic()) {
             self.i += 1;
@@ -695,13 +711,7 @@ impl ExprParser<'_, '_> {
         if self.peek() == Some(b'(') {
             self.i += 1;
             if name == "table" {
-                // `table(%<\_ObjIdx n>%).evaluate(...)` needs object handles a
-                // FieldRow does not carry: unresolved, never a guessed table.
-                return Err(ExprError::Unresolved(
-                    "the AcExpr table(...) cross-table object reference is outside the modeled \
-                     subset (a field row carries no object handles)"
-                        .into(),
-                ));
+                return self.parse_table_ref();
             }
             let vals = self.parse_args()?;
             if !self.eat(b')') {
@@ -709,7 +719,11 @@ impl ExprParser<'_, '_> {
                     "function '{name}' is missing its closing ')'"
                 )));
             }
-            return apply_func(&name, &vals, self.ctx.in_table);
+            return apply_func(
+                &name,
+                &vals,
+                self.ctx.in_table || self.table_scope.is_some(),
+            );
         }
         if name == "pi" {
             return Ok(Num::Real(std::f64::consts::PI));
@@ -735,6 +749,21 @@ impl ExprParser<'_, '_> {
     }
 
     fn cell(&mut self, col: usize, row: usize) -> Result<CellNum, ExprError> {
+        if let Some(object_index) = self.table_scope {
+            let Some(tables) = self.ctx.tables else {
+                return Err(ExprError::Unresolved(format!(
+                    "cell reference {} needs a table object-reference resolver for \
+                     %<\\_ObjIdx {object_index}>%, and this context provides none",
+                    cell_label(col, row)
+                )));
+            };
+            return match tables.table_cell(self.ctx.object_refs, object_index, col, row) {
+                Ok(AcExprCell::Number(v)) => Ok(CellNum::Num(Num::Real(v))),
+                Ok(AcExprCell::Blank) => Ok(CellNum::Blank),
+                Ok(AcExprCell::Unresolved(reason)) => Ok(CellNum::Unknown(reason)),
+                Err(reason) => Err(ExprError::Unresolved(reason)),
+            };
+        }
         if !self.ctx.in_table {
             return Err(ExprError::Unresolved(format!(
                 "cell reference {} needs a host table; this formula is not in a table cell",
@@ -827,6 +856,7 @@ impl ExprParser<'_, '_> {
                     self.source,
                     self.ctx.in_table,
                     self.ctx.cell,
+                    self.ctx.tables,
                     self.depth + 1,
                 );
                 return match outcome {
@@ -880,6 +910,8 @@ impl ExprParser<'_, '_> {
             in_table: self.ctx.in_table,
             cell: self.ctx.cell,
             nested: &[],
+            object_refs: self.ctx.object_refs,
+            tables: self.ctx.tables,
         };
         match super::evaluate_field_code_inner(
             inner,

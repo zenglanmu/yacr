@@ -23,7 +23,10 @@
 //!   `count`, `min`, `max` and `product`. The caller supplies the row's
 //!   evaluated child values and an optional table cell resolver through
 //!   [`AcExprContext`]; without them a cell reference is `NotEvaluated` and a
-//!   table-only function is `Unsupported`. The upstream grammar has no string
+//!   table-only function is `Unsupported`. A `table(%<\_ObjIdx n>%)` operand
+//!   resolves through `AcExprContext::object_refs` and the supplied
+//!   `AcExprTableSource` (the target TABLE's cells, recursively); without
+//!   them it is a named unresolved source. The upstream grammar has no string
 //!   literals, comparisons or concatenation, so none are invented here.
 //! * `AcDiesel` — acadrust 0.7.0's private DIESEL macro language, reimplemented
 //!   in the `diesel` module with the same tokenisation, macro set and output
@@ -63,8 +66,15 @@ use cad_domain::FieldChild;
 mod diesel;
 #[path = "field_expr.rs"]
 mod field_expr;
+#[path = "field_table_ref.rs"]
+mod field_table_ref;
 
 pub use field_expr::{evaluate_ac_expr, AcExprCell, AcExprContext, AcExprFailure, AcExprValue};
+pub(crate) use field_table_ref::PendingFieldObjectRefs;
+pub use field_table_ref::{
+    apply_object_refs, is_formula_cell_row, object_index_markers, object_ref_target,
+    table_object_indices, AcExprTableSource, FieldTableEngine,
+};
 
 /// The result of evaluating one field code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -274,6 +284,7 @@ pub fn evaluate_field_child_tree(
     source: &FieldEvalSource<'_>,
     in_table: bool,
     cell: Option<&dyn Fn(usize, usize) -> AcExprCell>,
+    tables: Option<&dyn AcExprTableSource>,
     level: u8,
 ) -> (FieldChild, FieldEvalOutcome) {
     if level > MAX_NESTED_FIELD_EVAL_DEPTH {
@@ -298,6 +309,7 @@ pub fn evaluate_field_child_tree(
             source,
             in_table,
             cell,
+            tables,
             level + 1,
         );
         match &outcome {
@@ -322,6 +334,8 @@ pub fn evaluate_field_child_tree(
             in_table,
             cell,
             nested: &[],
+            object_refs: &child.object_refs,
+            tables,
         };
         evaluate_field_code_inner(&child.code, metadata, now_julian, source, &context, level)
     } else {

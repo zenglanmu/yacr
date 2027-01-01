@@ -22,6 +22,7 @@ mod design_center_insert;
 mod diesel_field;
 mod dimension;
 mod dxf;
+mod field_cross_table;
 mod field_expr;
 mod field_nested;
 mod field_nested_export;

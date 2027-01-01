@@ -1012,7 +1012,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
   内联字段码递归（深度 8）、仅表格单元格的 A1 引用/范围/`sum`/`average`/`mean`/`count`/`min`/`max`/`product`；上游 AcExpr 没有字符串/比较/连接/`sin`/`cos`/`if`/`log`
   → 仍具名 unsupported；格式图依赖图纸头（`%lu6` 等）具名拒绝；`UPDATEFIELD` 所有 host 走同一求值；TABLE 公式按依赖递归（不受顺序影响），环/非公式引用 →
   `updatefield.not_evaluated` 保留缓存；非有限/除零/`sqrt` 负 → `updatefield.unsupported`；一条事务/一步撤销。导入侧嵌套子字段不建模（`\_FldIdx` 仅对已建模扁平 FieldRow 的槽位）；
-  跨表引用（`table(%<\_ObjIdx n>%)`）不支持。修复表格公式行/列键序 bug（host 行 map 以 `(row,column)` 索引，A1 引用按 `(column,row)` 解析）。
+  跨表引用（`table(%<\_ObjIdx n>%)`）当时不支持（**R61 起有界支持**：导入解析 `object_refs`、`UPDATEFIELD` 递归读取目标 TABLE 普通/公式单元格，见 Round 61）。修复表格公式行/列键序 bug（host 行 map 以 `(row,column)` 索引，A1 引用按 `(column,row)` 解析）。
 - **页面设置往返（PlotSettings）**：导出把布局自有 `PlotSettingsRecord` 写入 `LAYOUT` 内嵌 `AcDbPlotSettings`（纸张名/宽高、边距、paper units、rotation、plot type、
   自定义 scale 分子分母、设备名、打印样式表名、页面设置名）；命名页面设置库经 `ACAD_PLOTSETTINGS` 字典 + 独立 `PLOTSETTINGS` 对象往返（导入 `DocumentPageSetups`）；
   默认文档不写不报、字节不变；未匹配 LAYOUT/命名库行不可写按 `export.plot_settings_not_written`/`export.page_setup_not_written` 报告；fit/标准 scale、偏移/居中、窗口、
@@ -1055,7 +1055,7 @@ Unsupported 语义。**0.6.9 → 0.7.0 的差异**单列在表后的「0.7.0 增
 - **嵌套 AcExpr 子字段（minor 125）**：`FieldSpan.children: Vec<FieldChild>`（evaluator/code/format/evaluation_option/display/children），`tables/fields.json` 字段对象可选 `children`
   （非空才写；旧扁平行 72/120 字节不变）；限制深度 ≤16、每行条目 ≤64（超限具名拒绝）；导入 `model_field_row` 按 FIELD `child_fields` 列表递归建模（不再判 malformed/static）；
   `field_eval::evaluate_field_child_tree` 递归求值（深度 ≤8，成功刷新子字段缓存）；`%<\_FldIdx N>%` 优先取建模嵌套子字段（递归），无则沿用扁平槽位；`UPDATEFIELD` 在所有 host 生效；
-  跨表 `table(%<\_ObjIdx n>%).evaluate(...)` 仍具名 `NotEvaluated`（行不带对象句柄）；导出侧在 **R59** 补上嵌套 `children` 的 FIELD 子字段树写出（见下）。
+  跨表 `table(%<\_ObjIdx n>%).evaluate(...)` 当时仍具名 `NotEvaluated`（行不带对象句柄；**R61 起有界支持**，行带 `object_refs`，见 Round 61）；导出侧在 **R59** 补上嵌套 `children` 的 FIELD 子字段树写出（见下）。
 - **关联式径向/直径/弧长/折弯标注（minor 124）**：`DimensionAssociativity { source, anchor }`（`center_radius`/`center_radius_angles`/`center_radius_chord`），
   `DimensionGeometry.assoc`，`cad:Dimension.assoc` 稀疏 payload（124 档+读门）；`DIMRADIUS`/`DIMDIAMETER` 实体拾取、`DIMARC` 选中 ARC、`DIMJOGGED` 选中 CIRCLE/ARC 自动建立关联；
   显式坐标形式非关联；源 CIRCLE/ARC 经 MOVE/STRETCH/GRIPSTRETCH/约束求解/参数更新改几何 → 同一事务/revision/ChangeSet 重建定义（中心/点/测量值/显示文本，保留样式/图层/文字覆盖）；
@@ -1228,6 +1228,19 @@ feature 集相交、且经过源码核对的变更：
 
 - **`SLICE` 切割平面选项（`3points` 默认不变）**：`DrawTool` 新增捕获态 `SlicePlane`（`draw_tool/kind/slice_plane.rs`），选项本身不是会话 `ToolParameter`，不持久化、不写文档；`XY`/`YZ`/`ZX` 捕获一点（该点 `Z`/`X`/`Y` 即 offset），`Zaxis` 捕获基点+轴上一点，`View` 捕获一点并用当前视口相机前向做法向，`3points` 切回默认；当前捕获点数 3/1/2/1。键入走既有 `cad_tool_option` 选项通道（`cad_tool_option` → `ToolInputRequest::SlicePlane` → `SessionState::apply_slice_plane_option` → `DrawTool::set_slice_plane`），不新增 `ARGUMENT_COMMANDS`、`ToolParameter`、命令 ID 或 `CommandPayload` 变体。`DrawTool` 产出 `DrawIntent::SlicePlane { plane, points }`，宿主 `create_intent` 规范化为 `DrawIntent::Slice` 同款三点 `CommandPayload::Points([p1,p2,p3])`，因此 R58 的半空间大盒+精确 `Intersect`、`slice.*` 拒绝、属性沿用、一条事务/一步撤销/redo 全部复用；默认 `3points` 仍产出 `DrawIntent::Slice` 原样。拒绝码：`slice.option`（非 SLICE 捕获/首点之后选项）、`slice.option_unsupported`（`Object`/`Surface` 识别但未实现）、`slice.plane_degenerate`（Zaxis 基点=轴点、非有限点）、`slice.view_unavailable`（无视口/相机或视向退化）。`cad_status.tool` 新增 additive `slicePlane`（仅非默认选项存在，默认/其它工具省略，保持旧 wire 形状）；前端 `draw.slice` 重用既有 `tool.prompt.slice.*` 提示键按选项给出 1/2 点步骤（无新 i18n 键，键数 11544）；`draw.kind.slice.hint` 更新以列出选项。仅 Linux typed tool-input lane 会消费该键入通道（Windows/macOS/Android/iOS 的 typed tool input 通道仍为既有边界，运行时 NOT VERIFIED）。**证据**：本轮仅静态门禁 + rustfmt + 已编写未运行的契约测试（见验证文档）；`cargo test`/`npm test` NOT RUN。
 
+
+### Round 61：跨表 AcExpr 字段引用（2027-01-01）
+
+> 本轮 lane `fields-cross-table`；验证记录 `docs/validation-fields-cross-table-r61.md`。合成/契约级；本轮 lane 未运行 cargo/npm（受并行轨道约束，**NOT RUN**），仅 `rustfmt` 与 python 静态门禁。
+
+- **跨表 `AcExpr` 引用（`table(%<\_ObjIdx n>%).evaluate(...)` / `table(%<\_ObjIdx n>%).A1`）有界落地**：
+  解除 R57–R60 的“跨表引用 outside modeled subset”边界（字段行/嵌套子字段带 `object_refs`；目标必须是导入的 `TABLE` 实体）。
+  - 建模/导入：`FieldSpan`/`FieldChild` 新增 `object_refs: Vec<FieldObjectRef>`（`index` = 字段 code 中 `%<\_ObjIdx N>%` 的 N，`entity` = 导入后实体 id）；connector 只对 `AcExpr` 且 `table(...)` 操作数内的句柄（`table_object_indices`）按 FIELD 的 `referenced_objects` 列表解析，且目标必须是源文档里的 `TABLE`（`model_field::collect_object_refs`）；实体 id 映射推迟到 `read_entities` 之后的 `flush_field_rows`（按 `entity_by_handle`），块成员 TABLE 不作可寻址目标；目标缺失/非 TABLE/列表越界/未导入/块成员 → 聚合诊断 `import.field_object_ref_unsupported`，标记不写入引用（求值时 `NotEvaluated`，不猜）。嵌套子字段同样建模（path `[direct, nested, …]`）。`\_ObjId N` 原始句柄仍不支持（求值 `NotEvaluated`）。
+  - 求值：新 `crates/cad-connector-acadrust/src/field_table_ref.rs`（`AcExprTableSource` trait + `FieldTableEngine`）。`FieldTableEngine` 以 `(table EntityId, row, column)` 为 memo/visiting 键跨所有表递归读取目标 TABLE 的 A1 单元格：普通单元格按上游 `cell_value` 解析（i32/f64 文本数字，其它 `Blank`），公式单元格（`%<\_FldIdx 0>%` 唯一 `AcExpr` 子字段）用同一 `AcExpr` 求值器递归（复用 R57 的算术/函数/嵌套）；A↔B 跨表环 → `Unresolved("circular cell reference")` → `updatefield.not_evaluated` 保留缓存；目标表缺失/非 TABLE/单元格越界（`B2` 超出 1×1 网格）/无 `object_refs` 记录 → 具名 `NotEvaluated`；跨表整数文本单元格经既有 `AcExprCell::Number(f64)`（与 R57 同表单元格一致），TEXT 宿主中单一跨表整数引用按 R57 的 `used_cells=false` 显示为六位小数（如 `5.000000`），TABLE 单元格宿主读宿主单元格仍按 `num_str` 显示。`parse_table_ref` 移入 `field_table_ref.rs` 并镜像上游：`table(%<\_ObjIdx n>%)` 校验目标可寻址后切到目标表作用域，支持 `.evaluate(<expr>)`（完整表达式，含目标表的范围/聚合）与 `.A1` 形式；`%<\_FldIdx N>%`/内联字段操作数沿用公式自身 `object_refs`。
+  - `UPDATEFIELD`：`app_update_field*` 改用 drawing-wide `FieldTableEngine`（一次运行一个引擎/一份 memo/visiting），在 TEXT/MTEXT/ATTDEF/ATTRIB/TABLE cell 行与嵌套子字段上支持跨表；一条事务/一步撤销；不写 `####`、不返回 0。既有同表 `TableFormulas` 行为由同一引擎取代（同表单元格语义与 R57/R58 测试保持一致）。
+  - 持久化：`tables/fields.json` 字段对象/嵌套子字段对象可选 `object_refs` 键（非空才写；严格解码：数组非空、仅 `index`/`entity` 键、`index` 严格递增且 `< 64`、`entity` 非 0、上限 64）；旧行无键字节不变；新 minor **130**（129 由并行 `viewdetail` lane 占用，合并链 128→129→130，`FORMAT_MINOR` 最终以主控合并为准）；`cad-db::DocumentSnapshot::has_field_object_refs` + `FORMAT_MINOR_FIELD_OBJECT_REFS` + `document_minor` 首选判定 + 读门 `field_object_refs_gate`（低于 130 且带 `object_refs` → `unsupported_minor`）；28 个 `*_minor` 测试的 `FORMAT_MINOR` 钉值 128→130 及 archive 描述同步。
+  - 导出：`export/field.rs` 在 FIELD 对象/嵌套子字段写 `referenced_objects`（由 `object_refs` 的目标实体经导出 `handles`/`block_members` 映射回句柄，要求连续 `0..n` 且每个 marker 有记录）；无 `object_refs` 的 `\_ObjIdx` 代码保留 R57 `export.field_referenced_objects_not_modeled` 静态回退；不连续/缺 marker/目标未写出分别具名 `export.field_object_ref_gap`/`export.field_object_ref_missing`/`export.field_object_ref_not_written`（整行静态文本、不破坏旧往返）。DXF/DWG 仅自回读（DWG 实验性）。
+  - 不改命令表/`ARGUMENT_COMMANDS`/i18n。
 
 ## Linux 宿主（2026-10-03 新增，主验收入口）
 

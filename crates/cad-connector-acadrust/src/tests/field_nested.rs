@@ -107,6 +107,7 @@ fn child(evaluator: &str, code: &str, display: &str) -> FieldChild {
         evaluation_option: 63,
         display: display.into(),
         children: Vec::new(),
+        object_refs: Vec::new(),
     }
 }
 
@@ -118,6 +119,7 @@ fn expr_child(code: &str, children: Vec<FieldChild>) -> FieldChild {
         evaluation_option: 63,
         display: String::new(),
         children,
+        object_refs: Vec::new(),
     }
 }
 
@@ -135,6 +137,8 @@ fn eval_with_nested(code: &str, nested: &[FieldChild]) -> FieldEvalOutcome {
         in_table: false,
         cell: None,
         nested,
+        object_refs: &[],
+        tables: None,
     };
     evaluate_field_code_with_context(
         code,
@@ -331,6 +335,8 @@ fn modeled_nested_children_take_precedence_over_the_flat_slots() {
         in_table: false,
         cell: None,
         nested: &nested,
+        object_refs: &[],
+        tables: None,
     };
     let outcome = evaluate_field_code_with_context(
         "\\AcExpr (%<\\_FldIdx 0>%+1)",
