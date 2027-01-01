@@ -331,6 +331,7 @@ impl CommandId {
                 | Self::SpotCoordinate
                 | Self::MakeDrawing
                 | Self::Make2D
+                | Self::FlatShot
                 | Self::DrawTitle
                 | Self::DrawDim
                 | Self::DrawModelItems

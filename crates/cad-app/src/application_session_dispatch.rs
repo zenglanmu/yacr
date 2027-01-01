@@ -46,6 +46,7 @@ impl Application {
             CommandId::SectionProps => self.section_props(session, command),
             CommandId::InterferenceCheck => self.interference_check(session, command),
             CommandId::DraftCheck => self.draft_check(session, command),
+            CommandId::FlatShot => self.flat_shot(session, command),
             CommandId::CheckSystems => self.check_systems(session, command),
             CommandId::SystemBrowser => self.system_browser(session, command),
             CommandId::MaterialTakeoff => self.material_takeoff(session, command),

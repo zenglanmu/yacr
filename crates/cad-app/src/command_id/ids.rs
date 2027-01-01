@@ -901,6 +901,10 @@ pub enum CommandId {
     InterferenceCheck,
     /// `DRAFTCHECK`: read-only draft analysis of one exact body's planar faces.
     DraftCheck,
+    /// `FLATSHOT` (Work-only): flatten the selected 3D bodies/meshes into a static 2D
+    /// block (visible + `DASHED` hidden `LINE`s) in model space using the live view
+    /// direction; see `crate::app_flatshot`.
+    FlatShot,
     /// `MEASUREGEOM`: the inquiry router; full contract in [`crate::command_id::measuregeom`].
     MeasureGeom,
     /// `REVERSE`: see [`crate::command_id::reverse`].

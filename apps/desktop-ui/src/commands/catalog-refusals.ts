@@ -1,7 +1,8 @@
-// The Wave 17-24 named-refusal catalog rows (181 names). The seven ADR-0056
+// The Wave 17-24 named-refusal catalog rows (180 names). The seven ADR-0056
 // action-recorder names moved to `catalog-recorder.ts` when they graduated,
 // and GEOGRAPHICLOCATION moved to `catalog-view-file.ts` when it graduated to
-// the bounded stored-georeference report/SET/RESET command.
+// the bounded stored-georeference report/SET/RESET command; FLATSHOT moved to
+// `catalog-extended.ts` when it graduated to the selected-3D flattening command.
 //
 // Split out of `catalog.ts` to keep every frontend file inside the
 // 1000-line code gate. Every row is display-only and resolves to a stable
@@ -123,7 +124,6 @@ export const REFUSAL_COMMAND_CATALOG: readonly CommandCatalogEntry[] = Object.fr
   { id: 'EXPRESSMENU', labelKey: 'draw.kind.expressmenu', icon: 'settings', group: 'modify' },
   { id: 'EXPRESSTOOLS', labelKey: 'draw.kind.expresstools', icon: 'settings', group: 'modify' },
   { id: 'FADEMARKUP', labelKey: 'draw.kind.fademarkup', icon: 'settings', group: 'modify' },
-  { id: 'FLATSHOT', labelKey: 'draw.kind.flatshot', icon: 'settings', group: 'modify' },
   { id: 'FREESPOT', labelKey: 'draw.kind.freespot', icon: 'settings', group: 'modify' },
   { id: 'FREEWEB', labelKey: 'draw.kind.freeweb', icon: 'settings', group: 'modify' },
   { id: 'GCCOINCIDENT', labelKey: 'draw.kind.gccoincident', icon: 'settings', group: 'modify' },

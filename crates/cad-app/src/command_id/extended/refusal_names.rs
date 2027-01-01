@@ -1,4 +1,4 @@
-//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (296 AutoCAD 2026
+//! The Wave 17-24 + Wave 27 + Wave 28 named-refusal registry (295 AutoCAD 2026
 //! names: the numbered batches less the names that graduated to real commands
 //! (`CAMERA`, `XCLIP`, `XEDGES`, `GEOGRAPHICLOCATION` (bounded stored-record
 //! report/SET/RESET in [`crate::app_geographiclocation`]), `VIEWBASE`/
@@ -16,7 +16,9 @@
 //! `DATAEXTRACTION <path.csv>` export in `cad_ui_core::session::data_extraction`,
 //! leaving `-DATAEXTRACTION` here; and `MATBROWSEROPEN`/`MATEDITOROPEN` to real
 //! read-only report commands (the chrome opens the local Materials Browser/Editor,
-//! and the host answers the same document-material report as `MATERIALS`).
+//! and the host answers the same document-material report as `MATERIALS`);
+//! `FLATSHOT` to the bounded selected-3D flattening command in
+//! [`crate::app_flatshot`].
 //!
 //! Every name in this batch describes a feature with no model or API in this
 //! build: action macros, palettes, OLE/hyperlinks, LISP, 3D lights/materials/
@@ -38,7 +40,7 @@
 
 macro_rules! refusal_names {
     ($($variant:ident => $name:literal => $reason:literal),+ $(,)?) => {
-        /// One named-refusal command (296 names: the numbered batches minus the
+        /// One named-refusal command (295 names: the numbered batches minus the
         /// names that graduated to real commands, including `GEOGRAPHICLOCATION`,
         /// `POINTCLOUDATTACH`/`-POINTCLOUDATTACH`, `MATBROWSEROPEN` and
         /// `MATEDITOROPEN`).
@@ -180,7 +182,6 @@ refusal_names! {
     Expressmenu => "EXPRESSMENU" => "expressmenu.unsupported: this build has no Express Tools menu/library loader",
     Expresstools => "EXPRESSTOOLS" => "expresstools.unsupported: this build has no Express Tools menu/library loader",
     Fademarkup => "FADEMARKUP" => "fademarkup.unsupported: this build has no collaboration markup/trace model",
-    Flatshot => "FLATSHOT" => "flatshot.unsupported: 3D solids are not modeled, so there is nothing to flatten",
     Freespot => "FREESPOT" => "freespot.unsupported: 3D light objects are not modeled",
     Freeweb => "FREEWEB" => "freeweb.unsupported: 3D light objects are not modeled",
     Gccoincident => "GCCOINCIDENT" => "gccoincident.unsupported: this build has no geometric-constraint model",
