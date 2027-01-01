@@ -1,4 +1,3 @@
-
 /// Endpoint chaining tolerance in world units (same as the creation path).
 const STITCH_TOLERANCE: f64 = 1e-6;
 /// A sweep at or below this magnitude is no arc at all (same as creation).
@@ -13,9 +12,15 @@ const PLANE_TOLERANCE: f64 = 1e-9;
 /// Called once by `apply_drawing_changes_combined` when the batch is a real
 /// write (`EntityGeometryCheck::NewWrite`). The batch is not mutated until the
 /// apply path validates it, so every refusal stays all-or-nothing.
+///
+/// `gap_tolerance` is the transient `HPGAPTOL` value mirrored from the session
+/// (`0.0` keeps the old no-bridge behaviour); a positive value lets the
+/// `LINE`/`ARC` stitcher bridge free endpoints of an associated chain within it
+/// (straight bridge segments, bulge `0`, never association sources).
 pub(crate) fn append_hatch_updates(
     database: &DrawingDatabase,
     changes: &mut Vec<(EntityId, Option<DbEntity>)>,
+    gap_tolerance: f64,
 ) {
     if changes.is_empty() {
         return;
@@ -64,7 +69,14 @@ pub(crate) fn append_hatch_updates(
             // the stored association/geometry untouched.
             continue;
         }
-        let outcome = rebuild(database, &staged, entity, hatch.as_ref(), assoc);
+        let outcome = rebuild(
+            database,
+            &staged,
+            entity,
+            hatch.as_ref(),
+            assoc,
+            gap_tolerance,
+        );
         let mut after = entity.clone();
         match outcome {
             Rebuild::Updated(rebuilt) => {
@@ -114,8 +126,9 @@ fn rebuild(
     hatch_entity: &DbEntity,
     hatch: &HatchGeometry,
     assoc: &HatchAssociativity,
+    gap_tolerance: f64,
 ) -> Rebuild {
-    match try_rebuild(database, staged, hatch_entity, hatch, assoc) {
+    match try_rebuild(database, staged, hatch_entity, hatch, assoc, gap_tolerance) {
         Some(rebuilt) if rebuilt == *hatch => Rebuild::Unchanged,
         Some(rebuilt) => Rebuild::Updated(rebuilt),
         None => Rebuild::Lost,
@@ -130,6 +143,7 @@ fn try_rebuild(
     hatch_entity: &DbEntity,
     hatch: &HatchGeometry,
     assoc: &HatchAssociativity,
+    gap_tolerance: f64,
 ) -> Option<HatchGeometry> {
     let mut prepared: Vec<PreparedPath> = Vec::with_capacity(assoc.paths().len());
     for path in assoc.paths() {
@@ -154,7 +168,7 @@ fn try_rebuild(
             if !shapes.iter().all(Shape::is_stitch_edge) {
                 return None;
             }
-            let (edge_shape, loops) = stitch_shapes(&shapes)?;
+            let (edge_shape, loops) = stitch_shapes(&shapes, gap_tolerance)?;
             if loops.len() != 1 {
                 return None;
             }
@@ -465,7 +479,7 @@ struct StitchedLoop {
 /// Stitch the `LINE`/`ARC` shapes of one path into closed loops.
 ///
 /// `edge_shape[i]` maps stitcher edge `i` back to the index in `shapes`.
-fn stitch_shapes(shapes: &[Shape]) -> Option<(Vec<usize>, Vec<StitchedLoop>)> {
+fn stitch_shapes(shapes: &[Shape], gap_tolerance: f64) -> Option<(Vec<usize>, Vec<StitchedLoop>)> {
     let mut edge_shape = Vec::new();
     let mut edges = Vec::new();
     for (index, shape) in shapes.iter().enumerate() {
@@ -484,6 +498,6 @@ fn stitch_shapes(shapes: &[Shape]) -> Option<(Vec<usize>, Vec<StitchedLoop>)> {
         edge_shape.push(index);
         edges.push(StitchEdge { start, end });
     }
-    let loops = stitch_edges(&edges)?;
+    let loops = stitch_edges(&edges, gap_tolerance)?;
     Some((edge_shape, loops))
 }

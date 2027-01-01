@@ -28,7 +28,7 @@ mod xdlist;
 // `HATCHEDIT ADDBOUNDARIES`/`REMOVEBOUNDARIES` convert selected closed entities
 // into hatch-plane loops with the same projection/unprojection rules as
 // `HATCHSETBOUNDARY`; share that one implementation instead of copying it.
-pub(crate) use hatch::boundary_loop;
+pub(crate) use hatch::{boundary_loop, require_on_plane, require_parallel_normal};
 
 use super::*;
 

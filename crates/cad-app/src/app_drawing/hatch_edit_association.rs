@@ -13,10 +13,17 @@
 //! loop that matches no stored loop is `hatchedit.associate_no_match` (use
 //! `ADDBOUNDARIES` first to add the geometry). The internal-point form has no
 //! selection grammar in this build and is not invented.
+//!
+//! `LINE`/`ARC` sources are converted through the same creation-path stitcher
+//! as `ADDBOUNDARIES`, using the session `HPGAPTOL` gap tolerance: free
+//! endpoints within it are bridged by straight segments (bulge `0`, never an
+//! association source), so a hatch whose stored loop was created from a bridged
+//! chain can be re-associated from those same edges. `HPGAPTOL 0` (default)
+//! bridges nothing: an open chain is the creation path's `hatch.boundary_open`
+//! refusal with zero writes.
 
-use super::annot_batch::boundary_loop;
 use super::hatch_edit::{invalid, unchanged, Change};
-use super::hatch_edit_boundaries::{loops_match, resolve_boundary_edit};
+use super::hatch_edit_boundaries::{boundary_edit_loops, loops_match, resolve_boundary_edit};
 use super::*;
 use crate::HatchEditOption;
 
@@ -36,37 +43,41 @@ impl Application {
         before_drawing: &DrawingDatabase,
         candidate: DrawingDatabase,
         option: &HatchEditOption,
+        gap_tolerance: f64,
     ) -> CadResult<CommandOutcome> {
         let (target, sources) =
             resolve_boundary_edit(before_drawing, command, references, "ASSOCIATE")?;
-        let mut source_loops = Vec::with_capacity(sources.len());
-        for entity in &sources {
-            source_loops.push(boundary_loop(entity, Some(&target.hatch))?);
-        }
+        let (source_loops, loop_sources, _bridged_gaps) =
+            boundary_edit_loops(&target.hatch, &sources, gap_tolerance)?;
         // Match each selected source loop against the stored loops. A source
         // may contribute to more than one stored loop (a shared boundary) and a
         // stored loop may list several sources (a stitched loop), so the
-        // collection is per stored-loop index in selection order.
+        // collection is per stored-loop index in selection order. A stitched
+        // loop contributes every real edge entity it consumed; a bridge segment
+        // has no source entity and contributes nothing.
         let stored = target.hatch.loops();
         let mut matched: Vec<Vec<EntityId>> = vec![Vec::new(); stored.len()];
-        for (source, incoming) in sources.iter().zip(source_loops.iter()) {
+        for (incoming, boundaries) in source_loops.iter().zip(loop_sources.iter()) {
             let mut hit = false;
             for (loop_index, stored_loop) in stored.iter().enumerate() {
                 if loops_match(stored_loop, incoming) {
-                    if !matched[loop_index].contains(&source.id) {
-                        matched[loop_index].push(source.id);
+                    for id in boundaries {
+                        if !matched[loop_index].contains(id) {
+                            matched[loop_index].push(*id);
+                        }
                     }
                     hit = true;
                 }
             }
             if !hit {
+                let named = boundaries.first().copied().unwrap_or(EntityId(0));
                 return Err(invalid(
                     "associate_no_match",
                     format!(
                         "ASSOCIATE: boundary entity {} does not match any stored loop of hatch {} \
                          (points + bulges, 1e-9 tolerance); ASSOCIATE records the association and \
                          does not rewrite the boundary geometry (use ADDBOUNDARIES first)",
-                        source.id.0, target.entity.id.0
+                        named.0, target.entity.id.0
                     ),
                 ));
             }

@@ -18,7 +18,13 @@ impl Application {
             ApiRequest::Commit {
                 expected_revision,
                 edits,
-            } => self.commit_edits(target.document, expected_revision, &active_space, edits),
+            } => {
+                // Mirror `HPGAPTOL` for the controlled-API edit path too: a
+                // translated/deleted `LINE`/`ARC` boundary rebuilds an associated
+                // hatch with the same gap-bridging rule as a command edit.
+                self.sync_hatch_gap_tolerance(target.document, session.hpgap_tol());
+                self.commit_edits(target.document, expected_revision, &active_space, edits)
+            }
             ApiRequest::SelectByRefs { refs, mode } => {
                 let resolved = refs
                     .iter()

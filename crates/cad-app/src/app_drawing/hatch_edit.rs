@@ -60,6 +60,10 @@
 //!   command records provenance and never rewrites the boundary geometry (use
 //!   `ADDBOUNDARIES` first). The internal-point form is not modelled; the
 //!   pre-selection hatch + boundary entities is the declared project form.
+//!   `LINE`/`ARC` sources are converted with the same stitcher and session
+//!   `HPGAPTOL` tolerance as `ADDBOUNDARIES`, so a stored loop created from a
+//!   bridged chain is re-associated from those same edges (a bridge segment is
+//!   never a source; `HPGAPTOL 0` makes an open chain `hatch.boundary_open`).
 //!
 //! Named refusals (global scope, before the selection is read): `ANNOTATIVE`
 //! (`hatchedit.annotative_unsupported`). `PATTERN <name>` resolves its name
@@ -74,16 +78,23 @@
 //!
 //! `ADDBOUNDARIES` / `REMOVEBOUNDARIES` use the pre-selection model: the
 //! selection must hold exactly **one** hatch (the target) plus one or more
-//! closed boundary entities (`Polyline`/`Circle`/full `Ellipse`) on that
-//! hatch's plane. Every non-hatch selection is converted with the same
-//! `HATCHSETBOUNDARY` projection (`annot_batch::hatch::boundary_loop`), so a
-//! non-coplanar or unsupported shape is refused by that code. `ADDBOUNDARIES`
-//! appends the converted loops; `REMOVEBOUNDARIES` removes the stored loops that
-//! match a converted loop by **points + bulges** (`1e-9` tolerance, flags and
-//! source edges ignored) and refuses when nothing matches or when the last loop
-//! would go. The rebuilt set goes through `HatchGeometry::new` (constructor
-//! validation: duplicate/crossing rings are `hatchedit.*_boundaries_invalid`),
-//! keeping the hatch plane, style, fill, seeds, pixel size and pattern type.
+//! boundary entities on that hatch's plane: closed `Polyline`/`Circle`/full
+//! `Ellipse` shapes and `LINE`/`ARC` edges. Closed sources are converted with
+//! the same `HATCHSETBOUNDARY` projection (`annot_batch::hatch::boundary_loop`),
+//! so a non-coplanar or unsupported shape is refused by that code. `LINE`/`ARC`
+//! sources are chained by the creation path's stitcher with the session
+//! `HPGAPTOL` gap tolerance: free endpoints within it are bridged by straight
+//! segments (bulge `0`, never a source entity); a chain left open or bridged
+//! into a self-intersecting or degenerate loop is refused by the creation
+//! path's own named errors with zero writes, and `HPGAPTOL 0` (default) bridges
+//! nothing. A successful run that bridged gaps appends `hatch.gap_bridged`
+//! (command `HATCHEDIT`). `ADDBOUNDARIES` appends the converted loops;
+//! `REMOVEBOUNDARIES` removes the stored loops that match a converted loop by
+//! **points + bulges** (`1e-9` tolerance, flags and source edges ignored) and
+//! refuses when nothing matches or when the last loop would go. The rebuilt set
+//! goes through `HatchGeometry::new` (constructor validation: duplicate/crossing
+//! rings are `hatchedit.*_boundaries_invalid`), keeping the hatch plane, style,
+//! fill, seeds, pixel size and pattern type.
 //!
 //! The edit rebuilds hatch geometry through the domain constructor
 //! (`HatchGeometry::from_import` / `with_style_and_fill`) from the stored loops,

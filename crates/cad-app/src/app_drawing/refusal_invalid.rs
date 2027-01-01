@@ -1,4 +1,3 @@
-
 /// A `hatchedit.<code>: <detail>` refusal string (ASCII only).
 fn refusal(code: &str, detail: impl std::fmt::Display) -> String {
     format!("hatchedit.{code}: {detail}")
@@ -240,6 +239,7 @@ impl Application {
                 drawing.as_ref(),
                 candidate,
                 &option,
+                session.hpgap_tol(),
             );
         }
         // ASSOCIATE takes exactly one target hatch plus the selected boundary
@@ -252,6 +252,7 @@ impl Application {
                 drawing.as_ref(),
                 candidate,
                 &option,
+                session.hpgap_tol(),
             );
         }
         let targets = resolve_targets(&candidate, command, references)?;
